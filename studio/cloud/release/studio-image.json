@@ -1,0 +1,17 @@
+{
+ "checks": {
+  "control": 0,
+  "env": 0,
+  "listing": 0,
+  "platform": 0
+ },
+ "commit": "b83d1d88148478b000aa540a9099207bcbb1d1cd",
+ "format": "studio-image@1",
+ "image": "ghcr.io/ademeure/cudaexplorer-studio@sha256:3e09ee625b64a34e974845be924af02591d462a660e08459da30756d202817c7",
+ "manifest_sha256": "2c31b0706b646807bdf72384e2cb604908728714eacc67721e18023d66623c1a",
+ "package": "full",
+ "restore": true,
+ "secret": null,
+ "seed_arch": "sm_89",
+ "tree_sha256": "f3f100391f959012ede040d97b6f9aca5aeb64bc306da8c3ac2ffc30c75493cf"
+}

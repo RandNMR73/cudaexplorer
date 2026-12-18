@@ -1,0 +1,13 @@
+{
+ "source_sha256": "50e4f9e806297c418ec3085c2a01d4b580ee7ec57178092ec24e43486cda08f4",
+ "fatbin_sha256": "0ef680837f260fafaaa88b2307e545ef40588f3a6eda33a06a7d4336be25dbe0",
+ "nvcc": "13.5.37",
+ "archs": [
+  "sm_75",
+  "sm_80",
+  "sm_86",
+  "sm_90",
+  "sm_100",
+  "sm_120"
+ ]
+}

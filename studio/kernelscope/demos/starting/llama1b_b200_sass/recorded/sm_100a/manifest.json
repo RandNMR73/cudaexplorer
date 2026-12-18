@@ -1,0 +1,59 @@
+{
+ "arch": "sm_100a",
+ "archive": {
+  "bytes": 60240,
+  "file": "captures.tar.xz",
+  "sha256": "de6432a2d3003aa49a86179e7c4714cd171664882684c52134ab64f58b0c1c53"
+ },
+ "build": {
+  "base_cubin_sha256": "a1f08e85bfb10378caec3d8b53957382825736926fbd34c06ea938fd420e9245",
+  "cubin_sha256": "377a198e8e5ca5956ee20e9e12d051a1e406be7899cb36575709e69b35294c72",
+  "function_sass_sha256": "bfffae3b63475db3a4547a6f54b6ada40e7bf90b190c9d2cbe57ae4c27deee2f",
+  "patch_kind": "inline-sass",
+  "recorded_ids": {
+   "artifact_sha256": "229f0bcec69c288638e9ee3133a0b539aa29c2b386e1896e9fc9db9a7356df9d",
+   "patch_id": 1,
+   "ref_artifact_sha256": null,
+   "ref_version_id": null,
+   "version_id": "v_5da4db0410a13852999c3942"
+  }
+ },
+ "captures": [
+  {
+   "bytes": 8904,
+   "function": "llama1b_b200_mk",
+   "headline": "wait at SYNCS.PHASECHK.TRANS64.TRYWAIT (0x1dc0) for SYNCS.ARRIVE.TRANS64.A1T0 (0xa40) — median 3348 cy, last firing (12 of 17 wait points measured) [NVIDIA B200] — over 32 of 2,368 warps (1.4%; the request's warps filter {\"ctas\":[0,1]})",
+   "kind": "ktime",
+   "label": "wait at SYNCS.PHASECHK.TRANS64.TRYWAIT (0x1dc0) for SYNCS.ARRIVE.TRANS64.A1T0 (0xa40) — median 3348 cy, last firing (12 of 17 wait points measured) [NVIDIA B200] — over 32 of 2,368 warps (1.4%; the request's warps filter {\"ctas\":[0,1]})",
+   "member": "llama1b_b200_mk/ktime/row.json",
+   "payloads": [
+    {
+     "bytes": 1114313,
+     "member": "llama1b_b200_mk/ktime/doc.json",
+     "role": "doc",
+     "sha256": "240bd0146e1bdb52c73ece9be0fac9ec6b6a21662d582ee3965a0dafdbd1bb37"
+    }
+   ],
+   "sha256": "d5370119543dcf616a8934f1fc746022df1aab2a025bac51a24e5653a4d9e233"
+  }
+ ],
+ "functions": [
+  "llama1b_b200_mk"
+ ],
+ "gpu": {
+  "device_name": "NVIDIA B200",
+  "gpu_type": "B200"
+ },
+ "kernel": "megakernel_llama3_sota",
+ "plan_sha256": {
+  "llama1b_b200_mk": "3380aea4d25bd09a8a5e2b444180199162f3d945ed6d7c3fd3560766ad645c7f"
+ },
+ "recorded_at": "2026-12-17",
+ "schema": "tutorial@1",
+ "source_sha256": "1ca839a290e43cc2297302f3d331e115b638af4d39230c0a5b31cd9dcf7cad78",
+ "toolkit": {
+  "nvcc": "Cuda compilation tools, release 13.5, V13.5.37",
+  "nvdisasm": "Cuda compilation tools, release 13.5, V13.5.37",
+  "ptxas": "Cuda compilation tools, release 13.5, V13.5.37"
+ }
+}

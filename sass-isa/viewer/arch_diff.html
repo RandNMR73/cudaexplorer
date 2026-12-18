@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compare ISA Versions · ISA Viewer</title>
+<!-- Set before body paint to avoid duplicate branding in the app iframe. -->
+<script>if (window.parent !== window) document.documentElement.classList.add('embedded');</script>
+<link rel="stylesheet" href="arch_diff.css">
+</head>
+<body>
+
+<header>
+  <div class="head-top">
+    <svg class="logo" viewBox="0 0 40 40" aria-hidden="true">
+      <rect x="2" y="2" width="17" height="17" rx="2"/>
+      <rect class="hl" x="21" y="2" width="17" height="17" rx="2"/>
+      <rect class="hl" x="2" y="21" width="17" height="17" rx="2"/>
+      <rect x="21" y="21" width="17" height="17" rx="2"/>
+    </svg>
+    <div><h1>Compare architectures</h1></div>
+    <p class="head-sub"><a href="index.html" target="_top">← ISA Viewer</a></p>
+    <span data-tipswitch></span>
+  </div>
+</header>
+
+<div id="controls">
+  <span id="ctl-note" role="status">Loading architectures…</span>
+  <span id="arch-boxes" style="display:flex;gap:8px;flex-wrap:wrap" aria-label="SM versions in the comparison"></span>
+</div>
+
+<main>
+  <div class="card" id="error-panel"></div>
+  <div id="fetch-notes"></div>
+
+  <nav class="tabs" id="tabs" aria-label="Architecture comparison views" style="display:none">
+    <button class="tab active" data-tab="matrix">Opcode matrix</button>
+    <button class="tab" data-tab="vocab">Modifier vocabulary</button>
+    <button class="tab" data-tab="attest"
+      title="Historical observations of compiler output for each architecture">Compiler counts</button>
+    <details id="summary-details">
+      <summary id="summary-row"
+        title="Mnemonics each SM's schema models (the matrix rows). Open for opcode-id, schema-record and vocabulary totals."></summary>
+      <div id="summary"></div>
+    </details>
+  </nav>
+
+  <div class="card" id="matrix-card" style="display:none">
+    <div class="tbl-tools">
+      <div class="card-title">Opcode ids per SM
+        <details class="hint-details"><summary>what a cell counts</summary>
+          <div class="hint-text">A cell counts the 12-bit opcode ids (mnemonic + opcode
+            value, bit 91 included) that SM's schema models for the mnemonic — a
+            different population from the viewer's schema-record count: a schema that
+            splits one id into several records (×N in the drill-down) is not a
+            difference. A row differs when the id sets differ, or when nvdisasm says
+            a form another SM models is not printed there. An absent cell is labelled
+            from the <code>/api/xarch_verdicts</code> file: <b>refused</b> (nvdisasm
+            rejected every witness), <b>not present</b> (witnesses refused or decoded
+            as other mnemonics), <b>→ other</b> (decodes as another mnemonic),
+            <b>oracle only</b> (nvdisasm prints it, the schema lacks it), or
+            <b>unprobed</b> or a dash (no verdict, so nothing is claimed). Click a row for the exact
+            ids and modifier tokens.</div>
+        </details></div>
+      <span class="counters" id="op-counters"></span>
+      <span class="line-break"></span>
+      <input type="text" id="op-filter" aria-label="Filter opcodes" placeholder="filter opcode…" spellcheck="false">
+      <span class="delta-filter-bar" id="delta-filters" aria-label="Change filter">
+        <button class="delta-filter active" data-delta="">all</button>
+        <button class="delta-filter" data-delta="modified">modified</button>
+        <button class="delta-filter" data-delta="added">added</button>
+        <button class="delta-filter" data-delta="removed">removed</button>
+        <button class="delta-filter" data-delta="unchanged">unchanged</button>
+      </span>
+      <label>sort
+        <select id="op-sort">
+          <option value="alpha">alphabetical</option>
+          <option value="diff">most different</option>
+        </select>
+      </label>
+      <label>presence
+        <select id="op-presence"></select>
+      </label>
+    </div>
+    <div class="tbl-scroll" id="matrix-scroll"><table class="data" id="matrix-tbl"><thead></thead><tbody></tbody></table></div>
+    <div class="showmore-wrap" id="matrix-more"></div>
+  </div>
+
+  <div class="card" id="vocab-card" style="display:none">
+    <div class="card-title">Modifier tokens per instruction
+      <details class="hint-details"><summary>how to read the marks</summary>
+        <ul class="hint-list">
+          <li>One row per (instruction, token): the tokens each SM's schema prints
+            for that instruction. Only rows that differ between the selected SMs
+            are listed by default; click a row to expand.</li>
+          <li>A token becomes a link only after an exact-bit schema + nvdisasm +
+            cross-SM certification. Until then it is a schema claim.</li>
+          <li><b>Struck ⚠</b> — the claim failed that proof when checked live.</li>
+          <li><b>Amber dotted ⚠</b> — the published evidence artifact carries the
+            claim as UNPROVEN. Hover for the reason. A schema claim, not a proven
+            ISA difference.</li>
+          <li><b>⇄</b> — a verified claim whose bits still decode on a
+            claimed-absent SM, under another mnemonic.</li>
+          <li>Values are split on <code>.</code> into atoms on every arch; whole
+            dotted spellings get their own <b>combinations</b> table below, and
+            reserved/??? entries a third bucket (toggles).</li>
+          <li>“Include shared modifiers” lists the complete searchable vocabulary.</li>
+        </ul>
+      </details></div>
+    <div class="tbl-tools">
+      <input type="text" id="tok-filter" aria-label="Filter modifier tokens" placeholder="filter token…" spellcheck="false">
+      <input type="text" id="tok-ins-filter" aria-label="Filter instructions" placeholder="filter instruction…" spellcheck="false">
+      <label>presence
+        <select id="tok-presence"></select>
+      </label>
+      <label class="chk strong" title="Also list tokens every selected SM has, as one searchable vocabulary. Default: only tokens that differ somewhere.">
+        <input type="checkbox" id="tok-all"> Include shared modifiers
+      </label>
+      <button class="ghost" id="tok-expand-all" type="button" title="Expand every instruction group, real and reserved, so find-in-page reaches every row">expand all</button>
+      <details class="display-options"><summary>Display options</summary><div>
+      <label class="chk" title="Dotted modifier values kept whole, as the schema spells them (CONSTANT.VC.PRIVATE). The token table compares single atoms; this one compares the combinations they appear in.">
+        <input type="checkbox" id="tok-chains" checked> Modifier combinations
+      </label>
+      <label class="chk" title="Include rows that are not combination differences: nvdisasm prints the combination on the other SM, whose schema spells it through separate fields (≈, /api/xarch_adjudication verdict COVERED); the other SM lacks a token for that instruction; or it does not model the instruction (·). Rows with no verdict (?) always show.">
+        <input type="checkbox" id="tok-chains-repr"> Explained combination differences
+      </label>
+      <label class="chk" title="INVALID0, UNKNOWN2, ???0, ARRIVE.???0 …: placeholders in the learned per-arch modifier tables, not real ISA tokens. Their differences are derivation noise.">
+        <input type="checkbox" id="tok-rsv"> Reserved and unresolved entries
+      </label>
+      </div></details>
+      <span class="counters" id="tok-counters"></span>
+    </div>
+    <div class="secondary-scroll"><table class="data" id="vocab-tbl"><thead></thead><tbody></tbody></table></div>
+    <div class="showmore-wrap" id="vocab-more"></div>
+    <div id="vocab-chains" style="display:none">
+      <div class="rsv-head">Modifier combinations — every dotted value as its schema spells it.
+        <details class="hint-details"><summary>which rows are listed</summary>
+          <div class="hint-text">By default: rows where nvdisasm does not print the combination
+            on some SM that has every token for the instruction (–, from
+            <code>/api/xarch_adjudication</code>), or where no verdict exists yet (?). Hidden until
+            "show explained rows": nvdisasm prints it but the schema spells it via separate fields (≈),
+            a token is missing there (see the token table), or the instruction is absent there (·).</div>
+        </details></div>
+      <div class="secondary-scroll"><table class="data" id="vocab-chains-tbl"><thead></thead><tbody></tbody></table></div>
+      <div class="showmore-wrap" id="vocab-chains-more"></div>
+    </div>
+    <div id="vocab-rsv" style="display:none">
+      <div class="rsv-head">Reserved / underived tokens (INVALID*, UNKNOWN*, ???*, and compound values
+        carrying such a part) — placeholder entries in the learned modifier tables:
+        <b>derivation noise, not ISA differences</b>. Differing rows by default, the full
+        union under "Include shared modifiers".</div>
+      <div class="secondary-scroll"><table class="data" id="vocab-rsv-tbl"><thead></thead><tbody></tbody></table></div>
+      <div class="showmore-wrap" id="vocab-rsv-more"></div>
+    </div>
+  </div>
+
+  <div class="card" id="attest-card" style="display:none">
+    <div class="card-title">Historical compiler observations per variant
+      <details class="hint-details"><summary>how to read the cells</summary>
+        <div class="hint-text">A green count records occurrences of this variant in historical compiler
+          output for that SM. The ≈ symbol marks a match through an equivalent instruction key.
+          <b>0</b> means the sample contained no observations. A dash means the data is unavailable.
+          Corpus Search counts matches
+          in a separate collection.</div>
+      </details></div>
+    <div class="tbl-tools">
+      <input type="text" id="att-filter" aria-label="Filter variant keys" placeholder="filter variant key…" spellcheck="false">
+      <label>show
+        <select id="att-presence">
+          <option value="">all attested variants</option>
+          <option value="split">real somewhere, missing on ≥1 arch</option>
+          <option value="oracle">oracle-only everywhere</option>
+        </select>
+      </label>
+      <label title="Show only the SMs checked above. The real column still counts every SM with data.">
+        <input type="checkbox" id="att-follow" checked> selected SMs only</label>
+      <span class="counters" id="att-counters"></span>
+    </div>
+    <div id="att-note" class="none-note"></div>
+    <div class="secondary-scroll"><table class="data" id="attest-tbl"><thead></thead><tbody></tbody></table></div>
+    <div class="showmore-wrap" id="attest-more"></div>
+  </div>
+</main>
+
+<footer>
+  <details>
+    <summary>How differences are classified</summary>
+    <p>Differences describe the selected ISA tables. A missing entry does not by itself establish
+    hardware behavior, so absences are checked with nvdisasm. Variants are compared by their ISA
+    identity, the mnemonic plus the opcode id (12-bit opcode plus opcode bit 91, the
+    <code>MNEM_HHHH</code> key convention), never by the schema key: a split of one id
+    (<code>×N</code>) or an alias keyed after its parent is representation, not a difference.
+    Absent matrix cells are labelled from <code>/api/xarch_verdicts</code>, and absent opcode ids
+    and form splits from <code>/api/xarch_adjudication</code>. Each file names the schema bytes it
+    judged, and a verdict is used only while those are still the served ones; otherwise the cell
+    reads unverified.</p>
+    <p>Modifier values are split on <code>.</code> into tokens the same way on every SM, with
+    independent flags included. Every dotted value is also listed whole in the combinations table,
+    which by default lists only combinations nvdisasm does not print on some SM that has every
+    token for the instruction, or that have no verdict yet. Reserved placeholder entries
+    (<code>INVALID*</code>, <code>UNKNOWN*</code>, <code>???*</code>) get their own buckets, off by
+    default. A modifier token becomes a link only after the server builds exact bits, nvdisasm
+    on the owning SM prints the token, and the same bits lose it on every SM claimed absent.</p>
+  </details>
+</footer>
+
+<script src="tooltips.js"></script>
+<script src="tipswitch.js"></script>
+<script src="arch_diff_logic.js"></script>
+<script src="arch_diff.js"></script>
+</body>
+</html>
