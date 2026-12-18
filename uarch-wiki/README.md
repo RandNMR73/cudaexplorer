@@ -12,15 +12,15 @@ GEMV, synchronisation and bare-metal operation.
 
 ## Read this first
 
-Start with [start-here](start-here.md), which gives the ten rules that decide how fast a kernel can
-go and links the page for each subsystem. The [index](index.md) lists every page in one line. Then
+Start with start-here, which gives the ten rules that decide how fast a kernel can
+go and links the page for each subsystem. The index lists every page in one line. Then
 read the page for the subsystem you are using. If you hand-write SASS or splice inline SASS, read
-[issue-and-stalls](issue-and-stalls.md) and [legality](legality.md) before you rely on any spacing.
-[known-wrong](known-wrong.md) lists retired values, so look up any number you remember from
-elsewhere. [ninja-tricks](ninja-tricks.md) builds 49 advanced techniques on the facts of the other
+issue-and-stalls and legality before you rely on any spacing.
+known-wrong lists retired values, so look up any number you remember from
+elsewhere. ninja-tricks builds 49 advanced techniques on the facts of the other
 pages.
 
-[agent-wiki/uarch](../agent-wiki/uarch/README.md) holds the same facts in far fewer words, for agents
+agent-wiki/uarch holds the same facts in far fewer words, for agents
 short of context. [measured/uarch-wiki-raw](../measured/uarch-wiki-raw/README.md) shows two of the
 experiments behind this wiki, E0590 and E0591, as examples of how the measurements were made. You
 don't need them to use the wiki.
@@ -61,7 +61,7 @@ boards, within the conditions it was measured under and with the exceptions its 
 **Scope.** A rate is per SM unless the sentence says per SMSP, per SM pair, per GPC or per chip. A cost or latency is for one warp, one CTA and an empty queue unless the number names its occupancy and queue state. A chip is B200 unless the sentence or tag names another, and an R tag is a B300 measurement. A number that moves with board, clock or load names that condition next to it.
 
 - **Cycles** are SM clock cycles unless a page says otherwise. A rate in cycles is not a time until
-  it is divided by the clock measured in the same kernel; [clocks](clocks.md) explains the domains.
+  it is divided by the clock measured in the same kernel; clocks explains the domains.
 - **SMSP** is one of the SM's four scheduler partitions. Each SMSP issues at most one instruction
   per cycle, so the SM issues at most four. **CTA** is a thread block, **TPC** a texture processing
   cluster (two SMs), **GPC** a graphics processing cluster (many TPCs).
@@ -77,38 +77,38 @@ boards, within the conditions it was measured under and with the exceptions its 
 
 ## Pages
 
-- [start-here](start-here.md): the ten rules that matter most, the traps that hang or corrupt, and
+- start-here: the ten rules that matter most, the traps that hang or corrupt, and
   where to go next.
-- [chips](chips.md): the three chips' identity, counts, clocks and the differences that change a
+- chips: the three chips' identity, counts, clocks and the differences that change a
   design, with a cross-chip dependency summary.
-- [issue-and-stalls](issue-and-stalls.md): the control word, stall and no-yield fields, scoreboards,
+- issue-and-stalls: the control word, stall and no-yield fields, scoreboards,
   fixed-latency edges, stall 0, fetch, branches and warp scheduling.
-- [pipes-and-rates](pipes-and-rates.md): pipe classes, issue rates per family, register banks and
+- pipes-and-rates: pipe classes, issue rates per family, register banks and
   reuse, the uniform datapath, warp primitives, fp64 and conversions, math throughput.
-- [memory-hierarchy](memory-hierarchy.md): shared memory, L1, L2 partitions and their home law, DRAM
+- memory-hierarchy: shared memory, L1, L2 partitions and their home law, DRAM
   latency and bandwidth, widths, TLB and the streaming rules.
-- [ordering-and-atomics](ordering-and-atomics.md): what the memory pipeline reorders, fences and
+- ordering-and-atomics: what the memory pipeline reorders, fences and
   their costs, mbarrier rules, atomics and their ceilings.
-- [tensor-cores](tensor-cores.md): the warp mma.sync path and the tcgen05 cost model, pipelines,
+- tensor-cores: the warp mma.sync path and the tcgen05 cost model, pipelines,
   TMEM readout and how to pick a path.
-- [tcgen05-isa](tcgen05-isa.md): tcgen05 at the SASS level: descriptors, encodings, TMEM layouts,
+- tcgen05-isa: tcgen05 at the SASS level: descriptors, encodings, TMEM layouts,
   legality and the trap table.
-- [tma](tma.md): the copy engine: tensor maps, byte maps, fault rules, rates, store forms,
+- tma: the copy engine: tensor maps, byte maps, fault rules, rates, store forms,
   multicast and the traps.
-- [clusters](clusters.md): clusters and DSMEM, cluster barriers, multicast, and grid-wide
+- clusters: clusters and DSMEM, cluster barriers, multicast, and grid-wide
   synchronisation for persistent kernels.
-- [placement](placement.md): CTA dispatch and placement, occupancy, waves, the SM map to TPC, GPC
+- placement: CTA dispatch and placement, occupancy, waves, the SM map to TPC, GPC
   and L2 side, and the physical layout.
-- [clocks](clocks.md): clock domains, CS2R and globaltimer, DVFS and power caps, converting cycles
+- clocks: clock domains, CS2R and globaltimer, DVFS and power caps, converting cycles
   to time.
-- [multi-gpu](multi-gpu.md): signalling between two B200s over NVLink, the fence-free handoff
+- multi-gpu: signalling between two B200s over NVLink, the fence-free handoff
   protocols, polling, and the costs of every cross-GPU operation.
-- [methodology](methodology.md): how to measure on this hardware without fooling yourself, and how
+- methodology: how to measure on this hardware without fooling yourself, and how
   to run a measurement.
-- [legality](legality.md): encodings that pass a disassembler and still fault or corrupt on silicon,
+- legality: encodings that pass a disassembler and still fault or corrupt on silicon,
   and the per-chip legality differences.
-- [known-wrong](known-wrong.md): retired values that still circulate, with the current value or rule.
-- [ninja-tricks](ninja-tricks.md): advanced tricks that combine the measured facts of the other
+- known-wrong: retired values that still circulate, with the current value or rule.
+- ninja-tricks: advanced tricks that combine the measured facts of the other
   pages, many of them only possible in hand-written SASS.
 
 ## What is not here
