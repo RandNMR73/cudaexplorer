@@ -128,6 +128,10 @@ def test_main_fails_closed_and_records_failed_cubin(tmp_path, monkeypatch):
             "--workers",
             "1",
             "--no-ptx",
+            # These tests index a few tiny cubins and check the index, not the memory gate, whose usual
+            # floor a 16 GB machine never frees.
+            "--mem-floor-gb",
+            "0",
         ],
     )
 
@@ -165,7 +169,7 @@ def test_main_strong_dedup_is_default_and_none_preserves_occurrences(
             "build_corpus_index.py", "--corpus", str(corpus),
             "--out", str(output), "--arch", "sm_75", "--nvdisasm",
             str(tool), "--workers", "1", "--shards", "1", "--no-ptx",
-            *extra,
+            "--mem-floor-gb", "0", *extra,
         ])
         assert indexer.main() == 0
         return json.loads((output / "meta.json").read_text())
@@ -883,7 +887,7 @@ def _run_synthetic_main(tmp_path, monkeypatch, *, with_map, allow_missing=False,
     argv = [
         "build_corpus_index.py", "--corpus", str(corpus), "--out", str(output),
         "--arch", "sm_107a", "--nvdisasm", str(tool), "--workers", "1",
-        "--shards", "1",
+        "--shards", "1", "--mem-floor-gb", "0",
     ]
     if allow_missing:
         argv.append("--allow-missing-synthetic-ptx")

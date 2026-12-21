@@ -28,7 +28,7 @@ def _run(monkeypatch, tmp_path: Path, corpus: Path, out: Path, *extra: str):
     monkeypatch.setattr(indexer.sys, "argv", [
         "build_corpus_index.py", "--corpus", str(corpus), "--out", str(out),
         "--nvdisasm", str(tool), "--workers", "1", "--shards", "1",
-        "--no-ptx", *extra])
+        "--no-ptx", "--mem-floor-gb", "0", *extra])
     return indexer.main()
 
 
