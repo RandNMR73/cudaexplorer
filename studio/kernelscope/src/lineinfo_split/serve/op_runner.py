@@ -376,14 +376,13 @@ class OpRunnerMixin:
         def _cancelled() -> Tuple[int, dict]:
             self._await_cleanup(run, admit)
             payload = self._run_cancelled_payload(op_name, run)
+            # taken from a worker that lives on too, whose next op must not find them
+            partial = (_take_partial_timings(_partial_timings_path(cfg.workdir, fn, w["proc"].pid))
+                       if w is not None else None)
             if payload["killed"]:
                 payload["progress"] = _progress_view(lane)
-                if w is not None:
-                    partial = _take_partial_timings(
-                        _partial_timings_path(cfg.workdir, fn,
-                                              w["proc"].pid))
-                    if partial:
-                        payload["timings"] = partial
+                if partial:
+                    payload["timings"] = partial
             return 409, _killed_block(
                 payload, f"the {op_name} operation was cancelled by the user after this record was "
                 "committed; its background verification, if any, died with the worker")

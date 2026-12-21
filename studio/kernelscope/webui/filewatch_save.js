@@ -28,20 +28,22 @@
     // The writes of the passes under way: a newer pass reads the folder only once they have ended, so an older pass's last
     // write never lands after it. (An older pass that is still reading stops at its next step instead.)
     let saveWrites = Promise.resolve();
-    // The document's files ({tab, rel, text}), and the tabs with no path in the folder (`lost`: their path is taken).
+    // An artifact that names no source file has its own name as its one tab (tabs()): its source is saved as a .cu.
+    const saveRels = (ts) => savePaths(ts).map(rel => rel && ts.length === 1 ? rel.replace(/\.json$/i, ".cu") : rel);
+    // The document's files ({tab, rel, text}), the tabs with no path in the folder (`lost`: their path is taken), and
+    // those whose name the page does not write to a disk (`unwritten`: pairfolder.js writable).
     function docFiles() {
-      const ts = tabPaths(), rels = savePaths(ts), keys = new Set(), out = [], lost = [];
+      const ts = tabPaths(), rels = saveRels(ts), keys = new Set(), out = [], lost = [], unwritten = [];
       ts.forEach((tab, i) => {
         const mm = modelFor(tab);
         // (in a one-file document every tab may open its one model)
         if (!mm || keys.has(mm.key)) return;
         if (!rels[i]) { lost.push(tab); return; }
         keys.add(mm.key);
-        // an artifact that names no source file has its own name as its one tab (tabs()): its source is saved as a .cu
-        const rel = ts.length === 1 ? rels[i].replace(/\.json$/i, ".cu") : rels[i];
-        out.push({ tab, rel, text: norm(mm.model.getValue()) });
+        if (!PF_LOGIC.writable(rels[i])) { unwritten.push(rels[i]); return; }
+        out.push({ tab, rel: rels[i], text: norm(mm.model.getValue()) });
       });
-      return { files: out, lost };
+      return { files: out, lost, unwritten };
     }
     // A tab's text as the editor holds it right now.
     function textNow(f) {
@@ -49,14 +51,16 @@
       const mm = modelFor(f.tab);
       return mm ? norm(mm.model.getValue()) : f.text;
     }
+    // The line for the files a save leaves out, which the popover shows when there is nothing else to save.
+    const saveLeftOut = () => PF_LOGIC.notWritten(saveRels(tabPaths()).filter(rel => rel && !PF_LOGIC.writable(rel)));
     // How many files a save writes, for the popover's words (LE()?.modelKey names a model without making it).
     function saveCount() {
       if (!window.SrcView || !SrcView.isReady()) return 0;
-      const ts = tabPaths(), rels = savePaths(ts), keys = new Set();
+      const ts = tabPaths(), rels = saveRels(ts), keys = new Set();
       ts.forEach((t, i) => {
         // (a tab LiveEdit opens no model for is not saved, as docFiles finds)
         const k = LE() && LE()?.modelKey ? LE()?.modelKey(ts.length === 1 ? ts[0] : t) : t;
-        if (rels[i] && k != null) keys.add(k);
+        if (rels[i] && PF_LOGIC.writable(rels[i]) && k != null) keys.add(k);
       });
       return keys.size;
     }
@@ -80,7 +84,10 @@
       paint();
       const docs = docFiles();
       saveWarn(null);
-      if (!docs.files.length) { saveWarn("this document has no source to save yet"); return; }
+      if (!docs.files.length) {
+        saveWarn(PF_LOGIC.notWritten(docs.unwritten) || "this document has no source to save yet");
+        return;
+      }
       if (!DIR_OK) { download(docs); return; }
       let dir;
       try { dir = await window.showDirectoryPicker({ id: "kscope-save", mode: "readwrite" }); }
@@ -124,11 +131,20 @@
       // a pair's folder holds the kernel's saved launch plans too, asked about as its sources are
       const plans = kind === "pair" ? await getPF().planFiles(getDocName()) : null;
       if (!live()) return;
-      const { files: srcs, lost } = docFiles();
+      const { files: srcs, lost, unwritten } = docFiles();
       if (plans) {
-        const taken = srcs.filter(f => PF_LOGIC.PAIR_NAMES.has(f.rel.split("/")[0]) || plans.files.some(p => p.rel === f.rel));
+        // (the manifest's main file is the first, which a kernel made from the folder is built from)
+        if (unwritten.includes(saveRels(tabPaths())[0])) {
+          saveWarn("cannot pair in a folder: " + PF_LOGIC.notWritten(unwritten));
+          return;
+        }
+        unwritten.push(...plans.unwritten);
+        // (the picked folder may hold such a file of the kernel already, saved there by hand or by an older page, so one
+        // that this page would leave out counts too, by its first part, which is the name the pair writes)
+        const taken = srcs.map(f => f.rel).filter(rel => PF_LOGIC.ofPair(rel) || plans.files.some(p => p.rel === rel))
+          .concat(unwritten.filter(PF_LOGIC.pairWrites).map(rel => rel.split("/")[0]));
         if (taken.length) {
-          saveWarn("cannot pair in a folder: " + taken.map(f => f.rel).join(", ") + " has the name of a file the pair writes");
+          saveWarn("cannot pair in a folder: " + taken.join(", ") + " has the name of a file the pair writes");
           return;
         }
       }
@@ -203,6 +219,7 @@
       const why = [];
       if (failed.length) why.push("could not write " + failed.join(", "));
       if (lost.length) why.push("not saved: " + lost.join(", ") + " (its path in the folder is another file's)");
+      if (unwritten.length) why.push(PF_LOGIC.notWritten(unwritten));
       if (kind === "pair") {
         if (await getPF().written(dir, items, plans.index, gen, op)) saveWarn(why.join("; "));
         return;
@@ -246,7 +263,9 @@
     // One file as itself, several as a .zip that keeps their paths.
     function download(docs) {
       const list = docs.files, one = list.length === 1;
-      if (docs.lost.length) saveWarn("not saved: " + docs.lost.join(", ") + " (its path is another file's)");
+      const why = docs.lost.length ? ["not saved: " + docs.lost.join(", ") + " (its path is another file's)"] : [];
+      if (docs.unwritten.length) why.push(PF_LOGIC.notWritten(docs.unwritten));
+      if (why.length) saveWarn(why.join("; "));
       const blob = one ? new Blob([list[0].text], { type: "text/plain" })
         : new Blob([zipStore(list.map(f => ({ path: f.rel, text: f.text })), new Date())], { type: "application/zip" });
       const a = document.createElement("a");
@@ -264,19 +283,21 @@
       const entries = Object.entries(files || {}).filter(([, text]) => typeof text === "string");
       const names = entries.map(([path]) => path || (getDocName() || "kernel") + ".cu");
       const paths = savePaths(names);
-      const docs = { files: [], lost: [] };
-      entries.forEach(([, text], i) => paths[i] ? docs.files.push({rel: paths[i], text}) : docs.lost.push(names[i]));
+      const docs = { files: [], lost: [], unwritten: [] };
+      entries.forEach(([, text], i) => paths[i] && PF_LOGIC.writable(paths[i])
+        ? docs.files.push({rel: paths[i], text}) : docs.lost.push(names[i]));
       if (!entries.length) return false;
-      // A JSON map keeps every path and byte when ZIP paths would merge files on a case-insensitive disk.
+      // A JSON map keeps every path and byte when ZIP paths would merge files on a case-insensitive disk, or when a
+      // name is one the page does not write.
       if (docs.lost.length) {
-        download({ files: [{ rel: "saved-edits.json", text: JSON.stringify(files, null, 2) }], lost: [] });
+        download({ files: [{ rel: "saved-edits.json", text: JSON.stringify(files, null, 2) }], lost: [], unwritten: [] });
         return true;
       }
       download(docs);
       return true;
     }
     return {
-      saveWarn, docFiles, saveCount, saveToFolder, saveAnswer, saveRun, downloadTexts,
+      saveWarn, docFiles, saveCount, saveLeftOut, saveToFolder, saveAnswer, saveRun, downloadTexts,
       getAsk: () => saveAsk,
       clearAsk: () => { saveAsk = null; },
       newPass: () => { saveAsk = null; return ++saveOp; },

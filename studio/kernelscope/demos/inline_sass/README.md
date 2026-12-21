@@ -1,11 +1,11 @@
 # Inline-SASS demos
 
 Eighteen kernels that show the `__sass__` features, from the basic case
-to block-local control flow, plus two that need no SASS at all. Each file's
+to block-local control flow. In two of them you write no SASS at all. Each file's
 header comment says what it teaches and what to look at in the UI, and each
 `.toml` beside it is the kernel's launch plan. The demos install on `sm_120a`
-and `sm_103a`. `demo17` and `demo18` are CUDA-only, so they need no
-inline-SASS patch.
+and `sm_103a`. `demo17` is plain CUDA and needs no inline-SASS patch. A build
+of `demo18` turns each `__clk__` into two blocks, which are patched like any other.
 
 Start with demo1. Read demo8 and demo14 for the two things people ask
 about first: control flow inside a block, and why you would write SASS by
@@ -50,8 +50,8 @@ hand at all.
 | `demo6_kitchen_sink.cu` | Everything at once: a 256-bit `in_2x128`/`out_2x128` binder ($w.0..$w.7), an alias binder, raw `R42`, scratch `V0`, a pinned span, two blocks. |
 | `demo7_else.cu` | The `else { plain CUDA }` reference clause: the file with each block replaced by its else is the kernel's reference, built when a compare asks for it, and `Compare vs ref` (from the header's ref chip) then compares the SASS against your stated semantics. |
 | `demo14_fast_div.cu` | Why anyone wants this feature: a four-row divide (`MUFU.RCP` plus one Newton step) that picks its own accuracy point, per block, instead of taking the file's build flag. The `else` clause makes `vs ref` measure the trade on silicon. |
-| `demo16_trace.cu` | Why is my block WRONG? Two blocks, one honest and one that adds where its `else` clause multiplies. Press `trace`: both programs run on one GPU with the same inputs, and the diff names the value — `c out of block 1: SASS 9.0 vs else 20.25`, with `r into block 1` equal on both sides. Also shows `__trace__(x, y)`, which a normal build compiles away to nothing. See [INLINE_SASS.md §15](../../docs/INLINE_SASS.md). |
-| `demo17_trace_diff.cu` | `__trace_diff__(in(x), out(y)) { ... } else { ... }` — the same comparison with BOTH sides written in CUDA. Nothing is patched, so it needs no assembler and no particular GPU (`__sass__` wants sm_90+). Three blocks: `rsqrtf` vs `1/sqrtf`, `fmaf` vs `a*b + c`, and a control that must come back identical. A normal build ships the first body and drops the else. See [INLINE_SASS.md §16](../../docs/INLINE_SASS.md). |
+| `demo16_trace.cu` | Why is my block WRONG? Two blocks, one honest and one that adds where its `else` clause multiplies. Press `trace`: both programs run on one GPU with the same inputs, and the diff names the value: `c out of block 1` is 6 in the SASS and 9 in the else with the shipped plan, and `r into block 1` is equal on both sides. Also shows `__trace__(x, y)`, which a normal build compiles away to nothing. See [INLINE_SASS.md §15](../../docs/INLINE_SASS.md). |
+| `demo17_trace_diff.cu` | `__trace_diff__(in(x), out(y)) { ... } else { ... }` — the same comparison with BOTH sides written in CUDA. Nothing is patched, so it needs no assembler and no particular GPU (`__sass__` wants sm_80 or newer). Three blocks: `rsqrtf` vs the correctly rounded `__frsqrt_rn`, `fmaf` vs a multiply and an add, and a control that must come back identical. A normal build ships the first body and drops the else. See [INLINE_SASS.md §16](../../docs/INLINE_SASS.md). |
 | `demo18_clk.cu` | `__clk__(cycles, v) { ... }` times its body in plain CUDA: it reads the clock before and after and stores the cycles between, with no SASS to write. One warp times five dependent fused multiply-adds against five fast reciprocals; swap in `__frcp_rn` and compare the SASS the slower chain adds. |
 
 To load one in the editor, open the serve, create a kernel with the

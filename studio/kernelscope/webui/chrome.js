@@ -643,9 +643,11 @@
     auto.setAttribute("aria-label", say);
     if (wrap && (wrap.getAttribute("title") || wrap.getAttribute("data-kstip")) !== say + ": builds after typing stops")
       wrap.title = say + ": builds after typing stops";
-    // exactly that long after the last edit (liveedit.js autoDelayMs adds nothing), and never under the setting's minimum
+    // that long after the last edit and never under the setting's minimum, which is what the default waits after an
+    // edit inside a __sass__ block (liveedit.js autoDelayMs)
     item.title = "Build loop: " + (on ? "builds by itself " + secs + " s after you stop typing (" +
-                                        KSettings.spec("edit.idleSeconds").min + " s at least)"
+                                        KSettings.spec("edit.idleSeconds").min +
+                                        (KSettings.isDefault("edit.idleSeconds") ? " s inside a __sass__ block)" : " s at least)")
                                       : "builds when you press Build (Ctrl/⌘+Enter)") +
       (step ? "; after every clean automatic build" + (KSettings.get("edit.thenManual") ? " and every build you start" : "") +
               " it " + (THEN_SAY[step] || "runs " + step) + "."

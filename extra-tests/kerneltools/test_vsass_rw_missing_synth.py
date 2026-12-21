@@ -43,4 +43,4 @@ def test_an_arch_without_a_synth_table_removes_another_archs(tmp_path, monkeypat
     assert vsass_rw.live_synth_path(rw) == str(table)
     rep = vsass_rw.load_tiers("sm_103a", rw)
     assert vsass_rw.live_synth_path(rw) is None and vsass_rw.TIERS["synth"] is None
-    assert rep["synth"] is None and any("removed" in w for w in rep["warnings"]), rep
+    assert rep["synth"] is None and rep["reloaded"], rep

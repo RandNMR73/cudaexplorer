@@ -71,12 +71,39 @@ _probe_cache: dict = forksafe.fresh(kbox_caps.ResettableDict({"at": 0.0, "result
 _cache_gen = [0]
 
 
+def _whose(boundary: tuple) -> tuple:
+    """Who asks at ``boundary`` (resolve_boundary's address, token and agent): the agent and the token's
+    fingerprint, because a named agent's label stays when its token changes. An answer that a person's
+    run leans on is kept as theirs alone. It is compared in memory, never logged or written."""
+    _url, token, agent = boundary
+    return agent, _mcp.token_fingerprint(token)
+
+
+def _hold_caps_locked(url, caps, at: float, *, who=None, status=None) -> None:
+    """Under ``_probe_lock``: this process holds ``caps``, or nothing (None), as ``url``'s answer of
+    the monotonic time ``at``. ``who`` (:func:`_whose`) ties what the privacy check kept, its whole
+    ``status`` too, to its asker; a probe's answer (None) serves every caller of the address."""
+    _kc()._caps_cache.update({"at": at, "url": url, "caps": caps, "who": who, "status": status})
+
+
+def _drop_caps_locked() -> None:
+    _hold_caps_locked(None, None, 0.0)
+
+
+def _held_caps_locked(boundary: tuple) -> Optional[dict]:
+    """Under ``_probe_lock``: the capabilities this process holds for ``boundary``, or None."""
+    held = _kc()._caps_cache
+    if held["url"] != boundary[0] or held.get("who") is not None and held["who"] != _whose(boundary):
+        return None
+    return held["caps"]
+
+
 def _invalidate_locked() -> None:
     _cache_gen[0] += 1
     _kc()._probe_cache.update({"at": 0.0, "result": None, "url": None, "agent": None})
-    _kc()._caps_cache.update({"at": 0.0, "url": None, "caps": None})
+    _drop_caps_locked()
     _kc()._caps_refresh.update({"url": None, "backoff": 0.0, "retry_at": 0.0})
-    _kc()._server_mode.update({"url": None, "until": 0.0, "mode": None})
+    _kc()._server_mode.update({"url": None, "who": None, "until": 0.0, "mode": None})
 
 
 def reset_probe_cache() -> None:
@@ -460,24 +487,28 @@ def cached_probe():
     """The last probe result if still fresh, else the cross-process catalog, else None;
     never probes. For request paths whose contract is one dispatch. Spawned op workers
     start with empty globals, hence the disk fallback (an sm_120 cubin once went out with
-    no ``gpu_type``); a disk answer carries no ``server_status``. Offline is checked first,
-    so switching off takes effect at once."""
+    no ``gpu_type``); a disk answer carries no ``server_status`` but the one the privacy check
+    kept. Offline is checked first, so switching off takes effect at once."""
     if _mcp.offline_reason() is not None:
         return None
     try:
-        cur_url, _tok, cur_agent = _mcp.resolve_boundary()
+        boundary = _mcp.resolve_boundary()
     except KboxMcpError:
-        cur_url, cur_agent = None, None
+        boundary = None, None, None
+    kept = None
     with _probe_lock:
+        now = _kc().time.monotonic()
         if (_kc()._probe_cache["result"] is not None
-                and _kc()._probe_cache["url"] == cur_url
-                and _kc()._probe_cache["agent"] == cur_agent
-                and _kc().time.monotonic() - _kc()._probe_cache["at"] < _kc()._PROBE_CACHE_TTL_S):
+                and _kc()._probe_cache["url"] == boundary[0]
+                and _kc()._probe_cache["agent"] == boundary[2]
+                and now - _kc()._probe_cache["at"] < _kc()._PROBE_CACHE_TTL_S):
             return _kc()._probe_cache["result"]
+        if now - _kc()._caps_cache["at"] < _kc()._PROBE_CACHE_TTL_S:
+            kept = _kept_status_locked(boundary)
     cat = _kc()._catalog_cache_read()
-    if cat is not None:
-        return {"ok": True, "gpu_catalog": cat, "cached_catalog": True}
-    return None
+    if cat is None:
+        return None
+    return {"ok": True, "gpu_catalog": cat, "cached_catalog": True, **({} if kept is None else {"server_status": kept})}
 
 
 def probe(*, force: bool = False) -> dict:
@@ -545,52 +576,115 @@ def _probe_bound(*, force: bool = False, expect_url: Optional[str] = None,
         _kc()._probe_cache.update({"at": now, "result": result, "url": url, "agent": agent})
         # the in-memory caps follow the probe that wrote the disk copy
         if caps is not None:
-            _kc()._caps_cache.update({"at": now, "url": url, "caps": dict(caps)})
+            _hold_caps_locked(url, dict(caps), now)
             if published:
                 # a live answer that replaced the disk record, which may seed again; one that could not
                 # (a read-only cache) leaves the stale record there, so the mark stays
                 _FORGOTTEN.discard(url)
-            _kc()._note_mode_locked(url, result["server_status"], asked)
+            _kc()._note_mode_locked((url, token, agent), result["server_status"], asked)
         if _kc()._PRIVATE_REFUSAL and _serve_mode.remote_keep_nothing():
             # what that KernelBox said under another tier (its queue too) never reaches the person
             result = _kc()._EphemeralRefusal(*_kc()._PRIVATE_REFUSAL[0]).to_payload()
             _kc()._probe_cache.update({"at": now, "result": result, "url": url, "agent": agent})
-            _kc()._caps_cache.update({"at": 0.0, "url": None, "caps": None})
+            _drop_caps_locked()
     return result, url
 
 
 def _last_server_version() -> Optional[str]:
-    """What the selected boundary's KernelBox server called itself at its last good probe, from
-    memory only (the About box: never a fetch on the status path); "" when it answered but named no
-    build (an older server), None before a probe. A probe of another boundary (a switch preview, a
-    run's own boundary) shares the one slot, so it is left out."""
+    """What the selected boundary's KernelBox server called itself at its last good probe, or in the
+    answer the privacy check kept, from memory only (the About box: never a fetch on the status path);
+    "" when it answered but named no build (an older server), None before either. A probe of another
+    boundary (a switch preview, a run's own boundary) shares the one slot, so it is left out."""
     try:
-        cur_url, _tok, cur_agent = _mcp.resolve_boundary()
+        boundary = _mcp.resolve_boundary()
     except KboxMcpError:
         return None
     with _probe_lock:
         cached, url, agent = _kc()._probe_cache["result"], _kc()._probe_cache["url"], _kc()._probe_cache["agent"]
-    if (url, agent) != (cur_url, cur_agent) or not isinstance(cached, dict) or not cached.get("ok"):
-        return None
-    return _server_version(cached.get("server_status")) or ""
+        kept = _kept_status_locked(boundary)
+    if (url, agent) == (boundary[0], boundary[2]) and isinstance(cached, dict) and cached.get("ok"):
+        return _server_version(cached.get("server_status")) or ""
+    return None if kept is None else _server_version(kept) or ""
 
 
 def _caps_peek() -> dict:
     """The current endpoint's cached capabilities (memory, then disk), ``{}`` without;
     never a network call."""
     try:
-        url, token, agent = _mcp.resolve_boundary()
+        boundary = _mcp.resolve_boundary()
     except KboxMcpError:
         return {}
-    caps = None
     with _probe_lock:
-        c = _kc()._caps_cache
-        if c["caps"] is not None and c["url"] == url:
-            caps = dict(c["caps"])
-    if caps is None:
-        seed = _kc()._disk_seed("caps", url)
-        caps = dict(seed[0]) if seed is not None and isinstance(seed[0], dict) else {}
-    return caps
+        held = _held_caps_locked(boundary)
+        if held is not None:
+            return dict(held)
+    seed = _kc()._disk_seed("caps", boundary[0])
+    return dict(seed[0]) if seed is not None and isinstance(seed[0], dict) else {}
+
+
+def _probe_would_add(boundary: tuple, status) -> bool:
+    """Whether a full probe of ``boundary`` would tell this process something that ``status``, a
+    server_status it just had from there, does not. It would where the disk holds no GPU list of the
+    last _CAPS_TTL_S, which most callers only read (cached_probe) and never ask for; where the server
+    is another build than the disk record's, whose tool list a probe retires; and where the last probe
+    failed, because a malformed answer refuses every dispatch until the next one
+    (_refuse_malformed_caps). It reads the disk, so never under ``_probe_lock``."""
+    with _probe_lock:
+        last = _kc()._probe_cache["result"]
+    if last is not None and not last.get("ok"):
+        return True
+    url, _token, agent = boundary
+    entry = _disk_entry_read(url, agent) or {}
+    return (_valid_catalog(entry.get("gpu_catalog")) is None or not _fresh(entry.get("at"))
+            or _disk_age(entry.get("at")) >= _kc()._CAPS_TTL_S
+            or entry.get("server_version") != _server_version(status))
+
+
+def _keep_storeless_caps_locked(boundary: tuple, status, asked: float) -> None:
+    """Under ``_probe_lock``, with the cache generation unmoved since the ask: keep ``status``, the
+    well-formed storeless answer that the privacy check at a private operation's start
+    (kbox_policy.private_mode) had from ``boundary`` (resolve_boundary's address, token and agent before
+    the ask), and its capabilities, so that :func:`capabilities` does not ask the same again there
+    with that token and agent (:func:`_whose`).
+
+    Their age counts from ``asked``, this process's monotonic clock at the ask's start, as the mode
+    fact's does. Nothing is kept once the boundary moved, or from a status that lists no capabilities,
+    which later checks would read as a server that takes every recipe. A storeless answer already held
+    stays, so its 30 s refresh comes when it would have, and so does an answer newer than the ask. They
+    stay in this process's memory: the disk copy is neither written nor cleared to seed again
+    (_FORGOTTEN)."""
+    if not status.get("capabilities"):      # _caps_of adds entries of its own for a storeless server
+        return
+    try:
+        if _mcp.resolve_boundary() != boundary:
+            return
+    except Exception:                       # noqa: BLE001 - no boundary now: whose answer is it?
+        return
+    held = _held_caps_locked(boundary)
+    if held is not None and (held.get(STORELESS_KEY) is True or _kc()._caps_cache["at"] >= asked):
+        return
+    _hold_caps_locked(boundary[0], _caps_of(status), asked, who=_whose(boundary), status=status)
+
+
+def _kept_status_locked(boundary: tuple) -> Optional[dict]:
+    """Under ``_probe_lock``: the server_status the privacy check kept for ``boundary``, or None."""
+    status = _kc()._caps_cache.get("status")
+    return status if status is not None and _held_caps_locked(boundary) is not None else None
+
+
+def _drop_storeless_caps_locked(url: str) -> None:
+    """Under ``_probe_lock``: ``url``'s server just answered the privacy check with something else than
+    storeless and person tier, so a storeless answer this process holds from it goes, in the
+    capability and the probe cache alike. The cache generation moves whatever is held, so a storeless
+    answer asked for earlier and still on its way, by another operation or a probe, is neither kept nor
+    noted as the server's mode."""
+    _cache_gen[0] += 1
+    caps, probed = _kc()._caps_cache, _kc()._probe_cache
+    if caps["url"] == url and (caps["caps"] or {}).get(STORELESS_KEY) is True:
+        _drop_caps_locked()
+    status = (probed["result"] or {}).get("server_status")
+    if probed["url"] == url and isinstance(status, dict) and status.get("storeless") is True:
+        probed.update({"at": 0.0, "result": None, "url": None, "agent": None})
 
 
 def held_caps(url: str) -> Optional[dict]:
@@ -653,7 +747,8 @@ _STORELESS_CAPS_TTL_S = 30.0
 # a failed refresh keeps the stale value; retries double up to the cap
 _CAPS_REFRESH_BACKOFF_S = 5.0
 _CAPS_REFRESH_BACKOFF_MAX_S = 300.0
-_caps_cache: dict = forksafe.fresh(kbox_caps.ResettableDict({"at": 0.0, "url": None, "caps": None}))
+_caps_cache: dict = forksafe.fresh(kbox_caps.ResettableDict({"at": 0.0, "url": None, "caps": None, "who": None,
+                                                             "status": None}))
 # under _probe_lock: ``flight`` is the one refresh thread in flight, released only by it;
 # backoff/retry_at belong to ``url``
 _caps_refresh: dict = forksafe.fresh(kbox_caps.ResettableDict({"flight": None, "url": None, "backoff": 0.0, "retry_at": 0.0}))
@@ -676,8 +771,10 @@ def _fresh_caps() -> Optional[dict]:
         return None
     with _probe_lock:
         gen = _cache_gen[0]
-        before = (dict(_kc()._caps_cache) if _kc()._caps_cache["url"] == url
-                  and _kc()._caps_cache["caps"] else None)
+        held = _kc()._caps_cache
+        before = dict(held) if held["url"] == url and held["caps"] else None
+        # what the privacy check kept (_keep_storeless_caps_locked) is never put back or written
+        kept = before is not None and before.get("who") is not None
     p, bound = _kc()._probe_bound(force=True, expect_url=url)
     if not p.get("ok") or bound != url:
         return None
@@ -685,7 +782,9 @@ def _fresh_caps() -> Optional[dict]:
     # an answer with no capability set would make later checks trust every recipe: the
     # last real answer goes back, here and on disk
     if not {k: v for k, v in caps.items() if not k.startswith(("config.", "status."))}:
-        if before is not None:
+        if kept:
+            _kc().forget_caps()               # nothing to put back, so the next check asks again
+        elif before is not None:
             with _probe_lock:
                 if gen == _cache_gen[0] and _kc()._caps_cache["url"] == url:
                     _kc()._caps_cache.update(before)
@@ -697,7 +796,7 @@ def _fresh_caps() -> Optional[dict]:
     with _probe_lock:
         if gen != _cache_gen[0]:
             return None
-        _kc()._caps_cache.update({"at": _kc().time.monotonic(), "url": url, "caps": caps})
+        _hold_caps_locked(url, caps, _kc().time.monotonic())
     return dict(caps)
 
 
@@ -910,12 +1009,12 @@ def _caps_refresh_due() -> bool:
     TTL, or memory holds none for it, so what _caps_peek() serves came from the disk entry (a
     restarted serve), which only capabilities() seeds into memory at its real age and refreshes."""
     try:
-        url, _token, _agent = _mcp.resolve_boundary()
+        boundary = _mcp.resolve_boundary()
     except KboxMcpError:
         return False
     with _probe_lock:
-        caps = _kc()._caps_cache["caps"]
-        if caps is None or _kc()._caps_cache["url"] != url:
+        caps = _held_caps_locked(boundary)
+        if caps is None:
             return True
         return _kc().time.monotonic() - _kc()._caps_cache["at"] >= _caps_ttl_s(caps)
 
@@ -926,30 +1025,28 @@ def capabilities() -> dict:
     per endpoint: a stale value returns at once and refreshes in the background, and a
     fresh process seeds from the disk entry, so only a missing entry or a forget blocks."""
     try:
-        url, token, agent = _mcp.resolve_boundary()
+        boundary = _mcp.resolve_boundary()
     except KboxMcpError:
         return {}
+    url = boundary[0]
     with _probe_lock:
-        cold = _kc()._caps_cache["caps"] is None or _kc()._caps_cache["url"] != url
+        cold = _held_caps_locked(boundary) is None
         gen0 = _cache_gen[0]
     if cold:
         # seed outside the lock at its real age, so expiry and refresh stay in charge
         seed = _kc()._disk_seed("caps", url)
         if seed is not None and isinstance(seed[0], dict):
             with _probe_lock:
-                if gen0 == _cache_gen[0] and (
-                        _kc()._caps_cache["caps"] is None
-                        or _kc()._caps_cache["url"] != url):
-                    _kc()._caps_cache.update({"at": _kc().time.monotonic() - seed[1],
-                                        "url": url, "caps": dict(seed[0])})
+                if gen0 == _cache_gen[0] and _held_caps_locked(boundary) is None:
+                    _hold_caps_locked(url, dict(seed[0]), _kc().time.monotonic() - seed[1])
     hit = worker = None
     with _probe_lock:
         gen = _cache_gen[0]
-        c, r = _kc()._caps_cache, _kc()._caps_refresh
+        held, r = _held_caps_locked(boundary), _kc()._caps_refresh
         now = _kc().time.monotonic()
-        if c["caps"] is not None and c["url"] == url:
-            hit = dict(c["caps"])
-            if (now - c["at"] >= _caps_ttl_s(hit) and r["flight"] is None
+        if held is not None:
+            hit = dict(held)
+            if (now - _kc()._caps_cache["at"] >= _caps_ttl_s(hit) and r["flight"] is None
                     and not (r["url"] == url and now < r["retry_at"])):
                 worker = r["flight"] = threading.Thread(
                     target=_kc()._refresh_caps_bg,
@@ -979,7 +1076,7 @@ def _fetch_caps(url: str, gen: int, *, refresh: bool = False) -> Optional[dict]:
     with _probe_lock:
         if gen != _cache_gen[0]:
             return None
-        _kc()._caps_cache.update({"at": _kc().time.monotonic(), "url": url, "caps": caps})
+        _hold_caps_locked(url, caps, _kc().time.monotonic())
     return caps
 
 

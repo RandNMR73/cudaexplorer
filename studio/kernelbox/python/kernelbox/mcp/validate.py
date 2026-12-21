@@ -904,20 +904,14 @@ def validate_run_cubin_item(st, item: dict, *, label: str) -> dict:
         if coop:
             _refuse_item_cooperative_over_kernel_params(
                 plan, warm_steps, label=label)
-    share = item.get("share_identical_cubins")
-    if share is not None:
-        if not isinstance(share, bool):
-            raise ValueError(
-                f"{label}.share_identical_cubins must be a bool "
-                f"(true/false), got {type(share).__name__}")
-        payload["share_identical_cubins"] = share
-    own = item.get("own_session")
-    if own is not None:
-        if not isinstance(own, bool):
-            raise ValueError(
-                f"{label}.own_session must be a bool "
-                f"(true/false), got {type(own).__name__}")
-        payload["own_session"] = own
+    for key in ("share_identical_cubins", "own_session", "current_clocks_only"):
+        word = item.get(key)
+        if word is not None:
+            if not isinstance(word, bool):
+                raise ValueError(
+                    f"{label}.{key} must be a bool "
+                    f"(true/false), got {type(word).__name__}")
+            payload[key] = word
     if item.get("defines") is not None:
         dfn = item["defines"]
         nonempty = bool(dfn) if isinstance(dfn, (dict, list)) else True

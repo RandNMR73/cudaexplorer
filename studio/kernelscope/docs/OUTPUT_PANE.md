@@ -754,7 +754,8 @@ The layout is flat, one dataset per buffer, and the file attribute `convention` 
   `plan`, and `role` is `expected`.
 - `diff_abs_<param>`: `|out − ref|` in a compare, `|out − expected|` in a run alone. Float32, or float64 when either
   side is float64.
-- `diff_rel_<param>`: the same difference over `max(|ref|, 1e-30)`, as float32.
+- `diff_rel_<param>`: the same difference over `|ref|`, as float32: `0` where there is no difference, and `inf` for any
+  difference from a zero reference.
 
 Readers still accept older files: `h5x` maps the old `got_` prefix to the role `out`, and a file that has no
 `expected_` dataset and ran no compare keeps the plan's expected array in `ref_<param>`.

@@ -12,7 +12,7 @@
 //   attach(dir, opts)      attach `dir` as the agent folder (opts.seeds: files a pass just wrote, in sync)
 //   detach()               let the agent folder go (Stop)
 //   loadDoc()              read the document on screen again after a switch
-//   docFiles()             the document's source files: {files: [{tab, rel, text}], lost}
+//   docFiles()             the document's source files: {files: [{tab, rel, text}], lost, unwritten}
 //   newPass(), passLive(op) start a folder pass (it replaces a save's question) and check it is still the newest
 //   writeProject(dir, gen, op)  write the kernel's project into `dir` (the save pass, as a pair's)
 //   passWarn(text)         the warning line of a folder pass (the next pass takes it down)
@@ -40,6 +40,37 @@
                               "kscope-sass-atlas.md", "kgo.py"]);
   const relOk = (p) => typeof p === "string" && !!p && !p.startsWith("/") && !p.includes("\\") &&
     p.split("/").every(x => x && x !== "." && x !== "..");
+  // Whether the page writes a file of the kernel to the person's disk under the name `rel` (Save to a folder, Pair in a
+  // folder, a download): plain parts, and an extension of a kernel's sources, headers or data. The serve asks the same
+  // of each name new to a kernel (names.py file_name_error; tests/test_file_names.py holds the two to one table), but
+  // a shared, imported or older kernel can hold any name. launch.toml and the folder's own files are the page's.
+  const FILE_EXTENSIONS = new Set(("cu cuh cuinc c h cc cpp cxx hh hpp hxx inl inc ipp tpp tcc cppm ixx def ptx hsass " +
+    "orig bin dat csv").split(" "));
+  const PLAIN_PART = /^[A-Za-z0-9_](?:[A-Za-z0-9_.-]*[A-Za-z0-9_-])?$/;
+  const DEVICE_NAME = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])$/;
+  // (names.py _GUIDE_NAMES)
+  const GUIDE_NAMES = new Set(["agents.md", "agents.override.md", "agent.md", "claude.md", "claude.local.md", "gemini.md",
+                               "qwen.md", "warp.md", "crush.md", "crush.local.md", "crush.json", "opencode.json",
+                               "opencode.jsonc"]);
+  const plainPart = (part) => PLAIN_PART.test(part) && !GUIDE_NAMES.has(part.toLowerCase()) &&
+    !DEVICE_NAME.test(part.split(".")[0].toLowerCase());
+  function writable(rel) {
+    if (typeof rel !== "string" || !rel.split("/").every(plainPart)) return false;
+    const name = rel.slice(rel.lastIndexOf("/") + 1), dot = name.lastIndexOf(".");
+    return dot > 0 && FILE_EXTENSIONS.has(name.slice(dot + 1).toLowerCase());
+  }
+  // Whether a kernel's file `rel` has the name of a file the page itself writes in an agent folder, or lies under one, in
+  // any case, because a folder that ignores case holds "GO" as "go".
+  const pairWrites = (rel) => PAIR_NAMES.has(rel.toLowerCase().split("/")[0]);
+  // The same, or an agent's guide in any folder (which the page writes only where the folder has none).
+  const ofPair = (rel) => pairWrites(rel) || rel.toLowerCase().split("/").some(part => GUIDE_NAMES.has(part));
+  const firstThree = (names) => names.slice(0, 3).map(n => String(n).slice(0, 80).replace(/[^ -~]/g, "_")).join(", ") +
+    (names.length > 3 ? ` and ${names.length - 3} more` : "");
+  // The one short line for the files a write left out, or "".
+  const notWritten = (names) => (names.length ? `left out: ${firstThree(names)} (not a plain source file name)` : "");
+  // The line for files of the kernel that an older page wrote into the folder and this one does not follow, or "".
+  const stillHeld = (names) => (names.length ? `the folder still holds ${firstThree(names)} (not a plain source file name): ` +
+    "delete what is not yours" : "");
   // A workspace binding as the folder holds it (`text`), or why it is refused (thrown). `here()`: this KernelScope's
   // address, since a binding made by another deployment is refused.
   function checkWorkspace(text, here) {
@@ -50,6 +81,13 @@
       throw new Error("Invalid workspace binding");
     if (m.server && m.server !== here())
       throw new Error("This folder belongs to another CUDA Explorer deployment");
+    return checkOwn(m, m.files);
+  }
+  // The page writes its own files into the folder at every pick, so no file of the kernel may have one of their names.
+  function checkOwn(m, files) {
+    const taken = files.filter(ofPair);
+    if (taken.length) throw new Error(`The folder's kernel has a file named ${taken[0].slice(0, 80)}, a name the agent ` +
+      "folder keeps for its own files: pair in another folder");
     return m;
   }
   // A project manifest as the folder holds it (`text`), or why it is refused (thrown).
@@ -60,10 +98,19 @@
         !Array.isArray(m.files) || !m.files.length || !m.files.every(relOk) ||
         (m.plans != null && (typeof m.plans !== "object" || !Object.values(m.plans).every(p => p && relOk(p.file)))))
       throw new Error(`The folder's ${PROJECT_FILE} does not name a kernel and its files`);
-    return m;
+    return checkOwn(m, m.files.concat(Object.values(m.plans || {}).map(p => p.file)));
   }
   // A kernel of a project of its own (not a scratch kernel): its folder holds the whole project, every file a tab.
   const ofProject = (m) => !!(m && m.project && m.project !== "scratch" && m.target);
+  // A project's document as its folder keeps it: less its files, which the folder holds, and less each target that names
+  // a file the folder does not hold (its main, a split file), because the project could not be made again with it.
+  function folderDoc(doc) {
+    const kept = Object.assign({}, doc);
+    for (const k of ["files", "id", "created_ns", "updated_ns"]) delete kept[k];
+    if (Array.isArray(doc.targets))
+      kept.targets = doc.targets.filter(t => t && [t.main].concat(t.split?.files || []).every(writable));
+    return kept;
+  }
   const kernelWord = (m) => String(m.kernel || m.file.replace(/\.json$/, ""));
   // the GPU a made kernel builds for: the manifest's arch, else its GPU
   const gpuOf = (m) => (m.arch ? { arch: m.arch } : m.gpu_type ? { gpu_type: m.gpu_type } : {});
@@ -84,7 +131,8 @@
   // gpu_type and arch; `at` is this KernelScope's address.
   function guideText(template, f, at) {
     f = f || {};
-    const code = (v) => "`" + String(v).replace(/`/g, "'") + "`";
+    // (each a name the kernel gave: one word on its line, whatever it holds)
+    const code = (v) => "`" + String(v).slice(0, 300).replace(/[^!-_a-{}~]/g, "_") + "`";
     const plans = Object.keys(f.plans || {}).map(fn => code(f.plans[fn].file) + " (" + code(fn) + ")");
     const facts = {
       kernel: f.kernel ? code(f.kernel) : "not named yet",
@@ -140,7 +188,8 @@
 
   // (basename, norm and PAIR_NAMES are filewatch.js's too, and relOk, PAIR_NAMES and ofProject pairloop.js's go add;
   // utf8FileText is every page file read's, srctransfer.js's too)
-  const logic = { basename, norm, PAIR_NAMES, relOk, ofProject, checkWorkspace, checkProject, guideText, recordEdit, spoke,
+  const logic = { basename, norm, PAIR_NAMES, relOk, writable, plainPart, pairWrites, ofPair, notWritten, stillHeld, ofProject, folderDoc,
+                  checkWorkspace, checkProject, guideText, recordEdit, spoke,
                   utf8FileText };
   const API = { logic };
   if (typeof module === "object" && module.exports) module.exports = API;
@@ -242,7 +291,11 @@
       return r.json;
     }
     async function completeWorkspace(dir, result) {
-      for (const f of result.view.files) await writeMissing(dir, f.path, f.orig_source);
+      const kept = [];                   // the files the page does not write, which the folder must hold already
+      for (const f of result.view.files)
+        if (!writable(f.path) && await folderText(dir, f.path) === null) kept.push(f.path);
+      if (kept.length) throw new Error("The workspace cannot be written; " + notWritten(kept));
+      for (const f of result.view.files) if (writable(f.path)) await writeMissing(dir, f.path, f.orig_source);
       await writeMissing(dir, "go", "");
       await writeMissing(dir, "launch.toml", "# The launch plan: the real problem size, grid, block, inputs and expected outputs.\n# Save it with go: {\"id\": \"<new id>\", \"plan\": \"launch.toml\"}. GPU requests refuse until it is saved.\n");
       await dir.getDirectoryHandle("kscope-history", { create: true });
@@ -307,6 +360,7 @@
           try {
             dir = await window.showDirectoryPicker({ id: "kscope-workspace", mode: "readwrite" });
             button.disabled = true;
+            await refuseOwnHelper(dir);
             const existing = await readWorkspace(dir);
             if (existing) { await openWorkspace(dir); dlg.close(); return; }
             // No overwrite prompts after project creation: an empty directory is a clear, recoverable starting point.
@@ -317,7 +371,9 @@
               function: dlg.querySelector("#fwWorkspaceFunction").value.trim() || name.replace(/-/g, "_") };
             if (dlg.querySelector("#fwWorkspaceSeed").value === "current") {
               const fs = ctx.docFiles();
-              if (!fs.files.length || fs.lost.length) throw new Error("The current source files cannot be exported");
+              if (!fs.files.length || fs.lost.length || fs.unwritten.length)
+                throw new Error("The current source files cannot be exported" +
+                                (fs.unwritten.length ? "; " + notWritten(fs.unwritten) : ""));
               body.files = Object.fromEntries(fs.files.map(f => [f.rel, f.text])); body.main = fs.files[0].rel;
             }
             KElapsed.show(status, "Preparing project…", true, performance.now());
@@ -360,7 +416,7 @@
     async function planFiles(name) {
       const fn = window.AppLive?.func?.() || null;
       const fns = kernelFuncs().slice().sort((a, b) => (a === fn ? -1 : b === fn ? 1 : 0));
-      const files = [], index = {};
+      const files = [], index = {}, unwritten = [];
       for (const f of fns) {
         let j = null;
         try { j = (await Panes.httpPost("api/plan", { name, function: f })).json; } catch (e) { j = null; }
@@ -368,10 +424,11 @@
         if (!j || !j.ok || !(j.exists || j.inherited) || j.generated || typeof j.source !== "string") continue;
         const ext = j.format === "python" ? ".py" : ".toml";
         const rel = (f === fn ? "launch" : "launch." + f) + ext;
+        if (!plainPart(rel)) { unwritten.push(rel); continue; }      // (a function's name that is no plain file name)
         files.push({ rel, text: norm(j.source), plan: true });
         index[f] = Object.assign({ file: rel, format: j.format || "toml" }, j.inherited ? { target_plan: true } : {});
       }
-      return { files, index };
+      return { files, index, unwritten };
     }
     // What the manifest says of the kernel now: who it is, how it builds, and its state.
     async function manifestFacts(name, version) {
@@ -395,10 +452,8 @@
         try { pj = (await Panes.httpPost("api/project_load", { id: facts.project })).json; } catch (e) { pj = null; }
         const doc = pj && pj.ok && pj.project;
         if (doc) {
-          facts.project_doc = {};
-          for (const k of Object.keys(doc))
-            if (["files", "id", "created_ns", "updated_ns"].indexOf(k) < 0) facts.project_doc[k] = doc[k];
-          facts.project_files = Object.keys(doc.files || {});
+          facts.project_doc = folderDoc(doc);
+          facts.project_files = Object.keys(doc.files || {}).filter(writable);     // (those the folder holds)
         }
       }
       return facts;
@@ -452,13 +507,15 @@
       if (!ctx.passLive(op)) return;
       ctx.passWarn(null);
       try {
+        await refuseOwnHelper(dir);
         // a folder made by New › Agent workspace opens as it is
         if (await readWorkspace(dir)) { await openWorkspace(dir); return; }
         const m = await readProject(dir);
         if (!ctx.passLive(op)) return;
         if (m) { await openProjectFolder(dir, m, op); return; }
         if (gen !== ctx.doc().gen) { ctx.passWarn("the document changed while the picker was open: pick the folder again"); return; }
-        if (!ctx.docFiles().files.length) { ctx.passWarn("this kernel has no source to pair on"); return; }
+        const docs = ctx.docFiles();
+        if (!docs.files.length) { ctx.passWarn(notWritten(docs.unwritten) || "this kernel has no source to pair on"); return; }
         busy(op, dir, "writing the project");
         await ctx.writeProject(dir, gen, op);
       } catch (e) {
@@ -506,7 +563,7 @@
       const say = missed && ctx.pair()?.handle === dir ? [missed] : [];
       if (late.length) say.push(`${kernelWord(m)} was made from the folder without ${late.join(", ")}`);
       if (!onFn) say.push(`the folder was made for ${m.function}, but ${AppLive.func?.() || "another function"} is on screen`);
-      if (mine() && say.length) ctx.passWarn(say.join("; "));
+      if (mine() && say.length) sayToo(say.join("; "));
     }
     const refreshCatalog = async () => { await window.AppLive?.refreshIndex?.(); await window.AppLive?.refreshSubjects?.(); };
     // The folder's function on screen (10 s at most), whose plan is the folder's launch.toml: false when it is not.
@@ -562,6 +619,8 @@
         // the project's own document with the folder's files, saved new, then the folder's target built from it
         if (!m.project_doc || !Array.isArray(m.project_doc.targets))
           throw new Error(`The folder's ${PROJECT_FILE} has no project document, so ${word} cannot be made from it`);
+        if (!m.project_doc.targets.some(t => t?.id === m.target))        // (folderDoc leaves such a target out)
+          throw new Error(`The folder does not hold every file of ${word}, so it cannot be made from it`);
         const files = {};
         for (const rel of (m.project_files || m.files)) files[rel] = rel in texts ? texts[rel] : await source(rel);
         const doc = Object.assign({}, m.project_doc, { files });
@@ -602,8 +661,9 @@
     }
     // The guide, the agent's helper kgo.py, this server's inline SASS reference and its SASS atlas cheat sheet (for the
     // folder's GPU arch; none for an arch the atlas does not cover, such as A10G's sm_86) are KernelScope's, written again at
-    // every pick so they match the serve that answers the folder (a failed fetch keeps the folder's copy), except over a
-    // source or plan of that name, which a project made before the names were reserved can have. AGENTS.md, which Codex reads by itself, and
+    // every pick so they match the serve that answers the folder (a failed fetch keeps the folder's copy). No file of the
+    // kernel or the person has one of their names there (checkOwn, writable, refuseOwnHelper, and the save pass's look at
+    // the files it leaves out). AGENTS.md, which Codex reads by itself, and
     // CLAUDE.md, Claude Code's, point at the guide, so they are written only beside one, and only when the folder has
     // none, so the person's own are never replaced.
     const GUIDE_FILE = "kscope-guide.md", SASS_REF_FILE = "kscope-sass-reference.txt",
@@ -641,6 +701,14 @@
     const AGENT_MD_NOW = "# Read kscope-guide.md\n\nThis file came from an older CUDA Explorer, then called KernelScope, and is out of date.\n" +
       "CUDA Explorer's instructions for the agent in this folder are now kscope-guide.md, which AGENTS.md and\n" +
       "CLAUDE.md point at.\n";
+    // The helper's opening words in every version of it. A kgo.py that opens otherwise is the person's own, which no pick
+    // may write over, and the guide sends the agent to the helper, so a folder that holds one does not pair.
+    const OWN_HELPER = /^#![^\n]*\n"""(CUDA Explorer|KernelScope)'s request helper/;
+    async function refuseOwnHelper(dir) {
+      const held = await folderText(dir, HELPER_FILE);
+      if (held && !OWN_HELPER.test(held))
+        throw new Error(`The folder holds a ${HELPER_FILE} of your own, and a pair writes its helper there: rename yours, then pick the folder again`);
+    }
     // A slow server holds the picker for at most PICK_WAIT_MS, then the folder keeps its existing texts.
     // The inline SASS reference needs the engine, so allow it REF_WAIT_MS on a cold server and write it
     // later if necessary.
@@ -664,26 +732,23 @@
     };
     const archOf = (f) => (f && (f.arch || (f.gpu_type && GPU_ARCH[f.gpu_type]))) || "";
     async function writeGuide(dir, f) {
-      const own = new Set([].concat(f.files || [], Object.values(f.plans || {}).map(p => p && p.file))
-        .filter(Boolean).map(x => String(x).toLowerCase()));
-      const isOwn = (name) => own.has(String(name).toLowerCase());
       const signal = (ms) => (typeof AbortSignal === "function" && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined);
       const get = (url, ms) => fetch(url, { cache: "no-store", signal: signal(ms) })
         .then(r => (r && r.ok ? r.text() : null)).catch(() => null);
       const late = {}, gen = ++guideGen;
-      const refRead = isOwn(SASS_REF_FILE) ? null : get("api/inline_sass_reference.txt", REF_WAIT_MS);
+      const refRead = get("api/inline_sass_reference.txt", REF_WAIT_MS);
       const targetArch = archOf(f);
       const atlasUrl = "api/sass_atlas.md?chapter=cheat_sheet" + (targetArch ? "&arch=" + encodeURIComponent(targetArch) : "");
-      const atlasRead = isOwn(SASS_ATLAS_FILE) ? null : get(atlasUrl, REF_WAIT_MS);
-      const [template, ref, atlas, helper] = await Promise.all([isOwn(GUIDE_FILE) ? null : get("pairguide.md", PICK_WAIT_MS),
-                                                                refRead && Promise.race([refRead, sleep(PICK_WAIT_MS).then(() => late)]),
-                                                                atlasRead && Promise.race([atlasRead, sleep(PICK_WAIT_MS).then(() => late)]),
-                                                                isOwn(HELPER_FILE) ? null : get(HELPER_FILE, PICK_WAIT_MS)]);
+      const atlasRead = get(atlasUrl, REF_WAIT_MS);
+      const [template, ref, atlas, helper] = await Promise.all([get("pairguide.md", PICK_WAIT_MS),
+                                                                Promise.race([refRead, sleep(PICK_WAIT_MS).then(() => late)]),
+                                                                Promise.race([atlasRead, sleep(PICK_WAIT_MS).then(() => late)]),
+                                                                get(HELPER_FILE, PICK_WAIT_MS)]);
       if (template !== null)
         await writeFile(dir, GUIDE_FILE, guideText(template, f, location.origin + location.pathname.replace(/[^/]*$/, "")));
       if (gen === guideGen) refLate = ref === late ? { dir, read: refRead, gen } : null;
-      const missed = ref === late || !refRead ? null : await writeRef(dir, ref, false);
-      if (atlas === late && atlasRead) {
+      const missed = ref === late ? null : await writeRef(dir, ref, false);
+      if (atlas === late) {
         atlasRead.then(async (text) => {
           if (text !== null && gen === guideGen) try { await writeFile(dir, SASS_ATLAS_FILE, text); } catch (e) { console.warn("pairfolder:", e); }
         });
@@ -691,11 +756,11 @@
         try { await writeFile(dir, SASS_ATLAS_FILE, atlas); } catch (e) { console.warn("pairfolder:", e); }
       }
       if (helper !== null) await writeFile(dir, HELPER_FILE, helper);
-      if (isOwn(GUIDE_FILE) || (template === null && await folderText(dir, GUIDE_FILE) === null)) return missed;
-      if (!isOwn("AGENTS.md")) await writeMissing(dir, "AGENTS.md", AGENTS_MD);
-      if (!isOwn("CLAUDE.md")) await writeMissing(dir, "CLAUDE.md", CLAUDE_MD);
-      if (!isOwn("GEMINI.md")) await writeMissing(dir, "GEMINI.md", CLAUDE_MD);
-      const agentMd = isOwn("AGENT.md") ? null : await folderText(dir, "AGENT.md");
+      if (template === null && await folderText(dir, GUIDE_FILE) === null) return missed;
+      await writeMissing(dir, "AGENTS.md", AGENTS_MD);
+      await writeMissing(dir, "CLAUDE.md", CLAUDE_MD);
+      await writeMissing(dir, "GEMINI.md", CLAUDE_MD);
+      const agentMd = await folderText(dir, "AGENT.md");
       if (agentMd !== null && !isUnreadable(agentMd) && OLD_AGENT_MD.test(agentMd))
         await writeFile(dir, "AGENT.md", AGENT_MD_NOW);
       return missed;

@@ -1278,6 +1278,10 @@ def server_status_tool(st) -> dict[str, object]:
         "run_cubin_session_scrub": True,
         # a run_cubin_batch item's own_session runs it outside any grouped session
         "run_cubin_own_session": True,
+        # a run_cubin_batch whose every item sets current_clocks_only gets the short clock reading;
+        # only the local backend reads the clocks beside a worker that closes
+        **({"run_cubin_current_clocks_only": True}
+           if st.settings.gpu_backend == "local" else {}),
         # An older server rejects these arguments outright: a client sends them
         # only when the key is present.
         "priority_hint": True,

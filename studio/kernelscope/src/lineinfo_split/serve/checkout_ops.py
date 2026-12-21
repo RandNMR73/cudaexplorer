@@ -528,11 +528,12 @@ def _archived_tree(cfg, name: str, vid: str, saved: Optional[dict]):
 def _ensure_cubin(cfg, name: str, rec: dict) -> None:
     """Ensure a record's ``.pN.cubin``, restoring it from its version's
     frozen cubin when missing and its sha256 matches."""
-    from .patches import _record_cubin_path
+    from .patches import _missing_cubin, _record_cubin_path
     path, why = _record_cubin_path(cfg, name, rec)
     if path is not None:
         return
-    if not (why and "missing" in why):
+    # (the whole sentence: every refusal quotes the record's own path, which may hold the word "missing")
+    if why != _missing_cubin(rec.get("cubin")):
         raise _Fail("patch_cubin", f"p{rec.get('id')}: {why}")
     vid = rec.get("version_id")
     want = str(rec.get("sha256") or "").lower()

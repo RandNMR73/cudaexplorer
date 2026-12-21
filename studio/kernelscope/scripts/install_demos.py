@@ -2,7 +2,7 @@
 """Build a folder of demo kernels into a running KernelScope serve.
 
 Each ``.cu`` file in --directory is sent to the serve's ``/api/recompile`` under its file name, and a file with
-an ``__sass__`` block is then patched with ``/api/inline_sass``. The example installers under
+a ``__sass__`` or ``__clk__`` block is then patched with ``/api/inline_sass``. The example installers under
 ``studio/kernelscope/examples`` and ``studio/kernelscope/demos`` import ``post`` from here.
 
 A request to the box's own serve (``http://127.0.0.1:8321``) carries the agent token from
@@ -44,7 +44,7 @@ def main():
     ap.add_argument("--base", default="http://127.0.0.1:8321")
     ap.add_argument("--arch", required=True, help="GPU target, e.g. sm_103a for B300")
     ap.add_argument("--directory", type=Path, default=Path(__file__).resolve().parents[1] / "demos/inline_sass")
-    ap.add_argument("--refs", action="store_true", help="also build and pin the demo1/7/14 reference twins")
+    ap.add_argument("--refs", action="store_true", help="also build the demo1/7/14 reference twins")
     args = ap.parse_args()
     paths = sorted(args.directory.glob("*.cu"))
     if not paths:
@@ -54,7 +54,7 @@ def main():
         try:
             source = path.read_text()
             built = post(args.base, "recompile", dict(name=path.stem, source=source, arch=args.arch, need_ptx=False))
-            if "__sass__(" in source:
+            if "__sass__(" in source or "__clk__(" in source:      # a build turns a __clk__ into two __sass__ blocks
                 # the patch is for the state the build made, its reply's `working`
                 post(args.base, "inline_sass", dict(name=path.stem, expect=built.get("working")))
             if args.refs and path.stem in ("demo1_alias", "demo7_else", "demo14_fast_div"):

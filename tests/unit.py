@@ -11,7 +11,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 IMPORTS = (
-    "core", "studio/kerneltools/python", "studio/kernelbox/python",
+    "core", "studio/kerneltools/python", "studio/kernelbox/python", "studio/kernelbox/scripts",
     "studio/kernelscope/src", "studio/kernelscope/capture", "studio",
     "sass-isa/tools", "sass-isa/tools/stall", "sass-isa/timing",
 )

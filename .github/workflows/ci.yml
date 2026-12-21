@@ -38,14 +38,25 @@ jobs:
             sass-isa/viewer/serve.py
           cache-suffix: python
       - run: make test
-      - if: runner.os == 'Linux'
-        run: make extra-tests
       # Packs the committed tree of each installation mode. Nothing is uploaded. An assembler change
       # without a repin shows as a warning on the pull request, because only Linux can repin.
       - if: runner.os == 'Linux'
         run: |
           uv run deploy.py check 2>&1
           uv run deploy.py check --kernelbox-only 2>&1
+      # A commit on main that holds release records has to install their images, never build from source.
+      # A pull request may change server files, so it is not held to that.
+      - if: >-
+          runner.os == 'Linux' && github.event_name == 'push' &&
+          hashFiles('studio/cloud/release/studio-image.json') != ''
+        run: |
+          uv run deploy.py check --published
+          uv run deploy.py check --published --kernelbox-only
+      # One test updates an installation that v1.0 made. It skips when the checkout lacks v1.0.
+      - if: runner.os == 'Linux'
+        run: git fetch --depth=1 origin tag v1.0 || true
+      - if: runner.os == 'Linux'
+        run: make extra-tests
 
   native:
     name: Rust ${{ matrix.name }}

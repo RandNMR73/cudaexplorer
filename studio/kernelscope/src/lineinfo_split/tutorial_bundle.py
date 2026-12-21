@@ -830,7 +830,7 @@ def parse_open_view(values: Optional[List[str]]) -> Dict[str, dict]:
         view: dict = {}
         for part in filter(None, spec.split(",")):
             key, _, val = part.partition("=")
-            if key == "last_cycles" and val.isdigit() and int(val) > 0:
+            if key == "last_cycles" and val.isascii() and val.isdigit() and int(val) > 0:   # not "²"
                 view["last_cycles"] = int(val)
             elif key == "summary" and val == "folded":
                 view["summary"] = val

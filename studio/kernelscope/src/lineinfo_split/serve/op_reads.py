@@ -35,13 +35,23 @@ READ_REQUESTS = {
 
 
 class _CheckedRead(dict):
-    """A request body that as_read found reads one local file. Only as_read makes one, and a
-    client's JSON body is always a plain dict, so no client can send its way into the serve. It
+    """A request body that as_read found reads one local file. Only as_read and ``within`` make one, and
+    a client's JSON body is always a plain dict, so no client can send its way into the serve. It
     stays in this process: pickled, as for a lane's worker, it is a plain dict, so a worker resolves
     the request for itself and never answers what the dispatcher checked."""
 
+    #: the most seconds it waits for another read's work, or None for the op's own bound
+    wait_s = None
+
     def __reduce__(self):
         return dict, (dict(self),)
+
+
+def within(wait_s: float, body: dict) -> _CheckedRead:
+    """``body``, of rows the serve itself read, as a checked read that waits ``wait_s`` seconds at most (reply_columns)."""
+    checked = _CheckedRead(body)
+    checked.wait_s = wait_s
+    return checked
 
 
 def checked_read(body):

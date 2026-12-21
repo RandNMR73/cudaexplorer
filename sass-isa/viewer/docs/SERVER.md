@@ -2,8 +2,8 @@
 
 The server behind the ISA viewer: `serve.py` (a 30-line entry script) and `server/`. Start with
 [../README.md](../README.md) for how to run it; this file is reference, so grep it by topic. Paths:
-`server/` and the pages are in `viewer/`, and `tools/` means `sass-isa/tools/`. A test named here
-without a folder is one of the viewer's tests.
+`server/` and the pages are in `viewer/`, and `tools/` means `sass-isa/tools/`. The viewer's tests are in
+`extra-tests/viewer/` at the repository root.
 
 ## Modules
 
@@ -15,15 +15,15 @@ without a folder is one of the viewer's tests.
 | `cache.py` | `LRU(maxsize, ttl, weigh/maxweight, on_evict)` and `FileMemo` (keyed by device, inode, size, mtime_ns, ctime_ns); every server cache is one of them |
 | `discover.py` | `--corpus auto`: fills unset corpus knobs from the data roots covering the most arches (the helper: the first root holding one) |
 | `corpus.py` | `CorpusIndex` (packed Rust helper or the v1 blobs), `CorpusFederation` (per-arch members in one id space; a member whose helper dies is demoted and retried), the source join, and a shared studio's idle stop of the helpers |
-| `search.py` | `/api/search`, `/api/kernel`, `/api/corpus_meta`, `/api/corpus_names`, `/api/isa_search`; the dependency filter's R/W model (`_load_rw`) |
-| `kernel_labels.py` | the kernel label store: each corpus kernel's branch-label map, made once where nvdisasm runs, read by a shared studio's `/api/kernel` |
+| `search.py` | `/api/search`, `/api/kernel`, `/api/corpus_meta`, `/api/corpus_names`, `/api/isa_search`, `/api/isa_forms`; the dependency filter's R/W model (`_load_rw`) |
+| `kernel_labels.py` | the kernel label store: each corpus kernel's branch-label map, made once where nvdisasm runs or from a member's `words.v1` (`--from-bits`), read by a shared studio's `/api/kernel` |
 | `disasm.py` | nvdisasm paths, the cubin root, per-function disassembly, `/api/disasm`, `/api/upload`, `word_texts` (every word through `rsi_core.nvdisasm.words`, shared with cross-decode and the witness certifier) |
 | `decode.py` | decode, assemble, cross-decode, flag compat, modcombo, complete, suggest, modifier order, sample lines, F2FP, value diff |
 | `explain.py` | `/api/explain` over `viewer/explain_core.py` |
 | `atlas.py` | `/api/atlas*`: `tools/isa_atlas.py` documents, inputs resolved through the families so the atlas never reads evidence another route would refuse; one cached Inputs bundle per arch keyed by schema sha and input identities |
 | `witness.py` | the witness index and its runtime overlay, `/api/variant_sample`, `/api/witness`, modifier witnesses, sampleable keys, certified defaults; the offline tools' library (`tool_app`, `load_ctx`, `pin_modifier_order`, ...) |
-| `evidence.py` | attestation, legality, coverage freshness, PTX presence, the pipeline reference |
-| `measured.py` | the measured-silicon census (`/api/measured`, from `measured/data/isa/<arch>/`) |
+| `evidence.py` | attestation, legality, coverage freshness, PTX presence, the cross-arch files, the pipeline reference |
+| `measured.py` | the measured-silicon census (`/api/measured` and `/api/measured_matrix`, from `measured/data/isa/<arch>/`) |
 | `timing_law.py` | `/api/timing_law*` ([../../docs/TIMING_LAW_PAGE.md](../../docs/TIMING_LAW_PAGE.md)) |
 | `assets.py` | per-arch asset resolution and the `/api/archs` manifest |
 
@@ -38,7 +38,7 @@ import the scheduler (`tools/stall`: `sass_rw`, `analyze_deps`, `ArtifactBundle`
 The viewer is configured by environment names, and this table is that interface. Precedence:
 command line, then environment, then the default. A malformed value or an out-of-range number
 refuses startup. There is no configuration file: a leftover `--config` or `VIEWER_CONFIG` refuses
-startup with a sentence that points to [docs/local.md](../../../docs/local.md), because ignoring it would
+startup with a sentence that points here, because ignoring it would
 serve different settings from the ones the operator wrote. CLI flags: `--port --host --corpus
 auto|explicit --corpus-expected 0|1 --tailnet --local --access-log --keep-requests --memory-max
 --check-config --reference-only --reference-sass PATH`, and `--build-labels` ("Kernel label store").
@@ -64,13 +64,13 @@ The attribute column is where the code reads a setting, as `app.cfg.<attribute>`
 | `VIEWER_MEMORY_MAX` | `memory_max` | 0 | the memory this process and its engines may hold ("Memory" below); 0 is no ceiling, because what a viewer needs depends on its corpus and arches; a hosted deployment sets it a few GiB under the hard cap of the process's cgroup |
 | `VIEWER_IDLE_RELEASE_S` | `idle_release_s` | 600 s | under a `memory_max`, what nobody has used for this long goes back: each idle `sass serve` engine, each sibling no request holds, the primary's atlas inputs (kept on a shared viewer) and lab index, and on a shared studio each corpus member's `corpus-index serve` helpers ("Memory" below); 0 keeps everything |
 | `VIEWER_MAX_CONNECTIONS` | `max_connections` | 64 | connections served at once; one more is answered 503 and closed |
-| `VIEWER_SHARED` | `shared` | 0 | 1: a studio many people share, so the viewer starts no nvdisasm run, no Followed-by search and no speculative Encoding-lab warm (the lab builds its index on first use); each route that would answers `{"ok": false, "off": true, "error": <sentence>}` with HTTP 200, the page shows that sentence as plain text, and `/api/archs` says `"shared": true` with the sentences the page shows in `"shared_sentences"`, so the page keeps no copy of them. `/api/kernel` reads a corpus search hit's words from its cubin's `.text` bytes, as search does, so its reply has no label map and the page cannot resolve a branch target written as a label (see "Kernel disassembly"), and a kernel whose bytes give no words says so in `ic_error`. Behind the routes, `main` shuts nvdisasm's one door for the whole process (`rsi_core.nvdisasm.refuse_runs`), so a path whose own check is missing raises `Unavailable` with the nvdisasm sentence and starts no run. A shared studio starts no NVIDIA tool at all. Besides the command it runs at start-up under `--tailnet` to find the address it binds, the only processes it starts are its own `sass serve` engines, the corpus index's `corpus-index serve` helper, `rg`, `c++filt`, the `zstd` command, and this Python for the assembler's reserved-override build. `test_shared_studio.py` checks that `main` shuts the door, and that the routes which would reach a process (cross-decode, modifier synthesis and witness) start none outside that list. The witness index still binds certified defaults to this host's nvdisasm through `rsi_core.nvdisasm.binary_sha256`, which hashes the binary's file and runs nothing |
+| `VIEWER_SHARED` | `shared` | 0 | 1: a studio many people share, so the viewer starts no nvdisasm run, no Followed-by search and no speculative Encoding-lab warm (the lab builds its index on first use); each route that would answers `{"ok": false, "off": true, "error": <sentence>}` with HTTP 200, the page shows that sentence as plain text, and `/api/archs` says `"shared": true` with the sentences the page shows in `"shared_sentences"`, so the page keeps no copy of them. `/api/kernel` reads a corpus search hit's words from its cubin's `.text` bytes, as search does, and its label map only from the kernel label store, so without a stored map the page cannot resolve a branch target written as a label (see "Kernel disassembly"), and a kernel whose bytes give no words says so in `ic_error`. Behind the routes, `main` shuts nvdisasm's one door for the whole process (`rsi_core.nvdisasm.refuse_runs`), so a path whose own check is missing raises `Unavailable` with the nvdisasm sentence and starts no run. A shared studio starts no NVIDIA tool at all. Besides the command it runs at start-up under `--tailnet` to find the address it binds, the only processes it starts are its own `sass serve` engines, the corpus index's `corpus-index serve` helper, `rg`, `c++filt`, the `zstd` command, and this Python for the assembler's reserved-override build. The witness index still binds certified defaults to this host's nvdisasm through `rsi_core.nvdisasm.binary_sha256`, which hashes the binary's file and runs nothing |
 | `VIEWER_PUBLIC` | `public` | 0 | 1: a viewer served to the public, so `/api/archs` says `"public": true` and the page shows no corpus-audit headline (the arch picker's rate and the About page's), no stale-artifact warning and no warning about its witness file (the Encoding lab's certified defaults), which a visitor can do nothing about: an unverified default encoding is said in one plain line instead. Every table it sends, and any API answer that passes a table's `_meta` through, leaves out how the table was derived: `_meta` keeps only the identity the page binds tables by (arch, format, version, status, completeness and sha256 keys, scalar values only), and `_prov`, `_layer_provenance`, `_gen1_provenance` and, in table files, `note`, `notes`, `*_note` and `*_notes` are removed (`http._public_json`, built once per file version and at start by `warm-public-tables`). |
 | `VIEWER_HEAVY_SLOTS` | `heavy_slots` | 2 | concurrent heavy requests |
 | `VIEWER_WARM_AT_BOOT` | `warm_at_boot` | 1 | 0 skips the warm threads' work (the manifest gate still opens) |
 | `VIEWER_SEARCH_CACHE_TTL` | `search_cache_ttl` | 30 s | `/api/search` memo; 0 off |
 | `RG_BIN`, `VIEWER_RG_THREADS` | `rg_bin`, `rg_threads` | `rg` on PATH, min(16, CPUs) | ripgrep fallback search |
-| `CORPUS_INDEX_BIN` | `corpus_index_bin` | `regen-rs/target/{fast,release,debug}/corpus-index`, PATH | packed-index helper |
+| `CORPUS_INDEX_BIN` | `corpus_index_bin` | `regen-rs/target/{fast,release,debug}/corpus-index`, `native/corpus_index/target/release/corpus-index`, PATH | packed-index helper |
 | `VIEWER_PACKED_START_TIMEOUT`, `_HELPER_NICE`, `_SHARED_HELPER`, `_POINT_HELPER`, `_SEARCH_HELPERS`, `_LOAD_WORKERS` | `packed_*` | 180 s, 4, 1, 1, 1, 4 | helper processes per member (below) |
 | `SRC_CORPUS_INDEX`, `SRC_CORPUS_INDEXES` | `src_corpus_index(es)` | unset | the split source index (legacy) |
 | `VIEWER_CORPUS_ROOT` | `corpus_root` | unset | cubin root for kernel disassembly and live sampling |
@@ -89,7 +89,7 @@ then `sass-isa/schema.json`), `CORPUS_INDEX` (`/var/tmp/corpus_index`), `CORPUS_
 (stripped, empty is unset, `~` expanded), `VIEWER_DATA_ROOTS`, `KSCOPE_ALLOWED_HOSTS` (KernelScope's
 comma list of the names its serve answers besides loopback, which the viewer answers too: "Host" and "CORS"
 under "Requests"). Blank values keep
-each old reader's meaning (`test_config_fidelity.py`). Ignored with a warning:
+each old reader's meaning. Ignored with a warning:
 `VIEWER_WITNESS_AUTOBUILD`, `VIEWER_WITNESS_AUTO_DIR`, `VIEWER_WITNESS_AUTO_ROWS`.
 Not viewer settings but read underneath: `SASS_SERVE_BIN`, `SYNTH_RUST_PROBE_BIN`, `NVDISASM`,
 `F2FP_INDEX_DIR`, `SASS_PINNED_FROM` (`tools/pinned_engine.py`).
@@ -107,14 +107,15 @@ The schema store (`tools/viewerstore.py`, "Memory" below) reads two names of its
 
 ## Requests
 
-- With `VIEWER_PUBLIC=1`, `/api/f2fp_search` matches `q` as plain text and echoes the original
-  text in `pattern`. Private viewers accept regular expressions.
+- With `VIEWER_PUBLIC=1`, `/api/f2fp_search` and `/api/isa_forms` match `q` as plain text. For forms,
+  `any_order=1` matches each word literally in any order. Public replies echo the original text in `pattern`
+  for aliases and `q` for forms. Private viewers accept regular expressions.
 - Dispatch order (`Handler._dispatch`): flat `/coverage_by_variant.json`
   and `/schema.json` (the primary's, from the schema the process decodes); a flat arch asset
   name (primary); `/schemas/<arch>/<name>.json` (`AS._ARCH_ASSET_NAMES`, the served rows of
   `tools/served_assets.py`); `/schemas/<arch>/schema.diff.json` (the Compare ISA Versions projection,
   built lazily from the served schema, gzipped, ETag over file identity); `/examples/trivial/...`
-  (an allowlist); the GET route table; then the static allow-list
+  and `/docs/METRICS.md` (allowlists); the GET route table; then the static allow-list
   (`_STATIC_PATH_RE`): only `/` and a `.html`, `.js`, `.mjs`, `.css` or `.json` file of the viewer's
   root, `app/` or `atlas/` goes on, and every other path is a 404, so the server's source, `tests/`,
   `docs/`, `db/`, scripts, notes and folder listings are never served; `.json` with a `.gz` sibling;
@@ -126,8 +127,7 @@ The schema store (`tools/viewerstore.py`, "Memory" below) reads two names of its
   from what the plain address sends (the public form on a public viewer), gzipped, under an ETag of its
   own. The packer checks every table it writes against the one it read, and a schema it will not pack
   goes out plain, which the page reads as well. Measured for the public form at gzip level 6:
-  sm_120a 4,579,653 bytes plain and 480,119 packed. The plain address is unchanged. Test:
-  `test_schema_pack.py`.
+  sm_120a 4,579,653 bytes plain and 480,119 packed. The plain address is unchanged.
 - `/schemas/<arch>/ptx_correlation.json?lean=1` sends the PTX ↔ SASS table with its examples apart
   (`server/ptx_lean.py`): each pair example cut to the one row the page's suspicion badge reads, each
   triple list cut to its length, and the table's mark as `"$lean"` (a hash of the plain document).
@@ -141,24 +141,25 @@ The schema store (`tools/viewerstore.py`, "Memory" below) reads two names of its
   5,042,477 bytes plain and 834,714 lean, with 917 keys' examples of 2,617 bytes at the median and
   102,228 at the largest; sm_100a 6,204,058 and 940,557. The plain address is unchanged, and the flat
   `/ptx_correlation.json`, which the page asks for when it has no manifest, always sends the plain table.
-  Test: `test_ptx_lean.py`.
 - Handlers return a dict; `_status` sets the code; `_guarded` turns an exception into a logged
   500 `{"ok": false, "error": "internal error: <Type>"}`. Without `access_log` the log line is
-  the exception's type and frames (`http.py:log_exception`), because its message can quote the request. A refusal is `ok: false` with an
+  the exception's type and frames (`http.py:log_exception`), because its message can quote the request. No reply
+  carries an exception's message, which can name a folder, a command or an environment value of the server:
+  `http.py:failed` logs it and gives the reply a fixed sentence and the exception's type. A refusal is `ok: false` with an
   `error`; "nothing found" is `ok: true` with `found: false` and a `reason`.
 - POST: the route's body cap is checked before reading (413, and a declared giant body is never
   drained); a heavy route takes a slot before reading the body. Caps: 1 KB for `decode`,
   `disasm`, `assemble`, `cross_decode`, `witness`; 4 KB `modcombo_synth`, `suggest`; 8 KB
-  `decode_batch`; 64 KB `flag_compat`; 1.5 MB `assemble_lines`; 32 MB `value_diff`.
+  `decode_batch`; 64 KB `flag_compat`; 1.5 MB `assemble_lines`; 2 MB `modifier_witness`; 32 MB `value_diff`.
   `assemble_lines` takes no heavy slot but one of its own, so only one runs at a time (PAGES.md, "SASS Checker").
   `app.asm_lock`, which every assembler call holds, is a `FifoLock`: its waiters get it in the order they asked.
 - Heavy routes: GET none by flag (`variant_sample` takes a slot only for a live scan; a cold
   atlas build takes one); POST `upload`, `cross_decode`, `witness`, `modcombo_synth`, `suggest`,
-  `value_diff`. No slot within 20 s answers 503 "server busy".
+  `modifier_witness`, `value_diff`. No slot within 20 s answers 503 "server busy".
 - Every reply carries `Cache-Control: no-cache`. Static files and schema payloads get a weak ETag
   over file identity, and a 304 needs an `If-None-Match` match (`Last-Modified` has one-second
   resolution, so a same-second replacement could look unchanged). HEAD answers like GET without a
-  body and never runs an API route (`test_head_parity.py`).
+  body and never runs an API route.
 - Every reply the handler writes carries `X-Content-Type-Options: nosniff` and `Referrer-Policy:
   same-origin`, and every one but the atlas page's (`/atlas.html`) carries `X-Frame-Options:
   SAMEORIGIN`, each once (the bare 503 the server writes when it is at its connection cap, which has no
@@ -167,7 +168,6 @@ The schema store (`tools/viewerstore.py`, "Memory" below) reads two names of its
   and lets only the viewer's own pages frame a viewer page (`app/nav.js` frames `arch_diff.html`).
   The referrer policy is `same-origin` rather than `no-referrer`, because under
   `no-referrer` a browser sends a form's POST with `Origin: null`, which the POST rule below refuses.
-  Pinned by `test_static_allow_list.py`.
 - Every page (`/` and each `.html` the static rule serves) also carries one `Content-Security-Policy`
   (`http.py:_page_policy`): scripts only from the viewer's own files and the page's own inline scripts, each
   named by its sha256 (`inline_script_hashes`), taken after each CR LF and lone CR becomes LF, as the browser's
@@ -198,8 +198,7 @@ The schema store (`tools/viewerstore.py`, "Memory" below) reads two names of its
   read the viewer's replies and send it requests ("Host" and "CORS" below). Behind a proxy that serves the viewer
   under a mount, the page's own `mount.js` keeps its absolute requests (`/api/...`, `/schemas/...`) under the
   mount, because the policy runs none of the proxy's fetch shim (the studio's door adds
-  its own only to a page with no policy, or one that allows inline scripts). Pinned by
-  `test_static_allow_list.py` and, in a browser, `test_atlas_embed_ui.py`.
+  its own only to a page with no policy, or one that allows inline scripts).
 - CORS: a viewer that is not public (`VIEWER_PUBLIC` off) answers a page on a name it serves with that
   page's own origin in `Access-Control-Allow-Origin`, and a page on any other name with none, so that
   page's browser keeps the reply from it. Every reply that names an origin, or could name one, carries
@@ -231,7 +230,7 @@ The schema store (`tools/viewerstore.py`, "Memory" below) reads two names of its
   (`serve/principal.py:foreign_request`). The studio's door relays a request with `Host`
   set to the viewer's own loopback address, so they are answered. To reach the viewer by a DNS name of your
   own, or through a reverse proxy that passes on the browser's Host, add that name to KSCOPE_ALLOWED_HOSTS in
-  the environment the viewer is started with. Pinned by `test_viewer_cors.py`.
+  the environment the viewer is started with.
 - POST from a page: a browser sends a form's POST to another site without asking first, so a viewer that
   is not public answers a POST whose `Origin` is a page on a name it does not serve with 403
   `origin_not_allowed`, before it reads the body, and runs nothing. A POST runs when it carries no
@@ -239,7 +238,6 @@ The schema store (`tools/viewerstore.py`, "Memory" below) reads two names of its
   `Host`, which the Host check above has taken), came through a proxy that names itself (a `Forwarded` or
   `X-Forwarded-*` header: the studio's door, which judges the page itself), or comes from a page on a name
   the viewer serves. A page on another name can still send a GET, whose reply its browser keeps from it.
-  Pinned by `test_viewer_cors.py`.
 - The `/api` endpoints run nvdisasm and the engine on request input: 16-byte words, a 30 s budget
   per nvdisasm run, capped output. `assemble_lines`, and `assemble` with `offline: true`, run only the
   engine, never nvdisasm. Expose the server to other people only through the studio's door, or as a
@@ -263,8 +261,7 @@ The schema store (`tools/viewerstore.py`, "Memory" below) reads two names of its
   helpers' extra channels.
 - `warm-engines`: loads every sibling context unless `sibling_ctx_max` is below the sibling count
   (warming past the cap only evicts what it loaded), so the first `/api/cross_decode` does not
-  pay 10-20 s. Grep the log for `boot warm:`. Tests: `test_viewer_warm_boot.py`,
-  `test_first_visit.py`, `test_first_start.py`.
+  pay 10-20 s. Grep the log for `boot warm:`.
 - nvdisasm: every run goes through `rsi_core.nvdisasm` (its store, slots and fork server); the App
   holds no nvdisasm process of its own.
 
@@ -287,8 +284,8 @@ The schema store (`tools/viewerstore.py`, "Memory" below) reads two names of its
   `rsi_core.identity.Store` in `rowcache-sha256/` under identity's root (`RSI_IDENTITY_DIR`,
   default `~/.cache/rsi_identity`, `off` turns it off), keyed by the cache's path and full stat
   (`rowcache_io.physical_sha256_stable`, `memo_max_age_s`). So a restart over unchanged corpora
-  within a day of their last full hash hashes none of them, which took 143 s of the 172 s warm-up
-  in batch 64. A verify trusts an entry only while its full hash is at most 24 hours old, and after
+  within a day of their last full hash hashes none of them, which took 143 s of a 172 s warm-up
+  in one measurement. A verify trusts an entry only while its full hash is at most 24 hours old, and after
   that it hashes in full and refreshes the entry. Nothing schedules a hash: a viewer that stays up
   keeps its in-process verdict (`coverage_freshness`), as before this memo. An entry that is
   missing, malformed or over a day old, and any change of stat, mean a full hash, whose sha256 is
@@ -308,7 +305,7 @@ The schema store (`tools/viewerstore.py`, "Memory" below) reads two names of its
   (`decode.py:route_on_assembler`), except on an arch whose `reserved_overrides.json` holds
   overrides, today sm_75 and sm_80. Overrides change `reserved_bits`, which the router ranks on, so
   on the assembler's copy 38 (sm_75) and 31 (sm_80) of a million bit-flipped corpus words route
-  elsewhere, though none of a 2 million sample of real corpus words does (the build box, 2026-11-02). Those
+  elsewhere, though none of a 2 million sample of real corpus words does (measured on 2026-11-02). Those
   arches keep a second engine on a spill of the loaded schema. A spill also takes over when a
   loaded schema's file changes, so routing keeps answering for the schema in memory. The atlas warms the
   lab only for a page that opens it in place, which asks with `lab=1`; the KernelScope atlas pane
@@ -348,7 +345,7 @@ The schema store (`tools/viewerstore.py`, "Memory" below) reads two names of its
   little by taking turns, because most of a page's work is this process's own Python (a turn also
   covers the hit's calls to its engine). That room stays reserved, once for the process, while
   any native lab index lives, so a page never grows the process past its admission.
-- Every memo has a count bound (`test_viewer_memory.py` checks each), a per-arch one sized
+- Every memo has a count bound, a per-arch one sized
   by `cache.py:PER_ARCH`.
 - An arch is the unit. A request holds each arch it resolves (`memory.py:hold`, from
   `app.py:_arch_ctx`, through which every route reaches an arch) until `http.py:_guarded` returns,
@@ -410,8 +407,8 @@ The schema store (`tools/viewerstore.py`, "Memory" below) reads two names of its
   they held 1.59 GB long after both arches were given back. If no
   request scope (`memory.request`) is open, it then runs one full collection
   (`memory.py:_collect_if_no_request`), because those tiers are held in cycles that no automatic
-  collection frees while the viewer is idle, since only allocation starts one: it took 4.574 s for
-  8,520,163 objects at load 24.67 and brought the viewer from 2,992,733 to 689,049 KiB. A request that opens its scope meanwhile waits at its start until the
+  collection frees while the viewer is idle, since only allocation starts one: in one measurement it took 4.574 s for
+  8,520,163 objects and brought the viewer from 2,992,733 to 689,049 KiB. A request that opens its scope meanwhile waits at its start until the
   collection ends; work in no request scope (some routes, and a reply being written after its
   scope closed) does not wait there but stalls too, as the collection holds the interpreter while
   it runs. A collection put off because a request scope was open stays owed, and the next sweep
@@ -506,7 +503,10 @@ target in backticks (`` `(.L_x_1)` ``, or a call's `` `($k$helper)` ``, since a 
 listing's label map resolves) therefore carries `search.py:KERNEL_LABELS_OFF` as its `off_note`, unless the label
 store below holds its map. The page shows that sentence as plain text and keeps the "blocks + CFG" and "live
 registers" layers off for that kernel
-(`app/kernel.js:kernelVizFor`). A kernel past the 60,000-row transfer cap is the one exception to the sentence: its
+(`app/kernel.js:kernelVizFor`). A public viewer (`VIEWER_PUBLIC=1`) reads no cubin and runs no nvdisasm for a kernel.
+It reads the words and the label map from the member's `words.v1` (`tools/corpus_words.py` writes and checks that
+file), and uses a map only when it was made for the rows it serves and names every local label they name in backticks;
+otherwise the reply has no labels and no note. A kernel past the 60,000-row transfer cap is the one exception to the sentence: its
 view has no layer bar ("capped — analysis off") and draws neither layer. The "dependencies" layer follows program
 order and stays on. A reply where some rows got no word is not cached there.
 
@@ -520,7 +520,7 @@ order and stays on. A reply where some rows got no word is not cached there.
   cubin, and the page matches branch targets by name: `_corpus_label_names` respells them
   through the branch operands and drops what it cannot prove (BRX jump-table targets).
 - A kernel with no encodings says so: `hasIc` false, the control gutter is omitted and its toggle
-  shows `n/a`. Pinned by `test_viewer_func_disasm.py`.
+  shows `n/a`.
 
 ## Kernel label store
 
@@ -541,16 +541,21 @@ and read by a shared studio, which then draws a kernel's branch edges, blocks an
   map. A row gives the reply the private viewer's `labels`, and no `off_note` (an empty map means nvdisasm found no
   label either). A miss, or no file, keeps the reply described above, and so does a file it cannot read as the
   store. A query still running after 100,000 SQLite steps is stopped, so no file can hang a request. Without
-  `VIEWER_SHARED` nothing reads the file. A file copied in while a viewer runs serves each kernel reply that viewer
+  `VIEWER_SHARED` no viewer reads the file; `tools/corpus_words.py build --labels` reads it to put the maps in a
+  public member's `words.v1`. A file copied in while a viewer runs serves each kernel reply that viewer
   has not cached yet, and a restart serves it for all.
 - **Build.** On a host that runs nvdisasm, with `VIEWER_SHARED` unset, `NVDISASM_CACHE=0`, a usable cubin root
   and every selected member loaded (the builder refuses otherwise, so it adds nothing to the shared nvdisasm store
   and never leaves a whole selected member out):
   `python3 viewer/serve.py --build-labels --out-dir DIR [--member NAME ...] [--ids FILE]
-  [--stop-file PATH]`. It writes `DIR/<member folder name>/kernel-labels.v1.sqlite`. It refuses a DIR that would
+  [--stop-file PATH] [--from-bits [--check-against DIR ...]]`. It writes `DIR/<member folder name>/kernel-labels.v1.sqlite`. It refuses a DIR that would
   put any of those files inside a folder of any served member, and a `--member` that names no member or one that
-  failed to load. It lists each kernel by the private viewer's own route (`_disasm_function_uncached`, one
-  nvdisasm run), so a stored map is the private viewer's map, and it commits once per cubin, so a rerun into the
+  failed to load. It lists each cubin once whole (`_disasm_cubin_maps_uncached`, `nvdisasm -c -hex`) and respells each
+  kernel's labels into the corpus's names, as the private viewer does with its `-fun` listing, so a stored map gives
+  every label the corpus text names the address that the private viewer's map gives it. A label no row names keeps the
+  whole listing's per-cubin name. A listing whose sections cannot be told apart gives no maps. That cubin's kernels, a
+  kernel the whole listing does not give, and every kernel of a cubin past the whole-listing caps are each listed
+  alone by the private viewer's route (`_disasm_function_uncached`). It commits once per cubin, so a rerun into the
   same DIR goes on where a stop left it and lists again a cubin the corpus has changed since. A cubin stays open
   for the rerun when it could not be read, when it changed while it was listed, or when one of its kernels could
   not be read or its nvdisasm run failed. A kernel whose nvdisasm run fails every time is therefore counted as
@@ -563,6 +568,16 @@ and read by a shared studio, which then draws a kernel's branch edges, blocks an
   nvdisasm and, for a `.zst` cubin, the zstd command, and the builder's own CPU seconds). stderr ends with counts:
   the kernels selected, those stored, and those left out by reason. A build that stopped early did not reach the
   rest, which is the difference.
+- **Build from the branch bits.** `--build-labels --from-bits` runs no nvdisasm and reads no cubin: each kernel's
+  map comes from its words in the member's `words.v1` and the schema of the member's arch as this viewer loads it.
+  A selected member without a `words.v1` for its `kernels.jsonl` stops the build, and a member of an arch with no
+  schema is skipped. An opcode's targets count only on the schema they were proven on
+  (`kernel_labels.py:PROVEN_ON_SCHEMA`), so on another schema no label gets an address until they are
+  proven again. The store names `maps_from`, the schema's sha256, the proof's and the engine binary's instead
+  of an nvdisasm, so one folder never mixes the two kinds. Each `--check-against DIR` names a folder this builder
+  filled with nvdisasm, and stderr then counts, per arch and opcode, the rows that agree and disagree. A kernel with a
+  row that disagrees, or that names a label nvdisasm's map lacks, is not stored and the build exits 1; a build in
+  which no row agreed exits 2.
 - **Installing a build.** Build into scratch space, with a memory cap, and write a sha256 manifest of the files.
   Then copy each member's file into that member's folder on the serving host, as the user the viewer runs as:
   under a temporary name first, checked against the manifest, then renamed into place, so that a viewer never
@@ -580,7 +595,6 @@ bundle from the candidate covering the most arches (a tie keeps the earlier root
 comes from the first root holding an executable one. A member needs its kernel list, not just
 `meta.json`. It never overwrites a variable already set, even to
 empty, and never emits `SASS_SCHED_ARCHES`. `main` exports what it found to its children.
-Pinned by `test_viewer_data_discovery.py`.
 
 ## Checking a running viewer
 

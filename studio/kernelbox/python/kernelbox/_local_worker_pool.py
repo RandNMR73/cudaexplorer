@@ -1,6 +1,7 @@
 """Reserve never-used workers per exact child environment for LocalGPU (two configurations at
 most), refilled after cleanup; no arenas or used workers are cached. A reserve worker exits after
-KBOX_LOCAL_WORKER_IDLE_S unused, so a quiet local GPU gets its device memory back."""
+KBOX_LOCAL_WORKER_IDLE_S unused, so a quiet local GPU gets its device memory back, unless
+the setting is 0."""
 import atexit
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -42,8 +43,11 @@ def get_pool():
     if not reserve:
         return None
     # The GPU may be shared: six idle workers once held 3.3 GB for an hour. Five
-    # minutes covers an edit loop's run, think and run again.
-    idle_s = knobs.env_int("KBOX_LOCAL_WORKER_IDLE_S", IDLE_DEFAULT_S, low=20, high=3600)
+    # minutes covers an edit loop's run, think and run again. 0 keeps the reserve ready for as long
+    # as the server runs, for a GPU that serves nothing else.
+    idle_s = knobs.env_int("KBOX_LOCAL_WORKER_IDLE_S", IDLE_DEFAULT_S, low=0, high=3600)
+    if 0 < idle_s < 20:
+        idle_s = IDLE_DEFAULT_S
     from ._worker_pool import KernelWorkerPool
     from ._worker_spawn import _worker_spawn_env
     env = _worker_spawn_env()

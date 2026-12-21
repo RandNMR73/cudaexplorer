@@ -82,12 +82,10 @@
     return fd ? textOf(fd.path) : "";
   }
   function exportName(scope) {
-    const fd = activeDef();
-    if (scope === "all") {
-      const main = projectFiles()[0];
-      return (main ? baseOf(main.path).replace(/\.[^.]*$/, "") : "sources") + ".bundle.cu";
-    }
-    return fd ? baseOf(fd.path) : "source.cu";
+    const fd = activeDef(), main = projectFiles()[0];
+    const name = scope !== "all" ? (fd ? baseOf(fd.path) : "") :
+      (main ? baseOf(main.path).replace(/\.[^.]*$/, "") : "sources") + ".bundle.cu";
+    return PairFolder.logic.writable(name) ? name : "source.cu";     // (a kernel's name for its file may be any)
   }
 
   async function toClipboard(text) {

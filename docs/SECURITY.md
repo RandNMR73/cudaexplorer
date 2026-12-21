@@ -2,11 +2,10 @@
 
 ## Report a problem
 
-Use the **Security and quality** tab in the CUDA Explorer repository on
-GitHub. Choose **Report a vulnerability** to send the maintainers a
-[private report](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/report-a-vulnerability/privately-reporting-a-security-vulnerability).
-If the button is missing, open an issue asking for a private contact
-method. Keep all details of the problem out of the issue.
+To report a security problem, open the **Security and quality** tab of this
+repository on GitHub and choose **Report a vulnerability**. Only the
+maintainers can see your report, so please don't describe the problem in a
+public issue.
 
 Include the commit from `git rev-parse HEAD`, how you installed CUDA
 Explorer, which component was affected and what happened. Describe the
@@ -33,9 +32,10 @@ accounts. A self-hosted studio can also serve people the owner invites.
   `SameSite=Strict` cookies, and the console also checks a CSRF token. A
   signed-out session stays signed out after the studio restarts. The studio
   also deploys a second web address, used when the console switches between
-  preemptible and non-preemptible containers. While the first is in use, the
-  second refuses a signed-out session within a few seconds, but a sign-out
-  made there holds only until its container stops.
+  preemptible and non-preemptible containers, and a sign-out at either address
+  holds at both within a few seconds. The list of sign-outs is kept in your own
+  Modal workspace. While the studio can't read it, or after a week in which
+  nobody used the studio, you have to sign in again.
 * **On your computer**, `local.py` serves on `127.0.0.1` only. The services
   refuse requests whose `Host` or `Origin` names another site, so a web page
   cannot reach them through your browser. On Linux the studio also refuses

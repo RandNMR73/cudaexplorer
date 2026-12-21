@@ -55,7 +55,7 @@ from typing import Optional, Tuple
 from rsi_core.identity import RACY_NS, stat_sig
 from rsi_core.io import atomic_path, sweep_temps
 
-from .. import items, saved_endpoint, stages
+from .. import h5x, items, saved_endpoint, stages
 from ..h5_keep import (  # noqa: F401 - the "Keep previous H5" readers, shared with launch/roots.py
     DEFAULT_KEEP_PREVIOUS, KEEP_PREVIOUS_SETTING, MOST_COUNT as _MOST_COUNT, bounded as _bounded,
     ceiling_of as _ceiling, is_count as _is_count, keep_count, keep_limit, settings_of as _settings)
@@ -1229,6 +1229,9 @@ def _fetch_full(path: str, data_dir: Optional[str] = None,
         with h5py.File(path, "r") as f:
             if not f.attrs.get("full_pending"):
                 return out
+            # the rewrite below copies every dataset, and a run's file may have come in a pack: one that links to
+            # another file of this machine raises h5x.Refused here, as it does in every reader
+            h5x._walk_h5_datasets(f)
             pin, pin_error = _pin(f.attrs.get("full_boundary"))
             # The commit race is per container: an old file never races one,
             # and once one blob is missing after the wait, the rest are too.

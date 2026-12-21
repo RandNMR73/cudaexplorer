@@ -163,11 +163,12 @@ def nvidia_pins(src: Path) -> list:
     """The shipped tree's NVIDIA pins (kerneltools.cuda_toolchain.pin_requirements): the compilers at
     rsi_core.toolkit.VERSION and nvdisasm, the ISA oracle, at its ORACLE_VERSION, as the hosted studio's images
     install them. A release's serve names the nvdisasm its lock installed as KG_ORACLE_BUILD (_kg_common.py:
-    child_env). The child runs without the building shell's KG_ORACLE_BUILD and KG_TOOLKIT_EPOCH, so neither
-    moves the lock off the tree's pins."""
+    child_env). The child runs without the building shell's KG_ORACLE_BUILD, KG_TOOLKIT_EPOCH,
+    KBOX_CUDA_TOOLKIT_VERSION and KBOX_CUDA_CCCL_VERSION, so none of them moves the lock off the tree's pins."""
     code = ("import json, sys; sys.path[:0] = sys.argv[1:]; from kerneltools import cuda_toolchain as t; "
             "print(json.dumps(t.pin_requirements()))")
-    env = {k: v for k, v in os.environ.items() if k not in ("KG_ORACLE_BUILD", "KG_TOOLKIT_EPOCH")}
+    env = {k: v for k, v in os.environ.items() if k not in (
+        "KG_ORACLE_BUILD", "KG_TOOLKIT_EPOCH", "KBOX_CUDA_TOOLKIT_VERSION", "KBOX_CUDA_CCCL_VERSION")}
     return json.loads(bt.run([sys.executable, "-c", code, f"{src}/studio/kernelbox/python",
                               f"{src}/studio/kerneltools/python", f"{src}/core"], env=env).splitlines()[-1])
 

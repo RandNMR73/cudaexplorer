@@ -126,6 +126,10 @@ BACKSTOP_S = 120.0
 
 _LOCK = threading.RLock()
 # the open shared_walk's served identities (_Served); None outside one
+#: what a capture's refusal says of a change that the second walk finds, and of a file that a walk saw and that is gone
+_SAVED_MEANWHILE = "a save landed while the trees were walked"
+_GONE = "this process saw is gone"
+
 _SHARED: "contextvars.ContextVar[_Served | None]" = contextvars.ContextVar(
     "kbox_identity_shared_walk", default=None)
 # inside walked_fresh(): a non-capture identity() walks even where a shared_walk block holds an answer
@@ -156,11 +160,18 @@ def _served_guard():
             os.environ.get("LD_PRELOAD"), os.environ.get("LD_LIBRARY_PATH"))
 
 
+def _file_key(path: str) -> tuple:
+    """stat_key as a tuple: () where nothing is, and one word where a link leads nowhere, because such a
+    link beside a bundle file makes resolve_artifact refuse where an absent one does not."""
+    key = stat_key(path)
+    return tuple(key) if key else (("leads nowhere",) if os.path.lexists(path) else ())
+
+
 def _stated(v):
-    """Bundle keys ``v`` (bundle()'s pairs of a file and the stat key it was read under) with each
-    file's stat key now, so equal tuples say none of those files moved; None stays None (a stub bundle
+    """Bundle keys ``v`` (bundle()'s pairs of a file and the _file_key it was read under) with each
+    file's key now, so equal tuples say none of those files moved; None stays None (a stub bundle
     notes none)."""
-    return None if v is None else tuple((f, tuple(stat_key(f) or ())) for f, _k in v)
+    return None if v is None else tuple((f, _file_key(f)) for f, _k in v)
 
 
 def _memo(name: str) -> dict:
@@ -464,6 +475,11 @@ def _walk(root: str, newest: dict | None = None):
             yield rel, os.path.join(root, rel), None if sig is None else list(sig)
 
 
+def _walk_keys(root: str, newest: dict | None = None) -> dict:
+    """``{rel: stat key or mark}`` of one walk of ``root`` now (_walk)."""
+    return {rel: key for rel, _p, key in _walk(root, newest)}
+
+
 def _root_key(root: str):
     real = os.path.realpath(root)
     st = os.stat(real)
@@ -494,7 +510,7 @@ def _snap_roots(rts) -> dict:
                 if r in vouched:
                     walked[r] = dict(vouched[r][1])  # what the walk the watch vouches for read
                 else:
-                    walked[r] = {rel: k for rel, _p, k in _walk(r)}
+                    walked[r] = _walk_keys(r)
             out[n] = (chain, key, walked[r])
     return out
 
@@ -662,6 +678,7 @@ def tree_digest(root: str) -> str:
         except OSError:
             pass
     trees[root] = new
+    _memo("walked")[root] = raw
     _memo("ever").setdefault(root, set()).update(new)
     h = hashlib.sha256()
     for rel in sorted(new):
@@ -771,8 +788,9 @@ def _decision_prefixes() -> tuple:
     return tuple(out)
 
 
-def loaded_reads() -> frozenset:
-    """The env names the LOADED modules of the deciding code read."""
+def loaded_reads(unread: list | None = None) -> frozenset:
+    """The env names the LOADED modules of the deciding code read. ``unread`` gets each file that could
+    not be read."""
     import sys
     rts = _decision_prefixes()
     under = _memo("modfiles").setdefault(rts, {})
@@ -788,13 +806,14 @@ def loaded_reads() -> frozenset:
             try:
                 out |= _file_reads(f)
             except OSError:
-                pass  # gone: _stale_process refuses a record
+                if unread is not None:  # gone: _stale_process refuses a record
+                    unread.append(f)
     return frozenset(out)
 
 
-def undeclared_reads() -> frozenset:
+def undeclared_reads(unread: list | None = None) -> frozenset:
     """Knobs a loaded module reads that env.tsv does not declare: a record needs none."""
-    return loaded_reads() - env_registry()[0]
+    return loaded_reads(unread) - env_registry()[0]
 
 
 def _env_value(k: str, v: str):
@@ -907,7 +926,7 @@ def binaries_spelled() -> list:
     out = [("nvdisasm", nv), ("cuda-edit", ce), ("decoder", decoder), ("oracle", oracle),
            ("oracle-nvdisasm", _oracle_nvdisasm(oracle))]
     fs = _forkserver_dir(oracle)
-    for role in ("nvfs.so", "nvdisasm_warm"):
+    for role in ("nvfs.so", "nvdisasm_warm", "nvhold.so"):      # nvhold.so: the oracle gate's listing (disasm(hold=True))
         p = os.path.join(fs, role) if fs else None
         out.append((role, p if p and os.path.isfile(p) else None))
     out += [(role, str(p) if p.is_file() else None) for role, p in native_walk_libraries()]
@@ -949,6 +968,18 @@ def _forkserver_dir(oracle=None):
     return nvd.forkserver_dir()
 
 
+#: the files a Scheduler selects, by their property of sass_sched's ArtifactBundle
+SELECTED = ("tables", "learned_rw", "floors_full", "floors", "floors_strict", "floors_calib", "ctx_floors",
+            "pred_floors", "bra_rules", "yield_tables", "pred_floors_joint")
+
+
+def _selected(ss, ddir: str) -> dict:
+    """{property: the path it names now, or None} for each of SELECTED in the bundle at ``ddir``. The
+    environment picks some of them, and predict_stall.SAFEFIX, a variable of the process, two more."""
+    b = ss.ArtifactBundle(ddir)
+    return {name: getattr(b, name) for name in SELECTED}
+
+
 def bundle() -> str:
     """The scheduler bundle's pins digest when SASS_SCHED_DATA is exactly what bundle_pins.json pins,
     with each file a Scheduler selects and any bundle-local pipes*.json by content; raises otherwise.
@@ -962,7 +993,7 @@ def bundle() -> str:
     files = [bundle_pins.PINS,
              os.path.join(ddir, bundle_pins.STAMP_FILE)] + [
         os.path.join(ddir, rel) for rel in bundle_pins.checked_paths(pins, ddir)]
-    key = tuple((f, tuple(stat_key(f) or ())) for f in files)
+    key = tuple((f, _file_key(f)) for f in files)
     _memo("bundlekeys")["v"] = key  # re-stated after the walk (_moved_since_walk)
     got = _memo("bundle").get(key)
     stamps = _memo("stamps")  # key -> bake_status()'s bundle_stamp
@@ -998,39 +1029,46 @@ def bundle() -> str:
         for algo in ("logical-sha256", "md5", "sha256"):
             if isinstance(have.get(algo), str):
                 return "%s:%s" % (algo, have[algo])
-        return "sha256:" + content_sha(p)
+        sha = content_sha(p)
+        # read under another key than the one noted: a link on the way moved in between, or it is too fresh
+        if _memo("digests").get((os.path.realpath(p), dict(_memo("bundlekeys")["v"]).get(p), "sha256")) != sha:
+            _memo("bundlekeys")["unsure"] = True
+        return "sha256:" + sha
     # every file a Scheduler selects, by content: an env override may pick one the pins do not name, and
     # a bundle-local pipes*.json is read too
-    b = ss.ArtifactBundle(ddir)
+    selected = _selected(ss, ddir)
+    _memo("bundlekeys")["selected"] = (ss, ddir, selected)  # asked again by _bundle_moved
     chosen = []
-    for name in ("tables", "learned_rw", "floors_full", "floors", "floors_strict",
-                 "floors_calib", "ctx_floors", "pred_floors", "bra_rules", "yield_tables",
-                 "pred_floors_joint"):
-        p = getattr(b, name)
+    for name, p in selected.items():
         if p is None:
             chosen.append((name, "none"))
             continue
+        # both files resolve_artifact may read, the absent one too: one appearing changes what it reads
+        aliases = tuple((a, _file_key(a)) for a in ss.artifact_aliases(p))
+        _memo("bundlekeys")["v"] += aliases
         try:
             phys = str(ss.resolve_artifact(p))
         except Exception:
             phys = None
-        # both files resolve_artifact may read, the absent one too: one appearing changes what it reads
-        _memo("bundlekeys")["v"] += tuple((a, tuple(stat_key(a) or ())) for a in ss.artifact_aliases(p))
-        chosen.append((name, digest(phys) if phys and os.path.isfile(phys) else "absent"))
-    if ss.slices_only(b.pred_floors):
+        there = bool(phys) and os.path.isfile(phys)
+        if not there and any(k for _a, k in aliases):   # one was there, and a later try may read it: not to be kept
+            _memo("bundlekeys")["unsure"] = True
+        chosen.append((name, digest(phys) if there else "absent"))
+    # the listing beside the floors PRED_FLOORS may name, which slices_only reads
+    beside = os.path.join(os.path.dirname(os.path.abspath(os.path.expanduser(selected["pred_floors"]))),
+                          os.path.basename(bundle_pins.SLIM_FILE))
+    _memo("bundlekeys")["v"] += ((beside, _file_key(beside)),)
+    if ss.slices_only(selected["pred_floors"]):
         # a slices-only bundle: the listing and every per-arch slice enter by content
         slim = os.path.join(ddir, "slim")
         listing = os.path.join(ddir, bundle_pins.SLIM_FILE)
         names = sorted(os.listdir(slim))
         _memo("bundlekeys")["v"] += tuple(
-            (p, tuple(stat_key(p) or ())) for p in
-            [listing] + [os.path.join(slim, n) for n in names])
+            (p, _file_key(p)) for p in [listing] + [os.path.join(slim, n) for n in names])
         chosen.append(("slices", digest(listing), [(n, digest(os.path.join(slim, n))) for n in names]))
     pipes = [n for n in sorted(os.listdir(ddir)) if n.startswith("pipes") and n.endswith(".json")]
     _memo("bundlekeys")["pipes"] = (ddir, tuple(pipes))  # one added after: re-listed
-    _memo("bundlekeys")["v"] += tuple((os.path.join(ddir, n),
-                                       tuple(stat_key(os.path.join(ddir, n)) or ()))
-                                      for n in pipes)
+    _memo("bundlekeys")["v"] += tuple((os.path.join(ddir, n), _file_key(os.path.join(ddir, n))) for n in pipes)
     chosen += [(n, digest(os.path.join(ddir, n))) for n in pipes]
     return got[1] + ";" + hashlib.sha256(json.dumps(chosen).encode()).hexdigest()[:24]
 
@@ -1291,6 +1329,7 @@ def _installed() -> str:
 
 def _compute() -> dict:
     _memo("bundlekeys").clear()  # bundle() sets it; a stub bundle has none
+    _memo("walked").clear()  # tree_digest fills it
     _memo("binkeys")["v"] = _bin_keys()  # before they are hashed: a rename after shows
     bins = binaries()
     rts = roots()
@@ -1306,9 +1345,99 @@ def _compute() -> dict:
         [("bundle", os.path.realpath(str(_sched()._sched_data_dir())))]
     env = env_tuple()  # last: every module above is loaded
     return {"trees": trees, "bundle": bund,
-            "env": hashlib.sha256(json.dumps(env).encode()).hexdigest()[:24],
+            "env": _env_digest(env),
             "binaries": {role: (content_sha(p) if p else "absent") for role, p in bins},
             "libs": _libs_digest(bins), "python": _interpreter(), "site": _installed()}
+
+
+def _env_digest(env: tuple) -> str:
+    return hashlib.sha256(json.dumps(env).encode()).hexdigest()[:24]
+
+
+def _keep_last(key: tuple, ident: dict | None, before: tuple | None, began_ns: int) -> None:
+    """Keep the answer just computed for ``key``, with the state it was computed from, for _same_as_last.
+    ``before``: _unmoved, and ``began_ns``: the clock, both taken before the compute.
+
+    Nothing is kept
+    - while the file watch is on, whose identities walk nothing, or for a stub bundle, which notes no files;
+    - when the compute did not walk every tree itself: the watch vouched for one, and went off since, so no
+      walk could be compared with this answer;
+    - when a bundle file is there and could not be resolved, or was read under another stat key than the one
+      noted for it (bundle()'s "unsure");
+    - when ``key`` or ``before`` is not what the compute read: a link, a locator or a variable moved in
+      between, and once it is back this answer would be served for a state it was not computed from. A
+      binary's digest is looked up under the very stat key ``before`` holds;
+    - while a stat key cannot vouch for what was read under it, because the file had changed so shortly
+      before that a later change in the same clock tick could leave the same key (_settled, tree_digest's
+      "unsettled"; content_sha keeps no digest of such a file)."""
+    bundle = dict(_memo("bundlekeys"))
+    if ident is None or before is None or not _memo("watch").get("off") or not bundle.get("v") or bundle.get("unsure"):
+        return
+    env, data_dir = key
+    trees, bins, _preload, _library_path, site, libs, python, _pid, _modules = before
+    digests = _memo("digests")
+    if _memo("places")["v"] != [(n, r) for n, r, _s in trees if r] + [("bundle", os.path.realpath(data_dir))] \
+            or bundle.get("pipes", (data_dir,))[0] != data_dir \
+            or ident["binaries"] != {role: digests.get((b[0], b[1], "sha256")) if b else "absent"
+                                     for role, b in bins.items()} \
+            or (ident["site"], ident["libs"], ident["python"], ident["env"]) != (site, libs, python, _env_digest(env)):
+        return
+    walked = dict(_memo("walked"))              # this compute's own walks (_compute clears it)
+    if set(walked) != {r for _n, r, _s in trees if r} \
+            or any(len(entry) != 2 for r in walked for entry in _memo("trees")[r].values()) \
+            or not all(_settled(k, began_ns) for _f, k in bundle["v"] if len(k) > 1):
+        return
+    _memo("last").update(key=key, ident=ident, before=before, bundle=bundle, walked=walked)
+
+
+def _same_as_last(key: tuple) -> tuple:
+    """``(ident, why)``: the last computed answer when everything it was computed from is as it was, and else None, so
+    that identity() computes. For reads and captures alike, in a process whose file watch is off (a
+    person's server, whose box gives it none). It walks the trees twice, as a compute does, and saves the
+    digests that a compute builds between its walks.
+
+    Compared, in a compute's order:
+    1. every file of the trees by its stat key, each directory link, and the list of files itself;
+    2. the environment and the bundle's directory (``key``), what _unmoved names (where the trees and the
+       binaries resolve, the binaries' stat keys, the libraries, the installed packages, the interpreter,
+       the loaded modules), the bundle's files (_bundle_moved), and where the loaded modules come from
+       (loaded_from_roots);
+    3. as _moved_since_walk does after a compute, the trees again, the binaries and the bundle's files.
+
+    A difference in 1 or 2 is a compute's to answer (``why`` is None). One in 3 gives no identity, as it does after a
+    compute, and ``why`` says so."""
+    last = _memo("last")
+    if last.get("key") != key or _memo("watch").get("pid") != os.getpid():
+        return None, None               # nothing kept for this environment, or a fork's copy of its parent's
+    trees, bins = last["before"][:2]
+
+    def trees_moved(paths, note=False):
+        for root in paths:
+            was = last["walked"].get(root)
+            if was is None:
+                return True
+            now = _walk_keys(root)
+            if note:        # as tree_digest, a compute's first walk: a process that sees a file go stops
+                _memo("ever").setdefault(root, set()).update(now)
+            if now != was:
+                return True
+        return False
+    try:
+        _memo("newest")["ns"] = 0       # each input's ctime is noted again as it is compared
+        if trees_moved({r for _n, r in roots() if r}, note=True):       # each tree once, as a compute's first walk
+            return None, None
+        if (env_tuple(), str(_sched()._sched_data_dir())) != key or _unmoved() != last["before"] \
+                or _bundle_moved(last["bundle"]):
+            return None, None
+        loaded_from_roots([(n, r) for n, r, _spelled in trees])
+        # from where the roots lead now, and a tree under each of its names, as _moved_since_walk
+        if trees_moved([r for _n, r in roots() if r]) or _bin_keys() != bins or _bundle_moved(last["bundle"]):
+            return None, _SAVED_MEANWHILE
+    except _Unusable:
+        raise
+    except (Exception, SystemExit):     # the compute meets it too, and says why
+        return None, None
+    return last["ident"], None
 
 
 def _unmoved() -> tuple | None:
@@ -1318,8 +1447,9 @@ def _unmoved() -> tuple | None:
     (a forked child computes its own), and every loaded module by its name and its ``__file__`` string
     (_loaded), so a module loaded or reloaded from another path computes. That string is not the realpath
     loaded_from_roots judges: a module imported through a link outside the trees, the link then moved
-    off a tree, keeps its string, so served reads do not see that until the backstop is due (at most
-    120 s after the last walk that agreed with the watch). Equal tuples say none of them moved; None,
+    off a tree, keeps its string, so reads served under a quiet watch do not see that until the backstop is
+    due (at most 120 s after the last walk that agreed with the watch), while without a watch
+    _same_as_last asks loaded_from_roots at every call. Equal tuples say none of them moved; None,
     when a part cannot be read, equals none."""
     try:
         keys = _bin_keys()
@@ -1391,7 +1521,12 @@ def _identity(arch: str | None = None, *, capture: bool = False) -> dict | None:
     file). The key holds the rest: the environment and the bundle's directory. A computed answer took 8
     to 12 ms with the watch vouching (load 20 to 35), a served one about 3 ms. The trees enter by the
     watch's vouch either way, so a change the watch misses stays unseen until the backstop is due (120 s
-    after the last agreeing walk) or its walk finds it (within 240 s), as it did before."""
+    after the last agreeing walk) or its walk finds it (within 240 s), as it did before.
+
+    With the watch off, every call that a shared_walk block does not serve walks the trees. When two walks
+    and the comparisons between and after them find the last computed answer's inputs as they were, it
+    returns that answer (_same_as_last), and else it computes, hashing whatever moved between its walks. What
+    the second walk or a comparison after it finds moved gives no identity for this call, on either route."""
     try:
         with _LOCK:
             ids = _memo("ids")
@@ -1418,26 +1553,32 @@ def _identity(arch: str | None = None, *, capture: bool = False) -> dict | None:
                     shared.ids[key] = (guard, hit[1], hit[3].get("v"))
                     shared.seen.append(hit[1])
                 return hit[1]
-            before = _unmoved()  # before the walk, so a move during it is never filed as unmoved
-            _memo("newest")["ns"] = 0
-            why = None
-            try:
-                # batched: the walk's new digests reach the shared disk memo in one write per
-                # directory as the walk ends, rather than one write per newly hashed file. Only the
-                # walk enters it, so an answer from a memo above never writes or waits on the memo.
-                with _rsi_identity.batched():
-                    _watch_begin()
-                    ident = _compute()
-                    if ident is not None and _moved_since_walk():
-                        ident, why = None, "a save landed while the trees were walked"
-                    elif ident is not None:
-                        _watch_vouch()
-            except _Unusable:
-                # libidwalk missing or stale (said with its fix): never read as no identity
-                raise
-            except (Exception, SystemExit) as e:  # a resolver that exits: no identity
-                ident, why = None, "no identity: %s: %s" % (type(e).__name__, e)
-            ids[key] = (now, ident, before, dict(_memo("bundlekeys")))  # this answer's own bundle files
+            ident, why = _same_as_last(key)
+            if ident is not None or why is not None:
+                ids[key] = (now, ident, _memo("last")["before"], _memo("last")["bundle"])
+            else:
+                began_ns = time.time_ns()
+                before = _unmoved()  # before the walk, so a move during it is never filed as unmoved
+                _memo("last").clear()
+                _memo("newest")["ns"] = 0
+                try:
+                    # batched: the walk's new digests reach the shared disk memo in one write per
+                    # directory as the walk ends, rather than one write per newly hashed file. Only the
+                    # walk enters it, so an answer from a memo above never writes or waits on the memo.
+                    with _rsi_identity.batched():
+                        _watch_begin()
+                        ident = _compute()
+                        if ident is not None and _moved_since_walk():
+                            ident, why = None, _SAVED_MEANWHILE
+                        elif ident is not None:
+                            _watch_vouch()
+                except _Unusable:
+                    # libidwalk missing or stale (said with its fix): never read as no identity
+                    raise
+                except (Exception, SystemExit) as e:  # a resolver that exits: no identity
+                    ident, why = None, "no identity: %s: %s" % (type(e).__name__, e)
+                ids[key] = (now, ident, before, dict(_memo("bundlekeys")))  # this answer's own bundle files
+                _keep_last(key, ident, before, began_ns)
             if shared is not None:
                 # the bundle keys as this compute read them, so an edit since its hashing shows
                 shared.ids[key] = (guard, ident, ids[key][3].get("v"))
@@ -1598,7 +1739,7 @@ def _backstop_walk(vouched: dict):
     could not be walked; takes no lock."""
     began = time.monotonic()
     try:
-        return began, {r: {rel: k for rel, _p, k in _walk(r, newest={})} for r in vouched}
+        return began, {r: _walk_keys(r, newest={}) for r in vouched}
     except OSError:
         return began, None
 
@@ -1636,8 +1777,8 @@ def _watch_close() -> None:
 
 
 def _fresh_identity():
-    """identity() from a walk of the trees now, even inside a shared_walk block, never its last answer
-    served again (walked_fresh)."""
+    """identity() from a walk of the trees now, even inside a shared_walk block, never its last answer served
+    without one (walked_fresh)."""
     token, fresh = _SHARED.set(None), _FRESH.set(True)
     try:
         return identity()
@@ -1704,7 +1845,7 @@ def walked_fresh():
     shared_walk block, even where an open shared_walk block already holds an answer. The walk's answer
     then serves that block's later reads, and its ``moved`` compares it too. A writer's re-check of the
     identity it records under (verdict.record_verified) runs in here, so a record is never written on a
-    served answer, while the reads after the record share the writer's walk."""
+    answer served without a walk, while the reads after the record share the writer's walk."""
     token = _FRESH.set(True)
     try:
         yield
@@ -1713,16 +1854,16 @@ def walked_fresh():
 
 
 def _refused(why: str | None) -> None:
-    """Remember why the last capture refused and say it on stderr once per reason, so a serve that cannot
-    vouch says so."""
+    """Remember why the last capture refused and say it once per reason in this process's own log, with the file
+    that went when that is why, so that whoever runs a server learns that it records nothing until it restarts.
+    The operation that asked hears it from its caller (verdict.record_verified raises it)."""
     m = _memo("why")
     m["last"] = why
-    if why and why not in m.setdefault("said", set()):
-        m["said"].add(why)
-        import sys
+    if why and (os.getpid(), why) not in m.setdefault("said", set()):
+        m["said"].add((os.getpid(), why))
         from kerneltools.sassedit import session as _session
-        _session.emit("verdict store: this process records nothing verified: %s" % why,
-              file=sys.stderr, flush=True)
+        gone = ": %s" % m["gone"] if why.endswith(_GONE) and m.get("gone") else ""
+        _session.log("verdict store: this process records nothing verified: %s%s" % (why, gone))
 
 
 def last_refusal() -> str | None:
@@ -1770,11 +1911,14 @@ def _moved_since_walk() -> bool:
 
 def _bundle_moved(bk: dict) -> bool:
     """A file of the bundle moved since bundle() noted it in ``bk`` (_memo("bundlekeys")): each file it
-    read or could have read in its place, by its stat key then, and the pipes*.json listing of the
-    bundle's directory."""
+    read or could have read in its place, by its stat key then, which files a Scheduler selects, and the
+    pipes*.json listing of the bundle's directory."""
     pipes = bk.get("pipes")
     if pipes is not None and pipes[1] != tuple(n for n in sorted(os.listdir(pipes[0]))
                                                if n.startswith("pipes") and n.endswith(".json")):
+        return True
+    selected = bk.get("selected")
+    if selected is not None and _selected(*selected[:2]) != selected[2]:
         return True
     v = bk.get("v")
     return v is not None and v != _stated(v)
@@ -1823,6 +1967,72 @@ def _loaded() -> tuple:
     return tuple((n, getattr(m, "__file__", None)) for n, m in list(sys.modules.items()))
 
 
+def _module_tags() -> tuple | None:
+    """What _stale_process's scans for old bytecode, late links and files gone read, by stat, so that equal
+    tags say a scan now would find what the last one found. In the tags:
+
+    - every module's ``__file__`` and ``__cached__``, the working directory a relative one is read from,
+      and Python's policy for hash-based bytecode;
+    - for every directory a module came from, where it leads, each link on the way by its inode and
+      ctime, and the directory's own stat key, which moves when a file in it is added, removed or
+      replaced (by a link, for one);
+    - where every module file that is a link leads;
+    - the stat keys of the source and the bytecode of every module of the verifier's trees, whose bytes
+      the scans read.
+
+    None when one of those changed so shortly before now that a later change in the same clock tick
+    could leave the same key, or when the trees do not resolve: then every call scans. None of the ctimes
+    read here is noted as an input's (stat_key), because Python writes bytecode after the process started."""
+    import _imp
+    import sys
+    now = time.time_ns()
+    try:
+        under = tuple(r.rstrip("/") + "/" for _n, r in roots() if r)
+    except Exception:  # noqa: BLE001 - _stale_process meets it again and says why
+        return None
+    try:
+        cwd = os.getcwd()
+    except OSError:                             # removed: only a relative ``__file__`` would need it
+        cwd = None
+    asked = (cwd, getattr(_imp, "check_hash_based_pycs", None),
+             [(f, getattr(m, "__cached__", None)) for m in list(sys.modules.values())
+              if (f := getattr(m, "__file__", None))])
+    memo = _memo("modtags")                     # each value replaced whole: two threads may ask at once
+    dirs = memo.get("dirs")
+    if dirs is None or dirs[0] != asked:
+        # as the scans spell it: abspath drops a ``..`` by its text, and the kernel follows the link before it
+        dir_of = {f: {os.path.dirname(os.path.abspath(f)), os.path.dirname(os.path.join(cwd or "", f))}
+                  for f, _c in asked[2]}
+        dirs = memo["dirs"] = (asked, dir_of, sorted(set().union(*dir_of.values())))
+    _asked, dir_of, spelled = dirs
+    seen, links, led = {}, [], []
+    for d in spelled:
+        try:
+            real = _treewalk.resolve_links(
+                d, seen=seen, on_link=lambda p, st: links.append((p, st.st_ino, st.st_ctime_ns)))[0]
+        except OSError:                         # gone, or a loop: named as far as it leads
+            real = os.path.realpath(d)
+        led.append((real, _rsi_identity.file_sig(real)))
+    where, file_links = (under, asked, led, links), memo.get("file_links")
+    if file_links is None or file_links[0] != where:    # a file cannot become a link while its folder's key is the same
+        file_links = (where, [f for f, _c in asked[2] if os.path.islink(f)])
+    leads = [os.path.realpath(f) for f in file_links[1]]
+    # the scans keep a module that they once found in the trees
+    kept = {f for judged in list(_memo("modfiles").values()) for f, hit in list(judged.items()) if hit}
+    files = memo.get("files")
+    if files is None or files[0] != (where, leads, kept):       # which modules are the trees', by where they lead now
+        real_of = {d: real + "/" for d, (real, _sig) in zip(spelled, led)}
+        ours = kept | {f for f, ds in dir_of.items() if any(real_of[d].startswith(under) for d in ds)} \
+            | {f for f, real in zip(file_links[1], leads) if real.startswith(under)}
+        files = ((where, leads, kept), sorted({p for f, c in asked[2] if f in ours for p in (f, c) if p}))
+    keys = [_rsi_identity.file_sig(p) for p in files[1]]
+    if any(sig is not None and not _settled(sig, now) for sig in keys + [sig for _real, sig in led]) \
+            or any(now - ctime < _rsi_identity.RACY_NS for _p, _ino, ctime in links):
+        return None
+    memo["file_links"], memo["files"] = file_links, files
+    return where, leads, keys
+
+
 def _stale_process() -> str | None:
     """Why this process may not vouch until it restarts, or None (_stale_process_now). A sealed image's
     process that was found sound stays so until its environment changes."""
@@ -1855,16 +2065,22 @@ def _stale_process_now() -> str | None:
     (a rewritten .pyc, a link made on a module's path) is scanned for at the first call once the last
     full scan is BACKSTOP_S (120 s) old or the backstop is due, whichever comes first. A tree file the
     watch misses is found by the backstop's walk within twice that (240 s), the window the tree digests
-    already have (tree_digest)."""
+    already have (tree_digest).
+
+    Without a quiet watch, as on a person's server, the undeclared knobs are looked for at every call. That is
+    cheap, and it notes the ctime of the source of every loaded module of the deciding code as an input's,
+    those that the walks leave out included. The other scans are skipped while everything the last ones read
+    is as it was (_module_tags), in this process, with the same modules and the same tree digests, so a
+    rewritten .pyc or a link made on a module's path is found at the next call, and no time bounds the skip.
+    They read nothing else that moves: an environment that differs from the solver's import is refused above
+    them. With a watch or without one, a scan that could not read a file is no finding, so the next call
+    scans again."""
     _watch_drain()
     watched = _memo("watch").get("stale")
     if watched:
         return watched
     import sys
     began, last = time.monotonic(), _memo("scanned")
-    scanned = (os.getpid(), _loaded(), _memo("computed").get("trees"))
-    scan = last.get("v") != scanned or began - last.get("at", float("-inf")) >= BACKSTOP_S or \
-        not _watch_quiet()
     if _memo("newest")["ns"] > started_ns():
         return "a verifier input changed after this process started"
     for k in sorted(OUTSIDE_READS):
@@ -1887,8 +2103,10 @@ def _stale_process_now() -> str | None:
         if changed:
             return "the file %s names changed after this process started" % k
     for root, ever in _memo("ever").items():
-        if not ever <= set(_memo("trees").get(root) or ()):
-            return "a file of %s this process saw is gone" % root
+        gone = ever.difference(_memo("trees").get(root) or ())
+        if gone:
+            _memo("why")["gone"] = ", ".join(sorted(gone)[:3])     # for _refused's line in the log, below the tree
+            return "a file of %s %s" % (root, _GONE)
     gone = _memo("site_ever").get("gone")
     if gone:
         return "an installed package this process saw is gone: %s" % os.path.basename(gone[0])
@@ -1899,7 +2117,11 @@ def _stale_process_now() -> str | None:
                        if keep(k) and os.environ.get(k) != env0.get(k))
         if moved:
             return "the environment changed since the solver imported: %s" % ", ".join(moved)
-    und = undeclared_reads() if scan else ()
+    quiet = _watch_quiet()
+    seen, tags = (os.getpid(), _loaded(), _memo("computed").get("trees")), None
+    scan = not quiet or last.get("v") != seen + (tags,) or began - last.get("at", float("-inf")) >= BACKSTOP_S
+    unread: list = []
+    und = undeclared_reads(unread) if scan else ()
     if und:
         return "a loaded module reads knobs env.tsv does not declare: %s" % ", ".join(sorted(und))
     m0 = _memo("env0")
@@ -1930,6 +2152,9 @@ def _stale_process_now() -> str | None:
     late = [n for n, r, sp in rts if r and _late_ctime(sp, start)]
     if late:
         return "a symlink on the %s path was made after this process started" % ", ".join(late)
+    if not quiet:       # here, where the scans stand, so that a change during the walk above shows in this call
+        tags = _module_tags()
+        scan = tags is None or last.get("v") != seen + (tags,)
     if scan and _late_module_links(start):
         return "a loaded module's import path holds a symlink made after this process started"
     moved = _bins_moved(m0["bins"]) if m0.get("bins") is not None else None
@@ -1937,7 +2162,7 @@ def _stale_process_now() -> str | None:
         return "a binary was re-pointed or replaced since the first solver call (%s)" % moved
     if not scan:
         return None
-    stale = _stale_pyc(rts)
+    stale = _stale_pyc(rts, unread)
     if stale:
         return "a loaded verifier module may run a .pyc older than its source: %s" % stale
     rts = tuple(r.rstrip("/") + "/" for _n, r, _s in rts if r)
@@ -1951,14 +2176,19 @@ def _stale_process_now() -> str | None:
             hit = under[f] = os.path.realpath(f).startswith(rts)
         if hit and not os.path.exists(f):
             return "a loaded verifier module's file is gone: %s" % f
-    last["at"], last["v"] = began, scanned  # "at" first: a "v" without one scans again
+    # what a scan could not read, or what moved while it read, it cannot answer for
+    if unread or (not quiet and _module_tags() != tags):
+        last.pop("v", None)
+    else:
+        last["at"], last["v"] = began, seen + (tags,)  # "at" first: a "v" without one scans again
     return None
 
 
-def _stale_pyc(rts) -> str | None:
+def _stale_pyc(rts, unread: list | None = None) -> str | None:
     """A loaded verifier module whose timestamp .pyc Python would still accept but which predates the
     source's last save (a same-size save in the .pyc's second runs the older bytecode); an unchecked
-    hash-based .pyc must hold its source's hash. Not caught: other bytes with a matching header."""
+    hash-based .pyc must hold its source's hash. Not caught: other bytes with a matching header.
+    ``unread`` gets each .pyc that is there and could not be read."""
     import sys
     roots_ = tuple(r.rstrip("/") + "/" for _n, r, _s in rts if r)
     dir_real = {}  # one realpath per module directory in this pass
@@ -1974,14 +2204,21 @@ def _stale_pyc(rts) -> str | None:
             continue
         try:
             src, pyc = os.stat(f), os.stat(c)
-        except OSError:
+        except OSError as e:
+            if unread is not None and not isinstance(e, (FileNotFoundError, NotADirectoryError)):
+                unread.append(c)
             continue  # no .pyc: compiled from the source it read
         tags = (_stat_tag(src), _stat_tag(pyc))
         got = seen.get((f, c))
         if got is not None and got[0] == tags:
             stale = got[1]
         else:
-            stale, keep = _pyc_stale(f, c, src, pyc)
+            try:
+                stale, keep = _pyc_stale(f, c, src, pyc)
+            except OSError:                     # a read error is not a verdict
+                if unread is not None:
+                    unread.append(c)
+                continue
             if keep:
                 seen[(f, c)] = (tags, stale)
         if stale:
@@ -1997,18 +2234,15 @@ def _pyc_stale(f: str, c: str, src, pyc) -> tuple:
     """(_stale_pyc's verdict on one module's source ``f`` and .pyc ``c``, whether the stat tags may keep
     it). Only a timestamp .pyc's verdict is kept, and only when the file read is the one ``pyc`` stat'ed
     (a .pyc replaced between the stat and the read is judged again next time). A hash-based one reads the
-    import policy or the source's bytes, which no tag shows, and a read error is not a verdict."""
+    import policy or the source's bytes, which no tag shows. Raises the OSError of a .pyc it cannot read."""
     import _imp
     import importlib.util
-    try:
-        with open(c, "rb") as fh:
-            head = fh.read(16)
-            try:
-                same = _stat_tag(os.fstat(fh.fileno())) == _stat_tag(pyc)
-            except (OSError, ValueError):   # a file object with no descriptor: judged, not kept
-                same = False
-    except OSError:
-        return False, False
+    with open(c, "rb") as fh:
+        head = fh.read(16)
+        try:
+            same = _stat_tag(os.fstat(fh.fileno())) == _stat_tag(pyc)
+        except (OSError, ValueError):   # a file object with no descriptor: judged, not kept
+            same = False
     if len(head) < 16:
         return False, same
     flags = int.from_bytes(head[4:8], "little")

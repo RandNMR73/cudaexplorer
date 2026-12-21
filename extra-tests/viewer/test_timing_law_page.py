@@ -22,7 +22,7 @@ def page(monkeypatch):
 
 
 def _app(TLW, repo_dir):
-    app = SimpleNamespace(repo_dir=str(repo_dir))
+    app = SimpleNamespace(repo_dir=str(repo_dir), cfg=SimpleNamespace(public=False))
     app.timing_law = TLW.State(app)
     return app
 

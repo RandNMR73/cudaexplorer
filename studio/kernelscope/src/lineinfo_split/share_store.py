@@ -42,6 +42,7 @@ from typing import Callable, Iterator, List, Optional, Tuple
 
 from rsi_core import io as _rio
 
+from .names import folded
 from .served_lifetimes import note_file
 
 FORMAT = "kscope-share@2"
@@ -252,7 +253,18 @@ def _share_real() -> Optional[str]:
 
 
 def _in(real: str, share: str) -> bool:
-    return real == share or real.startswith(share.rstrip(os.sep) + os.sep)
+    """Whether path ``real`` is the folder ``share`` or lies below it. On a file system that ignores case, a Mac's
+    say, a path keeps the case it was asked for in, so ``webui/DATA`` is judged by the folder it opens."""
+    root = share.rstrip(os.sep)
+    if real == share or real.startswith(root + os.sep):
+        return True
+    top = os.sep.join(real.split(os.sep)[:root.count(os.sep) + 1])
+    if folded(top) != folded(root):
+        return False
+    try:
+        return os.path.samefile(top, root)
+    except OSError:
+        return True
 
 
 def _marked(d: str) -> bool:
@@ -334,8 +346,8 @@ def _hard_link_into(st: os.stat_result, share: str) -> bool:
     return False
 
 
-def open_served(path, flags: int = os.O_RDONLY, refuse=()) -> int:
-    """Open ``path`` for a route that sends its bytes or its listing to a client, refusing a file
+def open_served(path, refuse=()) -> int:
+    """Open ``path`` for a route that sends its bytes to a client, refusing a file
     or directory of the share store, or of a ``refuse`` root (:func:`fd_in_share_dir`), with
     InShareDir (a FileNotFoundError, so a route answers it as a missing file). Every read of a file by a path a client names goes
     through here. So do three readers of the serve's own files by their role: the artifact loader (share_create
@@ -345,7 +357,7 @@ def open_served(path, flags: int = os.O_RDONLY, refuse=()) -> int:
     The other role readers do not. Only the serve's own Unix user, or root, can put a hard link to a
     creator record where they read, and either can as well copy the record there, which no reader
     can tell from any other file."""
-    fd = os.open(path, flags | os.O_CLOEXEC)
+    fd = os.open(path, os.O_RDONLY | os.O_CLOEXEC)
     try:
         inside = fd_in_share_dir(fd, os.fspath(path), refuse)
     except BaseException:
@@ -381,32 +393,6 @@ def served_path(path):
         yield proc if os.path.exists(proc) else os.fspath(path)
     finally:
         stream.close()
-
-
-# opens an entry to judge it without reading it, and without blocking on a FIFO
-_O_PATH = getattr(os, "O_PATH", os.O_RDONLY | os.O_NONBLOCK)
-
-
-def listdir_served(path, refuse=()) -> List[str]:
-    """The names in a directory a route lists for a client, refusing the share store and leaving
-    out every entry :func:`open_served` would refuse, so a listing never names a store file."""
-    fd = open_served(path, os.O_RDONLY | os.O_DIRECTORY, refuse)
-    try:
-        return [name for name in os.listdir(fd)
-                if not _entry_in_share_dir(fd, os.path.join(os.fspath(path), name), refuse)]
-    finally:
-        os.close(fd)
-
-
-def _entry_in_share_dir(dfd: int, path: str, refuse=()) -> bool:
-    try:
-        fd = os.open(os.path.basename(path), _O_PATH | os.O_CLOEXEC, dir_fd=dfd)
-    except OSError:
-        return False                     # one it cannot open, as a dangling link: listed as before
-    try:
-        return fd_in_share_dir(fd, path, refuse)
-    finally:
-        os.close(fd)
 
 
 class ShareStore:

@@ -32,7 +32,7 @@ from ..depscache import nvcc_options
 from ..product_cache import DEPS_DIR
 from ..toolchain_identity import (  # noqa: F401 - existing buildmemo callers share these names
     UNREADABLE, _TOOL_CACHE, _cached_while_unchanged, _stat_fingerprint,
-    _tool_identity, forget_unreadable, nvcc_release)
+    _tool_identity, component_stats, forget_unreadable, nvcc_release)
 from ..launch import records as _records
 from ..launch.records import (  # noqa: F401
     recorded_build, tree_include_dirs, tree_search_dirs)
@@ -1455,6 +1455,54 @@ def memo_key(material: dict) -> str:
     return hashlib.sha256(blob).hexdigest()
 
 
+# --- a build of the release's bake, which a person's serve replays (serve/starting_bake.py) ---------------------------
+
+#: Set in the bake's child alone (starting_bake.main): the further spellings of its release's folder
+#: (starting_kernels.release_spellings' ``extra``). Each entry it records then has a ``baked`` too: the build's
+#: portable_parts (``parts``), and the stats of nvcc's files as it compiled (``nvcc``, component_stats).
+BAKES_FOR: Optional[tuple] = None
+
+
+def portable_parts(material: dict, release_as=()) -> Dict[str, str]:
+    """``{field: digest}`` of a build's key material, equal in two processes of one release exactly where every input
+    of the build is the same, but for the ctime of nvcc's files, which baked_entry holds beside it.
+
+    memo_key itself never matches there: it holds the real path of each toolkit header and tool, which is another
+    release folder's when an update bakes ahead of its switch, and that ctime, which a later update moves as it removes
+    the hard links of an older release. So the release's folder is named alike however it is spelled, and the ctime is
+    left out, both as the bake's own key does (starting_kernels.release_neutral, nvcc_without_ctime)."""
+    from .. import starting_kernels as sk
+    fields = {f: material[f] for f in KEY_FIELDS} | {"nvcc": sk.nvcc_without_ctime(material["nvcc"])}
+    neutral = sk.release_neutral(fields, sk.release_spellings(dict(os.environ), release_as))
+    return {f: hashlib.sha256(json.dumps(neutral[f], sort_keys=True).encode()).hexdigest()[:32] for f in KEY_FIELDS}
+
+
+def portable_key(parts: Dict[str, str]) -> str:
+    """The memo key a build with these portable_parts is kept under in a person's store."""
+    return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()
+
+
+def baked_entry(workdir: str, sources_fp: Optional[str], material: dict) -> Optional[Tuple[str, dict]]:
+    """``(key, entry)`` of the bake's build of these very inputs, which the import of the starting kernels kept in this
+    kernel's memo, else None. The entry holds the stats nvcc's files had, ctime included, when the front found in them
+    the bytes the bake compiled with (starting_bake.kept_builds), so nvcc must still have exactly those here: a file
+    rewritten in place with its size and mtime put back moves its ctime. When an entry of the same sources is there and
+    other inputs differ, the build's timings name those fields (``memo_bake_moved``), because nothing else would say
+    why a new person's first edit compiles."""
+    baked = {k: e for k, e in _load(workdir)["entries"].items()
+             if isinstance(e, dict) and isinstance(e.get("baked"), dict) and e.get("sources_fp") == sources_fp}
+    if not baked:
+        return None
+    parts, stats = portable_parts(material), component_stats(material["nvcc"])
+    key = portable_key(parts)
+    if key in baked and baked[key]["baked"]["nvcc"] == stats:
+        return key, baked[key]
+    from .. import stages
+    theirs = list(baked.values())[-1]["baked"]["parts"]
+    stages.note(memo_bake_moved=" ".join(f for f in KEY_FIELDS if parts[f] != theirs.get(f)) or "nvcc ctime")
+    return None
+
+
 def kernel_dir(workdir: str, name: str) -> str:
     """The kernel's own work directory ``W/<name>``, which holds its memo."""
     return os.path.join(workdir, name)
@@ -1485,8 +1533,9 @@ def lookup(workdir: str, key: str) -> Optional[dict]:
 # evidence, and an fsync on the live RAID costs 10-500 ms per build.
 def record(workdir: str, key: str, *, version_id: str, artifact_file: str,
            name: str, focus: Optional[List[str]] = None,
-           sources_fp: Optional[str] = None) -> None:
-    """Remember one successful build. Best-effort: never fail a committed build."""
+           sources_fp: Optional[str] = None, baked: Optional[dict] = None) -> None:
+    """Remember one successful build. Best-effort: never fail a committed build. ``baked``: what a
+    build of the release's bake keeps beside its key (BAKES_FOR, baked_entry)."""
     try:
         d = _load(workdir)
         # pop-then-set: ``at`` is whole seconds, so insertion order breaks ties
@@ -1496,7 +1545,8 @@ def record(workdir: str, key: str, *, version_id: str, artifact_file: str,
                              "artifact_file": artifact_file,
                              "focus": sorted(focus or []), "at": int(time.time()),
                              **({"sources_fp": sources_fp} if sources_fp
-                                else {})}
+                                else {}),
+                             **({"baked": baked} if baked else {})}
         if len(d["entries"]) > MAX_ENTRIES:
             order = {k: i for i, k in enumerate(d["entries"])}
             keep = sorted(d["entries"].items(),

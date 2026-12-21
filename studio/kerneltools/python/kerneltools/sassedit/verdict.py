@@ -404,8 +404,9 @@ def current_identity(arch, capture=False):
 def _identity_holds(ident, arch) -> bool:
     """The identity still stands where it is used: read again through the same current_identity and
     equal. Writer and reader both call it, so neither trusts an identity a save has
-    overtaken. The writer's read runs inside walked_fresh, so it computes; a reader's may get
-    identity()'s last answer while nothing that answer was computed from moved (identity.identity)."""
+    overtaken. The writer's read runs inside walked_fresh, so it walks the trees itself; a reader's may
+    get identity()'s last answer without a walk, while nothing that answer was computed from moved
+    (identity.identity)."""
     try:
         return ident is not None and current_identity(arch) == ident
     except _Unusable:

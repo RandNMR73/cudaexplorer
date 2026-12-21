@@ -64,6 +64,9 @@ reports `predicate_stale: true`, because "authored unbound, now bound" is exactl
 - **Integers.** `max_abs` on an integer buffer is judged on the exact difference
   (`compare[].max_abs_diff_int`), never on the float `max_abs_diff`, which rounds past 2^53. An integer row
   without the exact value is refused there.
+- **Relative errors.** `max_rel` is judged on `|out - ref| / |ref|` over the nonzero references, each by its
+  own value. A difference from a zero reference has no ratio, so any such difference
+  (`compare[].zero_ref_diffs`) fails the limit. Where a small one is fine, pin `max_abs` instead.
 - **Finite thresholds.** `max_abs`, `max_rel` and `max_ulp` must be finite, because `1e309` parses to
   Infinity, and `inf <= inf` would accept a non-finite difference.
 - **Tier-2 evidence must cohere with the compare it certifies**, or the check fails closed: `n == read_back`

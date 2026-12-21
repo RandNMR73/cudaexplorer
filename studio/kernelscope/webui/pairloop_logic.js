@@ -127,6 +127,8 @@
     path: "not a relative path inside the agent folder (no leading /, no \\, and no empty, . or .. part)",
     pair: "a name CUDA Explorer keeps, in any case, for the pair's own files and an agent's guides, so no source may " +
           "take it",
+    name: "not a plain name with a source, header or data extension (.cu, .cuh, .h, .inc, .bin and the like), as each " +
+          "file of a kernel has",
     plan: "a launch plan: send it with plan",
     // (as a key it would be the prototype of the project's file map, not a file of it: projectdialog.js badName)
     proto: "__proto__ cannot name a file here",
@@ -157,6 +159,7 @@
     if (RESERVED_LOWER.has(lower.split("/")[0])) return ADD_WHY.pair;
     if (planPath(rel) || plans.some(same)) return ADD_WHY.plan;
     if (rel === "__proto__") return ADD_WHY.proto;
+    if (!Folder.writable(rel)) return ADD_WHY.name;
     return files.some(same) ? ADD_WHY.exists : null;
   }
   // The names an add refuses, {rel: why}, each judged against the project's files and the names before it. (The maps

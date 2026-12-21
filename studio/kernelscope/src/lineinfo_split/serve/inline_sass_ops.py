@@ -26,7 +26,7 @@ from ..inline_sass.syntax import SCHED_MODES, line_span, sched_spelling
 from ..sasspatch import sha256_bytes
 from ..splitter import logical_line_numbers
 from ..vsass import SCRATCH_SYNTAX
-from . import sched_setting, textedit
+from . import op_stop, sched_setting, textedit
 from .inline_sass_apply import (INLINE_SASS_SUBDIR, ApplyInputs, BaseSnapshot, apply_patch,
                                 bind_report, noted_verdict, unverified_guidance)
 from ..inline_sass_bg import op_bracket
@@ -78,6 +78,8 @@ def inline_sass_caps() -> dict:
     # paint when the patch lands and never wait for a GPU run or the reference twin it waits for (the maintainer 10-31:
     # a Build's inline SASS leg took 5.2 s, of which the patch was 0.25 s). A request's own `run` still rides.
     return {"available": True, "why": "", "run_parallel": False,
+            # a patch's reply can bring the patched rows and their columns (serve/reply_columns.py)
+            "reply_rows": True,
             # the scratch syntax version, seen before an agent's first call
             "scratch_syntax": SCRATCH_SYNTAX}
 
@@ -115,12 +117,14 @@ def _apply_engine_patch(cfg: _OpConfig, **kw):
 
     An inline-verified apply leaves its report-only mode diff to the background tail after the reply
     (inline_sass_apply._start_mode_diff_tail), as a deferred one does; ``KSCOPE_MODE_DIFF_INLINE=1`` keeps
-    it before the reply, as before 2026-11-28."""
+    it before the reply, as before 2026-11-28. The op's stop ends the nvdisasm passes over the patched
+    bytes, which are most of a warm patch's time."""
     from ..inline_sass import patch as _patch
     from ..inline_sass.mode_diff import after_reply
     from .edit import snapshot_warms
     later = kw.get("verify") == "inline" and os.environ.get("KSCOPE_MODE_DIFF_INLINE") != "1"
-    with _patch.beside_apply(*snapshot_warms()), (after_reply() if later else contextlib.nullcontext()):
+    with _patch.gate_stopped_by(op_stop.of(cfg)), _patch.beside_apply(*snapshot_warms()), \
+            (after_reply() if later else contextlib.nullcontext()):
         return _engine_patch(cfg, **kw)
 
 
@@ -543,6 +547,12 @@ def _patch(cfg: _OpConfig, req: InlineSassRequest, base: BaseSnapshot, inputs: E
     settings = EngineSettings(mode=sched.spelling, functions=[req.function] if req.function else None,
                               sb_scope=req.sb_scope, on_pressure=req.on_pressure, pred_live_out=req.pred_live_out)
 
+    # A cancel, or a newer build of this kernel, may stop the patch until it starts to write (op_stop.op_stops).
+    # Its nvdisasm passes end with the stop. The engine's other steps finish, and what they return is dropped.
+    stop = op_stop.of(cfg)
+    if op_stop.asked(stop):
+        return _stopped(stop, req.name, None, t0)
+
     def values_and_patch():
         # a failure finding the values refuses here, in its own words, like an engine failure
         sass_values, planned = _sass_values(cfg, req.name, store, base)
@@ -554,6 +564,8 @@ def _patch(cfg: _OpConfig, req: InlineSassRequest, base: BaseSnapshot, inputs: E
                 verify=req.verify, force=bool(force),      # with dry_run: a preview of what the build would bypass
                 sass_values=sass_values, **settings.engine_args()), planned
     got, raised = engine_call(values_and_patch)
+    if op_stop.asked(stop):
+        return _stopped(stop, req.name, got[0] if got else None, t0)     # a gate cut short refuses: not its words
     if raised is not None:
         # an environment failure, not an engine refusal: still a structured 200
         return 200, {"ok": False, "stage": "engine", "name": req.name, "error": raised,
@@ -600,10 +612,27 @@ def _patch(cfg: _OpConfig, req: InlineSassRequest, base: BaseSnapshot, inputs: E
         # the dry run's product is the bind report: nothing below runs
         return 200, {"ok": True, "stage": "done", "op": "dry_run", **bind, "atlas": atlas.reply(),
                      **common, "elapsed_ms": _ms(t0)}
-    return apply_patch(ApplyInputs(
+    applied = ApplyInputs(
         cfg=cfg, req=req, mode=mode, base=base, store=store, res=res, unverified=unverified,
         verdict=verdict, common=common, bind=bind, is_dir=inputs.is_dir, op_dir=inputs.work, ledger=ledger,
-        t0=t0, sass_bound=_sass_bound(res, planned), settings=settings.entry()))
+        t0=t0, sass_bound=_sass_bound(res, planned), settings=settings.entry())
+    # the last checkpoint: from here the patch is written whole and answers its own result, whatever stop comes
+    if stop is not None and not stop.commit():
+        return _stopped(stop, req.name, res, t0)
+    return apply_patch(applied)
+
+
+def _stopped(stop: op_stop.OpStop, name: str, res, t0: float) -> Reply:
+    """The answer of a patch stopped before it wrote anything. ``res`` is the engine's result, if it had one,
+    whose mode diff is settled first, because it reads the work files the caller now removes."""
+    settle = getattr(res, "reap_mode_diff", None) or getattr(res, "finish_mode_diff", None)
+    if settle is not None:
+        settle()
+    stop.stopped = True
+    return 200, {"ok": False, "stage": "cancelled", "name": name, "reason": "cancelled",
+                 "error": f"the inline SASS patch of {name!r} was stopped before it wrote anything: the kernel "
+                          "keeps the build it had, so build again to patch the current source",
+                 "elapsed_ms": _ms(t0)}
 
 
 def _sass_values(cfg: _OpConfig, name: str, store: StampedStore, base: BaseSnapshot) -> Tuple[Optional[dict], dict]:

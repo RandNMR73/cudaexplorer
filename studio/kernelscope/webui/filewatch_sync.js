@@ -413,6 +413,7 @@
     const out = [];
     for (const e of fw.entries.slice()) {
       if (e.trigger || !e.tab || e.perm !== "granted" || (e.lastApplied == null && !e.restore)) continue;
+      if (e.fromPair && !window.PairFolder.logic.writable(e.name)) continue;       // (a row from before adoptFolder's rule)
       const mm = fw.modelFor(e.tab);
       if (!mm) continue;
       const text = fw.norm(mm.model.getValue()), restore = e.restore;

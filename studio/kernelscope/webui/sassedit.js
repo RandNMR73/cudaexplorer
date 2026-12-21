@@ -618,6 +618,8 @@ run &#9656; compare on a GPU before you trust it.</p>
       row.classList.add("se-patched");
       const code = row.querySelector(".code");
       if (code && e.canonical_sass) {
+        // a row the blocks view just filled may hold the focused opcode (End, an arrow step): it keeps the focus
+        const focused = code.contains(document.activeElement);
         let html = esc(e.canonical_sass);
         if (window.AppLive && AppLive.wrapRegs) html = AppLive.wrapRegs(html);
         if (window.Panes && Panes.opcodeIsaWrap) {
@@ -631,6 +633,8 @@ run &#9656; compare on a GPU before you trust it.</p>
         code.insertAdjacentHTML("afterbegin",
           `<span class="se-mark" title="SASS edit p${e.id} — original: ` +
           `${esc(e.original_sass || "")}">&Delta;</span>`);
+        const op = focused && code.querySelector(".op-isa");
+        if (op) op.focus({ preventScroll: true });
       }
     });
     decorateResched(fn);
@@ -683,6 +687,12 @@ run &#9656; compare on a GPU before you trust it.</p>
   function ensureHazardCssIf(cond) { if (cond) ensureHazardCss(); }
   const sassEl = $("sass");
   if (sassEl) new MutationObserver(() => decorate()).observe(sassEl, { childList: true });
+  // The blocks view fills its rows inside the cards, a body at a time as it comes near the screen, and fills a body again
+  // after it emptied far away (sassblocks.js): those rows arrive with the paint subscribers' call, not as #sass's own
+  // children, and without this they showed the unpatched text and the old control bits. (The list view's rows are
+  // #sass's own children, which the observer above already hears.)
+  if (sassEl && window.RowWin && RowWin.onPaint)
+    RowWin.onPaint((host) => { if (host === sassEl && sassEl.classList.contains("sf-blocks")) decorate(); });
 
   function paneStatusEl() {
     const h2 = document.querySelector("#sassPane > h2");

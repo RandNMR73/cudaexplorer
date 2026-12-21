@@ -88,13 +88,13 @@ def prewarm_engine(arch: Optional[str], quiet_gate=None, data_dir: Optional[str]
 
 def start_assembler(arch: Optional[str]) -> bool:
     """In a lane worker forked from the warm parent, for a kernel whose build holds __sass__ blocks: start
-    the engine's assembler server for ``arch`` and pay its first batch now, at the worker's start, rather
-    than in the kernel's first patch. The parent cannot do it for its forks, because sass_client drops a
-    process's servers at fork, so each fork starts its own: 0.7 to 0.9 s and about 310 MiB for sm_103a on
-    a B200 server. It runs only while the engine itself is resident, as in a fork of a parent
-    that warmed ``arch``, so it loads no schema and holds the GIL only briefly: the server builds its
-    tables in its own process. The server checks its schema and binary at this start as at any other, and
-    every later request checks them again. -> whether the batch ran; never raises."""
+    the engine's assembler server for ``arch`` and pay its first batch now rather than in the kernel's first
+    patch. The parent cannot do it for its forks, because sass_client drops a process's servers at fork, so
+    each fork starts its own: 0.7 to 0.9 s and about 310 MiB for sm_103a on a B200 server. It runs only while
+    the engine itself is resident, as in a fork of a parent that warmed ``arch``, so it loads no schema and
+    holds the GIL only briefly: the server builds its tables in its own process. The server checks its schema
+    and binary at this start as at any other, and every later request checks them again. -> whether the batch
+    ran; never raises."""
     try:
         from ..inline_sass import resident
         if not arch or not resident.assembler_resident(str(arch)):
@@ -107,6 +107,62 @@ def start_assembler(arch: Optional[str]) -> bool:
 
 #: the largest inline-SASS store open_arch reads; a real one is a few KiB
 _STORE_MAX_BYTES = 4 << 20
+
+
+@contextlib.contextmanager
+def _ahead_of_need():
+    """What a warm-up's loads run under, on a thread that may outlive its op. Nobody waits on them, so they never take
+    the nvdisasm slot kept for a person. And they have a byte budget of zero for the kernel's directory, which keeps
+    the kernel's resident session (rsi_core.serve_mode.process_memos) but no file a tool would keep there, such as
+    nvdisasm's result store (nvdisasm.session_tree_store): nothing counts in the person's storage, and a kernel that a
+    failed create or a delete has removed is not made again."""
+    from rsi_core import nvdisasm, serve_mode
+    owner = serve_mode.local_memo_owner()
+    with nvdisasm.interactive(False), (serve_mode.local_memo_scope(owner[0], max_bytes=0)
+                                       if owner is not None and owner[0] is not None
+                                       else contextlib.nullcontext()):
+        yield
+
+
+#: the arches start_beside has started, until the worker parks the processes (op_worker.park_idle_engines)
+_BESIDE: list = forksafe.fresh([])
+#: how long start_beside's one word may take, slot wait included. Starting the decoder and reading one word takes
+#: about 150 ms. While it waits it keeps a warm-up running, which holds the serve's ask for a new template back, and
+#: one of the few pipe daemons a worker keeps; one that hangs would also keep an nvdisasm slot, which a person's
+#: listing may then wait for. Past this, the patch starts the decoder itself.
+_AHEAD_WORD_S = 5
+
+
+def start_beside(arch: Optional[str]) -> None:
+    """From an op of a kernel with __sass__ blocks, its worker's first (op_worker) or a build
+    (recompile_prepare._prepass): start the three processes that a patch asks, each on a thread beside the op, once for
+    each arch until the worker parks them: the assembler's server; nvdisasm's word decoder, which would else wait for
+    that server (a stored answer would start none, so it reads none); and the server that the patch's dump reads its
+    rows through (schema_decode, which the resident engine loaded), with a request, because a client that the fork
+    inherited has no server behind it. The threads carry the op's tool roots, because a decoder answers only for the
+    roots it started under. docs/perf/EDIT_LOOP.md has the times. A busy box starts no work ahead of need. Never
+    raises, and the patch starts whatever this did not."""
+    from rsi_core import nvdisasm
+    from .. import box_level, toolbox
+    if not arch or arch in _BESIDE or os.environ.get("KERNELSCOPE_NO_PREWARM") or \
+            box_level.holds_optional(box_level.current()):
+        return
+    _BESIDE.append(arch)
+    for load in (lambda: start_assembler(arch),
+                 lambda: nvdisasm.words([0], arch, cache=False, timeout=_AHEAD_WORD_S),
+                 lambda: sys.modules["schema_decode"].any_client().caps()):
+        with contextlib.suppress(Exception):    # a thread that a person's pids limit refuses
+            background_work.start_warm_up("inline-sass-engines", toolbox.carry(_try_ahead), load)
+
+
+def _try_ahead(load) -> None:
+    with contextlib.suppress(Exception), _ahead_of_need():      # the patch starts it itself and says why
+        load()
+
+
+def engines_parked() -> None:
+    """The worker stopped its idle engines: the next build with __sass__ blocks starts them beside itself again."""
+    _BESIDE.clear()
 
 
 def open_arch(workdir: str, name: str) -> Optional[str]:
@@ -487,17 +543,14 @@ def _warm_steps(cfg: _OpConfig, name: str, arch: str, quiet=_worker_quiet,
     for _WARM_QUIET_S with no op of this worker, so an op that arrives meanwhile shares the interpreter
     with one load at most (about a second), which an apply needs itself, or waits out one of the
     settle's engine calls, which hold the scheduler's posture lock (0.6 s at most on a 728-row sm_103a
-    kernel, sched.WARM_SETTLE_MAX_ROWS); warm_beside's stops once its op is done. They run under a byte
-    budget of zero for the kernel's directory, which keeps the kernel's resident session
-    (rsi_core.serve_mode.process_memos) but no file a tool would keep there, such as nvdisasm's result
-    store (nvdisasm.session_tree_store), so nothing counts in the person's storage. The settle's decode
+    kernel, sched.WARM_SETTLE_MAX_ROWS); warm_beside's stops once its op is done. They run under
+    _ahead_of_need, whose zero byte budget keeps nothing in the kernel's directory. The settle's decode
     starts what the first patch's would: the decoder's ``sass serve`` child and its 16-byte spilled
     schema in the tool scratch directory, which goes when the process exits.
     No step writes a verdict, and none may: verdict_session marks its store full under a zero budget,
     and that mark outlives this scope. -> ``[(step, seconds)]`` of the steps that ran, seconds None for
     a step that found nothing to warm; never raises."""
     import kerneltools.sassedit as se
-    from rsi_core import nvdisasm, serve_mode
     preset = warm_preset(cfg.data_dir)
 
     def engine() -> None:
@@ -518,11 +571,7 @@ def _warm_steps(cfg: _OpConfig, name: str, arch: str, quiet=_worker_quiet,
             pair[1], pair[0].get("arch"), preset, quiet, wanted=_holds_markers(pair[0])) > 0
     steps = dict(engine=engine, editor=editor, settle=junctions)
     done: List[Tuple[str, Optional[float]]] = []
-    owner = serve_mode.local_memo_owner()
-    # nobody waits on a warm-up, so it never takes the nvdisasm slot kept for a person
-    with nvdisasm.interactive(False), (serve_mode.local_memo_scope(owner[0], max_bytes=0)
-                                       if owner is not None and owner[0] is not None
-                                       else contextlib.nullcontext()):
+    with _ahead_of_need():
         for label in [s for s in _STEPS if settle or s != "settle"]:
             try:
                 quiet()

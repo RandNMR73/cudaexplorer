@@ -5,6 +5,10 @@ keeps, and how to develop and operate it. The user's tutorials are in the reposi
 [docs/](../../../docs/README.md) folder and in the in-app [User Guide](../webui/guide.html). An agent
 changing the code starts with [AGENTS.md](../AGENTS.md) and [AGENT_REFERENCE.md](AGENT_REFERENCE.md).
 
+The tests that ship with this repository are in `extra-tests/`, and a few sample kernels are in
+`studio/kernelscope/tests/kernels/`. Other paths under `tests/` name the maintainers' own test suite, which is
+not in this repository.
+
 ## The splitter and attribution
 
 How a CUDA line becomes split sub-expressions, and how each SASS row finds its source.

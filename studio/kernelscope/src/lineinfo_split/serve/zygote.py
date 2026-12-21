@@ -1444,6 +1444,21 @@ def _warm_first_fill(arch: str, data_dir: Optional[str], required: bool) -> None
             raise
 
 
+def _warm_first_ops() -> None:
+    """What a worker's first inline-SASS patch and its first Run load that no step before this one does, so that each
+    forked worker inherits it: pyelftools, which an install holds without bytecode and so compiles from source;
+    libregflow, whose proof that it follows its Python source parses 51 functions; and h5py, which writes a Run's
+    results. A forked worker's first patch took 671 ms with the first two to load and 590 without (one install,
+    2026-12-21), and h5py's import takes about 18 ms."""
+    with contextlib.suppress(Exception):    # the first op that needs one loads what this could not
+        import elftools.elf.elffile         # noqa: F401
+    with contextlib.suppress(Exception):
+        from ..inline_sass.regflow_edge import stall_mods
+        stall_mods()["liveness"].regflow_native.library()
+    with contextlib.suppress(Exception):
+        import h5py                         # noqa: F401
+
+
 def warm_memos(archs: tuple, data_dir: Optional[str], required: Optional[str] = None) -> None:
     """The memos a worker's first ops read, built in the template once it has warmed (_warm), so every worker it
     forks inherits them: the module digests, latency_recompute's code digest, each arch's build-memo static
@@ -1584,6 +1599,8 @@ def _warm(arch: Optional[str], data_dir: Optional[str], *, personal=False, optio
         # the digests, the build memo's static fields and the first fills; a full worker spawned cold builds
         # its share of them itself, by the same steps (warm_worker_memos)
         warm_memos(archs, data_dir, required=arch)
+        _warm_first_ops()
+        _mark("first ops")
         if personal:
             _warm_pipes(arch)
             _mark("pipes")

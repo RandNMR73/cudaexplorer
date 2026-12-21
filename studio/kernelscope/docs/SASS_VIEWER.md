@@ -416,15 +416,17 @@ verdict is pending, the placeholders of an unfinished line, "refused by the asse
 Apply comes on, and the lint and the build decide.
 
 **Where the viewer is.** The order is described in [SASS_EDIT.md](SASS_EDIT.md), "Links to the SASS ISA
-Viewer". On a loopback page the pane also looks for a viewer at `http://127.0.0.1:8765/`
-(`PanesSass.lookForIsaViewer`). With none, the pane says so and links to the setting.
+Viewer". The page never looks for a viewer by itself. With none, the pane says so and links to the setting,
+and on a page whose host is `127.0.0.1` or `localhost` it also says how to start one and which URL to set
+(`http://127.0.0.1:8765/`).
 
 **Who may frame the atlas.** The viewer's atlas page names the pages that may frame it (`frame-ancestors`):
 its own origin, a loopback page, the viewer's tailnet name, and names that `KSCOPE_ALLOWED_HOSTS` lists in
 the environment the viewer is started with, for example
 `KSCOPE_ALLOWED_HOSTS=box.lan python3 viewer/serve.py` from `sass-isa/` ([SERVER.md](../../../sass-isa/viewer/docs/SERVER.md)). Without that, the browser refuses the frame and the pane falls
-back as below. This page's own policy (`serve/csp.py`) frames only this serve and the viewer it advertises,
-so a viewer at another origin is reported as "blocked by this page's security policy".
+back as below. This page's own policy (`serve/csp.py`) frames only this serve and the viewer it advertises.
+When it advertises none, a page on this computer may also frame port 8765 of `127.0.0.1` and `localhost`. So a
+viewer at any other origin is reported as "blocked by this page's security policy".
 
 **The protocol.** The frame is `atlas.html?embed=1&host=<origin>&theme=…` and speaks
 `sass-isa/atlas-embed@1` ([ISA_ATLAS.md](../../../sass-isa/docs/ISA_ATLAS.md)). CUDA Explorer posts `open`,

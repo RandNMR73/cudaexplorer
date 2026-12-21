@@ -8,7 +8,6 @@ import hashlib
 import json
 import os
 import re
-import shutil
 from typing import Dict, List, Optional, Tuple
 
 from rsi_core.io import LockRefused, locked
@@ -21,8 +20,8 @@ from . import launch_spec, phased as _phased
 from .catalog_ops import category_error
 from .nvcc_policy import validate_flags
 from .project_ops import _ID_RE, _atomic_write, _confined, _projects_dir
-from .validate import (_OpConfig, _artifact_subdir, _atomic_output, _relpath_error, _safe_dir_chain,
-                       _sanitize_name)
+from .validate import (_OpConfig, _artifact_subdir, _atomic_output, _relpath_error, _sanitize_name,
+                       lay_scratch_tree)
 
 
 P2_SCHEMA = "lineinfo-split/project@2"
@@ -768,25 +767,9 @@ def _materialize_doc_tree(dest: str, proj: dict, target: dict):
                                 target_include_dirs(target))
     if why is not None:
         return None, None, (400, why)
-    for child in os.listdir(dest):
-        p = os.path.join(dest, child)
-        if os.path.isdir(p) and not os.path.islink(p):
-            shutil.rmtree(p, ignore_errors=True)
-        else:
-            with contextlib.suppress(OSError):
-                os.unlink(p)
-    for rel, f in proj["files"].items():
-        comps = rel.split("/")
-        d = _safe_dir_chain(dest, comps[:-1])
-        if d is None:
-            return None, None, (400, {
-                "ok": False, "stage": "request",
-                "error": f"bad file path {rel!r}: a symlinked directory component would redirect the write"})
-        fd = os.open(os.path.join(d, comps[-1]),
-                     os.O_WRONLY | os.O_CREAT | os.O_TRUNC
-                     | getattr(os, "O_NOFOLLOW", 0), 0o644)
-        with os.fdopen(fd, "w") as fh:
-            fh.write(f["content"])
+    why = lay_scratch_tree(dest, {rel: f["content"] for rel, f in proj["files"].items()}, target["main"])
+    if why is not None:
+        return None, None, (400, {"ok": False, "stage": "request", "error": why})
     return os.path.join(dest, *target["main"].split("/")), dest, None
 
 

@@ -296,7 +296,7 @@ and those carry `trigger: null` and move `seq` too, so a changed `seq` is not an
 its trigger text (`time ktime #n42`; the step list reads only step words) and waits for a record whose
 `trigger.text` holds it.
 
-### b2: an agent that calls the serve itself
+### An agent that calls the serve itself
 
 An agent can also call the same serve over MCP or HTTP, which needs the serve's address and credentials. The page
 follows that agent's work: it asks `GET /api/activity` (`serve/activity.py`) about once a second for the serve's

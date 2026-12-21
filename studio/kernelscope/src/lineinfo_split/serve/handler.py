@@ -30,6 +30,7 @@ from . import drain as _drain
 from . import page_identity, page_surface
 from . import calllog, csp, page_assets, shellpack
 from . import own_gpu as _own_gpu
+from ..names import folded
 from ..statkey import stat_key
 from .cancel import CancelRoutesMixin
 from .handler_api import ApiRoutesMixin
@@ -263,13 +264,13 @@ class LiveHandler(ApiRoutesMixin, CancelRoutesMixin, SimpleHTTPRequestHandler):
 
     def parse_request(self) -> bool:
         """The stdlib parse, then the refusals in order: the name check (_named_or_refused: 421 for a Host the
-        serve does not list, 403 for a foreign Origin), the launch key a launcher may require (_launch_key_or_refused:
-        401 launch_key_needed), the serve's own-account rule (_own_account_or_refused: 401 not_this_account), a people
-        front's visitor relay, the door's rule (principal.principal_required:
-        401 unauthenticated), a serve with no MCP endpoint (_mcp_or_refused: 403), and then a person's serve's
-        admission and visitor paths, or a people front's proxy, which answers the request itself
-        (_personal_or_proxy). A refused request gets that answer and nothing else, and the connection closes
-        because its body was never read."""
+        serve does not list, 403 for a foreign Origin or another site's API GET), the launch key a launcher may
+        require (_launch_key_or_refused: 401 launch_key_needed), the serve's own-account rule
+        (_own_account_or_refused: 401 not_this_account), a people front's visitor relay, the door's rule
+        (principal.principal_required: 401 unauthenticated), a serve with no MCP endpoint (_mcp_or_refused: 403),
+        and then a person's serve's admission and visitor paths, or a people front's proxy, which answers the
+        request itself (_personal_or_proxy). A refused request gets that answer and nothing else, and the
+        connection closes because its body was never read."""
         if not super().parse_request():
             return False
         return (self._named_or_refused() and self._launch_key_or_refused() and self._own_account_or_refused()
@@ -282,8 +283,9 @@ class LiveHandler(ApiRoutesMixin, CancelRoutesMixin, SimpleHTTPRequestHandler):
         for (principal.vouched), which the serve takes for KSCOPE_LOCAL_ACTOR or for ``unknown``, and ``unknown``
         still compiles and runs. A browser on this computer is a loopback caller for every
         page it has open, so the serve answers such a request only when it was made for this computer by name, or for
-        a name its operator listed, takes one other than a GET or a HEAD only from a page at such a name, and no API
-        GET that a page of another site sent (principal.foreign_request). What a door or gateway signs, or a token names, keeps the public Host or passes
+        a name its operator listed, takes one other than a GET or a HEAD only from a page at such a name, and refuses
+        a GET of its API that another site's page made (principal.foreign_request). What a door or gateway signs, or
+        a token names, keeps the public Host or passes
         the page's Origin on, so on a serve with the key it is not checked. Nor is the KernelBox bundle or install
         script GET, whose path's secret is the capability, which the gateway relays unsigned with the Host its
         GW_APPS names (as _signed_or_refused exempts it), nor anything on a serve that requires a principal, which
@@ -297,7 +299,7 @@ class LiveHandler(ApiRoutesMixin, CancelRoutesMixin, SimpleHTTPRequestHandler):
             if (principal_required() or vouched(self.headers)
                     or (self.command == "GET" and kbox_link.is_bundle_path(self.path))):
                 return True
-        refusal = foreign_request(self.command, self.headers, self.path)
+        refusal = foreign_request(self.command, self.path, self.headers)
         if refusal is None:
             return True
         self.close_connection = True
@@ -1194,16 +1196,28 @@ class LiveHandler(ApiRoutesMixin, CancelRoutesMixin, SimpleHTTPRequestHandler):
             clean = "/"
         return clean + "/" if decoded.endswith("/") and clean != "/" else clean
 
+    def _index_page(self, folder: str) -> "str | None":
+        """The index page a static answer for ``folder`` opens, None for one without (or for a file)."""
+        for name in getattr(self, "index_pages", ("index.html", "index.htm")):   # 3.11 has none
+            page = os.path.join(folder, name)
+            if os.path.isfile(page):
+                return page
+        return None
+
     def send_head(self):
-        """The stdlib's static answer, with every file and listing opened through
-        share_store.open_served: no link in a served tree reaches the share store, an index page
-        and a directory listing included. A file csp.download_only names (a script or a stylesheet
-        under /data or /reports, a project's page) goes out as a download, never with its own type."""
+        """The stdlib's static answer, with every file opened through share_store.open_served: no
+        link in a served tree reaches the share store, an index page included. A folder without one
+        is never listed (list_directory). A file csp.download_only names (a script or a stylesheet under
+        /data or /reports, a project's page) goes out as a download, never with its own type."""
         import datetime
         import email.utils
         import urllib.parse
         path = self.translate_path(self.path)
         if os.path.isdir(path):
+            index = self._index_page(path)
+            if index is None:
+                return self.list_directory(path)
+            path = index
             parts = urllib.parse.urlsplit(self.path)
             if not parts.path.endswith("/"):
                 self.send_response(301)
@@ -1212,13 +1226,6 @@ class LiveHandler(ApiRoutesMixin, CancelRoutesMixin, SimpleHTTPRequestHandler):
                 self.send_header("Content-Length", "0")
                 self.end_headers()
                 return None
-            for index in getattr(self, "index_pages", ("index.html", "index.htm")):   # 3.11 has none
-                index = os.path.join(path, index)
-                if os.path.isfile(index):
-                    path = index
-                    break
-            else:
-                return self.list_directory(path)
         ctype = self.guess_type(path)
         if path.endswith("/"):
             self.send_error(404, "File not found")
@@ -1261,9 +1268,9 @@ class LiveHandler(ApiRoutesMixin, CancelRoutesMixin, SimpleHTTPRequestHandler):
             raise
 
     def list_directory(self, path):
-        """No serve lists a directory: it answers as a missing file does, so a folder of the webui or of
-        the data names none of its files. (This is the class's only list_directory; a second definition
-        would silently replace this one.)"""
+        """No serve lists a folder: it answers as a missing file does, so no folder names its files. This
+        replaces the stdlib's listing, which send_head would otherwise send. (This is the class's only
+        list_directory; a second definition would silently replace this one.)"""
         self.send_error(404, "File not found")
         return None
 
@@ -1289,7 +1296,7 @@ class LiveHandler(ApiRoutesMixin, CancelRoutesMixin, SimpleHTTPRequestHandler):
                 return cand
         if self._is_data_path(clean):
             rel = clean[len("/data/"):]
-            if rel == "items" or rel.startswith("items/"):
+            if folded(rel).split("/", 1)[0] == "items":      # a Mac opens ITEMS/ too, which names no item
                 # an item's file is served from its live publication only, whichever reference the
                 # page holds: a replaced, expired or removed one is a 404 like a missing file
                 from .. import captures, items as _items
@@ -1327,14 +1334,17 @@ class LiveHandler(ApiRoutesMixin, CancelRoutesMixin, SimpleHTTPRequestHandler):
         return super().translate_path(path)
 
     def _data_escapes(self) -> bool:
-        # Fail closed: after symlinks the target must still be under the data dir.  An
-        # escape answers 404 like a missing file; a 403 would leak that it exists.
+        # Fail closed: after symlinks the file to open, a folder's index page included, must still be
+        # under the data dir and be none that no serve hands out.  An escape answers 404 like a
+        # missing file; a 403 would leak that it exists.
         base = os.path.realpath(self.server.data_dir)
-        real = os.path.realpath(self.translate_path(self.path))
+        path = self.translate_path(self.path)
+        real = os.path.realpath(self._index_page(path) or path)
         try:
-            return os.path.commonpath((base, real)) != base
+            inside = os.path.commonpath((base, real)) == base
         except ValueError:  # different drives on Windows
             return True
+        return not inside or (os.path.isfile(real) and page_surface.never_served_data(os.path.basename(real)))
 
     def _send_empty_optional_catalog(self, path: str, *, send_body: bool = True) -> bool:
         """An empty catalog until its producer creates the file: a fresh workspace is empty,

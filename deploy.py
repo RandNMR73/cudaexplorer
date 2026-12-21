@@ -60,8 +60,8 @@ SOURCES = "/opt/cudaexplorer-sources"   # the archives the installer unpacks whe
 # install of published images took 108 s and 171 s for CUDA Explorer.
 SOURCE_MINUTES = {"KernelBox MCP": (7, "1 to 3"), "CUDA Explorer": (9, "2 to 4")}
 # Said when a checkout builds from source although the user did not ask for it.
-RELEASE_HINT = ("To install the published images instead, check out the newest release: a v* tag that holds "
-                "its release records, or the branch origin/release/<tag> (docs/releasing.md).")
+RELEASE_HINT = ("To install the published images instead, use a clone of https://github.com/ademeure/cudaexplorer "
+                "in which only guides, tests, examples or local commands have changed (docs/releasing.md).")
 MIXED_LAYERS = ("scheduler", "app")
 BOOTSTRAP = ("studio/cloud/bootstrap.py", "studio/cloud/box_install.py",
              "studio/cloud/deploy.py", "studio/cloud/guard_policy.py", "studio/cloud/versioned.py")
@@ -532,6 +532,22 @@ def request_id(conf):
         return path, name
 
 
+@contextlib.contextmanager
+def one_at_a_time(conf):
+    """Hold this installation's lock file while an installer runs. A second command on this computer would read the same
+    request (request_id), take the first one's lock on Modal for an interrupted run's, and deploy beside it. The system
+    frees the file when a command ends in any way, so an interrupted one never blocks the next."""
+    import fcntl
+    with (conf / "running").open("w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            lock.close()
+            raise SystemExit("Another uv run deploy.py is changing this installation from this computer. Wait until it "
+                             "ends, then run this command again. Nothing was changed.") from None
+        yield
+
+
 def to_clipboard(text):
     """Whether ``text`` is now on the clipboard. A server without a display has none."""
     for tool in (["pbcopy"], ["wl-copy"], ["xclip", "-selection", "clipboard"], ["xsel", "-ib"]):
@@ -757,6 +773,9 @@ class ModalLog(io.TextIOBase):
         ("KBOX_GPU_READY", "KernelBox's GPU workers are deployed", "finishing"),
         ("KernelBox's GPU app deployed", "KernelBox's GPU workers are deployed", "finishing"),
     )
+    # what the installer says of tokens that a cut rotation may have replaced, or that this one leaves as they are
+    NOTE = re.compile(r"\[install\] (.*(?:was cut off, or still runs|KernelBox's tokens stay as they are|"
+                      r"they stay valid).*)")
     PROBLEM = re.compile(r"Error\b|error:|[Ff]ailed|refused|Traceback|exit status [1-9]|E: ")
     NOISE = re.compile(r"\s*$|\s*[│├└┌]|Building image im-|=> Step 0: FROM base|Image saved|Built image|Saving image")
 
@@ -803,6 +822,9 @@ class ModalLog(io.TextIOBase):
             self.tail = self.tail[-40:] + [line]
             if self.PROBLEM.search(line) and not line.startswith("=> Step") and line not in self.problems:
                 self.problems = self.problems[-7:] + [line]
+        if (note := self.NOTE.search(line)) and note[1] not in self.seen:
+            self.seen.add(note[1])
+            self.say(note[1])
         for pattern, label, doing in self.STAGES:
             if pattern in line and label not in self.seen:
                 self.seen.add(label)
@@ -854,7 +876,13 @@ class ModalLog(io.TextIOBase):
 
 def submit(app, run, args, conf, timings, start, release):
     record = conf / (APP + ".json")
-    with ModalLog(conf / f"{args.command}.log", start, args.verbose) as log, contextlib.ExitStack() as stack:
+    # The commands that take the installer's lock on Modal. The studio's tokens command takes none, so it leaves an
+    # interrupted install the name that it resumes with.
+    locks = args.command == "install" or args.command == "tokens" and args.kernelbox_only
+    with contextlib.ExitStack() as stack:
+        if args.rotate_tokens:
+            (conf / ROTATING).touch()
+        log = stack.enter_context(ModalLog(conf / f"{args.command}.log", start, args.verbose))
         log.say("Uploading the sources and building the installer")
         then = time.monotonic()
         stack.enter_context(app.run(environment_name=args.env))
@@ -866,7 +894,7 @@ def submit(app, run, args, conf, timings, start, release):
         pending = None
         # Modal replays the original input after preemption. Create the
         # request identity here, outside the preemptible container.
-        if args.command in ("install", "tokens"):
+        if locks:
             pending, request = request_id(conf)
             options.extend(("--installer-request", request))
         # A forced rebuild also rebuilds the images that the installer deploys.
@@ -911,6 +939,8 @@ def main():
                         help="install just KernelBox MCP and its on-demand GPU workers")
     parser.add_argument("--source", action="store_true",
                         help="build every image from this checkout even when it is a published release")
+    parser.add_argument("--published", action="store_true",
+                        help="check only. Fail when this checkout would build its images from source")
     parser.add_argument("--env", help=f"dedicated Modal environment ({APP}, or {BOX_ENV} for --kernelbox-only)")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--gpu", help="GPU type for runs, such as L4 or RTX-PRO-6000")
@@ -927,6 +957,8 @@ def main():
         parser.error(f"give idle a number of minutes from 1 to {MAX_IDLE_MIN}, such as idle 10")
     if args.rotate_tokens and args.command != "install":
         parser.error("--rotate-tokens replaces tokens as an installation updates. Omit the command.")
+    if args.published and (args.command != "check" or args.source):
+        parser.error("--published goes with check, and not with --source.")
     if args.cpu_only and args.kernelbox_only:
         parser.error("--kernelbox-only requires GPU workers. Omit --cpu-only.")
     default = BOX_ENV if args.kernelbox_only else APP
@@ -1024,7 +1056,7 @@ def run_command(args, suffix, start, timings):
         result = subprocess.run([uv, "run", ROOT / "scripts/check_install.py", record], cwd=ROOT)
         timings["verify_s"] = round(time.monotonic() - then, 4)
         raise SystemExit(result.returncode)
-    with tempfile.TemporaryDirectory(prefix="cudaexplorer-") as tmp:
+    with contextlib.ExitStack() as held, tempfile.TemporaryDirectory(prefix="cudaexplorer-") as tmp:
         published = None
         if args.command == "tokens":
             image = record_installer(Path(tmp) / "helpers", commit)
@@ -1041,6 +1073,8 @@ def run_command(args, suffix, start, timings):
                     print(f"{'This checkout builds' if args.command == 'check' else 'Building'} every image from "
                           f"source in your Modal workspace: {why}. The first build there usually takes about "
                           f"{first} minutes, and a rebuild after an edit {again} minutes.")
+                    if args.published:
+                        raise SystemExit("--published: this commit has to install its release's published images.")
                     if not args.source:
                         print(RELEASE_HINT)
                 note = published and seed_note(args, cards, json.loads(git("show", f"{commit}:{RELEASE_RECORDS[1]}")).get("seed_arch"))
@@ -1070,6 +1104,10 @@ def run_command(args, suffix, start, timings):
         then = time.monotonic()
         conf = dedicated_environment(args)
         timings["environment_s"] = round(time.monotonic() - then, 4)
+        # held until the record and the binding are saved and the rotation's mark is gone, so that no other command
+        # changes them in between; the links and the sign-in that follow need no lock
+        if args.command in ("install", "tokens"):
+            held.enter_context(one_at_a_time(conf))
         if args.command == "install":
             name = "KernelBox MCP" if args.kernelbox_only else "CUDA Explorer"
             print(f"{'Updating' if (conf / (APP + '.json')).exists() else 'Installing'} {name} "
@@ -1078,8 +1116,6 @@ def run_command(args, suffix, start, timings):
         run = app.function(image=image, timeout=3600, cpu=2, memory=4096, serialized=True)(bootstrap)
         if args.cpu_only:
             print("CPU-only mode leaves any existing worker apps in this environment unchanged.", flush=True)
-        if args.rotate_tokens:
-            (conf / ROTATING).touch()
         release = None if args.command == "tokens" else (commit, epoch, published)
         try:
             if args.command == "install" and not args.kernelbox_only:
@@ -1122,6 +1158,7 @@ def run_command(args, suffix, start, timings):
             binding = {"app": APP, "workspace": account.workspace_name(), "environment": args.env}
             account.write_private(conf / "installation.json", json.dumps(
                 binding | ({"kernelbox_only": True} if args.kernelbox_only else {})))
+        held.close()
         if args.rotate_tokens:
             print(f"Replaced the {args.rotate_tokens} tokens. Update other computers as docs/SECURITY.md describes.")
         name = "KernelBox MCP" if args.kernelbox_only else "CUDA Explorer"

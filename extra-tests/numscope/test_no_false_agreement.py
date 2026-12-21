@@ -69,11 +69,11 @@ def test_every_compared_value_path_refuses_rounded_integers():
         compare_arrays(np.array([float(2 ** 53), 1.0]), [2 ** 53 + 1, 1.0], "float64")
 
 
-def test_a_candidate_named_like_the_excess_series_is_no_excess_series():
-    rep = profile_candidates("exp", {"bad": np.array([np.nan]),
-                                     "excess (vs round-to-nearest)": np.array([1.0])},
-                             "float32", inputs=np.array([0.0]), truth=np.array([1.0]))
-    assert rep.defect_count() == 1 and "dtype-inherent" not in rep.verdict()
+def test_a_candidate_named_like_the_excess_series_is_refused():
+    with pytest.raises(ValueError, match="collides with the excess series"):
+        profile_candidates("exp", {"bad": np.array([np.nan]),
+                                   "excess (vs round-to-nearest)": np.array([1.0])},
+                           "float32", inputs=np.array([0.0]), truth=np.array([1.0]))
 
 
 def test_render_claims_no_accuracy_from_absent_pathologies():

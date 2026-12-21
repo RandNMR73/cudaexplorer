@@ -533,11 +533,13 @@
       agent: false, agentWhy: "whether builds and the GPU step after them start by themselves: the person's choice, so the agent runs only what pair.allow lets it",
       page: "index", store: P("autorc"), noPreview: true,
       help: "Build after the idle delay, then run the chosen step. Typing resets the timer. Build-setting changes trigger it too. While it is off, no step runs after any build." },
-    { id: "edit.idleSeconds", cat: "editing", label: "Idle delay (s, at least 0.2)", type: "number", default: 0.2,
+    { id: "edit.idleSeconds", cat: "editing", label: "Idle delay (s, at least 0.2)", type: "number", default: 0.5,
       min: 0.2, max: 600, step: 0.1, page: "index", store: P("autorcN"),
-      help: "How long the editor must stay idle before the automatic build fires: exactly this long, on any GPU, " +
-            "and at least 0.2 s (a lower value is raised to 0.2 s). A build that fires mid-word shows its compile " +
-            "errors only once the editor has been idle for 0.5 s." },
+      help: "How long the editor must stay idle before the automatic build fires, on any GPU, and at least 0.2 s (a " +
+            "lower value is raised to 0.2 s). At the default, 0.5 s, an edit of the rows inside a __sass__ block waits only " +
+            "0.2 s, because its build reuses the last compile, unless you keep typing after an automatic build started, " +
+            "until you pause for a second. Any other delay is kept exactly for every edit. An error in " +
+            "a build that fired while you typed shows once the editor has been idle for 0.5 s." },
     { id: "edit.then", cat: "editing", label: "Step after each clean automatic build", type: "select", most: true, runs: true, default: "run",
       agent: false, agentWhy: "what runs on the GPU by itself: the person's choice, so the agent runs only what pair.allow lets it",
       page: "index", store: P("autorun"),

@@ -38,14 +38,15 @@
     if (!endHlCards.includes(c)) endHlCards.push(c);
   }
 
-  // Settable (SassFlow.setBlocksChunk) so a test can force many chunks on a small kernel.
-  let CHUNK_ROWS = 250;
+  // A card's rows sit in bodies of at most this many instructions, each filled in one go. Settable
+  // (SassFlow.setBodyRows) so a test can cut a small kernel's cards into many.
+  let BODY_ROWS = 50;
 
-  // Cards fill when they come within NEAR_PX of the scrollport and empty again past FAR_PX, so the pane holds a few
-  // screens of rows however long the function is: 5,000 painted rows were 142,000 DOM nodes, and every hover, click
-  // and scroll paid a layout of all of them.
+  // A body fills when it comes within NEAR_PX of the scrollport and empties again past FAR_PX, so the pane holds a few
+  // screens of rows however long the function, or one block of it, is: 5,000 painted rows were 142,000 DOM nodes, and
+  // every hover, click and scroll paid a layout of all of them.
   const NEAR_PX = 800, FAR_PX = 3200;
-  // Rows a part highlight from another pane fills beyond its first card.
+  // Rows a part highlight from another pane fills beyond its first body.
   const PART_ROWS = 400;
   // Rows a pane with no scrollport (hidden at render) gets anyway, so its first cards are never empty husks.
   const BOOT_ROWS = 400;
@@ -56,17 +57,12 @@
     if (CTX.io) CTX.io.disconnect();
     if (CTX.far) CTX.far.disconnect();
     if (CTX.scrollerRO) CTX.scrollerRO.disconnect();
+    if (CTX.unlistenScroll) CTX.unlistenScroll();
     if (CTX.sweepTimer) clearTimeout(CTX.sweepTimer);
     if (CTX.fillTimer) clearTimeout(CTX.fillTimer);
-    if (CTX.cardOf)
-      CTX.cardOf.forEach((f) => {
-        if (f.frame) cancelAnimationFrame(f.frame);
-        f.frame = 0;
-        f.done = true;               // stop a stream mid-flight
-      });
     if (CTX.el && window.Panes && Panes.registerReveal)
       Panes.registerReveal(CTX.el, null);
-    CTX.io = CTX.far = CTX.fillTimer = CTX.sweepTimer = null;
+    CTX.io = CTX.far = CTX.unlistenScroll = CTX.fillTimer = CTX.sweepTimer = null;
   }
 
   // A probe row in the pane's own CSS; re-measured on resize so a text-size change re-reserves. ROW_H keeps the last
@@ -75,9 +71,9 @@
   function setRowH(cardsEl, rowH) {
     if (!(rowH > 0) || cardsEl.style.getPropertyValue("--sbrh") === rowH + "px") return;
     cardsEl.style.setProperty("--sbrh", rowH + "px");
-    // an emptied card's pinned height was measured at the old row height: back to the reservation
-    cardsEl.querySelectorAll(".sbcard:not([data-sb-filled])[style*='min-height']").forEach((c) => {
-      c.style.minHeight = "";
+    // an emptied body's pinned height was measured at the old row height: back to the reservation
+    cardsEl.querySelectorAll(".sbbody:not([data-sb-filled])[style*='min-height']").forEach((b) => {
+      b.style.minHeight = "";
     });
   }
   function measureRowHeight(el) {
@@ -120,7 +116,7 @@
         CTX.opts = opts; CTX.L = L;
         if (window.SassDiff) SassDiff.paintSummary();
         const filled = [];
-        CTX.cardOf.forEach((_f, c) => { if (c.dataset.sbFilled) filled.push(c); });
+        CTX.fillOf.forEach((_f, body) => { if (body.dataset.sbFilled) filled.push(body); });
         CTX.refill(filled);
         return;
       }
@@ -184,7 +180,7 @@
 
     let emitted = 0, hiddenRows = 0;
     let html = "";
-    const fills = [];             // one row-builder job per card, in order
+    const fills = [];             // one fill job per body, in listing order
     groups.forEach(g => {
       const b = { id: g.head, label: g.label, loop_header: g.loop_header,
                   first: g.first, last: g.last };
@@ -200,29 +196,36 @@
       const a1 = M.arrOf[b.last];
       const isLast = g === groups[groups.length - 1];
       const lab = labelOf(b.label);
-      // Built when about to be seen: a whole-function view was 44,000 DOM nodes, and the layout was the stall.
-      fills.push({ id: b.id, a0, a1, take, n, name, isLast });
-      // The body reserves rows x row height from the first paint so filling moves nothing (docs/LOADING.md; CLS ~0.9 before).
-      // Labels after the cap are not drawn, so they reserve nothing.
-      // <rsv-count>
-      let rsvRows = 0, rsvLabels = 0;
-      if (a0 != null && a1 != null) {
-        let insnRows = 0;
-        for (let a = a0; a <= a1; a++) {
-          const isLabel = insns[a] && insns[a].label != null;
-          if (!isLabel && insnRows >= take) break;
-          if (isLabel) rsvLabels++; else insnRows++;
-          rsvRows++;
-        }
+      // The card's rows as bodies of at most BODY_ROWS instructions, each built when about to be seen: a whole-function
+      // view was 44,000 DOM nodes, and the layout was the stall. The cap (take) stops at the first instruction past it,
+      // so a label before that one is drawn and a label after it is not. A label after a full body starts the next one
+      // when an instruction is still to be drawn, so it sits in the body of the instruction it names: Find walks back
+      // from that instruction's row to reach it (sasssearch.js rowElOf). One with none after it stays in the full body,
+      // so the last body always holds an instruction for End to land on.
+      // <card-bodies>
+      const bodies = [];
+      for (let a = a0, left = take, body = null; a0 != null && a1 != null && a <= a1; a++) {
+        const isLabel = !!insns[a] && insns[a].label != null;
+        if (!isLabel && left-- <= 0) break;
+        if (!body || (body.insns >= BODY_ROWS && (!isLabel || left > 0)))
+          bodies.push(body = { a0: a, a1: a, insns: 0, labels: 0, rows: 0 });
+        body.a1 = a;
+        body.rows++;
+        if (isLabel) body.labels++; else body.insns++;
       }
-      // </rsv-count>
+      // </card-bodies>
       // a column's inert rows next to the drawn rows (the comments column's comment-only lines) are rows too
-      if (inert && a0 != null && a1 != null)
-        for (let a = a0, k = 0; a <= a1; a++) {
-          if (!(insns[a] && insns[a].label != null) && k++ >= take) break;
-          const x = SassFlow.inertAround(insns, a, flow, L, opts);
-          if (x) rsvRows += x.before.length + x.after.length;
-        }
+      if (inert)
+        for (const body of bodies)
+          for (let a = body.a0; a <= body.a1; a++) {
+            const x = SassFlow.inertAround(insns, a, flow, L, opts);
+            if (x) body.rows += x.before.length + x.after.length;
+          }
+      if (bodies.length) {
+        const last = Object.assign(bodies[bodies.length - 1], { more: n - take, name, isLast });
+        if (last.more) last.rows++;               // the line that says how many rows the cap left out
+      }
+      fills.push(...bodies);
       html +=
         // The range this card owns, readable from outside: proof no row went missing.
         `<div class="sbcard${collapsed ? " collapsed" : ""}${b.loop_header ? " loophead" : ""}" data-b="${b.id}"` +
@@ -238,7 +241,8 @@
             `<span class="sb-chips">${chips(pred.get(b.id), "pred")}${chips(succ.get(b.id), "succ")}</span>` +
             `<span class="sb-caret">${collapsed ? "▸" : "▾"}</span>` +
           `</div>` +
-          `<div class="sbbody" style="--sbr:${rsvRows};--sbl:${rsvLabels}"></div>` +
+          // each body reserves rows x row height from the first paint so filling moves nothing (docs/LOADING.md; CLS ~0.9 before)
+          bodies.map((body) => `<div class="sbbody" style="--sbr:${body.rows};--sbl:${body.labels}"></div>`).join("") +
         `</div>`;
     });
     if (hiddenRows)
@@ -280,92 +284,57 @@
     else measureRowHeight(el);
     // An undrawn SVG is 300px wide in this flex row and squeezed the cards (CLS): draw once now from the reserved geometry.
     drawEdges();
-    // fillCard is idempotent, and a card empties only far from the scrollport, keeping its height. Rows go a chunk per
-    // frame: one 750-row block in a single task froze the tab for 375 ms.
-    const CHUNK = CHUNK_ROWS;
-    // done is the one authority: past the last row, or stopped by the cap on a non-label row.
-    const rowsChunk = (f, from, maxRows) => {
+    const rowsOf = (f) => {
       const L = CTX.L;              // the layers now: a same-listing re-render refills with its own
-      let rows = "", added = 0, a = from, done = false;
-      for (; a <= f.a1; a++) {
-        const isLabel = insns[a] && insns[a].label != null;
-        if (!isLabel && f.emitted + added >= f.take) { done = true; break; }
-        if (!isLabel) added++;
+      let rows = "";
+      for (let a = f.a0; a <= f.a1; a++) {
         const x = CTX.inert ? SassFlow.inertAround(insns, a, flow, L, CTX.opts) : null;
         rows += SassFlow.diffRowsBefore(a, L) +      // diff-vs-ref: removed ref rows
                 inertHtml(a, x && x.before) + SassFlow.rowHtml(insns[a], a, flow, L, CTX.opts) + inertHtml(a, x && x.after);
-        if (added >= maxRows) { a++; break; }
       }
-      if (a > f.a1) done = true;
-      return { rows, nextA: a, added, done };
-    };
-    const rowsTail = (f) => {
-      const L = CTX.L;
-      let rows = "";
-      if (f.take < f.n)
-        rows +=  `<div class="row lp-untracked"><span class="code">${/* not a wait: an abbreviated value or static text. */ "&hellip;"} ` +
-          `${(f.n - f.take).toLocaleString()} more rows in ${f.name} — use the ` +
+      if (f.more)
+        rows += `<div class="row lp-untracked"><span class="code">${/* not a wait: an abbreviated value or static text. */ "&hellip;"} ` +
+          `${f.more.toLocaleString()} more rows in ${f.name} — use the ` +
           `cap card below</span></div>`;
       // After the last block, removals anchored past its last row still show (budgeted; skipped when truncated).
-      if (f.take === f.n && f.isLast && f.a1 != null)
+      else if (f.isLast)
         for (let k = f.a1 + 1; k <= insns.length; k++)
           rows += SassFlow.diffRowsBefore(k, L, cap);
       return rows;
     };
-    const cardOf = new Map();     // card element -> its fill job
-    const cardsByB = new Map();   // block id -> card element
-    // by id, not fills.find per card: 2,752 cards searched 2,752 jobs each, 0.5 s of a 34,000-row "show all"
-    const fillOf = new Map(fills.map((f) => [String(f.id), f]));
-    el.querySelectorAll(".sbcard[data-b]").forEach((c) => {
-      cardsByB.set(+c.dataset.b, c);
-      const f = fillOf.get(c.dataset.b);
-      if (f) { f.emitted = 0; f.at = f.a0; f.card = c; cardOf.set(c, f); }
-    });
-    CTX.cardsByB = cardsByB;
+    // body element -> its fill job, both in listing order
+    const fillOf = new Map([...el.querySelectorAll(".sbbody")].map((body, k) => [body, fills[k]]));
+    // block id -> card element
+    CTX.cardsByB = new Map([...el.querySelectorAll(".sbcard[data-b]")].map((c) => [+c.dataset.b, c]));
     // The list view reuses #sass and only drops sf-blocks: without this the fallback timer fills replaced cards.
     const mine = () => CTX && CTX.el === el && el.classList.contains("sf-blocks");
-    // Paint subscribers (RowWin.painted) run once per task however many cards filled.
+    // Paint subscribers (RowWin.painted) run once per task however many bodies filled.
     let paintQueued = false;
     const notifyPaint = () => {
       if (paintQueued || !window.RowWin || !RowWin.painted) return;
       paintQueued = true;
       queueMicrotask(() => { paintQueued = false; if (mine()) RowWin.painted(el); });
     };
-    // all drains the card now: a caller looking for a row cannot wait for frames.
-    const fillCard = (card, all) => {
-      const f = card && cardOf.get(card);
-      if (!f || f.at == null || f.a1 == null || f.done || !mine()) return;
-      const body = card.querySelector(".sbbody");
-      if (!body) { f.done = true; return; }
-      card.dataset.sbFilled = "1";
-      // a card filled while out of the far band (a reveal that did not scroll there) is emptied again later
+    // A filled body stays as it is, and one empties only far from the scrollport, keeping its height.
+    const fill = (body) => {
+      const f = fillOf.get(body);
+      if (!f || body.dataset.sbFilled || !mine()) return;
+      body.dataset.sbFilled = "1";
+      // a body filled while out of the far band (a reveal that did not scroll there) is emptied again later
       if (f.far === false) scheduleSweep();
-      const step = () => {
-        if (f.done || !mine()) return;
-        const c = rowsChunk(f, f.at, all ? Infinity : CHUNK);
-        if (c.rows) {
-          body.insertAdjacentHTML("beforeend", c.rows);
-          // rows landed: the caller's own per-card pass, if any, then the
-          // paint subscribers the windowed list runs (RowWin.onPaint)
-          if (CTX.opts && CTX.opts.painted) CTX.opts.painted(body);
-          notifyPaint();
-        }
-        f.at = c.nextA;
-        f.emitted += c.added;
-        // Cannot happen with a positive chunk, but an endless frame loop would be worse.
-        if (c.done || !c.rows) {
-          f.done = true;
-          body.insertAdjacentHTML("beforeend", rowsTail(f));
-          // the rows hold the height now, not the pin an emptied card kept; a card whose height that changes moves
-          // the cards' column, whose observer rails it again (most fill their reserve exactly and move nothing)
-          card.style.minHeight = "";
-          return;
-        }
-        // Not on every chunk: railing measures every card. The rails land when the card is done.
-        f.frame = requestAnimationFrame(step);
-      };
-      if (f.frame) { cancelAnimationFrame(f.frame); f.frame = 0; }
-      step();
+      body.insertAdjacentHTML("beforeend", rowsOf(f));
+      // the rows hold the height now, not the pin an emptied body kept; a card whose height that changes moves
+      // the cards' column, whose observer rails it again (most fill their reserve exactly and move nothing)
+      body.style.minHeight = "";
+      // rows landed: the caller's own per-body pass, if any, then the paint subscribers the windowed list runs
+      // (RowWin.onPaint)
+      if (CTX.opts && CTX.opts.painted) CTX.opts.painted(body);
+      notifyPaint();
+    };
+    const empty = (body, h) => {
+      if (h > 0) body.style.minHeight = h + "px";
+      body.textContent = "";
+      delete body.dataset.sbFilled;
     };
     const scroller = el.closest(".pane-body") || el.parentElement;
     // A hidden pane keeps what it holds (its boot rows, rows a caller revealed): nothing there is far from anything.
@@ -378,179 +347,172 @@
     if (scroller && window.ResizeObserver) {
       ro = CTX.scrollerRO = new ResizeObserver((entries) => {
         const e = entries[entries.length - 1], box = e.borderBoxSize && e.borderBoxSize[0];
-        scrollerH = box ? box.blockSize : e.contentRect.height;    // the entry's size: no layout
+        const h = box ? box.blockSize : e.contentRect.height;    // the entry's size: no layout
+        const grew = h > scrollerH;
+        scrollerH = h;
+        // a taller scrollport shows bodies past the near band, which the observer would report after this paint
+        if (grew && mine()) fillInView();
       });
       ro.observe(scroller);
     }
     const hidden = () => (ro ? scrollerH === 0 : hiddenNow());
-    // The pinned row and the focused opcode are held: their elements are what the pin and the keys point at.
-    const held = (card) => {
+    // The pinned row, the focused opcode and the two ends of selected text are held: their elements are what the pin,
+    // the keys and the selection point at. Only the ends: holding every body a selection covers kept, after a select-all,
+    // each body that ever filled, and swept them every 2 s while it lasted.
+    const held = (body) => {
       const pe = Panes.pinnedElement ? Panes.pinnedElement() : null;
-      const ae = document.activeElement;
-      return !!((pe && card.contains(pe)) || (ae && ae !== document.body && card.contains(ae)));
+      const ae = document.activeElement, sel = window.getSelection();
+      return !!((pe && body.contains(pe)) || (ae && ae !== document.body && body.contains(ae)) ||
+        (sel && !sel.isCollapsed && (body.contains(sel.anchorNode) || body.contains(sel.focusNode))));
     };
-    // Back to the empty, reserved card. Each card keeps the height its rows had (the observer's rectangle, so emptying
-    // forces no layout), so nothing above or below the scrollport moves; a fill or a fold lets go of it.
+    // Back to empty, reserved bodies. Each keeps the height its rows had (the observer's rectangle, so emptying
+    // forces no layout), so nothing above or below the scrollport moves; a fill lets go of it.
     // isHidden: the far observer's callback asks the kept height (no layout); the sweep timer asks both.
-    const emptyCards = (list, isHidden = hidden) => {
+    const emptyFar = (list, isHidden = hidden) => {
       if (isHidden()) { if (CTX && CTX.el === el) CTX.skippedHidden = true; return; }
       let kept = false;
-      for (const [card, h] of list) {
-        const f = cardOf.get(card);
-        const body = card.querySelector(".sbbody");
-        if (!f || !body || !card.dataset.sbFilled) continue;
-        if (held(card)) { kept = true; continue; }
-        if (f.frame) { cancelAnimationFrame(f.frame); f.frame = 0; }
-        if (h > 0) card.style.minHeight = h + "px";
-        body.textContent = "";
-        delete card.dataset.sbFilled;
-        f.at = f.a0; f.emitted = 0; f.done = false;
+      for (const [body, h] of list) {
+        if (!body.dataset.sbFilled) continue;
+        if (held(body)) kept = true;
+        else empty(body, h);
       }
-      // a held card far away empties once the pin or the focus lets go of it
+      // a held body far away empties once the pin, the focus or the selection lets go of it
       if (kept) scheduleSweep();
     };
     const sweep = () => {
       if (CTX) CTX.sweepTimer = null;
       if (!mine()) return;
       const out = [];
-      cardOf.forEach((f, c) => { if (f.far === false && c.dataset.sbFilled) out.push(c); });
+      fillOf.forEach((f, body) => { if (f.far === false && body.dataset.sbFilled) out.push(body); });
       // A timer task may follow a hide or a show with no frame between. Hidden by either reading, it skips: a hide
-      // keeps the rows, and after a show the near observer's skippedHidden check sweeps again with every card's far
+      // keeps the rows, and after a show the near observer's skippedHidden check sweeps again with every body's far
       // state current. (The rectangles force the layout anyway.)
-      emptyCards(out.map((c) => [c, c.getBoundingClientRect().height]), () => hidden() || hiddenNow());
+      emptyFar(out.map((body) => [body, body.getBoundingClientRect().height]), () => hidden() || hiddenNow());
     };
-    // Late enough that a reveal's smooth scroll has carried its card into the far band first.
+    // Late enough that a reveal's smooth scroll has carried its body into the far band first.
     const scheduleSweep = () => {
       if (CTX && CTX.el === el && !CTX.sweepTimer) CTX.sweepTimer = setTimeout(sweep, 2000);
     };
-    const fillAll = (all) => cardOf.forEach((_f, c) => fillCard(c, all));
-    CTX.fillCard = fillCard;
-    CTX.fillAll = fillAll;
-    CTX.cardOf = cardOf;
-    // The rows of these cards again, from the current layers: the first chunk of each lands in this task and a giant
-    // card streams the rest, as a full render does, while the reservation holds its height.
-    CTX.refill = (cards) => {
-      // A card whose rows the reservation does not cover (diff mode's removed rows, a truncated card's tail line) keeps
-      // its height until they are back, so nothing below it moves; the rest need no read, so no layout.
-      const hs = cards.map((c) => {
-        const f = cardOf.get(c);
-        return (CTX.L.diff || (f && f.take < f.n)) ? c.getBoundingClientRect().height : 0;
-      });
-      cards.forEach((c, k) => {
-        const f = cardOf.get(c), body = c.querySelector(".sbbody");
-        if (!f || !body) return;
-        if (f.frame) { cancelAnimationFrame(f.frame); f.frame = 0; }
-        if (hs[k] > 0) c.style.minHeight = hs[k] + "px";
-        body.textContent = "";
-        delete c.dataset.sbFilled;
-        f.at = f.a0; f.emitted = 0; f.done = false;
-        fillCard(c);
+    // The bodies in view, now: the observer reports after the next paint, which would draw them empty. All rectangles
+    // are read first, so the fills force one layout.
+    const fillInView = () => {
+      if (hiddenNow()) return;
+      const sr = scroller.getBoundingClientRect();
+      [...fillOf.keys()].filter((body) => {
+        const r = body.getBoundingClientRect();
+        return r.height > 0 && r.bottom >= sr.top && r.top <= sr.bottom;
+      }).forEach(fill);
+    };
+    CTX.fillOf = fillOf;
+    CTX.fill = fill;
+    CTX.fillInView = fillInView;
+    // The rows of these bodies again, from the current layers, while each keeps its height (below).
+    CTX.refill = (bodies) => {
+      // Diff mode's removed rows are outside the reservation, so there a body keeps its height until they are back and
+      // nothing below it moves; the rest need no read, so no layout.
+      const hs = bodies.map((body) => (CTX.L.diff ? body.getBoundingClientRect().height : 0));
+      bodies.forEach((body, k) => {
+        empty(body, hs[k]);
+        fill(body);
       });
     };
-    // part -> the cards holding its rows, in order; built on the first part reveal
-    let partCards = null;
-    const cardsOfPart = (p) => {
-      if (!partCards) {
-        partCards = new Map();
-        for (const [c, f] of cardOf) {
-          if (f.a0 == null || f.a1 == null) continue;
-          let n = 0;
+    // part -> the bodies holding its rows, in order; built on the first part reveal
+    let partBodies = null;
+    const bodiesOfPart = (p) => {
+      if (!partBodies) {
+        partBodies = new Map();
+        for (const [body, f] of fillOf)
           for (let a = f.a0; a <= f.a1; a++) {
-            const ins = insns[a];
-            if (!ins) continue;
-            if (ins.label == null && n++ >= f.take) break;
-            if (ins.part == null) continue;
-            const l = partCards.get(ins.part);
-            if (!l) partCards.set(ins.part, [c]);
-            else if (l[l.length - 1] !== c) l.push(c);
+            const part = insns[a] ? insns[a].part : null;
+            if (part == null) continue;
+            const l = partBodies.get(part);
+            if (!l) partBodies.set(part, [body]);
+            else if (l[l.length - 1] !== body) l.push(body);
           }
-        }
       }
-      return partCards.get(p) || [];
+      return partBodies.get(p) || [];
     };
-    // A part hovered elsewhere lights and follows its rows here: the cards holding them fill, in order, up to
-    // PART_ROWS rows past the first card (which holds the first row the follow-scroll aims at), so a hover costs a
+    // A part hovered elsewhere lights and follows its rows here: the bodies holding them fill, in order, up to
+    // PART_ROWS rows past the first (which holds the first row the follow-scroll aims at), so a hover costs a
     // screen or two of rows however far the part spreads. A hidden pane has nothing to follow.
     const revealPart = (p) => {
       if (!mine() || p == null || hiddenNow()) return;
       let rows = 0;
-      for (const c of cardsOfPart(+p)) {
+      for (const body of bodiesOfPart(+p)) {
         if (rows >= PART_ROWS) break;
-        const f = cardOf.get(c);
-        rows += (f && f.take) || 0;
-        fillCard(c, true);
+        rows += fillOf.get(body).insns;
+        fill(body);
       }
     };
-    // Home and End: the first or last open card, so the keys reach the ends of the listing.
+    const folded = (body) => body.parentElement.classList.contains("collapsed");
+    // Home and End: the first or last body of the open cards, so the keys reach the ends of the listing.
     CTX.fillEnd = (which) => {
-      const cards = [...cardOf.keys()].filter((c) => !c.classList.contains("collapsed"));
-      const c = which === "end" ? cards[cards.length - 1] : cards[0];
-      if (c) fillCard(c, true);
+      const open = [...fillOf.keys()].filter((body) => !folded(body));
+      if (open.length) fill(which === "end" ? open[open.length - 1] : open[0]);
     };
-    // An arrow step off the end of a card: the next shown card that way fills now, so the step lands on its first
-    // row instead of skipping an unfilled card for the next filled one.
+    // An arrow step off the end of a body: the next shown one that way fills now, so the step lands on its first
+    // row instead of skipping an unfilled body for the next filled one.
     CTX.fillNext = (row, dir) => {
-      const cards = [...cardOf.keys()];
-      let k = cards.indexOf(row.closest(".sbcard"));
+      const bodies = [...fillOf.keys()];
+      let k = bodies.indexOf(row.closest(".sbbody"));
       if (k < 0) return;
-      for (k += dir; k >= 0 && k < cards.length; k += dir) {
-        const c = cards[k];
-        if (c.classList.contains("collapsed") || !c.getClientRects().length) continue;
-        fillCard(c, true);
-        if (c.querySelector(".row[data-i] .op-isa")) return;
+      for (k += dir; k >= 0 && k < bodies.length; k += dir) {
+        const body = bodies[k];
+        if (folded(body) || !body.getClientRects().length) continue;
+        fill(body);
+        if (body.querySelector(".row[data-i] .op-isa")) return;
       }
     };
     if (window.IntersectionObserver && scroller) {
       const io = new IntersectionObserver((ents) => {
-        ents.forEach(e => {
-          const f = cardOf.get(e.target);
-          if (f) f.near = e.isIntersecting;
-          if (e.isIntersecting) fillCard(e.target);
-        });
+        ents.forEach(e => { if (e.isIntersecting) fill(e.target); });
         // shown again after rows filled while hidden: the far ones report no change, so sweep them
         if (CTX && CTX.el === el && CTX.skippedHidden && !hidden()) { CTX.skippedHidden = false; scheduleSweep(); }
       }, { root: scroller, rootMargin: NEAR_PX + "px 0px" });
       const far = new IntersectionObserver((ents) => {
         const out = [];
         ents.forEach(e => {
-          const f = cardOf.get(e.target);
-          if (f) f.far = e.isIntersecting;
+          fillOf.get(e.target).far = e.isIntersecting;
           if (!e.isIntersecting) out.push([e.target, e.boundingClientRect.height]);
         });
-        if (out.length && mine()) emptyCards(out);
+        if (out.length && mine()) emptyFar(out);
       }, { root: scroller, rootMargin: FAR_PX + "px 0px" });
-      cardOf.forEach((_f, c) => { io.observe(c); far.observe(c); });
-      // The cards in view fill in this task: the observer reports after the next paint, which drew them empty. All
-      // rectangles are read first, so the fills force one layout.
-      if (!hiddenNow()) {
-        const sr = scroller.getBoundingClientRect();
-        const inView = [...cardOf.keys()].filter((c) => {
-          const r = c.getBoundingClientRect();
-          return r.height > 0 && r.bottom >= sr.top && r.top <= sr.bottom;
-        });
-        inView.forEach((c) => fillCard(c));
-      }
+      fillOf.forEach((_f, body) => { io.observe(body); far.observe(body); });
+      fillInView();
       CTX.io = io;
       CTX.far = far;
+      // A jump of the scroll bar (a drag, a click in its track, a script) lands past the near band in one frame, and the
+      // observer would report after that frame's paint, which would draw the bodies there empty. A scroll event comes
+      // before the paint, so once the scrollport has moved a band's length the bodies in view fill now.
+      // A listing drawn after this one (the list view, another function) has no use for it: it goes at the first scroll.
+      let checkedTop = scroller.scrollTop;
+      const onScroll = () => {
+        if (!mine()) { scroller.removeEventListener("scroll", onScroll); return; }
+        if (Math.abs(scroller.scrollTop - checkedTop) < NEAR_PX) return;
+        checkedTop = scroller.scrollTop;
+        fillInView();
+      };
+      scroller.addEventListener("scroll", onScroll, { passive: true });
+      CTX.unlistenScroll = () => scroller.removeEventListener("scroll", onScroll);
       // A pane hidden at render has no scrollport, so nothing intersects until it shows: its first rows come anyway.
       CTX.fillTimer = setTimeout(() => {
-        if (!mine() || el.querySelector(".sbcard[data-sb-filled]")) return;
+        if (!mine() || el.querySelector(".sbbody[data-sb-filled]")) return;
         let rows = 0;
-        for (const [c, f] of cardOf) {
+        for (const [body, f] of fillOf) {
           if (rows >= BOOT_ROWS) break;
-          fillCard(c, true);
-          rows += f.take || 0;
+          fill(body);
+          rows += f.insns;
         }
       }, 1500);
     } else {
-      fillAll();
+      fillOf.forEach((_f, body) => fill(body));
     }
-    // Drain the card now, or the caller gets null for a row a frame away.
+    // A caller looking for a row gets it now, not when it scrolls near.
     Panes.registerReveal(el, (i) => {
       if (!mine()) return;
-      for (const [c, f] of cardOf)
-        if (f.a0 != null && i >= f.a0 && i <= f.a1) {
-          fillCard(c, true);
+      for (const [body, f] of fillOf)
+        if (i >= f.a0 && i <= f.a1) {
+          fill(body);
           return;
         }
     }, revealPart);
@@ -566,8 +528,13 @@
     if (!el.dataset.sbResize) {
       el.dataset.sbResize = "1";
       // a smaller text size leaves the host its reserved height, so no resize comes: measure after every size step
+      // (and fill what the new reservation brings into view, before the observer would)
       if (window.KSettings && KSettings.sizeWatch) KSettings.sizeWatch(() => () => {
-        if (CTX && CTX.el === el && el.querySelector(".sbwrap")) { measureRowHeight(el); scheduleEdges(); }
+        if (CTX && CTX.el === el && el.querySelector(".sbwrap")) {
+          measureRowHeight(el);
+          if (CTX.fillInView) CTX.fillInView();
+          scheduleEdges();
+        }
       });
       if (window.ResizeObserver) {
         const ro = new ResizeObserver(() => {
@@ -592,10 +559,9 @@
         }
         const card = h.closest(".sbcard");
         const id = +card.dataset.b;
-        card.style.minHeight = "";             // an emptied card's pin is its open height
         card.classList.toggle("collapsed");
-        if (!card.classList.contains("collapsed") && CTX && CTX.fillCard)
-          CTX.fillCard(card);            // expanding must reveal real rows
+        // an opened card shows its rows, and a folded one brings the cards below it up, maybe from past the near band
+        CTX.fillInView();
         const caret = h.querySelector(".sb-caret");
         if (caret) caret.textContent = card.classList.contains("collapsed") ? "▸" : "▾";
         CTX.coll[id] = card.classList.contains("collapsed");
@@ -610,14 +576,12 @@
     if (!CTX || !CTX.el.isConnected || !CTX.el.classList.contains("sf-blocks")) return false;
     const coll = collapse ? CTX.coll : {};
     CTX.el.querySelectorAll(".sbcard[data-b]").forEach((card) => {
-      card.style.minHeight = "";
       card.classList.toggle("collapsed", collapse);
       const caret = card.querySelector(".sbhead .sb-caret");
       if (caret) caret.textContent = collapse ? "▸" : "▾";
       if (collapse) coll[+card.dataset.b] = true;
-      // expanding must reveal real rows; a card out of reach fills when it scrolls near
-      else if (CTX.fillCard && (!CTX.cardOf || (CTX.cardOf.get(card) || {}).near !== false)) CTX.fillCard(card);
     });
+    CTX.fillInView();       // opened cards show their rows, folded ones bring the cards below them up
     CTX.coll = coll;
     lsSet(CTX.collKey, coll);
     scheduleEdges();
@@ -654,7 +618,7 @@
   function gotoBlock(id) {
     const card = document.querySelector(`#sass .sbcard[data-b="${id}"]`);
     if (!card) return;
-    if (CTX && CTX.fillCard) CTX.fillCard(card, true);  // rows, not a husk
+    if (CTX && CTX.fill) CTX.fill(card.querySelector(".sbbody"));  // rows, not a husk
     card.scrollIntoView({ block: "start", behavior: "smooth" });
     card.classList.add("sb-flash");
     setTimeout(() => card.classList.remove("sb-flash"), 900);
@@ -815,8 +779,8 @@
   window.SassFlow.fillBlocksNext = (host, row, dir) => {
     if (CTX && CTX.el === host && CTX.fillNext && host.classList.contains("sf-blocks")) CTX.fillNext(row, dir);
   };
-  // test seam: rows a card adds per frame (see CHUNK_ROWS)
-  window.SassFlow.setBlocksChunk = (n) => {
-    CHUNK_ROWS = Math.max(1, n | 0);
+  // test seam: rows one body of a card holds (see BODY_ROWS)
+  window.SassFlow.setBodyRows = (n) => {
+    BODY_ROWS = Math.max(1, n | 0);
   };
 })();

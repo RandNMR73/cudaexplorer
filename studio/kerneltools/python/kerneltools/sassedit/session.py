@@ -263,6 +263,14 @@ def emit(*values, sep=" ", end="\n", file=None, flush=False) -> None:
         result.write(stream, text, flush=flush)
 
 
+def log(message: str) -> None:
+    """Say ``message`` on this process's own stderr, which is a server's log, whatever operation runs now. It is for
+    whoever runs the server: emit would put it into the operation's result, which only its caller reads."""
+    import sys
+    sys.stderr.write(message + "\n")
+    sys.stderr.flush()
+
+
 def refuse(message: str, *, rc: int = 1, kind=None, file=None) -> int:
     """Publish the refusal as data and narration at its owning boundary."""
     exc = ValueError(message)

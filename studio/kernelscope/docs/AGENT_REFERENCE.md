@@ -330,9 +330,9 @@ POST /mcp (mcp_binding.py:handle_post) ──────────┼─> dis
 - **Where an op runs** (`_Operation.process`): `worker` (the default: the artifact's lane, a warm subprocess
   that receives `(fn, cfg, body)` over a pipe), `serve` (the main process, under the read gate), `remote`
   (the main process, with no gate) or `named` (`serve`, unless a listing is read by name). No op takes the
-  write gate. Only the idle loop takes it, to keep the picker's listing warm. The deletes run as `serve` ops
-  and hold their kernels' families exclusively instead (`items/family.py`), so an op of another kernel runs
-  beside one.
+  write gate. Only a person's workspace upkeep (`server.py:_gated_upkeep`) takes it, for its removals. The
+  deletes run as `serve` ops and hold their kernels' families exclusively instead (`items/family.py`), so an
+  op of another kernel runs beside one.
   - A worker or named op's `serve_read` predicate names the requests that only read (the page's undo list, run
     lists, the History forest and reference reads, a scoped H5 listing, an H5 read of local `.h5` files, and the
     SASS pane's own `sass_pipe` ask of the base listing it shows, within the prime's row limit, which

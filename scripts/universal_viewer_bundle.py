@@ -143,6 +143,9 @@ def build_bundle(args: argparse.Namespace) -> dict[str, Any]:
     try:
         copy_tree(source_viewer, stage / "viewer")
         copy_tree(source_tools, stage / "tools")
+        # the one document the server serves (viewer/server/http.py _DOC_PATHS), which the About page links
+        (stage / "docs").mkdir()
+        shutil.copy2(repo_sass / "docs" / "METRICS.md", stage / "docs")
         schemas_root = stage / "schemas"
         schemas_root.mkdir(parents=True)
         # the checkout's flat copies of primary assets; the bundle links them to its primary's below

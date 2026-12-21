@@ -451,8 +451,7 @@ async function refreshActiveSass(opts) {
   }
 }
 // The artifact on screen is not read yet: a build's verified view lands before its ask settles the active patch, and
-// until then SHOWN, the state a checkout says it leaves, may be the state before it (app_state.js undoStep waits,
-// the reported case).
+// until then SHOWN, the state a checkout says it leaves, may be the state before it (app_state.js undoStep waits).
 function activeSassUnread() {
   return !ACTIVE_SASS_RESOLVED && ACTIVE_SASS_ASKS_OF.has(DATA);
 }
@@ -564,7 +563,8 @@ async function refreshActiveSassNow(opts) {
     paintInlineSassDecos();
     // an unverified schedule keeps its banner across a reload
     const uv = rec.unverified_schedule || rec.bind_report.unverified_schedule;
-    if (uv && window.OutputPane && OutputPane.showInlineSass) {
+    // (`keepReport`: the report on screen is a newer build's, liveinline.js patchAgain)
+    if (uv && !opts.keepReport && window.OutputPane && OutputPane.showInlineSass) {
       try {
         OutputPane.showInlineSass(Object.assign({ ok: true, op: "apply",
           name: name, patch_id: active, unverified_schedule: uv,
@@ -614,7 +614,15 @@ async function refreshActiveSassNow(opts) {
   }
   paintActiveSassLoading(fn);
   // No arch: the selected GPU decides on the server (KBOX_BOUNDARY §4); DATA.arch 400'd on an sm_89 boundary.
-  const lt = await Panes.httpPost("api/latency_recompute", { name, function: fn }, { ks_role: "panes_rows" });
+  // `patched`: the rows this request would read, brought by the patch's own reply (serve/reply_columns.py), with
+  // the answers the columns would ask for next.
+  const sent = !force && opts.patched?.rows?.functions?.[fn] && opts.patched.rows.target?.patch_id === active
+    ? opts.patched : null;
+  const lt = sent ? { status: 200, json: sent.rows }
+    : await Panes.httpPost("api/latency_recompute", { name, function: fn }, { ks_role: "panes_rows" });
+  // the columns ask by the arch of the artifact on screen, which can be an older build's while an older version opens
+  if (sent && DATA && sent.rows.arch === DATA.arch)
+    seedSassColumns(sent.rows.functions[fn].flow, sent.columns, sent.asked);
   const status = lt.status, response = lt.json;
   // The patched rows' pipes are asked before they install, but not awaited: the rows' hold (app_sass.js holdSass)
   // waits for this same ask in flight (panes_sass.js askArch), so the rows still paint labelled, and their other

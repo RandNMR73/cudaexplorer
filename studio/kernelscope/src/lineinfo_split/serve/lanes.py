@@ -467,6 +467,7 @@ def _take_lane(srv, ln: dict, seq: int, deadline: float,
 # ``cancelling``.
 _RUN_MOVES = {
     ("running", "stop"): "stopping",
+    ("stopping", "stop"): "stopping",       # a person's cancel of a job that a newer build only asked to stop
     ("stopping", "decide"): "finishing",
     ("stopping", "escalate"): "cancelling",
     ("queued", "hold"): "admitted",
@@ -592,9 +593,10 @@ UPGRADE_OPS = frozenset({"recompile_upgrade", "project_build_upgrade"})
 
 def _coop_what(job: Optional[str]) -> str:
     """What a cooperative stop of ``job`` stops, in a reply's words: the build a phased recompile
-    runs, or the build a collect (UPGRADE_OPS) collects. That one's phase B is a split+verify, or
-    for a verbatim build, which proves nothing, already over, so the words name neither."""
-    return "build" if job == "recompile" else "collected build"
+    runs, an inline SASS patch, or the build a collect (UPGRADE_OPS) collects. That one's phase B is
+    a split+verify, or for a verbatim build, which proves nothing, already over, so the words name
+    neither."""
+    return {"recompile": "build", "inline_sass": "patch"}.get(job, "collected build")
 
 
 def gpu_job_words(ids: list, freed: list) -> str:
@@ -647,6 +649,8 @@ def _cancelled_payload(op_name: str, run: "_LaneRun") -> dict:
         err = (f"{op_name} was cancelled by the user before its job reached "
                "a worker; nothing ran, and the lane is ready for the next request")
     out = {"ok": False, "stage": "cancelled", "killed": killed}
+    if dec.get("reason") == NEWER_BUILD:
+        out["reason"] = NEWER_BUILD             # the page sends the patch again if that build lands nothing
     if dec.get("by") == "shutdown":
         out["cancelled_by"] = "shutdown"        # no failure of the run's own: run_pending reads it pending
     ids = getattr(run, "batches_cancelled", None)
@@ -922,10 +926,18 @@ class LaneRunsMixin:
             if kw.get("claim"):
                 claimed = self._claim_run_worker_locked(run)
         elif event == "stop":
+            # the reason stays when a person cancels what a newer build asked to stop: the page still sends the
+            # patch again if that build lands nothing
+            reason = kw.get("reason") or (run.cancel or {}).get("reason")
             run.cancel = {"mode": None, "pending": True, "coop": True,
-                          "from": st, "by": kw.get("by"), "at": time.time()}
+                          "from": "running", "by": kw.get("by"), "at": time.time()}
+            if reason:
+                run.cancel["reason"] = reason
+            if kw.get("only_asked"):
+                run.cancel["only_asked"] = True
             run.stage = ("cleaning up after a cancel: asking the %s to stop" % _coop_what(run.job))
-            run.stop_settled = threading.Event()
+            if st == "running":
+                run.stop_settled = threading.Event()
         elif event == "escalate":
             run.cancel = dict(run.cancel or {}, mode="killed", pending=False)
             if kw.get("past_commit"):

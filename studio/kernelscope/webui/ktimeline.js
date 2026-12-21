@@ -664,13 +664,15 @@ window.Ktimeline = (function () {
       OPENSCROLL = opts.claimScreen !== false;
     }
     // The lanes into view once: the bar to the top of the box the rows scroll in, when it starts below that
-    // box's first third (in full window showBarFirst already put it there). False while the host is hidden (a draw
-    // on a hidden tab measures nothing, and the reveal redraws within a frame), so the first draw on screen does it.
+    // box's first third (in full window showBarFirst already put it there). As there, a run measured on a changed
+    // kernel or an unverified build keeps its schedule banner at the top instead. False while the host is hidden (a
+    // draw on a hidden tab measures nothing, and the reveal redraws within a frame), so the first draw on screen does it.
     function lanesIntoView() {
       if (!hostEl.clientWidth) return false;
       const bar = hostEl.querySelector(".kt-canvasbar"), box = S.FULL ? null : canvas.rowScroller();
       if (!bar || !box || !box.clientHeight) return true;
-      const top = bar.getBoundingClientRect().top - box.getBoundingClientRect().top;
+      const top = (hostEl.querySelector(".kt-sched") || bar).getBoundingClientRect().top
+        - box.getBoundingClientRect().top;
       if (top > box.clientHeight / 3) box.scrollTop += top - 4;
       return true;
     }

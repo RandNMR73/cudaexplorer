@@ -140,7 +140,7 @@ from .kbox_batch import (  # noqa: F401 - re-exported: kbox_client is the seam c
     _UNPLACED, _WAIT_REFUSED_RE, _after_dispatch, _batch_attempt, _batch_cancel_quiet, _batch_follow,
     _batch_results, _batch_timeout_error, _blobs_by_content, _build_batch_args, _cubin_identity, _digest_diff,
     _end_times, _finish_batch_env, _gpu_wait_s, _granted, _hand_off, _handed_left,
-    _handle_own_session_rollback, _handle_poll_error, _has_submit_tool, _never_pending, _op_line,
+    _handle_key_rollback, _handle_poll_error, _has_submit_tool, _never_pending, _op_line,
     _past_the_line, _polled, _run_cubin_batch_polled, _run_polled_with_placement, _signal_batch, _signal_line,
     _signal_line_step, _stages_tag, _stamp_where, _take_handed, _update_queue_credit, _verify_handed_config,
     _wait_ran_out, _waited_for_a_place, _waiting_for_a_place, call_throttled, dispatch_deadline_s,

@@ -435,36 +435,32 @@ function deriveSassRows(F) {
     askSassColumns(F, sassInsns);
   }
 }
-// A build's reply can carry the column answers for the listing it shows (serve/reply_columns.py), so the listing
-// draws without another round trip. They wait here for that view's function, and go to each column's cache only
-// for the rows the serve read them from: the function's split rows as they arrived, with the tail hidden as the
-// serve hides it (sass_tail.py is sasstail.js's twin), which is storedListing's rule. Each cache keeps an
-// answer under the request it would send itself, so one it would not ask for is never read.
-let SASS_SEED = null;          // {F, fn, columns, asked}
+// A build's or an inline patch's reply can carry the column answers for the listing it brings
+// (serve/reply_columns.py), so the listing draws without another round trip. They wait here for that listing's flow,
+// and each goes to its column's cache under the request the column would send itself, so an answer it would not ask
+// for is never read. `asked` is what the request said the columns want (sassColumnsAsk then): a column whose request
+// changed since, a setting turned or the arch switched, takes no answer. The serve read the rows with their tail
+// hidden, as the pane does unless SassTail.show() (sass_tail.py is sasstail.js's twin).
+let SASS_SEED = null;          // {flow, columns, asked}
 let SASS_SEEDED = null;        // what the last seed handed over, for tests and the console (AppLive.sassSeeded)
-// `asked` is the build request's own `columns` (sassColumnsAsk then): a column whose request changed since, a setting
-// turned or the arch switched, takes no answer.
-function seedSassColumns(view, columns, asked) {
-  const fn = columns && columns.function;
-  const F = fn && view && view.functions ? view.functions[fn] : null;
-  SASS_SEED = F && asked ? { F, fn, columns, asked: JSON.stringify(asked) } : null;
+function seedSassColumns(flow, columns, asked) {
+  SASS_SEED = flow && columns && asked ? { flow, columns, asked: JSON.stringify(asked) } : null;
 }
 function takeSassSeed(F) {
   const seed = SASS_SEED;
-  if (!seed || seed.F !== F) return;
+  if (!seed || seed.flow !== F.flow) return;
   SASS_SEED = null;
-  if (FUNC !== seed.fn || functionSection(FUNC) !== F || LOOK || SassTail.show() ||
-      JSON.stringify(sassColumnsAsk()) !== seed.asked) return;
+  if (functionSection(FUNC) !== F || LOOK || SassTail.show() || JSON.stringify(sassColumnsAsk()) !== seed.asked) return;
   const c = seed.columns;
   SASS_SEEDED = {
-    fn: seed.fn,
+    fn: FUNC,
     sass_pane: !!(c.sass_pane && window.SassPane?.seed && SassPane.seed(F.flow, sassInsns, c.sass_pane)),
     sass_pipe: !!(c.sass_pipe && window.SassBank?.seed && SassBank.seed(F.flow, sassInsns, c.sass_pipe)),
     profile_source: !!(c.profile_source && window.NcuSource?.seed && NcuSource.seed(F.flow, c.profile_source)),
   };
 }
-// What the next build's reply should carry for the pane (livebuild.js): the function on screen and each column's
-// request as its cache would send it, or null when the pane draws no listing.
+// What a build's or a patch's reply should carry for the pane (livebuild.js, liveinline.js postPatch): the function
+// on screen and each column's request as its cache would send it, or null when the pane draws no listing.
 function sassColumnsAsk() {
   if (!DATA || !FUNC || LOOK) return null;
   return {

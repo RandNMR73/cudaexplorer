@@ -432,10 +432,10 @@ the latest of:
   the first fixed row that reads a register (`pipemodel.bound_unbanked`, applied by the op; a
   direct `analyze` caller that does not model banks keeps its flags);
 - the cycle its sub-pipe can take another warp-instruction. A steered op takes the first sub-pipe
-  of its rule's `steer` order that is free when the row would issue (sm_120a, lane steer: FFMA /
+  of its rule's `steer` order that is free when the row would issue (sm_120a: FFMA /
   FADD / FMUL `fma` then `fmaheavy`; class B `fmaheavy` (alulite) then `alu`), else the one that
-  frees soonest; a rule with no order takes the one that frees soonest. Not by register parity
- . A "both" op waits for all of them. A per-SM unit the lanes timed for one
+  frees soonest; a rule with no order takes the one that frees soonest. Not by register parity.
+  A "both" op waits for all of them. A per-SM unit the probes timed for one
   warp alone (sm_120a's MIO slot, the ADU: LDS 2, LDG 4, STS 4, STG 6, S2UR 3, MATCH 4, ...) is
   held for that form's one-warp interval (`warp_cadence`); its peak is the per-SM share
   (`cadence`). A form with a cache-policy modifier the timed key lacks (LDG.E.STRONG.GPU on LDG's
@@ -557,7 +557,7 @@ the last column. The walk is unchanged: the flag is the only difference in the r
 ### The half-warp pair (`half`)
 
 A warp-instruction issues the bottom half of the warp (lanes 0-15) and then the top half (lanes
-16-31) on consecutive cycles (NVIDIA's documented mechanism). What the lanes measured is the
+16-31) on consecutive cycles (NVIDIA's documented mechanism). What the probes measured is the
 2-cycle unit occupancy, not the lane order. The model marks a row `half` = 1 when the timing law's
 `resolve(arch, mnemonic, text)["busy"]` is 2 in `cy/op/SMSP` from a pipe-map rule and every unit
 the row holds is on the allowlist `pipemodel.HALF_UNITS`: the lane-parallel per-SMSP
@@ -678,7 +678,7 @@ status (`resolve.pair_readiness`; sm_120a):
 Key parts are the root plus the modifiers the table's `_key` lists (the census sig key of
 `analyze_deps.sig_key`; lsu_pairs keeps IMAD.IADD apart from IMAD and keys its consumer by width).
 The model works out the read register's positions from the two texts and the register marks
-(`resolve.operand_roles`, the positions `sass_rw.operand_roles` gives, which the lanes keyed by):
+(`resolve.operand_roles`, the positions `sass_rw.operand_roles` gives, which the probes keyed by):
 
 - the consumer position of a read is `<ctx><slot>h<off>`: ctx `D` a datapath operand, `A` inside
   a memory bracket, slot counted from 0 after the destinations, off the unit of that operand (a
@@ -1147,7 +1147,7 @@ warps share, and the silicon each step rests on (an RTX PRO 6000, sm_120a):
   It depends on the harness's BAR.SYNC stall: 3 + 0.1 x 4 p fits a stall of 6 (3 / 5 / 6 cycles at
   8 / 16 / 32 warps), and a stall-5 form left 10 / 16 / 24;
 - **a per-SMSP unit** (law scope SMSP): each sub-pipe takes one op per `busy` cycles; a steered op
-  takes its sub-pipe by the law's `steer` order, as the walk (`steer_pick`, lane steer);
+  takes its sub-pipe by the law's `steer` order, as the walk (`steer_pick`);
 - **a per-SM unit** (law scope SM: fp64, the LSU, the ADU): one server for the SM, first come first
   served, `share` cycles an op (1 / the law's peak), behind a per-SMSP stage that takes one op per
   `busy`;
@@ -1215,8 +1215,7 @@ keeps the issue order of a full re-examination.
 
 ### Every row's pipe
 
-A row's pipe has ONE source, the arch's pipe catalog `sass-isa/schemas/<arch>/pipes.json` (generated
-by `tools/pipe_catalog_build.py`), looked up through the resolver's own catalog lookup
+A row's pipe has ONE source, the arch's pipe catalog `sass-isa/schemas/<arch>/pipes.json`, looked up through the resolver's own catalog lookup
 (`resolve.catalog` / `catalog_entry`: the longest dotted key whose modifiers the form carries, else
 its root). `pipemodel.catalog_pipe(arch, form)` gives `{pipe, label, subpipe, provenance}`:
 

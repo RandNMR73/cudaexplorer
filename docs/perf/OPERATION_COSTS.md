@@ -170,10 +170,10 @@ and `saxpy` templates.
 
 Several of these walls are set by the page's own timers rather than by the serve:
 
-- **An edit's build waits 0.2 s before it starts.** The automatic build fires once the editor has been idle for
-  `edit.idleSeconds` (`webui/settings_schema.js`), which defaults to 0.2 s, its minimum (0.5 s until December
-  2026, when every measured build sent its first request 512 to 530 ms after the edit; see
-  [EDIT_LOOP.md](EDIT_LOOP.md) section 12). Pressing Build with nothing changed
+- **An edit's build waits for a pause.** The automatic build fires once the editor has been idle for
+  `edit.idleSeconds` (`webui/settings_schema.js`), 0.5 s by default, so every measured build sent its first request
+  512 to 530 ms after the edit. An edit inside a `__sass__` block waits 0.2 s
+  ([EDIT_LOOP.md](EDIT_LOOP.md) section 14). Pressing Build with nothing changed
   sends its request at once, so it costs about 0.3 s in all.
 - **A plan edit waits 1 s.** The plan editor saves 1 s after the last change (`webui/launchpane.js:scheduleSave`),
   and the serve's CPU for the save is under the harness's error.

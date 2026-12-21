@@ -64,6 +64,26 @@ ISA_SEARCH_PARAMS = frozenset(("q", *ISA_SEARCH_LIMITS, "nocase", "arch", "ctrl"
 #: viewer's own cap on a pattern is 512 characters.
 ISA_PERSON_PATTERN = re.compile(r"(?:\\[.*+?^${}()|\[\]\\/-]|[^*+?{}()|\\])*")
 ISA_PERSON_PATTERN_MAX = 512
+#: The size of a corpus search's q that anyone but the owner may send (isa_light_pattern): the weight of each character,
+#: class or escape of it, times its {m,n} count, added up. The viewer's search helper is one per architecture for
+#: everyone, and the time it takes grows with this size. A usual pattern has under 300. (The size does not bound a
+#: pattern that reads the same text again and again, which the viewer has the helper test on each instruction by itself:
+#: corpus.py helper_query.)
+ISA_LIGHT_SIZE = 600
+#: What one piece weighs. A character matches one place, a class or . or \d \D \s \S up to every place, and \w and \W
+#: are Unicode classes, which compile to hundreds of states.
+ISA_LIGHT_CLASS, ISA_LIGHT_WORD = 10, 30
+#: One piece of such a pattern: a group's start or end, an anchor or a bar, or one character, class or escape with at
+#: most one repeat. Only the last may carry a {m,n}, so no count multiplies another, and nothing else of the regex
+#: syntax is taken (a flag but (?i), a named group, a class in a class, \p, \x). A ] that starts a class is a
+#: character of it, as Rust's regex reads it.
+ISA_LIGHT_PIECE = re.compile(
+    r"\(\?i\)|\(\?:|\((?!\?)|\)(?:[*+?]\??)?|[\^$|]|"
+    r"(?P<one>\\(?:[wWdDsSbB]|[^A-Za-z0-9])|\[(?:\^?\]|(?!\^?\]))(?:\\(?:[wWdDsS]|[^A-Za-z0-9])|[^\\\[\]])*\]|"
+    r"[^\\\[(){}*+?|^$])"
+    r"(?:[*+?]\??|\{(?P<low>[0-9]{1,3})(?:,(?P<high>[0-9]{0,3}))?\}\??)?")
+ISA_LIGHT_REFUSED = ("This search pattern is too heavy for a shared viewer. Use smaller {m,n} counts, none after a group, "
+                     "and plain text, . * + ? | [ ] ( ) or \\w \\d \\s for the rest.")
 ISA_F2FP_SEARCH = "/api/f2fp_search"
 ISA_PERSON_REFUSED = ("The ISA viewer takes no * + ? { } ( ) | here, and \\ only before punctuation, in a search's "
                       "file, directory or F2FP alias pattern, and its Followed-by search is off.")
@@ -283,6 +303,34 @@ def isa_code_file(path: str) -> bool:
     """Whether ``path`` under /isa is one of the viewer's scripts or styles (ISA_CODE_SUFFIXES) that a visitor may GET
     (isa_visitor_get): never an /api/ read, a page or a data file."""
     return path.endswith(ISA_CODE_SUFFIXES) and not path.startswith("/api/") and isa_visitor_get(path)
+
+
+def isa_light_pattern(q: str) -> bool:
+    """Whether the corpus search's helper answers ``q`` quickly (ISA_LIGHT_SIZE). It reads ``q`` once from left to
+    right, and a pattern with a piece it does not know is not light, nor is one with a character that no instruction's
+    text holds (a control character, a letter outside ASCII)."""
+    if not (q.isascii() and q.isprintable()):
+        return False
+    size = at = 0
+    while at < len(q):
+        piece = ISA_LIGHT_PIECE.match(q, at)
+        if piece is None:
+            return False
+        at = piece.end()
+        one, low, high = piece.group("one", "low", "high")
+        if one is not None:
+            each = (ISA_LIGHT_WORD if "\\w" in one or "\\W" in one else
+                    ISA_LIGHT_CLASS if one[0] in ".[" or one in ("\\d", "\\D", "\\s", "\\S") else 1)
+            size += each * max(1, int(low or 0) + 1 if high == "" else int(high or low or 1))
+    return size <= ISA_LIGHT_SIZE
+
+
+def isa_light_search(target: str) -> bool:
+    """Whether ``target`` (a viewer path with its query) is no corpus search, as the viewer routes one
+    (isa_person_query), or every q it holds is light."""
+    head, _, query = target.partition("?")
+    return ("/" + head.split("#", 1)[0].lstrip("/") != ISA_SEARCH
+            or all(map(isa_light_pattern, parse_qs(query, keep_blank_values=True).get("q", ()))))
 
 
 def isa_visitor_search(target: str) -> bool:

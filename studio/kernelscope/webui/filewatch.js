@@ -36,6 +36,7 @@
   let pendingSeq = null;     // LiveEdit.dispatchSeq() when it was (re)queued
   let lastChangeAt = null;   // Date.now() of the last applied change
   let warn = null;           // the last conflict / serve warning (one line)
+  let pairWarned = null;     // the line the last pair set about the folder's other files, which the next pair takes down
   let timer = null;
   let ticking = false, tickGen = -1;   // tickGen: the document of the poll under way
   let readPick = null;                   // the pick (a PICKS ticket) whose folder setPair has read (servePoll, tick)
@@ -230,7 +231,7 @@
     const t = triggerRow();
     return { autoBuild: !!setting("edit.autoRecompile"),
              immediate: setting("watch.immediate") !== false,
-             idleSeconds: Number(setting("edit.idleSeconds")) || 0.2,
+             idleSeconds: Number(setting("edit.idleSeconds")) || 0.5,
              then: String((LE() && LiveEdit.stepNow ? LiveEdit.stepNow() : setting("edit.then")) || ""),
              steps: LE() && LiveEdit.queue ? LiveEdit.queue.steps() : [],
              trigger: t ? t.name : null,
@@ -994,8 +995,9 @@
       // a newer pick (Re-allow's of the same folder too) attaches and reads for itself: attaching again here would move
       // the pair's epoch past the read that newer pick recorded, and the serve poll would wait for a read never to come
       const mine = () => gen === docGen && pick.live() && !!pair && pair.handle === handle;
+      if (warn === pairWarned) warn = null;
       // (a restore and Re-allow, which completes one, keep the document's own serve rows)
-      await adoptFolder(handle, gen, pick, !!(opts && (opts.restore || opts.reallow)), opts && opts.seeds, binding);
+      const apart = await adoptFolder(handle, gen, pick, !!(opts && (opts.restore || opts.reallow)), opts && opts.seeds, binding);
       if (!mine()) return;
       if (window.PairLoop) await PairLoop.attach(handle, binding);
       if (!mine()) return;
@@ -1009,6 +1011,7 @@
       if (t && window.PairLoop) { t.lastMod = null; t.lastSize = null; }
       await pollNow(mine);
       if (!mine()) return;
+      if (apart) warn = pairWarned = [warn, apart].filter(Boolean).join("; ");   // (that read's landings set the line)
       if (window.PairLoop && PairLoop.sample) PairLoop.sample();
       // Adoption changes readiness even when every source text is unchanged.
       if (window.PairLoop?.flush) await PairLoop.flush();
@@ -1034,6 +1037,7 @@
     try { return !!(a && b && (a === b || (b.isSameEntry && await b.isSameEntry(a)))); }
     catch (err) { return false; }
   }
+  // -> the line for the files the folder names and lost, or holds and the page does not follow ("" for none)
   async function adoptFolder(dir, gen, pick, restore, seeds, binding) {
     // a newer pick, another document or the page leaving the folder stops this one between its awaits
     const mine = () => gen === docGen && pick.live() && !!pair && pair.handle === dir;
@@ -1052,8 +1056,19 @@
     // A row the person watched by hand of one of the folder's files joins the folder, and leaves with it at Stop.
     if (!g && goH) items.push({ name: "go", handle: goH, trigger: true, fromPair: true });
     else if (g) { g.fromPair = true; if (!g.trigger) await setTrigger(g, true); }
+    // A file the page does not write is not followed either: a row an older page stored for one goes, and the warning
+    // names the ones the folder still holds.
+    for (const x of entries.filter(e => e.fromPair && !e.trigger && !PF_LOGIC.writable(e.name))) {
+      await remove(x);
+      if (!mine()) return;
+    }
+    const held = [];
+    for (const rel of ((binding || project || {}).files || []).filter(f => !PF_LOGIC.writable(f))) {
+      if (await folderText(dir, rel) !== null) held.push(rel);
+      if (!mine()) return;
+    }
     if (binding) {
-      for (const rel of binding.files) {
+      for (const rel of binding.files.filter(PF_LOGIC.writable)) {
         const fh = await (await folderOf(dir, rel, false)).getFileHandle(basename(rel));
         if (!mine()) return;
         for (const existing of entries.filter(e => e.src === "fs" &&
@@ -1065,7 +1080,7 @@
         items.push({ name: rel, rel, handle: fh, tab: rel, fromPair: true, byRestore: restore });
       }
       await adopt(items, { persist: true, gen, still: mine, hand: !restore });
-      return;
+      return PF_LOGIC.stillHeld(held);
     }
     // A project folder (Pair in a folder): the files its manifest names, each on the tab it was written from when this
     // document still has it, else on the tab of its path or name (a kernel made from the folder in another store). A
@@ -1074,6 +1089,7 @@
       const ts = tabPaths(), lost = [];
       for (let i = 0; i < project.files.length; i++) {
         const rel = project.files[i], was = (project.tabs || [])[i];
+        if (!PF_LOGIC.writable(rel)) continue;
         let tab = ts.indexOf(was) >= 0 ? was : ts.indexOf(rel) >= 0 ? rel : null;
         if (!tab && ts.length === 1 && project.files.length === 1) tab = ts[0];
         if (!tab) { const mm = mapNames([basename(rel)], ts)[0]; tab = mm && mm.tab && !mm.assumed ? mm.tab : null; }
@@ -1106,9 +1122,11 @@
         items.push({ name: rel, rel, handle: fh, tab, fromPair: true, byRestore: restore, landFirst: true,
                      seed: seeds && seeds[rel] ? seeds[rel] : undefined });
       }
-      if (lost.length) warn = "the folder has no " + lost.join(", ") + " any more";
       await adopt(items, { persist: true, gen, still: mine, hand: !restore });
+      return [lost.length ? "the folder has no " + lost.join(", ") + " any more" : "", PF_LOGIC.stillHeld(held)]
+        .filter(Boolean).join("; ");
     }
+    return "";
   }
   // The rows the folder brought (its go and sources) leave with it; files picked by hand stay. The sources go first: an
   // agent edit that waited for go leaves with its row instead of landing when the trigger goes. A row that a newer pick

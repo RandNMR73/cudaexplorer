@@ -3,7 +3,7 @@
 How the viewer decides what evidence it may show: the axes, the `/api/archs` manifest, per-arch
 assets and their producers, and the rules each surface keeps. Start with
 [../README.md](../README.md); grep this file by topic. Paths: `server/` is `viewer/server/`, and
-`tools/` means `sass-isa/tools/`. A test named without a folder is one of the viewer's tests.
+`tools/` means `sass-isa/tools/`. The viewer's tests are in `extra-tests/viewer/` at the repository root.
 The rules are strict because a confident wrong answer about an instruction costs a reader more
 than a missing one.
 
@@ -14,7 +14,7 @@ than a missing one.
 | schema | what do the bits mean? | `schema.json` (nvdisasm-derived) | `app.py`, `decode.py` |
 | proof | does the engine decode and round-trip the whole corpus? | `proof.json` (the shipped schemas carry none) | `evidence.py:_arch_proof` |
 | attestation | did a real compiler emit this variant? | `corpus_attest.json` | `evidence.py:_attest` |
-| coverage | how many corpus rows route here? | `coverage_by_variant.json`, rollup `coverage.json` | `evidence.py` |
+| coverage | how many corpus rows route here? | `coverage_by_variant.json`, rollup `coverage.json` (the shipped schemas carry none) | `evidence.py` |
 | witnesses | a certified word for each variant | `witnesses.json` (served from the witness root) | `witness.py` |
 | legality | will the SM run it? | `silicon_legality.json` | `evidence.py:_legality` |
 | measured | how fast, which pipe, what latency? | `measured/data/isa/<arch>/` (not under `schemas/`) | `measured.py` |
@@ -43,8 +43,8 @@ loaded), `capabilities` (the order is `_CAPABILITY_ORDER`), `assets` (URLs), `su
   zero-failure audit and strong round-trip totals. It also binds the `sass` binary it was earned
   with (`evidence.assembler_binary_sha256`): a build no pin names shows `unpinned engine
   (<sha12>): evidence not earned`, any other build "proof binds another sass build", each with
-  both shas and the fix where one works (`make sass-pinned` where it would install the pinned
-  copy, or `SASS_SERVE_BIN` set to an older generation's binary per `tools/ruler.py`).
+  both shas and the fix where one works (`SASS_SERVE_BIN` set to an older generation's binary per
+  `tools/ruler.py`).
 - Three kinds of arch: exact (proof binds), candidate (browsable, no exact claim, visibly
   candidate) and data-only (a corpus member with no schema: searchable, never routed through the
   primary's schema). `VIEWER_ABSENT_ARCH_NOTE` names why an arch ships no schema.
@@ -61,12 +61,10 @@ loaded), `capabilities` (the order is `_CAPABILITY_ORDER`), `assets` (URLs), `su
   counts as agreement when the schema declines it too). An attestation from an older audit falls
   back to `basis: "routed"` (`rows_decoded`). The page treats only an explicit
   `basis: "identical"` as strict, so a pre-basis server renders as routed. The arch picker shows a
-  rate only for an arch below 100%. (`js_viewer_ux_headline.mjs`,
-  `test_viewer_arch_spelling.py`.)
+  rate only for an arch below 100%.
 - Retired arches (`rsi_core.arches.DROPPED_ARCHS`) are out of the schema registry
   (`app.py:_discover_archs`), the matrix endpoints (`evidence.py:_attest_archs`) and the arch list,
-  even when a corpus index for one is still mounted (`DroppedArchesStayOutTest` in
-  `test_viewer_multiarch_backend.py`).
+  even when a corpus index for one is still mounted.
 
 ## Per-arch assets never fall back
 
@@ -82,8 +80,7 @@ loaded), `capabilities` (the order is `_CAPABILITY_ORDER`), `assets` (URLs), `su
   producer scripts still write; the server does not read them.
 - Flat `/schema.json` is the schema this process decodes (`_send_schema_payload`), not a static
   file. A shadow-root deployment (`viewer/` symlinked from elsewhere) once booted the page from one
-  schema generation while the APIs answered from another, so every lookup missed. Pinned by
-  `ArchAssetIsolationTest.test_flat_schema_url_is_the_schema_this_process_decodes_with`.
+  schema generation while the APIs answered from another, so every lookup missed.
 - Bare row-cache references in coverage metadata resolve under `$CORPUS_BUILD_DIR/<arch>/`, so
   same-named caches of different SMs cannot collide. Bundles validate the exact bytes the static
   server will choose, compressed siblings included.
@@ -100,7 +97,7 @@ viewer serves and what each binds. Notes for anyone who replaces one:
   true, rather than showing a neighbour's numbers.
 - `tileir_correlation.json.gz` is one document for every arch, the same file copied to each.
 - `variant_pipes.json`: an arch without measurements gets an `available: false` record, never a
-  neighbour's numbers. The page reads neither pipe catalog (`test_variant_pipe_resolution.py`);
+  neighbour's numbers. The page reads neither pipe catalog;
   `viewer/pipes.json` links sm_103a's for `tools/stall`.
 
 ## Silicon legality
@@ -119,12 +116,13 @@ encoding was launched. Keep the three refusal tiers apart:
 with a reason. Verdicts: `legal`, `sm-illegal`, `oracle-rejected`, `mixed`, `untested`.
 `GET /api/legality?vk=|text=` and `/api/legality_matrix` mirror the attest pair;
 `SASS_SILICON_LEGALITY` overrides the file for the primary arch only. The page no longer renders
-legality, pipe or measured labels (the panels were retired), so these routes are API-only. Tests: `test_api_legality.py`.
+legality, pipe or measured labels (the panels were retired), so these routes are API-only. Test:
+`test_legality_evidence.py`.
 
 ## Measured silicon (the ISA census)
 
-`/api/measured?vk=&base=` over `measured/data/isa/<arch>/` (root `WIKI_ISA_DATA`, else the
-sibling walk-up, else absent). Rules,
+`/api/measured?vk=&base=` and `/api/measured_matrix` over `measured/data/isa/<arch>/` (root `WIKI_ISA_DATA`,
+else the sibling walk-up, else absent). Test: `test_measured_data.py`. Rules,
 which are the census's own:
 
 1. Cadence is not peak. `throughput.json` solo `cyop` is a one-warp issue cadence, not a
@@ -148,15 +146,13 @@ Binding to the served schema:
   `rekey_census_sha`. Cadence is never carried, even on a clean merge (several separately timed
   variants folded into one, or one variant timed twice with different answers, cannot be
   reconciled by a tolerance). It is lazy.
-  Tests: `test_api_measured_pipe_rekey.py`.
 - A record carrying `encoding` (the exact word measured, its gate decode and key, the arch and the
   manifest schema's sha256) never enters the key index.
   `_encoding_bind(arch)` routes the word under the schema this process decodes the arch with and
   compares our decode with the gate text. The states are `_ENC_BINDING_STATES` (served as
   `binding_states`); a `bound` record is served under the routed key, refused ones are listed
   (`binding_refused`, capped) and never raise a flag. `malformed` is decided by `_encoding_fault`,
-  the viewer's copy of the census producer's own encoding check. Tests:
-  `test_api_measured_encoding_binding.py`.
+  the viewer's copy of the census producer's own encoding check.
 
 ## PTX presence
 
@@ -167,7 +163,6 @@ lists into one cross-SM index for the PTX ↔ SASS page's SM filter (each per-ar
 `unreadable_archs` (parse failed) or `missing_archs` (no artifact). One traversal,
 `_ptx_oracle_evidence_heads`, both classifies the arch and builds the index, so the two cannot
 disagree. A filter that cannot be judged fails closed and says how many heads it hid.
-Tests: `test_api_ptx_presence.py`, `js_ptx_presence_logic.mjs`.
 
 ## F2FP layer model
 
@@ -180,9 +175,7 @@ a misconfiguration (a shadow-tree deployment once went dark on every arch unnoti
 string in an encoding explanation and a census object in a variant profile: read it only through
 `f2fpAliasText` / `f2fpAliasCensus`. A failure shows inline in the section and goes to
 `console.error`; absence (`available: false`) hides it. Taxonomy and axes live in
-`tools/f2fp/layers.py`, shared with `schema_decode.py --explain`. Tests:
-`test_f2fp_layers.py`, `test_api_f2fp.py`, `js_f2fp_logic.mjs`,
-`test_viewer_f2fp_ui.py`.
+`tools/f2fp/layers.py`, shared with `schema_decode.py --explain`.
 
 ## Register R/W badges
 
@@ -191,4 +184,19 @@ varies across modifier combinations). `schemas/<arch>/rw_annotations.json` route
 scheduler's `sass_rw.classify` and attributes the activity to operand slots. The page loads the
 browsed arch's file (`loadRw`) and drops it unless it binds the served schema. A dim ∅ marks an
 encoded register operand with no observed activity: a schema suspicion, not a failure.
-Tests: `test_rw_annotate.py`, `js_rw_chip_logic.mjs`.
+
+## Cross-arch verdicts
+
+Two files at the root of `schemas/` say what nvdisasm made of the differences that Compare ISA Versions shows,
+each bound to the sha256 of every schema it judged:
+
+- `schemas/xarch_verdicts.json`: why an opcode is absent on an arch (refused, another mnemonic, oracle only,
+  unverified); `/api/xarch_verdicts`.
+- `schemas/xarch_adjudication.json`: a witness word that prints a combination on one arch, handed to nvdisasm for
+  another; `/api/xarch_adjudication`.
+
+The server serves an adjudication row only while it is bound for every arch it involves and all still match
+(`dropped_stale_rows` counts the rest), and `arch_diff_logic.js:indexAdjudication` refuses unbound rows again. The
+verdicts are served whole or not at all. The primary's schema is the one read at start, so nothing binds it once
+its file has changed (`evidence.py:binds_served`). The published modifier witnesses are held to the same rule. With
+no fresh verdict a row shows as unverified, never hidden. Test: `test_xarch_evidence.py`.

@@ -22,6 +22,7 @@ from typing import Optional, Tuple
 from rsi_core.io import LockRefused, atomic_write_json, locked
 
 from .run import req400
+from ..names import file_name_error
 from ..statkey import stat_key, still
 from ..share_store import open_served_file
 from ..launch.roots import project_h5_owner
@@ -221,6 +222,7 @@ def _op_project_save(cfg: _OpConfig, body: dict) -> Tuple[int, dict]:
                            "integer nanosecond stamp")
     now = time.time_ns()
     created = now
+    stored_files: dict = {}
     # One writer per project file (same flock as project2's pindex sidecar):
     # without it two guarded savers both pass the check, and a second server
     # on this data dir is supported.
@@ -242,6 +244,8 @@ def _op_project_save(cfg: _OpConfig, body: dict) -> Tuple[int, dict]:
             try:
                 prev = json.load(open(path))
                 if isinstance(prev, dict):
+                    if isinstance(prev.get("files"), dict):
+                        stored_files = prev["files"]
                     created = int(prev.get("created_ns", now))
                     # optimistic concurrency on the loaded updated_ns; absent overwrites
                     if expect is not None:
@@ -261,6 +265,11 @@ def _op_project_save(cfg: _OpConfig, body: dict) -> Tuple[int, dict]:
                                 "expected_updated_ns": expect}
             except (OSError, ValueError, TypeError):
                 created = now
+        # a file the document holds already keeps its name; each new one takes a plain name
+        why = next(filter(None, (file_name_error(rel) for rel in proj.get("files") or {}
+                                 if rel not in stored_files)), None)
+        if why is not None:
+            return req400(f"project.files: {why}")
         proj["id"] = pid
         proj["created_ns"] = created
         proj["updated_ns"] = now

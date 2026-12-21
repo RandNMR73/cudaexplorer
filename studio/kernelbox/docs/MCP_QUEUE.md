@@ -85,7 +85,7 @@ With `KBOX_MCP_PRIORITY_SCHED=1`, a free slot goes in this order to:
    two agents on one token alternate instead of queueing in arrival order. Turns go token by
    token, then session by session inside a token, so a token's sessions together get one turn
    against another token. Inside a token with `"fair": true` the sessions take weighted turns
-   instead, and a background hint orders only that session's own jobs.
+   instead, and a background call joins the `llm` class, behind every session's interactive work.
 
 Bulk work cannot starve: once queued bulk work has gone `KBOX_MCP_SCHED_SHORT_STARVE_S` (default
 5 s) without the slot, it goes before further short runs. A background call is one sent with

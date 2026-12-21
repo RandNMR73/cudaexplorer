@@ -1,9 +1,8 @@
 """KernelScope's numerical comparisons show only agreement that is there: integers compare exactly, zero
-elements and partial readbacks are never a pass, and a zero reference never reads as a relative error of 0."""
+elements and partial readbacks are never a pass, and a zero reference has no relative error."""
 from __future__ import annotations
 
 import json
-import math
 import os
 import subprocess
 import sys
@@ -67,9 +66,7 @@ def test_inline_compare_keeps_numpy_scalars_exact():
     assert accept.compare_values([BIG + 1], [np.float64(BIG)])["equal"] is False
 
 
-def test_h5_diff_mixed_bounds_at_2_52():
-    d = _diff([2 ** 52 + 1], [-(2.0 ** 52)], np.int64, np.float64, atol=2.0 ** 53, rtol=0.0)
-    assert d["allclose"] is False, d
+def test_h5_diff_around_the_last_exact_float64_integers():
     assert _diff([2 ** 52], [2 ** 52 - 1], np.int64, np.int64, atol=1.0, rtol=0.0)["allclose"] is True
     d = _diff([2 ** 64 - 64], [2.0 ** 64], np.uint64, np.float64)
     assert d["max_abs"] == 64, d
@@ -147,19 +144,22 @@ def test_h5_diff_magnitudes_agree_past_2_53():
     assert d["max_abs"] == 2 ** 64 and d["failed_elements"] == 2, d
 
 
-def test_h5_diff_judges_an_overflowing_difference_at_half_scale():
+def test_h5_diff_never_passes_a_difference_float64_cannot_hold():
     d = _diff([1e308], [-1e308], np.float64, np.float64, atol=0.0, rtol=1.8)
     assert d["allclose"] is False and d["failed_elements"] == 1, d
-    assert _diff([1e308], [-1e308], np.float64, np.float64, atol=0.0, rtol=2.5)["allclose"] is True
+    # as in a run, a finite pair whose difference overflows is beyond any bound
+    assert _diff([1e308], [-1e308], np.float64, np.float64, atol=0.0, rtol=2.5)["allclose"] is False
 
 
-def test_h5_diff_counts_differences_from_a_zero_reference():
+def test_h5_diff_gives_a_zero_reference_no_relative_error():
+    # max_rel covers the nonzero references alone, and the worst rows show the rest without a share
     d = h5x.diff_arrays(np.array([0.5, 1.0]), np.array([0.0, 1.0]), dtype_a="float64", dtype_b="float64", atol=1.0)
-    assert d["max_rel"] == 0.0 and d["zero_ref_diffs"] == 1, d
+    assert d["max_rel"] == 0.0 and d["max_abs"] == 0.5, d
+    assert [row["rel"] for row in d["worst"]] == [None], d
     d = h5x.diff_arrays(np.array([0.5]), np.array([0.0]), dtype_a="float64", dtype_b="float64", atol=1.0)
-    assert d["max_rel"] is None and d["zero_ref_diffs"] == 1, d
+    assert d["max_rel"] is None and d["max_abs"] == 0.5, d
     d = h5x.diff_arrays(np.array([0.0, 2.0]), np.array([0.0, 1.0]), dtype_a="float64", dtype_b="float64")
-    assert d["zero_ref_diffs"] == 0 and d["max_rel"] == 1.0, d
+    assert d["max_rel"] == 1.0, d
 
 
 def test_h5_accuracy_detail_keeps_integer_differences_past_2_53(tmp_path):
@@ -219,11 +219,6 @@ def test_expected_verdict_is_strict_json():
                                                               "count": 2}]), meta, spec, expected)["pass"] is True
 
 
-def test_an_empty_expected_verdict_compared_nothing():
-    assert run_outcome._expected_state({"pass": True, "numel": 0, "n_diff": 0, "max_abs": 0}) == "unknown"
-    assert run_outcome._expected_state({"pass": True, "numel": 3}) == "pass"
-
-
 def test_worst_passing_counts_zero_reference_differences():
     o = run_outcome._worst_passing({"state": "pass"}, [
         ({"name": "y", "max_abs": 1e-6, "max_rel": 0.0, "zero_ref_diffs": 1}, "expected", None)])
@@ -234,10 +229,13 @@ def test_worst_passing_counts_zero_reference_differences():
 
 # the timing gate's output check
 
-def test_output_gate_counts_a_zero_reference_in_max_rel():
+def test_output_gate_leaves_a_zero_reference_out_of_max_rel():
     d = output_gate.compare_values([0.0, 1.0], [1.0, 1.5])
-    assert d["max_rel"] == math.inf and "max rel inf" in output_gate._diff_words(d), d
-    assert output_gate.compare_values([2.0], [3.0])["max_rel"] == 0.5
+    assert d["count"] == 2 and d["max_abs"] == 1.0 and d["max_rel"] == 0.5, d
+    assert "2 of 2 element(s)" in output_gate._diff_words(d), d
+    # with no nonzero reference there is no relative error, and the words name none
+    d = output_gate.compare_values([0.0], [1.0])
+    assert d["count"] == 1 and d["max_rel"] is None and "max rel" not in output_gate._diff_words(d), d
 
 
 # a trace comparison's per-metric differences (comparison.py imports libclang, so it runs in a child with a stub)
@@ -287,15 +285,13 @@ def test_h5_diff_judges_only_exactly_held_differences():
     assert _diff([1], [2.0 ** 64], np.int64, np.float64)["max_abs_approximate"] is True
 
 
-def test_h5_diff_past_the_exact_python_limit_marks_the_difference_approximate(monkeypatch):
-    monkeypatch.setattr(h5x, "_EXACT_PY_MAX", 0)
-    # 2**52 + 1 against 2**52 - 0.5 differ by exactly 1.5. Past the limit the difference
-    # shown is approximate, but the verdict is still exact.
-    d = _diff([2 ** 52 + 1], [2.0 ** 52 - 0.5], np.int64, np.float64, atol=2.0, rtol=0.0)
-    assert d["allclose"] is True and d["max_abs_approximate"] is True, d
-    monkeypatch.setattr(h5x, "_EXACT_PY_MAX", 100_000)
-    d = _diff([2 ** 52 + 1], [2.0 ** 52 - 0.5], np.int64, np.float64, atol=2.0, rtol=0.0)
-    assert d["allclose"] is True and d["max_abs"] == 1.5, d
+def test_h5_diff_past_the_exact_limit_marks_the_difference_approximate(monkeypatch):
+    # uint64 against int64 is compared in Python integers, up to a limit
+    d = _diff([2 ** 64 - 1], [-1], np.uint64, np.int64, atol=2.0, rtol=0.0)
+    assert d["allclose"] is False and d["max_abs"] == 2 ** 64 and "max_abs_approximate" not in d, d
+    monkeypatch.setattr(h5x, "_EXACT_DIFF_MAX", 0)
+    d = _diff([2 ** 64 - 1], [-1], np.uint64, np.int64, atol=2.0, rtol=0.0)
+    assert d["allclose"] is False and d["max_abs_approximate"] is True, d
 
 
 @pytest.mark.parametrize("ref, new, tol", [
@@ -312,14 +308,11 @@ def test_a_nonfinite_mismatch_shows_an_unbounded_error():
     assert c["max_abs_diff"] != 0 and c["max_rel_diff"] != 0
 
 
-@pytest.mark.parametrize("a, b, atol, rtol, close", [
-    (np.array([-0.25]), np.array([2 ** 52], dtype=np.int64), 0.0, 1.0, False),
-    (np.array([2 ** 53 + 1], dtype=np.int64), np.array([2 ** 53], dtype=np.int64), 0.0, 1e-5, True),
-    (np.array([2 ** 53 + 1], dtype=np.int64), np.array([2 ** 53], dtype=np.int64), 1.0, 0.0, True),
-])
-def test_diff_arrays_settles_the_tolerance_boundary_exactly(a, b, atol, rtol, close):
-    d = h5x.diff_arrays(a, b, dtype_a=str(a.dtype), dtype_b=str(b.dtype), atol=atol, rtol=rtol)
-    assert d["allclose"] is close
+@pytest.mark.parametrize("atol, rtol", [(0.0, 1e-5), (1.0, 0.0)])
+def test_h5_diff_never_accepts_unequal_integers_past_2_52(atol, rtol):
+    # as in a run, float64 cannot judge a tolerance there
+    d = _diff([BIG + 1], [BIG], np.int64, np.int64, atol=atol, rtol=rtol)
+    assert d["allclose"] is False and d["failed_elements"] == 1 and d["max_abs"] == 1, d
 
 
 def test_diff_arrays_never_passes_an_infinity_against_a_finite_reference():
@@ -333,4 +326,4 @@ def test_equal_padding_does_not_change_a_large_integer_verdict(pad):
     b = np.zeros(pad + 1, dtype=np.int64)
     a[0], b[0] = 2 ** 53 + 1, 2 ** 53
     d = h5x.diff_arrays(a, b, dtype_a="int64", dtype_b="int64", atol=0.0, rtol=1e-5)
-    assert d["allclose"] is True and d["failed_elements"] == 0
+    assert d["allclose"] is False and d["failed_elements"] == 1

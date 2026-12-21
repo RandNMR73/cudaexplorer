@@ -19,11 +19,11 @@ def T(monkeypatch):
 def test_the_evidence_adds_where_and_how_but_changes_no_value(T):
     R = T._timing_module()
     law = T._evidence_law(R)
-    assert law is not None, "law_evidence.json should bind the shipped law.json"
+    assert law, "law_evidence.json should bind the shipped law.json"
     sourced = 0
     for arch in ("sm_89", "sm_100a", "sm_120a"):
         for op in ("FFMA", "IMAD", "LDG.E", "MUFU.EX2", "DFMA", "S2R"):
-            plain, rich = R.resolve(arch, op), R.resolve(arch, op, path=law)
+            plain, rich = R.resolve(arch, op), R.resolve(arch, op, **law)
             assert set(plain) == set(rich)
             for k, f in rich.items():
                 if isinstance(f, dict):
@@ -41,14 +41,7 @@ def test_a_sidecar_cut_for_another_law_is_not_used(T, monkeypatch, tmp_path):
     other.write_text(json.dumps(dict(doc, law_sha256="0" * 64)))
     monkeypatch.setattr(T, "TIMING_EVIDENCE", str(other))
     monkeypatch.setattr(T, "_EVIDENCE_LAW", {})
-    assert T._evidence_law(T._timing_module()) is None
-
-
-def test_the_page_gets_only_the_gpu_date_and_method(T):
-    import isa_atlas_doc as D
-    got = D._timing_values({"value": 4, "status": "measured", "note": "n",
-                            "source": {"gpu": "B200", "date": "2026-10-10", "method": "m", "record": "lab/x.json"}})
-    assert got == {"value": 4, "status": "measured", "source": {"gpu": "B200", "date": "2026-10-10", "method": "m"}}
+    assert T._evidence_law(T._timing_module()) == {}
 
 
 def test_law_paths_with_dotted_keys_find_their_node(T):
@@ -66,16 +59,6 @@ def test_an_instruction_gets_its_own_evidence_not_its_section_s(T):
     assert all((f or {}).get("source") for f in levels.values()), "load levels carry their evidence too"
 
 
-def test_the_page_gets_where_a_pipe_label_comes_from_but_no_free_text(T):
-    import isa_atlas_doc as D
-    pv = {"basis": "inherited", "from_arch": "sm_103a", "assumed": True, "confirmed": False,
-          "text": "fma assumed from sm_103a by NCU (E0000)", "method": "ncu", "evidence": "E0000"}
-    got = D._timing_values({"pipe_label": {"value": "fma", "status": "inherited", "pipe_provenance": pv}})
-    assert got["pipe_label"]["pipe_provenance"] == {"basis": "inherited", "from_arch": "sm_103a",
-                                                    "assumed": True, "confirmed": False}
-
-
 def test_the_served_atlas_carries_the_shipped_pipe_provenance(T):
-    import isa_atlas_doc as D
-    pv = D._timing_values(T._timing("sm_100a", "FFMA"))["pipe_label"].get("pipe_provenance")
+    pv = T._timing("sm_100a", "FFMA")["pipe_label"].get("pipe_provenance")
     assert pv and set(pv) <= {"basis", "from_arch", "assumed", "confirmed"} and pv["basis"]

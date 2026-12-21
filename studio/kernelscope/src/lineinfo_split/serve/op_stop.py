@@ -260,5 +260,12 @@ def _ask(nonce: str, grace: float) -> dict:
 
 def op_stops(op_name: str, body) -> bool:
     """Whether a job of ``op_name`` with ``body`` looks at its stop: a phased recompile, whose
-    build checks it from its build lock to its phase-A reply (serve/recompile.py)."""
-    return op_name == "recompile" and isinstance(body, dict) and bool(body.get("phased"))
+    build checks it from its build lock to its phase-A reply (serve/recompile.py), or an inline SASS
+    patch, which checks it until it starts to write (serve/inline_sass_ops.py:_patch). A patch that
+    carries a GPU run does not, because a stop cannot take the run back, and neither does a dry run,
+    which writes nothing."""
+    if not isinstance(body, dict):
+        return False
+    if op_name == "inline_sass":
+        return body.get("run") is None and not body.get("dry_run")     # `run: {}` is a run with every default
+    return op_name == "recompile" and bool(body.get("phased"))

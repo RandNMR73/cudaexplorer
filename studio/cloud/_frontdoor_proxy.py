@@ -285,7 +285,10 @@ class _DoorProxyMixin:
                               [("Retry-After", "30")])
         # The hop watches this request's client while it waits, so a client that leaves frees this thread, and
         # it sends nothing to a program that is not the backend's, which answers as a backend that is down.
-        conn = _BackendConnection(*backend, BACKEND_TIMEOUT_S, self.connection, self.hooks.backend_is_ours)
+        # A visitor's read of the viewer watches no client, and so holds its turn while the viewer works on it.
+        visitor_read = who == ("public", "") and backend == _fd().VIEWER
+        conn = _BackendConnection(*backend, _fd().VISITOR_ISA_READ_S if visitor_read else BACKEND_TIMEOUT_S,
+                                  None if visitor_read else self.connection, self.hooks.backend_is_ours)
         resp = over = error = stream = None
         changed = self.command not in ("GET", "HEAD", "OPTIONS")
         try:

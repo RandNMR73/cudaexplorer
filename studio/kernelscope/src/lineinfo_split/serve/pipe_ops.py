@@ -483,6 +483,8 @@ def op_sass_pipe(cfg: _OpConfig, body: dict) -> Tuple[int, dict]:
     (docs/PIPELINE_VIEW.md)."""
     t0 = time.monotonic()
     served = checked_read(body)           # the pane's own ask, answered in the serve (op_reads.pipe_page_read)
+    # how long it waits for another request's model (op_reads.within), read before an ask by name rebuilds the body
+    wait_s = getattr(body, "wait_s", None)
     with _MEMO_LOCK:
         memo_epoch = _MEMO_EPOCH
     if "mem_level" in body:
@@ -822,9 +824,9 @@ def op_sass_pipe(cfg: _OpConfig, body: dict) -> Tuple[int, dict]:
     if hit is None:
         # A page's ask in the serve joins a computation of the same answer (the prime's, most often), or models
         # in the one serve slot, queued behind another page's model as the prime queues its own; its wait for the
-        # slot and its join share one _JOIN_S, and past it the ask goes to the kernel's lane.
+        # slot and its join share one _JOIN_S (or the ask's own wait_s), and past it the ask goes to the kernel's lane.
         slot = False
-        deadline = time.monotonic() + _JOIN_S
+        deadline = time.monotonic() + (wait_s if wait_s is not None else _JOIN_S)
         if served:
             pending, owner, slot = _claim_served(key, deadline)
             if pending is None:

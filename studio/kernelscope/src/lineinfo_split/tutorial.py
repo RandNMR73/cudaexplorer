@@ -154,6 +154,10 @@ def record(data_dir: str, workdir: str, kernel_dir, *,
                 f"(version {ident['version_id']}, patch p{ident['patch_id']})",
                 hint="record it on the GPU, then generate again")
         pack.add_function(fn, got)
+    unviewed = sorted(set(open_view or {}) - pack.viewed)
+    if unviewed:
+        raise TutorialError("open_view", f"--open-view names {', '.join(unviewed)}, which this recording ships "
+                                         "no Warp Timeline capture of", hint="capture it on the GPU, then record")
     pack.check_one_board(board, board_source)
     pack.check_no_host_data([os.path.realpath(data_dir), os.path.realpath(workdir),
                              os.path.expanduser("~")])
@@ -215,6 +219,7 @@ class _Recording:
         self.name = name
         self.rec_arch = rec_arch
         self.open_view = open_view or {}
+        self.viewed: set = set()        # the functions whose Warp Timeline doc took its open view
         self.members: List[Tuple[str, bytes]] = []
         self.board_ids: set = set()
         self.captures: List[dict] = []
@@ -270,7 +275,10 @@ class _Recording:
         for role, rel in c["files"]:
             data = self._read(rel)
             if kind == "ktime" and role == "doc" and fn in self.open_view:
-                data = json_bytes({**json.loads(data), "open_view": self.open_view[fn]})
+                # in the serve's own form (serve/ktime_ops.py), so the doc gains the key and nothing else
+                data = json.dumps({**json.loads(data), "open_view": self.open_view[fn]},
+                                  separators=(",", ":")).encode()
+                self.viewed.add(fn)
             # the records file (zlib-compressed rings) is not JSON
             data, n_urls = (data, 0) if role == "records" else redact_urls(data, self.board_ids)
             ext = next((x for x in (".trace.json", ".btdiff.json", ".source.json")

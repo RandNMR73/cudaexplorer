@@ -236,7 +236,8 @@ one of the names `webui/pairloop.js` `RESERVED` keeps (the pair's own files, `PA
 `kscope-project.json`, `kscope-workspace.json`, `kscope-state.json`, `kscope-extra.json`, `kscope-history`,
 `kscope-results`, `kscope-guide.md`, `kscope-sass-reference.txt` and `kscope-sass-atlas.md`, and the agent guides an agent workspace keeps out
 of its sources, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` and `AGENT.md`), when it is a launch plan (a `.toml` file, or a plan the
-manifest names) or `__proto__`, and when the file cannot be read or is over 1 MiB, which is the serve's cap on one
+manifest names) or `__proto__`, when it is not a plain name with a source, header or data extension
+(`webui/pairfolder.js` `writable`), and when the file cannot be read or is over 1 MiB, which is the serve's cap on one
 project file. A project's save refuses in the serve's own words and code (its caps of 1 MiB a file, 4 MiB a project and
 128 files, its path rules, a path of at most 64 parts, 255 bytes a part and 1,024 bytes among them, its include guard),
 and when the document moved between the load and the save, with words that say to send the request again. A kernel

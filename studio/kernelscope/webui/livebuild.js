@@ -72,29 +72,46 @@ LiveParts.build = function (S, T) {
         operation.accepted = null;
       }};
   }
-  // An automatic build fires once the editor has been idle for edit.idleSeconds, 0.2 s by default, which is often
-  // mid-word. So an error in the text it built (the compiler's, or a __sass__ block's diagnostics) shows only once
-  // the editor has been idle for AUTO_QUIET_MS (the delay's old default), and never for text the person has typed
-  // past while auto will build the new text: the panes keep the last good build, and the next build's outcome speaks
-  // for the text on screen. Any other failure shows as before.
+  // An automatic build may fire 0.2 s after an edit (liveedit.js autoDelayMs), which is often mid-word. So an error in
+  // the text it built (the compiler's, or a __sass__ block's diagnostics) shows only once the editor has been idle for
+  // AUTO_QUIET_MS, and never for text that is no longer on screen: past an edit the next automatic build's outcome
+  // speaks for the new text, and an undo to the last good build leaves nothing to say, as the panes kept that build.
+  // A refused patch of the build the panes do show is kept (heldFailure) and shows when an undo brings its text back,
+  // which starts no build. Any other failure shows as before. Only the paint waits: the loop's record (S.lh) says the
+  // failure at once.
   const textError = (p) => p?.stage === "compile" || !!p?.diagnostics?.length;
   // `show` paints the outcome on its document once it is due: finishOp's showOutcome, or the inline patch's own
   // (liveinline.js), whose failure lands after the build's.
   function holdsAutoFailure(operation, spec, show = showOutcome) {
     if (!operation?.auto || spec.kind !== "error" || !textError(spec.p) || !S.auto) return false;
     if (!S.busy) resetStatusToCurrent();       // not "building…" while the error waits, nor in the loop's record
-    if (S.DOC.dirty && outcomeStaleWhy(spec)) return true;
-    const left = () => T.AUTO_QUIET_MS - (performance.now() - S.editAt);
-    if (left() <= 0) return false;
-    const due = () => {
-      if (operation.document.operation !== operation) return;       // a newer build answers instead
-      if (left() > 0) { setTimeout(due, left()); return; }          // edited since, and undone: quiet counts anew
-      // Back on this document after a switch, the error still shows: applyOutcome checks its text. Away, it waits
-      // for the return as any outcome that lands away does.
-      if (S.DOC === operation.document && !S.DOC.look) {
-        if (!(S.DOC.dirty && outcomeStaleWhy(spec))) show(spec);
-      } else operation.document.outcome = spec;
+    // a clean editor builds nothing more, so there a changed project-only file set hides no error (livestatus.js)
+    const gone = () => outcomeStaleWhy(spec, !S.DOC.dirty);
+    const keep = () => {
+      const doc = operation.document;
+      if (spec.paths?.every((p) => spec.texts[p] === doc.base[p])) doc.heldFailure = due;
     };
+    const left = () => T.AUTO_QUIET_MS - (performance.now() - S.editAt);
+    const due = () => {
+      if (operation.document.heldFailure === due) operation.document.heldFailure = null;
+      const newer = operation.document.operation;
+      // edited since, and undone: quiet counts anew, also for a document that left the screen meanwhile
+      if (left() > 0) { setTimeout(due, left()); return; }
+      if (S.DOC !== operation.document || S.DOC.look) {
+        // away: it waits for the return as any outcome that lands away does, and applyOutcome checks its text. Past a
+        // newer build it is kept for an undo to its text, as on screen.
+        if (newer === operation) operation.document.outcome = spec;
+        else keep();
+        return;
+      }
+      if (gone()) { keep(); return; }
+      // A newer build answers for its own text. One of a later text that was then undone says nothing of this one,
+      // which is on screen again, and no build is due for it when the panes already show it.
+      if (newer !== operation && (S.DOC.dirty || !newer?.snapshot || !outcomeStaleWhy(newer.snapshot, true))) return;
+      show(spec);
+    };
+    if (gone()) { keep(); return true; }
+    if (left() <= 0) return false;
     setTimeout(due, left());
     return true;
   }
@@ -410,7 +427,8 @@ LiveParts.build = function (S, T) {
         if (documentCurrent(operation)) {
           // the build's wait follows its artifact's name, before the render loads that name
           if (operation.sliceToken) AppLive.beginSliceBuild(operation.sliceToken, finalFile);
-          if (p.columns && AppLive.seedSassColumns) AppLive.seedSassColumns(fast, p.columns, snap.body?.columns);
+          if (p.columns && AppLive.seedSassColumns)
+            AppLive.seedSassColumns(fast.functions?.[p.columns.function]?.flow, p.columns, snap.body?.columns);
           const applied = await AppLive.applyArtifact(finalFile, fast, artifactLoadOptions(operation, finalFile));
           if (applied !== false && documentCurrent(operation)) {
             renderedFile = finalFile;
@@ -837,6 +855,8 @@ LiveParts.build = function (S, T) {
       endResultWork?.();
       if (owner.preparationTick != null) stopTick(owner.preparationTick);
       owner.pending = false; owner.target = null; owner.accepted = null;
+      owner.landed = r?.ok === true;
+      T.patchAgain?.(owner.document);  // the older build's patch, when this build had it stopped and landed nothing
       if (!owner.handedOff) owner.onSettled?.();
       document.dispatchEvent(new CustomEvent("kscope:source-mapping-ready"));
       if (owner.clock != null) BuildProfile.finish(undefined, owner.clock);
@@ -850,13 +870,23 @@ LiveParts.build = function (S, T) {
         if (ready && typeof ready.then === "function")
           ready.then((v) => {
             if (v === false && rec.build && owner.patchSuperseded) rec.build.stale = true;
-            else if (v === false && rec.build) LiveParts.patchFailed(rec.build, owner.document.inlineError);
+            else if (v === false && rec.build) LiveParts.patchFailed(rec.build, owner.patchRefusal || owner.document.inlineError);
             S.lh.end(rec, null);
           }, () => { if (rec.build) { rec.build.ok = false; rec.build.patch = "the inline SASS step failed"; }
                      S.lh.end(rec, null); });
         else S.lh.end(rec, null);
       }
     }
+  }
+  // The project target this document builds, {pid, tid}, or null. Its build goes through /api/project_build, which
+  // writes the edited files back first (refusing on conflict). A rename forks a scratch artifact instead, and a
+  // single-file document whose artifact names no relpath cannot address the project file, so it builds as a plain
+  // artifact rather than guess the filename.
+  function projectTarget() {
+    const cur = window.KSubject?.current?.();
+    return cur?.project && cur.project !== "scratch" && cur.target && cur.file === S.DOC.file &&
+      S.DOC.name === String(S.DOC.file).replace(/\.json$/, "") && (S.DOC.multi || S.DOC.main)
+      ? { pid: cur.project, tid: cur.target } : null;
   }
   // A slice build's end, whatever the exit: a pick that waited for its verdict opens (app.js endSliceBuild).
   async function recompile(opts, owner) {
@@ -890,8 +920,12 @@ LiveParts.build = function (S, T) {
     // the GPU the build targets (archTarget). A build sent before the read landed went to the picker's GPU, so it
     // waits for the read, PLAN_WAIT_MS at most. Compile only builds for its arch whatever the plan says.
     // Everything below reads the editor after the wait, so the build carries what is on screen then.
+    // An automatic build names its text, and so waits for no read that brings the plan on screen again. Every build makes
+    // the pane read the plan, and the serve answers that read after the build's inline SASS patch, so while a person typed
+    // in a __sass__ block the next build waited for the patch it replaces, about 0.7 s of a number typed digit by digit.
     const planRead = !(opts && opts.gpuType) && !(window.Boundary && Boundary.compileOnly && Boundary.compileOnly())
-      && window.LaunchPanel && LaunchPanel.planRead ? LaunchPanel.planRead(S.DOC.name) : null;
+      && window.LaunchPanel && LaunchPanel.planRead
+      ? LaunchPanel.planRead(S.DOC.name, opts?.fromAuto ? texts[S.DOC.paths[0]] : undefined) : null;
     // After leaving Compile only with a cold GPU catalog, archTarget would otherwise reuse the old
     // compiler-only arch. The probe is already in flight. Give it time to resolve the selected GPU.
     const needsGpu = () => !opts?.gpuType && window.Boundary?.cudaOnlyReason?.(S.DOC.arch) &&
@@ -923,21 +957,12 @@ LiveParts.build = function (S, T) {
     cancelSassInput();
     // (go's add is never cancelled by typing: its saved build is adopted with the typing on top, below)
     S.busyAuto = !!(opts && opts.fromAuto) && !(opts && opts.add);
-    S.staleCancelSent = false; S.busyAutoKeepsWorker = false;
+    S.staleCancelSent = false; S.busyAutoKeepsWorker = false; S.busyAutoId = null;
     S.busyAutoName = S.busyAuto ? S.DOC.name : null;   // (NAME is final below before dispatch)
     // The panel's bag carries no target and no writes-as name, so a page without it sends the same body.
     S.DOC.name = sanitizeName(S.DOC.name);
     if (S.busyAuto) S.busyAutoName = S.DOC.name;       // the name this build actually uses
-    // A project target builds through /api/project_build, which writes the edited files
-    // back first (refusing on conflict). A rename forks a scratch artifact instead.
-    let projCtx = null;
-    if (window.KSubject && KSubject.current) {
-      const scur = KSubject.current();
-      if (scur.project && scur.project !== "scratch" && scur.target &&
-          scur.file === S.DOC.file &&
-          S.DOC.name === String(S.DOC.file).replace(/\.json$/, ""))
-        projCtx = { pid: scur.project, tid: scur.target };
-    }
+    const projCtx = projectTarget();
     // Route outcomes by the originating file; snapFile is re-pointed once phase A
     // renders (a rename via #edName changes the artifact-of-record name).
     let snapFile = S.DOC.file;
@@ -951,9 +976,6 @@ LiveParts.build = function (S, T) {
     // The main texts are fixed now, before a compiler-card save or a project save can wait.
     owner.snapshot = { paths: snapPaths, texts };
     document.dispatchEvent(new CustomEvent("kscope:source-mapping-ready"));
-    // A single-file doc whose artifact names no relpath cannot address the project
-    // file, so it builds as a plain artifact rather than guess the filename.
-    if (projCtx && !S.DOC.multi && !S.DOC.main) projCtx = null;
     // A project-only tab's edit saves through project_save before the build: the
     // build's write-back fails closed on files the last build never stamped a base for.
     const exDirty = dirtyExtras();
@@ -1042,7 +1064,9 @@ LiveParts.build = function (S, T) {
     // Ask for the artifact, index and fast view in the reply: the next acts would fetch them anyway.
     body.inline_artifact = true;
     // A fresh compile preempts the previous build's background split+verify (serve/__init__.py), except in project lanes.
-    if (!projCtx) body.preempt = true;
+    // It names this document's last patch, so the serve stops that one too, and never another tab's: only this page would
+    // send it again (liveinline.js patchAgain).
+    if (!projCtx) body.preempt = S.DOC.patchOut || true;
     // Every branch keys off the reply, so an older server may ignore `phased`.
     const pred = predictPhased();
     // A megakernel opened one function at a time builds that way too: the reply is the function's slice, never the
@@ -1130,6 +1154,10 @@ LiveParts.build = function (S, T) {
     body.req_id = reqId;
     // The press's id, from this call's own bag only: paramsOf never carries one.
     Panes.withCancelId(body, opts && opts.launch);
+    // Typing on cancels an automatic build that may wait behind a patch, this page's or another tab's, by an id of its
+    // own, because a cancel by the kernel's name would hit that patch (liveedit.js cancelStaleAuto).
+    if (S.busyAuto && !body.cancel_id && (S.DOC.patchOut || SrcView.getText().indexOf("__sass__") >= 0))
+      S.busyAutoId = body.cancel_id = reqId;
     // `opts.note`: why an automatic dispatch fired, shown before the tick.
     startTick(body.verify === "off" || body.verify === "quick" ? "compiling" : "compiling + verifying", (opts && opts.note) || "", S.DOC.name,
               projCtx ? "project:" + projCtx.pid : null,
@@ -1212,6 +1240,7 @@ LiveParts.build = function (S, T) {
       }
       if (up.manual) {
         // Manual verify: phase A is the outcome; nothing claims to be verified.
+        owner.parked = true;                // or saved: a cancel can still leave the kernel on the build before it
         S.busy = false; paintButtons();
         // the early captures of this source before it are earlier builds'; its own waits for its proof (verifyNow)
         settleEarly(owner, null, (up.p || p).name);
@@ -1265,6 +1294,10 @@ LiveParts.build = function (S, T) {
     }
     // a build with no phase A landed too: the early captures of this source before it are earlier builds'
     else settleEarly(owner, p, p.name);
+    // The build has landed, so typing has nothing left to cancel (liveedit.js cancelStaleAuto). A cancel names only the
+    // kernel, so from here on it would kill the worker that runs this build's inline SASS patch, and the next build and
+    // patch would take about 0.5 s longer in a cold one (docs/perf/EDIT_LOOP.md).
+    S.busyAuto = false;
     // What a full build costs, recorded before any away or stale exit: the measurement is true regardless.
     rcRemember(p.name, p.elapsed_ms);
     // Before any exit too: the server artifact changed regardless of what renders.
@@ -1274,6 +1307,7 @@ LiveParts.build = function (S, T) {
     if (!documentCurrent(owner)) {
       recompiled.add(p.name);
       S.busy = false; paintButtons();
+      owner.document.landedAway = snap.texts;      // what the next load of this document brings (liveedit.js setKernel)
       finishOp(owner, { kind: "ok", p, ...snap });   // don't strand the compile tick over the new kernel
       if (window.AppLive) {
         try { Promise.resolve(AppLive.refreshIndex(p.index, p.version_row, undefined, p.artifact)).catch(() => { /* picker keeps its options */ }); }
@@ -1295,6 +1329,9 @@ LiveParts.build = function (S, T) {
         catch (e) { /* */ }
       }
       renderStaleOutcome({ kind: "ok", p }, false, staleWhy1);
+      // Undone to the text of the panes: the serve holds the build of a text that is gone, and an editor with no unbuilt
+      // edit arms none, so the text on screen is built again as after a changed setting.
+      if (!S.DOC.dirty) T.sassInputChanged({ always: true, label: "the source" });
       return Object.assign({}, p, { stale: true });
     }
     // The patch request leaves now, so the serve patches while the panes below reload; the patch step collects its
@@ -1406,7 +1443,7 @@ LiveParts.build = function (S, T) {
     return Object.assign({}, p, { ready: inlineSassP, isCurrent: () => !buildStale(),
       stale: !cleanOk || S.DOC.selection !== owner.selection });
   }
-  return { applyOutcome, documentCurrent, artifactLoadOptions, finishOp, holdsAutoFailure, rcHistory, rcRemember,
+  return { applyOutcome, documentCurrent, artifactLoadOptions, finishOp, holdsAutoFailure, projectTarget, rcHistory, rcRemember,
     predictPhased, ptxPaneVisible, inlineArtifactOk, phaseABanner, renderPhaseA, deliverPhaseA,
     buildOwned, recompile, judgeEarlyRun, settleEarly };
 };

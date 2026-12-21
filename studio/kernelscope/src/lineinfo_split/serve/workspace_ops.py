@@ -65,7 +65,7 @@ def _op_agent_workspace(cfg, body):
                        '    if (i < n) y[i] = x[i];\n}\n'}
     if not isinstance(files, dict) or not files:
         return refuse(400, "request", "bad_files", "files must be a nonempty object")
-    reserved = {"go", "kscope-workspace.json", "kscope-state.json", "kscope-extra.json", "kscope-history",
+    reserved = {"go", "kgo.py", "kscope-workspace.json", "kscope-project.json", "kscope-state.json", "kscope-extra.json", "kscope-history",
                 "kscope-results", "launch.toml", "kscope-guide.md", "kscope-sass-reference.txt",
                 "kscope-sass-atlas.md", "AGENTS.md", "CLAUDE.md", "GEMINI.md", "AGENT.md"}
     reserved_lower = {r.lower() for r in reserved}

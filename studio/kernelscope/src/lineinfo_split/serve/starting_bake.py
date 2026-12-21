@@ -284,6 +284,7 @@ class Bake:
         # whether a key's whole set is made only after its start kernel alone (the module's docstring), and the
         # (directory, record, the whole set's key) of that first bake, which offer() gives while the whole set is made
         self.first_bake, self.first_standing = first, None
+        self.release_as = ()                # the further spellings of the release, in a bake made ahead (make_ahead)
 
     def begin(self, settings: dict, arch: Optional[str] = None) -> None:
         """Make the bake for ``settings`` (the settings a person's serve writes, personal_backend.person_settings)
@@ -470,6 +471,7 @@ class Bake:
         if first is not None:
             earlier.append(first)
         _keep_inputs(directory, arch, settings, env, inputs)
+        kept_builds(rec)                            # reads nvcc's files here, so that no person's start waits for it
         with self._mu:
             self.dir, self.record, self.stood_for, self.earlier = directory, rec, (settings, arch), earlier
             self.why, self.took_s, self.final, self.failed_at = None, took, retry is None, None
@@ -530,6 +532,7 @@ class Bake:
         print(f"[people] the start kernel {names[0]} is ready for {arch} "
               + (f"in {took:.0f} s" if took is not None else "from before") + ", ahead of the other starting kernels",
               file=sys.stderr, flush=True)
+        kept_builds(rec)                            # as in _stand
         with self._mu:
             if self._wanted is None:                # else a begin() came: its own bake goes first
                 self.first_standing = (directory, rec, key)
@@ -544,6 +547,7 @@ class Bake:
         from .. import starting_kernels as sk
         from .tutorial_ops import child_env
         env = child_env()
+        self.release_as = tuple(release_as)
         inputs = sk.bake_inputs(arch, settings, env, manifest=self.manifest, release_as=release_as)
         key = sk.bake_key(inputs)
         base = f"{arch}-{key[:16]}"
@@ -629,7 +633,8 @@ class Bake:
                 json.dump(settings, f)
             command = ["-m", "lineinfo_split.serve.starting_bake", "bake", "--out", directory,
                        "--arch", arch, "--settings", os.path.join(scratch, "settings.json"), "--key", key,
-                       *extra, *(["--manifest", str(self.manifest)] if self.manifest else [])]
+                       *extra, *(["--manifest", str(self.manifest)] if self.manifest else []),
+                       *[a for spelling in self.release_as for a in ("--release-as", spelling)]]
             # in a person's cgroup of its own, so the people's memory counts it and its cap bounds it, as each
             # person's install was bounded when every person built their own, and once the front's admission
             # lets its room through. tied_start moves it there before it runs, at nice 19
@@ -674,7 +679,8 @@ class Bake:
                 return {"failed": {"(all)": f"the starting kernels could not be copied into this workspace: "
                                             f"{e.strerror or e}"}}
         return {"key": rec["key"], "pack": pack, "sha256": rec["pack"]["sha256"], "bytes": rec["pack"]["bytes"],
-                "kernels": rec["kernels"], "passes": rec["passes"], "failed": rec["failed"], "final": final,
+                "kernels": rec["kernels"], "passes": rec["passes"], **kept_builds(rec), "failed": rec["failed"],
+                "final": final,
                 "earlier": [{"kernels": r["kernels"], "passes": r["passes"]} for r in earlier],
                 # the kernels the serve lays first from this pack, so the page opens the start kernel before the
                 # other kernels are in (take's only; personal_backend._install_starting)
@@ -700,8 +706,8 @@ class Bake:
         except OSError:
             return None                             # the whole set's note comes as it would have
         return {"key": rec["key"], "pack": pack, "sha256": rec["pack"]["sha256"], "bytes": rec["pack"]["bytes"],
-                "kernels": rec["kernels"], "passes": rec["passes"], "failed": {}, "final": True, "partial": True,
-                "earlier": []}
+                "kernels": rec["kernels"], "passes": rec["passes"], **kept_builds(rec), "failed": {}, "final": True,
+                "partial": True, "earlier": []}
 
 
 def _copy_into(pack: str, home: str, name: str = HOME_PACK) -> str:
@@ -727,12 +733,109 @@ def _copy_into(pack: str, home: str, name: str = HOME_PACK) -> str:
     return os.path.join(home, name)
 
 
+#: the largest cubin whose build a person's import keeps; a starting kernel's is a few hundred KB
+KEPT_CUBIN_BYTES = 64 << 20
+
+
+def built(data_dir: str, workdir: str, kernel: str) -> Optional[dict]:
+    """In the bake's child: the build that made ``kernel``, as a row of the bake's record (starting_kernels.bake's
+    ``builds``), which a person's import keeps (:func:`_keep_build`): the version and cubin it made, the digest of each
+    of its inputs (buildmemo.portable_parts), the digest of the bytes nvcc's files held (``nvcc_files``, while none of
+    them moved since the compile), the fingerprint of its sources, its arch and the compiler that ran. A pack
+    carries neither the build memo nor the compiler's verdict on the cubin (items/pack.py), since anyone can make a
+    pack, so without this row every person's first edit of a starting kernel compiled the bake's own text again (0.7 s,
+    2026-12-21). None where the bake's own store would not replay the build either: an imported kernel, a build the
+    memo left out, or a cubin that the verdict store there does not call verified as the compiler's own output. None
+    too for a kernel of several functions, since the page asks for a proof of the one on screen (webui/liveedit.js
+    verifyScope), which is another build: the row would never answer it, and a known source is scanned before its
+    compile rather than beside it (recompile_prepare._key_memo)."""
+    from .. import product_cache, versions
+    from ..toolchain_identity import component_contents
+    from . import buildmemo
+    from .verdict import cubin_verdict
+    try:
+        desc = versions.alias_descriptor(data_dir, f"{kernel}.json") or {}
+        build = desc.get("build") or {}
+        entry = buildmemo.lookup(buildmemo.kernel_dir(workdir, kernel), build.get("memo_key") or "") or {}
+        path = versions.resource_path(data_dir, desc, "cubin")
+        if not (path and entry.get("baked") and entry.get("sources_fp") and entry["version_id"] == desc["id"]):
+            return None
+        artifact = versions.read_artifact(data_dir, kernel)
+        stats, nvcc_files = component_contents()
+        if len(artifact["functions"]) > 1:
+            return None
+        if stats != entry["baked"]["nvcc"]:
+            raise OSError("nvcc's files moved since it compiled")
+        with open(path, "rb") as f:
+            cubin = f.read()
+        with product_cache.scope(data_dir, workdir, kernel):
+            verdict = cubin_verdict(cubin)
+        if verdict["state"] != "verified" or (verdict.get("record") or {}).get("posture") != "ptxas":
+            return None
+        return {"kernel": kernel, "version_id": desc["id"], "cubin_sha256": hashlib.sha256(cubin).hexdigest(),
+                "parts": entry["baked"]["parts"], "nvcc_files": nvcc_files, "sources_fp": entry["sources_fp"],
+                "arch": artifact["arch"], "compiler": build["compiler"]["used"]}
+    except Exception as e:                          # noqa: BLE001 - said; the bake stands, and this first edit compiles
+        print(f"[starting] {kernel}: its build is not in the bake's record ({type(e).__name__}: {e})"[:300],
+              file=sys.stderr, flush=True)
+        return None
+
+
+def kept_builds(record: dict) -> dict:
+    """In the front: the bake ``record``'s builds as a new person's serve may keep them -> an offer's ``builds``, and
+    its ``nvcc``, the stats nvcc's files have now (toolchain_identity.component_stats). No build is offered unless
+    those files hold the very bytes the bake compiled with, which the front reads for everyone: a build's own inputs
+    leave their ctime out, since removing an older release moves it, and a file rewritten in place with its size and
+    mtime put back differs by nothing else. The front reads them once, and again once a stat moved."""
+    from ..toolchain_identity import component_contents
+    rows = record.get("builds") or []
+    try:
+        stats, nvcc_files = component_contents() if rows else (None, None)
+        if any(row["nvcc_files"] != nvcc_files for row in rows):
+            raise OSError("nvcc's files hold other bytes than the bake compiled with")
+        return {"builds": rows, "nvcc": stats}
+    except Exception as e:                          # noqa: BLE001 - said; new people's first edits compile
+        print(f"[people] the starting kernels' builds are not offered ({type(e).__name__}: {e})"[:300],
+              file=sys.stderr, flush=True)
+        return {"builds": [], "nvcc": None}
+
+
+def _keep_build(data_dir: str, workdir: str, row: dict, nvcc: list) -> bool:
+    """Keep the bake's build of a kernel this store just took, as the person's own build of the same text would have
+    kept it: the compiler's verdict on its cubin in the kernel's verdict store, and an entry of the kernel's build memo
+    -> whether it did. Only for the very version and cubin the bake's record names, and under the kernel's write lock,
+    so that a delete meanwhile leaves nothing behind. The entry is under the digest of the build's inputs
+    (buildmemo.portable_key) and holds the stats of nvcc's files that the front vouches for (``nvcc``, kept_builds): a
+    rebuild takes it only after it has read and hashed its own (buildmemo.baked_entry)."""
+    from .. import items, nvtools, product_cache, versions
+    from ..nofollow import read_regular
+    from . import buildmemo
+    kernel, baked = row["kernel"], {"parts": dict(row["parts"]), "nvcc": list(nvcc)}
+    key, memo_dir = buildmemo.portable_key(baked["parts"]), buildmemo.kernel_dir(workdir, kernel)
+    with items.heads.kernel_write(data_dir, kernel):
+        desc = versions.alias_descriptor(data_dir, f"{kernel}.json") or {}
+        path = versions.resource_path(data_dir, desc, "cubin")
+        if path is None or desc.get("id") != row["version_id"]:
+            return False
+        cubin = read_regular(path, max_bytes=KEPT_CUBIN_BYTES)
+        if hashlib.sha256(cubin).hexdigest() != row["cubin_sha256"]:
+            return False
+        with product_cache.scope(data_dir, workdir, kernel):
+            nvtools._record_compiled(cubin, row["arch"], compiler=row["compiler"])
+        versions.note_memo_key(data_dir, desc, key, kernel)
+        buildmemo.record(memo_dir, key, version_id=desc["id"], artifact_file=f"{kernel}.json", name=kernel,
+                         sources_fp=row["sources_fp"], baked=baked)
+        return buildmemo.lookup(memo_dir, key) is not None
+
+
 def take(data_dir: str, workdir: str, offer: dict, flags_policy=None, only=None) -> dict:
     """In a new person's serve: import the bake ``offer`` names (Bake.offer) into this store and update its install
     record -> ``{installed, kept, failed, ms}``. The pack must be the bake's (its sha256 and size), and a kernel the
     store holds already is kept as it is. Each pass the bake's checks recorded is recorded here for exactly that
     kernel's cubin, where the store's kernel is that cubin: one this import laid, or one an earlier import of a bake
-    laid before it was cut off. With no pack (a failed bake), or while a kernel failed and another bake is to be
+    laid before it was cut off. Each kernel laid now keeps the bake's build of it too (:func:`_keep_build`), so that a
+    first edit that leaves the compiled text alone compiles nothing, and the record names those kernels. With no pack (a
+    failed bake), or while a kernel failed and another bake is to be
     tried (not ``final``), the record stays unfinished, so the serve's next start takes the next bake. The reference a
     failed kernel is pinned to (a row's ``ref``) waits for that bake too, so the two always come together. So does a
     ``partial`` offer (the start kernel's own bake, Bake._offer_first), whose take the whole set's follows. With
@@ -756,6 +859,7 @@ def take(data_dir: str, workdir: str, offer: dict, flags_policy=None, only=None)
     installed, kept, laid = [], [], {}
     done = set(rec.get("done") or [])
     kernels = dict((rec.get("bake") or {}).get("kernels") or {})
+    builds = set((rec.get("bake") or {}).get("builds") or [])
     path = offer.get("pack")
     if path:
         # a regular file of the bake's size: the home is this person's, so their tools may have put anything there
@@ -828,6 +932,13 @@ def take(data_dir: str, workdir: str, offer: dict, flags_policy=None, only=None)
                         verifications.judge(data_dir, sha, kernel).state != verifications.PASSED:
                     verifications.record(data_dir, kernel, sha, verifications.PASSED,
                                          producer=f"{verifications.STARTING} {str(offer.get('key'))[:16]}")
+        for row in offer.get("builds") or []:
+            try:
+                if laid.get(row["kernel"]) is offer and _keep_build(data_dir, workdir, row, offer["nvcc"]):
+                    builds.add(row["kernel"])
+            except Exception as e:              # noqa: BLE001 - said; the kernel stands, and its first edit compiles
+                print(f"[starting] a build of the bake was not kept ({type(e).__name__}: {e})"[:300],
+                      file=sys.stderr, flush=True)
         kernels.update({n: t["kernels"][n] for n, t in laid.items() if n in (t.get("kernels") or {})})
         failed.update({n: DEPENDS_WORDS for n in dependent})
         # a kernel this store holds or once took is no failure of its, whichever try failed it
@@ -840,12 +951,13 @@ def take(data_dir: str, workdir: str, offer: dict, flags_policy=None, only=None)
                 os.unlink(os.path.join(os.path.dirname(path), name))
     ms = round((time.monotonic() - t0) * 1000)
     # the bake's key and the cubin sha256 the bake built each kernel this store took with, which the release check
-    # holds this store's kernels to
+    # holds this store's kernels to, and the kernels whose build it kept
     sk.write_record(data_dir, dict(rec, done=sorted(set(rec.get("done") or []) | set(installed)), kept=kept,
                                    failed=sorted(failed),
                                    finished=bool(path) and (not failed or offer.get("final", True) is True)
                                    and not offer.get("partial") and only is None,
-                                   bake={"key": offer.get("key"), "kernels": kernels, "ms": ms}))
+                                   bake={"key": offer.get("key"), "kernels": kernels, "builds": sorted(builds),
+                                         "ms": ms}))
     return {"installed": installed, "kept": kept, "failed": failed, "ms": ms}
 
 
@@ -874,14 +986,14 @@ def _ahead(root: str, inputs_path: str, release_as=()) -> int:
 
 
 def main(argv=None) -> int:
-    """The bake's child (Bake._build): starting_kernels.bake with the serve's kernel_delete passed in, since
+    """The bake's child (Bake._build): starting_kernels.bake with the serve's kernel_delete and built passed in, since
     starting_kernels imports nothing of the serve (tests/test_serve_import_ratchet.py) -> 0 with the record as JSON on
     stdout, or 2 with the refusal as JSON on stderr."""
     import argparse
     import importlib
     import tomllib
     from .. import starting_kernels as sk
-    from . import kernel_delete
+    from . import buildmemo, kernel_delete
     # this module runs as the child's __main__ (python -m), which the code map leaves out (identity.code with
     # entry=False): imported under its own name too, from the same file, it is in the map beside starting_kernels, so
     # a release that changes only either module bakes again
@@ -899,6 +1011,8 @@ def main(argv=None) -> int:
     b.add_argument("--attempt", type=int, default=1, help="which bake of this key this is (Bake)")
     b.add_argument("--only", action="append", default=None,
                    help="build only this kernel of the set, once per kernel (Bake's first bake: the start kernel)")
+    b.add_argument("--release-as", action="append", default=[],
+                   help="as for ahead, whose child this is then: the builds' inputs name the release alike too")
     h = sub.add_parser("ahead", help="make the bake of a live front's inputs in this process's environment, before an "
                                      "update's switch (Bake.make_ahead; studio/cloud/selfhost's bake_starting_ahead)")
     h.add_argument("--root", required=True, help="the people's .starting folder")
@@ -908,10 +1022,11 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     if a.cmd == "ahead":
         return _ahead(a.root, a.inputs, a.release_as)
+    buildmemo.BAKES_FOR = tuple(a.release_as)       # each build keeps the digests of its inputs, for built
     try:
         with open(a.settings, encoding="utf-8") as f:
             out = sk.bake(a.out, a.arch, json.load(f), a.key, manifest=a.manifest, attempt=a.attempt,
-                          kernel_delete=kernel_delete, only=a.only)
+                          kernel_delete=kernel_delete, built=built, only=a.only)
     except (OSError, ValueError, tomllib.TOMLDecodeError) as e:
         print(json.dumps({"ok": False, "code": "starting_manifest", "error": str(e)}), file=sys.stderr)
         return 2

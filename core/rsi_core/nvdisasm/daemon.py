@@ -119,14 +119,16 @@ def _warm_base(flags) -> bool:
 
 # What build.sh makes each fork-server binary from.
 _NVFS_SOURCES = {"nvdisasm_warm": ("nvdisasm_warm.c", "nvfs_proto.h"),
-                 "nvfs.so": ("nvfs.c", "nvfs_proto.h")}
+                 "nvfs.so": ("nvfs.c", "nvfs_proto.h"),
+                 "nvhold.so": ("nvhold.c",)}
 
 
-def _stale_build(d, binaries=tuple(_NVFS_SOURCES)) -> bool:
+def _stale_build(d, binaries=("nvdisasm_warm", "nvfs.so")) -> bool:
     """True when a fork-server binary in d is older than a source beside it: a build of other code,
     which its build script remakes. Builds made before the idle exit started daemons that
     never left, each holding its starter's systemd scope open (2026-10-15: some 41 h old). An
-    absent source is not checked. The pipe mode names only nvfs.so, since it runs no client."""
+    absent source is not checked. The pipe mode names only nvfs.so, since it runs no client, and a
+    whole cubin's waiting process only nvhold.so (hold.py)."""
     for binary in binaries:
         sources = _NVFS_SOURCES[binary]
         try:
@@ -484,6 +486,11 @@ class _PipeDaemon:
             self.reaped = True
             return True
 
+    def forked(self) -> None:
+        """In a forked child, which has closed its copies of the descriptors: never close their numbers again."""
+        self.qw = self.rr = None
+        self.dead = True
+
     def _drop_sentinel(self) -> None:
         if self.sentinel is not None:
             with contextlib.suppress(OSError):
@@ -552,9 +559,6 @@ def _pipe_take(key, binp, flags, start=True):
         return None
     d, drop = None, []
     with _pipes_lock:
-        # the stopped daemons that have died since, without a wait: a SIGKILLed one dies in well
-        # under the time between two calls, and no zombie outlives the next call
-        _pipe_reaps[:] = [p for p in _pipe_reaps if p.poll() is None]
         for k in list(_pipes):                  # drop the daemons that left (an idle one leaves
             live = []                           # by itself) or run a binary since replaced; never
             for x in _pipes[k]:                 # a busy one, whose caller still reads its pipes
@@ -577,12 +581,18 @@ def _pipe_take(key, binp, flags, start=True):
             d = _PipeDaemon(binp, flags, ident)
             d.lock.acquire()
             _pipes.setdefault(key, []).append(d)
+    _pipe_drop(drop)
+    return d
+
+
+def _pipe_drop(drop) -> None:
+    """Kill the daemons taken out of _pipes and reap those that earlier calls killed, all without a wait: a
+    SIGKILLed one dies in well under the time between two calls, so no zombie outlives the next call."""
     for x in drop:
         x.close(wait=False)
-    if drop:
-        with _pipes_lock:
-            _pipe_reaps.extend(x.proc for x in drop if x.proc is not None)
-    return d
+    with _pipes_lock:
+        _pipe_reaps[:] = [p for p in _pipe_reaps if p.poll() is None]
+        _pipe_reaps.extend(x.proc for x in drop if x.proc is not None)
 
 
 def _pipe_run(binp, flags, data, run, start=True):
@@ -655,7 +665,8 @@ def pipe_stop_other_arches(keep) -> int:
     for a resident process after a warm-up that also decoded at another arch (a workflow worker's
     provenance probe decodes at the root schema's arch) and that serves only ``keep`` from then on,
     and with ``keep`` empty for a process whose op has ended (a personal session's finish). A busy
-    daemon and a daemon with no arch flag are kept. Returns how many it stopped; never raises."""
+    daemon is kept, and so is one with no arch flag (a whole cubin's waiting process, hold.py) unless
+    ``keep`` is empty. Returns how many it stopped; never raises."""
     want = {nvbinary.arch_flag(a) for a in keep}
     stale = []
     try:
@@ -663,7 +674,8 @@ def pipe_stop_other_arches(keep) -> int:
             for k in list(_pipes):
                 _binp, flags, _scope = k
                 arch_flags = [f for f in flags if str(f).startswith("--binary=")]
-                if not arch_flags or all(f in want for f in arch_flags):
+                wanted = all(f in want for f in arch_flags) if arch_flags else bool(want)
+                if wanted:
                     continue
                 kept = []
                 for d in _pipes[k]:
@@ -710,8 +722,7 @@ def _pipes_after_fork() -> None:
     _pipe_fds.clear()
     for ds in _pipes.values():
         for d in ds:
-            d.qw = d.rr = None                  # closed above: never close their numbers again
-            d.dead = True
+            d.forked()
     _pipes.clear()
     _pipe_fails.clear()
     _pipe_reaps.clear()                         # the parent's children, which only it can reap

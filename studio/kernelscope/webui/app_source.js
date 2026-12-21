@@ -463,8 +463,8 @@ function srcCodeMask(src) {
   return _codeMaskLast.code;
 }
 
-// Each block's span, and `hasElse` when an `else {` body follows its closing brace. `token` is the block's opening
-// word: `__sass__`, or `__trace_diff__`, whose else is required.
+// Each block's span (lines, and its braces' offsets), and `hasElse` when an `else {` body follows its closing
+// brace. `token` is the block's opening word: `__sass__`, or `__trace_diff__`, whose else is required.
 function scanSassBlocks(src, token = "__sass__") {
   const spans = [];
   if (typeof src !== "string" || !src) return spans;
@@ -498,11 +498,23 @@ function scanSassBlocks(src, token = "__sass__") {
     const el = skipSpace(e + 1);
     const hasElse = code.startsWith("else", el) && !/[\w$]/.test(code[el + 4] || "") &&
       code[skipSpace(el + 4)] === OB;
-    spans.push({ header: lineOfOff(at), open: lineOfOff(ob),
+    spans.push({ header: lineOfOff(at), open: lineOfOff(ob), openOff: ob, closeOff: e,
                  close: lineOfOff(e), headerOff: at, closeParen: k, hasElse });
     i = e + 1;
   }
   return spans;
+}
+
+// `src` without the rows of its __sass__ blocks: the text an edit of nothing but rows leaves alone. It keeps the blocks' line
+// breaks and preprocessor lines, because the compiler sees both (inline_sass/rewrite.py), and with them a launch plan the
+// source holds.
+function outsideSassBlocks(src) {
+  let text = "", from = 0;
+  for (const b of scanSassBlocks(src)) {
+    text += src.slice(from, b.openOff + 1) + src.slice(b.openOff + 1, b.closeOff).replace(/^(?!\s*#).*$/gm, "");
+    from = b.closeOff;
+  }
+  return text + src.slice(from);
 }
 
 // The plain CUDA reference a loaded artifact's source states (docs/INLINE_SASS.md sections 14 and 25), read the way

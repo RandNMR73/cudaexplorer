@@ -209,6 +209,11 @@ def test_a_page_only_gpu_studio_caps_each_power_phase_unless_its_operator_sets_t
     for cfg, cap in ((page, "200"), *((cfg, None) for cfg in own)):
         kb = children(supervisor(tmp_path, kghome, cfg))["kbox"].env
         assert kb.get(name) == cap, cfg
+        # the shared GPU's ready workers never leave, and an owner's own GPU gets its memory back
+        assert kb.get("KBOX_LOCAL_WORKER_IDLE_S") == ("0" if cfg is page else None), cfg
+    with monkeypatch.context() as operator:                 # whose own value wins there too
+        operator.setenv("KBOX_LOCAL_WORKER_IDLE_S", "60")
+        assert children(supervisor(tmp_path, kghome, page))["kbox"].env["KBOX_LOCAL_WORKER_IDLE_S"] == "60"
     assert kernelgod.phase_cap(dict(page, cpu_only=True), {}) == ({}, [])
     from kernelbox.mcp.settings import Settings
     assert Settings.from_env({name: "200"}).phased_max_phase_ms == 200       # KernelBox starts with it

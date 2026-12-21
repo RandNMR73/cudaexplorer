@@ -196,11 +196,14 @@
   On Turing, try one of the last three. To install more demos in a local studio, stop it
   and repeat the launch command with <code>--demos</code> and the same data directory.</p>
   <h3>The tutorials</h3>
-  <p>Open <code>inline_sass_tour</code> in the Tutorials group of the kernel picker for the inline
-  SASS basics, on a small matrix multiply with three parts written in inline SASS. It shows the
-  syntax and is not tuned for speed. Read the summary at the top of its source, then the chapters
-  below the kernel. You can build and read it without a GPU, and your own runs give every output,
-  time and trace. Each other tutorial in the group shows one part of CUDA Explorer:</p>
+  <p>A new workspace holds several of these lessons as ordinary kernels whose names start with
+  <code>demo_</code>, and <b>Tutorials</b> in New kernel makes a fresh copy of any of them. A studio
+  that installed the tutorials themselves also lists them in the <b>Tutorials</b> group of the kernel
+  picker. Start with <code>inline_sass_tour</code> (<code>demo_inline_sass</code> in a new workspace)
+  for the inline SASS basics, on a small matrix multiply with three parts written in inline SASS. It
+  shows the syntax and is not tuned for speed. Read the summary at the top of its source, then the
+  chapters below the kernel. You can build and read it without a GPU, and your own runs give every
+  output, time and trace. Each other tutorial shows one part of CUDA Explorer:</p>
   <ul>
     <li><code>warp_timeline</code>, the Warp timeline: which waits cost each warp its time (decode attention).</li>
     <li><code>cuda_sass_trace</code>, the CUDA trace and the SASS trace: the first bad value by line,
@@ -311,8 +314,10 @@
   with <b>Archive</b> or <b>Restore</b> and <b>Delete</b>. Archive only hides the kernel. Nothing
   on disk changes, and the folded <b>Archive</b> group at the end of the list restores it in one
   click. Delete first lists everything that would go, its versions, runs, captures and plans,
-  and offers <b>Archive instead</b>. It refuses the kernel on screen and a kernel whose runs are
-  kept as evidence.</p>
+  and offers <b>Archive instead</b>. It refuses a project's own kernels one by one, and an agent
+  can't delete a kernel whose runs are kept as evidence. To delete the kernel on screen, the page
+  first opens another one, if there is one. A project can't be deleted while one of its kernels is
+  on screen.</p>
   <h3>Make a kernel</h3>
   <p>Click <span class="ui">+</span> in the header or press <kbd>Alt+N</kbd>.
   Start empty, copy the current kernel or try a template. <b>Latency Microbenchmark</b>
@@ -417,7 +422,7 @@
     <figcaption>Here the thread index expression on line 4 produced four instructions.
     A count measures code size. A frequently executed loop may spend more time on a shorter line.</figcaption>
   </figure>
-  <p>Open the Source menu and turn on <b>all levels</b> to include work inside
+  <p><b>all levels</b> in the Source menu, which is on by default, includes work inside
   inlined functions at the call site. This can make the same instruction contribute to
   several lines. Select the palette beside <b>SASS</b> to choose which counts get a color.</p>
   <figure>
@@ -681,7 +686,8 @@ inp = { h5 = "inputs.h5", dataset = "values" }</pre>
   another version is pinned; <b>original</b>, the unpatched compile beside a SASS patch; or <b>state B</b>.
   Nothing falls back silently: if a chosen target is unavailable, a warning above Run says why and offers
   <b>Run alone</b> or <b>Turn off</b>, and a Run refuses rather than running alone. The browser saves
-  your choice per kernel, and the default is <b>off</b>. When a launch plan includes <code>[expected]</code>,
+  your choice per kernel. The default is <b>off</b>, but tutorials and some of a new workspace's kernels start
+  on <b>source ref (else)</b> when it is available. When a launch plan includes <code>[expected]</code>,
   an <b>expected</b> box beside the selector lets you skip those checks for a run. Both <b>run</b> and
   <b>perf</b> follow the selector, while <b>power</b> runs alone. Every run saves an .h5: a compared one keeps
   the target's outputs in <code>ref_*</code>, apart from any plan <code>expected_*</code> datasets, plus the
@@ -800,7 +806,7 @@ uv run --offline local.py --viewer --offline</pre>
   <details><summary>An instruction has no source line</summary>
     <p>Open the build status and inspect the <a href="#attribution">attribution counts</a>.
     A library call, compiler-generated instruction or ambiguous file can prevent a
-    precise match. Check the inline stack and try <b>all levels</b>.</p>
+    precise match. Check the inline stack, and that <b>all levels</b> is on.</p>
   </details>
   <h3>Messages and what to do</h3>
   <div class="tscroll"><table class="t ref">

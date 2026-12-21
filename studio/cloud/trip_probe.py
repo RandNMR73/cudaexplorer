@@ -6,7 +6,7 @@ It times five TCP connects (the network round trip), one TLS handshake, one firs
 and so is reported on its own, then --n GETs of --path on the same kept-alive connection, and prints each median
 with its spread. Every GET must answer 2xx, so an error page is never timed as the path. The default path is the front door's own sign-in check, which
 needs no sign-in and which the door answers in well under a millisecond, so what a GET costs beyond the round trip
-is the hosting's: on Modal, its ingress and the way on to the container. docs/perf/EDIT_LOOP.md section 16 has
+is the hosting's: on Modal, its ingress and the way on to the container. docs/perf/EDIT_LOOP.md section 15 has
 the numbers it gave and what they mean for the edit loop."""
 import argparse
 import http.client

@@ -1,10 +1,10 @@
 # Viewer pages reference
 
-What each page beyond the Instruction Atlas page does, the contracts it keeps and the tests that pin
+What each page beyond the Instruction Atlas page does, the contracts it keeps and the tests that check
 it. The Instruction Atlas page (the atlas and the Encoding Lab) has its own doc, [../../docs/ISA_ATLAS.md](../../docs/ISA_ATLAS.md);
 navigation and the Encoding lab are in [FRONTEND.md](FRONTEND.md). Grep this file by page.
-Paths: page code is in `viewer/`, and `tools/` means `sass-isa/tools/`. A test named without a folder
-is one of the viewer's tests (`.mjs` ones run under `node`).
+Paths: page code is in `viewer/`, and `tools/` means `sass-isa/tools/`. The viewer's tests are in
+`extra-tests/viewer/` at the repository root, and the `.mjs` ones, in its `viewer_js/`, run under `node`.
 
 ## Corpus Search
 
@@ -71,9 +71,6 @@ Page rules:
   [SERVER.md](SERVER.md), "Kernel disassembly"). Its `lineinfo` and `srccode` layers (file:line
   badges, inline source) toggle; `srctext` is the per-kernel source data, not a layer.
 
-Tests: `js_corpus_search_logic.mjs`, `js_corpus_starting_logic.mjs`,
-`js_navlink_logic.mjs` (search parts), `test_viewer_corpus_absent.py`.
-
 ## PTX ↔ SASS
 
 `ptxmap.js` (with `ptxmap.css`) draws the page; `app/ptx.js:renderPtxCrossRef` is the glue (data,
@@ -101,8 +98,6 @@ SM choices, callbacks, hash). Data: the arch's `schemas/<arch>/ptx_correlation.j
   head from `GET /api/atlas_bridge` (`ptxAtlasBridge`, `tools/isa_atlas_forms.py:ptx_bridge`). `~` marks a
   corpus co-attribution, never called a lowering. The atlas links back (`crossHref`).
 
-Tests: `js_ptxmap_logic.mjs`, `js_ptx_presence_logic.mjs`, `js_navlink_logic.mjs`.
-
 ## Explain encoding (X-ray) and `/api/explain`
 
 `GET /api/explain?ic=<32 hex>&arch=<sm>[&oracle=1]` (`server/explain.py` over
@@ -128,11 +123,9 @@ its `_onDecodeSettle` hook and adds the routing table, an ownership legend and a
 flip comparison: a flip that changes the winner remounts the editor on it, and a flip into
 unroutable space keeps the old grid under a warning band. `view:xray` without `ic:` is the empty
 state. Input accepts NSight `0x` pairs (fail closed), 32 hex (big-endian) and order-less blobs
-(server picks; `js_xray_order_logic.mjs`). Entry points: a toolbar button on every bit editor,
+(server picks). Entry points: a toolbar button on every bit editor,
 and the ✚ on a visualizer row with bytes (`.ks-xray-btn`) for an encoding the SM cannot route; a routable
 one opens in the Encoding Lab over Corpus Search, as a line's ↗ does.
-Tests: `test_api_explain.py` (includes an engine parity test that skips loudly without the
-binary), `js_xray_input_logic.mjs`, `js_xray_decide_tone_logic.mjs`.
 
 ## Modifier combinations
 
@@ -166,10 +159,6 @@ touching this. Its carrier walk mirrors `regen-rs/crates/core/src/decoder.rs`.
   supplies a token, and the head line says which mode produced the count.
 - Every synthesized card is copyable and links "→ set these bits in the editor" (a real
   `#OP/v:KEY/ic:HEX` link through `loadIcIntoBitEditor`).
-- Parity: `js_modcombo_logic.mjs` replays `modcombo_parity_sm_103a.json`
-  (producer `tools/modcombo.py parity-fixture`; `SEMANTICS_VERSION` 2) row for row. Regenerate
-  the fixture when `SEMANTICS_VERSION` moves; never hand-edit it. Server:
-  `test_api_modcombo.py`.
 
 ## ISA Search
 
@@ -180,19 +169,22 @@ Token evidence reuses the modifier-usage marks; attest pills on token rows are a
 "carrying variant" (variant attestation never proves one token). Terms AND together; a term may
 name a carrier opcode only after another term hit the token ("imad wide"). Filters: attest
 (all, any attested SM, this SM; fails closed per arch), corpus-used only, category. The query
-rides as `iq:`. The Combo band sits below. Tests: `js_isa_search_logic.mjs`.
+rides as `iq:`. The Forms band (`/api/isa_forms`, a search over every variant's form) and the Combo band sit
+below. Test: `viewer_js/isa_forms_band.mjs`.
 
 ## Compare ISA Versions (`arch_diff.html`)
 
-Framed by the Compare ISA Versions view, or opened alone. Its logic is inline in the HTML.
+Framed by the Compare ISA Versions view, or opened alone. Its logic is in `arch_diff_logic.js` and
+`arch_diff.js`.
 
 - Boot: each arch's `/schemas/<arch>/schema.diff.json` (`tools/arch_diff_projection.py`: identity
   and modifier vocabulary, one key per distinct value string), built lazily by the server from the
   schema it decodes with; a 404 falls back to the full schema. `deriveArch` caps witness sources
-  per (opcode, token) at `MAX_WITNESS_SOURCES` (256). One key per string is a display dedup, not a
-  legality claim.
-- Default selection `DEFAULT_ARCH_PREFS` (sm_100a, sm_103a, sm_120a; the legacy SMs are the slow
-  ones to derive). `initialArchSelection(params, schemaArchs, stored)`: `?sel=` (even empty), then
+  per (opcode, token) at `MAX_WITNESS_SOURCES` (256). `/api/modifier_witness` tries each group source's
+  equal-printing sibling keys too (`witness.py:_expand_group_sources`), because one key per string is a
+  display dedup, not a legality claim. Test: `test_witness_seeds.py`.
+- Default selection: sm_100a, sm_120a and the newest SM between them that the server has (`defaultArchSelection`;
+  the legacy SMs are the slow ones to derive). `initialArchSelection(params, schemaArchs, stored)`: `?sel=` (even empty), then
   legacy `?a=&b=`, then the stored choice (`localStorage['archdiff.sel.v1']`), then the default.
   Only a real toggle writes the store; an untouched default keeps `?sel=` out of the URL. Status
   words are phases (`load`, `read`, `derive`), with a frame yielded before each `deriveArch`.
@@ -201,28 +193,28 @@ Framed by the Compare ISA Versions view, or opened alone. Its logic is inline in
   representation (`×N` muted). Modifier values split into atoms on every arch
   (`addVariantModifierTokens`); whole dotted spellings go to their own table (`vocabChains`) and
   reserved ones to `vocabRsv`; `opcodeEntriesEqual` compares atoms only. Combinations get a status
-  from the schemas (`has`, `absent-op`, `tok`) or from the oracle artifact (`covered`, `no`,
+  from the schemas (`has`, `absent-op`, `tok`) or from the oracle artifact (`covered`, `no`, `gap`,
   `unverified`; [EVIDENCE.md](EVIDENCE.md), "Cross-arch verdicts"); an unverified row is shown,
-  never hidden. Forms partitioned differently by two arches ask the artifact (`formStatuses`:
-  "form ≠" or "form ?"). Vocabulary rows are per (instruction, token).
+  never hidden. `gap` says that nvdisasm prints the combination there and our schema lacks it. Forms
+  partitioned differently by two arches ask the artifact (`formStatuses`:
+  "form ≠", "form gap" or "form ?"). Vocabulary rows are per (instruction, token).
 - `has`, `absent-op` and `tok` are schema facts (opcode ids, atoms, whole spellings); whether a
   combination's atoms can co-occur is never inferred in the page from the schema's tables: the
   oracle artifact decides. The remaining F2FP rows are a known schema inconsistency.
 
-Tests: `js_arch_diff_logic.mjs`, `js_arch_diff_vocab_logic.mjs`,
-`js_arch_diff_projection.mjs` (pass a served schema path to check a real one),
-`test_arch_diff_projection.py`, `test_witness_source_expansion.py`.
+Test: `test_xarch_evidence.py`.
 
 ## SASS Checker
 
-A panel on the Instruction Atlas page where a reader types or pastes SASS lines and checks them with our own
+A panel on the Instruction Atlas page, which the page itself labels **SASS Static Check**, where a reader types or
+pastes SASS lines and checks them with our own
 assembler only. Nothing on its path runs nvdisasm, ptxas or another NVIDIA tool, so the local viewer, which
 ships none, behaves as the public one does. Page: `app/asmpanel.js`. Server: `server/decode.py:api_assemble_lines`.
 
 - The SASS Checker is the viewer's encoder. Decode, in the More menu, points to it with a button that
   opens it, and the lab's ⇄ Assemble SASS adds the lab's decode as its last line (`openSassChecker`), so the
   atlas follows that line.
-- The header's **SASS Checker** button opens it; it is closed until a reader opens it. Right or Bottom docks it
+- The header's **SASS Static Check** button opens it; it is closed until a reader opens it. Right or Bottom docks it
   beside or below the page (a phone always has it below). A drag on the dock's inner edge resizes it (or,
   with that edge focused, the arrow keys), and a double click there (or Home) gives back the default size; each dock keeps its own size, clamped so the page keeps
   room. The text, the dock, its sizes and whether it is open stay per viewer (`viewer.sassLines.*` in
@@ -302,11 +294,9 @@ ships none, behaves as the public one does. Page: `app/asmpanel.js`. Server: `se
   clipboard a promise (`ClipboardItem`), so the press still counts when the reply lands. The cubin (built by
   `tools/stall/synthelf.py:wrap_ics`) is an ELF header, a symbol table and one `.text.sass_lines`. nvdisasm reads
   the cubin; cuobjdump refuses it for want of `.nv.compat`, and no GPU loads it, since it has no `.nv.info`,
-  register count or parameters. Its e_flags are `synthelf.FALLBACK_EFLAGS`, the values nvcc writes for six SMs, which
+  register count or parameters. Its e_flags are `synthelf.FALLBACK_EFLAGS`, the values nvcc writes for seven SMs, which
   name the SM without its `a`; another SM gets a reason instead. The control words are the assembler's
   defaults (stall 1, no barriers), so the bytes are not scheduled code.
-
-Tests: `test_viewer_sass_lines.py`, `test_assemble_offline.py`, `js_sass_lines_logic.mjs`.
 
 ## Timing law
 
@@ -314,13 +304,14 @@ Tests: `test_viewer_sass_lines.py`, `test_assemble_offline.py`, `js_sass_lines_l
 value of `sass-isa/timing/law.json`, flattened by `timing/table.py`, with its history and the
 corpus coverage figure. View `view:timing` under More; filters ride as `tla:`, `top:`, `tst:`,
 `tcl:`. The atlas's timing chip links here (`timingHref`). Columns, statuses and rebuilding:
-[../../docs/TIMING_LAW_PAGE.md](../../docs/TIMING_LAW_PAGE.md). Tests: `js_timing_law.mjs`,
-`test_api_timing_law.py`.
+[../../docs/TIMING_LAW_PAGE.md](../../docs/TIMING_LAW_PAGE.md). Tests: `test_timing_law_page.py`,
+`viewer_js/timing_law.mjs`.
 
 ## Other pages
 
 - About & evidence (`view:coverage`, `app/xray.js:renderCoverage`): separates corpus audit from
-  compiler probe outcomes; a missing artifact never renders as zero coverage.
+  compiler probe outcomes; a missing artifact never renders as zero coverage. Its link to the
+  metrics doc is relative and answered by the server (`/docs/METRICS.md`; `test_doc_links.py`).
 - cuTile (`view:cutile`, `app/cutile.js`): Python, TileIR and SASS side by side per kernel, from
   `tileir_correlation.json.gz`; hash parts `ctm:`, `ctk:`, `cta:`, `ctl:`, `cto:`.
 - Value waveform (`value_waveform.html`): `POST /api/value_diff` compares a baseline and an edited

@@ -228,10 +228,13 @@ def _nvml_device(lib, target: str):
     return handle
 
 
-def _nvml_clocks(target: str) -> dict | None:
+def _nvml_clocks(target: str, *, current_only: bool = False) -> dict | None:
     """One in-process NVML sample, or None when NVML is unavailable.
     Raises when every clock field failed (a stale handle after a driver
-    reset), so the caller takes the csv path."""
+    reset), so the caller takes the csv path. ``current_only`` asks for the
+    current SM and memory clocks and the performance state alone, which is
+    all that decides ``lock``: the driver holds the other questions back for
+    up to 24 ms while a used worker closes."""
     with _NVML_LOCK:
         lib = _nvml_lib()
         if lib is None:
@@ -250,12 +253,16 @@ def _nvml_clocks(target: str) -> dict | None:
                 value = "N/A"
             out.setdefault(group, {})[name] = value
 
-        for name in _CLOCK_NAMES:
-            _field("current", name, lib.nvmlDeviceGetClockInfo, kinds[name])
-            _field("max", name, lib.nvmlDeviceGetMaxClockInfo, kinds[name])
-        for name in ("graphics", "memory"):
-            _field("applications", name, lib.nvmlDeviceGetApplicationsClock,
-                   kinds[name])
+        if current_only:
+            for name in ("sm", "memory"):
+                _field("current", name, lib.nvmlDeviceGetClockInfo, kinds[name])
+        if not got[0]:                     # the whole reading, also for a board that refuses both of those
+            for name in _CLOCK_NAMES:
+                _field("current", name, lib.nvmlDeviceGetClockInfo, kinds[name])
+                _field("max", name, lib.nvmlDeviceGetMaxClockInfo, kinds[name])
+            for name in ("graphics", "memory"):
+                _field("applications", name, lib.nvmlDeviceGetApplicationsClock,
+                       kinds[name])
         try:
             out["pstate"] = f"P{int(lib.nvmlDeviceGetPerformanceState(handle))}"
         except Exception:
@@ -265,7 +272,7 @@ def _nvml_clocks(target: str) -> dict | None:
         # read only: whether the host's admin fixed the clocks in advance (clock_lock.py)
         from .clock_lock import declared, judge, read_signals
         try:
-            out["lock"] = judge(read_signals(lib, handle), declared())
+            out["lock"] = judge(read_signals(lib, handle, current_only=current_only), declared())
         except Exception as exc:                          # noqa: BLE001  (advisory, as the rest)
             out["lock"] = {"state": "unknown", "by": [f"{type(exc).__name__}: {exc}"[:200]]}
         return out
@@ -306,9 +313,11 @@ def _smi_query_clocks(target: str, timeout_s: float) -> dict:
     return out
 
 
-def _smi_clocks(device_uuid: str | None, *, scope: str, timeout_s: float = 3.0) -> dict:
+def _smi_clocks(device_uuid: str | None, *, scope: str, timeout_s: float = 3.0,
+                current_only: bool = False) -> dict:
     """One advisory, UUID-bound clock snapshot: NVML in-process, else the
-    nvidia-smi csv (the old ``-q -x`` dump cost ~190 ms per batch)."""
+    nvidia-smi csv (the old ``-q -x`` dump cost ~190 ms per batch).
+    ``current_only`` is :func:`_nvml_clocks`'s; the csv is one query either way."""
     import uuid
 
     out = {"source": None, "scope": scope, "sampled_at_unix_s": time.time()}
@@ -320,7 +329,7 @@ def _smi_clocks(device_uuid: str | None, *, scope: str, timeout_s: float = 3.0) 
         out["device_uuid"] = target
         sample = None
         try:
-            sample = _nvml_clocks(target)
+            sample = _nvml_clocks(target, current_only=current_only)
         except Exception as exc:
             # NVML initialised but this sample failed: fall back to the csv
             out["nvml_error"] = f"{type(exc).__name__}: {exc}"[:200]
@@ -337,10 +346,11 @@ def _smi_clocks(device_uuid: str | None, *, scope: str, timeout_s: float = 3.0) 
     return out
 
 
-def attach_batch_clock_snapshot(results: list) -> list:
+def attach_batch_clock_snapshot(results: list, *, current_only: bool = False) -> list:
     """One post-batch clock sample, bound to the first item's GPU UUID, on
     decoded results in place. An item on another or no UUID gets an error
-    marker, never a number measured on another board."""
+    marker, never a number measured on another board. ``current_only`` is
+    :func:`_nvml_clocks`'s."""
     snapshot = None
     sampled_uuid = None
     for result in results:
@@ -355,7 +365,7 @@ def attach_batch_clock_snapshot(results: list) -> list:
             continue
         if snapshot is None:
             sampled_uuid = device_uuid
-            snapshot = _smi_clocks(device_uuid, scope="post_batch")
+            snapshot = _smi_clocks(device_uuid, scope="post_batch", current_only=current_only)
         gpu["clocks_mhz"] = (dict(snapshot) if device_uuid == sampled_uuid else
             {"error": "item GPU UUID differs from the post-batch clock sample"})
     return results

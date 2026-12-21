@@ -237,7 +237,9 @@ def mac_tools(args):
     os.environ.clear()
     os.environ.update(before)
     bindir = os.path.join(home, "bin")
-    os.environ.update(CUDA_HOME=home, CUDA_PATH=home, KG_REMOTE_CUDA_HOME=home, LINEINFO_SPLIT_CUDA_PATH=home,
+    # A Mac has no CUDA compiler of its own, so its studio may compile on Modal although it is cpu-only.
+    os.environ.update(CUDA_HOME=home, CUDA_PATH=home, KG_REMOTE_CUDA_HOME=home, KG_REMOTE_CUDA_CPU_ONLY="1",
+                      LINEINFO_SPLIT_CUDA_PATH=home,
                       NVDISASM=os.path.join(bindir, "nvdisasm"), CUOBJDUMP=os.path.join(bindir, "cuobjdump"),
                       PATH=bindir + os.pathsep + os.environ["PATH"])
 

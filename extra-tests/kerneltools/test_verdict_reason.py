@@ -1,6 +1,7 @@
 """A verdict that is not verified always says why, in its header and its line, and the starters' image
 bake refuses a gallery whose patches end unverified because of the tools."""
 import importlib.util
+import json
 from pathlib import Path
 import types
 
@@ -56,29 +57,28 @@ def test_a_long_reason_is_cut_and_a_header_stays_printable_ascii(store):
 
 
 def test_the_serve_still_tells_a_store_that_holds_nothing(store):
-    """KernelScope's readers of the line: an empty store lets the kernel's own store decide
-    (serve/verdict.py _missing), and an inline build it holds nothing about is floor-checked
-    (cubin_ref._store_holds_nothing); a store reason keeps either from reading so."""
+    """An inline build whose bytes nobody recorded is floor-checked. A line that carries the store's own reason,
+    such as a full store or a record made under other tools, never reads as one of those."""
+    def shown(v):
+        return {**v, "line": verdict.describe(v), "header": verdict.header(v)}
+
+    def nothing_held(v):
+        return serve_verdict.plain_unverified_line(v["line"]), cubin_ref._store_holds_nothing(v)
+
     v = verdict.lookup(b"nothing recorded")
-    plain = {**v, "line": verdict.describe(v), "header": verdict.header(v)}
-    assert serve_verdict._missing(plain) and cubin_ref._store_holds_nothing(plain)
-    other = dict(v, why="recorded-under-another-identity(env)")
-    other = {**other, "line": verdict.describe(other), "header": verdict.header(other)}
-    assert not serve_verdict._missing(other) and not cubin_ref._store_holds_nothing(other)
-    assert other["line"] == serve_verdict.OTHER_TOOLS_LINE
+    assert nothing_held(shown(v)) == (True, True)
+    other = shown(dict(v, why="recorded-under-another-identity(env)"))
+    assert nothing_held(other) == (False, False)
+    assert other["line"] == "unverified (verified under other tools or settings)"
     failed = {"state": "unverified", "line": "unverified (verdict store: disk full)", "header": "unverified"}
-    assert not serve_verdict._missing(failed) and not cubin_ref._store_holds_nothing(failed)
-    # a full store holds nothing about the bytes: the kernel's own store still decides, as before the
-    # line said why
-    full = dict(v, why="the session's verification store is full")
-    full = {**full, "line": verdict.describe(full), "header": verdict.header(full)}
-    assert serve_verdict._missing(full) and not cubin_ref._store_holds_nothing(full)
+    assert nothing_held(failed) == (False, False)
+    assert nothing_held(shown(dict(v, why="the session's verification store is full"))) == (False, False)
     assert serve_verdict.plain_unverified_line("unverified")      # an older serve's line
 
 
 def test_the_page_tells_a_plain_line_as_the_serve_does():
     js = (ROOT / "studio/kernelscope/webui/outputpane_insass.js").read_text()
-    assert 'String(line).startsWith("unverified, because ")' in js
+    assert "/^unverified($|, because )/.test(String(v.line))" in js
     assert verdict.BECAUSE == "unverified, because "
 
 
@@ -139,21 +139,24 @@ def gallery(tmp_path, monkeypatch, store):
     return g
 
 
-def test_a_deferred_check_that_loses_its_identity_says_so_and_stops_the_image(gallery, monkeypatch):
+def test_a_deferred_check_that_loses_its_identity_says_so_and_stops_the_image(gallery, tmp_path, monkeypatch):
     """The apply staged its verdict under an identity, the deferred check passed, and its
-    record then found none. The bytes kept the apply's "still running", which the bake's scan of reasons for
-    NO_IDENTITY passed over, and a person read only that the check may still run."""
+    record then found none. The bytes kept the apply's "still running", which a search for the missing
+    identity passed over, and a person read only that the check may still run."""
     from kerneltools.sassedit import apply
     data = CUBIN.read_bytes()
     staged = {"sha256": verdict.sha256(data), "arch": "sm_120a", "identity": {"trees": "then"}}
     monkeypatch.setattr(verdict, "current_identity", lambda arch, capture=False: None)
+    (tmp_path / "redump" / "cubin0").mkdir(parents=True)             # the check's redump of these bytes
+    (tmp_path / "redump" / "manifest.json").write_text(json.dumps({"cubins": [{"dir": "cubin0"}]}))
+    (tmp_path / "redump" / "cubin0" / "cubin.cubin").write_bytes(data)
     with gallery.kernel():
         verdict.record_write(data, tool="apply-project")
         verdict.record_why(data, verdict.DEFERRED_WHY)          # what the apply kept
         _, [(kernel, label, why)] = gallery.judge()                 # caught even so, naming the wait
         assert why.startswith(verdict.DEFERRED_WHY) and "VERIFY_JOIN_S, 120 s" in why
-        state, why = apply._settle_staged_verdict(staged, data)
-        assert state == "unverified" and verdict.NO_IDENTITY in why
+        state, why = apply._settle_staged_verdict(staged, tmp_path / "redump", data)
+        assert state == "unverified" and "no verifier identity" in why
         v = verdict.lookup(data)
         assert verdict.describe(v) == verdict.BECAUSE + why and verdict.header(v).endswith("; reason=" + why)
     assert gallery.judge() == (1, [("demo", "demo p1", why)])
@@ -213,7 +216,7 @@ def test_a_redump_that_cannot_be_read_again_keeps_its_reason(store, tmp_path):
     data = CUBIN.read_bytes()
     verdict.record_why(data, verdict.DEFERRED_WHY)
     staged = {"sha256": verdict.sha256(data), "arch": "sm_120a", "identity": {"trees": "then"}}
-    state, why = apply._verdict_after_checks(staged, tmp_path / "no-redump", data)
+    state, why = apply._settle_staged_verdict(staged, tmp_path / "no-redump", data)
     assert state == "unverified" and why.startswith("verdict store: nothing recorded, because the redump could "
                                                     "not be read again (FileNotFoundError")
     v = verdict.lookup(data)

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Build the LD_PRELOAD shim (nvfs.so) and the drop-in wrapper (nvdisasm_warm).
+# Build the LD_PRELOAD shims (nvfs.so for instruction words, nvhold.so for a whole cubin) and the drop-in wrapper
+# (nvdisasm_warm).
 set -euo pipefail
 cd "$(dirname "$0")"
 umask 077
@@ -39,9 +40,19 @@ if stale nvdisasm_warm nvdisasm_warm.c nvfs_proto.h; then
   mv -f -- "$tmp" nvdisasm_warm
   tmp=
 fi
+# nvhold.c steps single x86-64 instructions, and it wraps glibc's allocator by its own names
+if [[ "$(uname -sm)" == "Linux x86_64" ]] && stale nvhold.so nvhold.c; then
+  tmp="nvhold.so.$$.tmp"
+  trap 'rm -f -- "${tmp:-}"' EXIT
+  "$CC" -shared -fPIC -O2 $CFLAGS_WARN $HARDEN_CFLAGS nvhold.c -o "$tmp" $HARDEN_LDFLAGS -ldl -lpthread
+  chmod 0700 "$tmp"
+  mv -f -- "$tmp" nvhold.so
+  tmp=
+fi
 trap - EXIT
 
 echo "ready: $PWD/nvfs.so  $PWD/nvdisasm_warm"
+if [[ -e nvhold.so ]]; then echo "ready: $PWD/nvhold.so"; fi
 echo
 echo "rsi_core.nvdisasm (automatic): its --binary calls use nvdisasm_warm from here"
 echo "  (NVDISASM_WARM=0 to disable)."

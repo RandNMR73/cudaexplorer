@@ -61,10 +61,11 @@ NOT_SCANS: dict = {
 
 
 def tracked_test_files(root: Path) -> list[str]:
-    """The tracked test files, repo-relative."""
+    """The tracked test files of this tree, repo-relative."""
     out = subprocess.run(["git", "ls-files", "-z", "--", "*test_*.py", "*_test.py"], cwd=root,
                          capture_output=True, text=True, check=True).stdout
-    return sorted(p for p in out.split("\0") if Path(p).name.startswith("test_") or p.endswith("_test.py"))
+    return sorted(p for p in out.split("\0") if (Path(p).name.startswith("test_") or p.endswith("_test.py"))
+                  and not p.startswith(lint_pool.TEMPLATE_DIRS))
 
 
 def _names(node) -> set:

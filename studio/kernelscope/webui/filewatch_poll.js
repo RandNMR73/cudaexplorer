@@ -223,6 +223,7 @@
       entries: fw.entries, paused: fw.paused, pending: fw.pending, lastChangeAt: fw.lastChangeAt,
       result: fw.result, pair: fw.pair, folderBusy: fw.PF.pickUnderWay(), status: fw.API_STATUS,
       supported: fw.SUPPORTED, dirOk: fw.DIR_OK, saveOk: fw.SAVE_OK, saveCount: fw.FS.saveCount(),
+      saveLeftOut: fw.FS.saveLeftOut(),
       tabPaths: fw.tabPaths(), loop: fw.loop(),
       askName: ask && ask.kind === "pair" && ask.gen === fw.docGen ? ask.dir.name : null,
     };

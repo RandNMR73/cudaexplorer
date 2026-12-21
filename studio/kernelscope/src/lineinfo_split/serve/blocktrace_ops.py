@@ -16,6 +16,7 @@ import shutil
 from typing import Any, Dict, List, Optional, Tuple
 
 from .. import versions
+from ..names import carried_name_error
 from ..stamps import utc_stamp
 
 __all__ = ["validate_request", "run_kernel", "SCOPES"]
@@ -181,6 +182,8 @@ def tree_includes(cfg, name: str, src_path: str, workdir: str, art: Optional[dic
         rel, text = row.get("path"), row.get("orig_source")
         if _parts(rel) is None or not isinstance(text, str):
             return unclean(rel)
+        if carried_name_error(rel) and not os.path.isfile(os.path.join(tree, *_parts(rel))):
+            continue                       # the build left it out too (validate.py _materialize_files)
         if has_kscope_token(text.encode("utf-8"), file_label=rel):
             return None, None, (f"{rel!r}, which {main!r} includes, carries a __sass__, "
                                 "__trace_diff__ or __ref__ block or a __trace__/__mark__ call, and the block trace "

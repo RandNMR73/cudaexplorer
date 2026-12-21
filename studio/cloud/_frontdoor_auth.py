@@ -927,6 +927,9 @@ class _DoorAuthMixin:
                                                                        f2fp=not _fd().VIEWER_PUBLIC):
                 self._unread_closes()
                 return self._json(403, {"error": door_preview.ISA_PERSON_REFUSED})
+            if who[0] != "owner" and not door_preview.isa_light_search(self.path[len(VIEWER_BASE):]):
+                self._unread_closes()
+                return self._json(403, {"error": door_preview.ISA_LIGHT_REFUSED})
             # A temporary account still needs its seat, then searches under the visitor's limits. The viewer
             # folds leading slashes into one, so even that spelling must never fall through to the signed-in relay.
             if ("/" + path[len(VIEWER_BASE):].lstrip("/") == door_preview.ISA_SEARCH

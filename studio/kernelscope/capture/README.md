@@ -446,7 +446,7 @@ form of it: `cute.compile(...)`, `cute.compile[...](...)`). For that one
 compile it turns line info on and keeps the PTX, the cubin and the
 `ir-debug` MLIR in a private temp directory, then puts every setting back.
 Line info changes only debug sections: the kernel's code is byte-identical
-with and without it (checked by `tests/test_capture.py`). The compiled
+with and without it. The compiled
 object you get back is the same as without the capture. Block, cluster and
 dynamic shared memory come from the MLIR's launch facts.
 
@@ -550,8 +550,7 @@ that they ship as placeholders.
 
 ## Tests
 
-The package's tests come with the KernelScope test suite. Those that need no GPU run with the rest of the CPU tests
-(`uv run tests/extra.py`). The DSL hook tests need a Python with the DSLs installed, named by
-`KSCOPE_DSL_PYTHON=/path/to/dsl-venv/bin/python`, and the launch recording tests need a CUDA device.
+This repository has two tests of the capture, `test_capture_byte_buffers.py` and `test_capture_kept_out.py` in
+`extra-tests/kernelscope/`. From the repository root, `make extra-tests` runs them with the other CPU tests.
 `examples/load_harness.py` is the end-to-end check of loading an edit back on a GPU through KernelBox's
 `run_harness`.

@@ -34,6 +34,7 @@ you alone (chmod 600), because it lists what the tree must not hold.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import io
 import lzma
 import os
@@ -119,7 +120,7 @@ ALLOWED: dict[str, dict[str, int]] = {
     "studio/kernelscope/webui/pairfolder.js": {"e-mail address": 1},
     # the plugin's controls write test files as strings, where a newline escape before a pytest mark has an
     # address's shape
-    "extra-tests/testing/test_rsi_pytest.py": {"e-mail address": 47},
+    "extra-tests/testing/test_rsi_pytest.py": {"e-mail address": 49},
     "scripts/tree_scan_lint.py": {"e-mail address": 4},
     # the folder named home inside a starting kernel's bake, which the page describes
     "studio/kernelscope/docs/TUTORIAL_BUNDLES.md": {"home path": 1},
@@ -133,6 +134,13 @@ ALLOWED: dict[str, dict[str, int]] = {
     # the megakernel's recorded Warp Timeline names SASS rows in a warning by a hash sign and the row's index in
     # parentheses after each point, which has a tracker number's shape
     "studio/kernelscope/demos/starting/llama1b_b200_sass/recorded/sm_100a/captures.tar.xz": {"tracker number": 5},
+}
+
+# Lines that may stay whatever they name, by file: {path: the sha256 of the line}. Any other line of the file is checked.
+ALLOWED_LINES = {
+    # the megakernel's own credit line names its architect, who wants it to stay
+    "studio/kernelscope/demos/starting/llama1b_b200_sass/llama1b_b200_sass.cu":
+        "635b02241cb49ea8ddf2e0f71cebb23cb1ac3f3097ee16bee49dadaf75c7556d",
 }
 
 PERSON = "person's name"
@@ -330,6 +338,10 @@ def scan(patterns: dict[str, re.Pattern]) -> list[str]:
             else:
                 data = path.read_bytes()
                 if b"\0" not in data[:8192]:
+                    kept = ALLOWED_LINES.get(rel)
+                    if kept:
+                        data = b"\n".join(b"" if hashlib.sha256(line).hexdigest() == kept else line
+                                          for line in data.split(b"\n"))
                     found.update(hits(data.decode("utf-8", errors="replace"), patterns, ALLOWED.get(rel)))
         return [f"{rel}: {kind}: {n}" for kind, n in sorted(found.items())]
 

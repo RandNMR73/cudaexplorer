@@ -672,7 +672,7 @@
       // load of the artifact is read again, because a build can change the kernel's #plan block (a comment, so
       // the cubin may be the same) and the in-file plan on screen must be the newest read's.
       const due = S.PLAN_ARTIFACT !== artifactNow() && !(S.LOADING && READ_ARTIFACT === artifactNow());
-      if (due || (planMissing() && !S.LOADING)) loadPlan(); else paint();
+      if (due || (planMissing() && !S.LOADING)) loadPlan({ forLoad: due }); else paint();
       return;
     }
     const renamed = S.SUB && sameSubject(S.SUB, s);
@@ -759,7 +759,16 @@
   const apiDead = () => S.STATE === null;
   let LOAD_DUE = false;
   let READ_ARTIFACT = null;   // the artifact the read in flight (S.LOADING) started under
+  // Whether the read in flight was asked for only because the artifact was loaded again (setSubject), and what the source
+  // of the last plan's read says outside its __sass__ blocks. Such a read of a source that says the same there brings the
+  // plan on screen again (API.planRead). A document of several files has null: a header can hold the plan.
+  let READ_FOR_LOAD = false, PLAN_OUTSIDE = null;
+  const outsideBlocks = (text) => typeof text === "string" && typeof outsideSassBlocks === "function"
+    ? outsideSassBlocks(text) : null;
+  const outsideNow = (artifact) => !artifact || (artifact.files || []).length > 1 ? null
+    : outsideBlocks(artifact.files?.[0]?.orig_source ?? artifact.orig_source);
 
+  // `forLoad`: the artifact was loaded again, and nothing else asks for the plan
   function loadPlan(opts) {
     opts = opts || {};
     const sub = S.SUB, gen = S.SGEN, artifact = artifactNow();
@@ -774,6 +783,8 @@
     // A return to a kernel must read after the save its departure started. Otherwise an older
     // read can arrive after the accepted save dropped its draft and replace the saved editor text.
     const saving = SAVE_READ && SAVE_READ.key === subjectKey(sub) ? SAVE_READ.done : null;
+    // a read that waits for a save, or replaces one somebody asked for (a save, an agent), answers for that too
+    const forLoad = !!opts.forLoad && !saving && !S.SAVING && (!S.LOADING || READ_FOR_LOAD);
     let plan;     // the plan on screen when the request left: a reply that lands after it is newer than this read
     const post = () => { plan = S.PLAN; return postJson("plan", body, opts.extra); };
     const read = saving ? saving.then(() => gen === S.SGEN ? post() : null) : post();
@@ -784,8 +795,9 @@
       // A newer reply owns the plan now, even within the same subject generation. It may have left before this
       // load of the artifact, so when no read under the load has landed yet, read again: a reply of any kind never
       // stands in for a read that is due.
-      if (S.PLAN !== plan) return artifact !== S.PLAN_ARTIFACT ? loadPlan({ extra: opts.extra }) : undefined;
+      if (S.PLAN !== plan) return artifact !== S.PLAN_ARTIFACT ? loadPlan({ extra: opts.extra, forLoad }) : undefined;
       S.PLAN_ARTIFACT = artifact;
+      PLAN_OUTSIDE = outsideNow(artifact);
       if (r && r.ok) {
         // A plain read carries no evaluation, so the same text keeps the one its save or re-evaluation got: a broken
         // plan stays broken through a re-read (a Project action, a header save). Only a failure of the text is
@@ -819,7 +831,7 @@
       }
       paint();
     });
-    S.planStartedAt = performance.now(); S.LOADING = p; READ_ARTIFACT = artifact;
+    S.planStartedAt = performance.now(); S.LOADING = p; READ_ARTIFACT = artifact; READ_FOR_LOAD = forLoad;
     window.SassEdit?.dropAhead?.();     // a run sent ahead read the plan before this one
     p.finally(() => { if (S.LOADING === p) S.LOADING = null; });
     return p;
@@ -1161,8 +1173,10 @@
     const aa = r && Array.isArray(r.allowed_arches) && r.allowed_arches.length ? r.allowed_arches : null;
     return aa && aimsAt(name) ? aa : null;
   };
-  // The plan read in flight for the kernel `name`, else null (livebuild.js dispatch).
-  API.planRead = (name) => S.LOADING && aimsAt(name) ? S.LOADING : null;
+  // The plan read in flight for the kernel `name`, else null (livebuild.js dispatch). Asked with the text of a build to
+  // come, null too for a read that can only bring the plan on screen again.
+  API.planRead = (name, text) => !S.LOADING || !aimsAt(name) ||
+    (READ_FOR_LOAD && S.PLAN && PLAN_OUTSIDE !== null && PLAN_OUTSIDE === outsideBlocks(text)) ? null : S.LOADING;
   API.planPending = () => !!(S.SUB && S.STATE !== null && !S.PLAN && !S.PLAN_ERR);
   // The reference pin an inline SASS build's compare follows is still being read (launchpaint.js pinRead): the plan
   // line waits for it, and so does the save line's chip (outputpane_insass.js).

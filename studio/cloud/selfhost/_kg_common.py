@@ -124,6 +124,11 @@ OPERATOR_PERSON_SETTINGS = ("KSCOPE_PERSON_OPS", "KSCOPE_PERSON_MEM_MAX", "KSCOP
 # it as well, so the choice survives the unit's rewrite at every start: a fresh install with a workspace per person
 # writes true (installer.isolation_choice), and `cudaexplorer people --isolation off` writes false, which requires nothing.
 PERSON_ISOLATION, ISOLATION_KEY = "KSCOPE_REQUIRE_PERSON_ISOLATION", "require_person_isolation"
+# The owner's word that a public (page-only) studio runs the kernels people import: install.json's IMPORT_RUN_KEY, true,
+# gives the serve KSCOPE_IMPORT_RUN=1 (KernelScope's server.import_run_switch), which child_env drops like every KSCOPE_
+# name. It runs each import as KernelScope's own ptxas build of its PTX, never the uploaded cubin. Any other value, or
+# none, leaves it off; a private serve runs imports whatever this says.
+IMPORT_RUN_KEY = "run_imports"
 # The two of them the serve refuses to start on unless each is a whole number (person_budget.py:_per_hour), so a typo
 # would stop the whole front at every start: the supervisor passes one on only when it is such a number (whole_number)
 # and otherwise says so and leaves it out, so the serve keeps its default.

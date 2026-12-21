@@ -1546,15 +1546,14 @@ def _read_cubin(cubin_path: Optional[str]) -> Tuple[Optional[bytes], Optional[st
     return data, hashlib.sha256(data).hexdigest()
 
 
-def _note_memo_key(data_dir: str, stored: dict, build: Optional[dict], kernel: str) -> None:
+def note_memo_key(data_dir: str, stored: dict, key, kernel: str, focus=None) -> None:
     """A build of an existing version's exact bytes under another key: note that key beside the
     version (normal mode), so the memo replays it. First provenance wins, and a key is noted only
-    for a build of the same focus."""
-    key = (build or {}).get("memo_key")
+    for a build of the same focus. The caller holds the kernel's write lock."""
     if not (isinstance(key, str) and key) or memo_proven(data_dir, stored, key):
         return
     blk = stored.get("build")
-    if isinstance(blk, dict) and sorted(build.get("focus") or []) != sorted(blk.get("focus") or []):
+    if isinstance(blk, dict) and sorted(focus or []) != sorted(blk.get("focus") or []):
         return
     iid = _item_id(stored)
     if iid is None:
@@ -1562,7 +1561,7 @@ def _note_memo_key(data_dir: str, stored: dict, build: Optional[dict], kernel: s
     try:
         items.publish(data_dir, MEMO_KIND, _memo_id(key, iid),
                       {"memo_key": key, "version_id": stored["id"],
-                       "focus": sorted(build.get("focus") or [])},
+                       "focus": sorted(focus or [])},
                       kernel=kernel, owner=(KIND, iid))
     except items.ItemExists:
         pass                                # another build noted it first
@@ -1739,7 +1738,7 @@ def snapshot_version(data_dir: str, art: dict, *, artifact_file: str,
             existing, whole = restored, True
         if whole:
             stored = _normalize_descriptor(existing['meta'])
-            _note_memo_key(data_dir, stored, build, kernel)
+            note_memo_key(data_dir, stored, (build or {}).get("memo_key"), kernel, (build or {}).get("focus"))
         else:
             # New kernel-bound IDs have exactly one owner. The legacy suffix is used only
             # when repairing an already carried same-kernel publication.

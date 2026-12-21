@@ -108,9 +108,11 @@ def parse_freqs(text) -> dict:
     return out
 
 
-def read_signals(lib, handle) -> dict:
+def read_signals(lib, handle, *, current_only: bool = False) -> dict:
     """Every read-only NVML answer that can show fixed clocks, in MHz. A query the board or the
-    binding refuses is named in ``refused`` with its error, never filled with a guess."""
+    binding refuses is named in ``refused`` with its error, never filled with a guess.
+    ``current_only`` leaves out the answers that decide nothing in :func:`judge`, so the state and
+    ranges it returns are the same and only ``seen`` is shorter."""
     out: dict = {}
     refused: dict = {}
 
@@ -130,24 +132,26 @@ def read_signals(lib, handle) -> dict:
     graphics, sm, mem = lib.NVML_CLOCK_GRAPHICS, lib.NVML_CLOCK_SM, lib.NVML_CLOCK_MEM
     get("sm", "nvmlDeviceGetClockInfo", sm)
     get("memory", "nvmlDeviceGetClockInfo", mem)
-    get("max_sm", "nvmlDeviceGetMaxClockInfo", sm)
-    get("max_memory", "nvmlDeviceGetMaxClockInfo", mem)
-    target = getattr(lib, "NVML_CLOCK_ID_APP_CLOCK_TARGET", 1)
-    default = getattr(lib, "NVML_CLOCK_ID_APP_CLOCK_DEFAULT", 2)
-    get("app_graphics", "nvmlDeviceGetClock", graphics, target)
-    get("app_graphics_default", "nvmlDeviceGetClock", graphics, default)
-    get("app_memory", "nvmlDeviceGetClock", mem, target)
-    get("app_memory_default", "nvmlDeviceGetClock", mem, default)
-    get("reasons", "nvmlDeviceGetCurrentClocksEventReasons")
+    if not current_only:
+        get("max_sm", "nvmlDeviceGetMaxClockInfo", sm)
+        get("max_memory", "nvmlDeviceGetMaxClockInfo", mem)
+        target = getattr(lib, "NVML_CLOCK_ID_APP_CLOCK_TARGET", 1)
+        default = getattr(lib, "NVML_CLOCK_ID_APP_CLOCK_DEFAULT", 2)
+        get("app_graphics", "nvmlDeviceGetClock", graphics, target)
+        get("app_graphics_default", "nvmlDeviceGetClock", graphics, default)
+        get("app_memory", "nvmlDeviceGetClock", mem, target)
+        get("app_memory_default", "nvmlDeviceGetClock", mem, default)
+        get("reasons", "nvmlDeviceGetCurrentClocksEventReasons")
     pstate = get("pstate", "nvmlDeviceGetPerformanceState")
-    freqs = get("freqs", "nvmlDeviceGetCurrentClockFreqs", convert=parse_freqs)
-    if freqs == {}:
-        del out["freqs"]
-        refused["freqs"] = "no clock tokens in the answer"
-    if pstate is not None:
-        for name, kind in (("pstate_graphics", graphics), ("pstate_memory", mem)):
-            get(name, "nvmlDeviceGetMinMaxClockOfPState", kind, pstate,
-                convert=lambda pair: [int(pair[0]), int(pair[1])])
+    if not current_only:
+        freqs = get("freqs", "nvmlDeviceGetCurrentClockFreqs", convert=parse_freqs)
+        if freqs == {}:
+            del out["freqs"]
+            refused["freqs"] = "no clock tokens in the answer"
+        if pstate is not None:
+            for name, kind in (("pstate_graphics", graphics), ("pstate_memory", mem)):
+                get(name, "nvmlDeviceGetMinMaxClockOfPState", kind, pstate,
+                    convert=lambda pair: [int(pair[0]), int(pair[1])])
     if refused:
         out["refused"] = refused
     return out

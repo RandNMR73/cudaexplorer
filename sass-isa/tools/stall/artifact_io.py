@@ -1339,6 +1339,17 @@ _TEMP_RE = re.compile(r"\.(?:" + _ENTRY + "|" + re.escape(_SWEEP_STAMP)
 _IMAGE_ENTRY_RE = re.compile(r"[0-9a-f]{64}(?:-[0-9a-f]{16})?\.srw")
 _IMAGE_TEMP_RE = re.compile(r"\.tmp\.[0-9]+\.[0-9]+\.srw|\." + re.escape(_SWEEP_STAMP)
                             + r"\.[0-9a-f]{12}\.tmp")
+# And so is the Rust scheduler's folder, <fastload>/sched_rs, which its bridge writes. An entry there is a
+# small <key>.meta.json that names its tables by their sha256, so many entries share one table file of
+# some 50 MB. A load marks the meta, its code map and its table files used, so a table file ages out
+# only once no entry that names it is used. The last two names are the layout before 2026-12-21, a
+# table file per key, which nothing writes now.
+_RUST_ENTRY = (r"(?:[0-9a-f]{32}\.meta\.json|[0-9a-f]{64}\.json"
+               r"|tables-[0-9a-f]{64}\.json|pred_floors-[0-9a-f]{64}\.pfbin"
+               r"|[0-9a-f]{32}\.json|[0-9a-f]{32}\.[0-9a-f]{16}\.pfbin)")
+_RUST_ENTRY_RE = re.compile(_RUST_ENTRY)
+_RUST_TEMP_RE = re.compile(r"\.(?:" + _RUST_ENTRY + "|" + re.escape(_SWEEP_STAMP)
+                           + r")\.[0-9a-f]{12}\.tmp")
 
 
 def _fastload_limit(raw: str | None, default: float) -> float:
@@ -1395,6 +1406,13 @@ def image_cache_sweep(directory: str) -> None:
         return
     _fastload_maybe_sweep(os.path.normpath(directory), entry_re=_IMAGE_ENTRY_RE,
                           temp_re=_IMAGE_TEMP_RE, nofollow=True)
+
+
+def rust_tables_sweep(directory: str) -> None:
+    """Sweep the Rust scheduler's fast-load folder ``directory`` by the fast-load sweep's limits,
+    removing only the names its bridge writes there and their temp files (_RUST_ENTRY_RE,
+    _RUST_TEMP_RE), and nothing when the folder's own name is a symlink.  Never raises."""
+    _fastload_maybe_sweep(directory, entry_re=_RUST_ENTRY_RE, temp_re=_RUST_TEMP_RE, nofollow=True)
 
 
 def _fastload_maybe_sweep(directory: str, *, entry_re=_ENTRY_RE, temp_re=_TEMP_RE,

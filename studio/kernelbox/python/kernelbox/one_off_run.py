@@ -107,6 +107,11 @@ Payload (``run_cubin@1``)::
                                           #   unless the box proves it carries
                                           #   nothing. false: the caller vouches
                                           #   that a compare may share
+      "current_clocks_only": bool = false,  # on every item of a batch: after it, a
+                                          #   local KernelBox reads only the current
+                                          #   SM and memory clocks, the performance
+                                          #   state and gpu.clocks_mhz.lock (no max,
+                                          #   applications, graphics or video clock)
       "launch_attrs": {...}?,             # launch attributes every launch of
                                           #   the item carries, set by the worker
                                           #   and reset after it (one GPU):

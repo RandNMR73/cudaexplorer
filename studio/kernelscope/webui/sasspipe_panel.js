@@ -387,7 +387,8 @@
         const st = parseFloat(getComputedStyle(ch).top);
         top = Math.max(top, (Number.isFinite(st) ? st : top) + ch.offsetHeight);
       }
-      const card = row.closest(".sbcard"), first = card && card.querySelector(".row[data-i]");
+      const card = row.closest(".sbcard"), body = card && card.querySelector(".sbbody");
+      const first = body && (body.querySelector(".row[data-i]") || body);     // a long card's top rows empty when far
       top += 12 + (first ? first.getBoundingClientRect().top - card.getBoundingClientRect().top : 0);
     } else {
       // the first row's place in the pane's content, under the stuck lines and the block headers above it; the pipe
@@ -396,8 +397,10 @@
       let at = rr;
       const card0 = host && [...host.querySelectorAll(".sbcard[data-b]")].find((c) =>
         !c.classList.contains("collapsed") && c.getClientRects().length);
-      const body0 = card0 && !card0.contains(row) && card0.querySelector(".sbbody");
-      if (body0 && body0.getClientRects().length) {
+      // the first card's first body starts the listing's rows, unless it holds the first drawn row: a long first
+      // block's top bodies empty when far (sassblocks.js), so that row can sit thousands of pixels down the card
+      const body0 = card0 && card0.querySelector(".sbbody");
+      if (body0 && !body0.contains(row) && body0.getClientRects().length) {
         at = body0.getBoundingClientRect();
         extent = LIST_ROWS * rr.height;
       }

@@ -39,7 +39,7 @@ from rsi_core import forksafe
 
 from .. import library_sources, nvrtc_path, posted_tree, project_units, stages, versions
 from ..pipeline_rows import LibraryPolicy
-from ..names import artifact_name
+from ..names import builds_target
 from ..nofollow import dir_syncs
 from ..clang_setup import defines_to_flags, validate_defines
 from ..plan_defines import PLAN_SOURCES
@@ -56,7 +56,8 @@ from .op_schema_keys import VERIFY_MODES
 from . import tool_roots  # noqa: F401  (it names a release's own host compiler to library_sources)
 from .unroll_view import HiddenDirective, apply_unroll1, apply_unroll1_files, unroll_mode
 from .validate import (_MAX_FILES, _OpConfig, _artifact_dir, _atomic_output, _materialize_files,
-                       _req_name, _validated_arch, absent_arch_refusal, artifact_arch, release_refusal)
+                       _req_name, _validated_arch, absent_arch_refusal, artifact_arch, posted_files_error,
+                       release_refusal)
 
 Reply = Tuple[int, dict]
 
@@ -104,8 +105,7 @@ def prepare_build(cfg: _OpConfig, body: dict, before_write=None,
     if isinstance(body.get("_ref_origin"), dict):
         prep["ref_origin"] = dict(body["_ref_origin"])
     proj = body.get("_project")
-    if isinstance(proj, dict) and name == artifact_name(str(proj.get("project")), str(proj.get("target"))):
-        # only that target's own build may name it: a request's _project for another name is ignored
+    if builds_target(name, proj):        # a request's _project for another name is ignored
         prep["project_of"] = dict(proj)
     # The page's rebuild after a lost upgrade posts the text phase A built, and the reset's undo
     # puts back the previous state: neither writes over a file saved since, checked now, before
@@ -500,17 +500,13 @@ def _stage_tree(cfg: _OpConfig, prep: dict, body: dict, unroll, gate: _WriteGate
     """The ``files`` form: materialize the posted tree under ``<workdir>/<name>``."""
     name, unroll1 = prep["name"], None
     files, main = body.get("files"), body.get("main")
-    if isinstance(files, dict) and files and main is not None and (not isinstance(main, str) or main not in files):
-        # _materialize_files refuses this too, in the same words, but only behind the gate below, which has by
-        # then stopped a parked build of this kernel and claimed the kernel's name for a build that never starts
-        return _bad(f"'main' {main!r} is not one of the posted files")
     if main is None and isinstance(files, dict):
-        # the sole .cu, as _materialize_files infers it (it refuses any other tree)
+        # the sole .cu, as _materialize_files infers it (posted_files_error refuses any other tree)
         cus = [r for r in files if isinstance(r, str) and r.lower().endswith(".cu")]
         main = cus[0] if len(cus) == 1 else None
     posted = None
     if isinstance(files, dict) and len(files) > _MAX_FILES:
-        # _materialize_files refuses this too, but only after the include guard below has built every
+        # posted_files_error refuses this too, but only after the include guard below has built every
         # directory above every posted path, so the count is checked before that work
         return _bad(f"'files' has {len(files)} entries; the cap is {_MAX_FILES}")
     if isinstance(files, dict) and isinstance(main, str) and isinstance(files.get(main), str):
@@ -549,6 +545,11 @@ def _stage_tree(cfg: _OpConfig, prep: dict, body: dict, unroll, gate: _WriteGate
         why = _saved_tree_changed(cfg, name, posted, body["_settings_only"])
         if why is not None:
             return _unbuilt_work(name, why)
+    # and so are the posted files: behind the gate, a refused request had already stopped a parked build of this
+    # kernel and claimed the kernel's name, for a build that never starts
+    why = posted_files_error(cfg, name, body)
+    if why is not None:
+        return _bad(why)
     # the last moment to stop a background phase B owning the tree before it is rewritten
     hold = gate.open()
     if hold is not None:
@@ -933,6 +934,11 @@ def _prepass(cfg: _OpConfig, prep: dict, body: dict) -> Optional[Reply]:
                                                           prep["arch"], stamps=prep.setdefault("source_stamps", {}))
     prep["inline_sass"] = info
     if err is None and info is not None:
+        if info["blocks"] and "project_of" not in prep:
+            # the build's patch comes next, and what it waits for starts now, beside the compile (a project's
+            # build has a worker of its own, which never patches)
+            from .inline_sass_warm import start_beside
+            start_beside(prep["arch"])
         # The pre-pass rewrote the unit's sources where they lie, and the compiler reads those
         # bytes. The include guard read the posted text, so it reads the written text too: every
         # text of a build is then guarded in the form it is compiled in. It reads the whole tree as
@@ -1173,10 +1179,10 @@ def finalize_memo(prep: dict) -> None:
     prep["deps_hint"] = scan.hint
     # the probe the scan thread took; this runs after the build and must not measure its own state
     prep["deps_shadow"] = scan.shadow
-    material = dict(prep.pop("memo_material"),
-                    deps=(None if scan.rows is None else [list(d) for d in scan.rows]))
+    prep["memo_material"] = dict(prep["memo_material"],
+                                 deps=(None if scan.rows is None else [list(d) for d in scan.rows]))
     with stages.span("memokey"):
-        prep["memo_key"] = buildmemo.memo_key(material)
+        prep["memo_key"] = buildmemo.memo_key(prep["memo_material"])
     if prep.get("memo_ok") and scan.rows is None:
         prep["memo_ok"], prep["memo_skip_why"] = False, scan.why
         if prep.get("memo_state") == "miss":

@@ -80,7 +80,8 @@ per 30 s.
 A blocking call whose caller leaves before N must still be cancelled. Over stateless JSON HTTP
 (the local server's `--stateless-json`) the MCP SDK never reads past the request body and uvicorn
 never cancels an app, so `auth._CancelOnDisconnectApp` cancels a POST whose client leaves before
-its reply starts. Both the local server and the Modal router wrap their app in it.
+its reply starts. Both the local server and the Modal router wrap their app in it. Whether Modal's
+proxy passes a disconnect through is only checked live, at a deploy.
 
 ## Clients
 

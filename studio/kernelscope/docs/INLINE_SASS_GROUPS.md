@@ -166,7 +166,7 @@ This also closes the two defects in section 1.
 - UR placement uses the region's free UR set (regflow, section 5 of
   [INLINE_SASS_CONTRACT.md](INLINE_SASS_CONTRACT.md)), within the arch's ceiling
   (`vsass.ur_limit`, from `rsi_core.arches.ur_max_index`). The range is UR0 to UR79 on sm_100a,
-  sm_103a and sm_120a, and UR0 to UR62 elsewhere.
+  sm_103a and sm_120a, and UR0 to UR62 on sm_90a and older.
 - Liveness is the existing rule: a group lives from its first member's first reference to its last
   member's last reference, and a group touching a loop is reserved across it. TMA and the other
   token operations read their UR sources late, after issue. The scheduler places a read barrier on

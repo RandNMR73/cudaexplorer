@@ -391,7 +391,7 @@ meanwhile, because a build reads release files that nothing cheap proves unchang
 defines include, files the release's links resolve to), and only the release's stamps in the key cover them.
 
 The key names nvcc's files by their stat less the ctime that a release's prune moves
-(`starting_kernels.py:_nvcc_identity`), and in a stamped self-host release it names the release's folder alike
+(`starting_kernels.py:nvcc_without_ctime`), and in a stamped self-host release it names the release's folder alike
 however it is spelled (`release_spellings`): `KG_HOME/current`, the real folder, and what a caller adds. Each time
 a bake stands, the front writes `inputs.json` into its folder (`starting_bake.py:BAKE_INPUTS`, mode 600): the arch, the settings, the
 build child's environment, and a digest of each part of the key. It withholds the value of any name that may hold a
@@ -467,6 +467,16 @@ A starting kernel's cubin and PTX name the path they were built at, because the 
 nvcc's module ids hold the absolute source path. So a person's
 starting kernels name the bake's folder, `<people dir>/.starting/<arch>-<key>/home/work/...`, which
 names no person, and a kernel the person builds again names their own folder, as any build does.
+
+A person's first build of an unedited starting kernel, or of one edited only inside a `__sass__` block, compiles
+nothing: it replays the bake's build. A pack carries neither a build memo nor a compiler's verdict, since anyone can
+make a pack, so the bake's record names each build itself (`builds`): its version, its cubin, a digest of each of its
+inputs (`serve/buildmemo.py:portable_parts`) and a digest of the bytes of nvcc's files. The front reads those files
+once and offers the builds only while they hold these bytes (`serve/starting_bake.py:kept_builds`), with the files'
+stats, ctime included. The person's import keeps each build in the kernel's own memo (`_keep_build`), and a rebuild
+takes it only after it has read and hashed its own inputs and found all of them equal (`buildmemo.py:baked_entry`).
+A build that finds one that differs compiles, and its timings name it (`memo_bake_moved`). A kernel of several
+functions has no such row, because the page asks for a proof of the function on screen alone, which is another build.
 
 The install reads nothing but the release's files, so no edit by the owner or by another person can
 reach the next new person. For CUDA source directories, `starting_kernels.py:person_copy` replaces

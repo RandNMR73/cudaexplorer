@@ -10,8 +10,8 @@ The law was measured on a B300 (sm_103a): 387 timing cells and 99 value probes, 
 straight-line hand-written SASS through the KernelBox MCP. CUDA Explorer applies it to every SM
 architecture as a design choice rather than from a measurement on each, and each
 architecture keeps only its own issue gaps. sm_100a's entry in `bank_law.json` keeps its silicon and
-evidence and states no rules of its own (`"rules": "shared"`). Checks on other GPUs support the
-ruling:
+evidence and states no rules of its own (`"rules": "shared"`). Checks on other GPUs support this
+choice:
 
 - **B200 (sm_100a).** 64 of this page's one-warp cells were rebuilt for sm_100a, with predictions
   registered before dispatch. The either-port probes stored fresh values and their same-port

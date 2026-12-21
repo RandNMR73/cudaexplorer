@@ -128,3 +128,13 @@ def test_an_interrupted_request_keeps_its_name(tmp_path):
     path.unlink()
     assert deploy.request_id(tmp_path)[1] != first
     assert json.dumps(path.stat().st_mode & 0o777) == str(0o600)
+
+
+def test_a_second_command_on_this_computer_is_refused_while_the_first_runs(tmp_path):
+    """Both would name the same request, so the second would take the first one's lock on Modal and deploy beside it."""
+    with deploy.one_at_a_time(tmp_path):
+        with pytest.raises(SystemExit, match="is changing this installation"):
+            with deploy.one_at_a_time(tmp_path):
+                pytest.fail("two commands ran at once")
+    with deploy.one_at_a_time(tmp_path):
+        pass

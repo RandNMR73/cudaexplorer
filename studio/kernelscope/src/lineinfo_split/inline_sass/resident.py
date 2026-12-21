@@ -28,7 +28,7 @@ __all__ = [
 MODES = BLOCK_SCHED_MODES
 
 # One lock for every load: constructions mutate process-global caches (sass_sched tables, sass_rw tiers). A
-# fork gets it free, since a warm-up thread may hold it at that moment (inline_sass_warm.start_assembler).
+# fork gets it free, since a warm-up thread may hold it at that moment (inline_sass_warm.start_beside).
 _LOCK = forksafe.fresh(threading.RLock())
 
 # The one row a warm-up assembles: it pays an assembler's first batch, which builds its tables.

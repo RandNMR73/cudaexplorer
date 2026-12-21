@@ -433,8 +433,12 @@ body.ctrl-grey :is(#sass .cg, .sc-key) :is(.cgw, .cgr, .cgq) { color: var(--mute
 .sb-ovf { font-size: max(min(10px, var(--chrome-floor, 10px)), calc(10px * var(--chrome-scale, 1))); color: var(--ce3b341); background: var(--cbb800018);
   border: 1px dashed var(--cbb800077); border-radius: 8px; padding: 0 6px; cursor: help; }
 .sb-caret { color: var(--muted); font-size: max(min(10px, var(--chrome-floor, 10px)), calc(10px * var(--chrome-scale, 1))); }
-.sbbody { padding: 3px 0; box-sizing: content-box;
+/* margins, not padding, so a body's box is its rows' (sassblocks.js pins an emptied body to that height); flow-root
+   keeps a first label row's own margin inside it */
+.sbbody { display: flow-root;
   /* the rows it will hold, reserved before they land (sassblocks.js, --sbrh is
      the measured row height; a label row also carries a 5px top margin) */
   min-height: calc(var(--sbr, 0) * var(--sbrh, 0px) + var(--sbl, 0) * 5px); }
+.sbhead + .sbbody { margin-top: 3px; }
+.sbbody:last-child { margin-bottom: 3px; }
 

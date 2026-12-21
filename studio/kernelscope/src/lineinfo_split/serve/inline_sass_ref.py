@@ -244,6 +244,7 @@ def _build_twin(cfg: _OpConfig, art: dict, name: str, twins: dict, main_label: s
         # the twin of a kernel that links its translation units links them too (project_units.py)
         from .. import project_units
         build_body["_link"] = project_units.links(rec)
+        build_body["_own_files"] = True       # the kernel holds them already, under whatever names (validate.py)
     arch = art.get("arch")
     if isinstance(arch, str) and arch:
         build_body["arch"] = arch

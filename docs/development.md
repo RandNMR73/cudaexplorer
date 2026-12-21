@@ -158,7 +158,7 @@ measurements, web UI checks, checks of the splitter on real public code, and a r
 [smoke check](../studio/kernelscope/docs/SMOKE_CHECK.md) of a running studio.
 [kscope_capture](../studio/kernelscope/capture/README.md) sends Triton, CuTe DSL and cuTile builds to the studio
 and loads an edited kernel back into your program, and
-[COMPOSE_FUZZ.md](../studio/kerneltools/docs/COMPOSE_FUZZ.md) describes the SASS composer's differential fuzzer.
+[SASS_COMPOSE_FUZZ.md](design/SASS_COMPOSE_FUZZ.md) describes the SASS composer's differential fuzzer.
 
 ## Run the tests
 

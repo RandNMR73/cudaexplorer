@@ -279,6 +279,12 @@ def _repo_ignore(path: Path) -> bool:
     rel = rel[2:] if rel.startswith("./") else rel      # not lstrip: a dot-dir keeps its dot
     if any(part in _NEVER for part in rel.split("/")):
         return True
+    # The nvdisasm fork server's binaries (and build.sh's temp files): the image builds its own, since a
+    # host's build is of the host's sources and build.sh keeps one that looks newer. A literal pattern with
+    # its own import, because a copy of this function may run without app.py's imports.
+    import re
+    if re.fullmatch(r"core/native/nvdisasm_forkserver/(nvfs\.so|nvhold\.so|nvdisasm_warm)(\.[0-9]+\.tmp)?", rel):
+        return True
     return not _KEEP(rel)
 
 

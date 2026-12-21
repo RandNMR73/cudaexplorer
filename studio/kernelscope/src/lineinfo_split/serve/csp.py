@@ -46,6 +46,7 @@ import posixpath
 from typing import Iterable
 from urllib.parse import unquote, urlsplit
 
+from ..names import folded
 from .principal import LOOPBACK_HOSTS, host_of
 
 _APP = ("default-src 'self'; script-src 'self'{hashes}; style-src 'self' 'unsafe-inline'; "
@@ -595,7 +596,8 @@ def download_only(path: str, ctype: str) -> bool:
     routed = _routed(path)
     if essence in _SCRIPT_TYPES or essence in _SHEET_TYPES:
         return _under(routed, *_REPORT_DIRS)
-    return (essence in _PAGE_TYPES or essence.endswith("+xml")) and _under(routed, "/data/projects")
+    # folded: a Mac opens a project's file by /data/PROJECTS/ too
+    return (essence in _PAGE_TYPES or essence.endswith("+xml")) and _under(folded(routed), "/data/projects")
 
 
 def sandboxed(path: str) -> bool:

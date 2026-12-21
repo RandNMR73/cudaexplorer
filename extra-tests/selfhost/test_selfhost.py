@@ -2571,11 +2571,15 @@ def test_a_page_only_install_starts_a_public_serve_with_no_mcp(tmp_path, kghome)
     root = tmp_path / "rel"
     (root / "repo/studio/kernelscope").mkdir(parents=True)
     ports = {"door": 1, "serve": 2, "viewer": 3, "kbox": 4}
-    for cfg, want in (({"cpu_only": True, "page_only": True}, {"KSCOPE_PUBLIC": "1", "KSCOPE_MCP": "0"}),
+    public = {"KSCOPE_PUBLIC": "1", "KSCOPE_MCP": "0"}
+    for cfg, want in (({"cpu_only": True, "page_only": True}, public),
+                      # install.json's run_imports, true and nothing else, is the owner's word that it runs imports
+                      ({"cpu_only": True, "page_only": True, "run_imports": True}, {**public, "KSCOPE_IMPORT_RUN": "1"}),
+                      ({"cpu_only": True, "page_only": True, "run_imports": "yes"}, public),
                       ({"cpu_only": True}, {})):
         sup = kernelgod.Supervisor(root, kghome / "data/kscope", kghome / "logs", ports, cfg)
         env = next(c for c in sup.children if c.name == "serve").env
-        assert {k: env[k] for k in ("KSCOPE_PUBLIC", "KSCOPE_MCP") if k in env} == want
+        assert {k: env[k] for k in ("KSCOPE_PUBLIC", "KSCOPE_MCP", "KSCOPE_IMPORT_RUN") if k in env} == want
 
 
 def test_a_page_only_install_tells_its_viewer_it_is_shared(tmp_path, kghome, monkeypatch):

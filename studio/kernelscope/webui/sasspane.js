@@ -64,6 +64,9 @@
   function drop(e) { if (e && e.timer) { clearTimeout(e.timer); e.timer = 0; } }
   const fits = (a, insns) => !!(a && a.ok === true && a.n === insns.length && Array.isArray(a.memory) &&
     Array.isArray(a.range) && a.memory.length === a.n && a.range.length === a.n);
+  function trim() {
+    while (MEMO.size > MEMO_CAP) { const k = MEMO.keys().next().value; drop(MEMO.get(k)); MEMO.delete(k); }
+  }
   function ask(flow, insns, retry) {
     if (window.Boundary?.cudaOnlyReason?.(window.AppLive?.arch?.())) return null;
     if (!Array.isArray(insns)) return null;
@@ -76,7 +79,7 @@
     drop(e);
     e = { st: "wait", res: null, err: null, code: null, at: 0, p: null, timer: 0, retried: !!retry };
     MEMO.delete(c.text); MEMO.set(c.text, e);
-    while (MEMO.size > MEMO_CAP) { const k = MEMO.keys().next().value; drop(MEMO.get(k)); MEMO.delete(k); }
+    trim();
     e.p = post(c.text).then((a) => {
       if (fits(a, insns)) { e.st = "ok"; e.res = a; }
       else {
@@ -104,7 +107,7 @@
     if (MEMO.has(c.text)) return false;
     MEMO.set(c.text, { st: "ok", res: a, err: null, code: null, at: performance.now(), p: null, timer: 0,
                        retried: false });
-    while (MEMO.size > MEMO_CAP) { const k = MEMO.keys().next().value; drop(MEMO.get(k)); MEMO.delete(k); }
+    trim();
     return true;
   }
   // The answer in hand, never an ask.

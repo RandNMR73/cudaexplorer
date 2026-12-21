@@ -68,7 +68,7 @@ class _BackendSocket(socket.socket):
 
 class _BackendConnection(http.client.HTTPConnection):
     """An HTTP connection to a backend that watches the client's connection while it waits for the backend's answer
-    (_BackendSocket). Before anything is sent it asks ``is_ours`` (Hooks.backend_is_ours) whether the program that
+    (_BackendSocket), unless ``client`` is None. Before anything is sent it asks ``is_ours`` (Hooks.backend_is_ours) whether the program that
     took the connection is the backend, and refuses the connection, as a backend that is down, when it is not."""
 
     def __init__(self, host: str, port: int, timeout: float, client, is_ours=lambda sock: True):
@@ -83,7 +83,8 @@ class _BackendConnection(http.client.HTTPConnection):
             self.sock = None
             raise ConnectionRefusedError(f"the program that took the connection to port {self.port} is not the "
                                          "backend's, so the request was not sent")
-        self.sock = _BackendSocket.watching(self.sock, self._watched)
+        if self._watched is not None:
+            self.sock = _BackendSocket.watching(self.sock, self._watched)
 
 
 def _digits(value: str) -> bool:

@@ -429,34 +429,3 @@ sets a load latency and cannot establish which accesses hit in cache.
 Traced warps can follow different paths. A path summary describes only the
 recorded path and any prefix limit shown in the artifact. Times are in
 cycles. Converting them to elapsed time also requires the clock frequency.
-
-## 9. Known defect: `iter` is a loop index, and the path layer counts it as an instance count
-
-The executed-path replay for the `loopy` demo kernel (`studio/kernelscope/tests/kernels/loopy.cu`)
-refuses with:
-
-```
-trace-cfg-disagree: no execution count for B10 satisfies p19's traced
-instances (divergence/early exit/predication)
-```
-
-The solver is right, and the defect is upstream of it. Part `p19` is `out[i] = acc`, a store
-after the loop. Its only memory row is the `STG.E` in the exit block B10, which runs once, so its
-domain is `{0, 1}`. But the trace summary gives the part 4 trips. The raw trace holds exactly 32
-records for it, one per lane, which is right, but their `iter` values are 0 to 3: each lane's
-post-loop probe carries the iteration index its loop happened to end on (lanes run 1 to 4 trips)
-instead of 0. `pipeline` then computes `span = max(iter + count) = 4` and
-`trips = span + (evals - covered) = 4`. No test pins the defect, because the captured loopy trace
-needs a GPU trace run.
-
-Two fixes are possible, and neither is applied yet:
-
-1. *Instrumentation.* Reset the iteration counter on loop exit, so that a probe outside any loop
-   records `iter = 0`. This is the semantically right place, but it changes captured trace data,
-   so pinned expectations need checking again.
-2. *Summary.* Stop deriving an instance count from an iteration index. Per warp, a part's dynamic
-   instances are the maximum over lanes of the sum of `k * c` over that lane's records (`k` the
-   per-lane multiplicity, `c` the collapse run length), which gives 4 for the in-loop `p18` and 1
-   for `p19`. The catch is that the `span` formula is what recovers elided middle iterations
-   under loop collapse, which a per-lane sum would undercount, so a correct patch keeps the
-   span-based recovery where `elided` is set and uses the per-lane form elsewhere.

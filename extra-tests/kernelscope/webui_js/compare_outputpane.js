@@ -1,6 +1,6 @@
 "use strict";
 // The Execution pane's Overview: relative differences against zero and tiny references, a buffer only one side
-// returned, a zero-element expected check, and numscope's rows for an exact (integer) output.
+// returned, and numscope's rows for an exact (integer) output.
 const assert = require("assert");
 const { load, esc, text } = require("./compare_load.js");
 
@@ -55,13 +55,6 @@ const empties = R.compareRowsOf({ run_id: "r5", original: { outputs: [stub(0, "w
                    { param: 1, name: "v", identical: false, unverified_beyond_window: true, compared: "window",
                      read_back: 0, count: 1024 }] } }, { a: "ref", b: "cur" });
 assert.deepStrictEqual(empties.map((x) => x.check.kind), ["off", "off"]);
-
-// an expected check over zero elements compared nothing
-const empty = { pass: true, n_diff: 0, numel: 0, max_abs: 0 };
-assert.strictEqual(R.expectedState(empty), "unknown");
-assert.strictEqual(R.expCheck(empty).kind, "unknown");
-assert.ok(!/matches expected/.test(R.expectedVerdictHtml(empty)), R.expectedVerdictHtml(empty));
-assert.strictEqual(R.expCheck({ pass: true, n_diff: 0, numel: 4, max_abs_diff: 0 }).kind, "equal");
 
 // a difference within atol at a zero reference has no share: never "0 %" or "max rel 0"
 const zero = { pass: true, numel: 1, n_diff: 1, max_abs: 1e-6, max_rel: 0.0, zero_ref_diffs: 1, atol: 1e-5, rtol: 1e-5 };

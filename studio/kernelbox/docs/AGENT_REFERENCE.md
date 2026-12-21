@@ -85,7 +85,7 @@ dependency, and a **plan** is a declarative launch description in TOML or `run_c
 | `python -m kernelbox.deploy deploy --env ENV` | `deploy.py:main` | the Modal deploy primitive, after `python -m kernelbox.release_bins fetch` |
 
 - Setup is `make -C studio/kernelbox setup` ([QUICKSTART.md](../QUICKSTART.md)), which builds
-  `studio/.venv` with the Python units installed editable. `make -C studio/kernelbox tools` builds
+  `studio/kernelbox/.venv` with the Python units installed editable. `make -C studio/kernelbox tools` builds
   only the CLI and worker.
 - Each `kbox iterate --once` pays about 2 s of imports for milliseconds of GPU work, so for
   repeated runs keep watch mode or one `KernelSession` alive.
@@ -96,7 +96,7 @@ dependency, and a **plan** is a declarative launch description in TOML or `run_c
 
 | Task | Start at |
 |---|---|
-| Add an MCP tool | a `@tool` `def f(st, ...)` in `mcp/tools/<family>.py`; append its name to `mcp/tools/registry.py:ORDER` (a new family also goes in `registry.MODULES`); a tool that can be unavailable gets a capability in `mcp/tools/meta.py` (`server_status`) |
+| Add an MCP tool | a `@tool` `def f(st, ...)` in `mcp/tools/<family>.py`; append its name to `mcp/tools/registry.py:ORDER` (a new family also goes in `registry.MODULES`), and to `GPU_JOBS`, `READ_ONLY` or `DESTRUCTIVE` beside it if the tool starts GPU work, changes nothing or can delete; a tool that can be unavailable gets a capability in `mcp/tools/meta.py` (`server_status`) |
 | Add a server knob | a `Field(...)` row in `mcp/settings.py` |
 | Change the run path or a `run_cubin@1` field | `one_off_run.py` and its `_run_*.py` owners; on the server side `mcp/tools/run.py` and `mcp/validate.py` |
 | Change the client (`kbox run`, A/B verdicts) | `remote_run.py`, `_remote_launch.py`, `_remote_report.py`, and kerneltools' `ab_verdict.py` |
@@ -114,8 +114,8 @@ dependency, and a **plan** is a declarative launch description in TOML or `run_c
 | Change served help text | `mcp/help/<topic>.md`, a tool's docstring, or `one_off_run.py`'s module docstring (which is the `kbox_help('run_cubin')` text) |
 
 KernelBox's Python tests live in `extra-tests/kernelbox/`, and the root `make extra-tests` runs
-them; the C and CLI smoke tests (`make -C studio/kernelbox smoke` and `test-cli`) need a local CUDA
-GPU. See [TESTS.md](../TESTS.md).
+them. `make -C studio/kernelbox check-c` checks the C sources against the CUDA headers, and `test-cli`
+needs a local CUDA GPU. See [TESTS.md](../TESTS.md).
 
 ## Rules and invariants
 
@@ -238,8 +238,8 @@ The rows down to `mcp/` are in `python/kernelbox/`, and the rest are in `studio/
 
 ## Docs
 
-- [README.md](../README.md) is the doc map, and [QUICKSTART.md](../QUICKSTART.md) covers setup and
-  a first run.
+- [README.md](../README.md) introduces the `kbox` command and this folder's tools, and
+  [QUICKSTART.md](../QUICKSTART.md) covers setup and a first run.
 - [AGENT_LOOP.md](AGENT_LOOP.md): the optimization loop, step by step.
 - [ITERATE.md](ITERATE.md): `kbox iterate` and the test-file keys.
 - [MCP_ARCHITECTURE.md](../MCP_ARCHITECTURE.md): the server's parts, a request's path, deployments

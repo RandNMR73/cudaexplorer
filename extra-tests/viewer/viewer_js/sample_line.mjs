@@ -21,7 +21,7 @@ assert.match(rsv, /^LDG\.E\.<span class="tok-rsv" title="[^"]*placeholder[^"]*">
 assert.ok(!/<b>/.test(colorizedSample({ sample_disasm: '@P0 X R1, <b> ;' })), 'the text is escaped');
 
 assert.equal(searchLeadText(5652, 1011),
-  'Find a SASS instruction in CUDA kernels and PTX examples. Open a result to compare the code with its machine instructions.');
-assert.match(searchLeadText(10, 0), /^Find a SASS instruction in PTX examples\./);
-assert.equal(searchLeadText(0, 0), 'Find a SASS instruction in compiled kernels.');
+  'Find instructions in compiled kernels, then follow their PTX and source.');
+assert.equal(searchLeadText(10, 0), 'Find instructions in compiled kernels, then follow their PTX.');
+assert.equal(searchLeadText(0, 0), 'Find instructions in compiled kernels.');
 console.log('sample_line ok');

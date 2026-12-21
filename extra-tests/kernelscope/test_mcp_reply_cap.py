@@ -267,7 +267,3 @@ def test_an_outline_of_many_medium_members_keeps_their_shape():
     assert list(meta) == [f"f{j}" for j in range(150)]
     stubs = [v["$page"] for v in meta.values() if "$page" in v]
     assert stubs and all(st["type"] == "object" and st["n_keys"] == 2 for st in stubs)
-
-
-_RESOLVED = {"hash": "h" * 16, "args": [{"name": f"buf{i}", "count": 4096, "kind": "buffer",
-                                        "fill": "randn"} for i in range(24)]}

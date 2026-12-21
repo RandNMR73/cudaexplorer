@@ -48,8 +48,10 @@ def test_lint(name, argv):
         pytest.skip("the secret lint needs a current kg-check binary: make kg-check")
     # no person's git config or excludes either (tracked_ignored reads git's ignore rules)
     env = {k: v for k, v in os.environ.items() if k != "XDG_CONFIG_HOME"}
+    # KG_CHECK_NATIVE=0: the tree-scan lint reads every file itself, so it needs no build of kg-check, which a CI job
+    # may lack. The secret lint ignores the variable.
     r = subprocess.run(argv, cwd=ROOT, capture_output=True, text=True, timeout=600,
-                       env=dict(env, GIT_CONFIG_GLOBAL=os.devnull))
+                       env=dict(env, GIT_CONFIG_GLOBAL=os.devnull, KG_CHECK_NATIVE="0"))
     assert r.returncode == 0, f"{' '.join(argv[1:])} exited {r.returncode}\n{(r.stdout + r.stderr)[-6000:]}"
 
 

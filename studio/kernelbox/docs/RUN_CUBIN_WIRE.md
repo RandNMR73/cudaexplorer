@@ -45,6 +45,8 @@ A single item (`run_cubin@1`) accepts top-level keys including:
   - `salvage`: live arena snapshots taken before and after killing a hung worker.
   - `own_session` and `share_identical_cubins`: session isolation controls for
     grouped batches.
+  - `current_clocks_only`: on every item of a batch, asks a local KernelBox for the
+    short clock reading after it ([The clock sample](BATCH_ENVELOPE_TIMING.md#the-clock-sample)).
 
 
 ## Minimal Example

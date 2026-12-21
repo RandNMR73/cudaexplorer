@@ -34,9 +34,9 @@ def test_the_key_names_the_release_alike_through_its_link_and_its_real_folder(tm
     through_link = {"env": {"PYTHONPATH": f"{current}/repo/core"}, "pch": f"{real}/pch"}
     by_real_path = {"env": {"PYTHONPATH": f"{real}/repo/core"}, "pch": f"{real}/pch"}
     spellings = sk.release_spellings(_env(real, current))
-    assert sk._release_neutral(through_link, spellings) == sk._release_neutral(by_real_path, spellings)
+    assert sk.release_neutral(through_link, spellings) == sk.release_neutral(by_real_path, spellings)
     # a longer folder's name that starts with the release's is not the release
-    assert sk._release_neutral({"p": f"{real}-other/x"}, spellings) == {"p": f"{real}-other/x"}
+    assert sk.release_neutral({"p": f"{real}-other/x"}, spellings) == {"p": f"{real}-other/x"}
 
 
 def test_an_unstamped_release_or_one_outside_a_self_host_install_has_no_spellings(tmp_path):

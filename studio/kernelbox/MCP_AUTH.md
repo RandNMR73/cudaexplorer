@@ -259,11 +259,11 @@ says so in its log, gives that id the single-use lane all the same, and counts s
 Any other token that carries several people's work belongs off the trusted list too, and nothing
 checks that.
 
-The studio's runs take the single-use lane, a fresh container for each item, which costs seconds
-of start time on each cold call, and its keep-warm, pool stop and cubin sharing are refused. Its
-serve should ask for that lane (`KBOX_MCP_POSTURE=untrusted` in its environment), or each call it
-sends as `trusted` is moved to the single-use lane with a warning line. KernelBox then gives it the
-studio's GPU cap, `KBOX_MCP_STUDIO_GPU_CAP` (8 requests running or waiting, all its users together),
+The studio's runs take the single-use lane, a fresh container for each call, which all the items of a
+batch share. It costs seconds of start time on each cold call, and the studio's keep-warm, pool stop
+and cubin sharing are refused. Its serve should ask for that lane (`KBOX_MCP_POSTURE=untrusted` in
+its environment), or each call it sends as `trusted` is moved to the single-use lane with a warning
+line. KernelBox then gives it the studio's GPU cap, `KBOX_MCP_STUDIO_GPU_CAP` (8 requests running or waiting, all its users together),
 in place of the per-agent cap, at any tier. An admin token skips the per-agent cap, so without this
 one looping agent behind KernelScope could fill the whole GPU queue (`KBOX_MCP_MAX_QUEUE`) for
 everyone. Like the per-agent cap it bounds queued work, not spend, because what runs at once stays
@@ -432,7 +432,7 @@ export KBOX_MCP_URL=$(python -m kernelbox.deploy endpoint)   # prints <url>/mcp
 ```
 
 `rsi_core.mcp` finds the same URL through `KBOX_MCP_URL`, else `~/.config/kernelbox-mcp/config.json`
-(`{"url": ...}`), else a named boundary in `boundaries.json` (`scripts/rsi_core/mcp.py` documents the
+(`{"url": ...}`), else a named boundary in `boundaries.json` (`core/rsi_core/mcp.py` documents the
 order). [docs/clients.md](../../docs/clients.md#6-connect-an-mcp-client) covers connecting agents
 to an installed CUDA Explorer.
 

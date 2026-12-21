@@ -80,7 +80,8 @@ CONTEXTS: dict = {}
 #: Parallel cache/schema key for contexts in CONTEXTS (validates reuse without duplicate allocations).
 _CONTEXT_KEYS: dict = {}
 #: 4: each entry records the code that exported it (artifact_io.code_identity), and a hit needs that code here.
-_BUNDLE_CACHE_VERSION = 4
+#: 5: the tables are stored under their own sha256, once for all the entries that name them (_store_entry).
+_BUNDLE_CACHE_VERSION = 5
 
 
 def clear_contexts() -> None:
@@ -1188,9 +1189,11 @@ def _assert_confined_dir(d: Path) -> None:
         raise OSError(f"cache directory {d} must be a non-symlink directory")
 
 
-def _validate_bundle_sidecars(doc: dict[str, Any], root_dir: Path | int) -> None:
+def _validate_bundle_sidecars(doc: dict[str, Any], root_dir: Path | int) -> list[str]:
+    """The names of the sidecar files ``doc`` names in ``root_dir``; raises unless each is there and whole."""
     owns_fd = not isinstance(root_dir, int)
     dir_fd = _open_confined_dir(root_dir) if owns_fd else root_dir
+    names = []
     try:
         layer: Any = doc
         while isinstance(layer, dict):
@@ -1206,10 +1209,12 @@ def _validate_bundle_sidecars(doc: dict[str, Any], root_dir: Path | int) -> None
                 got_sha = _pfbin_content_sha256_fd(fd)
                 if pf_sha is not None and got_sha != pf_sha:
                     raise ValueError(f"cached sidecar {pf_path} digest mismatch")
+                names.append(pf_path)
             layer = layer.get("base")
     finally:
         if owns_fd:
             os.close(dir_fd)
+    return names
 
 
 def _unpatched_export_hooks(loader_mod: Any) -> bool:
@@ -1342,32 +1347,85 @@ def _copy_file_atomic(src: Path, dest: Path) -> None:
 def _cached_entry(cache_dir: Path, cache_key: str) -> tuple[dict, bytes, dict]:
     """``(meta, the tables' JSON bytes, the tables parsed)`` of the fast-load entry ``cache_key`` in
     ``cache_dir``, as a load takes it. It raises unless the entry is whole and serves this process:
-    its meta names this key and the JSON's hash, its sidecar files are in place, and the code that
-    exported it is the code this process would export with."""
+    its meta names this key, the table file the meta names and its sidecars are in place and whole,
+    and the code that exported it is the code this process would export with. It marks the entry's
+    files used, which keeps them from the sweep (_store_entry)."""
     import artifact_io
 
     dir_fd = _open_confined_dir(cache_dir)
     try:
-        meta_bytes = _read_confined_bytes(dir_fd, f"{cache_key}.meta.json")
-        json_bytes = _read_confined_bytes(dir_fd, f"{cache_key}.json")
-        meta = json.loads(meta_bytes.decode("utf-8"))
+        meta_name = f"{cache_key}.meta.json"
+        meta = json.loads(_read_confined_bytes(dir_fd, meta_name))
         if (
             not isinstance(meta, dict)
             or meta.get("v") != _BUNDLE_CACHE_VERSION
             or meta.get("cache_key") != cache_key
-            or hashlib.sha256(json_bytes).hexdigest() != meta.get("json_sha256")
         ):
             raise RuntimeError("cached metadata mismatch")
+        tables_name = f"tables-{meta.get('json_sha256')}.json"
+        json_bytes = _read_confined_bytes(dir_fd, tables_name)
+        if hashlib.sha256(json_bytes).hexdigest() != meta["json_sha256"]:
+            raise RuntimeError("the cached table file is not the one its entry names")
         # The key names only some of the modules an export runs, so the entry also records all the
         # code that exported it, and serves only while that code is the code this process would
         # export with (as Python's own fast-load does).
         if not artifact_io.fastload_code_maps(str(cache_dir)).holds(meta.get("code")):
             raise RuntimeError("cached tables were exported by other code")
         parsed_doc = json.loads(json_bytes)
-        _validate_bundle_sidecars(parsed_doc, dir_fd)
+        sidecar_names = _validate_bundle_sidecars(parsed_doc, dir_fd)
     finally:
         os.close(dir_fd)
+    for name in (meta_name, tables_name, *sidecar_names):
+        identity.mark_used(str(cache_dir / name))
     return meta, json_bytes, parsed_doc
+
+
+def _store_entry(cache_dir: Path, cache_key: str, sent: dict, pf_file: Optional[Path], made_by: Any) -> None:
+    """Store the exported tables ``sent``, with their sidecar ``pf_file`` if they have one, as the fast-load entry
+    ``cache_key``, for the next process that computes this key, then sweep the folder. ``made_by`` is the code that
+    exported them.
+
+    Most code versions export the same tables, some 50 MB of them, so the table file and the sidecar are named by
+    their content's sha256 and stored once. The entry itself is its small meta, which names the table file and is
+    written last. Another process's sweep can still take a table file that no recent entry named just after this
+    one found it in place. The next load then finds a meta without its tables, which is a miss like any other: it
+    exports them and stores them again."""
+    import artifact_io
+
+    _assert_confined_dir(cache_dir)
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    tables = dict(sent)
+    if pf_file is not None:
+        pf_sha = tables["pred_floors_sha256"]
+        stored_pf = cache_dir / f"pred_floors-{pf_sha}.pfbin"
+        identity.mark_used(str(stored_pf))          # before the check, so a sweep that comes after it keeps the file
+        try:
+            in_place = _pfbin_content_sha256(stored_pf, cache_dir) == pf_sha
+        except (OSError, ValueError):
+            in_place = False
+        if not in_place:
+            _copy_file_atomic(pf_file, stored_pf)
+        tables["pred_floors_path"] = stored_pf.name
+    json_bytes = json.dumps(tables, separators=(",", ":"), sort_keys=True).encode()
+    json_sha256 = hashlib.sha256(json_bytes).hexdigest()
+    stored_tables = cache_dir / f"tables-{json_sha256}.json"
+    identity.mark_used(str(stored_tables))
+    try:
+        in_place = not stored_tables.is_symlink() and stored_tables.read_bytes() == json_bytes
+    except OSError:
+        in_place = False
+    if not in_place:
+        core_io.atomic_write_bytes(stored_tables, json_bytes, mkdir=True, fsync=False)
+    meta = {
+        "v": _BUNDLE_CACHE_VERSION,
+        "cache_key": cache_key,
+        "code": artifact_io.fastload_code_maps(str(cache_dir)).save(made_by),
+        "json_sha256": json_sha256,
+        "sig": _cache_signature(tables),
+    }
+    core_io.atomic_write_bytes(cache_dir / f"{cache_key}.meta.json", json.dumps(meta, sort_keys=True).encode(),
+                               mkdir=True, fsync=False)
+    artifact_io.rust_tables_sweep(str(cache_dir))
 
 
 def _create_rust_ctx(
@@ -1569,11 +1627,7 @@ def _context_and_sched(
                 and input_identity.guard(guarded) == guard_before
             ):
                 return held[1], held[0]
-            if (
-                cache_dir is not None
-                and (cache_dir / f"{cache_key}.json").exists()
-                and (cache_dir / f"{cache_key}.meta.json").exists()
-            ):
+            if cache_dir is not None and (cache_dir / f"{cache_key}.meta.json").exists():
                 _require_static_timing_files()
                 try:
                     meta, json_bytes, parsed_doc = _cached_entry(cache_dir, cache_key)
@@ -1700,39 +1754,7 @@ def _context_and_sched(
                     made_by = artifact_io.code_identity() if cache_dir is not None else None
                     if made_by is not None:
                         try:
-                            _assert_confined_dir(cache_dir)
-                            cache_dir.mkdir(parents=True, exist_ok=True)
-                            cached_sent = dict(sent)
-                            if pf_file is not None and pf_sha is not None:
-                                cached_pf = cache_dir / f"{cache_key}.{pf_sha[:16]}.pfbin"
-                                have_valid_pf = False
-                                try:
-                                    have_valid_pf = _pfbin_content_sha256(cached_pf, cache_dir) == pf_sha
-                                except (OSError, ValueError):
-                                    have_valid_pf = False
-                                if not have_valid_pf:
-                                    _copy_file_atomic(pf_file, cached_pf)
-                                cached_sent["pred_floors_path"] = cached_pf.name
-                            json_bytes = json.dumps(cached_sent, separators=(",", ":"), sort_keys=True).encode()
-                            core_io.atomic_write_bytes(
-                                cache_dir / f"{cache_key}.json",
-                                json_bytes,
-                                mkdir=True,
-                                fsync=False,
-                            )
-                            meta_doc = {
-                                "v": _BUNDLE_CACHE_VERSION,
-                                "cache_key": cache_key,
-                                "code": artifact_io.fastload_code_maps(str(cache_dir)).save(made_by),
-                                "json_sha256": hashlib.sha256(json_bytes).hexdigest(),
-                                "sig": _cache_signature(cached_sent),
-                            }
-                            core_io.atomic_write_bytes(
-                                cache_dir / f"{cache_key}.meta.json",
-                                json.dumps(meta_doc, sort_keys=True).encode(),
-                                mkdir=True,
-                                fsync=False,
-                            )
+                            _store_entry(cache_dir, cache_key, sent, pf_file, made_by)
                         except OSError:
                             pass
                 else:

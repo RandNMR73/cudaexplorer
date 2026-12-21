@@ -14,9 +14,9 @@ launches.
 ## 1. The server
 
 ```bash
-PYTHONPATH=src ../.venv/bin/python -m lineinfo_split.cli serve                  # 127.0.0.1:8321 (loopback default)
-PYTHONPATH=src ../.venv/bin/python -m lineinfo_split.cli serve --host 0.0.0.0   # a wide bind, which makes it a public serve
-PYTHONPATH=src ../.venv/bin/python -m lineinfo_split.cli serve --port 8322 --arch sm_100a
+kernelscope serve                               # 127.0.0.1:8321 (loopback default)
+kernelscope serve --host 0.0.0.0                # a wide bind, which makes it a public serve
+kernelscope serve --port 8322 --arch sm_100a
 ```
 
 One process serves the page's files from `webui/` and the JSON API the page calls. `lineinfo-split serve
@@ -234,10 +234,13 @@ core, and `webui/liveedit.js` (`LiveEdit`) is the edit lifecycle.
   exact text. Every other pane gets a "from the last build" chip. Per-tab dots mark files with unposted
   edits.
 - **Recompile.** Ctrl or Cmd+Enter, or the recompile button, posts `/api/recompile`. An opt-in "after N s
-  idle" row (off by default, delay 0.2 s, at least 0.2 s) builds automatically after the last edit
+  idle" row (off by default, delay 0.5 s, at least 0.2 s) builds automatically after the last edit
   (`liveedit.js:armAuto`), and while it is on, the armed step (`run`, `time`, or `perf`, which runs time,
   the Warp timeline and NCU in order) fires after every clean build (`livebuild.js:armedNow`,
-  `livearmed.js:runQueue`). Each build and its steps end in one `kscope:loop` event. A build that fires
+  `livearmed.js:runQueue`). At the default delay, an edit of only the rows inside one `__sass__` block waits
+  0.2 s, because its build reuses the last compile (`liveedit.js:autoDelayMs`). A project's build, and the
+  build after an automatic one that started a GPU operation, keep the full delay, and so does any delay you
+  set yourself. Each build and its steps end in one `kscope:loop` event. A build that fires
   mid-word shows its compile error only once the editor has been idle for 0.5 s, and never for text the
   person has typed past (`livebuild.js:holdsAutoFailure`;
   [EDIT_LOOP.md](../../../docs/perf/EDIT_LOOP.md) section 12).
@@ -254,7 +257,8 @@ Three switches in the Source pane's header change what the pane paints:
 - **SASS heat** tints each sub-expression by how many instructions it produced
   ([SASS_HEAT.md](SASS_HEAT.md)). Span twins, a condition's value part and its `if` wrapper with the
   same source span, are one hover target and pool their counts (`sameSpanParts`).
-- **No unroll** is a build option stored in the launch and build record (`build.unroll1`). While it is
+- **No unroll** is a build option stored in the launch and build record. The field is
+  `build.unroll`, which holds the mode (the older `unroll1: true` still reads as `none_all`). While it is
   on, every compile of the kernel applies `unroll.force_unroll` (mode `none_all`, and
   `force_unroll_files` for a multi-file artifact) behind the scenes. The transform keeps the line count,
   and `serve/unroll_view.unroll1_restore_view` maps offsets back and restores the user's text before any

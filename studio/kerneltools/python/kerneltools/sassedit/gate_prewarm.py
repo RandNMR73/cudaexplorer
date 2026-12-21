@@ -262,14 +262,39 @@ def beside(*fns):
         _BESIDE.reset(token)
 
 
+# The caller's stop. Someone who no longer wants an apply (KernelScope, once a newer edit replaced the
+# code) sets it, and the nvdisasm passes on threads of their own, the oracle gate's and the ``beside``
+# ones, end at once. A gate stopped this way judged nothing (edit_cli.GateNotRun), so the apply refuses
+# and records no failure of the bytes. The re-dump never takes the stop: a killed re-dump could read as
+# one that judged the bytes and found them bad.
+_STOP: "contextvars.ContextVar" = contextvars.ContextVar("kbox_gate_stop", default=None)
+
+
+@contextlib.contextmanager
+def stopped_by(event):
+    """While open, the oracle gate and the ``beside`` passes of every verification in this context stop
+    once ``event.is_set()`` says so (``stop_event``)."""
+    token = _STOP.set(event)
+    try:
+        yield
+    finally:
+        _STOP.reset(token)
+
+
+def stop_event():
+    """The caller's stop in this context (``stopped_by``), or None."""
+    return _STOP.get()
+
+
 def run_beside(path) -> None:
-    """Start the caller's ``beside`` work on ``path``, each on the request's nvdisasm slot line. Their
-    exceptions are swallowed, because the caller's own later call does the work again when one did not."""
+    """Start the caller's ``beside`` work on ``path``, each on the request's nvdisasm slot line and under
+    the caller's stop. Their exceptions are swallowed, because the caller's own later call does the work
+    again when one did not."""
     from rsi_core import nvdisasm as _nvd
     line = _nvd.is_interactive()
 
     def go(fn):
-        with contextlib.suppress(Exception), _nvd.interactive(line):
+        with contextlib.suppress(Exception), _nvd.interactive(line), _nvd.cancelled_by(stop_event()):
             fn(str(path))
     for fn in _BESIDE.get():
         with contextlib.suppress(Exception):  # no thread (the jail's process cap): the caller does it later

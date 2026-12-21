@@ -34,7 +34,7 @@ def test_the_sample_really_is_taken_after_the_batch(monkeypatch):
     """The docs say post_batch: the sampler stamps it, from one NVML read."""
     calls = []
 
-    def fake(target):
+    def fake(target, *, current_only=False):
         calls.append(target)
         return {"source": "nvml", "current": {"sm": 1980}, "max": {"sm": 1980}}
     from kernelbox import _run_gpu

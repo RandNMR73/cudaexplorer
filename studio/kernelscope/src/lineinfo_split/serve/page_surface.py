@@ -44,6 +44,8 @@ from urllib.parse import parse_qs, unquote
 
 from rsi_core.optimize_features import FEATURES as _OPT_FEATURES
 
+from ..names import folded
+
 # the op-table ops the page POSTs (the module docstring says how to keep this current)
 PAGE_OPS = frozenset({
     "rebuild",
@@ -119,8 +121,8 @@ PAGE_KEYS = {
     "import_binary": frozenset({"bundle_b64", "subject"}),
     # a captured launch the page uploads for a kernel it imported, with its content files
     "import_launch": frozenset({"files", "launch", "subject"}),
-    "inline_sass": frozenset({"expect", "force", "function", "name", "on_pressure", "pred_live_out", "run",
-        "sb_scope", "verify"}),
+    "inline_sass": frozenset({"_columns", "expect", "force", "function", "name", "on_pressure", "pred_live_out",
+        "run", "sb_scope", "verify"}),
     "inline_sass_ref": frozenset({"inspect", "name"}),
     "inline_sass_optimize": frozenset({"features", "force", "line", "name", "source"}),
     "inline_sass_words": frozenset({"action", "line", "mode", "name", "single_instance_only", "source"}),
@@ -500,6 +502,9 @@ PAGE_NESTED = {
     ("project_build", "base_sha256"): _FILE_MAP,                # livebuild.js:757
     ("checkout", "expect"): _EXPECT,
     ("inline_sass", "expect"): _EXPECT,
+    # app_sass.js sassColumnsAsk, sassbank.js askNext (serve/reply_columns.py)
+    ("inline_sass", "_columns"): obj("function", "sass_pane", "profile_source",
+                                     sass_pipe=obj("head", "mem_cycles", "bank_stall_hides")),
     ("patch_history", "expect"): _EXPECT,
     ("reset", "expect"): _EXPECT,
     ("ktime_get", "warps_page"): obj("offset", "limit"),        # a go file's args (pairloop.js:1099)
@@ -789,9 +794,8 @@ PUBLIC_FORBIDDEN_GETS = frozenset({"/api/store_export"})
 #: the serve reads; the page reads the views rendered from them, index.json and kernel_meta.json),
 #: an older serve's subject-graph database (``store/``: no code here writes it, but a data dir an
 #: older serve opened after this one stamped it can hold one), the actors' refs and the serve's own
-#: settings (the page reads none of them), so a public serve answers them as missing files, and
-#: lists no directory. A dotted name anywhere (``.views/`` locks, ``items/.stage``,
-#: ``items/.trash``) and any lock file are private too.
+#: settings (the page reads none of them), so a public serve answers them as missing files, beside
+#: those that every serve does (never_served_data).
 PUBLIC_PRIVATE_DATA_DIRS = frozenset({"drafts", "heads", "store"})
 PUBLIC_PRIVATE_DATA_FILES = frozenset({"actor_refs.json", "settings.json"})
 #: the item kinds (items.KINDS) whose files a public reader may fetch under ``items/``: the ones a
@@ -803,20 +807,23 @@ PUBLIC_ITEM_KINDS = frozenset({"version", "run", "payload", "event", "capture", 
 
 
 def never_served_data(rel: str) -> bool:
-    """Whether ``rel`` (a decoded path under /data/) is one no serve hands out as a file: the workspace's
-    database and its journals, lock files and hidden files. The page reads none of them, and a workspace
-    leaves through the store_export route."""
-    parts = [p for p in rel.split("/") if p]
+    """Whether ``rel`` (a decoded path under /data/) is one no serve hands out as a file, its owner's own serve
+    included: the workspace's database and its journals (store.sqlite, -wal, -shm), any lock file, and any dotted
+    name (``.views/`` locks, ``items/.stage``, ``items/.trash``). The page reads none of them, and a workspace
+    leaves through /api/store_export. Another spelling by which a Mac opens the same file counts too (names.folded)."""
+    parts = [p for p in folded(rel).split("/") if p]
     return bool(parts) and (".sqlite" in parts[-1] or parts[-1].endswith(".lock")
                             or any(p.startswith(".") for p in parts))
 
 
 def public_private_data(rel: str) -> bool:
-    """Whether ``rel`` (a decoded path under /data/) is one a public serve keeps private."""
-    parts = [p for p in rel.split("/") if p]
+    """Whether ``rel`` (a decoded path under /data/) is one a public serve keeps private, beside
+    those no serve hands out (never_served_data)."""
+    parts = [p for p in folded(rel).split("/") if p]
     return (not parts or parts[0] in PUBLIC_PRIVATE_DATA_DIRS or "/".join(parts) in PUBLIC_PRIVATE_DATA_FILES
-            or (parts[0] == "items" and (len(parts) < 3 or parts[1] not in PUBLIC_ITEM_KINDS))
-            or any(p.startswith(".") for p in parts) or parts[-1].endswith(".lock"))
+            or (parts[0] == "items" and (len(parts) < 3 or parts[1] not in PUBLIC_ITEM_KINDS)))
+
+
 #: the POST routes outside the op table that a public serve refuses: the server's own settings and
 #: the serve-side file watch
 PUBLIC_FORBIDDEN_POSTS = frozenset({"/api/settings", "/api/watch", "/api/gpu_warm_stop"})

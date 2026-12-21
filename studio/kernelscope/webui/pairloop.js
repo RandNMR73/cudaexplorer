@@ -335,7 +335,8 @@
       humanSelection: selectionOf() });
     // the first publication after the agent's last change, for a reload: this one, when it carries that change
     state.agent_seq = p.agentSeq == null || (p.lastAgentN ?? 0) > (p.agentN ?? -1) ? seq : p.agentSeq;
-    state.not_on_disk = Object.keys(p.files || {}).filter(f => !disk || disk[f] !== p.files[f]);
+    // (a file the folder never holds, because its name is no plain source file's, is not waiting for the disk)
+    state.not_on_disk = Object.keys(p.files || {}).filter(f => Folder.writable(f) && (!disk || disk[f] !== p.files[f]));
     // what restore reads back: the saved state of each version seen built, and what the person's edits are measured from
     state.version_ids = Object.fromEntries(p.served);
     state.go_read = p.goRead ?? null;     // a reload counts it as read, though the 20 requests listed may not name it
@@ -348,7 +349,7 @@
       state.workspace = p.workspace;
       const watched = FW()?.state?.().entries || [];
       state.ready = watched.some(e => e.name === "go" && e.trigger && e.perm === "granted") &&
-        p.workspace.files.every(path => watched.some(
+        p.workspace.files.filter(Folder.writable).every(path => watched.some(
           e => e.name === path && e.tab && e.perm === "granted" && !e.missing));
       state.built = !window.AppLive?.artifact?.()?.data?.unbuilt;
       state.launch = { configured: !workspacePlanError(plan), function: window.AppLive?.func?.() || p.workspace.function,
@@ -428,7 +429,7 @@
             p.published = Object.assign({}, src);
             const disk = P === p ? await FW()?.syncSources?.() : null;
             for (const [f, t] of Object.entries(src)) if (disk?.[f] === t) p.synced[f] = t;
-            files.state.not_on_disk = Object.keys(src).filter(f => !disk || disk[f] !== src[f]);
+            files.state.not_on_disk = Object.keys(src).filter(f => Folder.writable(f) && (!disk || disk[f] !== src[f]));
             await writeJson(p.dir, [STATE], files.state);
             p.lastState = files.state;
             remember(p, doc, n, an);

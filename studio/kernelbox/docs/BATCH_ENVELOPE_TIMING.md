@@ -275,8 +275,10 @@ says so ("after the batch, not under load; max N").
 A full `nvidia-smi -q -x` XML dump after every batch would cost about 190 ms on
 a B300, so the sample reads the cheapest source it has, in this order:
 
-1. NVML in-process (`pynvml`, install extra `kernelbox[nvml]`): under 1 ms
-   after the first call. `source: "nvml"`.
+1. NVML in-process (`pynvml`, install extra `kernelbox[nvml]`). `source: "nvml"`.
+   On an RTX 5070 it takes 5 ms on a quiet box and 12 to 21 ms right after a
+   batch, because the driver holds some of its 24 questions back while the used
+   worker closes.
 2. `nvidia-smi --query-gpu=... --format=csv,noheader,nounits -i GPU-<uuid>`:
    one short process. `source: "nvidia-smi"`. This path has no `max.video`
    key (not a query-gpu field); NVML reports it.
@@ -285,6 +287,15 @@ Both fill the same `current`, `max`, `applications` and `pstate` fields. A
 field a board does not report is `"N/A"`, as before. `sampling_ms` is the cost
 of the sample. A failed NVML init is remembered for the process; a restart
 tries again.
+
+A batch whose every item sets `current_clocks_only` gets a short sample from a
+local KernelBox (capability `run_cubin_current_clocks_only`). It has only
+`current.sm`, `current.memory`, `pstate` and `lock`, and `lock` has the same
+state and ranges as in the whole sample, because those two clocks and the
+host's declaration decide it (FIXED_CLOCKS.md). The driver answers these
+questions at once: over 9,488 answers each beside three Runs on an RTX 5070,
+the slowest took 0.85 ms. KernelScope asks for it on every Run, which keeps
+only whether the clocks were fixed. Its sweeps and ktime keep the whole sample.
 
 On the local backend the sample runs AFTER the worker reserve refill has
 started (`LocalGPU.run_cubin_batch` in `kernelbox/backends.py`), so a reserve spawn overlaps the sample

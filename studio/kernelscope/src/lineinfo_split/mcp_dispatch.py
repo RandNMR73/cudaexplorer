@@ -587,7 +587,8 @@ def run_cubin_batch_mcp(runs, *, gpu_type: Optional[str] = None,
 
     ``per_run`` (``{run index: {"benchmark": {...}, "per_gpu": copy plan,
     "share_identical_cubins": bool, "require_session_scrub": bool, "own_session": bool,
-    "require_own_session": bool, "repeat": {"runs", "params"}}}``, any of them):
+    "require_own_session": bool, "current_clocks_only": bool,
+    "repeat": {"runs", "params"}}}``, any of them):
     a ``benchmark`` is that run's alone (ktime's timed base launch), its stats coming back as
     every run's do, in ``mcp_result["benchmark"]``, with no ABBA rounds beside it; ``None``
     times nothing. A ``per_gpu`` copy plan brings every GPU's copy of each buffer home too, in
@@ -598,6 +599,7 @@ def run_cubin_batch_mcp(runs, *, gpu_type: Optional[str] = None,
     ``own_session`` true asks the KernelBox to run that run outside any grouped session, false
     vouches that a compare may share one, and
     ``require_own_session`` refuses its result when it says it ran in a grouped one.
+    ``current_clocks_only`` true on every run asks for the short clock reading after the batch.
     ``repeat`` runs that run ``runs`` times from the same start state and judges ``params`` (args
     positions) byte for byte against its first run, leaving out a pack group that holds one of
     ``skip``: the determinism check (:func:`_ask_repeat`); ``RunResult.repeat`` holds the answer.
@@ -617,11 +619,11 @@ def run_cubin_batch_mcp(runs, *, gpu_type: Optional[str] = None,
                     or not isinstance(kw, dict) \
                     or set(kw) - {"benchmark", "per_gpu", "share_identical_cubins",
                                   "require_session_scrub", "own_session", "require_own_session",
-                                  "repeat"}:
+                                  "current_clocks_only", "repeat"}:
                 raise ValueError(f"per_run[{i!r}] must name a run (0..{len(runs) - 1}) and "
                                  "give only its benchmark, per_gpu copy plan, "
                                  "share_identical_cubins, require_session_scrub, own_session, "
-                                 "require_own_session or repeat")
+                                 "require_own_session, current_clocks_only or repeat")
             if bench_rounds is not None and kw.get("benchmark") is not None:
                 raise ValueError("per_run benchmarks take no bench_rounds")
     if isinstance(salvage, list) and len(salvage) != len(runs):
@@ -1008,8 +1010,9 @@ class _Batch:
             for key in ("require_session_scrub", "require_own_session"):
                 if mine.get(key):
                     ctx[key] = True
-        if "own_session" in mine and isinstance(item, dict):
-            item["own_session"] = mine["own_session"]
+        if isinstance(item, dict):
+            item.update({key: mine[key] for key in ("own_session", "current_clocks_only")
+                         if key in mine})
         if mine.get("repeat") is not None and isinstance(item, dict) and isinstance(ctx, dict):
             _ask_repeat(item, ctx, kernel_name, mine["repeat"])
         return item, ctx

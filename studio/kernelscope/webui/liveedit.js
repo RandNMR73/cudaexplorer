@@ -55,6 +55,7 @@
   S.inlineSassInFlight = 0;
   S.busyAuto = false;         // the in-flight RECOMPILE was started by the idle timer
   S.busyAutoName = null;      // ...and the artifact name it builds (cancel target)
+  S.busyAutoId = null;        // ...or its own cancel id, when a patch of this document may hold the lane before it
   S.staleCancelSent = false;  // one /api/cancel per stale automatic build
   S.busyAutoKeepsWorker = false;  // its cancel stops it at a checkpoint and keeps the warm worker
   S.tick = null;
@@ -212,21 +213,46 @@
   // An automatic build chains a CUDA trace while waveform rows are loaded (livebuild.js recompileOnce).
   // Never on a shared GPU (SHARED_STEPS): a trace after every automatic build is a heavy step there.
   const autoTraces = () => Panes.execAvailable(S.API) && !!document.querySelector("#waveGrid tr") && !sharedNow();
-  // An automatic build goes exactly the person's idle delay after the last edit, whatever runs after it and on any
-  // backend: the page adds no wait of its own. The delay is at least AUTO_MIN_S, the setting's own
-  // minimum (settings.js edit.idleSeconds), which this clamp repeats for a value that reaches S.autoN another way.
+  // An automatic build goes the person's idle delay after the last edit, whatever runs after it and on any backend: the
+  // page adds no wait of its own. The delay is at least AUTO_MIN_S, the setting's own minimum (settings_schema.js
+  // edit.idleSeconds), which this clamp repeats for a value that reaches S.autoN another way.
+  //
+  // At the setting's default, 0.5 s, an edit of the rows inside a __sass__ block waits only that minimum, 0.2 s. A
+  // person's keys are about 0.24 s apart, so 0.2 s starts a build after most of them (57 % against 3 % at 0.5 s). Inside
+  // a block that is cheap: the build reuses the last compile, and a newer edit stops it and keeps its worker. Any other
+  // edit starts NVCC, about 1.8 s of CPU each time, so it keeps the default. So does a build that a newer edit could
+  // only stop by killing its worker: one in a project, which also writes the source to disk first, and the next one
+  // after an automatic build of this document that started a GPU operation (S.DOC.autoKeepsWorker, livebuild.js). A Run
+  // that follows a patch is no such operation: it starts only after the patch, and an edit made by then stops it. And a
+  // forced unroll compiles every edit anew (serve/inline_sass_build.py inline_sass_posted_texts).
+  //
+  // But a person who types on builds after most keys at 0.2 s: on the public site a typed row of 21 keys built 10 or 11
+  // times and took up to twice the CPU it took at 0.5 s, for no quicker result. So once an automatic build of
+  // this document fired between two of its keys less than BURST_QUIET_MS apart (S.DOC.typingOn, onModelChange), its
+  // edits wait the default, until a key comes after a quiet second or a second passes with none. One edit after a quiet
+  // second keeps 0.2 s, and a burst wastes at most one build.
   const AUTO_MIN_S = KSettings.spec("edit.idleSeconds").min;
-  // The default delay, 0.2 s, holds where a newer edit can cancel the build it fires and keep the worker
-  // (livebuild.js busyAutoKeepsWorker). An automatic build in a project, or one that starts a GPU operation (an early
-  // run, or phase A's own run or profile), could only be cancelled by killing its worker, which cancelStaleAuto skips
-  // under STALE_MIN_MS, so a pause in typing would save the half-typed text as a version and run it. After such a
-  // build of this document (S.DOC.autoKeepsWorker false) the default waits AUTO_QUIET_MS, the old default, as it did.
-  // A delay the person set is always kept.
-  const AUTO_QUIET_MS = 500;
+  const BURST_QUIET_MS = 1000;
+  const typingOn = () => !!S.DOC.typingOn && performance.now() - S.DOC.lastKeyAt < BURST_QUIET_MS;
   const autoDelayMs = () => {
-    const ms = 1000 * Math.max(AUTO_MIN_S, Number(S.autoN) || AUTO_MIN_S);
-    return S.DOC.autoKeepsWorker === false && KSettings.isDefault("edit.idleSeconds") ? Math.max(ms, AUTO_QUIET_MS) : ms;
+    const quick = KSettings.isDefault("edit.idleSeconds") && S.DOC.autoKeepsWorker !== false && !typingOn() &&
+      onlyRowsEdited() && !T.projectTarget() && !$("edUnrollSrc")?.value;
+    return 1000 * (quick ? AUTO_MIN_S : Math.max(AUTO_MIN_S, Number(S.autoN) || AUTO_MIN_S));
   };
+  // Whether all that changed since the last build is rows of __sass__ blocks, so that a build reuses the last compile. A
+  // row more or less does not count, since the compiler sees the source's line numbers, and neither does a brace or a
+  // comment that moves a block's end.
+  let built = { text: null, outside: null };       // the last built text and what it says outside its blocks
+  function onlyRowsEdited() {
+    if (typeof outsideSassBlocks !== "function" || dirtyExtras().length) return false;
+    const edited = S.DOC.paths.filter((p) => SrcView.textOf(S.DOC.key(p)) !== S.DOC.base[p]);
+    const was = S.DOC.base[edited[0]], now = SrcView.textOf(S.DOC.key(edited[0]));
+    if (edited.length !== 1 || typeof was !== "string" || typeof now !== "string") return false;
+    if (built.text !== was) built = { text: was, outside: outsideSassBlocks(was) };
+    return built.outside === outsideSassBlocks(now);
+  }
+  // how long the editor stays idle before a typing error of an automatic build shows (livebuild.js holdsAutoFailure)
+  const AUTO_QUIET_MS = 500;
   // how often a due automatic build looks again for the op in flight to end: one frame
   const AUTO_RECHECK_MS = 16;
   // the last edit's instant: the delay counts from it, so a re-arm (auto turned on, the delay changed, a cancel
@@ -832,7 +858,10 @@
       S.auto = !!v && !guestBuilds(); paint(); paintLast();
       if (S.auto && S.DOC.dirty) armAuto(); else cancelAuto();
       if (!S.auto) cancelSassInput();      // manual stays manual, at once
+      T.patchAgain?.(S.DOC);               // a stopped patch that waited for the automatic build called off here
     });
+    // a document that comes back on screen with its patch stopped: its panes are read by now
+    document.addEventListener("kscope:active-sass-settled", () => T.patchAgain?.(S.DOC));
     KSettings.on("edit.idleSeconds", (v) => {
       S.autoN = v;
       if (S.auto && S.DOC.dirty) armAuto();
@@ -950,6 +979,7 @@
         autoTimer = setTimeout(fire, AUTO_RECHECK_MS);
         return;
       }
+      S.DOC.autoAt = performance.now();     // a key from here on, within a second of the last, types on (onModelChange)
       buildOwned({ fromAuto: true, launch: autoBag() });
       // buildOwned reaches its first tick before any await, so a cancel's note that tick did not take is dropped
       if (S.cancelNote && S.cancelNote.t0 === undefined) S.cancelNote = null;
@@ -1195,7 +1225,15 @@
     const doc = same ? previous : nextLook ? documentOwner(file, nextLook)
       : documents.get(file) || documentOwner(file);
     const oldBase = doc.base;
-    const syncFrom = same || (wasLook && !nextLook && S.workingDocument === doc) ? oldBase : null;
+    // Which text the build's replaces: for the artifact of the document's own build the text it was sent, so an undo to
+    // the old base made while it ran stays, as an edit on top of the build. Such a build may have landed while another
+    // version was open (landedAway). Either counts only when the artifact holds that text, so a reply that carries another
+    // text never writes it over the editor. For any other load it is the old base, a text without edits.
+    const holds = (texts) => paths.every(p => texts?.[p] === fill[p]) ? texts : null;
+    const landed = holds(doc.landedAway);
+    doc.landedAway = null;
+    const syncFrom = !(same || (wasLook && !nextLook && S.workingDocument === doc)) ? null
+      : (owned && holds(sent)) || landed || oldBase;
     const reloaded = same && !owned && (doc.source !== source || doc.epoch !== epoch);
     if (!same || reloaded) {
       cancelAuto(); cancelSassInput(); doc.selection = ++selectionSequence;
@@ -1247,7 +1285,10 @@
     const workspaceTarget = project?.targets?.some(t => t.workspace && t.artifact_name === base);
     doc.name = data.workspace || workspaceTarget || meta?.live || recompiled.has(base) || /_live$/.test(base) || doc.imported || nextLook
       ? base : base + "_live";
+    const wasDirty = doc.dirty;
     computeDirty();
+    // The undo kept above is an edit of this build's text now, and no key is coming to start its build.
+    if (syncFrom && syncFrom !== oldBase && doc.dirty && !wasDirty) armAuto();
     // A new look or import mode, or a document that swapped in its own status line, still styled for the mode it was
     // last painted in. The file stays: renderActiveOrig (app_load.js) reopens it right after this with the new
     // kernel's files, and reopening it here, under the old kernel's file list, would sync an imported file's text
@@ -1358,6 +1399,7 @@
     Object.assign(held.extras, posted);
     if (!current()) return false;
     computeDirty();
+    if (dirtyExtras().length) armAuto();      // undone while its save ran: the project holds the undone text
     return true;
   }
 
@@ -1505,7 +1547,7 @@
       '<span class="ed-idle">(you edited again; the idle timer rebuilds)</span>', S.tickStartedAt));
     fetch("api/cancel", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: S.busyAutoName, grace: 2 })
+      body: JSON.stringify(S.busyAutoId ? { cancel_id: S.busyAutoId, grace: 2 } : { name: S.busyAutoName, grace: 2 })
     }).catch(() => {});             // the op's own outcome renders either way
   }
   // The text is back to what its last build compiled (an undo of a typo, say). No build comes for a clean editor, so a
@@ -1524,9 +1566,18 @@
   function onModelChange(k) {
     if (!S.DOC.file || typeof k !== "string") return;
     if (k.indexOf(S.DOC.file + "::") !== 0 || k.indexOf("::lib::") >= 0) return;
-    const was = S.DOC.dirty;
+    const was = S.DOC.dirty, now = performance.now();
     computeDirty();
-    if (S.DOC.dirty) { S.editAt = performance.now(); cancelStaleAuto(); armAuto(); } else { cancelAuto(); liftOutdatedError(); }
+    // typing on: this key comes within a second of the document's last one, and an automatic build fired between them
+    // or the person typed on already (autoDelayMs)
+    const last = S.DOC.lastKeyAt ?? -Infinity;
+    S.DOC.typingOn = now - last < BURST_QUIET_MS && (!!S.DOC.typingOn || S.DOC.autoAt > last);
+    S.DOC.lastKeyAt = now;
+    S.editAt = now;                      // an undo to the built text is an edit too: a held error's quiet starts anew
+    if (S.DOC.dirty) { cancelStaleAuto(); armAuto(); }
+    else {                               // the built text again: its patch or its error, and no other text's error
+      cancelAuto(); liftOutdatedError(); T.patchAgain?.(S.DOC); S.DOC.heldFailure?.();
+    }
     if (guestBuilds()) KBrowserKernel.keepSource(textNow(S.DOC.paths[0]));
     // Per-tab dirty dots follow every keystroke, not only transitions.
     if (S.DOC.dirty === was) dirtyCbs.forEach(f => { try { f(S.DOC.dirty); } catch (e) { /* cb */ } });
@@ -1681,7 +1732,7 @@
   Object.assign(T, { $, AUTORUN_MODES, DIRTY_HTML, ERR_RE, IDLE_HTML, _statusChildren,
     AUTO_QUIET_MS, AUTO_RECHECK_MS, archTarget, armedNow, sharedNow, autoBag, autoDelayMs, autoTraces, buildArchNow, cancelAuto, cancelSassInput, computeDirty,
     dirtyExtras, editable, editorTexts, runnable, esc, lastRec, lsGet, lsSet, noteFork, paintButtons,
-    paintMode, recompiled, resolveTargetArch, sameSubject, sanitizeName, saveExtraFiles,
+    paintMode, recompiled, resolveTargetArch, sameSubject, sanitizeName, sassInputChanged, saveExtraFiles,
     shotLive, splitModeBody, textNow, verifyScope });
   Object.assign(T, LiveParts.merge(S, T));
   Object.assign(T, LiveParts.status(S, T));
@@ -1753,9 +1804,10 @@
       ? {...S.DOC.compileError, sourceChanged: !!T.outcomeStaleWhy(S.DOC.compileErrorSource, !S.DOC.dirty)} : null),
     inlineSassError: () => (S.DOC.compileError?.kind === "inline-sass" && !S.DOC.look
       ? S.DOC.inlineError || null : null),
-    reportInlineError: (r) => {
+    // `snapshot`: the text that was refused, when the document's newest build may be of another (livebuild.js)
+    reportInlineError: (r, snapshot) => {
       const failure = T.inlineFailure(r);
-      T.renderOpError("inline SASS", 200, failure);
+      T.renderOpError("inline SASS", 200, failure, snapshot);
       return failure;
     },
     clearInlineError: () => {

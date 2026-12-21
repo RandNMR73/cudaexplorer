@@ -512,6 +512,7 @@ def _worker_main(conn, arch=None, ctl=None, boundary=None, prewarm=None, data_di
     (zygote.warm_worker_memos); a forked worker inherits them instead. ``guest`` marks a guest build's worker
     (lanes.GUEST_LANES), which sandboxes its tools on every serve, since it compiles a stranger's source, and
     serves visitors' builds for up to an hour (serve/guest_build.py)."""
+    _WORKER["entered"] = time.monotonic()
     serve_mode.reside(lane_products)
     if guest:
         # before any thread: the guest worker's priority, mark, limits, alarm and layer (guest_build.start_worker)
@@ -571,6 +572,7 @@ def _worker_main(conn, arch=None, ctl=None, boundary=None, prewarm=None, data_di
         with contextlib.suppress(Exception):        # that op looks again and refuses by name
             _items.forget_retirements(data_dir)
     _WORKER["born"] = time.monotonic()
+    _BLOCKS_ARCH[0] = arch if open_name else None
     if not os.environ.get("KERNELSCOPE_NO_PREWARM"):
         # counted before the worker reads its first op, so every status answer asked for after that op counts it
         #; the serve takes an earlier one, which the control thread may give, as unsure (_unsure)
@@ -622,17 +624,6 @@ def _prewarm_phases(arch, phases, data_dir, *, open_cfg, open_name, build_memos=
         except Exception:
             pass
         return False
-    if open_name:
-        # A kernel with __sass__ blocks: its first patch needs the assembler server, which a fork does
-        # not inherit, so it starts now, beside the first op rather than inside it. Only a fork whose
-        # engine is resident starts it (inline_sass_warm.start_assembler), and a busy box starts no work
-        # ahead of need. A failure here (a thread a person's pids limit refuses) only skips this step.
-        try:
-            if not _box_busy():
-                from .inline_sass_warm import start_assembler
-                background_work.start_warm_up("op-worker-assembler", start_assembler, arch)
-        except Exception:
-            pass
     # The boundary first: it holds no GIL, and it was ~850 ms of the first op's MCP round
     # trips (session, capabilities, tool list).
     if "boundary" in phases:
@@ -687,25 +678,52 @@ def _prewarm_phases(arch, phases, data_dir, *, open_cfg, open_name, build_memos=
 
 
 _FIRST_OP_DONE = forksafe.fresh(threading.Event())
+# The arch of this worker's kernel when its stored build holds __sass__ blocks (_worker_main), until the first op
+# has started the engines of its first patch (_run_op_here)
+_BLOCKS_ARCH: list = [None]
 # When this process started as a lane worker (_worker_main) and how many ops it has run since, for each op's
-# timings (_note_worker); "born" stays None in a process that is no lane worker.
-_WORKER = {"born": None, "ops": 0}
+# timings (_note_worker); "born" stays None in a process that is no lane worker. "entered" is when _worker_main
+# began, and "steps" when the op now running arrived and passed each step of its setup (_step), which _note_worker
+# turns into counters and clears.
+_WORKER = {"born": None, "ops": 0, "entered": None, "steps": {}}
 # An op's setup shorter than this is left out of its timings, so an op that names no stage of its own still
 # carries no timings block (stages.collect gives none for an op with no span).
 _SETUP_SPAN_MIN_S = 0.02
 
 
+def _step(name: str) -> None:
+    """Note that the op now running has passed ``name`` in its setup, before its timings start (_note_worker)."""
+    _WORKER["steps"][name] = time.monotonic()
+
+
 def _note_worker() -> None:
     """Put this worker's age, the ops it ran before this one and its warm-ups still running in the op's timings
     counters, so a profile can tell a new worker's first ops, whose warm-up shares the GIL with them, from a warm
-    worker's. Advisory, never fatal."""
+    worker's. Also the time from the op's arrival to each step of its setup (op_received_ms, op_admitted_ms,
+    op_tracked_ms) and to this note (op_noted_ms), none of which the op's own timings hold, and for a worker's
+    first op the time from _worker_main's start to the worker's birth (worker_start_ms) and from its birth to
+    the op's arrival (worker_job_wait_ms). Advisory, never fatal."""
     born = _WORKER["born"]
+    steps, _WORKER["steps"] = _WORKER["steps"], {}
     if born is None:
         return
     try:
+        now = time.monotonic()
         warming, _oldest = background_work.WARMING.status()
-        stages.note(worker_age_ms=int((time.monotonic() - born) * 1000), worker_ops_before=_WORKER["ops"],
-                    worker_warm_ups=warming)
+        setup = {}
+        arrived = steps.get("job")
+        if arrived is not None:
+            for name in ("received", "admitted", "tracked"):
+                if name in steps:
+                    setup[f"op_{name}_ms"] = int((steps[name] - arrived) * 1000)
+            setup["op_noted_ms"] = int((now - arrived) * 1000)
+        if _WORKER["ops"] == 0:
+            if _WORKER["entered"] is not None:
+                setup["worker_start_ms"] = int((born - _WORKER["entered"]) * 1000)
+            if arrived is not None:
+                setup["worker_job_wait_ms"] = int((arrived - born) * 1000)
+        stages.note(worker_age_ms=int((now - born) * 1000), worker_ops_before=_WORKER["ops"],
+                    worker_warm_ups=warming, **setup)
     except Exception:
         pass
     _WORKER["ops"] += 1
@@ -786,7 +804,11 @@ def park_idle_engines(now: Optional[float] = None, idle_s: float = _ENGINE_IDLE_
     with _OPS_LOCK:
         if _OPS_IN_FLIGHT[0] or now - _LAST_OP_END[0] < idle_s:
             return 0
-    return park(0, idle_s=idle_s, now=now)
+    parked = park(0, idle_s=idle_s, now=now)
+    if parked:
+        from .inline_sass_warm import engines_parked
+        engines_parked()
+    return parked
 
 
 # glibc keeps most of the heap an op freed: after a CuTe 79a build a worker held 425 MiB it no longer used, and
@@ -1001,6 +1023,7 @@ def _run_op_scoped(fn, cfg, body):
                     _items.forget_retirements(cfg.data_dir)
                 with admission as held_names:
                     entered = True
+                    _step("admitted")
                     kernel = held_names[0] if held_names and len(held_names) == 1 else None
                     # a worker writes in its own process, so it marks what the op writes there,
                     # under the op's family hold, by the request's transport (kernel_marks.py)
@@ -1014,6 +1037,7 @@ def _run_op_scoped(fn, cfg, body):
                         remote = (private_remote.track_calls(cfg.workdir)
                                   if private else contextlib.nullcontext())
                         with remote:
+                            _step("tracked")
                             return _run_op_here(fn, cfg, body, op_label=label)
             except _items.ItemError as exc:
                 if entered:
@@ -1250,6 +1274,13 @@ def _run_op_here(fn, cfg, body, *, op_label=None):
             _span_setup(t_setup)
             with _inline_sass_idle_gate(), scope, request_memo.scope(), \
                     _kc.resuming(getattr(cfg, "resume", None)):
+                if _BLOCKS_ARCH[0] is not None and _op_kernel_dir(cfg, body) is not None:
+                    # the first op about the kernel of a worker whose kernel holds __sass__ blocks: a fork inherits
+                    # none of the processes that its first patch asks, so they start now, beside this op and in its
+                    # tool roots, which an op that names no kernel does not have
+                    from .inline_sass_warm import start_beside
+                    start_beside(_BLOCKS_ARCH[0])
+                    _BLOCKS_ARCH[0] = None
                 result = fn(cfg, body)
         finally:
             if as_forks is not None:
@@ -1403,6 +1434,7 @@ def _worker_loop(conn):
             return
         if job is None:
             return
+        _WORKER["steps"] = {"job": time.monotonic()}
         fn, cfg, body, *inventory = job
         phased.forget_answered()             # the parent took the last reply: _collect_named
         incoming = (_items.family.receive(conn, inventory[0]) if inventory and inventory[0] is not None
@@ -1426,6 +1458,7 @@ def _worker_loop(conn):
             with scope, workflow_workers.receive(conn, channels), _collect_named(_op_label(fn), body):
                 try:
                     begin, began_at = _usage_begin(), time.monotonic()
+                    _step("received")
                     # only a run this thread writes during the op leaves its prune for after the
                     # reply; another thread's write prunes inside the call (run_h5.prunes_after_reply)
                     with run_h5.prunes_after_reply():

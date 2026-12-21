@@ -230,9 +230,10 @@ REFERENCE_DROP = ("verify_sample", "poison_outputs", "inputs_unchanged", "verify
 
 # The item keys the reference and the null twin copy from the item they measure beside: its timing
 # and placement, and every exec_* key, so they run in the same worker session on the same SMs
-# (one green context with the same split), and their launch gap is the measured item's.
+# (one green context with the same split), and their launch gap is the measured item's. KernelBox
+# gives a batch the short clock reading only when every item asks for it (current_clocks_only).
 SAME_RUN_KEYS = ("benchmark", "eval_timeout_s", "gpu_uuid", "place", "exec_side",
-                 "exec_supplemental", "exec_sm_count", "exec_coschedule")
+                 "exec_supplemental", "exec_sm_count", "exec_coschedule", "current_clocks_only")
 
 
 def reference_item(item: dict, *, tick_us=None, cubin: bytes | None = None) -> dict:

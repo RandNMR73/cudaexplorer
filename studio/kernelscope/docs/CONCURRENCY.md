@@ -303,9 +303,9 @@ no lane shows and no cancel can reach.
   cancel in running ───► cancelling ──────► cancelled   the canceller kills the worker,
                           (worker claimed)    cleaned   sweeps its PTX groups, then
                                                         sets `cleaned`
-  a human's cancel of a running recompile_upgrade
-  or phased recompile job ─────────────────────────────► stopping
-                                                        its build is asked to stop
+  a human's cancel of a running recompile_upgrade,
+  phased recompile or inline_sass job ─────────────────► stopping
+                                                        the job is asked to stop
      stopping ── the job answers: a stopped build ─────► cancelled   (cooperative)
               ── the job answers: a prelude finished ──► cancelled   (the op stops
                                                                       before its job)
@@ -333,7 +333,7 @@ look.
 | finishing | `job_end` | admitted | a prelude job (the deferred-proof collect) ends; the op's own job stays in finishing |
 | queued, admitted, starting | `cancel` | cancelled | the canceller; `cleaned` is set at once |
 | running | `cancel` | cancelling | the canceller claims the worker in the same move |
-| running | `stop` | stopping | a human's cancel of a `recompile_upgrade` job or a phased `recompile` job: nothing claimed, the build asked to stop |
+| running | `stop` | stopping | a human's cancel of a `recompile_upgrade`, phased `recompile` or `inline_sass` job, or a newer build's `preempt` that names an `inline_sass` job: nothing claimed, the job asked to stop |
 | stopping | `decide` | cancelled or finishing | the op, on the job's own answer (above) |
 | stopping | `escalate` | cancelling | the canceller, when the build refused or did not answer: it claims the worker and kills it |
 | finishing (prelude job) | `cancel` | cancelled | the canceller |
@@ -390,7 +390,8 @@ A phased `recompile` job is stopped the same way, but the stop names the
 op itself rather than a phase B: the control channel's
 `{"stop_op": <op nonce>}` reaches the op's own stop (`serve/op_stop.py`),
 which the worker registers for every op it runs and which the dispatcher
-marks as looked at (`cfg.op_stops`) only for a phased recompile
+marks as looked at (`cfg.op_stops`) only for a phased recompile or an
+inline SASS patch with no run and no dry run
 (`serve/op_stop.py:op_stops`). The stop cancels the build's `PhasedBuild`,
 so the compilers of phase A and of the phase B beside it die by process
 group within 50 ms, and the build's checkpoints (under the build lock,
@@ -1111,14 +1112,55 @@ own process (`serve._KTIME_LOCAL_PHASES`).
 
 ## Same-kernel preemption
 
-A recompile request may carry `preempt: true` (transport-level, popped).
-If the lane is busy with `recompile_upgrade` — the previous build's
+A recompile request may carry `preempt` (transport-level, popped): `true`,
+or the `req_id` of the inline SASS patch it replaces, which does all that
+`true` does and stops that patch as well. If the lane is busy with `recompile_upgrade` — the previous build's
 verify — the serve cancels it first (that run as `expect`, so an op that
 took the lane since is not stopped). A collect whose phase B has already
 ended (always so for a verbatim `"off"` build, whose collect only saves)
 reads as past its commit point (`phased.jobs_of`, the worker's
 `cancel_name`), so the cancel waits for its save to answer rather than
-kill the worker in the middle of it. The worker names the collect's build
+kill the worker in the middle of it.
+
+If the lane is busy with the inline SASS patch that `preempt` names, from
+the same caller, the serve asks that patch to stop
+(`dispatch.py:_preempt_replaced`), because the build replaces the code it
+patches. The page names the last patch the document sent
+(`webui/livebuild.js`), and a patch it did not send is waited for: only the
+page that sent a patch can send it again when the build lands nothing. Of a warm patch's 0.5 s,
+most is nvdisasm's own pass over the patched cubin, the oracle gate, and
+that pass and the liveness pass beside it end within 50 ms of the stop
+(`kerneltools.sassedit.gate_stopped_by`). A gate cut short has judged
+nothing, so no failure of the bytes is recorded. The re-dump and the
+engine's other steps run to their end, because a killed re-dump could read
+as a verdict on the bytes. The patch looks at its stop before the engine,
+after it, and once more just before it writes
+(`serve/inline_sass_ops.py:_patch`). That last look is its commit: before
+it, nothing is written and the patch answers 409 with
+`reason: "newer_build"`; after it, the patch is written whole and answers
+its own result, which stays, and the build waits for it. The build only
+asks (`cancel.py:ask_to_stop`) and never kills the worker: a patch that
+cannot be asked, or that is in a long engine step, is waited for as before,
+because a killed worker costs more than the patch. A person's own cancel of
+such a patch asks again and then kills, like any cancel. A patch that
+carries a GPU run and another kernel's patch on the same family lane are
+left alone.
+
+If the newer build then lands nothing, the kernel
+still holds the older build with its blocks unpatched, so the page sends
+that build's patch again (`webui/liveinline.js patchAgain`), and the
+request's `expect` refuses it if the kernel's state moved meanwhile. A newer
+build that was stopped before its proof still holds the kernel
+(`upgrade_pending`), so the patch then waits for the next build's end.
+Typing on while an automatic build waits behind the patch cancels that
+build by its own `cancel_id` (`webui/liveedit.js cancelStaleAuto`), because
+a cancel by the kernel's name would stop the patch, and kill its worker if
+it did not answer.
+The unpatched build is no step of the person's undo list: the build that
+stopped its patch replaces its entry, and a patch sent again folds it
+(`serve/undo_list.py:after_refusal`).
+
+A collect's worker names the collect's build
 until the parent has taken the op's reply (`op_worker._collect_named`, held
 by the worker loop): while it waits for the build lock, while it saves,
 through its tails, and after its handler returned, while the worker
@@ -1334,6 +1376,16 @@ its background warm-ups still ran when the op began. An op's setup that
 takes 20 ms or more is a tile of its own, `op_setup`. Together they tell
 a new worker's first ops, whose warm-up shares the GIL with them, from a
 warm worker's (`op_worker.py:_note_worker`, `_span_setup`).
+
+What comes before the op's timings begin is counted from the op's
+arrival in the worker: `op_received_ms` once the family hand-over and
+the workflow channels are taken, `op_admitted_ms` once the op holds its
+kernels, `op_tracked_ms` once its marks, product cache and KernelBox
+tracking are set up, and `op_noted_ms` at the note itself. A worker's
+first op also says how long the worker took from `_worker_main`'s start
+to its birth (`worker_start_ms`) and from its birth to the op's arrival
+(`worker_job_wait_ms`). On the public site, a Run after six quiet minutes
+spent 420 ms there, which nothing named before.
 
 The stage ledger keeps the host block per row plus `handler_ms`, the
 handler wall up to the row, so "was that build slow, or was it queued?"

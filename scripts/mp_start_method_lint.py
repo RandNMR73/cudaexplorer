@@ -252,6 +252,7 @@ def walk(root):
         path = os.path.join(root, rel)
         # a file deleted from the worktree but still in the index has nothing to scan
         if (rel.endswith(".py") and not SKIP_DIRS.intersection(rel.split("/")[:-1])
+                and not rel.startswith(lint_pool.TEMPLATE_DIRS)
                 and os.path.isfile(path) and (hits is None or rel in hits or rel in flagged
                                               or os.path.islink(path))):
             yield path

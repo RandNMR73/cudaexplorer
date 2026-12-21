@@ -993,7 +993,7 @@ What it does, in order:
   and none of its text is compiler output; a hang (702, the watchdog's
   `WorkerTimeoutError` and its words); and a captured GPU core or a hang's salvage attached to
   the result.
-  Every vouch the request asked for must pass for the pair to make a call : a vouch that did not complete, for any reason
+  Every vouch the request asked for must pass for the pair to make a call: a vouch that did not complete, for any reason
   (it did not run, its readback came back short or could not be decoded, packed or not, under
   `"each"` or `"same"`, or a `"same"` comparison could not judge), holds the call with
   `pair_vouch_not_run`, whose words say what did not complete, whether or not its side needed

@@ -503,6 +503,9 @@ def signal_dispatch(what: str) -> None:
 # so a rebuilt request collects a handed-over run only when all of them are equal.
 _HOW_ARGS = frozenset(("priority", "whole_step", "wait_s", "session", "compact", "keep_warm_s",
                        "placement_wait_s"))
+# An item's own such key: how much of the clocks is read after the batch, which a serve asks for as far as
+# it knows that the KernelBox takes it, so a serve after a restart may ask otherwise
+_HOW_ITEM_KEYS = frozenset(("current_clocks_only",))
 
 
 # past this many parts a digest is one hash: it rides every batch signal
@@ -511,8 +514,8 @@ _DIGEST_PARTS_MAX = 64
 
 def work_digest(tool: str, args: dict) -> dict:
     """A digest of the GPU work a send asks for: a short hash of the tool and of every argument
-    but :data:`_HOW_ARGS`, each item's keys apart, so a refusal can name what differs
-    (:func:`_digest_diff`). A large send is one hash under ``"*"``."""
+    but :data:`_HOW_ARGS`, each item's keys but :data:`_HOW_ITEM_KEYS` apart, so a refusal can name
+    what differs (:func:`_digest_diff`). A large send is one hash under ``"*"``."""
     def h(v, key=None) -> str:
         if key == "cubins" and isinstance(v, list):
             v = [_cubin_identity(c) for c in v]
@@ -525,7 +528,7 @@ def work_digest(tool: str, args: dict) -> dict:
         if k == "items" and isinstance(v, list) and all(isinstance(it, dict) for it in v):
             parts["items"] = h(len(v))
             parts.update({f"items[{n}].{ik}": h(iv, ik) for n, it in enumerate(v)
-                          for ik, iv in it.items()})
+                          for ik, iv in it.items() if ik not in _HOW_ITEM_KEYS})
         else:
             parts[k] = h(v, k)
     return parts if len(parts) <= _DIGEST_PARTS_MAX else {"*": h(parts)}
@@ -1149,15 +1152,23 @@ def _run_polled_with_placement(args: dict, items: List[dict], expect_untransform
         return None
 
 
-def _handle_own_session_rollback(e: KboxMcpError, items: List[dict]) -> None:
-    """Forget stale capabilities and re-raise with guidance when an older server rejects ``own_session``."""
-    refused = re.findall(r"unknown keys \[([^\]]*)\]", f"{e} {getattr(e, 'hint', None) or ''}")
-    vouched = any(isinstance(it, dict) and it.get("own_session") is False for it in items)
-    if not vouched or not any("'own_session'" in keys for keys in refused):
+#: The item keys a run can do without, each with the value that says so. A run sends them only
+#: because the KernelBox's cached capabilities said it takes them.
+_SPARABLE_KEYS = {"own_session": False, "current_clocks_only": True}
+
+
+def _handle_key_rollback(e: KboxMcpError, items: List[dict]) -> None:
+    """Forget stale capabilities and re-raise with guidance when an older server rejects one of
+    :data:`_SPARABLE_KEYS`."""
+    refused = " ".join(re.findall(r"unknown keys \[([^\]]*)\]",
+                                  f"{e} {getattr(e, 'hint', None) or ''}"))
+    lost = [key for key, spare in _SPARABLE_KEYS.items() if f"'{key}'" in refused
+            and any(isinstance(it, dict) and it.get(key) is spare for it in items)]
+    if not lost:
         raise e
     _kc().forget_caps()
     raise KboxMcpError(
-        e.stage, f"{e} (the KernelBox no longer takes own_session, which its cached "
+        e.stage, f"{e} (the KernelBox no longer takes {' or '.join(lost)}, which its cached "
         "capabilities said it did, as after a rollback; they are forgotten, so the next run "
         "goes without it)", hint="run again", detail=e.detail, reason=e.reason) from e
 
@@ -1224,7 +1235,7 @@ def run_cubin_batch(items: List[dict], *, gpu_type: Optional[str] = None,
     except KboxMcpError as e:
         e = public_gpu.marked(e, held)
         _drop_unsendable_advice(e)
-        _handle_own_session_rollback(e, items)
+        _handle_key_rollback(e, items)
     return _batch_results(env, len(items), _transform_echo(items, expect_untransformed))
 
 

@@ -39,7 +39,7 @@ __all__ = [
     "jtcopy_reports", "jtcopy_run_ops", "jump_table_map_declarations",
     "jump_table_copy_offset",
     "record_write", "record_why", "record_stress", "contract_audit", "relaxed", "cold_start", "while_gate",
-    "text_sections", "beside_verify", "verdict_root", "legacy_dump_replay_roots",
+    "text_sections", "beside_verify", "gate_stopped_by", "verdict_root", "legacy_dump_replay_roots",
     "shared_walk", "ctrl_render", "ctrl_render_variant", "ctrl_keep_listed",
     "ctrl_warm_words", "share_identity", "verifier_identity",
     "LinkedFunction", "linked_functions", "resolve_linked_function",
@@ -229,6 +229,16 @@ def beside_verify(*fns):
     then. Their exceptions are swallowed and nothing waits for them."""
     from kerneltools.sassedit import gate_prewarm
     return gate_prewarm.beside(*fns)
+
+
+def gate_stopped_by(event):
+    """A context: while it is open, the oracle gate of each verification of an applied output in this
+    context, and the ``beside_verify`` passes, stop once ``event.is_set()`` is true: a running nvdisasm is
+    killed and reaped. The apply then refuses, because the gate judged nothing, and no failure of the bytes
+    is recorded. The re-dump always finishes. For a caller whose user no longer wants the apply
+    (KernelScope, once a newer edit replaced the code)."""
+    from kerneltools.sassedit import gate_prewarm
+    return gate_prewarm.stopped_by(event)
 
 
 def while_gate(fn):

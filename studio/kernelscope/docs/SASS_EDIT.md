@@ -203,7 +203,8 @@ is **verified**: the cubin is this machine's own nvcc output, or the default sch
 filled every row the edit changed, starting from a verified cubin, and every check passed. **Unverified**
 means nobody proved the timing safe, although the bytes may still be fine. The reply says `why` in plain
 words and gives a `next` step: run the cubin on a GPU and compare its outputs with the original's (`run`
-with `compare: true`). For a verified verdict, edit a cubin compiled on the same machine and let the
+with `compare: true`). After raw words or a forced edit, `next` says to inspect the unchecked instructions
+and controls first, because a matching output cannot verify a schedule. For a verified verdict, edit a cubin compiled on the same machine and let the
 scheduler fill the new rows (no control span). A cubin uploaded to a remote server reads unverified there,
 unless that server compiled the same bytes.
 
@@ -215,7 +216,9 @@ page, in the `import_binary` reply, and in an edit's `verdict.import_why`.
 
 `header` (`verified | below_contract | unverified; sha256=...; ...`, also sent as the
 `X-KernelScope-Verdict` HTTP header) is the machine-readable form, `line` is one short line, and `why` and
-`next` are present only when the state is not `verified`. An inline SASS apply whose check still runs in
+`next` are present only when the state is not `verified`. `line` and `header` give the reason too, as
+`unverified, because ...` and `reason=...`, without paths and cut at 400 characters, so a program reads the
+word in `state` and never compares the whole line. An inline SASS apply whose check still runs in
 the background (`verify: "deferred"`, the default) also says `pending: true`. KernelBox's MCP `sass_resize`
 gives the same `why` and `next` for the same edit, because both read KernelBox's verdict store
 (`kerneltools.sassedit` `cubin_verdict` and `verdict_explain`). The builds the scheduler did not vouch for
@@ -688,7 +691,7 @@ no-op or refusal, and marks a forced request.
 **Arches.** The reschedule needs measured latency tables, so it serves `sm_100a`, `sm_103a` and `sm_120a`
 only (`kerneltools.sassedit.KNOWN_ARCHES`). On other arches the op refuses with
 `code: "arch_unsupported"`, the arch, `supported_arches`, and the tools that do work there
-(`sass_textedit`, and `inline_sass` from sm_90). `GET /api/status` `arch_support` lists the reschedule's
+(`sass_textedit`, and `inline_sass` from sm_80). `GET /api/status` `arch_support` lists the reschedule's
 arches, and the default `/mcp` status and the op's own summary name them too, so an agent sees them before
 trying.
 
@@ -729,10 +732,10 @@ reference. Its instruction view accepts an architecture, opcode and exact instru
 
 The page finds the viewer in this order (`webui/isa_links.js`): the SASS setting **SASS ISA Viewer base URL**
 (`links.isaBase`, stored as `lps:sass_isa_base`, where `off` turns links, the atlas pane and the hover card
-off), the `/isa/` sibling of the page on a gateway, a URL the serve advertises on `/api/status` as
-`isa_viewer_url` (set with `KSCOPE_ISA_VIEWER_URL`, which must be an absolute http or https URL), and
-finally a viewer the page finds answering at `http://127.0.0.1:8765/`. A row links only when its SM and
-exact 128-bit encoding are known.
+off), the `/isa/` sibling of the page on a gateway, and a URL the serve advertises on `/api/status` as
+`isa_viewer_url` (set with `KSCOPE_ISA_VIEWER_URL`, which must be an absolute http or https URL). The page
+never looks for a viewer by itself, so a viewer you start on this computer needs its URL
+(`http://127.0.0.1:8765/`) in the setting. A row links only when its SM and exact 128-bit encoding are known.
 
 Click a base mnemonic to highlight every instruction with that opcode. Clicking that same token again opens
 the ISA Atlas pane on that row ([SASS_VIEWER.md](SASS_VIEWER.md), "The ISA Atlas pane"), where **Apply to

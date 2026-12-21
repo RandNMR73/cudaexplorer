@@ -189,7 +189,10 @@ def _build_once(cfg: _OpConfig, body: dict, publish, claim: bool, after_prepare)
 
 def _op_recompile(cfg: _OpConfig, body: dict) -> Tuple[int, dict]:
     """Build the posted source and persist its verified artifact. The request's own nvcc_flags
-    keep the fast-math default here, at the boundary; internal rebuilds pass theirs literally."""
+    keep the fast-math default here, at the boundary; internal rebuilds pass theirs literally. Only the serve's own
+    calls of build say which project target they build (project2.py) or that the files are the kernel's stored ones
+    (inline_sass_ref.py), so a request that says so is built as if it did not."""
+    body = {k: v for k, v in body.items() if k not in ("_project", "_own_files")}
     refused = (_project_artifact_refusal(cfg, body.get("name"))
                or _twin_refusal(cfg, body.get("name")))
     if refused is not None:
@@ -518,12 +521,17 @@ def _proven_memo_hit(cfg: _OpConfig, prep: dict):
     build_memo.json is not evidence by itself: the immutable version must carry this exact
     build.memo_key, or own a later build's key that made the same bytes (versions.memo_proven). A
     replay whose display cannot be compared to the posted text would publish a stale pane, so it
-    builds instead.
+    builds instead. The first rebuild of a starting kernel finds the entry of the release's bake
+    under a key of its own (buildmemo.baked_entry), and its version is noted as this key's too.
     """
     with stages.span("memolookup"):
         # a deferred key (scan still running) is a proven miss
-        hit = (buildmemo.lookup(buildmemo.kernel_dir(cfg.workdir, prep["name"]), prep["memo_key"])
-               if prep["memo_ok"] and prep.get("memo_key") else None)
+        if not (prep["memo_ok"] and prep.get("memo_key")):
+            return None
+        memo_dir, key = buildmemo.kernel_dir(cfg.workdir, prep["name"]), prep["memo_key"]
+        hit = buildmemo.lookup(memo_dir, key)
+        if hit is None:
+            key, hit = buildmemo.baked_entry(memo_dir, prep["sources_fp"], prep["memo_material"]) or (key, None)
     if hit is None:
         return None
     with stages.span("memolookup"):
@@ -532,11 +540,13 @@ def _proven_memo_hit(cfg: _OpConfig, prep: dict):
                                               kernel=prep["name"])
     cubin = versions.resource_path(cfg.data_dir, desc, "cubin")
     block = (desc or {}).get("build")
-    proven = (isinstance(block, dict) and versions.memo_proven(cfg.data_dir, desc, prep["memo_key"])
+    proven = (isinstance(block, dict) and versions.memo_proven(cfg.data_dir, desc, key)
               and versions.focus_of(desc) is None)
     if not (proven and isinstance(art, dict) and art.get("compiled") and cubin and os.path.isfile(cubin)):
-        buildmemo.forget(buildmemo.kernel_dir(cfg.workdir, prep["name"]), prep["memo_key"])
+        buildmemo.forget(memo_dir, key)
         return None
+    if isinstance(art.get("inline_sass"), dict) and not prep.get("inline_sass"):
+        return None         # the posted text is a build's own marked twin: that version shows __sass__ blocks it lacks
     blocked_why = inline_sass_build.replay_texts(prep, art)[2] if prep.get("inline_sass") else None
     if blocked_why is not None:
         prep["body_only_blocked_why"] = blocked_why
@@ -546,6 +556,11 @@ def _proven_memo_hit(cfg: _OpConfig, prep: dict):
     from .split_refine import replay_blocked
     if not _verified_here(cubin) or replay_blocked(cfg, prep["name"], art):
         return None
+    if key != prep["memo_key"]:
+        # the persist records this key for the same version, which the next replay must find proven; a
+        # store that cannot take the note only builds once more then
+        with contextlib.suppress(items.ItemError, OSError), items.heads.kernel_write(cfg.data_dir, prep["name"]):
+            versions.note_memo_key(cfg.data_dir, desc, prep["memo_key"], prep["name"])
     return art, cubin, desc
 
 

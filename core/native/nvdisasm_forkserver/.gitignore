@@ -1,3 +1,4 @@
 # built by ./build.sh — never commit binaries (a committed ELF silently lags its .c source)
 nvdisasm_warm
 nvfs.so
+nvhold.so

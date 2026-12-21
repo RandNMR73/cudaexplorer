@@ -458,7 +458,10 @@ named there refuses the program; an unpaired BSYNC resumes at every BSSY of
 its register); `noreturn_traps`, the traps the scheduler proves never return
 (any other trap falls through; an edited program's are its original's, by pc,
 `inherited_traps`, since rows inserted after a trap hide the layout the proof
-reads); `return_defs`, `{row: CALL row}` of the
+reads); `entry_traps`, those of them proven right above a callee, whose proof
+reads rows an edit changes, so `inherited_traps` hands none of them over and
+the scheduler proves an edited program's again on its own rows;
+`return_defs`, `{row: CALL row}` of the
 return-address bakes the scheduler proves, which may move with the rows;
 `sched_live_in`, above (sass-isa `sass_sched.retaddr.waiver_facts` and
 `regflow.liveness.live_in_names` supply them);
@@ -706,7 +709,7 @@ alone is untouched; an added wait or any instruction bit, in the high word or th
 
 What a verb compiles or times for when its caller gave no `--arch`: the
 arch of the GPU that will RUN the code. One function, `resolve`, answers for
-the KernelScope CLI verbs and serve, `kernelbox.ktime`
+the KernelScope CLI verbs and serve, `kernelbox.ktime` / `kernelbox.sass_trace`
 (through that CLI) and `kbox sass lookup` / `asm`, in this order:
 
 1. `--arch`;
@@ -743,7 +746,9 @@ names). With no variable set, the module keeps the pinned split: the compilers a
 13.5.37 (`VERSION`), the nvdisasm oracle is the 13.5 row's 13.5.37 too (`SPLIT_ORACLE_RELEASE`, because
 the ISA data's evidence was earned under it), and the corpus generators emit PTX 9.4. So every tool,
 nvdisasm included, runs from the 13.5.37 install, and the launchers (`scripts/dedicated.py` for local and
-dedicated installs, `studio/cloud/bootstrap.py` for hosted ones) set no variable. The oracle moves apart
+dedicated installs, `studio/cloud/bootstrap.py` for hosted ones) set neither `KG_TOOLKIT_EPOCH` nor
+`KG_ORACLE_BUILD`; `scripts/dedicated.py` names the toolkit's folder in `KG_CUDA_ROOTS` when no entry there
+names that release yet. The oracle moves apart
 from the compilers only when the evidence is earned again under another nvdisasm.
 
 A toolkit epoch pins a whole process tree to one toolkit root instead: `KG_TOOLKIT_EPOCH=13.5` runs only
@@ -764,7 +769,9 @@ The rules:
   containers (`kernelbox/modal_shared.py:_oracle_env`). A build that no row has, or one that is not the
   epoch's build under an epoch, raises at import.
 - The variables are read once, when the module is imported, as `KBOX_CUDA_TOOLKIT_VERSION` is, because
-  every part of the repository imports these names by value. These three are the only environment reads
+  every part of the repository imports these names by value. So is `KG_CUDA_ROOTS`, which names where a
+  release is installed (`13.5=/opt/cuda-13.5`): without an epoch, its entry for the compilers' release
+  places `ROOT`, and `ORACLE_ROOT` too while the oracle is the same release. These four are the only environment reads
   at import time in `rsi_core`. An empty value is unset. A release with no row, or a
   `KBOX_CUDA_TOOLKIT_VERSION` that is not the epoch's build, raises at import, so a misspelt epoch stops
   the process rather than run a mixed toolchain.

@@ -116,7 +116,7 @@ class _Gate:
         monkeypatch.setattr(nvdis, "_note_pass", lambda flags, how, gen, total=None: self.notes.append(how))
         monkeypatch.setenv(nvdis.VARIANT_ENV, "1")
 
-    def _pass(self, src, ask, data=None, exe=None):
+    def _pass(self, src, ask, data=None, exe=None, hold=False):
         self.release.wait(5)
         self.passes.append((bytes(src) if isinstance(src, (bytes, bytearray)) else src, ask))
         a = self.answer

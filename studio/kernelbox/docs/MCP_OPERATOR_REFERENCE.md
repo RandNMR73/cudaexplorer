@@ -64,10 +64,9 @@ setting, so the table above does not list it; `--help` does.
 
 ## 2. Tiers and actor classes
 
-- **Tier** (`admin` or `standard`) comes from the token that authenticated the
-  request; the token sources and their precedence are in
-  [MCP_AUTH.md](../MCP_AUTH.md). An unknown tier value falls back to
-  `standard` with a warning (fail closed).
+- **Tier** (`admin`, `standard` or `person`) comes from the token that
+  authenticated the request; the token sources and their precedence are in
+  [MCP_AUTH.md](../MCP_AUTH.md). An unknown tier value refuses the start.
 - **Admin-only** today: `precompile_kernels`, `disassemble_kernel` on the
   Modal backend (a local-GPU server compiles it on its own host at any tier,
   but with its include jail off a network server takes no source at all,
@@ -799,7 +798,8 @@ its calls but `server_status`.
 - **`payload too large` / `server response too large`:** the 128 MiB / 64 MiB
   caps of §3; split the batch.
 - **The server refuses to start:** a setting that does not parse, a lease path
-  that cannot be opened, or no usable token. The message names the cause.
+  that cannot be opened, no usable token, or a token's unknown tier. The message
+  names the cause.
 
 ## 7. Where things live
 

@@ -1177,7 +1177,7 @@ beyond what the launch keeps. The ways out, cheapest first:
 per-lane 16-byte record as the value, in one plain `STG.E.128` per lane.
 Seven fresh registers.
 
-`ustgr` (sm_100a/103a/107a only — the nvdisasm oracle refuses USTGR on
+`ustgr` (sm_100a/103a only — the nvdisasm oracle refuses USTGR on
 sm_120a and sm_90a): 256-byte
 slots, one 32-bit word per lane at `[0x00, 0x80)` through the same
 per-lane address pair as the vector profile, the metadata `{mask, id,

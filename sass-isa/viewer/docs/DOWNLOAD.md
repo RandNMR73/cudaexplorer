@@ -44,19 +44,20 @@ assembler only.
 
 Run these from the repo root, on a Linux host for a Linux download.
 
-1. Put `sass`, `seed-gen`, `corpus-index` and `libviewerstore` for the target platform in one folder.
-   - Linux: build `sass`, `seed-gen` and `corpus-index` static (`-p regen-seedgen --bin seed-gen` and
-     `-p corpus-index --bin corpus-index`, `--target x86_64-unknown-linux-musl`, with zig as the C compiler
-     as `scripts/regen_build_static.sh` does), so they need no particular glibc. Remap the source
-     and cargo-registry paths (`--remap-path-prefix`) so no build-host path ends up in the binaries.
+1. Put `sass`, `seed-gen`, `corpus-index` and `libviewerstore` for the target platform in one folder. The cut
+   refuses a folder without `seed-gen`, and this repository does not hold the source of that tool, so bring one
+   that was built elsewhere for the same platform.
+   - Linux: `scripts/regen_build_static.sh build <dir>` builds a static `sass`, with zig as the C compiler and the
+     source and cargo-registry paths remapped (`--remap-path-prefix`), so it needs no particular glibc and holds no
+     build-host path. Build `corpus-index`, which is a Cargo workspace of its own in
+     `sass-isa/native/corpus_index/`, for `--target x86_64-unknown-linux-musl` in the same way.
      `libviewerstore.so` cannot be static, because Python loads it. `make viewerstore-native` gives a library
      that binds symbol versions of the build host's glibc, so build it on the oldest glibc the download should
      run on (a manylinux_2_28 container, for example, with the paths remapped). The cut reads the need from the
      library and the README states it.
-   - macOS: a native build, in two cargo calls because `--bin` filters every `-p`:
-     `cargo build --locked --profile fast -p regen-bin --bin sass`, then
-     `cargo build --locked --profile fast -p corpus-index -p regen-seedgen`, and `make viewerstore-native`
-     for `libviewerstore.dylib`.
+   - macOS: a native build, `make sass-native corpus-index viewerstore-native`, which leaves the three files in
+     `sass-isa/regen-rs/target/release/`, `sass-isa/native/corpus_index/target/release/` and
+     `sass-isa/native/viewerstore/target/release/`.
 2. Only for a corpus version, make a download-ready member once per arch and parts from an index built with
    `--redistributable` and without `--keep-arr` (`redistributable_filter: true` in `meta.json`, and no
    `redistributable_keep_arr: true`, because `--keep-arr` keeps all-rights-reserved sources). Both `member`
@@ -126,7 +127,7 @@ Search still works, only slower to start.
 
 ## Sizes (sm_103a, 2026-11-13)
 
-Measured on cut 7, the files `viewer_download.py cut` wrote at 01:29Z and 01:39Z on 2026-11-13, with the SASS
+Measured on files that `viewer_download.py cut` wrote on 2026-11-13, with the SASS
 lines panel, and the corpus versions cut from the CUDA 13.5 compact corpus of sm_103a (9,435 kernels, PTX for
 6,646, source for 2,043; the index built at 23:28Z on 2026-11-12).
 

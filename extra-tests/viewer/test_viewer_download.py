@@ -566,6 +566,7 @@ def test_a_download_carries_the_notices_of_what_it_ships(tmp_path, release):
     plain = cut(tmp_path / "plain", release)
     for name in ("LICENSE", "sass-isa/LICENSE", "THIRD_PARTY_NOTICES.md", "licenses/rust-crates.txt"):
         assert filecmp.cmp(plain / name, VD.REPO / name, shallow=False), name
+    assert [p.name for p in (plain / "sass-isa/docs").iterdir()] == ["METRICS.md"]      # which the About page links
     assert "it holds no content of any corpus source" in (plain / "NOTICES.md").read_text()
     assert not (plain / "THIRD_PARTY_LICENSES.md").exists()
     readme = (plain / "README.txt").read_text()

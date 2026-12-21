@@ -1014,6 +1014,9 @@ def _record_memo(cfg: _OpConfig, prep: dict, fname: str, version, unchanged: boo
         return memo_state, memo_skip_why
     record = dict(version_id=version["id"], artifact_file=fname,
                   name=prep["name"], sources_fp=prep.get("sources_fp"))
+    if buildmemo.BAKES_FOR is not None:
+        record["baked"] = {"parts": buildmemo.portable_parts(prep["memo_material"], buildmemo.BAKES_FOR),
+                           "nvcc": buildmemo.component_stats(prep["memo_material"]["nvcc"])}
     # the kernel's own work directory, which _target proved safe
     memo_dir = buildmemo.kernel_dir(cfg.workdir, prep["name"])
     if unchanged:

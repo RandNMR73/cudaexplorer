@@ -725,18 +725,25 @@ KtCanvas.create = function (S, { hostEl, IDP, Q, panel, zoom, select, rove, rend
     const lo = Math.max(r.t0, ax.cw0), hi = Math.min(r.t1, ax.cw1);
     if (!(hi > lo)) return null;
     let wait = 0;
-    const seen = new Set();     // one firing drawn twice (a first mark and ring entry 0) counts once
+    const seen = new Set(), bands = [];     // one firing drawn twice (a first mark and ring entry 0) counts once
     r.marks.forEach((mk) => {
       if (!mk.fired || !mk.w || S.HIDE.has(mk.cls) || M.isSpan(mk.pt) || !M.iterShows(mk, S.ITER)) return;
       const key = mk.pid + ":" + mk.c0 + ":" + mk.c1;
       if (seen.has(key)) return;
       seen.add(key);
-      const a = mk.c0 - o, b = mk.c1 - o;
+      const a = mk.c0 - o, b = mk.c1 - o, w = Number(mk.w.wait) || 0;
       // a band the window cuts counts its share of the wait; a firing with no width counts whole if on screen
-      const part = b > a ? Math.max(0, Math.min(b, hi) - Math.max(a, lo)) / (b - a) : a >= lo && a <= hi ? 1 : 0;
-      wait += (Number(mk.w.wait) || 0) * part;
+      if (b <= a) { if (a >= lo && a <= hi) wait += w; return; }
+      const a1 = Math.max(a, lo), b1 = Math.min(b, hi);
+      if (b1 > a1) bands.push([a1, b1, w * (b1 - a1) / (b - a)]);
     });
-    // two waits drawn over each other count no more than the cycles they cover
+    // bands drawn over each other count no more than the cycles they cover together
+    bands.sort((p, q) => p[0] - q[0]);
+    for (let i = 0; i < bands.length;) {
+      let [a, b, w] = bands[i++];
+      for (; i < bands.length && bands[i][0] < b; i++) { b = Math.max(b, bands[i][1]); w += bands[i][2]; }
+      wait += Math.min(w, b - a);
+    }
     return { wait: Math.min(wait, hi - lo), of: hi - lo,
              words: "every wait drawn on screen, over the part of its life on screen" };
   }

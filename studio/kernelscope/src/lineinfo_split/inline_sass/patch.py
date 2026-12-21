@@ -180,6 +180,16 @@ def beside_apply(*fns):
     return se.beside_verify(*fns)
 
 
+def gate_stopped_by(event):
+    """A context: the oracle gate of an apply-project inside it ends once ``event.is_set()`` is true, having
+    judged nothing, so the apply refuses (kerneltools.sassedit.gate_stopped_by). None changes nothing."""
+    try:
+        se = _kbox()
+    except InlineSassError:
+        return contextlib.nullcontext()     # the apply refuses on its own
+    return se.gate_stopped_by(event)
+
+
 def _refusal(res, code: str = "patch") -> "InlineSassError":
     """The InlineSassError for a failed step, keeping the engine's words verbatim."""
     try:

@@ -23,8 +23,9 @@ from rsi_core import forksafe, mcp as _mcp, serve_mode as _serve_mode
 from rsi_core.mcp import KboxMcpError
 
 from . import audience as _audience, kbox_caps
-from .kbox_answers import (_LEASE_OFF_MEMO_S, _cache_gen, _flag, _lease_off_lock, _malformed_caps_error,
-                           _pinned_boundary, _probe_lock, _start_daemon)
+from .kbox_answers import (_LEASE_OFF_MEMO_S, _cache_gen, _drop_caps_locked, _drop_storeless_caps_locked, _flag,
+                           _keep_storeless_caps_locked, _lease_off_lock, _malformed_caps_error,
+                           _pinned_boundary, _probe_lock, _probe_would_add, _start_daemon, _whose)
 from .kbox_shapes import (MODE_FACT_TTL_S, MODE_SEND_MARGIN_S, STORELESS_KEY, TOO_MANY_RUNS, _AGENT_CAP_RE,
                           _ASYNC_PLACEMENT_KEY, _ENV_PAREN_RE, _OPERATOR_PAREN_RE, _OPERATOR_WORDS_RE,
                           _PLAIN_HINTS, _positive, _valid_catalog, status_caps_error)
@@ -319,11 +320,13 @@ def _check_at_relay_send(tool: str) -> None:
 
 _MODE_STATUS_TIMEOUT_S = 30.0
 # The server's mode as this process last heard it (_note_mode_locked): the endpoint that answered
-# server_status, the mode it said ("storeless", "storeless-shared", or "retained" for a KernelBox that
-# keeps runs), and the deadline on this process's monotonic clock until which a private run may be
-# sent to it on that answer (the mode fact). The endpoint and mode outlive the deadline, because a
-# private operation takes its form from them when it starts (private_mode). No wall-clock time feeds it.
-_server_mode: dict = forksafe.fresh(kbox_caps.ResettableDict({"url": None, "until": 0.0, "mode": None}))
+# server_status, the token and agent that asked (kbox_answers._whose), the mode it said ("storeless",
+# "storeless-shared", or "retained" for a KernelBox that keeps runs), and the deadline on this process's
+# monotonic clock until which a private run may be sent to it on that answer (the mode fact). The
+# endpoint, asker and mode outlive the deadline, because a private operation takes its form from them
+# when it starts (private_mode); under another token or agent it asks again, and so does its first
+# send. No wall-clock time feeds it.
+_server_mode: dict = forksafe.fresh(kbox_caps.ResettableDict({"url": None, "who": None, "until": 0.0, "mode": None}))
 #: why a private process sends nothing to a storeless KernelBox that answers its token as another tier
 #: than person: ordinary requests as an admin or standard token would show the person other callers'
 #: jobs in the GPU queue and let them reach those jobs, which only a person-tier token keeps apart
@@ -425,23 +428,37 @@ def private_refusal() -> tuple:
     return _PRIVATE_REFUSAL[0] if _PRIVATE_REFUSAL else (None, None)
 
 
-def _note_mode_locked(url, status, asked: float) -> None:
-    """Under ``_probe_lock``: record what ``status``, a server_status of ``url`` asked when this
-    process's monotonic clock read ``asked``, says about the server's mode and the mode fact. Its
-    deadline counts from the ask's start, so the time the answer spent in transit is spent life."""
-    mode = _status_mode(status)
-    if mode == "storeless":
-        until = asked + _mode_fact_ttl_s()
-        if _server_mode["url"] != url or _server_mode["mode"] != mode or until > _server_mode["until"]:
-            _server_mode.update({"url": url, "until": until, "mode": mode})
-    else:
-        _server_mode.update({"url": url, "until": 0.0, "mode": mode})
+def _note_mode_locked(boundary: tuple, status, asked: float) -> None:
+    """Under ``_probe_lock``: record what ``status``, a server_status that ``boundary`` (its address,
+    token and agent) was asked for when this process's monotonic clock read ``asked``, says about the
+    server's mode and the mode fact. Its deadline counts from the ask's start, so the time the answer
+    spent in transit is spent life."""
+    url, mode = boundary[0], _status_mode(status)
+    until = asked + _mode_fact_ttl_s() if mode == "storeless" else 0.0
+    if mode != "storeless" or _noted_mode_locked(boundary) != mode or until > _server_mode["until"]:
+        _server_mode.update({"url": url, "who": _whose(boundary), "until": until, "mode": mode})
     try:
         mine = _mcp.resolve_boundary()[0] == url
     except Exception:                       # noqa: BLE001 - no boundary of its own: nothing to follow
         mine = False
     if mine and mode == "storeless-shared" and _serve_mode.remote_keep_nothing() and not _mcp.relayed():
         _refuse_private_locked()
+
+
+def _noted_mode_locked(boundary: tuple) -> Optional[str]:
+    """Under ``_probe_lock``: the mode that ``boundary``'s address last told this token and agent, or
+    None when it told them none."""
+    same = _server_mode["url"] == boundary[0] and _server_mode["who"] == _whose(boundary)
+    return _server_mode["mode"] if same else None
+
+
+def _drop_storeless_answers_locked(url: str) -> None:
+    """Under ``_probe_lock``: ``url``'s server just answered the privacy check with a refusal or a malformed
+    status. The capabilities it gave as a storeless server go (kbox_answers._drop_storeless_caps_locked), and
+    so does the time a storeless answer had left, one that arrived during the ask included, so the next send
+    asks."""
+    _drop_storeless_caps_locked(url)
+    _server_mode.update({"until": 0.0})
 
 
 def _refuse_private_locked() -> None:
@@ -504,7 +521,8 @@ def _note_storeless_refusal(url, gen: int) -> None:
     with _probe_lock:
         if _cache_gen[0] != gen:
             return
-        _server_mode.update({"url": url, "until": 0.0, "mode": "storeless-shared"})
+        # of no asker: it tells an ordinary serve about the address, and a person's operation nothing
+        _server_mode.update({"url": url, "who": None, "until": 0.0, "mode": "storeless-shared"})
         _storeless_noted[url] = _kc().time.monotonic()
 
 
@@ -536,10 +554,15 @@ def _ask_mode(url, *, keep_open: bool = True) -> Optional[str]:
             return None
         gen = _cache_gen[0]
     asked = _kc().time.monotonic()
-    if _kc()._selected_url() != url:
+    try:
+        boundary = _mcp.resolve_boundary()
+    except Exception:                       # noqa: BLE001 - none selected any more
+        return None
+    if boundary[0] != url:
         return None                         # the selection moved: not this endpoint's answer
     try:
-        status = _mcp.call("server_status", {}, timeout_s=_MODE_ASK_TIMEOUT_S, keep_open=keep_open)
+        status = _mcp.call("server_status", {}, timeout_s=_MODE_ASK_TIMEOUT_S, keep_open=keep_open,
+                           config=boundary[:2])
     except Exception:                       # noqa: BLE001 - unanswered: not known to be storeless
         status = None
     moved = _kc()._selected_url() != url
@@ -550,7 +573,7 @@ def _ask_mode(url, *, keep_open: bool = True) -> Optional[str]:
             _mode_ask_failed.update({"url": url, "at": _kc().time.monotonic()})
             return None
         if gen == _cache_gen[0]:
-            _note_mode_locked(url, status, asked)
+            _note_mode_locked(boundary, status, asked)
             if _status_mode(status) in ("storeless", "storeless-shared"):
                 _storeless_noted[url] = asked
     return _status_mode(status)
@@ -684,9 +707,9 @@ def _send_margin_s() -> float:
     return float(MODE_SEND_MARGIN_S)
 
 
-def _storeless_fact_holds(url) -> bool:
-    e = _server_mode
-    return e["url"] == url and e["mode"] == "storeless" and _kc().time.monotonic() + _send_margin_s() < e["until"]
+def _storeless_fact_holds(boundary: tuple) -> bool:
+    return (_noted_mode_locked(boundary) == "storeless"
+            and _kc().time.monotonic() + _send_margin_s() < _server_mode["until"])
 
 
 def _send_form() -> str:
@@ -736,44 +759,59 @@ def private_mode() -> str:
     offline state. Otherwise it asks server_status once, within _MODE_ASK_TIMEOUT_S, unless the
     process is GPU-off or an ask failed in the last _MODE_ASK_MEMO_S. A KernelBox that keeps runs is
     asked again at each operation, so one that changes mode is found. Every form's runs are still
-    checked before each send (:func:`_require_storeless_server`)."""
+    checked before each send (:func:`_require_storeless_server`), and that check alone decides.
+
+    The capabilities in a storeless answer are kept too, unless a full probe would add something
+    (:func:`_probe_would_add`), so a fresh process does not ask the same question again. Any other
+    answer drops the storeless ones this process holds."""
     if _mcp.relayed():
         return "relayed"
     try:
-        url, _tok, _agent = _mcp.resolve_boundary()
+        boundary = _mcp.resolve_boundary()
     except Exception:                       # noqa: BLE001 - no boundary now: what it last heard
         with _probe_lock:
             if _PRIVATE_REFUSAL:
                 return "refused"
             return "storeless" if _server_mode["mode"] == "storeless" else "offline"
+    url = boundary[0]
     with _probe_lock:
-        heard = _heard_mode_locked(url)
+        heard = _heard_mode_locked(boundary)
         if heard is not None:
             return heard
         gen = _cache_gen[0]
     asked = _kc().time.monotonic()
     try:
-        status = _mcp.call("server_status", {}, timeout_s=_MODE_ASK_TIMEOUT_S)
+        # of this address with this token, wherever the selection goes meanwhile
+        status = _mcp.call("server_status", {}, timeout_s=_MODE_ASK_TIMEOUT_S, config=boundary[:2])
     except Exception:                       # noqa: BLE001 - an unanswered ask: nothing is sent
         status = None
+    malformed = isinstance(status, dict) and status_caps_error(status) is not None
+    form = _form_of(_status_mode(status))
+    keep = form == "storeless" and not malformed and not _probe_would_add(boundary, status)
     with _probe_lock:
-        if not isinstance(status, dict) or status_caps_error(status) is not None:
+        unmoved = gen == _cache_gen[0]      # read before a drop, which moves it
+        if malformed or form != "storeless" and isinstance(status, dict):
+            _drop_storeless_answers_locked(url)
+        if malformed or not isinstance(status, dict):
             _mode_ask_failed.update({"url": url, "at": _kc().time.monotonic()})
             return "unanswered"
-        if gen == _cache_gen[0]:
-            _note_mode_locked(url, status, asked)
-        form = _form_of(_status_mode(status))
+        if unmoved or form != "storeless":  # a refusal is heard whenever it comes
+            _note_mode_locked(boundary, status, asked)
+        if unmoved and keep:
+            # if the persons' token moves to another tier meanwhile, a visitor's own credential gets a 401 there; a
+            # private process that someone sets up by hand with the raw token is no visitor
+            _keep_storeless_caps_locked(boundary, status, asked)
         if form == "refused":
             _refuse_private_locked()        # asked for a private operation: the process is a person's
     return form
 
 
-def _heard_mode_locked(url: str) -> Optional[str]:
-    """:func:`private_mode`'s answer for ``url`` from what this process has already heard, or None when it
-    would have to ask. Under _probe_lock."""
+def _heard_mode_locked(boundary: tuple) -> Optional[str]:
+    """:func:`private_mode`'s answer for ``boundary`` from what this process has already heard, or None
+    when it would have to ask. Under _probe_lock."""
     if _PRIVATE_REFUSAL:
         return "refused"
-    known = _server_mode["mode"] if _server_mode["url"] == url else None
+    url, known = boundary[0], _noted_mode_locked(boundary)
     if known == "storeless":
         return known
     if known == "storeless-shared":
@@ -836,11 +874,11 @@ def private_send_stopped() -> bool:
     if _mcp.relayed():
         return False                        # a page worker's calls go through the page ("relayed")
     try:
-        url, _tok, _agent = _mcp.resolve_boundary()
+        boundary = _mcp.resolve_boundary()
     except Exception:                       # noqa: BLE001 - no boundary now: stop
         return True
     with _probe_lock:
-        heard = _heard_mode_locked(url)
+        heard = _heard_mode_locked(boundary)
     return heard is None or _with_client(heard) in SILENT_FORMS
 
 
@@ -864,19 +902,21 @@ def _require_storeless_server(by: Optional[float] = None) -> None:
     deadline holds, kbox_shapes.MODE_SEND_MARGIN_S ahead. Past that it asks server_status and
     recomputes. That status is checked like any probe's (a malformed one is refused by name and
     recorded as the probe's refusal). An answer whose life ran out on its way here is asked once
-    more. A server that keeps runs refuses with GPU_OFF_HERE. A page worker's KernelBox is the
+    more, and so is an address or a token selected during the ask, since the run goes there. A
+    server that keeps runs refuses with GPU_OFF_HERE. A page worker's KernelBox is the
     person's own, in their own Modal workspace, which serves only them, so the rule is not its
     rule. ``by``: the monotonic time a send after a refusal for a place must go by (call_throttled),
     which also ends each ask, and past it the send is over (:class:`_LineWaitOver`)."""
     if not _serve_mode.remote_keep_nothing() or _mcp.relayed():
         return
-    url, _tok, agent = _mcp.resolve_boundary()
+    boundary = _mcp.resolve_boundary()
     refused = _kc().form_refusal(_send_form())
     if refused is not None:
         raise refused                       # its operation sends no run in this form
     for _attempt in range(2):
+        url, _tok, agent = boundary
         with _probe_lock:
-            if _kc()._storeless_fact_holds(url):
+            if _kc()._storeless_fact_holds(boundary):
                 return
             gen = _cache_gen[0]
         from . import stages
@@ -886,30 +926,34 @@ def _require_storeless_server(by: Optional[float] = None) -> None:
             raise _kc()._LineWaitOver()
         with stages.span("kbox_mode_check"):    # a live ask before the send: its own span
             try:
-                status = _mcp.call("server_status", {}, timeout_s=timeout)
+                status = _mcp.call("server_status", {}, timeout_s=timeout, config=boundary[:2])
             except KboxMcpError as e:
                 if by is not None and _kc().time.monotonic() >= by:
                     raise _kc()._LineWaitOver() from e
                 raise
+        # a refusal is taken whenever it comes, a storeless answer only if nothing moved since its ask
         bad = status_caps_error(status) if isinstance(status, dict) else None
         if bad is not None:
             refusal = _malformed_caps_error(bad)
             with _probe_lock:
-                if gen == _cache_gen[0]:
-                    _kc()._probe_cache.update({"at": _kc().time.monotonic(), "result": refusal.to_payload(),
-                                         "url": url, "agent": agent})
-                    _kc()._caps_cache.update({"at": 0.0, "url": None, "caps": None})
+                _drop_storeless_answers_locked(url)
+                _drop_caps_locked()
+                _kc()._probe_cache.update({"at": _kc().time.monotonic(), "result": refusal.to_payload(),
+                                     "url": url, "agent": agent})
             raise refusal
-        with _probe_lock:
-            if gen == _cache_gen[0]:
-                _note_mode_locked(url, status, asked)
         mode = _status_mode(status)
+        with _probe_lock:
+            if mode != "storeless" or gen == _cache_gen[0]:
+                _note_mode_locked(boundary, status, asked)
+            if mode != "storeless":
+                _drop_storeless_answers_locked(url)
         if mode == "storeless-shared":
             raise _EphemeralRefusal(GPU_OFF_HERE, PERSON_TIER_HINT)
         if mode != "storeless":
             raise _EphemeralRefusal(GPU_OFF_HERE, GPU_OFF_HINT)
+        boundary = _mcp.resolve_boundary()      # as the send will resolve it; offline by now refuses here
     with _probe_lock:
-        if _kc()._storeless_fact_holds(url):
+        if _kc()._storeless_fact_holds(boundary):
             return
     raise KboxMcpError("mcp-timeout", "the KernelBox server's status took longer than its "
                        f"{_mode_fact_ttl_s() - _send_margin_s():.0f} s of usable life to arrive, "

@@ -825,6 +825,11 @@ def _dispatch(s, runs):
         elif knows_key and len(runs) >= 2:
             # this gate's word that they may share, or the box lists the bytes again
             per_run[i] = {**per_run.get(i, {}), "own_session": False}
+    # a run keeps only whether the host fixed the clocks (mcp_result.clocks_fixed), so it asks for
+    # the reading that answers just that, where this process already knows the box takes the word
+    if kbox_client._caps_peek().get("run_cubin_current_clocks_only") is True:
+        for i in range(len(runs)):
+            per_run[i] = {**per_run.get(i, {}), "current_clocks_only": True}
     # a local KernelBox reuses modules only inside one grouped session, which an untimed
     # compare asks for; a timed one keeps its pair's modules loaded as they were
     # (a lone pair too: one context costs 2 module loads, against 2 contexts' worth without it)

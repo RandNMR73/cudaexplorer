@@ -310,9 +310,9 @@ phased rounds (`thermal_rule` beside it). A NaN or infinite clock reading counts
 
 ```sh
 cd studio/kernelbox/python
-../../.venv/bin/python ../tools/power_check.py run --gpus H100,L4,RTX-PRO-6000 \
+../.venv/bin/python ../tools/power_check.py run --env <environment> --gpus H100,L4,RTX-PRO-6000 \
     --rounds 10 --out power_check.json
-../../.venv/bin/python ../tools/power_check.py report power_check.json
+../.venv/bin/python ../tools/power_check.py report power_check.json
 ```
 
 It bills a few GPU-minutes per type. Run it from a checkout nobody edits while Modal builds the

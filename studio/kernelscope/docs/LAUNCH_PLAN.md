@@ -87,7 +87,7 @@ The default for a new kernel. The generated default for `saxpy(const float*
 x, const float* y, float* out, float a, int n)` is:
 
 ```toml
-# CUDA Explorer plan for saxpy_live · saxpy   (keys: plan_generate {name, function, comments: true}; repo: docs/LAUNCH_PLAN.md)
+# CUDA Explorer plan for saxpy_live · saxpy   (keys: plan_generate {name, function, comments: true}; repo: studio/kernelscope/docs/LAUNCH_PLAN.md)
 grid = [16, 1, 1]       # blocks (sized to cover n)
 block = [256, 1, 1]     # threads per block
 smem = 0                # dynamic shared memory bytes
@@ -142,8 +142,8 @@ Rules:
 * Every scalar parameter takes a value: a number or a dims expression in
   `[args]` (or `n`, `params`, `extra_params` in a python plan). One left out
   is refused at the contract (`code: "scalar_unbound"`, naming it); a launch
-  used to fill it with the thread count (1.0 for a float) and say nothing
- . An integer scalar named like one of `[dims]`
+  used to fill it with the thread count (1.0 for a float) and say nothing.
+  An integer scalar named like one of `[dims]`
   takes that dim (a float never does), and an empty tag struct needs none.
   A python plan's `params` entry `{scalar, value}` binds one, and KernelBox's
   `{scalar, expr}` is a dims expression; neither defaults to 0. The plan is
@@ -231,11 +231,12 @@ Rules:
 * **`wrap = N`** on `seq` or `linspace` makes the index cycle: element `i`
   gets `i % N`. `seq` gives the counter itself (`0 1 2 … N-1 0 1 …`);
   `linspace` sweeps `0 … 1` over each period. It is exactly periodic, so a
-  1 GiB index buffer costs one period of work. Also optional. One file is reserved: the plan's own `<stem>.inputs.h5`, the
-  one beside it, is rewritten by every evaluation, so a binding that reaches
-  it under any spelling or through any symlink is refused. Bind
-  `<stem>.data.h5` (the conversion's freeze file), a copy, or any other
-  file, another plan's or another version's `<stem>.inputs.h5` included.
+  1 GiB index buffer costs one period of work.
+* **One h5 file is reserved.** Every evaluation rewrites the plan's own
+  `<stem>.inputs.h5`, the one beside it, so a binding that reaches it under
+  any spelling or through any symlink is refused. Bind `<stem>.data.h5` (the
+  conversion's freeze file), a copy, or any other file, another plan's or
+  another version's `<stem>.inputs.h5` included.
 * **Where a fill's bytes are made**, and what they cost each Run. The GPU
   routes below need a buffer of 1 MiB or more, and a smaller buffer costs
   little wherever it is made. A route the worker cannot serve falls back to
@@ -906,7 +907,7 @@ CUDA Explorer rules (they hold for TOML too, minus `run`):
 | `gpu` | gpu_type |
 | `allowed_arches` | A non-empty list of SM architecture names (such as `["sm_100a", "sm_103a"]`) that hard-locks the plan to matching GPUs. A run, timing, trace, profile, sweep, pair or export on any other GPU, or on a server with no matching selectable GPU, refuses immediately with `code = "gpu_arch_locked"` and no rebuild prompt, and Run preboot starts no GPU for it. A `ktime` check, a `plan_only` capture and a dry run that names no GPU are answered, since they use none. A capture of an earlier version, `plan: false`, a program's steps and KernelBox used directly do not read the key. |
 | `atol`, `rtol` | verification tolerances (default 1e-5) |
-| `tol` | per output buffer: `{"out": {"atol": 1e-2, "rtol": 1e-2}}`. Either field may be missing — the plan-level `atol`/`rtol` fills it. A name that is not an output buffer is refused in words. |
+| `tol` | per output buffer: `{"out": {"atol": 1e-2, "rtol": 1e-2}}`. Either field may be missing — the plan-level `atol`/`rtol` fills it. A name that is not an output buffer is refused in words. One output may hold tokens picked from another output's logits, one per step: `out_tokens = {atol = 0, rtol = 0, picked_from = "logits_out", steps = "num_steps"}`, where `picked_from` names the logits output (it holds the last step's) and `steps` the integer scalar argument that counts the steps. A token difference then passes only as a near-tie at its step: each side's token is the argmax of its own logits there, and the two logit vectors agree within their tolerance. |
 | `bench` | `True` or `{"benchtime": s, "warmup": n, "wall_time": bool, "l2_start": "full-clean", "launches": 1, "launch_window_us": 200}`. `benchtime` is the Perf target time in seconds, more than 0 and at most 1 (1000 ms); a larger value is refused with that limit, never clamped. `l2_start` is the L2 state each timed launch starts from: `full-clean` (default), `full-dirty`, `warm`, `none`; `l2_mode` (`memset_read`, `read`, `none`, `memset`) still works. Preparation runs outside timing events. `launches` (1..1024 or `"auto"`, which fits a sample to `launch_window_us`) chains that many launches between one event pair; every time is per launch, and `timing.launches_per_sample` says how many. `power` is KernelBox's `benchmark.power`: `true` samples board power during the timed launches (KernelBox's default when the key is left out), `false` does not, and `"raw"` also returns every reading; anything else is refused. `phased` asks for phased timing: `true` for the defaults of the server that runs it, or an object of integer milliseconds `{pre_ms, idle_ms, measure_ms, interval_ms, post_ms}` for a settle phase, the idle warm-up, the measured phase and its intervals, and a cool-down. In a Compare, a bench pair or a program compare, `true` or an empty table measures 1000 ms when the server's default is longer, and the reply's note says so. Its names, types and floors are `studio/kerneltools/python/kerneltools/phased.py:schema`'s, and a value out of shape or under a floor is refused in its words; a ceiling is the bound of the KernelBox server that runs it, which advertises `run_cubin_phased_timing` with its bounds, so the plan check leaves ceilings to that server and a serve whose capability cache holds its bounds refuses at once. A plan's `phased` table configures Power independently of its Perf settings (`plan_eval.py:split_bench`). Callers that take the plan's bench without a `phased_timing` choice use its Power phases, including when the table also holds Perf settings. The resolved plan keeps those phases in `bench_phased`; implicit measurements and Power select them independently of every Perf key. Explicit Perf (`phased_timing: "off"`) uses the Perf settings or their defaults in either case. A request that directly supplies `bench.phased` also selects phased timing. A phased run adds no default `benchtime` and implies `power = "raw"` unless explicitly set; a server without the capability refuses before staging. The keys a phased item cannot honour (`benchtime`, `launches`, `launch_window_us`, `wall_time`, `launch_times` and the L2 preparations other than `l2_start = "warm"`) never reach a phased run. `launch_times = true` records every launch's time: KernelBox returns the timed samples (`benchmark.samples`) and times each warm-up launch alone (`benchmark.warmup_samples`), the evaluated plan spells it `samples`, which the check also takes so an evaluated bench checks again as itself, the run reply's `timing.launch_times` carries both in µs (`launch_times.py`), and the Timing tab draws them against the launch number with a CSV download. Off, the default, the run asks for nothing more and costs what it did. The web UI's Timing tab shows every key as a control (Perf & power settings, `webui/benchform.js`) that writes this table through the plan op's `update`, and sends `phased_timing: "plan"` on Power and `"off"` on Perf. `timed` says whether a plain run (a run request that names no bench of its own, a compare included) is timed: `false` keeps the table's settings for Perf, Power, a request's `bench: true` (so a timed compare is `compare` with `bench: true`) and pair timing and leaves a plain run untimed, `true` or leaving it out times plain runs with the table, and it never reaches KernelBox; the Timing tab's settings write `timed = false` when they change a plan whose `bench = false`, and its "Time plain runs" box is the only control that changes it. A program's `bench` takes `timed` the same way (`program_ops.py:parse_program`). Any other key is refused by name. |
 | `trace` | `{"warp": 0 \| -1 \| N}` |
 | `readback` | max elements to return: an int caps every buffer; a table `{ name = N }` caps the named buffers only (0 = nothing; a name that is not a buffer is refused). Each value may be a dims expression (`"n // 2"`), evaluated at the plan's point. A request's own per-arg `read_back` still wins. |
@@ -1675,7 +1676,9 @@ re-validated against the final counts; a broken layout is dropped with
 echoes `plan_launch`. `first_diffs` is
 `[{idx, ref, out, abs, rel}]` — the first 3 beyond tolerance in index order,
 else the first 3 that differ at all. An older worker sends neither
-`first_diffs` nor `n_diff`, and then neither is reported.
+`first_diffs` nor `n_diff`, and then neither is reported. `max_rel` is over the
+nonzero expected values, and `zero_ref_diffs`, there when it isn't 0, counts the
+finite differences from a zero one.
 
 A request `bench: false` turns timing OFF and beats a plan whose `bench` is
 set. `bench: true` means the DEFAULT bench object — `{benchtime: 0.25,

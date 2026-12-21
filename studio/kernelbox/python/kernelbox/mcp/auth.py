@@ -979,20 +979,18 @@ def path_allowed(path_str: str, allowed) -> bool:
 _VALID_TIERS = frozenset({"admin", "standard", PERSON_TIER})
 
 
-def _normalize_tier(raw, unknown: str = "standard") -> str:
-    """Case- and space-insensitive; an unknown tier warns and is ``unknown``
-    (else "Admin" silently granted standard while it read as admin). That is
-    standard on a server that keeps stores, and the lowest tier, person, on a
-    stores-off one (storeless), where standard is MORE than a
-    person: a misspelt person token must not run without its sub-client."""
-    coerced = str(raw).strip().lower()
-    if coerced in _VALID_TIERS:
-        return coerced
-    log.warning(
-        "unknown tier %r — defaulting to %r "
-        "(fail-closed). Valid tiers: %s",
-        raw, unknown, sorted(_VALID_TIERS))
-    return unknown
+def _normalize_tier(raw, source: str, place: int) -> str:
+    """The tier of the entry at ``place`` (from 1) of ``source``'s "agents", case- and space-insensitive.
+    One this server does not know refuses the start. No guess is safe in both modes: a misspelt person is
+    safe as a person on a storeless server, and once that server restarts keeping runs, a client that
+    heard "person" may still send it one. The words give the entry's place and neither its agent
+    id nor the value, since either could be a misplaced token."""
+    tier = str(raw).strip().lower()
+    if tier not in _VALID_TIERS:
+        print(f"[kbox_mcp] {source}: entry {place} of \"agents\" has a \"tier\" this server does not know; "
+              f"use one of {', '.join(sorted(_VALID_TIERS))}", file=sys.stderr, flush=True)
+        raise SystemExit(1)
+    return tier
 
 
 _VALID_CLASSES = frozenset({"human", "llm"})
@@ -1142,9 +1140,10 @@ def _fail_empty_configured_tokens(source: str, configured_count: int,
         raise SystemExit(1)
 
 
-def parse_tokens_json(data, *, unknown_tier: str = "standard") -> dict[str, dict[str, str]]:
-    """A decoded tokens JSON (either format of ``_load_tokens``) -> the tokens map;
-    ``unknown_tier`` is what a tier this server does not know becomes (_normalize_tier)."""
+def parse_tokens_json(data, source: str = "the tokens JSON") -> dict[str, dict[str, str]]:
+    """A decoded tokens JSON (either format of ``_load_tokens``) -> the tokens map. A tier this server
+    does not know refuses the start (_normalize_tier), in an entry that would be dropped too, in words
+    that name ``source``."""
     tokens: dict[str, dict[str, str]] = {}
     if isinstance(data, dict) and "agents" in data:
         agents = data["agents"]
@@ -1155,7 +1154,9 @@ def parse_tokens_json(data, *, unknown_tier: str = "standard") -> dict[str, dict
                 "— no tokens loaded from this source",
                 type(agents).__name__)
             return tokens
-        for agent_id, info in agents.items():
+        for place, (agent_id, info) in enumerate(agents.items(), 1):
+            if isinstance(info, dict):
+                tier = _normalize_tier(info.get("tier", "standard"), source, place)
             normalized = _normalize_agent_id(agent_id)
             if normalized is None:
                 continue
@@ -1163,7 +1164,6 @@ def parse_tokens_json(data, *, unknown_tier: str = "standard") -> dict[str, dict
                 _add_token(tokens, info, normalized)
             elif isinstance(info, dict):
                 tok = info.get("token", "")
-                tier = _normalize_tier(info.get("tier", "standard"), unknown_tier)
                 cls = _normalize_class(info.get("class"))
                 subs = _normalize_subclients(info.get("subclients"))
                 fair = _normalize_subclients(info.get("fair"), "fair")
@@ -1192,7 +1192,7 @@ _TOKENS_LIST_SHAPE = ("Expected comma-separated <token>:<agent_id> pairs "
                       "(a bare <token> gets agent_id 'default').")
 
 
-def _load_tokens(token_arg=None, tokens_file=None, *, unknown_tier: str = "standard"):
+def _load_tokens(token_arg=None, tokens_file=None):
     """-> {token: {agent_id, tier, class, subclients?, fair?, person_credentials?}}, from the first of
     --tokens-file, ``token_arg`` (admin: a token the server holds in its settings, such as the
     one --mode-c makes; the command line takes none), KBOX_MCP_TOKENS_JSON, KBOX_MCP_TOKENS
@@ -1201,7 +1201,7 @@ def _load_tokens(token_arg=None, tokens_file=None, *, unknown_tier: str = "stand
 
     JSON formats: {"token": "agent_id", ...} (standard tier), or
     {"agents": {"agent_id": {"token", "tier", "class", "subclients", "fair", "person_credentials"}}}.
-    A tier this server does not know becomes ``unknown_tier`` (_normalize_tier)."""
+    A tier this server does not know refuses the start (_normalize_tier)."""
     tokens: dict[str, dict[str, str]] = {}
 
     if tokens_file:
@@ -1217,7 +1217,7 @@ def _load_tokens(token_arg=None, tokens_file=None, *, unknown_tier: str = "stand
             print(f"[kbox_mcp] {exc}", file=sys.stderr, flush=True)
             raise SystemExit(1) from exc
         data = json.loads(raw)
-        tokens = parse_tokens_json(data, unknown_tier=unknown_tier)
+        tokens = parse_tokens_json(data, str(path))
         _fail_empty_configured_tokens(
             str(path), _tokens_json_entry_count(data), tokens,
             _TOKENS_JSON_SHAPES)
@@ -1236,7 +1236,7 @@ def _load_tokens(token_arg=None, tokens_file=None, *, unknown_tier: str = "stand
     if env_json:
         try:
             data = json.loads(env_json)
-            tokens = parse_tokens_json(data, unknown_tier=unknown_tier)
+            tokens = parse_tokens_json(data, "KBOX_MCP_TOKENS_JSON")
         except json.JSONDecodeError as exc:
             print(f"[kbox_mcp] KBOX_MCP_TOKENS_JSON is not valid JSON: {exc}. "
                   f"{_TOKENS_JSON_SHAPES}",
@@ -1279,7 +1279,7 @@ def _load_tokens(token_arg=None, tokens_file=None, *, unknown_tier: str = "stand
     if extra_json:
         try:
             data = json.loads(extra_json)
-            extra_tokens = parse_tokens_json(data, unknown_tier=unknown_tier)
+            extra_tokens = parse_tokens_json(data, "KBOX_MCP_EXTRA_TOKENS_JSON")
         except json.JSONDecodeError as exc:
             print(
                 "[kbox_mcp] KBOX_MCP_EXTRA_TOKENS_JSON is not valid JSON: "

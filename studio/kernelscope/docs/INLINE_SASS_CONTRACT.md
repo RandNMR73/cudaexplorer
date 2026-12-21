@@ -730,8 +730,12 @@ Rules:
   `edit_cli.py:gate_listing`), so one nvdisasm run serves both. Only a clean
   listing (exit 0, no error line) can accept. Anything else, including a line
   table that melts `-gi`, leaves the verdict to the gate's own `-g -hex` pass,
-  so every refusal keeps its words. A kbox command line has no such listing and
-  always runs `-g -hex`.
+  so every refusal keeps its words. That run may go on from an nvdisasm that
+  read an earlier cubin with the same bytes outside `.text`, built its tables
+  and waits before its first instruction (`rsi_core/nvdisasm/hold.py`). It is
+  nvdisasm's own pass over the whole cubin, and it can only accept: when it
+  does not, nvdisasm runs from the start. A kbox command line has no such
+  listing and always runs `-g -hex`.
 - Caches: a process-resident match cache keyed by arch, cubin sha, the
   manifest structure without bodies and the function filter; a dump-bundle
   cache keyed by content (cubin sha, dump flags, cuda-edit identity).

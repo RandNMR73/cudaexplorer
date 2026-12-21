@@ -442,10 +442,13 @@ LiveParts.armed = function (S, T) {
   // An arm handed off that never reaches fireArmed (the inline-SASS leg did not land).
   function dropArm(shot, mode, why, rec, owner) {
     if (shot && S.DOC.shot === shot) S.DOC.shot = null;
+    // The build's own refusal first: the document's error may still wait to show (livebuild.js holdsAutoFailure), and it
+    // is another build's once another document is on screen.
+    const here = (!shot || shot.docGen === S.DOC.selection) && (!rec?.kernel || rec.kernel === S.DOC.name);
+    const refusal = owner?.patchRefusal || (here ? S.DOC.inlineError : null);
     if ((owner?.patchSuperseded || shot?.superseded) && rec?.build) rec.build.stale = true;
-    else if ((!shot || shot.docGen === S.DOC.selection) && (!rec?.kernel || rec.kernel === S.DOC.name) &&
-        rec?.build && S.DOC.inlineError)
-      LiveParts.patchFailed(rec.build, S.DOC.inlineError);
+    else if (rec?.build && refusal)
+      LiveParts.patchFailed(rec.build, refusal);
     endChain(shot, mode, why, owner);
     S.lh?.end(rec, why);
   }

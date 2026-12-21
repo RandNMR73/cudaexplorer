@@ -21,7 +21,7 @@ from ..statkey import stat_key as _stat_key  # noqa: F401
 from ..launch.refusal import exc_payload as _exc_payload, refuse  # noqa: F401
 from ..occupancy import canon_arch
 from ..names import _MAX_NAME, _NAME_RE, _sanitize_name  # noqa: F401  (the serve reads them here)
-from ..names import path_size_error
+from ..names import builds_target, carried_name_error, file_name_error, path_size_error
 from ..nofollow import atomic_output as _atomic_output  # noqa: F401  (the serve writes through it)
 from rsi_core import mcp as _mcp
 
@@ -1055,6 +1055,36 @@ def _safe_dir_chain(tree: str, comps) -> Optional[str]:
     return cur
 
 
+def lay_scratch_tree(dest: str, files: dict, main: str) -> Optional[str]:
+    """Make ``files`` ({path: text}), as a stored document holds them, the whole of the scratch folder ``dest`` -> why
+    not, or None. The document may have come in a pack: a path that leaves ``dest`` refuses, and a name that git or an
+    agent acts on is left out, which refuses only when it is ``main``."""
+    for rel in files:
+        if "\0" in rel or any(part in ("", ".", "..") for part in rel.split("/")):      # ("" opens an absolute path)
+            return f"bad file path {rel!r}: it leaves the source tree"
+    if carried_name_error(main):
+        return carried_name_error(main)
+    for child in os.listdir(dest):
+        p = os.path.join(dest, child)
+        if os.path.isdir(p) and not os.path.islink(p):
+            shutil.rmtree(p, ignore_errors=True)
+        else:
+            with contextlib.suppress(OSError):
+                os.unlink(p)
+    for rel, text in files.items():
+        if carried_name_error(rel):
+            continue
+        comps = rel.split("/")
+        d = _safe_dir_chain(dest, comps[:-1])
+        if d is None:
+            return f"bad file path {rel!r}: a symlinked directory component would redirect the write"
+        fd = os.open(os.path.join(d, comps[-1]),
+                     os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o644)
+        with os.fdopen(fd, "w") as fh:
+            fh.write(text)
+    return None
+
+
 def _same_text(path: str, content: str) -> bool:
     """Does the regular file at ``path`` hold ``content`` as _materialize_files writes it?"""
     try:
@@ -1096,6 +1126,41 @@ def _sync_tree(tree: str, files: dict) -> set:
     return kept
 
 
+def posted_files_error(cfg: "_OpConfig", name: str, body: dict) -> Optional[str]:
+    """Why the posted ``files`` map cannot be laid as kernel ``name``'s tree, by what the request says alone, or None:
+    its shape, a file's name or content, or a main file it neither names nor implies. A name the tree or its project's
+    document holds already was accepted when it came, and a reference is built from its kernel's files."""
+    files = body.get("files")
+    if not isinstance(files, dict) or not files:
+        return "'files' must be a non-empty object {relpath: content, ...}"
+    if len(files) > _MAX_FILES:
+        return f"'files' has {len(files)} entries; the cap is {_MAX_FILES}"
+    if body.get("source") is not None:
+        return ("'source' and 'files' are mutually exclusive — post the "
+                "main file inside 'files' and name it with 'main'")
+    if body.get("project_root") is not None:
+        return ("'project_root' cannot be combined with 'files': the posted "
+                "file set IS the project (it is materialized server-side "
+                "and used as the project root)")
+    tree = os.path.join(cfg.workdir, name, "tree")
+    own = builds_target(name, body.get("_project")) or body.get("_own_files") is True
+    for rel, content in files.items():
+        err = _relpath_error(rel)
+        if not err and not own and not os.path.isfile(os.path.join(tree, *rel.split("/"))):
+            err = file_name_error(rel)
+        if err:
+            return err
+        if not isinstance(content, str):
+            return f"content of {rel!r} must be a string"
+    main = body.get("main")
+    if main is not None:
+        # a list or an object is no name: the membership test alone raised on it (unhashable)
+        return None if isinstance(main, str) and main in files else f"'main' {main!r} is not one of the posted files"
+    cus = sum(r.lower().endswith(".cu") for r in files)
+    return None if cus == 1 else (f"cannot infer the main file ({cus} .cu files posted) — "
+                                  "set 'main' to the entry file's relpath")
+
+
 def _materialize_files(cfg: "_OpConfig", name: str, body: dict):
     """Validate and write a posted ``files`` map as a self-contained source tree.
 
@@ -1108,24 +1173,10 @@ def _materialize_files(cfg: "_OpConfig", name: str, body: dict):
     def bad(msg):
         return None, None, None, None, (400, {"ok": False, "stage": "request",
                                               "error": msg})
-    files = body.get("files")
-    if not isinstance(files, dict) or not files:
-        return bad("'files' must be a non-empty object {relpath: content, ...}")
-    if len(files) > _MAX_FILES:
-        return bad(f"'files' has {len(files)} entries; the cap is {_MAX_FILES}")
-    if body.get("source") is not None:
-        return bad("'source' and 'files' are mutually exclusive — post the "
-                   "main file inside 'files' and name it with 'main'")
-    if body.get("project_root") is not None:
-        return bad("'project_root' cannot be combined with 'files': the posted "
-                   "file set IS the project (it is materialized server-side "
-                   "and used as the project root)")
-    for rel, content in files.items():
-        err = _relpath_error(rel)
-        if err:
-            return bad(err)
-        if not isinstance(content, str):
-            return bad(f"content of {rel!r} must be a string")
+    err = posted_files_error(cfg, name, body)
+    if err:
+        return bad(err)
+    files = body["files"]
     # Refuse an absolute or tree-escaping #include/#embed in any posted file before it is written:
     # the preprocessor reads such a path and nvcc echoes it, a read channel into the serve's files.
     # Resolve against the request's -I dirs (validated later): a quoted name can land in-tree beside
@@ -1138,16 +1189,8 @@ def _materialize_files(cfg: "_OpConfig", name: str, body: dict):
     if why is not None:
         return None, None, None, None, (400, why)
     main_rel = body.get("main")
-    if main_rel is not None:
-        # a list or an object is no name: the membership test alone raised on it (unhashable)
-        if not isinstance(main_rel, str) or main_rel not in files:
-            return bad(f"'main' {main_rel!r} is not one of the posted files")
-    else:
-        cus = [r for r in files if r.lower().endswith(".cu")]
-        if len(cus) != 1:
-            return bad("cannot infer the main file (%d .cu files posted) — "
-                       "set 'main' to the entry file's relpath" % len(cus))
-        main_rel = cus[0]
+    if main_rel is None:
+        main_rel = next(r for r in files if r.lower().endswith(".cu"))      # the only one (posted_files_error)
 
     parent = os.path.join(cfg.workdir, name)
     tree = os.path.join(parent, "tree")
@@ -1178,6 +1221,13 @@ def _materialize_files(cfg: "_OpConfig", name: str, body: dict):
     if not (real_tree + os.sep).startswith(real_workdir + os.sep):
         return bad("refusing to materialize: the source tree does not resolve "
                    "under the server workdir")
+    # A project, or the kernel a reference is built from, may have come in a pack with names that git or an agent acts
+    # on. The tree gets no such file that it does not hold already; the build's record keeps its text (posted_tree.py).
+    refused = {rel: why for rel in files if (why := carried_name_error(rel))
+               and not os.path.isfile(os.path.join(tree, *rel.split("/")))}
+    if main_rel in refused:
+        return bad(refused[main_rel])
+    files = {rel: text for rel, text in files.items() if rel not in refused}
     try:
         kept = _sync_tree(tree, files)
         for rel, content in files.items():

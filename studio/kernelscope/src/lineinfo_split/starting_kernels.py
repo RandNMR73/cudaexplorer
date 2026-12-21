@@ -784,7 +784,7 @@ def _nvrtc_files(env: dict) -> dict:
 
 def release_spellings(env: dict, extra=()) -> list:
     """The spellings of the self-host release a build runs, longest first, which a bake's key names alike
-    (_release_neutral): its real folder (the folder of LINEINFO_SPLIT_RELEASE_PCH, which the supervisor names by its
+    (release_neutral): its real folder (the folder of LINEINFO_SPLIT_RELEASE_PCH, which the supervisor names by its
     real path), each folder on the way of an absolute path in ``env`` that resolves to it (KG_HOME/current, as the
     supervisor spells the release's other paths), and ``extra``: an update's bake before its switch names
     KG_HOME/current and the live release's folder, which still resolve to the live release then
@@ -810,35 +810,36 @@ def release_spellings(env: dict, extra=()) -> list:
     return sorted(found, key=len, reverse=True)
 
 
-def _release_neutral(inputs: dict, spellings: list) -> dict:
+def release_neutral(inputs: dict, spellings: list) -> dict:
     """``inputs`` with each of ``spellings`` (release_spellings) named alike wherever a path starts with it, so that the
     new front of a release after its switch and that release's bake before it, which spell its paths apart, work out
-    one key."""
+    one key. A person's serve compares the inputs of the bake's builds with its own the same way
+    (serve/buildmemo.py:portable_parts)."""
     text = json.dumps(inputs, sort_keys=True, default=str)
     for spelling in spellings:
         text = re.sub(re.escape(json.dumps(spelling)[1:-1]) + r'(?=/|:|"|$)', lambda _m: "<release>", text)
     return json.loads(text)
 
 
-def _nvcc_identity() -> str:
-    """nvcc as a bake's key names it: toolchain_identity.nvcc_release, which names each file nvcc's plan runs by its
-    stat, less those files' ctime, which a release's prune moves between an update's bake and its switch: an update
-    removes an older release whose hard links the toolkit's files share, which changes neither their inode, size nor
-    mtime."""
-    from . import toolchain_identity
-    return re.sub(r" ctime=\d+", "", toolchain_identity.nvcc_release())
+def nvcc_without_ctime(identity: str) -> str:
+    """nvcc as a bake's key names it: toolchain_identity.nvcc_release (``identity``), which names each file nvcc's plan
+    runs by its stat, less those files' ctime, which a release's prune moves between an update's bake and its switch:
+    an update removes an older release whose hard links the toolkit's files share, which changes neither their inode,
+    size nor mtime."""
+    return re.sub(r" ctime=\d+", "", identity)
 
 
 def bake_inputs(arch: str, settings: dict, env: dict, manifest=None, root=None, release_as=()) -> dict:
     """What a bake's key covers, which is everything an install's result can depend on but the Python code it runs:
     the starting files' bytes, the arch, the person's build settings as their serve writes them (``settings``), the
-    build child's environment (``env``, less _KEY_ENV_LEFT_OUT), nvcc and every file its plan runs (_nvcc_identity),
+    build child's environment (``env``, less _KEY_ENV_LEFT_OUT), nvcc and every file its plan runs (nvcc_without_ctime),
     the NVRTC libraries (_nvrtc_files), and the SASS tools and the inline SASS
     verifier's identity. A tool that is not in CUDA_BIN is named by the file PATH finds. The bake records the code's
     map instead, and a front reuses a bake only while that code holds (starting_bake._ready). The release's folder
     is named alike however it is spelled (release_spellings, with ``release_as``)."""
     import shutil
     from rsi_core import identity
+    from . import toolchain_identity
     from .nvtools import tool_path
     from .inline_sass.patch import verifier_identity
     tools = {}
@@ -850,10 +851,11 @@ def bake_inputs(arch: str, settings: dict, env: dict, manifest=None, root=None, 
     extra_arches = sorted({r.arch for r in rows(manifest, root) if r.arch and not r.guest and r.arch != arch})
     out = {"schema": BAKE_SCHEMA, "arch": arch, "files": _set_files(manifest, root), "settings": settings,
            "env": {k: v for k, v in sorted(env.items()) if k not in _KEY_ENV_LEFT_OUT},
-           "nvcc": _nvcc_identity(), "nvrtc": _nvrtc_files(env), "tools": tools, "verifier": verifier_identity(arch)}
+           "nvcc": nvcc_without_ctime(toolchain_identity.nvcc_release()), "nvrtc": _nvrtc_files(env), "tools": tools,
+           "verifier": verifier_identity(arch)}
     if extra_arches:
         out["extra_verifiers"] = {a: verifier_identity(a) for a in extra_arches}
-    return _release_neutral(out, release_spellings(env, release_as))
+    return release_neutral(out, release_spellings(env, release_as))
 
 
 def bake_key(inputs: dict) -> str:
@@ -947,7 +949,7 @@ def _drop_failed(data_dir: str, workdir: str, arch: str, failed: dict, kernel_de
 
 
 def bake(out_dir: str, arch: str, settings: dict, key: str, manifest=None, root=None, attempt: int = 1, *,
-         kernel_delete, only=None) -> dict:
+         kernel_delete, built=None, only=None) -> dict:
     """Build the starting set once, into a store that belongs to no person (``<out_dir>/home``), as a new person's
     install built it into their own store: their serve's settings first (``settings``, as personal_backend writes
     them), then :func:`install` offline. Export the store as one .kscopepack and write the bake's record ->
@@ -959,8 +961,10 @@ def bake(out_dir: str, arch: str, settings: dict, key: str, manifest=None, root=
     names, with ``kernel_delete`` (serve/kernel_delete.py, which the bake's child passes in:
     serve/starting_bake.py:main). ``attempt`` counts the bakes of this key (starting_bake.Bake tries again while
     kernels fail), and the record keeps it and the failed kernels no try would build (install's ``unbuildable``).
-    ``only`` builds just those kernels of the set (install's ``only``), as the front's first bake builds the start kernel
-    alone (serve/starting_bake.py:Bake._stand_first)."""
+    ``built`` (serve/starting_bake.py:built, passed in for the same reason) names each kernel's build for the record's
+    ``builds``, which a person's import keeps, so that a first edit that leaves the compiled text alone compiles
+    nothing. ``only`` builds just those kernels of the set (install's ``only``), as the front's first bake builds the
+    start kernel alone (serve/starting_bake.py:Bake._stand_first)."""
     from rsi_core import identity
     from rsi_core.io import atomic_write_bytes, atomic_write_json
     from . import items, verifications
@@ -1006,6 +1010,7 @@ def bake(out_dir: str, arch: str, settings: dict, key: str, manifest=None, root=
            "unbuildable": sorted(set(report["unbuildable"]) & set(report["failed"])),
            "passes": sorted({(p["kernel"], p["cubin_sha256"]): p for p in passes}.values(),
                             key=lambda p: (p["kernel"], p["cubin_sha256"])),
+           "builds": [b for n in sorted(kernels) if built is not None and (b := built(data, work, n)) is not None],
            "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
     atomic_write_json(os.path.join(out_dir, BAKE_RECORD), rec)
     return rec

@@ -191,12 +191,17 @@ def _entry(state: str, label: str, patch: int) -> dict:
 
 def _unfresh(ents: list) -> list:
     """The entries with no ``fresh`` mark: a person can stand on each of them now."""
-    return [{k: v for k, v in e.items() if k != "fresh"} for e in ents]
+    return [{k: v for k, v in e.items() if k not in ("fresh", "stopped")} for e in ents]
 
 
-def _unfresh_list(cfg, actor, name: str) -> None:
-    """Clear the ``fresh`` mark of ``name``'s list after a tracked op that left the state where it was (or a refused
-    patch), which leaves the person on that marker; it writes only when an entry carries the mark."""
+def _stop_fresh(ents: list) -> list:
+    """The entries with the fresh marker build's patch noted as stopped: the next build replaces it (:func:`_push`)."""
+    return [dict(e, stopped=True) if e.get("fresh") else e for e in ents]
+
+
+def _mark_fresh(cfg, actor, name: str, change) -> None:
+    """Write ``change(entries)`` (:func:`_unfresh`, :func:`_stop_fresh`) to ``name``'s list when an entry of it is
+    fresh."""
     from ..marks import position, update_position
     person = _person(actor)
     doc = position(cfg.data_dir, person, name, KIND)
@@ -205,20 +210,24 @@ def _unfresh_list(cfg, actor, name: str) -> None:
 
     def _fn(cur_doc):
         d = _clean(cur_doc)
-        return dict(d, entries=_unfresh(d["entries"]))
+        return dict(d, entries=change(d["entries"]))
     update_position(cfg.data_dir, person, name, KIND, _fn)
 
 
-def after_refusal(cfg, actor, op_name: str, body) -> None:
+def after_refusal(cfg, actor, op_name: str, body, payload: dict) -> None:
     """A refused inline SASS patch leaves the person on its marker build, with the refusal on screen, so that
     marker is a state they stood on and no later patch folds it (a "Build anyway"
     retry). A recompile followed by its own patch with only untracked steps between (the page's Build, or
-    the same two calls over MCP) still folds, since nothing tells the serve the person looked at it."""
+    the same two calls over MCP) still folds, since nothing tells the serve the person looked at it. Neither did
+    they stand on a marker whose patch their newer build stopped (dispatch.py:_preempt_replaced): the newer build
+    replaces its entry, or the patch, sent again, folds it."""
+    from .lanes import NEWER_BUILD
     if op_name != "inline_sass":
         return
     name = tracked(op_name, body, actor, getattr(cfg, "workdir", None), getattr(cfg, "data_dir", None))
     if name and name != PROJECT_FROM_REPLY:
-        _unfresh_list(cfg, actor, name)
+        stopped = payload.get("reason") == NEWER_BUILD and _project_owner_of(cfg, name) is None
+        _mark_fresh(cfg, actor, name, _stop_fresh if stopped else _unfresh)
 
 
 def _project_owner_of(cfg, name: str):
@@ -297,10 +306,11 @@ def _push(doc: dict, entry: dict, pre: Optional[dict], merge_s: int = 0,
     (an inline SASS patch), a patch of the fresh marker build the cursor stands on (the
     one the last build pushed, which no one stood on since) replaces that entry, so one
     Undo goes back to before the edit; the reply says
-    ``folded: {from}``. A step onto the state of the entry just before or after
-    the cursor moves the cursor there instead, as an arrow does, and the reply
-    says ``moved``, unless it is a ``pick``: a state the person named (_PICK_OPS) is a
-    step of its own, so its Undo comes back. Every other step leaves no entry fresh."""
+    ``folded: {from}``. The build that stopped such a marker's patch replaces it the
+    same way. A step onto the state of the entry just before or after the cursor moves
+    the cursor there instead, as an arrow does, and the reply says ``moved``,
+    unless it is a ``pick``: a state the person named (_PICK_OPS) is a step of its own,
+    so its Undo comes back. Every other step leaves no entry fresh."""
     d = _clean(doc)
     ents, cur = d["entries"], d["cursor"]
     if not ents and pre and pre.get("state") and pre["state"] != entry["state"]:
@@ -313,7 +323,9 @@ def _push(doc: dict, entry: dict, pre: Optional[dict], merge_s: int = 0,
     # not judged by ``kept``: that rule keeps the list agreeing with a tree merge, which deletes events, while the
     # folded marker build stays in History. A Build that reuses its marker build (the same source built again) has
     # the earlier patch hanging off it, which ``kept`` would read as kept.
-    folds = bool(fold and ents and cur == len(ents) - 1 and ents[cur].get("marker") and ents[cur].get("fresh")
+    # A build folds the marker too when it stopped that marker's patch: no one ever stood on the unpatched code.
+    folds = bool(ents and (fold or (ents[cur].get("stopped") and _plain_build(entry)))
+                 and cur == len(ents) - 1 and ents[cur].get("marker") and ents[cur].get("fresh")
                  and _plain_build(ents[cur])
                  and pre and pre.get("state") == ents[cur]["state"] and not pre.get("patch"))
     # a marker never merges: the fold then drops the state it merged away. An unpatched marker is a state a person
@@ -459,8 +471,10 @@ def after_op(cfg, actor, op_name: str, body, payload, pre: Optional[dict]
     if via is None and (not now or not now.get("state")
                         or (pre is not None and pre.get("state") == now["state"])):
         # a tracked op that changed nothing (a same-state checkout replies `unchanged` with no version): the person
-        # stands on that marker, so a patch after it is its own step
-        _unfresh_list(cfg, actor, name)
+        # stands on that marker, so a patch after it is its own step. A build of the same code that stopped the
+        # marker's patch is not one: its own patch comes next and folds the marker as the stopped one would have.
+        _mark_fresh(cfg, actor, name, lambda ents: ents if op_name in BUILD_OPS and any(
+            e.get("stopped") for e in ents) else _unfresh(ents))
         return None
     if not now or not now.get("state"):
         return None

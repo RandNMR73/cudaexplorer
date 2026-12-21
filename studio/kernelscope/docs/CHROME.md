@@ -160,9 +160,11 @@ look.
   the 3 s redraws (`writeLive`), and so does the confirm's Cancel, which takes it when the confirm opens.
 - **The build loop** reads aloud where there is room: "auto ◯ 0.5 s build
   only" (`.ed-loop-cap`, 1800 px and up); the capsule's title and
-  aria-label say it always. An automatic build goes exactly the idle delay
-  after the last edit, on any GPU and whatever step follows it, and the
-  delay is at least 0.2 s: the setting refuses less and `liveedit.js`
+  aria-label say it always. An automatic build goes the idle delay
+  after the last edit, on any GPU and whatever step follows it. At the
+  default, 0.5 s, an edit of the rows inside a `__sass__` block waits 0.2 s
+  ([EDIT_LOOP.md](../../../docs/perf/EDIT_LOOP.md), section 14, "The pause
+  before an automatic build"). The delay is at least 0.2 s: the setting refuses less and `liveedit.js`
   `autoDelayMs` raises a lower value to 0.2 s. The minimum used to be 0.5 s
   and the default 1 s, and that delay was 1,015 ms of a measured 2,500 ms
   inline SASS edit.

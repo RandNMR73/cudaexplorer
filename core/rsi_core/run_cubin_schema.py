@@ -59,6 +59,7 @@ EXEC_ITEM_KEYS = frozenset({
 BATCH_ONLY_ITEM_KEYS = frozenset({
     "share_identical_cubins",
     "own_session",
+    "current_clocks_only",
 })
 
 ITEM_CORE_KEYS = frozenset({
@@ -80,6 +81,7 @@ ITEM_CORE_KEYS = frozenset({
     "sanitizer",
     "share_identical_cubins",
     "own_session",
+    "current_clocks_only",
     "repeat",
     "background_stop",
     "salvage",
@@ -570,7 +572,7 @@ def validate_item_core(item: Any, *,
     seed = item.get("seed", 0)
     if not _is_int(seed):
         raise ValueError(f"{label}.seed must be an int, got {_echo(seed)}")
-    for bkey in ("cooperative", "share_identical_cubins", "own_session"):
+    for bkey in ("cooperative", "share_identical_cubins", "own_session", "current_clocks_only"):
         if item.get(bkey) is not None and not isinstance(item[bkey], bool):
             raise ValueError(f"{label}.{bkey} must be a bool, got {_got(item[bkey])}")
     stop = item.get("background_stop")

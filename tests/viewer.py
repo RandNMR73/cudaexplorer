@@ -57,7 +57,7 @@ def check_narrow_search(page, url, assembly):
         # A landscape phone must be able to scroll past all the controls.
         page.set_viewport_size({"width": 780, "height": 400})
         page.locator("#corpusFilterSummary").click()
-        empty.get_by_role("button", name="Clear filters").click(timeout=10_000)
+        empty.get_by_role("button", name="Reset filters").click(timeout=10_000)
         page.locator(".search-kernel").first.wait_for()
         expect(page.locator("#corpusSearch")).to_have_value("FFMA")
         expect(page.locator("#corpusDirFilter")).to_have_value("")
@@ -246,11 +246,12 @@ def check(page, url, *, assembly=False):
     expect(page.locator(".tl-row:visible").first).to_contain_text("FFMA", timeout=60_000)
     page.locator(".tl-q").fill("HFMA2")
     row = page.locator(".tl-row").filter(has_text="fixed_overrides.values.HFMA2.lat")
-    expect(row.locator("td").first).to_contain_text("HFMA2 latency within its pipe")
-    # The readable names are searchable, and yield is active-low: y0 sets it.
-    page.locator(".tl-q").fill("issue gap")
-    expect(page.locator(".tl-row").filter(has_text="issue.gap_stall1_y0")).to_contain_text("with yield")
-    expect(page.locator(".tl-row").filter(has_text="issue.gap_stall1_y1")).to_contain_text("without yield")
+    expect(row.first).to_be_visible()
+    # A part of a path is searchable too, and it hides the opcode's rows.
+    page.locator(".tl-q").fill("gap_stall1")
+    for path in ("issue.gap_stall1_y0", "issue.gap_stall1_y1"):
+        expect(page.locator(".tl-row").filter(has_text=path)).to_be_visible()
+    expect(row.first).to_be_hidden()
     expect(page.locator(".tl-row td:nth-child(2)")).not_to_contain_text(["- cy"])
     page.locator(".tl-q").fill("FFMA")
     # On a phone the scrollbar changes how the controls wrap as rows arrive.
@@ -275,7 +276,7 @@ def check(page, url, *, assembly=False):
     pending = []
     tile_data = url + "**/tileir_correlation.json*"
     page.route(tile_data, lambda route: pending.append(route), times=1)
-    expect(page.locator('.tab[data-view="cutile"]')).to_contain_text("preview")
+    expect(page.locator('.tab[data-view="cutile"]')).to_contain_text("WIP")
     with page.expect_request(tile_data):
         open_tab("cutile")
     next_kernel = page.locator("#cutileNextKernel")

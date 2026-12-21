@@ -28,6 +28,7 @@ from _kg_common import (
     PERSON_BUDGET_SETTINGS, PERSON_ISOLATION, ISOLATION_KEY, OPERATOR_PATHS, PAGE_ONLY_DROPS, OPERATOR_KBOX,
     KBOX_GPU_CONCURRENCY, KBOX_RESULTS_SHARE, KBOX_PEOPLE_LIVE, KBOX_PERSONS_GPU_CAP, KBOX_MAX_QUEUE, STAMP_KEYS,
     CONSOLE_ACTOR, DELETE_CONFIRM, DELETE_MAX, _LATE_WORDS, SMOKE_KERNEL, KBOX_CODE_COMMIT, SHED_NAME, SHED_FILE_ENV,
+    IMPORT_RUN_KEY,
 )
 
 #: seconds between two looks of the supervisor's loop at whether tonight's scrub is due (nightly_scrub), and the most
@@ -180,6 +181,8 @@ class Supervisor:
             elif value:
                 serve_env[name] = value
         current = self.read_settings()
+        if current.get(IMPORT_RUN_KEY) is True:      # the owner's word that a public studio runs imports
+            serve_env["KSCOPE_IMPORT_RUN"] = "1"
         # whether people's serves must be isolated: install.json's require_person_isolation or the environment's
         # switch, which the record names and `cudaexplorer status` prints (person_isolation)
         sent, self.person_isolation, line = _kg().person_isolation(
@@ -399,6 +402,11 @@ class Supervisor:
                     KBOX_MCP_GPU_PER_AGENT_CAP=str(KBOX_PERSONS_GPU_CAP),
                     KBOX_MCP_MAX_QUEUE=str(KBOX_MAX_QUEUE),
                     KBOX_MCP_SUBCLIENT_MAX=str(KBOX_PEOPLE_LIVE),
+                    # a page-only studio's GPU serves its visitors, so its ready workers never leave: after five
+                    # quiet minutes the next Run started its own while a person waited (131 ms of a 260 ms Run).
+                    # The operator's own value, which self.env already holds, wins
+                    **({"KBOX_LOCAL_WORKER_IDLE_S": "0"} if self.cfg.get("page_only")
+                       and not self.env.get("KBOX_LOCAL_WORKER_IDLE_S") else {}),
                     **({"KBOX_MCP_BATCH_RESULT_MAX_BYTES": str(cap // KBOX_RESULTS_SHARE)} if cap else {}),
                     SASS_ORACLE_CACHE_DIR=str(_kg().home() / "cache/sass-oracle"), **_kg().kbox_fair_env(),
                     # at load-shedding level 1 or more it admits no new GPU job (docs/ops/LOAD_SHEDDING.md)

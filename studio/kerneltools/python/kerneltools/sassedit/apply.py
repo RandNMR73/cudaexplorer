@@ -626,7 +626,8 @@ def _verify_applied_output(args, redump_dir, cubin_expectations, kernel_expectat
         def run_gate():
             started = time.perf_counter()
             try:
-                with _nvd.interactive(line), gate_steps(gate_box["steps"]):
+                with _nvd.interactive(line), _nvd.cancelled_by(_gate_prewarm.stop_event()), \
+                        gate_steps(gate_box["steps"]):
                     gate_box["bad"] = check_output()
             except Exception as exc:
                 gate_box["bad"] = GateNotRun(f"oracle gate failed to run: {exc}")

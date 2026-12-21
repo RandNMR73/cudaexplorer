@@ -2,7 +2,7 @@
 
 This guide is for someone who wants to run CUDA Explorer as a multi-user studio on a Linux machine of their own, as
 the public deployment does. One command, `cudaexplorer`, supervises everything as a systemd user service: a front
-door that signs people in, KernelScope with its page and its MCP server for agents, the SASS ISA Viewer, and, on a
+door that signs people in, KernelScope with its page and its MCP server for agents, the ISA Viewer, and, on a
 machine with an NVIDIA GPU, a KernelBox that runs and times kernels on that GPU. Each person you invite gets a
 workspace of their own.
 
@@ -285,15 +285,15 @@ The studio listens on loopback only, so something on the machine has to serve HT
   `hotupdate.py needs --base <running> --to <new>` answers that question alone. `cudaexplorer update fix.tar.gz
   --bake-only` builds the release and warms its scheduler cache while the old one still serves, so the switch after
   it is quick.
-  Like a full update, a hot update keeps a snapshot of your store as the old release left it. A copy is only
-  consistent while nothing writes the store, so a running studio is stopped for the copy and started on the new
-  release after it, and the door is down for that time. A store that gets no snapshot (an empty one, or one over
-  5 GB) keeps the door up through a reload of the studio's processes instead. When the copy fails, nothing is
-  switched and the old release starts again. `--no-restart` leaves the studio running, so it keeps no snapshot and
-  says so, and a rollback after it keeps the store as it is.
-  A hot update took 17 s from the command to the restarted studio in the check above.
+  The door stays up while the studio's processes reload, unless the change touches the service's own start code. Then
+  the whole service restarts, and the door is down until it is back. A hot update takes no snapshot of your store, so
+  a rollback after it keeps the store as it is. Once the new release answers, the update drops the snapshot kept for
+  the release it replaced, because that one lacks the work done since and holds what people have deleted since. When
+  the new release doesn't come up, the old one is put back and started again.
 - **Roll back** with `cudaexplorer rollback`, which goes back to the previous release. It asks before it puts back
   the store's snapshot: `--yes` puts it back unasked, and `--keep-store` keeps the store as it is.
+  When the previous release has run on the newer store since that snapshot, `--yes` refuses, because the snapshot lacks
+  that work. Without `--yes` the command says so in its question, and still puts it back if you answer yes.
 - `cudaexplorer releases` lists what the next prune of old release folders removes, and `--prune` prunes now. An
   install and each update that ends well keep the current, previous and three newest releases, and remove at most 20
   older ones.
@@ -302,17 +302,15 @@ The studio listens on loopback only, so something on the machine has to serve HT
 
 The studio keeps some copies on the same disk, which guard against a damaged file but not a lost disk:
 
-- Every update keeps a snapshot of your store as the release before it left it, under
-  `~/.local/share/cudaexplorer/snapshots/`, except a hot update with `--no-restart` and a store over 5 GB. The
-  snapshots of older releases are removed only once the new release has come up, so a new release that fails and
-  is put back leaves the rollback snapshot of the release before it in place. `cudaexplorer snapshots` lists them
-  with their sizes.
+- A full update keeps a snapshot of your store as the release before it left it, under
+  `~/.local/share/cudaexplorer/snapshots/`, unless the store is over 5 GB. It drops the snapshot before that one, and
+  a hot update drops the snapshot of the release it replaced. `cudaexplorer snapshots` lists them with their sizes.
 - The front door's folder, which holds every account, password hash and invite, is copied to
   `door-snapshots/<UTC time>/` at each start and then every hour when it changed, keeping 48. `cudaexplorer
   door-snapshots` lists them, and `cudaexplorer stop`, then `cudaexplorer door-snapshots --restore NAME --yes`, then
   `cudaexplorer start` puts one back.
 
-For a copy that survives the machine, stop the studio and copy these two folders somewhere else, then start it again:
+For a copy that survives the machine, stop the studio, copy these three folders somewhere else, and start it again:
 
 ```sh
 cudaexplorer stop
@@ -327,7 +325,8 @@ People's own workspaces are in the store folder, so they are in it too.
 
 `cudaexplorer uninstall` stops the service and removes the releases, the command and the unit. It keeps your store,
 its snapshots, the list of people and `~/.config/cudaexplorer` unless you add `--purge`, which removes those too, and
-then nothing of the install is left in your home folder.
+then nothing of the install is left in your home folder. When a part can't be removed, or is a link, the command names
+it, keeps the secrets and exits 1. Run it again once the reason is gone.
 `sh studio/cloud/selfhost/install.sh --uninstall [--purge]` does the same from a checkout. Three things root may have
 added stay until root removes them: the AppArmor profile `/etc/apparmor.d/cudaexplorer-serve`, the clock unit
 `cudaexplorer-clocks.service` if you fixed the GPU's clocks (the uninstall prints its removal command), and the

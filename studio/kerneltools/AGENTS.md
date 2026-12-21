@@ -33,4 +33,4 @@ apps hold the command lines and servers.
 - [docs/AGENT_REFERENCE.md](docs/AGENT_REFERENCE.md): each part, a task router, invariants, pitfalls and the
   directory map, for this guide and sassedit's.
 - [data/README.md](python/kerneltools/data/README.md): the data files, and which are generated.
-- [docs/COMPOSE_FUZZ.md](docs/COMPOSE_FUZZ.md): the composer's fuzzer.
+- [SASS_COMPOSE_FUZZ.md](../../docs/design/SASS_COMPOSE_FUZZ.md): the composer's fuzzer.

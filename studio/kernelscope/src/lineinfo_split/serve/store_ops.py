@@ -14,13 +14,16 @@ import time
 import zlib
 from typing import BinaryIO, Tuple
 
-from .. import artifact_view, items, versions
+from .. import artifact_view, import_artifact, items, versions
 from ..catalog_heads import PICKER
 from ..clang_setup import defines_to_flags
 from ..items import pack as _pack
 from ..launch.records import recorded_defines
 from ..launch.roots import under_root
+from ..names import carried_name_error
+from ..provenance import ARTIFACT_SCHEMA
 from .project2_store import P2_SCHEMA, validate_project2
+from .project_ops import _validate_project
 from .recompile_prepare import checked_include_dirs
 from .validate import _OpConfig, relabelled_pack_refusal
 
@@ -34,6 +37,17 @@ _IMPORT_MAX = 1 << 30                  # ceiling of a pack carried as base64 in 
 _VET_ONE_MAX = 256 << 20
 _VET_RATIO = 32
 
+
+# A kernel called "crush" or "opencode" keeps its artifact under the very name that agent reads its settings from, and an
+# import lays it, so that a backup comes back whole (items/pack.py _OWN_DOCUMENT). So it may hold no key of such
+# settings: every one of both agents' published schemas (opencode.ai/config.json and charmbracelet/crush schema.json,
+# read on 2026-12-21, the retired ones included). No build writes one of them into an artifact.
+_AGENT_KEYS = frozenset((
+    "$schema agent agents attachment automations autoshare autoupdate command commands compaction custom_tools "
+    "default_agent disabled_providers enabled_providers enterprise env experimental formatter hooks identities "
+    "instructions layout loglevel lsp mcp media mode model models options permission permissions plugin plugins policies "
+    "provider providers reference references server share shell skills small_model snapshot snapshots subagent_depth "
+    "timezone tool_output tools update username warming watcher websearch worktree").split())
 
 STORE_EXPORT_KEYS = frozenset()
 STORE_IMPORT_KEYS = frozenset({"pack_b64"})
@@ -107,12 +121,28 @@ def _vet_pack(p, workdir: str, flags_policy=None) -> None:
         try:
             doc = json.loads(files.get(pid + ".json", b"null"))
         except ValueError:
-            continue                        # a document no reader can parse reaches no compile
+            doc = None                      # a document no reader can parse reaches no compile
         if isinstance(doc, dict) and doc.get("schema") == P2_SCHEMA:
             _clean, refusal = validate_project2(doc, nvcc_flags_policy=flags_policy)
             if refusal is not None:
                 raise _pack.PackError("pack_member", f"project {pid} in the pack: "
                                       + refusal[1]["error"])
+        elif pid + ".json" in files and (why := carried_name_error(pid + ".json")):
+            # the name of an agent's settings: only what a save takes is a project's, as a save takes known keys only.
+            # Of these only `reference` is a settings key too (opencode's retired folder list; crush has none), and
+            # opencode's strict format then refuses the `name` and `source` every project holds.
+            if _validate_project({"project": doc})[1] is not None:
+                raise _pack.PackError("pack_member", f"project {pid} in the pack: {why}")
+
+
+def _settings_error(file: str, art) -> "str | None":
+    """Why the artifact ``art`` may not be laid as ``file``, or None: ``file`` is the name of an agent's settings, and
+    ``art`` is no artifact, or holds a key of such settings (_AGENT_KEYS, in any case, as Go's JSON reads a key)."""
+    why = carried_name_error(file)
+    if why is not None and isinstance(art, dict) and art.get("schema") == ARTIFACT_SCHEMA \
+            and _AGENT_KEYS.isdisjoint(key.casefold() for key in art):
+        return None
+    return why
 
 
 def _own_artifact(item: dict) -> "bytes | None":
@@ -142,9 +172,10 @@ def _decoded(data: bytes) -> "bytes | None":
 
 def _vet_artifacts(p, workdir: str, data_dir: "str | None" = None) -> None:
     """Refuse a pack whose artifact holds a line, a column, an offset or an index that is not a whole number
-    (artifact_view.bad_number), which the page and every share of the build would otherwise draw as the pack has it:
-    the kernels' current artifacts (``<kernel>.json``, ``<kernel>.fast.json``) and each version's ``artifact.json``,
-    which is the one file its artifact reference may name (_own_artifact). With ``data_dir`` only the kernels the
+    (artifact_view.bad_number), which the page and every share of the build would otherwise draw as the pack has it,
+    or names a source file outside its tree (_file_outside): the kernels' current artifacts (``<kernel>.json``,
+    ``<kernel>.fast.json``) and each version's ``artifact.json``, which is the one file its artifact reference may name
+    (_own_artifact). With ``data_dir`` only the kernels the
     import may lay are checked (items/pack.py adding(), which it records as ``p.checked``, so the import refuses to lay
     any other); the rest are skipped whole. An artifact that does not decode or parse is refused too, because a
     browser parses some text this serve cannot (a number of thousands of digits, a deep nesting), even where no
@@ -179,10 +210,27 @@ def _vet_artifacts(p, workdir: str, data_dir: "str | None" = None) -> None:
             raise _pack.PackError("pack_member", f"{what} in the pack: its artifact is not JSON this serve reads") \
                 from None
         del text
-        bad = artifact_view.bad_number(art)
+        why = _settings_error(what.removeprefix("artifact "), art) if what.startswith("artifact ") else None
+        if why is not None:
+            raise _pack.PackError("pack_member", f"{what} in the pack: {why}")
+        bad, outside = artifact_view.bad_number(art), _file_outside(art)
         del art                             # so no two parsed artifacts are held at once
         if bad is not None:
             raise _pack.PackError("pack_member", f"{what} in the pack: its {bad} is not a whole number")
+        if outside is not None:
+            raise _pack.PackError("pack_member", f"{what} in the pack: its file {outside!r} is outside its source tree")
+
+
+def _file_outside(art) -> "str | None":
+    """The first path among the artifact's source files that leaves the source tree, or None. Later ops lay the files by
+    these paths in folders of their own, and a build names each inside its tree. A binary import's artifact names
+    the paths of its line table instead, which no op lays."""
+    files = art.get("files") if isinstance(art, dict) and art.get("origin") != import_artifact.ORIGIN else None
+    for f in files if isinstance(files, list) else ():
+        rel = f.get("path") if isinstance(f, dict) else None
+        if isinstance(rel, str) and any(part in ("", ".", "..") for part in rel.split("/")):
+            return rel
+    return None
 
 
 def import_checked(data_dir: str, workdir: str, data: bytes, *, expand_max: int = _pack.MAX_PACK_BYTES,

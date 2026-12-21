@@ -102,7 +102,8 @@ def payload_path(data_dir: str, rel: str) -> str:
     """The file a row names: an item's file (``items/...``) in the item's live publication,
     through ``items.resolve``, a kernel's current version for its ``<name>.json``, or a file of
     the data dir itself. A kernel's version payload may be gzip-encoded. An item that expired, went or was
-    replaced since reads as a file that is not there (``FileNotFoundError``), never as an older one."""
+    replaced since reads as a file that is not there (``FileNotFoundError``), never as an older one, and so does a path
+    that leaves the data dir, since a row may have come in a pack."""
     if isinstance(rel, str) and rel.split("/", 1)[0] == "items":
         try:
             return items.resolve(data_dir, rel)
@@ -121,6 +122,8 @@ def payload_path(data_dir: str, rel: str) -> str:
                 named = False           # no kernel's name (a capture's dotted file)
             if named:
                 return versions.artifact_path(data_dir, kernel)
+    if not isinstance(rel, str) or any(part in ("", ".", "..") for part in rel.split("/")):
+        raise FileNotFoundError(errno.ENOENT, "a catalog row names no file of the data dir", str(rel))
     return os.path.join(data_dir, rel)
 
 

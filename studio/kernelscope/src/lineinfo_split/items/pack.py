@@ -58,7 +58,8 @@ from typing import BinaryIO, Dict, List, Optional, Tuple, Union
 
 from rsi_core import io as _rio
 
-from ..names import KERNEL_MARK_FILES, RESERVED_NAMES, SHELL_LIVE, path_size_error
+from ..names import (KERNEL_FILE_DIRS, KERNEL_MARK_FILES, OWN_HIDDEN_NAMES, RESERVED_NAMES, SHELL_LIVE,
+                     carried_name_error, loose_name, path_size_error)
 from ..nofollow import open_nofollow
 from . import (KINDS, ItemError, _item_document, _kind_dir, check_id, current_clock, database, existing_ids, family,
                flush, get, heads, list_items, live_kernels, logical_size, publish_many, retire_kernels, views)
@@ -87,6 +88,7 @@ _KERNEL = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]{0,254}")
 _HEAD = re.compile(r"[a-z][a-z0-9_]{0,63}\.json")
 _PROJECT = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]{0,127}")
 _ARTIFACT = re.compile(r"(.+?)(\.fast)?\.json")
+_OWN_DOCUMENT = re.compile(r"data/(?:projects/)?[^./][^/]*\.json")      # a kernel's artifact, a project's document
 
 # A kernel's work directory without what a build makes again: its build memo, and the folders
 # items.work_memo names, which the offline carry-over leaves out too.
@@ -265,16 +267,14 @@ def _write_snapshot(data_dir: str, workdir: str, out: BinaryIO) -> None:
                         members[f"data/{fname}"] = p
                 wdir = os.path.join(workdir, k)
                 if os.path.isdir(wdir) and not os.path.islink(wdir):
-                    # A work file whose name the import would refuse (_name_error) stays out, since one of them would
-                    # stop the whole pack's import; only a hand on the box makes one, as no posted name holds it.
-                    # Every other member goes in as it is, since the metadata names it.
                     for rel, p in _files_under(wdir, True, _WORK_SKIP_NAMES, skip_top=_WORK_SKIP_TOP):
-                        if _name_error(f"work/{k}/{rel}") is None:
+                        if _goes(f"work/{k}/{rel}"):
                             members[f"work/{k}/{rel}"] = p
             pdir = os.path.join(data_dir, "projects")
             if os.path.isdir(pdir) and not os.path.islink(pdir):
                 for rel, p in _files_under(pdir, project_tree=True):
-                    members[f"data/projects/{rel}"] = p
+                    if _goes(f"data/projects/{rel}"):
+                        members[f"data/projects/{rel}"] = p
             out.seek(0)
             out.truncate()
             try:
@@ -364,9 +364,7 @@ def _inflate(blob: bytes, max_bytes: int) -> bytes:
 
 
 def _name_error(name: str) -> Optional[str]:
-    """Why ``name`` may name no pack member, or None: past the caps, or a name that could leave its root. This is the
-    one name rule: the import refuses a pack holding such a member (_parts), and the export leaves out a work file
-    with such a name (_write_snapshot)."""
+    """Why ``name`` may name no pack member at all, or None: past the caps, or a name that could leave its root."""
     too_big = path_size_error(name, max_bytes=MAX_MEMBER_BYTES, max_parts=MAX_MEMBER_PARTS)
     if too_big is not None:
         return f"a member's name {too_big}"
@@ -378,6 +376,44 @@ def _name_error(name: str) -> Optional[str]:
         # no posted name holds one (serve/validate.py:_relpath_error), and nvcc would read it live in its shell lines
         return f"member {name!r} holds a character no posted file name may hold"
     return None
+
+
+def _refused_name(name: str) -> Optional[str]:
+    """Why the import lays no file under ``name``, or None: the one name rule. The import refuses a pack that would lay
+    such a file (_parts, _place), and the export leaves out a kernel's or a project's file of such a name
+    (_write_snapshot). A kernel's artifact and a project's document are the studio's own, checked as such, whatever
+    the kernel or project is called."""
+    error = _name_error(name)
+    if error is None and not _OWN_DOCUMENT.fullmatch(name):
+        error = carried_name_error(name)
+        error = error and "the pack's file " + error
+    return error
+
+
+def _left_out(parts: List[str]) -> bool:
+    """Whether the import passes over the member ``parts``, a file an export leaves out. A pack from an older release
+    still carries the caches a build reads back (the product memo's pickles in .products among them) and an op's
+    hidden records and copies, all of them in the folders that builds write and none in the kernel's own tree/ and
+    plans/, and one made by hand may plant one, so an import lays none of them: the build makes each again. Nor does it
+    lay a plan's trust (serve/providers.py GRANT_SUFFIX, beside the plan in its folder): that a plan may run code here
+    is for this studio's person to say, never for a pack."""
+    grant = loose_name(parts[-1]).endswith(".grants.json")
+    if parts[0] == "work":
+        rel = parts[2:]
+        return (grant and len(rel) > 1 and rel[0] != "tree"
+                or len(rel) == 1 and rel[0] in KERNEL_MARK_FILES or rel[-1] in _WORK_SKIP_NAMES
+                or work_memo(rel, directory=False) or any(work_memo(rel[:i]) for i in range(1, len(rel)))
+                or rel[0] not in KERNEL_FILE_DIRS
+                and any(p.startswith(".") and p not in OWN_HIDDEN_NAMES for p in rel))
+    return parts[:2] == ["data", "projects"] and (grant and len(parts) > 3 or any(
+        _project_plan_stage(parts[2:i], parts[i]) for i in range(3, len(parts) - 1)))
+
+
+def _goes(name: str) -> bool:
+    """Whether an export packs a kernel's or a project's file as ``name``: not what the import passes over, nor what it
+    refuses, since one such file would stop the whole pack's import. No posted name is refused today, so an older
+    release's post or a hand on the box made it. An item's files go in as they are, since the metadata names them."""
+    return not _left_out(name.split("/")) and _refused_name(name) is None
 
 
 def _parts(name: str) -> List[str]:
@@ -497,19 +533,15 @@ class _Pack:
 
     def _place(self, parts: List[str], name: str, data: bytes) -> None:
         bad = PackError("pack_member", f"member {name!r} is not part of a workspace")
+        if parts[0] == "work" and (len(parts) < 3 or not _KERNEL.fullmatch(parts[1])):
+            raise bad
+        if _left_out(parts):
+            return
+        refused = _refused_name(name)
+        if refused is not None:
+            raise PackError("pack_member", refused)
         if parts[0] == "work":
-            if len(parts) < 3 or not _KERNEL.fullmatch(parts[1]):
-                raise bad
-            if len(parts) == 3 and parts[2] in KERNEL_MARK_FILES:
-                return                  # an export leaves them out, and an import never lays one
-            rel = parts[2:]
-            # What an export leaves out is a cache a build reads back (the product memo's pickles in
-            # .products among them). A pack from before 2026-11-06 still carries them, and one made
-            # by hand may plant one, so an import lays none of them: the build makes each again.
-            if (rel[-1] in _WORK_SKIP_NAMES or work_memo(rel, directory=False)
-                    or any(work_memo(rel[:i]) for i in range(1, len(rel)))):
-                return
-            self.work.setdefault(parts[1], {})["/".join(rel)] = data
+            self.work.setdefault(parts[1], {})["/".join(parts[2:])] = data
             return
         if parts[0] != "data" or len(parts) < 2:
             raise bad

@@ -8,19 +8,20 @@ python3 studio/kernelscope/scripts/install_demos.py --arch sm_120a
 ```
 
 Pass the architecture of your GPU: an RTX 5090 uses `sm_120a` and a B300 uses `sm_103a`. The installer talks
-to `http://127.0.0.1:8321` by default (`--base` overrides it) and signs in with the local agent token, so it
-works against your own serve with no further setup. It rebuilds demos that are already installed, and their
-saved version history remains. It exits nonzero with the names of any demo that failed to install. Every build
-already builds and pins its demo's reference, so the installer's `--refs` flag, which asks for the references
-of demo1, demo7 and demo14 once more, adds nothing.
+to `http://127.0.0.1:8321` by default (`--base` overrides it) and needs no sign-in on a serve of your own. If
+your serve answers only callers whose token it lists, put such a token in `~/.config/kscope-agents/agent.token`
+(mode 600), and the installer sends it to that address and to no other. It rebuilds demos that are already
+installed, and their saved version history remains. It exits nonzero with the names of any demo that failed to
+install. A demo's reference is built when a compare first asks for it. The installer's `--refs` flag builds the
+references of demo1, demo7 and demo14 ahead of that.
 
 For each demo the installer makes the same two calls that the web editor makes:
 
 1. `POST /api/recompile` with `{"name": "<demo>", "source": "<file text>", "arch": "<arch>", "need_ptx": false}`
    builds the artifact and stages the inline-SASS manifests.
 2. `POST /api/inline_sass` with `{"name": "<demo>", "expect": <the recompile reply's working>}` patches the
-   marker loops with the blocks' SASS. The installer skips this call for a file without a `__sass__` block,
-   which is `demo17_trace_diff` and `demo18_clk`.
+   marker loops with the blocks' SASS. The installer skips this call for `demo17_trace_diff`, which is plain
+   CUDA. `demo18_clk` needs it, because a build turns each `__clk__` into two blocks that read the clock.
 
 The demo then appears in the serve's kernel list (`#kernel=<demo>`), already patched. A patch reply lists one
 instance per patched copy of a block, so the count is the number of blocks in the file times the copies the

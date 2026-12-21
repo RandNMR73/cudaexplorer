@@ -400,8 +400,21 @@ path that climbs above the others) becomes a directory named `_up`, so
 nothing is
 written outside the folder (`logic.savePaths`). Two paths that differ only
 in letter case are one path on macOS and Windows disks, so the second is
-not saved, and the popover names it. An artifact that names no source
-file is saved as `<name>.cu`. A known limit: an artifact with no source at
+not saved, and the popover names it. A file is written only under a plain
+name: folders and a file of letters, digits and `_ . -` that start with
+a letter, a digit or `_`, no Windows device, no agent's guide, and the
+extension of a source, a header or data (`pairfolder.js` `writable`). The
+popover says which files it left out, the first three by name. The serve
+asks the same of each name that is new to a kernel or a project
+(`names.py` `file_name_error`), but an older, imported or shared kernel
+can hold any name. The downloads and `Pair in a folder…` keep the same
+rule, and a paired folder's watch follows only such files and names the
+others that the folder still holds. A kernel that holds a file named as one
+the pair writes (`kgo.py`, `go`) does not pair in a folder, since the folder
+may hold that file already. A folder that holds a `kgo.py` of the person's
+own, not the page's helper, does not pair either, and the line says to rename
+it. An artifact
+that names no source file is saved as `<name>.cu`. A known limit: an artifact with no source at
 all (a binary import) still has one empty editor model, so the save writes
 an empty `<name>.cu` and watches it.
 

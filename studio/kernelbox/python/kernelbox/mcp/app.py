@@ -589,9 +589,7 @@ def _start_tokens(s) -> dict:
     still stops it), and a page-only server serves no MCP, so it loads none."""
     if s.page_only:
         return {}
-    # On a stores-off server a misspelt tier is the lowest one, person, never standard.
-    tokens = auth._load_tokens(s.token, s.tokens_file,
-                               unknown_tier=auth.PERSON_TIER if s.storeless else "standard")
+    tokens = auth._load_tokens(s.token, s.tokens_file)
     if s.transport != "stdio" and not tokens:
         raise SystemExit(
             f"kbox mcp: --transport {s.transport} needs a token: without one every caller that "

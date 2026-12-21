@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import unicodedata
 
 _NAME_RE = re.compile(r"[^A-Za-z0-9_-]+")
 _MAX_NAME = 128                     # well below NAME_MAX=255
@@ -20,6 +21,16 @@ TWIN_SUFFIX = "__ref"
 #: the sticky marks in a kernel's work dir that say who made or touched it (serve/kernel_marks.py:
 #: made over /mcp, and touched by a person); a pack never carries them (items/pack.py)
 KERNEL_MARK_FILES = ("made_via_mcp.json", "person_touched.json")
+
+
+def folded(name: str) -> str:
+    """``name`` as a file system that ignores case compares it, so that every spelling by which a Mac opens a file
+    is equal here: full case folding (the long s, U+017F, is an s), one form for accents, and no format characters,
+    which the older Mac file system skips."""
+    if name.isascii():
+        return name.lower()
+    shown = "".join(c for c in unicodedata.normalize("NFD", name) if unicodedata.category(c) != "Cf")
+    return unicodedata.normalize("NFD", shown.casefold())
 
 
 def twin_name(name: str) -> str:
@@ -169,6 +180,73 @@ def path_size_error(rel: str, *, max_bytes: int = MAX_PATH_BYTES,
     return None
 
 
+#: What a kernel's files are, by extension: its sources, its headers, the PTX and SASS it was made from, a kept original,
+#: and the data an #embed reads. webui/pairfolder.js FILE_EXTENSIONS is the page's copy of this list.
+FILE_EXTENSIONS = frozenset((
+    "cu cuh cuinc c h cc cpp cxx hh hpp hxx inl inc ipp tpp tcc cppm ixx def ptx hsass orig bin dat csv").split())
+# each of its characters is one that serve/validate.py:_PATH_COMPONENT_RE takes in a posted path
+_PLAIN_PART = re.compile(r"[A-Za-z0-9_](?:[A-Za-z0-9_.-]*[A-Za-z0-9_-])?\Z")
+_DEVICE_NAME = re.compile(r"(?:con|prn|aux|nul|com[0-9]|lpt[0-9])\Z")     # Windows opens the device, whatever the extension
+# a coding agent's guide or settings, under a name that is not hidden (pairfolder.js GUIDE_NAMES is the page's copy)
+_GUIDE_NAMES = frozenset({"agents.md", "agents.override.md", "agent.md", "claude.md", "claude.local.md", "gemini.md",
+                          "qwen.md", "warp.md", "crush.md", "crush.local.md", "crush.json", "opencode.json",
+                          "opencode.jsonc"})
+
+
+def file_name_error(rel: str) -> "str | None":
+    """Why ``rel`` cannot name a file of a kernel, or None. A kernel's files are also written to people's own
+    disks (Save to a folder, Pair in a folder, the zip), so each name must mean the same plain file on every
+    system: parts of letters, digits and ``_ . -`` that start with a letter, a digit or ``_`` and are neither a
+    Windows device nor an agent's guide, and one of FILE_EXTENSIONS at the end. The serve asks it of each name that is
+    new to a kernel or a project, and the page of each file it writes out (webui/pairfolder.js writable, held
+    to this one by tests/test_file_names.py)."""
+    parts = rel.split("/")
+    for part in parts:
+        if not _PLAIN_PART.match(part) or _DEVICE_NAME.match(part.split(".")[0].lower()) \
+                or part.lower() in _GUIDE_NAMES:
+            return f"bad file path {rel!r}: {part!r} is not a plain name for a kernel's file or folder"
+    stem, dot, ext = parts[-1].rpartition(".")
+    if not dot or ext.lower() not in FILE_EXTENSIONS:
+        return (f"bad file path {rel!r}: a kernel's files are sources, headers and data, so the name must end in one "
+                f"of .{' .'.join(sorted(FILE_EXTENSIONS))}")
+    return None
+
+
+#: The hidden files and folders the studio itself keeps in a kernel's or a project's folder, so what a pack of them
+#: carries: a checkout's markers (items.CHECKOUT_DIR), a plan's pinned inputs (launch/roots.py INPUTS_DIR), the mark of
+#: a capped sweeps folder (serve/sweep_ops.py CAP_MARKER), the reference a source states (versions.py STATED_FILE), a
+#: parked build's records (serve/phased.py), a kept run's marks (run_dirs.py), and the folder names of a plan's stage
+#: (serve/plan_files.py STAGE_DIR) and of an old cache, which a person's own folder may have too and nothing acts on.
+#: tests/test_pack_import_guard.py holds each to its module's name.
+OWN_HIDDEN_NAMES = frozenset({".checkout", ".inputs", ".cap200", ".twin-stated.json", ".upgrade_pending.json",
+                              ".verify_verdicts.json", ".pending_actions.json", ".kscope-run", ".kscope-kept",
+                              ".planstage", ".session_memo"})
+
+
+def loose_name(part: str) -> str:
+    """The name ``part`` of a file or folder as the loosest file system reads it: macOS and Windows ignore case, HFS+
+    ignores the characters that show nothing, and Windows drops a name's last dots and blanks."""
+    shown = part if part.isascii() else "".join(c for c in part if unicodedata.category(c) != "Cf")
+    return shown.rstrip(". ").casefold()
+
+
+def carried_name_error(rel: str) -> "str | None":
+    """Why a file that came in a pack may not be laid as ``rel``, or None. A pack may come from anyone, and git and
+    agents act on what a folder holds by its name, so an import lays no hidden name but the studio's own, no agent's
+    guide or settings, and no file called HEAD, which every git repository holds, a bare one with no hidden name too.
+    Every other name passes, a library header's without an extension among them, because a pack is also a person's own
+    backup."""
+    for part in rel.split("/"):
+        name = loose_name(part)
+        if (not name or name.startswith(".")) and part not in OWN_HIDDEN_NAMES:      # (nothing is left of "...")
+            return f"{rel!r} is refused: {part!r} is a hidden name, which git or an agent may act on"
+        if name in _GUIDE_NAMES:
+            return f"{rel!r} is refused: {part!r} is the name of an agent's guide or settings"
+    if name == "head":
+        return f"{rel!r} is refused: git takes a folder that holds a file called HEAD for a repository"
+    return None
+
+
 #: What no path nvcc is started on may hold (nvtools_compile.shell_live_path), so what no pack member's name may hold
 #: either (items/pack.py). nvcc puts each path in double quotes in the shell lines it runs its steps by (cicc,
 #: ptxas, the host compiler): $ and a backquote expand there, and a double quote ends the quoting. A backslash
@@ -193,3 +271,9 @@ def artifact_name(pid: str, tid: str) -> str:
     """A readable prefix plus a hash of the exact pair: sanitizing and truncation alone could collide."""
     h = hashlib.sha256(f"{pid}\0{tid}".encode()).hexdigest()[:8]
     return f"{_sanitize_name(f'{pid}__{tid}')[:100]}_{h}"
+
+
+def builds_target(name: str, project) -> bool:
+    """Whether a build of ``name`` is that of the project target it names in ``_project`` ({project, target}). Only
+    that target's own build may name it."""
+    return isinstance(project, dict) and name == artifact_name(str(project.get("project")), str(project.get("target")))

@@ -1,4 +1,4 @@
-# CUDA Explorer [BETA - Releasing December 21st]
+# CUDA Explorer
 
 CUDA Explorer is the world's most over-engineered CUDA editor and the first unofficial NVIDIA SASS assembler that's feature-complete and (hopefully) production-grade. If you’ve used the excellent Compiler Explorer, this is basically the “CUDA Assembly Singularity Feature Creep Edition” version of that!
 

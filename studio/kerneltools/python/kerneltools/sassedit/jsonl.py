@@ -11,6 +11,7 @@ from kerneltools.sassedit import session as _session
 from kerneltools.sassedit import attrs as _attrs
 from rsi_core import ctrl as _ctrl
 from rsi_core import nvdisasm as _nvd
+from rsi_core.arches import canonical_arch
 
 _S = _session.current
 
@@ -54,10 +55,19 @@ def _nvdisasm_sm() -> str:
     return f"SM{sm}" if sm is not None else _common.DEFAULT_SM
 
 
+def _decoder_arch() -> str:
+    """The arch a raw word stream is decoded as: QRC_SM as given, else the fleet's own arch for the material's
+    number (sm_120a for SM120). The assembler's check of its words asks for that arch too, and a warm nvdisasm
+    answers for one --binary alone, so the bare number started a second one in each new worker's first patch
+    (160 ms)."""
+    sm = _nvdisasm_sm()
+    return sm if os.environ.get("QRC_SM") else canonical_arch(sm, alias=True) or sm
+
+
 def _nvdisasm_raw_text(words: list[int], *flags: str) -> str:
     """`nvdisasm --binary <sm>` text for a raw word stream, through the one door."""
     try:
-        return _nvd.disasm(_tools._instruction_bytes(words), *flags, arch=_nvdisasm_sm())
+        return _nvd.disasm(_tools._instruction_bytes(words), *flags, arch=_decoder_arch())
     except (_nvd.Error, _nvd.Unavailable) as exc:
         raise SystemExit(getattr(exc, "stderr", "") or str(exc)) from exc
 

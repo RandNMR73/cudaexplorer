@@ -93,6 +93,8 @@ What doesn't work on a Mac:
 - The assembler is built for the Mac, so it isn't the pinned Linux build. Assembly and
   decoding work, and the ISA Viewer says the pinned proof doesn't bind to it.
 
+Run a studio on a Mac, or use `local.py --ssh`, only on a computer that nobody else has an
+account on.
 Other accounts on the Mac, such as a second login or an SSH user, can reach `127.0.0.1` too,
 and the IDE can't tell which account a connection comes from. So each start makes a new
 secret key, and the IDE and the ISA Viewer answer only requests that carry it. The
@@ -406,8 +408,9 @@ ports, pass the same `--port` and `--viewer-port` here, because the numbers must
 both ends. It makes a new launch key at each start and prints addresses that end in
 `?launch_key=`. Those addresses carry the key, so don't paste them, or a log or recording of the
 terminal, anywhere shared. Open the IDE's address in your browser, which keeps the key until it closes. A
-connection without the key gets `401 launch_key_needed`, so other accounts on your computer,
-Mac or Linux, stay out. The only requests that need no key are the viewer's public instruction
+connection without the key gets `401 launch_key_needed`. Run a studio on a Mac, or use
+`local.py --ssh`, only on a computer that nobody else has an account on. The only requests
+that need no key are the viewer's public instruction
 tables, which the IDE reads from the viewer's port. Plain `ssh -L` has no key, so use it only
 on a computer that you alone use. The CLI and MCP server stay on the server, so run them in an
 SSH session there.

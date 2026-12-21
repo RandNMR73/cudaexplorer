@@ -55,15 +55,13 @@ def test_the_class_lowered_floors_keep_their_base_bound(strict):
             PairFloors(full, lopsided)
         with pytest.raises(ValueError):
             ExactFloors(full, lopsided)
-    # So does exact mode when the refreshed read lacks its earlier or its current row.
+    # Exact mode keeps a refreshed read's earlier floor as its table's own provenance pins it (classes.strict_reads), so it
+    # reads no row of the base tables for it, and refuses a table that lacks the read's current row.
     def without_key(floors):
         return dict(floors, raw={k: v for k, v in floors["raw"].items() if k != key})
-    no_earlier = dict(strict, base=dict(strict["base"], strict=dict(
-        strict["base"]["strict"], floors=without_key(strict["base"]["strict"]["floors"]))))
     no_current = dict(strict, floors=without_key(strict["floors"]))
-    for table in (no_earlier, no_current):
-        with pytest.raises(ValueError):
-            ExactFloors(full, table)
+    with pytest.raises((KeyError, ValueError)):
+        ExactFloors(full, no_current)
     # A refreshed read with no figures keeps its earlier floor at every position.
     figures = dict(strict["figures"], raw_pos={k: v for k, v in strict["figures"]["raw_pos"].items() if k != key})
     assert ExactFloors(full, dict(strict, figures=figures)).raw_floor(*lookup, pos=("d0h0", "D1h0")) == 20

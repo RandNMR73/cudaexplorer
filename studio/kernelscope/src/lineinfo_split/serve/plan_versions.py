@@ -196,7 +196,8 @@ def _plan_file(pdir: str, key: str):
 
 
 def ledger(workdir: str, name: str) -> dict:
-    """``{plan key: [rows, oldest first]}``; {} when absent or unreadable."""
+    """``{plan key: [rows, oldest first]}``; {} when absent or unreadable. A key names a plan file under the plan dir
+    (plan_key), so one that leaves it, as a ledger that came in a pack may hold, is no plan's."""
     from ..items.views import read_json_stat
     if not name or os.path.islink(os.path.join(workdir, name)):
         return {}
@@ -205,7 +206,7 @@ def ledger(workdir: str, name: str) -> dict:
     if not isinstance(plans, dict):
         return {}
     return {k: [r for r in v if isinstance(r, dict)] for k, v in plans.items()
-            if isinstance(k, str) and isinstance(v, list) and v}
+            if isinstance(v, list) and v and not any(part in ("", ".", "..") for part in k.split("/"))}
 
 
 def plan_of(rows: list, state: Optional[str]) -> Optional[dict]:

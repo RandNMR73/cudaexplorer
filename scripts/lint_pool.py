@@ -45,6 +45,9 @@ import sys
 import threading
 import time
 
+#: The distribution templates, which follow the rules and baselines of the repository they are copied into, so the lints
+#: of this tree leave them out.
+TEMPLATE_DIRS = ("docs/distribution/", "scripts/distribution/")
 WORKERS = 8
 #: fewer files than this are scanned in less time than the workers take to start
 SERIAL_BELOW = 64

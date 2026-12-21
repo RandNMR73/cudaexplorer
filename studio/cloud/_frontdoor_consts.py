@@ -35,6 +35,11 @@ VIEWER_BASE = "/isa"
 VISITOR_ISA_AT_ONCE, VISITOR_ISA_PER_ADDRESS, VISITOR_ISA_WAIT_S, VISITOR_ISA_QUEUE_PER_ADDRESS = 6, 2, 20.0, 32
 VISITOR_ISA_QUEUE = 128
 VISITOR_ISA_LOOK_S = 0.5
+#: how long the door waits for the viewer's answer to such a read. The viewer works on when its client leaves, so a read
+#: keeps its turn until the viewer has answered, its visitor gone or not (Door._relay), and the turns count the work the
+#: viewer has. A search waits at most 30 s for the viewer's search channel and then 60 s for its helper
+#: (sass-isa/viewer/server/corpus.py)
+VISITOR_ISA_READ_S = 120.0
 #: the viewer's scripts and styles (door_preview.isa_code_file, each under 256 KiB) take turns of their own kind, so an
 #: Atlas pane's frame, which loads about 30 of them before it can say ready, never waits behind other visitors' reads of
 #: the viewer's API: at most VISITOR_ISA_FILES_AT_ONCE at once, VISITOR_ISA_FILES_PER_ADDRESS of them from one

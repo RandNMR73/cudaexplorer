@@ -5,7 +5,7 @@ globalThis.LiveParts = globalThis.LiveParts || {};
 LiveParts.inline = function (S, T) {
   const { AUTORUN_MODES, armedNow, autoBag, buildArchNow, buildSummary, editable, esc,
     paintMode, resetStatusToCurrent, sanitizeName, setStatus, setStatusBody, startTick,
-    stopTick, tickOwned, setBuildStatus } = T;
+    stopTick, tickOwned, setBuildStatus, newReqId } = T;
 
   function fireSassInput() {
     S.sassInpTimer = null;
@@ -167,6 +167,19 @@ LiveParts.inline = function (S, T) {
              ...(inOp ? { function: inOp.fn, run: inOp.params }
                  : armedFn ? { function: armedFn } : {}) };
   }
+  // Sends a patch request, and with it what the SASS pane will ask of the patched rows (app_sass.js sassColumnsAsk),
+  // so the reply brings the rows and their columns (serve/reply_columns.py). `_columns` stays out of `body`, which
+  // decides whether a patch sent ahead is this very request (takePatchAhead). So does the request's id, by which the
+  // document's next build names the patch it replaces (livebuild.js `preempt`). Returns {resp, columns, id}.
+  function postPatch(body, doc) {
+    const columns = (S.API?.inline_sass?.reply_rows === true && window.AppLive?.sassColumnsAsk?.()) || null;
+    const id = newReqId();
+    const resp = (typeof BuildProfile !== "undefined" ? BuildProfile.fetch : fetch)("api/inline_sass", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...JSON.parse(body), req_id: id, ...(columns ? { _columns: columns } : {}) }) });
+    doc.patchOut = id;                    // the last patch this document sent, answered or not
+    return { resp, columns, id };
+  }
   // A build's patch request sent the moment its reply is known good (livebuild.js recompileOnce), so the serve
   // patches while the page reloads the kernel's panes, about 60 ms of rendering before inlineSassPatchRun sends.
   // inlineSassPatchRun collects its reply when it sends the very same body for the very same build reply; any other
@@ -200,12 +213,15 @@ LiveParts.inline = function (S, T) {
       const force = typeof inlineSassForceSetting === "function" && inlineSassForceSetting();
       const body = JSON.stringify(patchBody({ p, name, inOp: null, armedFn, pressId, force, sbScope: inlineSassSbScope(),
         onPressure: inlineSassOnPressure(), predLiveOut: inlineSassPredLiveOut() }));
-      const resp = (typeof BuildProfile !== "undefined" ? BuildProfile.fetch : fetch)("api/inline_sass", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body });
-      resp.catch(() => { /* the collector sees the failure, or nobody does */ });
-      PATCH_AHEAD = { p, body, resp, doc: S.DOC, name, gen, letGo: patchOutAhead(name, resp) };
+      sendAhead({ p, body, name, gen });
       return true;
     } catch (e) { dropAhead(); return false; }
+  }
+  // `again`: a patch that a newer build stopped, sent once more (patchAgain)
+  function sendAhead({ p, body, name, gen, again = false }) {
+    const sent = postPatch(body, S.DOC);
+    sent.resp.catch(() => { /* the collector sees the failure, or nobody does */ });
+    PATCH_AHEAD = { ...sent, p, body, doc: S.DOC, name, gen, again, letGo: patchOutAhead(name, sent.resp) };
   }
   // Every inline SASS patch the serve holds or the page still takes in, by kernel, each with an id of its own: a patch
   // step from its start to its end, and a patch sent ahead until its reply is in and the page let go of it. The save
@@ -238,10 +254,11 @@ LiveParts.inline = function (S, T) {
     for (const [id, e] of PATCHES_OUT) if (e.name === want && e.at > since && id > out) out = id;
     return out;
   }
+  // The patch sent ahead as {resp, columns}, when it is this build's very request, else null.
   function takePatchAhead(p, body) {
     const a = PATCH_AHEAD;
     dropAhead();
-    return a && a.p === p && a.body === body ? a.resp : null;
+    return a && a.p === p && a.body === body ? a : null;
   }
   // The build's patch step will not run, but its patch went ahead and lands on the serve: the page's history hears of
   // it as inlineSassPatchRun's superseded tells it of a patch whose keystroke came just after the request left. That
@@ -252,25 +269,70 @@ LiveParts.inline = function (S, T) {
     const a = PATCH_AHEAD;
     if (!a || a.p !== p) return false;
     dropAhead();
-    // another document is up: its history is not this patch's, and its Undo must not wait for it
-    if (S.DOC !== a.doc) return false;
+    // another document is up: its history is not this patch's, and its Undo must not wait for it. Only a stop is news.
+    if (S.DOC !== a.doc) {
+      a.resp.then((resp) => resp.json()).then((r) => patchStopped(a.doc, a, r)).catch(() => { /* no reply */ });
+      return false;
+    }
     const op = a.doc.operation, mine = S.inlineSassGen;
+    // A patch sent again belongs to no build that runs, so only a newer patch or a newer build that landed replaces it.
+    const replaced = () => a.again ? a.doc.patchOut !== a.id || !!a.doc.operation?.landed
+      : a.doc.operation !== op || S.inlineSassGen !== mine;
     const hist = window.SassEdit?.historyGeneration?.() ?? null;
     S.inlineSassInFlight += 1;
     if (typeof KBusy !== "undefined") T.busySync();
     try {
       let r = null;
       try { r = await (await a.resp).json(); } catch (e) { return false; }
-      if (r?.ok !== true || hist === null || S.DOC !== a.doc || S.DOC.selection !== a.gen || a.doc.operation !== op ||
-          S.inlineSassGen !== mine || window.SassEdit?.subject?.().name !== a.name ||
-          window.SassEdit?.historyGeneration?.() !== hist) return false;
+      patchStopped(a.doc, a, r);
+      // A newer build still holds the kernel, unproven and stopped, so a patch sent again waits for what ends that.
+      if (a.again && r?.stage === "upgrade_pending" && !replaced()) {
+        a.doc.stoppedPatch = { p, body: a.body };
+        if (a.doc.operation !== op) patchAgain(a.doc);             // that build ended before this reply was read
+      }
+      // (a patch sent again also counts when its document left the screen and came back)
+      if (r?.ok !== true || hist === null || S.DOC !== a.doc || replaced() ||
+          window.SassEdit?.subject?.().name !== a.name || (!a.again &&
+          (S.DOC.selection !== a.gen || window.SassEdit?.historyGeneration?.() !== hist))) return false;
+      const patched = r.patched_rows ? { rows: r.patched_rows, columns: r.columns, asked: a.columns } : null;
+      delete r.patched_rows; delete r.columns;                      // the panes' alone, as in inlineSassPatchRun
       try { window.SassEdit?.historyChanged?.(r); } catch (e) { /* history keeps its view */ }
-      window.LiveEdit?.clearInlineError?.();
+      // A patch sent again ends no patch step, so the SASS pane hears of it here, and the error on screen is the
+      // newer build's. Its history may have been read again meanwhile, when its document came back on screen.
+      if (a.again) await window.AppLive?.refreshActiveSass?.({ name: a.name, target: r, patched, keepReport: true });
+      else window.LiveEdit?.clearInlineError?.();
       return true;
     } finally {
       S.inlineSassInFlight -= 1;
       if (typeof KBusy !== "undefined") T.busySync();   // the page's busy chip: the settle is over
     }
+  }
+  // A newer build has the serve stop the patch it replaces before that patch writes anything (serve/dispatch.py
+  // _preempt_replaced). When the newer build then lands nothing (an error in it, a cancel), the kernel would keep the
+  // older build with its __sass__ blocks unpatched, so that build's patch is sent again (patchAgain). `r` is the reply
+  // to the document's patch `sent`, the request `sent.body` of the build `sent.p`. When the document has sent another
+  // one since, a newer build landed, and this reply only came late.
+  function patchStopped(doc, sent, r) {
+    if (!isCancelled(r) || r.reason !== "newer_build" || doc.patchOut !== sent.id) return;
+    doc.stoppedPatch = { p: sent.p, body: sent.body };
+    patchAgain(doc);                            // the newer build may have ended before this reply was read
+  }
+  // Sends the document's stopped patch again once nothing newer will land. The newest build decides at its end, and
+  // the next automatic build, when one is due, at its own, because it would only stop the patch again. An edit back to
+  // the built text, a switch to manual builds and a return to the document ask again (liveedit.js). It is the same
+  // request, so it names the state its own build left (patchBody's `expect`) and the serve refuses it when anything
+  // landed since. Only the press it belonged to is over.
+  function patchAgain(doc) {
+    const stopped = doc?.stoppedPatch, newest = doc?.operation;
+    if (!stopped || newest?.pending || newest?.parked) return;      // `parked`: Split mode manual, nothing saved yet
+    if (newest?.landed) { doc.stoppedPatch = null; return; }        // that build's own patch follows
+    if (S.DOC !== doc || window.LiveEdit?.isAutoBuildPending?.()) return;
+    doc.stoppedPatch = null;
+    const body = JSON.parse(stopped.body);
+    delete body.cancel_id;
+    dropAhead();
+    sendAhead({ p: stopped.p, body: JSON.stringify(body), name: body.name, gen: doc.selection, again: true });
+    settlePatchAhead(stopped.p).catch(() => { /* the pane keeps its view */ });
   }
   // True when the cubin on record now holds the blocks, so the run leg may fire.
   async function inlineSassPatch(p, gen, mode) {
@@ -449,15 +511,19 @@ LiveParts.inline = function (S, T) {
     const press = S.DOC.shot;
     if (armedFn) subject.armed = { mode: armedMode, fn: armedFn,
                                    step: (press?.docGen === gen && press.stepLaunch) || null };
-    let r = null;
+    let r = null, paneRows = null;
     try {
       patchHistoryGeneration = window.SassEdit?.historyGeneration?.() ?? null;
       const body = JSON.stringify(patchBody({ p, name, inOp, armedFn, pressId, force, sbScope, onPressure, predLiveOut }));
       // this build's request sent ahead of the panes' reload (patchAhead), when it is this very request
-      const ahead = typeof takePatchAhead === "function" ? takePatchAhead(p, body) : null;
-      const resp = await (ahead || (typeof BuildProfile !== "undefined" ? BuildProfile.fetch : fetch)("api/inline_sass", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body }));
-      r = await resp.json();
+      const sent = (typeof takePatchAhead === "function" && takePatchAhead(p, body)) || postPatch(body, patchDocument);
+      r = await (await sent.resp).json();
+      if (typeof patchStopped === "function") patchStopped(patchDocument, { p, body, id: sent.id }, r);
+      // the rows and columns are the panes' alone, so nothing that keeps the reply keeps them
+      if (r?.patched_rows) {
+        paneRows = { rows: r.patched_rows, columns: r.columns, asked: sent.columns };
+        delete r.patched_rows; delete r.columns;
+      }
     } catch (e) { r = null; }
     stopTick(myTick);                  // a newer op's timer keeps running
     // every block compiled out: ok, but nothing patched (outputpane_insass.js insassCompiledOut)
@@ -518,6 +584,7 @@ LiveParts.inline = function (S, T) {
       ctx.stamp_mismatch = !!(expectedSha && r?.base_sha256 && r.base_sha256 !== expectedSha);
       const raw = ctx.stamp_mismatch ? {...r, stage: "stale", diagnostics: [], explain: null} : r;
       const failure = T.inlineFailure(raw, patchDocument);
+      patchOperation.patchRefusal = failure;      // what the loop's record says of this build (livearmed.js dropArm)
       const outcome = {kind: "error", status: 200, ...patchSnapshot, p: failure,
         inlineSass: {compile: ctx, subject}};
       // Keep the failure with its working document even if navigation retired
@@ -627,9 +694,11 @@ LiveParts.inline = function (S, T) {
     if (r.ok !== true) {
       renderRun();
       const failure = r;
+      // what the loop record's build says of it (livearmed.js dropArm, livebuild.js), however long the paint waits
+      if (patchOperation) patchOperation.patchRefusal = failure;
       const show = () => {
         showReport();
-        if (window.LiveEdit?.reportInlineError) LiveEdit.reportInlineError(failure);
+        if (window.LiveEdit?.reportInlineError) LiveEdit.reportInlineError(failure, patchSnapshot || undefined);
         else {
           const report = OutputPane.inlineSassStatus(failure, ctx);
           say(report.html, report.kind, report);
@@ -651,7 +720,7 @@ LiveParts.inline = function (S, T) {
         // A run reads nothing of this patch but its id and the state shown, so an armed run waiting on it sends its
         // request the moment the refresh makes the patch active (onActive), before the panes repaint and while the
         // patched rows load. Once more when the refresh first waits, for a patch it found active already.
-        const view = AppLive.refreshActiveSass({ name: name, target: r, onActive: () => runReady(r) });
+        const view = AppLive.refreshActiveSass({ name: name, target: r, patched: paneRows, onActive: () => runReady(r) });
         runReady(r);
         const shown = await view;
         if (shown && shown.ok === false) paneError = shown.error || "pane refresh failed";
@@ -785,7 +854,7 @@ LiveParts.inline = function (S, T) {
           '<button type="button" data-ks-act="source-rebuild">Build again</button>');
         return;
       }
-      dropped(esc(S.DOC.inlineError?.error || (cancelled
+      dropped(esc((patchOperation?.patchRefusal || S.DOC.inlineError)?.error || (cancelled
         ? "The inline SASS patch was cancelled. Build again to retry."
         : "The inline SASS patch failed. Check the block and build again.")));
     }).catch((e) => {
@@ -804,5 +873,5 @@ LiveParts.inline = function (S, T) {
   return { fireSassInput, isCancelled, inlineSassBlocks, inlineSassSbScope,
     inlineSassOnPressure, inlineSassPredLiveOut, inlineSassMode, announceInlineSass,
     announceInlineSassPhase, inlineSassPatch, inlineSassPatchRun, afterInlineSass, statusLanded, patchAhead, settlePatchAhead,
-    patchOutFor };
+    patchAgain, patchOutFor };
 };

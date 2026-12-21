@@ -1,5 +1,5 @@
 # New workspaces get these examples in order. Saved kernels survive updates.
-# New kernel offers every starter, short example and tutorial, these included.
+# New kernel offers the starters, the short examples and the tutorials.
 
 [[kernel]]
 source = "starting/saxpy_fma"

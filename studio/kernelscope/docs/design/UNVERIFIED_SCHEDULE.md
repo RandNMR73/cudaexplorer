@@ -246,8 +246,8 @@ These still run unchanged, and each refusal is returned as it is, never retried:
     every run title of that patch. A floor-checked inline SASS build that nothing forced is the normal
     state, not an unverified one. The serve marks its verdict `inline_sass: "floor-checked"`
     (`serve/cubin_ref.py` `inline_floor_note`), and the badge is then a neutral `floor-checked` label
-    (`insassFloorChecked`). The serve marks it so only while the store's own word is a plain
-    `unverified`. Raw words, a forced or below-contract build, `exact` and a check still running keep the
+    (`insassFloorChecked`). The serve marks it so only while the store's own words are a plain
+    `unverified`, alone (from an older store) or with `, because <reason>`. Raw words, a forced or below-contract build, `exact` and a check still running keep the
     red badge or `checking…`. A `sched_forced` mark's badge says `checks bypassed`, as a forced inline SASS
     build's does.
   * The Timing tab's history key gains ` · unverified schedule`, so a forced run never shares a sparkline

@@ -11,13 +11,14 @@ import sys
 from rsi_core import serve_mode
 
 from . import admission, daemon, nvbinary, process, store, worddecode
+from . import hold as waiting
 
 
 PLR_COUNT_FLAGS = ("-c", "-plr", "-lrm", "count")
 
 
 def disasm(src, *flags, arch=None, exe=None, timeout=None, out_cap=None, mem_cap=None,
-           cache=True, soft=False, run_timeout=None, make=None):
+           cache=True, soft=False, run_timeout=None, make=None, hold=False):
     """nvdisasm's stdout for one whole input: a path (opened once; nvdisasm reads the descriptor
     that was hashed), bytes, or with arch= a blob of raw instruction words (--binary=SMxx first).
     timeout covers admission plus the run, and run_timeout the run alone (its breach is tagged
@@ -30,13 +31,17 @@ def disasm(src, *flags, arch=None, exe=None, timeout=None, out_cap=None, mem_cap
     binary the key names and the input's sha256; its text, unless None, is the answer, kept as a
     run's is while that binary is still the one in use (answered_by() "made"), and otherwise
     nvdisasm runs, as it does when make raises: a producer is optional work, which never fails the
-    call. Raises Error; soft=True returns an Outcome instead (Unavailable still raises)."""
+    call. hold: for a caller that lists one cubin after another that differ in instructions alone (an
+    edited kernel's oracle gate), the run is a real nvdisasm that built its tables for an earlier cubin
+    and waited before its first instruction, when one fits (hold.py); "check" also runs nvdisasm itself
+    beside it and compares the two. Its failures and refusals are never the answer: nvdisasm then runs as
+    without it. Raises Error; soft=True returns an Outcome instead (Unavailable still raises)."""
     nvbinary._refuse_if_off()                    # before path(): a refusal says so, not that the binary is missing
     if soft:
         try:
             return nvbinary.Outcome(disasm(src, *flags, arch=arch, exe=exe, timeout=timeout,
                                   out_cap=out_cap, mem_cap=mem_cap, cache=cache,
-                                  run_timeout=run_timeout, make=make))
+                                  run_timeout=run_timeout, make=make, hold=hold))
         except nvbinary.Error as e:
             return nvbinary.Outcome(None if isinstance(e, nvbinary.Timeout) else e.output, e.soft_tag, e.stderr,
                            e.returncode, e.truncated)
@@ -81,15 +86,25 @@ def disasm(src, *flags, arch=None, exe=None, timeout=None, out_cap=None, mem_cap
     warm = (daemon._warm_mode(binp)
             if arch and out_cap is None and mem_cap is None and daemon._warm_base(flags) else None)
     run = dict(timeout=timeout, out_cap=out_cap, mem_cap=mem_cap, run_timeout=run_timeout)
+
+    def held(size, read):
+        """(the pass's stdout from a waiting process, or None; what is left of ``run`` for nvdisasm's own)."""
+        if not hold or arch or out_cap is not None:
+            return None, run
+        return waiting.listing(binp, flags, size, read, run, check=hold == "check",
+                               known=(st_key, ident) if use else None)
     if isinstance(src, (bytes, bytearray, memoryview)):
         data = bytes(src)
+
+        def run_data():
+            text, left = held(len(data), lambda: data)
+            return daemon._run_bytes(binp, flags, data, warm, left)[0] if text is None else text
         if not use:
-            text = daemon._run_bytes(binp, flags, data, warm, run)[0]
+            text = run_data()
             admission._answer.by = "run"
             return text
         h.update(data)
-        return answered(once(key(), first_made(lambda: daemon._run_bytes(binp, flags, data, warm, run)[0]),
-                             keep, timeout))
+        return answered(once(key(), first_made(run_data), keep, timeout))
     name = os.fspath(src)
     if warm == daemon._PIPE:                           # the pipe daemons take bytes: a path runs cold
         warm = None
@@ -109,13 +124,15 @@ def disasm(src, *flags, arch=None, exe=None, timeout=None, out_cap=None, mem_cap
 
         def run_it():
             fd = f.fileno()
-            if process._PROC_FD and warm is None:
-                text = process.spawn([binp, *flags, f"/proc/self/fd/{fd}"], pass_fds=(fd,), **run)
+            text, left = held(before.st_size, lambda: os.pread(fd, before.st_size, 0))
+            if text is not None or process._PROC_FD and warm is None:
+                if text is None:
+                    text = process.spawn([binp, *flags, f"/proc/self/fd/{fd}"], pass_fds=(fd,), **left)
                 same = nvbinary._stat_key(os.fstat(fd)) == nvbinary._stat_key(before)
             else:                                   # the daemon (or no /proc) opens by path
                 real = os.path.realpath(name)
                 text = process.spawn([warm[0] if warm else binp, *flags, real],
-                              env=warm[1] if warm else None, **run)
+                              env=warm[1] if warm else None, **left)
                 try:
                     same = nvbinary._stat_key(os.stat(real)) == nvbinary._stat_key(before) \
                         == nvbinary._stat_key(os.fstat(fd))

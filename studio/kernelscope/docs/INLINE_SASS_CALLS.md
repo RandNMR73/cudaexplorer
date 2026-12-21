@@ -21,10 +21,10 @@ CALL falls through to its return point, the callee is a root of its own, and eve
 to every call continuation. What a CALL reads therefore comes from its gen set:
 
 * **Summarised** (`Liveness.callret_qualifies`). Every CALL is an unguarded `CALL.REL.NOINC` to a
-  resolvable in-section leaf callee (no nested call, no poison row, every path ends in a RET), and
-  no other barrier root is in the function. `regflow.callret` makes each CALL's gen the footprint
-  F: what the callee reads or writes, R1, the call's reads, and every RET's reads (the baked return
-  register). Kill stays empty, so a value live across the call stays live before it. This is sound
+  resolvable in-section callee (no poison row, every path ends in a RET, a jump table only with
+  proven landings), nested CALLs inside it included, and no other barrier root is in the function.
+  `regflow.callret` makes each CALL's gen the footprint F: what any callee reads or writes, R1, the
+  calls' reads, and every RET's reads (the baked return register). Kill stays empty, so a value live across the call stays live before it. This is sound
   because F covers what the callee reads.
 * **Refined here** (`_refine_call_gens`). F also holds what the callee only writes. Such a unit is
   not live before the call, but F kept it live back into the marker loop, where ptxas's clock

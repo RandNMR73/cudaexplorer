@@ -51,8 +51,9 @@ outlives a restart because a serve restarts many times a day and a cold listing 
 Word calls run through the nvfs fork server once core/native/nvdisasm_forkserver/build.sh has built it,
 and no binary there is older than its source (NVDISASM_WARM=0 turns it off, =<dir> points elsewhere,
 =pipe keeps it on two pipes for a sandbox that refuses bind and connect). A call falls back
-to a cold run on any failure, so the fork server never changes an answer. Stdlib only, Python
-3.10+.
+to a cold run on any failure, so the fork server never changes an answer. A whole cubin's pass
+that asks for it (disasm's hold=) goes on from an nvdisasm that waits with its tables built (hold.py;
+NVDISASM_HOLD=0 turns that off). Stdlib only, Python 3.10+.
 
 CLI: python3 -m rsi_core.nvdisasm FILE [FLAGS...] | words ARCH HEX... | identity | stats
      | prune [--pass [SECONDS]] | clear | selftest [ARCH]
@@ -66,7 +67,7 @@ import types
 # daemon is named before store on purpose. daemon imports worddecode, which imports store, which
 # meets daemon half-built, so store's body finishes first and its fork and exit hooks register before
 # daemon's, as they did in the one file (core/tests/test_nvdisasm_package.py holds the order).
-from . import nvbinary, admission, process, daemon, store, worddecode, parse
+from . import nvbinary, admission, process, daemon, store, worddecode, hold, parse
 from .nvbinary import (identity, identity_key, path, FIX, refuse_runs, runs_refused, binary_sha256,
                        Error, Timeout, Cancelled, Unavailable, Outcome, Identity)
 from .admission import interactive, slots, kept_listing, thread_ms, cancelled_by, cancel_event
@@ -95,7 +96,7 @@ del _class
 # reach each other's names through that home (`store._lock`), never through a copy. So a read of a
 # name here finds it in its submodule, and setting a name here sets it where it lives: a patch of
 # `nvdisasm._slot` reaches every caller, as it did when this was one file.
-_MODULES = (nvbinary, admission, process, store, daemon, worddecode, parse)
+_MODULES = (nvbinary, admission, process, store, daemon, worddecode, hold, parse)
 # a name deleted here -> the submodules that held it. A reload of the package runs this file again in
 # the same namespace, and must not forget where a deleted name goes back to.
 _deleted: dict = globals().get("_deleted", {})

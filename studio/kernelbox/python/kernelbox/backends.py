@@ -155,7 +155,11 @@ class LocalGPU(GPUBackend):
                 encoded = _oor.evaluate_run_payloads_json(
                     payloads, clock_snapshot=False, batch_session=grouped)
             results = _decode_local_results(encoded)
-        _oor.attach_batch_clock_snapshot(results)
+        # one reading serves the whole batch, so it is short only when every item asked for that
+        if items and all(isinstance(it, dict) and it.get("current_clocks_only") is True for it in items):
+            _oor.attach_batch_clock_snapshot(results, current_only=True)
+        else:
+            _oor.attach_batch_clock_snapshot(results)
         return results
 
     # Prewarm the real run path once on a daemon thread (without nvcc: import, bind, refill).
@@ -246,7 +250,7 @@ class LocalGPU(GPUBackend):
     def prewarm(self, log=None) -> dict:
         """Pay the process's one-time GPU costs now -> ``bind_s``, ``seed_mix`` and
         ``seed_mix_s`` (the device randbytes fill's load and self-check), ``ran``,
-        ``reserve_wait_s``, ``torch_warm`` (torch's modules a benchmarked Run loads, last, once
+        ``reserve_wait_s``, ``torch_warm`` (torch's modules a benchmarked or compared Run loads, last, once
         the worker reserve has started, so that it competes with none of that, until a GPU call
         steps it aside: ``_torch_warm``; ``log`` gets its lines), ``total_s`` (``skipped``
         without a driver, ``error`` on failure). Never raises."""

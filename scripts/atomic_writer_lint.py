@@ -25,7 +25,8 @@ The fix for a finding is to call rsi_core.io. The baseline (scripts/atomic_write
 records the sites that rename for another reason (an atomic directory swap, a rotation, a move
 of a finished file) or that cannot import rsi_core, each with its reason after a ``#``: an entry
 with no reason is not an answer. Entries name a site as ``path::function``, so an edit above it
-is not a new site. rsi_core/io.py itself and test files are not scanned.
+is not a new site. rsi_core/io.py itself, the distribution templates and test files are not
+scanned.
 
 Exit codes: 0 clean (or all findings baselined) - 1 new finding - 2 error.
 """
@@ -158,7 +159,8 @@ def tracked(root: str):
         sys.exit(2)
     for raw in r.stdout.split(b"\0"):
         rel = os.fsdecode(raw)
-        if rel and rel not in HELPER and not is_test_path(rel):
+        if (rel and rel not in HELPER and not rel.startswith(lint_pool.TEMPLATE_DIRS)
+                and not is_test_path(rel)):
             yield rel
 
 

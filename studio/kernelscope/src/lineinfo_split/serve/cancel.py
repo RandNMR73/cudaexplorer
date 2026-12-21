@@ -30,6 +30,9 @@ _BATCH_CANCEL_S = 3.0
 # unless the op itself is stuck; the fallback stands in for a deadline the run does not know yet.
 _PAST_COMMIT_MARGIN_S = 30.0
 _PAST_COMMIT_FALLBACK_S = 900.0
+# How long a newer build waits for the word of the worker it asks to stop a patch (ask_to_stop). The worker's control
+# thread answers at once, so only a worker that is starved of its CPU takes this long.
+_ASK_REPLY_S = 3.0
 
 
 def _coop_note(job) -> str:
@@ -79,8 +82,11 @@ def _stops_cooperatively(run) -> bool:
     """A running job with a worker that a human's cancel first asks to stop at a checkpoint: a
     collect (lanes.UPGRADE_OPS, a kernel's or a project target's), whose worker stops the phase B it
     collects (named by the upgrade token) or waits for its save once phase B has ended, or a job that
-    looks at its own stop, a phased recompile (named by its op nonce, serve/op_stop.py)."""
-    return (run.state == "running" and run.worker is not None
+    looks at its own stop, a phased recompile or an inline SASS patch (named by its op nonce,
+    serve/op_stop.py). A job that a newer build only asked to stop (:meth:`CancelMixin.ask_to_stop`)
+    can be asked again, because a person's cancel also kills a job that does not stop."""
+    asked = run.state == "stopping" and bool((run.cancel or {}).get("only_asked"))
+    return ((run.state == "running" or asked) and run.worker is not None
             and (run.job in UPGRADE_OPS or bool(getattr(run, "job_stops", False))))
 
 
@@ -124,7 +130,7 @@ class CancelMixin:
                 before = r.state
                 stop = coop and _stops_cooperatively(r)
                 after, claimed = self._run_move(r, "stop" if stop else "cancel", by=actor)
-                decided.append((r, before, after, claimed, self._cancel_snap(r)))
+                decided.append((r, before, after, claimed, dict(self._cancel_snap(r), asks=stop)))
         rows: List[Optional[dict]] = [None] * len(decided)
 
         def _outcome(i, r, before, after, claimed, snap):
@@ -259,7 +265,7 @@ class CancelMixin:
         op's completion takes the same lock, so whichever comes first decides.  A
         ``starting`` job stops unsent (the worker stays warm); a ``running`` one has its
         worker claimed, killed and swept before the op answers; a human's cancel of a
-        running recompile_upgrade or phased recompile, or of an idle lane's phase B, first
+        running recompile_upgrade, phased recompile or inline SASS patch, or of an idle lane's phase B, first
         asks the build to stop cooperatively.  ``owner``: None when this may stop anything, else
         the principal whose work alone this may stop (:func:`_may_stop`; ``not_yours`` otherwise).
         ``expect``: act only while that run holds the lane (else ``raced`` or ``idle``).
@@ -295,7 +301,7 @@ class CancelMixin:
                 coop = _coop and _by_person(owner) and _stops_cooperatively(run)
                 after, claimed = self._run_move(run, "stop" if coop else "cancel", by=owner,
                                                 reason=reason)
-                snap = self._cancel_snap(run)
+                snap = dict(self._cancel_snap(run), asks=coop)
         if bg is not None:
             box: dict = {}
 
@@ -323,6 +329,24 @@ class CancelMixin:
             return self._release_ghost(lane, nm, ghost, raced, ended,
                                        grace=grace, owner=owner, actor=actor)
         return self._cancel_outcome(lane, nm, run, before, after, claimed, snap, grace)
+
+    def ask_to_stop(self, lane: dict, expect: dict, by: Optional[str], reason: str) -> None:
+        """Ask ``expect``, the op ``lane`` runs, to stop at a checkpoint, and return at once. Nothing is killed: an
+        op that cannot be asked, or that has begun to write, gives its own answer, which stands. A job that has not
+        reached its worker yet is not sent. A newer build uses this (dispatch.py:_preempt_replaced), because it waits
+        for the lane anyway and wants its worker warm."""
+        with self._lanes_lock:
+            run = lane.get("busy")
+            if run is not expect or not run.job_stops:
+                return
+            if run.state == "starting":
+                self._run_move(run, "cancel", by=by, reason=reason)
+            if not _stops_cooperatively(run):
+                return
+            self._run_move(run, "stop", by=by, reason=reason, only_asked=True)
+            worker, nonce = run.worker, run.job_nonce
+        # the worker answers at once (no grace), and the job's own answer to the serve settles the run
+        self._ctl_ask(worker, {"stop_op": nonce, "grace": 0}, _ASK_REPLY_S)
 
     @staticmethod
     def _cancel_snap(run: "_LaneRun") -> dict:
@@ -369,7 +393,7 @@ class CancelMixin:
         res = {"name": nm, "cancelled_op": op}
         if job and job != op:
             res["job"] = job
-        if after == "stopping" and before == "running":
+        if after == "stopping" and (before == "running" or snap.get("asks")):
             return self._cancel_coop(lane, nm, run, snap, grace, res)
         if after == "cancelling" and before != "cancelling":
             self._hook("cancel.cleanup", run=run, worker=claimed)
@@ -482,7 +506,7 @@ class CancelMixin:
 
     def _cancel_coop(self, lane: dict, nm: str, run: "_LaneRun", snap: dict,
                      grace: float, res: dict) -> dict:
-        """A human's cancel of a running recompile_upgrade or phased recompile: ask the build to
+        """A human's cancel of a running recompile_upgrade, phased recompile or inline SASS patch: ask it to
         stop at a checkpoint.  The stop is not the decision: the job's own answer settles the
         run, unless it cannot be asked or does not answer within ``grace`` + 2 s, when the
         canceller escalates to a kill.  A build already past its commit point gets until its
@@ -972,7 +996,7 @@ class CancelRoutesMixin:
                 before = r.state
                 coop = _by_person(owner) and _stops_cooperatively(r)
                 after, claimed = srv._run_move(r, "stop" if coop else "cancel", by=owner)
-                decided.append((ln, r, before, after, claimed, srv._cancel_snap(r)))
+                decided.append((ln, r, before, after, claimed, dict(srv._cancel_snap(r), asks=coop)))
         srv._hook("cancel.blocking", runs=[d[1] for d in decided])
         rows: List[Optional[dict]] = [None] * len(decided)
 

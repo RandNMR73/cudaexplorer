@@ -133,7 +133,7 @@ def nvdisasm_bounds(cubin: str) -> Tuple[int, float]:
 
 
 def bounded_pass(cubin: str, ask: Tuple[str, ...], data: Optional[bytes] = None,
-                 exe: Optional[str] = None, fresh: bool = False):
+                 exe: Optional[str] = None, fresh: bool = False, hold: bool = False):
     """One nvdisasm run through the door under KernelScope's bounds -> ``(outcome, bound,
     vcap_mb, limit_s)``; ``bound`` is "memory", "time" or None. The wall bound is the run's own
     (run_timeout), never spent by the wait for a slot; the call as a whole stops at the op's
@@ -142,14 +142,20 @@ def bounded_pass(cubin: str, ask: Tuple[str, ...], data: Optional[bytes] = None,
     A stall-only variant's listing is rendered instead of run when it can be, by the door's producer
     (_ctrl_maker), which the door tries on a miss before the run. ``fresh``: nvdisasm runs whatever the door holds, with no producer, and nothing is
     kept: a check of a listing made some other way (_run_check) must be nvdisasm's own run, and the
-    door files a producer's text under the same key as a run's. Raises
+    door files a producer's text under the same key as a run's. ``hold``: the run may go on from an
+    nvdisasm that waits with its tables built (the door's hold=), checked against a run of its own under
+    KSCOPE_SNAPSHOT_CHECK=1. The door never does so in a guest build's worker, and a ``fresh`` run never
+    does. Raises
     rsi_core.nvdisasm.Unavailable."""
     vcap_mb, limit_s = _nv().nvdisasm_bounds(cubin)
     gen = stages.generation()               # a run counts in the op it began in
+    waiting = {}                            # the keyword only when asked: a stand-in for the door may lack it
+    if hold and not fresh:
+        waiting["hold"] = "check" if _checks_answers() else True
     o = _nvd.disasm(cubin if data is None else data, *ask, exe=exe,
                     timeout=budget_clock.left(limit_s + _nv()._ADMISSION_WAIT_S),
                     run_timeout=limit_s, mem_cap=vcap_mb << 20, soft=True, cache=not fresh,
-                    make=None if fresh else _ctrl_maker(cubin, ask, data))
+                    make=None if fresh else _ctrl_maker(cubin, ask, data), **waiting)
     _count_run(ask, o, gen)
     if o.error in ("timeout", "admission-timeout"):
         budget_clock.left()                  # the op's budget ran out: that is the failure
@@ -171,7 +177,9 @@ def lists_clean(src) -> bool:
     binary was replaced while it ran answers False, as the gate's own pass refuses then. The answer is the
     door's -gi -hex pass over the whole cubin: nvdisasm's run, or, for bytes that differ only in scheduling bits
     from bytes the gate accepted, the door's stall-only rendering from their listing (_ctrl_maker, as in
-    release r16). An instruction variant's rendered listing (variant_listing_on) is only compared with it."""
+    release r16). An instruction variant's rendered listing (variant_listing_on) is only compared with it. An
+    edit's cubin mostly differs from the one before it in instructions alone, so this run may be a waiting
+    nvdisasm's (bounded_pass hold=): a real pass over the whole cubin that skips only the table build."""
     ask = disasm_flags(encodings=True, inline_info=True)
     if isinstance(src, (bytes, bytearray)):
         data = src
@@ -186,7 +194,7 @@ def lists_clean(src) -> bool:
         return False
     rendered = _render_variant(data)
     binary = _nvd.identity_key()        # raises Unavailable: the gate's own pass then says no binary judged
-    o, bound, _vcap_mb, _limit_s = _nv().bounded_pass(src, ask)
+    o, bound, _vcap_mb, _limit_s = _nv().bounded_pass(src, ask, hold=True)
     _nv().remember_refusal(key, bound)
     if o.error is None and _same_binary_since(binary) is False:
         return False                    # replaced mid-pass: the gate's own pass judges under the binary now
@@ -607,6 +615,22 @@ def _from_stored(data: bytes, flags: Tuple[str, ...], key: tuple, exe: str) -> O
     tables)."""
     text = _held_gi_hex(data, key[1], exe, key[3])
     return None if text is None else derive_listing(text, _GI_HEX, flags)
+
+
+def _from_gate(data: bytes, key: tuple, exe: str) -> Optional[str]:
+    """A plain -g pass of its own (twin False), answered from the -g -hex listing of ``data`` that
+    the door already holds, made by the binary the derived key names, less its hex comments; or
+    None. An oracle gate's own pass leaves that listing of a cubin it accepts, and ktime and SASS
+    Trace read the cubin back with such a pass right after (plan.function_rows), so it runs no
+    second time while the bytes are the ones the gate read. Not every gate leaves one (one that
+    accepts by words, or by a caller's listing, or a listing past the bound), and then the pass
+    runs. A twin pass is left to the door, which asks it as -g -hex itself. The answer spends the
+    op's budget as the run it stands for would (bounded_pass)."""
+    text = _nvd.stored(data, "-g", "-hex", exe=exe, tag=key[1], max_bytes=_nv()._DERIVED_MAX_BYTES // 4)
+    if text is None:
+        return None
+    budget_clock.left()                     # raises BudgetExpired once the op's budget is spent
+    return _strip_hex(text)
 
 
 def _held_gi_hex(data: bytes, tag: str, exe: Optional[str], scope) -> Optional[str]:
@@ -1167,6 +1191,11 @@ def _ctrl_rendered(data: bytes, flags: Tuple[str, ...], tag: str, scope) -> Opti
     return se.ctrl_render(data, tag, held, hexed="-hex" in flags)
 
 
+def _checks_answers() -> bool:
+    """KSCOPE_SNAPSHOT_CHECK=1: a pass that nvdisasm did not run from its start is compared with one that it did."""
+    return os.environ.get("KSCOPE_SNAPSHOT_CHECK", "").strip() == "1"
+
+
 #: the door's soft failure tags that carry no nvdisasm words of their own
 DOOR_WHY = {"timeout": "nvdisasm ran past its deadline",
            "run-timeout": "nvdisasm ran past its run bound",
@@ -1183,7 +1212,9 @@ def nvdisasm_raw(cubin: str, flags: Tuple[str, ...], twin: bool = True,
     pass over the same bytes gets that text too; a -gi run that fails, or one the derivation does
     not know, runs the -g pass itself. A -g, -g -hex, -gi or plain pass over such a cubin is also
     answered, with no run, from a -gi -hex listing of the same bytes that the door already holds
-    (_from_stored). When a build's original and split are twins (declare_twins), the original's
+    (_from_stored), and a plain -g pass of its own (twin False) also from a held -g -hex listing
+    of them, which an oracle gate's own pass leaves (_from_gate). When a build's original and split
+    are twins (declare_twins), the original's
     -g, -g -hex, -gi, -gi -hex and plain passes are rendered from the split's -gi -hex listing,
     or the split's from the original's when the door already holds that one, and the split's
     liveness pass (PLR_FLAGS) is the original's. Every run is
@@ -1206,6 +1237,10 @@ def nvdisasm_raw(cubin: str, flags: Tuple[str, ...], twin: bool = True,
             return text
         if (key is not None and flags != _GI_HEX
                 and (text := _nv()._from_stored(data, flags, key, exe)) is not None):
+            _nv()._derived_put(key, text)         # stored() answered for that binary or not at all
+            _note_pass(flags, "derived", gen)
+            return text
+        if key is not None and flags == ("-g",) and not twin and (text := _from_gate(data, key, exe)) is not None:
             _nv()._derived_put(key, text)         # stored() answered for that binary or not at all
             _note_pass(flags, "derived", gen)
             return text

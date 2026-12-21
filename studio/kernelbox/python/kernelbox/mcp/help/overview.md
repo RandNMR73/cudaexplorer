@@ -46,7 +46,9 @@ Compile and inspect:
                                  none on a network one with its
                                  include jail off; Modal: admin)
   precompile_kernels           → warm the cubin cache (admin, Modal)
-  sass_lookup / sass_analyze / sass_reschedule / sass_resize
+  sass_lookup / sass_analyze / sass_reschedule / sass_resize /
+  sass_textedit                → read and edit a cubin's SASS
+                                 (kbox_help('sass_edit'))
   compileiq_capabilities / compileiq_start / compileiq_status /
   compileiq_result / compileiq_cancel / compileiq_list
                                → ptxas heuristic search, where
@@ -66,7 +68,21 @@ the menu. The shared SASS guides use KernelScope's help and editing
 tools. On KernelBox, read kbox_help topics sass, b200, sm100a and
 sm120 and use the sass_edit tools for changes to a cubin.
 
-Before the first GPU call
+These KernelScope calls take the name of a kernel saved there.
+  where the cycles go  ktime {name, function, quick: true, points:
+                       {classes: [..]}, warp_format: "columns-v1",
+                       warps_page: {limit: 0}} returns a short summary.
+  values per SASS row  sass_trace, then sass_trace_get (lanes: all 32
+                       by default; pass a few to shrink the page).
+  SASS inside CUDA     a __sass__(...) block in the source, then
+                       inline_sass {name, function?, mode?, dry_run?}.
+                       kernel_new with template sass_playground makes a
+                       runnable example.
+KernelScope's help {topic: "loop"} explains the whole loop, and help
+{topic: "inline_sass"} the grammar of a __sass__ block.
+
+Before the first GPU call (kbox_orient's before_you_run says it for
+this server)
   * An omitted gpu_type runs on the server's default GPU
     (gpu_catalog's default_gpu_type), not the one you built for. A
     result's gpu.device_name and gpu.sm_arch name the GPU that ran.

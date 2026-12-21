@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Optional, Tuple
 from rsi_core.io import locked
 
 from .. import items, stages, verifications
+from ..names import carried_name_error
 from ..stamps import utc_stamp
 from ..patch_stack import (_PATCHES_SCHEMA, _PATCHES_SCHEMA_V1, SHA_FROM_LOAD,  # noqa: F401
                            _SHA_STAT_MEMO, _empty_patches, _generation, _load_patches,
@@ -1025,6 +1026,11 @@ def _no_cubin_refusal(name: str,
                           "came from other source, need one fresh build)"}
 
 
+def _missing_cubin(rel) -> str:
+    """What :func:`_record_cubin_path` says of a patch whose file is gone, the one refusal a checkout repairs."""
+    return f"recorded cubin {rel!r} is missing"
+
+
 def _record_cubin_path(cfg: "_OpConfig", name: str, rec: dict):
     """Retained bytes: a confined regular file, no symlink, matching the recorded
     SHA-256. Never falls back to the compile cubin."""
@@ -1042,8 +1048,11 @@ def _record_cubin_path(cfg: "_OpConfig", name: str, rec: dict):
         confined = False
     if not confined:
         return None, "recorded cubin resolves outside the artifact workdir"
+    # (a checkout writes a missing one back under this name, and the record may have come in a pack)
+    if not rel.endswith(".cubin") or carried_name_error(rel):
+        return None, f"recorded cubin {rel!r} is no patch's file"
     if not os.path.isfile(path):
-        return None, f"recorded cubin {rel!r} is missing"
+        return None, _missing_cubin(rel)
     recorded = rec.get("sha256")
     if not isinstance(recorded, str) or len(recorded) != 64:
         return None, "record has no valid cubin SHA-256"

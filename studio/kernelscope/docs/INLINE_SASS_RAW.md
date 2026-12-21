@@ -99,6 +99,9 @@ The results:
 
    Two control-field checks remain, both encoding rules that the assembler and nvdisasm enforce on
    the word itself: scoreboard index 6 in W or R, and stall 0 or 12 to 15 without yield.
+4. **`force` relaxes three refusals.** Under it, `raw_word_touches_binder`, `raw_footprint_unbounded`
+   and `raw_needs_exact` become warnings and the build is marked unverified
+   ([INLINE_SASS.md](INLINE_SASS.md), section 20).
 
 ## 1. Why
 

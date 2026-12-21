@@ -145,6 +145,9 @@ def stage_code(stage: Path, arch: str) -> None:
         target = sass_isa / "tools" / "migrate" / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(REPO / "sass-isa" / "tools" / "migrate" / name, target)
+    # the one document the server serves (viewer/server/http.py _DOC_PATHS), which the About page links
+    (sass_isa / "docs").mkdir()
+    shutil.copy2(REPO / "sass-isa" / "docs" / "METRICS.md", sass_isa / "docs")
     copy_code_tree(REPO / "sass-isa" / "timing", sass_isa / "timing", arch)   # the Timing law page
     # the flat primary assets in the checkout are its own copies; the download serves the
     # staged schema tree's, so each flat name becomes a link to schemas/<arch>/ or goes

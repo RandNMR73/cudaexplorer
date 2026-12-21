@@ -1,5 +1,6 @@
 "use strict";
-// The H5 Explorer's diff verdict counts differences from a zero reference instead of a max rel of 0.
+// The H5 Explorer's diff verdict: its largest differences, the elements it judged failed, and a worst row whose
+// reference is zero, which has no relative error.
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
@@ -22,18 +23,14 @@ const chips = (p) => {
 let c = chips({ allclose: false, word: "different", max_abs: 5.0, max_rel: 0.0, zero_ref_diffs: 1 });
 assert.deepStrictEqual(c.chips.slice(0, 3), ["max |Δ| 5.0", "max rel 0.0", "rel n/a (A = 0) 1"]);
 assert.strictEqual(c.worstRel, "n/a");
-assert.strictEqual(c.zeroBad, true);
-// a difference within tolerance at a zero reference is counted, but not marked as a failure
-c = chips({ allclose: true, word: "within tolerance", max_abs: 1e-7, max_rel: 0.0, zero_ref_diffs: 1,
-            failed_elements: 0 });
-assert.strictEqual(c.zeroBad, false);
+assert.strictEqual(c.zeroBad, false);        // "failed" counts the elements outside the tolerance, this chip doesn't
 c = chips({ allclose: false, word: "different", max_abs: 5.0, max_rel: null, zero_ref_diffs: 1 });
 assert.deepStrictEqual(c.chips.slice(0, 2), ["max |Δ| 5.0", "rel n/a (A = 0) 1"]);
-// no zero reference: the chips are as before
+// no zero reference: only the relative error
 c = chips({ allclose: false, word: "different", max_abs: 5.0, max_rel: 0.5, zero_ref_diffs: 0 });
 assert.deepStrictEqual(c.chips.slice(0, 3), ["max |Δ| 5.0", "max rel 0.5", "failed 1"]);
 // a largest difference the server could not take exactly says so
-c = chips({ allclose: false, word: "different", max_abs: 9007199254740994, max_rel: 1, zero_ref_diffs: 0,
+c = chips({ allclose: false, word: "different", max_abs: 9007199254740994, max_rel: 1,
             max_abs_approximate: true });
 assert.ok(c.chips[0].startsWith("max |Δ| ≈"), c.chips[0]);
 console.log("ok");

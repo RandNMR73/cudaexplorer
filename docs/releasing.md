@@ -130,53 +130,19 @@ It runs six steps, which you can also run one at a time with the same `--run`:
 6. `record` writes `studio/cloud/release/studio-image.json` and
    `studio/kernelbox/release/kbox-images.json`.
 
-Commit the two records on top of the commit you released. They name a digest of
-every file that an image can carry. A later fix to a guide, a test, an example
-in `examples/` or a command that runs on the user's computer, such as
-`deploy.py`, keeps the published images. Any other change makes installs build
-from source until you publish the next release.
-
 For private test images, leave out `--public`. The records then name the
 Secret, and each environment that installs needs a Secret of that name.
 
-## The first public release
+## After the images
 
-The public repository is created as one commit from the reviewed application
-tree, so the release is built in the private repository first:
+Commit the two records on top of the commit you released, and check that
+`uv run deploy.py check` says "This checkout installs the published images".
+Anyone who checks out that commit, or a later one with the same server files,
+gets the published images. A later fix to a guide, a test, an example in
+`examples/` or a command that runs on the user's computer, such as `deploy.py`,
+keeps them. A commit with any other change builds from source until the next
+release.
 
-1. In a clean checkout of the private repository at the final application
-   commit, run the six steps above one at a time. Leave `--public` out of
-   `push`, which then proves that the five new packages
-   `ghcr.io/<owner>/cudaexplorer-<label>` are private, and give it to `record`,
-   so that the two records need no Secret.
-2. Commit the records on top of that commit, in the private repository.
-3. Create the public repository's single commit from that commit's tree,
-   records included. Its tree digest equals the records', so it installs the
-   published images even though it does not contain the commit they name.
-   Before pushing it, run `uv run deploy.py check` in it. It contacts no one
-   and must say "This checkout installs the published images".
-4. Make each of the five packages public in its GitHub package settings, then
-   check that a pull without credentials works, for example
-   `DOCKER_CONFIG=$(mktemp -d) crane manifest <ref>` for each ref in the records.
-5. Push the public repository.
-
-## The next releases
-
-Releases are then made in the public repository. Run the same command from a
-clean checkout of the commit you release, commit the records on top and tag
-that commit, for example `v1.1`. The packages are public already, so keep
-`--public`. Users who check out that tag, or a later commit whose server files
-are the same, get the published images. A commit with any other change builds
-from source until the next release, and `deploy.py` then tells the user to check
-out the newest release. Tag the first public commit too, for example `v1.0`, so
-that every release has a ref to check out.
-
-## GitHub Actions
-
-`.github/workflows/publish-images.yml` runs the same command for a release
-tag, once the packages are public, and commits the records on the branch
-`release/<tag>`, whose tip is then the commit users install. The tag itself
-does not hold those records, so a user who checks out the tag builds from
-source: point users at `release/<tag>` in the release notes. It does nothing
-until the repository variable `PUBLISH_IMAGES` is `enabled`, and it needs the
-Modal token of a workspace used only for releases as secrets.
+This repository's own `main` changes only in such releases. To publish images
+for a fork, pass your own registry path with `--repo` and your own Modal
+environment with `--env`.

@@ -30,7 +30,8 @@ from typing import Dict, List, Optional, Tuple
 
 from .. import items, versions
 from .. import catalog_heads as _heads
-from ..names import RESERVED_NAME_CODE, RESERVED_NAME_HINT, reserved_name_error, scratch_name_error
+from ..names import (RESERVED_NAME_CODE, RESERVED_NAME_HINT, file_name_error, reserved_name_error,
+                     scratch_name_error)
 from . import kernel_templates as _tpl
 from .validate import _OpConfig, _sanitize_name, refuse, unknown_keys
 
@@ -708,7 +709,7 @@ def _build_request_error(cfg, body: dict, files) -> Optional[Tuple[int, dict]]:
                           f"'files' has {len(files)} entries; the cap is "
                           f"{_MAX_FILES}")
         for rel, content in files.items():
-            why = _relpath_error(rel)
+            why = _relpath_error(rel) or file_name_error(rel)
             if why:
                 return refuse(400, "request", "bad_request", why)
             if not isinstance(content, str):

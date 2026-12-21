@@ -531,7 +531,15 @@ new traffic can promise deletion of carried data.
   are there. Work that differs from the claim or was added since stays as it is, only the claim
   ends, and the import skips that kernel or project. File bytes are prepared outside metadata
   write transactions. A member's name is at most 128 parts, 255 bytes a part and 4,096 bytes
-  (`pack_member`). Named refusals include `pack_format`, `pack_member`, `pack_corrupt`,
+  (`pack_member`). Since git and agents act on what a folder holds by its name, the import refuses, naming
+  the file, a pack that would lay a hidden name other than the few the studio keeps itself, an agent's guide or
+  settings in any case, or a file called `HEAD` (`names.carried_name_error`); every other name passes, a header
+  with no extension too. It passes over a hidden file in the folders that builds write, where an older
+  release's pack holds an op's records and caches, and over a plan's trust (`*.grants.json`), which only this
+  studio's person gives. The export leaves all three kinds out, so its pack always imports.
+  A project's document keeps every name it holds, and a build of it lays no such name in a tree that has no such
+  file already.
+  Named refusals include `pack_format`, `pack_member`, `pack_corrupt`,
   `pack_too_large`, `pack_incomplete`, `item_exists` and `pack_dest`. The serve's op policy
   controls availability.
 - **Old data dirs** are refused by a normal serve. At the cut-over, the stopped old data/work pair

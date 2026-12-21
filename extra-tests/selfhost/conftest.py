@@ -10,7 +10,8 @@ import pytest
 
 HERE = Path(__file__).resolve().parent
 CLOUD = HERE.parents[1] / "studio/cloud"
-for _p in (CLOUD / "selfhost", CLOUD, HERE):
+# the last one goes in first place, so testing/ (module_clock) is asked after the others
+for _p in (HERE.parents[1] / "testing", CLOUD / "selfhost", CLOUD, HERE):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 

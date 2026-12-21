@@ -20,9 +20,9 @@ The count is process-wide and spans ops, so unlike a warm worker's other globals
 between ops.
 
 ``WARMING`` counts the worker's own warm-up threads in the same way, each started by ``start_warm_up``: the
-prewarm (op_worker._worker_main) and its assembler start (op_worker._prewarm_phases), and the loads that an
-op's warm-up may leave running after the op has replied (textedit._op_sass_edit_warm; inline_sass_warm's
-warm_in_scope, kick_build_warmers and warm_beside). The worker reports it on the same answer, and while any
+prewarm (op_worker._worker_main), and the loads that an op may leave running after it has replied
+(textedit._op_sass_edit_warm; inline_sass_warm's start_beside, warm_in_scope, kick_build_warmers and
+warm_beside). The worker reports it on the same answer, and while any
 live worker says one runs, the serve holds a young ask for the zygote back
 (worker_pool._start_zygote_when_quiet). The reaper does not read it.
 """

@@ -234,34 +234,43 @@ do it.
   are loading.** `applyPrePatchVeil` says "loading the patched SASS…" for
   that state.
 - **A block card reserves its rows.** A card is built empty and its rows land
-  over several frames, and the whole list is rebuilt on every phase of a
+  as it comes near the screen, and the whole list is rebuilt on every phase of a
   load. Without a reserved height every card below the first moved each
-  time (CLS about 0.9 over a cold load). `.sbbody` now has
-  `min-height: rows x row height`: `sassblocks.js` writes each card's row and
+  time (CLS about 0.9 over a cold load). A card's rows sit in bodies
+  (`.sbbody`) of at most 50 instructions, and each body has
+  `min-height: rows x row height`: `sassblocks.js` writes each body's row and
   label count (`--sbr`, `--sbl`) and measures the row height once from a
   probe row in the first open card (`--sbrh`; measured again whenever the
   listing resizes, so a text-size change re-reserves). The count is the rows
-  the fill will emit (labels past the cap are not drawn and reserve nothing),
-  and `.sbbody` is `content-box` so its 6 px of padding is not taken out of the
-  reservation. The reservation is a floor, so a taller row (a truncation
-  line, diff rows) only grows the card. A re-render takes the last measured
+  the fill will emit (labels past the cap are not drawn and reserve nothing, and
+  the line that says how many rows the cap left out is a row).
+  The reservation is a floor, so diff mode's removed rows only grow the card. A re-render takes the last measured
   row height instead of measuring a probe row again.
-- **The blocks view holds a few screens of rows.** A card fills when it comes
-  within 800 px of the scrollport and empties again past 3,200 px, keeping the
-  height its rows had (`card.style.minHeight`, from the observer's rectangle),
-  so nothing moves; a fill or a fold lets go of that height. The card holding
-  the pinned row or the focused opcode stays filled. A pane hidden at render
+- **The blocks view holds a few screens of rows.** A body fills in one go when it
+  comes within 800 px of the scrollport and empties again past 3,200 px, keeping the
+  height its rows had (`body.style.minHeight`, from the observer's rectangle),
+  so nothing moves; a fill lets go of that height. The body holding
+  the pinned row or the focused opcode stays filled, and so do the two holding the ends of selected
+  text (not the bodies between them: a select-all would keep every body that ever filled). A label
+  after a full body starts the next one, so it shares a body with the instruction it names, which is
+  how Find reaches it; a label with no instruction drawn after it (the cap stops there) stays in the
+  full body, so the last body holds an instruction for End. A pane hidden at render
   gets its first 400 rows after 1.5 s. Callers that need a far row reveal it:
-  `Panes.rowFor` fills its card, a part highlight fills the cards holding the
-  part (`Panes.registerReveal`'s part revealer), Home and End fill the first
-  or last card, and an arrow step off the end of a card fills the next shown
+  `Panes.rowFor` fills its body (Find, the scoreboard legend's links), a part highlight fills the
+  bodies holding the part's first 400 rows (`Panes.registerReveal`'s part revealer), Home and End fill the first
+  or last body, and an arrow step off the end of a body fills the next shown
   one (`SassFlow.fillBlocksNext`). Before this, a timer filled every card 1.5 s after a render,
   which on the llama1b megakernel was 5,000 rows and 142,000 DOM nodes that
-  every hover, click and scroll laid out.
+  every hover, click and scroll laid out. Before a card's rows were split into bodies, a card was filled whole, so a
+  kernel that is one long block still drew 5,000 rows, 250 a frame, and started again at each redraw
+  (`tests/test_sass_blocks_window_ui.py`). Measured on a one-block kernel of 9,636 rows (a 32-core Linux
+  workstation, headless Chromium at 1x CPU, medians of 3 to 6 steps, before and after): opening it took 1,178 and
+  530 ms to the painted listing, with 3,934 and 282 ms of tasks over 50 ms; a warm page load took 1,796 and 994 ms,
+  with 4,660 and 344 ms; and 3 s of wheel scrolling had 12 frames over 100 ms and none.
 - **A re-render of the same listing keeps its cards.** Pipes, marks, patches
   and layers arriving for the rows on screen re-render the listing; when the
   rows, flow, cap, diff layer and fold key are unchanged, the cards, rails and
-  scroll place stay and only the filled cards' rows are rebuilt.
+  scroll place stay and only the filled bodies' rows are rebuilt.
 - **The cards have their final width from the first paint.** The block rails
   are SVGs whose width is their lane count, set when the edges are drawn; until
   then an SVG with no width is 300 px in a flex row, which squeezed the cards
@@ -289,7 +298,9 @@ do it.
   it shows (`activeSassPending`: the first `/api/patches` answer, then the active patch's rows), so
   an inline-SASS kernel never shows its marker loops before its patched rows. The answers are asked
   when the rows are derived (`deriveSassRows`), so the serve models them while the page draws its
-  other panes. While they are out, a rebuild of the function on screen keeps its rows, inert, for
+  other panes. An inline patch's reply brings its rows with their answers (`serve/reply_columns.py`,
+  `app_sass.js` `takeSassSeed`), so those rows draw at once, unless the listing is scrolled and
+  longer than the bank answer's head. While they are out, a rebuild of the function on screen keeps its rows, inert, for
   up to 1 s; another function hides the listing and its column header at once, keeping their boxes,
   and one dim line, "loading SASS…", shows its clock immediately. A column that is off, or
   does not apply to the arch, or is hidden by the pane's width, is neither asked for nor waited for
@@ -303,7 +314,13 @@ do it.
   (`body.pipe-known` is no longer dropped per subject), and a stored profile landing in the Execution
   pane no longer makes the ncu column forget and ask again (`NcuSource.adopt`). The blocks view fills
   the cards in view in the render's own task: its observer reports after the next paint, which drew
-  them empty for a frame.
+  them empty for a frame. For the same reason, once a scroll has moved 800 px or more from where the
+  listing last filled from a scroll event (a drag or click on the scroll bar, a script), the bodies in
+  view fill from the scroll event, before the frame paints; before this, each such jump showed one
+  frame of empty cards. A taller scrollport, a folded or opened card and a text-size step fill the
+  bodies in view at once too, since each can bring bodies from past the near band into view. A script
+  that sets `scrollTop` inside an animation-frame callback scrolls after that frame's scroll events,
+  so it can still show one empty frame.
 - **The stale-trace note is out of flow.** `.pane-bar > .valstale` is
   positioned inside the pane bar's own row. It used to be a full-width row,
   empty most of the time, whenever a trace tab was open: a blank 22 px strip

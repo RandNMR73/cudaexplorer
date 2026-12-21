@@ -5,7 +5,7 @@ This guide is for kernel authors. The short reference, with every word a block t
 code, is the web UI's inline SASS reference page (`webui/sassref.html`, built from
 `inline_sass/reference.py`). Agents read the same text from `GET /api/inline_sass_reference.txt`, or over
 MCP in two help topics: the words in `help {topic: "inline_sass_reference"}` and the refusal codes in
-`help {topic: "inline_sass_refusals"}`. The implementation contract, with every decision (D1 to D25) and
+`help {topic: "inline_sass_refusals"}`. The implementation contract, with every decision (D1 to D26) and
 section number the code cites, is [INLINE_SASS_CONTRACT.md](INLINE_SASS_CONTRACT.md).
 
 To see what one instruction does on Blackwell, start from the **Inline SASS playground** template (the
@@ -191,7 +191,7 @@ a group read before it is written (`scratch_read_before_write`) names the old me
 request whose blocks use any group token carries a warning that names them.
 
 **Uniform pressure.** The UR file has 80 allocatable registers (UR0 to UR79) on sm_100a, sm_103a and
-sm_120a, and 63 (UR0 to UR62) on every other arch (`rsi_core.arches.ur_max_index`). It never grows or
+sm_120a, and 63 (UR0 to UR62) on sm_90a and older (`rsi_core.arches.ur_max_index`). It never grows or
 spills. Wider groups are placed first, and a block whose uniform groups find no aligned free block refuses
 `uniform_pressure`, naming the group, its size and what that placement left free. TMA and the other token
 operations read their uniform sources late, after issue, so the scheduler puts a read scoreboard on the row
@@ -248,6 +248,7 @@ Options sit in the binder list:
   fence is deleted with the marker code and costs nothing at run time.
 - `force` (§20), `no_ldgsts_guard` (§21), `arch(...)` and `clobber(...)` (§19), `cycles(t)` and
   `print_cycles("text")` (§23).
+- `auto_reuse` lets the build set the block's `.reuse` flags (§28).
 
 ## 5. Control spans
 
@@ -1005,11 +1006,11 @@ __sass__(arch(sm_120a), sched(exact), in(y), out(x)) {
 | `raw_seam_waits`, `raw_word_needs_wait` | the word would have to gain wait bits | add the named `B` bits to the word, or put a text row before it |
 | `raw_word_changed`, `raw_decode_disagrees`, `raw_word_neighbour` | a pass changed the word, the two decoders disagree, or a sweep would fold into it | report it |
 
-**Raw EXIT and stall 0 are yours.** A raw EXIT word ships as an opaque word. The tool models nothing about
-it: it is no terminator, has no `EIATTR_EXIT_INSTR_OFFSETS` entry, no drain and no warning. What it does on
-silicon is the author's problem, and so is stall 0 on any opcode. A later SASS edit of a build with a raw
-EXIT refuses ("EXIT metadata mismatch"). A raw BMOV also ships opaque, with the same warp-state warning as a
-text BMOV, because a B-register is shared by the whole warp. The lock does not survive later edits of the
+**Raw EXIT and stall 0 are yours.** A raw EXIT word ships as an opaque word. It is no terminator, and it
+gets no drain and no warning, but its offset is listed in `EIATTR_EXIT_INSTR_OFFSETS` like any other EXIT, so
+later SASS edits of the build apply. What it does on silicon is the author's problem, and so is stall 0 on
+any opcode. A raw BMOV also ships opaque, with the same warp-state warning as a text BMOV, because a
+B-register is shared by the whole warp. The lock does not survive later edits of the
 shipped cubin: a SASS text edit, a trace or a reschedule treats raw words as ordinary rows.
 
 ## 20. Force: build past a refusal that still leaves a runnable cubin
@@ -1468,7 +1469,36 @@ compile, and only when that row stays. No line moves.
 "dim inactive" switch dims the lines a dropped branch holds, and the patch report lists the dropped lines of
 each copy of a block as `dropped_lines`.
 
-## 28. Where things live
+## 28. `auto_reuse`: the build sets `.reuse` flags
+
+The block option `auto_reuse` asks the build to set a block's `.reuse` flags itself, on the rows the scheduler
+fills. It is off unless a block names it. It adds nothing to a row where you wrote `.reuse`, to a row with a
+full control span or to a raw word, and the result lists each flag it set under `sched.reuse_added`.
+
+Two checks decide each flag, and a flag ships only when both keep it. The first is a plain rule of the operand
+cache, fitted to ptxas's own flags: it marks a read when the next read through the same slot of a register of
+the same parity, anywhere in the same basic block and under any guard, is the same register, with no yielding
+row, write of the register or branch before it. The second is the build's reuse check, which judges the flag as
+it judges one you write. The option also leaves out a hit past an `IMMA`'s or a `BMMA`'s read of another
+register through the slot, because no measurement covers one.
+
+It sets flags only on sm_89, sm_90, sm_100, sm_103 and sm_120, where it was measured, and none on any other
+arch. For the measurement, ptxas's own flags were taken out of a corpus of its kernels and the option set them
+again. It set back this share of the flags that a later read uses and the check keeps:
+
+| Chip | Arch | Set back |
+|---|---|---|
+| L4 | sm_89 | 99.89 % |
+| H100 | sm_90a | 99.76 % |
+| B200 | sm_100a | 99.94 % |
+| B300 | sm_103a | 99.86 % |
+| RTX PRO 6000 | sm_120a | 99.64 % |
+
+The same reuse check judges the flags you write by hand. It clears a flag when a later row could read a stale
+value, and lists it under `sched.reuse_cleared`. On a row that must ship exactly as written, such a flag refuses
+the build instead.
+
+## 29. Where things live
 
 The engine is `src/lineinfo_split/inline_sass/`, and the serve's ops are `serve/inline_sass_*.py`. The
 contract is [INLINE_SASS_CONTRACT.md](INLINE_SASS_CONTRACT.md), with the deeper pages on groups
@@ -1477,8 +1507,3 @@ calls ([INLINE_SASS_CALLS.md](INLINE_SASS_CALLS.md)), jump tables
 ([INLINE_SASS_JUMPTABLES.md](INLINE_SASS_JUMPTABLES.md)) and row deletion
 ([INLINE_SASS_COMPACTION.md](INLINE_SASS_COMPACTION.md)). The `kbox iterate` pre-step is described in
 [ITERATE.md](../../kernelbox/docs/ITERATE.md), and the demos are in `demos/inline_sass/`.
-
-The block option `auto_reuse`, which asked the build to set a block's `.reuse` flags itself, is withdrawn
-from the editor's help, the reference and this guide, because its operand-cache model set back only about
-half of ptxas's own flags. A block that names it still builds as before. The same reuse check judges the
-flags you write by hand (`sched.reuse_cleared`), and today it clears some flags that ptxas sets.

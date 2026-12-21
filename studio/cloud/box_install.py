@@ -31,7 +31,7 @@ def existing():
     return suffix, {"agents": {"agent": agent}}, options
 
 
-def configure(args, environment):
+def configure(args, environment, run):
     with ThreadPoolExecutor(3) as pool:
         running = pool.submit(bootstrap.apps_here, environment)
         studio = pool.submit(bootstrap.secret_exists, args.app)
@@ -60,9 +60,10 @@ def configure(args, environment):
             if not found:
                 bootstrap.die("--rotate-tokens replaces the tokens of an installation, and this environment has "
                               "none yet. Check --env. Nothing was changed")
-            _, credentials = bootstrap.rotate_tokens(
-                args.rotate_tokens, None, None, {"KBOX_MCP_TOKENS_JSON": json.dumps(credentials)},
-                lambda name, keys: modal.Secret.from_name(name).update(keys))
+            # its one token, which --rotate-tokens agents and all both name
+            credentials["agents"]["agent"]["token"] = bootstrap.new_kbox_token()
+            bootstrap.refuse_unless_held(run)
+            bootstrap.write_tokens(bootstrap.KBOX_SECRET, {"KBOX_MCP_TOKENS_JSON": json.dumps(credentials)})
             bootstrap.say(f"tokens: replaced {args.rotate_tokens}; the deploy below restarts KernelBox with them")
         # Keep options with the existing Secret so updates need no installer Volume.
         # A standalone installation never sets the ownership mark of a full studio.
@@ -102,7 +103,7 @@ def main():
                       f"If it stopped, its lock can last up to {bootstrap.LEASE_S // 60} minutes. "
                       "Then repeat the same --kernelbox-only command in the same environment.")
     try:
-        configure(args, environment)
+        configure(args, environment, run)
     finally:
         bootstrap.drop_lease(run)
 

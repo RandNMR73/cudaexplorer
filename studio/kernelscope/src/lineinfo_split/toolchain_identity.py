@@ -218,11 +218,33 @@ def nvcc_release() -> str:
     its closures exactly when it drops memo entries and scan records."""
     nvcc = _tool_path("nvcc")
     files, settings = _nvcc_plan(nvcc)
-    seen = set()
-    parts = []
+    return " | ".join([_tool_identity("nvcc"), settings] + [_component_identity(p) for p in _each_once(files)])
+
+
+def _each_once(files) -> List[str]:
+    """The files of an nvcc plan, each once however many names reach it."""
+    named: Dict[str, str] = {}
     for p in files:
-        real = os.path.realpath(p)
-        if real not in seen:
-            seen.add(real)
-            parts.append(_component_identity(p))
-    return " | ".join([_tool_identity("nvcc"), settings] + parts)
+        named.setdefault(os.path.realpath(p), p)
+    return list(named.values())
+
+
+def component_stats(release: str) -> List[str]:
+    """The stat identity of each file that ``release`` (an :func:`nvcc_release`) names by it, without its path."""
+    return re.findall(r" (dev=\S+ ino=\S+ size=\S+ mtime=\S+ ctime=\S+)", release)
+
+
+def component_contents() -> Tuple[List[str], str]:
+    """``(component_stats, digest)`` of nvcc's files now, where the digest is of their bytes, read while none of those
+    stats moved. It reads about 170 MB, once until a stat moves, so only the bake of the starting kernels and the front
+    that offers it ask (serve/starting_bake.py). Raises when a file cannot be read or moved meanwhile."""
+    release = nvcc_release()
+
+    def _compute() -> str:
+        files, _settings = _nvcc_plan(_tool_path("nvcc"))
+        return " ".join(file_digest(p) if os.path.exists(p) else "absent" for p in _each_once(files))
+    digest = _cached_while_unchanged("contents", release, _compute)
+    if UNREADABLE in release or nvcc_release() != release:
+        _TOOL_CACHE.pop("contents", None)       # it may be of another release's bytes, which a rollback would vouch for
+        raise OSError("nvcc's files could not be read, or changed while they were")
+    return component_stats(release), digest

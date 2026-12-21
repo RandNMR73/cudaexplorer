@@ -401,7 +401,6 @@
   const looking = () => !!(window.KSubject && KSubject.looking && KSubject.looking());
   // The state an entry answers for: "" for the working copy, else the looked version and the profile that measured it.
   const lookKey = () => (looking() ? (KSubject.looking() + "\u00b7" + (lookRun() || "")) : "");
-  // `peek`: the entry in hand, never a new ask (a column that is off reads no profile)
   // A build's reply brought the profile answer for this listing (app_sass.js takeSassSeed), for the digest of its
   // rows the serve read: loadInto takes it in place of its own read when the page's digest of the rows is the same.
   function seed(flow, r) {
@@ -412,12 +411,16 @@
     let ident = IDENT.get(L.insns);
     if (ident === undefined) { ident = identityOf(L.insns); IDENT.set(L.insns, ident); }
     if (!ident || STATE.has(ident)) return false;
-    const e = { name: L.name, fn: L.fn, ident, lk: "", status: "new", look: null, seeded: r };
-    STATE.set(ident, e);
-    while (STATE.size > STATE_CAP) STATE.delete(STATE.keys().next().value);
-    load(e);
+    begin({ name: L.name, fn: L.fn, ident, lk: "", status: "new", look: null, seeded: r }, ident);
     return true;
   }
+  function begin(e, key) {
+    STATE.set(key, e);
+    while (STATE.size > STATE_CAP) STATE.delete(STATE.keys().next().value);
+    load(e);
+    return e;
+  }
+  // `peek`: the entry in hand, never a new ask (a column that is off reads no profile)
   function entryFor(flow, peek) {
     const L = listingOf(flow);
     if (!L) return null;
@@ -429,10 +432,7 @@
     let e = STATE.get(key);
     if (!e || e.name !== L.name || e.fn !== L.fn) {
       if (peek) return null;
-      e = { name: L.name, fn: L.fn, ident, lk, status: "new", look: lk ? { run: lookRun() || null } : null };
-      STATE.set(key, e);
-      while (STATE.size > STATE_CAP) STATE.delete(STATE.keys().next().value);
-      load(e);
+      e = begin({ name: L.name, fn: L.fn, ident, lk, status: "new", look: lk ? { run: lookRun() || null } : null }, key);
     }
     return e;
   }

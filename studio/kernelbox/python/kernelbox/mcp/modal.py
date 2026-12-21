@@ -377,7 +377,7 @@ def _build_fastmcp_app():
         return asgi
 
     t0 = time.monotonic()
-    tokens = mcp_auth._load_tokens(None, None, unknown_tier="standard")
+    tokens = mcp_auth._load_tokens()
     timings["load_tokens_s"] = round(time.monotonic() - t0, 4)
 
     # A Secret with no usable token: a public deploy without auth.

@@ -10,6 +10,7 @@ import threading
 import time
 import types
 import urllib.error
+import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -19,6 +20,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.append(str(ROOT / "studio/cloud"))
 
+import door_preview  # noqa: E402
 import frontdoor  # noqa: E402
 
 OWNER = "kgs-" + "test-owner-token-0123456789abcdefghijklmn"
@@ -164,6 +166,31 @@ def test_an_agent_token_reaches_the_studio_but_not_the_console(door):
     auth = {"Authorization": f"Bearer {AGENT}"}
     assert door.request("/lineinfo/api/status", headers=auth)[0] == 200
     assert door.request("/_kg/api/status", headers=auth)[0] == 401
+
+
+LIGHT = ["MOV", "LDG|STG", r"^IMAD\.WIDE.*R\d{1,3}, R\d{1,3}$", r"FFMA.{0,40}R1[0-9]{2}", r"(^| )IMAD(\.| |$)", r"\bUR\d+\b",
+         r"IMAD R\w+(\.reuse)?, R\w+(\.reuse)?, R\w+(\.reuse)?, RZ", r"(?i)ldg.*\[r[0-9]+\+0x[0-9a-f]+\]", "(?:LD|ST)G?.E",
+         r"[^],]+]", "[]a]", "[^a]",r"[\w.]+ c\[0x0\]", "R1 +R2*?", r"\w{20}", ".{60}", "[0-9a-f]{16}", r"\." * 256, "", " "]
+HEAVY = ["(?:[^,]{1,40}[^;]{1,40}){1,40}~", "(a{9}){9}", "a{60}{60}", "a{9}?{9}", "a{9}*{9}", "(?x)a{ 9 }", "(?x: a { 99 } )", "a{601}",
+         "a{600,}", r"\w{21}", r"\W" * 21, "[^a]{61}", "[ab]{61}", r"[^\w,]{0,21}", "." * 61, r"\pL{9}", r"\p{Greek}", r"\x{61}{9}",
+         "[a&&[b]]", "[[:alpha:]]", "(?P<n>a)", "(?<n>a)", "(?s-u).", "a{,9}", "a{0009}", "{9}", "a{", "[a", "a\\", r"\Aa", r"\d{61}",
+         "[]", "[^]", r"[][\w]]{200}", r"[^][\w]]{200}", "[\t-~]+", "a\n", "\u017f", "[\u0394\u0416]"]
+
+
+def test_a_corpus_search_takes_a_light_pattern_from_anyone_and_any_pattern_from_the_owner(door):
+    """The viewer's search helper is one per architecture for everyone, so the door takes a pattern from anyone but
+    the owner only when its size is bounded (door_preview.isa_light_pattern)."""
+    assert [q for q in LIGHT if not door_preview.isa_light_pattern(q)] == []
+    assert [q for q in HEAVY if door_preview.isa_light_pattern(q)] == []
+    light, heavy = (urllib.parse.quote(patterns[0], safe="") for patterns in (LIGHT[2:], HEAVY))
+    agent, owner = ({"Authorization": f"Bearer {token}"} for token in (AGENT, OWNER))
+    for path in ("/api/search?q=", "/api/search?q=MOV&q=", "//api/search?q="):     # the viewer folds the slashes
+        status, _, body = door.request(f"/isa{path}{heavy}", headers=agent)
+        assert status == 403 and json.loads(body)["error"] == door_preview.ISA_LIGHT_REFUSED, path
+    for path, who in ((f"/api/search?q={light}", agent), (f"/api/isa_search?q={heavy}", agent),
+                      (f"/api/search?q={heavy}", owner)):
+        status, _, body = door.request("/isa" + path, headers=who)
+        assert status == 200 and json.loads(body)["path"] == path
 
 
 def test_sign_in_sets_a_strict_cookie_and_refuses_another_site(door):

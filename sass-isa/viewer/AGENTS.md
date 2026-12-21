@@ -13,8 +13,8 @@ run and check it. Below, `tools/` and `schemas/` are in `sass-isa/`, and every o
   Port 8765 may be someone else's viewer, so never point tests or tools at it unless you started it. Keep a
   scratch viewer on `127.0.0.1`.
 - **Test a server or route change.** `uv run tests/unit.py`, then `uv run tests/extra.py` for the rest.
-- **Test a page change.** `uv run tests/viewer.py` against a running scratch viewer, and the page's
-  `js_*.mjs` logic tests with `node`.
+- **Test a page change.** `uv run tests/viewer.py` against a running scratch viewer, and the page's logic
+  scripts, `extra-tests/viewer/viewer_js/*.mjs`, each with `node`.
 
 ## Rules
 
@@ -25,8 +25,6 @@ run and check it. Below, `tools/` and `schemas/` are in `sass-isa/`, and every o
   while its artifact is present, fresh and bound to the served schema sha256. Otherwise suppress it with a
   reason. Variant keys belong to one schema generation, so never hardcode one, and key a cache on the schema's
   sha.
-- Write a JS function that the tests extract as plain `function name(...) {...}`, because the extractor
-  (`_extract_app_fn.mjs`) matches braces naively and truncates other forms silently.
 - A change to `elapsed.js`, `inline_copy.js`, `tooltips.js`, `vreg_names.js` or `atlas_embed.js` is a
   KernelScope change too, because KernelScope links or speaks to them.
 

@@ -83,8 +83,9 @@ MEASURE_SCHEMAS: Dict[str, dict] = {
                            default=True),
             "early_run": _k("object", "phased: a run body to run on the early build"),
             "run_follows": _RUN_FOLLOWS,
-            "preempt": _k("boolean", "stop the running proof",
-                          default=False),
+            "preempt": _k("boolean|string", "stop the running proof", default=False,
+                          note="the req_id of your inline_sass request for the build this one replaces: that patch "
+                               "is stopped too, unless it has begun to write"),
             "fast_function": _FAST_FUNCTION,
             "fast_sections": _FAST_SECTIONS,
             "inline_slice": _INLINE_SLICE,

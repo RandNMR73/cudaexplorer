@@ -9,6 +9,7 @@ from typing import Optional, Tuple
 
 from .. import crossval
 from ..crossval import normalize_sass_vtrace
+from ..names import carried_name_error
 from ..trace import _kernel_params, deterministic_input_model
 from ..versions import is_slim, resolve_snapshot, resource_path, slim_refusal
 from .validate import (
@@ -42,7 +43,8 @@ def _materialize_sources(artifact: dict, root: str) -> list[str]:
         source = item.get("orig_source")
         if not isinstance(source, str):
             source = item.get("source")
-        if not isinstance(rel, str) or _relpath_error(rel) or \
+        # the version may have come in a pack, whose artifact names files of its own
+        if not isinstance(rel, str) or _relpath_error(rel) or carried_name_error(rel) or \
                 not isinstance(source, str):
             continue
         parts = rel.replace("\\", "/").split("/")

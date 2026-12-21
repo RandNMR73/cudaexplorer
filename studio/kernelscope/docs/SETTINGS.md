@@ -212,7 +212,7 @@ from its default is stored, in `ks:settings@1`.
 
 A form control is read and clicked, so every `select`, `input` and `textarea` face carries `--control-font-size`, and
 the option popup carries it too. A native popup takes the face's size (macOS draws the menu from it), so the face is
-the one lever that grows the open list on every platform. One rule in `style.css` sets it, and a rule that sizes a
+the one lever that grows the open list on every platform. One rule in the page's CSS sets it, and a rule that sizes a
 control anywhere else is a defect. The `font:` shorthand is rejected outright, because the shorthand resets the size
 to the container's: a control inside a chip-sized label would then inherit a 10 or 11 px face. The one exception is a
 code surface, which has its own knob (`--code-font-size`).
@@ -481,7 +481,7 @@ makes. Tests that hover and then read the paint must let the clock settle first.
 
 ## Themes and colours
 
-`style.css` and the other CSS files contain no colour literals: every colour is `var(--c<hex>)`. `studio/kernelscope/scripts/gen_theme.py`
+The CSS files contain no colour literals: every colour is `var(--c<hex>)`. `studio/kernelscope/scripts/gen_theme.py`
 rewrites literals and generates `theme.css`:
 
 1. semantic tokens per theme (`--bg`, `--panel`, `--accent`, `--ok`, `--warn`, `--bad`, …) under `:root` (dark) and
@@ -914,7 +914,10 @@ with a 401 `unauthenticated`, every request that carries neither a valid door si
 
 A serve with nothing in front also answers only a request whose `Host` is `127.0.0.1`, `localhost` or `[::1]`, on any
 port; any other name gets a 421 `host_not_allowed`. On every method but GET and HEAD, a request whose `Origin` is not a
-page at one of those names gets a 403 `origin_not_allowed`. To reach the serve by another name, such as a LAN or
+page at one of those names gets a 403 `origin_not_allowed`. A GET or HEAD under `/api/` that the browser marks
+`Sec-Fetch-Site: cross-site` gets a 403 `cross_site_api`. Browsers send that mark only over https and to `127.0.0.1`,
+`localhost` and `[::1]`, so a serve reached over plain http by another name still answers such a request. Each check
+passes a request that lacks its header, because a script can send any header it likes. To reach the serve by another name, such as a LAN or
 tailnet address, list it in `KSCOPE_ALLOWED_HOSTS` (a comma list such as `box.lan,100.64.0.7,[fd00::7]`). The ISA
 viewer reads the same list.
 

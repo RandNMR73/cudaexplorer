@@ -252,7 +252,7 @@ worker first).
 ## Known limits
 
 - The GPU boundary: a dispatch already sent to a remote GPU may still finish, and the replies say so.
-- The idle loop's write gate can re-key a queued project request.
+- A writer of the server gate (a person's workspace upkeep) can re-key a queued project request.
 - An idle lane's phase B is not listed by `blocking`.
 - The launch pane has no "cancel the op ahead" link, though LiveEdit has one.
 - The launch pane's source-ahead chain (a run, time, profile or trace

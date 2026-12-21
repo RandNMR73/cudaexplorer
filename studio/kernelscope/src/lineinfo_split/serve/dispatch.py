@@ -376,7 +376,7 @@ def _record_tail(srv, op_name, body, code, payload, rec, actor, *, tree_base, un
                 and payload.get('nothing_changed') is not True:
             # a refusal that changed nothing (a stale or missing expect) leaves the person where they were
             try:
-                _undo_list.after_refusal(undo_cfg,actor,op_name,body)
+                _undo_list.after_refusal(undo_cfg,actor,op_name,body,payload)
             except Exception as error:
                 payload['undo_error'] = f'{type(error).__name__}: {error}'
     except Exception as error:
@@ -505,7 +505,7 @@ def _fast_run_convert(srv, op_name: str, body: dict, gate):
     return out, {"name": nm, "token": tok, "op": op_name}
 
 
-def _preempt_replaced(srv, run, lane: dict, op_name: str, actor) -> None:
+def _preempt_replaced(srv, run, lane: dict, op_name: str, actor, preempt) -> None:
     """A page build's ``preempt``, while it still queues: cancel the work on the code it replaces
     rather than wait behind it. That is the previous build's split+verify, and for a kernel's own
     build its sassrun of the working copy (on the kernel's lane or the ``#run`` side lane) with
@@ -517,12 +517,24 @@ def _preempt_replaced(srv, run, lane: dict, op_name: str, actor) -> None:
     queue as before, and so does a profile or a run of a saved version, which the build does not
     replace. The split+verify is stopped only where
     the caller's cancel could stop it (cancel.cancel_owner), so on a serve several people share one
-    person's preempt never stops another's."""
+    person's preempt never stops another's.
+
+    An inline SASS patch of the same kernel is only asked to stop (cancel.ask_to_stop), and only when ``preempt`` is
+    that patch's ``req_id``: the page that sent it reads the answer, and sends it again when the build lands nothing,
+    which another tab could not. It answers with nothing written, or with its whole result once it has begun to write,
+    and its worker is never killed, because the build would wait longer for a cold one."""
     from .cancel import cancel_owner
+    owner = cancel_owner(srv, actor)
     with srv._lanes_lock:
         busy = (lane.get("busy") if run.state == "queued" else None)
+        # its lane is this one, not that of a kernel in the same family, such as a reference twin's
+        replaced = bool(busy and busy.get("op") == "inline_sass" and op_name == "recompile"
+                        and busy.get("lane") == lane["key"] and busy.get("actor") == actor
+                        and isinstance(preempt, str) and preempt == (busy.admit or {}).get("req_id"))
     if busy and busy.get("op") == "recompile_upgrade":
-        srv.cancel_lane(lane, grace=3.0, owner=cancel_owner(srv, actor), expect=busy)
+        srv.cancel_lane(lane, grace=3.0, owner=owner, expect=busy)
+    elif replaced:
+        srv.ask_to_stop(lane, busy, by=actor, reason=NEWER_BUILD)
     nm = _lane_artifact(lane["key"]) if lane["key"].startswith("artifact:") else None
     if op_name != "recompile" or not nm:
         return
@@ -794,17 +806,9 @@ class DispatchMixin:
             shed_refusal = None if getattr(request, "resume", None) else _shed.refusal_for(self, op_name, body)
             if shed_refusal is not None:
                 return 503, shed_refusal
-            # The page's ask for the SASS pane's column answers in a phased build's reply (serve/reply_columns.py):
-            # taken off the body here, so the op never sees it, and answered here in the serve process, where the
-            # page's own reads of a posted listing run. Anywhere else (MCP, an unphased build) the op refuses the key.
-            columns = None
-            if (op_name == "recompile" and isinstance(body, dict) and reply_columns.KEY in body
-                    and body.get("phased") is True and not getattr(request, "via_mcp", False)):
-                body = dict(body)
-                columns = body.pop(reply_columns.KEY)
-                why = reply_columns.ask_error(columns)
-                if why is not None:
-                    return 400, {"ok": False, "stage": "request", "code": "bad_request", "error": why}
+            body, columns, why = reply_columns.take(op_name, body, getattr(request, "via_mcp", False))
+            if why is not None:
+                return 400, {"ok": False, "stage": "request", "code": "bad_request", "error": why}
             with database.operation(), (_gpu_ops.in_flight(getattr(request, "actor", None)) if gpu
                                         else contextlib.nullcontext()):
                 t_build = time.monotonic()
@@ -821,9 +825,10 @@ class DispatchMixin:
                 from .guest_build import plain_failure, remember
                 code, payload = plain_failure(code, payload)
                 remember(body, code, payload)
-            if columns is not None and code == 200:
-                reply_columns.attach(self._op_config(request.actor, request.from_loopback, None,
-                                                     via_mcp=request.via_mcp), columns, payload)
+            if columns is not None and code == 200 and not _shed.level_for(self):
+                # past the kernel's lane, so nothing that waits for the lane waits for these reads. A serve that sheds load
+                # reads nothing ahead: the page's own requests get its refusals.
+                reply_columns.attach(self._op_config(request.actor, request.from_loopback), columns, payload)
             from ..items import family
             if isinstance(payload, dict) and payload.get("code") == phased.BUILD_UNADMITTED \
                     and request.unadmitted is not None and family.kernel_ok(payload.get("name")):
@@ -1446,10 +1451,10 @@ class DispatchMixin:
             # kernel's GPU run, which measure code the user just replaced: `preempt` (a transport
             # key) cancels what it saw instead of queueing behind it, so the new build's panes
             # never wait out a run that is queued at Modal. The run's batch is cancelled with it.
-            preempt = (bool(body.pop("preempt", False)) if isinstance(body, dict) else False)
+            preempt = body.pop("preempt", False) if isinstance(body, dict) else False
             if preempt and op_name in ("recompile", "project_build"):
                 srv._hook("dispatch.preempt", run=run, lane=lane)
-                _preempt_replaced(srv, run, lane, op_name, request.actor)
+                _preempt_replaced(srv, run, lane, op_name, request.actor, preempt)
 
             # Admit the family before taking lanes, so deletion never waits on a lane
             # whose request is itself waiting for deletion's family lease. A shared wait

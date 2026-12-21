@@ -996,7 +996,7 @@ with the launch's own code.
   * all patches into one buffer imply the same base (`address - offset`)
     (`bad_patch`).
 * **`buffers[]`:** `{name, bytes, align, source, role}` plus the optional
-  `arg`, `dtype`, `shape` and `content`. `name` matches
+  `arg`, `dtype`, `shape`, `content` and `not_recorded`. `name` matches
   `[A-Za-z_][A-Za-z0-9_]{0,63}` and is unique. `source` is `arg` (a storage
   the call named), `allocator` (a torch caching-allocator block) or `driver`
   (`cuMemGetAddressRange`). `role` is `read`, `written` or `unknown`. `align`
@@ -1006,6 +1006,8 @@ with the launch's own code.
   `content` is `{path: "launch/<n>.bin", sha256}`: only on an integer or bool
   `dtype`, exactly `bytes` long, and within the caps above (`bad_buffer`,
   `too_big`, `missing_file`, `unlisted_file`, `sha_mismatch`).
+  `not_recorded` says in words why a byte buffer's contents were not copied, so
+  it never stands beside `content` (`bad_buffer`).
 * **`attrs`:** a closed vocabulary (§8.7): `cooperative` and
   `programmatic_stream_serialization` are 0 or 1; `cluster_dim` and
   `preferred_cluster_dim` are `[x, y, z]` of at most 16 CTAs;
@@ -1479,8 +1481,7 @@ nothing else shifts and the SASS is untouched. The worker's
   * more than 16 CTAs, or not three ints >= 1 (`bad_cluster`).
 * **Why not the worker:** that would need a protocol v10.
   `worker_config_t` has one free `u32`, and the header forbids an unversioned
-  wire change. Injection works with the unchanged worker on both boundaries
- .
+  wire change. Injection works with the unchanged worker on both boundaries.
 * **The cost:** the dispatched bytes differ from the imported ones in two
   `.nv.info` records. The run says so (`cluster_injected`).
 

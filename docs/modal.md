@@ -178,12 +178,15 @@ If a token may have leaked, replace it from the computer you installed from.
 uv run deploy.py --rotate-tokens owner
 ```
 
-`owner` replaces the owner token and signs every browser out, `agents` replaces the tokens
+`owner` replaces the owner's tokens and signs every browser out, `agents` replaces the tokens
 that MCP clients use, and `all` replaces every token. The command updates the installation
 too. Afterwards, sign in again with `uv run deploy.py open`, restart your agents and MCP
 clients so they read the new files, and export a new agent file for each computer that
 used `cx.py agent-file`. Old tokens stop working within a few minutes. If the command fails
 partway, run it again.
+
+On an installation without a GPU, `agents` and `all` refuse while a KernelBox from an earlier
+GPU installation still runs in the same environment, and say how to stop it.
 
 ## Stop a deployment
 

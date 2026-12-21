@@ -1381,7 +1381,8 @@ def _trace_binding(cfg: _OpConfig, proj: dict, target: dict, name: str, symbol: 
             with source_stamps.lock(cfg, name):         # a writer of the working tree
                 _src, tree, _r, _m, merr = _materialize_files(
                     cfg, name, {"files": {p: f["content"] for p, f in proj["files"].items()},
-                                "main": target["main"], "include_dirs": target_include_dirs(target)})
+                                "main": target["main"], "include_dirs": target_include_dirs(target),
+                                "_project": {"project": proj.get("id"), "target": target["id"]}})
             if merr is not None:
                 return None, merr
         # the build's own tree (its pre-pass and forced unroll rewrite sources in place, which the

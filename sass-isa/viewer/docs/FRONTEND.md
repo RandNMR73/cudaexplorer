@@ -2,8 +2,8 @@
 
 The page: `index.html`, `app.js` + `app/*.js`, the atlas (`atlas.js` + `atlas/*.js`), and the
 smaller pages. Start with [../README.md](../README.md); this file is reference, so grep it by topic.
-Paths: page files are in `viewer/`, and `tools/` means `sass-isa/tools/`. A test named without a
-folder is one of the viewer's tests (`.mjs` ones run under `node`).
+Paths: page files are in `viewer/`, and `tools/` means `sass-isa/tools/`. The viewer's tests are in
+`extra-tests/viewer/` at the repository root.
 
 ## Modules
 
@@ -48,7 +48,8 @@ folder is one of the viewer's tests (`.mjs` ones run under `node`).
   `vreg_names.js`, `inline_copy.js`. A page's inline scripts run because the server names each by its hash in the page's
   policy, so a new inline event handler (`onclick="..."`) would not run: attach handlers from a script.
 - Separate pages: `ptxmap.js` (PTX ↔ SASS), `timing_law.js` (Timing law), `arch_diff.html`
-  (Compare ISA Versions; its logic is inline, framed same-origin by the Compare ISA Versions view and talking to it
+  (Compare ISA Versions; its logic is in `arch_diff_logic.js` and `arch_diff.js`, framed same-origin by the
+  Compare ISA Versions view and talking to it
   by `postMessage`), `value_waveform.html`.
 
 ## Boot
@@ -94,6 +95,7 @@ atlas's map), and while the lab shows, the atlas; from another view it returns t
 in the atlas. Encoding Lab opens the lab as the atlas's own button does, on its combination, or, with
 no instruction, makes the lab the reader's choice, so the one picked next opens in it (`tabClickAction`,
 `openLabTab`, `markTabs`). Unavailable views are disabled per arch (`viewAvailable`), never filled from another SM.
+A link to one, or a click on its greyed tab, shows a one-line notice (`viewUnavailableNotice`).
 
 ## The address
 
@@ -116,7 +118,7 @@ The hash is `/`-separated parts, e.g. `#arch:sm_103a/IMAD/v:IMAD_0824/view:brows
 | `ctm:`, `ctk:`, `cta:`, `ctl:`, `cto:` | cuTile mode, kernel, arch, line, ops arch |
 | `oracle:1`, `hex:` | X-ray oracle run; a pasted blob |
 
-Rules (pinned by `js_navlink_logic.mjs`, `js_hash_safety_logic.mjs`):
+Rules:
 
 - A part `currentNavHash` does not write is lost at the next write, the boot's `replaceNav`
   included. A new part goes in `applyHash` and `currentNavHash` both.
@@ -196,8 +198,7 @@ Rules (pinned by `js_navlink_logic.mjs`, `js_hash_safety_logic.mjs`):
 - The cross-SM panel sends one `POST /api/cross_decode` per settled decode: the same 128 bits on
   every other SM, our decode and nvdisasm per arch. The client memo keeps error-free answers only.
   A sibling that agrees with nvdisasm on its own arch but decodes to a different instruction
-  than the browsed SM gets the yellow `match-alt` verdict (`crossSmVerdict`,
-  `js_cross_sm_logic.mjs`).
+  than the browsed SM gets the yellow `match-alt` verdict (`crossSmVerdict`).
 - `ctrlword.mjs:decodeCtrlBlock` reads the control word (bits 105-121) from the schema's
   `control_code.fields` windows. The schema labels bits 110-112 `r-bar` and 113-115 `w-bar`, the
   opposite of their meaning; the readout keeps the labels on purpose. For barrier semantics trust
@@ -217,15 +218,14 @@ Rules (pinned by `js_navlink_logic.mjs`, `js_hash_safety_logic.mjs`):
   server tries NSight, big-endian and memory-order little-endian and returns `used_order`, the
   control string and alternatives. `/api/attest?hex=` takes the same kind of explicit
   `order=ic|be|nsight|le`; the bit editor always sends `order=ic`, because the old
-  cuobjdump-first guess attested a byte-swapped variant (`test_api_attest.py`).
+  cuobjdump-first guess attested a byte-swapped variant.
 - Pickers: a plain `<select>` only for a simple table of at most 40 rows (`COMBO_MIN_OPTIONS`).
   A bigger or compound table gets the combo (type to filter, a ▾ list built in chunks of 400)
   and a facet strip (`comboBuildFacets`; `comboFacetApply` picks a real row, the exact partner or
   else the closest legal value marked ≈). Reserved rows (`???`, `INVALID`, `UNKNOWN`) hide behind
   a toggle with honest counts. Factored giant tables (`factored_groups.json`) show their axes as
   pickers in the same strip. One binder, `pickerReg`, keyed `start:len[:axN]`. Nothing here
-  changes the schema. Tests: `js_bit_editor_combo_logic.mjs`,
-  `js_bit_editor_facets_logic.mjs`.
+  changes the schema.
 - Operand labels read `[index] kind`: the index is a signature position, not the register now
   encoded.
 - Modifier evidence: each modifier value carries a corpus-usage mark (● used here, ◐ used only by
@@ -233,7 +233,6 @@ Rules (pinned by `js_navlink_logic.mjs`, `js_hash_safety_logic.mjs`):
   (`mu:1`) and the variant matrix's attest filter (`vf:`: all, real on ≥1 attested SM, real on
   this SM; `variantAttestPass`, failing closed when the browsed arch has no artifact) deep-link.
   Routing and structural flag warnings (`/api/flag_compat`) are never hidden.
-  Tests: `js_attest_usage_logic.mjs`.
 - Arch switches re-land on the same opcode (the name is the cross-arch join key) and the same
   variant shape when it exists there.
 
@@ -242,7 +241,7 @@ Rules (pinned by `js_navlink_logic.mjs`, `js_hash_safety_logic.mjs`):
 - An instruction link outside Browse and the bit map opens `#opDrawer` over the current view by
   reparenting the one `#detailPanel` into `#opDrawerBody` (never cloned: its ids must stay unique).
   `switchView` closes the drawer on every view change. The policy is pure: `opLinkTarget(view)`
-  and `listOverView(view)` (`js_op_drawer_logic.mjs`).
+  and `listOverView(view)`.
 - The header ☰ is the instruction list on every view, there only to navigate.
   On Browse it shows or hides the list's column; over any other view `openListOver` moves the one
   `.sidebar` into `<main>` (`body.list-over`) and a click in it opens that instruction's page, the
@@ -257,12 +256,10 @@ Rules (pinned by `js_navlink_logic.mjs`, `js_hash_safety_logic.mjs`):
   timeout; closing the mount aborts them, and a callback wrapped in `guard` never runs after.
 - A cache keeps a 404 as "absent" but never a failed request. `memoJson`, `fetchJsonOrAbsent`
   and `cacheUnlessFailed` (`app/nav.js`) drop the entry after a 503 (the viewer at its memory
-  limit), another 5xx, a timeout or a dropped connection, so the next use asks again
-  (`test_viewer_failed_fetch_ui.py`).
+  limit), another 5xx, a timeout or a dropped connection, so the next use asks again.
 - Assembler and pasted-hex results belong to their input generation and arch-switch generation:
   editing, clearing or switching arch invalidates pending results, and results name the arch
-  that produced them (`test_viewer_playground_ui.py` drives the shipped page against held
-  fixtures, no native build).
+  that produced them.
 - The schema renders before optional evidence; late evidence keeps the editor's sections attached
   so focus, drafts and decode ownership survive. After the corpus warms, early witness misses
   refresh; a certified default may replace only an untouched zero seed.
@@ -291,17 +288,13 @@ onto it opens the tip; the viewer's own pages stay `"on"`.
 A tip inside a box marked `data-tip-beside` opens beside the box, or above or below it when neither side has room.
 Every tip, and every card a page places with `KTooltips.fit`, lies inside the window: a box larger than the window
 is capped to it and scrolls. The value-waveform readout is a data cursor and stays instant. KernelScope serves the same
-file (`studio/kernelscope/webui/tooltips.js` is a symlink to it), which is why its names are KernelScope's. Tests here: `js_tooltips_latch.mjs`, `test_viewer_tooltips_switch_ui.py`.
+file (`studio/kernelscope/webui/tooltips.js` is a symlink to it), which is why its names are KernelScope's.
 
 ## Testing the page
 
-- `js_*.mjs` are self-checking Node scripts (exit non-zero on the first failure). They run the
-  real code: `_extract_app_fn.mjs` (`readViewerSource`: a script plus its `x/*.js` modules in name
-  order; `makeExtractors`) cuts a top-level `function name(...) {...}` or a one-line
-  `const name = ...;` out of the source. It finds the first `{` after the name and counts braces,
-  so a `= {}` default parameter or a multi-statement arrow function truncates the copy silently.
-  Write a function a test extracts in the plain form.
-- Browser tests (`*_ui.py`) use Playwright Chromium through a `browser` fixture
-  (`_viewer_browser.py`: `opened_page(browser, viewport, lab=...)`, desktop and phone viewports).
+- `extra-tests/viewer/viewer_js/*.mjs` are self-checking Node scripts (exit non-zero on the first failure). They
+  import the real modules with a small stand-in for the browser. `extra-tests/viewer/test_viewer_js.py` runs them
+  all, and `node <script>` runs one.
+- `uv run tests/viewer.py` drives a running viewer in Playwright Chromium.
 - To look at a change by hand, run a scratch viewer on a free port (`uv run local.py --viewer
   --viewer-port <port>`), never on a port someone else's viewer uses.

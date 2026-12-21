@@ -218,12 +218,14 @@ to lineinfo; a caller that bypasses it, on loopback or with a Bearer token,
 follows `principal.py`'s other rules). Such a backend answers a page's POST,
 or any request but a GET or a HEAD that carries an `Origin`, with 403
 `origin_not_allowed`, because the gateway passes the browser's `Origin` on and
-a serve with no key takes one only from its own names. On Linux, when the
+a serve with no key takes one only from its own names. It also answers a link
+or an image on another site that points at its `/api/` with 403
+`cross_site_api`. On Linux, when the
 gateway runs as another Unix account than that backend, the backend answers the
 other forwarded requests 401 `not_this_account`, which the gateway shows as a
 403 with `X-Gw-Backend-Status: 401`. Only a request with a token the backend
 lists in `KSCOPE_ACTOR_TOKENS_JSON` and the KernelBox bundle's and install
-script's GETs still pass. Giving the backend the key fixes both refusals;
+script's GETs still pass. Giving the backend the key fixes these refusals;
 listing the gateway's public name in its `KSCOPE_ALLOWED_HOSTS`
 (`studio/kernelscope/docs/SETTINGS.md`) fixes only the `Origin` one.
 
@@ -251,8 +253,8 @@ takes every root program for its own, root's relays included (WSL2's localhost r
 then answers
 such a request only
 when it is made for `127.0.0.1`, `localhost`, `[::1]` or a name listed in `KSCOPE_ALLOWED_HOSTS`, and refuses one
-other than a GET or a HEAD that a page at another name sends (`studio/kernelscope/docs/SETTINGS.md`); a script that
-sends no `Origin` is answered. A serve that is already running keeps the settings it started with, and `./stop.sh`
+other than a GET or a HEAD that a page at another name sends, and a GET or a HEAD of its `/api/` that the browser
+marks as another site's (`studio/kernelscope/docs/SETTINGS.md`); a script that sends no `Origin` is answered. A serve that is already running keeps the settings it started with, and `./stop.sh`
 alone leaves it up, so run `./stop.sh --all && ./start.sh` after a change. A local agent can instead send a Bearer
 agent token, which the serve knows only when `KSCOPE_ACTOR_TOKENS_JSON` is exported before `start.sh`. An agent
 never passes the gates kept for a human, such as Python launch plans.

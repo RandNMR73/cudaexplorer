@@ -323,7 +323,7 @@ Once per shell, in an up-to-date checkout:
 
 ```bash
 K=$(git rev-parse --show-toplevel)
-PY=$K/studio/.venv/bin/python      # any venv built by: make -C studio/kernelbox setup
+PY=$K/studio/kernelbox/.venv/bin/python      # built by: make -C studio/kernelbox setup
 export PYTHONPATH=$K/studio/kernelscope/src:$K/studio/kernelbox/python:$K/studio/kerneltools/python:$K/core
 export PYTHONDONTWRITEBYTECODE=1
 export KBOX_MCP_BOUNDARY=modal KBOX_MCP_PRIORITY=background   # your boundary's name
@@ -347,7 +347,7 @@ kbox doctor --agent
 - `PYTHONPATH` decides which code runs (`rsi_core` is required). The functions
   stand in for `kbox` and `lineinfo-split`, which are not on `PATH` here. The
   built `kbox` binary (`tools/kbox.c`) takes the same verbs.
-- The owner's GPU work runs on Modal: `--gpu-type RTX-PRO-6000` (`sm_120a`),
+- On Modal, `--gpu-type` picks the card: `RTX-PRO-6000` (`sm_120a`),
   `B300` (`sm_103a`), `B200`, `H100`; Modal is billed per run, and `kbox run`
   refuses a billed boundary unless it is selected (`--boundary` or
   `KBOX_MCP_BOUNDARY`). A self-hosted GPU is just another boundary in your
@@ -896,7 +896,7 @@ memory-bound kernel: it found nothing there. Guide: [COMPILEIQ.md](COMPILEIQ.md)
 Budget it. In the measured campaigns every kernel that gained showed its
 first jump inside the first generation (trials 1-8). Later generations raised
 the search's best by up to 12%, but fresh validation confirmed about 5% at most
-([COMPILEIQ.md](COMPILEIQ.md)). So start 24
+([COMPILEIQ.md](COMPILEIQ.md#what-to-expect)). So start 24
 trials (three generations of 8) without `--out`, follow them with `status ID
 --watch`, and `cancel ID` when no trial has reached about 1.005x by trial 8;
 `result ID --out` exports a finished campaign.

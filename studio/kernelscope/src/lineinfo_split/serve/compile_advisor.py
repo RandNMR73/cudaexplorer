@@ -11,7 +11,7 @@ from typing import List, Optional, Tuple
 from .. import nvtools, requote, versions
 from . import launch_spec
 from .validate import (_OpConfig, _artifact_subdir, _checked_dir, _ms,
-                       _req_name)
+                       _req_name, lay_scratch_tree)
 from .run import req400
 
 _SCHEMA = "lineinfo-split/compile-advisor@1"
@@ -240,13 +240,11 @@ def _op_compile_advisor(cfg: _OpConfig, body: dict) -> Tuple[int, dict]:
                 return req400(terr)
             # what the build compiles: every KernelScope token through the build's pre-pass
             from .inline_sass_build import built_text
-            for f in files:
-                p = os.path.join(tree, f["path"])
-                os.makedirs(os.path.dirname(p), exist_ok=True)
-                with open(p, "w") as fh:
-                    fh.write(built_text(f["orig_source"], f["path"])
-                             if f["path"].endswith(".cu") else f["orig_source"])
             main_rel = files[0]["path"]
+            why = lay_scratch_tree(tree, {f["path"]: built_text(f["orig_source"], f["path"]) if f["path"].endswith(".cu")
+                                          else f["orig_source"] for f in files}, main_rel)
+            if why is not None:
+                return req400(why)
             cu = os.path.join(tree, main_rel)
             posted = {f["path"]: f["orig_source"] for f in files}
             # the tree's recorded include dirs in their order (the root when it named none),

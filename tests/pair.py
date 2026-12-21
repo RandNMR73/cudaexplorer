@@ -88,7 +88,8 @@ def try_helper(page, path):
     assert "kscope-extra.json" in read("AGENTS.md")
     assert read("launch.toml")
     extra = json.loads(read("kscope-extra.json"))
-    assert extra["allowed"] == [] and extra["mode"] == "cheap"
+    # What the person permits, whether or not this server has a GPU for it (kscope-guide.md, "The kinds").
+    assert extra["allowed"] == ["time"] and extra["mode"] == "cheap"
     (path / "kscope-state.json").write_text(read("kscope-state.json"))
     source = "demo_saxpy_fma.cu"
     original = read(source)
@@ -126,7 +127,7 @@ def check(page, studio, viewer):
     assert page.locator("#fwAgentMode").input_value() == "fast"
     assert page.evaluate('KSettings.get("pair.allow")') == "time, ktime, ncu, sass_trace, cuda_trace"
     assert page.locator("#fwKinds").is_hidden()
-    assert "CPU" in page.locator("#fwPairModeNote").inner_text()
+    assert "CPU builds only" in page.locator("#fwAgentRuns").inner_text()
 
     # A saved GPU choice must survive a CPU visit without permitting a GPU request.
     page.locator("#fwAgentMode").select_option("cheap")

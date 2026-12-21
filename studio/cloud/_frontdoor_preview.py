@@ -273,6 +273,9 @@ class _DoorPreviewMixin:
             self._json(401, {"error": "Sign in to use these corpus search options.", "code": door_preview.SIGN_IN_CODE},
                        [("WWW-Authenticate", 'Bearer realm="kernelgod"')])
             return True
+        if search and not door_preview.isa_light_search(target):
+            self._json(403, {"error": door_preview.ISA_LIGHT_REFUSED})
+            return True
         if body is None:
             body = self._read(length)
         method = "GET" if self.command == "HEAD" else self.command

@@ -122,27 +122,65 @@ For comparison, a real cold one-instruction nvdisasm process measured
 cache still apply on top (never probe the same IC twice); this makes the
 remaining cache-miss path cheap instead of catastrophic.
 
-## Why a whole-cubin listing cannot be warmed here
+## A whole cubin
 
-The hook works only in `--binary` mode, where nvdisasm reads its input, builds its tables and then
-opens the input again for the decode. With a cubin it reads the whole ELF twice in its first few
-milliseconds, before it builds any table, and reads no input after that. So a fork at the second
-`fopen` comes before all of the cost, and the worker does the whole job itself. The worker's error
-lines also name the warm-up file, not the request's (`File .../nvfs-warm-sentinel.cubin is an
-invalid ELF file`).
+nvfs.c works only in `--binary` mode. With a cubin, nvdisasm reads the whole ELF twice in its first few
+milliseconds, builds its decode tables after that, and opens no input again. A fork at the second
+`fopen` therefore comes before all of the cost: on 2026-11-12 a template made that way answered every
+listing correctly and just as slowly as a cold run.
 
-Measured with CUDA 13.5.37 on a busy build machine. Under strace, the
-two opens of a 45 KB sm_120a cubin came at 5 ms and its first output at 479 ms. For a 1.3 MB sm_103a
-cubin listed with `-gi -hex`, the opens came at 2 ms and the first output at 740 ms. A pipe template
-warmed on a cubin answered `-g -hex`, `-gi -hex`, `-c` and `-plr -c -lrm count` listings of sm_90a,
-sm_100a, sm_103a and sm_120a cubins byte for byte as a cold run did, and just as slowly: 257 to
-368 ms against 239 to 398 ms cold. Calling nvdisasm's `main` again, in a fork of a process that had
-already listed a cubin, was no faster either (311 to 346 ms against 303 to 354 ms cold). nvdisasm
-keeps nothing between runs that a fork could share, so a warm listing would need a change in
-nvdisasm itself.
+`nvhold.c` waits at a later point. The table build is 90 to 95 % of a small cubin's pass, it reads no byte
+of the input, and nvdisasm looks at its first instruction only when it is done. So nvhold takes the access
+rights away from the pages that hold the `.text` sections, and the first read of a `.text` byte stops the
+process. For a later cubin of the same size that has the same bytes outside `.text`, the waiting process
+forks, and the fork gets that cubin's `.text` bytes and goes on as nvdisasm. Until the fork, the process has
+read nothing that a plain run on the later cubin would have read differently, so the listing is nvdisasm's
+own pass over the whole cubin. The waiting process itself never has a real instruction: before nvdisasm's
+own code runs, nvhold fills the `.text` sections of the file it starts on with a word that nvdisasm calls
+illegal on every architecture. So a fork never lists an earlier cubin's instructions. The head of
+`nvhold.c` names what closes the other ways round that argument, and the habits of nvdisasm that it rests on.
+
+`rsi_core.nvdisasm.disasm(..., hold=True)` is the client (`core/rsi_core/nvdisasm/hold.py`). KernelScope
+asks for it in one place, the oracle gate of an edited kernel, because the cubin of an edit that changes
+neither the number of instructions nor that of registers mostly differs from the one before it in `.text`
+alone.
+
+- An answer comes from a fork only when it exits 0 with nothing on stderr, in time. For everything else (a
+  refusal, a cubin that does not fit, a process that is busy, slow or killed, or that printed something
+  before it waited, a missing shim) the door runs nvdisasm itself, so no refusal ever comes from a fork. A
+  refused edit costs a fork more than before.
+- A cubin that does not fit makes the door start a new process on that cubin. The new one builds its tables
+  once, answers, and waits in place of the old one, so a miss costs about a plain run.
+- Of all the processes that share an nvdisasm slot directory, only the newest waiting one stays. A person's
+  serve has a slot directory of its own, so a person has one, and it never sees another person's cubin. A
+  guest build's worker, which serves one stranger after another, has none.
+- It counts in that serve's memory, runs under the same sandbox and memory cap as any nvdisasm of the
+  door, and leaves after 120 s without a request, or with the process that started it.
+- `NVDISASM_HOLD=0` turns it off. So does `NVDISASM_WARM=0`, except in a process that `set_pipe_scope` gave
+  a scope, as KernelScope's tool sandbox does. `hold="check"`, which KernelScope passes under
+  `KSCOPE_SNAPSHOT_CHECK=1`, also runs nvdisasm itself beside each fork that refused the cubin or listed it
+  without a warning, and compares the two. On stderr it prints `HOLD-CHECK same`, `CHECK DIFFERENCE hold`, or `CHECK NOT RUN
+  hold` when nvdisasm's own run gave no verdict. The answer is then always that of nvdisasm's own run.
+
+nvhold.so is built on Linux on x86-64 only, and elsewhere the door runs nvdisasm as before.
+
+### A new nvdisasm
+
+The door holds only the nvdisasm builds that `hold.py` lists (`_HOLD_BUILDS`), and runs any other one from
+its start. Before you add a build, check these on a machine that has it:
+
+1. `strace -f nvdisasm -gi -hex k.cubin` opens the cubin twice, reads it whole each time and opens no other
+   file after that. It writes to descriptors 1 and 2 alone, and only at the end.
+2. nvdisasm's answer does not depend on its heap: `MALLOC_PERTURB_=165` changes no listing. Neither does a
+   buffer for the input that ends at a closed page, for good cubins and for damaged ones.
+3. `objdump -d nvdisasm` shows no `gather` instruction, and `objdump -T` shows that it imports no `getenv`,
+   because a waiting process keeps the environment of its start.
+4. It refuses a cubin whose `.text` is all 0xff bytes, on every architecture you use.
+5. With the build in the list, `hold="check"` reports no difference over the tracked cubins, changed copies
+   of them, and KernelScope's inline SASS edit corpus.
 
 ## Use
-    ./build.sh        # builds nvfs.so + nvdisasm_warm from source (both gitignored;
+    ./build.sh        # builds nvfs.so, nvdisasm_warm and nvhold.so from source (all gitignored;
                       # never commit the binaries — a committed ELF silently lags its .c)
 
 `uv run local.py` and the studio image build it. A binary older than a source beside it is a build of

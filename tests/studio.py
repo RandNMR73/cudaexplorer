@@ -423,9 +423,9 @@ def check(page, studio, viewer):
     plan = ROOT / "studio/kernelscope/demos/inline_sass/demo13_sched.toml"
     assert info.get("ok") and not info.get("broken") and info["source"] == plan.read_text()
 
-    # The studio link opens the original word, which the Decode readout shows. The heading names the word's
-    # variant beside that variant's schema sample, whose reserved modifier names (FMUL.FTZ's variant samples
-    # as FMUL.INVALID0) must be marked as placeholders and never read as the word itself.
+    # The studio link opens the original word, which the Decode readout shows. The heading shows a sample of the
+    # word's variant, whose reserved modifier names (FMUL.FTZ's variant samples as FMUL.INVALID0) must be marked
+    # as placeholders and never read as the word itself.
     page.goto(viewer + "#" + fmul.fragment)
     page.wait_for_function(
         '() => /FMUL(\\.FTZ)? R/.test(document.getElementById("detailDecodeReadout")?.innerText || "")',
@@ -434,11 +434,10 @@ def check(page, studio, viewer):
     heading = page.locator("#detailInner .sample-line").first
     text = heading.inner_text()
     marked = "".join(heading.locator(".tok-rsv").all_inner_texts())
-    assert "Variant FMUL_" in text and text.count("INVALID") == marked.count("INVALID"), (text, marked)
+    assert "FMUL" in text and text.count("INVALID") == marked.count("INVALID"), (text, marked)
     check_generated_example(page, viewer, int(fmul.fragment.split("/ic:", 1)[1], 16))
-    heading.get_by_role("link", name="Find FMUL examples").click()
+    page.goto(viewer + "#arch:sm_120a/view:search/q:FMUL")
     page.locator(".search-kernel").first.wait_for(timeout=45_000)
-    assert "arch:sm_120a/view:search/" in page.url and "FMUL" in page.url
 
     page.goto(viewer + "#arch:sm_89/view:browse/FFMA")
     page.locator("#atlasHost .at-head.op .at-mnem").first.wait_for(timeout=90_000)

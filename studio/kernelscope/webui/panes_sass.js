@@ -792,8 +792,8 @@
       let ops = rowOps(host);
       if (how === "home") return ops[0] || null;
       if (how === "end") return ops[ops.length - 1] || null;
-      const card = from.closest(".sbcard"), to = ops[ops.indexOf(from) + how];
-      if (card && window.SassFlow && SassFlow.fillBlocksNext && (!to || to.closest(".sbcard") !== card)) {
+      const body = from.closest(".sbbody"), to = ops[ops.indexOf(from) + how];
+      if (body && window.SassFlow && SassFlow.fillBlocksNext && (!to || to.closest(".sbbody") !== body)) {
         SassFlow.fillBlocksNext(host, from, how);
         ops = rowOps(host);
       }

@@ -205,9 +205,9 @@
     const c = cur(), L = listing();
     if (!c || !L || !c.M) return;
     const i = c.M.arrOf[idx];
+    // a row not drawn now: the list view's window paints its band, the blocks view fills its body (Panes.rowFor)
     let r = L.querySelector(`.row[data-i="${i}"]`);
-    const W = window.RowWin && RowWin.of ? RowWin.of(L) : null;
-    if (!r && W && W.reveal) { W.reveal(i); r = L.querySelector(`.row[data-i="${i}"]`); }
+    if (!r && window.Panes && Panes.rowFor) r = Panes.rowFor(L, i);
     if (r) r.scrollIntoView({ block: "center" });
   }
 

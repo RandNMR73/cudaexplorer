@@ -29,8 +29,8 @@ The script is `extra-tests/kernelbox/kbox_cli.sh`. It checks:
 
 ## Manual checks
 
-- `kbox iterate examples/dev/test_mlp_debug.py --once --dump debug.h5` exercises `--dump`, `--dump_min` and
-  `--dump_max` on an example that fails on purpose.
+- `kbox iterate examples/dev/test_mlp_debug.py --once --dump debug.h5` writes a dump for an example that
+  fails on purpose. `--dump_min PATH` or `--dump_max PATH` takes the place of `--dump PATH`.
 - Watch any `examples/dev/test_*.py` with `kbox iterate` and edit its kernel.
 
 Kernel fixtures live in `examples/kernels/` and data fixtures in `examples/data/`. `make example-data`

@@ -50,8 +50,7 @@ Four traps cost real time when these numbers were taken.
 ## 2. An inline SASS edit on a small kernel
 
 Only the text inside a `__sass__` block changes. Edit to loop end took **2,500 ms** (2,310 to 3,015), measured
-with the idle delay at 1 s. The default is now 0.2 s, its minimum (`edit.idleSeconds` in `webui/settings_schema.js`;
-section 12).
+with the idle delay at 1 s. The default is now 0.5 s, and an edit inside a `__sass__` block waits 0.2 s (section 14).
 
 | stage | ms | where |
 |---|---|---|
@@ -66,8 +65,7 @@ section 12).
 | an armed run (`sassrun`), sent after the patch reply | 180 | `rollup.mcp` 58, `h5` 55, `gpu` 27, `verdict` 27 |
 
 A person's edit is new bytes nearly every time, so their patch request is about 1,100 to 1,200 ms. Section 13
-explains how a later patch now runs the snapshot's liveness pass beside the gate's, and why the gate never skips
-its pass. The bench
+explains why the gate never skips its pass, which also serves the version snapshot. The bench
 swaps between two lines, so from its third sample on its bytes were already in `nvdisasm`'s listing store.
 
 The oracle gate runs on its own thread while the redump and the partner mode's report-only fill run
@@ -103,9 +101,7 @@ within 90 seconds. So a long-lived serve should get its own directory with `LINE
 CUDA edits a side, the shared directory gave 12 parses of 660 to 890 ms and a private one none (29 to 45 ms); the
 build request's median went from 528 to 438 ms without a block and from 928 to 563 ms with one.
 
-`nvcc` itself, about 600 ms of a CUDA build, stays `nvcc` for every byte a build keeps. A kernel whose source
-includes only toolkit headers gets its first rows sooner from NVRTC, as a preview that nvcc's view checks
-(section 12).
+`nvcc` itself, about 600 ms of a CUDA build, stays `nvcc` for every byte a build keeps.
 
 ## 4. A large kernel whose block is written on one line
 
@@ -312,622 +308,57 @@ Not measured yet: the armed `ktime`, `trace`, `sass_trace` and `profile` steps (
 way the page's control does), the per-function reads such as `get_version` and `sass_pane`, and the page's own
 work after a patch reply.
 
-## 12. Phase A's CPUs and the split's listing
+## 12. What a CUDA edit's first reply waits for
 
 In split-first mode (the default) a CUDA edit's first reply waits for the parts view that phase B publishes: the
 split search, the split compile and the split's `-gi -hex` listing, one after another, while the original compiles
-beside them. Three designs keep that chain short.
+beside them.
 
-**The run-entries prewarm waits for the view; the dependency scans do not.** A phased build's memo scan
-(`nvcc -M`), the record's device-pass scan (`nvcc -E -cubin`) and the run-entries prewarm (an in-process libclang
-parse) used to start with the request. On Modal's 2-CPU container they took about 715 ms of CPU beside the split
-search and the compiles. This change first held all three until phase A's view was out, but a scan that starts
-after the compile cannot vouch for what the compile read: a header the compile read and that is removed before the
-scan reaches it (an `__has_include` that later fails, a deleted shadowing file) is missing from the scan's rows,
-every check after the scan looks only at the files it names, and the memo then maps the cubin to an input set
-without that header, so a later build reuses it. Neither scan can prove after the fact what the compile saw: nvcc's
-own `-MD` list would add a host preprocessor pass to the compile (it runs a second `gcc -E -M` after the device
-pass), an NVRTC compile writes no list at all, and no fingerprint of the include search taken beforehand covers
-`..` and absolute includes. So both scans start with the request again, beside the compile, which keeps that
-window as short as it was before (`buildmemo.AsyncDepScan`, `buildmemo.BesideScan`,
-`extra-tests/kernelscope/test_beside_scans.py`), and the pending marker of a split-first build again usually has the
-beside record. Only the prewarm waits: `recompile_phased.start_held_prewarm` starts it when phase A's view is out
-or the start ends any other way, and not at all for a build that was stopped or superseded. It is a cache keyed by
-what it read itself, so a later read cannot make it answer for other bytes. `KSCOPE_BESIDE_AFTER_A=0` starts the
-prewarm with the build. That switch restores only this hold: the superseded-at-once answer and the early `-gi -hex`
-pass of a likely twin's original below have no switch, so a run with it is not a run of the old code. In a sealed
-image (`KBOX_IDENTITY_WATCH=sealed`) `buildmemo.impl_digest` also reads the package's ~700 `.py` files once per
-process instead of on every build.
+**Two dependency scans start with the request, beside the compile.** They are the build memo's own scan
+(`nvcc -M`, `buildmemo.AsyncDepScan`) and the record's device-pass scan (`nvcc -E -cubin`, `buildmemo.BesideScan`).
+On a small box they take CPU time from the compile, so it is tempting to start them once the first view is out. But a
+scan that starts after the compile cannot vouch for what the compile read. A header that the compile read and that is
+removed before the scan reaches it (an `__has_include` that later fails, a deleted shadowing file) is missing from the
+scan's rows. Every check after the scan looks only at the files it names, so the memo would map the cubin to an input
+set without that header, and a later build would reuse it. Starting both with the request keeps that window as short
+as it can be.
 
-**A likely twin's original is listed while the split compiles.** When the split's code is the original's (twins,
-`nvtools.declare_twins`), one twin's listings render from the other's `-gi -hex` listing. The warm-up of a likely
-twin (`verify_equiv._warm_original_side`, guessed by `nvtools.may_have_twin`) used to run only the original's
-liveness pass during the split compile, and the split's `-gi -hex` listing ran cold after it. Now it runs the
-original's `-gi -hex` pass beside the liveness pass, marked in flight (`nvtools.warm_original_listing`), and the
-split's listing waits for it and renders from it (`_rendered_from_original`), so no listing follows the split
-compile. A failed pass or a refused rendering leaves the split to run its own pass, as before, and
-`twin_listing.render_listing` first checks that its rules reproduce the listing it renders from.
-
-The rendering is not a proof from the bytes: its line-info rows and debug dumps follow printing rules learned from
-`nvdisasm`'s output. So `nvdisasm`'s own `-gi -hex` pass of the rendered cubin runs and is compared with the
-rendering (`nvtools_disasm._twin_rendering`): as the rendering is made where the serve may use more than two CPUs,
-and once the first view is out where it may use two or fewer, so that it never slows that view. Only the first view,
-which the page shows as pending, reads the rendering before that check (`provisional_twin_listings`), and nothing it
-reads then is kept: neither the listing nor the rows parsed from it, which the parsed-listing cache leaves out and
-hands to no other reader (`_watch_unchecked`). The final artifact waits for the check (`settle_twin_listings` in
-`pipeline.build_artifact`), and so does every later reader. Each check is a fresh run of `nvdisasm`
-(`bounded_pass(fresh=True)`): no producer answers it and nothing the door holds does, because the door files a
-producer's stall-only listing under the same key as a run's. Every check a build starts carries the build's stop
-(`toolbox.op_cancel`), a stopped op starts none, and the build's end stops and joins the checks it started
-(`owned_twin_checks`), so none runs on after it, and a check that fails in any way, an unforeseen error included,
-ends as a failed check. A pass that differs replaces the rendering, which reaches the page through the upgrade's
-changed panes, and is reported in the build's notes and the serve's log; a pass that fails leaves the rendering
-unread, and the reader runs its own. The door's store gets `nvdisasm`'s own listing, never the rendering, and its
-whole-listing key is versioned `L2` (`rsi_core.nvdisasm.store.LISTING_KEY_VERSION`), because earlier releases
-filed unchecked renderings under `L1`, so every listing an older release stored is made again once after the update.
-The pass counts call a twin listing read before its check "rendered" and one read after it "checked". So a twin
-build runs three `nvdisasm` passes again, one of them beside or after the view, and the final artifact parses the
-split's listing again instead of taking the first view's parse
-(`extra-tests/kernelscope/test_twin_rendering_checked.py`).
-`studio/kernelscope/scripts/twin_render_sweep.py` compares the rendered text with `nvdisasm`'s own over real split
-builds of the shipped sources. A build whose split is not a twin still lists the split cold after its compile.
-
-**A superseded build answers at once.** When a newer edit's stamp stopped a split-first build's phase B before its
-view, phase A used to compile and list the stale source as written, holding the kernel's worker and the CPUs for
-another 0.3 to 0.6 s. It now answers `superseded` at once, and closing its entry kills what is left by process
-group and retires its scans. A phase B that runs after its reply was already killed within 50 ms of the stamp,
-because its compiles and listings poll the stamp. With a second edit sent 200 ms after the first (the 432-row
-kernel below, 4 cores, 10 bursts a side, posted straight to `/api/recompile`), the first edit used to answer its
-stale phase A after 881 ms (783 to 1,037) and the second after 1,439 ms (1,288 to 1,903); now the first answers
-`superseded` after 335 ms (282 to 342) and the second after 790 ms (616 to 908).
-
-The tables below were measured while the gate still held both dependency scans as well as the prewarm; what
-starting the scans with the request again costs is measured after them.
-
-Measured on a shared x86-64 Linux workstation (a one-minute load of 6 to 12 from other work) with a page probe
-(`bench_edit_paint.py`, which times the keystroke to the painted SASS row) and its 432-row
-`bench_edit_paint_mid.cu`, through a local serve pinned to 4 or 2 cores, 12 samples a side, all between 05:50 and
-06:10 UTC. Each cell is a median, with the 25th to 75th percentile after it, in ms.
-
-| serve | keystroke to paint | request to paint | phase A span | `parts_view:disasm` |
-|---|---|---|---|---|
-| 4 cores, before | 1,562 (1,505 to 1,741) | 1,051 (991 to 1,226) | 840 (752 to 984) | 290 |
-| 4 cores, after | 1,367 (1,331 to 1,422) | 853 (816 to 910) | 632 (591 to 709) | 4 |
-| 4 cores, after, `KSCOPE_BESIDE_AFTER_A=0` | 1,321 (1,250 to 1,401) | 809 (738 to 891) | 608 (555 to 685) | 4 |
-| 2 cores, before | 1,734 (1,628 to 2,017) | 1,223 (1,117 to 1,481) | 978 (891 to 1,180) | 348 |
-| 2 cores, after | 1,313 (1,234 to 1,552) | 804 (724 to 1,042) | 598 (576 to 822) | 3 |
-| 2 cores, after, `KSCOPE_BESIDE_AFTER_A=0` | 1,449 (1,322 to 1,699) | 940 (813 to 1,181) | 742 (588 to 878) | 4 |
-
-A 131-line `mid.cu` that includes `cuda_bf16.h` is a twin too. Its edits,
-posted straight to `/api/recompile` on 4 cores at 06:23 UTC, 12 a side, answered phase A after 1,363 ms (1,108 to
-1,989) before and 951 ms (870 to 1,256) after, with `parts_view:disasm` going from 304 to 10 ms.
-
-A second, independent check repeated the server side between 06:33 and 06:45 UTC on the workstation (load 3.5 to 9), with a
-fresh serve before the change and with it, each edit posted to `/api/recompile` and its
-upgrade to `/api/recompile_upgrade` as the page does, 12 edits a side, the after side run both before and after the
-base so drift shows. Each cell is a median, with the 25th to 75th percentile after it, in ms. Every edit on both
-sides saved a verified version.
-
-| serve, kernel | phase A answer, before | phase A answer, after | save (upgrade), before | save, after |
-|---|---|---|---|---|
-| 4 cores, 432-row kernel | 662 (646 to 682) | 550 (544 to 557), then 540 (528 to 547) | 92 (89 to 102) | 92, then 80 |
-| 4 cores, `mid.cu` | 1,120 (1,106 to 1,130) | 832 (817 to 846), then 824 (816 to 845) | 194 (124 to 201) | 126, then 133 |
-| 2 cores, 432-row kernel | 858 (793 to 967) | 786 (640 to 999) | 74 (67 to 132) | 116 (108 to 159) |
-| 2 cores, `mid.cu` | 1,542 (1,375 to 1,781) | 1,158 (1,067 to 1,443) | 160 (145 to 213) | 176 (161 to 209) |
-
-A burst (a second edit 200 ms after the first, 8 a side, 432-row kernel) answered the first edit in 811 ms with its
-stale phase A before and in 293 ms as superseded after, and the second edit in 1,350 ms before and 636 ms after
-(4 cores; 1,540 against 931 ms on 2 cores). On 2 cores the save lands about 40 ms later, because it now waits for
-the scans that the gate held.
-
-The 432-row kernel is a twin, so the split's listing left the path on every edit (`parts_view:disasm` went from about
-300 ms to 4 ms), which is most of the 4-core gain. The gate adds nothing measurable with 4 free cores and about
-140 ms of phase A with 2, as a replay predicted; Modal's container reserves 2 CPUs.
-
-`twin_render_sweep.py` over the 104 `.cu` files under `studio/kernelscope/demos` and `examples` (CUDA 13.5.37 nvcc,
-split as the serve splits) found 32 twin pairs on sm_89, 36 on sm_100a and 36 on sm_120a, and the rendered split
-listing equalled `nvdisasm`'s own byte for byte in every one. 10, 15 and 13 pairs were not twins, and the rest did
-not compile as plain sources (the 18 `inline_sass` demos need the inline SASS rewrite, others target another arch).
-The sm_100a and sm_120a listings came from CUDA 13.4.92's `nvdisasm`, because the 13.5.37 copy on that box
-answered "Cannot decode architecture" for them. `may_have_twin` missed no twin and guessed 20 non-twins as likely
-twins; those now list the original's `-gi -hex` early too, which their view reads anyway. The independent check
-ran the sweep again for sm_100a and sm_120a with the 13.5.37 `nvdisasm` itself, which decodes those cubins when
-the script runs in the project's environment (`uv run --with libclang==18.1.1 --with pyelftools`), over
-`studio/kernelscope/demos` and `studio/kernelscope/examples` (llmc included, with its host code): all 112 twin pairs
-(56 per arch) rendered byte for byte, 48 pairs were not twins and 110 did not compile as plain sources.
-`may_have_twin` guessed 12 non-twins as likely twins and missed 2 twins, which then list cold as before. A build that is not a
-twin, about a quarter of these pairs, still lists its split cold after the split compile; the composed listing of
-a faster listing would be the next step for those, and was not measured here.
-
-**What the fixes cost.** Starting the dependency scans with the request again and checking each twin
-rendering with `nvdisasm`'s own pass (both above) were measured on the workstation between 08:16 and 08:22 UTC (a one-minute
-load of 4 to 6 from other work), with CUDA 13.5.37 and no NVRTC, through two local serves pinned with `taskset`
-(a user unit's `AllowedCPUs` is ignored there, because the user manager has no cpuset controller): the tree before
-the change and the tree with it. Each edit of `bench_edit_paint_mid.cu` changed one constant, was posted
-to `/api/recompile` with `phased` and its upgrade to `/api/recompile_upgrade` at once, as the page does, 12 edits a
-side after two warm-up builds, the sides run in the order after, before, after, before. Each cell is a median, with
-the 25th to 75th percentile after it, in ms, from the client on the same box. Every edit saved a verified version.
-
-| serve | first view, before | first view, after | save (upgrade), before | save, after |
-|---|---|---|---|---|
-| 4 cores | 550 (529 to 592), then 592 (586 to 607) | 562 (550 to 665), then 538 (512 to 549) | 73 (66 to 94), then 87 (75 to 101) | 218 (208 to 229), then 205 (198 to 210) |
-| 2 cores | 613 (597 to 709), then 615 (598 to 670) | 652 (645 to 659), then 744 (661 to 877) | 89 (81 to 105), then 87 (79 to 102) | 311 (272 to 329), then 343 (296 to 384) |
-
-On 4 cores the first view costs nothing measurable, and the save waits about 130 ms longer, for the check's pass of
-the split, which starts as the split's listing is rendered. On 2 cores the first view costs 40 to 130 ms, the scans'
-CPU beside phase A that the gate had saved, and the save about 230 ms, because there the check starts only once the
-view is out. Before the check started at the rendering on 4 cores, it cost the save about 195 ms there too.
-`twin_render_sweep.py` ran again with the check over `studio/kernelscope/demos` and `studio/kernelscope/examples`
-with CUDA 13.5.37: 53 twin pairs on sm_89 and 56 each on sm_100a and sm_120a rendered byte for byte, none differed
-or was refused, 67 pairs were not twins and 173 sources did not compile as plain sources.
+**Twins share a listing.** When the split's code is the original's (`nvtools.declare_twins`), the split's listing is
+rendered from the original's where the door already holds that one (`nvtools.renders_split`). A rendering that is
+refused leaves the split to run its own pass.
 
 ## 13. A later patch that changes an instruction
 
-A later inline SASS patch usually changes one instruction's operands, which leaves the cubin's length alone. Such
-bytes are an **instruction variant** of the cubin before them. Their `-gi -hex` listing can be rendered from the
-earlier cubin's listing and one word-mode call on the warm `nvdisasm` fork server (`sassedit/ctrl_delta.py`,
-`render_variant`): the frame is unchanged, only `.text` words differ, no changed word is named by a relocation or
-by `.nv.info`, none is PC-relative or has stall 0, and word mode reads every old and new word as legal. Each changed
-row then takes the text word mode printed for it, placed where `nvdisasm`'s formatter put the old word's text, and
-both new hex halves. A row that could move the hex column refuses the rendering, and so does a row whose old text
-word mode prints differently from the listing.
+A later inline SASS patch usually changes one instruction's operands, which leaves the cubin's length alone.
+`sassedit/ctrl_delta.py` can render the listing of such bytes from the cubin before them, but nothing accepts a patch
+by a rendering. **The oracle gate's verdict on a changed instruction is `nvdisasm`'s own pass over the whole cubin**
+(`nvtools.lists_clean`), because the patch's records, the history's `"passed"`, the verification store and the
+version, all follow the gate's answer at once. The version snapshot reads the same listing, so one run serves both. A
+pass that fails or reaches a bound accepts nothing, and the gate then runs its own `-g -hex` pass.
 
-**The oracle gate's verdict is always `nvdisasm`'s own pass over the whole cubin.** The first version of this
-change let the gate accept a variant by its words and checked the rendering in a background pass, joined before the
-reply. That was unsound: the history's `"passed"`, the verification store,
-KernelBox's verdict store and the version were all written before that pass ended, a refusal or an outage of the pass
-then left contradictory or permanent records, an evicted check read as passed, a stall-only variant could inherit an
-unchecked rendering, and the table of checks crossed owners and `nvdisasm` binaries. KernelBox records its verdict
-right after the gate thread joins (`sassedit/apply.py`, `_record_output`), so no later join can keep the time
-the rendering saved. The gate (`nvtools.lists_clean`) therefore runs the pass and answers by it. A pass that refuses
-the bytes, or reaches no verdict, answers False, so the gate's own `-g -hex` pass judges them in line: a rejection
-quotes `nvdisasm`, and an outage or an allocation failure is `GateNotRun`, which records nothing for an inline apply
-and INTERRUPTED for a deferred one. Nothing of a rendering is kept, shown, saved or run.
+Bytes that differ from accepted bytes only in scheduling bits still get a rendered listing, which no whole pass
+checks.
 
-What the gate guarantees, exactly. Inside KernelScope's apply (`edit_cli.gate_listing`), bytes are accepted only by a
-listing of the whole cubin: the door's `-gi -hex` pass, else the gate's own `-g -hex` run. After the first pass
-refused or could not run, the own pass is a fresh `nvdisasm` run (`cache=False`), with no word-mode acceptance, no
-rendering and no listing the door already holds, which may be one a producer made for a stall-only variant. So a
-whole pass that failed is never overridden in the same gate call (`edit_cli._own_pass`, `by_words`; the release
-before this change let `ctrl_delta.accepts` accept an instruction variant by its words there). That fresh run files
-no listing: no later step of the patch reads a `-g -hex` listing (the snapshot reads `-gi -hex` and liveness), so a
-later reader of one runs it once, and it happens only when the first pass failed. Two older rules still hold. The door
-answers the `-gi -hex` and liveness passes of bytes that differ from accepted bytes only in scheduling bits with its
-stall-only rendering, which no whole pass checks (`nvtools_disasm._ctrl_maker`). And KernelBox's own
-gate, with no caller's listing, accepts an instruction variant by its word readings. The `verify: "deferred"` and
-`"parallel"` modes still save or dispatch before their gate ends.
+## 14. The pause before an automatic build
 
-Inside `gate_listing` the gate also reads the `nvdisasm` in use (`ctrl_delta.fence`) before and after the caller's
-pass, and before and after the fresh run that follows a failed one. A binary replaced meanwhile, or one that was read
-once and then cannot be read, leaves no verdict from that pass: a caller's True goes to the own pass, and the fresh
-run's refusal or acceptance is `GateNotRun`, so a deferred check records INTERRUPTED rather than FAILED. A guest's
-RAM memo counts as keying on the binary here (`rsi_core.nvdisasm.keys_by_identity`), so a guest's gate refuses a
-binary nobody could identify. The patcher's own fallback gate (`inline_sass/patch.py`, `driver:no-gate-verdict`)
-runs inside the same caller's pass as the step's gate, and the speculative gate (`gate_prewarm`) asks only that
-pass (`edit_cli.prewarm_gate_bytes`), because the fresh run keeps nothing a later gate could read.
+The page builds once the editor has been idle for `edit.idleSeconds` (`webui/settings_schema.js`), 0.5 s by default.
+While the setting is at its default, an edit inside a `__sass__` block waits only 0.2 s (`webui/liveedit.js`
+`autoDelayMs`), because its build reuses the last compile. Any other delay that a person chose holds for every edit.
 
-`KSCOPE_VARIANT_LISTING=1` renders each variant beside the gate's pass and counts how the two compared under
-`counters.nvdisasm["-gi -hex"]` (`render-agreed`, `render-differed`, `render-refused`), with a line on stderr when
-they differ, and warms the word decoder for the next variant. It is off by default, and it also gates
-`lists_clean`'s own keep of the listed bytes for KernelBox's stall-only renderings (a gate handed bytes keeps them
-itself, as on main). A serve started by `local.py` drops `KSCOPE_` variables, so set it in the serve's own
-environment.
+A short delay costs builds, because each pause between keystrokes that is longer than the delay starts one. The gaps
+between a person's keystrokes average 0.24 s (Dhakal et al., CHI 2018, 136 million keystrokes), close to 0.2 s. Inside
+a block such a build is a memo hit, and any other edit starts a compile, which with `nvcc` takes about 1.8 s of CPU
+each time.
 
-What kept the speed is the snapshot's liveness pass. It now starts beside the gate on every box with two `nvdisasm`
-slots (`serve/edit._warm_with_room`; it waited for four, a rule from when it warmed more than one pass), so the gate's
-pass and the liveness pass run at once instead of one after the other. A Modal container and a person's serve under a
-small memory cap have two slots. On two slots a warm that outlived its apply (a gate that refused, a version
-reused) and the next apply's warm could hold both slots before that apply's gate, so there only one liveness warm
-runs at a time in a process, and an apply that finds one running starts none.
+- **What counts as inside.** Everything that changed since the last build lies between the braces of one block of the
+  built text, in one file, with no brace added or removed (`liveedit.js` `onlyRowsEdited`).
+- **A build that no newer edit cancels cheaply keeps 0.5 s.** That is a project's build, which writes the source to disk
+  before it compiles, and the build after an automatic one of the same document that started a GPU operation or fell
+  back to an unphased retry.
+- **An error waits for a pause.** An error in the text that an automatic build built shows only once the editor has
+  been idle for 0.5 s, and never for text the person has typed past (`webui/livebuild.js` `holdsAutoFailure`).
 
-**On four or more slots the rule costs one whole-cubin run per instruction patch.** The numbers below compare the
-whole-pass gate with a rendering gate, an earlier build of this gate that accepted a variant by its rendering and
-already started the liveness pass beside it (not the gate this repository shipped before the whole-pass rule, which
-accepted by the words while a background pass checked). The whole-pass gate adds its own `-gi -hex` run to every
-patch that changes an instruction. A person's serve pins the box's slot count at its start, and a box with 32 GiB
-or more free has eight. Measured on 2026-12-18 on a 24-thread x86-64 machine (sm_120a, CUDA 13.5.37, a scratch serve of each side
-with its own empty store and no GPU): the kernel was a 100-line CUDA kernel with a three-`IADD3` `__sass__` block
-whose first immediate changed every sample, each sample was a build then `inline_sass` with `verify: "inline"`, and
-each side ran twice, in turn, with 2 warm-up patches and 12 timed ones each time. With `NVDISASM_SLOTS=2` (one-minute
-load 7.8 to 14.4) the pooled medians of 24 patches were 1,101 ms for the rendering gate and 1,103 ms for the whole-pass gate.
-With `NVDISASM_SLOTS=4` other jobs raised the load from 8.5 to 30.6, and the patch times mostly measured that load,
-so this table gives the apply's two gate phases (`apply_phases`): `oracle-gate`, the gate's own time, and
-`oracle-gate-join`, how long the apply waited for it after the re-dump. Each cell is the median of 24 patches, with
-the range in brackets.
-
-| four slots | the rendering gate | the whole-pass gate |
-|---|---|---|
-| the gate | 16.5 ms [13.7 to 19.8] | 437 ms [384 to 712] |
-| the apply's wait for it | 2.3 ms [0.0 to 4.1] | 424 ms [356 to 694] |
-| the whole patch | 1,882 ms [1,149 to 3,713] | 2,722 ms [1,378 to 12,372] |
-
-So on such a serve the whole-pass rule costs about 0.4 s per patch that changes an instruction, the time of one
-whole-cubin `-gi -hex` run of this kernel. Bytes whose `-gi -hex` pass hits a memory or time bound also run the
-gate's `-g -hex` pass afresh on every apply, where the rendering gate rendered it or read it from the store; that cost is
-unmeasured.
-
-Measured on the workstation (x86-64, CUDA 13.5.37, a serve started by `local.py --cpu` pinned to 4 cores under a 6 GiB cap,
-which gives it 2 `nvdisasm` slots, one-minute load 3 to 5). The kernel is `bench_edit_paint_mid.cu` with a
-three-instruction `__sass__` block in its signature loop whose `IADD3` immediate changes every sample. Each sample
-is a build, then `inline_sass` with `verify: "inline"`, as the page sends them. Each cell is the median server time
-(`elapsed_ms`) of 12 later patches after two warm-up patches, with the range. The first three columns ran one after
-another from 08:04 to 08:15 UTC; the last two ran back to back from 08:13 to 08:15 UTC (load 4.7 to 4.9):
-
-| arch | unsound rendering (before the fix) | gate waits, liveness after the apply | gate waits, liveness beside the gate (the fix) | unsound, again | the fix, again |
-|---|---|---|---|---|---|
-| sm_120a | 786 ms (727 to 892) | 1,051 ms (986 to 1,097) | 803 ms (754 to 847) with the comparison on | 778 ms (692 to 957) | 782 ms (749 to 931) |
-| sm_100a | 628 ms (596 to 666) | 869 ms (805 to 1,048) | | 652 ms (595 to 789) | 687 ms (650 to 750) |
-
-Every patch on every side was verified (`schedule_verdict` state `verified`), and every later patch of the unsound
-side rendered.
-
-The split of a sm_120a patch says why. The scheduler's fill (about 200 ms) runs before the gate, and the gate's pass
-takes about 230 ms. The unsound version's gate joined in 9 ms, but its snapshot then waited for the background
-check (262 ms), so only the verdict, the persist and the history (about 65 ms) ran beside the check. Waiting in the
-gate costs those 65 ms, and starting the liveness pass beside the gate wins back the liveness pass the unsound
-version had already overlapped.
-
-Two smaller fixes came with it. A serve's kernel worker imports `rsi_core` through the `sass-isa/tools/rsi_core`
-symlink, and `rsi_core.nvdisasm` looked for its fork server beside that link, where there is none, so every
-word-mode call in a worker ran `nvdisasm` cold. It now uses the package's real path. And a gate handed a path
-rather than bytes (one with no memfd) kept no bytes for their variants, so `lists_clean` keeps the bytes it listed
-itself, now only with `KSCOPE_VARIANT_LISTING=1`.
-
-The measurements below were taken on the first, unsound version, so their "after" columns are not what the
-code does now; the table above is.
-
-Measured on the workstation (x86-64, sm_120a, the page probe's 432-row mid kernel with a seven-row `__sass__` block,
-the serve pinned to 4 cores, a one-minute load of 8 to 19 from other work). Each row is the median of 12 later
-patches after two warm-up patches, sent as the page sends them (a build that is a memo hit, then `inline_sass`
-with `verify: "inline"`), each with new bytes, with the range from min to max. The two rounds ran back to back
-within three minutes, before and after in turn, so the first round's higher load hit both sides.
-
-| round | patch request before | after | oracle gate join before, after | liveness pass in the snapshot |
-|---|---|---|---|---|
-| 1 (load 15 to 19) | 2,131 ms (1,455 to 3,482) | 741 ms (711 to 1,532) | 450, 8 | 346, 164 |
-| 2 (load 8 to 11) | 1,267 ms (1,251 to 1,370) | 669 ms (656 to 786) | 224, 6 | 225, 155 |
-
-A longer run sent the same 152 edits to both sides (load 9 to 10): 1,373 ms before (1,263 to 2,036) and 755 ms
-after (708 to 1,081), medians of 150. Every one of the 152 patches gave the same cubin sha256, the same
-`schedule_verdict` and the same `sched` report on both sides, and 151 of the 151 later patches rendered.
-
-On sm_100a, the same kernel and setup (load 7 to 9): 1,147 ms before (1,112 to 1,246) and 608 ms after (593 to
-893), medians of 11, all 11 rendered. On sm_89 this kernel's block was not found in the compiled program on
-either side, so sm_89 has the sweep's evidence only.
-
-Waiting for the check before the reply cost nothing measurable, because the check now starts when the gate
-renders. On the workstation again (serve pinned to 4 cores, a seven-row `__sass__` block of three instructions inside the
-mid kernel's signature loop, `IADD3`'s immediate changed per sample, a build then `inline_sass` with
-`verify: "inline"`, medians of 12 after two warm-up patches, the same edits on both sides, 06:41 to 06:47 UTC,
-load 5 to 10):
-
-| sm_120a | base (before the change) | check in the background after the reply | check joined before the reply |
-|---|---|---|---|
-| round 1 | 1,261 ms (1,151 to 1,476) | 629 ms (181 to 1,057) | |
-| round 2 | 1,320 ms (1,217 to 1,882) | 659 ms (601 to 803) | |
-| round 3 | 1,211 ms (1,151 to 1,501) | | 648 ms (605 to 723) |
-| round 4 | 1,227 ms (1,140 to 1,420) | | 614 ms (591 to 714) |
-
-On sm_100a, medians of 11: 936 ms (900 to 1,054) before and 507 ms (492 to 661) with the check joined. Every patch
-gave the same `schedule_verdict` line on both sides, and 35 of 35 later patches with the check joined rendered.
-
-With each serve pinned to 2 cores instead (sm_120a, medians of 10, 06:53 to 06:54 UTC, load 4 to 6), a later patch
-took 1,266 ms (1,154 to 1,602) and 1,156 ms (1,140 to 1,197) before, and 618 ms (585 to 641) and 613 ms (589 to
-639) with the check joined, every one rendered. The serve's 8 GiB memory cap gives it 2 `nvdisasm` slots, as on
-Modal, but gVisor and the 2-CPU Modal container were not measured.
-
-A serve's cubins hold its work folder's path, so a byte comparison needs both serves at one path: run that way, one
-after the other, 74 edits (42 on sm_120a, 32 on sm_100a, 06:48 to 06:52 UTC) gave the same cubin sha256 and the
-same `schedule_verdict` before and after the change, and 70 of the 70 later patches rendered. This block does not assemble
-on sm_89 (its `IADD3` takes no predicate operands), so sm_89 has the sweep's evidence only.
-
-An earlier run split the saving (load 8 to 12): finding the fork server alone took a patch from 1,739 to 1,024 ms
-(the `.nv.info` table gate's word reads from 187 to 9 ms, the bind's from 205 to 14), and the rendering then
-took it to 763 ms. Starting the liveness pass once the gate has rendered (`nvtools_disasm._warm_liveness`, since
-removed; `serve/edit._warm_with_room` now starts it beside the gate) took the rest. What is left of a 660 ms patch is the fill (about
-210 ms), the liveness pass the snapshot still waits for (155 ms), the snapshot's analysis (about 55 ms), and
-about 100 ms of persist and history.
-
-A py-spy profile from outside the serve (py-spy started the serve, so it could sample the kernel worker under
-`ptrace_scope` 1; `--subprocesses --idle`, 200 Hz, 13 warm patches of the same kernel) names these next cuts,
-per patch, none of them made yet:
-
-- `reuse_cache.schema_ports` parses the arch's decode schema with `json.load` on every patch (about 32 ms),
-  although it keeps the parsed ports per session, so the session it runs under is not the one that kept them.
-- The fill's floor asks (`floor_memo.answer` through `floor_queries.raw` and `dep`, about 84 ms of thread
-  time). An unmerged experiment keeps a repair walk's floor answers for
-  the next walk in the share scope, measured on a 1,645-row kernel; it is not ported.
-- The liveness pass the snapshot waits for (155 ms), which nothing renders for a changed instruction.
-
-Byte identity: `studio/kerneltools/scripts/perf_patch/variant_sweep.py` makes chained random edits of the
-shipped demos and examples (53 to 58 cubins per arch built with CUDA 13.5.37), half of them also moving a
-neighbour's stall as the fill does, and compares each rendering with `nvdisasm`'s own listing and verdict.
-`extra-tests/kerneltools/test_variant_listing.py` checks the placement, forces the check to disagree both ways,
-and compares renderings with `nvdisasm` on sm_89, sm_100a and sm_120a.
-
-Over two seeds per arch, 2,767 edits rendered 1,530 times (sm_89 531 of 943, sm_100a 504 of 920, sm_120a 495
-of 904), and every rendering matched `nvdisasm` byte for byte; no rendered bytes were refused by the whole pass.
-An earlier width rule let one sm_89 rendering through whose predicated row moved the hex column, which
-`ctrl_delta._width` now counts (a predicate counts twice).
-
-How often a real edit renders: an edit that inserts or removes an instruction changes the length and runs the
-whole pass as before, and so does an edit of a branch, a named word or a word with stall 0. Of the sweep's random
-edits, per arch and seed of about 450, these fell back: PC-relative 38 to 58, stall 0 41 to 49, named 14 to 23,
-the width rule 42 to 58, and bytes the whole pass refused 37 to 47. The value edits of the timing runs above
-rendered 23 of 24 times. Edits from the shipped courses' and users' histories were not replayed.
-
-## 14. From the last keystroke to the build, and from the reply to the paint
-
-A CUDA edit spent two waits in the page that the serve's own spans never showed: the idle delay before the
-automatic build (about 0.5 s), and one more round trip after the build's reply, for the SASS pane's columns,
-before the listing drew (about 236 ms on Modal, measured by the page). Two changes cut them, measured with
-`studio/kernelscope/scripts/bench_edit_paint.py` on `bench_edit_paint_mid.cu` (a 432-line source, 277 SASS rows on
-sm_120a), each sample putting a fresh constant into one multiply and timing it to the moment that immediate is
-painted in `#sass`. The serves ran on the workstation, each pinned to 4 cores under an 8 GB cap, the base serve at the
-commit before the change and the new one beside it, benched back to back in five minutes at a one-minute load of
-3 to 6.
-
-| sample | base | new |
-|---|---|---|
-| CUDA edit, keystroke to painted rows (12 samples a side) | 1,301 ms (1,231 to 2,021) | 924 ms (890 to 950) |
-| ... the build request sent after the edit | 510 ms | 208 ms |
-| ... the build's reply to the painted rows | 91 ms | 49 ms |
-| the same edit with the idle delay set back to 0.5 s (12 samples) | 1,301 ms | 1,226 ms (1,176 to 1,262) |
-| an edit 300 ms after another one (10 samples a side) | 1,207 ms (1,180 to 1,265) | 932 ms (874 to 980) |
-
-Each cell is a median with the range in brackets. An earlier pair of runs at a load of about 10 agreed: 1,364
-against 931 ms for the edit and 1,241 against 998 ms for the burst. On Modal the columns save the whole round
-trip, about 200 ms, and the idle delay the same 300 ms. Neither was measured there, because this change was not
-deployed.
-
-**The idle delay is 0.2 s.** `edit.idleSeconds` defaults to its minimum, 0.2 s (`webui/settings_schema.js`), and a
-person who stored their own delay keeps it. A delay set back to exactly 0.5 s is the exception: the settings store
-dropped a value equal to the old default when it was set, so that person now gets 0.2 s too. A build that fires
-after 0.2 s often fires mid-word, which brings two rules.
-
-- An error in the text an automatic build built, the compiler's or a `__sass__` block's (a failure with
-  diagnostics, from the build or from the inline patch after it, `liveinline.js`), shows only once the editor has
-  been idle for 0.5 s (`livebuild.js` `holdsAutoFailure`, `AUTO_QUIET_MS`), and never for text the person has typed
-  past while auto will build the new text. An edit undone during that wait starts the 0.5 s again. The panes keep
-  the last good build, as any failed build leaves them.
-- A newer edit cancels a stale automatic build as before (`liveedit.js` `cancelStaleAuto`): always where the
-  cancel keeps the worker, which is a phased build with no early run outside a project, and otherwise only for a
-  build that last took 2.5 s or more (`STALE_MIN_MS`). Cancelling those short builds too was tried and taken back,
-  because the cancel then kills the worker: a project build loses its write-back's answer, so the next build
-  posts against the old file and the project refuses it as a conflict, and an early run on the GPU takes the one
-  cancel the page sends while the upgrade saves its version.
-- So the 0.2 s default holds only where a newer edit can cancel the build it fires. After an automatic build of the
-  same document that started a GPU operation (an early run, the default on Modal with the run step armed, or phase
-  A's own run or profile), ran in a project, or fell back to an unphased retry, the default delay is 0.5 s again
-  (`liveedit.js` `autoDelayMs`, `S.DOC.autoKeepsWorker`). Without that, each pause of 0.2 s in
-  a typing burst started a build that no edit cancelled (when its last full build took under 2.5 s), which saved
-  the half-typed text as a version and ran it on the GPU. This follows from the code and was not measured, because
-  no GPU serve was at hand: a CPU serve never arms an early run, and a page made to believe it has a GPU waits for
-  one. A delay the person set is kept either way. The first automatic build of a document goes at 0.2 s, because
-  nothing is known yet about its cancel.
-
-In the page check below, on a serve without a GPU, seven edits 300 ms apart saved exactly one version, the last
-one's, and a source that failed to compile between two keystrokes showed no error and kept the listing on screen.
-Left broken, its error showed 516 to 557 ms after the edit, and a half-typed instruction in a `__sass__` block
-behaves the same. Before the `__sass__` rule its error showed 437 ms after the edit, inside the 0.5 s of quiet.
-
-**The build's reply carries the SASS pane's columns.** The pane draws a listing once, with its columns
-([LOADING.md](../../studio/kernelscope/docs/LOADING.md)), so after a build's reply the page asked `sass_pane`,
-`sass_pipe` for the bank column's head, and `profile_source` for the ncu column, and drew the rows when they
-answered. A phased `/api/recompile` now sends `columns`: the function the pane will draw, whether its bytes
-column wants `sass_pane`, the extras of its bank request (`head`, `mem_cycles`, `bank_stall_hides`, from
-`sassbank.js` `askNext`), and whether its ncu column wants `profile_source`. `serve/dispatch.py` takes the key off
-the body before the op runs, so neither the op nor its MCP tool sees it, and after a 200 reply
-`serve/reply_columns.py` answers those reads in the serve process, where the page's own reads of a posted listing
-run. It reads the rows of the reply's view as the pane reads them (`listing_src.of_rows`, which cuts the tail
-`sass_tail.py` hides) and posts them as the pane posts them (`listing_src.pane_body`, `post_body`). The ncu
-column's request names the rows by the digest `ncusource.js` `identityOf` writes, which the serve writes the same
-way.
-
-The page keeps each answer under the key of the request it would send itself (`app_sass.js` `takeSassSeed`,
-`SassPane.seed`, `SassBank.seed`, `NcuSource.seed`), and only for that view's function drawn under
-`storedListing`'s rule (the split rows as they arrived, with the tail hidden), and only while the columns would ask
-what the build's request said (`sassColumnsAsk` then and now: a setting turned or the arch switched in between
-takes nothing). An answer of the wrong shape, one under another pipe law, and any answer for a CUDA-only arch are
-not kept, and the column asks as before. The `profile_source` answer is used only when the ncu column is on and the
-page's own digest of the rows equals the one the serve answered for. Only a phased build from the page carries the
-key: MCP's `propose_version` and an unphased build leave it on the body, where the op refuses it.
-The bank column's whole answer still goes out after the head, as before, and the paint never waits for it.
-`phase_a_stages.columns_ms` says what the answers added to the reply: 15 to 18 ms for this kernel on the workstation, against
-a round trip of about 45 ms there and about 200 ms on Modal. `KSCOPE_REPLY_COLUMNS=0` turns it off. A build with
-`__sass__` blocks gets no columns (`inline_sass_blocks` above 0): the page draws the inline patch's rows for it
-and asks their columns itself, so answers for phase A's marker rows would only delay the reply.
-
-The patch reply and a visitor's guest build do not carry columns yet. A patch's rows come from
-`latency_recompute`, another round trip after the patch reply, so that reply would have to carry those rows too.
-A guest build's column reads pass the door's visitor read budget, which answers in the build reply would bypass.
-
-**The reads after a build.** On the local serve each edit still sends about 28 requests after its reply. Three go out
-twice, and none of them is on the paint path. `plan` is read for phase A's view and again for the verified view,
-because `launchpane.js` `setSubject` reads it whenever the artifact on screen changes. `patches` is read in two
-bursts about 20 ms apart, and `panes_base.js` `fetchPatches` shares one read only within a burst, by design never
-as a cache. `ktime_marks` goes out from `sassmarks.js` with the listing's digest and from `launchpane.js`
-`refreshMarks` without it, so those are two different reads. The second `sass_pipe` the public site sends is the
-bank column's whole answer after its head; for a signed-in person's build the head now comes in the reply, so one is left.
-
-**Checking it.** `studio/kernelscope/scripts/check_edit_loop_page.py --base <serve> --shots <dir>` drives the page
-in headless Chromium against a running serve: the idle default, no column read before the paint, each seeded
-answer equal to the answer the page's own request gets when sent again, the mid-word failure and the typing burst
-above, the same for a `__sass__` block, and the default delay after a build that keeps its worker. With `--arch sm_89 --arch sm_100a --arch sm_120a` it also builds each single-file demo and example for each
-arch, by rewriting the build request's arch, and compares every seeded answer with a fresh one.
-`extra-tests/kernelscope/test_reply_columns.py` holds the serve's side to the pane's requests, the ncu digest to
-`identityOf` (run in node), and the switch.
-
-The sweep over the 73 single-file demos and examples, each built twice so that the second build's reply carries
-its function's columns, compared 128 listings: 39 on sm_89, 45 on sm_100a and 44 on sm_120a. Every answer the
-reply brought, `sass_pane`, the bank `sass_pipe` and `profile_source`, equalled the page's own request for the same
-rows. Of the other 91 builds, 14 failed for their arch (sm_100a-only code built for sm_89, mostly), 3 carried no
-columns for the function on screen, and 74 were kernels with `__sass__` or `__clk__` blocks, which draw the patch's
-rows rather than the reply's marker rows: their columns are asked for those rows, and the page reads none of the
-reply's, so the sweep counts them apart. The sweep forces each
-build's arch by rewriting its request, so its columns no longer match what the page asked for and the page keeps
-none of them; the page check above is where the kept answers are read.
-
-NVRTC's preview of the split (`lineinfo_split/nvrtc_preview.py`) marks its own view and draws
-its own badge in the SASS pane's header (`body.artifact-preview`). Its columns need nothing more: a seed binds to
-the view object it came with, so a preview's columns serve its rows, and an nvcc view that replaces them is a new
-view whose columns the page asks for.
-
-## 15. NVRTC's preview of a CUDA edit
-
-**The preview is off by default.** A serve shows it only when it runs with `KSCOPE_NVRTC_PREVIEW=on` (or `1`,
-`yes`, `true`; `nvrtc_path.PREVIEW_ENV`), and `local.py` passes that setting through (`scripts/dedicated.py`).
-Off, a build makes no `Preview`: it starts no NVRTC compile, lists no NVRTC cubin and takes no nvdisasm slot for
-one, because `preview_refusal` reads the switch before anything else. It was on by default until 17 December
-2026, when an end-to-end run of the merged tree on the workstation showed that it no longer paid. That run used headless
-Chromium, 68 edits on 2 and 4 cores, including the toolkit-headers kernel `mid.cu`; its 2-core rows are
-12 edits a side. In them:
-
-- the preview never reached the screen, because the build-path speed-up (section 12) now sends `nvcc`'s
-  own first view out before NVRTC's;
-- the preview's own listing held one of the box's two nvdisasm slots, so on 2 cores `nvcc`'s listing waited a
-  median 346 ms for a slot with the preview on, against 3 ms with it off (`timings.rollup["nvdisasm:slot_wait"]`
-  in the build's replies);
-- the first rows came at a median 1,552 ms with the preview on against 1,370 ms with it off, though the ranges
-  overlap.
-
-A Modal container has 2 CPUs, so on by default it most likely costs time there. Turning it on can still pay on a
-machine with more nvdisasm slots than it has busy cores, so the preview's listing waits for nobody, or for a kernel
-whose `nvcc` front end is much slower than these, so NVRTC's rows land well before `nvcc`'s first view. It still
-works when on: the page checks below saw it shown, confirmed and replaced on small test kernels.
-
-The rest of this section, and its two tables, predate the build-path speed-up and describe the preview as it was
-measured then, against the build path of that time.
-
-On a kernel whose source includes toolkit headers (`cuda_bf16.h`, `cooperative_groups.h`, `cuda/std/...`), most
-of an `nvcc` compile is the header parse, and the split-first build (phase A replies with phase B's parts view)
-waits for the split's `nvcc` compile and then for that view. The preview (`nvrtc_preview.py`, and "the preview"
-in `nvrtc_path.py`) compiles the build's first split tree with the warm NVRTC beside `nvcc`'s compiles and shows
-its rows first. These are the numbers from the workstation, pinned to 4 cores at a load of 5 to 10, with the 130-line
-`mid.cu` (its `<stdint.h>` swapped for a typedef and `INFINITY` for `__int_as_float(0x7f800000)`, so
-only toolkit headers remain), measured with the page probe's `bench_edit_paint.py` (the keystroke is at 0 ms and the
-page's 0.5 s idle delay is included). Each side has 10 samples, taken in alternating runs of 5 against two serves of
-the same code, one with `KSCOPE_NVRTC_PREVIEW=off`. Cells are medians with the interquartile range.
-
-| | preview off | preview on |
-|---|---|---|
-| first rows on screen | 2,024 ms (1,881 to 2,160) | 1,409 ms (1,296 to 1,520) |
-| nvcc's rows confirmed on screen | 2,024 ms (1,881 to 2,160) | 1,894 ms (1,775 to 1,961) |
-| loop end (the verified version saved) | 2,022 ms (1,967 to 2,226) | 2,124 ms (1,957 to 2,151) |
-| phase A in the serve | 1,138 ms (1,086 to 1,301) | 753 ms (673 to 883) |
-
-An independent re-measurement on the workstation at 06:41 to 06:53 UTC (load 4.5 to 9.8, the same two-serve alternation, 10
-samples a side) timed the rows in the page's own data rather than in the visible pane, because `mid.cu`'s changed
-row can sit off screen. It confirms the first rows but not an earlier confirmation by `nvcc`:
-
-| | 4 cores, preview off | 4 cores, preview on | 2 cores, preview off | 2 cores, preview on |
-|---|---|---|---|---|
-| first rows on screen | 1,839 ms (1,707 to 1,998) | 1,390 ms (1,279 to 1,492) | 1,887 ms (1,772 to 1,950) | 1,505 ms (1,470 to 1,593) |
-| nvcc's rows confirmed | 1,820 ms (1,682 to 1,926) | 1,842 ms (1,752 to 1,986) | 1,876 ms (1,763 to 1,939) | 1,966 ms (1,947 to 2,048) |
-| loop end | 2,037 ms (1,843 to 2,132) | 2,005 ms (1,911 to 2,135) | 2,065 ms (1,904 to 2,134) | 2,120 ms (2,097 to 2,188) |
-| phase A in the serve | 1,109 ms (1,036 to 1,185) | 664 ms (616 to 740) | 1,205 ms (1,106 to 1,237) | 886 ms (846 to 968) |
-
-So the preview brings the first rows about 450 ms sooner on 4 cores and 380 ms sooner on 2, while `nvcc`'s
-confirmed rows come at the same time on 4 cores and about 90 ms later on 2, and the loop end 0 to 55 ms later. The
-2-core runs pinned running serves with `taskset`, so their pools were still sized for 4 cores. The page probe's 432-row
-kernel, which takes no preview, gave 1,302 ms (1,271 to 1,343) for its first rows with the preview's code and
-1,269 ms (1,227 to 1,348) with the switch off, which is noise.
-
-The NVRTC compile itself took 81 to 111 ms against 250 to 300 ms for `nvcc`. Most of the saving comes from the
-lighter view rather than the compile: the preview's view is the rows alone, so it skips the liveness pass and the
-latency model, which cost 250 to 400 ms each on this box. The page probe's 432-row kernel includes `<cstdint>`, which
-is not a toolkit header, so it takes no preview: 1,450 ms against 1,421 ms for its first rows, which is noise.
-
-How it stays as trustworthy as before:
-
-- **What it compiles.** It compiles the split, not the original, because only the split's line table places each
-  row on its sub-expression. NVRTC is given the split's bytes under the proof link's spelling of the main file, so
-  its line table names the file that `nvcc`'s does. The toolkit's include directories are `<top>/include` and its
-  `cccl`, written without `..`: on a kernel without Landlock (Modal's gVisor) the NVRTC child jails itself in a
-  chroot that copies that folder and refuses a path with `..` in it. Only the toolkit-header frames, which the check
-  leaves out, name these directories.
-- **Which kernels.** A source may include toolkit headers by `<...>` alone, each one found under those directories
-  and not beside the source, and the source may have no host code (`nvrtc_path.preview_plan`). The kernel's compiler
-  must be the default, auto, on the pinned release, and auto must not already build the source with NVRTC (a source
-  that includes nothing). A `__sass__` kernel's split uses `__typeof__`, so it is refused. There is no preview in
-  slice mode, in the quick, off and manual verify modes, or on a guest's build.
-- **What the page shows.** The view is marked `preview` and `partial`, and it leaves out the original's listing,
-  the PTX, the liveness flow and the latency. The build banner says "preview" instead of "compiled", and the SASS
-  and split panes carry a chip. The view is published only after the original's `nvcc` compile has landed, because
-  a phase-A run reads that cubin and the pending marker hashes it.
-- **The check.** When `nvcc`'s whole view of the same tree is ready, `Preview.check` compares the two: the bytes of
-  every `.text.<function>` section, the files, the parts, and each function's register map, attribution and rows.
-  NVRTC's line table names no frame inside a toolkit header (`cuda_bf16.hpp`, `sm_30_intrinsics.hpp`,
-  `device_atomic_functions.hpp`), while `nvcc`'s names them as inline frames. On the mid kernel, 207 of 1,180 rows
-  differed only in that way, and every row's own line and part were the same. So rows are compared by their own
-  line and part and by the project frames of their inline chain. A chain that holds only the row itself counts as
-  no chain. `nvcc`'s view carries the answer as `preview_check`. When it says `same`, the page joins `nvcc`'s rows
-  in place, with the same text and lines plus the header frames (`webui/app.js` `adoptWhole`). Otherwise the page
-  loads `nvcc`'s view whole, and the kernel's `.nvrtc_preview_off` records why, so the kernel shows no preview again
-  until the toolkit release changes. An NVRTC compile error is remembered the same way, but only once `nvcc`'s view
-  of the same split tree shows that `nvcc` compiled it: a typo that neither compiler takes is the person's, and the
-  next edit still gets a preview. A preview that lands after `nvcc`'s view is not shown.
-- **What never comes from NVRTC.** The saved version, the cubin a run reads, both sides of the proof and the build
-  memo's key all come from `nvcc` exactly as before. No version records the preview.
-- **What the page may show as final.** Each view the serve publishes carries its own `view_id`, and the upgrade's
-  `panes_unchanged` names the view it compared with the verified artifact (`panes_unchanged_view`), which is always
-  `nvcc`'s whole view and never a preview. The page joins that verdict in place (`webui/app.js` `adoptVerdict`)
-  only while the panes show exactly that view, and otherwise loads the verified artifact whole. A build that
-  published a preview sends no `panes_unchanged` at all, and its panes whole, because a page that predates the view
-  id (a tab left open across a deploy; a fresh load gets the new scripts, whose `?v=` follows the serve's code)
-  adopted the verdict over whatever parts view it held. Only the compared view fills panes the reply left out
-  (`withHeldPanes`), and an artifact the page reads itself, rather than one the reply carries, joins in place only
-  when it names the reply's `cubin_sha256`, since another tab's build may have replaced the file. Before this, a page
-  whose build watch and poll both failed kept the preview on screen, the poll's end (`partialEnded`) cleared its
-  `partial`, and the upgrade's verdict, which was about `nvcc`'s view, took the preview's rows as verified (reproduced in the page on the
-  workstation).
-- **The mark.** Rows of a preview always wear its chip: "nvcc checking" while the build runs, "not checked by
-  nvcc" once the build ended without `nvcc`'s view, and "from the last build" while the editor is dirty (the
-  chip's content is `!important`, because the dirty, building and broken rules hid it while a person typed). The
-  proof's "verified" badge waits until `nvcc`'s view has replaced the preview. While `nvcc`'s unverified view loads,
-  the SASS pane may hold the preview's rows for up to a second as its columns are asked, marked "replacing"
-  (`app_sass.js` `holdSass`); under a verified artifact they are hidden at once instead, and so is any held listing
-  whose instructions or encodings differ from the verified rows, also when the verdict joins in place during the
-  hold, a slice's verdict too (`heldBesideVerdict`). An artifact whose inline SASS is not applied yet is the
-  exception: the pre-patch veil keeps the previous build's patched listing on screen, dimmed and marked, until the
-  patch lands or fails, so an edit of a `__sass__` block never blanks the pane. A confirmed preview takes
-  `nvcc`'s rows whole and rebuilds the library header list from `nvcc`'s view, whose line table names the toolkit
-  headers NVRTC's does not.
-- **NVRTC's cubin.** `split.preview.<id>.cubin` is removed when the preview is checked, dropped or replaced by a
-  later split trial, and in any case when the build ends (`Preview.close`, from `pipeline.build_artifact`). The
-  cloud's persistence classifier never saves one (`studio/cloud/persist.py` `PREVIEW_CUBIN`).
-- **The jail.** The warm NVRTC child now reads its request before it jails itself. A request that says
-  `trusted_includes`, which only the preview sends, may read the directories of its own `-I` options, and nothing
-  else. Every other request still reads no file at all.
-
-A run in a real page forced the disagreement, with a probe kept outside the repository: a kernel that compiles another constant under `#ifdef
-__CUDACC_RTC__` showed the preview at 1,418 ms. `nvcc`'s view replaced it at 1,897 ms, with "NVRTC's code bytes
-differ from nvcc's", and the next two edits showed no preview. `extra-tests/kernelscope/test_nvrtc_preview.py`
-covers eligibility, confirmation, replacement on other code bytes, another source line or project frame, a later
-split trial, a late preview, a failed NVRTC compile, the switches, the cubin's removal and the view ids, without
-CUDA. `extra-tests/kernelscope/webui_js/nvrtc_preview_page.js` runs the page's adoption, mark and hold functions in
-node, and `studio/kernelscope/scripts/check_nvrtc_preview_page.py` drives a real page against a serve: an edit
-`nvcc` agrees with, a kernel it disagrees with, and the failed watch and poll, checking the mark on every
-frame.
-
-A sweep compared NVRTC with plain `nvcc` on the shipped sources: every `.cu` under `studio/kernelscope/demos`,
-`studio/kernelscope/lessons` and `examples`, on sm_89, sm_100a and sm_120a, with `-lineinfo -O3 --use_fast_math`.
-It compiled each source as written rather than its split tree. Of the 312 (file, arch) pairs, 123 include a file
-that is not a toolkit header, so they take no preview. Another 112 do not compile with plain `nvcc`, because they
-need the serve's rewrite of `__sass__` and `__mark__`. That leaves 77 pairs that both compilers built. The code
-bytes were the same in all 77, and so was each instruction's innermost line in the source itself in 74 of them.
-The three that differed are `case_studies/03_the_grid/01_tails/tails.cu` on all three arches, and the check would
-replace that kernel's preview once and then turn it off. NVRTC failed on none.
-The cubin a build saves still comes from `nvcc`: a build of the same text on the two serves above saved cubins
-with the same `.text` sections. Only the debug sections differed, and they name each serve's own work directory
-and proof link.
-
-Not built yet: the pre-forked NVRTC child (about 42 ms on Modal and 10 ms on Linux), and
-a cached header prefix for the split compile of sources NVRTC cannot take. Nor has the preview been
-measured on Modal, where 2 CPUs share the preview's listing with `nvcc`'s compiles. Measure that before trusting
-the gain there.
-
-## 16. The trip to a Modal studio
+## 15. The trip to a Modal studio
 
 Every request from the page to a studio on Modal costs a fixed toll before the serve sees it, and an edit pays it
 once for each request that must wait for the one before it: twice for a CUDA edit (the build, then the SASS pane's
@@ -956,7 +387,7 @@ us-east. Within 25 minutes it restarted twice, and the same door GET cost 198 to
 eu-west (Azure; laptop and workstation, n = 12 each), 130 ms in us-east (Azure; laptop, n = 12) and 157 to 172 ms in
 us-west (Azure; workstation and laptop, n = 15 each); at 06:16 UTC it woke in us-central (GCP) and cost 139 to 150 ms
 (laptop and workstation, n = 15 each). The 147 to 299 ms per request that earlier probes reported came from
-that placement and from shared load; a studio deployed with the default `--region us-east` pays about 120 to
+that placement and from shared load; a studio whose container is in us-east pays about 120 to
 147 ms from Europe. The owner console's
 status now shows a Placement row with the container's region and cloud, and a note when it is not where requests
 enter (`_app_control.placement`).
@@ -1004,7 +435,7 @@ the same 90 seconds, 12 edits each (medians, quartiles in brackets):
 
 | transport | from the laptop | from the workstation |
 |---|---|---|
-| `web_server`, container in us-east (a default studio today) | 249 (245 to 255) | 236 (227 to 243) |
+| `web_server`, container in us-east | 249 (245 to 255) | 236 (227 to 243) |
 | tunnel, container in us-east | 177 (175 to 179) | 169 (168 to 169) |
 | `web_server`, container in eu-west, requests entering in us-east (the test deployment's first placement) | 505 (497 to 512) | 495 (481 to 501) |
 | tunnel, container in eu-west | 51 (50 to 52) | 32 (31 to 33) |
@@ -1051,8 +482,8 @@ round trips. That makes an unpinned studio worse for the edit loop than the smal
    instead of 120 to 147 in us-east, and 151 to 155 ms for an emulated CUDA edit instead of 261 to 278. Modal sets
    a function's routing region only at its first deploy, so this needs a new app with a new address
    (`*.eu-west.modal.run`), and a pinned region costs 1.15 to 1.75 times on the Starter plan.
-4. Never an unpinned studio for anyone who measures or works in it: 30 to 70 ms more per small request, depending
-   on where Modal placed it, and about 270 ms more per CUDA edit with the container in eu-west.
+4. A pinned region, which `uv run deploy.py` doesn't set. Without one, Modal places the studio where it likes, which can
+   cost 30 to 70 ms more per small request, and about 270 ms more per CUDA edit with the container in eu-west.
 
 The throwaway apps behind these numbers ran in a Modal environment of their own, which was deleted
 afterwards. To measure again, deploy a tiny HTTP/1.1 server behind each endpoint type and point

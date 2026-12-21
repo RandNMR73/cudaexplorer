@@ -557,8 +557,8 @@ $ uv run sass-isa/tools/stall/bundle_pins.py --check --data-dir scheduler
 bundle_pins: 11 pinned, 0 bad (scheduler)
 ```
 
-Two related pieces are restored on the `restore/isa-sched` branch and arrive with it: more tools
-in `sass-isa/tools/stall/` (for example `lc_verify.py` and `gen_sm_config.py`), and the `sm-model`
+Two related pieces are in the repository too: more tools in `sass-isa/tools/stall/` (for example
+`lc_verify.py` and `gen_sm_config.py`), and the `sm-model`
 crate in `sass-isa/regen-rs/crates/sm-model/`. `sm-model` is a cycle-level model of one SM: it
 replays a scheduled program, one warp or many, through the issue logic, the pipes and a modelled
 memory hierarchy, and reports cycles, IPC and per-pipe utilisation, with an optional
@@ -576,7 +576,7 @@ Chrome/Perfetto trace (`sm-model prog.json -o trace.json`). Its per-architecture
 | `schemas/xarch_verdicts.json`, `xarch_adjudication.json` | cross-architecture comparison data for the viewer |
 | `schema.json` | a link to `schemas/sm_103a/schema.json` |
 | `control_vocab/` | accepted control-word values per variant, used by the assembler |
-| `regen-rs/` | the Rust engine: `crates/core` (decoder, resolver, control legality), `crates/sass` (text parser and assembler) and `crates/bin` (the `sass` binary) |
+| `regen-rs/` | the Rust engine: `crates/core` (decoder, resolver, control legality), `crates/sass` (text parser and assembler), `crates/bin` (the `sass` binary) and `crates/sm-model` (the cycle-level model) |
 | `tools/` | the Python surface: decoder, assembler, round trip, routing, viewer helpers |
 | `tools/rsi_core/` | shared Python helpers, including `ctrl.py` (the control-word layout) and the `nvdisasm` client |
 | `tools/stall/` | the scheduler, package `sass_sched` |

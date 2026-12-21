@@ -44,6 +44,22 @@ HELPER_ERRORS = (KeyError, RuntimeError, ValueError, TimeoutError,
 # page shows it as plain text and asks again on its own (app/results.js searchStartingRetryMs).
 HELPER_STARTING = "The search index is starting; this takes a few seconds."
 
+# What in a pattern can match a line end: a negated class, a POSIX class, a control character (a range can start at
+# one), or an escape other than \w \d \b \B \S, which never do.
+_CROSSES_LINES = re.compile(r"\[\^|\[:|\\(?![wdbBS])[A-Za-z0-9]|[\x00-\x1f]")
+# What a match can do without after it was read: a repeated or optional group, or a repeat in a pattern with a |. The
+# search then falls back to a short match and reads the same text again. The page's own \w+(\.reuse)? (app/corpus.js
+# sassToSearchRegex) reads nothing twice.
+_FALLS_BACK = re.compile(r"(?<!\\w\+\(\\\.reuse)\)[*+?{]|\|.*[*+?{]|[*+?{].*\|")
+
+
+def helper_query(query: str | None) -> str | None:
+    """``query`` as the helper is asked it. The helper first looks for matches in the entries joined by line ends,
+    16,384 at a time (corpus-index search.rs blob_pass), and from each start such a pattern can read on to the end of
+    the text ([^#]*#|.) or of its line (.*#|.). A pattern with an inline flag it tests on each entry by itself, and once
+    (prefilter_pattern), so these get (?-x), which changes nothing else: x is off already."""
+    return "(?-x)" + query if query and (_CROSSES_LINES.search(query) or _FALLS_BACK.search(query)) else query
+
 
 def _corpus_index_bin(app) -> str | None:
     """Resolve the optional v2 helper without building or mutating anything."""
@@ -763,7 +779,7 @@ class CorpusIndex:
         if not self.packed or self._packed is None:
             raise RuntimeError("packed corpus index is unavailable")
         return self._packed.request({
-            "op": "search", "query": query, "query_b": query_b,
+            "op": "search", "query": helper_query(query), "query_b": helper_query(query_b),
             "ignore_case": nocase, "examples": examples,
         })["result"]
 
@@ -783,7 +799,7 @@ class CorpusIndex:
             joined = (self.joined_kernel_ids()
                       if ptx != "either" or src != "either" else ())
         request = {
-            "op": "search_page", "query": query, "query_b": query_b,
+            "op": "search_page", "query": helper_query(query), "query_b": helper_query(query_b),
             "ignore_case": nocase, "examples": examples,
             "limit": max(0, limit) + max(0, offset), "offset": 0,
             "arch": arch or "", "ptx": ptx, "src": src,

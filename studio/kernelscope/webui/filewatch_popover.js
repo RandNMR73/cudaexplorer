@@ -163,7 +163,7 @@
           : "This browser cannot write to a folder, so this downloads the files";
         if (save.title !== t) save.title = t;
       }
-      setText(q("fwSaveNote"), !nf ? "" : nf === 1
+      setText(q("fwSaveNote"), !nf ? v.saveLeftOut || "" : nf === 1
         ? (v.dirOk ? "writes this kernel's source there and watches it" : "this kernel's source")
         : (v.dirOk ? `writes this kernel's ${nf} files there and watches them` : `a .zip of this kernel's ${nf} files`));
       // a serve that watches no files has no section, nor does a page with no serve status
