@@ -596,7 +596,8 @@ function byKind(ops) {
 
 function waits(period) {
   const kinds = Object.keys(ACTIONS).filter((kind) => period.lets[kind] || period.refused[kind]);
-  const names = { too_fast: "came too fast", person_hour_budget: "went past an hourly budget" };
+  const names = { too_fast: "came too fast", person_hour_budget: "went past an hourly budget",
+                  shed: "load shedding turned away", box_busy: "a busy box held back from a temporary account" };
   const refusals = Object.keys(names).filter((code) => period.requests_refused[code] > 0);
   return el("div", { className: "card" },
     el("h3", { textContent: "Waits for room in the studio, every action" }),

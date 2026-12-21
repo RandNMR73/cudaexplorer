@@ -497,6 +497,15 @@ stall-only rendering, which no whole pass checks (`nvtools_disasm._ctrl_maker`).
 gate, with no caller's listing, accepts an instruction variant by its word readings. The `verify: "deferred"` and
 `"parallel"` modes still save or dispatch before their gate ends.
 
+Inside `gate_listing` the gate also reads the `nvdisasm` in use (`ctrl_delta.fence`) before and after the caller's
+pass, and before and after the fresh run that follows a failed one. A binary replaced meanwhile, or one that was read
+once and then cannot be read, leaves no verdict from that pass: a caller's True goes to the own pass, and the fresh
+run's refusal or acceptance is `GateNotRun`, so a deferred check records INTERRUPTED rather than FAILED. A guest's
+RAM memo counts as keying on the binary here (`rsi_core.nvdisasm.keys_by_identity`), so a guest's gate refuses a
+binary nobody could identify. The patcher's own fallback gate (`inline_sass/patch.py`, `driver:no-gate-verdict`)
+runs inside the same caller's pass as the step's gate, and the speculative gate (`gate_prewarm`) asks only that
+pass (`edit_cli.prewarm_gate_bytes`), because the fresh run keeps nothing a later gate could read.
+
 `KSCOPE_VARIANT_LISTING=1` renders each variant beside the gate's pass and counts how the two compared under
 `counters.nvdisasm["-gi -hex"]` (`render-agreed`, `render-differed`, `render-refused`), with a line on stderr when
 they differ, and warms the word decoder for the next variant. It is off by default, and it also gates
@@ -507,7 +516,35 @@ environment.
 What kept the speed is the snapshot's liveness pass. It now starts beside the gate on every box with two `nvdisasm`
 slots (`serve/edit._warm_with_room`; it waited for four, a rule from when it warmed more than one pass), so the gate's
 pass and the liveness pass run at once instead of one after the other. A Modal container and a person's serve under a
-small memory cap have two slots.
+small memory cap have two slots. On two slots a warm that outlived its apply (a gate that refused, a version
+reused) and the next apply's warm could hold both slots before that apply's gate, so there only one liveness warm
+runs at a time in a process, and an apply that finds one running starts none.
+
+**On four or more slots the rule costs one whole-cubin run per instruction patch.** The numbers below compare the
+whole-pass gate with a rendering gate, an earlier build of this gate that accepted a variant by its rendering and
+already started the liveness pass beside it (not the gate this repository shipped before the whole-pass rule, which
+accepted by the words while a background pass checked). The whole-pass gate adds its own `-gi -hex` run to every
+patch that changes an instruction. A person's serve pins the box's slot count at its start, and a box with 32 GiB
+or more free has eight. Measured on 2026-12-18 on a 24-thread x86-64 machine (sm_120a, CUDA 13.5.37, a scratch serve of each side
+with its own empty store and no GPU): the kernel was a 100-line CUDA kernel with a three-`IADD3` `__sass__` block
+whose first immediate changed every sample, each sample was a build then `inline_sass` with `verify: "inline"`, and
+each side ran twice, in turn, with 2 warm-up patches and 12 timed ones each time. With `NVDISASM_SLOTS=2` (one-minute
+load 7.8 to 14.4) the pooled medians of 24 patches were 1,101 ms for the rendering gate and 1,103 ms for the whole-pass gate.
+With `NVDISASM_SLOTS=4` other jobs raised the load from 8.5 to 30.6, and the patch times mostly measured that load,
+so this table gives the apply's two gate phases (`apply_phases`): `oracle-gate`, the gate's own time, and
+`oracle-gate-join`, how long the apply waited for it after the re-dump. Each cell is the median of 24 patches, with
+the range in brackets.
+
+| four slots | the rendering gate | the whole-pass gate |
+|---|---|---|
+| the gate | 16.5 ms [13.7 to 19.8] | 437 ms [384 to 712] |
+| the apply's wait for it | 2.3 ms [0.0 to 4.1] | 424 ms [356 to 694] |
+| the whole patch | 1,882 ms [1,149 to 3,713] | 2,722 ms [1,378 to 12,372] |
+
+So on such a serve the whole-pass rule costs about 0.4 s per patch that changes an instruction, the time of one
+whole-cubin `-gi -hex` run of this kernel. Bytes whose `-gi -hex` pass hits a memory or time bound also run the
+gate's `-g -hex` pass afresh on every apply, where the rendering gate rendered it or read it from the store; that cost is
+unmeasured.
 
 Measured on the workstation (x86-64, CUDA 13.5.37, a serve started by `local.py --cpu` pinned to 4 cores under a 6 GiB cap,
 which gives it 2 `nvdisasm` slots, one-minute load 3 to 5). The kernel is `bench_edit_paint_mid.cu` with a

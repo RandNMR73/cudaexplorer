@@ -9,6 +9,7 @@ Two questions are ever asked of nvdisasm, and each has one function:
 
     stored(src, *flags)             disasm's answer when the memo or store already holds it, else None
     keeps_listings()                whether a disasm() call made now keeps its answer for the next one
+    keys_by_identity()              whether a disasm() call made now reads the binary's identity first
     cancelled_by(event)             this thread's calls stop when event is set (Cancelled)
     refuse_runs(sentence)           this process starts no nvdisasm from now on (Unavailable "refused");
                                     runs_refused() reads it, binary_sha256() hashes the binary unrun
@@ -69,14 +70,15 @@ from . import nvbinary, admission, process, daemon, store, worddecode, parse
 from .nvbinary import (identity, identity_key, path, FIX, refuse_runs, runs_refused, binary_sha256,
                        Error, Timeout, Cancelled, Unavailable, Outcome, Identity)
 from .admission import interactive, slots, kept_listing, thread_ms, cancelled_by, cancel_event
-from .store import stats, prune, clear, keeps_listings, session_tree_store
+from .store import stats, prune, clear, keeps_listings, keys_by_identity, session_tree_store
 from .daemon import forkserver_dir
 from .worddecode import words, words_once, is_pc_relative, mnemonic, refused, PC_RELATIVE, FAR_BASE
 from .parse import disasm, kernels, life_counts, PLR_COUNT_FLAGS
 
 __all__ = ["disasm", "words", "words_once", "identity", "identity_key", "path", "interactive", "kernels",
            "life_counts", "is_pc_relative", "mnemonic", "refused", "slots", "forkserver_dir", "stats",
-           "prune", "clear", "keeps_listings", "kept_listing", "thread_ms", "session_tree_store", "FIX",
+           "prune", "clear", "keeps_listings", "keys_by_identity", "kept_listing", "thread_ms", "session_tree_store",
+           "FIX",
            "cancelled_by", "cancel_event", "refuse_runs", "runs_refused", "binary_sha256", "Error", "Timeout",
            "Cancelled", "Unavailable", "Outcome", "Identity", "PC_RELATIVE", "PLR_COUNT_FLAGS", "FAR_BASE"]
 

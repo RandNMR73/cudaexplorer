@@ -38,7 +38,7 @@ STATES = frozenset({"room", "workspace", "working", "gpu_queue", "gpu_call", "gp
 ACTIVE_MINUTES = (5, 60)
 LIVE_STALE_S = 180                      # the front writes it every minute at least (activity_log.LIVE_QUIET_S)
 TALLY_FILE = ".front-tally.json"
-REQUEST_REFUSALS = ("too_fast", "person_hour_budget")       # people_http.REQUEST_REFUSAL_CODES
+REQUEST_REFUSALS = ("too_fast", "person_hour_budget", "shed", "box_busy")   # people_http.REQUEST_REFUSAL_CODES
 FRONT_QUIET_S = 300                     # the front writes its counters each minute (people.TALLY_EVERY_S)
 
 SPANS = ("start_s", "gpu_start_s", "gpu_end_s", "end_s", "gpu_s", "queue_s")

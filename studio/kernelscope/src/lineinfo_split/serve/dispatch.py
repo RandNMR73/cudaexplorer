@@ -606,6 +606,9 @@ def _auto_verify_manual(srv, op_name: str, body: dict, gate, held: list,
     try:
         if op_name not in phased.AUTO_VERIFY_OPS:
             return gate           # a read-only surface: refuse, never build
+        from . import shed as _shed
+        if _shed.refuses(_shed.level_for(srv), "recompile_upgrade", {}):
+            return gate           # the collect may build, which the load-shedding level refuses (view only)
         names = _gate_names(gate)
         if not names:
             return gate
@@ -785,6 +788,12 @@ class DispatchMixin:
             soon = _release_notice.refusal_for(self, gpu and not _drain.passes(op_name, body))
             if soon is not None:
                 return 503, soon
+            # and what the studio's load-shedding level refuses (serve/shed.py), on every transport, before any work;
+            # a run a restart handed over (run_pending.resume) was submitted before, so it finishes as running work does
+            from . import shed as _shed
+            shed_refusal = None if getattr(request, "resume", None) else _shed.refusal_for(self, op_name, body)
+            if shed_refusal is not None:
+                return 503, shed_refusal
             # The page's ask for the SASS pane's column answers in a phased build's reply (serve/reply_columns.py):
             # taken off the body here, so the op never sees it, and answered here in the serve process, where the
             # page's own reads of a posted listing run. Anywhere else (MCP, an unphased build) the op refuses the key.

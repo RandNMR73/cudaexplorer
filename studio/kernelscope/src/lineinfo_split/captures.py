@@ -436,6 +436,8 @@ def publish_numscope_report(data_dir: str, stem: str, fname: str, html=None, *,
 
 #: the file of a numscope capture that holds its report's inputs until the report's first open
 NUMSCOPE_INPUTS = "numscope-inputs.npz"
+#: numscope_html's ItemError code for a report it was asked not to render yet
+NUMSCOPE_UNRENDERED = "numscope_unrendered"
 # first opens of one report render once; other reports' first opens go on beside them
 _RENDER_LOCKS = tuple(forksafe.fresh(threading.Lock()) for _ in range(16))
 
@@ -465,7 +467,7 @@ def render_numscope(cand: dict, ref: dict, dtypes: dict, op: str, path: Optional
     return rep, summary
 
 
-def numscope_html(data_dir: str, rel: str) -> str:
+def numscope_html(data_dir: str, rel: str, render: bool = True) -> str:
     """The file the item reference ``rel`` names, as ``items.resolve`` finds it, except that a
     numscope report published with its inputs (:func:`publish_numscope_report`) is rendered on its
     first open. The report then takes the capture's place as a new publication of it that holds
@@ -474,8 +476,10 @@ def numscope_html(data_dir: str, rel: str) -> str:
 
     Two first opens in one serve render once, and a render that loses to a newer publication (a
     render in another process, or a re-run's new inputs) is dropped and the newer one read again.
-    Raises ItemError: what ``items.resolve`` raises for a reference that names nothing, and
-    ``numscope_render_failed`` naming the cause when the report could not be rendered."""
+    Raises ItemError: what ``items.resolve`` raises for a reference that names nothing,
+    ``numscope_render_failed`` naming the cause when the report could not be rendered, and with
+    ``render`` false NUMSCOPE_UNRENDERED for a report that this open would render (load shedding's
+    level 1 pauses the render, serve/handler.py)."""
     try:
         return items.resolve(data_dir, rel)
     except items.ItemError as e:
@@ -498,6 +502,9 @@ def numscope_html(data_dir: str, rel: str) -> str:
                 return items.publication_file(directory, fname)
             if (doc.get("meta") or {}).get("type") != NUMSCOPE or NUMSCOPE_INPUTS not in files:
                 raise gone
+            if not render:
+                raise items.ItemError(NUMSCOPE_UNRENDERED, "the numscope report is rendered on its first open, "
+                                                           "which waits for now")
             if _render_into(data_dir, iid, fname, directory, doc):
                 try:
                     return items.resolve(data_dir, rel)

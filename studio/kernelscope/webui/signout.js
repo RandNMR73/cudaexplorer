@@ -328,8 +328,9 @@
     if (!told) {
       told = UNCLEAR;
       const k = await askDoor();
-      // a suspended person's cookie (frontdoor.py Door._login): the door erases nothing of theirs, so the page says why
-      if (k && k.code === "suspended" && typeof k.error === "string") told = k.error;
+      // a suspended person's cookie (frontdoor.py Door._login), or load shedding's level 2, which signs no person in:
+      // the door erases nothing of theirs, so the page says why, and signs nobody out
+      if (k && (k.code === "suspended" || k.code === "shed") && typeof k.error === "string") told = k.error;
       else if (k && k.signed_in === false) {
         const cleared = await clearedByDoor();
         if (cleared === "cleared") { await leave("lost"); return; }

@@ -756,7 +756,9 @@
       ? [" · sign-ups paused", " Sign-ups are paused, so nobody can register until they resume."]
       : j.signups === "capped"
         ? [" · studio takes no more accounts", " The studio holds all the accounts it takes for now, so nobody can register."]
-        : ["", ""];
+        : j.signups === "shed"
+          ? [" · sign-ups paused for load", " Load shedding is at level 2 or more, so nobody can register until it is lower."]
+          : ["", ""];
     const end = held + " · " + all, endFull = heldFull + " " + all + ".";
     if (j.state === "full")
       return ["Public sign-up full: " + num(j.made) + " made, limit " + num(j.limit) + end,

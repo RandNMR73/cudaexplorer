@@ -325,11 +325,11 @@ class Tally:
     """The front's counts and times since it started, for its owner (the file people.py _write_tally keeps): by kind
     of action (KINDS), how many were let through, how many of them waited longer than WAITED_S for room or their turn
     and how long each waited (to two significant figures), and how many were refused box_full; how many requests the
-    people's request rate and hourly budget refused, by code (people.REQUEST_REFUSAL_CODES); how many waiting pages a
-    browser was shown; and the people's memory in use as a part of their mark, sampled once a minute (to 0.01), with
-    the highest any round of admission read. All of a period counts, in Counters bounded by the rounding. Counts and
-    times only: it never holds a person's name, id or data. Its own lock, as the front's request threads, its loop and
-    the turn all add to it."""
+    people's request rate, hourly budget, load shedding and a busy box refused, by code
+    (people.REQUEST_REFUSAL_CODES); how many waiting pages a browser was shown; and the people's memory in use as a
+    part of their mark, sampled once a minute (to 0.01), with the highest any round of admission read. All of a period
+    counts, in Counters bounded by the rounding. Counts and times only: it never holds a person's name, id or data. Its
+    own lock, as the front's request threads, its loop and the turn all add to it."""
 
     def __init__(self):
         self.mu = threading.Lock()

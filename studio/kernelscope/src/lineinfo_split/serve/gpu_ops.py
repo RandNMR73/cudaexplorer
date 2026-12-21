@@ -63,6 +63,18 @@ CPU_OPS = frozenset({
     "workspace_usage", "workspaces",
 })
 
+# The CPU ops that exist only to read a GPU run's stored results: Warp Timeline (ktime's documents, queries,
+# reports and diffs, with their shard builds), traces, profiles, a sweep's results, a run's power series and
+# captured values. Load-shedding level 1 refuses them with the GPU work (serve/shed.py); the lists of what is stored
+# (runs, trace_list, sweep_list, h5_list) and ktime_marks, which every SASS listing asks from the serve's own
+# process, stay, as cheap reads. Each is in CPU_OPS too.
+GPU_READ_OPS = frozenset({
+    "ktime_get", "ktime_query", "ktime_report", "ktime_diff",
+    "sass_trace_get", "trace_get", "trace_diff", "trace_explain",
+    "profile_get", "profile_diff", "profile_source", "sweep_get", "power_get", "numscope_diff",
+    "h5_meta", "h5_slice", "h5_stats", "h5_diff", "h5_accuracy", "h5_case_compare",
+})
+
 # The MCP's named tools that are not op-table ops: the ones that run an op, the one whose body
 # may need KernelBox, and the CPU ones
 MCP_NAMED_OPS = {"run": "sassrun", "propose_version": "recompile"}

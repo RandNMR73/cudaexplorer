@@ -89,22 +89,40 @@ def snapshot_warms() -> tuple:
     return (functools.partial(_warm_with_room, flags=nvtools.PLR_FLAGS, gen=stages.generation()),)
 
 
+# held by the one liveness warm that may run at a time in this process on a box of two nvdisasm slots
+# (_warm_with_room)
+_TWO_SLOTS_WARM = forksafe.fresh(threading.Lock())
+
+
 def _warm_with_room(cubin: str, flags, gen=None) -> None:
     """nvtools.warm_disasm, on a box with at least two nvdisasm slots: one for the oracle gate's -gi -hex pass
-    and one for this pass beside it. Two is every box's least (a Modal container's, a person's serve under
-    a small cap), where waiting for four ran the liveness pass after the apply and cost a later patch about
-    230 ms (docs/perf/EDIT_LOOP.md, section 13). The slot count reads the cgroup's
-    memory files, whose open waited 0.06 to 3 s on a busy host, so it is asked here, on the warm's own
-    thread beside the apply, and not on the op's thread before the engine starts. The count goes into the op's
-    counters, so a build's STAGE lines say what slots its serve had (a person's serve pins the box's count at its
-    start, personal_backend.pin_nvdisasm_slots), with no read of the box."""
+    and one for this pass beside it. Two is every box's least unless NVDISASM_SLOTS says one (a Modal
+    container's, a person's serve under a small cap), where waiting for four ran the liveness pass after the
+    apply and cost a later patch about 230 ms (docs/perf/EDIT_LOOP.md, section 13). On two slots the admission
+    keeps no slot for a person's work (rsi_core.nvdisasm.admission._slot), and nothing joins a warm, so one
+    that outlived its apply (a gate that refused, a version reused) and the next apply's warm could hold both
+    slots before that apply's gate. So there only one warm runs at a time in this process, and an apply that
+    finds one running starts none: its snapshot runs the pass itself, as without the warm. The lock is the
+    process's own, so warms in two lane workers can still hold both slots.
+    The slot count reads the cgroup's memory files, whose open waited 0.06 to 3 s on a busy host, so it is
+    asked here, on the warm's own thread beside the apply, and not on the op's thread before the engine
+    starts. The count goes into the op's counters, so a build's STAGE lines say what slots its serve had (a
+    person's serve pins the box's count at its start, personal_backend.pin_nvdisasm_slots), with no read of
+    the box."""
     from rsi_core import nvdisasm as nvd
     slots = nvd.slots()
     stages.note_first(gen, nvdisasm_slots=slots)
     if slots < 2:
         return
-    from .. import nvtools
-    nvtools.warm_disasm(cubin, flags)
+    two = slots == 2
+    if two and not _TWO_SLOTS_WARM.acquire(blocking=False):
+        return
+    try:
+        from .. import nvtools
+        nvtools.warm_disasm(cubin, flags)
+    finally:
+        if two:
+            _TWO_SLOTS_WARM.release()
 
 
 class Superseded(RuntimeError):

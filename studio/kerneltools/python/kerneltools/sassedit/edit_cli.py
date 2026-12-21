@@ -119,7 +119,8 @@ class GateNotRun(str):
     """The oracle gate's refusal when nvdisasm judged nothing: it was missing or its slots broken,
     it never started, a signal killed it (the "signal" tag, or any negative return code), it ran out of
     memory (its own allocation-failure words, rsi_core.nvdisasm ALLOC_FAILED_RE), it timed out or was
-    cancelled, or its binary was replaced during the pass. It
+    cancelled, its binary's identity could not be read where that refuses, or its binary was replaced
+    during the pass or could not be read after it. It
     refuses as any refusal's words do; a caller that records verdicts tells it from a rejection of
     the bytes by its type, and records none (kernelscope's deferred check: interrupted)."""
 
@@ -128,13 +129,20 @@ class GateNotRun(str):
 #: are its answer about the bytes, whereas "signal" (OOM/SIGTERM) killed nvdisasm before it judged.
 _NOT_RUN_TAGS = frozenset({"spawn", "signal", "timeout", "admission-timeout", "run-timeout", "cancelled"})
 
+#: the gate's words when the nvdisasm binary changed between its first read and its last (or, for a refusal, could
+#: not be read again)
+_REPLACED = ("nvdisasm oracle gate failed: the nvdisasm binary was replaced while the gate ran its pass (or could "
+             "not be read after it), so its verdict does not stand")
+
 
 def oracle_gate(out_path, strict_identity=False):
     """nvdisasm is the encoding oracle; it prints 'nvdisasm error' yet exits 0 on a reserved encoding.
     A missing nvdisasm or a timeout refuses too: an unchecked cubin must not reach a GPU. Returns the
     error text, a GateNotRun when nvdisasm judged nothing, or None. ``out_path`` may also be the
     bytes themselves. Inside gate_listing, the
-    caller's ``lists_clean`` is asked first, and only its True accepts; a refusal always comes from
+    caller's ``lists_clean`` is asked first, and only its True accepts, and only when the nvdisasm read
+    before it is the one read after it, or no read is relied on (below; otherwise the own pass below
+    judges afresh); a refusal always comes from
     this gate's own pass, even inside gate_listing, so its words never depend on the caller. When the
     caller's whole pass does not accept the bytes (it refused them, could not run, or raised), the own
     pass is nvdisasm's own -g -hex run over the whole cubin, with no word-mode acceptance, no rendering and
@@ -159,50 +167,89 @@ def oracle_gate(out_path, strict_identity=False):
     the accepted bytes' listing instead of run (ctrl_delta.judge). The door keeps the rendering as
     it keeps a run, as main's gate stored its pass. Anything else, a word refused or not yet read
     included, runs the pass, whose words a refusal quotes. The nvdisasm in use, its bytes and its
-    file as the door reads them (ctrl_delta.fence), is read once before the gate's answer, where a
-    failed read refuses with its own error as main's door does, and once after it: a binary
-    replaced meanwhile refuses, and only bytes the same binary accepted throughout stay with this
-    session's gate, so their variants are judged next by their words or rendered (a failed last
-    read keeps nothing and leaves the verdict, as main has no such read). Where the door keeps no
-    listing ($NVDISASM_CACHE=0, a request that keeps nothing), main reads no identity, so a failed
-    first read runs main's gate unchanged, and so does any gate over a path, which judges nothing
-    here: neither reads the binary after the pass. ``strict_identity`` makes a failed first
-    read refuse where the door keeps no listing too: a check that keeps nothing passes it when the
-    apply it stands for keeps listings (linked_edit.check_function). The instrumentation readback pass
-    reuses this verdict (the door's store keys it on the cubin and nvdisasm bytes)."""
+    file as the door reads them (ctrl_delta.fence), is read before the gate's answer and, where the
+    answer relies on it, after it. A failed first read refuses with its own error where the door
+    keeps listings, as main's door does, or where ``strict_identity`` asks (_fenced): a check that
+    keeps nothing passes it when the apply it stands for keeps listings (linked_edit.check_function).
+    Inside gate_listing a guest's RAM memo counts too, since the door keys it on that identity and the
+    fresh run there reads none; such a read skips the caller, and the own pass reads again, judging
+    afresh if that read works. Elsewhere ($NVDISASM_CACHE=0 with no serve owner's store, a request
+    that keeps nothing, and outside gate_listing a guest's request, whose door call reads the
+    identity itself) main relies on no identity of the gate's, so a failed first read runs main's
+    gate unchanged, with no read after it. Outside gate_listing the own pass reads the binary
+    after its run only where the gate would keep the bytes for their variants (bytes the door kept a
+    listing of), and ctrl_delta.accepts reads it after word reads that accept: a binary replaced by
+    the own pass's last read refuses, and one replaced by accepts' last read makes it decline, so the
+    pass runs under the binary now in use; only bytes the same binary accepted throughout stay with
+    this session's gate, so their variants are judged next by their words or rendered. A failed last
+    read keeps nothing, leaves the own pass's verdict, as main has no such read, and makes accepts
+    decline; a refusal reads nothing after it, as on main. Inside gate_listing, a path's gate
+    included, the reads come around the caller's pass and around the fresh run after a caller's
+    failed pass (_own_pass's ``by_words``), whether the door keeps listings or not; a replacement
+    leaves no verdict from that pass, and once one read worked, so does a failed read. The identity
+    is memoised on the binary's stat key, so a read that worked rarely fails later unless the binary
+    moved or went; whatever the cause (a folder on its path that cannot be read, a --version run
+    again after a ctime-only change or nvd.forget that fails, refuse_runs), the pass proves nothing.
+    A caller's True then goes to
+    the own pass, whose own failed first read is GateNotRun, as under strict_identity, so no binary
+    it cannot name runs; a fresh run whose binary was replaced, or cannot be read after it, says
+    GateNotRun whether it refused or accepted, and one that reads the binary now in use before and
+    after it gives that binary's verdict. The instrumentation readback pass reuses this verdict (the
+    door's store keys it on the cubin and nvdisasm bytes)."""
+    if isinstance(out_path, (bytearray, memoryview)):
+        # one copy that no writer can change between the gate's judgement, its run and what it keeps, so
+        # bytes changed after ctrl_delta.judge are never kept under a listing of other bytes
+        out_path = bytes(out_path)
     lists_clean = _GATE_LISTING.get()
+    read = False
     if lists_clean is not None:
+        from kerneltools.sassedit import ctrl_delta as _ctrl_delta
+        # the caller's True stands only for the nvdisasm in use throughout: the door hands back the text of a
+        # run whose binary was replaced meanwhile without keeping it, so such bytes go to the own pass below,
+        # and so do bytes whose binary could not be read where that refuses, before the caller is asked
+        before, listed = None, False
         try:
             with _step("listing"):
-                listed = lists_clean(out_path) is True
+                before = _ctrl_delta.fence()
+                if before is not None or not _fenced(strict_identity):
+                    listed = lists_clean(out_path) is True
         except TimeoutError:
             raise
         except Exception:  # noqa: BLE001 - the gate's own pass judges
             listed = False
+        read = before is not None
+        if listed and read:
+            now = _ctrl_delta.fence()
+            listed = now is not None and not _ctrl_delta.replaced(before, now)
         if listed:
             if isinstance(out_path, (bytes, bytearray, memoryview)):
                 # kept for their variants as the gate's own pass keeps them, from the listing that
                 # caller's pass left in the door, so no second run
-                from kerneltools.sassedit import ctrl_delta as _ctrl_delta
                 with _step("keep-listed"):
                     _ctrl_delta.keep_listed(out_path)
             return None
     with _step("own-pass"):
-        return _own_pass(out_path, strict_identity=strict_identity, by_words=lists_clean is None)
+        # once a read of the binary worked in this gate, the own pass's failed one means it moved or went, so
+        # it refuses as under strict_identity, never leaving a verdict by a binary nobody read
+        return _own_pass(out_path, strict_identity=strict_identity or read, by_words=lists_clean is None)
 
 
 def _own_pass(out_path, strict_identity=False, by_words=True):
     """oracle_gate's own pass over ``out_path``, when no caller's listing accepted it. ``strict_identity`` is
-    oracle_gate's. ``by_words`` False, after a caller's whole pass failed, runs nvdisasm itself: no word-mode
+    oracle_gate's, or set by it once one of its reads worked. ``by_words`` False, after a caller's whole pass
+    failed, runs nvdisasm itself: no word-mode
     acceptance, no stall-only rendering and no listing the door already holds, which may be one a producer made
-    (cache=False). That run keeps nothing, and its verdict stands only if the binary was the same throughout."""
+    (cache=False). That run keeps nothing, and where its binary was read before it, its verdict stands only if
+    the binary can be read after it and is the same file (ctrl_delta.replaced, which lets a ctime-only change
+    pass); where that first read failed and refuses nothing
+    (_fenced), it is main's gate."""
     from kerneltools.sassedit import ctrl_delta as _ctrl_delta
     make = keep = binary = None
     try:
         try:
             binary = nvd.identity_key()     # main's first read is the door's where it keeps listings
         except nvd.Unavailable:
-            if strict_identity or nvd.cache_on():
+            if _fenced(strict_identity, by_words):
                 raise                       # so its failure refuses alike
         if binary is not None and isinstance(out_path, (bytes, bytearray, memoryview)):
             make, keep = _ctrl_delta.judge(out_path, binary[0])
@@ -217,20 +264,36 @@ def _own_pass(out_path, strict_identity=False, by_words=True):
         return GateNotRun("nvdisasm not found — the encoding oracle is REQUIRED (%s). "
                           "Fix: %s (or set $CUDA_HOME)" % (exc, nvd.FIX))
     except nvd.Error as exc:            # a failure is final: never a second, unadmitted run
-        words = f"nvdisasm oracle gate failed: {exc.stderr or exc}"
         not_run = (exc.tag in _NOT_RUN_TAGS or (exc.returncode is not None and exc.returncode < 0)
                    or bool(nvd.process.ALLOC_FAILED_RE.search(str(exc.stderr or exc))))
+        if not not_run and not by_words and binary is not None:
+            # a refusal stands only from the binary read first: one replaced meanwhile, or one whose identity
+            # can no longer be read after it was, judged nothing that a deferred check may record as FAILED
+            now = _ctrl_delta.fence()
+            if now is None or _ctrl_delta.replaced(binary, now):
+                return GateNotRun(_REPLACED)
+        words = f"nvdisasm oracle gate failed: {exc.stderr or exc}"
         return GateNotRun(words) if not_run else words
     kept = keep is not None and nvd.kept_listing()
     if binary is None or (by_words and not kept):
         return None                     # nothing to keep: main's gate, which reads no more
     now = _ctrl_delta.fence()           # read last, once the gate's answer is in
-    if now is not None and _ctrl_delta.replaced(binary, now):
-        return GateNotRun("nvdisasm oracle gate failed: the nvdisasm binary was replaced while the "
-                          "gate ran its pass, so its verdict does not stand")
+    # after a caller's failed pass, an acceptance needs the same proof of its binary as a refusal does
+    if (now is None and not by_words) or (now is not None and _ctrl_delta.replaced(binary, now)):
+        return GateNotRun(_REPLACED)
     if kept and now == binary:
         keep(listing)
     return None
+
+
+def _fenced(strict_identity, by_words=False):
+    """Whether a failed first read of the nvdisasm in use refuses: where ``strict_identity`` asks, or where the door
+    keeps listings (nvd.cache_on), as main's door does. Inside gate_listing (``by_words`` False) that is wherever the
+    door keys its answers on that identity, a guest's RAM memo included (nvd.keys_by_identity), since the fresh run
+    there, with cache=False, reads none. KernelBox's own gate leaves a guest's to the door, whose call reads the
+    identity itself. Elsewhere main's gate relies on no identity of the gate's. Asked only once a read failed, so
+    it costs a gate whose reads succeed nothing."""
+    return strict_identity or (nvd.cache_on() if by_words else nvd.keys_by_identity())
 
 
 def oracle_gate_bytes(data, dir=None, strict_identity=False):
@@ -250,6 +313,18 @@ def oracle_gate_bytes(data, dir=None, strict_identity=False):
     finally:
         with contextlib.suppress(OSError):
             os.unlink(tmp)
+
+
+def prewarm_gate_bytes(data):
+    """Ask the door, ahead of the oracle gate, for the listing that gate will ask for on ``data``, so the
+    door files it under the gate's key (gate_prewarm), and throw the answer away. Where a caller's pass
+    answers the gate (gate_listing), that pass is all there is to file: after it fails, the gate runs
+    nvdisasm itself and keeps nothing, so a run here would be thrown away and run again."""
+    lists_clean = _GATE_LISTING.get()
+    if lists_clean is None:
+        oracle_gate_bytes(data)
+    else:
+        lists_clean(bytes(data))
 
 
 def gate_refusal_words(bad, what: str = "patched") -> str:

@@ -614,8 +614,9 @@ async function erase(m){
  if(m!=='delete')return UNCLEAR.reset;
  const k=await fetch(base+'/_kg/login?signed-in',{cache:'no-store',redirect:'error',signal:soon()})
   .then(a=>a.ok&&!a.redirected?a.json():null).catch(()=>null);
- // a suspended person's cookie (Door._login): the door erases nothing of theirs, so the page says why
- if(k&&k.code==='suspended'&&typeof k.error==='string')return k.error;
+ // a suspended person's cookie (Door._login), or load shedding's level 2, which signs no person in: the door erases
+ // nothing of theirs, so the page says why, and signs nobody out
+ if(k&&(k.code==='suspended'||k.code==='shed')&&typeof k.error==='string')return k.error;
  if(!k||k.signed_in!==false)return UNCLEAR.delete;
  // a fresh random value the door's yes echoes (LOGOUT_NONCE), so a replayed yes to an earlier log out is not this one's
  const nonce=newNonce();

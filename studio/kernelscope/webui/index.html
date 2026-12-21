@@ -846,6 +846,9 @@
   <!-- first_words.js: the words of the first messages (webui/first_words.md), which the serve puts in this shell; before
        every script that says them -->
   <script src="first_words.js"></script>
+  <!-- the studio's load-shedding banner (KShed, carried by the activity poll and the door's visitor state), before
+       preview.js, whose first ask of the door can answer before the rest of the page loads; it sends nothing -->
+  <script src="shedbanner.js"></script>
   <!-- preview.js: a visitor's preview (docs/VISITOR_PREVIEW.md) sends no write; its net lets out only the reads it
        lists, before any module sends anything, and app_load.js's look-mode net wraps it -->
   <script src="preview.js"></script>

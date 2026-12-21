@@ -196,7 +196,7 @@ def make_server(host: str, port: int, tokens: Tokens, actor_key: bytes,
                 registration: str = "open", film_folder: "Path | None" = None,
                 film_copies: "Path | None" = None, film_named: bool = True,
                 signed_out_dir: "Path | None" = None, signed_out_read_only: bool = False,
-                open_command: str = OPEN_COMMAND) -> ThreadingHTTPServer:
+                open_command: str = OPEN_COMMAND, shed_file: "Path | None" = None) -> ThreadingHTTPServer:
     """``forwarded_proto`` is the scheme the browser used: https behind Modal's proxy, http on a
     self-hosted door that listens on plain HTTP. With ``guest_codes`` a sign-in code makes a guest
     session (Door._guest): its own principal at the serve, never the owner, so it cannot open the
@@ -240,7 +240,9 @@ def make_server(host: str, port: int, tokens: Tokens, actor_key: bytes,
     A door without a registry keeps its sign-outs (SIGNED_OUT) in ``signed_out_dir``, an existing directory that
     outlives the process, so a signed-out cookie stays signed out after a restart; without one they last until it
     restarts. With ``signed_out_read_only`` the door reads that file but never writes it, so another door can be its one
-    writer: reread_signed_out brings in what that door wrote since, and this door's own sign-outs last until it restarts."""
+    writer: reread_signed_out brings in what that door wrote since, and this door's own sign-outs last until it restarts.
+    ``shed_file`` is the studio's load-shedding level's file (rsi_core.shed, docs/ops/LOAD_SHEDDING.md), which the door
+    reads on each request that a level changes; None, as on Modal and in a test that sets none, is level 0 always."""
     if people is not None and not guest_codes:
         raise ValueError("a person registry is for a door that hands codes to guests (guest_codes)")
     if registration not in REGISTRATIONS:
@@ -281,6 +283,7 @@ def make_server(host: str, port: int, tokens: Tokens, actor_key: bytes,
                                           "bundle_token": bundle_token, "people": people,
                                           "forwarded_for": forwarded_for, "owner_actor": owner_actor,
                                           "sheds_load": bool(sheds_load), "registration": registration,
+                                          "shed_file": shed_file,
                                           "seen_key": door_seen.load_key(people.path.parent)
                                           if people is not None and not people.read_only else None,
                                           "logins": _logins_of(people),

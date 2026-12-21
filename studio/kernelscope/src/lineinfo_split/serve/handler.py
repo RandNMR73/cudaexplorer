@@ -1293,11 +1293,17 @@ class LiveHandler(ApiRoutesMixin, CancelRoutesMixin, SimpleHTTPRequestHandler):
                 # an item's file is served from its live publication only, whichever reference the
                 # page holds: a replaced, expired or removed one is a 404 like a missing file
                 from .. import captures, items as _items
+                from . import shed as _shed
+                shed_refusal = _shed.refusal_for(self.server, "numscope_diff", {}) \
+                    if rel.endswith(".numscope.html") else None
                 try:
-                    # a numscope report is rendered on its first open
-                    return captures.numscope_html(self.server.data_dir, rel)
+                    # a numscope report is rendered on its first open, which load shedding pauses as it pauses the
+                    # other reads of GPU results
+                    return captures.numscope_html(self.server.data_dir, rel, render=shed_refusal is None)
                 except _items.ItemError as e:
-                    if e.code in ("numscope_render_failed", "store_busy", "item_busy"):
+                    if e.code == captures.NUMSCOPE_UNRENDERED:
+                        self._render_failed = ("shed", shed_refusal)
+                    elif e.code in ("numscope_render_failed", "store_busy", "item_busy"):
                         # answered by name (_serve_files): a busy store is not a missing report
                         self._render_failed = (e.code, str(e))
                     return os.path.join(self.server.data_dir, "items", ".gone")
@@ -1439,6 +1445,14 @@ class LiveHandler(ApiRoutesMixin, CancelRoutesMixin, SimpleHTTPRequestHandler):
         calllog.note(self, code, payload)
         self._send_json_bytes(code, body, send_body=send_body, json_ms=json_ms)
 
+    def _send_shed(self, refusal: dict, *, send_body: bool = True) -> None:
+        """Answer with load shedding's refusal (serve/shed.py refusal_for): 503 with its Retry-After."""
+        self._extra_headers = {"Retry-After": str(refusal["retry_after_s"])}
+        try:
+            self._send_json(503, refusal, send_body=send_body)
+        finally:
+            self._extra_headers = None
+
     def _send_json_bytes(self, code: int, body: bytes, *,
                          send_body: bool = True, json_ms=None) -> None:
         """_send_json for an already serialized reply (the artifact slice caches bodies)."""
@@ -1522,9 +1536,9 @@ class LiveHandler(ApiRoutesMixin, CancelRoutesMixin, SimpleHTTPRequestHandler):
         operator words, as /mcp does."""
         code, payload = self.server.dispatch(op_name, body, DispatchRequest.from_handler(self))
         # a busy refusal (429), or a release's drain or announced restart that dispatch's own check refused (503
-        # serve_draining, release_soon)
-        retry = (payload.get("retry_after_s") if code == 429 or payload.get("code") in ("serve_draining", "release_soon")
-                 else None)
+        # serve_draining, release_soon), or load shedding's (503 shed, serve/shed.py)
+        retry = (payload.get("retry_after_s")
+                 if code == 429 or payload.get("code") in ("serve_draining", "release_soon", "shed") else None)
         if _is_browser(self.headers):
             from .boundary_words import for_web
             from .gpu_queue_ops import viewer_client
@@ -1613,6 +1627,13 @@ class LiveHandler(ApiRoutesMixin, CancelRoutesMixin, SimpleHTTPRequestHandler):
                 return
         if self._kbox_link_get():
             return
+        from . import shed as _shed
+        if path in _shed.GET_OPS:
+            # a read of a stored GPU result, which load shedding's level 1 refuses (serve/shed.py GET_OPS)
+            refusal = _shed.refusal_for(self.server, _shed.GET_OPS[path], {})
+            if refusal is not None:
+                self._send_shed(refusal)
+                return
         route = self._GET_ROUTES.get(path)
         if route is None:
             route = next((r for prefix, r in self._GET_PREFIX_ROUTES.items()
@@ -1653,6 +1674,9 @@ class LiveHandler(ApiRoutesMixin, CancelRoutesMixin, SimpleHTTPRequestHandler):
             return True
         if getattr(self, "_render_failed", None):
             code, why = self._render_failed
+            if code == "shed":
+                self._send_shed(why, send_body=send_body)
+                return True
             self._send_json(500 if code == "numscope_render_failed" else 503,
                             {"ok": False, "stage": "numscope" if code == "numscope_render_failed" else "items",
                              "code": code, "error": why},

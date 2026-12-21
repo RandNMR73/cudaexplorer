@@ -48,7 +48,7 @@ def _span(seconds: int) -> str:
 
 
 class _DoorPreviewMixin:
-    def _preview(self, path: str, pid: "str | None" = None) -> bool:
+    def _preview(self, path: str, pid: "str | None" = None, shed_pid: "str | None" = None) -> bool:
         """Answer a visitor, who has no sign-in, from the preview snapshot (door_preview.py), or say False for a
         request the snapshot does not hold, which _route then refuses as it refuses any request with no sign-in.
         The visitor's address is counted before anything else is looked at. Nothing here reaches a backend: a
@@ -57,7 +57,8 @@ class _DoorPreviewMixin:
         visitor cannot keep the preview from another. A person ``pid`` waiting for a seat is answered the same way
         from the demo marked for the line (line_preview), counted as their person, not by address, and every answer
         closes its connection, at a gateway in front too, so the people who wait hold no connection between their
-        loads (_in_line)."""
+        loads (_in_line). A person ``shed_pid`` whom load shedding serves as a visitor gets the visitor's answer, its
+        page naming them (door_preview.for_shed_person), so their browser storage is kept."""
         # a visitor's pages say "closed" while the owner pauses sign-ups (show_preview)
         snap = (self.preview_closed if self._paused() else self.preview) if pid is None else self.line_preview
         if snap is None:                             # taken away by a reload since _route asked _previewing
@@ -92,6 +93,8 @@ class _DoorPreviewMixin:
             return False
         if pid is not None:
             reply = door_preview.for_person(reply, pid)
+        elif shed_pid is not None:
+            reply = door_preview.for_shed_person(reply, shed_pid)
         self._send_preview_reply(reply, method, marks)
         return True
 
@@ -138,6 +141,11 @@ class _DoorPreviewMixin:
         if not snap.visits.take(self._client_addr()):
             return refuse(429, "Too many requests from your address. Try again in a few minutes.", "visitor_too_many",
                           [("Retry-After", "60")])
+        shed_level = self._shed_level()
+        if path == door_preview.BUILD_PATH and shed_level >= 3:
+            # view only (docs/ops/LOAD_SHEDDING.md): no build is read or sent on; the SASS columns of what the
+            # snapshot holds and the compiler's status ask still are
+            return self._refuse_shed(shed_level)
         # a build or a SASS pane read whose JSON is over MAX_BUILD_BODY comes gzipped, and no other request
         # (door_preview.PACKED_PATHS, MAX_UNPACKED_BUILD)
         codings = self.headers.get_all("Content-Encoding") or []
@@ -354,6 +362,8 @@ class _DoorPreviewMixin:
         # the switch itself too, which a stranger's checks compare across an update: with "load", whether the
         # captcha is asked follows the box's load
         switch = door_temporary.challenge_switch(self.people) if offered else ("off", None)
+        from rsi_core import shed
+        shed_level = self._shed_level()
         return self._json(200, {
             "temporary_offered": offered,
             "temporary_available": available,
@@ -361,8 +371,10 @@ class _DoorPreviewMixin:
             "temporary_challenge_mode": switch[0],
             "reason": reason,
             "code": code,
-            "builds": shown.takes_builds(),
+            "builds": shown.takes_builds() and shed_level < 3,
             "shares": shown.takes_shares(),
+            # the load-shedding level's banner, or null (docs/ops/LOAD_SHEDDING.md)
+            "shed": shed.words(shed_level),
         })
 
     # ------------------------------------------------------------------ the seats (door_room.py)

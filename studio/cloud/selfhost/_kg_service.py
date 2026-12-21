@@ -21,7 +21,7 @@ import hotupdate
 import installer
 from _kg_common import (
     _kg, UNIT, SEEDED, SEED_FAILED, DRAIN_HELD_ENV, PREVIEW_DIR, PREVIEW_BUILD_MEMORY, FASTLOAD_BAKE_SCRIPT,
-    FASTLOAD_BAKE_MEMORY, FASTLOAD_BAKE_LOG, BAKE_KILL_S, BACKUP_RE, NOT_FOR_BUILDER, INVITE_BASE_FILE,
+    FASTLOAD_BAKE_MEMORY, FASTLOAD_BAKE_LOG, BAKE_KILL_S, BACKUP_RE, NOT_FOR_BUILDER, INVITE_BASE_FILE, SHED_NAME,
 )
 
 
@@ -1092,6 +1092,54 @@ def cmd_notice(a) -> int:
     return 0
 
 
+def shed_level() -> "int | None":
+    """The load-shedding level as every reader takes it (cudaexplorer shed), or None where this release has none."""
+    try:
+        from rsi_core import shed
+    except ImportError:
+        return None
+    return shed.state(_kg().home() / "data/kscope/work" / SHED_NAME)["level"]
+
+
+def shed_line(st: dict) -> str:
+    """One line on the load-shedding level ``st`` (rsi_core.shed.state): the level, its banner's words and since
+    when, and why a file that is there reads as level 0."""
+    from rsi_core import shed
+    level, since = st["level"], st.get("since")
+    when = f", since {_kg().time.strftime('%Y-%m-%d %H:%M:%S', _kg().time.gmtime(since))}Z" if since else ""
+    said = (f"load shedding: level {level}, \"{shed.WORDS[level][0]}\"{when}" if level
+            else "load shedding: off (level 0)")
+    return said + (f"; the file there reads as level 0, because {st['problem']}" if st.get("problem") else "")
+
+
+def cmd_shed(a) -> int:
+    """`cudaexplorer shed [0|1|2|3]`: the studio's load-shedding level (docs/ops/LOAD_SHEDDING.md). With a level it
+    sets it (0 lifts it), with none it reads it, and either way it prints the level. The level is one file in the
+    serve's work directory, where only this machine's owner can write, as the release notice's stands there; the door,
+    the serve and the install's KernelBox read it on each request, so it holds within a second, with no restart, and
+    through a restart and an update. Work that already runs finishes within its caps (`cudaexplorer quiet` counts
+    it). Exits 1 when there is no serve's work directory to write it in."""
+    work = _kg().home() / "data/kscope/work"
+    if not work.is_dir():
+        _kg().say(f"no load-shedding level: {work} is not there, so no serve would read one")
+        return 1
+    try:
+        from rsi_core import shed        # the release venv's .pth puts rsi_core on the path
+    except ImportError:
+        # a newer command (hot-patched) over a release older than load shedding, whose serve reads no level
+        _kg().say("no load-shedding level: this install's release predates load shedding; `cudaexplorer update` "
+                  "first")
+        return 1
+    path = work / SHED_NAME
+    if a.level is not None:
+        shed.write(path, a.level)
+    print(shed_line(shed.state(path)))
+    if a.level:
+        print("work already running finishes within its caps; `cudaexplorer quiet` counts the GPU runs still running "
+              "or waiting")
+    return 0
+
+
 def cmd_status(a) -> int:
     cfg = _kg().settings()
     rec = _kg().supervisor_record()
@@ -1109,6 +1157,8 @@ def cmd_status(a) -> int:
     view = _kg().namespace_view(front)
     print(json.dumps({"running": not missing, "not_answering": missing, "port": cfg.get("port"),
                       "cpu_only": cfg.get("cpu_only"),
+                      # the load-shedding level, 0 to 3 (cudaexplorer shed, docs/ops/LOAD_SHEDDING.md)
+                      "shed": shed_level(),
                       # an install that never chose runs the default, which a hot update may have
                       # just switched it to, so the owner reads that here
                       "retention": ("shared" if not _kg().runs_personal(cfg) else "personal"

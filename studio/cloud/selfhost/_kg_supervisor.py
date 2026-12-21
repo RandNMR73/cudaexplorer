@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import contextlib
 import html
+import inspect
 import json
 import os
 import re
@@ -26,7 +27,7 @@ from _kg_common import (
     DOOR_MARK, LOGIN_HINT, GiB, OPERATOR_SIZES, SIGNUP_FREE_GIB, GROWTH_FREE_GIB, OPERATOR_PERSON_SETTINGS,
     PERSON_BUDGET_SETTINGS, PERSON_ISOLATION, ISOLATION_KEY, OPERATOR_PATHS, PAGE_ONLY_DROPS, OPERATOR_KBOX,
     KBOX_GPU_CONCURRENCY, KBOX_RESULTS_SHARE, KBOX_PEOPLE_LIVE, KBOX_PERSONS_GPU_CAP, KBOX_MAX_QUEUE, STAMP_KEYS,
-    CONSOLE_ACTOR, DELETE_CONFIRM, DELETE_MAX, _LATE_WORDS, SMOKE_KERNEL, KBOX_CODE_COMMIT,
+    CONSOLE_ACTOR, DELETE_CONFIRM, DELETE_MAX, _LATE_WORDS, SMOKE_KERNEL, KBOX_CODE_COMMIT, SHED_NAME, SHED_FILE_ENV,
 )
 
 #: seconds between two looks of the supervisor's loop at whether tonight's scrub is due (nightly_scrub), and the most
@@ -400,6 +401,8 @@ class Supervisor:
                     KBOX_MCP_SUBCLIENT_MAX=str(KBOX_PEOPLE_LIVE),
                     **({"KBOX_MCP_BATCH_RESULT_MAX_BYTES": str(cap // KBOX_RESULTS_SHARE)} if cap else {}),
                     SASS_ORACLE_CACHE_DIR=str(_kg().home() / "cache/sass-oracle"), **_kg().kbox_fair_env(),
+                    # at load-shedding level 1 or more it admits no new GPU job (docs/ops/LOAD_SHEDDING.md)
+                    **{SHED_FILE_ENV: str(self.data / "work" / SHED_NAME)},
                     **operator, **limits, **phase, **host_memory, **confine, **(raised or {}))
 
     def seed(self) -> None:
@@ -750,6 +753,10 @@ class Supervisor:
         # supervisor would refuse (selfhost/hotupdate.py APPLIER_FILES); a door never told checks a person's F2FP text
         frontdoor.VIEWER_PUBLIC = viewer_public(self.cfg)
         toks = frontdoor.Tokens(json.dumps({"owner": self.secrets["owner"], "agents": self.secrets["agents"]}))
+        # the load-shedding level's file (docs/ops/LOAD_SHEDDING.md), given only to a door that takes it, since a hot
+        # patch's applier may run this code beside an older door
+        shed = ({"shed_file": self.data / "work" / SHED_NAME}
+                if "shed_file" in inspect.signature(frontdoor.make_server).parameters else {})
         # the mark says which supervisor's door answers: a readiness check wants this one's
         open_command = _kg().owner_open_command()
         hint = (LOGIN_HINT.format(open=html.escape(open_command))
@@ -786,7 +793,7 @@ class Supervisor:
             # an install that never named a folder and has no KG_HOME/film logs nothing about it
             film_folder=None if self.door_read_only else self.film_folder(),
             film_copies=self.door_dir / door_film.COPIES, film_named="welcome_film" in self.cfg,
-            open_command=open_command)
+            open_command=open_command, **shed)
         # the GPU the preview names, read once here, before the door serves; a reload reuses it (read_gpu_name)
         if (self.cfg.get("preview") or "off") != "off" and _kg().preview_gpu(self.cfg, "GPU") is not None:
             self.gpu_name = _kg().read_gpu_name()
@@ -1201,7 +1208,8 @@ def smoke_store(scratch: Path, empty: bool) -> Path:
             "so the smoke runs on an empty store")
         return store
     t0 = _kg().time.time()
-    installer.copy_tree(real, store, exclude={"people", "work/.calllog"})
+    # the load-shedding level stays the live store's: at level 1 or 3 the smoke's run or compile would be refused
+    installer.copy_tree(real, store, exclude={"people", "work/.calllog", f"work/{SHED_NAME}"})
     _kg().say(f"the smoke runs on a copy of the store ({size / 1e6:.0f} MB, copied in {_kg().time.time() - t0:.1f} s)")
     return store
 

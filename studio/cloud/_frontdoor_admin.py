@@ -127,6 +127,8 @@ class _DoorAdminMixin:
                 return self._json(200, done, cors)
             if name == "signups":
                 return self._json(200, self._signups(_object(body) if self.command == "POST" else None), cors)
+            if name == "shed" and self.command in ("GET", "POST"):
+                return self._json(200, self._shed(_object(body) if self.command == "POST" else None), cors)
             if name == "public-invite":
                 return self._json(200, self._public_invite(_object(body) if self.command == "POST" else None), cors)
             if name == "person-invites" and self.command == "POST":
@@ -384,6 +386,26 @@ class _DoorAdminMixin:
             _fd().audit(f"owner action: sign-ups {'paused' if req['paused'] else 'resumed'} at {_utc(_fd().time.time())}")
         return {"ok": True, "paused": os.path.exists(flag), "people": self.people.count(),
                 "max_people": self.max_people, "max_people_per_day": self.max_people_per_day}
+
+    def _shed(self, req: "dict | None") -> dict:
+        """The studio's load-shedding level as `cudaexplorer shed` reads it (GET: rsi_core.shed.state's level, since and
+        problem), and the owner's switch (POST {"level": N}, N from 0 to 3), which writes the same file that command
+        does, so every reader holds the new level within a second (docs/ops/LOAD_SHEDDING.md)."""
+        from rsi_core import shed
+        if self.shed_file is None:
+            raise door_people.PeopleRefusal("no_shed_file", "this door keeps no load-shedding level", 404)
+        if req is not None:
+            level = req.get("level") if set(req) == {"level"} else None
+            if not isinstance(level, int) or isinstance(level, bool) or level not in shed.LEVELS:
+                raise ValueError('the load-shedding switch takes "level": 0, 1, 2 or 3')
+            try:
+                shed.write(self.shed_file, level)
+            except OSError as exc:
+                # the file may be in place with only its directory's sync failed, so the level is read again, not told
+                raise door_people.PeopleRefusal("shed_unwritable", f"the level may not have been written "
+                                                f"({exc.strerror}); read it again to see which holds", 500) from None
+            _fd().audit(f"owner action: shed level {level} at {_utc(_fd().time.time())}")
+        return {"ok": True, **shed.state(self.shed_file)}
 
     def _forget(self, req: dict) -> dict:
         """The owner's removal of a person: their entry goes first, which signs them out at once

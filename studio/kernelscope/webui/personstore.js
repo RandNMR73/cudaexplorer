@@ -57,6 +57,12 @@
 // stored (unbuilt edits, the Your Modal GPU link, a Pair folder) stays, and anyone else's goes. It is never the
 // demo's to use, though: mine() is false there and wait() refuses, so the demo stores and removes none of their
 // content and opens none of their databases.
+//
+// A person whom load shedding's level 2 serves the visitor's preview (docs/ops/LOAD_SHEDDING.md) is named on it as
+// data-kg-shed-person, and their storage is kept for them in the same way, with their unbuilt edits, so their own page
+// finds it again once the level is lower. What they edit as a guest there is kept as a visitor's is, in this tab
+// under the guest page's own keys (keepsGuest, browserkernel.js keepSource), which their workspace never reads, so
+// a reload brings it back too.
 (function () {
   "use strict";
   const OWNER = "ks:storage-owner";           // in localStorage and in sessionStorage: whose that area is
@@ -84,10 +90,17 @@
   const WELCOME_SEEN = "ks:welcome:seen", WELCOME_SHOWN = "ks:welcome:first-open";
   const KEPT_FROM_VISITOR = { "ks:welcome:film": placeInFilm, [WELCOME_SEEN]: welcomeId };
   const stamp = (name) => document.documentElement.getAttribute(name) || "";
-  const waiting = stamp("data-kg-preview") === "1" && stamp("data-kg-line") === "1"
-    && /^[A-Za-z0-9_-]{1,64}$/.test(stamp("data-kg-line-person")) && stamp("data-kg-line-person") !== "owner";
-  const who = stamp("data-kg-person") || (waiting ? stamp("data-kg-line-person") : "")
-    || (stamp("data-kg-preview") === "1" ? VISITOR : "");
+  // the person a preview page is served to, named by `mark`, or "": a person in line (data-kg-line-person), or one
+  // that load shedding's level 2 serves the visitor's preview (data-kg-shed-person, studio/cloud
+  // door_preview.for_shed_person), whose storage is kept as theirs in the same way, and never written by this page
+  // but for the guest page's own keys in this tab (keepsGuest)
+  const shownTo = (mark) => stamp("data-kg-preview") === "1" && /^[A-Za-z0-9_-]{1,64}$/.test(stamp(mark))
+    && stamp(mark) !== "owner" ? stamp(mark) : "";
+  const linePerson = stamp("data-kg-line") === "1" ? shownTo("data-kg-line-person") : "";
+  const borrower = linePerson || shownTo("data-kg-shed-person");
+  const waiting = borrower !== "";
+  const shedGuest = waiting && !linePerson;   // load shedding's level 2 serves this person the visitor's page
+  const who = stamp("data-kg-person") || borrower || (stamp("data-kg-preview") === "1" ? VISITOR : "");
   const get = (area, key) => { try { return window[area].getItem(key); } catch (e) { return null; } };
   const set = (area, key, value) => { try { window[area].setItem(key, value); } catch (e) { /* no storage */ } };
   const clear = (area) => { try { window[area].clear(); } catch (e) { /* no storage: nothing to clear */ } };
@@ -247,7 +260,14 @@
     return !who || (!waiting && who !== "?" && !get("localStorage", TAKING) && get("localStorage", OWNER) === who);
   }
 
-  window.PersonStore = { ready, wait, mine, who, OWNER, DATABASES, VISITOR,
+  /** Whether this page may keep a guest's own source in this tab (browserkernel.js keepSource): wherever mine() says
+   *  so, and on the visitor's page that load shedding serves a person while the storage is still theirs, since those
+   *  keys are the guest page's alone and the rest of their storage stays as their own page left it. */
+  function keepsGuest() {
+    return mine() || (shedGuest && !get("localStorage", TAKING) && get("localStorage", OWNER) === who);
+  }
+
+  window.PersonStore = { ready, wait, mine, keepsGuest, who, OWNER, DATABASES, VISITOR,
     KEPT_FROM_VISITOR: Object.keys(KEPT_FROM_VISITOR), holdVisitor,
     fitsGuestEdit, carryGuestEdit, hasGuestEdit, takeGuestEdit, dropGuestEdit };
 })();

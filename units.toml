@@ -421,6 +421,19 @@ probe = [
 
 [[surface]]
 section = "core"
+surface = "`rsi_core.shed`: a self-hosted studio's load-shedding level ([ops/LOAD_SHEDDING.md](ops/LOAD_SHEDDING.md)) in one file, `NAME` (`.shed-level`) in the serve's work directory: `path(workdir)`, `level(path)` (0 to 3, one stat a call; no file, and anything that is not a level, read as 0), `state(path)` (`level`, `since`, `problem`), `write(path, level)` (whole, or removed at 0), `words(level)` (the banner's `title` and `text`), `message(level)`, `refusal(level)` (the 503 answer, `code` `CODE`), `LEVELS`, `WORDS`, `RETRY_AFTER_S`"
+kind = "module"
+consumers = "KernelScope's serve (`serve/shed.py`), the front door and `cudaexplorer shed` (studio/cloud), KernelBox's GPU admission (`mcp/gpu_queue.py`)"
+stability = "new; stdlib only"
+probe = [
+  {module = "rsi_core.shed"},
+  {symbol = "level", of = "rsi_core.shed"},
+  {symbol = "write", of = "rsi_core.shed"},
+  {symbol = "refusal", of = "rsi_core.shed"},
+]
+
+[[surface]]
+section = "core"
 surface = "`rsi_core.exact_ints`: `exact_reply(payload)` (THE reply rule: every int past `SAFE_MAX` = 2**53 - 1 becomes its exact decimal string and a dict reply gains the top-level `big_ints` block `{encoding, above, count, at}`), `stringify`, `marker`, `is_big`, `restore(payload)` (a reply another server sent under the rule, its ints read back so the next reply derives its own block), `SAFE_MAX`, `ENCODING` (`decimal-string`), `MARKER`, `AT_MAX`"
 kind = "module"
 consumers = "`kernelbox.mcp.app` (every tool reply), `kernelbox.mcp.tools.meta` (`capabilities.big_ints`), `lineinfo_split.serve.mcp_binding` (every MCP reply), `lineinfo_split.serve.mcp_pages` (`restore` on a forwarded reply)"

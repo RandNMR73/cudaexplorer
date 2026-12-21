@@ -143,7 +143,8 @@ def public_line(res: dict) -> str:
         said = f"closed, its link ended with {of_limit} (--public {limit} opens it again)"
     # the door's own brakes hold for the public link too, and a visitor is then told closed or full
     held = {"paused": "; sign-ups are paused, so nobody can register until `cudaexplorer invite --resume`",
-            "capped": "; the studio holds all the accounts it takes for now, so nobody can register"
+            "capped": "; the studio holds all the accounts it takes for now, so nobody can register",
+            "shed": "; load shedding is at level 2 or more, so nobody can register until `cudaexplorer shed 1` or lower"
             }.get(res.get("signups"), "") if state != "off" else ""
     return f"public sign-up: {said}{held}; {count(res.get('people', '?'), 'account', 'accounts')} in all"
 

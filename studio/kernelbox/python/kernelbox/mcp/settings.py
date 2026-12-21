@@ -372,6 +372,11 @@ FIELDS: tuple[Field, ...] = (
     Field("max_queue", ("KBOX_MCP_MAX_QUEUE",), _strict(int), 20, "GPU queue depth",
           ("--max-queue",), _QOS, dict(type=int, help=(
               "Max queued GPU requests before rejecting (default: 20, KBOX_MCP_MAX_QUEUE)"))),
+    # A self-hosted studio's load-shedding level's file (rsi_core.shed, docs/ops/LOAD_SHEDDING.md), named by its
+    # supervisor: at level 1 or more no new GPU job is admitted (gpu_queue._check_queue_admission). Unset, as on
+    # Modal: never.
+    Field("shed_file", ("KBOX_MCP_SHED_FILE",), _name, "",
+          "the load-shedding level's file: at level 1 or more no new GPU job is admitted (unset: none)"),
     Field("gpu_per_agent_cap", ("KBOX_MCP_GPU_PER_AGENT_CAP", "KBOX_GPU_QUEUE_PER_AGENT_CAP"),
           _strict(int), 4, "active+queued GPU requests per non-admin agent",
           ("--gpu-per-agent-cap",), _QOS, dict(type=int, help=(

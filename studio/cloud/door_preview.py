@@ -146,6 +146,9 @@ LINE_MARK = "data-kg-line"
 #: data-kg-person (kernelscope serve/handler.py _storage_owner)
 LINE_PERSON_MARK = "data-kg-line-person"
 _LINE_AT = f' {LINE_MARK}="1"'.encode()
+#: the person load shedding's level 2 serves the visitor's preview to (for_shed_person), named as LINE_PERSON_MARK is
+SHED_PERSON_MARK = "data-kg-shed-person"
+_PREVIEW_AT = b' data-kg-preview="1"'
 _STORAGE_NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")
 #: the door's words for a person in line, on the line's pages from their first moment (Snapshot.in_line): the quiet
 #: line of a pane for what the demo does not hold (kernelscope webui/preview.js), and the Welcome's note (welcome.js)
@@ -667,17 +670,32 @@ def for_person(reply: Reply, pid: str) -> Reply:
     browser storage that is theirs already and takes over anyone else's (kernelscope webui/personstore.js).
     It is made at each load, about 66 KB, under an ETag of its own and without gzip. Any other
     reply is returned as it is."""
-    if _known_type("a reply of the line's demo", reply.ctype) != "text/html":
+    return _named(reply, pid, _LINE_AT, LINE_PERSON_MARK, "the line's demo", "Snapshot.in_line")
+
+
+def for_shed_person(reply: Reply, pid: str) -> Reply:
+    """``reply``, one of the visitor's preview, as the person ``pid`` gets it while load shedding's level 2 serves
+    them as a visitor (frontdoor.py Door._route, docs/ops/LOAD_SHEDDING.md). A page's <html> tag names them right
+    after its data-kg-preview="1" (SHED_PERSON_MARK), so, as on the line's demo, the page keeps the browser storage
+    that is theirs, unbuilt edits included, and stores nothing in it but its own guest edits in the tab (kernelscope
+    webui/personstore.js keepsGuest), and their own page finds it again once the level is lower. Made as for_person
+    makes its pages; any other reply is returned as it is."""
+    return _named(reply, pid, _PREVIEW_AT, SHED_PERSON_MARK, "the visitor's preview", "preview_build.stamp_shell")
+
+
+def _named(reply: Reply, pid: str, after: bytes, mark: str, what: str, stamped_by: str) -> Reply:
+    """``reply`` with the person ``pid`` named as ``mark`` in its page's <html> tag, right after the mark ``after``."""
+    if _known_type(f"a reply of {what}", reply.ctype) != "text/html":
         return reply
     if not _STORAGE_NAME.fullmatch(pid):
-        raise ValueError("a person in line is named by their id, letters, digits, - and _")
+        raise ValueError("a person is named by their id, letters, digits, - and _")
     # in the <html> tag, the page's first, whose marked values hold no '>' (_html_tag escapes them)
     end = reply.data.index(b">", reply.data.lower().index(b"<html"))
-    at = reply.data.find(_LINE_AT, 0, end)
+    at = reply.data.find(after, 0, end)
     if at < 0:
-        raise ValueError("a page of the line's demo is marked data-kg-line=\"1\" (Snapshot.in_line)")
-    at += len(_LINE_AT)
-    data = reply.data[:at] + f' {LINE_PERSON_MARK}="{pid}"'.encode() + reply.data[at:]
+        raise ValueError(f"a page of {what} is marked{after.decode()} ({stamped_by})")
+    at += len(after)
+    data = reply.data[:at] + f' {mark}="{pid}"'.encode() + reply.data[at:]
     return Reply(reply.status, reply.ctype, data, None, hashlib.sha256(data).hexdigest(), reply.headers,
                  versioned=False)
 
@@ -687,7 +705,9 @@ def stamped_for_a_visitor(attrs: list) -> bool:
     browser reads them: one data-kg-preview, whose value is exactly 1, and no data-kg-person (personstore.js). A
     browser keeps the first of two equal attributes, so a second data-kg-preview is refused rather than guessed at."""
     names = [name for name, _ in attrs]
-    return (names.count("data-kg-preview") == 1 and "data-kg-person" not in names
+    # nor any person the door names at a load (for_person, for_shed_person), so no snapshot names one itself
+    return (names.count("data-kg-preview") == 1
+            and not {"data-kg-person", LINE_PERSON_MARK, SHED_PERSON_MARK} & set(names)
             and dict(attrs)["data-kg-preview"] == "1")
 
 

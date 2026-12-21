@@ -86,6 +86,8 @@ EVERY_POST = r"""
   await release("studio");
   $("delconfirm").value = "delete the saved copy";
   await $("b-delete").onclick();
+  $("shed").value = "1";
+  await setShed();
   process.stdout.write(JSON.stringify(inits));
 })().catch(e => { process.stderr.write(String(e.stack)); process.exit(1); });
 """
@@ -95,7 +97,8 @@ ANN = {"id": "p1", "label": "Ann", "created": 1}
 
 def _run(routes, act=None, link_for="p1", probe=PROBE, login=None):
     login = login or [{"code": "c1", "person": {"id": link_for}, "expires_s": 600}]
-    routes = dict(routes, **{"/_kg/api/login-code": login})
+    # the console reads the load-shedding level on connect; a test that names no level gets a self-hosted door's 0
+    routes = dict({"/_kg/api/shed": [{"level": 0}]}, **routes, **{"/_kg/api/login-code": login})
     js = (f"const ROUTES = {json.dumps(routes)}, REPLY = {{}}, ACT = {json.dumps(act)};\n"
           + HARNESS + SERVED + _script() + probe)
     r = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
@@ -182,7 +185,7 @@ def test_every_call_of_the_served_console_keeps_its_origin_under_no_referrer():
     changes = [i["path"] for i in inits if i["method"] != "GET"]
     assert changes == ["/_kg/api/login-code", "/_kg/api/person-remove-workspace", "/_kg/api/person-forget",
                        "/_kg/api/settings", "/_kg/api/person-retention", "/_kg/api/release",
-                       "/_kg/api/delete-saved"]
+                       "/_kg/api/delete-saved", "/_kg/api/shed"]
     assert {i["method"] for i in inits} == {"GET", "POST"}
     lost = [i for i in inits if (i["mode"], i["referrer"], i["credentials"], i["csrf"])
             != ("cors", "same-origin", "same-origin", "ab12")]

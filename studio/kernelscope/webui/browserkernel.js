@@ -223,11 +223,12 @@
   // ------------------------------------------------------------------ the visitor's source, kept in this browser
   // Each edit is kept at once, under the kernel it was made in, so a visitor who opens another kernel right after an
   // edit loses none of it. It is kept for this tab alone: personstore.js takes the storage over for a person, but
-  // every visitor is the same one to it, so the next visitor in this browser would read what localStorage kept.
+  // every visitor is the same one to it, so the next visitor in this browser would read what localStorage kept. A
+  // person whom load shedding serves this page as a guest keeps their guest edits the same way (PersonStore.keepsGuest).
   const guestSubject = () => subject || lastOther;
   function keepSource(text) {
     const at = guestSubject();
-    if (!at || typeof text !== "string" || (window.PersonStore && !PersonStore.mine())) return;
+    if (!at || typeof text !== "string" || (window.PersonStore && !PersonStore.keepsGuest())) return;
     try { sessionStorage.setItem(SOURCE_KEY + at, text); } catch (e) { /* no storage: nothing is kept */ }
   }
   function storedSource(at) {

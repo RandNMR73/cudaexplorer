@@ -20,7 +20,7 @@ from dataclasses import dataclass
 
 from .. import box_level
 from . import activity_log, admission, csp, drain, likely, person_budget, person_links, person_rate, person_usage, \
-    personal_upkeep, queued_presses, release_notice, shellpack
+    personal_upkeep, queued_presses, release_notice, shed, shellpack
 
 ACTIVITY_SCHEMA = "kscope-activity@1"
 ACTIVITY_FILE = "activity.json"
@@ -433,7 +433,7 @@ from .people_http import (  # noqa: E402, F401
     _whole_call_id,
     _write_by,
     page_poll,
-    refused_release_soon,
+    refused_unstarted,
     resting_answer,
     send_bodies_busy,
     send_box_busy,
@@ -556,6 +556,7 @@ class _ProxyRun:
     sent: bool = False
     activity_id: object = None          # its id in the owner's activity log, when that follows it (_proxy)
     outcome: object = None              # and how it ended there, when the front ended it
+    shed_told: int = 0                  # the load-shedding level its last hand-over told the serve (_proxy_hand_over)
 
 
 class ReplyRefused(http.client.HTTPException):
@@ -1704,6 +1705,18 @@ class PersonalFront(PeopleBackendsMixin, PeopleStoreMixin, likely.LikelyPools):
             if soon is not None:
                 send_release_soon(handler, soon, rpc_id)
                 return True
+            # what the studio's load-shedding level refuses (serve/shed.py), before the person's serve is woken or
+            # their budget counts it, a GET of a stored GPU result included (shed.GET_OPS), named by the path
+            # the serve's do_GET routes by, undecoded; a body too large to parse here goes on, and their serve's
+            # dispatch refuses it from the front's word
+            shed_op = shed.GET_OPS.get(raw.split("?", 1)[0]) if handler.command == "GET" \
+                else _drain_name(handler.command, path, op)
+            shed_refusal = None if unread or no_tool else shed.refusal_for(self.srv, shed_op, arguments)
+            if shed_refusal is not None:
+                handler._noted = True
+                self._note_refused(key, shed_refusal["code"])
+                send_release_soon(handler, shed_refusal, rpc_id)
+                return True
             if unread and post and not no_tool:
                 acting, building, forks, charge, stamp = _costliest(path, op, handler.headers,
                                                                     body if scanned else None, read)
@@ -1784,7 +1797,7 @@ class PersonalFront(PeopleBackendsMixin, PeopleStoreMixin, likely.LikelyPools):
                 return True
             entry, asked_at, served = admitted
         except Resting as exc:
-            handler._send_json(200, resting_answer(exc.path, release_notice.field(self.srv)))
+            handler._send_json(200, resting_answer(exc.path, release_notice.field(self.srv), shed.field(self.srv)))
             return True
         except admission.Refused as refused:
             self._give_back_unreached(counted)
@@ -1957,7 +1970,9 @@ class PersonalFront(PeopleBackendsMixin, PeopleStoreMixin, likely.LikelyPools):
         connection.putheader(POLICY_HEADER, json.dumps(self.srv.personal_settings(), separators=(",", ":")))
         connection.putheader(ACTIVITY_HEADER, json.dumps({"last_activity": entry.last,
                                                           "kernel": entry.kernel}))
-        connection.putheader(FRONT_HEADER, self._front_word(plan.key))
+        # the level the serve judges this request by, kept to judge a refusal's refund by (_proxy_forward_reply)
+        run.shed_told = shed.level_for(self.srv)
+        connection.putheader(FRONT_HEADER, self._front_word(plan.key, run.shed_told))
         if plan.charged_tool is not None or plan.no_tool:
             connection.putheader(CHARGED_TOOL_HEADER, NO_TOOL if plan.no_tool else plan.charged_tool)
         if plan.stamp:
@@ -1983,7 +1998,14 @@ class PersonalFront(PeopleBackendsMixin, PeopleStoreMixin, likely.LikelyPools):
             raise ConnectionRefusedError("the person's serve no longer listens on its front's socket")
         from .mcp_binding import _NAMED_FNS
         to_mcp = post and plan.path == "/mcp"
-        refundable = bool(counted) and plan.gpu_run and (not to_mcp or plan.op == "run" or plan.op not in _NAMED_FNS) \
+        # what the person's budget counted goes back for a refusal that started nothing: a GPU run held back for a
+        # release, or what the load-shedding level refuses at their serve (a body too large for this front to judge,
+        # or a level that rose after the front's check, as while a build waits to be admitted again), judged
+        # by the level the answering hand-over told the serve (run.shed_told), or the level once the answer is in,
+        # since the serve judges by the newest word any hop brought it (personal_backend.Person.admit), such as a
+        # poll's at a level that rose meanwhile. A phased landing the level refuses after its build ran is recoded,
+        # mcp_versions._land_phased.
+        held_for_release = plan.gpu_run and (not to_mcp or plan.op == "run" or plan.op not in _NAMED_FNS) \
             and release_notice.file_at(self.srv.workdir) is not None
         used = dict(zip(("builds", "gpu_runs"), person_usage.charged(plan.charge)), since=time.monotonic(),
                     arms=bool(plan.charge.get("arms")), collects=bool(plan.charge.get("collects")))
@@ -2076,7 +2098,8 @@ class PersonalFront(PeopleBackendsMixin, PeopleStoreMixin, likely.LikelyPools):
         capped = self.cgroups.hit(entry.cgroup, before) if response.status >= 500 or no_worker else None
         if capped:
             raise Capped(*capped)
-        if run.whole is not None and refundable and refused_release_soon(
+        refundable = bool(counted) and (held_for_release or run.shed_told > 0 or shed.level_for(self.srv) > 0)
+        if run.whole is not None and refundable and refused_unstarted(
                 response.status, response.getheader("Content-Encoding"), run.whole, rpc=to_mcp):
             run.used = None
             for ticket in counted:
@@ -2246,11 +2269,12 @@ class PersonalFront(PeopleBackendsMixin, PeopleStoreMixin, likely.LikelyPools):
         return True
 
     def _note_refused(self, key, code):
-        """Count a refusal of ``key``'s request by the rate (person_rate.CODE) or the hour (person_budget.CODE): in
-        the front's tally, by code alone (admission.Tally), and in the log, by person, at most once a minute
-        (RefusalLog). Neither writes a call-log row, so this is how the owner sees whom the two refuse, and how
-        often. The tally keeps them apart from its box_full refusals, so a front's restart keeps them as the
-        previous period's too (_clean_tally)."""
+        """Count a refusal of ``key``'s request by the rate (person_rate.CODE), the hour (person_budget.CODE), the
+        load-shedding level (shed.CODE) or a busy box (BOX_BUSY_CODE): in the front's tally, by code alone
+        (admission.Tally), and in the log, by person, at most once a minute (RefusalLog). None of them writes a
+        call-log row, so this is how the owner sees whom they refuse, and how often. The tally keeps them apart from
+        its box_full refusals, so a front's restart keeps them as the previous period's too (_clean_tally), which it
+        does only for REQUEST_REFUSAL_CODES, so each code is one."""
         self.admission.tally.refuse_request(code)
         self.refusals.note(key, code)
 
@@ -2289,15 +2313,19 @@ class PersonalFront(PeopleBackendsMixin, PeopleStoreMixin, likely.LikelyPools):
             return reals[0]
         return None
 
-    def _front_word(self, key) -> str:
+    def _front_word(self, key, shed_level=None) -> str:
         """The FRONT_HEADER this front sends the serve of ``key`` with every request: its queue's level and length,
         the person's place in it, and a release's notice (release_notice.py) from this front's own file, which no
         request can set. Every hop sends it, the owner's free too, because a serve reads a request without it as
-        no word, which would take the notice off the person's page for a poll."""
+        no word, which would take the notice off the person's page for a poll. ``shed_level``: the load-shedding
+        level to tell, as the caller read it, else read here."""
         release_at = release_notice.file_at(self.srv.workdir)
+        if shed_level is None:
+            shed_level = shed.level_for(self.srv)   # the studio's load-shedding level, from the same work directory
         return json.dumps({"level": self.level.level, "queued": self.admission.queue()[0],
                            "place": self.admission.place_of(key),
-                           **({"release_at": release_at} if release_at else {})}, separators=(",", ":"))
+                           **({"release_at": release_at} if release_at else {}),
+                           **({"shed": shed_level} if shed_level else {})}, separators=(",", ":"))
 
     def _loop(self):
         while not self._stop.wait(1):

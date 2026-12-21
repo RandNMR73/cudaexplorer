@@ -12,6 +12,9 @@ serves the owner and every person in one GPU queue. It restarts a child that exi
     cudaexplorer notice --in S | --clear
                                   every open page counts down to a restart in S seconds (a
                                   release's warning), or the notice is withdrawn
+    cudaexplorer shed [0|1|2|3]   the load-shedding level, set or printed (docs/ops/LOAD_SHEDDING.md):
+                                  1 no GPU work, 2 also no sign-up or sign-in (guest mode), 3 also
+                                  view only; 0 lifts it. It holds within a second, with no restart
     cudaexplorer open [--label TEXT | --owner]
                                   a one-time sign-in link; on a shared studio it signs in a new
                                   person, or with --owner the owner. No link signs in a person who
@@ -176,7 +179,7 @@ from _kg_supervisor import (                      # noqa: E402,F401
 from _kg_service import (                         # noqa: E402,F401
     _drain_lock, _exit_on_signal, _wait_drained, bake_fastload, bake_guest_sched, bake_release, bake_starting_ahead,
     bake_takes_guests,
-    cmd_bake_fastload, cmd_notice, cmd_open, cmd_preview_build, cmd_quiet,
+    cmd_bake_fastload, cmd_notice, cmd_open, cmd_preview_build, cmd_quiet, cmd_shed, shed_level, shed_line,
     cmd_release_pch, cmd_release_sass_reference, cmd_scrub, cmd_start, cmd_status, cmd_stop, drain_serve, end_build,
     front_status, is_our_supervisor, lowest_priority, memory_cap, namespace_view, notice_seconds, pidfile,
     proc_start, prune_backups, quiet_counts, release_pch_command,
@@ -229,6 +232,9 @@ def main(argv=None) -> int:
     what.add_argument("--in", dest="seconds", type=notice_seconds, metavar="1..3600",
                       help="the restart comes in this many seconds")
     what.add_argument("--clear", action="store_true", help="withdraw the notice (a release called off)")
+    p = sub.add_parser("shed", help="the load-shedding level: 1 no GPU work, 2 also no sign-up or sign-in, 3 also "
+                                    "view only, 0 everything on; with no level it is printed")
+    p.add_argument("level", nargs="?", type=int, choices=(0, 1, 2, 3), help="the level to set")
     p = sub.add_parser("open")
     p.add_argument("--ttl", type=int, default=600)
     p.add_argument("--code-only", action="store_true")
@@ -380,7 +386,7 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     return {"run": cmd_run, "start": cmd_start, "stop": cmd_stop, "status": cmd_status, "scrub": cmd_scrub,
             "quiet": cmd_quiet,
-            "notice": cmd_notice, "activity": cmd_activity,
+            "notice": cmd_notice, "shed": cmd_shed, "activity": cmd_activity,
             "open": cmd_open, "invite": cmd_invite, "people": cmd_people, "supervisor": cmd_supervisor,
             "door-snapshots": cmd_door_snapshots, "snapshots": cmd_snapshots, "releases": cmd_releases,
             "mcp": cmd_mcp, "mcp-headers": cmd_mcp_headers, "smoke": cmd_smoke,

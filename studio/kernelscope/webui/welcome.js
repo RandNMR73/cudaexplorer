@@ -424,7 +424,10 @@
       const text = (offered ? bodyText : bodyText.replace(" and {join}", tempFirst ? " and a temporary account" : ""))
         .replace(/\{share:([^{}]*)\}/g, (_, part) => (shares ? part : ""));
       const link = (k) => (k === "join" && bar ? KPreview.publicLinkHtml() : KPreview.linkHtml(k));
-      div.innerHTML = paras(noteHtml(text).replace(/\{(login|join)\}/g, (_, k) => link(k)));
+      // {start} is the compile-only note's button that closes the Welcome as Got it does (the dialog's click
+      // listener below); the guest bar is not the dialog, so it shows none
+      const start = bar ? "" : '<button type="button" class="ks-wc-ok ks-wc-start">Start exploring!</button>';
+      div.innerHTML = paras(noteHtml(text).replace(/\{(login|join)\}/g, (_, k) => link(k)).replace(/\{start\}/g, start));
       if (byInvite && !bar) KPreview.appendNotPublic(div);
       return div;
     }
@@ -834,6 +837,8 @@
     dlg.querySelector(".ks-wc-x").addEventListener("click", close);
     dlg.querySelector(".ks-wc-ok").addEventListener("click", close);
     dlg.querySelector(".ks-wc-switch").addEventListener("click", () => switchIntro(!showingIntro));
+    // the compile-only note's Start exploring! button, drawn later inside the dialog, closes it the same way
+    dlg.addEventListener("click", (e) => { if (e.target.closest && e.target.closest(".ks-wc-start")) close(); });
     onBackdropPress(dlg, close);
     // a close by any route ends a flash, any Show me where still bringing its place out, and a press being swallowed
     dlg.addEventListener("close", () => {
@@ -933,7 +938,7 @@
       const links = [...box.querySelectorAll("a")];
       el = links.find((l) => l.getAttribute("href") === s.href) || links.find((l) => l.textContent === s.text);
     } else if (box) el = box.querySelectorAll(s.role)[s.nth] || box.querySelector(s.role);
-    (el || dlg.querySelector(".ks-wc-ok")).focus({ preventScroll: true });
+    (el || dlg.querySelector(".ks-wc-foot .ks-wc-ok")).focus({ preventScroll: true });
   };
 
   function show(d) {
@@ -965,7 +970,7 @@
     try { sessionStorage.setItem(FIRST_KEY, "1"); } catch (e) { /* none */ }
     lsSet(SEEN_KEY, d.id);                    // opening it is reading it
     paintDot(false);
-    dlg.querySelector(".ks-wc-ok").focus();
+    dlg.querySelector(".ks-wc-foot .ks-wc-ok").focus();
   }
   // The title, the notice and the footer's switch for the text `d`, which is shown now.
   function paintHead(d) {
@@ -1892,7 +1897,7 @@
     if (dlg) dlg.classList.remove("ks-wc-under");
     if (button) paintPlayButton(button, p.film);
     if (p.parked) return;
-    if (dlg && dlg.open) (back || button || dlg.querySelector(".ks-wc-ok")).focus({ preventScroll: true });
+    if (dlg && dlg.open) (back || button || dlg.querySelector(".ks-wc-foot .ks-wc-ok")).focus({ preventScroll: true });
   }
   // The film would not load or play. The page cannot tell why, and the likeliest cause is a busy door (a 503 for each
   // file, which passes in a moment), so the picture comes back with its play button and a line saying so, and the

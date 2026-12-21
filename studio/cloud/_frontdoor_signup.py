@@ -193,9 +193,12 @@ class _DoorSignupMixin:
         sign-out or an erase ended meanwhile, or that expired, gets no session issued after it. It must
         come from the network the sign-up came from, when the door is told addresses (_address_key). The reply is a
         sign-up's own: the person's cookies, the expiry of the preview and claim cookies, and the mark of a browser
-        that signed in to that login (_known_cookie)."""
+        that signed in to that login (_known_cookie).
+
+        Load shedding's level 2 or more signs no person in (rsi_core.shed), so the claim is then left as it is, for
+        the browser's next ask once the level is lower; the sign-in page's ask says the level's words (_login)."""
         value = self._claim_value()
-        if not value or self.people is None:
+        if not value or self.people is None or self._shed_level() >= 2:
             return [], ""
         if self._suspended_cookie():
             return [], "suspended"
@@ -281,6 +284,11 @@ class _DoorSignupMixin:
             if self.command == "GET" and "application/json" in (self.headers.get("Accept") or ""):
                 if self._foreign_origin():
                     return self._json(403, {"error": FOREIGN_ASK})
+                shed_level = self._shed_level()
+                if shed_level >= 2 and not self._session():
+                    # load shedding signs in and signs up nobody but the owner: no claim is redeemed or armed, so none
+                    # spends the sign-ups' allowance, and the page keeps its form as for claims_busy (rsi_core.shed)
+                    return self._refuse_shed(shed_level, {"retry": True})
                 signed = bool(self._session() or self._guest())         # as the sign-in page's question (_login)
                 claimed, why = ([], "") if signed else self._redeem_claim()
                 if signed or claimed:
@@ -468,9 +476,16 @@ class _DoorSignupMixin:
         """Why the door makes no account now, as the answer to send, or None: the owner paused sign-ups
         (`kernelgod invite --pause`: one stat of a flag file, so it holds at once and through a restart), or
         the studio holds the accounts it takes, in all or within the last 24 hours (install.json's max_people
-        and max_people_per_day, counted from the registry). Every sign-up asks, with an invite or without."""
+        and max_people_per_day, counted from the registry). Load shedding's level 2 or more closes them before
+        either (rsi_core.shed, docs/ops/LOAD_SHEDDING.md). Every sign-up asks, with an invite or without, and so does
+        a temporary account (_temporary_refusal) and a person's own invite (_person_invite)."""
         if self.people is None:
             return None
+        shed_level = self._shed_level()
+        if shed_level >= 2:
+            from rsi_core import shed
+            # "retry", as every answer here: nothing was spent, so the join page keeps its form and the invite
+            return 503, {**shed.refusal(shed_level), "retry": True}, [("Retry-After", str(shed.RETRY_AFTER_S))]
         if self._paused():
             said, code = SIGN_UPS_PAUSED, "signups_paused"
         elif ((self.max_people and self.people.count() >= self.max_people) or (
@@ -1077,8 +1092,8 @@ class _DoorSignupMixin:
         any other invite. It says {"state": "off"}, {"state": "full"} or {"state": "closed"} (_public_state), or
         {"state": "open"} with the public invite's short code, which is the link the bar shows every visitor, the
         places it has left and the owner's limit. A door that would refuse the sign-up itself never says open: it
-        says closed while the owner has paused sign-ups, and full while the studio takes no more accounts
-        (_signups_closed). The visitor's address is counted first, as for any preview request (``shown``, the
+        says closed while the owner has paused sign-ups or load shedding has, and full while the studio takes no more
+        accounts (_signups_closed). The visitor's address is counted first, as for any preview request (``shown``, the
         preview _route checked), and the invite is read as the join page's ask reads one, with nothing spent or
         written."""
         if not shown.visits.take(self._client_addr()):
@@ -1094,7 +1109,7 @@ class _DoorSignupMixin:
         state, left = self._public_state(pub)
         shut = self._signups_closed() if state == "open" else None
         if shut is not None:
-            state = "closed" if shut[1]["code"] == "signups_paused" else "full"
+            state = "full" if shut[1]["code"] == "signups_full" else "closed"
         return self._json(200, {"state": state, **({"code": pub["code"], "left": left, "limit": pub["limit"]}
                                                    if state == "open" else {})})
 
@@ -1102,8 +1117,8 @@ class _DoorSignupMixin:
         """What the owner reads of the public invite, counts and times and never a code: its state (_public_state),
         the owner's limit, the accounts made through the public invites (_public_made), the places left, when the
         invite in place ends, the accounts the studio holds in all, and whether the door takes sign-ups now
-        (``signups``: "open", or "paused" or "capped" as _signups_closed says, when a visitor is told closed or
-        full whatever places are left)."""
+        (``signups``: "open", or "paused", "shed" or "capped" as _signups_closed says, when a visitor is told closed
+        or full whatever places are left)."""
         with self.used_lock:
             pub = dict(self.public_invite)
             made = self._public_made(pub)
@@ -1113,7 +1128,8 @@ class _DoorSignupMixin:
         return {"state": state, "limit": pub.get("limit"), "made": made, "left": left,
                 "expires": row["exp"] if row is not None and state == "open" else None,
                 "people": self.people.count(),
-                "signups": "open" if shut is None else "paused" if shut[1]["code"] == "signups_paused" else "capped"}
+                "signups": "open" if shut is None else {"signups_paused": "paused", "shed": "shed"}.get(
+                    shut[1]["code"], "capped")}
 
     def _public_write(self, pub: dict) -> None:
         """PUBLIC_INVITE as ``pub``, on disk first and in memory once it is there; a PeopleRefusal, with neither

@@ -796,13 +796,16 @@ def _land_phased(handler, name, code, p: dict, args: Optional[dict] = None) -> T
             # a release's drain refused only the landing: the build ran, so never "nothing was started"
             up["error"] = (f"The serve is restarting for a release, so the build of {name!r} compiled and is "
                            "parked but could not land.")
+        from rsi_core import shed as _shed
         from .lanes import WARM_UNAVAILABLE
-        if up.get("code") == WARM_UNAVAILABLE:
-            # the landing's worker could not be forked, but the build ran, so never "it did not run", nor the code
-            # the personal front gives a build's count back for (people.py)
-            up["code"] = "upgrade_not_landed"
+        if up.get("code") in (WARM_UNAVAILABLE, _shed.CODE):
+            # the landing's worker could not be forked, or the load-shedding level (serve/shed.py) refused the landing,
+            # but the build ran, so never "it did not run", nor a code the personal front gives a build's count back
+            # for (people.py)
             up["error"] = (f"The studio was too busy starting your workspace's tools to land the build of {name!r}, "
-                           "so it compiled and is parked.")
+                           "so it compiled and is parked." if up["code"] == WARM_UNAVAILABLE else
+                           f"The studio paused builds to shed load, so the build of {name!r} compiled and is parked.")
+            up["code"] = "upgrade_not_landed"
             # an agent's words, not a page's, and fields that agree with next: the same phased call would compile
             # again, so it is no retry, and retry_after_s is the wait before next
             up["retry"] = False

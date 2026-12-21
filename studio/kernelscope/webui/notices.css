@@ -116,13 +116,14 @@
 .ks-note.ksn-info .ksn-act { border-color: var(--border); }
 .ks-note.ksn-info .ksn-act:hover { background: var(--chip); }
 /* the mega-artifact guard banner (app.js showMegaBanner) and the load error
-   keep the full banner look: they carry controls, not one short reason */
-#megaBanner.diffbanner, #kernelLoadError.diffbanner {
+   keep the full banner look: they carry controls, not one short reason; so does
+   load shedding's banner (shedbanner.js), which stays as long as the level */
+#megaBanner.diffbanner, #kernelLoadError.diffbanner, #shedBanner.diffbanner {
   padding: 6px 10px; border-radius: 8px;
   font-size: max(min(12px, var(--chrome-floor, 10px)), calc(12px * var(--chrome-scale, 1))); line-height: 1.7;
   border: 1px solid; display: block; width: fit-content; max-width: 100%; }
 .diffbanner.warn { background: var(--cbb800033); border-color: var(--cbb800055); color: var(--ce3b341); }
-#megaBanner button { cursor: pointer; margin-left: 6px;
+#megaBanner button, #shedBanner button { cursor: pointer; margin-left: 6px;
   font: inherit; font-size: max(min(11px, var(--chrome-floor, 10px)), calc(11px * var(--chrome-scale, 1))); }
 #megaBanner select { cursor: pointer; margin-left: 6px; }
 #megaBanner select { max-width: 44ch; }

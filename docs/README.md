@@ -18,6 +18,7 @@ to read next. (`CLAUDE.md` and `GEMINI.md` beside it only include `AGENTS.md`.)
 | [isa-forms.md](isa-forms.md) and [corpus.md](corpus.md) | Searching instruction forms and the corpus |
 | [clients.md](clients.md) | Using it from a terminal or an MCP client |
 | [kernelbox.md](kernelbox.md) | Running KernelBox MCP on Modal |
+| [ops/LOAD_SHEDDING.md](ops/LOAD_SHEDDING.md) | Shedding load on a self-hosted studio with `cudaexplorer shed 0-3` |
 
 The IDE also has its own [User Guide](../studio/kernelscope/webui/guide.html).
 

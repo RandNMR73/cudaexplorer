@@ -2068,8 +2068,12 @@ def _publish_patch(res: PatchResult, applied: Any, applied_path: str,
                 timings["oracle_overlapped"] = round(float(verdict.get("ms", 0.0)), 1)
             source = "apply-project"
         else:
+            from .. import nvtools
             try:
-                bad = (se.gated_write(res.out_path, data) if publish else se.oracle_gate_bytes(data))
+                # under the same caller's pass as the step's own gate (_step), so an instruction edit is
+                # accepted here too only by nvdisasm's whole-cubin listing, never by its words
+                with se.gate_listing(nvtools.lists_clean):
+                    bad = (se.gated_write(res.out_path, data) if publish else se.oracle_gate_bytes(data))
             except Exception as e:
                 if publish:
                     raise

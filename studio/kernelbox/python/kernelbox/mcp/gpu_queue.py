@@ -293,6 +293,16 @@ def _check_queue_admission(q, agent_id: str, requeue: bool) -> None:
     ``requeue`` (a preempted job's re-admission) is exempt from both. A person's call
     let in gives up its place in the line here (:func:`_check_agent_cap`), whether
     max_depth then admits it or not."""
+    shed_file = getattr(q, "_shed_file", "")
+    if not requeue and shed_file:
+        # a self-hosted studio shedding its load admits no new GPU job at level 1 or more (rsi_core.shed,
+        # docs/ops/LOAD_SHEDDING.md), whoever sends it; a job already admitted runs on, as does a requeue
+        from rsi_core import shed
+        level = shed.level(shed_file)
+        if level >= 1:
+            raise GPURefusal(f"{shed.message(level)} This server admits no new GPU job meanwhile. (operator: "
+                             f"`cudaexplorer shed 0` lifts it, KBOX_MCP_SHED_FILE names the file.)",
+                             retry_after_s=shed.RETRY_AFTER_S)
     if _check_agent_cap(q, agent_id, requeue):
         q._people_line.done(_line_caller(agent_id), _line_call_var.get())
     depth = q._admission_depth(agent_id)
@@ -414,6 +424,8 @@ class _QueueBase:
         # line the server's job table orders its slots by too (state.py hands this queue the table's)
         self._people_line = _PlaceLine()
         self._total_served = 0
+        # the load-shedding level's file, or "" (settings.py shed_file), read at each admission
+        self._shed_file = _setting("shed_file") or ""
 
     def _active_count(self, agent_id: str) -> int:
         raise NotImplementedError

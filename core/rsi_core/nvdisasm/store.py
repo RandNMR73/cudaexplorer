@@ -264,6 +264,14 @@ def keeps_listings() -> bool:
     return cache_on() or (serve_mode.guest_worker() and _ram_only())
 
 
+def keys_by_identity() -> bool:
+    """Whether a disasm() call made here now keys its answer on the binary's identity: the store and this
+    process's memo (cache_on), or a guest's RAM memo (_ram_only). Such a call reads that identity first and
+    raises Unavailable when it cannot. A caller that runs nvdisasm with cache=False, which reads none, asks
+    this to refuse an unreadable binary where the call it stands for would (the oracle gate's fresh run)."""
+    return cache_on() or _ram_only()
+
+
 def _max_bytes() -> int | None:
     """$NVDISASM_CACHE_MAX_GB in bytes (default 8); None for 0/off or no finite cap. A serve owner's
     store has its own cap (_tree_cap) whatever the setting, because it shares the owner's budget."""
@@ -1428,6 +1436,7 @@ def _once(key, make, keep, timeout=None, store=True) -> str:
 
 #: the version of a listing's key. "L1" stores also hold twin listings that KernelScope rendered and
 #: filed as nvdisasm's own without a check (releases up to r16, nvtools_disasm._store_split_listing),
+#: and listings of instruction variants filed before the gate judged by nvdisasm's own whole pass,
 #: so no L1 entry is read: each listing is made again once, by a run or a checked rendering.
 LISTING_KEY_VERSION = "L2"
 

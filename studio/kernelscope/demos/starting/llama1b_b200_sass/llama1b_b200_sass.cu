@@ -2,7 +2,7 @@
 // Llama-3.2-1B Dual-Die Single-GPU (1x B200) Decode Megakernel — Single-Block Pure SASS (Uncompressed 16.0 bpw BF16)
 // =====================================================================================================================
 //   Implementation : Gemini 4 Neon (+ Opus 5.5 + Astra 6.2)
-//   Architecture   : Aroun Demeure
+//   Architecture   : Arun Demeure
 //   License        : MIT. Copyright (c) 2026 Aroun Demeure
 //   SPDX-License-Identifier: MIT
 // Full Llama-3.2-1B-Instruct autoregressive decode (16L, H=2048, FFN=8192, 32Q/8KV, hd=64, 128,256 vocab, tied

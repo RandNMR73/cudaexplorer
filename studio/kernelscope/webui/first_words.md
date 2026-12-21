@@ -27,7 +27,7 @@ Paste a single CUDA file and press **Build**. The preview does not save your sou
 days or show it to someone, press **Share**. It makes a public link, and anyone who has the link can see, edit and
 compile a copy of your code for those 7 days.}
 
-Log in to run a kernel or edit a project with multiple files.
+{start}
 :::
 
 With a GPU, choose a reference beside **Run** to compare outputs. **Perf** measures the kernel. Open **Warp timeline** to see where a warp waited. {gpu:The configured GPU is {gpu}.}

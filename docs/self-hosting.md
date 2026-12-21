@@ -244,6 +244,9 @@ network in the clear otherwise, and never expose KernelBox's port, which takes b
 - `"seats": N` in `~/.config/cudaexplorer/install.json` is how many people work at once (20 by default); the rest
   wait in line. `"max_people"` and `"max_people_per_day"` cap the accounts the door makes. Each takes effect at the
   studio's next start.
+- Under a crowd, `cudaexplorer shed 1`, `2` or `3` pauses GPU work, then sign-ins and sign-ups, then compiling,
+  within a second and with no restart, and `cudaexplorer shed 0` lifts it.
+  [ops/LOAD_SHEDDING.md](ops/LOAD_SHEDDING.md) says what each level stops and what people see.
 
 ## Put TLS in front
 

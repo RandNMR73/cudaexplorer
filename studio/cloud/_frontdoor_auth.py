@@ -53,6 +53,7 @@ from _frontdoor_consts import (
     OWNER_PROOF_ASKED,
     OWNER_PROOF_WRONG,
     OWNER_SUBJECT,
+    PAGE_PERSON_HEADER,
     PERSON_MAX_S,
     PRESENCE,
     PREVIEW_COOKIE,
@@ -802,6 +803,20 @@ class _DoorAuthMixin:
         if path == OLD_VIEWER_BASE or path.startswith(OLD_VIEWER_BASE + "/"):
             return self._viewer_moved()
         who = self._who()
+        # Load shedding's level 2 or more (rsi_core.shed, docs/ops/LOAD_SHEDDING.md): everyone but the owner works in
+        # guest compile mode. A person's session (a temporary account's too) is nobody, signed out of nothing: their
+        # cookie signs them in again once the level is lower. A request of their workspace page (it names its person,
+        # PAGE_PERSON_HEADER) is refused at once with the level's words, which the page shows. Any other request goes
+        # on as a visitor's, so a page load gets the preview, naming them so their browser storage is kept
+        # (door_preview.for_shed_person), its builds and reads go where a visitor's go, and one a visitor would be
+        # refused is refused with the level's words, never as a sign-out (below). The owner, their session and their
+        # agents are untouched here, and a person's agent token is never one the door takes (_frontdoor_tokens.py).
+        shed_level = self._shed_level()
+        demoted = None                               # the person served as a visitor
+        if shed_level >= 2 and who is not None and who[0] == "guest":
+            if self.headers.get(PAGE_PERSON_HEADER):
+                return self._refuse_shed(shed_level)
+            demoted, who = who[1], None
         bundle = PUBLIC_BUNDLE.fullmatch(self.path)
         if (who is None and self.command == "GET" and bundle and self.bundle_token
                 and hmac.compare_digest(bundle.group(1) or bundle.group(2), self.bundle_token)
@@ -812,7 +827,9 @@ class _DoorAuthMixin:
         # A browser that left its sign-up and comes back to the studio's address would be shown the preview as
         # nobody, since no page of the preview sends the claim's pairing value. One whose claim names a sign-up that
         # is under way or made goes to the sign-in page instead, whose ask signs it in by the claim.
-        # A visitor whose claim no sign-up bound, or whose claim is spent, sees the preview.
+        # A visitor whose claim no sign-up bound, or whose claim is spent, sees the preview. While load shedding
+        # signs nobody in (level 2 or more), the sign-in page says so (_login), and the preview, which would take
+        # over the browser's storage with the claim's pairing value in it, is not shown.
         if previewing and page and self._claim_state(paired=False) in (CLAIM_PENDING, CLAIM_MADE, CLAIM_REDEEMING):
             return self._to_sign_in()
         shown = self.preview         # one read: a reload sets it to None for a moment
@@ -827,7 +844,7 @@ class _DoorAuthMixin:
         if (previewing and (path == VIEWER_BASE or path.startswith(VIEWER_BASE + "/")) and self.preview_mode == "public"
                 and shown is not None and self._visitor_isa(path, shown)):
             return
-        if previewing and self._preview(path):
+        if previewing and self._preview(path, shed_pid=demoted):
             return
         if who is None:
             # Deny unauthenticated requests before reading their bodies; close when a body remains, or when a
@@ -837,6 +854,9 @@ class _DoorAuthMixin:
                 return self._refuse_suspended()      # their cookie is good, so they are told why it opens nothing
             if page:
                 return self._to_sign_in(guest=previewing and self._public_preview() and not _protected_page(path))
+            if demoted is not None:
+                # a 401 would tell their page that they signed out, and it would clear what it holds for them
+                return self._refuse_shed(shed_level)
             # the refusal says what the visitor's page says about registering, as _preview serves it: a page
             # stamped "invite" offers no registration, and "open" and "closed" keep
             # SIGN_IN
@@ -1000,6 +1020,15 @@ class _DoorAuthMixin:
                 # after a delete whose answer it could not read (behind the gateway, whose gate answers a suspended
                 # cookie with its own unmarked 401) shows the sentence, since nothing was erased, and clears nothing.
                 return self._json(200, {"signed_in": False, "code": "suspended", "error": SUSPENDED})
+            shed_level = self._shed_level()
+            if shed_level >= 2 and not self._session() and (self._guest() or self._claim_state(paired=False) in (
+                    CLAIM_PENDING, CLAIM_MADE, CLAIM_REDEEMING)):
+                # Load shedding's level 2 or more signs no person in (_route), and a sign-up's claim waits unredeemed
+                # (_redeem_claim). A person, and a browser whose sign-up waits, are told the level's words, which the
+                # sign-in page shows rather than waiting, and which a page's delete takes as the door's word that
+                # nothing was erased, as a suspension's (signout.js), so it never signs out a session that holds
+                from rsi_core import shed
+                return self._json(200, {"signed_in": False, "code": "shed", "error": shed.message(shed_level)})
             claimed, why = ([], "") if signed else self._redeem_claim()
             if why in ("suspended", "gone"):
                 return self._claim_refusal(why)
@@ -1045,6 +1074,13 @@ class _DoorAuthMixin:
             req = None
         if not isinstance(req, dict):
             return self._json(400, {"error": "a JSON object body"})
+        # Load shedding's level 2 or more signs in the owner alone (rsi_core.shed, docs/ops/LOAD_SHEDDING.md): by the
+        # owner token, or by a code that signs in the owner (cudaexplorer open). Every password sign-in gets the same
+        # answer before its username or password is looked at or counted, so it says nothing about who has an account,
+        # and a person's code gets it once checked, before it is spent, so it stays good for later (below).
+        shed_level = self._shed_level()
+        if shed_level >= 2 and ("username" in req or "password" in req):
+            return self._refuse_shed(shed_level)
         if "username" in req or "password" in req:
             return self._password_sign_in(req)
         ok = by_code = owner_code = False
@@ -1065,6 +1101,10 @@ class _DoorAuthMixin:
                     "where you installed the studio.")
             owner_code = ok and subject == OWNER_SUBJECT
             person = None if owner_code else subject
+            if ok and not owner_code and (person is not None or self.guest_codes) and shed_level >= 2:
+                # a code that would sign in anyone but the owner (a guest session, below), refused unspent, so the
+                # link signs them in once the level is lower
+                return self._refuse_shed(shed_level)
             # a door with a registry mints guests' codes for people only, and a door without one never
             # does; an owner code is the owner's own link, good on any door
             if ok and not owner_code and (person is None) != (self.people is None):
@@ -1373,6 +1413,13 @@ class _DoorAuthMixin:
         owner_session = self._session()
         session = None if owner_session else self._person_session()
         subject = door_logins.OWNER if owner_session else session[0] if session else ""
+        shed_level = self._shed_level()
+        if subject and subject != door_logins.OWNER and shed_level >= 2:
+            # a person is nobody at load shedding's level 2 or more (_route): their login, invites and erase wait for
+            # a lower level, and the owner keeps theirs. The refusal is marked as the door's own refusal of an erase,
+            # so the page's delete says the level's words, and never asks whether they are signed in, which the door
+            # answers no at this level, and so never signs them out of a session that holds (signout.js)
+            return self._refuse_shed(shed_level, {"refused": "erase"} if self.command == "POST" else None)
         if not subject and self._suspended_cookie():
             self.close_connection = True               # a post's body is not read, so nothing reads it as a request
             # a post here erases nothing, and says so as _erase_own's refusals do, so the studio page's delete tells

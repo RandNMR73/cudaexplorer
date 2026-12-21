@@ -9,6 +9,8 @@ import threading
 import time
 import urllib.parse
 
+from rsi_core import shed as _shed
+
 from . import admission, person_budget, person_rate, queued_presses, release_notice
 
 
@@ -21,7 +23,12 @@ HELD_BUSY = "held_bodies_busy"
 LARGE_BUSY = "large_bodies_busy"
 REQUESTS_BUSY = "requests_busy"
 BUSY_CODES = (HELD_BUSY, LARGE_BUSY, REQUESTS_BUSY)
-REQUEST_REFUSAL_CODES = (person_rate.CODE, person_budget.CODE)
+#: a temporary account's build, action or GPU run refused while the box is busy (people.py BUSY_HEADER), in the code
+#: and words of the door's own busy refusal (studio/cloud door_load.py; BOX_BUSY_WORDS below)
+BOX_BUSY_CODE = "box_busy"
+# every code the front's tally counts a refused request by (PersonalFront._note_refused), which a restart keeps
+# (people_store._clean_tally) and the activity page reads (studio/cloud/selfhost/_kg_activity.py copies them)
+REQUEST_REFUSAL_CODES = (person_rate.CODE, person_budget.CODE, _shed.CODE, BOX_BUSY_CODE)
 
 # The arguments that make GPU work of each op whose body decides it (gpu_ops.gpu_use): how the front judges a body it
 # did not parse for a release's notice (PersonalFront._gpu_run), as the costliest request its route allows, but for
@@ -541,9 +548,6 @@ def send_over_budget(handler, over, rpc_id=None):
         handler._extra_headers = None
 
 
-#: a temporary account's build, action or GPU run refused while the box is busy (people.py BUSY_HEADER), in the code
-#: and words of the door's own busy refusal (studio/cloud door_load.py)
-BOX_BUSY_CODE = "box_busy"
 BOX_BUSY_WORDS = ("The studio is very busy right now, so temporary accounts cannot build or run until it is quieter. "
               "Try again in a few minutes. Your kernels can still be read.")
 BOX_BUSY_RETRY_S = 120
@@ -866,7 +870,8 @@ def _receive_refused(handler, size, deadline, keep):
 
 def send_release_soon(handler, refusal, rpc_id=None):
     """Answer a GPU run held back for a release's restart (release_notice.refusal_for, judged by the front): 503 with
-    a Retry-After, which the page reads as the restart's and sends again after it (webui/kssession.js). An agent's
+    a Retry-After, which the page reads as the restart's and sends again after it (webui/kssession.js). Load
+    shedding's refusal (serve/shed.py, code shed) goes the same way, and the page never sends it again. An agent's
     MCP tools/call (``rpc_id``) gets the tool error its serve answers this refusal with, as send_over_budget gives
     one, so the agent reads "send it again after the restart" rather than a broken connection."""
     handler._extra_headers = {"Retry-After": str(refusal["retry_after_s"])}
@@ -876,10 +881,11 @@ def send_release_soon(handler, refusal, rpc_id=None):
         handler._extra_headers = None
 
 
-def refused_release_soon(status, encoding, body, rpc=False) -> bool:
-    """Whether a person's serve answered (``status``, its Content-Encoding, its whole ``body``) with release_notice's
-    release_soon, a GPU run it held back for a release's restart, which started nothing: a 503, or for an agent's
-    MCP tools/call (``rpc``) the 200 tool error its serve wraps the refusal in (mcp_binding.py)."""
+def refused_unstarted(status, encoding, body, rpc=False) -> bool:
+    """Whether a person's serve answered (``status``, its Content-Encoding, its whole ``body``) with a refusal that
+    started nothing: release_notice's release_soon (a GPU run held back for a release's restart) or load shedding's
+    (serve/shed.py, for a body too large for the front to judge). That is a 503, or for an agent's MCP tools/call
+    (``rpc``) the 200 tool error its serve wraps the refusal in (mcp_binding.py)."""
     if status not in ((200, 503) if rpc else (503,)):
         return False
     answer = queued_presses.small_json(encoding, body)
@@ -887,7 +893,7 @@ def refused_release_soon(status, encoding, body, rpc=False) -> bool:
         result = answer.get("result") if isinstance(answer, dict) else None
         answer = result.get("structuredContent") if isinstance(result, dict) and result.get("isError") is True \
             else None
-    return isinstance(answer, dict) and answer.get("code") == "release_soon"
+    return isinstance(answer, dict) and answer.get("code") in ("release_soon", _shed.CODE)
 
 
 def send_waiting(handler, place):
@@ -1008,11 +1014,12 @@ def page_poll(method, raw, headers):
     return None
 
 
-def resting_answer(path, release=None):
+def resting_answer(path, release=None, shed=None):
     """What the front answers a page's poll of ``path`` while its person's serve is stopped. The activity poll gets
     what a new serve's feed answers (activity.Feed.snapshot): nothing running and no news, which the page takes as
-    it takes a restarted serve's, with a release's notice (``release``, release_notice.field) as a serve's own
-    feed would carry it, and the front's own ``boot``, which its restart changes. The import follow gets no events
+    it takes a restarted serve's, with a release's notice (``release``, release_notice.field) and the load-shedding
+    banner (``shed``, serve/shed.py field) as a serve's own feed would carry them, and the front's own ``boot``, which
+    its restart changes. The import follow gets no events
     and no cursor, so it keeps its own, and ``retry_ms``, which it waits before it asks again (webui/importview.js
     FOLLOW). The workspace item and the GPU popover get no status (no ``schema``), so they keep what they show and ask
     again later (webui/wsdata.js read, webui/boundary.js liveTick), and the popover says the serve rests. A settings
@@ -1024,7 +1031,8 @@ def resting_answer(path, release=None):
         return {"ok": True, "noted": False, "resting": True}
     if path == "/api/activity":
         return {"ok": True, "now": now, "seq": 0, "running": [], "latest": {}, "resting": True,
-                "boot": release_notice.BOOT, **({"release": release} if release else {})}
+                "boot": release_notice.BOOT, **({"release": release} if release else {}),
+                **({"shed": shed} if shed else {})}
     if path == "/api/import_events":
         return {"ok": True, "now": now, "events": [], "retry_ms": 25000, "resting": True}
     return {"ok": True, "now": now, "resting": True}

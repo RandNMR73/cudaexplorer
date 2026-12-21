@@ -60,6 +60,12 @@ SERVE_SCHEMA = "lineinfo-split/serve-status@1"    # serve/status.py: every statu
 # page keeps the old bytes in a comment for the older releases' CLIs, which judge a hot update onto this one.
 VIEWER_MARKS = (b"<title>SASS Encyclopedia", b"<title>ISA Viewer")
 DOOR_MARK = 'data-kernelgod-door="{}"'            # in this supervisor's sign-in page
+# The load-shedding level's file (rsi_core.shed.NAME, docs/ops/LOAD_SHEDDING.md) in the serve's work directory,
+# KG_HOME/data/kscope/work. Named here too, because a hot patch's applier may run this code beside an older rsi_core.
+SHED_NAME = ".shed-level"
+#: the environment name that tells the install's KernelBox where that file is (kernelbox/mcp/gpu_queue.py); an older
+#: KernelBox ignores it, where an unknown flag would stop it from starting
+SHED_FILE_ENV = "KBOX_MCP_SHED_FILE"
 # The preview's snapshot (docs/self-hosting.md): `cudaexplorer preview-build` makes it in KG_HOME/preview for the
 # current release, and the door shows it while install.json's preview is not off and it matches the release. A
 # release may come with its own, KG_HOME/previews/<its door_preview.inputs_hash>, which a release loop can place

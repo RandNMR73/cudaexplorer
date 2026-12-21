@@ -1610,10 +1610,15 @@ def _call_tool(handler, name: str, args: dict) -> Tuple[int, dict]:
         return refusal
     if name in RETIRED:
         return None                    # unknown: the protocol-level error names the replacement
-    # a cpu-only server refuses GPU work here too, since the named adapters skip the dispatch
+    # a cpu-only server refuses GPU work here too, since the named adapters skip the dispatch, and so does the
+    # studio's load-shedding level (serve/shed.py: get_version's cubin_ref stages a runnable cubin)
     refusal = _gpu_ops.cpu_only_refusal(name, args)
     if refusal is not None:
         return refusal
+    from . import shed as _shed
+    shed_refusal = _shed.refusal_for(handler.server, name, args)
+    if shed_refusal is not None:
+        return 503, shed_refusal
     if name in _NAMED_FNS:
         def call(a):
             a, refusal = _named_args(handler, name, a)

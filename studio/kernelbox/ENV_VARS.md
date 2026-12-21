@@ -34,6 +34,7 @@ volume metadata, before any download.
 | `KBOX_MCP_STORAGE_BURST` | 100; Mode C: 200 | `--storage-burst` | blob-tool burst |
 | `KBOX_MCP_GPU_CONCURRENCY` | unset; Modal: 4; Mode C: 4 | `--gpu-concurrency` | concurrent GPU evaluations (unset: 1 on the local backend, 4 on Modal, where each call bills its own GPU container; 1 serialises) |
 | `KBOX_MCP_MAX_QUEUE` | 20; Mode C: 32 | `--max-queue` | GPU queue depth |
+| `KBOX_MCP_SHED_FILE` | empty |  | the load-shedding level's file: at level 1 or more no new GPU job is admitted (unset: none) |
 | `KBOX_MCP_GPU_PER_AGENT_CAP` (fallback `KBOX_GPU_QUEUE_PER_AGENT_CAP`) | 4; Mode C: 4 | `--gpu-per-agent-cap` | active+queued GPU requests per non-admin agent |
 | `KBOX_MCP_TIMEOUT` | 120 | `--timeout` | submission wall-clock timeout (s) |
 | `KBOX_MCP_GPU_TASK_TIMEOUT_S` | 120 | `--gpu-task-timeout` | default per-GPU-task timeout (s) |

@@ -240,7 +240,7 @@ def _predict_and_list(s: _Scope, r: _Round, files, bin_path: Path) -> None:
         return
     # the gate's own call (flags, budget, input by bytes), so the door files its answer under the key the
     # real gate asks for; the answer itself is not used here
-    _edit_cli.oracle_gate_bytes(out.read_bytes())
+    _edit_cli.prewarm_gate_bytes(out.read_bytes())
 
 
 # The caller's own work on an apply's output. KernelScope freezes every patched cubin as a version, which

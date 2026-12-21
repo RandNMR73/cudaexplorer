@@ -341,6 +341,7 @@ class Door(
     keeping: "threading.Lock | None" = None
     forwarded_for = False                            # a proxy on this box writes X-Forwarded-For (make_server)
     sheds_load = False                               # it refuses new accounts and visitors' builds while busy (_busy)
+    shed_file = None                                 # the studio's load-shedding level's file (make_server; _shed_level)
     preview: "door_preview.Snapshot | None" = None  # what a visitor with no sign-in may read (show_preview)
     preview_mode = "public"                          # which visitors may read it, one of PREVIEW_MODES
     preview_closed: "door_preview.Snapshot | None" = None  # the preview saying "closed", while sign-ups are paused
@@ -395,6 +396,21 @@ class Door(
     open_command = OPEN_COMMAND          # what prints a new owner sign-in link where the studio runs (make_server)
 
     do_HEAD = do_POST = do_PUT = do_PATCH = do_DELETE = _DoorAuthMixin.do_GET
+
+    def _shed_level(self) -> int:
+        """The studio's load-shedding level now, 0 to 3 (rsi_core.shed: one stat of its file), or 0 on a door that
+        was given no file (make_server's shed_file)."""
+        if self.shed_file is None:
+            return 0
+        from rsi_core import shed
+        return shed.level(self.shed_file)
+
+    def _refuse_shed(self, level: int, extra: "dict | None" = None):
+        """Answer this request with load shedding's refusal at ``level`` (rsi_core.shed.refusal: HTTP 503 and
+        Retry-After), and the ``extra`` keys a page needs, reading nothing of its body (_unread_closes)."""
+        from rsi_core import shed
+        self._unread_closes()
+        return self._json(503, {**shed.refusal(level), **(extra or {})}, [("Retry-After", str(shed.RETRY_AFTER_S))])
 
 
 if sys.modules.setdefault("frontdoor", sys.modules[__name__]) is not sys.modules[__name__]:    # see the top

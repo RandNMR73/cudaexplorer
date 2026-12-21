@@ -193,6 +193,8 @@ The callout text. The buttons are added by the page.
   example builds as it is, its inline SASS included). Its text may hold several
   paragraphs, and words written as `{share:...}` show only where the door makes
   share links (`KPreview.shares()`, the door's `data-kg-share-links="1"` stamp).
+  `{start}` draws a "Start exploring!" button that closes the Welcome as Got it
+  does; the guest bar, which is not the dialog, draws none.
 - `:::theme` is a callout whose text sits beside a select of the Settings
   theme (`ui.theme`): every theme Settings offers, with the labels Settings
   gives them less "(default)" (dark, light, "paper (warm light)", "dusk (plum

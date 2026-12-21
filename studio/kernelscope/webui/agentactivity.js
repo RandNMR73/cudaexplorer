@@ -103,15 +103,21 @@
     S.state = "on";
     while (poll.live()) {
       const q = S.seq == null ? "" : "?since=" + encodeURIComponent(S.seq);
-      let j = null, status = 0;
+      let j = null, status = 0, refusal = null;
       try {
         const r = await fetch("api/activity" + q, { cache: "no-store", signal: poll.signal });
         status = r.status;
         if (r.ok) j = await r.json();
+        else if (r.status === 503) refusal = await r.json().catch(() => null);
       } catch (err) {
         if (!poll.live()) return;
       }
       if (!poll.live()) return;
+      // the studio's load-shedding banner rides this poll too (shedbanner.js): the serve's word on the level, or
+      // the door's refusal of this tab's own poll while sign-ins are paused (level 2 or more)
+      const shed = window.KShed;
+      if (shed && j && j.ok === true) shed.show("poll", j.shed || null, false);
+      else if (shed && refusal && refusal.code === "shed") shed.show("poll", refusal.shed || null, true);
       // a release's countdown rides this poll (releasenotice.js); while one is announced or under way, a refusal
       // may be the restarting serve's, so it is asked again soon rather than taken as "no feed here"
       const notice = window.KReleaseNotice;

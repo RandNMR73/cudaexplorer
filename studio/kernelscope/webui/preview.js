@@ -544,7 +544,7 @@
   // Refusal codes from POST /_kg/temporary that mean new temporary accounts are blocked right now (so the button
   // switches to its disabled state with the exact reason on hover).
   const TEMP_BLOCK_CODES = ["box_busy", "seats_full", "network_full", "signups_paused", "signups_full", "disk_low",
-                            "signup_limited", "no_temporary"];
+                            "signup_limited", "no_temporary", "shed"];
   const CAPTCHA_WAIT_MS = 15000; // Give a stalled script the same deadline as the captcha's requests.
   let captchaLoads = 0;
   async function temporaryCaptcha(url, abandoned) {
@@ -1078,9 +1078,15 @@
     if (again !== true) visitorAsk = null;
     if (!visitorAsk) {
       const gen = ++visitorGen;
+      // the door's word on the load-shedding level in this answer (null at level 0), shown by shedbanner.js only if
+      // no newer ask set this one aside; undefined when the answer said nothing of it
+      let shed;
       const asking = fetch("api/visitor_state", { cache: "no-store" })
         .then((r) => {
-          if (r.ok) return r.json().then(visitorRead, () => visitorNow);
+          if (r.ok) return r.json().then((j) => {
+            if (j && typeof j === "object") shed = j.shed || null;
+            return visitorRead(j);
+          }, () => visitorNow);
           if (r.status === 503) {
             return r.json().then(
               (j) => ({ offered: true, available: false,
@@ -1100,6 +1106,7 @@
             planRecheck();                  // a timer whose ask was set aside plans the next one
             return visitorNow;
           }
+          if (shed !== undefined && window.KShed) KShed.show("door", shed, false);
           setVisitorState(st);
           return st;
         });

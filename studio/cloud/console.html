@@ -62,6 +62,14 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;p
 <p class="hint">The deployment's own token (made by <code>deploy.py init</code>), not your Modal account token. It is sent only as an <code>Authorization</code> header, never in a URL.</p>
 <label class="check"><input id="remember" type="checkbox"> Remember on this device (otherwise it is forgotten when this tab closes)</label>
 </div>
+<div id="shedrow" hidden><label for="shed">Load shedding</label>
+<select id="shed">
+  <option value="0">0: everything on</option>
+  <option value="1">1: Busy: GPU runs paused</option>
+  <option value="2">2: Busy: guest mode only</option>
+  <option value="3">3: Busy: view only for now</option>
+</select>
+<p class="hint">For a crowd. Level 1 stops GPU work. Level 2 also stops sign-ins and sign-ups, and everyone but you works in guest mode, signed out of nothing. Level 3 also stops compiling. A change holds within a second; work already running finishes. <code>cudaexplorer shed</code> on the machine sets the same level.</p></div>
 <div class="actions">
   <button class="primary" id="b-status">Connect</button>
   <button id="b-open">Open CUDA Explorer</button>
@@ -460,7 +468,39 @@ async function connect() {
   say("m-connect", "Connecting… (a stopped deployment takes a while to start)", "");
   try { const st = await call(c, "/_kg/api/status"); show(st, c); say("m-connect", "Connected.", "ok"); }
   catch (e) { say("m-connect", "Could not connect: " + e.message, "bad"); }
+  await loadShed(c);
   await loadPeople(c);
+}
+
+// The studio's load-shedding level (frontdoor.py:Door._api "shed", docs/ops/LOAD_SHEDDING.md): a door that keeps
+// none (a Modal deployment's) answers 404, and the row stays hidden.
+function shedSaid(r) {
+  return "Load shedding is at level " + r.level + (r.since ? ", set " + new Date(r.since * 1000).toLocaleString() : "")
+    + (r.problem ? ". " + r.problem + ", so it reads as level 0" : "") + ".";
+}
+async function loadShed(c) {
+  let r;
+  try { r = await call(c, "/_kg/api/shed"); } catch (_) { $("shedrow").hidden = true; return; }
+  $("shed").value = $("shed").dataset.held = String(r.level);
+  $("shedrow").hidden = false;
+  if (r.problem) say("m-connect", shedSaid(r), "bad");
+}
+async function setShed() {
+  let c; try { c = cfg(); } catch (e) { return say("m-connect", e.message, "bad"); }
+  say("m-connect", "Setting load shedding to level " + $("shed").value + "…", "");
+  $("shed").disabled = true;                 // one change at a time, so an older one's retry never lands after a newer
+  try {
+    const r = await call(c, "/_kg/api/shed", {method: "POST", body: JSON.stringify({level: Number($("shed").value)})});
+    $("shed").value = $("shed").dataset.held = String(r.level);
+    say("m-connect", shedSaid(r), r.problem ? "bad" : "ok");
+  } catch (e) {
+    say("m-connect", "Could not set it (" + e.message + "). The row shows the level last read.", "bad");
+    // the level that holds, or, when it cannot be read either, the one last read, never the choice that failed
+    try { $("shed").value = $("shed").dataset.held = String((await call(c, "/_kg/api/shed")).level); }
+    catch (_) { $("shed").value = $("shed").dataset.held || "0"; }
+  } finally {
+    $("shed").disabled = false;
+  }
 }
 
 // A shared studio's people (frontdoor.py:Door._api "people"): a door without a registry answers
@@ -593,6 +633,7 @@ $("b-status").onclick = connect;
 $("b-open").onclick = () => openApp("/lineinfo/");
 $("b-viewer").onclick = () => openApp("/isa/");
 $("b-save").onclick = saveSettings;
+$("shed").onchange = setShed;
 $("b-pnew").onclick = () => { let c; try { c = cfg(); } catch (e) { return say("m-people", e.message, "bad"); }
   const label = $("plabel").value.trim(); mintLink(c, label ? {label} : {}); };
 $("b-pretention").onclick = async () => {
