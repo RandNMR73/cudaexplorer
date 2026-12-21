@@ -57,7 +57,8 @@ def check_narrow_search(page, url, assembly):
         # A landscape phone must be able to scroll past all the controls.
         page.set_viewport_size({"width": 780, "height": 400})
         page.locator("#corpusFilterSummary").click()
-        empty.get_by_role("button", name="Reset filters").click(timeout=10_000)
+        # The empty result's own button, under its old label or the filter panel's ("Reset filters").
+        empty.get_by_role("button", name=re.compile(r"^(Clear|Reset) filters$")).click(timeout=10_000)
         page.locator(".search-kernel").first.wait_for()
         expect(page.locator("#corpusSearch")).to_have_value("FFMA")
         expect(page.locator("#corpusDirFilter")).to_have_value("")
@@ -276,7 +277,8 @@ def check(page, url, *, assembly=False):
     pending = []
     tile_data = url + "**/tileir_correlation.json*"
     page.route(tile_data, lambda route: pending.append(route), times=1)
-    expect(page.locator('.tab[data-view="cutile"]')).to_contain_text("WIP")
+    # The tab's badge, under its old word or its new one.
+    expect(page.locator('.tab[data-view="cutile"]')).to_contain_text(re.compile(r"preview|WIP"))
     with page.expect_request(tile_data):
         open_tab("cutile")
     next_kernel = page.locator("#cutileNextKernel")

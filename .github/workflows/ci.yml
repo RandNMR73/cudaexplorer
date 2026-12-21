@@ -23,7 +23,8 @@ jobs:
       matrix:
         os: [ubuntu-24.04, macos-15]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    # make extra-tests alone takes about 13 minutes on a Linux runner.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -55,8 +56,9 @@ jobs:
       # One test updates an installation that v1.0 made. It skips when the checkout lacks v1.0.
       - if: runner.os == 'Linux'
         run: git fetch --depth=1 origin tag v1.0 || true
+      # A test still running after two minutes prints the stack of every thread, so a hang names itself.
       - if: runner.os == 'Linux'
-        run: make extra-tests
+        run: make extra-tests ARGS="-o faulthandler_timeout=120"
 
   native:
     name: Rust ${{ matrix.name }}

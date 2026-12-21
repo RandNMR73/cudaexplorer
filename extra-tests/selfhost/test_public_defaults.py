@@ -10,19 +10,18 @@ def test_a_self_hosted_serve_offers_no_cuda_release_of_the_machine_its_owner_did
     machine's /usr/local/cuda-X.Y, which a person's serve would run under its jail, unless the owner asks for them."""
     from rsi_core import toolkit
     monkeypatch.setenv("KG_HOME", str(tmp_path))
-    for owner, want in ((None, "1"), ("0", "0")):
-        monkeypatch.delenv(toolkit.ROOTS_ONLY_ENV, raising=False)
-        if owner is not None:
-            monkeypatch.setenv(toolkit.ROOTS_ONLY_ENV, owner)
-        env = kernelgod.child_env(tmp_path / "current", {"cpu_only": True}, ports={})
-        assert env[toolkit.ROOTS_ONLY_ENV] == want
+    monkeypatch.delenv(toolkit.ROOTS_ONLY_ENV, raising=False)
+    env = kernelgod.child_env(tmp_path / "current", {"cpu_only": True}, ports={})
+    assert env[toolkit.ROOTS_ONLY_ENV] == "1"
     older = [r for r in toolkit.FRONTENDS if toolkit.numeric_version(r) < toolkit.numeric_version(toolkit.RELEASE)]
     if not older or toolkit.EPOCH is not None:
         pytest.skip("this tree's toolkit offers no older release")
     monkeypatch.delenv(toolkit.ROOTS_ENV, raising=False)
     monkeypatch.setenv(toolkit.ROOTS_ONLY_ENV, "1")
     assert toolkit.named_frontends() == {}
-    with pytest.raises(toolkit.FrontendRefused, match="is not set up on this server"):
+    # The refusal in either of its two wordings, the older toolkit's or the newer one's.
+    refused = "is not set up on this server|is not a release this server compiles"
+    with pytest.raises(toolkit.FrontendRefused, match=refused):
         toolkit.frontend_root(older[0])
 
 

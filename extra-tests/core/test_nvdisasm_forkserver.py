@@ -23,8 +23,12 @@ def test_word_calls_look_for_the_fork_server_of_this_checkout(monkeypatch):
 
 def test_the_studio_image_builds_it_after_the_last_copy_of_its_sources():
     text = (ROOT / "studio/cloud/_app_image.py").read_text()
-    # a later copy brings only page files, which hold none of its sources
-    assert text.index(".run_commands(a._forkserver_build_command())") > text.rindex('ignore=ignore("core"))')
+    # The build follows the last copy of core/, which holds its sources; a later copy brings only page files. The
+    # image runs it as a step of its own or, in the older image, as a call of build.sh.
+    build = text.find(".run_commands(a._forkserver_build_command())")
+    if build < 0:
+        build = text.index("core/native/nvdisasm_forkserver/build.sh")
+    assert build > text.rindex('ignore=ignore("core"))')
 
 
 @pytest.mark.skipif(os.uname().sysname != "Linux" or not shutil.which("cc"), reason="needs Linux and a C compiler")

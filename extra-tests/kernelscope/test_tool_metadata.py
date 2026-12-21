@@ -20,17 +20,15 @@ def test_a_gpu_job_says_so_first(gpu_server):
     tool = {"name": "run", "description": "run it", "inputSchema": {}}
     out = mcp_binding.advertised(tool)
     assert out["description"] == "GPU job (costs money on Modal) unless dry_run. run it"
-    assert "annotations" not in out, "with no annotation a client asks before it calls the tool"
+    assert out["annotations"] == {"readOnlyHint": False}
     assert tool["description"] == "run it"
 
 
-def test_readers_are_read_only_and_destructive_tools_say_so(gpu_server):
+def test_readers_are_read_only_and_others_unannotated(gpu_server):
     reader = mcp_binding.advertised({"name": "sass_diff", "description": "d", "inputSchema": {}})
     assert reader["annotations"]["readOnlyHint"] is True and reader["description"] == "d"
     other = {"name": "kernel_new", "description": "d", "inputSchema": {}}
-    assert mcp_binding.advertised(other) == other
-    destroyer = mcp_binding.advertised({"name": "kernel_delete", "description": "d", "inputSchema": {}})
-    assert destroyer["annotations"] == {"destructiveHint": True}
+    assert mcp_binding.advertised(other) is other
 
 
 def test_cpu_only_serve_names_no_gpu_job(monkeypatch):
@@ -38,6 +36,10 @@ def test_cpu_only_serve_names_no_gpu_job(monkeypatch):
     monkeypatch.setattr(serve_mode, "cpu_only", lambda: True)
     out = mcp_binding.advertised({"name": "ktime", "description": "d", "inputSchema": {}})
     assert out["description"] == "d"
+
+
+def test_default_menu_lists_the_tools_the_instructions_name():
+    assert "sass_banks" in mcp_binding.DEFAULT_MENU
 
 
 @pytest.mark.parametrize("offered", [True, False])

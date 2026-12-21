@@ -17,7 +17,7 @@ def table_rows(text):
 
 def test_stated_counts_match_the_tables_and_schemas():
     index = sass_atlas.chapter_text("00_index")
-    titles = {slug: title for slug, title, _aliases in sass_atlas.chapters()}
+    titles = {slug: title for slug, title, _aliases in sass_atlas.CHAPTERS}
     every = []
     for slug in sass_atlas.chapter_names():
         text = sass_atlas.chapter_text(slug)

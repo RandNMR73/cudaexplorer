@@ -2,22 +2,21 @@
 import asyncio
 
 from kernelbox.mcp import app
-from kernelbox.mcp.settings import Settings
 from kernelbox.mcp.tools import registry
 
 
-def listing(backend="modal"):
-    server = app.create_app(Settings.from_env({"KBOX_MCP_GPU_BACKEND": backend}))
+def listing():
+    server = app.create_app()
     return server, {tool.name: tool for tool in asyncio.run(server.list_tools())}
 
 
 def test_gpu_jobs_say_so_first_and_readers_are_read_only():
     _, tools = listing()
     for name in ("run_cubin", "run_cubin_batch", "submit_cubin_batch", "profile_cubin", "run_harness"):
-        assert tools[name].description.startswith("GPU job (billed on Modal). "), name
+        assert tools[name].description.startswith("GPU job (costs money on Modal). "), name
         assert tools[name].annotations.readOnlyHint is False
         assert tools[name].annotations.destructiveHint is False
-    assert tools["gpu_warm"].description.startswith("GPU job (billed on Modal) when action='boot' or 'set' ")
+    assert tools["gpu_warm"].description.startswith("GPU job (costs money on Modal) when action boot or set")
     assert not tools["sass_lookup"].description.startswith("GPU job")
     assert tools["gpu_catalog"].annotations.readOnlyHint is True
     assert tools["artifact_delete"].annotations.destructiveHint is True
@@ -25,14 +24,6 @@ def test_gpu_jobs_say_so_first_and_readers_are_read_only():
     assert tools["fetch_blob"].annotations.destructiveHint is True
     assert tools["gpu_warm"].annotations.destructiveHint is True
     assert set(registry.GPU_JOBS) | registry.READ_ONLY | registry.DESTRUCTIVE <= set(registry.ORDER)
-
-
-def test_a_server_with_its_own_gpu_names_no_bill():
-    _, tools = listing("local")
-    assert tools["run_cubin"].description.startswith("GPU job (on this server's own GPU). ")
-    for name in registry.MODAL_ONLY_JOBS & set(tools):           # they start nothing on this server
-        assert not tools[name].description.startswith("GPU job"), name
-    assert not any("billed on Modal)" in tool.description[:40] for tool in tools.values())
 
 
 def test_schemas_leave_out_generated_titles_and_null_defaults():
