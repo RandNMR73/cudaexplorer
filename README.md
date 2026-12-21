@@ -4,7 +4,7 @@ CUDA Explorer is the world's most over-engineered CUDA editor and the first unof
 
 Try it at [www.cudaexplorer.com](https://cudaexplorer.massivelyexponential.com) which will always be free to use. This repository is what you need to run your own private instance on Modal or on your own computer, it includes nearly everything except the code to generate JSON files for new ISAs. Rubin is not fully supported but will be soon - if you are interested, feel free to get in touch.
 
-To demonstrate the benefits of writing GPU assembly directly, I’m also releasing the fastest B200 megakernels ever [as part of the December 21st release] for Llama 3.2 1B. It is the first to achieve the true HW Speed of Light at more than 3000 tokens/s on a single GPU using the full ~7.5TB/s of DRAM bandwidth. And just in case the speed of light isn’t enough, lossless compression of BF16 exponents pushes it to 3750 tok/s with an ‘effective’ bandwidth of 9.2TB/s.
+To demonstrate the benefits of writing GPU assembly directly, I’m also releasing the [fastest B200 megakernels](https://github.com/ademeure/b200-llama1b-megakernel) ever for Llama 3.2 1B. It is the first to achieve the true HW Speed of Light at more than 3000 tokens/s on a single GPU using the full ~7.5TB/s of DRAM bandwidth. And just in case the speed of light isn’t enough, lossless compression of BF16 exponents pushes it to 3750 tok/s with an ‘effective’ bandwidth of 9.3TB/s. And also GPT2 124M BF16 at 11,000 tok/s because why not?
 
 The IDE comes with examples and documentation, but honestly I'd recommend just exploring for yourself and asking your favorite agent if there's anything you don't understand :)
 
