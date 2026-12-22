@@ -134,10 +134,11 @@ body.lp .pill-wrap[data-zone="bottom"] > .pane-pill::after {
 .pane-head .pane-winmax:hover, .pane-head .pane-winmax:focus-visible { color: var(--fg); background: var(--ch-hover); border-color: transparent; }
 .pane-head .pane-winbtn[aria-pressed="true"] { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); border-color: transparent; }
 /* the whole-page button beside a maximised pane's restore (panes.js btnFull): the accent, outlined, so it reads as
-   another step and not a second restore; the page then hides everything above the panes */
+   another step and not a second restore; the page then hides everything above the panes, except the notice strip
+   while a line about the studio's saving stands in it (savenotice.js) */
 .pane-head .pane-winbtn.pane-winfull { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 .pane-head .pane-winbtn.pane-winfull[aria-pressed="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
-body.ks-fullpage > :is(header, #ksNotices, #ksStateBar, #ksCopyBanner, #variantBanner, #regTop),
+body.ks-fullpage > :is(header, #ksNotices:not(:has(> :is(#saveNotice, .ks-restartnote))), #ksStateBar, #ksCopyBanner, #variantBanner, #regTop),
 body.ks-fullpage .pane-bar { display: none !important; }
 /* the layout menu (panes.js .pane-menu-pop), in the popover family */
 .pane-menu-pop {

@@ -92,13 +92,13 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;p
 <div class="row">
   <div><label for="pmode">What is kept between restarts</label>
     <select id="pmode">
-      <option value="essentials">Essentials: kernels, versions, projects, settings (recommended)</option>
+      <option value="essentials">Essentials: what people made, such as kernels, versions, projects, sweeps, settings (recommended)</option>
       <option value="full">Everything: also run history, traces, NCU reports, build files</option>
       <option value="off">Nothing new: stop saving (the last saved copy is kept and restored)</option>
     </select></div>
   <div><label for="pcap">Storage cap (MiB)</label>
     <input id="pcap" type="number" min="16" max="20480" step="16">
-    <p class="hint">Essentials can exceed this cap. Saving stops if they need more than 20 GiB. With Everything, recent history gets first use of the remaining space. Download results you need to keep.</p></div>
+    <p class="hint">Essentials can exceed this cap. Saving stops if they need more than 20 GiB. Stored sweeps never stop it: the newest are kept, up to 256 MiB within the cap. With Everything, recent history gets first use of the remaining space. Download results you need to keep.</p></div>
 </div>
 <div class="row" id="kboxrow">
   <div><label for="kbox">KernelBox GPU router</label>
@@ -124,13 +124,14 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;p
 
 <section class="card" id="done" hidden>
 <h2>When you are done</h2>
-<p class="hint" id="cpuonly-done" hidden>Stop this studio now instead of when its idle time runs out. A job in progress finishes first. The next request starts it again.</p>
-<p class="hint" id="gpu-done">Stop what is kept warm now instead of when its idle time runs out. Work in progress is not cut off: KernelBox's router is kept while it runs or queues GPU jobs or a CompileIQ campaign, and a busy GPU container finishes first. Batch results nobody fetched yet are lost with the router. The next request starts things again.</p>
+<p class="hint" id="cpuonly-done" hidden>Stop this studio now instead of when its idle time runs out. A job in progress finishes first, and the studio saves before it stops. The next request starts it again.</p>
+<p class="hint" id="gpu-done">Stop what is kept warm now instead of when its idle time runs out. Work in progress is not cut off: KernelBox's router is kept while it runs or queues GPU jobs or a CompileIQ campaign, and a busy GPU container finishes first. Batch results nobody fetched yet are lost with the router. The studio saves before it stops, and stays up while something can't be saved. The next request starts things again.</p>
 <div class="actions">
   <button id="b-rel-router">Stop KernelBox's router now</button>
   <button id="b-rel-gpus">Release warm GPUs now</button>
   <button id="b-rel-all">Stop everything now (router, GPUs, this studio)</button>
   <button id="b-rel-studio" hidden>Stop this studio now</button>
+  <button id="b-rel-discard" hidden>Stop anyway and lose the unsaved work</button>
 </div>
 <div class="msg" id="m-release"></div>
 </section>
@@ -439,7 +440,8 @@ function show(st, c) {
     ["Start-up", b.total_s != null ? b.total_s + " s (restore " + b.restore_s + " s, serves " + b.serves_s + " s)" : "?"],
     ...(restore ? [["Restore", restore]] : []),
     ["Tutorials", tutorialsRow(b.tutorials)],
-    ["Saved copy", mb(v.used_bytes) + " of " + mb(v.cap_bytes) + (ls.refused ? " — " + ls.refused : "")],
+    // the warning holds a refusal's words too (_app_control.py:status)
+    ["Saved copy", mb(v.used_bytes) + " of " + mb(v.cap_bytes) + (v.warning ? " — " + v.warning : "")],
     ["KernelBox router", cpuOnly ? "none: this studio is cpu-only, so it has no KernelBox and runs nothing on a GPU" : !kr ? "not applied yet" : kr.managed ? (kr.router === "always-on" ? "always on" : "scales to zero " + (kr.idle_min || "?") + " min after its last call")
         : kr.managed === null ? "could not apply: " + (kr.why || "?") : "not managed here: " + (kr.why || "?")],
     ["Memory", memoryRow(st.memory)],
@@ -447,7 +449,7 @@ function show(st, c) {
     ["Saving", saveRow(v.save)],
     ["Hold", holdRow(st.hold)],
     ["Last restart", restartRow(st.restart)],
-    ["Last save", ls.at ? new Date(ls.at * 1000).toLocaleTimeString() + " (" + ls.files + " files" + (ls.evicted ? ", " + ls.evicted + " old history files left out" : "") + ")" : "not yet"],
+    ["Last save", v.save && v.save.last_good_at ? new Date(v.save.last_good_at * 1000).toLocaleTimeString() + (ls.evicted ? " (" + ls.evicted + " old history files left out)" : "") : "not yet"],
   ];
   // a save behind, stalled or frozen is the one thing the owner must not miss: a banner, not a row
   const line = v.save && typeof v.save.line === "string" ? v.save.line : "";
@@ -459,6 +461,12 @@ function show(st, c) {
   $("settings").hidden = $("state").hidden = !st.settings;
   $("mcp").hidden = false;
   $("done").hidden = !("kbox_router_idle_min" in s);   // an older studio has no release call
+  // a stop refused since the page last asked, which may be out of date by now
+  const rel = st.release || {}, refused = rel.unsaved, savedNow = v.save && v.save.state === "saving" && v.save.dirty_since == null;
+  $("b-rel-discard").hidden = true;
+  if (refused && savedNow) say("m-release", "The last stop was refused (" + refused.line + "). Everything is saved now, so you can stop the studio.", "ok");
+  else if (refused) stopRefused(st.release.what, refused.line);
+  else if (rel.done && (rel.what === "studio" || rel.what === "all") && !(st.container || {}).retiring) say("m-release", releaseText(rel), "");
 }
 
 async function connect() {
@@ -466,7 +474,12 @@ async function connect() {
   if (!SERVED) save(c, $("remember").checked);   // served: nothing to keep
   active = null;
   say("m-connect", "Connecting… (a stopped deployment takes a while to start)", "");
-  try { const st = await call(c, "/_kg/api/status"); show(st, c); say("m-connect", "Connected.", "ok"); }
+  try {
+    let st = await call(c, "/_kg/api/status"); show(st, c);
+    // The other web function holds the work, and call() goes there now. Only it knows of a failed save or a refused stop.
+    if (st.passive) { say("m-connect", "Asking the active web function…", ""); st = await call(c, "/_kg/api/status"); show(st, c); }
+    say("m-connect", "Connected.", "ok");
+  }
   catch (e) { say("m-connect", "Could not connect: " + e.message, "bad"); }
   await loadShed(c);
   await loadPeople(c);
@@ -597,7 +610,7 @@ async function openApp(next) {
   } catch (e) { if (w) w.close(); say("m-connect", "Could not sign in: " + e.message, "bad"); }
 }
 
-async function saveSettings() {
+async function saveSettings(discard) {
   let c; try { c = cfg(); } catch (e) { return say("m-save", e.message, "bad"); }
   const body = {warm_minutes: Number($("warm").value), nonpreemptible: $("np").value === "true",
                 persist_mode: $("pmode").value, persist_cap_mb: Number($("pcap").value)};
@@ -607,13 +620,23 @@ async function saveSettings() {
   if (kboxShown && shownSettings && "kbox_router_idle_min" in shownSettings) body.kbox_router_idle_min = Number($("kidle").value);
   if (shownSettings && "memory_request_gib" in shownSettings) body.memory_request_gib = Number($("memreq").value);
   if (Number.isInteger(shownRev)) body.if_rev = shownRev;
+  if (discard === true) body.discard_unsaved = true;
   if (body.nonpreemptible && !confirmNp()) return;
-  say("m-save", "Saving…", "");
-  try { const st = await call(c, "/_kg/api/settings", {method: "POST", body: JSON.stringify(body)});
+  try {
+        // the other web function starts from the saved copy
+        if (!discard && shownSettings && "nonpreemptible" in shownSettings && body.nonpreemptible !== shownSettings.nonpreemptible) {
+          const first = await savedFirst(c, SWITCH);
+          if (!first) return;
+          if (first.discard) body.discard_unsaved = true;
+        }
+        say("m-save", "Saving…", "");
+        const st = await call(c, "/_kg/api/settings", {method: "POST", body: JSON.stringify(body)});
         show(st, c);
         const notes = [st.guard && st.guard.note, st.memory && st.memory.note].filter(Boolean);
         say("m-save", "Saved." + notes.map(n => " Note: " + n + ".").join(""), "ok"); }
   catch (e) {
+    // something came after that save
+    if (/^not switched: /.test(e.message) && SWITCH.unsaved(e.message)) return saveSettings(true);
     if (e.status !== 409) return say("m-save", "Not saved: " + e.message, "bad");
     // changed elsewhere (another page, a deletion): show the current ones, save nothing
     try { show(await call(c, "/_kg/api/status"), c); } catch (_) {}
@@ -632,7 +655,7 @@ function confirmNp() {
 $("b-status").onclick = connect;
 $("b-open").onclick = () => openApp("/lineinfo/");
 $("b-viewer").onclick = () => openApp("/isa/");
-$("b-save").onclick = saveSettings;
+$("b-save").onclick = () => saveSettings();
 $("shed").onchange = setShed;
 $("b-pnew").onclick = () => { let c; try { c = cfg(); } catch (e) { return say("m-people", e.message, "bad"); }
   const label = $("plabel").value.trim(); mintLink(c, label ? {label} : {}); };
@@ -649,16 +672,54 @@ function releaseText(r) {
   const lines = (r.results || []).map(x => x.what + ": " + x.result + (x.secs != null ? " (" + x.secs + " s)" : ""));
   return (r.done ? "Done. " : "Working… ") + lines.join("; ");
 }
-async function release(what) {
+// A stop that the studio refused, because its work isn't all saved: why, and the one way to stop it all the same.
+function stopRefused(what, line) {
+  $("b-rel-discard").dataset.what = what; $("b-rel-discard").hidden = false;
+  say("m-release", "Not stopped: " + line + ". The studio stays up and goes on trying to save.", "bad");
+}
+const STOP = {at: "m-release", not: "Not stopped.", ask: "Stop the studio now?"};
+const SWITCH = {at: "m-save", not: "Not switched.", ask: "The studio restarts for the switch. Switch now?",
+  unsaved: line => {
+    if (window.confirm(line + "\n\nSwitch now and lose the unsaved work? This cannot be undone.")) return {discard: true};
+    say("m-save", "Not switched.", ""); return null;
+  }};
+// Save before a stop or a switch. Null when the studio must stay as it is. What the act loses is named first: files that
+// the saved copy leaves out, or everything since the last save when saving is off.
+async function savedFirst(c, act) {
+  say(act.at, "Saving first…", "");
+  const agreed = (why, more) => {
+    if (window.confirm(why + " " + act.ask)) return more;
+    say(act.at, act.not, ""); return null;
+  };
+  try {
+    const s = (await call(c, "/_kg/api/save", {method: "POST", body: "{}"})).save;
+    if (s.state === "unsaved") return act.unsaved(s.line);
+    const line = s.line[0].toUpperCase() + s.line.slice(1).replace(/\.$/, "") + ".";
+    if (s.state === "off") return agreed(line, {discard: true});
+    return s.warning ? agreed(line, {}) : {};
+  } catch (e) {
+    if (e.status !== 404) throw e;
+    // an older studio has no such call, and doesn't look by itself either
+    return agreed("This is an older studio, which can't say whether its work is saved. Look at Saving under Status first.", {older: true});
+  }
+}
+async function release(what, discard) {
   let c; try { c = cfg(); } catch (e) { return say("m-release", e.message, "bad"); }
+  const stops = what === "studio" || what === "all";
+  $("b-rel-discard").hidden = true;
   say("m-release", "Asking…", "");
   try {
-    const r = await call(c, "/_kg/api/release", {method: "POST", body: JSON.stringify({what})});
-    if (what === "studio" || what === "all") {
+    const first = stops && !discard ? await savedFirst(c, {...STOP, unsaved: line => { stopRefused(what, line); return null; }}) : {};
+    if (!first) return;
+    const body = discard ? {what, discard_unsaved: true} : {what};
+    await call(c, "/_kg/api/release", {method: "POST", body: JSON.stringify(body)});
+    if (stops) {
       // polling would start the studio again: the call's own answer is the last word
-      return say("m-release", what === "all"
+      return say("m-release", (what === "all"
         ? "Stopping: KernelBox's router and GPUs are released first (up to a few minutes), then this studio stops. The next visit starts it again."
-        : "Stopping this studio. The next visit starts it again.", "ok");
+        : "Stopping this studio. The next visit starts it again.")
+        + (discard ? "" : first.older ? " An older studio doesn't look again whether its work is saved."
+          : " Unless saving is off, it saves once more first. If that fails it stays up, and Refresh says why."), "ok");
     }
     for (let i = 0; i < 60; i++) {                  // the release runs in the background
       await new Promise(res => setTimeout(res, 3000));
@@ -672,13 +733,15 @@ $("b-rel-router").onclick = () => release("router");
 $("b-rel-gpus").onclick = () => release("gpus");
 $("b-rel-all").onclick = () => release("all");
 $("b-rel-studio").onclick = () => release("studio");
+$("b-rel-discard").onclick = () => window.confirm("Stop the studio, cut off its running jobs and lose what it hasn't saved? This cannot be undone.")
+  && release($("b-rel-discard").dataset.what, true);
 $("b-delete").onclick = async () => {
   let c; try { c = cfg(); } catch (e) { return say("m-delete", e.message, "bad"); }
   const confirm = $("delconfirm").value.trim();
   if (confirm !== "delete the saved copy") return say("m-delete", "Type the phrase exactly to confirm.", "bad");
   try { const st = await call(c, "/_kg/api/delete-saved", {method: "POST", body: JSON.stringify({confirm})});
         show(st, c); say("m-delete", "Deleted " + st.deleted_files + " saved files.", "ok"); $("delconfirm").value = ""; }
-  catch (e) { say("m-delete", "Not deleted: " + e.message, "bad"); }
+  catch (e) { say("m-delete", "The deletion did not finish: " + e.message, "bad"); }
 };
 $("b-forget").onclick = () => { forget(); $("tok").value = ""; say("m-connect", "Forgotten on this device.", "ok"); };
 $("np").onchange = () => { $("m-save").dataset.npAsked = ""; };

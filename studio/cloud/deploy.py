@@ -3,6 +3,12 @@
 
 Install from the checkout root with uv run deploy.py. See docs/modal.md for
 deployment, verification, updates and recovery.
+
+The commands that stop the running studio (deploy, prime, release studio or all, stop, and settings
+when it switches nonpreemptible) have it save first, and refuse while some of its work isn't saved or
+nobody can tell. --discard-unsaved goes on without asking, and loses that work. A studio scaled to
+zero is never started for it, except by settings, which always asks it. The root deploy.py asks
+through check_saved too.
 """
 from __future__ import annotations
 
@@ -272,6 +278,18 @@ def cmd_sched(a) -> None:
 DEPLOY_TIMEOUT_S = 3 * 3600            # a cold image's own steps alone may take an hour (bakes, bundle pins)
 CONTAINER_LIST_TIMEOUT_S = 60
 
+COPY_OUT_GUIDE = "docs/modal.md, \"Update and recover access\""
+#: What the installer prints before it updates a studio (bootstrap.py). It holds no owner token, so it can't ask the
+#: studio as check_saved does. The root deploy.py has asked it before it starts the installer.
+UPDATE_STOPS = ("An update stops the running studio. Its console (/_kg/console) says under Status, Saving whether "
+                "everything is saved.")
+
+
+class UnsavedWork(Exception):
+    """The command would stop a studio whose work isn't saved, or may not be. main() prints it and exits 1, but a
+    refused prime is no failure (cmd_prime). ``token_refused`` says that the studio didn't take the owner token."""
+    token_refused = False
+
 
 def cmd_deploy(a) -> None:
     modal_env = target_env(a)
@@ -306,6 +324,7 @@ def cmd_deploy(a) -> None:
     suffix = file_label_suffix(tok, str(token_file(a)))
     if suffix:
         env[LABEL_SUFFIX_ENV] = suffix
+    check_saved(a, "Nothing was deployed.")            # last, because Modal replaces the running studio itself
     # this supported deploy's mark, which app.py's import asks for before it checks the live addresses itself
     # (rsi_core.deploy_guard.unsupported_deploy): this process's id, for its own `modal deploy` child alone
     r = subprocess.run([sys.executable, "-m", "modal", "deploy", "-e", modal_env,
@@ -518,18 +537,171 @@ def _containers(app: str) -> list:
 
 #: prime's and release's waits. Prime reads Modal's container list CONTAINER_POLL_S apart until the stopped containers
 #: are gone, then waits STOPPED_SETTLE_S more, and asks again STATUS_RETRY_S after a status read that failed. Release
-#: reads the release's status RELEASE_POLL_S apart, 60 times, so for 3 minutes, as its last message says. Tests set
-#: them to 0 rather than replacing time.sleep, which is the whole process's
+#: reads the release's status RELEASE_POLL_S apart, 60 times, so for 3 minutes, as its last message says. check_saved
+#: asks the studio again SAVE_POLL_S apart, for SAVE_WAIT_S at most. Tests set them to 0 rather than replacing
+#: time.sleep, which is the whole process's
 CONTAINER_POLL_S = 2
 STOPPED_SETTLE_S = 5
 STATUS_RETRY_S = 3
 RELEASE_POLL_S = 3
+SAVE_POLL_S = 3
+SAVE_WAIT_S = 180
+
+
+def refusal(e: urllib.error.HTTPError) -> str:
+    """Why the studio's door refused a call, in its own words."""
+    raw = e.read() or b""
+    try:
+        got = json.loads(raw)
+    except ValueError:
+        return raw.decode("utf-8", "replace")[:200]
+    return got.get("error", "") if isinstance(got, dict) else str(got)[:200]
+
+
+def studio_call(a, tok: dict, np: bool, name: str, body: "dict | None" = None, timeout: float = 300) -> dict:
+    """The owner's call /_kg/api/<name> of the studio's web function: a GET, or a POST of ``body``."""
+    req = urllib.request.Request(web_url(a, np) + "/_kg/api/" + name,
+                                 data=None if body is None else json.dumps(body).encode(),
+                                 headers={"Authorization": "Bearer " + tok["owner"],
+                                          "Content-Type": "application/json"},
+                                 method="GET" if body is None else "POST")
+    return json.load(urllib.request.urlopen(req, timeout=timeout))
+
+
+def active_studio(a, tok: dict, timeout: float = 300) -> tuple:
+    """(np, status) of the web function that holds the work, which alone takes a release or a switch. The other one's
+    container is passive."""
+    st = studio_call(a, tok, False, "status", timeout=timeout)
+    if not st.get("passive"):
+        return False, st
+    return True, studio_call(a, tok, True, "status", timeout=timeout)
+
+
+def running_web_functions(a) -> list:
+    """The web functions that have a container now, each as web_url's ``np``. Modal is asked and not the studio,
+    because any request to a studio scaled to zero starts it."""
+    import modal
+    up = []
+    for np, fn in ((False, "Web"), (True, "WebNP")):
+        try:
+            if modal.Cls.from_name(app_name(a), fn)().web.get_current_stats().num_total_runners:
+                up.append(np)
+        except modal.exception.NotFoundError:       # not deployed, or stopped
+            pass
+    return up
+
+
+def ask_to_save(a, tok: dict, np: bool, wait_for_jobs: bool) -> dict:
+    """Ask a running web function to save. ``state`` in its answer is "saved", "unsaved", "off" when the owner turned
+    saving off, or "passive" when the other web function holds the work. ``line`` says it in words, and
+    ``overtaken`` is true when only newer work was in the way, so asking again may do."""
+    st = studio_call(a, tok, np, "status")
+    if st.get("passive"):
+        return {"state": "passive"}
+    try:
+        got = studio_call(a, tok, np, "save", {})
+        save, jobs = got["save"], got["jobs"]
+    except urllib.error.HTTPError as exc:
+        if exc.code != 404:
+            raise
+        save, jobs = save_older_studio(a, tok, np, st), (st.get("hold") or {}).get("jobs") or {}
+    # A studio offers its tutorials again at its next start, so that job loses nothing.
+    rows = jobs.get("rows") or []
+    others = [r for r in rows if r.get("op") != "tutorial_offer"]
+    running = (jobs.get("in_flight") or 0) - (len(rows) - len(others))
+    if wait_for_jobs and save["state"] == "saved" and jobs.get("error"):
+        return {"state": "unsaved", "overtaken": True,
+                "line": f"it can't be known whether a job still runs ({jobs['error']})"}
+    if wait_for_jobs and save["state"] == "saved" and running > 0:
+        names = ", ".join(sorted({f"{r.get('op')} {r.get('name') or ''}".strip() for r in others})) or "?"
+        return {"state": "unsaved", "overtaken": True,
+                "line": f"{running} job{'s' if running != 1 else ''} still running ({names}), whose results are not "
+                        "saved yet"}
+    return save
+
+
+def save_older_studio(a, tok: dict, np: bool, st: dict) -> dict:
+    """ask_to_save's answer from a studio with the status ``st`` that is older than the save call. Its settings
+    call saves when it is sent persist_mode, so it gets the value it already has."""
+    mode, before = st["settings"]["persist_mode"], (st.get("volume") or {}).get("save")
+    if mode == "off":
+        return {"state": "off", "line": "saving is off, so changes since the last saved copy are not kept"}
+    if not before:
+        return {"state": "unsaved", "line": "this studio is too old to say whether its work is saved"}
+    try:
+        now = studio_call(a, tok, np, "settings", {"persist_mode": mode, "if_rev": st["settings_rev"]})
+    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError):
+        now = studio_call(a, tok, np, "status")     # the save failed inside the call, or the settings had changed
+    save = now["volume"]["save"]
+    if (save["state"] == "saving" and save["dirty_since"] is None and not save["commit_pending"]
+            and (save["last_good_at"] or 0) > (before["last_good_at"] or 0)):
+        return {"state": "saved", "line": "everything is saved", "older": True}
+    line = save.get("line") or "the latest changes are not saved yet"
+    pause = (". This older studio also counts what changes while it saves, an agent's calls included, so pause the "
+             "editing and the agents until this command is through")
+    return {"state": "unsaved", "line": line + pause,
+            "overtaken": save["state"] == "saving" or bool(save.get("overtaken"))}
+
+
+def check_saved(a, kept: str, wait_for_jobs: bool = True, tokens=None) -> "dict | None":
+    """Have the running studio save, and raise UnsavedWork unless its work is saved or saving is off. ``kept`` says
+    what the command then left alone. It asks again for SAVE_WAIT_S while a job runs, while newer edits overtake
+    the save, or while the studio doesn't answer. ``tokens`` replaces load_tokens for the root deploy.py, which keeps
+    its own record. -> ask_to_save's answer by the web function (web_url's ``np``) that holds the work, {} when none
+    runs, or None with --discard-unsaved, which asks nothing."""
+    if getattr(a, "discard_unsaved", False):
+        print("[save] --discard-unsaved: what the running studio hasn't saved is lost", flush=True)
+        return None
+    end, said = time.time() + SAVE_WAIT_S, False
+    while True:
+        left, holds = None, {}
+        try:
+            up = running_web_functions(a)
+            tok = (tokens or load_tokens)(a) if up else {}
+            for np in up:
+                got = ask_to_save(a, tok, np, wait_for_jobs)
+                if got["state"] == "unsaved":
+                    left = got
+                elif got["state"] != "passive":
+                    holds[np] = got
+                    print(f"[save] {got['line']}", flush=True)
+        except (Exception, SystemExit) as exc:      # noqa: BLE001 — no answer is no proof, so it refuses
+            http_error = isinstance(exc, urllib.error.HTTPError)
+            why = (f"{exc.code}: {refusal(exc)}" if http_error else str(exc) if isinstance(exc, SystemExit) else
+                   f"{type(exc).__name__}: {exc}")
+            left = {"line": f"it can't be known whether the studio's work is saved ({why})",
+                    "token_refused": http_error and exc.code == 401,
+                    "overtaken": not isinstance(exc, SystemExit) and not (http_error and exc.code in (401, 403))}
+        if left is None:
+            return holds
+        if not left.get("overtaken") or time.time() >= end:
+            break
+        if not said:
+            print(f"[save] {left['line']}. Asking again for up to {SAVE_WAIT_S} s", flush=True)
+            said = True
+        time.sleep(SAVE_POLL_S)
+    unsaved = UnsavedWork(
+        f"{app_name(a)}: {left['line']}. {kept} The command would lose what isn't saved. The studio goes on trying to "
+        "save, so try again in a few minutes. If that doesn't help, copy the work out first: "
+        f"{COPY_OUT_GUIDE}. With --discard-unsaved the command goes on and that work is lost.")
+    unsaved.token_refused = left.get("token_refused", False)
+    raise unsaved
 
 
 def cmd_prime(a) -> None:
+    """Restart the studio until a start restores its memory snapshot. Once it has unsaved work it is left running, which
+    is no failure: the deploy before it is live, and later starts take the snapshot or restore it."""
+    try:
+        prime(a)
+    except UnsavedWork as exc:
+        print(f"prime ended early and left the studio running. {exc}")
+
+
+def prime(a) -> None:
     tok = load_tokens(a)
 
     def stop_all():
+        check_saved(a, "The studio was left running.")     # each time: people already use the container just started
         for cid in _containers(app_name(a)):
             subprocess.run([sys.executable, "-m", "modal", "container", "stop", cid, "--yes"],
                            capture_output=True)
@@ -551,7 +723,7 @@ def cmd_prime(a) -> None:
         print("prime: this deployment runs without memory snapshots; nothing to prime")
         return
     np = bool(first.get("settings", {}).get("nonpreemptible")) if first else None
-    stop_all()          # the first answer then comes from the version just deployed
+    stop_all()                                   # the first answer then comes from the version just deployed
     for rnd in range(1, 5):
         url = web_url(a, bool(np)) + "/_kg/api/status"
         t, fails, st = time.time(), [], None
@@ -642,10 +814,8 @@ def cmd_urls(a) -> None:
 
 
 def cmd_status(a) -> None:
-    tok = load_tokens(a)
-    req = urllib.request.Request(web_url(a) + "/_kg/api/status",
-                                 headers={"Authorization": "Bearer " + tok["owner"]})
-    print(json.dumps(json.load(urllib.request.urlopen(req, timeout=900)), indent=1))
+    # The passive container knows nothing of the active one's saves, nor of a stop that it refused.
+    print(json.dumps(active_studio(a, load_tokens(a), timeout=900)[1], indent=1))
 
 
 def _value(raw: str):
@@ -659,38 +829,34 @@ def _value(raw: str):
 
 
 def cmd_settings(a) -> None:
-    tok = load_tokens(a)
-    base = web_url(a) + "/_kg/api/"
-    h = {"Authorization": "Bearer " + tok["owner"], "Content-Type": "application/json"}
-    def refusal(e) -> str:
-        raw = e.read() or b""
-        try:
-            got = json.loads(raw)
-        except ValueError:
-            return raw.decode("utf-8", "replace")[:200]
-        return got.get("error", "") if isinstance(got, dict) else str(got)[:200]
+    tok, body = load_tokens(a), {}
+    for kv in a.set or []:
+        k, sep, v = kv.partition("=")
+        if not sep:
+            sys.exit(f"--set takes KEY=VALUE, not {kv!r}")
+        body[k.strip()] = _value(v)
     try:
-        st = json.load(urllib.request.urlopen(urllib.request.Request(base + "status", headers=h),
-                                              timeout=900))
-    except urllib.error.HTTPError as e:
-        sys.exit(f"status refused ({e.code}): {refusal(e)}")
+        np, st = active_studio(a, tok)
+    except (urllib.error.URLError, http.client.HTTPException, OSError) as e:
+        if not (getattr(a, "discard_unsaved", False) and "nonpreemptible" in body):
+            sys.exit(f"status refused ({e.code}): {refusal(e)}" if isinstance(e, urllib.error.HTTPError)
+                     else f"the studio doesn't answer: {e}")
+        np, st = False, studio_call(a, tok, False, "status")     # WebNP can't start, so Web takes the switch back
     if not a.set:
         print(json.dumps({**({"cpu_only": True} if st.get("cpu_only") else {}),
                           "settings": st["settings"], "settings_rev": st.get("settings_rev"),
                           "kbox_router": st.get("kbox_router"), "guard": st.get("guard"),
                           "memory": st.get("memory")}, indent=1))
         return
-    body = {}
-    for kv in a.set:
-        k, sep, v = kv.partition("=")
-        if not sep:
-            sys.exit(f"--set takes KEY=VALUE, not {kv!r}")
-        body[k.strip()] = _value(v)
+    if "nonpreemptible" in body and body["nonpreemptible"] != st["settings"].get("nonpreemptible"):
+        # The switch stops the container that holds the work, and an older studio doesn't look before it does.
+        if check_saved(a, "Nothing was switched.", wait_for_jobs=False) is not None:
+            np, st = active_studio(a, tok)              # an older studio's save made a new revision
+        elif "retiring" in st.get("container", {}):     # else the studio is too old to know the word
+            body["discard_unsaved"] = True
     body["if_rev"] = st.get("settings_rev")
-    req = urllib.request.Request(base + "settings", data=json.dumps(body).encode(), headers=h,
-                                 method="POST")
     try:
-        out = json.load(urllib.request.urlopen(req, timeout=900))
+        out = studio_call(a, tok, np, "settings", body, timeout=900)
     except urllib.error.HTTPError as e:
         sys.exit(f"not saved ({e.code}): {refusal(e)}")
     print(json.dumps({"settings": out["settings"], "autoscaler": out.get("autoscaler")}, indent=1))
@@ -702,24 +868,41 @@ def cmd_settings(a) -> None:
 
 def cmd_release(a) -> None:
     what = a.what or "all"
+    stops, body = what in ("studio", "all"), {"what": what}
+    if stops:
+        # The studio waits for its jobs by itself, and saves once more after them.
+        up = check_saved(a, "Nothing was stopped.", wait_for_jobs=False)
+        if up == {} and what == "studio":
+            print("the studio is not running, so there is nothing to stop")
+            return
+        if up is None:
+            body["discard_unsaved"] = True
     tok = load_tokens(a)
-    base = web_url(a) + "/_kg/api/"
+    # With one container, that is the one. Asking for its status also starts one, and may hang with a studio that can't
+    # save, so only when it can't be known, and then only the one whose answer settles it.
+    try:
+        known = [] if not stops else running_web_functions(a) if up is None else list(up)
+        np = known[0] if len(known) == 1 else bool(studio_call(a, tok, False, "status").get("passive"))
+    except urllib.error.HTTPError as e:
+        sys.exit(f"not released ({e.code}): {refusal(e)}")
+    except (urllib.error.URLError, http.client.HTTPException, OSError) as e:
+        sys.exit(f"not released: the studio doesn't answer ({e}). "
+                 + ("`deploy.py stop --discard-unsaved` stops it without asking it" if body.get("discard_unsaved") else
+                    "Try again in a minute"))
+    base = web_url(a, np) + "/_kg/api/"
     h = {"Authorization": "Bearer " + tok["owner"], "Content-Type": "application/json"}
-    req = urllib.request.Request(base + "release", data=json.dumps({"what": what}).encode(),
-                                 headers=h, method="POST")
+    req = urllib.request.Request(base + "release", data=json.dumps(body).encode(), headers=h, method="POST")
     try:
         urllib.request.urlopen(req, timeout=300).read()
     except urllib.error.HTTPError as e:
-        raw = e.read() or b""
-        try:
-            why = json.loads(raw).get("error", "")
-        except (ValueError, AttributeError):
-            why = raw.decode("utf-8", "replace")[:200]
-        sys.exit(f"not released ({e.code}): {why}")
-    if what in ("studio", "all"):
+        sys.exit(f"not released ({e.code}): {refusal(e)}")
+    if stops:
+        again = up and (". It is an older studio, which doesn't look again before it stops"
+                        if any(got.get("older") for got in up.values()) else
+                        ". Unless saving is off, it saves once more first, and stays up if that fails")
         print("stopping: " + ("KernelBox's router and GPUs are released first (up to a few "
                               "minutes), then the studio stops" if what == "all" else "the studio")
-              + " (not polled: asking for its status would start it again)")
+              + (again or "") + " (not polled: asking for its status would start it again)")
         return
     for _ in range(60):
         time.sleep(RELEASE_POLL_S)
@@ -751,6 +934,7 @@ def cmd_console(a) -> None:
 
 def cmd_stop(a) -> None:
     modal_env = target_env(a)
+    check_saved(a, "Nothing was stopped.")
     subprocess.run([sys.executable, "-m", "modal", "app", "stop", "-y", "-e", modal_env,
                     app_name(a)], check=False)
 
@@ -803,6 +987,9 @@ def main(argv=None) -> None:
                          "a GPU; urls: the studio's addresses alone")
     ap.add_argument("--allow-dirty", action="store_true",
                     help="deploy: a checkout with tracked changes (said loudly)")
+    ap.add_argument("--discard-unsaved", action="store_true",
+                    help="deploy/prime/release/stop, and settings that switch nonpreemptible: don't ask whether the "
+                         "running studio's work is saved, and lose what isn't")
     a = ap.parse_args(argv)
     if app_name(a) == deploy_guard.ROUTER_APP:      # the installer refuses it too (bootstrap.py RESERVED)
         sys.exit(f"[deploy] refused: {deploy_guard.ROUTER_APP!r} is KernelBox's router's app name, which no "
@@ -810,7 +997,10 @@ def main(argv=None) -> None:
                  f"and a studio with `{deploy_guard.STUDIO_COMMAND} --app <another name>`.")
     if a.env is not None:          # the read commands too, when it is given
         target_env(a)
-    globals()["cmd_" + a.command.replace("-", "_")](a)
+    try:
+        globals()["cmd_" + a.command.replace("-", "_")](a)
+    except UnsavedWork as exc:
+        sys.exit(f"[{a.command}] refused: {exc}")
 
 
 if __name__ == "__main__":

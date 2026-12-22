@@ -55,8 +55,7 @@ torch_graph = [
     "h5web_bundle/THIRD_PARTY_LICENSES.md", "h5web_bundle/h5web.txt",
 ]
 
-# Resolve kernelbox, and the rsi-kerneltools and rsi-core it needs, from this checkout. The PyPI
-# names kernelbox and kerneltools are a stranger's or unowned, so an index must never supply them.
+# Resolve kernelbox, and the rsi-kerneltools and rsi-core it needs, from this checkout, never from an index.
 [tool.uv.sources]
 kernelbox = { path = "../studio/kernelbox/python", editable = true }
 rsi-kerneltools = { path = "../studio/kerneltools/python", editable = true }

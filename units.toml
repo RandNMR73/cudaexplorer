@@ -163,7 +163,8 @@ kind = "product"
 summary = "the studio on Modal: deploy, front door, installer, images"
 guide = "docs/modal.md"
 depends = ["core", "kerneltools", "kernelbox", "kernelscope"]
-tests = ["extra-tests/selfhost", "extra-tests/gateway"]   # the self-hosted studio, and the gateway in front of it
+# the Modal studio, the self-hosted one, and the gateway in front of it
+tests = ["extra-tests/cloud", "extra-tests/selfhost", "extra-tests/gateway"]
 pythonpath = ["studio/cloud", "studio/kerneltools/python", "studio/kernelscope/src"]
 tiers = ["cpu", "browser"]
 timing = {cpu = 2}

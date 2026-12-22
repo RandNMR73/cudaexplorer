@@ -53,7 +53,7 @@ kbox-mcp = "kernelbox.mcp.cli:main"
 kbox-compileiq = "kernelbox.compileiq_cli:main"
 
 [tool.uv.sources]
-# This checkout's copies, never an index's: the PyPI name kerneltools is unowned.
+# This checkout's copies, never an index's.
 rsi-core = { path = "../../../core", editable = true }
 rsi-kerneltools = { path = "../../kerneltools/python", editable = true }
 

@@ -11,6 +11,7 @@ import contextlib
 import gzip
 import hashlib
 import http.client
+import importlib.util
 import io
 import json
 import os
@@ -505,6 +506,7 @@ def dedicated_environment(args):
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     account.write_private(marker, json.dumps(binding))
     account.create_environment(args.env)
+    args.new_environment = True
     return directory
 
 
@@ -569,7 +571,7 @@ def copy_owner(data):
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
-    """The owner token goes to the studio's own address and nowhere else."""
+    """What ask_studio sends goes to the studio's own address and nowhere else, the owner token included."""
 
     def redirect_request(self, *unused):
         return None
@@ -649,6 +651,53 @@ def show_commands(args, suffix):
     flags = ("--kernelbox-only " if args.kernelbox_only else "") + (
         f"--env {args.env} " if args.env != (BOX_ENV if args.kernelbox_only else APP) else "")
     print(f"  uv run cx.py {flags}config".ljust(width + 19) + "   connect a terminal or an AI agent")
+
+
+def studio_steps():
+    """studio/cloud/deploy.py, loaded by its path, because it has this file's name."""
+    spec = importlib.util.spec_from_file_location("studio_deploy", ROOT / "studio/cloud/deploy.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def save_first(args, conf, suffix, kept):
+    """Have a running studio save before this command stops its container. While some of its work isn't saved, or nobody
+    can tell, the command ends here. ``kept`` says what it then left alone."""
+    if args.kernelbox_only or args.new_environment:
+        return
+    studio = studio_steps()
+    no_record = "this computer has no record of the owner token"
+
+    def tokens(_):
+        try:
+            owner = json.loads((conf / (APP + ".json")).read_bytes())["studio"]["owner"]
+            if re.fullmatch(r"[!-~]+", owner):          # the call's error would quote a token with a line break in it
+                return {"owner": owner}
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        raise SystemExit(no_record)
+    try:
+        studio.check_saved(argparse.Namespace(app=APP, env=args.env, discard_unsaved=args.discard_unsaved), kept,
+                           tokens=tokens)
+    except KeyboardInterrupt:
+        raise SystemExit(f"\nInterrupted. {kept} With --discard-unsaved the command doesn't ask the studio, and what "
+                         "isn't saved is lost.") from None
+    except studio.UnsavedWork as exc:
+        said = str(exc)
+        if no_record in said:
+            said += f" To restore the record first, run uv run deploy.py tokens{suffix}."
+        elif exc.token_refused:       # replaced from another computer, or by a rotation that failed before the deploy
+            said += (" The running studio uses another owner token than this computer's record. Run uv run deploy.py "
+                     f"tokens{suffix}, then this command again. If you have done that already, the studio hasn't "
+                     "restarted since its token was replaced. Look in its console under Status, Saving whether "
+                     "everything is saved, and then stop it there under When you are done, or close its pages and wait "
+                     "until it has stopped by itself. Then run this command again.")
+        if not exc.token_refused:     # once the studio has stopped, the next command finds nothing to ask and goes on
+            said += (" Until you run it again, keep CUDA Explorer open and in view. The console alone doesn't keep the "
+                     "studio running. An idle studio saves and then stops at once. Only if saving fails does it keep "
+                     "trying, for up to 5 minutes, and then it stops and what it couldn't save is lost.")
+        raise SystemExit(said) from None
 
 
 def stop_apps(args):
@@ -949,6 +998,9 @@ def main():
                         help="reuse GPU workers' CPU imports on cold starts (default on for new installations)")
     parser.add_argument("--rotate-tokens", choices=("all", "owner", "agents"),
                         help="replace these tokens of an installation as it updates, see docs/SECURITY.md")
+    parser.add_argument("--discard-unsaved", action="store_true",
+                        help="update, restart or stop without asking the running studio to save first. "
+                             "What it hasn't saved is lost")
     args = parser.parse_args()
     os.umask(0o077)
     if args.command == "idle" and args.kernelbox_only:
@@ -957,6 +1009,8 @@ def main():
         parser.error(f"give idle a number of minutes from 1 to {MAX_IDLE_MIN}, such as idle 10")
     if args.rotate_tokens and args.command != "install":
         parser.error("--rotate-tokens replaces tokens as an installation updates. Omit the command.")
+    if args.discard_unsaved and (args.command not in ("install", "restart", "stop") or args.kernelbox_only):
+        parser.error("--discard-unsaved goes with an update, restart or stop of an installation with the studio.")
     if args.published and (args.command != "check" or args.source):
         parser.error("--published goes with check, and not with --source.")
     if args.cpu_only and args.kernelbox_only:
@@ -991,7 +1045,7 @@ def main():
 
 
 def run_command(args, suffix, start, timings):
-    args.restart = args.command == "restart"
+    args.restart, args.new_environment = args.command == "restart", False
     if args.restart:                 # an update, whose deploy replaces the running containers
         args.command = "install"
     os.environ["MODAL_ENVIRONMENT"] = args.env
@@ -1020,7 +1074,7 @@ def run_command(args, suffix, start, timings):
         except account.Refused:
             account.sign_in()
     if args.command == "stop":
-        dedicated_environment(args)
+        save_first(args, dedicated_environment(args), suffix, "Nothing was stopped.")
         stop_apps(args)
         print(f"Your projects and tokens are kept. To start again, run uv run deploy.py{suffix}. To delete everything "
               f"for good, download your work first, then delete the Modal environment {args.env}.")
@@ -1117,6 +1171,8 @@ def run_command(args, suffix, start, timings):
         if args.cpu_only:
             print("CPU-only mode leaves any existing worker apps in this environment unchanged.", flush=True)
         release = None if args.command == "tokens" else (commit, epoch, published)
+        if args.command == "install":            # last, because the installer replaces the running studio itself
+            save_first(args, conf, suffix, "Nothing was deployed.")
         try:
             if args.command == "install" and not args.kernelbox_only:
                 then = time.monotonic()

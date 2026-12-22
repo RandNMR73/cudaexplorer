@@ -180,11 +180,12 @@ def test_every_call_of_the_served_console_keeps_its_origin_under_no_referrer():
                   "/_kg/api/person-remove-workspace": [{"ok": True, "removed": "p1"}],
                   "/_kg/api/person-forget": [{"ok": True, "workspace": {"ok": True}}],
                   "/_kg/api/settings": [status], "/_kg/api/person-retention": [{"ok": True}],
+                  "/_kg/api/save": [{"save": {"state": "saved", "line": "everything is saved"}}],
                   "/_kg/api/release": [{"ok": True}], "/_kg/api/delete-saved": [dict(status, deleted_files=2)]},
                  probe=EVERY_POST)
     changes = [i["path"] for i in inits if i["method"] != "GET"]
     assert changes == ["/_kg/api/login-code", "/_kg/api/person-remove-workspace", "/_kg/api/person-forget",
-                       "/_kg/api/settings", "/_kg/api/person-retention", "/_kg/api/release",
+                       "/_kg/api/settings", "/_kg/api/person-retention", "/_kg/api/save", "/_kg/api/release",
                        "/_kg/api/delete-saved", "/_kg/api/shed"]
     assert {i["method"] for i in inits} == {"GET", "POST"}
     lost = [i for i in inits if (i["mode"], i["referrer"], i["credentials"], i["csrf"])

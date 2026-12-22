@@ -2,14 +2,16 @@
 
 A deployment that restores its state from a saved copy (the Modal studio)
 writes a small JSON file named by ``KSCOPE_DEPLOYMENT_NOTES_FILE``. Its
-``warnings`` (the copy is over its cap or unsaved) ride every reply as
-``storage_warning``; ``restart`` (container start, age of the restored state)
+``warnings`` (the copy is over its cap, unsaved, or leaves out old sweeps) ride
+every reply as ``storage_warning``, and the page shows them while the save has no
+trouble of its own (:func:`page_fields`); ``restart`` (container start, age of the restored state)
 adds, to a refusal whose code says something named is missing, what a restart
 lost and how to recreate it, unless the refusal's ``made_at`` shows the thing was
 made after the restart (a run whose .h5 export is newer, serve/runs_ops.py); ``save`` (studio/cloud/app.py ``_save_facts``)
 leads ``storage_warning`` when the save is behind, frozen or overdue by this
-clock (~12 hours of work once never reached the copy unannounced). A hint,
-never a gate: an unreadable file adds nothing.
+clock (~12 hours of work once never reached the copy unannounced), and is the
+page's own warning too (:func:`save_trouble`), as a restart without a final save
+is (:func:`unsaved_restart`). A hint, never a gate: an unreadable file adds nothing.
 """
 from __future__ import annotations
 
@@ -166,17 +168,84 @@ def _num(x) -> bool:
     return isinstance(x, (int, float)) and not isinstance(x, bool)
 
 
+def _save_state(f: dict, now: float) -> tuple:
+    """The save's (state, reason). A change overdue by this clock reads as behind, whatever its writer last said."""
+    since, after = f.get("dirty_since"), f.get("overdue_after_s")
+    if f.get("state") == "saving" and _num(since) and _num(after) and now - since > after:
+        return "behind", f"a change from {_ago(now - since)} ago is overdue for a save"
+    return f.get("state"), f.get("reason") if isinstance(f.get("reason"), str) else None
+
+
+# A newer edit can overtake a save, which then retries within seconds, and a change that is only overdue has seen no
+# save fail. The page warns of either only once the oldest unsaved change is older than this.
+PAGE_GRACE_S = 60
+
+
+def save_trouble(n: dict, now: "float | None" = None) -> "dict | None":
+    """What the page warns of (webui/savenotice.js), or None. A frozen or failed save counts at once, and one that a
+    newer edit overtook (``overtaken``) or that is only overdue after PAGE_GRACE_S: ``last_good_s``, the seconds since
+    the last good save (None when there was none), and ``reason``, its raw words. While the owner has saving off it is
+    ``{"off": True}``, which draws no warning, so that one that stood never ends as if saving worked again."""
+    f = n.get("save")
+    if not isinstance(f, dict):
+        return None
+    now = time.time() if now is None else now
+    state, reason = _save_state(f, now)
+    if state == "off":
+        return {"off": True}
+    since, good = f.get("dirty_since"), f.get("last_good_at")
+    failed = f.get("state") == "behind" and f.get("overtaken") is not True
+    waited = _num(since) and now - since > PAGE_GRACE_S
+    if not (state == "frozen" or (state == "behind" and (failed or waited))):
+        return None
+    return {"last_good_s": max(0, int(now - good)) if _num(good) else None, "reason": reason}
+
+
+def unsaved_restart(n: dict, now: "float | None" = None) -> "dict | None":
+    """The restart that the page tells of once (webui/savenotice.js), or None: when this container started (``at``),
+    if the one before it was killed or its final save failed, and the time of the save it restored (``saved_at``, None
+    when unknown). ``last_unclean`` comes first: after a clean restart it is the one before, which nobody may have seen
+    yet, and after two unclean ones in a row it has the earlier save's time. For _RECENT_S, as agents are told:
+    somebody back from a weekend away still reads it."""
+    r = n.get("restart")
+    if isinstance(r, dict) and isinstance(r.get("last_unclean"), dict):
+        r = {**r["last_unclean"], "clean": False}
+    if not isinstance(r, dict) or r.get("clean") is not False or not _num(r.get("at")):
+        return None
+    at, saved = r["at"], r.get("restored_save_at")
+    if not abs((time.time() if now is None else now) - at) <= _RECENT_S:       # nor for a NaN
+        return None
+    return {"at": at, "saved_at": saved if _num(saved) and 0 < saved <= at else None}
+
+
+def _warnings(n: dict) -> list:
+    """The notes' ``warnings``: whole sentences about the saved copy (studio/cloud/persist.py:select words most)."""
+    warns = n.get("warnings")
+    return [w for w in (warns if isinstance(warns, list) else []) if isinstance(w, str) and w]
+
+
+def page_fields() -> dict:
+    """What a page's activity poll carries of the notes, each field only while it has something to say. The warnings of
+    the saved copy (``storage_warning``) wait while the save itself has trouble, whose line says more. A damaged or
+    missing file says nothing, not even that saving works (``saves``), which takes a standing warning down."""
+    try:
+        n = notes() or {}
+        trouble, save = save_trouble(n), n.get("save")
+        saves = trouble is None and isinstance(save, dict) and _save_state(save, time.time())[0] == "saving"
+        said = {"save_trouble": trouble, "saves": saves, "unsaved_restart": unsaved_restart(n),
+                "storage_warning": None if trouble else " ".join(_warnings(n))}
+    except Exception:                                  # a note must not cost a reply
+        return {}
+    return {name: value for name, value in said.items() if value}
+
+
 def save_line(n: dict, warnings=(), now: "float | None" = None) -> "str | None":
     """One sentence when the save is behind or frozen, else None; a reason in ``warnings`` is not repeated."""
     f = n.get("save")
     if not isinstance(f, dict):
         return None
     now = time.time() if now is None else now
-    state = f.get("state")
-    reason = f.get("reason") if isinstance(f.get("reason"), str) else None
-    since, after = f.get("dirty_since"), f.get("overdue_after_s")
-    if state == "saving" and _num(since) and _num(after) and now - since > after:
-        state, reason = "behind", f"a change from {_ago(now - since)} ago is overdue for a save"
+    state, reason = _save_state(f, now)
     if state not in ("behind", "frozen"):
         return None
     good = f.get("last_good_at")
@@ -205,8 +274,7 @@ def _annotate(payload):
     if not n or not isinstance(payload, dict):
         return payload
     out = payload
-    warns = n.get("warnings")
-    warn = [w for w in (warns if isinstance(warns, list) else []) if isinstance(w, str) and w]
+    warn = _warnings(n)
     try:
         line = save_line(n, warn)
     except Exception:                                  # the other notes still ride

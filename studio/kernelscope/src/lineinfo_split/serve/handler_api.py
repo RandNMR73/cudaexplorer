@@ -1074,12 +1074,15 @@ class ApiRoutesMixin:
         reader = activity.person(self._request_actor(), bool(getattr(self.server, "public", False)))
         snapshot = feed.snapshot(reader, since, wait if wait == wait else 0.0, gone=self._serve_closing)
         # a release's countdown, which every open page shows (release_notice.py, webui/releasenotice.js)
-        from . import release_notice, shed
+        from . import deployment_notes, release_notice, shed
         notice = release_notice.field(self.server)
         # and the studio's load-shedding banner (serve/shed.py, webui/shedbanner.js)
         shed_words = shed.field(self.server)
+        # and the warnings that a hosted studio isn't saving, or restarted without its final save (webui/savenotice.js).
+        # Not for nobody's page, which stops asking after this reply, so it could never take the first one down
+        saving = {} if reader is None else deployment_notes.page_fields()
         self._send_json(200, {**snapshot, "boot": release_notice.BOOT, **({"release": notice} if notice else {}),
-                              **({"shed": shed_words} if shed_words else {})})
+                              **({"shed": shed_words} if shed_words else {}), **saving})
 
     def _artifact_slice_get(self) -> None:
         """?name=<file>[&function=][&sections=a,b][&fields=][&rows=lo:hi]; with no function

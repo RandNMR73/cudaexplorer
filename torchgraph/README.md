@@ -14,7 +14,9 @@ python3 -m pip install -e '.[torch]'   # everything below (install your own torc
 ```
 
 The `kbox` extra adds KernelBox from this repository, and the `remote` extra the client for the hosted
-check; [docs/EXTRACT_MODIFY_RUN.md](docs/EXTRACT_MODIFY_RUN.md#install) explains which to choose.
+check. **Install these two with `uv pip install`.** They need other packages of this repository, which uv
+takes from this checkout. [docs/EXTRACT_MODIFY_RUN.md](docs/EXTRACT_MODIFY_RUN.md#install) has the commands
+and explains which extra to choose.
 
 ### 1. Capture and export an editable ATen program
 

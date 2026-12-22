@@ -185,6 +185,10 @@ class Hooks:
         """Build a new person's starting kernels before their first visit (a self-host install's
         serve does, kernelgod.py:Supervisor.prepare_person); called on a thread of its own."""
 
+    def save(self, body: dict) -> dict:
+        """The owner's "save now", which says what is still unsaved (a studio that keeps its workspace on a Volume)."""
+        raise ValueError("the workspace is not saved to a Volume here")
+
     def release(self, body: dict) -> dict:
         raise ValueError("nothing to release here")
 

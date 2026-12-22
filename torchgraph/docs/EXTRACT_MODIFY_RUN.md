@@ -13,9 +13,9 @@ From `pyproject.toml`'s comments and
   extra, `uv pip install -e 'torchgraph[torch]'` (`torch>=2.12`; install
   your own torch first, CPU or GPU, and it is kept);
 - running rendered scripts or the reference registry: the `kbox` extra,
-  `uv pip install -e 'torchgraph[kbox]'` (uv takes kernelbox and rsi-core
-  from this checkout via `[tool.uv.sources]`; with pip, name them:
-  `pip install -e core -e studio/kernelbox/python -e studio/kerneltools/python -e 'torchgraph[kbox]'`);
+  `uv pip install -e 'torchgraph[kbox]'` (use uv and not pip, because only
+  uv takes kernelbox, rsi-kerneltools and rsi-core from this checkout, via
+  `[tool.uv.sources]`);
 - the hosted check only (`kbox --remote`, `kbox-submit`): CPU torch first
   (`--index-url https://download.pytorch.org/whl/cpu`; a venv without
   torch otherwise gets the larger CUDA build), then

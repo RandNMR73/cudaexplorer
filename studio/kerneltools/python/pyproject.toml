@@ -1,7 +1,6 @@
 [project]
-# The distribution is rsi-kerneltools, like rsi-core: "kerneltools" and "rsi-kerneltools" were both
-# free on PyPI on 2026-10-16, while "kernel-tools" (which PEP 503 also makes of kernel_tools)
-# belongs to a stranger. A missing path source therefore fails closed instead of installing it.
+# The distribution is rsi-kerneltools, like rsi-core, and the import package is kerneltools. Install it only from
+# this path, never by name.
 name = "rsi-kerneltools"
 version = "0.1.0"
 description = "The library under KernelBox and KernelScope: the SASS editor, the workflow and its worker pool, seeds and quantize, the GPU catalog, the A/B verdict and the launch limits."

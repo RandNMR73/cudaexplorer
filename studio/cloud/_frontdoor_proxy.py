@@ -291,9 +291,17 @@ class _DoorProxyMixin:
                                   None if visitor_read else self.connection, self.hooks.backend_is_ours)
         resp = over = error = stream = None
         changed = self.command not in ("GET", "HEAD", "OPTIONS")
+        if changed:
+            self.hooks.on_mutation_start()
+            # A stop closes the door and then waits for the changes that are counted. The body may have taken long to
+            # arrive, so the door is asked again here, and each change is either counted in time or refused.
+            down = self.hooks.unavailable()
+            if down:
+                body = None
+                hold.give()
+                self.hooks.on_mutation_done()
+                return self._refuse_stopped(down)
         try:
-            if changed:
-                self.hooks.on_mutation_start()
             conn.request(self.command, backend_path or "/", body=body or None, headers=headers)
             body = None
             hold.give()

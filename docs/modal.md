@@ -97,7 +97,8 @@ kernels.
 
 ## Keep run history
 
-The IDE keeps your kernels, versions, projects and settings. Runs, traces, Nsight Compute
+The IDE keeps your kernels, versions, projects and settings, the files you put beside a
+kernel's source, and your newest sweeps, up to 256 MiB of them. Runs, traces, Nsight Compute
 reports and build files can disappear when it scales down. To keep those too, open the
 **console** (`uv run deploy.py info` lists its address), set
 **What is kept between restarts** to **Everything** and click **Save settings**. For a
@@ -139,7 +140,9 @@ it to sign other people in, give each run a container of its own again, as the c
   so that they share one GPU worker.
 * When you're done, fetch any pending batch results. In the **console**,
   **Release warm GPUs now** lets the workers go early, and **Stop everything now** stops
-  the router and the IDE as well. Your next request starts them again.
+  the router and the IDE as well, once your work is saved. Your next request starts them
+  again. An idle IDE saves what isn't saved yet and then stops at once. Only if saving fails
+  does it keep trying, for up to 5 minutes.
 * New installations restore GPU workers from CPU memory snapshots, which made later cold
   starts on an L4 about 3 seconds faster. Install with `--no-worker-snapshots` to turn
   this off, or with `--worker-snapshots` to turn it on for an older installation.
@@ -158,9 +161,32 @@ without a GPU job, see [measuring startup](clients.md#measure-startup-without-a-
 To update, pull the new version and run `uv run deploy.py` again, with the same `--env`
 and `--kernelbox-only` options if you used them. The installer deploys what's committed,
 so commit your own changes first. Updates keep your projects, tokens and settings, and a
-CPU-only installation stays CPU-only until you add `--gpu`. Before you update, check the
-time of the last successful save in the **console**, and run `uv run deploy.py verify`
+CPU-only installation stays CPU-only until you add `--gpu`. Run `uv run deploy.py verify`
 afterwards.
+
+An update, a `restart` and a `stop` all end the running studio, so they have it save first.
+A studio that is scaled to zero isn't started for it. If a job still runs or some of your
+work isn't saved after three minutes, or the studio can't say, the command changes nothing
+and tells you why. The **console** shows the same under **Status**, **Saving**. If you turned
+saving off there, nothing is saved, and the command says so and goes on.
+
+The studio keeps trying to save, so run the command again a few minutes later, and keep CUDA
+Explorer open and in view until then. The console alone doesn't keep the studio running. An
+idle studio saves and then stops at once. Only if saving fails does it keep trying, for up to
+5 minutes, and then it stops and what it couldn't save is lost. If some work still isn't saved,
+copy it out while the studio runs:
+
+1. In the browser where you're signed in, open the `web` address that `uv run deploy.py info`
+   prints, with `api/store_export` added at the end. It downloads one file with your kernels,
+   their versions and your projects, which an agent's `store_import` call adds to another
+   studio.
+2. For source that you haven't built yet, open the kernel, open the chevron next to **Copy
+   the source**, choose the whole project and press **download**.
+
+Then add `--discard-unsaved` to the command. It goes on without asking the studio, and what
+isn't saved is lost. If you changed files while an update was running, check them afterwards,
+because the old studio has only a few seconds to save them as it ends. A job that you started
+meanwhile is cut off, so run it again.
 
 Your tokens live in a private file under `~/.config/cudaexplorer/`, in a folder for each
 workspace and environment, and `uv run deploy.py info` shows where. If you lose it or move
@@ -190,14 +216,15 @@ GPU installation still runs in the same environment, and say how to stop it.
 
 ## Stop a deployment
 
-To take an installation offline, check the last save in the **console** and run this.
+To take an installation offline, run this.
 
 ```sh
 uv run deploy.py stop
 ```
 
-Your projects and tokens stay, though they still cost a little storage, and
-`uv run deploy.py` brings everything back.
+The studio saves first, and [stays up if it can't](#update-and-recover-access). Your projects
+and tokens stay, though they still cost a little storage, and `uv run deploy.py` brings
+everything back. Modal's own commands and its dashboard don't ask the studio to save.
 
 To delete an installation for good, download your work first, then delete its Modal
 environment. This deletes its projects too.

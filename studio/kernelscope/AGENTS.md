@@ -33,8 +33,9 @@ Run these from the repository root.
   `cli`, `pipeline`), or the test passes with the patch doing nothing.
 - **A recorded build's includes and defines** come from `serve/buildmemo.py:source_build`, never from your
   own `-I` or `-D` list.
-- **A new kind of work file that must survive a hosted restart** needs `studio/cloud/persist.py:classify` to
-  keep it.
+- **A new kind of work file** is saved over a hosted restart when it lies right in the kernel's folder and isn't
+  hidden. One that must survive elsewhere, or that a build writes again there, needs a rule in
+  `studio/cloud/persist.py:classify`.
 
 ## Docs
 

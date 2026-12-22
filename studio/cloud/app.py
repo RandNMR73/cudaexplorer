@@ -193,6 +193,7 @@ RELEASE_WHAT = ("router", "gpus", "studio", "all")
 RESTORE_PREFIX = "release_restore:"
 RELEASING_KEY = "release_until"
 OFFER_HOLD_KEY = "offer_hold_until"     # a container's start-up offer holds it until then
+UNSAVED_HOLD_KEY = "unsaved_hold_until"     # and its unsaved work until then
 # The last real request, flushed apart from last_activity. last_activity is the
 # guard's idle clock and counts a running job's sightings, so a start that took the job hold's
 # ceiling from it would push the ceiling forward each restart.
@@ -1104,7 +1105,16 @@ def _bytes(n: int) -> str:
     return f"{n >> 20} MB" if n >= 1 << 20 else f"{n >> 10} KB" if n >= 1 << 10 else f"{n} bytes"
 
 
+def _unsaved_words(files: "int | None", size: "int | None") -> str:
+    """The start of a sentence on unsaved work, "3 files (12 KB) are", also when the amount is not known."""
+    if not files:
+        return "the latest changes are"
+    return f"{files} file{'s' if files != 1 else ''} ({_bytes(size)}) {'are' if files != 1 else 'is'}"
+
+
 def _save_line(f: dict, now: float) -> "str | None":
+    if f["state"] == "off" and f.get("next_retry_s") is not None:      # a deletion may not have reached the saved copy
+        return f["reason"][0].upper() + f["reason"][1:]
     if f["state"] not in ("behind", "frozen", "stalled"):
         return None
     age = (f"the last good save was {_ago(now - f['last_good_at'])} ago"
@@ -1482,13 +1492,20 @@ def kscope_jobs(base: str = KSCOPE_URL, timeout: float = 3.0) -> list:
     return rows
 
 
+STOP_RETRY_S = 10
+
+
 def _stop_taking_requests() -> None:
-    """Modal ends this container once its requests in flight are done."""
+    """Modal ends this container once its requests in flight are done. Asked again until Modal accepts it, because
+    the caller has already given up its work. The repeats run beside the caller, whose thread still saves."""
     try:
         import modal.experimental
         modal.experimental.stop_fetching_inputs()
     except Exception as exc:                       # noqa: BLE001
         print(f"[studio] stop_fetching_inputs: {exc}", flush=True)
+        again = threading.Timer(STOP_RETRY_S, _stop_taking_requests)
+        again.daemon = True
+        again.start()
 
 
 def _proc_start_unix(pid: str = "1", *, root: str = "/", ticks=None):
@@ -1534,13 +1551,22 @@ class Deployment(*_MIXIN_BASES):
         self._uncommitted = {}     # {rel: bytes} copied since the last good commit
         self._unsaved = {"files": 0, "bytes": 0}
         self._counts = {"commit_failures": 0, "copy_failures": 0, "refused_syncs": 0}
-        self._commit_pending = self.retired = self.retiring = self.passive = False
+        self._commit_pending = self._overtaken = self.retired = self.retiring = self.passive = False
+        self._retire_due = True    # the container before this one may have left older copies
+        self._removal_pending = False              # an older copy is gone from the mount, but that isn't committed
+        self._deletion_unsure = False              # a deletion of the saved copy failed, and nobody knows how far it got
+        self._unproven = self._rewrite = False     # the newest copy wasn't checked yet, or it isn't whole
         self.viewer_failed = self._offer_since = self.last_sync = self._last_good_at = None
         self._dirty_since = self._frozen = self._save_error = self._retry_at = self._save_running = None
-        self._heartbeat_thread = self._synced_sig = self._notes_facts = self._closing = None
+        self._heartbeat_thread = self._synced_sig = self._synced_token = self._notes_facts = self._closing = None
+        self._serves_told_at, self._serves_gone = None, False      # the exit handler's stop of the serves
+        self._last_looks = 0                       # its saves after they were gone
         self._applied_rev = self.kbox_router = self.release_state = self._settings_copied = None
+        self._guard_told = None    # the end of the hold for unsaved work, as the guard reads it
         # Fencing is permanent: refuse requests and all subsequent Volume writes.
         self.host = self.fenced = self.lease = self.restart = None
+        self._unclean_restarts = []                # the recent ones, oldest first (note_restart)
+        self._saved_before = None                  # the last good save of the container before this one
         self.settings, self.settings_rev = DEFAULTS, -1   # only a newer revision replaces the snapshot
         # Release waits for startup apply so startup cannot overwrite its drain window.
         self._after_door_done = threading.Event()
@@ -1621,25 +1647,36 @@ def guard():
     return guard_body()
 
 
+def _hold_to_keep() -> "tuple[str, str, float] | None":
+    """The hold that the running container asks the guard to leave alone: (its name, what holds, until when)."""
+    for name, key, what in (("offer", OFFER_HOLD_KEY, "a start-up tutorial offer"),
+                            ("unsaved", UNSAVED_HOLD_KEY, "unsaved work")):
+        until = float(state.get(key) or 0)
+        if until > time.time():
+            return name, what, until
+    return None
+
+
 def guard_body() -> dict:
     s = load_settings()
     idle = time.time() - float(state.get("last_activity") or 0)
-    offer_until = float(state.get(OFFER_HOLD_KEY) or 0)
-    if offer_until > time.time():
+    hold = _hold_to_keep()
+    if hold:
+        name, what, until = hold
         out = {"released": False, "idle_s": round(idle),
-               "offer": f"a start-up tutorial offer holds the container up to "
-                        f"{_utc(offer_until, time.time())}"}
+               name: f"{what} holds the container up to {_utc(until, time.time())}"}
     elif idle > s["warm_minutes"] * 60 + 600:
         for name in ("Web", "WebNP"):
             modal.Cls.from_name(APP_NAME, name)().update_autoscaler(
                 min_containers=0, scaledown_window=60)
         out = {"released": True, "idle_s": round(idle)}
-        if float(state.get(OFFER_HOLD_KEY) or 0) > time.time():
-            # an offer began after the first read: its key is written before its hold is set
+        hold = _hold_to_keep()
+        if hold:
+            # it began after the first read: its key is written before its hold is set
             modal.Cls.from_name(APP_NAME, "WebNP" if s["nonpreemptible"] else "Web")(
             ).update_autoscaler(min_containers=1)
             out = {"released": False, "idle_s": round(idle),
-                   "offer": "a start-up tutorial offer began during the release: its hold is back"}
+                   hold[0]: f"{hold[1]} began during the release: its hold is back"}
     else:
         out = {"released": False, "idle_s": round(idle)}
     releasing = float(state.get(RELEASING_KEY) or 0) > time.time()

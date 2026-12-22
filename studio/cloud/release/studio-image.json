@@ -5,13 +5,13 @@
   "listing": 0,
   "platform": 0
  },
- "commit": "2156629a54df66e6ef176c53c5635eb791814e5a",
+ "commit": "cf32a7d9a319d93b18b713178c0b07798bbc3272",
  "format": "studio-image@1",
- "image": "ghcr.io/ademeure/cudaexplorer-studio@sha256:7e2950d53f1e305420fcb36c335c310e29084bee5a1450cb0705cf9da945be57",
- "manifest_sha256": "843e922ac84959f7c0df7587e8eadcff1aac697161d623f67a825f01b384139a",
+ "image": "ghcr.io/ademeure/cudaexplorer-studio@sha256:77c82120aef266639fec70b1d2f110a86b5cc6ebf8eb489fc7fa792667c97b4e",
+ "manifest_sha256": "19ae0c85b053510eb7a3a972829517f1b2849187632be3f7ffb7f7d06ea9c935",
  "package": "full",
  "restore": true,
  "secret": null,
  "seed_arch": "sm_89",
- "tree_sha256": "d10ce6f1bed347dc9f0d59f4d6edf2125eb9e963a9a9715da22ca7bb0af0e495"
+ "tree_sha256": "b78598b2efc462919901843f96caf744e6efb8b69633ec1ae9a5f2a816ad1d75"
 }

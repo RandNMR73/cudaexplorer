@@ -1,10 +1,12 @@
 """Single-writer fencing using immutable lease:<n> grants and atomic put-if-absent.
-The hint may lag or lead; grant keys are authoritative and never deleted.
+The hint may lag or lead; grant keys are authoritative and never deleted. Modal drops an entry that
+nobody used for 7 days, so the holder also renews the hint, without which nobody finds a high grant.
 A newer grant permanently fences its predecessor. Writes require a fresh
 heartbeat;
 beats and release serialize so a late beat cannot undo release."""
 from __future__ import annotations
 
+import re
 import threading
 import time
 
@@ -13,12 +15,14 @@ class LeaseLost(RuntimeError):
 
 
 class Lease:
+    HINT_EVERY_S = 3600.0
+
     def __init__(self, store, me: str, stale_s: float = 45.0, clock=time.time,
                  fresh_s: float = 25.0):
         self.store, self.me, self.stale_s, self.clock = store, me, stale_s, clock
         self.fresh_s = fresh_s
         self.n = None
-        self.last_beat = None
+        self.last_beat = self.hinted_at = None
         self.predecessor = None
         self.extra = {}
         # Serialize beats and release; a late beat must not resurrect a released lease.
@@ -31,6 +35,9 @@ class Lease:
     def head(self):
         """(n, record) of the newest grant; (0, None) when there is none."""
         n = int(self.store.get("lease_n") or 0)
+        if not n:
+            # Modal's Dict forgets an entry that nobody used for 7 days, and an older release never renewed the hint.
+            n = max((int(k[6:]) for k in self.store.keys() if re.fullmatch(r"lease:\d+", str(k))), default=0)
         while n > 0 and self.store.get(self._key(n)) is None:
             n -= 1                               # a hint written ahead of its key
         while self.store.get(self._key(n + 1)) is not None:
@@ -48,14 +55,22 @@ class Lease:
             return None
         if not self.free(rec):
             return rec.get("holder", "?")
-        if self.store.put(self._key(n + 1), {"holder": self.me, "ts": self.clock()},
+        told = {k: rec[k] for k in self.PASSED_ON if rec and k in rec}
+        if self.store.put(self._key(n + 1), {**told, "holder": self.me, "ts": self.clock()},
                           skip_if_exists=True):
+            if self.store.get(self._key(n + 2)) is not None:
+                self.store.put("lease_n", n + 2)      # the hint was lost, so the head was read too low
+                return "a newer holder"
             self.predecessor = (n, rec)
             self.n = n + 1
             self.last_beat = self.clock()
-            self.store.put("lease_n", self.n)
+            self._hint()
             return None
         return "a concurrent starter"
+
+    def _hint(self) -> None:
+        self.store.put("lease_n", self.n)
+        self.hinted_at = self.clock()
 
     def acquire(self, wait_s: float = 120.0, sleep=time.sleep) -> None:
         end = self.clock() + wait_s
@@ -93,6 +108,8 @@ class Lease:
             now = self.clock()
             self.store.put(self._key(self.n), {**self._extras(), "holder": self.me, "ts": now})
             self.last_beat = now
+            if self.hinted_at is None or now - self.hinted_at >= self.HINT_EVERY_S:
+                self._hint()
             return True
 
     def release(self, note: "dict | None" = None) -> None:
@@ -103,10 +120,14 @@ class Lease:
                 self.store.put(self._key(self.n), {**self._extras(), **self._extras(note or {}),
                                                    "holder": self.me, "ts": self.clock(),
                                                    "released": True})
+                self._hint()                          # both entries then last equally long
             self.released = True
 
     # Caller extras cannot override fencing record fields.
     OWN = ("holder", "ts", "released")
+    # What a grant repeats from the record before it, because its holder may end before its first beat and would
+    # then hide it from the next one.
+    PASSED_ON = ("saved_at", "unclean_restarts")
 
     def _extras(self, d: "dict | None" = None) -> dict:
         d = self.extra if d is None else d

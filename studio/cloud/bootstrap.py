@@ -1115,6 +1115,8 @@ def _install(a, ph, env, inf, kbox_secret, studio_secret, apps, state, modal, Th
         if was_cpu:
             say(f"studio {a.app!r} was cpu-only: it gets KernelBox now (minted and deployed if "
                 "there is none), and is redeployed with GPU runs on")
+    if studio_secret:
+        say(studio_deploy.UPDATE_STOPS)
 
     # Each address suffix before anything that writes a Secret or deploys, the schedule probe included: a run
     # that cannot tell which address an app keeps changes nothing. A cpu-only run leaves KernelBox's as the

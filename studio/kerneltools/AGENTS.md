@@ -26,7 +26,7 @@ apps hold the command lines and servers.
   KernelBox's in the same order.
 - **Keep `compose/` inside its [contract](../../docs/design/SASS_COMPOSE.md)**, and check a composed cubin
   with `compose/verify.py`.
-- **Install this unit only from its path**, never by name, because the PyPI name `kerneltools` is not ours.
+- **Install this unit only from its path**, never by name.
 
 ## Docs
 

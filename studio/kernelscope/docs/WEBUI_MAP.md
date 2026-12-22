@@ -1000,6 +1000,23 @@ its area, and never add a second surface for the same concern.
   time the serve came back (`KAgentActivity.backs`): an answer from the serve after the people front's resting
   one, or with another life token (`boot`) than the last. Pair mode (`pairloop.js`, the agent folder) is a separate
   flow, which reads that count to send its settings table again to a serve that came back without it.
+- **The warning that a hosted studio isn't saving** (`savenotice.js`, `window.KSaveNotice`). The activity poll's reply
+  carries `save_trouble: {last_good_s, reason}` while the save is frozen or failed, and, when a newer edit only overtook
+  it or it is late, once a change is more than 60 s old (`serve/deployment_notes.py:save_trouble`). The page then keeps
+  a line in the notice strip (`#ksNotices`) that nothing dismisses, even while a pane fills the page. While it stands, a
+  refusal doesn't end the poll. When a reply comes without the field, the line says for 10 s that saving works again. If
+  the page lost touch meanwhile (a poll with no answer, or a hidden tab), it asks the person for a minute to check their
+  latest changes, since the studio may have restarted without them. While the owner has saving off the field is
+  `{off: true}`: it draws nothing by itself, but a warning that stood then says for a minute that saving is off.
+  For three days after a container started whose predecessor was killed or failed its final save, the reply also carries
+  `unsaved_restart: {at, saved_at}` (`serve/deployment_notes.py:unsaved_restart`). Each such restart (`at`) gets a line of
+  its own (`.ks-restartnote`) beside the warning. It says that changes made after `saved_at`, in the person's local time,
+  may be missing, and it stays until they close it. localStorage `ks:restart-notice-closed@1` keeps the `at` of the
+  newest one closed, so it doesn't come back after a reload, unless the browser refuses storage.
+  While the save has no trouble, the reply may carry `storage_warning`, the notes' `warnings` in one string: what the
+  saved copy leaves out (old sweeps), or how full it is. It has one line (`.ks-storagenote`), whose words change in
+  place, and which a person can close until the page loads again. While a pane fills the page, this line alone doesn't
+  keep the strip in view.
 - **Split refine** (`POST /api/split_refine`, `serve/split_refine.py`). `splitrefine.js`
   (`window.KSplitRefine`) follows the background refine of the split on screen. A verified build whose
   split search kept statements whole (`split_search.state` "refining") or published the source unsplit

@@ -1,6 +1,8 @@
 """Data lease, Volume restore, and background/final Volume sync mixin for app.Deployment."""
 from __future__ import annotations
 
+import contextlib
+import math
 import os
 import sys
 import threading
@@ -15,16 +17,19 @@ class _AppSyncMixin:
     """Lease management, Volume restore, dirty tracking, and sync/commit logic."""
 
     LATE_SYNCS_WARN = 3
+    LATE_RETRY_S = 5                # a save that a late lease heartbeat refused is tried again this often
     # Retry failed copies/commits with capped backoff until they land.
     RETRY_BACKOFF_S = (2, 5, 10, 20, 40, 60)
     FINAL_RETRY_S = (1, 2)
+    # The exit handler starts nothing new after this long. Modal gave a stopped container 29.6 s and a
+    # scale-down or a redeploy 59 s (measured 2026-12-22), and the commit begun last needs the rest.
     FINAL_BUDGET_S = 20
+    SERVE_STOP_S = 8
+    RETIRE_S = 8                    # the exit removes older copies only with this much of its time left
     OVERDUE_S = 60
+    UNSEEN_S = 3 * 86400            # how long an unclean restart may still be news to somebody (deployment_notes.py)
     # A save commits whole; partial publication can expose an index before its files.
     STALLED_AFTER_S = 120
-    # If the final lock wait expires, leave the lease to expire while the old save can write.
-    FINAL_LOCK_WAIT_S = 15
-    HEARTBEAT_JOIN_S = 5
     SYNC_LOCK_WAIT_S = 30
     EDIT_RETRY_WAIT_S = 4
 
@@ -34,6 +39,9 @@ class _AppSyncMixin:
         a = _app()
         self.lease = lease.Lease(a.state, self.me, a.LEASE_S)
         self.lease.acquire(wait_s)
+        _n, before = self.lease.predecessor or (0, None)
+        self._unclean_restarts = (before or {}).get("unclean_restarts") or []
+        self._saved_before = (before or {}).get("saved_at")
 
     def holds_lease(self) -> bool:
         if self.lease is None:
@@ -50,7 +58,7 @@ class _AppSyncMixin:
             if self.lease is None or self.retired:
                 return
             try:
-                self.lease.extra = {"saved_at": self._last_good_at}
+                self.lease.extra = self._lease_facts()
                 if not self.lease.beat():
                     self.holds_lease()
                     return
@@ -63,10 +71,26 @@ class _AppSyncMixin:
         t.start()
         return t
 
+    def _lease_facts(self) -> dict:
+        """What the next container reads in this one's lease record: its last good save and the unclean restarts."""
+        saved_at = self._saved_before if self._last_good_at is None else self._last_good_at
+        return {"saved_at": saved_at, "unclean_restarts": self._unclean_restarts}
+
+    def _last_unclean(self) -> "dict | None":
+        """The newest unclean restart, with the earliest save time of all that may still be news, because work may be
+        lost since then."""
+        if not self._unclean_restarts:
+            return None
+        newest = dict(self._unclean_restarts[-1])
+        if newest["restored_save_at"] is not None:
+            newest["restored_save_at"] = min(r["restored_save_at"] for r in self._unclean_restarts
+                                             if r["restored_save_at"] is not None)
+        return newest
+
     def release_lease(self, note: "dict | None" = None) -> None:
         try:
             if self.lease is not None:
-                self.lease.extra = {"saved_at": self._last_good_at}
+                self.lease.extra = self._lease_facts()
                 self.lease.release(note)
         except Exception:                          # noqa: BLE001 — exiting anyway
             pass
@@ -101,6 +125,16 @@ class _AppSyncMixin:
                      f"lease:{n}, was never released; last heartbeat {a._utc(hb, at)}); {lost}")
         notice = {"at": at, "clean": clean, "cause": cause, "predecessor_heartbeat": hb,
                   "restored_save_at": restored}
+        # Nobody may have opened the page since an unclean restart, so the ones after it pass it on, each for
+        # UNSEEN_S. Those of a studio that keeps crashing become one entry per twentieth of that time, with the
+        # newest restart and the earliest save time, so the list stays short and every entry still ends.
+        recent = [r for r in self._unclean_restarts if at - r["at"] < self.UNSEEN_S]
+        if not clean:
+            since = [restored]
+            if len(recent) > 1 and at - recent[-2]["at"] < self.UNSEEN_S / 20:
+                since.append(recent.pop()["restored_save_at"])
+            recent.append({"at": at, "restored_save_at": min((s for s in since if s is not None), default=None)})
+        self._unclean_restarts = recent
         self.restart = {**notice,
                         "predecessor": (None if rec is None else
                                         {"lease": n, "holder": rec.get("holder"),
@@ -155,11 +189,14 @@ class _AppSyncMixin:
         a = _app()
         rep = self.last_sync or {}
         facts = self._save_facts()
+        before = self.restart or {}            # how the container before this one ended (note_restart)
         notes = {"warnings": [w for w in (rep.get("refused") or rep.get("warning"),
                                           self.boot.get("restore_warning")) if w],
                  "restart": {"at": self.boot["t0"],
                              "saved_copy_newest": self.boot.get("saved_copy_newest"),
-                             "restored_files": self.boot.get("restored_files")},
+                             "restored_files": self.boot.get("restored_files"),
+                             "clean": before.get("clean"), "restored_save_at": before.get("restored_save_at"),
+                             "last_unclean": self._last_unclean()},
                  # Publish timestamps, not cached ages; the consumer derives age with its own clock.
                  "save": facts}
         from rsi_core import distribution
@@ -174,17 +211,21 @@ class _AppSyncMixin:
         except OSError as exc:
             print(f"[studio] notes: {exc}", flush=True)
 
-    def mark_dirty(self) -> None:
-        """Something changed: the next sync saves it (and its age counts)."""
+    def mark_dirty(self, since: "float | None" = None) -> None:
+        """Something changed, now or as early as ``since``: the next sync saves it (and its age counts)."""
         with self._dirty_lock:
             self._last_change_at = time.time()
             first = self._dirty_since is None
             if first:
-                self._dirty_since = self._last_change_at
+                self._dirty_since = since or self._last_change_at
             self.dirty.set()
         if first or self._save_facts() != self._notes_facts:
             # Publish dirty state immediately so a hung save cannot leave status claiming nothing unsaved.
             self.write_notes()
+
+    def _exit_left(self) -> float:
+        """Seconds in which the exit handler may still start something. No limit while the studio runs."""
+        return math.inf if self._closing is None else self._closing + self.FINAL_BUDGET_S - time.time()
 
     def _commit(self, final: bool) -> "str | None":
         """Commit the Volume: None, or why it failed (each try is counted)."""
@@ -193,8 +234,8 @@ class _AppSyncMixin:
         why = None
         for i in range(len(delays) + 1):
             if i:
-                if self._closing and time.time() + delays[i - 1] - self._closing > self.FINAL_BUDGET_S:
-                    break                             # the exit handler has 30 s in all
+                if delays[i - 1] > self._exit_left():
+                    break
                 time.sleep(delays[i - 1])
             if not self.holds_lease():
                 return "The data lease is no longer fresh; the Volume commit was refused."
@@ -211,18 +252,66 @@ class _AppSyncMixin:
         if not self.holds_lease():
             return "The lease heartbeat is late; the saved snapshot was kept."
         err = self._commit(final)
-        if not err:
-            if not self.holds_lease():
-                return "The lease heartbeat is late; the previous snapshot was kept."
-            try:
-                if self.persist.finish_save(f"{_app().VOL}/kscope-items-v2"):
-                    err = self._commit(final)
-            except OSError as exc:
-                err = f"the previous saved snapshot could not be retired: {exc}"
-        return err
+        if err:
+            if self._closing is None and self.holds_lease():
+                with contextlib.suppress(OSError):    # or each failed commit would leave one more copy behind
+                    self.persist.remove_leftovers(f"{_app().VOL}/kscope-items-v2", self.holds_lease,
+                                                  lambda: self._closing is not None)
+            return err
+        self._commit_pending = self._removal_pending = False
+        self._uncommitted.clear()
+        self._retire_due = True
+        return self._retire(final)
 
-    def _not_good(self, why: str, now: float) -> None:
-        """This sync left something unsaved: say why, try again after a backoff."""
+    def _retire(self, final: bool) -> "str | None":
+        """Check the copy that was just committed, then remove the one it replaced, and what a killed container
+        left half made. The exit does it only in its last look, because its time belongs to the edits. The next
+        start's saves do the rest. None, or why the new copy can't be trusted: the next save writes all of it
+        again. A removal that fails is no unsaved work, so it is logged, and tried again. One that a stop overtakes
+        ends at once, because the exit waits for this save with the newest edit."""
+        if self._closing is not None and not (self._serves_gone and self._exit_left() > self.RETIRE_S):
+            # A removal that a stop cut off is on the mount. Without its commit the lease can't be given back, and
+            # the next start would tell of lost work.
+            if final and self._serves_gone and self._removal_pending and self._commit(final) is None:
+                self._removal_pending = False
+            return None
+        if not self.holds_lease():
+            return None
+
+        def stop() -> bool:
+            return self._closing is not None and not final
+        p, saved = self.persist, f"{_app().VOL}/kscope-items-v2"
+        try:
+            try:
+                removed = p.finish_save(saved, self.holds_lease, unproven=self._unproven, stop=stop)
+            except p._items().ItemError as exc:
+                self._rewrite = exc.code != "snapshot_unread"
+                return (f"the new saved copy is not whole on the Volume: {exc}" if self._rewrite
+                        else f"the new saved copy is not checked yet: {exc}")
+            self._unproven = self._rewrite = False
+            if removed:
+                self._removal_pending = True
+            if p.remove_leftovers(saved, self.holds_lease, stop):
+                self._removal_pending = True
+            if self._removal_pending and not stop() and self._commit(final) is None:
+                self._removal_pending = False
+            self._retire_due = self._removal_pending or p.older_copies(saved)
+        except Exception as exc:                   # noqa: BLE001 — reported and retried
+            print(f"[studio] the previous saved snapshot could not be retired: {exc}", flush=True)
+        return None
+
+    def _forget_saves(self) -> None:
+        """The owner deleted the saved copy, so nothing of an earlier save is left to commit, check or try again."""
+        self._commit_pending = self._removal_pending = self._retire_due = self._unproven = self._rewrite = False
+        self._save_error = self._retry_at = self._frozen = None
+        self._retries = 0
+        self._uncommitted.clear()
+        self._unsaved = {"files": 0, "bytes": 0}
+
+    def _not_good(self, why: str, now: float, overtaken: bool = False) -> None:
+        """This sync left something unsaved: say why, try again after a backoff. ``overtaken`` when a newer edit
+        during the copy is the only reason. An earlier failure of another kind stands until a save works."""
+        self._overtaken = overtaken and (self._save_error is None or self._overtaken)
         self._save_error = why
         if self._dirty_since is None:
             self._dirty_since = now
@@ -244,7 +333,7 @@ class _AppSyncMixin:
         self._probed_at = now
         try:
             paths = self._pending_paths()
-        except OSError:
+        except (OSError, self.persist._items().ItemError):
             return
         left = {**self._uncommitted, **paths}
         self._unsaved = {"files": len(left), "bytes": sum(left.values())}
@@ -260,8 +349,10 @@ class _AppSyncMixin:
             self._probe_unsaved(t0)
             self.last_sync = {**(self.last_sync or {}), "refused": f"saving is stopped: {why}",
                               "changed": False}
+        if self._commit_pending:                  # the retry must not read as saving before its commit
+            self._not_good(why, t0)
         self.write_notes()
-        return {"refused": why, "changed": False}
+        return {"refused": why, "changed": False, "lease_late": not self.fenced}
 
     def sync(self, final: bool = False) -> dict:
         """Save now (the loop, a settings change, the exit handler)."""
@@ -274,8 +365,7 @@ class _AppSyncMixin:
 
     def _sync(self, final: bool) -> dict:
         # Bound lock waits, including shutdown, so a stalled save cannot block final cleanup forever.
-        wait = (max(0.1, self._closing + self.FINAL_LOCK_WAIT_S - time.time())
-                if final and self._closing else self.SYNC_LOCK_WAIT_S)
+        wait = min(self.SYNC_LOCK_WAIT_S, max(0.1, self._exit_left()))
         if not self.sync_lock.acquire(timeout=wait):
             run = self._save_running
             self.dirty.set()                      # tried again once the lock is free
@@ -312,58 +402,61 @@ class _AppSyncMixin:
         dst, cap = f"{a.VOL}/kscope-items-v2", s["persist_cap_mb"] << 20
 
         def should_stop() -> "str | None":
-            # Background save stops between files; final save completes and commits the whole set.
-            if not final and self._closing:
-                return "the shutdown began (its final save does the rest)"
+            if self._exit_left() <= 0:
+                return "the exit handler is out of time"
+            # A running save with every finished edit is the final save, begun early, so it goes on.
+            if not final and self._closing and self.dirty.is_set():
+                return "the shutdown began after a newer edit (its final save does the rest)"
             return None
 
-        def mirror() -> dict:
-            return self.persist.mirror(a.STATE, dst, s["persist_mode"], cap, still_mine=self.holds_lease,
-                                       should_stop=should_stop, progress=self._save_progress,
-                                       defer_log=not final)
+        # The last look, with nothing left to write the files. The save before it leaves deletions and
+        # a growing call log to this one, because its time belongs to the edits. Without a whole save, the
+        # deletions go by themselves only once the last look has failed too.
+        last_look = final and self._serves_gone
+        self._last_looks += last_look
+        if self.persist.deletion_open(dst):
+            # The owner's deletion of the saved copy was cut off, and nothing can be saved beside it.
+            self._save_progress("finishing the deletion of the saved copy")
+            self.persist.finish_deletion(dst, legacy=f"{a.VOL}/kscope", still_mine=self.holds_lease)
+            self._forget_saves()
+            self._commit_pending = self._retire_due = True
+        elif self._deletion_unsure and self.persist.deletion_began(dst):
+            self._forget_saves()                          # only its commit and the removal of nameless trees are left
+            self._commit_pending = self._retire_due = True
+        self._deletion_unsure = False
+        unchecked = None
+        if self._retire_due and self._closing is None and not self._commit_pending:
+            self._save_progress("removing older copies")
+            unchecked = self._retire(final)               # a new copy may need their room
+        token = self.persist.store_token(a.STATE)
 
-        def do_mirror() -> dict:
-            result = mirror()
-            # An edit overtook the copy. Its unpublished candidate is gone.
-            # Reselect once while we still own the save. A carried deletion
-            # must be committed first. Real I/O errors and repeated changes
-            # take the usual visible retry path. Bound work during shutdown.
-            if (not result.get("source_changed") or result["changed"] or final
-                    or self._closing or self.fenced):
-                return result
-            # A build can publish several versions and a plan in one request.
-            # Spending the only retry between those writes often loses it too.
-            # Do not postpone the first save, or wait on a long-running job
-            # past this attempt's budget. Never hold the dirty lock during I/O.
-            deadline = t0 + self.persist.MAX_INTERVAL_S
+        def settle() -> bool:
+            # A build can publish several versions and a plan in one request, so the next round waits a little
+            # for a running one, but not for a long job. Never hold the dirty lock during I/O.
             with self._mutations_drained:
-                if self._active_mutations:
+                if self._active_mutations and not final:
                     self._save_progress("waiting for the edit to finish")
                     self._mutations_drained.wait_for(
-                        lambda: not self._active_mutations or self._closing or self.fenced,
-                        timeout=min(self.EDIT_RETRY_WAIT_S, max(0, deadline - time.time())))
-            if self._closing or self.fenced or time.time() >= deadline or not self.holds_lease():
-                return result
+                        lambda: not self._active_mutations or self._closing or self.fenced, timeout=self.EDIT_RETRY_WAIT_S)
             self._save_progress("saving the newer edit")
-            result = mirror()
-            result["source_retries"] = 1
-            return result
+            if final:                          # what still writes would overtake each round until the time is up
+                self._tell_serves_to_stop()
+            return (self._exit_left() > 0 if final else not self._closing) and self.holds_lease()
 
-        rep = do_mirror()
-        if rep.pop("commit_only", False):
-            err = self._commit_snapshot(final)
-            if err:
-                rep["commit_error"] = err
-                rep["failed_paths"] = self._pending_paths(s)
-            else:
-                self._commit_pending = False
-                self._uncommitted.clear()
-                rep = do_mirror()
+        rep = self.persist.mirror(a.STATE, dst, s["persist_mode"], cap, still_mine=self.holds_lease,
+                                  should_stop=should_stop, confirmed=not self._commit_pending, rewrite=self._rewrite,
+                                  progress=self._save_progress, defer_log=not last_look,
+                                  carry=lambda: self._last_looks > 1 or self._closing is None,
+                                  rounds=self.persist.ROUNDS, settle=settle)
+        if final:
+            # Only now, with the edits in place on the mount: a serve that closes writes its last run
+            # records, and a copy still being made would then have to start over.
+            self._tell_serves_to_stop()
         self._uncommitted.update(rep.pop("written", None) or {})
         failed_paths = rep.pop("failed_paths", None) or {}
         sig = rep.pop("signature", None)
         if rep["changed"]:
-            self._commit_pending = True       # on the mount: needs a commit, whatever follows
+            self._commit_pending = self._unproven = True      # on the mount: needs a commit, whatever follows
         if rep.pop("lease_stop", False):
             return self._lease_refused(t0)
         if rep.get("stopped"):
@@ -384,7 +477,12 @@ class _AppSyncMixin:
                 rep["failed_files"] = [*(rep.get("failed_files") or []),
                                        {"file": a.SETTINGS_COPY, "bytes": 0,
                                         "error": f"{type(exc).__name__}: {exc}"[:200]}]
-        if self._commit_pending and not rep.get("commit_error"):
+        if unchecked and not rep["changed"]:
+            rep["commit_error"] = unchecked
+        # At the exit an older copy's commit must not use up the time of the newest edit, whose copy is tried
+        # again at once. Modal publishes what is on the mount by itself.
+        tried_again = rep.get("source_changed") or rep.get("failed") and not last_look
+        if self._commit_pending and not ((final or self._closing) and tried_again and not rep["changed"]):
             if not self.holds_lease():
                 return self._lease_refused(t0)
             t = time.time()
@@ -393,17 +491,20 @@ class _AppSyncMixin:
             if err:
                 rep["commit_error"] = err
             else:
-                self._commit_pending = False
-                self._uncommitted.clear()
                 rep["commit_s"] = round(time.time() - t, 2)
                 if rep.get("snapshot_retry") and rep.get("failed"):
                     settings_failed = ({a.SETTINGS_COPY: failed_paths[a.SETTINGS_COPY]}
                                        if a.SETTINGS_COPY in failed_paths else {})
                     failed_paths = {**self._pending_paths(s), **settings_failed}
+        elif final and self._retire_due and not rep.get("failed") and not rep.get("refused"):
+            err = self._retire(final)
+            if err:
+                rep["commit_error"] = err
         if rep.get("failed"):
             self._counts["copy_failures"] += rep["failed"]
         self._late_syncs = 0
         refused = rep.get("refused")          # the hard maximum: nothing was copied
+        was_frozen = self._frozen
         self._frozen = refused
         if refused:
             self._counts["refused_syncs"] += 1
@@ -413,15 +514,19 @@ class _AppSyncMixin:
                 refused,
                 rep.get("commit_error") and f"the Volume commit failed: {rep['commit_error']}",
                 rep.get("failed") and f"{rep['failed']} file(s) not copied: {named}") if w)
-            self._not_good(why, t0)
+            self._not_good(why, t0, overtaken=bool(rep.get("source_changed") and rep["failed"] == 1
+                                                   and not refused and not rep.get("commit_error")
+                                                   and not was_frozen))
             if refused:
                 self._probe_unsaved(t0)
             else:
                 left = {**self._uncommitted, **failed_paths}
                 self._unsaved = {"files": len(left), "bytes": sum(left.values())}
         else:
-            self._last_good_at = t0
+            if s["persist_mode"] != "off":    # only the deletions went, and no edit was saved
+                self._last_good_at = t0
             self._synced_sig = sig
+            self._synced_token = token
             with self._dirty_lock:       # a change marked meanwhile keeps an age
                 self._dirty_since = t0 if self.dirty.is_set() else None
             self._save_error = self._retry_at = None
@@ -448,7 +553,9 @@ class _AppSyncMixin:
             state, reason = "behind", (f"stalled: a save running since {a._utc(run['since'])} has "
                                        f"not finished ({run['phase']})")
         elif mode == "off":
-            state, reason = "off", "saving is off (persist_mode)"
+            state, reason = "off", "saving is off (persist_mode)" + (
+                "" if self._retry_at is None else
+                f", and the saved copy could not be updated, so it may still hold what was deleted: {self._save_error}")
         elif self._retry_at is not None or (self._commit_pending and run is None):
             state, reason = "behind", self._save_error or "a save is waiting for its retry"
         else:
@@ -460,6 +567,8 @@ class _AppSyncMixin:
                 "overdue_after_s": self.OVERDUE_S,
                 "unsaved_files": self._unsaved["files"], "unsaved_bytes": self._unsaved["bytes"],
                 "commit_pending": self._commit_pending, "reason": reason,
+                # only a newer edit was in the way, so the retry in a few seconds usually saves it
+                "overtaken": state == "behind" and not stalled and self._overtaken,
                 "stalled_since": run["since"] if stalled else None,
                 "counts": dict(self._counts)}
 
@@ -491,8 +600,8 @@ class _AppSyncMixin:
 
     def _save_loop(self) -> None:
         while not self.stop.wait(self.LOOP_POLL_S):
-            if self.passive or self.retired or self.retiring:
-                continue                # only the active container saves (shutdown does the last)
+            if self.passive or self.retired:
+                continue                # only the lease's holder saves, also while it is retiring
             try:
                 self._save_tick(time.time())
             except Exception as exc:           # noqa: BLE001 — said by save_status; next tick
@@ -502,22 +611,31 @@ class _AppSyncMixin:
         a = _app()
         p = self.persist
         if now - self._looked_at > p.MAX_INTERVAL_S and not self.dirty.is_set():
-            self._looked_at = now
+            before, self._looked_at = self._looked_at, now
             s = self.settings
-            if (s["persist_mode"] != "off"
-                    and p.signature(a.STATE, s["persist_mode"], s["persist_cap_mb"] << 20)
-                    != self._synced_sig):
-                self.mark_dirty()
+            try:
+                # with saving off only deletions are carried, and a change of the store may be one
+                changed = (p.store_token(a.STATE) != self._synced_token if s["persist_mode"] == "off" else
+                           p.signature(a.STATE, s["persist_mode"], s["persist_cap_mb"] << 20) != self._synced_sig)
+            except Exception as exc:               # noqa: BLE001 — the save meets it too, and says it
+                print(f"[studio] looking for changes: {type(exc).__name__}: {exc}", flush=True)
+                changed = True
+            if changed:                            # maybe made right after the look before this one
+                self.mark_dirty(since=max(before, self._synced_at))
+            elif self._retire_due:
+                self.dirty.set()                   # a save with nothing to copy removes the older copies
         # A long build can finish well after its request started. Give the next
         # edit the same quiet window even when the previous save was hours ago.
         # A busy studio still saves from the age of the first outstanding edit.
+        # Only changes count: an open page asks for news every second.
         retry_at = self._retry_at
         with self._dirty_lock:
-            quiet = now - max(self.last_activity, self._last_change_at)
+            quiet = now - self._last_change_at
             age = now - max(self._synced_at, self._dirty_since or 0.0)
             # A build can still be writing when another request falls quiet.
             # An overlap delays an idle save only until the normal deadline.
-            idle = not self._active_mutations and quiet > p.IDLE_S
+            idle = (not self._active_mutations and quiet > p.IDLE_S
+                    and (not self._late_syncs or now - self._synced_at >= self.LATE_RETRY_S))
             due = self.dirty.is_set() and (idle or age >= p.MAX_INTERVAL_S)
         if retry_at is not None:
             due = now >= retry_at  # Failed saves keep their own retry schedule.

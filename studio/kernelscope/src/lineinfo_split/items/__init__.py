@@ -831,6 +831,20 @@ def _delete_rows(db, data_dir, selected):
     return [qid for qid in queued if qid is not None]
 
 
+def erasing(data_dir):
+    """The files and folders of deleted kernels and items that are still in place, because their erasure waits."""
+    with reading(data_dir) as db:
+        # a kept earlier publication (_KEPT) belongs to an item that is still there
+        queued = db.execute("SELECT path,device,inode FROM erase_queue WHERE reusable!=?", (_KEPT,)).fetchall()
+    found = []
+    for path, device, inode in queued:
+        with contextlib.suppress(FileNotFoundError, NotADirectoryError):
+            st = os.lstat(path)
+            if (st.st_dev, st.st_ino) == (device, inode):       # else something newer has the name
+                found.append(path)
+    return found
+
+
 def drain_erasure(data_dir, *, kernels=None, queue_ids=None, strict=True, certify=True, kept=False,
                   kinds=None):
     """Finish selected durable intents, retaining and reporting every failed removal.

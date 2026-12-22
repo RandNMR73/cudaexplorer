@@ -56,10 +56,10 @@ open. The [CLI and MCP guide](clients.md) has the details.
 ## Where are my changes after an update?
 
 Open the same Modal workspace and environment, and check the time of the last successful
-save in the **console**. If changes are still pending, keep the IDE open, download your
-sources and wait for the save before you update or stop. If you can't sign in, run
-`uv run deploy.py open` for a new link, or see
-[update and recover access](modal.md#update-and-recover-access).
+save in the **console**. `uv run deploy.py` has a running studio save before it updates or
+stops it, and changes nothing while some of your work
+[isn't saved](modal.md#update-and-recover-access). If you can't sign in, run
+`uv run deploy.py open` for a new link.
 
 If an example has older edits, or a build for another card, make a
 [fresh copy](examples.md#start-with-a-fresh-copy) under a new name from **New kernel**.

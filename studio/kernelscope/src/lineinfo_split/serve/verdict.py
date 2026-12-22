@@ -159,11 +159,13 @@ def cubin_verdict(data: bytes, *, unverified_schedule=None) -> dict:
                 "header": f"{state}; sha256={sha}; why=no kerneltools here: no verdict store",
                 "why": "kerneltools is not installed here, so there is no verdict store "
                        "to say whether these bytes are verified",
-                "next": ("Inspect the instructions and controls. Install kerneltools beside CUDA "
-                         "Explorer and rebuild without raw words or force to check the schedule."
+                "next": ("Inspect the instructions and controls. Install kerneltools from the CUDA Explorer "
+                         "repository (studio/kerneltools/python) and rebuild without raw words or force to "
+                         "check the schedule."
                          if {"forced", "raw_words", "sched_forced"}.intersection(marker) else
                          "Run it on a GPU and compare its outputs with the original's (run with "
-                         "compare: true), or install kerneltools beside CUDA Explorer for a verdict.")}
+                         "compare: true), or install kerneltools from the CUDA Explorer repository "
+                         "(studio/kerneltools/python) for a verdict.")}
     from rsi_core.idwalk import Unusable     # kerneltools imports rsi_core, so it is here too
     try:
         v = se.cubin_verdict(data)

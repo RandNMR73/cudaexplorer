@@ -275,7 +275,7 @@ says so ("after the batch, not under load; max N").
 A full `nvidia-smi -q -x` XML dump after every batch would cost about 190 ms on
 a B300, so the sample reads the cheapest source it has, in this order:
 
-1. NVML in-process (`pynvml`, install extra `kernelbox[nvml]`). `source: "nvml"`.
+1. NVML in-process (`pynvml`, from the package `nvidia-ml-py`). `source: "nvml"`.
    On an RTX 5070 it takes 5 ms on a quiet box and 12 to 21 ms right after a
    batch, because the driver holds some of its 24 questions back while the used
    worker closes.

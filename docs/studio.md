@@ -76,8 +76,8 @@ sizes.
 To save your work, open the chevron next to **Copy the source** in **Source**, choose the
 current file or the whole project, and press **download**. On Modal, run files can vanish
 when the IDE scales down unless you [keep run history](modal.md#keep-run-history), so
-download anything important. Check the last successful save in the **console** before you
-stop or update.
+download anything important. When you stop or update the studio, it saves your work first
+([what happens if it can't](modal.md#update-and-recover-access)).
 
 ### Work in a folder with your editor or an agent
 

@@ -611,6 +611,12 @@ class _DoorAuthMixin:
             return self._send(403, page.encode(), "text/html; charset=utf-8", [*PAGE_HEADERS, *extra])
         return self._json(403, {"error": SUSPENDED, "code": "suspended"}, list(extra))
 
+    def _refuse_stopped(self, why: str):
+        """What any request gets from a container that must not serve it (Hooks.unavailable)."""
+        self.close_connection = True
+        return self._json(503, {"error": f"this container stopped serving ({why}); retry"},
+                          [("Retry-After", "5")])
+
     def _owner_since(self) -> int:
         """When the owner's login was last set (door_logins.Logins.owner_since), or 0 on a door that keeps no logins."""
         return self.logins.owner_since() if self.logins is not None else 0
@@ -880,9 +886,7 @@ class _DoorAuthMixin:
         down = self.hooks.unavailable()
         if down:
             self._unread_closes()
-            self.close_connection = True
-            return self._json(503, {"error": f"this container stopped serving ({down}); retry"},
-                              [("Retry-After", "5")])
+            return self._refuse_stopped(down)
         elsewhere = self.hooks.redirect_elsewhere(self.headers.get("Host"))
         if elsewhere:
             self._unread_closes()

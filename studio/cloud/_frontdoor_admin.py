@@ -71,7 +71,7 @@ class _DoorAdminMixin:
         try:
             if name == "status" and self.command == "GET":
                 return self._json(200, self.hooks.status(), cors)
-            if name in ("settings", "delete-saved", "delete-kernels", "starting-kernels",
+            if name in ("settings", "delete-saved", "delete-kernels", "starting-kernels", "save",
                         "release") and self.command == "POST":
                 try:
                     req = json.loads(body or b"{}")
@@ -81,7 +81,8 @@ class _DoorAdminMixin:
                     raise ValueError("a JSON object body")
                 fn = {"settings": self.hooks.update_settings, "delete-saved": self.hooks.delete_saved,
                       "delete-kernels": self.hooks.delete_kernels,
-                      "starting-kernels": self.hooks.starting_kernels, "release": self.hooks.release}[name]
+                      "starting-kernels": self.hooks.starting_kernels, "save": self.hooks.save,
+                      "release": self.hooks.release}[name]
                 return self._json(200, fn(req), cors)
             if name == "people" and self.command == "GET":
                 work = self.hooks.person_workspaces({})

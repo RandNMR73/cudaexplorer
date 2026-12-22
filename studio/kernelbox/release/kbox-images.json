@@ -1,5 +1,5 @@
 {
- "commit": "2156629a54df66e6ef176c53c5635eb791814e5a",
+ "commit": "cf32a7d9a319d93b18b713178c0b07798bbc3272",
  "images": {
   "cpu-nvrtc": {
    "bases": {
@@ -15,8 +15,8 @@
     "listing": 0,
     "platform": 0
    },
-   "manifest_sha256": "dd23e0dcae8e4666ef26f7d0c304ce7a5769a832845649fe8ff8c6c9fdb71622",
-   "ref": "ghcr.io/ademeure/cudaexplorer-cpu-nvrtc@sha256:b2246c461e072a1e45a34b1be16e850f88b6282c64e090d3142a16bac5b11735",
+   "manifest_sha256": "764f42ad9e2891673db3970825a5d107fc0cbe35b31c002faae966f83ce28d64",
+   "ref": "ghcr.io/ademeure/cudaexplorer-cpu-nvrtc@sha256:11da8eeffe1a41240e7f30983b38f3994e7a7fc2b9ea24aa5cee537783ce43ff",
    "restore": true,
    "toolkit": "13.5.37"
   },
@@ -36,8 +36,8 @@
     "listing": 0,
     "platform": 0
    },
-   "manifest_sha256": "ed0f4171f2c295bc59b05a61851c777c3fc8f64f789d0cabf71ddeab83040454",
-   "ref": "ghcr.io/ademeure/cudaexplorer-gpu@sha256:56b075b66382b4951920fb06bfd04d100d0baa6d55ef2589d16a9e245b0fa9e0",
+   "manifest_sha256": "448b792f8a2e8f801c3e54195a001a6744a603954611b8516f8a48a45a0f37fd",
+   "ref": "ghcr.io/ademeure/cudaexplorer-gpu@sha256:beb419915c85627aa468b8e793b16a54b2ce9d487f42adf5d04a574fea4ff28d",
    "restore": true,
    "toolkit": "13.5.37"
   },
@@ -57,8 +57,8 @@
     "listing": 0,
     "platform": 0
    },
-   "manifest_sha256": "d655955e6835f6b91cfd9aef51cd5ac07d11ced2d86e4e019276b8370b8dfaca",
-   "ref": "ghcr.io/ademeure/cudaexplorer-gpu-full@sha256:2969ef3a56ece82c98226d2b02d298077efdc9c2db2d74106a04ecae7b2f00ae",
+   "manifest_sha256": "b1f8f63b749f71e8bb729bd62d254a8aac1ed16c334670926100489a9c959f7a",
+   "ref": "ghcr.io/ademeure/cudaexplorer-gpu-full@sha256:8f34459b9335c067ab86cb8588f67dbb0b508a11420d15e06077a6b4fbf23fcd",
    "restore": true,
    "toolkit": "13.5.37"
   },
@@ -75,8 +75,8 @@
     "listing": 0,
     "platform": 0
    },
-   "manifest_sha256": "564a8f8c010bda9ab75f46dfb0227e35244555a70faedd3c9f93e042792df240",
-   "ref": "ghcr.io/ademeure/cudaexplorer-mcp@sha256:64cc0333abe846132fb186c5935baea9add6a458455cd8109ce25a0b3c3fabcc",
+   "manifest_sha256": "c370787f85a865434815e9cbe3c1007f70e3f3c01c1f80750bb8f7df7e503e87",
+   "ref": "ghcr.io/ademeure/cudaexplorer-mcp@sha256:801f1827d79884c42d4791356cf98f289879d8732520ca678615a4868b8f9032",
    "restore": true,
    "toolkit": "13.5.37"
   }
@@ -94,5 +94,5 @@
  },
  "schema": "kbox-images@1",
  "secret": null,
- "tree_sha256": "d10ce6f1bed347dc9f0d59f4d6edf2125eb9e963a9a9715da22ca7bb0af0e495"
+ "tree_sha256": "b78598b2efc462919901843f96caf744e6efb8b69633ec1ae9a5f2a816ad1d75"
 }

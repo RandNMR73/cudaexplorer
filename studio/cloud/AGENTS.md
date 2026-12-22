@@ -24,6 +24,7 @@ the release turns it on, because the Modal studio runs its door without a person
 - **Test.** `make test` runs the quick suite, which includes the door, token rotation, install options and
   published-release tests. Run one file from the checkout root with
   `uv run tests/extra.py extra-tests/security/test_door.py`. The tests of this directory are
+  `extra-tests/cloud/` (saving, stopping, starting, the lease, settings and the console),
   `extra-tests/security/test_door.py`, `test_rotate_tokens.py` and `test_published_release.py`, and
   `extra-tests/core/test_install_options.py`. They use stand-ins for Modal and never reach it.
 - **Check a deployment without Modal.** Commit, then run `uv run deploy.py check`. It packs the last commit
@@ -50,8 +51,9 @@ the release turns it on, because the Modal studio runs its door without a person
 - **An image of a release keeps the environment it was built with.** `app.py` reads `KG_STUDIO_*` at import, so
   a switch that a deploy sets reaches the containers of a pulled image only through the deployment Secret
   (`app.py:DEPLOYMENT_FN_SECRETS`), never through the image.
-- **Persistence.** A new kind of KernelScope work file that must survive a restart needs a case in
-  `persist.py:classify`, because the default `essentials` mode drops whatever no rule keeps.
+- **Persistence.** The default `essentials` mode saves every visible file right in a kernel's folder. A new
+  KernelScope work file that is rebuilt or can hold a secret there, or that must survive a restart elsewhere, needs
+  a case in `persist.py:classify`.
 
 ## Docs
 

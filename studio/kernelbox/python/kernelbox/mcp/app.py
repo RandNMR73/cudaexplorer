@@ -50,7 +50,8 @@ def _missing_mcp(exc):
     if exc.name and exc.name.split(".")[0] == "mcp":
         msg = (
             "[kbox_mcp] requires the optional 'mcp' dependency. "
-            "Install it with 'uv sync' or 'pip install \"kernelbox[mcp]\"'.")
+            "Install it from this checkout: 'uv sync' in studio/kernelbox, or "
+            "\"uv pip install -e 'studio/kernelbox/python[mcp]'\" in the repository's root.")
         if __name__ == "__main__":
             print(msg, file=sys.stderr, flush=True)
             raise SystemExit(1) from exc

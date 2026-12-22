@@ -1766,9 +1766,10 @@ serve reads on every reply (`serve/deployment_notes.py`):
 - `KSCOPE_DEPLOYMENT_NOTES_FILE` — path of that JSON file (warnings, restart time,
   age of the restored copy); unset or unreadable adds nothing.
 
-While the saved copy is over its cap or cannot be
-saved, every reply carries `storage_warning`: what you build now may be gone at
-the next restart. After a restart, a refusal that says a version, artifact or
+While the saved copy cannot be saved, is near or over its cap, or leaves out old
+sweeps, every reply carries `storage_warning`, which says which of these it is.
+When it cannot be saved, what you build now may be gone at the next restart.
+After a restart, a refusal that says a version, artifact or
 plan is missing adds to its `hint` when the server started, how old the
 restored copy is, and the calls that recreate it (`propose_version` of the
 same source, flags and arch returns the same version id; a version made by a

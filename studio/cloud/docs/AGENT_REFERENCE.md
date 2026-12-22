@@ -45,7 +45,10 @@ given (`rsi_core.deploy_guard.clean_tree`), and a raw `modal deploy studio/cloud
 - **While it is up** (`Deployment.loop`, `_app_sync.py`). The lease holder mirrors studio state to the Volume
   (`persist.py`, mode `off`, `essentials` or `full`, under a size cap). The guard cron (`app.py:guard`,
   `guard_policy.py`, `KG_STUDIO_GUARD` set to `auto`, `on` or `off`) releases a warm hold that has expired.
-  `release` stops what is kept warm: KernelBox's router, its GPU workers or the studio.
+  `release` stops what is kept warm: KernelBox's router, its GPU workers or the studio. It saves before it stops
+  the studio (`_app_control.py:save_now`) and keeps the studio up while work is unsaved, unless the request says
+  `discard_unsaved`. An idle studio with unsaved work saves and then stops at once. Only while saving fails is it
+  held up, for at most `UNSAVED_HOLD_MAX_S`, 5 minutes.
 - **Two web functions.** `Web` and `WebNP` (nonpreemptible) both serve port 8000. The settings choose the active
   one, and the other redirects to it.
 - **The door** (`frontdoor.py:Door`). It sends `/lineinfo/` to KernelScope, `/isa/` to the viewer and `/mcp` to
@@ -79,7 +82,16 @@ given (`rsi_core.deploy_guard.clean_tree`), and a raw `modal deploy studio/cloud
 - **Package arches.** `bootstrap.py:studio_image_arches` reads `app.py`'s `PACKAGE_ARCHES` by AST and refuses an
   install whose arches differ from the image's.
 - **Persistence.** `persist.py:classify` sorts each file as `essential`, `history`, `item` or `skip`, and the
-  default `essentials` mode saves no `history` file. A work file counts as essential through `WORK_ESSENTIAL_NAMES`, `WORK_ESSENTIAL_DIRS` and `WORK_ESSENTIAL_SUFFIXES`.
+  default `essentials` mode saves no `history` file. A work file counts as essential through `WORK_ESSENTIAL_NAMES`,
+  `WORK_ESSENTIAL_DIRS`, `WORK_ESSENTIAL_SUFFIXES` and `WORK_ESSENTIAL_FILES`, and `_beside_source` keeps every other
+  visible file right in a kernel's folder. So a loose file that a build writes again needs a place in
+  `WORK_REBUILT_NAMES`, or each build makes a new save. A stored sweep has the class `sweep`: `select` keeps the newest
+  up to `SWEEPS_CAP_MB`, within the cap, and its `warning` names the rest.
+- **Save before a stop.** `deploy.py:check_saved` has the running studio save (`/_kg/api/save`, or the settings call of
+  an older studio) and refuses while its work isn't saved or nobody can tell. The root `deploy.py` asks through it before
+  a stop, a restart and an update (`save_first`), and so do this script's `deploy`, `prime`, `stop`,
+  `release studio|all` and a `settings` call that switches `nonpreemptible`. `--discard-unsaved` goes on and loses that
+  work. The installer in the container holds no owner token, so it can't ask.
 
 ## Modal state of one studio app
 

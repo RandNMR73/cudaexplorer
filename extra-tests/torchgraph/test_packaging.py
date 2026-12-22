@@ -4,9 +4,8 @@ A first install once hit two faults:
 
 1. `uv pip install -e torchgraph` failed: torch-graph required kernelbox,
    kernelbox requires rsi-core, and uv applies only the ROOT project's
-   `[tool.uv.sources]` (a path dependency's own sources and its transitive
-   monorepo requirements are looked up on PyPI, where rsi-core does not
-   exist). Capture, export, install, the H5 dump and rendering kbox scripts
+   `[tool.uv.sources]` (it doesn't take a path dependency's own transitive
+   monorepo requirements from this checkout). Capture, export, install, the H5 dump and rendering kbox scripts
    never import kernelbox; only running those scripts (`kbox iterate`) and
    the CUDA reference registry (`torch_graph.cuda_ref_kernels`) do. So the base install now needs no
    other package of this repository, and the `kbox` extra lists every one its
@@ -113,7 +112,7 @@ def test_base_install_needs_no_monorepo_sibling(pyproject, projects):
                      if _norm(r.name) in projects)
     assert not sibling, (
         f"base dependencies name monorepo distributions {sibling}; a "
-        "torch_graph-only install cannot find them on PyPI. Put them in an "
+        "torch_graph-only install cannot take them from this checkout. Put them in an "
         "extra (kernelbox lives in [kbox]).")
 
 
@@ -155,8 +154,7 @@ def test_every_extra_lists_its_monorepo_closure_with_path_sources(
         missing = sorted(need - direct)
         assert not missing, (
             f"[{extra}] reaches {missing} through {sorted(mono)} but does not "
-            "list it: uv looks it up on PyPI and fails ('rsi-core was not "
-            "found in the package registry')")
+            "list it, so uv does not take it from this checkout")
         for name in sorted(need):
             src = sources.get(name)
             assert isinstance(src, dict) and "path" in src, (

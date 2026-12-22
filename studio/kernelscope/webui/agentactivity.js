@@ -123,10 +123,15 @@
       const notice = window.KReleaseNotice;
       if (notice) notice.seen(j);
       const restarting = !!notice && notice.expecting();
+      // the warning that the studio isn't saving rides it too (savenotice.js); while it stands, neither a refusal nor
+      // an answer for nobody ends the poll, because only a later reply can say that saving works again
+      const saving = window.KSaveNotice;
+      if (saving) saving.seen(j);
+      const unsaved = !!saving && saving.standing();
       // a serve without the feed, or one that will never show this caller
       // anything (nobody signed in): nothing to follow
-      if ((!restarting && status >= 400 && status < 500 && status !== 408 && status !== 429)
-          || (j && j.for_you === false)) {
+      if (!unsaved && ((!restarting && status >= 400 && status < 500 && status !== 408 && status !== 429)
+          || (j && j.for_you === false))) {
         S.state = "unavailable"; showRunning([], 0); return;
       }
       if (!j || j.ok !== true || typeof j.seq !== "number") {

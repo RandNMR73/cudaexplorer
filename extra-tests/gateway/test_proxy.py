@@ -299,12 +299,15 @@ class _Backend(BaseHTTPRequestHandler):
                 if let_go.is_set():
                     break
                 try:
-                    if self.connection.recv(1) == b"":
-                        hop_closed.set()            # the gateway closed the hop: nobody waits for this answer
-                        self.close_connection = True
-                        return
+                    gone = self.connection.recv(1) == b""
                 except TimeoutError:
-                    pass
+                    gone = False
+                except ConnectionResetError:        # closed before it had read the start of the body
+                    gone = True
+                if gone:
+                    hop_closed.set()                # the gateway closed the hop: nobody waits for this answer
+                    self.close_connection = True
+                    return
             self.connection.settimeout(5)
             if stream:
                 self.wfile.write(b'9\r\n{"n": 2}\n\r\n0\r\n\r\n')

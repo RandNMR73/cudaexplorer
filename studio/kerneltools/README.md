@@ -14,8 +14,8 @@ make -C studio/kerneltools all          # builds libkbox_seedmix.so
 uv run tests/extra.py extra-tests/kerneltools
 ```
 
-Use the package from its path (`studio/kerneltools/python` on `PYTHONPATH`), never install it by name,
-because the PyPI name `kerneltools` belongs to someone else. The composer's differential fuzzer is described in
+Use the package from its path (`studio/kerneltools/python` on `PYTHONPATH`), and never install it by name. The
+composer's differential fuzzer is described in
 [docs/design/SASS_COMPOSE_FUZZ.md](../../docs/design/SASS_COMPOSE_FUZZ.md).
 
 ## License
