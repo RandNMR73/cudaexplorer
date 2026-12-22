@@ -41,13 +41,14 @@ def test_a_byte_view_of_a_shared_allocation_withholds_it_in_either_order(monkeyp
         named = [launch.Named(f"v{i}", f"v{i}", base, base=base, nbytes=128, dtype=dt) for i, dt in enumerate(order)]
         _, content, _ = launch.LaunchCapture._snapshot(None, named)
         assert content == {}, order
+        assert launch._withheld_bases(named) == {base}, order
     opaque = [launch.Named("v0", "v0", base, base=base, nbytes=128, dtype="int32"),
               launch.Named("v1", "v1", base, base=base, nbytes=128, dtype="int32", opaque=True)]
     _, content, _ = launch.LaunchCapture._snapshot(None, opaque)
-    assert content == {}
+    assert content == {} and launch._withheld_bases(opaque) == {base}
     plain = [launch.Named("v0", "v0", base, base=base, nbytes=128, dtype="int32")]
     _, content, _ = launch.LaunchCapture._snapshot(None, plain)
-    assert set(content) == {base}
+    assert set(content) == {base} and launch._withheld_bases(plain) == set()
 
 
 def test_shipped_zipapp_matches_its_source():
