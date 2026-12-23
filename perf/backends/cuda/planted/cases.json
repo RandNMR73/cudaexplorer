@@ -1,0 +1,20 @@
+[
+ {"file": "noise.cu", "function": "noise", "cause": "compute", "held_out": true},
+ {"file": "curve.cu", "function": "curve", "cause": "compute", "held_out": true},
+ {"file": "pixels.cu", "function": "brightness", "cause": "memory", "held_out": true, "fixed": "pixels_fixed.cu"},
+ {"file": "histogram.cu", "function": "histogram", "cause": "sync", "held_out": true, "fixed": "histogram_fixed.cu"},
+ {"file": "rays.cu", "function": "march", "cause": "divergence", "held_out": true, "fixed": "rays_fixed.cu"},
+ {"file": "report.cu", "function": "totals", "cause": "imbalance", "held_out": true, "fixed": "report_fixed.cu"},
+ {"file": "fahrenheit.cu", "function": "convert", "cause": "divide", "held_out": true, "fixed": "fahrenheit_fixed.cu"},
+ {"file": "halo.cu", "function": "smooth", "cause": "occupancy", "held_out": true, "fixed": "halo_fixed.cu"},
+ {"file": "frames.cu", "function": "settle", "cause": "sync", "held_out": true, "fixed": "frames_fixed.cu"},
+ {"file": "ledger.cu", "function": "balance", "cause": "sync", "held_out": true, "fixed": "ledger_fixed.cu"},
+ {"file": "hash.cu", "function": "digest", "cause": "compute", "held_out": false},
+ {"file": "poly.cu", "function": "poly", "cause": "compute", "held_out": false},
+ {"file": "particles.cu", "function": "weigh", "cause": "memory", "held_out": false, "fixed": "particles_fixed.cu"},
+ {"file": "scratch.cu", "function": "blend", "cause": "occupancy", "held_out": false, "fixed": "scratch_fixed.cu"},
+ {"file": "votes.cu", "function": "tally", "cause": "sync", "held_out": false, "fixed": "votes_fixed.cu"},
+ {"file": "choose.cu", "function": "filter", "cause": "divergence", "held_out": false, "fixed": "choose_fixed.cu"},
+ {"file": "leftover.cu", "function": "pack", "cause": "imbalance", "held_out": false, "fixed": "leftover_fixed.cu"},
+ {"file": "gain.cu", "function": "amplify", "cause": "divide", "held_out": false, "fixed": "gain_fixed.cu"}
+]
