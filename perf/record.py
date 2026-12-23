@@ -1,0 +1,166 @@
+"""Checks a performance record (perf/FORMAT.md). Standard library only.
+
+    python3 perf/record.py FILE.json
+"""
+from __future__ import annotations
+
+import json
+import math
+import re
+import sys
+
+SOURCES = ("measured", "sampled", "translated", "modelled", "simulated", "recorded")
+CAUSES = ("compute", "scalar", "dependency", "l1_miss", "l2_miss", "memory", "tlb", "branch", "frontend", "divide", "store_order",
+          "sync", "sharing", "imbalance", "divergence", "occupancy", "transfer", "launch", "overhead")
+FIELDS = {"format": int, "backend": str, "target": dict, "subject": dict, "workload": dict, "metric": dict, "limit": (dict, type(None)),
+          "causes": list, "unexplained": (int, float), "units": list, "lines": list, "advice": list, "moves": list, "spans": list, "caveats": list, "answer": str}
+
+
+OPTIONAL = {"stages": list}
+
+
+def problems(rec) -> list[str]:
+    """What is wrong with a record, in words; an empty list when it is fine."""
+    if not isinstance(rec, dict):
+        return ["a record is a JSON object"]
+    bad = [f"{k} is missing" for k in FIELDS if k not in rec]
+    bad += [f"{k} has the wrong type" for k, t in FIELDS.items() if k in rec and (not isinstance(rec[k], t) or isinstance(rec[k], bool))]
+    bad += [f"{k} has the wrong type" for k, t in OPTIONAL.items() if k in rec and not isinstance(rec[k], t)]
+    if bad:
+        return bad
+
+    def num(where, v, lo=0.0, hi=math.inf):
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or not lo <= v <= hi:
+            bad.append(f"{where} must be a number from {lo:g} to {hi:g}, not {v!r}")
+            return 0.0
+        return v
+
+    def need(where, d, *keys):
+        if not isinstance(d, dict):
+            bad.append(f"{where} must be an object")
+            return False
+        gone = [k for k in keys if k not in d]
+        bad.extend(f"{where}.{k} is missing" for k in gone)
+        return not gone
+
+    def source(where, d):
+        if d.get("source") not in SOURCES:
+            bad.append(f"{where}.source must be one of {', '.join(SOURCES)}")
+
+    def parts(where, d):
+        if not isinstance(d["causes"], list):
+            bad.append(f"{where}.causes must be a list")
+            return
+        for c in d["causes"]:
+            if need(f"{where}.causes", c, "id", "share"):
+                num(f"{where}.causes.share", c["share"], 0, 1)
+                if c["id"] not in CAUSES:
+                    bad.append(f"{where}.causes: {c['id']!r} is unknown")
+
+    if rec["format"] != 1:
+        bad.append("format must be 1")
+    if not re.fullmatch(r"[a-z][a-z0-9_]*", rec["backend"]):
+        bad.append("backend must be its folder's name in perf/backends")
+    need("target", rec["target"], "name", "detail")
+    need("subject", rec["subject"], "file", "function", "digest")
+    need("workload", rec["workload"], "inputs", "generated")
+    m = rec["metric"]
+    if need("metric", m, "name", "unit", "value", "low", "high", "samples", "source"):
+        source("metric", m)
+        lo, v, hi = (num(f"metric.{k}", m[k]) for k in ("low", "value", "high"))
+        if not lo <= v <= hi:
+            bad.append("metric needs low <= value <= high")
+    if rec["limit"] is not None and need("limit", rec["limit"], "value", "unit", "reason", "source"):
+        num("limit.value", rec["limit"]["value"])
+        source("limit", rec["limit"])
+    total, seen = num("unexplained", rec["unexplained"], 0, 1), set()
+    for i, c in enumerate(rec["causes"]):
+        w = f"causes[{i}]"
+        if need(w, c, "id", "share", "source", "evidence"):
+            total += num(f"{w}.share", c["share"], 0, 1)
+            source(w, c)
+            if c["id"] not in CAUSES or c["id"] in seen:
+                bad.append(f"{w}.id {c['id']!r} is unknown or repeated")
+            seen.add(c["id"])
+            if not c["evidence"]:
+                bad.append(f"{w} has no evidence")
+    if abs(total - 1) > 0.005:
+        bad.append(f"the causes and unexplained add up to {total:.3f}, not 1")
+    ids = set()
+    for i, u in enumerate(rec["units"]):
+        w = f"units[{i}]"
+        if need(w, u, "id", "kind", "parent", "busy", "share", "causes", "source"):
+            num(f"{w}.busy", u["busy"], 0, 1)
+            num(f"{w}.share", u["share"], 0, 1)
+            source(w, u)
+            parts(w, u)
+            if u["id"] in ids or u["parent"] is not None and u["parent"] not in ids:
+                bad.append(f"{w}: ids are unique and a parent comes before its children")
+            ids.add(u["id"])
+    for i, v in enumerate(rec["moves"]):
+        w = f"moves[{i}]"
+        if need(w, v, "from", "to", "bytes", "busy", "limit", "source"):
+            source(w, v)
+            num(f"{w}.bytes", v["bytes"])
+            for k, top in (("busy", 1), ("limit", math.inf)):
+                if v[k] is not None:
+                    num(f"{w}.{k}", v[k], 0, top)
+            if v["from"] not in ids or v["to"] not in ids:
+                bad.append(f"{w}: from and to must be ids in units")
+    for i, v in enumerate(rec["spans"]):
+        w = f"spans[{i}]"
+        if need(w, v, "unit", "name", "start", "end", "cause", "source"):
+            source(w, v)
+            if num(f"{w}.start", v["start"]) > num(f"{w}.end", v["end"]):
+                bad.append(f"{w} ends before it starts")
+            if v["unit"] not in ids:
+                bad.append(f"{w}.unit must be an id in units")
+            if v["cause"] is not None and v["cause"] not in CAUSES:
+                bad.append(f"{w}.cause {v['cause']!r} is unknown")
+    names, top = set(), 0.0
+    for i, s in enumerate(rec.get("stages", [])):
+        w = f"stages[{i}]"
+        if need(w, s, "name", "parent", "share", "causes", "limit", "bytes", "saves", "source"):
+            source(w, s)
+            parts(w, s)
+            share = num(f"{w}.share", s["share"], 0, 1)
+            top += share if s["parent"] is None else 0
+            if s["name"] in names or s["parent"] is not None and s["parent"] not in names:
+                bad.append(f"{w}: names are unique and a parent comes before its children")
+            names.add(s["name"])
+            if s["bytes"] is not None:
+                num(f"{w}.bytes", s["bytes"])
+            if s["limit"] is not None and need(f"{w}.limit", s["limit"], "value", "unit", "reason", "source"):
+                num(f"{w}.limit.value", s["limit"]["value"])
+                source(f"{w}.limit", s["limit"])
+            if s["saves"] is not None and need(f"{w}.saves", s["saves"], "low", "high", "source"):
+                source(f"{w}.saves", s["saves"])
+                if num(f"{w}.saves.low", s["saves"]["low"], 0, 1) > num(f"{w}.saves.high", s["saves"]["high"], 0, 1):
+                    bad.append(f"{w}.saves needs low <= high")
+    if top > 1.005:
+        bad.append(f"the outermost stages add up to {top:.3f}, more than 1")
+    for i, l in enumerate(rec["lines"]):
+        if need(f"lines[{i}]", l, "file", "line", "share", "causes", "source"):
+            num(f"lines[{i}].share", l["share"], 0, 1)
+            parts(f"lines[{i}]", l)
+            source(f"lines[{i}]", l)
+    for i, a in enumerate(rec["advice"]):
+        if need(f"advice[{i}]", a, "cause", "try", "predicted", "why") and a["predicted"] is not None:
+            if need(f"advice[{i}].predicted", a["predicted"], "low", "high"):
+                num(f"advice[{i}].predicted.low", a["predicted"]["low"])
+                num(f"advice[{i}].predicted.high", a["predicted"]["high"])
+    if not rec["answer"].strip():
+        bad.append("answer is empty")
+    return bad
+
+
+def main_cause(rec) -> str | None:
+    """The costliest cause, or None when more is unexplained than explained by any one."""
+    top = max(rec["causes"], key=lambda c: c["share"], default=None)
+    return top["id"] if top and top["share"] > rec["unexplained"] else None
+
+
+if __name__ == "__main__":
+    found = problems(json.load(open(sys.argv[1], encoding="utf-8")))
+    print("\n".join(found) or "ok")
+    raise SystemExit(bool(found))

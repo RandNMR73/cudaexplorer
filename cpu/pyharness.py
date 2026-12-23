@@ -1,6 +1,7 @@
 """Runs a Python kernel for pycore.py, inside whichever interpreter was chosen (3.9 or later), so it uses nothing but the standard library.
 
     python -I pyharness.py list  kernel.py                          the bytecode, as JSON. Compiles the file and runs none of it.
+    python -I pyharness.py tree  kernel.py                          the syntax tree, as [text, line] rows of JSON. Runs none of it either.
     python -I pyharness.py time|dump|trace  kernel.py job.json      job: {n, function, samples, min_us, params, out}
     python -I pyharness.py steps kernel.py job.json                 every processor instruction of one call, by bytecode instruction;
                                                                     job also has {library, limit}: pystep.c built, and the most to record
@@ -8,6 +9,7 @@
 `time` prints the same S lines as harness.h: calls, wall ns, on-core ns, cycles, instructions, performance-core cycles.
 """
 import array
+import ast
 import ctypes
 import dis
 import gc
@@ -55,6 +57,24 @@ def listing(source):
             rows.append({"at": i.offset, "op": i.opname, "arg": "" if jump is not None or i.arg is None else i.argrepr or str(i.arg),
                          "line": line, "jump": jump, "target": bool(i.is_jump_target)})
         out.append({"name": name(code), "rows": rows})
+    return out
+
+
+def tree(node, depth=0, field=""):
+    """The syntax tree, one node a line with its plain values beside it, and the source line of each."""
+    plain, below = [], []
+    for name, value in ast.iter_fields(node):
+        if isinstance(value, ast.expr_context) or value is None or value == []:
+            continue
+        if isinstance(value, ast.AST) and value._fields:
+            below.append((name, value))
+        elif isinstance(value, list) and isinstance(value[0], ast.AST):
+            below += [(name, v) for v in value if v is not None]
+        else:
+            plain.append(f"{name}={type(value).__name__ if isinstance(value, ast.AST) else repr(value)}")
+    out = [["  " * depth + (field + ": " if field else "") + " ".join([type(node).__name__, *plain]), getattr(node, "lineno", None)]]
+    for name, value in below:
+        out += tree(value, depth + 1, name)
     return out
 
 
@@ -382,6 +402,9 @@ def main():
         except SyntaxError as err:
             got = {"problem": {"line": err.lineno or 1, "col": err.offset or 1, "level": "error", "text": err.msg}}
         json.dump(got, sys.stdout)
+        return
+    if verb == "tree":
+        json.dump(tree(ast.parse(source)), sys.stdout)
         return
     with open(sys.argv[3], encoding="utf-8") as f:
         job = json.load(f)

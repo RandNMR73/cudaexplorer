@@ -1,0 +1,89 @@
+# Why is this slow?
+
+One command, one set of agent tools and one editor view, for every kind of hardware in `perf/backends`. They know none of them by name: a new
+folder there ([how to add one](../perf/ADDING_HARDWARE.md)) appears in all three. Python 3.10 or later, nothing to install.
+
+## The command
+
+    python3 explorer.py hardware                  what can be explained here, and what the rest needs
+    python3 explorer.py why FILE:FUNCTION         run it and say what limits it
+    python3 explorer.py why --last                the newest answer again; nothing runs
+    python3 explorer.py history [FILE]            saved answers, with their ids
+    python3 explorer.py compare                   the last two answers for one function, or name two ids
+
+The first line is the answer. Below it: the cost and how far it is from the least possible, the causes as shares of the time with what is
+unexplained, the costliest lines, the units when there is more than one, what to try with its predicted range, and what to keep in mind.
+
+| Option of `why` | |
+| --- | --- |
+| `--on BACKEND` | the hardware, when more than one takes the file. If only one of them is ready and free, that one is used |
+| `--target ID` | a chip or build that `hardware` lists |
+| `--threads N` | how many run in parallel |
+| `--set name=value` | an argument's value, or an array's length; repeatable |
+| `--json` | the whole record ([its format](../perf/FORMAT.md)), alone on stdout |
+
+Every number says where it comes from: `measured`, `sampled`, `translated`, `modelled`, `simulated` or `recorded`. A modelled one is not a measurement.
+
+`compare` takes two records of the same function, inputs, machine and kind of number, and refuses anything else. The code may have changed; that
+is what it is for. Two copies of a file count as the same when they have the same name. When the two runs' spreads overlap it says there is no
+clear difference. They are separate runs, so on a busy machine run each again before believing a small one.
+
+Records are JSON files in `~/.cache/kernel-explorer/records`, or `$KERNEL_EXPLORER_HOME/records`, readable only by you. Nothing removes old ones;
+delete any you like. They hold paths, function names and results, and not the source.
+
+**Hardware that costs money** is refused with its cost, unless you type `y` when asked at a terminal. There is no option that answers for you.
+
+## For agents
+
+`perf/mcp.py` is an MCP server over stdio. The client starts it and it ends with the client. Most clients take this in their MCP settings:
+
+    {"mcpServers": {"perf": {"command": "python3", "args": ["/path/to/perf/mcp.py"]}}}
+
+For Claude Code: `claude mcp add perf -- python3 /path/to/perf/mcp.py`.
+
+| Tool | |
+| --- | --- |
+| `hardware` | what there is, whether it is ready, its cost and its targets |
+| `explain` | runs a function and gives a summary with the record's id |
+| `read_record` | one part of a record, in pages, and for one unit if asked |
+| `compare` | what changed between two records |
+| `history` | saved records |
+| `forms` | every form the compiler took a file through, one form or pass at a time, in pages ([lower/ADDING.md](../lower/ADDING.md)) |
+
+No argument approves a cost. An agent is told the cost and that a person has to run it. This stops an agent that asks; it is not a wall
+against one that has a terminal of its own. Explanations run one at a time, each in its own process, and can be cancelled.
+The server answers revision 2026-07-28 of the protocol, which has no handshake, and 2025-11-25, 2025-06-18 and 2024-11-05, which begin with `initialize`.
+
+## In Neovim
+
+Needs Neovim 0.10 or later. Add the folder `perf/nvim` to your configuration, by one of these:
+
+    vim.opt.rtp:append('/path/to/perf/nvim')              -- in init.lua, before plugins load
+    { dir = '/path/to/perf/nvim' }                        -- as a lazy.nvim plugin
+
+| | |
+| --- | --- |
+| `:PerfWhy` | explain the function under the cursor, in the background |
+| `:PerfWhy NAME` | explain that one |
+| `:PerfWhy!` | save the file first; what runs is the file on disk |
+| `:PerfClear` | remove the marks and the window, and stop a run |
+
+Each costly line gets its share, main cause and source at its end, and a small window has the answer. The cursor stays where it is. After an edit
+the marks say they are from before it. The function is found with Neovim's syntax tree when there is a parser for the language, and by the look of
+the lines when there isn't; give the name if it picks the wrong one.
+
+Optional settings, with what they are when left out:
+
+    require('perfwhy').setup({
+      on_save = false,      -- true: run again after a save, in buffers where you have used :PerfWhy
+      args = {},            -- for every run, such as { '--threads', '4' }
+      lines = 10,           -- the most lines to mark
+      window = true,        -- the window with the answer; errors show there too
+      cmd = { 'python3', '/path/to/perf/cli.py' },
+    })
+
+## Tests
+
+    python3 perf/tests/test_front.py
+
+It makes a toy kind of hardware in a temporary folder, so it needs no real one and no network. The editor part is skipped without `nvim`.

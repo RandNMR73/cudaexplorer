@@ -1,0 +1,127 @@
+"""The shared parts: the record's checks, and that a new kind of hardware needs nothing but its own folder."""
+import copy
+import json
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import backends  # noqa: E402
+import check  # noqa: E402
+import cli  # noqa: E402
+import record  # noqa: E402
+
+GOOD = {"format": 1, "backend": "toy", "target": {"name": "Toy", "detail": ""}, "subject": {"file": "a.toy", "function": "f", "digest": "x"},
+        "workload": {"inputs": {}, "generated": True},
+        "metric": {"name": "cycles", "unit": "cycles", "value": 2, "low": 1, "high": 3, "samples": 5, "source": "simulated"}, "limit": None,
+        "causes": [{"id": "dependency", "share": 0.97, "source": "simulated", "evidence": "a chain", "detail": "toy stall"}], "unexplained": 0.03,
+        "units": [{"id": "chip", "kind": "chip", "parent": None, "busy": 1, "share": 1, "causes": [], "source": "simulated"},
+                  {"id": "core 0", "kind": "core", "parent": "chip", "busy": 0.5, "share": 1, "causes": [], "source": "simulated"}],
+        "moves": [{"from": "chip", "to": "core 0", "bytes": 64, "busy": None, "limit": None, "source": "simulated"}],
+        "spans": [{"unit": "core 0", "name": "f", "start": 0, "end": 1, "cause": "transfer", "source": "simulated"}], "lines": [], "advice": [], "caveats": [], "answer": "It waits for itself."}
+TOY = '''from backends import Ready
+TITLE, SUFFIXES = "Toy", (".toy",)
+COST = ""
+def ready(): return Ready(True, cost=COST)
+def targets(): return [{"id": "t", "name": "Toy", "source": "simulated"}]
+def why(request):
+    import json
+    return json.loads(%r)
+''' % json.dumps(GOOD)
+
+
+class RecordTest(unittest.TestCase):
+    def test_good(self):
+        self.assertEqual(record.problems(GOOD), [])
+        self.assertEqual(record.main_cause(GOOD), "dependency")
+        self.assertIsNone(record.main_cause({**GOOD, "unexplained": 0.99}))
+
+    def test_each_mistake_is_found(self):
+        def bad(f):
+            r = copy.deepcopy(GOOD)
+            f(r)
+            return record.problems(r)
+        for f in (lambda r: r.pop("units"), lambda r: r.update(unexplained=0.3), lambda r: r.update(answer=" "), lambda r: r.update(backend="A b"),
+                  lambda r: r["causes"][0].update(source="guess"), lambda r: r["causes"][0].update(id="magic"), lambda r: r["causes"][0].update(evidence=""),
+                  lambda r: r["causes"][0].update(share=float("nan")), lambda r: r["metric"].update(low=9), lambda r: r["units"].reverse(),
+                  lambda r: r["units"][1].update(id="chip"), lambda r: r["units"][0].update(busy=1.5),
+                  lambda r: r["moves"][0].update(to="moon"), lambda r: r["spans"][0].update(end=-1), lambda r: r["spans"][0].update(cause="magic")):
+            self.assertTrue(bad(f))
+
+    def test_stages(self):
+        base = {"causes": [{"id": "memory", "share": 0.5}], "limit": None, "bytes": 64, "saves": {"low": 0.1, "high": 0.2, "source": "modelled"}, "source": "simulated"}
+        stages = [{"name": "attention", "parent": None, "share": 0.7, **base}, {"name": "load", "parent": "attention", "share": 0.6, **base},
+                  {"name": "norm", "parent": None, "share": 0.2, **base, "saves": None}]
+        self.assertEqual(record.problems({**GOOD, "stages": stages}), [])
+        self.assertEqual(record.problems({**GOOD, "stages": []}), [])
+        for f in (lambda s: s[2].update(share=0.4), lambda s: s[1].update(parent="mlp"), lambda s: s[1].update(name="attention"), lambda s: s[0].pop("saves"),
+                  lambda s: s[0]["saves"].update(low=0.3), lambda s: s[0]["saves"].pop("source"), lambda s: s[0].update(limit={"value": 1})):
+            wrong = copy.deepcopy(stages)
+            f(wrong)
+            self.assertTrue(record.problems({**GOOD, "stages": wrong}))
+        self.assertTrue(record.problems({**GOOD, "stages": {}}))
+        said = "\n".join(cli.stage_lines(stages))
+        self.assertIn("10% to 20%", said)
+        self.assertIn("load (in attention)", said)
+        self.assertIn("not known", said)
+
+
+class NewHardwareTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.dir)
+        was = backends.HERE
+        backends.HERE = self.dir
+        self.addCleanup(setattr, backends, "HERE", was)
+        self.addCleanup(lambda: [sys.modules.pop(k) for k in list(sys.modules) if k.startswith("perf_backend_")])
+
+    def test_a_folder_is_all_it_takes(self):
+        d = check.new("toy")
+        self.assertTrue(check.missing("toy"))
+        self.assertEqual(backends.for_file("a.toy"), [])
+        sys.modules.pop("perf_backend_toy")
+        (d / "backend.py").write_text(TOY)
+        self.assertEqual(backends.for_file("a.toy"), ["toy"])
+        self.assertEqual(backends.why(backends.Request(Path("a.toy"))), GOOD)
+        rows = []
+        for i in range(10):
+            (d / "planted" / f"{i}.toy").touch()
+            rows.append({"file": f"{i}.toy", "cause": "dependency" if i else "compute", "fixed": "1.toy", "held_out": i < 5})
+        (d / "planted" / "cases.json").write_text(json.dumps(rows))
+        self.assertEqual(check.missing("toy"), [])
+        got = check.grade("toy", say=lambda *_: None)["checks"]
+        self.assertFalse(got["right main cause"]["ok"])      # it calls the healthy one sick
+        self.assertFalse(got["proof"]["ok"])
+        self.assertTrue(got["time explained"]["ok"])
+
+    def test_it_asks_before_spending(self):
+        (check.new("toy") / "backend.py").write_text(TOY.replace('COST = ""', 'COST = "a dollar"'))
+        with self.assertRaises(PermissionError):
+            backends.why(backends.Request(Path("a.toy")))
+        self.assertTrue(backends.why(backends.Request(Path("a.toy"), may_spend=True)))
+
+    def test_a_broken_one_stops_nobody(self):
+        (check.new("toy") / "backend.py").write_text(TOY)
+        (check.new("broken") / "backend.py").write_text("import nothing_like_this")
+        self.assertEqual(backends.for_file("a.toy"), ["toy"])
+        self.assertIn("doesn't load", check.missing("broken")[0])
+
+    def test_a_bad_record_is_refused(self):
+        (check.new("toy") / "backend.py").write_text(TOY.replace('"unexplained": 0.03', '"unexplained": 0.5'))
+        with self.assertRaisesRegex(ValueError, "add up"):
+            backends.why(backends.Request(Path("a.toy")))
+
+
+class NothingNamesHardwareTest(unittest.TestCase):
+    def test_the_shared_code_knows_no_backend(self):
+        here = Path(backends.__file__).resolve().parents[1]
+        for f in ("backends/__init__.py", "check.py", "record.py"):
+            text = (here / f).read_text().lower()
+            for n in backends.names() + ["cuda", "nvidia", "tenstorrent", "arm64"]:
+                self.assertNotRegex(text, rf"\b{n}\b", f)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,76 @@
+# One performance record
+
+**What this is for:** one profiler for any kind of accelerator. A person or an agent asks "why is this slow?" the same way on a CPU, a
+GPU, a Tensix grid, a TPU or something not built yet, and gets an answer of the same shape, down to the instruction and the single unit.
+Nothing here may assume caches, threads, warps or even instructions: a machine is a tree of units, data moving between them, and
+time in which each unit works or waits for a reason. A list that means nothing on some hardware is empty there, with a caveat if a
+person would expect it.
+
+Every backend (a kind of hardware: CPU, NVIDIA GPU, Tenstorrent, whatever comes next) answers the same questions in the same shape, so one command, one editor view and
+one set of agent tools work on all of them. `perf/record.py` checks a record; a backend's tests must run it.
+
+A record answers, in this order: how close is this to the machine's limit, where did the time go, which line caused it, and what
+to try. It is JSON:
+
+| Field | Meaning |
+| --- | --- |
+| `format` | `1` |
+| `backend` | the name of its folder in `perf/backends` |
+| `target` | `{name, detail}`: the exact machine (`name` is what tells two machines apart when records are compared) and how the code was built for it |
+| `subject` | `{file, function, digest}`: what was measured, with a digest of the source |
+| `workload` | `{inputs, generated}`: the sizes and values used, and whether the tool made them up |
+| `metric` | `{name, unit, value, low, high, samples, source}`: the headline cost, with its spread |
+| `limit` | `{value, unit, reason, source}` or `null`: the least this machine could take for this work, and which resource sets it |
+| `causes` | list of `{id, share, source, evidence}`, and `detail` for the hardware's own name for it (`NoC congestion`); the shares and `unexplained` add up to 1 |
+| `unexplained` | share of the cost no cause accounts for. Never hidden, never spread over the causes |
+| `units` | list of `{id, kind, parent, busy, share, causes, source}`: the parts that ran in parallel, such as threads and cores, GPCs and SMs, or tiles. `parent` is another unit's id or `null`; `busy` is the part of the run it was working; `share` is its part of the work |
+| `moves` | list of `{from, to, bytes, busy, limit, source}`: data moved between two units (a memory is a unit too); `limit` is the link's most bytes a second, or `null`, and `busy` the part of the run it was in use, or `null` |
+| `spans` | list of `{unit, name, start, end, cause, source}`: what a unit did when, in seconds from the start of the run. `cause` is `null` while it worked. A span inside another on the same unit is nested in it, and the outer one is listed first; things that overlap without nesting belong to child units |
+| `stages` | optional list of `{name, parent, share, causes, limit, bytes, saves, source}`: the named parts of one run, summed over its units. See below |
+| `lines` | list of `{file, line, share, causes, source}`, the costliest first |
+| `advice` | list of `{cause, try, predicted, why}`; `predicted` is `{low, high}`, the new cost over the old, or `null` |
+| `caveats` | plain sentences: a busy machine, a counter that was not available, a model that stands in for the real chip |
+| `answer` | one sentence for a person who reads nothing else |
+
+A stage is a part of the work with a name, such as a layer in a megakernel, a phase of a CPU program or a step of a Tensix pipeline.
+`share` is its part of the units' total time; the outermost stages add up to 1 at most, and what is missing is waiting or gaps between
+stages. `parent` is another stage's name or `null`: a nested stage's time is already in its parent's, so the two are never added.
+`limit` is as above, or `null`; `bytes` is what it moved, or `null`. `saves` is `{low, high, source}`: the part of the whole run's time that
+would go if this stage took half as long, or `null` when that can't be told. It needs the order and overlap of the stages, not only
+their shares: speeding up a stage nothing waits for saves nothing. It is a prediction, so its source is `modelled` unless it was tried.
+
+`source` is one of `measured` (counted on that hardware), `sampled` (estimated from samples on it), `translated` (another machine
+running translated code), `modelled` (computed, nothing ran), `simulated`, `recorded` (measured earlier or elsewhere).
+In `units` and `lines`, `causes` is a list of `{id, share}`, each a share of that unit's or line's own time.
+A number without a source is a bug. A `modelled` number is never shown as a measurement.
+
+## Causes
+
+`id` is one of these, so results can be compared and graded:
+
+`compute` (useful work, at the limit of the execution units), `scalar` (work that could have been vector or wider),
+`dependency` (waiting on the previous result), `l1_miss`, `l2_miss`, `memory` (bandwidth or latency beyond the last cache),
+`tlb`, `branch`, `frontend` (instruction supply), `divide` (long, unpipelined operations), `store_order` (a load that overlaps an
+earlier store), `sync` (locks, barriers, atomics), `sharing` (cores fighting over one cache line),
+`imbalance` (some units finish early and wait for the rest), `divergence` (lanes that do different things), `occupancy` (too few threads or
+cores in use), `transfer` (host to device or chip to chip), `launch` (overhead of starting work), `overhead` (interpreter or runtime).
+
+Prefer one of these with a `detail` over a new one: results from different hardware can only be compared through a shared name.
+When none fits, add it here and in `perf/record.py`.
+
+## Grading
+
+The grade is measured, not claimed. Each backend keeps planted programs in its folder: ordinary code with one known main cause, written without
+naming it to the tool. `python3 perf/check.py NAME --grade` runs them and reports:
+
+| | A+ needs |
+| --- | --- |
+| Right main cause | at least 9 in 10 of the planted programs, and no false alarm on the healthy ones |
+| Time explained | at least 95% (`unexplained` no more than 0.05), with shares that come from evidence |
+| Unmodified code | an ordinary file and function gives an answer, with nothing renamed or annotated |
+| First answer | under 10 seconds from the command, on an idle machine |
+| Proof | the advice for the main cause, applied, gives a win in an interleaved A/B run, inside the predicted range |
+| Agents | the same record through the command line and through MCP |
+
+Tune on some planted programs and report the grade on others that were not used for tuning. Say which is which.
+A backend that cannot reach a line says so and keeps the lower grade.

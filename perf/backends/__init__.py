@@ -1,0 +1,91 @@
+"""The kinds of hardware the tool knows: one folder each, found by looking. Nothing here names any of them.
+
+A backend is `perf/backends/NAME/` with `backend.py` and `planted/cases.json`. `perf/ADDING_HARDWARE.md` says how to write one, and
+`python3 perf/check.py NAME` says what is still missing.
+"""
+from __future__ import annotations
+
+import importlib.util
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+NEEDS = {"TITLE": str, "SUFFIXES": tuple, "ready": "()", "targets": "()", "why": "(request)"}
+
+
+@dataclass
+class Request:
+    """What to explain. A backend fills in what is None and says so in the record."""
+    path: Path
+    function: str | None = None
+    target: str | None = None               # an id from targets()
+    inputs: dict = field(default_factory=dict)      # argument name -> value or length
+    threads: int | None = None              # how many parallel units; None for what the program does itself
+    may_spend: bool = False                 # True only when the person has approved a cost. Never set it yourself
+    options: dict = field(default_factory=dict)     # anything only this hardware has
+
+
+@dataclass
+class Ready:
+    """Whether a backend can run here. `setup` is a command or a sentence; `cost` says what running it bills, or is empty."""
+    ok: bool
+    why: str = ""
+    setup: str = ""
+    cost: str = ""
+
+
+def names() -> list[str]:
+    return sorted(p.parent.name for p in HERE.glob("*/backend.py"))
+
+
+def load(name: str):
+    """The backend's module. One that is broken raises here and stops nobody else."""
+    if name not in names():
+        raise LookupError(f"There is no backend called {name}. There are: {', '.join(names()) or 'none'}.")
+    key = f"perf_backend_{name}"
+    if key not in sys.modules:
+        spec = importlib.util.spec_from_file_location(key, HERE / name / "backend.py", submodule_search_locations=[str(HERE / name)])
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[key] = mod
+        try:
+            spec.loader.exec_module(mod)
+        except BaseException:
+            del sys.modules[key]
+            raise
+    return sys.modules[key]
+
+
+def for_file(path) -> list[str]:
+    """The backends that take this file, by its suffix."""
+    out = []
+    for n in names():
+        try:
+            if Path(path).suffix.lower() in load(n).SUFFIXES:
+                out.append(n)
+        except Exception:  # noqa: BLE001 - a half-written backend must not break the others
+            continue
+    return out
+
+
+def why(request: Request, name: str | None = None) -> dict:
+    """The checked record for a request, from the named backend or the only one that takes the file."""
+    import record
+    if name is None:
+        fits = for_file(request.path)
+        if len(fits) != 1:
+            raise LookupError(f"Choose the hardware for {Path(request.path).name}: {', '.join(fits or names())}.")
+        name = fits[0]
+    mod = load(name)
+    state = mod.ready()
+    if not state.ok:
+        raise RuntimeError(f"{mod.TITLE} can't run here: {state.why} {state.setup}".strip())
+    if state.cost and not request.may_spend:
+        raise PermissionError(f"{mod.TITLE} costs money: {state.cost}. Ask first.")
+    rec = mod.why(request)
+    bad = record.problems(rec)
+    if rec.get("backend") != name:
+        bad.append(f"backend is {rec.get('backend')!r}, not {name!r}")
+    if bad:
+        raise ValueError(f"{name} returned a bad record: " + "; ".join(bad))
+    return rec

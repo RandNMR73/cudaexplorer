@@ -1,0 +1,549 @@
+"""Why is this slow? One command for every kind of hardware in perf/backends.
+
+    python3 explorer.py why FILE[:FUNCTION]     run it, and say what limits it and what to try
+    python3 explorer.py why --last              the newest answer again, without running anything
+    python3 explorer.py history [FILE]          saved answers, the newest first
+    python3 explorer.py compare [A B]           two answers for the same work, by default the last two
+    python3 explorer.py hardware                what this can explain here, and what the rest needs
+
+Every record is kept in ~/.cache/kernel-explorer/records (or $KERNEL_EXPLORER_HOME/records). Agents use perf/mcp.py.
+"""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import hashlib
+import json
+import os
+import re
+import secrets
+import signal
+import sys
+import textwrap
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import backends  # noqa: E402
+import record  # noqa: E402
+
+PROG = "python3 explorer.py"
+WIDTH = 100
+VERBS = ("why", "history", "compare", "hardware")
+OURS = (TypeError, KeyError, IndexError, AttributeError, NameError, NotImplementedError, AssertionError, ZeroDivisionError, ImportError)
+
+
+class Refused(Exception):
+    """Something the person or agent can act on. The text says how."""
+
+
+# --- the hardware ---
+
+def hardware(only=None, suffix=None) -> list[dict]:
+    """Every backend and whether it can run here. One that is broken is a row with an error. With a suffix, only those that take it are asked."""
+    rows = []
+    for name in [only] if only else backends.names():
+        row = {"name": name, "title": name, "suffixes": [], "ready": False, "why": "", "setup": "", "cost": "", "targets": []}
+        try:
+            mod = backends.load(name)
+            row.update(title=mod.TITLE, suffixes=list(mod.SUFFIXES))
+            if suffix is not None and suffix not in mod.SUFFIXES:
+                rows.append(row)
+                continue
+            state = mod.ready()
+            row.update(ready=bool(state.ok), why=state.why, setup=state.setup, cost=state.cost)
+            row["targets"] = [{k: t.get(k) for k in ("id", "name", "source")} for t in mod.targets()]
+        except Exception as err:  # noqa: BLE001 - a half-written backend must not hide the others
+            row.update(ready=False, why=f"It doesn't load: {type(err).__name__}: {err}", setup=f"python3 perf/check.py {name}")
+        rows.append(row)
+    return rows
+
+
+def choose(path, on=None) -> dict:
+    """The row of the backend to use: the named one, or the only one that takes the file and can run it free."""
+    names, suffix = backends.names(), Path(path).suffix.lower()
+    if not names:
+        raise Refused("There is no hardware in perf/backends yet. perf/ADDING_HARDWARE.md says how to add one.")
+    if on:
+        if on not in names:
+            raise Refused(f"There is no hardware called {on}. Use --on with one of: {', '.join(names)}.")
+        fits = hardware(on)
+    else:
+        rows = hardware(suffix=suffix)
+        fits = [r for r in rows if suffix in r["suffixes"]]
+        if not fits:
+            broken = [r["name"] for r in rows if r["why"].startswith("It doesn't load")]
+            known = "; ".join(f"{r['name']} takes {' '.join(r['suffixes'])}" for r in rows if r["suffixes"])
+            raise Refused(f"No hardware here takes {suffix or 'a file with no suffix'}: {known or 'none loads'}."
+                          + (f" Not loading: {', '.join(broken)}. See {PROG} hardware." if broken else ""))
+        free = [r for r in fits if r["ready"] and not r["cost"]]
+        if len(fits) > 1 and len(free) != 1:
+            raise Refused(f"More than one kind of hardware takes {Path(path).name}. Choose with --on: {', '.join(r['name'] for r in free or fits)}.")
+        fits = free or fits
+    row = fits[0]
+    if not row["ready"]:
+        raise Refused(f"{row['title']} can't run here: {row['why']} {row['setup']}".strip())
+    return row
+
+
+@contextlib.contextmanager
+def quiet():
+    """Send what a backend, or a program it starts, prints to stderr, so stdout holds the answer only."""
+    sys.stdout.flush()
+    keep = os.dup(1)
+    try:
+        os.dup2(2, 1)
+        with contextlib.redirect_stdout(sys.stderr):
+            yield
+    finally:
+        os.dup2(keep, 1)
+        os.close(keep)
+
+
+def explain(row, path, function=None, target=None, threads=None, inputs=None, may_spend=False) -> dict:
+    """Run a backend and save what it says. `may_spend` is only ever a person's answer to the question in `ask_person`."""
+    title = row["title"]
+    if row["cost"] and not may_spend:
+        raise Refused(f"{title} costs money: {row['cost']}. Nothing was run. A person has to run it in their own terminal and agree there.")
+    ids = [t["id"] for t in row["targets"]]
+    if target and target not in ids:
+        raise Refused(f"{title} has no target {target}. Use --target with one of: {', '.join(map(str, ids)) or 'none'}.")
+    if threads is not None and threads < 1:
+        raise Refused("--threads needs a number from 1.")
+    path = Path(path).resolve()
+    before = sha(path)
+    ask = backends.Request(path=path, function=function, target=target, inputs=dict(inputs or {}), threads=threads, may_spend=may_spend)
+    try:
+        rec = backends.why(ask, row["name"])
+    except (Exception, SystemExit) as err:  # noqa: BLE001 - whatever a backend raises, say it in words
+        said = str(err).strip() or type(err).__name__
+        if isinstance(err, OURS):
+            said = f"it failed with {type(err).__name__}: {said}. That is a fault in the tool, not in your file: python3 perf/check.py {row['name']}"
+        raise Refused(said if said.startswith(title) else f"{title}: {said}") from err
+    return save(rec, {"file": str(path), "function": function, "target": target, "threads": threads, "inputs": ask.inputs}, before)
+
+
+# --- history ---
+
+def folder() -> Path:
+    """Beside the explorer's own state, by the same rule as its server."""
+    return Path(os.environ.get("KERNEL_EXPLORER_HOME", Path.home() / ".cache/kernel-explorer")) / "records"
+
+
+def sha(path):
+    try:
+        return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    except OSError:
+        return None
+
+
+def save(rec, request, file_sha) -> dict:
+    """Keep a record with its id, time and request. A folder that can't be written costs the history, not the answer."""
+    now = time.time()
+    kept = {"id": time.strftime("%Y%m%d-%H%M%S-", time.localtime(now)) + secrets.token_hex(2), "when": now, "request": request,
+            "file_sha256": file_sha, "record": rec}
+    try:
+        folder().mkdir(parents=True, exist_ok=True)
+        tmp = folder() / f".{kept['id']}.{os.getpid()}"
+        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
+            json.dump(kept, f)
+        os.replace(tmp, folder() / f"{kept['id']}.json")
+    except OSError as err:
+        print(f"Not saved in the history: {err}", file=sys.stderr)
+        kept["id"] = None
+    return kept
+
+
+def read(file) -> dict | None:
+    """One kept record, or None for a file that isn't one."""
+    try:
+        k = json.loads(file.read_text(encoding="utf-8"))
+        return k if not record.problems(k["record"]) and isinstance(k["request"], dict) and k["id"] == file.stem and k["when"] >= 0 else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def saved(path=None):
+    """The kept records, the newest first, one at a time. A file that isn't one is passed over."""
+    want = str(Path(path).resolve()) if path else None
+    files = sorted(folder().glob("*.json"), key=lambda f: f.name, reverse=True)
+    kept = []
+    for f in files:
+        k = read(f)
+        if k and want in (None, k["request"].get("file")):
+            # ids sort by the second; two in one second are put right by the time inside
+            if kept and kept[0]["id"][:15] != k["id"][:15]:
+                yield from sorted(kept, key=lambda x: -x["when"])
+                kept = []
+            kept.append(k)
+    yield from sorted(kept, key=lambda x: -x["when"])
+
+
+def find(name) -> dict:
+    """One kept record by its id, or by any part of it that fits only one. `last` is the newest."""
+    if name == "last":
+        got = next(saved(), None)
+        if not got:
+            raise Refused(f"Nothing is saved yet. Start with: {PROG} why FILE:FUNCTION")
+        return got
+    hits = [f for f in folder().glob("*.json") if name and name in f.stem]
+    if len(hits) != 1:
+        raise Refused(f"{'More than one' if hits else 'No'} saved record matches {name!r}. {PROG} history lists them.")
+    got = read(hits[0])
+    if not got:
+        raise Refused(f"The saved record {hits[0].stem} can't be read. Run it again.")
+    return got
+
+
+def subject(k):
+    s = k["record"]["subject"]
+    return k["record"]["backend"], Path(str(k["request"].get("file") or s["file"])).name, s["function"]
+
+
+def last_two() -> tuple[dict, dict]:
+    """The newest record and the one before it for the same function."""
+    new = find("last")
+    old = next((k for k in saved() if k["id"] != new["id"] and subject(k) == subject(new)), None)
+    if not old:
+        raise Refused(f"There is only one record of {where(new)}. Change the code, run {PROG} why again, then compare.")
+    return old, new
+
+
+def compare(a, b) -> dict:
+    """What changed from A to B, or Refused when they aren't the same work on the same machine, counted the same way."""
+    ra, rb = a["record"], b["record"]
+    wrong = []
+
+    def same(what, x, y):
+        if x != y:
+            wrong.append(f"{what} ({text(x)} and {text(y)})")
+    same("different hardware", ra["backend"], rb["backend"])
+    same("different machines", ra["target"]["name"], rb["target"]["name"])
+    same("different functions", ra["subject"]["function"], rb["subject"]["function"])
+    if ra["subject"]["digest"] != rb["subject"]["digest"]:       # changed code is what this is for, but in the same file
+        same("different files", subject(a)[1], subject(b)[1])
+    same("different inputs", ra["workload"]["inputs"], rb["workload"]["inputs"])
+    same("different metrics", [ra["metric"]["name"], ra["metric"]["unit"]], [rb["metric"]["name"], rb["metric"]["unit"]])
+    same("numbers from different sources", ra["metric"]["source"], rb["metric"]["source"])
+    if wrong:
+        raise Refused(f"These two can't be compared: {'; '.join(wrong)}. Run both the same way: {PROG} why FILE:FUNCTION")
+    ma, mb = ra["metric"], rb["metric"]
+    ratio = {"value": mb["value"] / ma["value"] if ma["value"] else None, "low": mb["low"] / ma["high"] if ma["high"] else None,
+             "high": mb["high"] / ma["low"] if ma["low"] else None}
+    if None in ratio.values() or ratio["low"] <= 1 <= ratio["high"]:
+        verdict = "unclear"
+    else:
+        verdict = "faster" if ratio["high"] < 1 else "slower"
+    shares = [{c["id"]: c["share"] for c in r["causes"]} | {"unexplained": r["unexplained"]} for r in (ra, rb)]
+    causes = [{"id": i, "before": shares[0].get(i, 0) * ma["value"], "after": shares[1].get(i, 0) * mb["value"]} for i in shares[0] | shares[1]]
+    causes.sort(key=lambda c: -abs(c["after"] - c["before"]))
+    notes = []
+    if ra["target"]["detail"] != rb["target"]["detail"]:
+        notes.append(f"The build or machine details differ: {text(ra['target']['detail'])}; then {text(rb['target']['detail'])}.")
+    if a["request"].get("file") != b["request"].get("file"):
+        notes.append(f"Two copies of the file: {a['request'].get('file')}; then {b['request'].get('file')}.")
+    if a["request"].get("threads") != b["request"].get("threads"):
+        notes.append(f"Threads asked for: {a['request'].get('threads') or 'the default'}; then {b['request'].get('threads') or 'the default'}.")
+    if ra["subject"]["digest"] == rb["subject"]["digest"]:
+        notes.append("The source is the same in both, so any difference comes from the build, the settings or noise.")
+    if ma["source"] in ("measured", "sampled", "translated"):
+        notes.append("These are two separate runs. Anything else the machine was doing is in the difference.")
+    return {"a": a["id"], "b": b["id"], "verdict": verdict, "cost_ratio": ratio, "source": ma["source"], "before": ma, "after": mb, "causes": causes,
+            "notes": notes}
+
+
+# --- text ---
+
+def text(x) -> str:
+    """Anything from a record as one safe line: no line breaks and no terminal codes."""
+    x = x if isinstance(x, str) else json.dumps(x, ensure_ascii=False)
+    return "".join(c if c.isprintable() else " " for c in re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", " ".join(x.split())))
+
+
+def num(v) -> str:
+    return f"{v:,.0f}" if abs(v) >= 1000 else f"{v:.3g}"
+
+
+def times(v) -> str:
+    return f"{v:.3g}x" if v < 100 else f"{v:,.0f}x"
+
+
+def part(v) -> str:
+    return "<1%" if 0 < v < 0.005 else f"{v:.0%}"
+
+
+def names_of(causes) -> list[str]:
+    """The cause names in a line's or unit's `causes`, the largest first."""
+    return [text(c["id"]) for c in sorted(causes, key=lambda c: -c["share"])]
+
+
+def where(k) -> str:
+    _, file, function = subject(k)
+    return text(f"{file}:{function}" if function else file)
+
+
+def wrap(s, first="", rest=None) -> list[str]:
+    return textwrap.wrap(text(s), WIDTH, initial_indent=first, subsequent_indent=" " * len(first) if rest is None else rest) or [first.rstrip()]
+
+
+def columns(rows, right=()) -> list[str]:
+    """Rows of cells as aligned lines, two spaces in. The last cell wraps under itself."""
+    if not rows:
+        return []
+    n = max(map(len, rows))
+    wide = [max(len(r[i]) for r in rows) for i in range(n - 1)]
+    out = []
+    for r in rows:
+        head = "  " + "".join((c.rjust(w) if i in right else c.ljust(w)) + "  " for i, (c, w) in enumerate(zip(r, wide)))
+        if len(head) > WIDTH - 30:
+            out += [head.rstrip()] + (wrap(r[-1], "      ") if r[-1] else [])
+        else:
+            out += wrap(r[-1], head) if r[-1] else [head.rstrip()]
+    return out
+
+
+def source_line(k, l) -> str:
+    """The text of a costly line, when the file is still the one that was measured."""
+    file = Path(str(k["request"].get("file") or ""))
+    if Path(str(l["file"])).name != file.name or not k.get("file_sha256") or sha(file) != k["file_sha256"]:
+        return ""
+    rows = file.read_text(encoding="utf-8", errors="replace").splitlines()
+    return text(rows[l["line"] - 1])[:60] if isinstance(l["line"], int) and 0 < l["line"] <= len(rows) else ""
+
+
+def unit_lines(units) -> list[str]:
+    """Each unit under its parent, or one row for each kind when there are many."""
+    if len(units) <= 16:
+        deep, rows = {}, []
+        for u in units:
+            deep[u["id"]] = deep.get(u["parent"], -1) + 1
+            rows.append(["  " * deep[u["id"]] + text(u["id"]), text(u["kind"]), f"busy {part(u['busy'])}", f"work {part(u['share'])}", u["source"],
+                         ", ".join(names_of(u["causes"])[:3])])
+        return columns(rows)
+    rows, kinds = [], {}
+    for u in units:
+        kinds.setdefault(text(u["kind"]), []).append(u)
+    for kind, us in kinds.items():
+        us.sort(key=lambda u: u["busy"])
+        ends = f"least busy {text(us[0]['id'])}, most {text(us[-1]['id'])}" if len(us) > 1 else text(us[0]["id"])
+        rows.append([f"{len(us)} x {kind}", f"busy {part(us[0]['busy'])} to {part(us[-1]['busy'])}", f"middle {part(us[len(us) // 2]['busy'])}",
+                     ", ".join(sorted({u["source"] for u in us})), ends])
+    return columns(rows)
+
+
+def stage_lines(stages, most=12) -> list[str]:
+    """The stages that take the most time, and what halving each one would save."""
+    top = sorted(stages, key=lambda s: -s["share"])[:most]
+    rows = [["stage", "time", "halving it saves", "source", "why"]]
+    for s in top:
+        g = s["saves"]
+        saved = "not known" if g is None else part(g["high"]) if part(g["low"]) == part(g["high"]) else f"{part(g['low'])} to {part(g['high'])}"
+        rows.append([text(s["name"]) + (f" (in {text(s['parent'])})" if s["parent"] is not None else ""), part(s["share"]), saved, s["source"],
+                     ", ".join(names_of(s["causes"])[:2])])
+    return columns(rows, right=(1,)) + ([f"  and {len(stages) - most} more: add --json."] if len(stages) > most else [])
+
+
+def limit_text(rec) -> str:
+    m, l = rec["metric"], rec["limit"]
+    if not l:
+        return "not known for this work"
+    said = f"{num(l['value'])} {text(l['unit'])}, set by {text(l['reason'])} ({l['source']})"
+    if l["unit"] != m["unit"] or not l["value"] > 0:
+        return said
+    far = m["value"] / l["value"]
+    return (f"{times(far)} the least possible: " if far >= 1.1 else "at the limit: " if far > 0.9 else f"{times(far)} the limit, so the limit is wrong: ") + said
+
+
+def answer_text(k, bold=lambda s: s) -> str:
+    """A saved record for a person: the sentence first, then what it rests on."""
+    rec, m = k["record"], k["record"]["metric"]
+    out = [bold(x) for x in wrap(rec["answer"])] + [""]
+    spread = f"{num(m['low'])} to {num(m['high'])}, " if m["low"] != m["high"] else ""
+    count = f"{m['samples']} sample{'' if m['samples'] == 1 else 's'}, "
+    given = ", ".join(f"{text(n)}={text(v)}" for n, v in rec["workload"]["inputs"].items()) if isinstance(rec["workload"]["inputs"], dict) else rec["workload"]["inputs"]
+    machine = text(rec["target"]["name"]) + (f", {text(rec['target']['detail'])}" if rec["target"]["detail"] else "")
+    out += columns([["What", f"{where(k)} on {machine}"],
+                    ["Cost", f"{num(m['value'])} {text(m['unit'])} ({text(m['name'])}; {spread}{count}{m['source']})"],
+                    ["Limit", limit_text(rec)],
+                    ["Inputs", (given or "none") + (" (made up by the tool)" if rec["workload"]["generated"] else "")]])
+    out += ["", bold("Where the time went")]
+    rows = [[c["id"], part(c["share"]), "#" * round(c["share"] * 20), c["source"],
+             (f"{text(c['detail'])}: " if c.get("detail") else "") + text(c["evidence"])] for c in sorted(rec["causes"], key=lambda c: -c["share"])]
+    out += columns(rows + [["unexplained", part(rec["unexplained"]), "#" * round(rec["unexplained"] * 20), "",
+                            "no evidence says where this went" if rec["unexplained"] else ""]], right=(1,))
+    if rec["lines"]:
+        out += ["", bold("Costliest lines")]
+        out += columns([[f"{text(Path(str(l['file'])).name)}:{l['line']}", part(l["share"]), ", ".join(names_of(l["causes"])[:2]), l["source"], source_line(k, l)]
+                        for l in sorted(rec["lines"], key=lambda l: -l["share"])[:5]], right=(1,))
+    if rec.get("stages"):
+        out += ["", bold("Stages")] + stage_lines(rec["stages"])
+    if len(rec["units"]) > 1:
+        out += ["", bold("Units")] + unit_lines(rec["units"])
+    if rec["advice"]:
+        out += ["", bold("What to try")]
+        for i, a in enumerate(rec["advice"], 1):
+            p = a["predicted"]
+            out += wrap(f"{a['try']} [{a['cause']}]", f"  {i}. ")
+            out += wrap(f"Predicted: {times(p['low'])} to {times(p['high'])} the cost now, not yet tried." if p else "No prediction of the gain.", "     ")
+            out += wrap(a["why"], "     ") if a["why"] else []
+    if rec["caveats"]:
+        out += ["", bold("Keep in mind")] + [x for c in rec["caveats"] for x in wrap(c, "  - ")]
+    if k.get("file_sha256") and sha(k["request"].get("file") or "") != k["file_sha256"]:
+        out += ["", "The file has changed since this ran, or is gone."]
+    more = [f"{len(rec[n])} {n if len(rec[n]) > 1 else n[:-1]}" for n in ("moves", "spans") if rec[n]]
+    out += ["", (f"Saved as {k['id']}." if k["id"] else "Not saved.") + (f" It also holds {' and '.join(more)}: add --json." if more else "")]
+    return "\n".join(out)
+
+
+def compare_text(d, a, b, bold=lambda s: s) -> str:
+    r, ma, mb = d["cost_ratio"], d["before"], d["after"]
+    if d["verdict"] == "unclear":
+        said = f"No clear difference for {where(b)}: the two runs' spreads overlap."
+    else:
+        said = f"{where(b)} is {d['verdict']}: {times(r['value'])} the cost, between {times(r['low'])} and {times(r['high'])}."
+    unit = text(ma["unit"])
+    rows = [["", "before", "after", "change", ""], ["cost", num(ma["value"]), num(mb["value"]), f"{mb['value'] - ma['value']:+.3g}", f"{unit}, {d['source']}"]]
+    rows += [["  " + c["id"], num(c["before"]), num(c["after"]), f"{c['after'] - c['before']:+.3g}", ""] for c in d["causes"]]
+    return "\n".join([bold(x) for x in wrap(said)] + [""] + columns(rows, right=(1, 2, 3)) + [""] + [x for n in d["notes"] for x in wrap(n, "  - ")]
+                     + [f"Compared {a['id']} with {b['id']}."])
+
+
+def history_rows(path=None, limit=20) -> list[dict]:
+    out = []
+    for k in saved(path):
+        if len(out) >= limit:
+            break
+        r = k["record"]
+        out.append({"id": k["id"], "when": time.strftime("%Y-%m-%d %H:%M", time.localtime(k["when"])), "file": k["request"].get("file"),
+                    "function": r["subject"]["function"], "backend": r["backend"], "target": r["target"]["name"], "cost": r["metric"]["value"],
+                    "unit": r["metric"]["unit"], "source": r["metric"]["source"], "main_cause": record.main_cause(r), "answer": r["answer"]})
+    return out
+
+
+# --- the command ---
+
+def split(what) -> tuple[Path, str | None]:
+    """FILE[:FUNCTION]. A function may hold colons itself, and so may a file that exists."""
+    if Path(what).is_file():
+        return Path(what), None
+    for m in re.finditer(":", what):
+        if Path(what[:m.start()]).is_file():
+            return Path(what[:m.start()]), what[m.end():] or None
+    file = what.split(":")[0]
+    raise Refused(f"{file} is a folder. Name a file in it." if Path(file).is_dir() else f"There is no file {file} in {Path.cwd()}. Check the path.")
+
+
+def setting(s) -> tuple[str, object]:
+    """name=value, where a value is a number, true, false or a word."""
+    name, eq, v = s.partition("=")
+    if not eq or not name.strip() or not v:
+        raise argparse.ArgumentTypeError(f"{s!r} should be name=value, such as n=4096")
+    for kind in (int, float):
+        with contextlib.suppress(ValueError):
+            return name.strip(), kind(v)
+    return name.strip(), {"true": True, "false": False}.get(v, v)
+
+
+def ask_person(row) -> bool:
+    """A yes typed at a terminal. There is no option for it, so no script or agent can say it by passing an argument."""
+    if not (sys.stdin and sys.stdin.isatty() and sys.stderr.isatty()):
+        return False
+    print(f"{row['title']} costs money: {row['cost']}. Run it? [y/N] ", end="", file=sys.stderr, flush=True)
+    return sys.stdin.readline().strip().lower() in ("y", "yes")
+
+
+def why(args, bold):
+    if args.last or args.id:
+        if args.last and args.what:
+            path, _ = split(args.what)
+            k = next(saved(path), None)
+            if not k:
+                raise Refused(f"Nothing is saved for {path}. Run it: {PROG} why {args.what}")
+        else:
+            k = find(args.id or "last")
+    else:
+        if not args.what:
+            raise Refused(f"Name a file: {PROG} why FILE:FUNCTION. Or --last for the newest answer.")
+        path, function = split(args.what)
+        with quiet():
+            row = choose(path, args.on)
+        yes = bool(row["cost"]) and not args.json and not args.kept and ask_person(row)
+        with quiet():
+            k = explain(row, path, function, args.target, args.threads, dict(args.set or []), yes)
+    print(json.dumps(k) if args.kept else json.dumps(k["record"], indent=1) if args.json else answer_text(k, bold))
+    return 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="explorer.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="verb", required=True)
+    w = sub.add_parser("why", help="run a function and say what limits it")
+    w.add_argument("what", nargs="?", metavar="FILE[:FUNCTION]")
+    w.add_argument("--on", metavar="BACKEND", help="the hardware, when more than one takes the file")
+    w.add_argument("--target", metavar="ID", help="a chip or build from `hardware`")
+    w.add_argument("--threads", type=int, metavar="N", help="how many run in parallel; the program decides when left out")
+    w.add_argument("--set", action="append", type=setting, metavar="name=value", help="an argument's value, or an array's length (repeatable)")
+    w.add_argument("--json", action="store_true", help="the whole record (perf/FORMAT.md)")
+    w.add_argument("--last", action="store_true", help="the newest saved answer, for FILE if one is named; runs nothing")
+    w.add_argument("--id", help="a saved answer from `history`; runs nothing")
+    w.add_argument("--kept", action="store_true", help=argparse.SUPPRESS)       # the record with its id, for mcp.py
+    h = sub.add_parser("history", help="saved answers, the newest first")
+    h.add_argument("file", nargs="?")
+    h.add_argument("-n", type=int, default=20, help="how many (20)")
+    h.add_argument("--json", action="store_true")
+    c = sub.add_parser("compare", help="two saved answers for the same work")
+    c.add_argument("ids", nargs="*", metavar="A B", help="ids from `history`, or `last`; the last two of one function when left out")
+    c.add_argument("--json", action="store_true")
+    r = sub.add_parser("hardware", help="what can be explained here")
+    r.add_argument("--json", action="store_true")
+    args = ap.parse_args(argv)
+    colour = sys.stdout.isatty() and not os.environ.get("NO_COLOR") and os.environ.get("TERM") != "dumb"
+
+    def bold(s):
+        return f"\x1b[1m{s}\x1b[0m" if colour else s
+
+    def stop(*_):
+        raise KeyboardInterrupt
+    with contextlib.suppress(ValueError):       # not the main thread
+        signal.signal(signal.SIGTERM, stop)     # so a backend's own programs are stopped too
+    try:
+        if args.verb == "why":
+            return why(args, bold)
+        if args.verb == "history":
+            rows = history_rows(args.file, args.n)
+            if args.json:
+                print(json.dumps(rows, indent=1))
+            elif not rows:
+                print(f"Nothing is saved{f' for {args.file}' if args.file else ' yet'}. Start with: {PROG} why FILE:FUNCTION")
+            else:
+                print("\n".join(columns([[x["id"], text(f"{Path(str(x['file'])).name}:{x['function']}"), text(x["backend"]), f"{num(x['cost'])} {text(x['unit'])}",
+                                          x["source"], x["main_cause"] or "unexplained"] for x in rows], right=(3,))))
+            return 0
+        if args.verb == "compare":
+            if len(args.ids) not in (0, 2):
+                raise Refused(f"Name two records, or none for the last two. {PROG} history lists them.")
+            a, b = map(find, args.ids) if args.ids else last_two()
+            d = compare(a, b)
+            print(json.dumps(d, indent=1) if args.json else compare_text(d, a, b, bold))
+            return 0
+        with quiet():
+            rows = hardware()
+        if args.json:
+            print(json.dumps(rows, indent=1))
+        elif not rows:
+            print("There is no hardware in perf/backends yet. perf/ADDING_HARDWARE.md says how to add one.")
+        for x in [] if args.json else rows:
+            print("\n".join(wrap(f"{x['name']}: {x['title']}. {'Ready' if x['ready'] else 'Not ready'}{'.' if x['ready'] and not x['cost'] else ''}"
+                                 + (f", but it costs money: {x['cost']}." if x["ready"] and x["cost"] else "") + (f" {x['why']} {x['setup']}" if not x["ready"] else ""), "", "  ")))
+            print("\n".join(columns([["takes", " ".join(x["suffixes"])]] + [["target", f"{t['id']}  {t['name']} ({t['source']})"] for t in x["targets"]])))
+        return 0
+    except Refused as err:
+        print("\n".join(textwrap.wrap(text(str(err)), WIDTH, break_long_words=False, break_on_hyphens=False)), file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print("Stopped.", file=sys.stderr)
+        return 130
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,22 @@
+[
+ {"file": "average.c", "function": "average", "cause": "dependency", "fixed": "average_fixed.c", "held_out": false},
+ {"file": "brighten.c", "cause": "memory", "fixed": "brighten_fixed.c", "held_out": false},
+ {"file": "positives.c", "cause": "branch", "fixed": "positives_fixed.c", "held_out": false},
+ {"file": "scale.c", "function": "scale", "cause": "divide", "fixed": "scale_fixed.c", "held_out": false},
+ {"file": "blend.c", "function": "blend", "cause": "compute", "held_out": false},
+ {"file": "limit.c", "function": "limit", "cause": "scalar", "fixed": "limit_fixed.c", "held_out": false},
+ {"file": "tally.c", "cause": "sharing", "fixed": "tally_fixed.c", "held_out": false},
+ {"file": "triangle.c", "cause": "imbalance", "fixed": "triangle_fixed.c", "held_out": false},
+ {"file": "ledger.c", "cause": "sync", "fixed": "ledger_fixed.c", "held_out": false},
+ {"file": "checksum.c", "function": "checksum", "cause": "dependency", "fixed": "checksum_fixed.c", "held_out": true},
+ {"file": "orders.c", "cause": "memory", "fixed": "orders_fixed.c", "held_out": true},
+ {"file": "keep.c", "cause": "branch", "fixed": "keep_fixed.c", "held_out": true},
+ {"file": "bucket.c", "function": "bucket", "cause": "divide", "fixed": "bucket_fixed.c", "held_out": true},
+ {"file": "mix.c", "function": "mix", "cause": "compute", "held_out": true},
+ {"file": "letters.c", "cause": "sharing", "fixed": "letters_fixed.c", "held_out": true},
+ {"file": "darts.c", "cause": "sync", "fixed": "darts_fixed.c", "held_out": true},
+ {"file": "primes.c", "cause": "imbalance", "fixed": "primes_fixed.c", "held_out": true},
+ {"file": "sensors.c", "cause": "tlb", "fixed": "sensors_fixed.c", "held_out": true},
+ {"file": "fade.c", "function": "fade", "cause": "scalar", "fixed": "fade_fixed.c", "held_out": true},
+ {"file": "shade.c", "cause": "compute", "held_out": true}
+]

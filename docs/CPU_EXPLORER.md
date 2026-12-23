@@ -79,6 +79,46 @@ the callback's last instruction. macOS doesn't allow recording in Apple's own Py
 
 There is no pipeline model for Python: the loop runs inside the interpreter or NumPy, not in code made from your source.
 
+## Compiler steps
+
+**Compiler steps**, above each listing, shows every form the source takes on the way to the processor. The list on the left names them all.
+Choose one to read it alone, at full width, or put another beside it: pointing at a line lights up what it became there. Under a form are the
+compiler's passes. Choose one to see what it changed, or the whole function as it stood then, and step through them with ← and →.
+
+| Made by | Forms |
+| --- | --- |
+| Clang, Apple Clang | source, preprocessed source, syntax tree, LLVM IR before optimization, LLVM IR optimized (with its passes), LLVM IR ready for the target (Clang only), machine IR first and final (with its passes), assembly, machine code |
+| GCC (ARM only) | source, preprocessed source, GCC's syntax tree, GIMPLE first and optimized (with its passes), RTL first and final (with its passes), assembly, machine code |
+| Python | source, syntax tree, bytecode, specialized bytecode (3.11 or later), the processor instructions that ran |
+
+Each form says how far to trust it:
+
+| Label | Meaning |
+| --- | --- |
+| Emitted | the compiler wrote it in the same build that made the final code |
+| Rebuilt | the compiler wrote it in a separate build with the same settings |
+| Decoded | read back from the final code |
+| Recorded | seen while the program ran |
+| Matched | worked out by comparing, so not certain. Mostly used for lines, not forms |
+
+The build that writes the steps is compared with one that doesn't, byte for byte. If they ever differ, the forms say Rebuilt.
+
+What can't be shown is in the list too, greyed, with its reason: a processor's micro-operations, which the makers don't publish; the ARM
+code Rosetta 2 makes from an x86 build, which Apple documents no way to see; Apple Clang's last changes to the IR; GCC's passes over the
+whole program; and, for Python, machine code made from your source, because Python makes none.
+
+The address holds the choice, so it can be shared or opened. In ⌘K, type a form's name, such as "Show LLVM IR". The same as text:
+
+    python3 explorer.py lower saxpy.c                                  # the forms
+    python3 explorer.py lower saxpy.c --list                           # and every pass, numbered
+    python3 explorer.py lower saxpy.c --form ir-opt                    # one form
+    python3 explorer.py lower saxpy.c --form ir-opt --pass 28          # the function after that pass
+    python3 explorer.py lower saxpy.c --form ir-opt --pass 28 --diff   # what it changed
+    python3 explorer.py lower saxpy.c --target x86-v3 --compiler apple-clang --flags "-O2" --json
+    python3 explorer.py open saxpy.c --form ir-opt --pass 28           # the page, there
+
+Agents have the same in the `forms` tool ([PERF.md](PERF.md)). [lower/ADDING.md](../lower/ADDING.md) says how to add other hardware.
+
 ## Files
 
 | File | What it does |
@@ -86,8 +126,11 @@ There is no pipeline model for Python: the loop runs inside the interpreter or N
 | `cpu/core.py`, `cpu/harness.h` | compile, read the assembly, model, run (C and C++) |
 | `cpu/pycore.py`, `cpu/pyharness.py` | the same questions for Python |
 | `cpu/pystep.c` | records every processor instruction of one call |
+| `cpu/lower.py` | every form a kernel takes, as a document (`lower/FORMAT.md`) |
+| `lower/cli.py`, `lower/web` | the `lower` command and the Compiler steps view, for any hardware |
 | `cpu/server.py`, `cpu/cli.py` | the local server and the command line |
 | `cpu/web/shell.js`, `shell.css` | what the CPU and Tenstorrent pages share |
 | `explorer_tests/test_explorers.py` | tests, about a minute: `python3 -m unittest explorer_tests/test_explorers.py` |
+| `explorer_tests/test_lower.py`, `lower/tests` | tests of the compiler steps, about half a minute |
 
 The server listens on 127.0.0.1 only and takes a call only with the key in its own page.
