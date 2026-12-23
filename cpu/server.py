@@ -111,6 +111,13 @@ def api_run(body):
     return got
 
 
+def api_steps(body):
+    args = build_args(body)
+    if args.pop("lang") != "python":
+        raise core.Refused("Only Python needs this: the listing of a compiled kernel is already what the processor runs.")
+    return pycore.steps(**args)
+
+
 def api_sweep(body):
     args = build_args(body)
     if args["lang"] == "python":
@@ -138,7 +145,7 @@ def api_drafted(body):
     return got
 
 
-API = {"state": api_state, "compile": api_compile, "model": api_model, "run": api_run, "sweep": api_sweep,
+API = {"state": api_state, "compile": api_compile, "model": api_model, "run": api_run, "steps": api_steps, "sweep": api_sweep,
        "draft": api_draft, "drafted": api_drafted}
 PAGES = {"cpu": (WEB, API), "tt": (ROOT / "tt/web", {**ttapi.API, "draft": api_draft, "drafted": api_drafted})}
 

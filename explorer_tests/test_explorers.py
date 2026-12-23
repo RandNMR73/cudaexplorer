@@ -118,6 +118,31 @@ class Python(unittest.TestCase):
             made.append(got["output"]["bytes"])
         self.assertEqual(*made)
 
+    def test_the_processor_instructions_under_the_bytecode(self):
+        source = ("#@ n = 8\n#@ x: f32[n]\n#@ out y: f32[n]\ndef twice(v):\n    return v * 2.0 if v > 40 else v\n"
+                  "def kernel(n, x, y):\n    for i in range(n):\n        y[i] = twice(x[i])\n")
+        seen = 0
+        for tool, t in pycore.interpreters().items():
+            for target, multiply in (("py-arm", "fmul"), ("py-x86", "mulsd")):
+                if pycore.TARGETS[target]["arch"] not in t["archs"]:
+                    continue
+                with self.subTest(python=t["version"], target=target):
+                    if t["path"].startswith(("/usr/bin", "/Applications/Xcode", "/Library/Developer")) and target == "py-arm":
+                        with self.assertRaisesRegex(core.Refused, "Apple's own Python"):
+                            pycore.steps(source, tool, target)
+                        continue
+                    got = pycore.steps((CPU / "saxpy.py").read_text(), tool, target, n=8)
+                    self.assertEqual((got["n"], got["over"], got["differs"]), (8, False, []))
+                    self.assertFalse([c for c in got["code"] if c["text"] == "?"])
+                    times = next(o for at, o in got["ops"]["kernel"].items() if "MULTIPLY" in got["became"]["kernel"][at])
+                    self.assertEqual(times["times"], 8)
+                    self.assertEqual(sum(got["code"][i]["text"].split("\t")[0] == multiply for i in times["path"]), 1)
+                    helper = pycore.steps(source, tool, target)
+                    self.assertEqual(helper["differs"], [])
+                    self.assertEqual(max(o["times"] for o in helper["ops"]["twice"].values()), 8)
+                    seen += 1
+        self.assertGreater(seen, 0)
+
     def test_same_numbers_as_the_c_harness(self):
         py = pycore.run((CPU / "saxpy.py").read_text(), self.any, "py-arm", n=256)["output"]["bytes"]
         c = core.run((CPU / "saxpy.c").read_text(), "arm-native", CC, n=256)["output"]["bytes"]
