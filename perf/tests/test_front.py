@@ -233,7 +233,7 @@ class CommandTest(Front):
         self.assertEqual([cli.setting(s)[1] for s in ("n=4", "x=0.5", "a=true", "w=row")], [4, 0.5, True, "row"])
         self.assertEqual(cli.split(f"{self.file}:ns::f"), (self.file, "ns::f"))
         self.assertEqual(cli.text("a\x1b[31mb\n c\x07"), "ab c ")
-        self.assertEqual(cli.names_of({"tlb": 0.1, "sync": 0.4}), ["sync", "tlb"])
+        self.assertEqual(cli.names_of([{"id": "tlb", "share": 0.1}, {"id": "sync", "share": 0.4}]), ["sync", "tlb"])
 
     def test_the_explorer_has_it(self):
         got = subprocess.run([sys.executable, PERF.parent / "explorer.py", "why", "none.toy"], capture_output=True, text=True, cwd=self.dir)
