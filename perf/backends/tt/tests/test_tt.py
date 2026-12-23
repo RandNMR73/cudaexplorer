@@ -290,6 +290,11 @@ class Ways(Made):
         self.assertEqual(len(kept), 2)
         self.assertEqual(json.loads(kept[1].read_text())["record"], said)
 
+    def test_the_planted_programs_say_they_have_not_run_on_a_card(self):
+        # Change this with the logs of a real run beside it, not before.
+        cases = json.loads((PERF / "backends/tt/planted/cases.json").read_text())
+        self.assertEqual([c["run_on_card"] for c in cases], [False] * 16)
+
     def test_source_code_is_refused(self):
         (self.dir / "k.cpp").write_text("int main() {}")
         with self.assertRaisesRegex(run.NoCard, "can't time"):

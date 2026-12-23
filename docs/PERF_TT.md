@@ -89,7 +89,7 @@ cause with shares that add up, and the same record as other hardware.
 ## What is proven
 
 The planted programs are in `planted/`: 16, of which 8 are held out, written before any tuning. Their causes follow from how they were written.
-**None has run on a card**, so there is no grade, and `python3 perf/check.py tt --grade` fails on a computer without one.
+**None has run on a card** (`"run_on_card": false` in `cases.json`), so there is no grade, and `python3 perf/check.py tt --grade` fails on a computer without one.
 
 | A+ line in [FORMAT.md](../perf/FORMAT.md) | State |
 | --- | --- |
