@@ -1,4 +1,4 @@
-"""The explorers' local server: the CPU explorer at /cpu/, Tenstorrent's at /tt/, the recorded GPU one at /ide/ and /isa/.
+"""The explorers' local server: the CPU explorer at /cpu/, AMD's at /amd/, Tenstorrent's at /tt/, the recorded GPU one at /ide/ and /isa/.
 
 It compiles and runs code, so it only listens on 127.0.0.1, answers only to that name (no DNS rebinding) and takes an
 API call only with the key in its own page, which another site can't read. The key is also in state.json (mode 0600)
@@ -38,6 +38,9 @@ import serve as recorded  # noqa: E402
 sys.path.insert(0, str(ROOT / "tt"))
 import ttapi  # noqa: E402
 
+sys.path.append(str(ROOT / "amd"))
+import amdapi  # noqa: E402
+
 
 def text(body, name, default=""):
     value = body.get(name, default)
@@ -47,6 +50,8 @@ def text(body, name, default=""):
 
 
 def language(name):
+    if name.endswith((".cl", ".hip")):
+        return name.rpartition(".")[2]
     return "python" if name.endswith(".py") else "c++" if name.endswith((".cc", ".cpp", ".cxx")) else "c"
 
 
@@ -147,7 +152,8 @@ def api_drafted(body):
 
 API = {"state": api_state, "compile": api_compile, "model": api_model, "run": api_run, "steps": api_steps, "sweep": api_sweep,
        "draft": api_draft, "drafted": api_drafted}
-PAGES = {"cpu": (WEB, API), "tt": (ROOT / "tt/web", {**ttapi.API, "draft": api_draft, "drafted": api_drafted})}
+PAGES = {"cpu": (WEB, API), "tt": (ROOT / "tt/web", {**ttapi.API, "draft": api_draft, "drafted": api_drafted}),
+         "amd": (ROOT / "amd/web", {**amdapi.API, "draft": api_draft, "drafted": api_drafted})}
 
 
 class Handler(recorded.Handler):

@@ -42,7 +42,7 @@ def serve(port, browser):
         raise SystemExit(f"Port {port} is taken. Choose another with --port.") from err
     server.write_state(httpd.server_port, key)
     url = f"http://127.0.0.1:{httpd.server_port}"
-    print(f"CPU explorer: {url}/cpu/\nTenstorrent explorer: {url}/tt/\nGPU explorer, recorded example: {url}/ide/#p=scratch&t=guest_kernel", flush=True)
+    print(f"CPU explorer: {url}/cpu/\nAMD GPU explorer: {url}/amd/\nTenstorrent explorer: {url}/tt/\nGPU explorer, recorded example: {url}/ide/#p=scratch&t=guest_kernel", flush=True)
     if browser:
         webbrowser.open(url + "/cpu/")
     signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))
@@ -119,6 +119,32 @@ def tenstorrent(args):
     if args.json:
         print(json.dumps(out, indent=1))
     return 1 if bad else 0
+
+
+def amd(args):
+    """`amd FILE`: build a kernel for AMD GPUs, and say what the compiler says of its registers and waves."""
+    import amdcore
+    source, lang, out = Path(args.file).read_text(), "hip" if args.file.endswith(".hip") else "cl", {}
+    for chip in args.chip or list(amdcore.CHIPS):
+        built = out[chip] = amdcore.compile_kernel(source, chip, args.flags, lang)
+        if not built["ok"]:
+            raise SystemExit("\n".join(f"{args.file}:{x['line']}:{x['col']}: {x['text']}" for x in built["problems"]))
+        if args.json:
+            continue
+        print(f"{amdcore.CHIPS[chip]['label']} ({chip}), {amdcore.CHIPS[chip]['family']}. The compiler's own numbers; nothing ran.")
+        for k in built["kernels"]:
+            waves = "waves not known" if k["waves"] is None or k["dynamic"] else f"{k['waves']} of {k['most']} waves a SIMD"
+            print(f"  {k['name']}: {waves}. {k['limited_by']}")
+            print(f"    {k['vgprs']} vector and {k['sgprs']} scalar registers, {k['lds']:,} bytes of local memory, {k['scratch']:,} of scratch, {k['wave']} lanes a wave")
+            print("    in the listing: " + ", ".join(f"{amdcore.KINDS[x].lower()} {n}" for x, n in sorted(k["kinds"].items(), key=lambda kv: -kv[1])))
+        if built["missing"]:
+            print(f"  can't link: nothing here defines {', '.join(built['missing'])}")
+        if args.asm:
+            for r in built["rows"]:
+                print(f"{r['label']}:" if "label" in r else f"{r['line'] or '':>5}  {r['text'].replace(chr(9), ' '):<58}{('  ; ' + r['flag']['text']) if r['flag'] else ''}".rstrip())
+    if args.json:
+        print(json.dumps(out, indent=1))
+    return 0
 
 
 def running():
@@ -257,7 +283,7 @@ def report(args, out, targets):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="explorer.py", description="Kernel explorers for CPU, GPU and Tenstorrent, on this computer.",
+    parser = argparse.ArgumentParser(prog="explorer.py", description="Kernel explorers for CPU, NVIDIA and AMD GPUs, and Tenstorrent, on this computer.",
                                      epilog="Also: why FILE[:FUNCTION], history, compare and hardware, which say what limits a function. See docs/PERF.md.")
     parser.add_argument("--port", type=int, default=PORT)
     parser.add_argument("--no-browser", action="store_true")
@@ -265,6 +291,13 @@ def main(argv=None):
     o = sub.add_parser("open", help="open a C, C++ or Python file in the CPU explorer")
     o.add_argument("file")
     o.add_argument("--tt", action="store_true", help="in the Tenstorrent explorer instead")
+    o.add_argument("--amd", action="store_true", help="in the AMD GPU explorer instead, as .cl and .hip files are anyway")
+    g = sub.add_parser("amd", help="build an OpenCL C or HIP kernel for AMD GPUs: registers, waves and assembly, as text")
+    g.add_argument("file")
+    g.add_argument("--chip", action="append", choices=["gfx90a", "gfx942", "gfx950", "gfx1100", "gfx1201"])
+    g.add_argument("--flags", default="-O3")
+    g.add_argument("--asm", action="store_true", help="the listing too")
+    g.add_argument("--json", action="store_true")
     sub.add_parser("tt-setup", help="fetch ttsim's source from GitHub and build it here")
     t = sub.add_parser("tt", help="build, check and simulate a Tenstorrent kernel, as text")
     t.add_argument("file", nargs="?")
@@ -301,12 +334,15 @@ def main(argv=None):
         if args.verb in ("tt", "tt-setup"):
             sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tt"))
             return tenstorrent(args)
+        if args.verb == "amd":
+            sys.path.append(str(Path(__file__).resolve().parents[1] / "amd"))
+            return amd(args)
         if args.verb == "open":
             state = ensure(args.port)
             got = ask("draft", {"name": Path(args.file).name, "source": Path(args.file).read_text()})
             if not got:
                 raise SystemExit("The explorer stopped answering.")
-            url = f"http://127.0.0.1:{state['port']}/{'tt' if args.tt else 'cpu'}/#d={got[1]['id']}"
+            url = f"http://127.0.0.1:{state['port']}/{'tt' if args.tt else 'amd' if args.amd or args.file.endswith(('.cl', '.hip')) else 'cpu'}/#d={got[1]['id']}"
             print(url)
             if not args.no_browser:
                 webbrowser.open(url)
@@ -319,7 +355,7 @@ def main(argv=None):
             if args.verb == "status" and args.json:
                 import server
                 url = f"http://127.0.0.1:{json.loads(server.STATE.read_text())['port']}" if pid else None
-                print(json.dumps({"running": bool(pid), "url": url, "pages": {"cpu": "/cpu/", "gpu": "/ide/#p=scratch&t=guest_kernel", "tt": "/tt/"}}))
+                print(json.dumps({"running": bool(pid), "url": url, "pages": {"cpu": "/cpu/", "gpu": "/ide/#p=scratch&t=guest_kernel", "amd": "/amd/", "tt": "/tt/"}}))
                 return 0
             if not pid:
                 print("Not running.")

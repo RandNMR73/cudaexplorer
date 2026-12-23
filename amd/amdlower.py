@@ -39,6 +39,9 @@ def _llvm(*options):
     return [y for x in options for y in ("-mllvm", x)]
 
 
+GONE = " Debug information is left out: the links to your lines hold it."
+
+
 def dumps(text):
     """[(pass, function or None, what was printed)] from -print-after and -print-before."""
     out, parts = [], re.split(r"^(?:; |# )?(\*\*\* IR (?:Dump|Pass) .*)$", text, flags=re.M)
@@ -144,6 +147,32 @@ def mir_lines(text, file):
     return out
 
 
+def plain(text, lines):
+    """A form without its debug information, which the links now hold, and those links' lines counted in the shorter text."""
+    out, nodes = [], dict(re.findall(r"^(!\d+) = (.*)$", text, re.M))
+    for n, x in enumerate(text.strip("\n").splitlines(), 1):
+        if re.search(r"^\s*DBG_(VALUE|LABEL|INSTR_REF)|^\s*#dbg_|^!llvm\.dbg\.", x):
+            continue
+        x = re.sub(r",? debug-location !\d+", "", re.sub(r"(debug-location !\d+.*?);[^;]*:\d+:\d+.*$", r"\1", x))
+        out.append((n, re.sub(r"(, )?debug-instr-number \d+|,? !dbg !\d+", "", x).rstrip()))
+    keep, todo = set(), [r for _, x in out if not re.match(r"!\d+ = ", x) for r in re.findall(r"!\d+", x)]
+    while todo:                                          # the metadata that what is left still names
+        r = todo.pop()
+        if r not in keep and not re.match(r"(distinct )?!DI", nodes.get(r, "!DI")):
+            keep.add(r)
+            todo += re.findall(r"!\d+", nodes[r])
+    gone = re.compile("|".join(rf"(?:, )?{r}\b" for r in nodes if r not in keep) or r"(?!)")
+    text, moved = [], {}
+    for n, x in out:
+        m = re.match(r"(!\d+) = ", x)
+        if m and m[1] not in keep or not x and (not text or not text[-1]):
+            continue
+        text.append(gone.sub("", x) if m else x)          # a loop's own metadata also names its places
+        if n in lines:
+            moved[len(text)] = lines[n]
+    return "\n".join(text), moved
+
+
 def ast_lines(text, file):
     """Clang prints a place in short: the file only when it changes, then the line only when it changes, then the column."""
     out, here, line = {}, None, 0
@@ -234,6 +263,7 @@ def document(source, chip="gfx942", flags="-O3", lang="cl", kernel=None, file=No
 
     def form(id_, title, kind, language, parent, command, text, origin="emitted", note="", tool=clang):
         if text and text.strip():
+            text = text.replace(str(a.INCLUDE), "amd/include").replace(str(Path(tmp).resolve()), ".").replace(tmp, ".")      # nobody's own folders
             forms.append({"id": id_, "title": title, "kind": kind, "language": language, "from": parent, "tool": tool, "command": command,
                           "text": text.strip("\n") + "\n", "origin": origin, "note": note})
             return True
@@ -261,8 +291,9 @@ def document(source, chip="gfx942", flags="-O3", lang="cl", kernel=None, file=No
             ("llvm", "LLVM IR, as Clang writes it", first, "-print-before-pass-number=1", "Before any optimisation."),
             ("llvm-opt", "LLVM IR, optimised", opt, "-print-after=annotation-remarks", "After the optimiser, before anything is chosen for one GPU's instructions."),
             ("llvm-codegen", "LLVM IR, ready for instructions", prep, "-print-after=safe-stack", "Control flow is structured here: branches that lanes may disagree on become changes of the exec mask.")):
-        if form(id_, title, "ir", "llvm-ir", parent, f"{said_on} -mllvm {option} -mllvm -print-module-scope", body or "", note=note):
-            links.append(link("source", id_, ir_lines(forms[-1]["text"], name), height))
+        body, lines = plain(body or "", ir_lines((body or "").strip("\n"), name))
+        if form(id_, title, "ir", "llvm-ir", parent, f"{said_on} -mllvm {option} -mllvm -print-module-scope", body, note=note + GONE):
+            links.append(link("source", id_, lines, height))
             parent = id_
     mir = {}
     for title, _, body in points:
@@ -274,8 +305,9 @@ def document(source, chip="gfx942", flags="-O3", lang="cl", kernel=None, file=No
             ("mir-scheduled", "Machine IR, scheduled", "machine-scheduler", "Reordered to hide latency without using more registers than a wave should."),
             ("mir-registers", "Machine IR, registers given", "virtregrewriter", "Real registers: $sgpr for the whole wave, $vgpr for each lane."),
             ("mir-final", "Machine IR, final", "stack-frame-layout", "With the wait instructions, hazards' gaps and long branches put in.")):
-        if form(id_, title, "machine_ir", "llvm-mir", parent, f"{said_on} -mllvm -print-after={key}", mir.get(key, ""), note=note + (f" Only {kernel}." if len(names) > 1 else "")):
-            links.append(link("source", id_, mir_lines(forms[-1]["text"], name), height))
+        body, lines = plain(mir.get(key, ""), mir_lines(mir.get(key, "").strip("\n"), name))
+        if form(id_, title, "machine_ir", "llvm-mir", parent, f"{said_on} -mllvm -print-after={key}", body, note=note + GONE + (f" Only {kernel}." if len(names) > 1 else "")):
+            links.append(link("source", id_, lines, height))
             parent = id_
 
     shown, where = [], {}                                # the assembly as the page lists it, without debug directives

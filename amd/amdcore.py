@@ -222,8 +222,8 @@ def undefined(text):
 # ---------------------------------------------------------------- the listing
 
 def listing(asm, chip, file):
-    """Rows as the other explorers have them, with each instruction's kind. A line is where the person's file led to it, also through an
-    inlined function: Clang writes the way there in the comment after .loc."""
+    """Rows as the other explorers have them, with each instruction's kind. A line is the nearest one in the person's file: for
+    a function of gpu.h that was inlined, the call. Clang writes the way there in the comment after .loc, the nearest first."""
     rows, functions, line, fn, own = [], [], None, None, set()
     called = set(re.findall(r"^\s+s_(?:getpc|add\w*|swappc)\S*\s.*?(__clang_ocl_kern_imp_\w+)", asm, re.M))
     for raw in asm.partition("\t.amdgpu_metadata")[0].splitlines():
@@ -239,9 +239,7 @@ def listing(asm, chip, file):
         m = re.match(r"\.loc\s+(\d+)\s+(\d+)", bare)
         if m:
             outer = re.findall(rf"(?:^|[\s\[/]){re.escape(file)}:(\d+):\d+", comment)
-            line = (int(m[2]) or None) if m[1] in own else int(outer[-1]) or None if outer else None
-            if m[1] in own and "@[" in comment and outer:
-                line = int(outer[0]) or None              # an inlined function of the person's own: show its line, not the call's
+            line = (int(m[2]) or None) if m[1] in own else int(outer[0]) or None if outer else None
             continue
         if re.match(r"\.section|\.data|\.bss|\.rodata", bare):
             if ".text" not in bare:
