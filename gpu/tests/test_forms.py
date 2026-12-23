@@ -56,7 +56,7 @@ class Nvcc(unittest.TestCase):
             self.assertIn(want, titles)
 
 
-@unittest.skipUnless(lower.clang(), "no Clang that writes code for NVIDIA cards")
+@unittest.skipUnless(forms.clang(), "no Clang that writes code for NVIDIA cards")
 class Clang(unittest.TestCase):
     def test_the_whole_route(self):
         doc = lower.from_clang(GAIN)
