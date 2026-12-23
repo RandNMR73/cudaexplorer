@@ -67,6 +67,7 @@ naming it to the tool. `python3 perf/check.py NAME --grade` runs them and report
 | --- | --- |
 | Right main cause | at least 9 in 10 of the planted programs, and no false alarm on the healthy ones |
 | Time explained | at least 95% (`unexplained` no more than 0.05), with shares that come from evidence |
+| Any code | a whole program is explained as it is, and the planted programs cover every language the backend calls `proven`: one that is `untested` is listed so |
 | Unmodified code | an ordinary file and function gives an answer, with nothing renamed or annotated |
 | First answer | under 10 seconds from the command, on an idle machine |
 | Proof | the advice for the main cause, applied, gives a win in an interleaved A/B run, inside the predicted range |
