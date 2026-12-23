@@ -90,8 +90,8 @@ def missing(name) -> list[str]:
     return out
 
 
-def grade(name, only=None, say=print) -> dict:
-    """Run the planted programs. The grade counts the held-out ones only."""
+def grade(name, only=None, say=print, may_spend=False) -> dict:
+    """Run the planted programs. The grade counts the held-out ones only. `may_spend` is a person's yes to the backend's cost."""
     folder = backends.HERE / name / "planted"
     rows = []
     for c in cases(name):
@@ -100,7 +100,7 @@ def grade(name, only=None, say=print) -> dict:
         t0 = time.perf_counter()
         row = {"file": c["file"], "want": c["cause"], "held_out": c["held_out"], "got": None, "unexplained": None, "error": None}
         try:
-            rec = backends.why(backends.Request(path=folder / c["file"], function=c.get("function"), threads=c.get("threads")), name)
+            rec = backends.why(backends.Request(path=folder / c["file"], function=c.get("function"), threads=c.get("threads"), may_spend=may_spend), name)
             row.update(got=record.main_cause(rec), unexplained=rec["unexplained"], cost=rec["metric"]["value"], digest=rec["subject"]["digest"],
                        predicted=next((a["predicted"] for a in rec["advice"] if a["cause"] == c["cause"]), None))
             row["seconds"] = round(time.perf_counter() - t0, 2)
@@ -154,8 +154,15 @@ def main(argv=None):
         print(f"Made {new(a.new)}. Next: python3 perf/check.py {a.new}")
         return 0
     if a.name and a.grade:
-        backends.load(a.name)
-        got = grade(a.name, a.only, say=(lambda *_: None) if a.json else print)
+        state, yes = backends.load(a.name).ready(), False
+        if state.cost:
+            from cli import ask_person
+            cost = f"for each of the {len(cases(a.name))} planted programs and again to prove its fix, {state.cost}"
+            yes = ask_person({"title": backends.load(a.name).TITLE, "cost": cost})
+            if not yes:
+                print(f"{a.name} costs money: {cost}. Nothing was run. A person has to agree at a terminal.", file=sys.stderr)
+                return 2
+        got = grade(a.name, a.only, say=(lambda *_: None) if a.json else print, may_spend=yes)
         if a.json:
             print(json.dumps(got, indent=1))
         else:

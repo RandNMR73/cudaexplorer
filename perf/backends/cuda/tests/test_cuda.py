@@ -1,0 +1,110 @@
+"""The GPU backend without a GPU, an account or a network. Run: python3 -m unittest perf/backends/cuda/tests/test_cuda.py"""
+import sys
+import tomllib
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE.parents[2]), str(HERE.parent)]
+import cuda_explain as explain  # noqa: E402
+import cuda_plan as plan  # noqa: E402
+
+
+def launch(src, given=None, function=None):
+    k = plan.pick(src, function)
+    got = plan.launch(k, given)
+    return tomllib.loads(got["toml"]), got
+
+
+def row(text, executed=100, threads=None, samples=0, **stalls):
+    ni = sum(stalls.values())
+    return {"text": text, "executed": executed, "threads": 32 * executed if threads is None else threads, "samples": samples or ni,
+            "not_issued": ni, "stall_ni": stalls}
+
+
+BASE = {"elapsed": 1000, "sm_active_max": 1000, "sm_active": 1000, "smsp_active": 1000, "issue": 0.5, "dram_pct": 0, "l1_hit_pct": 0, "l2_hit_pct": 100}
+
+
+class Launch(unittest.TestCase):
+    def test_a_plain_kernel_gets_arrays_and_a_grid_that_covers_them(self):
+        t, got = launch('__global__ void f(const float* x, float *y, float a, int n) { int i = blockIdx.x*blockDim.x+threadIdx.x; if (i<n) y[i]=a*x[i]; }')
+        self.assertEqual(t["grid"][0] * t["block"][0], t["args"]["n"])
+        self.assertEqual((t["args"]["x"]["fill"], t["args"]["y"]["fill"], t["args"]["x"]["n"]), ("randn", "zero", t["args"]["n"]))
+        self.assertTrue(any("n = " in m for m in got["made_up"]))
+
+    def test_what_the_person_said_is_used_and_not_called_made_up(self):
+        t, got = launch("__global__ void f(float* y, int n) { y[threadIdx.x + blockIdx.x * blockDim.x] = n; }", {"n": 1024, "block": 128})
+        self.assertEqual((t["args"]["n"], t["args"]["y"]["n"], t["grid"][0], t["block"][0]), (1024, 1024, 8, 128))
+        self.assertFalse([m for m in got["made_up"] if m.startswith(("n =", "block"))])
+        with self.assertRaisesRegex(plan.CannotLaunch, "no argument m"):
+            launch("__global__ void f(float* y, int n) {}", {"m": 1})
+
+    def test_an_index_array_stays_inside_the_other(self):
+        t, _ = launch("__global__ void f(const float* x, const int* idx, float* y, int n) { int i = blockIdx.x*blockDim.x+threadIdx.x; y[i] = x[idx[i]]; }")
+        self.assertEqual(t["args"]["idx"]["fill"], "perm")
+
+    def test_a_loop_bound_is_never_random_bytes(self):
+        t, _ = launch("__global__ void f(const int* len, float* y, int n) { int i = blockIdx.x*blockDim.x+threadIdx.x; for (int k = 0; k < len[i]; k++) y[i] += k; }")
+        self.assertEqual(t["args"]["len"]["fill"], "randint")
+        self.assertLess(t["args"]["len"]["hi"], t["args"]["n"])
+
+    def test_two_sides_make_a_grid_of_two(self):
+        t, _ = launch("__global__ void f(const float* a, float* b, int rows, int cols) { int x = blockIdx.x*blockDim.x+threadIdx.x, y = blockIdx.y*blockDim.y+threadIdx.y; b[y*cols+x] = a[y*cols+x]; }")
+        self.assertEqual((t["block"], t["grid"], t["args"]["a"]["n"]), ([16, 16, 1], [128, 128, 1], 2048 * 2048))
+
+    def test_an_array_of_structs_is_filled_whole(self):
+        t, _ = launch("struct P { float a[3], b; double d; }; __global__ void f(const P* p, float* y, int n) { y[0] = p[0].b; }", {"n": 10})
+        self.assertEqual(t["args"]["p"]["n"], 10 * 24 // 4)
+
+    def test_the_words_for_what_cannot_be_launched(self):
+        for src, words in (("int main() {}", "no __global__"), ("__global__ void a(int n) {} __global__ void b(int n) {}", "Name one"),
+                           ("template <class T> __global__ void a(T* x) {}", "template"), ("__global__ void a(float** x) {}", "can't be made up")):
+            with self.assertRaisesRegex(plan.CannotLaunch, words):
+                launch(src, function="a" if "template" in src or "**" in src else None)
+
+    def test_comments_and_strings_are_not_code(self):
+        self.assertEqual([k["name"] for k in plan.kernels('// __global__ void no(int n) {}\n/* { */ __global__ void yes(int n) { }')], ["yes"])
+        self.assertEqual(plan.kernels("\n\n__global__\nvoid f(int n) {\n}\n")[0]["line"], 4)
+
+
+class Account(unittest.TestCase):
+    def total(self, got):
+        self.assertAlmostEqual(sum(got["causes"].values()) + got["unexplained"], 1, 6)
+        return got
+
+    def test_every_cycle_is_counted_once(self):
+        got = self.total(explain.account({**BASE, "sm_active_max": 900, "sm_active": 600, "smsp_active": 500}, [row("FFMA R1, R2, R3, R4 ;", samples=20, wait=10)]))
+        c = got["causes"]
+        for k, v in {"launch": .1, "imbalance": .3, "occupancy": .1, "compute": .25, "dependency": .25}.items():
+            self.assertAlmostEqual(c[k], v, 6, k)
+
+    def test_a_counter_and_the_samples_that_disagree_leave_time_unexplained(self):
+        got = self.total(explain.account({**BASE, "issue": 0.5}, [row("FFMA R1, R2, R3, R4 ;", samples=10, wait=8)]))
+        self.assertAlmostEqual(got["unexplained"], 0.3, 6)
+
+    def test_reasons_without_a_cause_stay_unexplained(self):
+        got = self.total(explain.account(BASE, [row("FFMA R1, R2, R3, R4 ;", samples=20, misc=5, something_new=5)]))
+        self.assertAlmostEqual(got["unexplained"], 0.5, 6)
+
+    def test_lanes_that_sat_out_are_divergence(self):
+        got = self.total(explain.account({**BASE, "issue": 1.0}, [row("FFMA R1, R2, R3, R4 ;", threads=1600, samples=10)]))
+        self.assertAlmostEqual(got["causes"]["divergence"], 0.5, 6)
+
+    def test_a_wait_belongs_to_the_instruction_it_waits_for(self):
+        rows = [row("LDG.E R4, [R2] ;"), row("ATOMG.ADD R9, [R2], R5 ;"), row("FADD R5, R4, R4 ;", samples=20, long_sb=10)]
+        got = self.total(explain.account(BASE, rows))
+        self.assertIn("l1_miss", got["by_row"][0])
+        rows[2]["text"] = "IADD3 R5, R9, R9, RZ ;"
+        self.assertAlmostEqual(explain.account(BASE, rows)["by_row"][1]["sync"], 0.5, 6)
+
+    def test_a_busy_unit_is_work_unless_it_is_a_slow_one(self):
+        self.assertAlmostEqual(explain.account(BASE, [row("IADD3 R1, R2, R3, RZ ;", samples=20, math=10)])["causes"]["compute"], 1, 6)
+        self.assertAlmostEqual(explain.account(BASE, [row("DMUL R2, R2, R4 ;", samples=20, math=10)])["causes"]["divide"], 0.5, 6)
+
+    def test_a_kernel_nobody_sampled_is_not_explained_by_guessing(self):
+        got = self.total(explain.account(BASE, [row("FFMA R1, R2, R3, R4 ;")]))
+        self.assertAlmostEqual(got["unexplained"], 0.5, 6)
+
+
+if __name__ == "__main__":
+    unittest.main()

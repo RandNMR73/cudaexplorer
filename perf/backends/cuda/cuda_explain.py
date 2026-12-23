@@ -28,7 +28,7 @@ ATOMIC = re.compile(r"^(ATOM|RED|SUATOM|SURED)")
 SLOW = re.compile(r"^(D(ADD|MUL|FMA|SETP|MNMX)|MUFU|RRO|F2F|F2I|I2F|FRND|POPC|FLO|BREV|IDIV)")
 MEMORY = re.compile(r"^(LDG|STG|LD|ST|LDL|STL|TLD|TEX|TXD|SULD|SUST|CCTL)(\.|$)")
 SHARED = re.compile(r"^(LDS|STS|LDSM)(\.|$)")
-LATENCY = {"L1": 33, "L2": 250, "DRAM": 665}    # cycles on an L4: this repository's recorded pointer chase, case study 01-02
+LATENCY = {"L1": 32, "L2": 250, "DRAM": 665}    # cycles on an L4: this repository's recorded pointer chase, case study 01-02
 FULL = 0.60         # device memory this busy is limited by its bandwidth, not by how long one load takes
 
 
