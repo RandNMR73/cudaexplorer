@@ -273,12 +273,8 @@ def part(v) -> str:
 
 
 def names_of(causes) -> list[str]:
-    """The cause names in a line's or unit's `causes`, the largest first, whether they are ids, {id, share} or {id: share}."""
-    if isinstance(causes, dict):
-        causes = [{"id": k, "share": v} for k, v in causes.items()]
-    rows = [c if isinstance(c, dict) else {"id": c} for c in causes or []]
-    rows.sort(key=lambda c: -(c["share"] if isinstance(c.get("share"), (int, float)) else 0))
-    return [text(c.get("id", "?")) for c in rows]
+    """The cause names in a line's or unit's `causes`, the largest first."""
+    return [text(c["id"]) for c in sorted(causes, key=lambda c: -c["share"])]
 
 
 def where(k) -> str:

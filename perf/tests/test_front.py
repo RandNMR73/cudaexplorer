@@ -49,7 +49,7 @@ def why(request):
         "unexplained": 0.1 / cost, "units": units,
         "moves": [{"from": "chip", "to": "core 0", "bytes": 64, "busy": None, "limit": None, "source": "simulated"}],
         "spans": [{"unit": f"core {i %% 2}", "name": "sum", "start": i, "end": i + 1, "cause": None, "source": "simulated"} for i in range(120)],
-        "lines": [{"file": str(request.path), "line": 2, "share": 0.15, "causes": ["compute"], "source": "simulated"},
+        "lines": [{"file": str(request.path), "line": 2, "share": 0.15, "causes": [{"id": "compute", "share": 1}], "source": "simulated"},
                   {"file": str(request.path), "line": 3, "share": 0.8, "causes": [{"id": "compute", "share": 0.1}, {"id": "dependency", "share": 0.7}], "source": "simulated"}],
         "advice": [{"cause": "dependency", "try": "Keep four running totals and add them at the end.", "predicted": {"low": 0.25, "high": 0.4},
                     "why": "Four chains can wait at the same time."}],

@@ -43,6 +43,16 @@ def problems(rec) -> list[str]:
         if d.get("source") not in SOURCES:
             bad.append(f"{where}.source must be one of {', '.join(SOURCES)}")
 
+    def parts(where, d):
+        if not isinstance(d["causes"], list):
+            bad.append(f"{where}.causes must be a list")
+            return
+        for c in d["causes"]:
+            if need(f"{where}.causes", c, "id", "share"):
+                num(f"{where}.causes.share", c["share"], 0, 1)
+                if c["id"] not in CAUSES:
+                    bad.append(f"{where}.causes: {c['id']!r} is unknown")
+
     if rec["format"] != 1:
         bad.append("format must be 1")
     if not re.fullmatch(r"[a-z][a-z0-9_]*", rec["backend"]):
@@ -79,6 +89,7 @@ def problems(rec) -> list[str]:
             num(f"{w}.busy", u["busy"], 0, 1)
             num(f"{w}.share", u["share"], 0, 1)
             source(w, u)
+            parts(w, u)
             if u["id"] in ids or u["parent"] is not None and u["parent"] not in ids:
                 bad.append(f"{w}: ids are unique and a parent comes before its children")
             ids.add(u["id"])
@@ -105,6 +116,7 @@ def problems(rec) -> list[str]:
     for i, l in enumerate(rec["lines"]):
         if need(f"lines[{i}]", l, "file", "line", "share", "causes", "source"):
             num(f"lines[{i}].share", l["share"], 0, 1)
+            parts(f"lines[{i}]", l)
             source(f"lines[{i}]", l)
     for i, a in enumerate(rec["advice"]):
         if need(f"advice[{i}]", a, "cause", "try", "predicted", "why") and a["predicted"] is not None:

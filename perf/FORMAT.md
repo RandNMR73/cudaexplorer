@@ -16,7 +16,7 @@ to try. It is JSON:
 | --- | --- |
 | `format` | `1` |
 | `backend` | the name of its folder in `perf/backends` |
-| `target` | `{name, detail}`: the machine and how the code was built for it |
+| `target` | `{name, detail}`: the exact machine (`name` is what tells two machines apart when records are compared) and how the code was built for it |
 | `subject` | `{file, function, digest}`: what was measured, with a digest of the source |
 | `workload` | `{inputs, generated}`: the sizes and values used, and whether the tool made them up |
 | `metric` | `{name, unit, value, low, high, samples, source}`: the headline cost, with its spread |
@@ -33,6 +33,7 @@ to try. It is JSON:
 
 `source` is one of `measured` (counted on that hardware), `sampled` (estimated from samples on it), `translated` (another machine
 running translated code), `modelled` (computed, nothing ran), `simulated`, `recorded` (measured earlier or elsewhere).
+In `units` and `lines`, `causes` is a list of `{id, share}`, each a share of that unit's or line's own time.
 A number without a source is a bug. A `modelled` number is never shown as a measurement.
 
 ## Causes
