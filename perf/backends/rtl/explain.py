@@ -83,13 +83,19 @@ def record_file(note) -> Path:
 
 
 @lru_cache(4)
-def _account(ident, name, cycles, window, _when):
+def _whole(ident, name, cycles, window, _when):
     return trace.account(design.load(name), build.home() / "runs" / ident / "record.bin", cycles, window)
 
 
+@lru_cache(8)
+def _part(ident, name, cycles, window, first, when):
+    return trace.account(design.load(name), build.home() / "runs" / ident / "record.bin", cycles, window, _whole(ident, name, cycles, first, when))
+
+
 def accounted(note, window=None):
-    """The account of a recording, with its instructions between two cycles."""
-    return _account(note["id"], note["design"], note["cycles"], tuple(window or note["window"]), record_file(note).stat().st_mtime_ns)
+    """The account of a recording, with its instructions between two cycles. The first call reads it all; another window reads only what it needs."""
+    who, first, when = (note["id"], note["design"], note["cycles"]), tuple(note["window"]), record_file(note).stat().st_mtime_ns
+    return _whole(*who, first, when) if window is None or tuple(window) == first else _part(*who, tuple(window), first, when)
 
 
 def rule_of(s, group, r) -> dict | None:
@@ -222,7 +228,7 @@ def record_of(note, file=None) -> dict:
 
     top = causes[0]
     worst = next((x["line"] for x in sorted(lines, key=lambda x: -x["share"] * next((c["share"] for c in x["causes"] if c["id"] == top["id"]), 0))), None)
-    where = f", mostly at line {worst}: {written(worst)[:60]}" if worst else ""
+    where = f", mostly at line {worst}: {written(worst)[:60].rstrip(' ;{')}" if worst else ""
     if top["id"] == "compute" and top["share"] > unexplained:
         answer = f"{'Most' if top['share'] >= 0.5 else 'The largest part'} of the time is useful work: {top['share']:.0%} of the {s['kind']}-cycles start some."
         rest = next((c for c in causes[1:] if c["share"] >= 0.05), None)

@@ -8,6 +8,8 @@ stage each one is in, and the signals that made it wait.
 **NVIDIA's and Apple's designs aren't public, so their chips can't have this view.** Nothing here guesses at their insides. The same goes for
 any other chip whose source isn't published.
 
+![A load that misses the data cache on Vortex: the line, the instruction, its stages and the signals that made it wait](rtl-vortex-dark.jpg)
+
 Needs [Verilator](https://verilator.org) 5 or later (`brew install verilator`) and a C++ compiler.
 
 ## Use it
@@ -23,7 +25,11 @@ Needs [Verilator](https://verilator.org) 5 or later (`brew install verilator`) a
 `--json` gives data. `python3 explorer.py why FILE` gives the usual [answer](PERF.md) for the same run, and agents have the tool `look`.
 
 The page is at `/rtl/` in the explorer. Click a line or an instruction to go to its longest wait; click a wait to see its signals; click in the
-signals to choose the instruction that waits there. **?** lists the keys. It loads only the cycles around what is on screen.
+signals to choose the instruction that waits there. **?** lists the keys. It loads only the cycles around what is on screen: in
+a run of 746,000 cycles a jump to any place took about 0.1 seconds or less, after one first reading of 4 seconds.
+
+The signals are drawn by the page itself. The open-source waveform components we looked at are whole applications (Surfer, vcdrom, Konata) or need
+other libraries (d3-wave, WaveDrom), and none shares its cycle axis with a pipeline chart. `rtl vcd` gives a file for those.
 
 ## The designs
 

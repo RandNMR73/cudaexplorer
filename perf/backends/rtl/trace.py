@@ -6,22 +6,30 @@ import array
 import sys
 from bisect import bisect_right
 from collections import defaultdict
-from functools import lru_cache
 from pathlib import Path
 
 from .design import CALLS, Design, fill
 
 WINDOW = 20_000                 # the most cycles of instructions and wide signals kept at once
+SAVE = 4_096                    # how often the first reading keeps the state of the signals, so that a later one can begin there
 EARLY = 2_000                   # how far before the window an instruction in it may have been fetched
 UNKNOWN = -1                    # no rule of the description fits: this becomes `unexplained`
 
 
-def entries(file):
+def entries(file, start=0, end=None):
+    """The recorded changes as numbers, three to a change: cycle, signal and word, value. `start` and `end` count numbers."""
     a = array.array("I")
-    a.frombytes(Path(file).read_bytes())
+    with open(file, "rb") as f:
+        f.seek(start * 4)
+        a.frombytes(f.read(-1 if end is None else (end - start) * 4))
     if sys.byteorder == "big":
         a.byteswap()
     return a
+
+
+def between(segments, lo, hi) -> list:
+    """The waits that touch the cycles from lo up to hi, from a list in order."""
+    return segments[bisect_right(segments, lo, key=lambda x: x[1]):bisect_right(segments, hi - 1, key=lambda x: x[0])]
 
 
 class Account:
@@ -34,6 +42,13 @@ class Account:
     def __init__(self, d: Design, cycles, window):
         self.design, self.cycles, self.window = d, cycles, window
         self.issuers, self.rows, self.parts, self.moves, self.limits = [], [], [], [], []
+        self.saved = []                                                 # [(cycle, where in the recording, the signals' values before it)]
+
+    def around(self, start, end) -> tuple:
+        """The nearest saved state at or before `start`, and where in the recording a reading up to `end` may stop."""
+        first = max(0, bisect_right(self.saved, start, key=lambda x: x[0]) - 1)
+        last = bisect_right(self.saved, end, key=lambda x: x[0])
+        return self.saved[first], self.saved[last][1] if last < len(self.saved) else None
 
 
 def generated(d: Design, issuers, stages, counters) -> str:
@@ -61,7 +76,8 @@ def generated(d: Design, issuers, stages, counters) -> str:
     return "\n".join(out) + "\n"
 
 
-def account(d: Design, file, cycles, window=(0, WINDOW)) -> Account:
+def account(d: Design, file, cycles, window=(0, WINDOW), whole_run=None) -> Account:
+    """Read a recording. With `whole_run`, an account of the same one, only the window is read and the rest is taken from there."""
     a = Account(d, cycles, (max(0, window[0]), min(cycles, window[1])))
     s = d.get("ISSUE")
     issuers = d.places(s["unit"], s["fires"])
@@ -126,11 +142,17 @@ def account(d: Design, file, cycles, window=(0, WINDOW)) -> Account:
     space = dict(CALLS)
     exec(compile(generated(d, issuers, stages, counters), f"designs/{d.name}", "exec"), space)  # noqa: S102 - written by translate(), from a checked description
     step = space["step"]
-    v = [0] * len(d.sites)
-    e = entries(file)
+    if whole_run:
+        (_, start, v), stop = whole_run.around(lo - EARLY - max((t.get("after", 0) for _, t in stages), default=0), hi)
+        v, e, due = list(v), entries(file, start, stop), None
+    else:
+        v, e, due = [0] * len(d.sites), entries(file), 0
     i, end = 0, len(e)
     while i < end:
         n = e[i]
+        if due is not None and n >= due:
+            a.saved.append((n, i, list(v)))
+            due = n + SAVE
         while i < end and e[i] == n:
             where, x = e[i + 1], e[i + 2]
             ident, word = where & 0xFFFF, where >> 16
@@ -143,6 +165,9 @@ def account(d: Design, file, cycles, window=(0, WINDOW)) -> Account:
         if k > 0:
             step(v, n, k, seen, wait, mark, add)
             # a wait that lasts is one state; a row can still end or start only when something changes
+    if whole_run:
+        a.issuers, a.parts, a.moves, a.limits, a.saved = whole_run.issuers, whole_run.parts, whole_run.moves, whole_run.limits, whole_run.saved
+        kinds = []
     for (kind, t, at), total, on in zip(kinds, sums, used):
         if kind == "part":
             a.parts.append({"unit": fill(t["unit"], at), "kind": t["kind"], "parent": fill(t.get("parent") or "chip", at), "busy": on / cycles if cycles else 0})
@@ -151,8 +176,8 @@ def account(d: Design, file, cycles, window=(0, WINDOW)) -> Account:
         else:
             a.limits.append({"reason": t["reason"], "count": total / t.get("per", 1), "shared": "all" in t})
     for i, u in enumerate(a.issuers):
-        for x in u["segments"]:
-            if x[1] > lo and x[0] < hi and x[5] >= 0:
+        for x in between(u["segments"], lo, hi):
+            if x[5] >= 0:
                 row = rows.get((0 if together else i, x[5]))
                 if row:
                     row["waits"].append((x[0], x[1], x[2], x[3], x[6]))
@@ -219,31 +244,30 @@ def shares(a: Account, slots=None) -> dict:
     return out
 
 
-@lru_cache(4)
-def _changes(file, _when):
-    """Every signal's changes, once for a recording: id -> (cycles, values)."""
-    out, e = {}, entries(file)
+def signals(d: Design, file, names, start, end, whole_run, window) -> dict:
+    """Changes of some signals between two cycles: {name: [[cycle, value], ...]}, the first at `start`. A value over 53 bits is hex text.
+    One that is only kept in the window has none before it."""
+    (_, at, values), stop = whole_run.around(start, end)
+    now = {d.ids[n]: [values[d.ids[n]], []] for n in names}
+    e = entries(file, at, stop)
     for i in range(0, len(e), 3):
-        n, ident, word, x = e[i], e[i + 1] & 0xFFFF, e[i + 1] >> 16, e[i + 2]
-        at = out.get(ident)
-        if at is None:
-            at = out[ident] = ([], [])
-        old = at[1][-1] if at[1] else 0
-        now = old & ~(0xFFFFFFFF << 32 * word) | x << 32 * word
-        if at[0] and at[0][-1] == n:
-            at[1][-1] = now
+        n = e[i]
+        if n >= end:
+            break
+        got = now.get(e[i + 1] & 0xFFFF)
+        if got is None:
+            continue
+        word = e[i + 1] >> 16
+        got[0] = got[0] & ~(0xFFFFFFFF << 32 * word) | e[i + 2] << 32 * word
+        n = max(n, start)
+        if got[1] and got[1][-1][0] == n:
+            got[1][-1][1] = got[0]
         else:
-            at[0].append(n)
-            at[1].append(now)
-    return out
-
-
-def signals(d: Design, file, names, start, end) -> dict:
-    """Changes of some signals between two cycles: {name: [[cycle, value], ...]}, the first at `start`. A value over 53 bits is hex text."""
-    every, out = _changes(str(file), Path(file).stat().st_mtime_ns), {}
+            got[1].append([n, got[0]])
+    out = {}
     for name in names:
-        when, value = every.get(d.ids[name], ([], []))
-        i = max(0, bisect_right(when, start) - 1)
-        got = [[max(start, n), x if x < 1 << 53 else hex(x)] for n, x in zip(when[i:bisect_right(when, end - 1)], value[i:])]
-        out[name] = got
+        site, first, changes = d.sites[d.ids[name]], values[d.ids[name]], now[d.ids[name]][1]
+        if (not changes or changes[0][0] > start) and (not site["window"] or start >= window[0]):
+            changes = [[start, first], *changes]
+        out[name] = [[n, x if x < 1 << 53 else hex(x)] for n, x in changes]
     return out

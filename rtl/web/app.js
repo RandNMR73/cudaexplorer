@@ -70,8 +70,14 @@
     const lines = S.data.record.lines.filter((l) => l.share >= 0.005 && l.line), top = Math.max(...lines.map((l) => l.share), 0);
     S.heat.set(lines.filter((l) => l.line <= S.ed.getModel().getLineCount()).map((l) => {
       const end = S.ed.getModel().getLineMaxColumn(l.line);
-      return { range: new monaco.Range(l.line, end, l.line, end), options: { showIfCollapsed: true, after: { content: `   ${(l.share * 100).toFixed(1)}% ${l.causes[0].id}`, inlineClassName: "heat" + (l.share === top ? " top" : "") } } };
+      return { range: new monaco.Range(l.line, end, l.line, end), options: { showIfCollapsed: true, after: { content: `   ${l.causes[0].id}`, inlineClassName: "heat" + (l.share === top ? " top" : "") } } };
     }));
+    shares();
+  }
+  /* Each line's share of the time, before its number, where a long line can't push it out of sight. */
+  function shares() {
+    const share = new Map(S.stale ? [] : S.data.record.lines.filter((l) => l.share >= 0.005).map((l) => [l.line, `${Math.round(l.share * 100)}%`]));
+    S.ed.updateOptions({ lineNumbersMinChars: 8, lineNumbers: (n) => `${share.get(n) || ""}${"\u00a0".repeat(4 - Math.min(3, `${n}`.length))}${n}` });
   }
   function legend() {
     $("legend").replaceChildren(...run().stages.map((s, i) => h("span", {}, h("i", { style: `background:var(--k${i % 8})` }), s.name)), h("span", {}, h("i", { class: "wait" }), "Waiting"));
@@ -456,7 +462,7 @@
   new MutationObserver(draw).observe(document.documentElement, { attributeFilter: ["data-theme"] });
 
   const [state, ed] = await Promise.all([call("state").catch((e) => ({ designs: [], ready: false, why: e.message })),
-    KX.editor($("editor"), { onChange: () => { if (!S.quiet && S.data) { S.stale = S.ed.getValue() !== run().source; summary(); } }, onLine: () => {} })]);
+    KX.editor($("editor"), { onChange: () => { if (!S.quiet && S.data) { const was = S.stale; S.stale = S.ed.getValue() !== run().source; summary(); if (was !== S.stale) shares(); } }, onLine: () => {} })]);
   S.state = state; S.ed = ed; S.marks = ed.createDecorationsCollection(); S.heat = ed.createDecorationsCollection();
   ed.onMouseDown((e) => { const line = e.target.position?.lineNumber; if (line && run() && !S.stale) pick({ line }, true); });
   ed.addAction({ id: "rtl-line", label: "Show this line's longest wait", keybindings: [monaco.KeyMod.Alt | monaco.KeyCode.Enter], run: () => run() && !S.stale && pick({ line: ed.getPosition().lineNumber }, true) });

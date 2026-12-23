@@ -128,6 +128,26 @@ class RunTest(unittest.TestCase):
         with self.assertRaisesRegex(LookupError, "no signal nope"):
             view.signals(self.note, ["nope"], 0, 10)
 
+    def test_reading_a_part_gives_what_reading_it_all_does(self):
+        """A long run is answered from the nearest saved state. That must not change a row or a signal."""
+        d, file, end = design.load("tiny"), explain.record_file(self.note), self.note["cycles"]
+        whole = explain.accounted(self.note)
+        self.assertGreater(len(whole.saved), 1)
+        e = trace.entries(file)
+        for lo in (0, 700, 4095, 4096, 4097, end // 2, end - 300):
+            hi = min(end, lo + 300)
+            self.assertEqual(trace.account(d, file, end, (lo, hi), whole).rows, trace.account(d, file, end, (lo, hi)).rows, lo)
+            for name in ("pc[0]", "w_dep_mem[0]"):
+                now, want = 0, []
+                for i in range(0, len(e), 3):
+                    if e[i + 1] & 0xFFFF == d.ids[name] and e[i] < hi:
+                        now = now & ~(0xFFFFFFFF << 32 * (e[i + 1] >> 16)) | e[i + 2] << 32 * (e[i + 1] >> 16)
+                        if e[i] <= lo or want[-1][0] == e[i]:
+                            want = [*want[:-1], [max(lo, e[i]), now]]
+                        else:
+                            want.append([e[i], now])
+                self.assertEqual(trace.signals(d, file, [name], lo, hi, whole, (0, end))[name], want, (name, lo))
+
     def test_the_longest_wait_of_a_line(self):
         got = view.longest(self.note, line=16)
         self.assertGreater(got["end"] - got["start"], 30)

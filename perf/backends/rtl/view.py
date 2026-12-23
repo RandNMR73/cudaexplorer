@@ -7,6 +7,7 @@ import re
 from . import build, design, explain, trace
 
 MOST_ROWS, MOST_CYCLES = 2000, trace.WINDOW
+NEAR = 2_500
 
 
 def limits(note, start, end) -> tuple[int, int]:
@@ -23,9 +24,8 @@ def limits(note, start, end) -> tuple[int, int]:
 
 def window_for(note, start, end) -> tuple[int, int]:
     """The windows are laid side by side, half overlapping, so that moving about in one place reads the recording once."""
-    half = trace.WINDOW // 2
-    at = start // half * half
-    return (at, at + trace.WINDOW) if end <= at + trace.WINDOW else (start, end)
+    at = start // NEAR * NEAR
+    return (at, at + 2 * NEAR) if end <= at + 2 * NEAR else (start, end)
 
 
 def named(d, u, group, r) -> dict:
@@ -107,7 +107,7 @@ def rows(note, start, end, unit=None, most=MOST_ROWS) -> dict:
     for i, u in enumerate(a.issuers):
         if unit in (None, u["unit"]):
             empty += [{"unit": u["unit"], "start": max(start, x[0]), "end": min(end, x[1]), "rule": f"{i}:{x[2]}:{x[3]}"}
-                      for x in u["segments"] if x[5] < 0 and x[1] > start and x[0] < end]
+                      for x in trace.between(u["segments"], start, end) if x[5] < 0]
     return {"from": start, "to": end, "rows": out, "empty": empty, "more": more}
 
 
@@ -128,7 +128,7 @@ def signals(note, names, start, end) -> dict:
     if unknown:
         raise LookupError(f"There is no signal {', '.join(unknown[:5])}. There are: {', '.join(list(d.ids)[:60])}{'…' if len(d.ids) > 60 else ''}")
     lo, hi = note["window"]
-    got, out = trace.signals(d, explain.record_file(note), names, start, end), {}
+    got, out = trace.signals(d, explain.record_file(note), names, start, end, explain.accounted(note), (lo, hi)), {}
     for n in names:
         site = d.sites[d.ids[n]]
         missing = site["window"] and (start < lo or end > hi)
