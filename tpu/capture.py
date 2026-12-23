@@ -42,7 +42,8 @@ def check():
     if m["platform"] != "tpu":
         raise SystemExit(f"This notebook is running on {m['kind']}, not a TPU.\n"
                          "Colab: Runtime > Change runtime type > choose a TPU > Save, then Runtime > Run all.\n"
-                         "Kaggle: Settings > Accelerator > choose a TPU, then Run All.")
+                         "Kaggle: open the notebook with Edit (the pencil), then Settings > Accelerator > choose a TPU, then Run All.\n"
+                         "The Settings tab on the notebook's own page doesn't have it. A TPU that is missing or greyed out there usually needs a verified phone number.")
     print(f"{m['kind']}: {m['chips']} chip{'s' if m['chips'] > 1 else ''}, JAX {m['jax']}")
     if m["chips"] == 1:
         print("One chip, so traffic between chips can't be tested here. The programs for it are skipped and marked so.")

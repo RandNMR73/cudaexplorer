@@ -55,6 +55,7 @@ def notebook():
     cell("markdown", OWN)
     cell("code", OWN_CODE)
     return json.dumps({"nbformat": 4, "nbformat_minor": 5, "metadata": {"accelerator": "TPU", "colab": {"name": "Profile a TPU", "provenance": []},
+                       "kaggle": {"accelerator": "tpuV5e8", "dataSources": [], "isGpuEnabled": False, "isInternetEnabled": False, "language": "python", "sourceType": "notebook"},
                        "kernelspec": {"name": "python3", "display_name": "Python 3"}, "language_info": {"name": "python"}}, "cells": cells}, indent=1) + "\n"
 
 
