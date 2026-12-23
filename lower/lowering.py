@@ -7,8 +7,8 @@ from __future__ import annotations
 import json
 import sys
 
-KINDS = ("source", "tree", "graph", "ir", "machine_ir", "assembly", "machine_code", "bytecode", "microcode", "circuit", "netlist")
-ORIGINS = ("emitted", "rebuilt", "recorded", "decoded", "matched")
+KINDS = ("source", "expanded", "tree", "graph", "ir", "machine_ir", "assembly", "machine_code", "bytecode", "microcode", "circuit", "netlist")
+ORIGINS = ("emitted", "rebuilt", "recorded", "decoded", "matched", "published")
 FIELDS = {"format": int, "target": dict, "subject": dict, "forms": list, "steps": list, "links": list, "missing": list}
 
 
@@ -29,14 +29,20 @@ def problems(doc) -> list[str]:
 
     need("target", doc["target"], "name", "detail")
     need("subject", doc["subject"], "file", "function", "digest")
-    lines = {}
+    lines, published = {}, set()
     for i, f in enumerate(doc["forms"]):
         w = f"forms[{i}]"
         if not need(w, f, "id", "title", "kind", "language", "from", "tool", "command", "text", "origin", "note"):
             continue
         if f["id"] in lines or f["from"] is not None and f["from"] not in lines:
             bad.append(f"{w}: ids are unique and a form comes after the one it was made from")
-        if (f["from"] is None) != (f["kind"] == "source"):
+        if f["origin"] == "published":
+            if f["from"] is not None and f["from"] not in published:
+                bad.append(f"{w}: a published example wasn't made from this program, so it can't come from its forms")
+            if not f["note"]:
+                bad.append(f"{w}.note must say where a published form was copied from, and which version")
+            published.add(f["id"])
+        elif (f["from"] is None) != (f["kind"] == "source"):
             bad.append(f"{w}: the source, and only the source, was made from nothing")
         if f["kind"] not in KINDS:
             bad.append(f"{w}.kind {f['kind']!r} is unknown")

@@ -18,7 +18,7 @@ A document is JSON:
 
 A **form** is the whole program in one language: C++, an abstract syntax tree, LLVM IR, PTX, SASS, bytecode, FIRRTL, Verilog. `from` is
 the id of the form it was made from, or `null` for the source, so forms make a tree: one source can go to two chips. `kind` is one of
-`source`, `tree`, `graph`, `ir`, `machine_ir`, `assembly`, `machine_code`, `bytecode`, `microcode`, `circuit`, `netlist`. `language` picks the
+`source`, `expanded` (source after a preprocessor, or rewritten into source again), `tree`, `graph`, `ir`, `machine_ir`, `assembly`, `machine_code`, `bytecode`, `microcode`, `circuit`, `netlist`. `language` picks the
 colouring. `tool` names the program and version that made it, and `command` is what to type to get it again.
 
 `origin` says how far to trust a form or a link:
@@ -30,6 +30,10 @@ colouring. `tool` names the program and version that made it, and `command` is w
 | `recorded` | it was seen while the program ran |
 | `decoded` | read back from the final code by a disassembler |
 | `matched` | worked out by comparing, not said by the tool. Never shown as certain |
+| `published` | copied from what the vendor has published; nobody here produced it. `note` says where from, and which version |
+
+A published example was never made from the user's program. Its `from` is `null` or another published form, never one of the program's own, and a
+page keeps it apart from them.
 
 A **step** is a pass, such as an optimisation. `changed` says whether it changed anything; `before` and `after` are the text of the function
 around it, or `null` when only its name is known. Keep the passes that changed nothing as names: "the vectorizer ran and did nothing" is an
