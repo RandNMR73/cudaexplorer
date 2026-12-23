@@ -11,6 +11,7 @@ sys.path[:0] = [str(HERE.parents[2]), str(HERE.parent)]
 import cuda_explain as explain  # noqa: E402
 import cuda_plan as plan  # noqa: E402
 import cuda_run  # noqa: E402
+import cuda_stages  # noqa: E402
 import cuda_studio  # noqa: E402
 import cuda_waits as waits  # noqa: E402
 import record  # noqa: E402
@@ -181,6 +182,30 @@ class Answers(unittest.TestCase):
     def test_the_cache_keeps_what_is_written_until_it_is_full(self):
         self.assertEqual(waits.from_memory(100, 48 << 20, "L4"), 100)
         self.assertEqual(waits.from_memory(100, (48 << 20) + 7, "L4"), 107)
+
+
+class Stages(unittest.TestCase):
+    """Made-up ticks: four warps, each on its own SM, of which the last runs ten times as long in its second stage."""
+    WARPS = [{"warp": i, "sm": i, "t_entry": 0, "t_exit": 1000 if i == 3 else 100} for i in range(4)]
+    TICKS = [{"warp": i, "name": n, "fire": 0, "t": t} for i in range(4) for n, t in (("a", 10), ("b", 50))]
+
+    def rows(self, waits=(), launched=4):
+        return {r["name"]: r for r in cuda_stages.explain(cuda_stages.timeline("k", self.TICKS, self.WARPS, waits, 2040, launched))}
+
+    def test_a_stage_runs_from_its_mark_to_the_next_or_the_exit(self):
+        rows = self.rows()
+        self.assertAlmostEqual(rows["a"]["share"], 0.04)
+        self.assertAlmostEqual(rows["b"]["share"], (3 * 50 + 950) / 4000)
+        self.assertAlmostEqual(rows["b"]["saves"]["low"], 0.475)
+
+    def test_a_timed_barrier_wait_is_sync_inside_its_stage(self):
+        rows = self.rows([{"warp": 0, "t": 90, "wait": 30}])
+        self.assertEqual([c["id"] for c in rows["b"]["causes"]], ["sync"])
+        self.assertAlmostEqual(rows["b"]["share"] * rows["b"]["causes"][0]["share"], 30 / 4000)
+        self.assertEqual(rows["a"]["causes"], [])
+
+    def test_no_saving_is_claimed_when_some_warps_were_not_captured(self):
+        self.assertIsNone(self.rows(launched=400)["b"]["saves"])
 
 
 if __name__ == "__main__":

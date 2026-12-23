@@ -1,4 +1,5 @@
-"""NVIDIA GPUs: why a CUDA kernel is slow, measured by Nsight Compute through the person's own CUDA Explorer studio. See docs/PERF_GPU.md."""
+"""NVIDIA GPUs: why a CUDA kernel is slow, from a plain run, timed waits and one traced warp in the person's own
+CUDA Explorer studio. See docs/PERF_GPU.md."""
 from __future__ import annotations
 
 import sys
