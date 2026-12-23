@@ -1,0 +1,109 @@
+/* shim.c: linked beside an unmodified program. It notes when each thread lived, what it counted, and how long it waited for a lock,
+   and prints that at the end as lines beginning "@perf". It changes no result. */
+#include <errno.h>
+#include <mach/mach_time.h>
+#include <pthread.h>
+#include <stdatomic.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <unistd.h>
+#include <mach-o/dyld.h>
+typedef uint64_t u64;
+extern int thread_selfcounts(uint32_t type, void *buf, size_t size);   /* {instructions, cycles} on P cores, then on E cores */
+static u64 now(void) { return clock_gettime_nsec_np(CLOCK_UPTIME_RAW); }
+static u64 cpu(void) { return clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID); }
+#define SPANS 4096
+typedef struct { u64 a, b; char kind; } Span;
+typedef struct T { u64 tid, start, end, cpu, c[4], lock_wall, lock_cpu, locks, waits, join_wall; void *(*f)(void *); void *arg; void *caller; int n; Span *s; } T;
+#define MOST 1024
+static T *all[MOST];
+static atomic_int count;
+static __thread T *me;
+static __thread int hot;               /* the last lock was contended, so its unlock may have to wake somebody */
+static T *begin(T *t) {
+  int i = atomic_fetch_add(&count, 1);
+  if (i < MOST) all[i] = t;
+  pthread_threadid_np(0, &t->tid);
+  t->s = calloc(SPANS, sizeof *t->s);
+  thread_selfcounts(2, t->c, sizeof t->c);
+  t->cpu = cpu();
+  t->start = now();
+  return me = t;
+}
+static void finish(T *t) {
+  if (t->end) return;
+  t->end = now();
+  t->cpu = cpu() - t->cpu;
+  u64 c[4] = {0};
+  thread_selfcounts(2, c, sizeof c);
+  for (int i = 0; i < 4; i++) t->c[i] = c[i] - t->c[i];
+}
+static void span(char kind, u64 a, u64 b) {      /* neighbours of one kind less than 20 us apart become one */
+  T *t = me;
+  if (!t || !t->s) return;
+  if (t->n && t->s[t->n - 1].kind == kind && a - t->s[t->n - 1].b < 20000) { t->s[t->n - 1].b = b; return; }
+  if (t->n < SPANS) t->s[t->n++] = (Span){a, b, kind};
+}
+static void ended(void *t) { finish(t); }
+static void *body(void *v) {
+  T *t = v; void *r;
+  begin(t);
+  pthread_cleanup_push(ended, t);
+  r = t->f(t->arg);
+  pthread_cleanup_pop(1);
+  return r;
+}
+static int my_create(pthread_t *out, const pthread_attr_t *attr, void *(*f)(void *), void *arg) {
+  T *t = calloc(1, sizeof *t);
+  t->f = f; t->arg = arg; t->caller = __builtin_return_address(0);
+  return pthread_create(out, attr, body, t);
+}
+static int my_join(pthread_t t, void **r) {
+  u64 a = now(); int e = pthread_join(t, r); u64 b = now();
+  if (me) { me->join_wall += b - a; span('j', a, b); }
+  return e;
+}
+static int my_lock(pthread_mutex_t *m) {
+  int e = pthread_mutex_trylock(m);
+  if (me) me->locks++;
+  hot = 0;
+  if (e != EBUSY) return e;
+  u64 a = now(), c = cpu();
+  e = pthread_mutex_lock(m);
+  u64 b = now();
+  if (me) { me->lock_cpu += cpu() - c; me->lock_wall += b - a; me->waits++; span('l', a, b); }
+  hot = 1;
+  return e;
+}
+static int my_unlock(pthread_mutex_t *m) {
+  if (!hot) return pthread_mutex_unlock(m);
+  u64 a = now(), c = cpu(); int e = pthread_mutex_unlock(m);
+  if (me) { me->lock_cpu += cpu() - c; me->lock_wall += now() - a; }
+  return e;
+}
+#define SWAP(new_, old) __attribute__((used, section("__DATA,__interpose"))) static const struct { const void *n, *o; } swap_##old = {new_, old};
+SWAP(my_create, pthread_create) SWAP(my_join, pthread_join) SWAP(my_lock, pthread_mutex_lock) SWAP(my_unlock, pthread_mutex_unlock)
+static T first;
+static void report(void) {
+  finish(&first);
+  int n = atomic_load(&count);
+  if (n > MOST) n = MOST;
+  fflush(stdout);
+  printf("\n@perf image %llu\n", (u64)_dyld_get_image_vmaddr_slide(0));
+  for (int i = 0; i < n; i++) {
+    T *t = all[i];
+    if (!t->end) finish(t);
+    printf("@perf thread %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu\n", t->tid, t->start, t->end, t->cpu, t->c[0], t->c[1], t->c[2], t->c[3],
+           t->lock_wall, t->lock_cpu, t->locks, t->waits, t->join_wall);
+    for (int k = 0; k < t->n; k++) printf("@perf span %llu %c %llu %llu\n", t->tid, t->s[k].kind, t->s[k].a, t->s[k].b);
+  }
+  fflush(stdout);
+}
+__attribute__((constructor)) static void start(void) {
+  pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);      /* asks for performance cores; new threads inherit it */
+  begin(&first);
+  atexit(report);
+}

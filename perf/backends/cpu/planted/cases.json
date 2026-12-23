@@ -15,7 +15,7 @@
  {"file": "mix.c", "function": "mix", "cause": "compute", "held_out": true},
  {"file": "letters.c", "cause": "sharing", "fixed": "letters_fixed.c", "held_out": true},
  {"file": "darts.c", "cause": "sync", "fixed": "darts_fixed.c", "held_out": true},
- {"file": "primes.c", "cause": "imbalance", "fixed": "primes_fixed.c", "held_out": true},
+ {"file": "fractal.c", "cause": "imbalance", "fixed": "fractal_fixed.c", "held_out": true},
  {"file": "sensors.c", "cause": "tlb", "fixed": "sensors_fixed.c", "held_out": true},
  {"file": "fade.c", "function": "fade", "cause": "scalar", "fixed": "fade_fixed.c", "held_out": true},
  {"file": "shade.c", "cause": "compute", "held_out": true}

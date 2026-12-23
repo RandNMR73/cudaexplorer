@@ -1,0 +1,120 @@
+/* probe.c: what an instrumented build calls at every load and store (the hooks Clang's -fsanitize=thread inserts, given our own bodies).
+   It plays the addresses through simulated caches of this chip's sizes and notes, for each place in the code, which level served it,
+   how often another thread had just written the line, and whether the two threads used the same bytes of it.
+   It stops the program once it has seen enough. Built with PROBE_MS, L1_KB, L2_KB. */
+#include <pthread.h>
+#include <stdatomic.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <unistd.h>
+#include <mach-o/dyld.h>
+typedef uint64_t u64; typedef uint32_t u32; typedef uint8_t u8;
+#define NOSAN __attribute__((no_sanitize("thread")))
+#define LINE 7
+#define L1W 8
+#define L1S (L1_KB * 1024 / 128 / L1W)
+#define L2W 16
+#define L2S (L2_KB * 1024 / 128 / L2W)
+#define PCS 4096
+typedef struct { u64 pc, n, l1, l2, false_, true_, forward, writes, atomics, bytes, seq; int64_t last; } Place;
+typedef struct Th { u64 l1[L1S][L1W]; Place p[PCS]; struct { u64 a, at; } recent[256]; u64 clock; int id; } Th;
+static u64 l2[L2S][L2W];
+#define LINES (1 << 18)
+static struct { u64 line; u32 valid, used[8]; int writer; } own[LINES];
+static __thread Th *me;
+static Th *all[64];
+static atomic_int count, over;
+static u64 stop_at;
+u8 *probe_lo[32], *probe_hi[32]; u64 probe_reach[32], probe_under[32], probe_accesses; int probe_n;      /* a function's buffers, set by call.c */
+static u64 now(void) { return clock_gettime_nsec_np(CLOCK_UPTIME_RAW); }
+void probe_report(void) {
+  if (atomic_exchange(&over, 1)) return;
+  int n = atomic_load(&count);
+  if (n > 64) n = 64;
+  printf("\n@perf image %llu\n", (u64)_dyld_get_image_vmaddr_slide(0));
+  for (int i = 0; i < n; i++) for (int k = 0; all[i] && k < PCS; k++) {
+    Place *p = &all[i]->p[k];
+    if (p->pc) printf("@perf place %d %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu\n", i, p->pc, p->n, p->l1, p->l2, p->false_, p->true_, p->forward, p->writes, p->atomics, p->bytes, p->seq);
+  }
+  fflush(stdout);
+}
+static int cached(u64 *set, int ways, u64 line) {           /* least recently used first out; 1 when it was there */
+  int i = 0;
+  while (i < ways && set[i] != line) i++;
+  int hit = i < ways;
+  if (!hit) i = ways - 1;
+  memmove(set + 1, set, i * sizeof *set);
+  set[0] = line;
+  return hit;
+}
+static __attribute__((noinline)) void seen(u64 a, int size, int write, int atomic, u64 pc) {
+  if (!me) {
+    me = calloc(1, sizeof *me); me->id = atomic_fetch_add(&count, 1);
+    if (me->id < 64) all[me->id] = me;
+    if (!stop_at) stop_at = now() + PROBE_MS * 1000000ull;
+  }
+  Th *t = me;
+  if ((++t->clock & 65535) == 0 && !probe_n && now() > stop_at) { probe_report(); _exit(0); }
+  probe_accesses++;
+  for (int i = 0; i < probe_n; i++) if (a >= (u64)probe_lo[i] - (32 << 20) && a < (u64)probe_hi[i]) {
+    if (a >= (u64)probe_lo[i]) { u64 e = a + size - (u64)probe_lo[i]; if (e > probe_reach[i]) probe_reach[i] = e; }
+    else if ((u64)probe_lo[i] - a > probe_under[i]) probe_under[i] = (u64)probe_lo[i] - a;
+  }
+  u32 h = (u32)(pc >> 2) * 2654435761u >> 20;
+  while (t->p[h].pc && t->p[h].pc != pc) h = (h + 1) & (PCS - 1);
+  Place *p = &t->p[h];
+  p->pc = pc; p->n++; p->writes += write; p->atomics += atomic; p->bytes += size;
+  int64_t step = (int64_t)a - p->last;
+  if (step > -1024 && step < 1024) p->seq++;
+  p->last = a;
+  u64 line = a >> LINE;
+  int in1 = cached(t->l1[line % L1S], L1W, line), in2 = 1;
+  u32 r = (u32)(a >> 3) * 2654435761u >> 24;
+  if (!write && t->recent[r].a == a >> 3 && t->clock - t->recent[r].at < 64) p->forward++;
+  if (write) t->recent[r].a = a >> 3, t->recent[r].at = t->clock;
+  int id = t->id & 31;
+  u32 o = (u32)line * 2654435761u >> 14, bits = 0;
+  for (int b = (a & 127) >> 2; b <= (int)((a & 127) + size - 1) >> 2 && b < 32; b++) bits |= 1u << b;
+  if (own[o].line != line) { own[o].line = line; own[o].valid = 1u << id; memset(own[o].used, 0, sizeof own[o].used); own[o].writer = write ? id : -1; }
+  else {
+    int lost = !(own[o].valid >> id & 1), alone = own[o].valid == 1u << id, w = own[o].writer;
+    if (own[o].writer >= 0 || write) if (lost || (write && !alone)) {
+      u32 others = 0;
+      for (int k = 0; k < 8; k++) if (k != (id & 7)) others |= own[o].used[k];
+      if (w != id || !alone) { if (others & bits) p->true_++; else p->false_++; in1 = 1; }
+    }
+    if (write) own[o].valid = 1u << id, own[o].writer = id; else own[o].valid |= 1u << id;
+  }
+  own[o].used[id & 7] |= bits;
+  if (!in1) { p->l1++; in2 = cached(l2[line % L2S], L2W, line); if (!in2) p->l2++; }
+}
+#define PC ((u64)__builtin_return_address(0))
+#define RW(n) void __tsan_read##n(void *a) { seen((u64)a, n, 0, 0, PC); } void __tsan_write##n(void *a) { seen((u64)a, n, 1, 0, PC); } \
+  void __tsan_unaligned_read##n(void *a) { seen((u64)a, n, 0, 0, PC); } void __tsan_unaligned_write##n(void *a) { seen((u64)a, n, 1, 0, PC); } \
+  void __tsan_read_write##n(void *a) { seen((u64)a, n, 0, 0, PC); seen((u64)a, n, 1, 0, PC); } void __tsan_unaligned_read_write##n(void *a) { seen((u64)a, n, 0, 0, PC); seen((u64)a, n, 1, 0, PC); } \
+  void __tsan_volatile_read##n(void *a) { seen((u64)a, n, 0, 0, PC); } void __tsan_volatile_write##n(void *a) { seen((u64)a, n, 1, 0, PC); }
+RW(1) RW(2) RW(4) RW(8) RW(16)
+void __tsan_init(void) {} void __tsan_func_entry(void *p) {} void __tsan_func_exit(void) {}
+void __tsan_vptr_update(void **a, void *b) {} void __tsan_vptr_read(void **a) {}
+static void many(void *a, size_t n, int w, u64 pc) { for (size_t i = 0; i < n; i += 16) seen((u64)a + i, n - i < 16 ? n - i : 16, w, 0, pc); }
+void *__tsan_memcpy(void *d, const void *s, size_t n) { many((void *)s, n, 0, PC); many(d, n, 1, PC); return memcpy(d, s, n); }
+void *__tsan_memmove(void *d, const void *s, size_t n) { many((void *)s, n, 0, PC); many(d, n, 1, PC); return memmove(d, s, n); }
+void *__tsan_memset(void *d, int c, size_t n) { many(d, n, 1, PC); return memset(d, c, n); }
+#define AT(b, T) \
+  T __tsan_atomic##b##_load(const volatile T *a, int o) { seen((u64)a, b / 8, 0, 1, PC); return __atomic_load_n(a, __ATOMIC_SEQ_CST); } \
+  void __tsan_atomic##b##_store(volatile T *a, T v, int o) { seen((u64)a, b / 8, 1, 1, PC); __atomic_store_n(a, v, __ATOMIC_SEQ_CST); } \
+  T __tsan_atomic##b##_exchange(volatile T *a, T v, int o) { seen((u64)a, b / 8, 1, 1, PC); return __atomic_exchange_n(a, v, __ATOMIC_SEQ_CST); } \
+  T __tsan_atomic##b##_fetch_add(volatile T *a, T v, int o) { seen((u64)a, b / 8, 1, 1, PC); return __atomic_fetch_add(a, v, __ATOMIC_SEQ_CST); } \
+  T __tsan_atomic##b##_fetch_sub(volatile T *a, T v, int o) { seen((u64)a, b / 8, 1, 1, PC); return __atomic_fetch_sub(a, v, __ATOMIC_SEQ_CST); } \
+  T __tsan_atomic##b##_fetch_and(volatile T *a, T v, int o) { seen((u64)a, b / 8, 1, 1, PC); return __atomic_fetch_and(a, v, __ATOMIC_SEQ_CST); } \
+  T __tsan_atomic##b##_fetch_or(volatile T *a, T v, int o) { seen((u64)a, b / 8, 1, 1, PC); return __atomic_fetch_or(a, v, __ATOMIC_SEQ_CST); } \
+  T __tsan_atomic##b##_fetch_xor(volatile T *a, T v, int o) { seen((u64)a, b / 8, 1, 1, PC); return __atomic_fetch_xor(a, v, __ATOMIC_SEQ_CST); } \
+  int __tsan_atomic##b##_compare_exchange_strong(volatile T *a, T *c, T v, int o, int f) { seen((u64)a, b / 8, 1, 1, PC); return __atomic_compare_exchange_n(a, c, v, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST); } \
+  int __tsan_atomic##b##_compare_exchange_weak(volatile T *a, T *c, T v, int o, int f) { seen((u64)a, b / 8, 1, 1, PC); return __atomic_compare_exchange_n(a, c, v, 1, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST); } \
+  T __tsan_atomic##b##_compare_exchange_val(volatile T *a, T c, T v, int o, int f) { seen((u64)a, b / 8, 1, 1, PC); __atomic_compare_exchange_n(a, &c, v, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST); return c; }
+AT(8, u8) AT(16, uint16_t) AT(32, u32) AT(64, u64)
+void __tsan_atomic_thread_fence(int o) { atomic_thread_fence(memory_order_seq_cst); } void __tsan_atomic_signal_fence(int o) {}
+__attribute__((constructor)) static void start(void) { atexit(probe_report); }
