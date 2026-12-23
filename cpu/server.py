@@ -26,10 +26,11 @@ ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "cpu/web"
 WEBUI = ROOT / "studio/kernelscope/webui"
 STATE = Path(os.environ.get("KERNEL_EXPLORER_HOME", Path.home() / ".cache/kernel-explorer")) / "state.json"
-SHARED = {"studio_tokens.css": WEBUI, "shell.css": WEB, "shell.js": WEB}     # files every page loads, and where each is kept
+SHARED = {"studio_tokens.css": WEBUI, "shell.css": WEB, "shell.js": WEB, "lower.css": ROOT / "lower/web", "lower.js": ROOT / "lower/web"}     # files every page loads, and where each is kept
 MAX_BODY = 1_000_000
 DRAFTS: collections.OrderedDict = collections.OrderedDict()
 OUTPUTS: collections.OrderedDict = collections.OrderedDict()   # the last runs' results, to compare ARM with x86
+LOWERED: collections.OrderedDict = collections.OrderedDict()   # the last documents of forms
 LOCK = threading.Lock()
 
 sys.path.insert(0, str(ROOT / "studio/recorded"))
@@ -37,6 +38,9 @@ import serve as recorded  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "tt"))
 import ttapi  # noqa: E402
+
+sys.path.append(str(ROOT / "lower"))
+import providers  # noqa: E402
 
 
 def text(body, name, default=""):
@@ -125,6 +129,27 @@ def api_sweep(body):
     return core.run(**args, sweep=True)
 
 
+def api_lower(body):
+    """Every form the kernel takes (lower/FORMAT.md). The last few are kept, so going back to one is quick."""
+    args, style = build_args(body), "att" if body.get("syntax") == "att" else "intel"
+    name = text(body, "name", "") or {"python": "kernel.py", "c++": "kernel.cpp"}.get(args["lang"], "kernel.c")
+    key = json.dumps([args, style, name], sort_keys=True)
+    with LOCK:
+        if key in LOWERED:
+            LOWERED.move_to_end(key)
+            return LOWERED[key]
+    mod = providers.load("cpu")
+    if args.pop("lang") == "python":
+        got = mod.python(**args, name=name)
+    else:
+        got = mod.compiled(**build_args(body), syntax=style, name=name)
+    with LOCK:
+        LOWERED[key] = got
+        while len(LOWERED) > 4:
+            LOWERED.popitem(last=False)
+    return got
+
+
 def api_draft(body):
     """A file opened from the command line or an editor: kept in memory, under a name the page asks for."""
     source, name = text(body, "source"), text(body, "name", "kernel.c")[:120]
@@ -145,7 +170,7 @@ def api_drafted(body):
     return got
 
 
-API = {"state": api_state, "compile": api_compile, "model": api_model, "run": api_run, "steps": api_steps, "sweep": api_sweep,
+API = {"state": api_state, "compile": api_compile, "model": api_model, "run": api_run, "steps": api_steps, "sweep": api_sweep, "lower": api_lower,
        "draft": api_draft, "drafted": api_drafted}
 PAGES = {"cpu": (WEB, API), "tt": (ROOT / "tt/web", {**ttapi.API, "draft": api_draft, "drafted": api_drafted})}
 
