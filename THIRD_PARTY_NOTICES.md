@@ -142,4 +142,7 @@ emission, schedule safety or execution on a GPU. The scheduler uses a
 derived from earlier ISA samples and compiler output. Corpus Search draws
 its examples from the separate collection described above.
 
+Four profiler recordings in [perf/backends/amd/tests/saved](perf/backends/amd/tests/saved) are AMD's published samples from rocprofiler-sdk,
+unchanged, under the [MIT license](licenses/rocprofiler-sdk.txt). Their names were changed so that each says what it holds.
+
 The installer obtains compilers, profilers and other dependencies separately. NVIDIA tools remain subject to the [CUDA Toolkit agreement](https://docs.nvidia.com/cuda/eula/index.html). CUDA Explorer is an independent project.

@@ -265,7 +265,7 @@ class Server(unittest.TestCase):
                 return err.code, err.read()
 
     def test_pages(self):
-        for page in ("/cpu/", "/tt/"):
+        for page in ("/cpu/", "/tt/", "/amd/"):
             code, got = self.ask(page)
             self.assertEqual(code, 200)
             self.assertIn(self.key.encode(), got)
@@ -279,7 +279,8 @@ class Server(unittest.TestCase):
         self.assertEqual(self.ask("/cpu/api/draft", {"source": "x"}, Origin="https://example.com", **good)[0], 403)
         self.assertEqual(self.ask("/cpu/", None, Host="evil.example")[0], 403)
         self.assertEqual(self.ask("/tt/api/run", {"source": 3}, **good)[0], 422)
-        for path in ("/tt/../ttcore.py", "/tt/%2e%2e/ttcore.py", "/cpu/..%2fserver.py"):
+        self.assertEqual(self.ask("/amd/api/compile", {"source": 3}, **good)[0], 422)
+        for path in ("/tt/../ttcore.py", "/tt/%2e%2e/ttcore.py", "/cpu/..%2fserver.py", "/amd/../amdcore.py"):
             self.assertNotEqual(self.ask(path)[0], 200, path)
 
 
