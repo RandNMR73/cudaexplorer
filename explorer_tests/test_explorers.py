@@ -1,0 +1,262 @@
+"""The CPU and Tenstorrent explorers: python3 -m unittest explorer_tests/test_explorers.py   (about a minute)
+
+Compiles and runs real kernels on this Mac. The Tenstorrent tests need `python3 explorer.py tt-setup` once and are skipped without it.
+"""
+import array
+import json
+import re
+import sys
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "cpu"), str(ROOT / "tt"), str(ROOT / "tt/audit")]
+import core  # noqa: E402
+import hazards  # noqa: E402
+import pycore  # noqa: E402
+import server  # noqa: E402
+import ttcore  # noqa: E402
+
+CPU, TT = ROOT / "cpu/examples", ROOT / "tt/examples"
+CC = "clang" if "clang" in core.tools()["compilers"] else "apple-clang"
+
+
+class Cpu(unittest.TestCase):
+    def test_same_kernel_on_both_architectures(self):
+        source, made = (CPU / "dot.c").read_text(), {}
+        for target, kind in (("arm-native", "measured"), ("x86-v3", "translated")):
+            got = core.run(source, target, CC)
+            self.assertEqual(got["kind"], kind)
+            self.assertTrue(got["reference"]["ok"])
+            self.assertGreater(got["cycles"], 0)
+            made[target] = got["output"]
+        self.assertLess(core.agree(core.plan(source), *made.values())["max"], 1e-4)
+
+    def test_listing_maps_lines_and_finds_the_vector_loop(self):
+        for target, reg in (("arm-native", r"\bv\d|\bq\d"), ("x86-v3", "ymm")):
+            got = core.compile_kernel((CPU / "saxpy.c").read_text(), CC, target)
+            loop = got["loops"][0]
+            body = got["rows"][loop["start"]:loop["end"] + 1]
+            self.assertTrue(any(r.get("vec") and re.search(reg, r["text"]) for r in body), target)
+            self.assertTrue(loop["lines"])
+
+    def test_c_examples_build_as_cpp(self):
+        for f in sorted(CPU.glob("*.c")):
+            self.assertTrue(core.compile_kernel(f.read_text(), CC, "arm-native", lang="c++")["rows"], f.name)
+
+    def test_a_kernel_with_too_many_buffers_is_refused(self):
+        kernel = lambda k: "#include <stddef.h>\nvoid kernel(size_t n, %s) { b0[0] = 1; }" % ", ".join(f"float *b{i}" for i in range(k))
+        with self.assertRaisesRegex(core.Refused, "up to 16"):
+            core.plan(kernel(17))
+        self.assertGreater(core.run(kernel(16), "arm-native", CC, n=16)["cycles"], 0)
+
+    def test_numbers_follow_n(self):
+        """A number written with n is worked out for the size that runs, not the one in the source."""
+        source = """#include <stddef.h>
+#include <stdint.h>
+//@ n = 4096
+//@ length = n
+void kernel(size_t n, int64_t length, double *y) { for (size_t i = 0; i < n; i++) y[i] = (double)length; }"""
+        for n in (256, 4096):
+            got = core.run(source, "arm-native", CC, n=n)["output"]
+            self.assertEqual(set(array.array("d", got["bytes"])), {float(got["n"])})
+        p = core.plan(source)
+        self.assertEqual([core._given(p, n) for n in (1, 300)], [[1, "1.0"], [300, "300.0"]])      # what each point of a sweep is given
+
+    def test_cpp_runs_with_its_standard_library(self):
+        source = """#include <stddef.h>
+#include <string>
+void kernel(size_t n, float *y) { std::string s(n, 'x'); s += std::to_string(n); for (size_t i = 0; i < n; i++) y[i] = (float)s.size(); }"""
+        for target in ("arm-native", "x86-v3"):
+            got = core.run(source, target, CC, lang="c++", n=64)["output"]["bytes"]
+            self.assertEqual(set(array.array("f", got)), {66.0})
+        for name, tool in core.tools()["compilers"].items():
+            if tool["kind"] != "clang":
+                self.assertEqual(set(array.array("f", core.run(source, "arm-native", name, lang="c++", n=64)["output"]["bytes"])), {66.0}, name)
+
+    def test_avx512_is_never_run_here(self):
+        with self.assertRaises(core.Refused):
+            core.run((CPU / "saxpy.c").read_text(), "x86-v4", CC)
+
+    def test_flags_that_reach_outside_are_refused(self):
+        for bad in ("-fplugin=x.dylib", "-I/etc", "-o /tmp/x", "@args", "-Xclang -load", "-include /etc/passwd"):
+            with self.assertRaises(core.Refused, msg=bad):
+                core.check_flags(bad)
+
+    def test_kernels_have_no_network_and_no_home(self):
+        code = '#include <stdio.h>\n#include <stdlib.h>\n#include <stddef.h>\nvoid kernel(size_t n, float *y) { FILE *f = fopen("%s", "r"); if (!f) abort(); y[0] = fgetc(f); }'
+        with self.assertRaisesRegex(core.Refused, "SIGABRT"):
+            core.run(code % __file__, "arm-native", CC)
+
+
+class Python(unittest.TestCase):
+    def setUp(self):
+        self.both = next((k for k, t in pycore.interpreters().items() if len(t["archs"]) == 2), None)
+        self.any = next((k for k, t in pycore.interpreters().items() if "arm64" in t["archs"]), None)
+
+    def test_a_kernel_that_resizes_its_output_is_refused(self):
+        for change in ("y.pop()", "y.append(0.0)", "del y[:]"):
+            source = f"#@ n = 64\n#@ out y: f32[n]\ndef kernel(n, y):\n    {change}\ndef reference(n, y):\n    pass\n"
+            with self.assertRaisesRegex(core.Refused, "must not resize", msg=change):
+                pycore.run(source, self.any, "py-arm")
+        p = core.plan("#include <stddef.h>\nvoid kernel(size_t n, float *y) { y[0] = 1; }")
+        with self.assertRaisesRegex(core.Refused, "should hold 16 bytes"):
+            core._compare(b"\0" * 16, b"\0" * 12, p, 4)
+
+    def test_one_interpreter_on_both_architectures(self):
+        if not self.both:
+            self.skipTest("no universal Python here")
+        source, made = (CPU / "saxpy.py").read_text(), []
+        for target, kind in (("py-arm", "measured"), ("py-x86", "translated")):
+            got = pycore.run(source, self.both, target, n=1024)
+            self.assertEqual(got["kind"], kind)
+            self.assertTrue(got["reference"]["same"])
+            self.assertGreater(got["python"]["per_element"], 5)
+            made.append(got["output"]["bytes"])
+        self.assertEqual(*made)
+
+    def test_same_numbers_as_the_c_harness(self):
+        py = pycore.run((CPU / "saxpy.py").read_text(), self.any, "py-arm", n=256)["output"]["bytes"]
+        c = core.run((CPU / "saxpy.c").read_text(), "arm-native", CC, n=256)["output"]["bytes"]
+        a = pycore.plan((CPU / "saxpy.py").read_text())
+        self.assertLess(core._compare(py, c, a, 256)["max"], 1e-6)
+
+    def test_listing_counts_and_loop(self):
+        got = pycore.compile_kernel((CPU / "saxpy.py").read_text(), self.any, "py-arm")
+        self.assertEqual(got["functions"][0]["name"], "kernel")
+        self.assertEqual(len(got["loops"][0]["lines"]), 2)
+
+    def test_errors_name_the_users_line(self):
+        got = pycore.compile_kernel("def kernel(n)\n    pass\n", self.any, "py-arm")
+        self.assertEqual(got["problems"][0]["line"], 1)
+        with self.assertRaisesRegex(core.Refused, "Line 3: IndexError"):
+            pycore.run("#@ x: f32[n]\ndef kernel(n, x):\n    x[n] = 1\n", self.any, "py-arm")
+        with self.assertRaisesRegex(core.Refused, "PermissionError"):
+            pycore.run(f"def kernel(n):\n    open({__file__!r}).read()\n", self.any, "py-arm")
+        with self.assertRaisesRegex(core.Refused, "what z is"):
+            pycore.plan("def kernel(n, z): pass")
+
+
+class Hazards(unittest.TestCase):
+    """The rules of "Instruction scheduling" in SFPMAD.md, on instruction words laid out as the docs draw them."""
+    def test_early_reads(self):
+        def mad(_):
+            return "SFPMAD", 0x84 << 24 | 1 << 4              # writes L1
+
+        def reader(chip, name, vc=0, vd=0, mod=0, vb=0):
+            return name, vb << 12 | vc << 8 | vd << 4 | mod
+        self.assertEqual(hazards.writes(*mad("wh")), {1})
+        cases = [("SFPMOV", dict(vc=1), [1], []), ("SFPMOV", dict(vc=2, vd=1), [], []), ("SFPIADD", dict(vc=2, vd=1), [1], [1]),
+                 ("SFPIADD", dict(vc=1, vd=2), [1], []), ("SFPSWAP", dict(vc=1, vd=2, mod=1), [1], [1]), ("SFPSWAP", dict(vc=1, vd=2), [1], []),
+                 ("SFPSHFT", dict(vc=2, vd=1, mod=5), [], []), ("SFPAND", dict(vb=1, vc=2, vd=3, mod=1), [1], [1]), ("SFPNOP", {}, [], [])]
+        for name, f, wh, bh in cases:
+            self.assertEqual(hazards.early("wh", mad("wh"), reader("wh", name, **f)), wh, (name, f))
+            self.assertEqual(hazards.early("bh", mad("bh"), reader("bh", name, **f)), bh, (name, f))
+
+
+@unittest.skipUnless(ttcore.status()["ready"], "python3 explorer.py tt-setup hasn't run")
+class Tenstorrent(unittest.TestCase):
+    def test_a_refused_mode_is_flagged_and_its_neighbours_are_not(self):
+        word = lambda op, **f: ttcore.isa("wh")[op]["opcode"] << 24 | sum(v << {"mod1": 0, "vd": 4, "imm5": 3, "rnd": 21}[k] for k, v in f.items())
+        stops = lambda chip, op, **f: (ttcore.flag(chip, op, word(op, **f)) or {}).get("text") == "ttsim refuses this mode"
+        self.assertTrue(stops("wh", "SFPCONFIG", mod1=0, vd=15))
+        self.assertFalse(stops("wh", "SFPCONFIG", mod1=0, vd=11))
+        self.assertTrue(stops("wh", "SFPCONFIG", mod1=10, vd=3))
+        self.assertTrue(stops("wh", "SFP_STOCH_RND", mod1=1, imm5=0, rnd=1))
+        self.assertFalse(stops("wh", "SFP_STOCH_RND", mod1=1, imm5=0, rnd=0))
+        for chip in ttcore.CHIPS:                          # every mode the audit saw refused is one a word can spell
+            for op, x in ttcore.audit()["chips"][chip].items():
+                spelled = {ttcore.modes(chip, op, m | r << 21 | i) for m in range(256) for r in range(4) for i in (0, 1 << 16, 2 << 16, 4 << 16, 8 << 16, 1 << 12, 1 << 13, 3 << 12)
+                           } | {ttcore.modes(chip, op, m << 16) for m in range(16)}
+                self.assertLessEqual(set(x.get("refused", [])), spelled, f"{op} on {chip}")
+
+    def test_examples_on_both_chips(self):
+        want = {"square": lambda x: x * x + 1, "early_read": lambda x: x ** 3, "leaky_relu": lambda x: x if x >= 0 else x * 0.10009765625}
+        for chip in ttcore.CHIPS:
+            for name, f in want.items():
+                got = ttcore.run((TT / f"{name}.c").read_text(), chip)
+                self.assertIsNone(got["error"])
+                self.assertEqual(got["kind"], "simulated")
+                x, y = got["buffers"]
+                for a, b in zip(x["values"], y["values"]):
+                    self.assertAlmostEqual(b, f(a), delta=1e-5 * max(1, abs(b)), msg=f"{name} on {chip} at {a}")
+            total = ttcore.run((TT / "two_cores.c").read_text(), chip)["buffers"][-1]["values"]
+            self.assertEqual(total, [sum(i * i for i in range(-32, 32))])
+
+    def test_the_early_read_is_flagged_where_the_chip_would_be_wrong(self):
+        source = (TT / "early_read.c").read_text()
+        self.assertEqual([len(ttcore.compile_kernel(source, c)["early"]) for c in ("wh", "bh")], [1, 0])
+        self.assertEqual(ttcore.compile_kernel((TT / "square.c").read_text(), "wh")["early"], [])
+
+    def test_a_refused_mode_is_flagged_and_does_stop(self):
+        source = '#include "tensix.h"\nvoid math(void) { TTI_SFPMAD(0, 0, 10, 1, 4); TT_SFPNOP(); }\n'
+        for chip in ttcore.CHIPS:
+            built = ttcore.compile_kernel(source, chip)
+            self.assertIn("ttsim refuses this mode", [r["flag"]["text"] for r in built["rows"] if r.get("flag")])
+            self.assertEqual(built["unchecked"], ["SFPNOP"])
+            self.assertEqual(ttcore.run(source, chip)["error"]["op"], "SFPMAD")
+
+    def test_a_missing_instruction_is_flagged(self):
+        name = next(k for k, v in ttcore.audit()["chips"]["wh"].items() if v["state"] == "missing" and k in ttcore.isa("wh"))
+        self.assertEqual(ttcore.flag("wh", name, ttcore.isa("wh")[name]["opcode"] << 24)["text"], "Not in ttsim")
+
+    def test_audit_is_for_the_pinned_versions_and_covers_every_instruction(self):
+        audit = ttcore.audit()
+        self.assertEqual((audit["ttsim"], audit["docs"]), (ttcore.TTSIM, ttcore.DOCS))
+        for chip in ttcore.CHIPS:
+            self.assertEqual(set(audit["chips"][chip]), set(ttcore.isa(chip)))
+            self.assertTrue(all(x["notes"] for x in audit["chips"][chip].values()))
+
+    def test_the_comparison_finds_planted_errors(self):
+        import compare
+        bad = compare.compare("bh", 200, planted=True)
+        self.assertTrue([op for op, rows in bad.items() if any(r["differ"] for r in rows)])
+        good = compare.compare("bh", 200)
+        self.assertEqual([op for op, rows in good.items() if any(r["differ"] for r in rows)], [])
+
+
+class Server(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.httpd, cls.key = server.make(0)
+        cls.port = cls.httpd.server_port
+        threading.Thread(target=cls.httpd.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.httpd.shutdown()
+        cls.httpd.server_close()
+
+    def ask(self, path, body=None, **headers):
+        req = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", None if body is None else json.dumps(body).encode(), headers)
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return r.status, r.read()
+        except urllib.error.HTTPError as err:
+            with err:
+                return err.code, err.read()
+
+    def test_pages(self):
+        for page in ("/cpu/", "/tt/"):
+            code, got = self.ask(page)
+            self.assertEqual(code, 200)
+            self.assertIn(self.key.encode(), got)
+            for asset in re.findall(rb'(?:src|href)="([\w.]+)"', got):
+                self.assertEqual(self.ask(page + asset.decode())[0], 200, asset)
+
+    def test_who_may_call(self):
+        self.assertEqual(self.ask("/cpu/api/draft", {"source": "x"})[0], 403)
+        good = {"X-Explorer-Key": self.key}
+        self.assertEqual(self.ask("/cpu/api/draft", {"source": "x"}, **good)[0], 200)
+        self.assertEqual(self.ask("/cpu/api/draft", {"source": "x"}, Origin="https://example.com", **good)[0], 403)
+        self.assertEqual(self.ask("/cpu/", None, Host="evil.example")[0], 403)
+        self.assertEqual(self.ask("/tt/api/run", {"source": 3}, **good)[0], 422)
+        for path in ("/tt/../ttcore.py", "/tt/%2e%2e/ttcore.py", "/cpu/..%2fserver.py"):
+            self.assertNotEqual(self.ask(path)[0], 200, path)
+
+
+if __name__ == "__main__":
+    unittest.main()

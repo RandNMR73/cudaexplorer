@@ -787,7 +787,9 @@
         .filter(w => !w.hidden && (!draggingPane || w.dataset.pane !== draggingPane.id));
       return { wraps, before: wraps.find(w => {
         const r = w.getBoundingClientRect();
-        return e.clientX < r.left + r.width / 2;
+        // the rail (studio.css) stacks the pills, so a drop goes by its height there
+        return getComputedStyle(barPills).flexDirection === "column" ? e.clientY < r.top + r.height / 2
+          : e.clientX < r.left + r.width / 2;
       }) };
     };
     barPills.addEventListener("dragover", e => {
@@ -1960,7 +1962,9 @@
   // the dock keeps its pixels.
   function dockRoom() {
     const head = document.querySelector("body > header"), g = grid.getBoundingClientRect();
-    const top = (head ? head.getBoundingClientRect().bottom : g.top) + (bar ? bar.getBoundingClientRect().height : 0);
+    const top = (head ? head.getBoundingClientRect().bottom : g.top) 
+      // the rail (studio.css) stands beside the workspace, so it takes none of its height
+      + (bar && getComputedStyle(bar).position !== "fixed" ? bar.getBoundingClientRect().height : 0);
     return Math.max(1, g.bottom - top - 8);
   }
 

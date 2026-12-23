@@ -1,0 +1,4 @@
+[
+ {"ops": ["ELWADD", "ELWSUB", "ELWMUL"], "chips": ["wh", "bh"], "text": "With Zero_Flag_disabled_src set, ttsim runs this normally. The docs call that UnsupportedFunctionality, so a result here says nothing about the chip.", "url": "https://github.com/tenstorrent/ttsim/issues/29"},
+ {"ops": ["MOVA2D", "MOVB2D"], "chips": ["wh", "bh"], "text": "If the Dst width it picks disagrees with Fp32_enabled or INT8_math_enabled, the docs call that UndefinedBehavior. ttsim doesn't report it.", "url": "https://github.com/tenstorrent/ttsim/issues/27"}
+]

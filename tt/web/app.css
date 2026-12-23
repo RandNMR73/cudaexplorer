@@ -1,0 +1,28 @@
+/* app.css: the Tenstorrent explorer's own layout: source and listing over the results. */
+#main { grid-template-rows: minmax(0, var(--top, 1fr)) 1px minmax(0, var(--bottom, .7fr)); }
+#cols { display: grid; min-height: 0; grid-template-columns: minmax(0, var(--a, 1fr)) 1px minmax(0, var(--b, 1fr)); }
+#flags { width: 110px; font-family: var(--code); font-size: 12px; } #flags.bad { border-color: var(--bad); }
+#cols > .pane { position: relative; }
+#editor { overflow: hidden; }
+#problems { flex: none; max-height: 34%; overflow: auto; border-top: 1px solid var(--border); }
+#problems:empty { display: none; }
+#problems button, #warn button { display: block; width: 100%; text-align: left; border: 0; background: none; color: inherit; padding: 6px 12px; cursor: pointer; font: inherit; }
+#problems button:hover, #warn button:hover { background: var(--chip); }
+.lv { font-weight: 600; margin-right: 6px; } .lv.error { color: var(--bad); } .lv.warning { color: var(--warn); }
+#warn { flex: none; border-bottom: 1px solid var(--border); } #warn:empty { display: none; }
+.values { font-family: var(--code); font-size: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 1px 10px; padding: 4px 12px 14px; }
+.values span { text-align: right; white-space: nowrap; } .values .same { color: var(--muted); }
+.buf { padding: 10px 12px 0; display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; } .buf b { font-family: var(--code); font-weight: 600; }
+.isa { display: grid; grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); height: 100%; min-height: 0; }
+.isa > * { overflow: auto; min-height: 0; } .isa .names { border-right: 1px solid var(--border); }
+.isa .names button { display: grid; grid-template-columns: 1fr auto; gap: 10px; width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: left; padding: 4px 12px; cursor: pointer; }
+.isa .names button:hover { background: var(--chip); } .isa .names button[aria-current="true"] { background: var(--chip); box-shadow: inset 2px 0 var(--accent); }
+.isa .names .n { font-family: var(--code); font-size: 12px; }
+.isa .detail { padding: 12px 16px; max-width: 86ch; } .isa .detail h3 { font-family: var(--code); margin: 0 0 4px; }
+.isa .detail li { margin: 10px 0; line-height: 1.5; } .isa .detail ul { padding: 0; list-style: none; } .isa .detail .src { display: block; color: var(--muted); }
+.st { white-space: nowrap; font-size: 11.5px; color: var(--muted); } .st.missing, .st.differs { color: var(--bad); } .st.partial { color: var(--warn); }
+@media (max-width: 900px) {
+  body { overflow: auto; } #main { display: block; } #cols { display: block; } .split { display: none; }
+  .pane { height: 62vh; border-bottom: 1px solid var(--border); } header.top { overflow-x: auto; }
+  .isa { grid-template-columns: 1fr; height: auto; } .isa .names { max-height: 40vh; border-right: 0; border-bottom: 1px solid var(--border); }
+}

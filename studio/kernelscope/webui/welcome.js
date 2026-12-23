@@ -2251,7 +2251,7 @@
   }
   // The Welcome's footer says how to open it again: by the header's button where the reader has it, else by the ?
   // menu's row.
-  const HINT_BUTTON = "Reopen any time: <b>Welcome</b>, top right.";
+  const HINT_BUTTON = "Reopen any time: <b>Welcome</b> in the <b>?</b> menu.";
   const HINT_MENU = "Reopen any time: <b>?</b> in the header, then <b>Welcome</b>.";
   function paintHint() {
     const h = dlg && dlg.querySelector(".ks-wc-hint"), b = welcomeBtn();

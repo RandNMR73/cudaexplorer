@@ -1335,3 +1335,18 @@ html[data-atlas-theme="light"] .at-tip .r.warn { color: var(--a-warn); }
 .at-hostmsg .ks-elapsed { display:inline-block; width:9ch; min-width:9ch; flex:none; margin-inline-start:.5ch; text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .at-hostmsg .ed-spin { display:inline-block; width:11px; height:11px; flex:none; margin-right:4px; border:2px solid var(--a-line-2); border-top-color:var(--a-fg-2); border-radius:50%; animation:at-host-spin 1s linear infinite; }
 @keyframes at-host-spin { to { transform:rotate(360deg); } }
+
+/* ---------- this fork's look (docs/STUDIO_SHELL.md): the explorer's neutral greys and flat tiles, kept at the end so an
+   upstream merge rarely meets it. A tile's bar still shows how often the corpus uses the instruction. ---------- */
+.atlas:not([data-theme="light"]), html:not([data-atlas-theme="light"]) .at-tip {
+  --a-bg: #101112; --a-panel: #161718; --a-panel-2: #1b1d1f; --a-panel-3: #212325; --a-line: #2b2d30; --a-line-2: #383b3f;
+  --a-fg: #e6e7e9; --a-fg-1: #c4c7cb; --a-fg-2: #9ba0a6; --a-fg-3: #858a91; --a-brand: #58a6f0; --a-cyan: #58a6f0; }
+.atlas[data-theme="light"], html[data-atlas-theme="light"] .at-tip { --a-panel-2: #fafafa; --a-panel-3: #ececee; --a-line: #dcdde0;
+  --a-fg-3: #666b73; --a-brand: #0a62bd; --a-cyan: #0a62bd; }
+.atlas { --a-radius: 8px; }
+.atlas .at-head, .atlas[data-theme="light"] .at-head { background: var(--a-panel); }
+.atlas .at-head::after { content: none; }
+.atlas .mp-tile { border-radius: 6px; background: var(--a-panel); border-color: var(--a-line); }
+.atlas .mp-tile:hover { transform: none; box-shadow: none; border-color: var(--hue); }
+.atlas .mp-tile .m { color: var(--a-fg); font-weight: 600; }
+.atlas .mp-cat h3 { letter-spacing: 0; text-transform: none; font-size: 13px; color: var(--a-fg); }

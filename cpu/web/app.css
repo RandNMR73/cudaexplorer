@@ -1,0 +1,16 @@
+/* app.css: the CPU explorer's own layout: three columns over the results. */
+#main { grid-template-rows: minmax(0, var(--top, 1fr)) 1px minmax(0, var(--bottom, .7fr)); }
+#cols { display: grid; min-height: 0; grid-template-columns: minmax(0, var(--a, 1fr)) 1px minmax(0, var(--b, 1fr)) 1px minmax(0, var(--c, 1fr)); }
+.side .head { flex-wrap: wrap; }
+.side .head .flags { flex: 1 1 70px; font-family: var(--code); font-size: 12px; }
+#editor { overflow: hidden; }
+#problems { flex: none; max-height: 34%; overflow: auto; border-top: 1px solid var(--border); }
+#problems:empty { display: none; }
+#problems button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 5px 12px; cursor: pointer; }
+#problems button:hover { background: var(--chip); }
+#problems .lv { font-weight: 600; margin-right: 6px; } #problems .lv.error { color: var(--bad); } #problems .lv.warning { color: var(--warn); }
+.samples { display: block; margin: 0 0 0 auto; }
+@media (max-width: 900px) {
+  body { overflow: auto; } #main { display: block; } #cols { display: block; } .split { display: none; }
+  .pane { height: 62vh; border-bottom: 1px solid var(--border); } header.top { overflow-x: auto; }
+}
