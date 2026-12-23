@@ -124,7 +124,7 @@ def grade(name, only=None, say=print) -> dict:
         "right main cause": (bool(held) and len(good) >= 0.9 * len(held) and all(r in good for r in held if r["want"] == "compute"), f"{len(good)} of {len(held)}"),
         "time explained": (bool(held) and all(r["unexplained"] is not None and r["unexplained"] <= 0.05 for r in held),
                            f"{sum(r['unexplained'] is not None and r['unexplained'] <= 0.05 for r in held)} of {len(held)} at 95% or more"),
-        "first answer": (bool(held) and max(r["seconds"] for r in held) < 10, f"slowest {max((r['seconds'] for r in held), default=0)} s"),
+        "first answer": (bool(held) and not any(r["error"] for r in held) and max(r["seconds"] for r in held) < 10, f"slowest {max((r['seconds'] for r in held), default=0)} s"),
         "proof": (bool(sick) and all(map(proven, sick)), f"{sum(map(proven, sick))} of {len(sick)} fixes won inside the predicted range"),
     }
     return {"backend": name, "rows": rows, "checks": {k: {"ok": v[0], "detail": v[1]} for k, v in checks.items()}}
