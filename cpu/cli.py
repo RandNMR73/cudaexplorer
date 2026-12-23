@@ -213,7 +213,8 @@ def report(args, out, targets):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="explorer.py", description="Kernel explorers for CPU, GPU and Tenstorrent, on this computer.")
+    parser = argparse.ArgumentParser(prog="explorer.py", description="Kernel explorers for CPU, GPU and Tenstorrent, on this computer.",
+                                     epilog="Also: why FILE[:FUNCTION], history, compare and hardware, which say what limits a function. See docs/PERF.md.")
     parser.add_argument("--port", type=int, default=PORT)
     parser.add_argument("--no-browser", action="store_true")
     sub = parser.add_subparsers(dest="verb")
