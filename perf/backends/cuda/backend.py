@@ -13,7 +13,7 @@ TITLE = "NVIDIA GPU (Modal)"
 SUFFIXES = (".cu",)
 CARDS = {"L4": 0.74, "RTX-PRO-6000": 3.39}     # dollars an hour from `modal billing rates`, 2026-12-23
 COST = ("about 1 to 2 cents for an answer on an L4 ($0.74 an hour while it works, and about 6 cents an hour for the studio until it has been idle "
-        "for 3 minutes), billed to your Modal account")
+        "for 3 minutes), billed to the Modal workspace {workspace}")
 
 
 def ready() -> Ready:
@@ -23,7 +23,8 @@ def ready() -> Ready:
     if not cuda_studio.installation():
         return Ready(False, "NVIDIA's compiler and cards need Linux, so this uses a studio in your own Modal account, and there is none yet.",
                      "Run: uv run deploy.py (it costs a few cents; docs/modal.md)")
-    return Ready(True, cost=COST)
+    # the workspace is named because a shared one, such as a lab's, can be the signed-in one
+    return Ready(True, cost=COST.format(workspace=cuda_studio.installation().parent.parent.name))
 
 
 def targets() -> list[dict]:
