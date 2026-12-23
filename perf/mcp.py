@@ -32,7 +32,7 @@ RUN = [sys.executable, str(Path(__file__).resolve().parent / "cli.py")]
 HELP = ("Says why a function is slow on the hardware here, from evidence. Call explain with an absolute path, then read_record for the parts "
         "you need. Every number has a source: measured, sampled, translated, modelled, simulated or recorded; never report a modelled "
         "number as a measurement, and always pass on `unexplained` and the caveats. After changing the code, explain it again and compare the two ids.")
-PARTS = ("summary", "target", "subject", "workload", "metric", "limit", "causes", "units", "moves", "spans", "lines", "advice", "caveats")
+PARTS = ("summary", "target", "subject", "workload", "metric", "limit", "causes", "units", "moves", "spans", "stages", "lines", "advice", "caveats")
 
 
 def tool(name, title, about, props, required=(), runs=False):
@@ -95,14 +95,14 @@ def summary(k) -> dict:
     return {"id": k["id"], "answer": r["answer"], "main_cause": record.main_cause(r), "backend": r["backend"], "target": r["target"], "subject": r["subject"],
             "workload": r["workload"], "metric": r["metric"], "limit": r["limit"], "causes": r["causes"], "unexplained": r["unexplained"],
             "lines": sorted(r["lines"], key=lambda l: -l["share"])[:5], "advice": r["advice"], "caveats": r["caveats"],
-            "in_record": {n: len(r[n]) for n in ("lines", "units", "moves", "spans")}}
+            "in_record": {n: len(r.get(n, [])) for n in ("lines", "units", "moves", "spans", "stages")}}
 
 
 def read_part(args) -> dict:
     k, part = cli.find(args["id"]), args["part"]
     if part == "summary":
         return summary(k)
-    got = k["record"][part]
+    got = k["record"].get(part, [])
     if "unit" in args:
         keys = {"units": ("id", "parent"), "moves": ("from", "to"), "spans": ("unit",)}.get(part)
         if not keys:

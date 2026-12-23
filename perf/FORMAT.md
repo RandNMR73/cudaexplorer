@@ -25,11 +25,19 @@ to try. It is JSON:
 | `unexplained` | share of the cost no cause accounts for. Never hidden, never spread over the causes |
 | `units` | list of `{id, kind, parent, busy, share, causes, source}`: the parts that ran in parallel, such as threads and cores, GPCs and SMs, or tiles. `parent` is another unit's id or `null`; `busy` is the part of the run it was working; `share` is its part of the work |
 | `moves` | list of `{from, to, bytes, busy, limit, source}`: data moved between two units (a memory is a unit too); `limit` is the link's most bytes a second, or `null`, and `busy` the part of the run it was in use, or `null` |
-| `spans` | list of `{unit, name, start, end, cause, source}`: what a unit did when, in seconds from the start of the run. `cause` is `null` while it worked |
+| `spans` | list of `{unit, name, start, end, cause, source}`: what a unit did when, in seconds from the start of the run. `cause` is `null` while it worked. A span inside another on the same unit is nested in it, and the outer one is listed first; things that overlap without nesting belong to child units |
+| `stages` | optional list of `{name, parent, share, causes, limit, bytes, saves, source}`: the named parts of one run, summed over its units. See below |
 | `lines` | list of `{file, line, share, causes, source}`, the costliest first |
 | `advice` | list of `{cause, try, predicted, why}`; `predicted` is `{low, high}`, the new cost over the old, or `null` |
 | `caveats` | plain sentences: a busy machine, a counter that was not available, a model that stands in for the real chip |
 | `answer` | one sentence for a person who reads nothing else |
+
+A stage is a part of the work with a name, such as a layer in a megakernel, a phase of a CPU program or a step of a Tensix pipeline.
+`share` is its part of the units' total time; the outermost stages add up to 1 at most, and what is missing is waiting or gaps between
+stages. `parent` is another stage's name or `null`: a nested stage's time is already in its parent's, so the two are never added.
+`limit` is as above, or `null`; `bytes` is what it moved, or `null`. `saves` is `{low, high, source}`: the part of the whole run's time that
+would go if this stage took half as long, or `null` when that can't be told. It needs the order and overlap of the stages, not only
+their shares: speeding up a stage nothing waits for saves nothing. It is a prediction, so its source is `modelled` unless it was tried.
 
 `source` is one of `measured` (counted on that hardware), `sampled` (estimated from samples on it), `translated` (another machine
 running translated code), `modelled` (computed, nothing ran), `simulated`, `recorded` (measured earlier or elsewhere).
