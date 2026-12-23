@@ -271,6 +271,25 @@ class Ways(Made):
         self.assertFalse(any(c["ok"] for c in got["checks"].values()))
         self.assertTrue(all("no Tenstorrent card" in r["error"] for r in got["rows"]))
 
+    def test_the_command_and_mcp_give_the_same_record(self):
+        file = str(SAVED / "blackhole_matmul" / "ops_perf_results.csv")
+        env = {**os.environ, "KERNEL_EXPLORER_HOME": str(self.dir / "home")}
+        r = subprocess.run([sys.executable, str(PERF / "cli.py"), "why", f"{file}:Matmul", "--json"], capture_output=True, text=True, env=env, timeout=60)
+        said = json.loads(r.stdout)
+        ask = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}},
+               {"jsonrpc": "2.0", "method": "notifications/initialized"},
+               {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "explain", "arguments": {"path": file, "function": "Matmul"}}}]
+        with subprocess.Popen([sys.executable, str(PERF / "mcp.py")], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env) as p:
+            p.stdin.write("".join(json.dumps(m) + "\n" for m in ask))
+            p.stdin.flush()
+            while json.loads(line := p.stdout.readline()).get("id") != 2:
+                pass
+            p.stdin.close()
+        self.assertFalse(json.loads(line)["result"].get("isError"), line)
+        kept = sorted((self.dir / "home" / "records").glob("*.json"), key=lambda f: json.loads(f.read_text())["when"])
+        self.assertEqual(len(kept), 2)
+        self.assertEqual(json.loads(kept[1].read_text())["record"], said)
+
     def test_source_code_is_refused(self):
         (self.dir / "k.cpp").write_text("int main() {}")
         with self.assertRaisesRegex(run.NoCard, "can't time"):

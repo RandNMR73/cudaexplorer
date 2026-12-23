@@ -1,7 +1,7 @@
 """Documented numbers for Tenstorrent chips. Every one is a published peak or latency, so anything computed from them is `modelled`.
 
 DOCS is tt-isa-documentation at 8c71bed (WormholeB0/NoC, WormholeB0/DRAMTile, BlackholeA0/NoC); METAL is tt-metal v0.84.0
-(tech_reports/matrix_engine, tech_reports/GEMM_FLOPS, tech_reports/Saturating_DRAM_bandwidth); REPORT is tt-perf-report 0f3b70b.
+(tech_reports); REPORT is tt-perf-report 0f3b70b.
 """
 from __future__ import annotations
 
@@ -60,11 +60,6 @@ CHIPS = {
                       _xy("0-0,0-1,0-11 0-2,0-10,0-3 0-9,0-4,0-8 0-5,0-7,0-6 9-0,9-1,9-11 9-2,9-10,9-3 9-9,9-4,9-8 9-5,9-7,9-6"), 1,
                       "512 GB/s of GDDR6 (p150; a p100 has 448)"),
 }
-
-# METAL matrix_engine.md: cycles for one 32x32 tile at LoFi; HiFi2, HiFi3 and HiFi4 take 2, 3 and 4 times as long
-TILE_CYCLES = {"matmul": 16, "eltwise": 8, "reduce": 4}
-PHASES = {"LoFi": 1, "HiFi2": 2, "HiFi3": 3, "HiFi4": 4}
-
 
 def find(arch: str) -> Chip | None:
     a = (arch or "").strip().lower()
