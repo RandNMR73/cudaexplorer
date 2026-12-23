@@ -65,6 +65,18 @@ The x86 side needs a Python that has an x86 half, such as python.org's or Apple'
 with one Python that has both, so the two sides differ only in the processor. A NumPy built for ARM only can't load there, and the
 page says so. Pythons under your home folder are left out, because the sandbox can't read them.
 
+**Processor instructions**, above a listing, shows what the processor ran under each bytecode instruction. Python makes no machine code
+from your source: these are the interpreter's own instructions, and those of the C functions it calls, NumPy's included. They are
+recorded one at a time (`cpu/pystep.c`) during one call at n = 32 or less, after 200 calls that let Python settle on its faster forms. So
+they are what ran, and not a speed. The same as text, with `--brief` for the counts alone:
+
+    python3 explorer.py asm saxpy.py --python 3.14
+    python3 explorer.py asm saxpy.py --x86          # as x86, before Rosetta 2 translates it
+
+The recorder finds each bytecode instruction by itself, then compares every count with Python's own. If one differs, the page says so.
+When C code calls back into Python (a `key=` function, a generator), the C instructions after the callback returns are listed under
+the callback's last instruction. macOS doesn't allow recording in Apple's own Python on ARM.
+
 There is no pipeline model for Python: the loop runs inside the interpreter or NumPy, not in code made from your source.
 
 ## Files
@@ -73,6 +85,7 @@ There is no pipeline model for Python: the loop runs inside the interpreter or N
 | --- | --- |
 | `cpu/core.py`, `cpu/harness.h` | compile, read the assembly, model, run (C and C++) |
 | `cpu/pycore.py`, `cpu/pyharness.py` | the same questions for Python |
+| `cpu/pystep.c` | records every processor instruction of one call |
 | `cpu/server.py`, `cpu/cli.py` | the local server and the command line |
 | `cpu/web/shell.js`, `shell.css` | what the CPU and Tenstorrent pages share |
 | `explorer_tests/test_explorers.py` | tests, about a minute: `python3 -m unittest explorer_tests/test_explorers.py` |
