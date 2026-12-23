@@ -28,6 +28,8 @@ _spec.loader.exec_module(xplane)
 
 TITLE = "Google TPU"
 SUFFIXES = (".pb", ".zip", ".py")
+# A capture holds what the compiler (XLA) made, so the language it came from doesn't matter to the reader. JAX is the only one tried.
+LANGUAGES = [{"name": n, "state": "untested", "note": "Any program XProf can record is read the same way."} for n in ("JAX", "PyTorch/XLA", "TensorFlow")]
 CAPTURES = Path(os.environ.get("TPU_CAPTURES") or Path.home() / ".cache" / "kernel-explorer" / "tpu")
 WINDOW = "kernel_explorer_window"
 MOST = 1 << 30                  # bytes of one file in a zip: more than any capture, less than would fill the memory
