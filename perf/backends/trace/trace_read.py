@@ -1,17 +1,14 @@
-"""Reads timelines other tools saved from inside one launch, and says what they show. Nothing runs, so it is free.
+"""Reads timelines other tools saved.
 
-    python3 perf/backends/cuda/cuda_traces.py FILE [--json]
-
-It takes Helion's megakernel timeline (.txt), Intra-Kernel Profiler's trace (.json, with its _summary.json beside it when there is one)
-and Megakernels' .mkprof. The formats were read from the projects' own code: Helion 44d8a87b, Intra-Kernel Profiler b7954c57 and
-Megakernels 91eaff26 (its `throughput` branch). None of their code is used here.
+Helion's megakernel timeline (.txt), Intra-Kernel Profiler's trace (.json, with its _summary.json beside it when there is one), Megakernels'
+.mkprof, and any other Chrome trace (.json), which most vendors' profilers can write; each may be gzipped. The first three were read from the
+projects' own code: Helion 44d8a87b, Intra-Kernel Profiler b7954c57 and Megakernels 91eaff26 (its `throughput` branch). None of it is used here.
 """
 from __future__ import annotations
 
+import gzip
 import json
 import re
-import statistics
-import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -25,16 +22,18 @@ class NotATrace(Exception):
 
 @dataclass
 class Trace:
-    """One launch. Times are seconds from its first event."""
+    """One run. Times are seconds from its first event."""
     tool: str
     name: str
-    workers: dict                       # worker id -> SM id
+    workers: dict                       # worker id -> the id of the place it ran on; the same id when a worker is a place of its own
     spans: list                         # (worker, stage, start, end, WORK | WAIT | GAP); an outer span comes before what is inside it
     kind: str = "warp"                  # what a worker is
-    runs: list = field(default_factory=list)        # the length of every launch in the file
+    place: str = "SM"                   # what a place is
+    machine: str = ""                   # its name, when the file says
+    runs: list = field(default_factory=list)        # the length of every run in the file
     detail: str = ""
-    aligned: bool = True                # whether times on two SMs can be compared
-    complete: bool = True               # whether every worker of the launch is in the file
+    aligned: bool = True                # whether times in two places can be compared
+    complete: bool = True               # whether every worker of the run is in the file
     caveats: list = field(default_factory=list)
 
     def __post_init__(self):
@@ -79,8 +78,8 @@ def helion(text: str) -> Trace:
         spans.append((f"worker {w}", stage, start * 1e-6, end * 1e-6, WORK))
         if ready > start:
             spans.append((f"worker {w}", stage, start * 1e-6, ready * 1e-6, WAIT))
-    return Trace("Helion", head[1], {f"worker {w}": f"SM {sm}" for w, (sm, _, _) in one["workers"].items()}, spans, "worker", long,
-                 f"rank {head[2]}, {head[4]} dispatch",
+    return Trace("Helion", head[1], {f"worker {w}": f"SM {sm}" for w, (sm, _, _) in one["workers"].items()}, spans, "worker", runs=long,
+                 detail=f"rank {head[2]}, {head[4]} dispatch",
                  caveats=[f"The timer behind these stamps moves in steps of {step[1]} ns, so nothing shorter can be told apart.",
                           "A task's wait here ends at its last wait, so it can hold a little work done before that.",
                           "Waits ahead of a stage's first task are in no stage in Helion's file, so they are counted between stages."])
@@ -106,7 +105,7 @@ def ikp(doc: dict, summary: dict | None) -> Trace:
             a, b = float(e["ts"]), float(e["ts"]) + float(e["dur"])
         spans.append((who, e["name"], a * 1e-9, b * 1e-9, WAIT if WAITING.search(e["name"].lower()) else WORK))
     if not workers:
-        raise NotATrace("This is a Chrome trace, but not Intra-Kernel Profiler's: its events don't name an SM, a block and a warp.")
+        return chrome(doc)
     seen = {w.split(" warp")[0] for w in workers}
     notes = ["A region counts as waiting only when its name says so (wait, barrier, idle, stall or spin)."]
     if summary is None:
@@ -121,6 +120,34 @@ def ikp(doc: dict, summary: dict | None) -> Trace:
             notes.append(f"The trace holds {len(seen)} of the launch's {summary.get('blocks')} blocks, so it can't say how long the launch took, "
                          "which SM was last or which stage would shorten it.")
     return Trace("Intra-Kernel Profiler", "", workers, spans, complete=whole, caveats=notes)
+
+
+def chrome(doc: dict) -> Trace:
+    """Any Chrome trace: each thread is a place. Its times are microseconds on one clock, by that format's rule."""
+    names, spans, open_, seen = {}, [], {}, set()
+    for e in doc["traceEvents"]:
+        key, ph = (e.get("pid"), e.get("tid")), e.get("ph")
+        if ph == "M":
+            if e.get("name") in ("process_name", "thread_name"):
+                names[(key[0], None) if e["name"] == "process_name" else key] = str(e["args"]["name"])
+        elif ph == "X" and e.get("dur") is not None:
+            spans.append((key, str(e["name"]), float(e["ts"]), float(e["ts"]) + float(e["dur"])))
+        elif ph == "B":
+            open_.setdefault(key, []).append((str(e.get("name", "")), float(e["ts"])))
+        elif ph == "E" and open_.get(key):
+            name, a = open_[key].pop()
+            spans.append((key, name, a, float(e["ts"])))
+    ids = {}
+    for key in dict.fromkeys(s[0] for s in spans):
+        said = f"{names.get((key[0], None), f'process {key[0]}')} / {names.get(key, f'thread {key[1]}')}"
+        ids[key] = said if said not in seen else f"{said} ({key[0]}, {key[1]})"
+        seen.add(said)
+    cards = doc.get("deviceProperties")
+    return Trace("Chrome format", "", {i: i for i in ids.values()},
+                 [(ids[k], n, a * 1e-6, b * 1e-6, WAIT if WAITING.search(n.lower()) else WORK) for k, n, a, b in spans], "thread", "thread",
+                 str(cards[0].get("name", "")) if isinstance(cards, list) and cards and isinstance(cards[0], dict) else "",
+                 caveats=["A span counts as waiting only when its name says so (wait, barrier, idle, stall or spin).",
+                          "Only what that tool recorded is here. A thread it left out can't be seen."])
 
 
 def mkprof(data: bytes) -> Trace:
@@ -187,6 +214,13 @@ def read(path) -> Trace:
     """The trace in a file, whichever tool wrote it."""
     path = Path(path)
     data = path.read_bytes()
+    stem = path.stem
+    if data.startswith(b"\x1f\x8b"):
+        try:
+            data = gzip.decompress(data)
+        except (OSError, EOFError) as err:
+            raise NotATrace(f"{path.name} can't be unzipped: {err}") from None
+        stem = Path(stem).stem
     if data.startswith(b"MKPROF"):
         return mkprof(data)
     try:
@@ -195,34 +229,8 @@ def read(path) -> Trace:
         if data.lstrip()[:1] == b"{":
             doc = json.loads(data)
             if isinstance(doc.get("traceEvents"), list):
-                beside = path.with_name(path.stem + "_summary.json")
+                beside = path.with_name(stem + "_summary.json")
                 return ikp(doc, json.loads(beside.read_bytes()) if beside.is_file() else None)
-    except (ValueError, KeyError, TypeError, IndexError) as err:
+    except (ValueError, KeyError, TypeError, IndexError, AttributeError) as err:
         raise NotATrace(f"{path.name} is damaged: {type(err).__name__}: {err}") from None
-    raise NotATrace(f"{path.name} isn't a Helion timeline, an Intra-Kernel Profiler trace or a .mkprof.")
-
-
-def main(argv) -> int:
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-    import cli
-    import cuda_stages
-    files = [a for a in argv if not a.startswith("-")]
-    if len(files) != 1 or set(argv) - set(files) - {"--json"}:
-        print(__doc__, file=sys.stderr)
-        return 2
-    try:
-        rec, stages = cuda_stages.explain(read(files[0]), files[0])
-    except (NotATrace, OSError) as err:
-        print(err, file=sys.stderr)
-        return 1
-    if "--json" in argv:
-        print(json.dumps({"record": rec, "stages": stages}))
-        return 0
-    kept = {"id": None, "request": {"file": str(Path(files[0]).resolve())}, "record": rec}
-    print(cli.answer_text(kept).rsplit("\n", 2)[0])
-    print("\nStages\n" + "\n".join(cuda_stages.table(stages, cli)))
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main(sys.argv[1:]))
+    raise NotATrace(f"{path.name} isn't a Helion timeline, a Chrome trace or a .mkprof.")

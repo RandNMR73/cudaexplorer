@@ -1,23 +1,8 @@
 # Why is this CUDA kernel slow?
 
 The NVIDIA GPU backend of `python3 explorer.py why` (see [the record](../perf/FORMAT.md)). It is being built: **no result on a GPU has been
-measured yet, so it has no grade.** What works today, free and with no GPU, is reading a timeline that another tool saved.
-
-## A saved timeline from inside one launch
-
-    python3 perf/backends/cuda/cuda_traces.py FILE [--json]
-
-| File | From | What it can say |
-| --- | --- | --- |
-| `.txt` | [Helion](https://github.com/pytorch/helion)'s megakernel timeline | time and waits in each stage, idle and late SMs, which stage would shorten the launch |
-| `.json` | [Intra-Kernel Profiler](https://github.com/yao-jz/intra-kernel-profiler) | the same when the trace holds every block; time in each stage when it holds some of them |
-| `.mkprof` 1.2 | the `throughput` branch of [Megakernels](https://github.com/HazyResearch/Megakernels) | time and waits in each stage |
-
-- **Working time stays unexplained.** A timeline says when a stage ran, not what limited it.
-- **`if halved`** replays the launch with one stage taking half as long. The files don't say who released a wait, so it is worked out twice: from
-  the last worker to finish before it, and from everyone who had finished. The range is those two answers. It is modelled, not measured.
-- **`.mkprof` can't compare SMs.** Each thread's times count from its own start, which the file doesn't keep.
-- **`.mkprof` waits.** The exporter's default table calls event 5 a wait, but the kernels write 7. The reader uses 7 for files with that table.
+measured yet, so it has no grade.** To read a timeline another tool saved, which needs no GPU, see
+[PERF_TRACE.md](PERF_TRACE.md).
 
 ## Ways to time stages inside a kernel
 

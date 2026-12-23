@@ -1,0 +1,157 @@
+{
+"traceEvents": [
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 0,
+"args": {
+"name": "core 0"
+}
+},
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 1,
+"args": {
+"name": "core 1"
+}
+},
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 2,
+"args": {
+"name": "core 2"
+}
+},
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 3,
+"args": {
+"name": "core 3"
+}
+},
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 4,
+"args": {
+"name": "core 4"
+}
+},
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 5,
+"args": {
+"name": "core 5"
+}
+},
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 6,
+"args": {
+"name": "core 6"
+}
+},
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 7,
+"args": {
+"name": "core 7"
+}
+},
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 8,
+"args": {
+"name": "core 8"
+}
+},
+{
+"ph": "X",
+"name": "solve",
+"pid": 0,
+"tid": 0,
+"ts": 0.0,
+"dur": 2.0
+},
+{
+"ph": "X",
+"name": "solve",
+"pid": 0,
+"tid": 1,
+"ts": 0.0,
+"dur": 3.0
+},
+{
+"ph": "X",
+"name": "solve",
+"pid": 0,
+"tid": 2,
+"ts": 0.0,
+"dur": 6.0
+},
+{
+"ph": "X",
+"name": "solve",
+"pid": 0,
+"tid": 3,
+"ts": 0.0,
+"dur": 11.0
+},
+{
+"ph": "X",
+"name": "solve",
+"pid": 0,
+"tid": 4,
+"ts": 0.0,
+"dur": 18.0
+},
+{
+"ph": "X",
+"name": "solve",
+"pid": 0,
+"tid": 5,
+"ts": 0.0,
+"dur": 27.0
+},
+{
+"ph": "X",
+"name": "solve",
+"pid": 0,
+"tid": 6,
+"ts": 0.0,
+"dur": 38.0
+},
+{
+"ph": "X",
+"name": "solve",
+"pid": 0,
+"tid": 7,
+"ts": 0.0,
+"dur": 51.0
+},
+{
+"ph": "X",
+"name": "solve",
+"pid": 0,
+"tid": 8,
+"ts": 0.0,
+"dur": 66.0
+}
+]
+}

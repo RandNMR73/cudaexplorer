@@ -1,0 +1,478 @@
+{
+"traceEvents": [
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 0,
+"args": {
+"name": "core 0"
+}
+},
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 1,
+"args": {
+"name": "core 1"
+}
+},
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 2,
+"args": {
+"name": "core 2"
+}
+},
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 3,
+"args": {
+"name": "core 3"
+}
+},
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 4,
+"args": {
+"name": "core 4"
+}
+},
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 5,
+"args": {
+"name": "core 5"
+}
+},
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 6,
+"args": {
+"name": "core 6"
+}
+},
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 7,
+"args": {
+"name": "core 7"
+}
+},
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 8,
+"args": {
+"name": "core 8"
+}
+},
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 9,
+"args": {
+"name": "core 9"
+}
+},
+{
+"ph": "X",
+"name": "read",
+"pid": 0,
+"tid": 0,
+"ts": 0.0,
+"dur": 2.013
+},
+{
+"ph": "X",
+"name": "wait",
+"pid": 0,
+"tid": 0,
+"ts": 2.013,
+"dur": 0.013
+},
+{
+"ph": "X",
+"name": "reduce",
+"pid": 0,
+"tid": 0,
+"ts": 2.026,
+"dur": 1.862
+},
+{
+"ph": "X",
+"name": "wait",
+"pid": 0,
+"tid": 0,
+"ts": 3.888,
+"dur": 0.012
+},
+{
+"ph": "X",
+"name": "write",
+"pid": 0,
+"tid": 0,
+"ts": 3.9,
+"dur": 3.019
+},
+{
+"ph": "X",
+"name": "read",
+"pid": 0,
+"tid": 1,
+"ts": 0.0,
+"dur": 2.006
+},
+{
+"ph": "X",
+"name": "wait",
+"pid": 0,
+"tid": 1,
+"ts": 2.006,
+"dur": 0.02
+},
+{
+"ph": "X",
+"name": "reduce",
+"pid": 0,
+"tid": 1,
+"ts": 2.026,
+"dur": 1.856
+},
+{
+"ph": "X",
+"name": "wait",
+"pid": 0,
+"tid": 1,
+"ts": 3.882,
+"dur": 0.019
+},
+{
+"ph": "X",
+"name": "write",
+"pid": 0,
+"tid": 1,
+"ts": 3.9,
+"dur": 3.009
+},
+{
+"ph": "X",
+"name": "read",
+"pid": 0,
+"tid": 2,
+"ts": 0.0,
+"dur": 2.026
+},
+{
+"ph": "X",
+"name": "reduce",
+"pid": 0,
+"tid": 2,
+"ts": 2.026,
+"dur": 1.874
+},
+{
+"ph": "X",
+"name": "write",
+"pid": 0,
+"tid": 2,
+"ts": 3.9,
+"dur": 3.039
+},
+{
+"ph": "X",
+"name": "read",
+"pid": 0,
+"tid": 3,
+"ts": 0.0,
+"dur": 2.003
+},
+{
+"ph": "X",
+"name": "wait",
+"pid": 0,
+"tid": 3,
+"ts": 2.003,
+"dur": 0.023
+},
+{
+"ph": "X",
+"name": "reduce",
+"pid": 0,
+"tid": 3,
+"ts": 2.026,
+"dur": 1.853
+},
+{
+"ph": "X",
+"name": "wait",
+"pid": 0,
+"tid": 3,
+"ts": 3.879,
+"dur": 0.021
+},
+{
+"ph": "X",
+"name": "write",
+"pid": 0,
+"tid": 3,
+"ts": 3.9,
+"dur": 3.004
+},
+{
+"ph": "X",
+"name": "read",
+"pid": 0,
+"tid": 4,
+"ts": 0.0,
+"dur": 2.021
+},
+{
+"ph": "X",
+"name": "wait",
+"pid": 0,
+"tid": 4,
+"ts": 2.021,
+"dur": 0.005
+},
+{
+"ph": "X",
+"name": "reduce",
+"pid": 0,
+"tid": 4,
+"ts": 2.026,
+"dur": 1.87
+},
+{
+"ph": "X",
+"name": "wait",
+"pid": 0,
+"tid": 4,
+"ts": 3.896,
+"dur": 0.004
+},
+{
+"ph": "X",
+"name": "write",
+"pid": 0,
+"tid": 4,
+"ts": 3.9,
+"dur": 3.032
+},
+{
+"ph": "X",
+"name": "read",
+"pid": 0,
+"tid": 5,
+"ts": 0.0,
+"dur": 2.015
+},
+{
+"ph": "X",
+"name": "wait",
+"pid": 0,
+"tid": 5,
+"ts": 2.015,
+"dur": 0.011
+},
+{
+"ph": "X",
+"name": "reduce",
+"pid": 0,
+"tid": 5,
+"ts": 2.026,
+"dur": 1.864
+},
+{
+"ph": "X",
+"name": "wait",
+"pid": 0,
+"tid": 5,
+"ts": 3.89,
+"dur": 0.011
+},
+{
+"ph": "X",
+"name": "write",
+"pid": 0,
+"tid": 5,
+"ts": 3.9,
+"dur": 3.022
+},
+{
+"ph": "X",
+"name": "read",
+"pid": 0,
+"tid": 6,
+"ts": 0.0,
+"dur": 2.002
+},
+{
+"ph": "X",
+"name": "wait",
+"pid": 0,
+"tid": 6,
+"ts": 2.002,
+"dur": 0.024
+},
+{
+"ph": "X",
+"name": "reduce",
+"pid": 0,
+"tid": 6,
+"ts": 2.026,
+"dur": 1.852
+},
+{
+"ph": "X",
+"name": "wait",
+"pid": 0,
+"tid": 6,
+"ts": 3.878,
+"dur": 0.022
+},
+{
+"ph": "X",
+"name": "write",
+"pid": 0,
+"tid": 6,
+"ts": 3.9,
+"dur": 3.003
+},
+{
+"ph": "X",
+"name": "read",
+"pid": 0,
+"tid": 7,
+"ts": 0.0,
+"dur": 2.02
+},
+{
+"ph": "X",
+"name": "wait",
+"pid": 0,
+"tid": 7,
+"ts": 2.02,
+"dur": 0.006
+},
+{
+"ph": "X",
+"name": "reduce",
+"pid": 0,
+"tid": 7,
+"ts": 2.026,
+"dur": 1.869
+},
+{
+"ph": "X",
+"name": "wait",
+"pid": 0,
+"tid": 7,
+"ts": 3.895,
+"dur": 0.005
+},
+{
+"ph": "X",
+"name": "write",
+"pid": 0,
+"tid": 7,
+"ts": 3.9,
+"dur": 3.03
+},
+{
+"ph": "X",
+"name": "read",
+"pid": 0,
+"tid": 8,
+"ts": 0.0,
+"dur": 2.001
+},
+{
+"ph": "X",
+"name": "wait",
+"pid": 0,
+"tid": 8,
+"ts": 2.001,
+"dur": 0.025
+},
+{
+"ph": "X",
+"name": "reduce",
+"pid": 0,
+"tid": 8,
+"ts": 2.026,
+"dur": 1.851
+},
+{
+"ph": "X",
+"name": "wait",
+"pid": 0,
+"tid": 8,
+"ts": 3.877,
+"dur": 0.023
+},
+{
+"ph": "X",
+"name": "write",
+"pid": 0,
+"tid": 8,
+"ts": 3.9,
+"dur": 3.002
+},
+{
+"ph": "X",
+"name": "read",
+"pid": 0,
+"tid": 9,
+"ts": 0.0,
+"dur": 2.017
+},
+{
+"ph": "X",
+"name": "wait",
+"pid": 0,
+"tid": 9,
+"ts": 2.017,
+"dur": 0.009
+},
+{
+"ph": "X",
+"name": "reduce",
+"pid": 0,
+"tid": 9,
+"ts": 2.026,
+"dur": 1.866
+},
+{
+"ph": "X",
+"name": "wait",
+"pid": 0,
+"tid": 9,
+"ts": 3.892,
+"dur": 0.008
+},
+{
+"ph": "X",
+"name": "write",
+"pid": 0,
+"tid": 9,
+"ts": 3.9,
+"dur": 3.026
+}
+]
+}
