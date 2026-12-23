@@ -39,6 +39,10 @@ class Places(unittest.TestCase):
         text = '.file 1 "/x/a.cu"\n.file 2 "/h/m.h"\n\t.loc 1 4 2\n\tadd.f32 %f1, %f2, %f3;\n\t.loc 1 0 0\n\tret;\n\t.loc 2 7 1\n\tret;\n\t.loc 2 7 1, function_name $L, inlined_at 1 6 3\n\tret;\n'
         self.assertEqual(forms.lines_ptx(text, "a.cu"), {4: 4, 10: 6})
 
+    def test_directives_and_places_without_a_file_are_linked_to_nothing(self):
+        text = '# 5 "a.cu"\nint x;\n#endif\nint y;\n# 1\nint z;\n# 2 "b.h"\nint w;\n'
+        self.assertEqual(forms.lines_expanded(text, "a.cu"), {2: 5, 4: 7})
+
     def test_runs_of_lines_from_one_place_are_one_link(self):
         self.assertEqual(forms.pairs({4: 2, 5: 2, 7: 2, 8: 3}), [[[2, 2], [4, 5]], [[2, 2], [7, 7]], [[3, 3], [8, 8]]])
 

@@ -115,8 +115,10 @@ def lines_expanded(text, source):
         m = re.match(r'#(?:line)?\s+(\d+)\s+"([^"]*)"', row)
         if m:
             at = int(m[1]) if _same(m[2], source) else None
+        elif re.match(r"#\s*\d+\s*$", row):       # a place without a file says nothing sure
+            at = None
         elif at:
-            if row.strip():
+            if row.strip() and not row.lstrip().startswith("#"):
                 out[i] = at
             at += 1
     return out
@@ -363,8 +365,8 @@ def from_nvcc(folder, files):
         if p is None or not p.stat().st_size:
             doc.missing(title, f"This nvcc left no {ending} file.")
             continue
-        command = next((x.split("#$ ", 1)[-1] for x in log.splitlines() if f"{p.name}\"" in x and "-o" in x), "nvcc --keep --dryrun shows it")
-        made = {"ptx": "device_expanded", "sass": "ptx"}.get(id, "source")
+        command = f"nvdisasm -c -g {p.stem}.cubin" if id == "sass" else next((x.split("#$ ", 1)[-1] for x in log.splitlines() if f"{p.name}\"" in x and "-o" in x), "nvcc --keep --dryrun shows it")
+        made = {"ptx": "device_expanded", "device_split": "device_expanded", "stub": "device_expanded", "host_split": "host_expanded", "sass": "ptx"}.get(id, "source")
         made = made if made in {f["id"] for f in doc.d["forms"]} else "source"
         doc.form(id, title, kind, language, made, tool, command, p.read_text(encoding="utf-8", errors="replace"), "decoded" if id == "sass" else "emitted", f"read from {p.name}")
     doc.d["missing"] += [NVVM, PTXAS]

@@ -1,4 +1,6 @@
 """The GPU backend without a GPU, an account or a network. Run: python3 -m unittest perf/backends/cuda/tests/test_cuda.py"""
+import gzip
+import json
 import sys
 import tomllib
 import unittest
@@ -8,6 +10,10 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parents[2]), str(HERE.parent)]
 import cuda_explain as explain  # noqa: E402
 import cuda_plan as plan  # noqa: E402
+import cuda_run  # noqa: E402
+import cuda_studio  # noqa: E402
+import cuda_waits as waits  # noqa: E402
+import record  # noqa: E402
 
 
 def launch(src, given=None, function=None):
@@ -122,6 +128,59 @@ class Account(unittest.TestCase):
     def test_a_kernel_nobody_sampled_is_not_explained_by_guessing(self):
         got = self.total(explain.account(BASE, [row("FFMA R1, R2, R3, R4 ;")]))
         self.assertAlmostEqual(got["unexplained"], 0.5, 6)
+
+
+SAVED = json.loads(gzip.decompress((HERE / "replies_l4.json.gz").read_bytes()))     # real replies from an L4, cut to the fields used here
+
+
+class FakeStudio:
+    gpu = "L4"
+
+    def call(self, tool, **_):
+        return {"version_id": "v1", "nvcc_flags": ["--use_fast_math"]}
+
+
+def saved_record(name, lost=()):
+    s = SAVED[name]
+    job = cuda_run.Launch(FakeStudio(), HERE.parent / "planted" / f"{name}.cu")
+    got = {k: (None, "the studio said no") if k in lost else (s[k], None) for k in ("run", "trace", "ktime", "lines")}
+    got["tables"] = {k: ({"text": v}, None) for k, v in s["tables"].items()}
+    return cuda_run.record(job, cuda_run.explain_replies(job, got, "L4"), "L4", {"inputs": {}, "generated": True})
+
+
+class Answers(unittest.TestCase):
+    def test_real_replies_give_a_valid_record_with_the_right_cause(self):
+        for name, cause, line in (("particles", "memory", 5), ("gain", "divide", 6), ("leftover", "imbalance", None)):
+            rec = saved_record(name)
+            self.assertEqual(record.problems(rec), [], name)
+            self.assertEqual(record.main_cause(rec), cause, name)
+            if line:
+                self.assertEqual(rec["lines"][0]["line"], line, name)
+            self.assertEqual(len(rec["units"]), 58)
+            self.assertTrue(any("counters were not read" in c for c in rec["caveats"]))
+
+    def test_the_limit_is_what_the_traced_addresses_ask_for(self):
+        rec = saved_record("particles")         # 4 Mi floats read out of 64-byte records, at 300 GB/s
+        self.assertAlmostEqual(rec["limit"]["value"], (1 << 24) / 300e9 * 1e6, places=2)
+
+    def test_what_could_not_be_measured_is_unexplained_and_says_why(self):
+        rec = saved_record("particles", lost=("ktime", "trace"))
+        self.assertEqual((rec["causes"], rec["unexplained"], record.problems(rec)), ([], 1.0, []))
+        self.assertIsNone(record.main_cause(rec))
+        self.assertTrue(any("the studio said no" in c for c in rec["caveats"]))
+        partly = saved_record("particles", lost=("ktime",))
+        self.assertEqual(record.problems(partly), [])
+        self.assertGreater(partly["unexplained"], 0.9)
+
+    def test_a_trace_that_was_cut_scales_only_what_repeats(self):
+        rec = lambda row: {"row": row, "sass": "FADD R1, R1, R2", "dest": "R1", "mask": 0xFFFF}
+        got = waits.trace({"page": {"warp": 0, "records": [rec(0), rec(1), rec(2), rec(1), rec(2)]}, "sasstrace": {"traces": [{"warp": 0, "total": 21}]}})
+        self.assertEqual((got["instructions"], got["lanes"], got["by_row"][0], got["whole"]), (21, 0.5, 1, False))
+        self.assertAlmostEqual(sum(got["by_row"].values()), 21)
+
+    def test_the_cache_keeps_what_is_written_until_it_is_full(self):
+        self.assertEqual(waits.from_memory(100, 48 << 20, "L4"), 100)
+        self.assertEqual(waits.from_memory(100, (48 << 20) + 7, "L4"), 107)
 
 
 if __name__ == "__main__":
