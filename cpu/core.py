@@ -713,7 +713,10 @@ def _sweep(tmp, p, kind):
         n = low
         if n > last:
             sizes, total = counts(p, n)
-            s = _with_rates(_summary(_execute(tmp, "kernel", ["time", n, 5, 150, "-", *sizes], 25), n, kind), p, n)
+            for _ in range(4):                  # a busy Mac may put a whole point on an efficiency core: try it again
+                s = _with_rates(_summary(_execute(tmp, "kernel", ["time", n, 7, 120, "-", *sizes], 25), n, kind), p, n)
+                if s["pcore"]:
+                    break
             points.append({k: s[k] for k in ("n", "bytes", "cycles", "ns", "ipc", "pcore", "spread", "share") if k in s}
                           | {"bytes_per_cycle": total / s["cycles"] if s["cycles"] else 0})
             last = n

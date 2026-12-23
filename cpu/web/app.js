@@ -185,10 +185,10 @@
       let ty = ends[i] + 4;
       if (ends.length > 1 && Math.abs(ends[0] - ends[1]) < 14) ty = Math.min(H - B, (ends[0] + ends[1]) / 2 + 4 + (ends[i] < ends[1 - i] || (ends[i] === ends[1 - i] && !i) ? -7 : 7));
       svg.append(h("text", { class: "k", x: W - R + 8, y: ty }, s.name));
-      for (const p of pts) svg.append(h("circle", { cx: x(p.bytes), cy: y(p.bytes_per_cycle), r: 4, fill: color, stroke: "var(--bg)", "stroke-width": 2 }),
-        h("circle", { cx: x(p.bytes), cy: y(p.bytes_per_cycle), r: 13, fill: "transparent", onmousemove: (e) => tip(e, `${s.name}, ${size(p.bytes)}: ${num(p.bytes_per_cycle)} bytes per cycle (n = ${p.n.toLocaleString("en-US")})`), onmouseleave: () => tip() }));
+      for (const p of pts) svg.append(h("circle", { cx: x(p.bytes), cy: y(p.bytes_per_cycle), r: 4, fill: p.pcore ? color : "var(--bg)", stroke: p.pcore ? "var(--bg)" : color, "stroke-width": 2 }),
+        h("circle", { cx: x(p.bytes), cy: y(p.bytes_per_cycle), r: 13, fill: "transparent", onmousemove: (e) => tip(e, `${s.name}, ${size(p.bytes)}: ${num(p.bytes_per_cycle)} bytes per cycle (n = ${p.n.toLocaleString("en-US")})${p.pcore ? "" : ". Ran partly on efficiency cores"}`), onmouseleave: () => tip() }));
     });
-    body.push(h("div", { class: "chart" }, h("div", { class: "legend" }, h("span", {}, "Bytes of data per cycle"), got.map((s) => h("span", {}, h("i", { class: s.id === "x86" ? "dash" : "", style: `border-color:var(--${s.id === "arm" ? "s1" : "s2"})` }), s.name, " ", kind(S.sweep[s.id].kind)))), svg));
+    body.push(h("div", { class: "chart" }, h("div", { class: "legend" }, h("span", {}, "Bytes of data per cycle"), got.map((s) => h("span", {}, h("i", { class: s.id === "x86" ? "dash" : "", style: `border-color:var(--${s.id === "arm" ? "s1" : "s2"})` }), s.name, " ", kind(S.sweep[s.id].kind))), all.some((p) => !p.pcore) && h("span", { class: "muted" }, "Hollow points ran partly on efficiency cores")), svg));
     const sizes = [...new Set(all.map((p) => p.bytes))].sort((a, b) => a - b), at = (s, b) => S.sweep[s.id].points.find((p) => p.bytes === b);
     body.push(h("div", { class: "wrap" }, h("table", { class: "t" }, h("thead", {}, h("tr", {}, h("th", {}, "Data"), h("th", {}, "n"), got.flatMap((s) => [h("th", {}, `${s.name}, bytes per cycle`), h("th", {}, "Core")]))),
       h("tbody", {}, sizes.map((b) => h("tr", {}, h("td", {}, size(b)), h("td", {}, (got.map((s) => at(s, b)).find(Boolean) || {}).n?.toLocaleString("en-US")), got.flatMap((s) => { const p = at(s, b); return [h("td", {}, p ? num(p.bytes_per_cycle) : "–"), h("td", {}, p ? (p.pcore ? "Performance" : "Mixed") : "–")]; })))))));
