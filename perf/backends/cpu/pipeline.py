@@ -149,18 +149,20 @@ def decode(addr, name, text) -> Op:
     return op
 
 
-def simulate(ops, costs, carried=True, cheap_divide=False, turns=48) -> float:
+def simulate(ops, costs, carried=True, without=(), turns=48) -> float:
     """Cycles an iteration once it has settled. `carried=False` lets every turn start fresh, which leaves only the widths."""
     lat = dict(costs["lat"], zero=0, atomic=costs["atomic"])
     ports = {"int": costs["ports"]["int"], "fp": costs["ports"]["fp"], "load": costs["ports"]["load"], "store": costs["ports"]["store"], "imul": 2,
              "branch": 2, "fdiv": costs["ports"]["fdiv"], "sdiv": costs["ports"]["sdiv"], "atomic": 1 / costs["atomic"]}
-    if cheap_divide:
+    if "atomic" in without:
+        lat["atomic"], ports["atomic"] = lat["int"], ports["store"]
+    if "divide" in without:
         lat.update(fdiv64=lat["fmul"], fdiv32=lat["fmul"], fsqrt=lat["fmul"], sdiv=lat["mul"])
         ports.update(fdiv=ports["fp"], sdiv=2)
     width = costs["ports"]["width"]
     used = {k: defaultdict(float) for k in ports}
-    ready, stored, retire, marks = {}, {}, [], []
-    clock, count, last = 0.0, 0, 0.0
+    ready, stored, version, retire, marks = {}, {}, defaultdict(int), [], []
+    clock, count, last, back = 0.0, 0, 0.0, 0.0
     turns = max(12, min(turns, 6000 // max(1, len(ops)) + 8))
     for turn in range(turns):
         if not carried:
@@ -182,8 +184,9 @@ def simulate(ops, costs, carried=True, cheap_divide=False, turns=48) -> float:
                     need -= lat[op.lat] - 1
                 t = max(t, need)
             cost = lat[op.lat] + op.extra
-            if op.kind == "load" and op.mem in stored:
-                t = max(t, stored[op.mem] - 1)
+            place = (op.mem, tuple(version[r] for r in _regs(op.mem))) if op.mem else None      # the same words mean the same place until a register changes
+            if op.kind == "load" and place in stored and "forward" not in without:
+                t = max(t, stored[place] - 1)
                 cost = lat["forward"]
             if op.kind in ports and not fused:
                 cap, need, c = ports[op.kind], op.slots, int(t)
@@ -205,15 +208,20 @@ def simulate(ops, costs, carried=True, cheap_divide=False, turns=48) -> float:
             end = t + cost
             for r in op.defs:
                 ready[r] = end
+                version[r] += 1
             for r, k in op.late:
                 if k == "int":
-                    ready[r] = t + lat["int"]
-            if op.kind == "store":
-                stored[op.mem] = end + 1
+                    ready[r] = max(clock, ready.get(r, 0)) + lat["int"]        # the address moves on without waiting for the data
+                    version[r] += 1
+            if op.kind == "store" and place:
+                stored[place] = end + 1
             last = max(last, end)
             retire.append(last)
             prev = op
         marks.append(last)
+        if ops[-1].kind == "branch":            # one taken branch a cycle: the next turn starts in the next one
+            clock = max(clock, back + 1)
+            back = clock
     half = turns // 2
     return (marks[-1] - marks[half]) / (turns - 1 - half)
 
@@ -233,43 +241,104 @@ def disassemble(binary) -> dict:
     return got
 
 
+SIZES = {"b": 1, "h": 2, "s": 4, "w": 4, "d": 8, "x": 8, "q": 16}
+
+
+def moved(op) -> int:
+    """Bytes a load or a store moves."""
+    if op.kind not in ("load", "store", "atomic") or not op.text:
+        return 0
+    first = op.text.lstrip("{ ")
+    if first.startswith("v"):
+        m = re.match(r"v\d+\.(\d*)([bhsd])", first)
+        return (int(m[1] or 1) * SIZES[m[2]] if m else 16) * op.slots
+    size = SIZES.get(first[0], 8)
+    end = re.match(r"(?:ld|st)\w*?(b|h|sw)$", op.name)
+    if end and first[0] in "wx":
+        size = {"b": 1, "h": 2, "sw": 4}[end[1]]
+    return size * (2 if op.name.startswith(("ldp", "stp", "ldnp", "stnp")) else 1)
+
+
 @dataclass
-class Loop:
+class Region:
+    """A loop without the loops inside it, or a function without its loops: the code whose samples belong together."""
     function: str
     ops: list
+    lo: int
+    hi: int
+    loop: bool
     inner: bool = True
-    core: float = 0             # cycles a turn with all data at hand
-    width: float = 0            # of which the machine's widths alone need this
-    divide: float = 0           # and this is lost to dividing
-    remarks: list = field(default_factory=list)
-
-    @property
-    def lo(self):
-        return self.ops[0].addr
-
-    @property
-    def hi(self):
-        return self.ops[-1].addr
+    core: float = 0             # cycles a turn with all data at hand and every branch predicted
+    parts: dict = field(default_factory=dict)       # that, by cause
+    ideal: float = 0            # cycles a turn if it were vector and nothing waited
+    lanes: int = 1              # how many times wider it could be, when it is one at a time
+    reason: str = ""
 
 
-def loops(function, ops) -> list[Loop]:
+def regions(function, ops) -> list[Region]:
     at = {o.addr: i for i, o in enumerate(ops)}
     spans = {}
     for i, o in enumerate(ops):
-        if o.kind == "branch" and o.target in at and at[o.target] <= i and o.name != "ret":
+        if o.kind == "branch" and o.target in at and at[o.target] <= i:
             a = at[o.target]
             spans[a] = max(spans.get(a, 0), i)
-    out = [Loop(function, ops[a:b + 1]) for a, b in spans.items()]
+    out = [Region(function, ops[a:b + 1], ops[a].addr, ops[b].addr, True) for a, b in spans.items()]
+    out.append(Region(function, ops, ops[0].addr, ops[-1].addr, False))
     for x in out:
-        x.inner = not any(y is not x and x.lo <= y.lo and y.hi <= x.hi for y in out)
+        inside = [y for y in out if y is not x and y.loop and x.lo <= y.lo and y.hi <= x.hi and (y.lo, y.hi) != (x.lo, x.hi)]
+        x.inner = not inside
+        x.ops = [o for o in x.ops if not any(y.lo <= o.addr <= y.hi for y in inside)]
     return out
 
 
-def analyse(loop, costs) -> Loop:
-    ops = [o for o in loop.ops if o.kind != "none" or o.lat == "zero"]
-    loop.core = simulate(ops, costs)
-    loop.width = simulate(ops, costs, carried=False)
-    if any(o.kind in ("fdiv", "sdiv") for o in ops):
-        loop.divide = max(0.0, loop.core - simulate(ops, costs, cheap_divide=True))
-    loop.width = min(loop.width, loop.core)
-    return loop
+def one_at_a_time(region) -> int:
+    """How many elements a vector would hold, when the loop's arithmetic is on single ones; otherwise 1."""
+    data = [o for o in region.ops if o.data]
+    if not region.loop or not region.inner or any("x" in o.data for o in data) or any(o.slots > 1 or o.text.lstrip("{ ")[:1] in "qv" for o in region.ops if o.mem):
+        return 1
+    if any(o.name in ("bl", "blr") or o.kind == "atomic" for o in region.ops):
+        return 1
+    sizes = [moved(o) for o in region.ops if o.kind in ("load", "store") and "sp" not in o.mem]
+    return 16 // max(sizes) if sizes and max(sizes) <= 8 else 1
+
+
+def analyse(r, costs, remarks=()) -> Region:
+    """Split the time a turn takes with everything at hand. `remarks` are the vectorizer's words about this loop's lines."""
+    ops = [o for o in r.ops if o.name not in ("nop", "hint")]
+    if not ops:
+        return r
+    core = simulate(ops, costs)
+    width = min(core, simulate(ops, costs, carried=False, without=("divide", "atomic")))
+    p, left = {}, core - width
+    for cause, there in (("divide", any(o.kind in ("fdiv", "sdiv") for o in ops)), ("atomic", any(o.kind == "atomic" for o in ops)),
+                         ("forward", any(o.kind == "store" for o in ops) and any(o.kind == "load" for o in ops))):
+        p[cause] = min(left, max(0.0, core - simulate(ops, costs, without=(cause,)))) if there else 0.0
+        left -= p[cause]
+    r.core, r.ideal = core, width
+    r.parts = {"divide": p["divide"], "sync": p["atomic"], "store_order": p["forward"], "dependency": max(0.0, left)}
+    words = " ".join(remarks)
+    lanes = one_at_a_time(r)
+    if lanes > 1 and "reduction" not in words and "not beneficial" not in words and not chases(r):
+        r.lanes, r.reason = lanes, next((x for x in remarks if x.startswith("loop not vectorized: ")), "").removeprefix("loop not vectorized: ")
+        r.ideal = width / lanes
+        r.parts["scalar"] = width - r.ideal
+        width = r.ideal
+    r.parts["compute"] = width
+    return r
+
+
+def guesses_from_memory(r) -> bool:
+    """Do the loop's own branches depend on what was just loaded? Then a wrong guess is found out a load later."""
+    known = {d for o in r.ops if o.kind == "load" for d in o.defs}
+    for o in r.ops:
+        if o.kind == "branch" and (o.name[:2] in ("cb", "tb") and set(o.uses) & known or o.name.startswith("b.") and "flags" in known):
+            return True
+        if "flags" in o.defs:
+            known = known | {"flags"} if set(o.uses) & (known - {"flags"}) else known - {"flags"}
+    return False
+
+
+def chases(r) -> bool:
+    """Does an address come from what was just loaded? Then the next one can't be fetched early."""
+    from_load = {d for o in r.ops if o.kind == "load" for d in o.defs}
+    return any(set(_regs(o.mem)) & from_load for o in r.ops if o.kind == "load")

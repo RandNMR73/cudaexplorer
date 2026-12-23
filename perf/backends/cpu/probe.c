@@ -41,6 +41,9 @@ void probe_report(void) {
   }
   fflush(stdout);
 }
+void probe_again(void) {                     /* forget the first, cold call; what is in the caches stays */
+  if (me) for (int k = 0; k < PCS; k++) { u64 pc = me->p[k].pc; memset(&me->p[k], 0, sizeof me->p[k]); me->p[k].pc = pc; }
+}
 static int cached(u64 *set, int ways, u64 line) {           /* least recently used first out; 1 when it was there */
   int i = 0;
   while (i < ways && set[i] != line) i++;

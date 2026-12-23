@@ -68,7 +68,7 @@ static void *run(void *v) {
   return 0;
 }
 #ifdef PROBE
-extern char *probe_lo[32], *probe_hi[32]; extern u64 probe_reach[32], probe_under[32], probe_accesses; extern int probe_n; extern void probe_report(void);
+extern char *probe_lo[32], *probe_hi[32]; extern u64 probe_reach[32], probe_under[32], probe_accesses; extern int probe_n; extern void probe_report(void), probe_again(void);
 #endif
 /* call MODE MS SAMPLES RANGE LEN... NUMBER... */
 int main(int argc, char **argv) {
@@ -85,6 +85,7 @@ int main(int argc, char **argv) {
   printf("@perf reach %llu", probe_accesses);
   for (int i = 0; i < perf_buffers; i++) printf(" %llu %llu", probe_reach[i], probe_under[i]);
   printf("\n");
+  probe_again();
   for (int k = 0; k < 3; k++) perf_call(p, num, len);
   return 0;
 #else
