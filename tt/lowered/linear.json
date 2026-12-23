@@ -1,0 +1,52 @@
+{
+ "format": 1,
+ "target": {
+  "name": "Tenstorrent",
+  "detail": "an example in tt-mlir's documentation"
+ },
+ "subject": {
+  "file": "docs/src/overview.md",
+  "function": "simple_linear",
+  "digest": "d1ef691bd1f856894e7f486a6be56c82477cf840a93e5b077744f41db4337c11"
+ },
+ "forms": [
+  {
+   "id": "ttir",
+   "title": "TTIR",
+   "kind": "source",
+   "language": "mlir",
+   "from": null,
+   "tool": "tt-mlir 7dfb85863cb4",
+   "command": "",
+   "text": "// TTIR: Named ops on tensors (akin to shlo, tosa, etc)\n//\n// This should be the default IR that users who need a higher-level abstraction\n// over tensors.\n//\n// Example IR:\nfunc.func @simple_linear(\n  %arg0: tensor<64x128xbf16>,\n  %arg1: tensor<128x64xbf16>,\n  %bias: tensor<64x64xbf16>) -> tensor<64x64xbf16> {\n  %0 = ttir.empty() : tensor<64x64xbf16>\n  %1 = \"ttir.linear\"(%arg0, %arg1, %bias, %0) : (tensor<64x128xbf16>, tensor<128x64xbf16>, tensor<64x64xbf16>, tensor<64x64xbf16>) -> tensor<64x64xbf16>\n  return %1 : tensor<64x64xbf16>\n}\n",
+   "origin": "rebuilt",
+   "note": "Published example, not made here: https://github.com/tenstorrent/tt-mlir/blob/7dfb85863cb481b0ff32476ad47ee984f671acff/docs/src/overview.md (Apache-2.0). What a front end hands to tt-mlir."
+  },
+  {
+   "id": "ttnn",
+   "title": "TTNN",
+   "kind": "ir",
+   "language": "mlir",
+   "from": "ttir",
+   "tool": "tt-mlir 7dfb85863cb4",
+   "command": "",
+   "text": "// TTNN: Named ops on tensors (akin to shlo, tosa, etc)\n//\n// The TTNN dialect models the tt-nn API (from the tt-metalium project)\n// as closely as possible. It is intended to be a high-level IR over tensors.\n//\n// Example IR:\n#ttnn_layout = #ttnn.ttnn_layout<(d0, d1) -> (d0, d1), <1x1>, memref<2x4x!ttcore.tile<32x32, bf16>, #dram>, <interleaved>>\n#ttnn_layout1 = #ttnn.ttnn_layout<(d0, d1) -> (d0, d1), <1x1>, memref<4x2x!ttcore.tile<32x32, bf16>, #dram>, <interleaved>>\n#ttnn_layout2 = #ttnn.ttnn_layout<(d0, d1) -> (d0, d1), <1x1>, memref<2x2x!ttcore.tile<32x32, bf16>, #dram>, <interleaved>>\nfunc.func @simple_linear(\n    %arg0: tensor<64x128xbf16, #ttnn_layout>,\n    %arg1: tensor<128x64xbf16, #ttnn_layout1>,\n    %arg2: tensor<64x64xbf16, #ttnn_layout2>\n  ) -> tensor<64x64xbf16, #ttnn_layout2> {\n  %0 = \"ttnn.linear\"(%arg0, %arg1, %arg2) <{\n    transpose_a = false,\n    transpose_b = false\n  }> : (tensor<64x128xbf16, #ttnn_layout>, tensor<128x64xbf16, #ttnn_layout1>, tensor<64x64xbf16, #ttnn_layout2>) -> tensor<64x64xbf16, #ttnn_layout2>\n  \"ttnn.deallocate\"(%arg2) <{force = false}> : (tensor<64x64xbf16, #ttnn_layout2>) -> ()\n  \"ttnn.deallocate\"(%arg1) <{force = false}> : (tensor<128x64xbf16, #ttnn_layout1>) -> ()\n  \"ttnn.deallocate\"(%arg0) <{force = false}> : (tensor<64x128xbf16, #ttnn_layout>) -> ()\n  return %0 : tensor<64x64xbf16, #ttnn_layout2>\n}\n",
+   "origin": "rebuilt",
+   "note": "Published example, not made here: https://github.com/tenstorrent/tt-mlir/blob/7dfb85863cb481b0ff32476ad47ee984f671acff/docs/src/overview.md (Apache-2.0). Now each tensor says where it lives and how it is laid out, and is freed when it is done with."
+  }
+ ],
+ "steps": [],
+ "links": [],
+ "missing": [
+  {
+   "title": "The program that ran",
+   "why": "TTNN runs kernels already written in tt-metal, and the page doesn't say which this one picked.",
+   "how": "Run it with tt-metal's profiler on a card; its report names the kernels."
+  },
+  {
+   "title": "Which line became which",
+   "why": "The page gives no locations, so none are guessed.",
+   "how": "Build tt-mlir on a Linux machine, then run ttmlir-opt with --mlir-print-ir-after-all to see every pass."
+  }
+ ]
+}
