@@ -7,7 +7,7 @@ and GPU (the recorded example, or your own studio).
     python3 explorer.py bench FILE            compile, model and run it here, as text (--json, --metric)
     python3 explorer.py tt FILE.c             build, check and simulate a Tenstorrent kernel, as text
     python3 explorer.py tt-setup              fetch and build ttsim, once
-    python3 explorer.py status | stop
+    python3 explorer.py start | status | stop (status --json for other programs)
 
 Needs Python 3.10 or later and nothing else. Clang from Apple's tools is enough for the CPU one; Homebrew's llvm adds llvm-mca
 and is what the Tenstorrent one builds with.

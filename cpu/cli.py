@@ -62,16 +62,16 @@ def serve(port, browser):
 def ensure(port):
     """The running explorer's state, starting one in the background when there is none."""
     import server
-    got = ask("state")
+    got = running() and ask("state")
     if got:
         return got[0]
     server.STATE.parent.mkdir(parents=True, exist_ok=True)
     with open(server.STATE.with_name("server.log"), "ab") as log:
         subprocess.Popen([sys.executable, str(Path(__file__).resolve().parents[1] / "explorer.py"), "--no-browser", "--port", str(port)],
                          stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
-    for _ in range(100):
+    for _ in range(300):
         time.sleep(0.1)
-        got = ask("state")
+        got = running() and ask("state")
         if got:
             return got[0]
     raise SystemExit(f"The explorer didn't start. See {server.STATE.with_name('server.log')}.")
@@ -236,7 +236,9 @@ def main(argv=None):
     b.add_argument("-n", type=int)
     b.add_argument("--json", action="store_true")
     b.add_argument("--metric", action="store_true", help="METRIC lines, for a Lab run")
-    sub.add_parser("status")
+    sub.add_parser("start", help="start it in the background and print where it is")
+    st = sub.add_parser("status")
+    st.add_argument("--json", action="store_true", help="for other programs: {running, url, pages}")
     sub.add_parser("stop")
     args = parser.parse_args(argv)
     try:
@@ -255,8 +257,16 @@ def main(argv=None):
             if not args.no_browser:
                 webbrowser.open(url)
             return 0
+        if args.verb == "start":
+            print(f"http://127.0.0.1:{ensure(args.port)['port']}/cpu/")
+            return 0
         if args.verb in ("status", "stop"):
             pid = running()
+            if args.verb == "status" and args.json:
+                import server
+                url = f"http://127.0.0.1:{json.loads(server.STATE.read_text())['port']}" if pid else None
+                print(json.dumps({"running": bool(pid), "url": url, "pages": {"cpu": "/cpu/", "gpu": "/ide/#p=scratch&t=guest_kernel", "tt": "/tt/"}}))
+                return 0
             if not pid:
                 print("Not running.")
                 return 1 if args.verb == "status" else 0
