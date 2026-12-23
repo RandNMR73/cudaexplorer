@@ -59,6 +59,7 @@ class Group:
     split: dict = field(default_factory=dict)       # cause -> part of its time; what is missing is unexplained
     evidence: dict = field(default_factory=dict)
     ideal: float = 0            # part of its time that a perfect version would still need
+    instead: float = 0          # part of its time that doing without its whole-number divisions would add
 
 
 def _threads(out):
@@ -182,12 +183,13 @@ def _explain(g, prog, places, costs, locks):
         return
     work = [(r, n * len(r.ops) / r.core) for r, n in rs]
     whole = sum(w for _, w in work)
-    core, ideal, volume, mine = Counter(), 0.0, 0.0, set()
+    core, ideal, volume, mine, instead = Counter(), 0.0, 0.0, set(), 0.0
     for r, w in work:
         k = w / whole / len(r.ops)
         for cause, v in r.parts.items():
             core[cause] += k * v
         ideal += k * (r.ideal if r.lanes > 1 else r.ideal / pipeline.width_free(r))
+        instead += k * pipeline.remainder_cost(r, costs)
         volume += k * sum(pipeline.moved(o) for o in r.ops if "sp" not in o.mem)
         mine |= {x for o in r.ops if (x := prog.lines.find(o.addr))}
     base = sum(core.values())
@@ -227,7 +229,7 @@ def _explain(g, prog, places, costs, locks):
         if w and cause != "unknown":
             split[cause] = split.get(cause, 0) + w * min(1, excess / could)
     g.split = {k: v / c for k, v in split.items() if v / c > 0.0005}
-    g.ideal = ideal / c
+    g.ideal, g.instead = ideal / c, instead / c
 
 
 SAY = {
@@ -249,7 +251,7 @@ SAY = {
 }
 
 
-def _advice(causes, ideal, detail):
+def _advice(causes, ideal, detail, instead=0.0):
     out = []
     for c in causes:
         if c["id"] == "compute" or c["share"] < 0.05:
@@ -258,6 +260,9 @@ def _advice(causes, ideal, detail):
         s = c["share"]
         # at best nothing but the ideal work is left; at worst under half of this cause goes
         low, high = max(0.01, min(0.6 * ideal, 0.9 * (1 - s))), 1 - 0.4 * s
+        if c["id"] == "divide" and instead:         # a remainder has no cheap reciprocal: the general replacement costs this much
+            high = min(1.0, max(high, 1 - s + 1.2 * instead))
+            do = "Avoid the division: a power of two and a mask, a multiply and a shift when the numbers are small, or one reciprocal in floating point."
         out.append({"cause": c["id"], "try": do, "predicted": {"low": round(low, 3), "high": round(high, 3)}, "why": because + (" " + detail[c["id"]] if c["id"] in detail else "")})
     return out[:3]
 
@@ -558,7 +563,7 @@ def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveat
     return {"format": 1, "backend": "cpu", "target": {"name": chip["name"], "detail": f"macOS {chip['os']}, {s.compiler} {' '.join(s.flags)}"},
             "subject": {"file": str(s.path), "function": s.function or "main", "digest": s.digest},
             "workload": {"inputs": {p.name: p.value if p.role == "scalar" and p.kind in "fd" else int(p.value) for p in s.params}, "generated": bool(s.made_up)},
-            "metric": metric, "limit": limit, "causes": causes, "unexplained": unexplained, "units": units, "lines": shown, "advice": _advice(causes, ideal, detail), "moves": moves, "spans": spans,
+            "metric": metric, "limit": limit, "causes": causes, "unexplained": unexplained, "units": units, "lines": shown, "advice": _advice(causes, ideal, detail, sum(g.instead * g.cycles / cycles for g in groups.values())), "moves": moves, "spans": spans,
             "caveats": caveats, "answer": answer}
 
 

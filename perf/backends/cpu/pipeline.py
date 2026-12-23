@@ -308,9 +308,21 @@ def one_at_a_time(region) -> int:
 def width_free(r) -> int:
     """How many elements a vector would hold if the chain between them were broken: for the best this loop could do, not for its causes."""
     data = {o.data for o in r.ops if o.data and o.data != "i"}
-    if not r.loop or not r.inner or not data or any("x" in d for d in data) or chases(r):
+    if not r.loop or not r.inner or any("x" in d for d in data) or chases(r):
         return 1
-    return 16 // max(SIZES[d[-1]] for d in data)
+    if data:
+        return 16 // max(SIZES[d[-1]] for d in data)
+    # whole numbers: the width of the registers it works in, leaving out those that only make addresses
+    addresses = {x for o in r.ops if o.mem for x in _regs(o.mem)}
+    sizes = [SIZES[o.text[0]] for o in r.ops if o.data == "i" and o.text[:1] in ("w", "x") and not set(o.defs) & addresses and "flags" not in o.defs]
+    return 16 // max(sizes) if sizes and any(o.kind == "load" for o in r.ops) else 1
+
+
+def remainder_cost(r, costs) -> float:
+    """Cycles a turn that replacing whole-number divisions would add: to and from floating point, two multiplies, a subtraction and
+    two corrections of a compare and a select each. That is nine instructions, of which four need the floating-point units."""
+    n = sum(1 for o in r.ops if o.kind == "sdiv")
+    return n * max(9 / costs["ports"]["width"], 4 / costs["ports"]["fp"], 2 / 2)
 
 
 def analyse(r, costs, remarks=()) -> Region:

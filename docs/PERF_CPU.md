@@ -35,8 +35,12 @@ gets its part. If they come to less, the rest is `unexplained`.
 
 - Causes come from the performance cores. Time on efficiency cores is assumed to split the same way, and the record says how much there was.
 - Another program sharing a core pollutes a sample. Samples that disagree with the thread's exact count are left out, and the record says how many.
+- On a very busy Mac (a load of 40 or more on 8 cores) Xcode's recorder loses samples, sometimes all of them. The tool then records once more, and
+  says so if that fails too. Such a load also changes the program: threads that rarely run together rarely fight over a line.
+- Most of the wait is Xcode's recorder starting and saving. When a function is one loop whose instructions account for its exact cycles, the first
+  sentence is shown before that, after a second or two.
 - Time in system libraries and the kernel is `unexplained`, except for locks.
-- A program is run three times in a sandbox: plain, recorded, and with its addresses watched. It can't write outside a temporary folder, use the
+- A program is run three times in a sandbox (four when samples were lost): recorded, plain, and with its addresses watched. It can't write outside a temporary folder, use the
   network or read your home folder, so a program that needs its data files will fail.
 - A function's arguments must be numbers or pointers to numbers. For others, give a file with a `main` that calls it.
 - Made-up sizes fit in the first cache. Give your own (`n=1000000`) to see what memory costs.
