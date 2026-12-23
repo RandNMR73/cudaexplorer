@@ -39,6 +39,22 @@ stages. `parent` is another stage's name or `null`: a nested stage's time is alr
 would go if this stage took half as long, or `null` when that can't be told. It needs the order and overlap of the stages, not only
 their shares: speeding up a stage nothing waits for saves nothing. It is a prediction, so its source is `modelled` unless it was tried.
 
+## Operations, and everything a program waits for
+
+`operations` is an optional list of the things that took time one at a time, such as a request, a read, a lock, a page fault, a collective or a
+copy: `{name, unit, with, cause, count, failed, seconds, blocking, bytes, file, line, source}`. One entry stands for all calls of the same kind
+to the same place from the same line.
+
+- `with` is the other side (`api.example.com:443`, a file, `rank 3`), or `null`. Leave out anything secret: no query strings, headers or contents.
+- `seconds` is `{total, median, p99, longest}`; the last three are `null` when single calls weren't recorded. Below 100 calls, `p99` is `null`: use `longest`.
+- `blocking` is the part of the whole run in which nothing else moved forward because of it, or `null` when that can't be told. `total` can be
+  longer than the run when calls overlap. Only `blocking` time goes into `causes`: a slow request behind useful work costs nothing.
+
+So a record covers the whole time from start to end, not only the time on a core: at every moment the program was computing, or it was waiting
+for something that has a name. For the network, split a request where the evidence allows: finding the name, connecting, securing, sending,
+waiting for the first byte, receiving. The time until the first byte includes both the trip and the other machine's work, and one side alone
+can't tell them apart, so say that instead of guessing.
+
 `source` is one of `measured` (counted on that hardware), `sampled` (estimated from samples on it), `translated` (another machine
 running translated code), `modelled` (computed, nothing ran), `simulated`, `recorded` (measured earlier or elsewhere).
 In `units` and `lines`, `causes` is a list of `{id, share}`, each a share of that unit's or line's own time.
@@ -53,7 +69,9 @@ A number without a source is a bug. A `modelled` number is never shown as a meas
 `tlb`, `branch`, `frontend` (instruction supply), `divide` (long, unpipelined operations), `store_order` (a load that overlaps an
 earlier store), `sync` (locks, barriers, atomics), `sharing` (cores fighting over one cache line),
 `imbalance` (some units finish early and wait for the rest), `divergence` (lanes that do different things), `occupancy` (too few threads or
-cores in use), `transfer` (host to device or chip to chip), `launch` (overhead of starting work), `overhead` (interpreter or runtime).
+cores in use), `transfer` (host to device or chip to chip), `launch` (overhead of starting work), `overhead` (interpreter or runtime), `network` (another machine: names, connecting, sending, the other
+side's answer, collectives between hosts), `storage` (files and disks), `system` (the operating system: system calls, page faults, ready to run
+but given no core), `waiting` (a timer, a person, or another process on this machine).
 
 Prefer one of these with a `detail` over a new one: results from different hardware can only be compared through a shared name.
 When none fits, add it here and in `perf/record.py`.
