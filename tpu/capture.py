@@ -54,10 +54,19 @@ def wait(value):
     return jax.block_until_ready(value)
 
 
-def clock(fn, args, calls=1):
+def queue(args, value):
+    """How many steps may wait in line at once. Each holds its own memory on the chip, so large ones go one by one."""
+    import jax
+    size = sum(getattr(x, "nbytes", 0) for x in jax.tree_util.tree_leaves((args, value)))
+    return max(1, min(50, int(5e8 / max(size, 1))))
+
+
+def clock(fn, args, calls=1, ahead=1):
     t = time.perf_counter()
-    for _ in range(calls):
+    for i in range(calls):
         value = fn(*args)
+        if (i + 1) % ahead == 0:
+            wait(value)
     wait(value)
     return (time.perf_counter() - t) / calls
 
@@ -115,21 +124,24 @@ def forms(fn, args, folder, passes=False):
     return gone
 
 
-def trace(fn, args, folder, calls):
+def trace(fn, args, folder, calls, ahead):
     """Record `calls` calls. The compiler's trace by default; the finer one too where the runtime offers it."""
     import jax
     where = os.path.join(folder, "trace")
     asked = {"tpu_trace_mode": "TRACE_COMPUTE_AND_SYNC"}
     notes = []
-    for options in (asked, {}):
+    for options in (asked, {}, None):       # None: a JAX too old to take options
         shutil.rmtree(where, ignore_errors=True)
         try:
-            opts = jax.profiler.ProfileOptions()
-            opts.host_tracer_level = 2
-            opts.python_tracer_level = 0
-            if options:
-                opts.advanced_configuration = options
-            jax.profiler.start_trace(where, profiler_options=opts)
+            if options is None:
+                jax.profiler.start_trace(where)
+            else:
+                opts = jax.profiler.ProfileOptions()
+                opts.host_tracer_level = 2
+                opts.python_tracer_level = 0
+                if options:
+                    opts.advanced_configuration = options
+                jax.profiler.start_trace(where, profiler_options=opts)
         except Exception as err:  # noqa: BLE001 - a runtime that doesn't know the option refuses it
             notes.append(f"{options or 'default'}: {type(err).__name__}: {err}"[:300])
             continue
@@ -139,6 +151,8 @@ def trace(fn, args, folder, calls):
                 for i in range(calls):
                     with jax.profiler.StepTraceAnnotation("step", step_num=i):
                         value = fn(*args)
+                    if (i + 1) % ahead == 0:
+                        wait(value)
                 wait(value)
         except Exception as err:  # noqa: BLE001
             failed = err
@@ -151,7 +165,7 @@ def trace(fn, args, folder, calls):
             for i, f in enumerate(files):
                 shutil.move(f, os.path.join(folder, f"trace{i or ''}.xplane.pb"))
             shutil.rmtree(where, ignore_errors=True)
-            return {"options": options, "notes": notes, "files": len(files), "calls": calls}
+            return {"options": options, "notes": notes, "files": len(files), "calls": calls, "ahead": ahead}
         notes.append(f"{options or 'default'}: {failed or 'no trace file was written'}"[:300])
     shutil.rmtree(where, ignore_errors=True)
     raise RuntimeError("no trace: " + "; ".join(notes))
@@ -173,7 +187,7 @@ def profile(fn, *args, name=None, source=None, passes=True, against=None, rounds
     run = {"name": name, "function": getattr(fn, "__name__", "step"), "digest": hashlib.sha256(source.encode()).hexdigest(), "error": None}
     try:
         t = time.perf_counter()
-        wait(fn(*args))
+        ahead = queue(args, wait(fn(*args)))
         run["first_call"] = time.perf_counter() - t             # compiling included
         once = min(clock(fn, args) for _ in range(2))
         calls = max(1, min(50, math.ceil(0.02 / max(once, 1e-6))))    # short steps are timed several at a time
@@ -184,14 +198,14 @@ def profile(fn, *args, name=None, source=None, passes=True, against=None, rounds
         for i in range(rounds):                                 # in turn, and in turn about who goes first
             for who in ((0, 1) if i % 2 else (1, 0)):
                 if who == 0:
-                    mine.append(clock(fn, args, calls))
+                    mine.append(clock(fn, args, calls, ahead))
                 elif against:
-                    theirs.append(clock(*against, calls))
-        run.update(seconds=mine, calls=calls)
+                    theirs.append(clock(*against, calls, ahead))
+        run.update(seconds=mine, calls=calls, ahead=ahead)
         if theirs:
             ratios = sorted(b / a for a, b in zip(mine, theirs))
             run["fixed"] = {"seconds": theirs, "ratios": ratios, "ratio": statistics.median(ratios)}
-        run["trace"] = trace(fn, args, folder, max(3, min(20, math.ceil(0.1 / max(once, 1e-6)))))
+        run["trace"] = trace(fn, args, folder, max(3, min(20, math.ceil(0.05 / max(once, 1e-6)))), ahead)
         run["missing"] = forms(fn, args, folder, passes)
     except Exception as err:  # noqa: BLE001 - keep what there is and go on
         run["error"] = f"{type(err).__name__}: {err}"[:600]
