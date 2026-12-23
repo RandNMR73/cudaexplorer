@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-"""The kernel explorers on this computer: CPU (built here, runs here) and GPU (the recorded example, or your studio).
+"""The kernel explorers on this computer: CPU (built and run here), Tenstorrent (built here, run in Tenstorrent's simulator)
+and GPU (the recorded example, or your own studio).
 
-    python3 explorer.py                       start both and open the CPU one
-    python3 explorer.py open FILE.c           open a file in the CPU explorer, starting it if needed
-    python3 explorer.py bench FILE.c          compile, model and run it here, as text (--json, --metric)
+    python3 explorer.py                       start all three and open the CPU one
+    python3 explorer.py open FILE             open a .c, .cpp or .py file, starting the explorer if needed (--tt for Tenstorrent)
+    python3 explorer.py bench FILE            compile, model and run it here, as text (--json, --metric)
+    python3 explorer.py tt FILE.c             build, check and simulate a Tenstorrent kernel, as text
+    python3 explorer.py tt-setup              fetch and build ttsim, once
     python3 explorer.py status | stop
 
-Needs Python 3.10 or later and nothing else. Clang from Apple's tools is enough to build; Homebrew's llvm adds llvm-mca.
+Needs Python 3.10 or later and nothing else. Clang from Apple's tools is enough for the CPU one; Homebrew's llvm adds llvm-mca
+and is what the Tenstorrent one builds with.
 """
 import sys
 from pathlib import Path

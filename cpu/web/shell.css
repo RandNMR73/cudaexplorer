@@ -55,7 +55,7 @@ main { display: grid; min-height: 0; }
 .note { padding: 9px 12px; color: var(--muted); max-width: 78ch; }
 .empty { padding: 28px 20px; color: var(--muted); max-width: 52ch; }
 .empty b { display: block; color: var(--fg); margin-bottom: 4px; }
-.error { margin: 10px 12px; padding: 9px 12px; border-left: 3px solid var(--bad); background: var(--panel); border-radius: 0 var(--r1) var(--r1) 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.error:not(.lv) { margin: 10px 12px; padding: 9px 12px; border-left: 3px solid var(--bad); background: var(--panel); border-radius: 0 var(--r1) var(--r1) 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .busy { height: 2px; position: absolute; inset: 0 0 auto; overflow: hidden; z-index: 6; }
 .busy::after { content: ""; position: absolute; inset: 0 65% 0 0; background: var(--accent); animation: slide 1.1s linear infinite; }
 @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
@@ -134,3 +134,5 @@ dialog::backdrop { background: rgba(0,0,0,.4); }
 .help { padding: 18px 22px 22px; overflow: auto; }
 .help h2 { font-size: 15px; margin-bottom: 8px; } .help h3 { font-size: 13px; margin: 16px 0 6px; }
 .help dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0; } .help dt { font-weight: 600; } .help dd { margin: 0; color: var(--muted); }
+.asm.wide .r .op { min-width: 24ch; }
+@media (max-width: 900px) { header.top > * { flex: none; } }

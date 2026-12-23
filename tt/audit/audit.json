@@ -1,0 +1,3849 @@
+{
+ "made": "2026-12-23",
+ "ttsim": {
+  "repo": "https://github.com/tenstorrent/ttsim.git",
+  "tag": "v1.19.0",
+  "commit": "94604793852c225bfc6cce67ab18ca8c0ee8f6f3"
+ },
+ "docs": {
+  "repo": "https://github.com/tenstorrent/tt-isa-documentation.git",
+  "commit": "8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596"
+ },
+ "trials": 1500,
+ "chips": {
+  "wh": {
+   "MOP": {
+    "page": "MOP",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "NOP": {
+    "page": "NOP",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "MOP_CFG": {
+    "page": "MOP_CFG",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "REPLAY": {
+    "page": "REPLAY",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "MOVD2A": {
+    "page": "MOVD2A",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 9 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   },
+   "MOVDBGA2D": {
+    "page": "MOVDBGA2D",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "MOVD2B": {
+    "page": "MOVD2B",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 6 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   },
+   "MOVB2A": {
+    "page": "MOVB2A",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 6 checks that stop the run on a setting it doesn't support."
+     },
+     {
+      "from": "source",
+      "text": "a MOVB2A starting exactly three cycles after a Matrix Unit computation loses a Dest write tag, after which later computations' Dest writes go to the wrong rows or are dropped; not modeled",
+      "line": 1242
+     }
+    ]
+   },
+   "ZEROACC": {
+    "page": "ZEROACC",
+    "state": "read",
+    "notes": [
+     {
+      "from": "encoding",
+      "text": "The docs give this instruction the operand Revert. ttsim takes it only in part or not at all, and stops otherwise."
+     },
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   },
+   "ZEROSRC": {
+    "page": "ZEROSRC",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 6 checks that stop the run on a setting it doesn't support."
+     },
+     {
+      "from": "source",
+      "text": "ZEROSRC does not wait for an UNPACR still writing a bank it clears; on WH some of that UNPACR's datums can land after the clear unless a STALLWAIT on the unpackers comes first; not modeled (timing)",
+      "line": 1374
+     }
+    ]
+   },
+   "MOVA2D": {
+    "page": "MOVA2D",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 9 checks that stop the run on a setting it doesn't support."
+     },
+     {
+      "from": "source",
+      "text": "on Wormhole, a MOVA2D or MOVB2D issued while the thread's earlier Matrix Unit instructions are still running starts late, and neither SFPLOAD nor PACR's Dest interlock waits for it, so either can read the old data unless a STALLWAIT on C7 separates them. ttsim moves at once.",
+      "line": 1400
+     },
+     {
+      "from": "issue",
+      "text": "If the Dst width it picks disagrees with Fp32_enabled or INT8_math_enabled, the docs call that UndefinedBehavior. ttsim doesn't report it.",
+      "url": "https://github.com/tenstorrent/ttsim/issues/27"
+     }
+    ]
+   },
+   "MOVB2D": {
+    "page": "MOVB2D",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 8 checks that stop the run on a setting it doesn't support."
+     },
+     {
+      "from": "issue",
+      "text": "If the Dst width it picks disagrees with Fp32_enabled or INT8_math_enabled, the docs call that UndefinedBehavior. ttsim doesn't report it.",
+      "url": "https://github.com/tenstorrent/ttsim/issues/27"
+     }
+    ]
+   },
+   "TRNSPSRCA": {
+    "page": null,
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs don't describe it either."
+     }
+    ]
+   },
+   "RAREB": {
+    "page": null,
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs don't describe it either."
+     }
+    ]
+   },
+   "TRNSPSRCB": {
+    "page": "TRNSPSRCB",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "SHIFTXA": {
+    "page": "SHIFTXA",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "SHIFTXB": {
+    "page": "SHIFTXB",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "SETASHRMH0": {
+    "page": null,
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs don't describe it either."
+     }
+    ]
+   },
+   "SETASHRMH1": {
+    "page": null,
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs don't describe it either."
+     }
+    ]
+   },
+   "SETASHRMV": {
+    "page": null,
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs don't describe it either."
+     }
+    ]
+   },
+   "SETPKEDGOF": {
+    "page": null,
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs don't describe it either."
+     }
+    ]
+   },
+   "SETASHRMH": {
+    "page": null,
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs don't describe it either."
+     }
+    ]
+   },
+   "CLREXPHIST": {
+    "page": "CLREXPHIST",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "CONV3S1": {
+    "page": null,
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs don't describe it either."
+     }
+    ]
+   },
+   "CONV3S2": {
+    "page": null,
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs don't describe it either."
+     }
+    ]
+   },
+   "MPOOL3S1": {
+    "page": null,
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs don't describe it either."
+     }
+    ]
+   },
+   "APOOL3S1": {
+    "page": null,
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs don't describe it either."
+     }
+    ]
+   },
+   "MVMUL": {
+    "page": "MVMUL",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "ELWMUL": {
+    "page": "ELWMUL",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     },
+     {
+      "from": "issue",
+      "text": "With Zero_Flag_disabled_src set, ttsim runs this normally. The docs call that UnsupportedFunctionality, so a result here says nothing about the chip.",
+      "url": "https://github.com/tenstorrent/ttsim/issues/29"
+     }
+    ]
+   },
+   "ELWADD": {
+    "page": "ELWADD",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     },
+     {
+      "from": "issue",
+      "text": "With Zero_Flag_disabled_src set, ttsim runs this normally. The docs call that UnsupportedFunctionality, so a result here says nothing about the chip.",
+      "url": "https://github.com/tenstorrent/ttsim/issues/29"
+     }
+    ]
+   },
+   "DOTPV": {
+    "page": "DOTPV",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "ELWSUB": {
+    "page": "ELWSUB",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     },
+     {
+      "from": "issue",
+      "text": "With Zero_Flag_disabled_src set, ttsim runs this normally. The docs call that UnsupportedFunctionality, so a result here says nothing about the chip.",
+      "url": "https://github.com/tenstorrent/ttsim/issues/29"
+     }
+    ]
+   },
+   "MPOOL3S2": {
+    "page": null,
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs don't describe it either."
+     }
+    ]
+   },
+   "APOOL3S2": {
+    "page": null,
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs don't describe it either."
+     }
+    ]
+   },
+   "GMPOOL": {
+    "page": "GMPOOL",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 12 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   },
+   "GAPOOL": {
+    "page": "GAPOOL",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 2 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   },
+   "GATESRCRST": {
+    "page": "GATESRCRST",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "CLEARDVALID": {
+    "page": "CLEARDVALID",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   },
+   "SETRWC": {
+    "page": "SETRWC",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   },
+   "INCRWC": {
+    "page": "INCRWC",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "SETIBRWC": {
+    "page": null,
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs don't describe it either."
+     }
+    ]
+   },
+   "MFCONV3S1": {
+    "page": null,
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs don't describe it either."
+     }
+    ]
+   },
+   "XMOV": {
+    "page": "XMOV",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "PACR": {
+    "page": "PACR",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 65 checks that stop the run on a setting it doesn't support."
+     },
+     {
+      "from": "source",
+      "text": "WH: a PACR that starts while an earlier one is still packing, with the Dst read format (Read_32b_data, Dstacc, the packers' formats) changed in between, can hang the packers; not modeled",
+      "line": 2472
+     },
+     {
+      "from": "source",
+      "text": "these Dst reads aren't ordered against later Dst writes (Matrix Unit, SFPSTORE, ZEROACC; on BH any that reaches Dst before the last read, e.g. an SFPU stream right behind) nor an earlier unpack; not modeled",
+      "line": 2472
+     },
+     {
+      "from": "source",
+      "text": "WH only: while these reads are under way, a Matrix Unit Dst read (MVMUL, accumulating ELWADD, ...) or an SFPLOAD in the same half of Dst can get the row the packer is reading instead of its own; not modeled",
+      "line": 2472
+     },
+     {
+      "from": "source",
+      "text": "a tile of part rows ending partway into 8 datums is completed by rules not modeled here",
+      "line": 3170
+     }
+    ]
+   },
+   "UNPACR": {
+    "page": "UNPACR",
+    "state": "read",
+    "notes": [
+     {
+      "from": "encoding",
+      "text": "The docs give this instruction the operands SrcTileIdx, DstFace, RowMaskSel, TileIdxInc, CntrResetMask. ttsim takes them only in part or not at all, and stops otherwise."
+     },
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 45 checks that stop the run on a setting it doesn't support."
+     },
+     {
+      "from": "source",
+      "text": "SetOvrdWithAddr applies at each Dst write, so a SETC16 that sets it while this unpack is still writing sends its remaining datums to row & ~0x30; not modeled",
+      "line": 3521
+     },
+     {
+      "from": "source",
+      "text": "Wormhole and Blackhole: these Dst writes share the Matrix Unit's write path, so one in the same cycle as a Matrix Unit result write, in either half, merges with it (ORed row and data); not modeled",
+      "line": 3521
+     }
+    ]
+   },
+   "UNPACR_NOP": {
+    "page": "UNPACR_NOP",
+    "state": "read",
+    "notes": [
+     {
+      "from": "encoding",
+      "text": "The docs give this instruction the operands ClearCount, WhichStream, Value11, AddrMid, AddrSel. ttsim takes them only in part or not at all, and stops otherwise."
+     },
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 9 checks that stop the run on a setting it doesn't support."
+     },
+     {
+      "from": "source",
+      "text": "a clear in the same cycle as a ZEROSRC with SingleBankMatrixUnit or BothBanks clears the ZEROSRC's bank choice instead of the unpack bank, and the two share the SrcA clear value; not modeled (timing)",
+      "line": 3872
+     },
+     {
+      "from": "source",
+      "text": "the SETDVALID form can switch banks before an earlier UNPACR to the same unpacker has written its last datums, which are then missing from the bank given to the Matrix Unit; software must wait for the unpacker (STALLWAIT C1 or C2) between the two. Not checked (timing)",
+      "line": 3872
+     }
+    ]
+   },
+   "RSTDMA": {
+    "page": null,
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs don't describe it either."
+     }
+    ]
+   },
+   "SETGPR": {
+    "page": "SETDMAREG",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "FLUSHDMA": {
+    "page": "FLUSHDMA",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "REG2FLOP": {
+    "page": "REG2FLOP",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 5 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   },
+   "LOADIND": {
+    "page": "LOADIND",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "PACR_SETREG": {
+    "page": "PACR_SETREG",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "TBUFCMD": {
+    "page": null,
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs don't describe it either."
+     }
+    ]
+   },
+   "SETADC": {
+    "page": "SETADC",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 2 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   },
+   "SETADCXY": {
+    "page": "SETADCXY",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   },
+   "INCADCXY": {
+    "page": "INCADCXY",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 2 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   },
+   "ADDRCRXY": {
+    "page": "ADDRCRXY",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   },
+   "SETADCZW": {
+    "page": "SETADCZW",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   },
+   "INCADCZW": {
+    "page": "INCADCZW",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 2 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   },
+   "ADDRCRZW": {
+    "page": "ADDRCRZW",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   },
+   "SETDVALID": {
+    "page": "SETDVALID",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   },
+   "ADDGPR": {
+    "page": "ADDDMAREG",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "SUBGPR": {
+    "page": "SUBDMAREG",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "MULGPR": {
+    "page": "MULDMAREG",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "BITWOPGPR": {
+    "page": "BITWOPDMAREG",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "SHIFTGPR": {
+    "page": "SHIFTDMAREG",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "CMPGPR": {
+    "page": "CMPDMAREG",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "SETADCXX": {
+    "page": "SETADCXX",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "DMANOP": {
+    "page": "DMANOP",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "ATINCGET": {
+    "page": "ATINCGET",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "ATINCGETPTR": {
+    "page": "ATINCGETPTR",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "ATSWAP": {
+    "page": "ATSWAP",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "ATCAS": {
+    "page": "ATCAS",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "STOREIND": {
+    "page": "STOREIND",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "STOREREG": {
+    "page": "STOREREG",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "LOADREG": {
+    "page": "LOADREG",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "SFPLOAD": {
+    "page": "SFPLOAD",
+    "compared": 11925,
+    "refused": [
+     "Mod0=10",
+     "Mod0=11",
+     "Mod0=13",
+     "Mod0=5",
+     "Mod0=7",
+     "Mod0=8",
+     "Mod0=9"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 11,925 random cases of 32 lanes that ttsim ran (Mod0 0–4, 6, 12, 14–15)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod0 5, 7–11, 13, but ttsim stops there."
+     },
+     {
+      "from": "source",
+      "text": "on Wormhole, an SFPLOAD with fewer than three instructions between it and a Matrix Unit instruction that writes Dest isn't ordered against that write, so it can read the old data",
+      "line": 4226
+     }
+    ]
+   },
+   "SFPLOADI": {
+    "page": "SFPLOADI",
+    "compared": 9000,
+    "state": "same",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 9,000 random cases of 32 lanes that ttsim ran (Mod0 0–2, 4, 8, 10)."
+     }
+    ]
+   },
+   "SFPSTORE": {
+    "page": "SFPSTORE",
+    "compared": 14660,
+    "refused": [
+     "Mod0=10",
+     "Mod0=11",
+     "Mod0=13",
+     "Mod0=5",
+     "Mod0=8"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 14,660 random cases of 32 lanes that ttsim ran (Mod0 0–4, 6–7, 9, 12, 14–15)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod0 5, 8, 10–11, 13, but ttsim stops there."
+     },
+     {
+      "from": "source",
+      "text": "WH: an SFPSTORE whose Dest write lands in the same cycle as a Matrix Unit result write (ELW*, MVMUL, DOTPV, pools) in the same half drops that result write, all of it when every lane stores, whatever rows either targets; from one thread, that is an SFPSTORE three cycles after the Matrix Unit instruction (e.g. ELWADD, two NOPs, SFPSTORE). On BH a plain SFPSTORE never meets one; a store SFPLOADMACRO schedules can. Not modeled",
+      "line": 4366
+     }
+    ]
+   },
+   "SFPLUT": {
+    "page": "SFPLUT",
+    "compared": 1500,
+    "state": "same",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 1,500 random cases of 32 lanes that ttsim ran (Mod0 4)."
+     }
+    ]
+   },
+   "SFPMULI": {
+    "page": "SFPMULI",
+    "compared": 1500,
+    "refused": [
+     "Mod1=8"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 1,500 random cases of 32 lanes that ttsim ran (Mod1 0)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1 8, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPADDI": {
+    "page": "SFPADDI",
+    "compared": 1500,
+    "refused": [
+     "Mod1=8"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 1,500 random cases of 32 lanes that ttsim ran (Mod1 0)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1 8, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPDIVP2": {
+    "page": "SFPDIVP2",
+    "compared": 2018,
+    "state": "same",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 2,018 random cases of 32 lanes that ttsim ran (Mod1 0–1)."
+     }
+    ]
+   },
+   "SFPEXEXP": {
+    "page": "SFPEXEXP",
+    "compared": 6000,
+    "refused": [
+     "Mod1=11",
+     "Mod1=3",
+     "Mod1=8",
+     "Mod1=9"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 6,000 random cases of 32 lanes that ttsim ran (Mod1 0–2, 10)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1 3, 8–9, 11, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPEXMAN": {
+    "page": "SFPEXMAN",
+    "compared": 3000,
+    "state": "same",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 3,000 random cases of 32 lanes that ttsim ran (Mod1 0–1)."
+     }
+    ]
+   },
+   "SFPIADD": {
+    "page": "SFPIADD",
+    "compared": 13500,
+    "refused": [
+     "Mod1=11",
+     "Mod1=12",
+     "Mod1=13",
+     "Mod1=14",
+     "Mod1=15",
+     "Mod1=3",
+     "Mod1=7"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 13,500 random cases of 32 lanes that ttsim ran (Mod1 0–2, 4–6, 8–10)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1 3, 7, 11–15, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPSHFT": {
+    "page": "SFPSHFT",
+    "compared": 1951,
+    "state": "same",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 1,951 random cases of 32 lanes that ttsim ran (Mod1 0–1)."
+     }
+    ]
+   },
+   "SFPSETCC": {
+    "page": "SFPSETCC",
+    "compared": 1626,
+    "refused": [
+     "Mod1=1",
+     "Mod1=10",
+     "Mod1=11",
+     "Mod1=12",
+     "Mod1=13",
+     "Mod1=14",
+     "Mod1=15",
+     "Mod1=3",
+     "Mod1=5",
+     "Mod1=7",
+     "Mod1=8",
+     "Mod1=9"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 1,626 random cases of 32 lanes that ttsim ran (Mod1 0, 2, 4, 6)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1 1, 3, 5, 7–15, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPMOV": {
+    "page": "SFPMOV",
+    "compared": 4571,
+    "refused": [
+     "Mod1=10",
+     "Mod1=11",
+     "Mod1=3",
+     "Mod1=9"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 4,571 random cases of 32 lanes that ttsim ran (Mod1 0–2, 8)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1 3, 9–11, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPABS": {
+    "page": "SFPABS",
+    "compared": 3000,
+    "state": "same",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 3,000 random cases of 32 lanes that ttsim ran (Mod1 0–1)."
+     }
+    ]
+   },
+   "SFPAND": {
+    "page": "SFPAND",
+    "compared": 1500,
+    "state": "same",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 1,500 random cases of 32 lanes that ttsim ran."
+     }
+    ]
+   },
+   "SFPOR": {
+    "page": "SFPOR",
+    "compared": 1500,
+    "state": "same",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 1,500 random cases of 32 lanes that ttsim ran."
+     }
+    ]
+   },
+   "SFPNOT": {
+    "page": "SFPNOT",
+    "compared": 1500,
+    "state": "same",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 1,500 random cases of 32 lanes that ttsim ran."
+     }
+    ]
+   },
+   "SFPLZ": {
+    "page": "SFPLZ",
+    "compared": 6000,
+    "refused": [
+     "Mod1=10",
+     "Mod1=12",
+     "Mod1=14",
+     "Mod1=8"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 6,000 random cases of 32 lanes that ttsim ran (Mod1 0, 2, 4, 6)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1 8, 10, 12, 14, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPSETEXP": {
+    "page": "SFPSETEXP",
+    "compared": 2548,
+    "refused": [
+     "Mod1=3"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 2,548 random cases of 32 lanes that ttsim ran (Mod1 0–2)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1 3, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPSETMAN": {
+    "page": "SFPSETMAN",
+    "compared": 906,
+    "state": "same",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 906 random cases of 32 lanes that ttsim ran (Mod1 0–1)."
+     }
+    ]
+   },
+   "SFPMAD": {
+    "page": "SFPMAD",
+    "compared": 1500,
+    "refused": [
+     "Mod1=12",
+     "Mod1=4",
+     "Mod1=8"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 1,500 random cases of 32 lanes that ttsim ran (Mod1 0)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1 4, 8, 12, but ttsim stops there."
+     },
+     {
+      "from": "source",
+      "text": "on Wormhole, SFPMAD and the other two-cycle Vector Unit ops (SFPADD, SFPMUL, SFPADDI, SFPMULI, SFPLUT, SFPLUTFP32) have no interlock, so the Vector Unit instruction issued right after one must not read an LReg it writes (Blackhole stalls instead, except for the reads its interlock misses, such as SFPSWAP's compare and SFPIADD's VD). ttsim writes the result at once; on hardware the reader sees the old value.",
+      "line": 5009
+     }
+    ]
+   },
+   "SFPADD": {
+    "page": "SFPADD",
+    "compared": 1164,
+    "refused": [
+     "Mod1=12",
+     "Mod1=4",
+     "Mod1=8"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 1,164 random cases of 32 lanes that ttsim ran (Mod1 0)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1 4, 8, 12, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPMUL": {
+    "page": "SFPMUL",
+    "compared": 1146,
+    "refused": [
+     "Mod1=12",
+     "Mod1=4",
+     "Mod1=8"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 1,146 random cases of 32 lanes that ttsim ran (Mod1 0)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1 4, 8, 12, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPPUSHC": {
+    "page": "SFPPUSHC",
+    "compared": 1129,
+    "state": "same",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 1,129 random cases of 32 lanes that ttsim ran (Mod1 0)."
+     }
+    ]
+   },
+   "SFPPOPC": {
+    "page": "SFPPOPC",
+    "compared": 514,
+    "refused": [
+     "Mod1=1",
+     "Mod1=10",
+     "Mod1=11",
+     "Mod1=12",
+     "Mod1=13",
+     "Mod1=14",
+     "Mod1=15",
+     "Mod1=2",
+     "Mod1=3",
+     "Mod1=4",
+     "Mod1=5",
+     "Mod1=6",
+     "Mod1=7",
+     "Mod1=8",
+     "Mod1=9"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 514 random cases of 32 lanes that ttsim ran (Mod1 0)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1 1–15, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPSETSGN": {
+    "page": "SFPSETSGN",
+    "compared": 2489,
+    "state": "same",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 2,489 random cases of 32 lanes that ttsim ran (Mod1 0–1)."
+     }
+    ]
+   },
+   "SFPENCC": {
+    "page": "SFPENCC",
+    "compared": 5882,
+    "refused": [
+     "Mod1=0 Imm2=1",
+     "Mod1=0 Imm2=2",
+     "Mod1=0 Imm2=3",
+     "Mod1=1 Imm2=0",
+     "Mod1=1 Imm2=1",
+     "Mod1=1 Imm2=2",
+     "Mod1=1 Imm2=3",
+     "Mod1=11 Imm2=0",
+     "Mod1=11 Imm2=1",
+     "Mod1=11 Imm2=2",
+     "Mod1=11 Imm2=3",
+     "Mod1=2 Imm2=0",
+     "Mod1=2 Imm2=1",
+     "Mod1=2 Imm2=2",
+     "Mod1=2 Imm2=3",
+     "Mod1=3 Imm2=0",
+     "Mod1=3 Imm2=1",
+     "Mod1=3 Imm2=2",
+     "Mod1=3 Imm2=3",
+     "Mod1=8 Imm2=0",
+     "Mod1=8 Imm2=1",
+     "Mod1=8 Imm2=2",
+     "Mod1=8 Imm2=3",
+     "Mod1=9 Imm2=0",
+     "Mod1=9 Imm2=1",
+     "Mod1=9 Imm2=2",
+     "Mod1=9 Imm2=3"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 5,882 random cases of 32 lanes that ttsim ran (Mod1=0 Imm2=0, Mod1=10 Imm2=0, Mod1=10 Imm2=1, Mod1=10 Imm2=2, Mod1=10 Imm2=3)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1=0 Imm2=1, Mod1=0 Imm2=2, Mod1=0 Imm2=3, Mod1=1 Imm2=0, Mod1=1 Imm2=1, Mod1=1 Imm2=2 and 21 more, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPCOMPC": {
+    "page": "SFPCOMPC",
+    "compared": 591,
+    "state": "same",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 591 random cases of 32 lanes that ttsim ran."
+     }
+    ]
+   },
+   "SFPTRANSP": {
+    "page": "SFPTRANSP",
+    "compared": 1166,
+    "state": "same",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 1,166 random cases of 32 lanes that ttsim ran."
+     }
+    ]
+   },
+   "SFPXOR": {
+    "page": "SFPXOR",
+    "compared": 1500,
+    "state": "same",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 1,500 random cases of 32 lanes that ttsim ran."
+     }
+    ]
+   },
+   "SFP_STOCH_RND": {
+    "page": "SFPSTOCHRND",
+    "compared": 2087,
+    "refused": [
+     "Mod1=0 UseImm5=0 RoundingMode=0",
+     "Mod1=0 UseImm5=0 RoundingMode=1",
+     "Mod1=0 UseImm5=1 RoundingMode=0",
+     "Mod1=0 UseImm5=1 RoundingMode=1",
+     "Mod1=1 UseImm5=0 RoundingMode=1",
+     "Mod1=1 UseImm5=1 RoundingMode=0",
+     "Mod1=1 UseImm5=1 RoundingMode=1",
+     "Mod1=2 UseImm5=0 RoundingMode=1",
+     "Mod1=2 UseImm5=1 RoundingMode=0",
+     "Mod1=2 UseImm5=1 RoundingMode=1",
+     "Mod1=3 UseImm5=0 RoundingMode=1",
+     "Mod1=3 UseImm5=1 RoundingMode=0",
+     "Mod1=3 UseImm5=1 RoundingMode=1",
+     "Mod1=4 UseImm5=0 RoundingMode=0",
+     "Mod1=4 UseImm5=0 RoundingMode=1",
+     "Mod1=4 UseImm5=1 RoundingMode=0",
+     "Mod1=4 UseImm5=1 RoundingMode=1",
+     "Mod1=5 UseImm5=0 RoundingMode=0",
+     "Mod1=5 UseImm5=0 RoundingMode=1",
+     "Mod1=5 UseImm5=1 RoundingMode=0",
+     "Mod1=5 UseImm5=1 RoundingMode=1",
+     "Mod1=6 UseImm5=0 RoundingMode=1",
+     "Mod1=6 UseImm5=1 RoundingMode=0",
+     "Mod1=6 UseImm5=1 RoundingMode=1",
+     "Mod1=7 UseImm5=0 RoundingMode=1",
+     "Mod1=7 UseImm5=1 RoundingMode=0",
+     "Mod1=7 UseImm5=1 RoundingMode=1"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 2,087 random cases of 32 lanes that ttsim ran (Mod1=1 UseImm5=0 RoundingMode=0, Mod1=2 UseImm5=0 RoundingMode=0, Mod1=3 UseImm5=0 RoundingMode=0, Mod1=6 UseImm5=0 RoundingMode=0, Mod1=7 UseImm5=0 RoundingMode=0)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1=0 UseImm5=0 RoundingMode=0, Mod1=0 UseImm5=0 RoundingMode=1, Mod1=0 UseImm5=1 RoundingMode=0, Mod1=0 UseImm5=1 RoundingMode=1, Mod1=1 UseImm5=0 RoundingMode=1, Mod1=1 UseImm5=1 RoundingMode=0 and 21 more, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPNOP": {
+    "page": "SFPNOP",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "SFPCAST": {
+    "page": "SFPCAST",
+    "compared": 1500,
+    "refused": [
+     "Mod1=1"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 1,500 random cases of 32 lanes that ttsim ran (Mod1 0)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1 1, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPCONFIG": {
+    "page": "SFPCONFIG",
+    "compared": 848,
+    "refused": [
+     "Mod1=0 VD=15",
+     "Mod1=0 VD=8",
+     "Mod1=1 VD=12",
+     "Mod1=1 VD=13",
+     "Mod1=1 VD=14",
+     "Mod1=10 VD=0-7",
+     "Mod1=10 VD=11",
+     "Mod1=10 VD=12",
+     "Mod1=10 VD=13",
+     "Mod1=10 VD=14",
+     "Mod1=10 VD=15",
+     "Mod1=10 VD=8",
+     "Mod1=11 VD=0-7",
+     "Mod1=11 VD=11",
+     "Mod1=11 VD=12",
+     "Mod1=11 VD=13",
+     "Mod1=11 VD=14",
+     "Mod1=11 VD=15",
+     "Mod1=11 VD=8",
+     "Mod1=12 VD=0-7",
+     "Mod1=12 VD=11",
+     "Mod1=12 VD=12",
+     "Mod1=12 VD=13",
+     "Mod1=12 VD=14",
+     "Mod1=12 VD=15",
+     "Mod1=12 VD=8",
+     "Mod1=13 VD=0-7",
+     "Mod1=13 VD=11",
+     "Mod1=13 VD=12",
+     "Mod1=13 VD=13",
+     "Mod1=13 VD=14",
+     "Mod1=13 VD=15",
+     "Mod1=13 VD=8",
+     "Mod1=14 VD=0-7",
+     "Mod1=14 VD=11",
+     "Mod1=14 VD=12",
+     "Mod1=14 VD=13",
+     "Mod1=14 VD=14",
+     "Mod1=14 VD=15",
+     "Mod1=14 VD=8",
+     "Mod1=15 VD=0-7",
+     "Mod1=15 VD=11",
+     "Mod1=15 VD=12",
+     "Mod1=15 VD=13",
+     "Mod1=15 VD=14",
+     "Mod1=15 VD=15",
+     "Mod1=15 VD=8",
+     "Mod1=2 VD=0-7",
+     "Mod1=2 VD=11",
+     "Mod1=2 VD=12",
+     "Mod1=2 VD=13",
+     "Mod1=2 VD=14",
+     "Mod1=2 VD=15",
+     "Mod1=2 VD=8",
+     "Mod1=3 VD=0-7",
+     "Mod1=3 VD=11",
+     "Mod1=3 VD=12",
+     "Mod1=3 VD=13",
+     "Mod1=3 VD=14",
+     "Mod1=3 VD=15",
+     "Mod1=3 VD=8",
+     "Mod1=4 VD=0-7",
+     "Mod1=4 VD=11",
+     "Mod1=4 VD=12",
+     "Mod1=4 VD=13",
+     "Mod1=4 VD=14",
+     "Mod1=4 VD=15",
+     "Mod1=4 VD=8",
+     "Mod1=5 VD=0-7",
+     "Mod1=5 VD=11",
+     "Mod1=5 VD=12",
+     "Mod1=5 VD=13",
+     "Mod1=5 VD=14",
+     "Mod1=5 VD=15",
+     "Mod1=5 VD=8",
+     "Mod1=6 VD=0-7",
+     "Mod1=6 VD=11",
+     "Mod1=6 VD=12",
+     "Mod1=6 VD=13",
+     "Mod1=6 VD=14",
+     "Mod1=6 VD=15",
+     "Mod1=6 VD=8",
+     "Mod1=7 VD=0-7",
+     "Mod1=7 VD=11",
+     "Mod1=7 VD=12",
+     "Mod1=7 VD=13",
+     "Mod1=7 VD=14",
+     "Mod1=7 VD=15",
+     "Mod1=7 VD=8",
+     "Mod1=8 VD=0-7",
+     "Mod1=8 VD=11",
+     "Mod1=8 VD=12",
+     "Mod1=8 VD=13",
+     "Mod1=8 VD=14",
+     "Mod1=8 VD=15",
+     "Mod1=8 VD=8",
+     "Mod1=9 VD=0-7",
+     "Mod1=9 VD=11",
+     "Mod1=9 VD=12",
+     "Mod1=9 VD=13",
+     "Mod1=9 VD=14",
+     "Mod1=9 VD=15",
+     "Mod1=9 VD=8"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 848 random cases of 32 lanes that ttsim ran (Mod1=0 VD=0-7, Mod1=0 VD=11, Mod1=0 VD=12, Mod1=0 VD=13, Mod1=0 VD=14, Mod1=1 VD=0-7 and 3 more)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1=0 VD=15, Mod1=0 VD=8, Mod1=1 VD=12, Mod1=1 VD=13, Mod1=1 VD=14, Mod1=10 VD=0-7 and 97 more, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPSWAP": {
+    "page": "SFPSWAP",
+    "compared": 7500,
+    "refused": [
+     "Mod1=4",
+     "Mod1=5",
+     "Mod1=6",
+     "Mod1=7",
+     "Mod1=8"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 7,500 random cases of 32 lanes that ttsim ran (Mod1 0–3, 9)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1 4–8, but ttsim stops there."
+     },
+     {
+      "from": "source",
+      "text": "WH only: a half-width write of VC or VD (SFPLOADI Mod0 8/10, SFPLOAD Mod0 14/15) as the very next Vector Unit instruction also zeroes the half it should keep; not modeled",
+      "line": 5392
+     }
+    ]
+   },
+   "SFPLOADMACRO": {
+    "page": "SFPLOADMACRO",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "SFPSHFT2": {
+    "page": "SFPSHFT2",
+    "compared": 2118,
+    "refused": [
+     "Mod1=0",
+     "Mod1=1",
+     "Mod1=2"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 2,118 random cases of 32 lanes that ttsim ran (Mod1 3, 5–6)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1 0–2, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPLUTFP32": {
+    "page": "SFPLUTFP32",
+    "compared": 3000,
+    "state": "same",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 3,000 random cases of 32 lanes that ttsim ran (Mod1 2, 6)."
+     }
+    ]
+   },
+   "ATGETM": {
+    "page": "ATGETM",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "ATRELM": {
+    "page": "ATRELM",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "STALLWAIT": {
+    "page": "STALLWAIT",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   },
+   "SEMINIT": {
+    "page": "SEMINIT",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "SEMPOST": {
+    "page": "SEMPOST",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "SEMGET": {
+    "page": "SEMGET",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "SEMWAIT": {
+    "page": "SEMWAIT",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 2 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   },
+   "WRCFG": {
+    "page": "WRCFG",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     },
+     {
+      "from": "source",
+      "text": "the instruction right after a WRCFG must not consume what it writes (e.g. a PACR right after a WRCFG of its L1 destination address packs to the previous destination on Blackhole). Nor that a WRCFG (or RISC store) of the packer's edge masks or ReLU configuration waits for earlier PACRs to leave the packer: the hardware reads those as a PACR's data goes through, so the write can change an earlier PACR's output, where ttsim uses the values at the PACR (other packer fields, e.g. the L1 address, are taken when the packer accepts the PACR).",
+      "line": 5891
+     }
+    ]
+   },
+   "RDCFG": {
+    "page": "RDCFG",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "SETC16": {
+    "page": "SETC16",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 2 checks that stop the run on a setting it doesn't support."
+     },
+     {
+      "from": "source",
+      "text": "on Wormhole, a SETC16 of CFG_STATE_ID_StateID must wait for earlier Matrix Unit instructions to start: one still queued behind earlier Matrix Unit work reads its configuration (formats, Fp32_enabled, the zero flag) from the bank the SETC16 selects, where ttsim uses the bank at the instruction.",
+      "line": 5926
+     }
+    ]
+   },
+   "RMWCIB0": {
+    "page": "RMWCIB",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "RMWCIB1": {
+    "page": "RMWCIB",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "RMWCIB2": {
+    "page": "RMWCIB",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "RMWCIB3": {
+    "page": "RMWCIB",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   }
+  },
+  "bh": {
+   "MOP": {
+    "page": "MOP",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "NOP": {
+    "page": "NOP",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "MOP_CFG": {
+    "page": "MOP_CFG",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "REPLAY": {
+    "page": "REPLAY",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "RESOURCEDECL": {
+    "page": "RESOURCEDECL",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "MOVD2A": {
+    "page": "MOVD2A",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 9 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   },
+   "MOVDBGA2D": {
+    "page": "MOVDBGA2D",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "MOVD2B": {
+    "page": "MOVD2B",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 6 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   },
+   "MOVB2A": {
+    "page": "MOVB2A",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 6 checks that stop the run on a setting it doesn't support."
+     },
+     {
+      "from": "source",
+      "text": "a MOVB2A starting exactly three cycles after a Matrix Unit computation loses a Dest write tag, after which later computations' Dest writes go to the wrong rows or are dropped; not modeled",
+      "line": 1242
+     }
+    ]
+   },
+   "MOVDBGB2D": {
+    "page": null,
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs don't describe it either."
+     }
+    ]
+   },
+   "ZEROACC": {
+    "page": "ZEROACC",
+    "state": "read",
+    "notes": [
+     {
+      "from": "encoding",
+      "text": "The docs give this instruction the operand Mode. ttsim takes it only in part or not at all, and stops otherwise."
+     },
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
+     },
+     {
+      "from": "source",
+      "text": "Blackhole: a ZEROACC in the same cycle as an unpacker or Vector Unit write to Dst (from another thread, in practice) loses that write's row valid bits, even when it clears other rows; not modeled",
+      "line": 1284
+     }
+    ]
+   },
+   "ZEROSRC": {
+    "page": "ZEROSRC",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 6 checks that stop the run on a setting it doesn't support."
+     },
+     {
+      "from": "source",
+      "text": "ZEROSRC does not wait for an UNPACR still writing a bank it clears; on WH some of that UNPACR's datums can land after the clear unless a STALLWAIT on the unpackers comes first; not modeled (timing)",
+      "line": 1374
+     }
+    ]
+   },
+   "MOVA2D": {
+    "page": "MOVA2D",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 9 checks that stop the run on a setting it doesn't support."
+     },
+     {
+      "from": "issue",
+      "text": "If the Dst width it picks disagrees with Fp32_enabled or INT8_math_enabled, the docs call that UndefinedBehavior. ttsim doesn't report it.",
+      "url": "https://github.com/tenstorrent/ttsim/issues/27"
+     }
+    ]
+   },
+   "MOVB2D": {
+    "page": "MOVB2D",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 8 checks that stop the run on a setting it doesn't support."
+     },
+     {
+      "from": "issue",
+      "text": "If the Dst width it picks disagrees with Fp32_enabled or INT8_math_enabled, the docs call that UndefinedBehavior. ttsim doesn't report it.",
+      "url": "https://github.com/tenstorrent/ttsim/issues/27"
+     }
+    ]
+   },
+   "TRNSPSRCA": {
+    "page": null,
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs don't describe it either."
+     }
+    ]
+   },
+   "RAREB": {
+    "page": null,
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs don't describe it either."
+     }
+    ]
+   },
+   "TRNSPSRCB": {
+    "page": "TRNSPSRCB",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "SHIFTXA": {
+    "page": "SHIFTXA",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "SHIFTXB": {
+    "page": "SHIFTXB",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "SETASHRMH0": {
+    "page": null,
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs don't describe it either."
+     }
+    ]
+   },
+   "SETASHRMH1": {
+    "page": null,
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs don't describe it either."
+     }
+    ]
+   },
+   "SETASHRMV": {
+    "page": null,
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs don't describe it either."
+     }
+    ]
+   },
+   "SETPKEDGOF": {
+    "page": null,
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs don't describe it either."
+     }
+    ]
+   },
+   "SETASHRMH": {
+    "page": null,
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs don't describe it either."
+     }
+    ]
+   },
+   "CLREXPHIST": {
+    "page": "CLREXPHIST",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "CONV3S1": {
+    "page": null,
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs don't describe it either."
+     }
+    ]
+   },
+   "CONV3S2": {
+    "page": null,
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs don't describe it either."
+     }
+    ]
+   },
+   "MPOOL3S1": {
+    "page": null,
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs don't describe it either."
+     }
+    ]
+   },
+   "APOOL3S1": {
+    "page": null,
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs don't describe it either."
+     }
+    ]
+   },
+   "MVMUL": {
+    "page": "MVMUL",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "ELWMUL": {
+    "page": "ELWMUL",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     },
+     {
+      "from": "issue",
+      "text": "With Zero_Flag_disabled_src set, ttsim runs this normally. The docs call that UnsupportedFunctionality, so a result here says nothing about the chip.",
+      "url": "https://github.com/tenstorrent/ttsim/issues/29"
+     }
+    ]
+   },
+   "ELWADD": {
+    "page": "ELWADD",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     },
+     {
+      "from": "issue",
+      "text": "With Zero_Flag_disabled_src set, ttsim runs this normally. The docs call that UnsupportedFunctionality, so a result here says nothing about the chip.",
+      "url": "https://github.com/tenstorrent/ttsim/issues/29"
+     }
+    ]
+   },
+   "DOTPV": {
+    "page": "DOTPV",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "ELWSUB": {
+    "page": "ELWSUB",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     },
+     {
+      "from": "issue",
+      "text": "With Zero_Flag_disabled_src set, ttsim runs this normally. The docs call that UnsupportedFunctionality, so a result here says nothing about the chip.",
+      "url": "https://github.com/tenstorrent/ttsim/issues/29"
+     }
+    ]
+   },
+   "MPOOL3S2": {
+    "page": null,
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs don't describe it either."
+     }
+    ]
+   },
+   "APOOL3S2": {
+    "page": null,
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs don't describe it either."
+     }
+    ]
+   },
+   "GMPOOL": {
+    "page": "GMPOOL",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 12 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   },
+   "GAPOOL": {
+    "page": "GAPOOL",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 2 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   },
+   "GATESRCRST": {
+    "page": "GATESRCRST",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "CLEARDVALID": {
+    "page": "CLEARDVALID",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   },
+   "SETRWC": {
+    "page": "SETRWC",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   },
+   "INCRWC": {
+    "page": "INCRWC",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "SETIBRWC": {
+    "page": null,
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs don't describe it either."
+     }
+    ]
+   },
+   "MFCONV3S1": {
+    "page": null,
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs don't describe it either."
+     }
+    ]
+   },
+   "XMOV": {
+    "page": "XMOV",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "PACR": {
+    "page": "PACR",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 65 checks that stop the run on a setting it doesn't support."
+     },
+     {
+      "from": "source",
+      "text": "these Dst reads aren't ordered against later Dst writes (Matrix Unit, SFPSTORE, ZEROACC; on BH any that reaches Dst before the last read, e.g. an SFPU stream right behind) nor an earlier unpack; not modeled",
+      "line": 2472
+     },
+     {
+      "from": "source",
+      "text": "on BH a tile with any other late format conversion (In_data_format and Out_data_format differ) moves whole too when the change comes before it has read 128 bytes of Dst (measured for 16- and 32-bit inputs and BFP8_b, a BFP8_b datum counted as 2 bytes); ttsim keeps the first address",
+      "line": 2753
+     },
+     {
+      "from": "source",
+      "text": "a tile of part rows ending partway into 8 datums is completed by rules not modeled here",
+      "line": 3170
+     }
+    ]
+   },
+   "UNPACR": {
+    "page": "UNPACR",
+    "state": "read",
+    "notes": [
+     {
+      "from": "encoding",
+      "text": "The docs give this instruction the operands SrcTileIdx, DstFace, RowMaskSel, TileIdxInc, CntrResetMask. ttsim takes them only in part or not at all, and stops otherwise."
+     },
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 45 checks that stop the run on a setting it doesn't support."
+     },
+     {
+      "from": "source",
+      "text": "Blackhole: an UNPACR into SrcA that starts while an unpack to Dst on the same unpacker is still writing can also write one or two of that unpack's last Dst rows into SrcA (row = Dst row mod 64); not modeled",
+      "line": 3468
+     },
+     {
+      "from": "source",
+      "text": "Blackhole: an UNPACR that starts before the previous one on the same unpacker has finished, when the previous one's output format is BFP2 and its own isn't (or the previous one's is BFP8, BFP4, FP8 or INT8 and its own is BFP2), drops the previous one's last datums, writes past them or hangs; not modeled",
+      "line": 3468
+     },
+     {
+      "from": "source",
+      "text": "SetOvrdWithAddr applies at each Dst write, so a SETC16 that sets it while this unpack is still writing sends its remaining datums to row & ~0x30; not modeled",
+      "line": 3521
+     },
+     {
+      "from": "source",
+      "text": "Wormhole and Blackhole: these Dst writes share the Matrix Unit's write path, so one in the same cycle as a Matrix Unit result write, in either half, merges with it (ORed row and data); not modeled",
+      "line": 3521
+     }
+    ]
+   },
+   "UNPACR_NOP": {
+    "page": "UNPACR_NOP",
+    "state": "read",
+    "notes": [
+     {
+      "from": "encoding",
+      "text": "The docs give this instruction the operands ClearCount, Value11, AddrSel. ttsim takes them only in part or not at all, and stops otherwise."
+     },
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 9 checks that stop the run on a setting it doesn't support."
+     },
+     {
+      "from": "source",
+      "text": "a clear in the same cycle as a ZEROSRC with SingleBankMatrixUnit or BothBanks clears the ZEROSRC's bank choice instead of the unpack bank, and the two share the SrcA clear value; not modeled (timing)",
+      "line": 3872
+     },
+     {
+      "from": "source",
+      "text": "the SETDVALID form can switch banks before an earlier UNPACR to the same unpacker has written its last datums, which are then missing from the bank given to the Matrix Unit; software must wait for the unpacker (STALLWAIT C1 or C2) between the two. Not checked (timing)",
+      "line": 3872
+     }
+    ]
+   },
+   "RSTDMA": {
+    "page": null,
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs don't describe it either."
+     }
+    ]
+   },
+   "SETGPR": {
+    "page": "SETDMAREG",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "FLUSHDMA": {
+    "page": "FLUSHDMA",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "REG2FLOP": {
+    "page": "REG2FLOP",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 5 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   },
+   "LOADIND": {
+    "page": "LOADIND",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "PACR_SETREG": {
+    "page": "PACR_SETREG",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "TBUFCMD": {
+    "page": null,
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs don't describe it either."
+     }
+    ]
+   },
+   "SETADC": {
+    "page": "SETADC",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 2 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   },
+   "SETADCXY": {
+    "page": "SETADCXY",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   },
+   "INCADCXY": {
+    "page": "INCADCXY",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 2 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   },
+   "ADDRCRXY": {
+    "page": "ADDRCRXY",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   },
+   "SETADCZW": {
+    "page": "SETADCZW",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   },
+   "INCADCZW": {
+    "page": "INCADCZW",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 2 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   },
+   "ADDRCRZW": {
+    "page": "ADDRCRZW",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   },
+   "SETDVALID": {
+    "page": "SETDVALID",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   },
+   "ADDGPR": {
+    "page": "ADDDMAREG",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "SUBGPR": {
+    "page": "SUBDMAREG",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "MULGPR": {
+    "page": "MULDMAREG",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "BITWOPGPR": {
+    "page": "BITWOPDMAREG",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "SHIFTGPR": {
+    "page": "SHIFTDMAREG",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "CMPGPR": {
+    "page": "CMPDMAREG",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "SETADCXX": {
+    "page": "SETADCXX",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "DMANOP": {
+    "page": "DMANOP",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "ATINCGET": {
+    "page": "ATINCGET",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "ATINCGETPTR": {
+    "page": "ATINCGETPTR",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "ATSWAP": {
+    "page": "ATSWAP",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "ATCAS": {
+    "page": "ATCAS",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "STOREIND": {
+    "page": "STOREIND",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "STOREREG": {
+    "page": "STOREREG",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "LOADREG": {
+    "page": "LOADREG",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "SFPLOAD": {
+    "page": "SFPLOAD",
+    "compared": 11906,
+    "refused": [
+     "Mod0=10",
+     "Mod0=11",
+     "Mod0=13",
+     "Mod0=5",
+     "Mod0=7",
+     "Mod0=8",
+     "Mod0=9"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 11,906 random cases of 32 lanes that ttsim ran (Mod0 0–4, 6, 12, 14–15)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod0 5, 7–11, 13, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPLOADI": {
+    "page": "SFPLOADI",
+    "compared": 9000,
+    "state": "same",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 9,000 random cases of 32 lanes that ttsim ran (Mod0 0–2, 4, 8, 10)."
+     }
+    ]
+   },
+   "SFPSTORE": {
+    "page": "SFPSTORE",
+    "compared": 14697,
+    "refused": [
+     "Mod0=10",
+     "Mod0=11",
+     "Mod0=13",
+     "Mod0=5",
+     "Mod0=8"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 14,697 random cases of 32 lanes that ttsim ran (Mod0 0–4, 6–7, 9, 12, 14–15)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod0 5, 8, 10–11, 13, but ttsim stops there."
+     },
+     {
+      "from": "source",
+      "text": "on Blackhole, a Matrix Unit instruction issued right after an SFPSTORE that the SFPMAD interlock holds can reach Dest first, so a move from Dest reads the old row and a write to it is overwritten",
+      "line": 4366
+     }
+    ]
+   },
+   "SFPLUT": {
+    "page": "SFPLUT",
+    "compared": 1500,
+    "state": "same",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 1,500 random cases of 32 lanes that ttsim ran (Mod0 4)."
+     }
+    ]
+   },
+   "SFPMULI": {
+    "page": "SFPMULI",
+    "compared": 1500,
+    "refused": [
+     "Mod1=10",
+     "Mod1=2",
+     "Mod1=8"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 1,500 random cases of 32 lanes that ttsim ran (Mod1 0)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1 2, 8, 10, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPADDI": {
+    "page": "SFPADDI",
+    "compared": 1500,
+    "refused": [
+     "Mod1=10",
+     "Mod1=2",
+     "Mod1=8"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 1,500 random cases of 32 lanes that ttsim ran (Mod1 0)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1 2, 8, 10, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPDIVP2": {
+    "page": "SFPDIVP2",
+    "compared": 2075,
+    "state": "same",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 2,075 random cases of 32 lanes that ttsim ran (Mod1 0–1)."
+     }
+    ]
+   },
+   "SFPEXEXP": {
+    "page": "SFPEXEXP",
+    "compared": 6000,
+    "refused": [
+     "Mod1=11",
+     "Mod1=3",
+     "Mod1=8",
+     "Mod1=9"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 6,000 random cases of 32 lanes that ttsim ran (Mod1 0–2, 10)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1 3, 8–9, 11, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPEXMAN": {
+    "page": "SFPEXMAN",
+    "compared": 3000,
+    "state": "same",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 3,000 random cases of 32 lanes that ttsim ran (Mod1 0–1)."
+     }
+    ]
+   },
+   "SFPIADD": {
+    "page": "SFPIADD",
+    "compared": 13500,
+    "refused": [
+     "Mod1=11",
+     "Mod1=12",
+     "Mod1=13",
+     "Mod1=14",
+     "Mod1=15",
+     "Mod1=3",
+     "Mod1=7"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 13,500 random cases of 32 lanes that ttsim ran (Mod1 0–2, 4–6, 8–10)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1 3, 7, 11–15, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPSHFT": {
+    "page": "SFPSHFT",
+    "compared": 6923,
+    "state": "same",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 6,923 random cases of 32 lanes that ttsim ran (Mod1 0–3, 5, 7)."
+     }
+    ]
+   },
+   "SFPSETCC": {
+    "page": "SFPSETCC",
+    "compared": 1631,
+    "refused": [
+     "Mod1=1",
+     "Mod1=10",
+     "Mod1=11",
+     "Mod1=12",
+     "Mod1=13",
+     "Mod1=14",
+     "Mod1=15",
+     "Mod1=3",
+     "Mod1=5",
+     "Mod1=7",
+     "Mod1=8",
+     "Mod1=9"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 1,631 random cases of 32 lanes that ttsim ran (Mod1 0, 2, 4, 6)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1 1, 3, 5, 7–15, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPMOV": {
+    "page": "SFPMOV",
+    "compared": 4572,
+    "refused": [
+     "Mod1=10",
+     "Mod1=11",
+     "Mod1=3",
+     "Mod1=9"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 4,572 random cases of 32 lanes that ttsim ran (Mod1 0–2, 8)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1 3, 9–11, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPABS": {
+    "page": "SFPABS",
+    "compared": 3000,
+    "state": "same",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 3,000 random cases of 32 lanes that ttsim ran (Mod1 0–1)."
+     }
+    ]
+   },
+   "SFPAND": {
+    "page": "SFPAND",
+    "compared": 2060,
+    "state": "same",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 2,060 random cases of 32 lanes that ttsim ran (Mod1 0–1)."
+     }
+    ]
+   },
+   "SFPOR": {
+    "page": "SFPOR",
+    "compared": 2096,
+    "state": "same",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 2,096 random cases of 32 lanes that ttsim ran (Mod1 0–1)."
+     }
+    ]
+   },
+   "SFPNOT": {
+    "page": "SFPNOT",
+    "compared": 1500,
+    "state": "same",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 1,500 random cases of 32 lanes that ttsim ran."
+     }
+    ]
+   },
+   "SFPLZ": {
+    "page": "SFPLZ",
+    "compared": 6000,
+    "refused": [
+     "Mod1=10",
+     "Mod1=12",
+     "Mod1=14",
+     "Mod1=8"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 6,000 random cases of 32 lanes that ttsim ran (Mod1 0, 2, 4, 6)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1 8, 10, 12, 14, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPSETEXP": {
+    "page": "SFPSETEXP",
+    "compared": 2536,
+    "refused": [
+     "Mod1=3"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 2,536 random cases of 32 lanes that ttsim ran (Mod1 0–2)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1 3, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPSETMAN": {
+    "page": "SFPSETMAN",
+    "compared": 913,
+    "state": "same",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 913 random cases of 32 lanes that ttsim ran (Mod1 0–1)."
+     }
+    ]
+   },
+   "SFPMAD": {
+    "page": "SFPMAD",
+    "compared": 6000,
+    "refused": [
+     "Mod1=10",
+     "Mod1=11",
+     "Mod1=12",
+     "Mod1=13",
+     "Mod1=14",
+     "Mod1=15",
+     "Mod1=4",
+     "Mod1=5",
+     "Mod1=6",
+     "Mod1=7",
+     "Mod1=8",
+     "Mod1=9"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 6,000 random cases of 32 lanes that ttsim ran (Mod1 0–3)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1 4–15, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPADD": {
+    "page": "SFPADD",
+    "compared": 4662,
+    "refused": [
+     "Mod1=10",
+     "Mod1=11",
+     "Mod1=12",
+     "Mod1=13",
+     "Mod1=14",
+     "Mod1=15",
+     "Mod1=4",
+     "Mod1=5",
+     "Mod1=6",
+     "Mod1=7",
+     "Mod1=8",
+     "Mod1=9"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 4,662 random cases of 32 lanes that ttsim ran (Mod1 0–3)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1 4–15, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPMUL": {
+    "page": "SFPMUL",
+    "compared": 2286,
+    "refused": [
+     "Mod1=10",
+     "Mod1=11",
+     "Mod1=12",
+     "Mod1=13",
+     "Mod1=14",
+     "Mod1=15",
+     "Mod1=2",
+     "Mod1=3",
+     "Mod1=4",
+     "Mod1=5",
+     "Mod1=6",
+     "Mod1=7",
+     "Mod1=8",
+     "Mod1=9"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 2,286 random cases of 32 lanes that ttsim ran (Mod1 0–1)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1 2–15, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPPUSHC": {
+    "page": "SFPPUSHC",
+    "compared": 1109,
+    "refused": [
+     "Mod1=1",
+     "Mod1=10",
+     "Mod1=11",
+     "Mod1=12",
+     "Mod1=13",
+     "Mod1=14",
+     "Mod1=15",
+     "Mod1=2",
+     "Mod1=3",
+     "Mod1=4",
+     "Mod1=5",
+     "Mod1=6",
+     "Mod1=7",
+     "Mod1=8",
+     "Mod1=9"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 1,109 random cases of 32 lanes that ttsim ran (Mod1 0)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1 1–15, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPPOPC": {
+    "page": "SFPPOPC",
+    "compared": 528,
+    "refused": [
+     "Mod1=1",
+     "Mod1=10",
+     "Mod1=11",
+     "Mod1=12",
+     "Mod1=13",
+     "Mod1=14",
+     "Mod1=15",
+     "Mod1=2",
+     "Mod1=3",
+     "Mod1=4",
+     "Mod1=5",
+     "Mod1=6",
+     "Mod1=7",
+     "Mod1=8",
+     "Mod1=9"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 528 random cases of 32 lanes that ttsim ran (Mod1 0)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1 1–15, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPSETSGN": {
+    "page": "SFPSETSGN",
+    "compared": 2469,
+    "state": "same",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 2,469 random cases of 32 lanes that ttsim ran (Mod1 0–1)."
+     }
+    ]
+   },
+   "SFPENCC": {
+    "page": "SFPENCC",
+    "compared": 5870,
+    "refused": [
+     "Mod1=0 Imm2=1",
+     "Mod1=0 Imm2=2",
+     "Mod1=0 Imm2=3",
+     "Mod1=1 Imm2=0",
+     "Mod1=1 Imm2=1",
+     "Mod1=1 Imm2=2",
+     "Mod1=1 Imm2=3",
+     "Mod1=11 Imm2=0",
+     "Mod1=11 Imm2=1",
+     "Mod1=11 Imm2=2",
+     "Mod1=11 Imm2=3",
+     "Mod1=2 Imm2=0",
+     "Mod1=2 Imm2=1",
+     "Mod1=2 Imm2=2",
+     "Mod1=2 Imm2=3",
+     "Mod1=3 Imm2=0",
+     "Mod1=3 Imm2=1",
+     "Mod1=3 Imm2=2",
+     "Mod1=3 Imm2=3",
+     "Mod1=8 Imm2=0",
+     "Mod1=8 Imm2=1",
+     "Mod1=8 Imm2=2",
+     "Mod1=8 Imm2=3",
+     "Mod1=9 Imm2=0",
+     "Mod1=9 Imm2=1",
+     "Mod1=9 Imm2=2",
+     "Mod1=9 Imm2=3"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 5,870 random cases of 32 lanes that ttsim ran (Mod1=0 Imm2=0, Mod1=10 Imm2=0, Mod1=10 Imm2=1, Mod1=10 Imm2=2, Mod1=10 Imm2=3)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1=0 Imm2=1, Mod1=0 Imm2=2, Mod1=0 Imm2=3, Mod1=1 Imm2=0, Mod1=1 Imm2=1, Mod1=1 Imm2=2 and 21 more, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPCOMPC": {
+    "page": "SFPCOMPC",
+    "compared": 574,
+    "state": "same",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 574 random cases of 32 lanes that ttsim ran."
+     }
+    ]
+   },
+   "SFPTRANSP": {
+    "page": "SFPTRANSP",
+    "compared": 1185,
+    "state": "same",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 1,185 random cases of 32 lanes that ttsim ran."
+     }
+    ]
+   },
+   "SFPXOR": {
+    "page": "SFPXOR",
+    "compared": 1500,
+    "state": "same",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 1,500 random cases of 32 lanes that ttsim ran."
+     }
+    ]
+   },
+   "SFP_STOCH_RND": {
+    "page": "SFPSTOCHRND",
+    "compared": 4155,
+    "refused": [
+     "Mod1=0 UseImm5=0 RoundingMode=0",
+     "Mod1=0 UseImm5=0 RoundingMode=1",
+     "Mod1=0 UseImm5=0 RoundingMode=2",
+     "Mod1=0 UseImm5=0 RoundingMode=3",
+     "Mod1=0 UseImm5=1 RoundingMode=0",
+     "Mod1=0 UseImm5=1 RoundingMode=1",
+     "Mod1=0 UseImm5=1 RoundingMode=2",
+     "Mod1=0 UseImm5=1 RoundingMode=3",
+     "Mod1=1 UseImm5=0 RoundingMode=1",
+     "Mod1=1 UseImm5=0 RoundingMode=3",
+     "Mod1=1 UseImm5=1 RoundingMode=0",
+     "Mod1=1 UseImm5=1 RoundingMode=1",
+     "Mod1=1 UseImm5=1 RoundingMode=2",
+     "Mod1=1 UseImm5=1 RoundingMode=3",
+     "Mod1=2 UseImm5=0 RoundingMode=1",
+     "Mod1=2 UseImm5=0 RoundingMode=3",
+     "Mod1=2 UseImm5=1 RoundingMode=0",
+     "Mod1=2 UseImm5=1 RoundingMode=1",
+     "Mod1=2 UseImm5=1 RoundingMode=2",
+     "Mod1=2 UseImm5=1 RoundingMode=3",
+     "Mod1=3 UseImm5=0 RoundingMode=1",
+     "Mod1=3 UseImm5=0 RoundingMode=3",
+     "Mod1=3 UseImm5=1 RoundingMode=0",
+     "Mod1=3 UseImm5=1 RoundingMode=1",
+     "Mod1=3 UseImm5=1 RoundingMode=2",
+     "Mod1=3 UseImm5=1 RoundingMode=3",
+     "Mod1=4 UseImm5=0 RoundingMode=0",
+     "Mod1=4 UseImm5=0 RoundingMode=1",
+     "Mod1=4 UseImm5=0 RoundingMode=2",
+     "Mod1=4 UseImm5=0 RoundingMode=3",
+     "Mod1=4 UseImm5=1 RoundingMode=0",
+     "Mod1=4 UseImm5=1 RoundingMode=1",
+     "Mod1=4 UseImm5=1 RoundingMode=2",
+     "Mod1=4 UseImm5=1 RoundingMode=3",
+     "Mod1=5 UseImm5=0 RoundingMode=0",
+     "Mod1=5 UseImm5=0 RoundingMode=1",
+     "Mod1=5 UseImm5=0 RoundingMode=2",
+     "Mod1=5 UseImm5=0 RoundingMode=3",
+     "Mod1=5 UseImm5=1 RoundingMode=0",
+     "Mod1=5 UseImm5=1 RoundingMode=1",
+     "Mod1=5 UseImm5=1 RoundingMode=2",
+     "Mod1=5 UseImm5=1 RoundingMode=3",
+     "Mod1=6 UseImm5=0 RoundingMode=1",
+     "Mod1=6 UseImm5=0 RoundingMode=3",
+     "Mod1=6 UseImm5=1 RoundingMode=0",
+     "Mod1=6 UseImm5=1 RoundingMode=1",
+     "Mod1=6 UseImm5=1 RoundingMode=2",
+     "Mod1=6 UseImm5=1 RoundingMode=3",
+     "Mod1=7 UseImm5=0 RoundingMode=1",
+     "Mod1=7 UseImm5=0 RoundingMode=3",
+     "Mod1=7 UseImm5=1 RoundingMode=0",
+     "Mod1=7 UseImm5=1 RoundingMode=1",
+     "Mod1=7 UseImm5=1 RoundingMode=2",
+     "Mod1=7 UseImm5=1 RoundingMode=3"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 4,155 random cases of 32 lanes that ttsim ran (Mod1=1 UseImm5=0 RoundingMode=0, Mod1=1 UseImm5=0 RoundingMode=2, Mod1=2 UseImm5=0 RoundingMode=0, Mod1=2 UseImm5=0 RoundingMode=2, Mod1=3 UseImm5=0 RoundingMode=0, Mod1=3 UseImm5=0 RoundingMode=2 and 4 more)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1=0 UseImm5=0 RoundingMode=0, Mod1=0 UseImm5=0 RoundingMode=1, Mod1=0 UseImm5=0 RoundingMode=2, Mod1=0 UseImm5=0 RoundingMode=3, Mod1=0 UseImm5=1 RoundingMode=0, Mod1=0 UseImm5=1 RoundingMode=1 and 48 more, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPNOP": {
+    "page": "SFPNOP",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "SFPCAST": {
+    "page": "SFPCAST",
+    "compared": 3000,
+    "refused": [
+     "Mod1=1",
+     "Mod1=2"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 3,000 random cases of 32 lanes that ttsim ran (Mod1 0, 3)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1 1–2, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPCONFIG": {
+    "page": "SFPCONFIG",
+    "compared": 906,
+    "refused": [
+     "Mod1=0 VD=15",
+     "Mod1=0 VD=8",
+     "Mod1=1 VD=12",
+     "Mod1=1 VD=13",
+     "Mod1=1 VD=14",
+     "Mod1=10 VD=0-7",
+     "Mod1=10 VD=11",
+     "Mod1=10 VD=12",
+     "Mod1=10 VD=13",
+     "Mod1=10 VD=14",
+     "Mod1=10 VD=15",
+     "Mod1=10 VD=8",
+     "Mod1=11 VD=0-7",
+     "Mod1=11 VD=11",
+     "Mod1=11 VD=12",
+     "Mod1=11 VD=13",
+     "Mod1=11 VD=14",
+     "Mod1=11 VD=15",
+     "Mod1=11 VD=8",
+     "Mod1=12 VD=0-7",
+     "Mod1=12 VD=11",
+     "Mod1=12 VD=12",
+     "Mod1=12 VD=13",
+     "Mod1=12 VD=14",
+     "Mod1=12 VD=15",
+     "Mod1=12 VD=8",
+     "Mod1=13 VD=0-7",
+     "Mod1=13 VD=11",
+     "Mod1=13 VD=12",
+     "Mod1=13 VD=13",
+     "Mod1=13 VD=14",
+     "Mod1=13 VD=15",
+     "Mod1=13 VD=8",
+     "Mod1=14 VD=0-7",
+     "Mod1=14 VD=11",
+     "Mod1=14 VD=12",
+     "Mod1=14 VD=13",
+     "Mod1=14 VD=14",
+     "Mod1=14 VD=15",
+     "Mod1=14 VD=8",
+     "Mod1=15 VD=0-7",
+     "Mod1=15 VD=11",
+     "Mod1=15 VD=12",
+     "Mod1=15 VD=13",
+     "Mod1=15 VD=14",
+     "Mod1=15 VD=15",
+     "Mod1=15 VD=8",
+     "Mod1=2 VD=0-7",
+     "Mod1=2 VD=11",
+     "Mod1=2 VD=12",
+     "Mod1=2 VD=13",
+     "Mod1=2 VD=14",
+     "Mod1=2 VD=15",
+     "Mod1=2 VD=8",
+     "Mod1=3 VD=0-7",
+     "Mod1=3 VD=11",
+     "Mod1=3 VD=12",
+     "Mod1=3 VD=13",
+     "Mod1=3 VD=14",
+     "Mod1=3 VD=15",
+     "Mod1=3 VD=8",
+     "Mod1=4 VD=0-7",
+     "Mod1=4 VD=11",
+     "Mod1=4 VD=12",
+     "Mod1=4 VD=13",
+     "Mod1=4 VD=14",
+     "Mod1=4 VD=15",
+     "Mod1=4 VD=8",
+     "Mod1=5 VD=0-7",
+     "Mod1=5 VD=11",
+     "Mod1=5 VD=12",
+     "Mod1=5 VD=13",
+     "Mod1=5 VD=14",
+     "Mod1=5 VD=15",
+     "Mod1=5 VD=8",
+     "Mod1=6 VD=0-7",
+     "Mod1=6 VD=11",
+     "Mod1=6 VD=12",
+     "Mod1=6 VD=13",
+     "Mod1=6 VD=14",
+     "Mod1=6 VD=15",
+     "Mod1=6 VD=8",
+     "Mod1=7 VD=0-7",
+     "Mod1=7 VD=11",
+     "Mod1=7 VD=12",
+     "Mod1=7 VD=13",
+     "Mod1=7 VD=14",
+     "Mod1=7 VD=15",
+     "Mod1=7 VD=8",
+     "Mod1=8 VD=0-7",
+     "Mod1=8 VD=11",
+     "Mod1=8 VD=12",
+     "Mod1=8 VD=13",
+     "Mod1=8 VD=14",
+     "Mod1=8 VD=8",
+     "Mod1=9 VD=0-7",
+     "Mod1=9 VD=11",
+     "Mod1=9 VD=12",
+     "Mod1=9 VD=13",
+     "Mod1=9 VD=14",
+     "Mod1=9 VD=15",
+     "Mod1=9 VD=8"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 906 random cases of 32 lanes that ttsim ran (Mod1=0 VD=0-7, Mod1=0 VD=11, Mod1=0 VD=12, Mod1=0 VD=13, Mod1=0 VD=14, Mod1=1 VD=0-7 and 4 more)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1=0 VD=15, Mod1=0 VD=8, Mod1=1 VD=12, Mod1=1 VD=13, Mod1=1 VD=14, Mod1=10 VD=0-7 and 96 more, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPSWAP": {
+    "page": "SFPSWAP",
+    "compared": 7500,
+    "refused": [
+     "Mod1=4",
+     "Mod1=5",
+     "Mod1=6",
+     "Mod1=7",
+     "Mod1=8"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 7,500 random cases of 32 lanes that ttsim ran (Mod1 0–3, 9)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1 4–8, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPLOADMACRO": {
+    "page": "SFPLOADMACRO",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "SFPSHFT2": {
+    "page": "SFPSHFT2",
+    "compared": 1532,
+    "refused": [
+     "Mod1=0",
+     "Mod1=1",
+     "Mod1=2"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 1,532 random cases of 32 lanes that ttsim ran (Mod1 3–5)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1 0–2, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPLUTFP32": {
+    "page": "SFPLUTFP32",
+    "compared": 576,
+    "state": "partial",
+    "notes": [
+     {
+      "from": "encoding",
+      "text": "The docs give this instruction the operand Mod1Mirror. ttsim takes it only in part or not at all, and stops otherwise."
+     },
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 576 random cases of 32 lanes that ttsim ran (Mod1 2, 6)."
+     }
+    ]
+   },
+   "SFPLE": {
+    "page": "SFPLE",
+    "compared": 3000,
+    "refused": [
+     "Mod1=0",
+     "Mod1=10",
+     "Mod1=11",
+     "Mod1=12",
+     "Mod1=13",
+     "Mod1=14",
+     "Mod1=15",
+     "Mod1=2",
+     "Mod1=3",
+     "Mod1=4",
+     "Mod1=5",
+     "Mod1=6",
+     "Mod1=7",
+     "Mod1=9"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 3,000 random cases of 32 lanes that ttsim ran (Mod1 1, 8)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1 0, 2–7, 9–15, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPGT": {
+    "page": "SFPGT",
+    "compared": 3000,
+    "refused": [
+     "Mod1=0",
+     "Mod1=10",
+     "Mod1=11",
+     "Mod1=12",
+     "Mod1=13",
+     "Mod1=14",
+     "Mod1=15",
+     "Mod1=2",
+     "Mod1=3",
+     "Mod1=4",
+     "Mod1=5",
+     "Mod1=6",
+     "Mod1=7",
+     "Mod1=9"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 3,000 random cases of 32 lanes that ttsim ran (Mod1 1, 8)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1 0, 2–7, 9–15, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPMUL24": {
+    "page": "SFPMUL24",
+    "compared": 2279,
+    "refused": [
+     "Mod1=12",
+     "Mod1=13",
+     "Mod1=4",
+     "Mod1=5",
+     "Mod1=8",
+     "Mod1=9"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 2,279 random cases of 32 lanes that ttsim ran (Mod1 0–1)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1 4–5, 8–9, 12–13, but ttsim stops there."
+     }
+    ]
+   },
+   "SFPARECIP": {
+    "page": "SFPARECIP",
+    "compared": 590,
+    "refused": [
+     "Mod1=1",
+     "Mod1=10",
+     "Mod1=11",
+     "Mod1=12",
+     "Mod1=13",
+     "Mod1=14",
+     "Mod1=15",
+     "Mod1=2",
+     "Mod1=3",
+     "Mod1=4",
+     "Mod1=5",
+     "Mod1=6",
+     "Mod1=7",
+     "Mod1=8",
+     "Mod1=9"
+    ],
+    "state": "partial",
+    "notes": [
+     {
+      "from": "compare",
+      "text": "Same as the docs' model in all 590 random cases of 32 lanes that ttsim ran (Mod1 0)."
+     },
+     {
+      "from": "compare",
+      "text": "The docs define Mod1 1–15, but ttsim stops there."
+     }
+    ]
+   },
+   "ATGETM": {
+    "page": "ATGETM",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "ATRELM": {
+    "page": "ATRELM",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "STALLWAIT": {
+    "page": "STALLWAIT",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   },
+   "SEMINIT": {
+    "page": "SEMINIT",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "SEMPOST": {
+    "page": "SEMPOST",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "SEMGET": {
+    "page": "SEMGET",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "SEMWAIT": {
+    "page": "SEMWAIT",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 2 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   },
+   "STREAMWAIT": {
+    "page": "STREAMWAIT",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "WRCFG": {
+    "page": "WRCFG",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     },
+     {
+      "from": "source",
+      "text": "the instruction right after a WRCFG must not consume what it writes (e.g. a PACR right after a WRCFG of its L1 destination address packs to the previous destination on Blackhole). Nor that a WRCFG (or RISC store) of the packer's edge masks or ReLU configuration waits for earlier PACRs to leave the packer: the hardware reads those as a PACR's data goes through, so the write can change an earlier PACR's output, where ttsim uses the values at the PACR (other packer fields, e.g. the L1 address, are taken when the packer accepts the PACR).",
+      "line": 5891
+     }
+    ]
+   },
+   "RDCFG": {
+    "page": "RDCFG",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     },
+     {
+      "from": "source",
+      "text": "on Blackhole, a thread can start an RDCFG while an earlier Scalar Unit instruction that writes the same GPR (ADDDMAREG, MULDMAREG and the like) is still executing, and that instruction's write can then land last, leaving its result in the GPR. Software must wait for the Scalar Unit (STALLWAIT C0) in between; ttsim writes the GPRs in program order.",
+      "line": 5913
+     }
+    ]
+   },
+   "SETC16": {
+    "page": "SETC16",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 2 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   },
+   "RMWCIB0": {
+    "page": "RMWCIB",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "RMWCIB1": {
+    "page": "RMWCIB",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "RMWCIB2": {
+    "page": "RMWCIB",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "RMWCIB3": {
+    "page": "RMWCIB",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+     }
+    ]
+   },
+   "STREAMWRCFG": {
+    "page": "STREAMWRCFG",
+    "state": "missing",
+    "notes": [
+     {
+      "from": "table",
+      "text": "ttsim doesn't have this instruction and stops when it meets one. The docs describe it."
+     }
+    ]
+   },
+   "CFGSHIFTMASK": {
+    "page": "CFGSHIFTMASK",
+    "state": "read",
+    "notes": [
+     {
+      "from": "read",
+      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 5 checks that stop the run on a setting it doesn't support."
+     }
+    ]
+   }
+  }
+ }
+}

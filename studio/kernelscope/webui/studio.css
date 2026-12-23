@@ -126,7 +126,8 @@ html[data-recorded] .ex-preview-gpu::after { content: "Recorded example. Running
 .st-recorded { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 12px; font: 12px/1.4 var(--sans); color: var(--muted);
   background: var(--bg2); border-bottom: 1px solid var(--border); }
 .st-recorded b { color: var(--fg); font-weight: 600; }
-.st-recorded a { color: var(--accent); margin-left: auto; }
+.st-recorded nav { margin-left: auto; display: flex; gap: 16px; }
+.st-recorded a { color: var(--accent); }
 
 /* ---- light and paper: upstream tints each pane's frame its own colour; here a pane's name says which it is, and
    colour is kept for state and data */

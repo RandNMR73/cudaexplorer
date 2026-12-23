@@ -1,4 +1,4 @@
-"""The explorers' local server: the CPU explorer at /cpu/, the recorded GPU one at /ide/ and /isa/.
+"""The explorers' local server: the CPU explorer at /cpu/, Tenstorrent's at /tt/, the recorded GPU one at /ide/ and /isa/.
 
 It compiles and runs code, so it only listens on 127.0.0.1, answers only to that name (no DNS rebinding) and takes an
 API call only with the key in its own page, which another site can't read. The key is also in state.json (mode 0600)
@@ -20,12 +20,13 @@ import urllib.parse
 from pathlib import Path
 
 import core
+import pycore
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "cpu/web"
 WEBUI = ROOT / "studio/kernelscope/webui"
 STATE = Path(os.environ.get("KERNEL_EXPLORER_HOME", Path.home() / ".cache/kernel-explorer")) / "state.json"
-SHARED = {"studio_tokens.css"}                     # the GPU explorer's files the CPU page loads
+SHARED = {"studio_tokens.css": WEBUI, "shell.css": WEB, "shell.js": WEB}     # files every page loads, and where each is kept
 MAX_BODY = 1_000_000
 DRAFTS: collections.OrderedDict = collections.OrderedDict()
 OUTPUTS: collections.OrderedDict = collections.OrderedDict()   # the last runs' results, to compare ARM with x86
@@ -33,6 +34,9 @@ LOCK = threading.Lock()
 
 sys.path.insert(0, str(ROOT / "studio/recorded"))
 import serve as recorded  # noqa: E402
+
+sys.path.insert(0, str(ROOT / "tt"))
+import ttapi  # noqa: E402
 
 
 def text(body, name, default=""):
@@ -42,10 +46,16 @@ def text(body, name, default=""):
     return value
 
 
+def language(name):
+    return "python" if name.endswith(".py") else "c++" if name.endswith((".cc", ".cpp", ".cxx")) else "c"
+
+
 def build_args(body):
     lang = text(body, "lang", "c")
+    if lang == "python":
+        return {"source": text(body, "source"), "compiler": text(body, "compiler"), "target": text(body, "target"), "lang": lang}
     if lang not in ("c", "c++"):
-        raise core.Refused("The language must be c or c++.")
+        raise core.Refused("The language must be c, c++ or python.")
     return {"source": text(body, "source"), "compiler": text(body, "compiler", "clang"),
             "target": text(body, "target", "arm-native"), "flags": text(body, "flags", "-O3"), "lang": lang}
 
@@ -55,14 +65,22 @@ def api_state(_):
     return {"compilers": {k: {x: v[x] for x in ("label", "version", "archs")} for k, v in t["compilers"].items()},
             "mca": bool(t["mca"]), "rosetta": t["rosetta"], "targets": core.TARGETS, "models": core.MODELS,
             "machine": core.machine(),
-            "examples": [{"id": f.stem, "source": f.read_text()} for f in sorted((ROOT / "cpu/examples").glob("*.c"))]}
+            "python": {"compilers": {k: {x: v[x] for x in ("label", "version", "archs", "numpy")} for k, v in pycore.interpreters().items()},
+                       "targets": pycore.TARGETS},
+            "examples": [{"id": f.stem, "name": f.name, "lang": "python" if f.suffix == ".py" else "c", "source": f.read_text()}
+                         for f in sorted((ROOT / "cpu/examples").glob("*.*"), key=lambda f: (f.suffix, f.stem)) if f.suffix in (".c", ".py")]}
 
 
 def api_compile(body):
+    args = build_args(body)
+    if args.pop("lang") == "python":
+        return pycore.compile_kernel(**args)
     return core.compile_kernel(**build_args(body), syntax="att" if body.get("syntax") == "att" else "intel")
 
 
 def api_model(body):
+    if body.get("lang") == "python":
+        raise core.Refused("Python has no loop of machine code to model.")
     built = api_compile(body)
     if not built["ok"]:
         raise core.Refused("Fix the build first.")
@@ -78,7 +96,8 @@ def api_run(body):
     n = body.get("n")
     if n is not None and not isinstance(n, int):
         raise core.Refused("n must be a whole number.")
-    got = core.run(**args, n=n)
+    python = args["lang"] == "python"
+    got = pycore.run(args["source"], args["compiler"], args["target"], n) if python else core.run(**args, n=n)
     made = got.pop("output")
     name = hashlib.sha256(f"{args['lang']}\0{args['source']}\0{got['n']}".encode()).hexdigest()
     with LOCK:
@@ -87,13 +106,16 @@ def api_run(body):
         OUTPUTS.move_to_end(name)
         while len(OUTPUTS) > 4:
             OUTPUTS.popitem(last=False)
-        p = core.plan(args["source"])
+        p = (pycore if python else core).plan(args["source"])
         got["agrees"] = {t: core.agree(p, made, o) for t, o in others.items() if t != args["target"]}
     return got
 
 
 def api_sweep(body):
-    return core.run(**build_args(body), sweep=True)
+    args = build_args(body)
+    if args["lang"] == "python":
+        return pycore.run(args["source"], args["compiler"], args["target"], sweep=True)
+    return core.run(**args, sweep=True)
 
 
 def api_draft(body):
@@ -103,7 +125,7 @@ def api_draft(body):
         raise core.Refused("The source is over 200 KB.")
     ident = secrets.token_urlsafe(6)
     with LOCK:
-        DRAFTS[ident] = {"name": name, "source": source, "lang": "c++" if name.endswith((".cc", ".cpp", ".cxx")) else "c"}
+        DRAFTS[ident] = {"name": name, "source": source, "lang": language(name)}
         while len(DRAFTS) > 50:
             DRAFTS.popitem(last=False)
     return {"id": ident}
@@ -118,11 +140,13 @@ def api_drafted(body):
 
 API = {"state": api_state, "compile": api_compile, "model": api_model, "run": api_run, "sweep": api_sweep,
        "draft": api_draft, "drafted": api_drafted}
+PAGES = {"cpu": (WEB, API), "tt": (ROOT / "tt/web", {**ttapi.API, "draft": api_draft, "drafted": api_drafted})}
 
 
 class Handler(recorded.Handler):
     """/cpu/ here; everything else is the recorded GPU explorer's handler."""
     key = ""
+    more = b' data-explorers="1"'                     # studio.js then links back to the other explorers
 
     def send_page(self, data, kind):
         self.send_response(200)
@@ -148,11 +172,17 @@ class Handler(recorded.Handler):
             self.send_header("Content-Length", "0")
             self.end_headers()
             return None
-        if path.startswith("/cpu/api/"):
-            return self.api(path.removeprefix("/cpu/api/"))
-        if path.startswith("/cpu/") and self.command in ("GET", "HEAD"):
-            rel = urllib.parse.unquote(path.removeprefix("/cpu/")) or "index.html"
-            base = WEBUI if rel in SHARED else WEB
+        page, _, rel = urllib.parse.unquote(path).lstrip("/").partition("/")
+        if page in PAGES and path == "/" + page:
+            self.send_response(302)                     # relative links need the slash
+            self.send_header("Location", path + "/")
+            self.send_header("Content-Length", "0")
+            return self.end_headers()
+        if page in PAGES and rel.startswith("api/"):
+            return self.api(PAGES[page][1].get(rel.removeprefix("api/")), rel)
+        if page in PAGES and self.command in ("GET", "HEAD"):
+            rel = rel or "index.html"
+            base = SHARED.get(rel, PAGES[page][0])
             file = (base / rel).resolve()
             if not file.is_relative_to(base) or not file.is_file():
                 return self.reply(404, b'{"error":"No such file."}')
@@ -162,12 +192,11 @@ class Handler(recorded.Handler):
             return self.send_page(data, mimetypes.guess_type(file.name)[0] or "application/octet-stream")
         return super().answer()
 
-    def api(self, name):
+    def api(self, call, name):
         origin = self.headers.get("Origin")
         same = origin in (None, f"http://{self.headers.get('Host')}")
         if not same or not hmac.compare_digest((self.headers.get("X-Explorer-Key") or "").encode(), self.key.encode()):
             return self.reply(403, b'{"error":"This page lost its key. Reload it."}')
-        call = API.get(name)
         if self.command != "POST" or not call:
             return self.reply(404, b'{"error":"Unknown call."}')
         try:
@@ -190,11 +219,20 @@ class Handler(recorded.Handler):
     do_GET = do_POST = do_HEAD = answer
 
 
+class Server(http.server.ThreadingHTTPServer):
+    request_queue_size = 64
+
+    def handle_error(self, request, client_address):
+        if not isinstance(sys.exc_info()[1], ConnectionError):     # a closed tab is not news
+            super().handle_error(request, client_address)
+
+
 def make(port):
+    threading.Thread(target=lambda: (core.tools(), pycore.interpreters()), daemon=True).start()     # ready before the first page asks
     class Bound(Handler):
         key = secrets.token_urlsafe(24)
         store = recorded.load()
-    return http.server.ThreadingHTTPServer(("127.0.0.1", port), Bound), Bound.key
+    return Server(("127.0.0.1", port), Bound), Bound.key
 
 
 def write_state(port, key):

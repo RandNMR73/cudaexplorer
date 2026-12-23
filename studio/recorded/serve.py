@@ -55,7 +55,7 @@ def find(store, method, path, body):
 
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
-    store, record = {}, False
+    store, record, more = {}, False, b""
 
     def reply(self, code, data, kind="application/json"):
         self.send_response(code)
@@ -101,7 +101,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 kind = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
                 data = file.read_bytes()
                 if file == WEBUI / "index.html":
-                    data = data.replace(b"<html ", MARKS + b" ", 1)
+                    data = data.replace(b"<html ", MARKS + self.more + b" ", 1)
                 return self.reply(200, data, kind)
         hit = find(self.store, self.command, self.path, body)
         if hit is None and self.record:

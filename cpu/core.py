@@ -649,7 +649,8 @@ def _compare(a, b, p, n):
             continue
         code, size = TYPES[x["type"]]
         u, v = array.array(code), array.array(code)
-        u.frombytes(a[off:off + count * size]); v.frombytes(b[off:off + count * size])
+        u.frombytes(a[off:off + count * size])
+        v.frombytes(b[off:off + count * size])
         off += count * size
         for i, (g, h) in enumerate(zip(u, v)):
             if g == h or (g != g and h != h):

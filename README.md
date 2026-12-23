@@ -1,3 +1,5 @@
+> **This is a fork** of [ademeure/cudaexplorer](https://github.com/ademeure/cudaexplorer), with [a redesigned interface](docs/STUDIO_SHELL.md), a [CPU explorer](docs/CPU_EXPLORER.md) for ARM and x86 (C, C++ and Python) and a [Tenstorrent explorer](tt/README.md). All three start with `python3 explorer.py` on a Mac (the Tenstorrent one also needs Homebrew's llvm). The GPU one shows a recorded example, since compiling CUDA needs NVIDIA's Linux toolkit. The rest of this page is upstream's.
+
 # CUDA Explorer
 
 CUDA Explorer is the world's most over-engineered CUDA editor and the first unofficial NVIDIA SASS assembler that's feature-complete and (hopefully) production-grade. If you’ve used the excellent Compiler Explorer, this is basically the “CUDA Assembly Singularity Feature Creep Edition” version of that!

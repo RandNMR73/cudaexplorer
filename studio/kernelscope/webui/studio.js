@@ -32,7 +32,8 @@
     const bar = document.createElement("div");
     bar.className = "st-recorded";
     bar.setAttribute("role", "note");
-    bar.innerHTML = "<b>Recorded example</b><span>Real results from an RTX 5070. Building and running need a CUDA toolkit.</span>";
+    bar.innerHTML = "<b>Recorded example</b><span>Real results from an RTX 5070. Building and running need a CUDA toolkit.</span>" +
+      ("explorers" in root.dataset ? "<nav><a href=\"/cpu/\">CPU explorer</a><a href=\"/tt/\">Tenstorrent explorer</a></nav>" : "");
     document.querySelector("body > header").after(bar);
   }
 

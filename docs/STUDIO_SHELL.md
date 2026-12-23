@@ -1,7 +1,7 @@
 # This fork's shell
 
-This is a fork of [ademeure/cudaexplorer](https://github.com/ademeure/cudaexplorer) with a redesigned interface and a CPU
-explorer beside it. Everything the tool does is upstream's work, under upstream's licenses.
+This is a fork of [ademeure/cudaexplorer](https://github.com/ademeure/cudaexplorer) with a redesigned interface, and a
+[CPU explorer](CPU_EXPLORER.md) and a [Tenstorrent explorer](../tt/README.md) beside it. Everything the tool does is upstream's work, under upstream's licenses.
 
 ## How it is layered
 
@@ -9,13 +9,13 @@ The redesign is an added layer, so upstream merges stay small:
 
 | File | What it holds |
 | --- | --- |
-| `studio/kernelscope/webui/studio_tokens.css` | palette, type and metrics, shared with the CPU explorer |
+| `studio/kernelscope/webui/studio_tokens.css` | palette, type and metrics, shared with the other two; `python3 scripts/studio_contrast.py` checks its contrast |
 | `studio/kernelscope/webui/studio.css` | the shell: header, rail, pane frames, Execution |
 | `studio/kernelscope/webui/studio.js` | the few controls that move |
 | the end of `sass-isa/viewer/atlas.css` | the same greys for the ISA Atlas |
 
-Upstream's own files change in three places: `index.html` loads the layer, and `panes.js` asks which way the pane bar runs
-when a pane is dropped on it and when it sizes the dock.
+Upstream's own files change in four places: `index.html` loads the layer, `panes.js` asks which way the pane bar runs when a
+pane is dropped on it and when it sizes the dock, and `welcome.js` says where its button is now.
 
 ## What moved
 

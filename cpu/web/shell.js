@@ -48,6 +48,14 @@ window.KX = (() => {
           monaco.editor.defineTheme(name, { base: dark ? "vs-dark" : "vs", inherit: true, rules: [], colors: { "editor.background": dark ? "#101112" : "#ffffff", "editorGutter.background": dark ? "#101112" : "#ffffff" } });
         const ready = (cpp) => {
           if (cpp) for (const id of ["kx-c", "kx-cpp"]) { monaco.languages.register({ id }); monaco.languages.setMonarchTokensProvider(id, cpp.language); monaco.languages.setLanguageConfiguration(id, cpp.conf); }
+          monaco.languages.register({ id: "kx-py" });
+          monaco.languages.setLanguageConfiguration("kx-py", { comments: { lineComment: "#" }, brackets: [["(", ")"], ["[", "]"], ["{", "}"]], autoClosingPairs: ["()", "[]", "{}", "\"\"", "''"].map(([open, close]) => ({ open, close })),
+            onEnterRules: [{ beforeText: /:\s*(#.*)?$/, action: { indentAction: monaco.languages.IndentAction.Indent } }] });
+          monaco.languages.setMonarchTokensProvider("kx-py", { words: "False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield match case".split(" "),
+            tokenizer: { root: [[/#.*/, "comment"], [/[rbfu]*("""|''')/i, { token: "string", next: "@long.$1" }], [/[rbfu]*"([^"\\]|\\.)*"/i, "string"], [/[rbfu]*'([^'\\]|\\.)*'/i, "string"], [/@\w+/, "annotation"],
+              [/\d[\w.]*/, "number"], [/[a-zA-Z_]\w*/, { cases: { "@words": "keyword", "@default": "identifier" } }], [/[()[\]{}]/, "@brackets"]],
+              long: [[/"""|'''/, { cases: { "$0==$S2": { token: "string", next: "@pop" }, "@default": "string" } }], [/[^"']+/, "string"], [/./, "string"]] } });
+          host.replaceChildren();
           const ed = monaco.editor.create(host, { value: "", language: "kx-c", fontSize: 12.5, lineHeight: 19, minimap: { enabled: false }, scrollBeyondLastLine: false, automaticLayout: true,
             renderLineHighlight: "gutter", glyphMargin: false, folding: false, lineNumbersMinChars: 4, tabSize: 2, padding: { top: 6 }, ariaLabel: "Source" });
           themed.push((t) => monaco.editor.setTheme(t === "light" ? "kx-light" : "kx-dark"));
@@ -106,9 +114,9 @@ window.KX = (() => {
   }
 
   /* A listing. rows: {label} or {text, op, line, vec, flag}. Hovering a row marks its source line, and back. */
-  function listing(host, { rows, functions, inside, onLine, onRow }) {
+  function listing(host, { rows, functions, inside, onLine, onRow, wide }) {
     const cells = [];
-    const box = h("div", { class: "asm" });
+    const box = h("div", { class: "asm" + (wide ? " wide" : "") });
     const from = new Map(functions.map((f) => [f.start, f.name]));
     rows.forEach((r, i) => {
       if (from.has(i)) box.append(h("div", { class: "fn" }, from.get(i)));
