@@ -1,0 +1,18 @@
+[
+ {"file": "matmul.py", "function": "step", "cause": "compute", "held_out": false},
+ {"file": "normalize.py", "function": "step", "cause": "memory", "held_out": false, "fixed": "normalize_fixed.py"},
+ {"file": "feed.py", "function": "step", "cause": "transfer", "held_out": false, "fixed": "feed_fixed.py"},
+ {"file": "lengths.py", "function": "step", "cause": "overhead", "held_out": false, "fixed": "lengths_fixed.py"},
+ {"file": "counter.py", "function": "step", "cause": "launch", "held_out": false, "fixed": "counter_fixed.py"},
+ {"file": "heads.py", "function": "step", "cause": "occupancy", "held_out": false, "fixed": "heads_fixed.py"},
+ {"file": "rows.py", "function": "step", "cause": "scalar", "held_out": false, "fixed": "rows_fixed.py"},
+ {"file": "split_features.py", "function": "step", "cause": "transfer", "held_out": false, "fixed": "split_features_fixed.py", "chips": 2},
+ {"file": "mlp.py", "function": "step", "cause": "compute", "held_out": true},
+ {"file": "ledger.py", "function": "step", "cause": "memory", "held_out": true, "fixed": "ledger_fixed.py"},
+ {"file": "report.py", "function": "step", "cause": "transfer", "held_out": true, "fixed": "report_fixed.py"},
+ {"file": "schedule.py", "function": "step", "cause": "overhead", "held_out": true, "fixed": "schedule_fixed.py"},
+ {"file": "decode.py", "function": "step", "cause": "launch", "held_out": true, "fixed": "decode_fixed.py"},
+ {"file": "blocks.py", "function": "step", "cause": "occupancy", "held_out": true, "fixed": "blocks_fixed.py"},
+ {"file": "nearest.py", "function": "step", "cause": "scalar", "held_out": true, "fixed": "nearest_fixed.py"},
+ {"file": "split_weights.py", "function": "step", "cause": "transfer", "held_out": true, "fixed": "split_weights_fixed.py", "chips": 2}
+]
