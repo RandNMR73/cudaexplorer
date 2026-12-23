@@ -52,7 +52,8 @@ def toy():
     forms += [{"id": "ex", "title": "Example graph", "kind": "graph", "language": "mlir", "from": None, "text": "graph {\n}\n", **note},
               {"id": "ex2", "title": "Example tiles", "kind": "ir", "language": "mlir", "from": "ex", "text": "tiles <b>{</b>\n}\n", **note}]
     return {"format": 1, "target": {"name": "Loom L1", "detail": "four cores"}, "subject": {"file": "weave.loom", "function": "weave", "digest": "0"},
-            "forms": forms, "steps": steps, "links": links, "missing": [{"title": "Shuttle signals", "why": "The maker doesn't publish them.", "how": "Ask the maker."}]}
+            "forms": forms, "steps": steps, "links": links, "missing": [{"title": "Shuttle signals", "why": "The maker doesn't publish them.", "how": "Ask the maker."},
+                                                                      {"title": "Loom tokens", "why": "The maker's compiler keeps them.", "how": "", "after": forms[0]["id"]}]}
 
 
 CHECKS = r"""
@@ -167,8 +168,9 @@ class PageTest(unittest.TestCase):
 
     def test_the_picker_names_every_form(self):
         g = self.got
-        self.assertEqual(g["titles"], [f["title"] for f in self.doc["forms"]] + ["Shuttle signals"])
-        self.assertEqual(g["off"], ["Shuttle signalsThe maker doesn't publish them."])
+        own = [f["title"] for f in self.doc["forms"]]
+        self.assertEqual(g["titles"], [own[0], "Loom tokens", *own[1:], "Shuttle signals"])     # one has its place, the other's isn't known
+        self.assertEqual(g["off"], ["Loom tokensCan't be shown. The maker's compiler keeps them.", "Shuttle signalsCan't be shown. The maker doesn't publish them."])
         self.assertEqual(g["groups"], ["The vendor's example, not your program", "Can't be shown"])
         self.assertEqual(g["indent"], ["0", "1", "1", "1", "0"])
         self.assertEqual(g["missing"][0], "form=missing-1")
@@ -176,7 +178,7 @@ class PageTest(unittest.TestCase):
         self.assertEqual(g["example"][0], "The vendor's example, not your program.")
         self.assertIn("loom-docs, examples/plain.mlir at 4f1c2aa", g["example"][1])
         self.assertEqual(g["example"][2], "tiles <b>{</b>")
-        self.assertEqual(g["closed"], ["Shuttle signals (can't be shown)"])
+        self.assertEqual(g["closed"], ["Shuttle signals (can't be shown)", "Loom tokens (can't be shown)"])
         self.assertEqual(g["optgroup"], "The vendor's example, not your program")
 
     def test_one_form_alone_is_the_default(self):

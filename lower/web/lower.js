@@ -250,12 +250,15 @@ window.KXLower = (() => {
     function drawRail() {
       const top = rail.scrollTop, items = [];
       const item = (cls, on, props, ...kids) => h("button", { class: "lw-item " + cls, role: "treeitem", "aria-selected": String(on), tabindex: on ? "0" : "-1", ...props }, ...kids);
+      /* A form that can't be shown stands where it would come, when that is known. */
+      const gone = (m, d) => { const id = "missing-" + (doc.missing.indexOf(m) + 1); return item("form off", P.form === id, { style: `--d:${d}`, "aria-level": d + 1, "data-form": id, onclick: () => go({ form: id, pass: null }) }, h("b", {}, m.title), h("small", { class: "why" }, "Can't be shown. " + m.why)); };
+      const after = (f) => items.push(...doc.missing.filter((m) => m.after === f.id).map((m) => gone(m, depth.get(f.id))));
       for (const f of order) {
         const all = of(f.id), changed = all.filter((s) => s.changed).length, here = P.form === f.id, d = depth.get(f.id);
         if (theirs(f) && !items.example) { items.example = true; items.push(h("div", { class: "lw-part" }, EXAMPLE)); }
         items.push(item("form", here && !P.pass, { style: `--d:${d}`, "aria-level": d + 1, "aria-expanded": all.length ? String(here) : null, "data-form": f.id, onclick: () => go({ form: f.id, pass: null }) },
           h("b", {}, f.title), h("small", {}, origin(f.origin), all.length ? `${changed} of ${count(all.length, "pass", "passes")} changed it` : count(f.size, "line"))));
-        if (!here || !all.length) continue;
+        if (!here || !all.length) { after(f); continue; }
         items.push(h("label", { class: "lw-only", style: `--d:${d}` }, h("input", { type: "checkbox", checked: only, onchange: (e) => { only = e.target.checked; store.set("lower.only", only); drawRail(); rail.querySelector(".lw-only input").focus(); } }), "Only passes that changed something"));
         all.forEach((s, i) => {
           if (only && !s.changed && P.pass !== i + 1) return;
@@ -263,9 +266,11 @@ window.KXLower = (() => {
             h("i", {}, i + 1), h("span", {}, s.name), s.seconds != null && h("small", {}, (s.seconds * 1000).toFixed(1) + " ms"),
             h("small", { class: "sum" }, s.before == null && s.after != null ? "made it" : sums.has(s) ? change(s) : "")));
         });
+        after(f);
       }
-      if (doc.missing.length) items.push(h("div", { class: "lw-part" }, "Can't be shown"));
-      doc.missing.forEach((m, i) => items.push(item("form off", P.form === "missing-" + (i + 1), { "aria-level": 1, "data-form": "missing-" + (i + 1), onclick: () => go({ form: "missing-" + (i + 1), pass: null }) }, h("b", {}, m.title), h("small", { class: "why" }, m.why))));
+      const rest = doc.missing.filter((m) => !forms.has(m.after));
+      if (rest.length) items.push(h("div", { class: "lw-part" }, "Can't be shown"));
+      items.push(...rest.map((m) => gone(m, 0)));
       rail.replaceChildren(...items);
       rail.scrollTop = top;
       rail.querySelector("[aria-selected='true']")?.scrollIntoView({ block: "nearest" });

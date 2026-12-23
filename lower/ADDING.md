@@ -29,7 +29,7 @@ Check it: `python3 explorer.py lower a.loom --list`. The document is checked aga
   code with a build that wrote no steps, and mark the forms `rebuilt` where they differ or where you can't tell.
 - **Use what the tool says.** Links from its debug information are `emitted`. Links you worked out are `matched`, and the page shows them as uncertain.
 - **Keep every pass.** One that changed nothing stays, as a name. Give `before` and `after` as the whole function, since people read either in full.
-- **Say what can't be shown** in `missing`, with the reason and what it would take. It appears in the list of forms, greyed.
+- **Say what can't be shown** in `missing`, with the reason and what it would take. It appears in the list of forms, greyed; give `after` when you know which form it would come after.
 - **Keep it to the user's function,** and remove what differs from build to build, such as addresses, so that a difference is a real one.
 - **An example from a vendor's documents** is `published`, has no form of the user's above it, and says in `note` where it is from and which version.
 - **Test it** with a kernel so small that you know which line each instruction comes from, as `explorer_tests/test_lower.py` does.

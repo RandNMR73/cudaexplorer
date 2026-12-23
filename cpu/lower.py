@@ -191,13 +191,13 @@ def compiled(source, compiler="clang", target="arm-native", flags="-O3", lang="c
             + (" They are the same as in a build that wrote no steps." if same else " Asking for the steps changed the build, so the forms above belong to one that differs from these bytes."), "objdump")
         if same:
             links.append({"from": "asm", "to": "bytes", "origin": "matched", "pairs": _one_to_one(asm, coded)})
-    missing = [ROSETTA] if x86 else []
-    missing.append({"title": "Micro-operations", "how": "For a count on a named chip, see Pipeline model in the CPU explorer, which is llvm-mca's estimate.",
+    missing = [{**ROSETTA, "after": forms[-1]["id"]}] if x86 else []
+    missing.append({"title": "Micro-operations", "after": forms[-1]["id"], "how": "For a count on a named chip, see Pipeline model in the CPU explorer, which is llvm-mca's estimate.",
                     "why": "A processor splits instructions into smaller operations of its own. " + (
                         "Intel and AMD don't publish what those are, and this Mac runs Rosetta 2's translation instead of this code." if x86
                         else "Apple doesn't publish what its cores make of them." if goal["runs"] else "This Mac can't run this build, so there is nothing to look at.")})
     if clang and "ir-target" not in text:
-        missing.insert(0, {"title": "LLVM IR, ready for the target", "how": f"{typed} -mllvm -print-after-all -S {file} prints all of it.",
+        missing.insert(0, {"title": "LLVM IR, ready for the target", "after": "ir-opt", "how": f"{typed} -mllvm -print-after-all -S {file} prints all of it.",
                            "why": f"The code generator changes the IR once more before it chooses instructions, and {program} doesn't report those passes one by one."})
     if not clang:
         missing.insert(0, {"title": "GCC's passes over the whole program", "how": f"{typed} -fdump-ipa-all -c {file}",
@@ -585,8 +585,8 @@ def python(source, compiler, target, name="kernel.py"):
     missing += [{"title": "Machine code made from your source", "how": "Write the kernel in C or C++ to see machine code of its own.",
                  "why": "Python makes none here. Its interpreter is a C program that reads the bytecode and runs its own instructions for each one."},
                 {"title": "Steps inside Python's compiler", "why": "Python tidies the bytecode as it makes it, but only gives the result.", "how": "None in a normal Python."}]
-    missing += [ROSETTA] if arch == "x86_64" else []
-    missing.append({"title": "Micro-operations", "how": "None that Apple documents.",
+    missing += [{**ROSETTA, "after": forms[-1]["id"]}] if arch == "x86_64" else []
+    missing.append({"title": "Micro-operations", "after": forms[-1]["id"], "how": "None that Apple documents.",
                     "why": "A processor splits instructions into smaller operations of its own. Apple doesn't publish what its cores make of them."})
     return _document(name, source, f"{'x86' if arch == 'x86_64' else 'ARM'} {goal['label']}", program, forms, steps, links, missing)
 
