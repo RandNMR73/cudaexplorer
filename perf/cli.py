@@ -112,7 +112,8 @@ def explain(row, path, function=None, target=None, threads=None, inputs=None, ma
         raise Refused("--threads needs a number from 1.")
     path = Path(path).resolve()
     before = sha(path)
-    ask = backends.Request(path=path, function=function, target=target, inputs=dict(inputs or {}), threads=threads, may_spend=may_spend)
+    ask = backends.Request(path=path, function=function, target=target, inputs=dict(inputs or {}), threads=threads, may_spend=may_spend,
+                           early=lambda s: print(f"{s} (Counting the rest.)", file=sys.stderr, flush=True))
     try:
         rec = backends.why(ask, row["name"])
     except (Exception, SystemExit) as err:  # noqa: BLE001 - whatever a backend raises, say it in words

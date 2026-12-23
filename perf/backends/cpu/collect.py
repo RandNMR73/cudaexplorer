@@ -197,8 +197,9 @@ def _stop(proc):
             continue
 
 
-def record(cmd, names=(), micros=1000, every=None, limit=20, cwd=None) -> Recording:
-    """Run a command under the counters. Always FIXED_CYCLES and FIXED_INSTRUCTIONS first when sampling on time."""
+def record(cmd, names=(), micros=1000, every=None, limit=20, cwd=None, ran=lambda: None) -> Recording:
+    """Run a command under the counters. Always FIXED_CYCLES and FIXED_INSTRUCTIONS first when sampling on time.
+    `ran` is called once the program has ended, before the recording is read."""
     names = tuple(names) if every else (*FIXED, *(n for n in names if n not in FIXED))
     inst = package(names, micros, every)
     schema = "kdebug-counters-with-pmi-sample" if every else "kdebug-counters-with-time-sample"
@@ -217,6 +218,7 @@ def record(cmd, names=(), micros=1000, every=None, limit=20, cwd=None) -> Record
             _stop(proc)
             raise
         t1 = time.time()
+        ran()
         text = out.decode(errors="replace")
 
         def export(*what):

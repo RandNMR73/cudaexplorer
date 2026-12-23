@@ -301,7 +301,7 @@ def one_at_a_time(region) -> int:
         return 1
     if any(o.name in ("bl", "blr") or o.kind == "atomic" for o in region.ops):
         return 1
-    sizes = [moved(o) for o in region.ops if o.kind in ("load", "store") and "sp" not in o.mem]
+    sizes = [moved(o) for o in region.ops if o.kind in ("load", "store") and "sp" not in o.mem and not fixed_place(o, region)]
     return 16 // max(sizes) if sizes and max(sizes) <= 8 else 1
 
 
@@ -349,7 +349,13 @@ def guesses_from_memory(r) -> bool:
     return False
 
 
+def fixed_place(o, r) -> bool:
+    """Is this load or store at one address for the whole loop, such as a setting that is read again every turn?"""
+    changing = {d for x in r.ops for d in (*x.defs, *(k for k, _ in x.late))}
+    return bool(o.mem) and not set(_regs(o.mem)) & changing
+
+
 def chases(r) -> bool:
     """Does an address come from what was just loaded? Then the next one can't be fetched early."""
-    from_load = {d for o in r.ops if o.kind == "load" for d in o.defs}
+    from_load = {d for o in r.ops if o.kind == "load" and not fixed_place(o, r) for d in o.defs}
     return any(set(_regs(o.mem)) & from_load for o in r.ops if o.kind == "load")

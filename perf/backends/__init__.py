@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import importlib.util
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -24,6 +25,7 @@ class Request:
     threads: int | None = None              # how many parallel units; None for what the program does itself
     may_spend: bool = False                 # True only when the person has approved a cost. Never set it yourself
     options: dict = field(default_factory=dict)     # anything only this hardware has
+    early: Callable[[str], None] = lambda sentence: None    # call it with the answer's first sentence once that is certain, if long before the record
 
 
 @dataclass

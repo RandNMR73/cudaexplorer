@@ -42,6 +42,7 @@ and you change no file outside it.
 
 - Say where every number comes from. A model or a simulator is never a measurement.
 - If running costs money, put it in `Ready.cost`. The tool then refuses to run until a person has agreed.
+- When the first sentence is certain well before the record is done, call `request.early(sentence)`. Never with a guess.
 - Use a shared cause name with your hardware's own word in `detail`.
 - Keep saved tool output in `NAME/tests/`, so the tests run on a computer without the hardware.
 - Put nothing about your hardware outside your folder. If you need to, the shared part is wrong: fix that instead.
