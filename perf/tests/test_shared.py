@@ -10,6 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import backends  # noqa: E402
 import check  # noqa: E402
+import cli  # noqa: E402
 import record  # noqa: E402
 
 GOOD = {"format": 1, "backend": "toy", "target": {"name": "Toy", "detail": ""}, "subject": {"file": "a.toy", "function": "f", "digest": "x"},
@@ -48,6 +49,23 @@ class RecordTest(unittest.TestCase):
                   lambda r: r["units"][1].update(id="chip"), lambda r: r["units"][0].update(busy=1.5),
                   lambda r: r["moves"][0].update(to="moon"), lambda r: r["spans"][0].update(end=-1), lambda r: r["spans"][0].update(cause="magic")):
             self.assertTrue(bad(f))
+
+    def test_stages(self):
+        base = {"causes": [{"id": "memory", "share": 0.5}], "limit": None, "bytes": 64, "saves": {"low": 0.1, "high": 0.2, "source": "modelled"}, "source": "simulated"}
+        stages = [{"name": "attention", "parent": None, "share": 0.7, **base}, {"name": "load", "parent": "attention", "share": 0.6, **base},
+                  {"name": "norm", "parent": None, "share": 0.2, **base, "saves": None}]
+        self.assertEqual(record.problems({**GOOD, "stages": stages}), [])
+        self.assertEqual(record.problems({**GOOD, "stages": []}), [])
+        for f in (lambda s: s[2].update(share=0.4), lambda s: s[1].update(parent="mlp"), lambda s: s[1].update(name="attention"), lambda s: s[0].pop("saves"),
+                  lambda s: s[0]["saves"].update(low=0.3), lambda s: s[0]["saves"].pop("source"), lambda s: s[0].update(limit={"value": 1})):
+            wrong = copy.deepcopy(stages)
+            f(wrong)
+            self.assertTrue(record.problems({**GOOD, "stages": wrong}))
+        self.assertTrue(record.problems({**GOOD, "stages": {}}))
+        said = "\n".join(cli.stage_lines(stages))
+        self.assertIn("10% to 20%", said)
+        self.assertIn("load (in attention)", said)
+        self.assertIn("not known", said)
 
 
 class NewHardwareTest(unittest.TestCase):
