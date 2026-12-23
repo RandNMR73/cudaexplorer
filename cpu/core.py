@@ -271,7 +271,7 @@ def _base(compiler, target, lang):
     if t["sdk"] and tool["kind"] == "clang":            # GCC's fixed headers only fit the SDK it was built with
         cmd += ["-isysroot", t["sdk"]]
     if lang == "c++":
-        cmd += ["-x", "c++"]
+        cmd += ["-x", "c++", "-Drestrict=__restrict"]       # C's word, which C++ lacks: the C examples build as C++ too
     return cmd, flags, tool, goal
 
 

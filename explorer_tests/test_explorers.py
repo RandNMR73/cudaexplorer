@@ -42,6 +42,10 @@ class Cpu(unittest.TestCase):
             self.assertTrue(any(r.get("vec") and re.search(reg, r["text"]) for r in body), target)
             self.assertTrue(loop["lines"])
 
+    def test_c_examples_build_as_cpp(self):
+        for f in sorted(CPU.glob("*.c")):
+            self.assertTrue(core.compile_kernel(f.read_text(), CC, "arm-native", lang="c++")["rows"], f.name)
+
     def test_avx512_is_never_run_here(self):
         with self.assertRaises(core.Refused):
             core.run((CPU / "saxpy.c").read_text(), "x86-v4", CC)
