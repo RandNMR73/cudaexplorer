@@ -16,12 +16,16 @@ FIELDS = {"format": int, "backend": str, "target": dict, "subject": dict, "workl
           "causes": list, "unexplained": (int, float), "units": list, "lines": list, "advice": list, "moves": list, "spans": list, "caveats": list, "answer": str}
 
 
+OPTIONAL = {"stages": list}
+
+
 def problems(rec) -> list[str]:
     """What is wrong with a record, in words; an empty list when it is fine."""
     if not isinstance(rec, dict):
         return ["a record is a JSON object"]
     bad = [f"{k} is missing" for k in FIELDS if k not in rec]
     bad += [f"{k} has the wrong type" for k, t in FIELDS.items() if k in rec and (not isinstance(rec[k], t) or isinstance(rec[k], bool))]
+    bad += [f"{k} has the wrong type" for k, t in OPTIONAL.items() if k in rec and not isinstance(rec[k], t)]
     if bad:
         return bad
 
@@ -113,6 +117,28 @@ def problems(rec) -> list[str]:
                 bad.append(f"{w}.unit must be an id in units")
             if v["cause"] is not None and v["cause"] not in CAUSES:
                 bad.append(f"{w}.cause {v['cause']!r} is unknown")
+    names, top = set(), 0.0
+    for i, s in enumerate(rec.get("stages", [])):
+        w = f"stages[{i}]"
+        if need(w, s, "name", "parent", "share", "causes", "limit", "bytes", "saves", "source"):
+            source(w, s)
+            parts(w, s)
+            share = num(f"{w}.share", s["share"], 0, 1)
+            top += share if s["parent"] is None else 0
+            if s["name"] in names or s["parent"] is not None and s["parent"] not in names:
+                bad.append(f"{w}: names are unique and a parent comes before its children")
+            names.add(s["name"])
+            if s["bytes"] is not None:
+                num(f"{w}.bytes", s["bytes"])
+            if s["limit"] is not None and need(f"{w}.limit", s["limit"], "value", "unit", "reason", "source"):
+                num(f"{w}.limit.value", s["limit"]["value"])
+                source(f"{w}.limit", s["limit"])
+            if s["saves"] is not None and need(f"{w}.saves", s["saves"], "low", "high", "source"):
+                source(f"{w}.saves", s["saves"])
+                if num(f"{w}.saves.low", s["saves"]["low"], 0, 1) > num(f"{w}.saves.high", s["saves"]["high"], 0, 1):
+                    bad.append(f"{w}.saves needs low <= high")
+    if top > 1.005:
+        bad.append(f"the outermost stages add up to {top:.3f}, more than 1")
     for i, l in enumerate(rec["lines"]):
         if need(f"lines[{i}]", l, "file", "line", "share", "causes", "source"):
             num(f"lines[{i}].share", l["share"], 0, 1)
