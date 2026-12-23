@@ -19,7 +19,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 CPP = (".cc", ".cpp", ".cxx", ".mm")
-SIZE = re.compile(r"^(n|m|len|length|count|size|num|total|rows|cols|width|height|samples|elements|k)$|(^|_)(len|length|count|size|num)$|^(n|num)_|Count$|Size$|Len$")
+SIZE = re.compile(r"^(n|m|len|length|count|size|num|total|rows|cols|width|height|samples|elements)$|(^|_)(len|length|count|size|num)$|^(n|num)_|Count$|Size$|Len$")
 SANDBOX = ('(version 1)(allow default)(deny network*)(deny file-write*)(allow file-write* (subpath "{tmp}"))'
            '(allow file-write-data (literal "/dev/null"))(deny file-read-data (subpath "/Users"))(allow file-read-data (subpath "{tmp}"))')
 KINDS = {"float": ("f", 4), "double": ("d", 8), "char": ("c", 1), "signed char": ("i", 1), "unsigned char": ("i", 1), "short": ("i", 2), "unsigned short": ("i", 2),
@@ -114,7 +114,9 @@ def ast(path, compiler, flags, name):
 
 def functions(path, compiler, flags) -> list[str]:
     """The functions this file itself defines, in order."""
-    code, out, _ = call([compiler, "-fsyntax-only", "-w", *flags, "-Xclang", "-ast-dump", "-fno-color-diagnostics", path], cwd=path.parent)
+    code, out, err = call([compiler, "-fsyntax-only", "-w", *flags, "-Xclang", "-ast-dump", "-fno-color-diagnostics", path], cwd=path.parent)
+    if code != 0:
+        raise Refused("It doesn't compile: " + next((x for x in err.splitlines() if "error:" in x), err.strip()[:300]).replace(str(path), path.name))
     got, own = [], False
     for x in out.splitlines() if code == 0 else []:
         if not re.match(r"[|`]-\w", x):
@@ -378,7 +380,10 @@ def choose_inputs(s: Subject, b: Built, given: dict, chip):
             n = up
         while n > 16 and sum(y * (n / n2) ** max(0, _power(x, y)) for x, y in zip(r1, r2)) > 2 * want:
             n //= 2
+        if not sum(r2):                         # a library does the work, where the accesses can't be seen
+            n = 4096
         accesses, reached, out = reach(n)
+        reached = [r or n * p.size for r, p in zip(reached, [p for p in s.params if p.role == "buffer"])]
         s.made_up += [f"{p.name} = {n}" for p in lens]
     else:
         accesses, reached, out = reach(0)

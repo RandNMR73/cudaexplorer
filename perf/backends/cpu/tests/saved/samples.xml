@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<trace-query-result><node xpath='x'><schema name="kdebug-counters-with-time-sample"/>
+<row><sample-time id="1" fmt="00:00.001">1000000</sample-time><thread id="2" fmt="work  0x1 (prog, pid: 1)"><tid id="3" fmt="0x9">9</tid></thread><core id="4" fmt="CPU 4 (P Core)">4</core><thread-state id="5" fmt="Running">Running</thread-state><kperf-bt id="6"><text-address id="7" fmt="0x100">256</text-address></kperf-bt><pmc-events id="8" fmt="x">1000 2000 5</pmc-events></row>
+<row><sample-time id="9" fmt="00:00.002">2000000</sample-time><thread ref="2"/><core ref="4"/><thread-state ref="5"/><kperf-bt id="10"><text-address ref="7"/></kperf-bt><pmc-events id="11" fmt="x">5000 9000 25</pmc-events></row>
+<row><sample-time id="12" fmt="00:00.003">3000000</sample-time><thread ref="2"/><core id="13" fmt="CPU 0 (E Core)">0</core><thread-state ref="5"/><kperf-bt ref="10"/><pmc-events id="14" fmt="x">7 7 7</pmc-events></row>
+<row><sample-time id="15" fmt="00:00.009">9000000</sample-time><thread ref="2"/><core ref="4"/><thread-state ref="5"/><kperf-bt ref="10"/><pmc-events id="16" fmt="x">99000 99000 99</pmc-events></row>
+</node></trace-query-result>

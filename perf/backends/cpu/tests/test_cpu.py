@@ -1,0 +1,101 @@
+"""The CPU backend's own tests, from saved output: they need no counters, no compiler and no Mac."""
+import json
+import sys
+import unittest
+from collections import Counter
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE.parent), str(HERE.parents[2])]
+import collect  # noqa: E402
+import explain  # noqa: E402
+import pipeline  # noqa: E402
+import source  # noqa: E402
+
+COSTS = json.loads((HERE.parent / "costs/apple_m3.json").read_text())
+CODE = pipeline.read((HERE / "saved/loops.txt").read_text())
+
+
+def hot(name):
+    return max((pipeline.analyse(r, COSTS) for r in pipeline.regions(name, CODE[name]) if r.loop), key=lambda r: len(r.ops))
+
+
+class Pipeline(unittest.TestCase):
+    def test_an_ordered_sum_is_a_chain(self):
+        p = hot("average").parts
+        self.assertGreater(p["dependency"], 3 * p["compute"])
+
+    def test_a_vector_loop_is_only_work(self):
+        r = hot("blend")
+        self.assertEqual(r.lanes, 1)
+        self.assertGreater(r.parts["compute"], 0.9 * r.core)
+
+    def test_dividing_is_named(self):
+        p = hot("scale").parts
+        self.assertGreater(p["divide"], 3 * p["compute"])
+
+    def test_parts_add_up(self):
+        for name in ("average", "blend", "scale"):
+            r = hot(name)
+            self.assertAlmostEqual(sum(r.parts.values()), r.core, places=6)
+
+    def test_bytes(self):
+        for name, text, want in (("ldp", "q2, q3, [x9, #-0x20]", 32), ("ldrb", "w1, [x0], #0x1", 1), ("str", "s0, [x1]", 4), ("ld1.4s", "{ v0, v1 }, [x0]", 32), ("ldrsw", "x14, [x10]", 4)):
+            self.assertEqual(pipeline.moved(pipeline.decode(0, name, text)), want, name)
+
+    def test_a_store_to_a_moving_address_is_not_read_back(self):
+        ops = [pipeline.decode(0, "ldr", "s0, [x0]"), pipeline.decode(4, "fadd", "s0, s0, s1"), pipeline.decode(8, "str", "s0, [x0], #0x4"), pipeline.decode(12, "b", "0x0")]
+        self.assertLess(pipeline.simulate(ops, COSTS), 2)
+        ops[2] = pipeline.decode(8, "str", "s0, [x0]")
+        self.assertGreater(pipeline.simulate(ops, COSTS), 5)
+
+
+class Samples(unittest.TestCase):
+    def test_only_neighbours_on_one_core_count(self):
+        rows = collect.parse((HERE / "saved/samples.xml").read_bytes())
+        self.assertEqual([(x.core, x.pcore) for x in rows], [(4, True), (4, True), (0, False), (4, True)])
+        rec = collect.Recording(("FIXED_CYCLES", "FIXED_INSTRUCTIONS", "E"), rows, "", 0)
+        self.assertEqual([d for _, _, d in rec.steps(1000)], [{"FIXED_CYCLES": 4000, "FIXED_INSTRUCTIONS": 7000, "E": 20}])
+
+
+class Causes(unittest.TestCase):
+    def split(self, cycles, **counts):
+        class Lines:
+            def find(self, addr):
+                return ("blend.c", 5)
+
+        class Prog:
+            lines = Lines()
+
+            def analyse(self, r):
+                return r
+        r = hot("blend")
+        g = explain.Group(("blend", 0, 1), {1: (r, 10)}, Counter({"FIXED_INSTRUCTIONS": 10**6, "FIXED_CYCLES": cycles, **counts}), cycles)
+        explain._explain(g, Prog(), {}, COSTS, False)
+        return g.split
+
+    def test_waiting_without_evidence_stays_unexplained(self):
+        self.assertLess(sum(self.split(2 * 10**6).values()), 0.25)
+
+    def test_a_count_buys_only_what_it_costs(self):
+        s = self.split(2 * 10**6, BRANCH_MISPRED_NONSPEC=20000)
+        self.assertAlmostEqual(s["branch"], 20000 * COSTS["mispredict"] / 2e6, places=2)
+
+    def test_never_more_than_all_of_it(self):
+        self.assertLessEqual(sum(self.split(3 * 10**5, BRANCH_MISPRED_NONSPEC=10**5, L2_TLB_MISS_DATA=10**5).values()), 1.0001)
+
+
+class Files(unittest.TestCase):
+    def test_flags(self):
+        self.assertEqual(source.check_flags(None), ["-O3", "-mcpu=native"])
+        for bad in ("-fplugin=x.dylib", "-o/tmp/x", "@args", "-Xclang", "-B/tmp", "-Wl,-e,x;y"):
+            with self.assertRaises(source.Refused):
+                source.check_flags([bad])
+
+    def test_thread_lines(self):
+        t, slide = explain._threads("out\n@perf image 64\n@perf thread 5 10 110 90 1000 400 100 50 7 3 2 1 0\n@perf span 5 l 20 27\n")
+        self.assertEqual((slide, t[5].ins, t[5].cyc, t[5].cyc_e, t[5].locks, t[5].spans), (64, 1100, 450, 50, 2, [("l", 20, 27)]))
+
+
+if __name__ == "__main__":
+    unittest.main()

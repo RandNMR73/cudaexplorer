@@ -227,10 +227,13 @@ def simulate(ops, costs, carried=True, without=(), turns=48) -> float:
 
 
 def disassemble(binary) -> dict:
-    """function -> [Op], from Xcode's or Homebrew's objdump."""
-    out = subprocess.run(["/usr/bin/objdump", "-d", "--no-show-raw-insn", str(binary)], capture_output=True, text=True, timeout=60).stdout
+    return read(subprocess.run(["/usr/bin/objdump", "-d", "--no-show-raw-insn", str(binary)], capture_output=True, text=True, timeout=60).stdout)
+
+
+def read(text) -> dict:
+    """function -> [Op], from objdump's words."""
     got, cur = {}, None
-    for line in out.splitlines():
+    for line in text.splitlines():
         m = re.match(r"^([0-9a-f]+) <(.+)>:", line)
         if m:
             cur = got.setdefault(m[2].removeprefix("_"), [])
