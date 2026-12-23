@@ -1,0 +1,321 @@
+"""An MCP server over stdio, so an agent can ask why something is slow. Standard library only.
+
+    python3 perf/mcp.py        started by the agent's own client; docs/PERF.md says how to add it
+
+Checked against modelcontextprotocol.io on 2026-12-23. The current revision, 2026-07-28, has no handshake: each request carries its
+version in `_meta`. Earlier ones begin with `initialize`, and most clients still do, so both are answered here.
+
+An explanation runs in a process of its own (cli.py), one at a time so that they don't disturb each other's timing. It can be
+cancelled, and a program that crashes takes nothing else with it. No tool argument approves a cost: only a person at a terminal can.
+"""
+from __future__ import annotations
+
+import contextlib
+import json
+import os
+import queue
+import signal
+import subprocess
+import sys
+import threading
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import cli  # noqa: E402
+import record  # noqa: E402
+
+MODERN = ("2026-07-28",)
+LEGACY = ("2025-11-25", "2025-06-18", "2024-11-05")
+META = "io.modelcontextprotocol/"
+SERVER = {"name": "perf-explorer", "version": "1.0.0"}
+RUN = [sys.executable, str(Path(__file__).resolve().parent / "cli.py")]
+HELP = ("Says why a function is slow on the hardware here, from evidence. Call explain with an absolute path, then read_record for the parts "
+        "you need. Every number has a source: measured, sampled, translated, modelled, simulated or recorded; never report a modelled "
+        "number as a measurement, and always pass on `unexplained` and the caveats. After changing the code, explain it again and compare the two ids.")
+PARTS = ("summary", "target", "subject", "workload", "metric", "limit", "causes", "units", "moves", "spans", "lines", "advice", "caveats")
+
+
+def tool(name, title, about, props, required=(), runs=False):
+    return {"name": name, "title": title, "description": about,
+            "inputSchema": {"type": "object", "properties": props, "required": list(required), "additionalProperties": False},
+            "annotations": {"readOnlyHint": not runs, "openWorldHint": runs}}
+
+
+STR, ID = {"type": "string"}, {"type": "string", "description": "a record's id from explain or history, or \"last\""}
+TOOLS = [
+    tool("hardware", "List hardware", "The kinds of hardware this can explain, whether each can run here, what it needs if not, what it costs, "
+         "the files it takes and its targets.", {}),
+    tool("explain", "Explain a function", "Builds and runs the function on this computer, or as the chosen hardware does, and says what limits it: a short "
+         "summary with the record's id. Takes seconds. Hardware that costs money is refused; tell the person the cost and leave running it to them.",
+         {"file": {**STR, "description": "absolute path of the source file"},
+          "function": {**STR, "description": "the function to explain; the hardware chooses when left out"},
+          "on": {**STR, "description": "a name from hardware, needed when more than one takes the file"},
+          "target": {**STR, "description": "a target id from hardware"},
+          "threads": {"type": "integer", "minimum": 1, "description": "how many run in parallel"},
+          "inputs": {"type": "object", "additionalProperties": {"type": ["number", "string", "boolean"]},
+                     "description": "argument name to its value, or to an array's length"}}, ["file"], runs=True),
+    tool("read_record", "Read part of a record", "One part of a saved record, so the whole need not be loaded. Lists come in pages; next_offset says where to go on.",
+         {"id": ID, "part": {"type": "string", "enum": list(PARTS)},
+          "unit": {**STR, "description": "for units, moves and spans: only this unit"},
+          "offset": {"type": "integer", "minimum": 0}, "limit": {"type": "integer", "minimum": 1, "maximum": 500, "description": "50 when left out"}}, ["id", "part"]),
+    tool("compare", "Compare two records", "What changed between two saved records of the same work on the same machine; anything else is refused. "
+         "cost_ratio is B over A, so below 1 is faster.", {"a": {**ID, "description": "the earlier record's id"}, "b": {**ID, "description": "the later record's id"}}, ["a", "b"]),
+    tool("history", "List saved records", "Saved answers, the newest first.",
+         {"file": {**STR, "description": "only this file, as an absolute path"}, "limit": {"type": "integer", "minimum": 1, "maximum": 200, "description": "20 when left out"}}),
+]
+KINDS = {"string": str, "integer": int, "object": dict}
+
+
+class Bad(Exception):
+    """A JSON-RPC error: code, message, data."""
+
+
+def check(schema, args):
+    """Hold arguments to the tool's own schema. Says what is wrong so that an agent can put it right."""
+    props = schema["properties"]
+    for k in args:
+        if k not in props:
+            raise cli.Refused(f"There is no argument {k}. There are: {', '.join(props) or 'none'}.")
+    for k in schema["required"]:
+        if k not in args:
+            raise cli.Refused(f"The argument {k} is needed.")
+    for k, v in args.items():
+        p = props[k]
+        if not isinstance(v, KINDS[p["type"]]) or isinstance(v, bool):
+            raise cli.Refused(f"{k} must be of type {p['type']}.")
+        if "enum" in p and v not in p["enum"]:
+            raise cli.Refused(f"{k} must be one of: {', '.join(p['enum'])}.")
+        if p["type"] == "integer" and not p.get("minimum", v) <= v <= p.get("maximum", v):
+            raise cli.Refused(f"{k} must be {p['minimum']} or more" + (f", and at most {p['maximum']}." if "maximum" in p else "."))
+
+
+def summary(k) -> dict:
+    """The answer with enough to act on, and how much more the record holds."""
+    r = k["record"]
+    return {"id": k["id"], "answer": r["answer"], "main_cause": record.main_cause(r), "backend": r["backend"], "target": r["target"], "subject": r["subject"],
+            "workload": r["workload"], "metric": r["metric"], "limit": r["limit"], "causes": r["causes"], "unexplained": r["unexplained"],
+            "lines": sorted(r["lines"], key=lambda l: -l["share"])[:5], "advice": r["advice"], "caveats": r["caveats"],
+            "in_record": {n: len(r[n]) for n in ("lines", "units", "moves", "spans")}}
+
+
+def read_part(args) -> dict:
+    k, part = cli.find(args["id"]), args["part"]
+    if part == "summary":
+        return summary(k)
+    got = k["record"][part]
+    if "unit" in args:
+        keys = {"units": ("id", "parent"), "moves": ("from", "to"), "spans": ("unit",)}.get(part)
+        if not keys:
+            raise cli.Refused("unit goes with the parts units, moves and spans.")
+        got = [x for x in got if args["unit"] in [x[n] for n in keys]]
+    out = {"id": k["id"], "part": part}
+    if part == "causes":
+        out["unexplained"] = k["record"]["unexplained"]
+    if not isinstance(got, list):
+        return out | {"value": got}
+    at, n = args.get("offset", 0), args.get("limit", 50)
+    return out | {"value": got[at:at + n], "total": len(got)} | ({"next_offset": at + n} if at + n < len(got) else {})
+
+
+class Server:
+    """Reads messages from `inp`, one a line, and answers on `out`."""
+
+    def __init__(self, inp, out):
+        self.inp, self.out = inp, out
+        self.lock = threading.Lock()        # over `out`, `open`, `proc` and `closing`
+        self.open = {}                      # id of a waiting or running call -> False once it is cancelled
+        self.jobs, self.proc, self.running, self.closing, self.greeted = queue.Queue(), None, None, False, False
+
+    def send(self, msg):
+        with contextlib.suppress(OSError, ValueError):      # the client has gone
+            self.out.write(json.dumps(msg) + "\n")
+            self.out.flush()
+
+    def reply(self, mid, modern, result):
+        if modern:
+            result = {"resultType": "complete", **result, "_meta": {META + "serverInfo": SERVER}}
+        with self.lock:
+            if self.open.pop(mid, True):    # nothing more may be said about a cancelled one
+                self.send({"jsonrpc": "2.0", "id": mid, "result": result})
+
+    def fail(self, mid, code, message, data=None):
+        with self.lock:
+            self.send({"jsonrpc": "2.0", **({} if mid is None else {"id": mid}), "error": {"code": code, "message": message, **({"data": data} if data else {})}})
+
+    def serve(self):
+        worker = threading.Thread(target=self.work, daemon=True)
+        worker.start()
+        try:
+            for line in self.inp:
+                if line.strip():
+                    self.line(line)
+        finally:
+            with self.lock:
+                self.closing = True
+                self.open = dict.fromkeys(self.open, False)
+            self.jobs.put(None)
+            self.kill()
+            worker.join(5)
+
+    def line(self, line):
+        try:
+            msg = json.loads(line)
+        except ValueError:
+            return self.fail(None, -32700, "That line is not JSON.")
+        mid = msg.get("id") if isinstance(msg, dict) else None
+        good = isinstance(msg, dict) and msg.get("jsonrpc") == "2.0" and isinstance(msg.get("method"), str)
+        if not good or "id" in msg and (isinstance(mid, bool) or not isinstance(mid, (str, int))):
+            if isinstance(msg, dict) and "method" not in msg and ("result" in msg or "error" in msg):
+                return None     # an answer to a question this server never asks
+            return self.fail(mid if isinstance(mid, (str, int)) and not isinstance(mid, bool) else None, -32600, "That is not a JSON-RPC 2.0 request.")
+        params = msg.get("params", {})
+        if "id" not in msg:
+            if msg["method"] == "notifications/cancelled" and isinstance(params, dict):
+                self.cancel(params.get("requestId"))
+            return None
+        try:
+            if not isinstance(params, dict):
+                raise Bad(-32602, "params must be an object.")
+            self.request(mid, msg["method"], params)
+        except Bad as err:
+            self.fail(mid, *err.args)
+        except Exception as err:  # noqa: BLE001 - one bad request must not end the server
+            self.fail(mid, -32603, f"{type(err).__name__}: {err}")
+        return None
+
+    def request(self, mid, method, params):
+        meta = params.get("_meta") if isinstance(params.get("_meta"), dict) else {}
+        version = meta.get(META + "protocolVersion")
+        modern = version is not None
+        if modern and version not in MODERN:
+            raise Bad(-32022, "Unsupported protocol version", {"supported": list(MODERN), "requested": version})
+        if modern and not isinstance(meta.get(META + "clientCapabilities"), dict):
+            raise Bad(-32602, f"_meta needs {META}clientCapabilities.")
+        if method == "initialize" and not modern:
+            self.greeted = True
+            asked = params.get("protocolVersion")
+            return self.reply(mid, False, {"protocolVersion": asked if asked in LEGACY else LEGACY[0], "capabilities": {"tools": {}}, "serverInfo": SERVER,
+                                           "instructions": HELP})
+        if method == "ping":
+            return self.reply(mid, modern, {})
+        if not modern and not self.greeted:
+            raise Bad(-32602, f"Begin with initialize ({', '.join(LEGACY)}), or give {META}protocolVersion in _meta ({', '.join(MODERN)}).")
+        cached = {"ttlMs": 3600000, "cacheScope": "public"} if modern else {}
+        if method == "server/discover" and modern:
+            return self.reply(mid, True, {"supportedVersions": list(MODERN), "capabilities": {"tools": {}}, "instructions": HELP, **cached})
+        if method == "tools/list":
+            return self.reply(mid, modern, {"tools": TOOLS, **cached})
+        if method != "tools/call":
+            raise Bad(-32601, f"There is no method {method}.")
+        name, args = params.get("name"), params.get("arguments", {})
+        spec = next((t for t in TOOLS if t["name"] == name), None)
+        if not spec:
+            raise Bad(-32602, f"Unknown tool: {name}")
+        if not isinstance(args, dict):
+            raise Bad(-32602, "arguments must be an object.")
+        with self.lock:
+            if mid in self.open:
+                raise Bad(-32600, "That id is still in use.")
+            self.open[mid] = True
+        if name in ("explain", "hardware"):
+            self.jobs.put((mid, modern, spec, args))
+        else:
+            self.call(mid, modern, spec, args)
+        return None
+
+    def call(self, mid, modern, spec, args):
+        """Run one tool. What goes wrong is the tool's result, so that the agent sees it and can put it right."""
+        try:
+            check(spec["inputSchema"], args)
+            got, bad = json.dumps(getattr(self, "do_" + spec["name"])(args), ensure_ascii=False, separators=(",", ":")), False
+        except cli.Refused as err:
+            got, bad = str(err), True
+        except Exception as err:  # noqa: BLE001
+            got, bad = f"The tool failed: {type(err).__name__}: {err}", True
+        self.reply(mid, modern, {"content": [{"type": "text", "text": got}], "isError": bad})
+
+    def work(self):
+        while (job := self.jobs.get()) is not None:
+            with self.lock:
+                go = self.open.get(job[0])
+                self.running = job[0]
+                if not go:
+                    self.open.pop(job[0], None)
+            if go:
+                self.call(*job)
+            self.running = None
+
+    def cancel(self, mid):
+        with self.lock:
+            if isinstance(mid, bool) or not isinstance(mid, (str, int)) or mid not in self.open:
+                return
+            self.open[mid] = False
+            mine = self.running == mid
+        if mine:
+            self.kill()
+
+    def kill(self):
+        """Stop the running explanation and all it started: ask first, then insist."""
+        with self.lock:
+            proc = self.proc
+        if proc:
+            for sig, wait in ((signal.SIGTERM, 2), (signal.SIGKILL, 1)):
+                with contextlib.suppress(OSError):
+                    os.killpg(proc.pid, sig)
+                with contextlib.suppress(subprocess.TimeoutExpired):
+                    proc.wait(wait)
+
+    def run(self, argv):
+        with self.lock:
+            if self.closing or self.open.get(self.running) is False:
+                raise cli.Refused("Stopped.")
+            self.proc = subprocess.Popen(RUN + argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
+                                         errors="replace", start_new_session=True)
+        out, err = self.proc.communicate()
+        code, self.proc = self.proc.returncode, None
+        if code:
+            raise cli.Refused(" ".join(err[-4000:].split()) or f"It ended with code {code} and said nothing.")
+        return json.loads(out)
+
+    def do_hardware(self, _):
+        return {"hardware": self.run(["hardware", "--json"])}
+
+    def do_explain(self, args):
+        argv = ["why", "--kept"]
+        for k in ("on", "target", "threads"):
+            if k in args:
+                argv.append(f"--{k}={args[k]}")
+        for k, v in args.get("inputs", {}).items():
+            if not isinstance(v, (int, float, str)) or "=" in k:
+                raise cli.Refused(f"inputs: {k} must be a number, a word, true or false.")
+            argv.append(f"--set={k}={str(v).lower() if isinstance(v, bool) else v}")
+        if not Path(args["file"]).is_file():
+            raise cli.Refused(f"There is no file {Path(args['file']).absolute()}. Give its absolute path.")
+        return summary(self.run(argv + ["--", args["file"] + (f":{args['function']}" if args.get("function") else "")]))
+
+    def do_read_record(self, args):
+        return read_part(args)
+
+    def do_compare(self, args):
+        return cli.compare(cli.find(args["a"]), cli.find(args["b"]))
+
+    def do_history(self, args):
+        return {"records": cli.history_rows(args.get("file"), args.get("limit", 20))}
+
+
+def main():
+    """Keep the real stdin and stdout for messages. Anything else that prints goes to stderr, where the protocol allows it."""
+    inp, out = os.fdopen(os.dup(0), encoding="utf-8", errors="replace"), os.fdopen(os.dup(1), "w", encoding="utf-8")
+    os.dup2(os.open(os.devnull, os.O_RDONLY), 0)
+    os.dup2(2, 1)
+
+    def stop(*_):
+        raise SystemExit(0)
+    signal.signal(signal.SIGTERM, stop)
+    with contextlib.suppress(KeyboardInterrupt):
+        Server(inp, out).serve()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
