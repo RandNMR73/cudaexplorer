@@ -6,7 +6,9 @@ wait instruction waits for. For MI200, MI300 and MI350 (CDNA 2, 3 and 4), RX 790
     python3 explorer.py                                             # http://127.0.0.1:8770/amd/
     python3 explorer.py open amd/examples/saxpy.hip                 # a file of yours
     python3 explorer.py amd amd/examples/many_registers.cl          # the same as text (--chip, --asm, --json)
-    python3 amd/amdlower.py amd/examples/saxpy.cl --chip gfx942     # every form it takes, as JSON (lower/FORMAT.md)
+    python3 explorer.py lower amd/examples/saxpy.cl --list          # every form it takes on the way to the bytes (--form mir-final)
+
+![A kernel, its assembly, its registers and how many waves fit](../docs/amd-registers.jpg)
 
 It needs Homebrew's `llvm` and nothing of ROCm. **Nothing runs here**: there is no AMD card and no emulator, so there are no times.
 
@@ -30,6 +32,8 @@ ROCm's compiler is a different version of Clang and may choose differently.
 | Cycles until a result can be used | LLVM's scheduling tables, labelled Modelled |
 
 ## Compiler steps
+
+![The final machine IR of a kernel, and the list of every form](../docs/amd-steps.jpg)
 
 Thirteen forms, each whole: source, preprocessed source, syntax tree, LLVM IR (as written, optimised, ready for instructions), machine IR
 (instructions chosen, scheduled, registers given, final), assembly, bytes and kernel descriptor, and about 300 passes with what each changed.

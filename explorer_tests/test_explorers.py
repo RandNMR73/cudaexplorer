@@ -272,6 +272,15 @@ class Server(unittest.TestCase):
             for asset in re.findall(rb'(?:src|href)="([\w.]+)"', got):
                 self.assertEqual(self.ask(page + asset.decode())[0], 200, asset)
 
+    def test_compiler_steps(self):
+        good = {"X-Explorer-Key": self.key}
+        body = {"source": (CPU / "saxpy.c").read_text(), "lang": "c", "compiler": CC, "target": "arm-native", "flags": "-O2", "name": "mine.c"}
+        code, got = self.ask("/cpu/api/lower", body, **good)
+        got = json.loads(got)
+        self.assertEqual((code, got["subject"]["file"], got["forms"][-1]["id"]), (200, "mine.c", "bytes"))
+        code, got = self.ask("/cpu/api/lower", body | {"source": body["source"].replace("x[i]", "zz[i]")}, **good)
+        self.assertEqual((code, b"mine.c:14:" in got), (422, True), got)
+
     def test_who_may_call(self):
         self.assertEqual(self.ask("/cpu/api/draft", {"source": "x"})[0], 403)
         good = {"X-Explorer-Key": self.key}

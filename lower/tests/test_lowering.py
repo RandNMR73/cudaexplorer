@@ -20,13 +20,16 @@ GOOD = {"format": 1, "target": {"name": "Toy", "detail": ""}, "subject": {"file"
 class LoweringTest(unittest.TestCase):
     def test_good(self):
         self.assertEqual(lowering.problems(GOOD), [])
+        d = copy.deepcopy(GOOD)
+        d["missing"][0]["after"] = "src"
+        self.assertEqual(lowering.problems(d), [])
 
     def test_each_mistake_is_found(self):
         for f in (lambda d: d.pop("missing"), lambda d: d["forms"].reverse(), lambda d: d["forms"][1].update(id="src"), lambda d: d["forms"][1].update(kind="magic"),
                   lambda d: d["forms"][1].update(origin="guess"), lambda d: d["forms"][1].update(text=" "), lambda d: d["forms"][1].update({"from": None}),
                   lambda d: d["forms"].clear(), lambda d: d["steps"][0].update(form="x"), lambda d: d["steps"][0].update(after="1"), lambda d: d["steps"][1].update(changed=None),
                   lambda d: d["links"][0].update(to="x"), lambda d: d["links"][0]["pairs"].append([[1, 1], [2, 9]]), lambda d: d["links"][0]["pairs"].append([1, 2]),
-                  lambda d: d["missing"][0].update(why="")):
+                  lambda d: d["missing"][0].update(why=""), lambda d: d["missing"][0].update(after="x")):
             d = copy.deepcopy(GOOD)
             f(d)
             self.assertTrue(lowering.problems(d))

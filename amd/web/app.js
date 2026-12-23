@@ -149,40 +149,16 @@
     return { tools: [find, " ", only], body: h("div", { class: "isa" }, names, side) };
   }
 
-  /* ---------------- compiler steps, in the page every explorer shares when it is here (lower/web), else as plain text */
-  const L = { on: false, view: null, seq: 0, of: null, place: null };
-  function plain(host, { onClose }) {
-    host.classList.add("plain");
-    const nav = h("nav", { "aria-label": "Forms" }), side = h("div", {}), back = () => h("button", { onclick: onClose }, "← Back to the kernel");
-    host.replaceChildren(nav, side);
-    const say = (cls, t) => { nav.replaceChildren(back()); side.replaceChildren(h("div", { class: cls }, t)); };
-    return { wait: (t) => say("empty", t), fail: (t) => say("error", t), show(doc, place) {
-      const pick = (id) => {
-        const f = doc.forms.find((x) => x.id === id) || doc.forms.at(-1), n = doc.steps.filter((s) => s.form === f.id);
-        side.replaceChildren(h("p", { class: "note" }, f.note, n.length ? ` ${many(n.length, "pass", "passes")} worked on it and ${n.filter((s) => s.changed).length} changed something.` : ""), h("pre", {}, f.text));
-        nav.querySelectorAll("[data-id]").forEach((b) => b.setAttribute("aria-current", b.dataset.id === f.id)); address({ form: f.id });
-      };
-      nav.replaceChildren(back(), ...doc.forms.map((f) => h("button", { "data-id": f.id, onclick: () => pick(f.id) }, f.title)), ...doc.missing.map((m) => h("p", { class: "note" }, h("b", {}, m.title), ` can't be shown. ${m.why}`)));
-      pick(place?.form || L.form || "llvm");
-    } };
-  }
-  const query = (p) => (window.KXLower ? KXLower.query(p) : new URLSearchParams({ form: p.form }).toString());
+  /* ---------------- compiler steps, in the view every explorer shares (lower/web) */
+  const L = { on: false, view: KXLower.mount($("lower"), { onClose: () => leave(), onPlace: address }), seq: 0, of: null, place: null };
   function address(place) {
-    L.form = place.form;
     const e = $("example").value, q = new URLSearchParams(e ? { example: e } : L.draft ? { d: L.draft } : {});
     for (const k of ["chip", "flags"]) q.set(k, $(k).value);
-    history.replaceState(null, "", `#${q}&lower=1&${query(place)}`);
+    history.replaceState(null, "", `#${q}&lower=1&${KXLower.query(place)}`);
   }
   async function enter(q) {                          // q: the address's parameters, when it names a place
-    if (!L.view) {
-      if (S.state.viewer) {
-        document.head.append(h("link", { rel: "stylesheet", href: "lower.css" }));
-        await new Promise((done) => { const s = h("script", { src: "lower.js" }); s.onload = s.onerror = done; document.body.append(s); });
-      }
-      L.view = (window.KXLower ? KXLower.mount : plain)($("lower"), { onClose: leave, onPlace: address });
-    }
     if (!L.on) history.pushState(null, "", location.href);
-    L.on = true; L.of = null; L.place = !q ? null : window.KXLower ? KXLower.place(q) : { form: q.get("form") }; $("main").hidden = true; $("lower").hidden = false;
+    L.on = true; L.of = null; L.place = !q ? null : KXLower.place(q); $("main").hidden = true; $("lower").hidden = false;
     return forms();
   }
   function leave() {
@@ -249,7 +225,7 @@
   };
   $("help").onclick = about;
   const steps = () => $("steps").click();
-  const open = KX.palette(() => [["Build", build, "⌘↵"], [L.on ? "Back to the kernel" : "Compiler steps", steps, "S"], ...(L.on && L.view.commands ? L.view.commands() : []), ...TABS.map(([id, l], i) => ["Show " + l.toLowerCase(), () => { leave(); pickTab(id); }, String(i + 1)]),
+  const open = KX.palette(() => [["Build", build, "⌘↵"], [L.on ? "Back to the kernel" : "Compiler steps", steps, "S"], ...(L.on ? L.view.commands() : []), ...TABS.map(([id, l], i) => ["Show " + l.toLowerCase(), () => { leave(); pickTab(id); }, String(i + 1)]),
     ...Object.entries(chips).map(([id, c]) => ["Build for " + c.label, () => { $("chip").value = id; build(); }]), ...examples.map((x) => ["Open example " + x.id, () => load(x.source, x.lang, x.id)]),
     ["Switch light and dark", KX.flip], ["Reset the layout", () => { Object.assign(lay, { a: .42, top: .6 }); apply(); }], ["Open the CPU explorer", () => (location.href = "/cpu/")],
     ["Open the GPU explorer", () => (location.href = "/ide/#p=scratch&t=guest_kernel")], ["Open the Tenstorrent explorer", () => (location.href = "/tt/")], ["Help", about, "?"]]);

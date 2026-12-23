@@ -24,7 +24,6 @@ def _args(body, *more):
 
 def state(_):
     return {"status": amdcore.status(), "chips": amdcore.CHIPS, "langs": amdcore.LANGS, "kinds": amdcore.KINDS,
-            "viewer": (HERE.parent / "lower/web/lower.js").is_file(),                # the page every explorer shares for compiler steps
             "examples": [{"id": f.name, "lang": f.suffix[1:], "source": f.read_text()} for f in sorted((HERE / "examples").iterdir()) if f.suffix in (".cl", ".hip")]}
 
 
