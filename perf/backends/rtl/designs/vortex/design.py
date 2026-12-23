@@ -6,6 +6,7 @@ from pathlib import Path
 
 from . import program
 
+LANGUAGE, ASSEMBLY = "cpp", "riscv"
 TITLE = "Vortex GPU"
 ABOUT = "An open-source RISC-V GPU: one core of 4 warps of 4 threads, with instruction and data caches, and a memory of fixed latency around it."
 SOURCE = {"files": ["top.sv"], "licence": "Apache-2.0 (Vortex); this repository's (top.sv, kernel.h)",
@@ -168,3 +169,9 @@ def check(loaded, dumps):
 def answer(loaded, dumps):
     memory = dumps["vortex_run.mem"].tobytes()
     return {n: program.array_of(memory, a, 0).hex() for n, a in sorted(loaded["program"]["arrays"].items()) if a["section"] == "out"}
+
+
+def forms(path, function):
+    """What clang makes of a kernel on its way to instructions, for ../../forms.py."""
+    from . import compiler
+    return compiler.forms(path, function, [program.HERE, ROOT / "sw/kernel/include", ROOT / "gen"])

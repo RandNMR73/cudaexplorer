@@ -26,6 +26,14 @@ def main():
         cost[f.stem], said[f.stem] = note["cycles"], r["advice"]
         top = ", ".join(f"{c['id']} {c['share']:.0%}" for c in r["causes"][:3])
         print(f"{'ok ' if not faults else 'NO '} {f.name:<22} {note['cycles']:>7,} cycles  unexplained {r['unexplained']:.1%}  {top}  {'; '.join(faults)}")
+    sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "lower"))
+    import lowering
+    from perf_backend_rtl import forms
+    doc = forms.program(d.folder / "kernels/column.cpp", "vortex")
+    linked = {k["to"] for k in doc["links"]}
+    faults = lowering.problems(doc) + [f"nothing in {f['id']} has a source line" for f in doc["forms"][1:] if f["id"] not in linked]
+    bad += bool(faults)
+    print(f"{'NO ' if faults else 'ok '} {len(doc['forms'])} forms of column.cpp, {sum(s['changed'] for s in doc['steps'])} of {len(doc['steps'])} passes changed it  {'; '.join(faults)}")
     for f in sorted(k for k in cost if k.endswith("_fixed")):
         slow = f.removesuffix("_fixed")
         bad += cost[f] >= cost[slow]

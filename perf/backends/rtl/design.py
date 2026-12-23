@@ -15,7 +15,8 @@ DESIGNS = HERE / "designs"
 MUST = {"TITLE": str, "ABOUT": str, "SOURCE": dict, "TOP": str, "CLOCK": str, "RESET": str, "DONE": str, "READABLE": list, "TARGETS": dict, "CLOCK_HZ": (int, float),
         "INDEX": dict, "SIGNALS": dict, "ISSUE": dict, "STAGES": list}
 MAY = {"SUFFIXES": tuple, "RESET_LOW": bool, "RESET_CYCLES": int, "DRAIN_CYCLES": int, "VERILATOR": list, "WINDOW": dict, "PARTS": list, "MOVES": list, "LIMITS": list,
-       "ADVICE": dict, "MAX_CYCLES": int, "NOTES": list, "NEEDS": str, "ROOT": Path}
+       "ADVICE": dict, "MAX_CYCLES": int, "NOTES": list, "NEEDS": str, "ROOT": Path, "PARAMS": dict, "SET": dict,
+       "LANGUAGE": str, "ASSEMBLY": str, "ROW": str}
 CALLS = {"bit": lambda x, i: x >> i & 1, "bits": lambda x, hi, lo: x >> lo & (1 << hi - lo + 1) - 1, "ones": lambda x: bin(x).count("1")}
 
 
@@ -30,13 +31,41 @@ def names() -> list[str]:
 class Design:
     """A loaded description. `get` gives a field or its default; `sites` are the expanded signals, by id."""
 
-    def __init__(self, name, module):
+    def __init__(self, name, module, base=None, values=None):
+        """`name` finds it again: base, the name or folder of the description, and `values`, the parameters that differ from it."""
         self.name, self.module, self.folder = name, module, Path(module.__file__).resolve().parent
-        self.index = {k: v for k, v in (getattr(module, "INDEX", {}) or {}).items()}
+        self.base, self.values, self.other = base or name, dict(values or {}), {}
+        if self.values:
+            self.settle()
+        self.index = dict(self.get("INDEX", {}) or {})
         self.sites, self.ids = [], {}                                   # [{name, path, window}], name with its numbers -> id
 
+    def settle(self):
+        """Give the description its parameters: each becomes a Verilog parameter of the top module, and `configure` says what else follows from them."""
+        known = getattr(self.module, "PARAMS", {})
+        for k, v in self.values.items():
+            if k not in known:
+                raise Wrong(f"{self.base} has no parameter {k}. It has: {', '.join(known) or 'none'}.")
+            allowed = known[k].get("values")
+            if isinstance(v, bool) or not isinstance(v, int) or allowed and v not in allowed:
+                raise Wrong(f"{k} can't be {v!r}." + (f" It can be: {', '.join(map(str, allowed))}." if allowed else " It is a whole number."))
+        if hasattr(self.module, "configure"):
+            self.other = dict(self.module.configure(self.settings()))
+        words, more = ", ".join(f"{k} {v}" for k, v in self.values.items()), [f"-G{k}={v}" for k, v in self.values.items()]
+        self.other["TARGETS"] = {t + tail(self.values): {"name": f"{x['name']}, with {words}", "flags": [*(f for f in x["flags"] if not any(f.startswith(f"-G{k}=") for k in self.values)), *more]}
+                                 for t, x in self.module.TARGETS.items()}
+
+    def settings(self) -> dict:
+        """Every parameter's value in this version."""
+        return {**{k: p["default"] for k, p in (getattr(self.module, "PARAMS", {}) or {}).items()}, **self.values}
+
+    def ready(self):
+        """The description's module, told which version it is about to be used for."""
+        self.module.SET = self.settings()
+        return self.module
+
     def get(self, field, default=None):
-        return getattr(self.module, field, default)
+        return self.other[field] if field in self.other else getattr(self.module, field, default)
 
     def places(self, *texts):
         """Every setting of the index letters that any of these texts uses: [{"c": 0}, {"c": 1}], or [{}] when none."""
@@ -122,7 +151,7 @@ def faults(d: Design, causes) -> list[str]:
     out, m = [], d.module
     for table, needed in ((MUST, True), (MAY, False)):
         for k, t in table.items():
-            v = getattr(m, k, None)
+            v = d.get(k)
             if v is None:
                 if needed:
                     out.append(f"{k} is missing")
@@ -151,6 +180,9 @@ def faults(d: Design, causes) -> list[str]:
     for t, v in d.get("TARGETS").items():
         if not isinstance(v, dict) or not v.get("name") or not isinstance(v.get("flags"), list):
             out.append(f"TARGETS.{t} needs a name and flags, a list for Verilator")
+    for k, p in d.get("PARAMS", {}).items():
+        if not isinstance(p, dict) or not p.get("about") or not isinstance(p.get("default"), int) or not isinstance(p.get("values", []), list):
+            out.append(f"PARAMS.{k} needs a default, a whole number, and about, what it changes; values is the list of those it can have")
     for table in ("SIGNALS", "WINDOW"):
         for name, path in (d.get(table) or {}).items():
             if not re.fullmatch(r"[A-Za-z_]\w*(\[[a-z]\w*\])*", name) or any(i not in d.index for i in re.findall(r"\[(\w+)\]", name)):
@@ -245,17 +277,42 @@ def faults(d: Design, causes) -> list[str]:
 _loaded: dict = {}
 
 
+def tail(values) -> str:
+    """How a version with other parameters is written after a design's or a target's name: +LANES=4,MEM_LATENCY=100."""
+    return "+" + ",".join(f"{k}={v}" for k, v in sorted(values.items())) if values else ""
+
+
+def split(name) -> tuple:
+    """("tiny", {"LANES": 4}) from "tiny+LANES=4"."""
+    m = re.fullmatch(r"(.*?)(?:\+(\w+=-?\d+(?:,\w+=-?\d+)*))?", str(name), re.S)
+    return m[1], {k: int(v) for k, _, v in (x.partition("=") for x in m[2].split(","))} if m[2] else {}
+
+
 def load(name, folder=None) -> Design:
-    """The checked description, or Wrong with every fault in it."""
+    """The checked description, or Wrong with every fault in it. The name is one in designs/, or the path of any folder with a design.py;
+    +NAME=VALUE,... after it gives its parameters other values."""
     import record
+    full, (name, values) = name, split(name)
+    if folder is None and "/" in name:
+        folder = Path(name).resolve()
+        full = f"{folder}{tail(values)}"
+        name = str(folder)
     folder = Path(folder or DESIGNS / name)
     file = folder / "design.py"
     if not file.exists():
         raise LookupError(f"There is no design called {name}. There are: {', '.join(names()) or 'none'}.")
-    key = (str(file), file.stat().st_mtime_ns)
+    key = (str(file), file.stat().st_mtime_ns, tail(values))
     if key in _loaded:
         return _loaded[key]
-    module_name = f"rtl_design_{name}"
+    if values:
+        plain = load(name, folder)
+        d = Design(full, plain.module, name, values)
+        found = faults(d, record.CAUSES)
+        if found:
+            raise Wrong(f"{full} needs work:\n  - " + "\n  - ".join(found))
+        _loaded[key] = d
+        return d
+    module_name = "rtl_design_" + re.sub(r"\W", "_", name)
     for k in [k for k in sys.modules if k == module_name or k.startswith(module_name + ".")]:
         del sys.modules[k]
     spec = importlib.util.spec_from_file_location(module_name, file, submodule_search_locations=[str(folder)])

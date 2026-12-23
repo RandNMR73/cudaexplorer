@@ -56,7 +56,7 @@ def version() -> str:
 def source_root(d) -> Path:
     """Where a design's own source is: its folder, or the copy that `fetch` made."""
     got = d.get("SOURCE").get("fetch")
-    return home() / "designs" / f"{d.name}-{got['commit'][:12]}" if got else d.folder
+    return home() / "designs" / f"{plain(d.base)}-{got['commit'][:12]}" if got else d.folder
 
 
 def fetched(d) -> bool:
@@ -69,7 +69,7 @@ def fetch(d, say=print) -> Path:
     if fetched(d):
         return root
     root.parent.mkdir(parents=True, exist_ok=True)
-    tmp = Path(tempfile.mkdtemp(prefix=f".{d.name}-", dir=root.parent))
+    tmp = Path(tempfile.mkdtemp(prefix=f".{plain(d.base)}-", dir=root.parent))
 
     def git(*args, cwd=tmp):
         got = subprocess.run(["git", "-c", "advice.detachedHead=false", *args], cwd=cwd, capture_output=True, text=True, timeout=900,
@@ -101,6 +101,21 @@ def flags(d, target) -> list[str]:
     return [re.sub(r"\{(src|here)\}", lambda m: at[m[1]], f) for f in d.get("VERILATOR", []) + d.get("TARGETS")[target]["flags"]]
 
 
+def plain(name) -> str:
+    """A design's name as part of a file name: one from another folder has a path, and one with other settings has them."""
+    return re.sub(r"[^\w.-]+", "_", name)[-80:]
+
+
+def readable(d) -> str:
+    return "`verilator_config\n" + "".join(f'public_flat_rw -module "{m}" -var "*"\n' for m in d.get("READABLE"))
+
+
+def verilate(d, target, vlt) -> list[str]:
+    """What Verilator is told about a design, for a simulator and for its trees alike."""
+    return ["-O3", "--top-module", d.get("TOP"), "--prefix", "Vtop", "-Wno-fatal", "-Wno-lint", "-Wno-style", "--no-timing", f"-I{d.folder}", *flags(d, target), str(vlt),
+            *map(str, d.source_files())]
+
+
 def digest(d, target) -> str:
     h = hashlib.sha256()
     for part in (version(), d.get("TOP"), d.get("CLOCK"), d.get("RESET"), str(d.get("RESET_LOW")), d.get("DONE"), json.dumps(d.get("READABLE")),
@@ -121,15 +136,15 @@ def held(path):
 
 
 def built(d, target) -> Path | None:
-    p = home() / "built" / f"{d.name}-{digest(d, target)}" / "sim"
+    p = home() / "built" / f"{plain(d.name)}-{digest(d, target)}" / "sim"
     return p if p.exists() else None
 
 
 def build(d, target, say=lambda s: print(s, file=sys.stderr, flush=True)) -> dict:
     """{sim, seconds, fresh}: the simulator for this design, built if its source changed."""
     if not fetched(d):
-        raise Unavailable(f"{d.get('TITLE')}'s source isn't here yet. Get it with: python3 explorer.py rtl setup {d.name}")
-    here = home() / "built" / f"{d.name}-{digest(d, target)}"
+        raise Unavailable(f"{d.get('TITLE')}'s source isn't here yet. Get it with: python3 explorer.py rtl setup {d.base}")
+    here = home() / "built" / f"{plain(d.name)}-{digest(d, target)}"
     note = here / "built.json"
     if note.exists():
         os.utime(here)
@@ -138,14 +153,13 @@ def build(d, target, say=lambda s: print(s, file=sys.stderr, flush=True)) -> dic
         if note.exists():
             return {**json.loads(note.read_text()), "sim": here / "sim", "fresh": False}
         say(f"Building {d.get('TITLE')} with {version()}. This happens once for each version of its source.")
-        tmp = Path(tempfile.mkdtemp(prefix=f".{d.name}-", dir=here.parent))
+        tmp = Path(tempfile.mkdtemp(prefix=f".{plain(d.name)}-", dir=here.parent))
         try:
             t0 = time.perf_counter()
-            (tmp / "readable.vlt").write_text("`verilator_config\n" + "".join(f'public_flat_rw -module "{m}" -var "*"\n' for m in d.get("READABLE")))
+            (tmp / "readable.vlt").write_text(readable(d))
             cflags = f"-std=c++17 -O2 -DCLK={d.get('CLOCK')} -DRST={d.get('RESET')} -DRST_ON={int(not d.get('RESET_LOW', False))} -DDONE={d.get('DONE')}"
-            cmd = [verilator(), "--cc", "--exe", "--build", "-j", str(JOBS), "-O3", "--top-module", d.get("TOP"), "--prefix", "Vtop", "-Mdir", str(tmp / "obj"),
-                   "-Wno-fatal", "-Wno-lint", "-Wno-style", "--no-timing", "-CFLAGS", cflags, "-o", str(tmp / "sim"), f"-I{d.folder}", *flags(d, target),
-                   str(tmp / "readable.vlt"), *map(str, d.source_files()), str(HERE / "harness.cpp")]
+            cmd = [verilator(), "--cc", "--exe", "--build", "-j", str(JOBS), "-Mdir", str(tmp / "obj"), "-CFLAGS", cflags, "-o", str(tmp / "sim"),
+                   *verilate(d, target, tmp / "readable.vlt"), str(HERE / "harness.cpp")]
             got = subprocess.run(cmd, capture_output=True, text=True, timeout=3600, cwd=tmp)
             if got.returncode or not (tmp / "sim").exists():
                 lines = [s for s in (got.stderr + got.stdout).splitlines() if "%Error" in s or "error:" in s] or (got.stderr + got.stdout).splitlines()[-12:]
@@ -197,7 +211,7 @@ def simulate(d, target, loaded, into, window=(0, 0), most=None) -> dict:
         except (ValueError, IndexError):
             raise Failed(f"The simulator stopped with code {got.returncode}: {(got.stderr or got.stdout).strip()[-400:]}") from None
         if said.get("missing"):
-            raise Failed(f"designs/{d.name}/design.py names signals the design doesn't have: {', '.join(said['missing'][:8])}. "
+            raise Failed(f"{d.folder / 'design.py'} names signals the design doesn't have: {', '.join(said['missing'][:8])}. "
                          "Check the path, and that the module is in READABLE.")
         if said.get("error") or not said["wrote"]:
             raise Failed(said.get("error") or "The recording could not be written. Is the disk full?")

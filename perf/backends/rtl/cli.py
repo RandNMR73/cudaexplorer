@@ -7,9 +7,11 @@
     rtl signals ID FROM TO [NAME ...]   signals between two cycles (names with a [letter] or a * match all; none given: the list)
     rtl vcd ID FROM TO [NAME ...]       the same as a VCD file on standard output, for GTKWave or Surfer
     rtl longest ID [--line N] [--cause C]   the longest wait, to know where to look
+    rtl forms FILE or DESIGN [--form F] [--all]   every form a program, or the design itself, goes through; --form prints one
+    rtl compare FILE TARGET TARGET ...  one program on several designs, or on one with other parameters: tiny+MEM_LATENCY=100
     rtl open ID                         the recording in the page
 
-ID is what `run` and `why` print, or "last". --json gives data instead of text.
+ID is what `run` and `why` print, or "last". A TARGET is an id from `rtl list` or the path of a design's folder. --json gives data instead of text.
 """
 from __future__ import annotations
 
@@ -20,7 +22,7 @@ import sys
 import webbrowser
 from pathlib import Path
 
-from . import build, design, explain, view
+from . import build, design, explain, forms, view
 
 EXPLORER = Path(__file__).resolve().parents[3] / "explorer.py"
 
@@ -56,6 +58,11 @@ def main(argv) -> int:
     c = command("longest", "id")
     c.add_argument("--line", type=int)
     c.add_argument("--cause")
+    c = command("forms", "what")
+    c.add_argument("--target")
+    c.add_argument("--form", action="append", default=[])
+    c.add_argument("--all", action="store_true")
+    command("compare", "file").add_argument("targets", nargs="+")
     command("open", "id").add_argument("--no-browser", action="store_true")
     a = p.parse_args(argv)
     try:
@@ -80,6 +87,7 @@ def go(a) -> int:
             state = "" if d["fetched"] else f"  Its source isn't here yet: python3 explorer.py rtl setup {d['name']}"
             lines.append(f"{d['name']}: {d['title']}. {d['about']}{state}")
             lines += [f"  --target {t['id']:<18} {t['name']}{'' if t['built'] or not d['fetched'] else ' (built on its first run)'}" for t in d["targets"]]
+            lines += [f"  +{k}={p['default']:<18} {p['about']}" for k, p in d["params"].items()]
         return give(got, "\n".join([*lines, "", "NVIDIA's and Apple's designs aren't public, so their chips can't be here."]))
     if a.do == "setup":
         d = design.load(a.name)
@@ -91,6 +99,20 @@ def go(a) -> int:
         rec = explain.record_of(note)
         return give({"id": note["id"], "cycles": note["cycles"], "record": rec},
                     f"{rec['answer']}\n{note['cycles']:,} cycles, simulated{'' if note['done'] else ', not finished'}. Recording {note['id']}." + (f"\n{note['wrong']}" if note["wrong"] else ""))
+    if a.do == "forms":
+        only = ["all"] if a.all else a.form
+        doc = forms.program(a.what, a.target, only=only) if Path(a.what).is_file() else forms.hardware(a.what, a.target, only)
+        if a.json or not a.form:
+            missing = [m for m in doc["missing"] if "form" not in m]
+            return give(doc, "\n".join([*(f"{f['id']:<28} {len(f['text'].splitlines()):>8,} lines  {f['title']}" for f in doc["forms"]), *(f"{m['form']:<28} {'':>8}        {m['title']}" for m in doc["missing"] if "form" in m),
+                                        "", *(f"Not here: {m['title']}. {m['why']}" for m in missing), "", "--form NAME prints one."]))
+        for f in doc["forms"]:
+            if f["id"] in a.form:
+                sys.stdout.write(f["text"])
+        return 0
+    if a.do == "compare":
+        got = explain.compare(a.file, a.targets)
+        return give(got, "\n".join(f"{g['cycles']:>10,} cycles  {g['ratio']:.2f}x  {g['name']}: " + ", ".join(f"{k} {v:.0%}" for k, v in sorted(g["causes"].items(), key=lambda x: -x[1])[:3]) for g in got))
     note = note_of(a.id)
     if a.do == "rows":
         return give(view.rows(note, a.start, a.end, a.unit), "") if a.json else give(None, view.rows_text(note, a.start, a.end, a.unit))

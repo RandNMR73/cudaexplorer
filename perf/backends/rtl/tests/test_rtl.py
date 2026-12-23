@@ -16,12 +16,13 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
-sys.path[:0] = [str(ROOT / "perf"), str(HERE)]
+sys.path[:0] = [str(ROOT / "perf"), str(ROOT / "lower"), str(HERE)]
 import backends  # noqa: E402
+import lowering  # noqa: E402
 import record  # noqa: E402
 
 rtl = backends.load("rtl")
-api, build, cli, design, explain, trace, view = (importlib.import_module("perf_backend_rtl." + n) for n in "api build cli design explain trace view".split())
+api, build, cli, design, explain, forms, trace, view = (importlib.import_module("perf_backend_rtl." + n) for n in "api build cli design explain forms trace view".split())
 PLANTED = HERE.parent / "planted"
 READY = rtl.ready()
 
@@ -57,6 +58,16 @@ class DescriptionTest(unittest.TestCase):
             with self.subTest(new):
                 self.assertIn(want, self.said(old, new))
                 shutil.copy(design.DESIGNS / "tiny/design.py", self.file)
+
+    def test_a_version_is_named_by_its_parameters(self):
+        self.assertEqual(design.split("tiny+MEM_LATENCY=100"), ("tiny", {"MEM_LATENCY": 100}))
+        d = design.load("tiny+MEM_LATENCY=100")
+        self.assertEqual((d.settings(), design.load("tiny").settings()), ({"MEM_LATENCY": 100}, {"MEM_LATENCY": 40}))
+        self.assertIn("-GMEM_LATENCY=100", next(iter(d.get("TARGETS").values()))["flags"])
+        with self.assertRaisesRegex(design.Wrong, "no parameter SPEED. It has: MEM_LATENCY"):
+            design.load("tiny+SPEED=2")
+        with self.assertRaisesRegex(design.Wrong, "N can't be 3. It can be: 2, 4, 8"):
+            design.load(f"{HERE / 'grid'}+N=3")
 
     def test_an_expression_can_only_use_signals(self):
         with self.assertRaises(ValueError):
@@ -184,6 +195,58 @@ class RunTest(unittest.TestCase):
         found = rtl.look(rec, {"what": "longest", "cause": "memory"})["found"]
         self.assertTrue(rtl.look(rec, {"what": "signals", "from": found["start"], "to": found["end"], "names": " ".join(found["why"]["signals"])})["signals"])
         self.assertTrue(rtl.look(rec, {"what": "pipeline", "from": 0, "to": 100})["rows"])
+
+    def test_a_grid_without_a_program_counter(self):
+        """A design in a folder of its own, whose work is a list of commands, in several sizes that must agree on the answer."""
+        work = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, work)
+        (work / "w.grid").write_text("# one 8 x 8 product\nmultiply\n")
+        grid = str(HERE / "grid")
+        got = explain.compare(work / "w.grid", [grid, f"{grid}+N=8", f"{grid}+N=8,LATENCY=2"])
+        cycles = [g["cycles"] for g in got]
+        self.assertEqual(cycles, sorted(cycles, reverse=True))
+        self.assertEqual(cycles[1] - cycles[2], 3 * 18)                 # three copies one after another, each 18 cycles sooner
+        self.assertEqual([g["unexplained"] for g in got], [0] * 3)
+        note = explain.run(work / "w.grid", target=f"{grid}+N=8")
+        self.assertEqual(record.problems(explain.record_of(note)), [])
+        self.assertEqual({r["text"].split()[0] for r in view.rows(note, 0, note["cycles"])["rows"]}, {"load", "mul", "store", "end"})
+        d = design.load(grid)
+        keep, d.module.answer = d.module.answer, lambda loaded, dumps: None
+        try:
+            with self.assertRaisesRegex(build.Failed, "different answers"):
+                explain.compare(work / "w.grid", [grid, grid])
+        finally:
+            d.module.answer = keep
+
+    def test_every_form_of_a_design(self):
+        doc = rtl.lower({"design": str(HERE / "grid"), "only": ["all"]})
+        self.assertEqual(lowering.problems(doc), [])
+        by = {f["id"]: f for f in doc["forms"]}
+        self.assertIn("endmodule", by["grid.sv"]["text"])
+        self.assertGreater(sum(f["kind"] == "tree" for f in doc["forms"]), 40)
+        self.assertEqual([m["title"] for m in doc["missing"]], ["Gates", "Standard cells, placement and wires"])
+        self.assertTrue(any(s["changed"] for s in doc["steps"]) and any(not s["changed"] for s in doc["steps"]))
+        # the line that adds up the products must reach the C++, and the C++ line must be about the sums
+        source = by["grid.sv"]["text"].splitlines()
+        line = next(i for i, s in enumerate(source, 1) if "sum[i * N + j] + pad" in s)
+        got = [(k["to"], c) for k in doc["links"] if k["to"].endswith(".cpp") for (a, b), (c, _) in k["pairs"] if a <= line <= b]
+        self.assertTrue(got)
+        self.assertTrue(any("sum" in by[to]["text"].splitlines()[c - 1] for to, c in got))
+        one = rtl.lower({"design": str(HERE / "grid"), "only": ["tree-001-cells"]})
+        self.assertEqual(lowering.problems(one), [])
+        self.assertEqual([f["id"] for f in one["forms"]], ["grid.sv", "tree-001-cells"])
+        named = {m["form"] for m in one["missing"] if "form" in m}
+        self.assertEqual(named | {"grid.sv", "tree-001-cells"}, set(by))       # what is left out is named
+        with self.assertRaisesRegex(LookupError, "no form nope"):
+            rtl.lower({"design": str(HERE / "grid"), "only": ["nope"]})
+
+    def test_every_form_of_a_program(self):
+        doc = rtl.lower({"file": PLANTED / "stream.tva"})
+        self.assertEqual(lowering.problems(doc), [])
+        self.assertEqual([f["id"] for f in doc["forms"]], ["source", "instructions", "signals"])
+        text = doc["forms"][-1]["text"]
+        self.assertRegex(text, r"vmac v1, v2, v3    core 0, the first of 128\n")
+        self.assertRegex(text, r"waits 42 +register comes from main memory: w_dep_mem\[0\]=1")
 
     def test_the_first_planted_programs(self):
         cases = {c["file"]: c for c in json.loads((PLANTED / "cases.json").read_text())}

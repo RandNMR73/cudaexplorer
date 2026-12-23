@@ -58,3 +58,12 @@ def look(record, ask) -> dict:
     got = view.rows(note, ask["from"], ask["to"], ask.get("unit"), most=200)
     rules = view.overview(note)["rules"]
     return {**got, "rules": {k: rules[k] for k in {w[2] for r in got["rows"] for w in r["waits"]} | {e["rule"] for e in got["empty"]}}}
+
+
+def lower(ask) -> dict:
+    """A document of lower/FORMAT.md: {file, function, target} for a program on a design, or {design, target} for the design itself. `only` lists the forms
+    wanted by id, or is ["all"]; the ones left out are named in `missing`, each with its `form` id."""
+    from . import forms
+    if ask.get("design"):
+        return forms.hardware(ask["design"], ask.get("target"), ask.get("only") or ())
+    return forms.program(ask["file"], ask.get("target"), ask.get("function"), ask.get("only") or ())

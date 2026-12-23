@@ -62,7 +62,8 @@
   }
 
   function listing() {
-    const code = run().code;
+    const code = run().code, word = run().row;
+    $("listname").textContent = word[0].toUpperCase() + word.slice(1) + "s";
     $("listinfo").textContent = `${code.length}`;
     S.list = KX.listing($("listing"), { rows: code.map((r) => ({ text: r.text.replace(/\s+/, "\t"), line: r.line })), functions: [], onLine: () => {}, onRow: (i) => pick({ pc: code[i].pc, line: code[i].line }, true) });
   }

@@ -57,7 +57,7 @@ def overview(note) -> dict:
     bits = note["bits"]
     return {"id": note["id"], "design": {"name": d.name, "title": d.get("TITLE"), "about": d.get("ABOUT"), "licence": d.get("SOURCE")["licence"],
                                          "url": (d.get("SOURCE").get("fetch") or {}).get("url"), "commit": (d.get("SOURCE").get("fetch") or {}).get("commit")},
-            "target": note["target"], "file": note["file"], "name": note["name"], "source": note["source"], "cycles": note["cycles"], "done": note["done"], "wrong": note["wrong"],
+            "target": note["target"], "row": d.get("ROW", "instruction"), "file": note["file"], "name": note["name"], "source": note["source"], "cycles": note["cycles"], "done": note["done"], "wrong": note["wrong"],
             "window": note["window"], "seconds": note["seconds"], "code": note["rows"], "units": [{"name": u["unit"], "kind": u["kind"], "alive": u["alive"], "signals": starting(d, u)} for u in a.issuers],
             "stages": stages, "rules": rules,
             "signals": [{"name": x["name"], "path": x["path"], "bits": bits.get(str(i)), "window": x["window"]} for i, x in enumerate(d.sites)]}
@@ -200,7 +200,7 @@ def rows_text(note, start, end, unit=None, wide=160) -> str:
         foot.append("Waits:  " + ", ".join(f"{c} {detail} ({cause[detail]})" for detail, c in used.items()))
     if got["more"] or end < got["to"]:
         foot.append(f"Cut to {end - start} cycles and {len(got['rows'])} rows: ask for a shorter range, or use --json.")
-    return "\n".join(head + [f"{'unit':<9} line {'instruction':<26} |"] + out + foot)
+    return "\n".join(head + [f"{'unit':<9} line {d.get('ROW', 'instruction'):<26} |"] + out + foot)
 
 
 def signals_text(note, names, start, end) -> str:
@@ -240,6 +240,6 @@ def described(name=None) -> list[dict]:
             out.append({"name": n, "ok": False, "why": str(err)})
             continue
         got = build.fetched(d)
-        out.append({"name": n, "ok": True, "title": d.get("TITLE"), "about": d.get("ABOUT"), "suffixes": list(d.get("SUFFIXES", ())), "fetched": got,
+        out.append({"name": n, "ok": True, "title": d.get("TITLE"), "about": d.get("ABOUT"), "suffixes": list(d.get("SUFFIXES", ())), "fetched": got, "params": d.get("PARAMS", {}),
                     "targets": [{"id": t, "name": v["name"], "built": bool(got and build.built(d, t))} for t, v in d.get("TARGETS").items()]})
     return out

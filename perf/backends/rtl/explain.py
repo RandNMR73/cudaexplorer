@@ -16,7 +16,12 @@ SPANS = 300
 
 
 def pick(path, target=None) -> tuple:
-    """(design, target id). With no target, the only design that takes the file, or the first."""
+    """(design, target id). With no target, the only design that takes the file, or the first. A target is an id that `rtl list` shows or the path of
+    a design's folder; +NAME=VALUE,... after it gives the design's parameters other values."""
+    name, values = design.split(target or "")
+    if "/" in name:
+        d = design.load(target)
+        return d, next(iter(d.get("TARGETS")))
     every = {}
     broken = []
     for n in design.names():
@@ -26,6 +31,9 @@ def pick(path, target=None) -> tuple:
             broken.append(str(err))
             continue
         every.update({t: d for t in d.get("TARGETS")})
+    if values and name in every:
+        d = design.load(every[name].name + design.tail(values))
+        return d, name + design.tail(values)
     if target:
         if target not in every:
             raise LookupError(f"There is no target {target}. There are: {', '.join(every) or 'none'}." + "".join("\n" + b for b in broken))
@@ -44,7 +52,7 @@ def run(path, function=None, target=None, inputs=None, threads=None, window=(0, 
     d, target = pick(path, target)
     build.build(d, target)
     d.module.ROOT = build.source_root(d)
-    loaded = d.module.load(path, function, dict(inputs or {}), threads)
+    loaded = d.ready().load(path, function, dict(inputs or {}), threads)
     source = path.read_bytes()
     ident = hashlib.sha256(json.dumps([build.digest(d, target), target, hashlib.sha256(source).hexdigest(), path.name, loaded["function"], loaded["inputs"], threads],
                                       sort_keys=True).encode()).hexdigest()[:16]
@@ -305,3 +313,20 @@ def prove(slow, fixed, case) -> dict:
         raise build.Failed(f"{a['name']} and {b['name']} give different answers, or don't say which rows are the answer (.out).")
     ratio = b["cycles"] / a["cycles"]
     return {"ratio": ratio, "low": ratio, "high": ratio}
+
+
+def compare(path, targets, function=None) -> list:
+    """The same program on several designs, or versions of one: [{target, name, cycles, ratio, limit, causes, parts, build}], the first the one the others are
+    held against. Refused when they don't compute the same thing."""
+    out, first = [], None
+    for t in targets:
+        note = run(path, function, t)
+        if not note["done"] or note["wrong"]:
+            raise build.Failed(f"{note['target']}: {note['wrong'] or 'it did not finish'}")
+        first = first or note
+        if note["answer"] is None or note["answer"] != first["answer"]:
+            raise build.Failed(f"{first['target']} and {note['target']} give different answers, or the design doesn't say which numbers are the answer (its `answer` function).")
+        r = record_of(note)
+        out.append({"target": note["target"], "name": r["target"]["name"], "id": note["id"], "cycles": note["cycles"], "ratio": note["cycles"] / first["cycles"], "limit": r["limit"],
+                    "causes": {c["id"]: c["share"] for c in r["causes"]}, "unexplained": r["unexplained"], "busy": {u["id"]: u["busy"] for u in r["units"]}, "build": note["build"]})
+    return out

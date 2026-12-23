@@ -6,10 +6,12 @@ TITLE = "Tiny vector accelerator"
 ABOUT = "2 cores of 8 lanes, each with a scratchpad and a DMA engine, and one shared memory. Written for this tool."
 SOURCE = {"files": ["tiny.sv", "core.sv"], "licence": "this repository's"}
 SUFFIXES = (".tva",)
+LANGUAGE = ASSEMBLY = "asm"
 TOP, CLOCK, RESET, DONE = "tiny", "clk", "rst", "done"
 READABLE = ["tiny", "core"]                 # modules whose signals can be watched and loaded
 TARGETS = {"tiny": {"name": "Tiny accelerator, 2 cores x 8 lanes", "flags": []},
            "tiny-far-memory": {"name": "Tiny accelerator with its memory 200 cycles away", "flags": ["-GMEM_LATENCY=200"]}}
+PARAMS = {"MEM_LATENCY": {"default": 40, "about": "cycles from asking the shared memory to its answer"}}
 CLOCK_HZ = 1e9                              # only to draw a run in seconds; this design was never made into a chip
 INDEX = {"c": 2}
 
