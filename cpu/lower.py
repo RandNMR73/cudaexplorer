@@ -56,20 +56,28 @@ def targets(suffix):
     return {k: t["label"] for k, t in core.TARGETS.items()}
 
 
-def lower(path, target, options):
-    """The document for a file. `options` holds the keys of OPTIONS that were given."""
-    path = Path(path)
-    source, suffix, want = path.read_text(encoding="utf-8"), path.suffix.lower(), options.get("compiler", "")
+def choose(suffix, target, want=""):
+    """The compiler that a wish means for this file, or the first one here."""
     if suffix == ".py":
         arch = pycore.TARGETS[target]["arch"]
         fits = [k for k, t in pycore.interpreters().items() if arch in t["archs"] and t["version"].startswith(want)]
         if not fits:
             raise Refused(f"No Python {want} here has an {'x86' if arch == 'x86_64' else 'ARM'} half.".replace("  ", " "))
-        return python(source, fits[0], target, path.name)
+        return fits[0]
     have = core.tools()["compilers"]
     if want and want not in have:
         raise Refused(f"There is no compiler {want} here. There is {', '.join(have)}.")
-    return compiled(source, want or next(iter(have)), target, options.get("flags", "-O3"), "c" if suffix == ".c" else "c++", name=path.name)
+    return want or next(iter(have))
+
+
+def lower(path, target, options):
+    """The document for a file. `options` holds the keys of OPTIONS that were given."""
+    path = Path(path)
+    source, suffix = path.read_text(encoding="utf-8"), path.suffix.lower()
+    compiler = choose(suffix, target, options.get("compiler", ""))
+    if suffix == ".py":
+        return python(source, compiler, target, path.name)
+    return compiled(source, compiler, target, options.get("flags", "-O3"), "c" if suffix == ".c" else "c++", name=path.name)
 
 
 # ---------------------------------------------------------------- parts of a document

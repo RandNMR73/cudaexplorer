@@ -376,11 +376,18 @@ window.KXLower = (() => {
       const reading = document.activeElement?.closest?.(".lw-lines"), again = reading && root.contains(reading);
       P = { ...P, ...part };
       open = new Set();
-      store.set("lower." + doc.target.name, P);
+      keep();
       if ((part.form || part.pass) && !choosing) drawer(false);
       drawRail(); drawPanes();
       if (again) main?.box.focus({ preventScroll: true });
       onPlace?.({ ...P });
+    }
+    /* The choice is remembered for the target. A pass is remembered by name too, since another compiler numbers them differently. */
+    const keep = () => store.set("lower." + doc.target.name, { ...P, name: P.pass ? of(P.form)[P.pass - 1].name : null });
+    function kept() {
+      const p = store.get("lower." + doc.target.name, null), all = of(p?.form);
+      if (!p?.pass || all[p.pass - 1]?.name === p.name) return p;
+      return { ...p, pass: all.findIndex((s) => s.name === p.name && s.changed) + 1 || null };
     }
     /* The nearest place that this document has: the first form that passes worked on, when it has none of what is asked. */
     function fit(p) {
@@ -397,8 +404,8 @@ window.KXLower = (() => {
         order = arrange(); across = links(doc);
         heading.textContent = heading.title = `${doc.subject.file} for ${doc.target.name}` + (doc.target.detail ? `, ${doc.target.detail}` : "");
         root.classList.remove("blank");
-        P = fit(want?.form ? want : store.get("lower." + doc.target.name, null));
-        store.set("lower." + doc.target.name, P);
+        P = fit(want?.form ? want : kept());
+        keep();
         drawRail(); drawPanes(); onPlace?.({ ...P });
         if (want?.form && want.form !== P.form) note(`There is no form called ${want.form} here. This is ${forms.get(P.form).title}.`);
         if (!host.contains(document.activeElement)) rail.querySelector("[tabindex='0']")?.focus({ preventScroll: true });

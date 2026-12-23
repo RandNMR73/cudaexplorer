@@ -92,6 +92,7 @@ const go = async () => {
   t = performance.now(); let n = 0; form("ir3").click(); $1(".lw-item.pass").click(); while (!$$(".lw-step button")[1].disabled) { $$(".lw-step button")[1].click(); n++; } out.each_ms = (performance.now() - t) / n; out.stepped = n;
   const names = view.commands().map((c) => c[0]); out.commands = names.slice(0, 13); view.commands().find((c) => c[0] === "Show Math WeftIR")[1](); await tick(); out.commanded = last;
   view.show(DOC, null); await tick(); out.remembered = last; view.show(DOC, KXLower.place(new URLSearchParams("form=ir1&pass=2&view=text&beside=src"))); await tick(); out.linked = last;
+  const other = structuredClone(DOC); other.steps.splice(other.steps.findIndex((s) => s.form === "ir1"), 1); view.show(DOC, { form: "ir1", pass: 8 }); view.show(other, null); await tick(); out.renumbered = last;
   view.show(DOC, { form: "gone", pass: 4 }); await tick(); out.unknown = [last, text(".lw-said")];
   view.fail("line 3: error"); out.failed = text(".lw-panes"); out.no_commands = view.commands().length;
   const words = (s) => s.split("").join("\n") + "\n", D = KXLower.difference; let rnd = 7; const pick = (k) => (rnd = (rnd * 16807) % 2147483647) % k; out.diffs = true;
@@ -213,6 +214,7 @@ class PageTest(unittest.TestCase):
         self.assertEqual(g["commanded"], "form=ir2&beside=ex")
         self.assertEqual(g["remembered"], g["commanded"])
         self.assertEqual(g["linked"], "form=ir1&pass=2&view=text&beside=src")
+        self.assertEqual(g["renumbered"], "form=ir1&pass=7&view=diff")
         self.assertIn("There is no form called gone here", g["unknown"][1])
         self.assertEqual((g["failed"], g["no_commands"]), ("line 3: error", 0))
 

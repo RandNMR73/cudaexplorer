@@ -279,11 +279,11 @@ class Server:
                 with contextlib.suppress(subprocess.TimeoutExpired):
                     proc.wait(wait)
 
-    def run(self, argv, program=RUN):
+    def run(self, argv, program=None):
         with self.lock:
             if self.closing or self.open.get(self.running) is False:
                 raise cli.Refused("Stopped.")
-            self.proc = subprocess.Popen(program + argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
+            self.proc = subprocess.Popen((program or RUN) + argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
                                          errors="replace", start_new_session=True)
         out, err = self.proc.communicate()
         code, self.proc = self.proc.returncode, None
