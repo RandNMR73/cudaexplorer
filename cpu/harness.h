@@ -1,5 +1,5 @@
 /* harness.h: runs one kernel and prints what the core counted. core.py writes the few lines around it (the kernel's
-   declaration, its arguments and CALL). Reads: bench MODE N SAMPLES MIN_US DUMP COUNT... ; MODE is time or dump. */
+   declaration, its arguments and CALL). Reads: bench MODE N SAMPLES MIN_US DUMP COUNT... SCALAR... ; MODE is time or dump. */
 #include <libproc.h>
 #include <pthread.h>
 #include <stddef.h>
@@ -12,8 +12,10 @@
 #include <unistd.h>
 
 typedef struct { const char *name, *type; size_t size; int out; } Param;
-static void *buf[16], *pristine[16];
-static size_t count_[16];
+#define MOST 16                                    /* core.py refuses a kernel with more of either */
+static void *buf[MOST], *pristine[MOST];
+static size_t count_[MOST];
+static double scalar_[MOST];
 
 /* On-core time. Under Rosetta 2 CLOCK_THREAD_CPUTIME_ID counts 24 MHz ticks and calls them nanoseconds (measured:
    cycles over it gave 110 GHz), so a translated build asks getrusage, which is right in both, to the microsecond. */
@@ -51,12 +53,13 @@ static void fill(void *p, const char *type, size_t n, uint32_t seed) {
   }
 }
 
-static void run(const Param *ps, int np, void (*call)(size_t), int argc, char **argv) {
-  if (argc < 6 + np) { fprintf(stderr, "harness: bad arguments\n"); exit(64); }
+static void run(const Param *ps, int np, int ns, void (*call)(size_t), int argc, char **argv) {
+  if (np > MOST || ns > MOST || argc != 6 + np + ns) { fprintf(stderr, "harness: bad arguments\n"); exit(64); }
   const int dump = !strcmp(argv[1], "dump");
   const size_t n = strtoull(argv[2], 0, 10);
   const int samples = atoi(argv[3]);
   const uint64_t min_ns = strtoull(argv[4], 0, 10) * 1000;
+  for (int i = 0; i < ns; i++) scalar_[i] = strtod(argv[6 + np + i], 0);      /* they may depend on n */
   pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);     /* asks for a performance core */
   for (int i = 0; i < np; i++) {
     count_[i] = strtoull(argv[6 + i], 0, 10);

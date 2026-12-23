@@ -98,6 +98,15 @@ def arguments(job):
     return args, buffers
 
 
+def whole(call, args, buffers):
+    """One call, then every buffer must still have its size: Python's arrays can grow and shrink, C's can't."""
+    was = [len(data) for _, data, _ in buffers]
+    call(*args)
+    for (p, data, _), n in zip(buffers, was):
+        if len(data) != n:
+            raise ValueError(f"{p['name']} has {len(data)} numbers after the call. It had {n}: a kernel must not resize its buffers.")
+
+
 def restore(buffers):
     for _, data, was in buffers:
         if was is not None:
@@ -111,7 +120,7 @@ def measure(call, args, buffers, job):
     calls, least = 1, job["min_us"] * 1000
     while True:
         restore(buffers)
-        call(*args)
+        whole(call, args, buffers)
         t = on_core()
         for _ in range(calls):
             call(*args)
@@ -216,7 +225,7 @@ def main():
         elif verb == "trace":
             print("J", json.dumps(trace(call, args)))
         else:
-            call(*args)
+            whole(call, args, buffers)
             with open(job["out"], "wb") as f:
                 for _, data, was in buffers:
                     if was is not None:

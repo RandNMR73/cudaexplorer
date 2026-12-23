@@ -4,13 +4,13 @@
 (async () => {
   const { $, h, call, store, num, size, kind, tip } = KX;
   KX.theme();
-  const S = { state: null, ed: null, line: 0, marks: null, problems: [], tab: "overview", seq: 0, running: false, sweeping: false, sweep: {} };
+  const S = { state: null, ed: null, line: 0, marks: null, problems: [], tab: "overview", running: false, sweeping: false, sweep: {} };
   const SIDES = {
     arm: { id: "arm", arch: "arm64", name: "ARM", target: "arm-native", cpu: "neoverse-v2" },
     x86: { id: "x86", arch: "x86_64", name: "x86", target: "x86-v3", cpu: "sapphirerapids" },
   };
   const both = Object.values(SIDES);
-  for (const s of both) Object.assign(s, { compiler: "clang", flags: "-O3" }, store.get("side." + s.id, {}), { built: null, loop: 0, run: null, model: null });
+  for (const s of both) Object.assign(s, { compiler: "clang", flags: "-O3" }, store.get("side." + s.id, {}), { built: null, loop: 0, run: null, model: null, seq: 0 });
 
   /* ---------------- requests */
   /* Python has interpreters where C has compilers, one target a side and no flags. */
@@ -19,44 +19,53 @@
   const goal = (s) => known().targets[target(s)];
   const target = (s) => (py() ? "py-" + s.id : s.target);
   const args = (s) => (py() ? { source: S.ed.getValue(), lang: "python", compiler: s.python, target: target(s) } : { source: S.ed.getValue(), lang: $("lang").value, compiler: s.compiler, target: s.target, flags: s.flags });
+  const key = (s) => JSON.stringify(args(s));       // what a result belongs to: this source with these settings
   const keep = (s) => store.set("side." + s.id, { target: s.target, compiler: s.compiler, flags: s.flags, cpu: s.cpu, python: s.python });
 
   async function build(only) {
-    const seq = ++S.seq;
     store.set("source", { text: S.ed.getValue(), lang: $("lang").value, example: $("example").value });
-    await Promise.all(both.filter((s) => !only || s === only).map(async (s) => {
-      s.busy = true; frame(s);
-      try {
-        const got = await call("compile", args(s));
-        if (seq !== S.seq && !only) return;
-        s.error = null;
-        if (got.ok) { s.stale = false; s.built = got; s.loop = Math.min(s.loop, Math.max(0, got.loops.length - 1)); if (!s.picked) s.loop = 0; } else s.stale = !!s.built;
-        s.problems = got.problems;
-        s.run = s.run && s.run.of === JSON.stringify(args(s)) ? s.run : null;
-      } catch (e) { s.error = e.message; s.problems = []; s.stale = !!s.built; }
-      s.busy = false; frame(s); list(s); await model(s);
-    }));
+    if (S.tab === "sweep") draw();               // a line from before this change goes at once
+    await Promise.all(both.filter((s) => !only || s === only).map((s) => (s.pending = one(s))));
     problems(); draw();
+  }
+
+  /* One side's build. A newer one for that side makes this one's answer old, whichever comes back first. */
+  async function one(s) {
+    const seq = ++s.seq;
+    s.busy = true; frame(s);
+    try {
+      const got = await call("compile", args(s));
+      if (seq !== s.seq) return;
+      s.error = null;
+      if (got.ok) { s.stale = false; s.built = got; s.loop = Math.min(s.loop, Math.max(0, got.loops.length - 1)); if (!s.picked) s.loop = 0; } else s.stale = !!s.built;
+      s.problems = got.problems;
+      s.run = s.run && s.run.of === key(s) ? s.run : null;
+    } catch (e) { if (seq !== s.seq) return; s.error = e.message; s.problems = []; s.stale = !!s.built; }
+    s.busy = false; frame(s); list(s); await model(s);
   }
 
   async function model(s) {
     s.model = null; s.modelError = null;
     const loop = s.built && s.built.loops[s.loop];
+    const ask = s.asked = {};                    // the last question asked is the one answered
     if (!loop || s.stale || !S.state.mca || py()) return;
-    try { s.model = await call("model", { ...args(s), start: loop.start, end: loop.end, cpu: s.cpu }); } catch (e) { s.modelError = e.message; }
+    try { const got = await call("model", { ...args(s), start: loop.start, end: loop.end, cpu: s.cpu }); if (ask === s.asked) s.model = got; } catch (e) { if (ask === s.asked) s.modelError = e.message; }
   }
 
+  const CHANGED = "The source or a setting changed during the run, so its numbers were dropped. Run it again.";
   async function run() {
     if (S.running) return;
     S.running = true; buttons();
     if (S.tab === "sweep" || S.tab === "model") pickTab("overview");         // those two don't come from a run
     await build();
+    while (both.some((s) => s.busy)) await Promise.all(both.map((s) => s.pending));      // an edit since then started a newer build
+    const jobs = new Map(both.map((s) => [s, args(s)]));                                 // both sides run one source
     for (const s of both) {                      // one after the other: two at once would measure each other
       s.runError = null;
       if (!goal(s).runs) { s.run = null; s.runError = goal(s).why; continue; }
       if (s.error || s.stale || !s.built) { s.run = null; s.runError = "Fix the build first."; continue; }
-      const a = args(s);
-      try { s.run = { ...(await call("run", a)), of: JSON.stringify(a) }; } catch (e) { s.run = null; s.runError = e.message; }
+      const a = jobs.get(s);
+      try { const got = await call("run", a); s.run = JSON.stringify(a) === key(s) ? { ...got, of: key(s) } : null; if (!s.run) s.runError = CHANGED; } catch (e) { s.run = null; s.runError = e.message; }
       draw();
     }
     S.running = false; buttons(); draw();
@@ -65,10 +74,11 @@
   async function sweep() {
     if (S.sweeping) return;
     S.sweeping = true; S.sweepError = {}; draw();
+    const jobs = new Map(both.map((s) => [s, args(s)]));
     for (const s of both) {
       delete S.sweep[s.id];
       if (!goal(s).runs) { S.sweepError[s.id] = goal(s).why; continue; }
-      try { S.sweep[s.id] = await call("sweep", args(s)); } catch (e) { S.sweepError[s.id] = e.message; }
+      try { const a = jobs.get(s); S.sweep[s.id] = { ...(await call("sweep", a)), of: JSON.stringify(a) }; } catch (e) { S.sweepError[s.id] = e.message; }
       draw();
     }
     S.sweeping = false; draw();
@@ -179,7 +189,9 @@
 
   function sweepView() {
     const tools = [h("button", { class: "btn", disabled: S.sweeping, onclick: sweep }, S.sweeping ? "Sweeping…" : "Sweep")];
-    const got = both.filter((s) => S.sweep[s.id] && S.sweep[s.id].points.length), body = [];
+    const swept = both.filter((s) => S.sweep[s.id] && S.sweep[s.id].points.length), got = swept.filter((s) => S.sweep[s.id].of === key(s)), body = [];
+    const old = swept.filter((s) => !got.includes(s));
+    if (old.length && !S.sweeping) body.push(h("p", { class: "note", style: "color:var(--warn)" }, `The source or a setting changed since ${old.length > 1 ? "the last sweep" : `${old[0].name}'s last sweep`}. Sweep again to see its line.`));
     for (const s of both) if (S.sweepError && S.sweepError[s.id]) body.push(h("div", { class: "error" }, `${s.name}: ${S.sweepError[s.id]}`));
     if (!got.length) return { tools, body: [...body, h("div", { class: "empty" }, h("b", {}, S.sweeping ? "Sweeping…" : "Not swept yet"), S.sweeping ? `The kernel runs at sizes from 4 KB to ${py() ? 16 : 64} MB. This takes up to a minute.` : "Sweep runs the kernel on data from 4 KB up to " + (py() ? 16 : 64) + " MB. The line drops where the data stops fitting a cache.")] };
     const m = S.sweep[got[0].id].machine, W = 900, H = 230, L = 46, R = 96, T = 14, B = 30;

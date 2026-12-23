@@ -198,7 +198,7 @@ def _job(tmp, p, n, function, **more):
     params = []
     for x in p["params"]:
         if x["role"] == "buffer":
-            params.append({"role": "buffer", "code": core.TYPES[x["type"]][0], "length": next(lengths), "out": x["out"]})
+            params.append({"role": "buffer", "name": x["name"], "code": core.TYPES[x["type"]][0], "length": next(lengths), "out": x["out"]})
         elif x["role"] == "scalar":
             params.append({"role": "scalar", "value": core.evaluate(x["value"], n)})
         else:

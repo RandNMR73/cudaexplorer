@@ -27,6 +27,7 @@ HERE = Path(__file__).resolve().parent
 LLVM = Path("/opt/homebrew/opt/llvm/bin")
 MEASURE = threading.Lock()                      # one run at a time: two would measure each other
 MAX_SOURCE = 200_000
+MOST = 16                       # buffers, and numbers, one kernel may take: harness.h has room for these
 TYPES = {"float": ("f", 4), "double": ("d", 8), "int8_t": ("b", 1), "uint8_t": ("B", 1), "int16_t": ("h", 2),
          "uint16_t": ("H", 2), "int32_t": ("i", 4), "uint32_t": ("I", 4), "int": ("i", 4), "int64_t": ("q", 8),
          "uint64_t": ("Q", 8)}
@@ -189,6 +190,8 @@ def plan(source):
             params.append({"name": name, "type": kind, "role": "scalar", "value": said.pop(name, "1.5" if kind in ("float", "double") else "3")})
     if not any(p["role"] == "n" for p in params):
         raise Refused("The kernel needs a size parameter called n.")
+    if max(sum(p["role"] == role for p in params) for role in ("buffer", "scalar")) > MOST:
+        raise Refused(f"The harness takes up to {MOST} buffers and {MOST} numbers.")
     n = said.pop("n", "4096")
     if not re.fullmatch(r"\d{1,9}", n) or int(n) < 1:
         raise Refused("n must be a whole number from 1 to 999999999.")
@@ -206,6 +209,11 @@ def plan(source):
             raise Refused("tolerance must be a number, such as 1e-5.") from err
     counts(out, out["n"])
     return out
+
+
+def _given(p, n):
+    """What the harness is told about one size: the buffers' lengths, then the numbers, which may depend on n too."""
+    return [*counts(p, n)[0], *(repr(float(evaluate(x["value"], n))) for x in p["params"] if x["role"] == "scalar")]
 
 
 def counts(p, n):
@@ -551,12 +559,13 @@ SIGNALS = {4: "It stopped on an instruction this processor doesn't have (SIGILL)
 
 
 def _main(p, function):
-    decl, args, table, k = [], [], [], 0
+    decl, args, table, k, scalars = [], [], [], 0, 0
     for x in p["params"]:
         if x["role"] == "n":
             decl.append(x["type"]); args.append(f"({x['type']})n")
         elif x["role"] == "scalar":
-            decl.append(x["type"]); args.append(f"({x['type']})({float(evaluate(x['value'], p['n']))!r})")
+            decl.append(x["type"]); args.append(f"({x['type']})scalar_[{scalars}]")
+            scalars += 1
         else:
             decl.append(("" if x["out"] else "const ") + x["type"] + " *")
             args.append(f"({x['type']} *)buf[{k}]")
@@ -565,7 +574,7 @@ def _main(p, function):
     return (f'#include "harness.h"\nvoid {function}({", ".join(decl)});\n'
             f"static void call(size_t n) {{ {function}({', '.join(args)}); }}\n"
             f"static const Param params[] = {{ {', '.join(table) or '{0}'} }};\n"
-            f"int main(int argc, char **argv) {{ run(params, {k}, call, argc, argv); return 0; }}\n")
+            f"int main(int argc, char **argv) {{ run(params, {k}, {scalars}, call, argc, argv); return 0; }}\n")
 
 
 def _build(tmp, source, p, compiler, target, flags, lang, function="kernel"):
@@ -580,9 +589,12 @@ def _build(tmp, source, p, compiler, target, flags, lang, function="kernel"):
     if not clang:
         raise Refused("Running needs Clang. Install Apple's command line tools: xcode-select --install.")
     host = _base(clang, target, lang)[0]
+    libs = []
+    if lang == "c++":                                   # each compiler's own library, as its own driver would link it
+        libs = [_call([cmd[0], "-print-file-name=libstdc++.dylib"], tmp, 10)[1].strip()] if tools()["compilers"][compiler]["kind"] != "clang" else ["-lc++"]
     for args in ([*cmd, *tflags, *check_flags(flags), "-fno-exceptions", "-c", f"kernel.{ext}", "-o", "kernel.o"],
                  [*host, "-O2", "-w", "-c", f"main_{function}.{ext}", "-o", f"main_{function}.o"],
-                 [*[c for c in host if c not in ("-x", "c++")], "kernel.o", f"main_{function}.o", "-o", f"bench_{function}"]):
+                 [*[c for c in host if c not in ("-x", "c++")], "kernel.o", f"main_{function}.o", *libs, "-o", f"bench_{function}"]):
         code, _, err = _call(args, tmp, 30)
         if code != 0:
             found = [x["text"] for x in _problems(err) if x["level"] == "error"]
@@ -640,10 +652,13 @@ def _with_rates(got, p, n):
 
 def _compare(a, b, p, n):
     """Two results, number by number: the same bits, or the largest relative difference and where it is."""
+    lengths = counts(p, n)[0]
+    size = sum(c * TYPES[x["type"]][1] for x, c in zip([x for x in p["params"] if x["role"] == "buffer"], lengths) if x["out"])
+    if len(a) != size or len(b) != size:
+        raise Refused(f"The outputs should hold {size:,} bytes, but they hold {len(a):,} and {len(b):,}.")
     if a == b:
         return {"same": True, "max": 0.0}
     worst, where, at, off = 0.0, None, 0, 0
-    lengths = counts(p, n)[0]
     for x, count in zip([x for x in p["params"] if x["role"] == "buffer"], lengths):
         if not x["out"]:
             continue
@@ -676,14 +691,14 @@ def run(source, target, compiler="clang", flags="-O3", lang="c", n=None, sweep=F
     if not 1 <= n <= 999_999_999:
         raise Refused("n must be from 1 to 999999999.")
     kind = "translated" if x86 else "measured"
-    sizes, total = counts(p, n)
+    sizes, total = _given(p, n), counts(p, n)[1]
     with MEASURE, tempfile.TemporaryDirectory(prefix="cpux-") as tmp:
         _build(tmp, source, p, compiler, target, flags, lang)
         if sweep:
             return {"kind": kind, "target": target, "points": _sweep(tmp, p, kind), "machine": machine()}
         got = _with_rates(_summary(_execute(tmp, "kernel", ["time", n, 21, 300, "-", *sizes], 25), n, kind), p, n)
         small = n if total <= 4 << 20 else min(n, 256)
-        lengths = counts(p, small)[0]
+        lengths = _given(p, small)
         _execute(tmp, "kernel", ["dump", small, 1, 1, "kernel.bin", *lengths], 15)
         result = Path(tmp, "kernel.bin").read_bytes()
         got["output"] = {"n": small, "bytes": result}
@@ -713,7 +728,7 @@ def _sweep(tmp, p, kind):
             low, high = (mid, high) if fits else (low, mid - 1)
         n = low
         if n > last:
-            sizes, total = counts(p, n)
+            sizes, total = _given(p, n), counts(p, n)[1]
             for _ in range(4):                  # a busy Mac may put a whole point on an efficiency core: try it again
                 s = _with_rates(_summary(_execute(tmp, "kernel", ["time", n, 7, 120, "-", *sizes], 25), n, kind), p, n)
                 if s["pcore"]:

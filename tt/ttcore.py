@@ -322,14 +322,17 @@ def listing(asm, chip):
     return {"rows": rows, "functions": functions, "early": early, "used": [{"op": k, "count": v, **facts(chip, k)} for k, v in used.items()]}
 
 
-def modes(name, word):
+def modes(chip, name, word):
     """The mode this instruction word picks, spelled as the audit spells it."""
     if name in ("SFPLOAD", "SFPSTORE", "SFPLOADI", "SFPLUT"):
         return f"Mod0={word >> 16 & 15}"
     if name == "SFPENCC":
         return f"Mod1={word & 15} Imm2={word >> 12 & 3}"
     if name == "SFP_STOCH_RND":
-        return f"Mod1={word & 7} UseImm5={word >> 3 & 1} RoundingMode="
+        return f"Mod1={word & 7} UseImm5={word >> 3 & 1} RoundingMode={word >> 21 & (1 if chip == 'wh' else 3)}"
+    if name == "SFPCONFIG":
+        vd = word >> 4 & 15
+        return f"Mod1={word & 15} VD={'0-7' if vd < 8 else vd}"
     return f"Mod1={word & 15}"
 
 
@@ -345,8 +348,7 @@ def flag(chip, name, word):
         return {"level": "no", "text": "Not in ttsim", "title": title}
     if got["state"] == "differs":
         return {"level": "no", "text": "Differs from the docs", "title": title}
-    mode = modes(name, word)
-    if any(r == mode or (mode.endswith("=") and r.startswith(mode)) for r in got.get("refused", [])):
+    if modes(chip, name, word) in got.get("refused", []):
         return {"level": "no", "text": "ttsim refuses this mode", "title": title}
     if got["state"] == "read" and name not in ("NOP", "SFPNOP"):      # there is nothing in a no-op to get wrong
         return {"level": "quiet", "text": "Not compared", "title": title}

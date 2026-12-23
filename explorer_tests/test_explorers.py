@@ -2,6 +2,7 @@
 
 Compiles and runs real kernels on this Mac. The Tenstorrent tests need `python3 explorer.py tt-setup` once and are skipped without it.
 """
+import array
 import json
 import re
 import sys
@@ -46,6 +47,36 @@ class Cpu(unittest.TestCase):
         for f in sorted(CPU.glob("*.c")):
             self.assertTrue(core.compile_kernel(f.read_text(), CC, "arm-native", lang="c++")["rows"], f.name)
 
+    def test_a_kernel_with_too_many_buffers_is_refused(self):
+        kernel = lambda k: "#include <stddef.h>\nvoid kernel(size_t n, %s) { b0[0] = 1; }" % ", ".join(f"float *b{i}" for i in range(k))
+        with self.assertRaisesRegex(core.Refused, "up to 16"):
+            core.plan(kernel(17))
+        self.assertGreater(core.run(kernel(16), "arm-native", CC, n=16)["cycles"], 0)
+
+    def test_numbers_follow_n(self):
+        """A number written with n is worked out for the size that runs, not the one in the source."""
+        source = """#include <stddef.h>
+#include <stdint.h>
+//@ n = 4096
+//@ length = n
+void kernel(size_t n, int64_t length, double *y) { for (size_t i = 0; i < n; i++) y[i] = (double)length; }"""
+        for n in (256, 4096):
+            got = core.run(source, "arm-native", CC, n=n)["output"]
+            self.assertEqual(set(array.array("d", got["bytes"])), {float(got["n"])})
+        p = core.plan(source)
+        self.assertEqual([core._given(p, n) for n in (1, 300)], [[1, "1.0"], [300, "300.0"]])      # what each point of a sweep is given
+
+    def test_cpp_runs_with_its_standard_library(self):
+        source = """#include <stddef.h>
+#include <string>
+void kernel(size_t n, float *y) { std::string s(n, 'x'); s += std::to_string(n); for (size_t i = 0; i < n; i++) y[i] = (float)s.size(); }"""
+        for target in ("arm-native", "x86-v3"):
+            got = core.run(source, target, CC, lang="c++", n=64)["output"]["bytes"]
+            self.assertEqual(set(array.array("f", got)), {66.0})
+        for name, tool in core.tools()["compilers"].items():
+            if tool["kind"] != "clang":
+                self.assertEqual(set(array.array("f", core.run(source, "arm-native", name, lang="c++", n=64)["output"]["bytes"])), {66.0}, name)
+
     def test_avx512_is_never_run_here(self):
         with self.assertRaises(core.Refused):
             core.run((CPU / "saxpy.c").read_text(), "x86-v4", CC)
@@ -65,6 +96,15 @@ class Python(unittest.TestCase):
     def setUp(self):
         self.both = next((k for k, t in pycore.interpreters().items() if len(t["archs"]) == 2), None)
         self.any = next((k for k, t in pycore.interpreters().items() if "arm64" in t["archs"]), None)
+
+    def test_a_kernel_that_resizes_its_output_is_refused(self):
+        for change in ("y.pop()", "y.append(0.0)", "del y[:]"):
+            source = f"#@ n = 64\n#@ out y: f32[n]\ndef kernel(n, y):\n    {change}\ndef reference(n, y):\n    pass\n"
+            with self.assertRaisesRegex(core.Refused, "must not resize", msg=change):
+                pycore.run(source, self.any, "py-arm")
+        p = core.plan("#include <stddef.h>\nvoid kernel(size_t n, float *y) { y[0] = 1; }")
+        with self.assertRaisesRegex(core.Refused, "should hold 16 bytes"):
+            core._compare(b"\0" * 16, b"\0" * 12, p, 4)
 
     def test_one_interpreter_on_both_architectures(self):
         if not self.both:
@@ -119,6 +159,20 @@ class Hazards(unittest.TestCase):
 
 @unittest.skipUnless(ttcore.status()["ready"], "python3 explorer.py tt-setup hasn't run")
 class Tenstorrent(unittest.TestCase):
+    def test_a_refused_mode_is_flagged_and_its_neighbours_are_not(self):
+        word = lambda op, **f: ttcore.isa("wh")[op]["opcode"] << 24 | sum(v << {"mod1": 0, "vd": 4, "imm5": 3, "rnd": 21}[k] for k, v in f.items())
+        stops = lambda chip, op, **f: (ttcore.flag(chip, op, word(op, **f)) or {}).get("text") == "ttsim refuses this mode"
+        self.assertTrue(stops("wh", "SFPCONFIG", mod1=0, vd=15))
+        self.assertFalse(stops("wh", "SFPCONFIG", mod1=0, vd=11))
+        self.assertTrue(stops("wh", "SFPCONFIG", mod1=10, vd=3))
+        self.assertTrue(stops("wh", "SFP_STOCH_RND", mod1=1, imm5=0, rnd=1))
+        self.assertFalse(stops("wh", "SFP_STOCH_RND", mod1=1, imm5=0, rnd=0))
+        for chip in ttcore.CHIPS:                          # every mode the audit saw refused is one a word can spell
+            for op, x in ttcore.audit()["chips"][chip].items():
+                spelled = {ttcore.modes(chip, op, m | r << 21 | i) for m in range(256) for r in range(4) for i in (0, 1 << 16, 2 << 16, 4 << 16, 8 << 16, 1 << 12, 1 << 13, 3 << 12)
+                           } | {ttcore.modes(chip, op, m << 16) for m in range(16)}
+                self.assertLessEqual(set(x.get("refused", [])), spelled, f"{op} on {chip}")
+
     def test_examples_on_both_chips(self):
         want = {"square": lambda x: x * x + 1, "early_read": lambda x: x ** 3, "leaky_relu": lambda x: x if x >= 0 else x * 0.10009765625}
         for chip in ttcore.CHIPS:
