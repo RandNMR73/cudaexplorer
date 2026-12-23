@@ -18,7 +18,7 @@
     "notes": [
      {
       "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "text": "Not compared: it changes which instructions the thread sends on, not registers. That needs the docs' expander models run on whole programs against ttsim's instruction queue, which we haven't built. Only its encoding, ttsim's source and the issue tracker were read."
      }
     ]
    },
@@ -28,7 +28,7 @@
     "notes": [
      {
       "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "text": "Its page describes no change of state, so there is nothing to compare. Only its encoding, ttsim's source and the issue tracker were read."
      }
     ]
    },
@@ -38,7 +38,7 @@
     "notes": [
      {
       "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "text": "Not compared: it changes which instructions the thread sends on, not registers. That needs the docs' expander models run on whole programs against ttsim's instruction queue, which we haven't built. Only its encoding, ttsim's source and the issue tracker were read."
      }
     ]
    },
@@ -48,17 +48,47 @@
     "notes": [
      {
       "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "text": "Not compared: it changes which instructions the thread sends on, not registers. That needs the docs' expander models run on whole programs against ttsim's instruction queue, which we haven't built. Only its encoding, ttsim's source and the issue tracker were read."
      }
     ]
    },
    "MOVD2A": {
     "page": "MOVD2A",
-    "state": "read",
+    "compared": 334,
+    "modes": [
+     [
+      "Move4Rows",
+      13,
+      1
+     ],
+     [
+      "UseDst32bLo",
+      23,
+      1
+     ]
+    ],
+    "refused": [
+     "Move4Rows=0 UseDst32bLo=0",
+     "Move4Rows=0 UseDst32bLo=1",
+     "Move4Rows=1 UseDst32bLo=1"
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 9 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 334 random cases that ttsim finished (Move4Rows=1 UseDst32bLo=0). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "The docs define Move4Rows=0 UseDst32bLo=0, Move4Rows=0 UseDst32bLo=1, Move4Rows=1 UseDst32bLo=1, but ttsim stopped in every case we tried."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: src_a_fmt=14 ; dst=… ; setc16_reg=56 ; reg=6 ; and 7 more."
+     },
+     {
+      "from": "units",
+      "text": "A Dst row marked undefined reads as 0, which is our reading of ZEROACC.md. BLOCK_DEST_MOV was always 0."
      }
     ]
    },
@@ -74,21 +104,65 @@
    },
    "MOVD2B": {
     "page": "MOVD2B",
-    "state": "read",
+    "compared": 569,
+    "modes": [
+     [
+      "Move4Rows",
+      13,
+      1
+     ],
+     [
+      "UseDst32bLo",
+      23,
+      1
+     ]
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 6 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 569 random cases that ttsim finished (Move4Rows=0 UseDst32bLo=0, Move4Rows=1 UseDst32bLo=0, Move4Rows=0 UseDst32bLo=1, Move4Rows=1 UseDst32bLo=1). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: src_a_fmt=14 ; src_a_fmt=9 ; src_b_row=… ; src_a_fmt=3 ; and 13 more."
+     },
+     {
+      "from": "units",
+      "text": "A Dst row marked undefined reads as 0, which is our reading of ZEROACC.md. BLOCK_DEST_MOV was always 0."
      }
     ]
    },
    "MOVB2A": {
     "page": "MOVB2A",
-    "state": "read",
+    "compared": 396,
+    "modes": [
+     [
+      "Move4Rows",
+      13,
+      1
+     ]
+    ],
+    "refused": [
+     "Move4Rows=0"
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 6 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 319 random cases that ttsim finished, and in 77 where both wait (Move4Rows 1). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "The docs define Move4Rows 0, but ttsim stopped in every case we tried."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: src_a_row=… ; src_b_row=… ; srcb=… ; setc16_reg=56 ; and 6 more."
+     },
+     {
+      "from": "units",
+      "text": "BLOCK_DEST_MOV was always 0."
      },
      {
       "from": "source",
@@ -99,25 +173,83 @@
    },
    "ZEROACC": {
     "page": "ZEROACC",
-    "state": "read",
+    "compared": 371,
+    "modes": [
+     [
+      "Mode",
+      19,
+      2
+     ],
+     [
+      "UseDst32b",
+      21,
+      1
+     ],
+     [
+      "Revert",
+      18,
+      1
+     ]
+    ],
+    "refused": [
+     "Mode=0 UseDst32b=1 Revert=0",
+     "Mode=1 UseDst32b=1 Revert=0"
+    ],
+    "state": "partial",
     "notes": [
      {
       "from": "encoding",
       "text": "The docs give this instruction the operand Revert. ttsim takes it only in part or not at all, and stops otherwise."
      },
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 371 random cases that ttsim finished (Mode=0 UseDst32b=0 Revert=0, Mode=1 UseDst32b=0 Revert=0, Mode=2 UseDst32b=0 Revert=0, Mode=3 UseDst32b=0 Revert=0, Mode=2 UseDst32b=1 Revert=0, Mode=3 UseDst32b=1 Revert=0). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "The docs define Mode=0 UseDst32b=1 Revert=0, Mode=1 UseDst32b=1 Revert=0, but ttsim stopped in every case we tried."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: clear all: dst=… ; clear half: dst=… ; clear 1 row: dst=… ; reg=6 ; and 6 more."
      }
     ]
    },
    "ZEROSRC": {
     "page": "ZEROSRC",
-    "state": "read",
+    "compared": 6000,
+    "modes": [
+     [
+      "ClearSrcA",
+      0,
+      1
+     ],
+     [
+      "ClearSrcB",
+      1,
+      1
+     ],
+     [
+      "BothBanks",
+      2,
+      1
+     ],
+     [
+      "SingleBankMatrixUnit",
+      3,
+      1
+     ],
+     [
+      "NegativeInfSrcA",
+      4,
+      1
+     ]
+    ],
+    "state": "same",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 6 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 6,000 random cases that ttsim finished (ClearSrcA=1 ClearSrcB=1 BothBanks=1 SingleBankMatrixUnit=0 NegativeInfSrcA=0, ClearSrcA=1 ClearSrcB=0 BothBanks=0 SingleBankMatrixUnit=1 NegativeInfSrcA=0, ClearSrcA=0 ClearSrcB=1 BothBanks=0 SingleBankMatrixUnit=1 NegativeInfSrcA=0, ClearSrcA=1 ClearSrcB=1 BothBanks=0 SingleBankMatrixUnit=1 NegativeInfSrcA=0). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
      },
      {
       "from": "source",
@@ -128,11 +260,40 @@
    },
    "MOVA2D": {
     "page": "MOVA2D",
-    "state": "read",
+    "compared": 427,
+    "modes": [
+     [
+      "Move8Rows",
+      13,
+      1
+     ],
+     [
+      "UseDst32bLo",
+      23,
+      1
+     ]
+    ],
+    "refused": [
+     "Move8Rows=0 UseDst32bLo=0",
+     "Move8Rows=0 UseDst32bLo=1"
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 9 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 298 random cases that ttsim finished, and in 129 where both wait (Move8Rows=1 UseDst32bLo=0, Move8Rows=1 UseDst32bLo=1). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "The docs define Move8Rows=0 UseDst32bLo=0, Move8Rows=0 UseDst32bLo=1, but ttsim stopped in every case we tried."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: dst=… ; src_a_row=… ; src_a_fmt=14 ; src_a_fmt=3 ; and 7 more."
+     },
+     {
+      "from": "units",
+      "text": "BLOCK_DEST_MOV was always 0."
      },
      {
       "from": "source",
@@ -148,11 +309,54 @@
    },
    "MOVB2D": {
     "page": "MOVB2D",
-    "state": "read",
+    "compared": 1988,
+    "modes": [
+     [
+      "Broadcast1RowTo8",
+      13,
+      1
+     ],
+     [
+      "Move4Rows",
+      14,
+      1
+     ],
+     [
+      "BroadcastCol0",
+      12,
+      1
+     ],
+     [
+      "UseDst32bLo",
+      23,
+      1
+     ]
+    ],
+    "refused": [
+     "Broadcast1RowTo8=0 Move4Rows=0 BroadcastCol0=1 UseDst32bLo=0",
+     "Broadcast1RowTo8=0 Move4Rows=0 BroadcastCol0=1 UseDst32bLo=1",
+     "Broadcast1RowTo8=1 Move4Rows=1 BroadcastCol0=0 UseDst32bLo=0",
+     "Broadcast1RowTo8=1 Move4Rows=1 BroadcastCol0=0 UseDst32bLo=1",
+     "Broadcast1RowTo8=1 Move4Rows=1 BroadcastCol0=1 UseDst32bLo=0",
+     "Broadcast1RowTo8=1 Move4Rows=1 BroadcastCol0=1 UseDst32bLo=1"
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 8 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 1,109 random cases that ttsim finished, and in 879 where both wait (Broadcast1RowTo8=0 Move4Rows=0 BroadcastCol0=0 UseDst32bLo=0, Broadcast1RowTo8=1 Move4Rows=0 BroadcastCol0=0 UseDst32bLo=0, Broadcast1RowTo8=0 Move4Rows=1 BroadcastCol0=0 UseDst32bLo=0, Broadcast1RowTo8=1 Move4Rows=0 BroadcastCol0=1 UseDst32bLo=0, Broadcast1RowTo8=0 Move4Rows=1 BroadcastCol0=1 UseDst32bLo=0, Broadcast1RowTo8=0 Move4Rows=0 BroadcastCol0=0 UseDst32bLo=1 and 4 more). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "The docs define Broadcast1RowTo8=1 Move4Rows=1 BroadcastCol0=0 UseDst32bLo=0, Broadcast1RowTo8=0 Move4Rows=0 BroadcastCol0=1 UseDst32bLo=0, Broadcast1RowTo8=1 Move4Rows=1 BroadcastCol0=1 UseDst32bLo=0, Broadcast1RowTo8=1 Move4Rows=1 BroadcastCol0=0 UseDst32bLo=1, Broadcast1RowTo8=0 Move4Rows=0 BroadcastCol0=1 UseDst32bLo=1, Broadcast1RowTo8=1 Move4Rows=1 BroadcastCol0=1 UseDst32bLo=1, but ttsim stopped in every case we tried."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: src_b_row=… ; src_a_fmt=14 ; src_a_fmt=10 ; src_a_fmt=11 ; and 17 more."
+     },
+     {
+      "from": "units",
+      "text": "BLOCK_DEST_MOV was always 0."
      },
      {
       "from": "issue",
@@ -183,11 +387,12 @@
    },
    "TRNSPSRCB": {
     "page": "TRNSPSRCB",
-    "state": "read",
+    "compared": 1500,
+    "state": "same",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 1,415 random cases that ttsim finished, and in 85 where both wait. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
      }
     ]
    },
@@ -313,21 +518,58 @@
    },
    "MVMUL": {
     "page": "MVMUL",
-    "state": "read",
+    "compared": 1200,
+    "modes": [
+     [
+      "BroadcastSrcBRow",
+      19,
+      1
+     ]
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 917 random cases that ttsim finished, and in 283 where both wait (BroadcastSrcBRow 0–1). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: bf16 src_a_fmt=9 src_b_fmt=9 ; bf16 src_a_fmt=2 src_b_fmt=2 ; src_a_row=… ; dst=… ; and 15 more."
+     },
+     {
+      "from": "units",
+      "text": "Where the page writes the arithmetic as ordinary float, we put in the bit-exact functions of MatrixUnitArithmetic.md, and a Dst row marked undefined reads as 0 (negative infinity in GMPOOL). That part is our reading of the pages, so agreement there is weaker evidence."
      }
     ]
    },
    "ELWMUL": {
     "page": "ELWMUL",
-    "state": "read",
+    "compared": 1130,
+    "modes": [
+     [
+      "BroadcastSrcBRow",
+      20,
+      1
+     ],
+     [
+      "BroadcastSrcBCol0",
+      19,
+      1
+     ]
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 571 random cases that ttsim finished, and in 559 where both wait (BroadcastSrcBRow=0 BroadcastSrcBCol0=0, BroadcastSrcBRow=1 BroadcastSrcBCol0=0, BroadcastSrcBRow=0 BroadcastSrcBCol0=1, BroadcastSrcBRow=1 BroadcastSrcBCol0=1). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: dst_row=… ; dst=… ; bf16 src_a_fmt=9 src_b_fmt=9 ; bf16 src_a_fmt=3 src_b_fmt=3 ; and 28 more."
+     },
+     {
+      "from": "units",
+      "text": "Where the page writes the arithmetic as ordinary float, we put in the bit-exact functions of MatrixUnitArithmetic.md, and a Dst row marked undefined reads as 0 (negative infinity in GMPOOL). That part is our reading of the pages, so agreement there is weaker evidence."
      },
      {
       "from": "issue",
@@ -338,11 +580,37 @@
    },
    "ELWADD": {
     "page": "ELWADD",
-    "state": "read",
+    "compared": 1583,
+    "modes": [
+     [
+      "AddDst",
+      21,
+      1
+     ],
+     [
+      "BroadcastSrcBRow",
+      20,
+      1
+     ],
+     [
+      "BroadcastSrcBCol0",
+      19,
+      1
+     ]
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 559 random cases that ttsim finished, and in 1,024 where both wait (AddDst=0 BroadcastSrcBRow=0 BroadcastSrcBCol0=0, AddDst=1 BroadcastSrcBRow=0 BroadcastSrcBCol0=0, AddDst=0 BroadcastSrcBRow=1 BroadcastSrcBCol0=0, AddDst=1 BroadcastSrcBRow=1 BroadcastSrcBCol0=0, AddDst=0 BroadcastSrcBRow=0 BroadcastSrcBCol0=1, AddDst=1 BroadcastSrcBRow=0 BroadcastSrcBCol0=1 and 2 more). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: dst_row=… ; dst=… ; reg=6 ; setc16_reg=56 ; and 43 more."
+     },
+     {
+      "from": "units",
+      "text": "Where the page writes the arithmetic as ordinary float, we put in the bit-exact functions of MatrixUnitArithmetic.md, and a Dst row marked undefined reads as 0 (negative infinity in GMPOOL). That part is our reading of the pages, so agreement there is weaker evidence."
      },
      {
       "from": "issue",
@@ -363,11 +631,37 @@
    },
    "ELWSUB": {
     "page": "ELWSUB",
-    "state": "read",
+    "compared": 1633,
+    "modes": [
+     [
+      "AddDst",
+      21,
+      1
+     ],
+     [
+      "BroadcastSrcBRow",
+      20,
+      1
+     ],
+     [
+      "BroadcastSrcBCol0",
+      19,
+      1
+     ]
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 582 random cases that ttsim finished, and in 1,051 where both wait (AddDst=0 BroadcastSrcBRow=0 BroadcastSrcBCol0=0, AddDst=1 BroadcastSrcBRow=0 BroadcastSrcBCol0=0, AddDst=0 BroadcastSrcBRow=1 BroadcastSrcBCol0=0, AddDst=1 BroadcastSrcBRow=1 BroadcastSrcBCol0=0, AddDst=0 BroadcastSrcBRow=0 BroadcastSrcBCol0=1, AddDst=1 BroadcastSrcBRow=0 BroadcastSrcBCol0=1 and 2 more). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: dst_row=… ; dst=… ; reg=6 ; setc16_reg=56 ; and 44 more."
+     },
+     {
+      "from": "units",
+      "text": "Where the page writes the arithmetic as ordinary float, we put in the bit-exact functions of MatrixUnitArithmetic.md, and a Dst row marked undefined reads as 0 (negative infinity in GMPOOL). That part is our reading of the pages, so agreement there is weaker evidence."
      },
      {
       "from": "issue",
@@ -398,61 +692,181 @@
    },
    "GMPOOL": {
     "page": "GMPOOL",
-    "state": "read",
+    "compared": 234,
+    "modes": [
+     [
+      "ArgMax",
+      14,
+      1
+     ]
+    ],
+    "refused": [
+     "ArgMax=1"
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 12 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 91 random cases that ttsim finished, and in 143 where both wait (ArgMax 0). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "The docs define ArgMax 1, but ttsim stopped in every case we tried."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: dst_row=… ; src_a_fmt=15 src_b_fmt=15 ; dst=… ; src_a_row=… ; and 7 more."
+     },
+     {
+      "from": "units",
+      "text": "Where the page writes the arithmetic as ordinary float, we put in the bit-exact functions of MatrixUnitArithmetic.md, and a Dst row marked undefined reads as 0 (negative infinity in GMPOOL). That part is our reading of the pages, so agreement there is weaker evidence."
      }
     ]
    },
    "GAPOOL": {
     "page": "GAPOOL",
-    "state": "read",
+    "compared": 584,
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 2 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 423 random cases that ttsim finished, and in 161 where both wait. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: dst=… ; bf16 src_a_fmt=4 src_b_fmt=3 ; src_a_row=… ; reg=6 ; and 10 more."
+     },
+     {
+      "from": "units",
+      "text": "Where the page writes the arithmetic as ordinary float, we put in the bit-exact functions of MatrixUnitArithmetic.md, and a Dst row marked undefined reads as 0 (negative infinity in GMPOOL). That part is our reading of the pages, so agreement there is weaker evidence."
      }
     ]
    },
    "GATESRCRST": {
     "page": "GATESRCRST",
-    "state": "read",
+    "compared": 1500,
+    "state": "same",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 1,500 random cases that ttsim finished. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
      }
     ]
    },
    "CLEARDVALID": {
     "page": "CLEARDVALID",
-    "state": "read",
+    "compared": 4127,
+    "modes": [
+     [
+      "Reset",
+      0,
+      1
+     ],
+     [
+      "KeepReadingSameSrc",
+      1,
+      1
+     ],
+     [
+      "FlipSrcA",
+      22,
+      1
+     ],
+     [
+      "FlipSrcB",
+      23,
+      1
+     ]
+    ],
+    "refused": [
+     "Reset=0 KeepReadingSameSrc=0 FlipSrcA=0 FlipSrcB=0",
+     "Reset=0 KeepReadingSameSrc=1 FlipSrcA=0 FlipSrcB=0",
+     "Reset=0 KeepReadingSameSrc=1 FlipSrcA=0 FlipSrcB=1",
+     "Reset=0 KeepReadingSameSrc=1 FlipSrcA=1 FlipSrcB=0",
+     "Reset=0 KeepReadingSameSrc=1 FlipSrcA=1 FlipSrcB=1"
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 4,127 random cases that ttsim finished (Reset=0 KeepReadingSameSrc=0 FlipSrcA=1 FlipSrcB=0, Reset=0 KeepReadingSameSrc=0 FlipSrcA=0 FlipSrcB=1, Reset=0 KeepReadingSameSrc=0 FlipSrcA=1 FlipSrcB=1). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "The docs define Reset=0 KeepReadingSameSrc=0 FlipSrcA=0 FlipSrcB=0, Reset=0 KeepReadingSameSrc=1 FlipSrcA=0 FlipSrcB=0, Reset=0 KeepReadingSameSrc=1 FlipSrcA=1 FlipSrcB=0, Reset=0 KeepReadingSameSrc=1 FlipSrcA=0 FlipSrcB=1, Reset=0 KeepReadingSameSrc=1 FlipSrcA=1 FlipSrcB=1, but ttsim stopped in every case we tried."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: SrcB bank is not valid ; SrcA bank is not valid ."
      }
     ]
    },
    "SETRWC": {
     "page": "SETRWC",
-    "state": "read",
+    "compared": 781,
+    "modes": [
+     [
+      "DstCtoCr",
+      21,
+      1
+     ]
+    ],
+    "refused": [
+     "DstCtoCr=1"
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 781 random cases that ttsim finished (DstCtoCr 0). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "The docs define DstCtoCr 1, but ttsim stopped in every case we tried."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: rwc_cr=1 without bit_mask=6 ; SrcA bank is not valid ; SrcB bank is not valid ."
      }
     ]
    },
    "INCRWC": {
     "page": "INCRWC",
-    "state": "read",
+    "compared": 3000,
+    "modes": [
+     [
+      "SrcACr",
+      18,
+      1
+     ],
+     [
+      "SrcBCr",
+      19,
+      1
+     ],
+     [
+      "DstCr",
+      20,
+      1
+     ]
+    ],
+    "refused": [
+     "SrcACr=0 SrcBCr=1 DstCr=0",
+     "SrcACr=0 SrcBCr=1 DstCr=1",
+     "SrcACr=1 SrcBCr=0 DstCr=0",
+     "SrcACr=1 SrcBCr=0 DstCr=1",
+     "SrcACr=1 SrcBCr=1 DstCr=0",
+     "SrcACr=1 SrcBCr=1 DstCr=1"
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 3,000 random cases that ttsim finished (SrcACr=0 SrcBCr=0 DstCr=0, SrcACr=0 SrcBCr=0 DstCr=1). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "The docs define SrcACr=1 SrcBCr=0 DstCr=0, SrcACr=0 SrcBCr=1 DstCr=0, SrcACr=1 SrcBCr=1 DstCr=0, SrcACr=1 SrcBCr=0 DstCr=1, SrcACr=0 SrcBCr=1 DstCr=1, SrcACr=1 SrcBCr=1 DstCr=1, but ttsim stopped in every case we tried."
      }
     ]
    },
@@ -492,7 +906,7 @@
     "notes": [
      {
       "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 65 checks that stop the run on a setting it doesn't support."
+      "text": "Not compared: its model is spread over the packers' address, edge-mask, ReLU, format and compression pages and writes streams to L1, and we haven't put those together. Only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 65 checks that stop the run on a setting it doesn't support."
      },
      {
       "from": "source",
@@ -526,7 +940,7 @@
      },
      {
       "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 45 checks that stop the run on a setting it doesn't support."
+      "text": "Not compared: its model reads tiles from L1 through descriptors, address counters and format conversions spread over several pages, and we haven't put those together. Only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 45 checks that stop the run on a setting it doesn't support."
      },
      {
       "from": "source",
@@ -542,15 +956,47 @@
    },
    "UNPACR_NOP": {
     "page": "UNPACR_NOP",
-    "state": "read",
+    "compared": 2769,
+    "modes": [
+     [
+      "Mode",
+      0,
+      3
+     ],
+     [
+      "WaitLikeUnpacr",
+      4,
+      1
+     ]
+    ],
+    "refused": [
+     "Mode=2 WaitLikeUnpacr=0"
+    ],
+    "state": "partial",
     "notes": [
      {
       "from": "encoding",
       "text": "The docs give this instruction the operands ClearCount, WhichStream, Value11, AddrMid, AddrSel. ttsim takes them only in part or not at all, and stops otherwise."
      },
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 9 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 1,474 random cases that ttsim finished, and in 1,295 where both wait (Mode=1 WaitLikeUnpacr=0, Mode=5 WaitLikeUnpacr=0, Mode=7 WaitLikeUnpacr=0, Mode=1 WaitLikeUnpacr=1, Mode=5 WaitLikeUnpacr=1). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "The docs define Mode=2 WaitLikeUnpacr=0, but ttsim stopped in every case we tried."
+     },
+     {
+      "from": "units",
+      "text": "No case with Mode=2 WaitLikeUnpacr=1, Mode=7 WaitLikeUnpacr=1 finished: ttsim stopped, but at various checks, so others may run."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: invalid opcode bits set in inst=… ; setc16_reg=4 ; SrcB bank is already valid ; SrcA bank is already valid ; and 1 more."
+     },
+     {
+      "from": "units",
+      "text": "The unpackers' own row counters and WriteThread aren't in ttsim, so they weren't compared."
      },
      {
       "from": "source",
@@ -576,11 +1022,16 @@
    },
    "SETGPR": {
     "page": "SETDMAREG",
-    "state": "read",
+    "compared": 1500,
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 1,500 random cases that ttsim finished. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "Only the immediate form was compared."
      }
     ]
    },
@@ -596,11 +1047,27 @@
    },
    "REG2FLOP": {
     "page": "REG2FLOP",
-    "state": "read",
+    "compared": 685,
+    "modes": [
+     [
+      "SizeSel",
+      22,
+      2
+     ]
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 5 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 685 random cases that ttsim finished (SizeSel 1–2). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: reg=141 ; reg=128 ; THCON_SEC0_REG8_Row_start_section_size ; THCON_SEC1_REG8_Row_start_section_size ; and 23 more."
+     },
+     {
+      "from": "units",
+      "text": "Only the form that writes configuration was compared, not the one for the Scalar Unit's counters."
      }
     ]
    },
@@ -636,91 +1103,220 @@
    },
    "SETADC": {
     "page": "SETADC",
-    "state": "read",
+    "compared": 2630,
+    "modes": [
+     [
+      "XYZW",
+      18,
+      2
+     ],
+     [
+      "Channel",
+      20,
+      1
+     ]
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 2 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 2,630 random cases that ttsim finished (XYZW=0 Channel=0, XYZW=1 Channel=0, XYZW=2 Channel=0, XYZW=3 Channel=0, XYZW=0 Channel=1, XYZW=1 Channel=1 and 2 more). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: no-op mask: cnt_set_mask=0 ."
      }
     ]
    },
    "SETADCXY": {
     "page": "SETADCXY",
-    "state": "read",
+    "compared": 1221,
+    "modes": [
+     [
+      "ThreadOverride",
+      18,
+      2
+     ]
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 1,221 random cases that ttsim finished (ThreadOverride 0). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: no-op mask: cnt_set_mask=0 ; no-op mask: bit_mask=0 ."
      }
     ]
    },
    "INCADCXY": {
     "page": "INCADCXY",
-    "state": "read",
+    "compared": 1301,
+    "modes": [
+     [
+      "ThreadOverride",
+      18,
+      2
+     ]
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 2 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 1,301 random cases that ttsim finished (ThreadOverride 0). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: no-op mask: cnt_set_mask=0 ."
      }
     ]
    },
    "ADDRCRXY": {
     "page": "ADDRCRXY",
-    "state": "read",
+    "compared": 1218,
+    "modes": [
+     [
+      "ThreadOverride",
+      18,
+      2
+     ]
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 1,218 random cases that ttsim finished (ThreadOverride 0). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: no-op mask: cnt_set_mask=0 ; no-op mask: bit_mask=0 ."
      }
     ]
    },
    "SETADCZW": {
     "page": "SETADCZW",
-    "state": "read",
+    "compared": 1227,
+    "modes": [
+     [
+      "ThreadOverride",
+      18,
+      2
+     ]
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 1,227 random cases that ttsim finished (ThreadOverride 0). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: no-op mask: cnt_set_mask=0 ; no-op mask: bit_mask=0 ."
      }
     ]
    },
    "INCADCZW": {
     "page": "INCADCZW",
-    "state": "read",
+    "compared": 1322,
+    "modes": [
+     [
+      "ThreadOverride",
+      18,
+      2
+     ]
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 2 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 1,322 random cases that ttsim finished (ThreadOverride 0). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: no-op mask: cnt_set_mask=0 ."
      }
     ]
    },
    "ADDRCRZW": {
     "page": "ADDRCRZW",
-    "state": "read",
+    "compared": 1242,
+    "modes": [
+     [
+      "ThreadOverride",
+      18,
+      2
+     ]
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 1,242 random cases that ttsim finished (ThreadOverride 0). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: no-op mask: cnt_set_mask=0 ; no-op mask: bit_mask=0 ."
      }
     ]
    },
    "SETDVALID": {
     "page": "SETDVALID",
-    "state": "read",
+    "compared": 1939,
+    "modes": [
+     [
+      "FlipSrcA",
+      0,
+      1
+     ],
+     [
+      "FlipSrcB",
+      1,
+      1
+     ]
+    ],
+    "refused": [
+     "FlipSrcA=0 FlipSrcB=0"
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 1,939 random cases that ttsim finished (FlipSrcA=1 FlipSrcB=0, FlipSrcA=0 FlipSrcB=1, FlipSrcA=1 FlipSrcB=1). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "The docs define FlipSrcA=0 FlipSrcB=0, but ttsim stopped in every case we tried."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: SrcA bank is already valid ; SrcB bank is already valid ; setc16_reg=4 ; SRCA_SET_Base ."
+     },
+     {
+      "from": "units",
+      "text": "The unpackers' own row counters and WriteThread aren't in ttsim, so they weren't compared."
      }
     ]
    },
    "ADDGPR": {
     "page": "ADDDMAREG",
-    "state": "read",
+    "compared": 746,
+    "modes": [
+     [
+      "OpBisConst",
+      23,
+      1
+     ]
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 746 random cases that ttsim finished (OpBisConst 0). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: invalid opcode bits set in inst=… ."
      }
     ]
    },
@@ -736,11 +1332,23 @@
    },
    "MULGPR": {
     "page": "MULDMAREG",
-    "state": "read",
+    "compared": 760,
+    "modes": [
+     [
+      "OpBisConst",
+      23,
+      1
+     ]
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 760 random cases that ttsim finished (OpBisConst 0). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: invalid opcode bits set in inst=… ."
      }
     ]
    },
@@ -776,21 +1384,27 @@
    },
    "SETADCXX": {
     "page": "SETADCXX",
-    "state": "read",
+    "compared": 1321,
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 1,321 random cases that ttsim finished. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: no-op mask: cnt_set_mask=0 ."
      }
     ]
    },
    "DMANOP": {
     "page": "DMANOP",
-    "state": "read",
+    "compared": 1500,
+    "state": "same",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 1,500 random cases that ttsim finished. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
      }
     ]
    },
@@ -846,11 +1460,16 @@
    },
    "STOREREG": {
     "page": "STOREREG",
-    "state": "read",
+    "compared": 1300,
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 1,300 random cases that ttsim finished. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "The address and data it hands to the tile were compared, not what the register does with them."
      }
     ]
    },
@@ -1446,7 +2065,7 @@
     "notes": [
      {
       "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "text": "It changes nothing on its page or in ttsim, so there is nothing to compare. Only its encoding, ttsim's source and the issue tracker were read."
      }
     ]
    },
@@ -1621,7 +2240,7 @@
     "notes": [
      {
       "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "text": "Not compared: ttsim stops at every use of it, on purpose. Only its encoding, ttsim's source and the issue tracker were read."
      }
     ]
    },
@@ -1658,81 +2277,154 @@
    },
    "ATGETM": {
     "page": "ATGETM",
-    "state": "read",
+    "compared": 878,
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 411 random cases that ttsim finished, and in 467 where both wait. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "One instruction at a time: threads queueing for a mutex were not compared."
      }
     ]
    },
    "ATRELM": {
     "page": "ATRELM",
-    "state": "read",
+    "compared": 238,
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 238 random cases that ttsim finished. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "One instruction at a time: threads queueing for a mutex were not compared."
      }
     ]
    },
    "STALLWAIT": {
     "page": "STALLWAIT",
-    "state": "read",
+    "compared": 1356,
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 449 random cases that ttsim finished, and in 907 where both wait. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: wait_res=… ."
+     },
+     {
+      "from": "units",
+      "text": "What it latches was compared, and whether it waits on a semaphore or a source bank. That the other conditions, on work still under way, hold with nothing under way is our reading. When it waits for real work was not compared. Which opcodes each block bit holds back was compared for the instructions both sides list."
      }
     ]
    },
    "SEMINIT": {
     "page": "SEMINIT",
-    "state": "read",
+    "compared": 589,
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 589 random cases that ttsim finished. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: sem_sel=… is not one-hot ."
      }
     ]
    },
    "SEMPOST": {
     "page": "SEMPOST",
-    "state": "read",
+    "compared": 877,
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 877 random cases that ttsim finished. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: sem_sel=… is not one-hot ."
      }
     ]
    },
    "SEMGET": {
     "page": "SEMGET",
-    "state": "read",
+    "compared": 919,
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 919 random cases that ttsim finished. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: sem_sel=… is not one-hot ."
      }
     ]
    },
    "SEMWAIT": {
     "page": "SEMWAIT",
-    "state": "read",
+    "compared": 2183,
+    "modes": [
+     [
+      "ConditionMask",
+      0,
+      2
+     ]
+    ],
+    "refused": [
+     "ConditionMask=3"
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 2 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 1,789 random cases that ttsim finished, and in 394 where both wait (ConditionMask 1–2). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "The docs define ConditionMask 3, but ttsim stopped in every case we tried."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: sem_sel=… is not one-hot ."
+     },
+     {
+      "from": "units",
+      "text": "What it latches was compared, and whether it waits on a semaphore or a source bank. That the other conditions, on work still under way, hold with nothing under way is our reading. When it waits for real work was not compared."
      }
     ]
    },
    "WRCFG": {
     "page": "WRCFG",
-    "state": "read",
+    "compared": 350,
+    "modes": [
+     [
+      "Is128Bit",
+      15,
+      1
+     ]
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 350 random cases that ttsim finished (Is128Bit 0–1). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: reg=55 ; reg=94 ; PACK_COUNTERS_SEC0_pack_per_xy_plane ; THCON_SEC1_REG8_Row_start_section_size ; and 33 more."
+     },
+     {
+      "from": "units",
+      "text": "Only settings that ttsim keeps were compared; it stops at the others. Seeding the random generators was left out."
      },
      {
       "from": "source",
@@ -1743,21 +2435,39 @@
    },
    "RDCFG": {
     "page": "RDCFG",
-    "state": "read",
+    "compared": 449,
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 449 random cases that ttsim finished. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: reg=185 ."
+     },
+     {
+      "from": "units",
+      "text": "Only settings that ttsim keeps were compared; it stops at the others."
      }
     ]
    },
    "SETC16": {
     "page": "SETC16",
-    "state": "read",
+    "compared": 916,
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 2 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 916 random cases that ttsim finished. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: setc16_reg=18 ."
+     },
+     {
+      "from": "units",
+      "text": "Only settings that ttsim keeps were compared; it stops at the others. Seeding the random generators was left out."
      },
      {
       "from": "source",
@@ -1768,41 +2478,77 @@
    },
    "RMWCIB0": {
     "page": "RMWCIB",
-    "state": "read",
+    "compared": 284,
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 284 random cases that ttsim finished. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: reg=183 ; reg=54 ; PACK_COUNTERS_SEC0_pack_per_xy_plane ; THCON_SEC1_REG8_Row_start_section_size ; and 10 more."
+     },
+     {
+      "from": "units",
+      "text": "Only settings that ttsim keeps were compared; it stops at the others. Seeding the random generators was left out."
      }
     ]
    },
    "RMWCIB1": {
     "page": "RMWCIB",
-    "state": "read",
+    "compared": 290,
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 290 random cases that ttsim finished. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: reg=151 ; reg=10 ; THCON_SEC0_REG8_Row_start_section_size ; THCON_SEC1_REG1_Force_pack_per_max_xy_plane ; and 9 more."
+     },
+     {
+      "from": "units",
+      "text": "Only settings that ttsim keeps were compared; it stops at the others. Seeding the random generators was left out."
      }
     ]
    },
    "RMWCIB2": {
     "page": "RMWCIB",
-    "state": "read",
+    "compared": 352,
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 352 random cases that ttsim finished. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: reg=165 ; reg=103 ; PACK_COUNTERS_SEC3_pack_xys_per_tile ; THCON_SEC1_REG1_All_pack_disable_zero_compress ; and 4 more."
+     },
+     {
+      "from": "units",
+      "text": "Only settings that ttsim keeps were compared; it stops at the others. Seeding the random generators was left out."
      }
     ]
    },
    "RMWCIB3": {
     "page": "RMWCIB",
-    "state": "read",
+    "compared": 347,
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 347 random cases that ttsim finished. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: reg=91 ; reg=103 ; PACK_COUNTERS_SEC2_pack_per_xy_plane_offset ; RMWCIB of RISCV_IC_INVALIDATE_InvalidateAll stores the mask but invalidates nothing; use WRCFG or a store ; and 4 more."
+     },
+     {
+      "from": "units",
+      "text": "Only settings that ttsim keeps were compared; it stops at the others. Seeding the random generators was left out."
      }
     ]
    }
@@ -1814,7 +2560,7 @@
     "notes": [
      {
       "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "text": "Not compared: it changes which instructions the thread sends on, not registers. That needs the docs' expander models run on whole programs against ttsim's instruction queue, which we haven't built. Only its encoding, ttsim's source and the issue tracker were read."
      }
     ]
    },
@@ -1824,7 +2570,7 @@
     "notes": [
      {
       "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "text": "Its page describes no change of state, so there is nothing to compare. Only its encoding, ttsim's source and the issue tracker were read."
      }
     ]
    },
@@ -1834,7 +2580,7 @@
     "notes": [
      {
       "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "text": "Not compared: it changes which instructions the thread sends on, not registers. That needs the docs' expander models run on whole programs against ttsim's instruction queue, which we haven't built. Only its encoding, ttsim's source and the issue tracker were read."
      }
     ]
    },
@@ -1844,7 +2590,7 @@
     "notes": [
      {
       "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "text": "Not compared: it changes which instructions the thread sends on, not registers. That needs the docs' expander models run on whole programs against ttsim's instruction queue, which we haven't built. Only its encoding, ttsim's source and the issue tracker were read."
      }
     ]
    },
@@ -1860,11 +2606,41 @@
    },
    "MOVD2A": {
     "page": "MOVD2A",
-    "state": "read",
+    "compared": 195,
+    "modes": [
+     [
+      "Move4Rows",
+      13,
+      1
+     ],
+     [
+      "UseDst32bLo",
+      23,
+      1
+     ]
+    ],
+    "refused": [
+     "Move4Rows=0 UseDst32bLo=0",
+     "Move4Rows=0 UseDst32bLo=1",
+     "Move4Rows=1 UseDst32bLo=1"
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 9 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 195 random cases that ttsim finished (Move4Rows=1 UseDst32bLo=0). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "The docs define Move4Rows=0 UseDst32bLo=0, Move4Rows=0 UseDst32bLo=1, Move4Rows=1 UseDst32bLo=1, but ttsim stopped in every case we tried."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: setc16_reg=4 ; src_a_fmt=14 ; CFG_STATE_ID_StateID ; dst=… ; and 10 more."
+     },
+     {
+      "from": "units",
+      "text": "A Dst row marked undefined reads as 0, which is our reading of ZEROACC.md. BLOCK_DEST_MOV was always 0."
      }
     ]
    },
@@ -1880,21 +2656,69 @@
    },
    "MOVD2B": {
     "page": "MOVD2B",
-    "state": "read",
+    "compared": 343,
+    "modes": [
+     [
+      "Move4Rows",
+      13,
+      1
+     ],
+     [
+      "UseDst32bLo",
+      23,
+      1
+     ]
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 6 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 343 random cases that ttsim finished (Move4Rows=0 UseDst32bLo=0, Move4Rows=1 UseDst32bLo=0, Move4Rows=0 UseDst32bLo=1, Move4Rows=1 UseDst32bLo=1). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: setc16_reg=4 ; src_a_fmt=14 ; src_a_fmt=2 ; src_b_row=… ; and 14 more."
+     },
+     {
+      "from": "units",
+      "text": "ttsim turns on a bias bit when an address mode's BiasIncr is odd, and stops at the next instruction that uses an address mode. RWCs.md says only Wormhole has that bit. Everything else those runs changed was the same. Seen in 3 runs."
+     },
+     {
+      "from": "units",
+      "text": "A Dst row marked undefined reads as 0, which is our reading of ZEROACC.md. BLOCK_DEST_MOV was always 0."
      }
     ]
    },
    "MOVB2A": {
     "page": "MOVB2A",
-    "state": "read",
+    "compared": 393,
+    "modes": [
+     [
+      "Move4Rows",
+      13,
+      1
+     ]
+    ],
+    "refused": [
+     "Move4Rows=0"
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 6 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 324 random cases that ttsim finished, and in 69 where both wait (Move4Rows 1). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "The docs define Move4Rows 0, but ttsim stopped in every case we tried."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: src_a_row=… ; src_b_row=… ; srcb=… ; CFG_STATE_ID_StateID ; and 5 more."
+     },
+     {
+      "from": "units",
+      "text": "BLOCK_DEST_MOV was always 0."
      },
      {
       "from": "source",
@@ -1915,15 +2739,44 @@
    },
    "ZEROACC": {
     "page": "ZEROACC",
-    "state": "read",
+    "compared": 300,
+    "modes": [
+     [
+      "Mode",
+      19,
+      3
+     ],
+     [
+      "UseDst32b",
+      18,
+      1
+     ],
+     [
+      "Revert",
+      17,
+      1
+     ]
+    ],
+    "refused": [
+     "Mode=0 UseDst32b=1 Revert=0"
+    ],
+    "state": "partial",
     "notes": [
      {
       "from": "encoding",
       "text": "The docs give this instruction the operand Mode. ttsim takes it only in part or not at all, and stops otherwise."
      },
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 300 random cases that ttsim finished (Mode=0 UseDst32b=0 Revert=0, Mode=1 UseDst32b=0 Revert=0, Mode=2 UseDst32b=0 Revert=0, Mode=3 UseDst32b=0 Revert=0, Mode=1 UseDst32b=1 Revert=0, Mode=2 UseDst32b=1 Revert=0 and 2 more). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "The docs define Mode=0 UseDst32b=1 Revert=0, but ttsim stopped in every case we tried."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: clear half: dst=… ; clear all: dst=… ; DEST_ACCESS_CFG_zeroacc_absolute_tile_mode ; clear 1 row: dst=… ; and 10 more."
      },
      {
       "from": "source",
@@ -1934,11 +2787,39 @@
    },
    "ZEROSRC": {
     "page": "ZEROSRC",
-    "state": "read",
+    "compared": 6000,
+    "modes": [
+     [
+      "ClearSrcA",
+      0,
+      1
+     ],
+     [
+      "ClearSrcB",
+      1,
+      1
+     ],
+     [
+      "BothBanks",
+      2,
+      1
+     ],
+     [
+      "SingleBankMatrixUnit",
+      3,
+      1
+     ],
+     [
+      "NegativeInfSrcA",
+      4,
+      1
+     ]
+    ],
+    "state": "same",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 6 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 6,000 random cases that ttsim finished (ClearSrcA=1 ClearSrcB=1 BothBanks=1 SingleBankMatrixUnit=0 NegativeInfSrcA=0, ClearSrcA=1 ClearSrcB=0 BothBanks=0 SingleBankMatrixUnit=1 NegativeInfSrcA=0, ClearSrcA=0 ClearSrcB=1 BothBanks=0 SingleBankMatrixUnit=1 NegativeInfSrcA=0, ClearSrcA=1 ClearSrcB=1 BothBanks=0 SingleBankMatrixUnit=1 NegativeInfSrcA=0). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
      },
      {
       "from": "source",
@@ -1949,11 +2830,44 @@
    },
    "MOVA2D": {
     "page": "MOVA2D",
-    "state": "read",
+    "compared": 313,
+    "modes": [
+     [
+      "Move8Rows",
+      13,
+      1
+     ],
+     [
+      "UseDst32bLo",
+      23,
+      1
+     ]
+    ],
+    "refused": [
+     "Move8Rows=0 UseDst32bLo=0",
+     "Move8Rows=0 UseDst32bLo=1"
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 9 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 219 random cases that ttsim finished, and in 94 where both wait (Move8Rows=1 UseDst32bLo=0, Move8Rows=1 UseDst32bLo=1). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "The docs define Move8Rows=0 UseDst32bLo=0, Move8Rows=0 UseDst32bLo=1, but ttsim stopped in every case we tried."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: setc16_reg=4 ; src_a_row=… ; dst=… ; CFG_STATE_ID_StateID ; and 11 more."
+     },
+     {
+      "from": "units",
+      "text": "ttsim turns on a bias bit when an address mode's BiasIncr is odd, and stops at the next instruction that uses an address mode. RWCs.md says only Wormhole has that bit. Everything else those runs changed was the same. Seen in 1 runs."
+     },
+     {
+      "from": "units",
+      "text": "BLOCK_DEST_MOV was always 0."
      },
      {
       "from": "issue",
@@ -1964,11 +2878,58 @@
    },
    "MOVB2D": {
     "page": "MOVB2D",
-    "state": "read",
+    "compared": 2141,
+    "modes": [
+     [
+      "Broadcast1RowTo8",
+      12,
+      1
+     ],
+     [
+      "Move4Rows",
+      13,
+      1
+     ],
+     [
+      "BroadcastCol0",
+      11,
+      1
+     ],
+     [
+      "UseDst32bLo",
+      23,
+      1
+     ]
+    ],
+    "refused": [
+     "Broadcast1RowTo8=0 Move4Rows=0 BroadcastCol0=1 UseDst32bLo=0",
+     "Broadcast1RowTo8=0 Move4Rows=0 BroadcastCol0=1 UseDst32bLo=1",
+     "Broadcast1RowTo8=1 Move4Rows=1 BroadcastCol0=0 UseDst32bLo=0",
+     "Broadcast1RowTo8=1 Move4Rows=1 BroadcastCol0=0 UseDst32bLo=1",
+     "Broadcast1RowTo8=1 Move4Rows=1 BroadcastCol0=1 UseDst32bLo=0",
+     "Broadcast1RowTo8=1 Move4Rows=1 BroadcastCol0=1 UseDst32bLo=1"
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 8 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 1,283 random cases that ttsim finished, and in 858 where both wait (Broadcast1RowTo8=0 Move4Rows=0 BroadcastCol0=0 UseDst32bLo=0, Broadcast1RowTo8=1 Move4Rows=0 BroadcastCol0=0 UseDst32bLo=0, Broadcast1RowTo8=0 Move4Rows=1 BroadcastCol0=0 UseDst32bLo=0, Broadcast1RowTo8=1 Move4Rows=0 BroadcastCol0=1 UseDst32bLo=0, Broadcast1RowTo8=0 Move4Rows=1 BroadcastCol0=1 UseDst32bLo=0, Broadcast1RowTo8=0 Move4Rows=0 BroadcastCol0=0 UseDst32bLo=1 and 4 more). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "The docs define Broadcast1RowTo8=1 Move4Rows=1 BroadcastCol0=0 UseDst32bLo=0, Broadcast1RowTo8=0 Move4Rows=0 BroadcastCol0=1 UseDst32bLo=0, Broadcast1RowTo8=1 Move4Rows=1 BroadcastCol0=1 UseDst32bLo=0, Broadcast1RowTo8=1 Move4Rows=1 BroadcastCol0=0 UseDst32bLo=1, Broadcast1RowTo8=0 Move4Rows=0 BroadcastCol0=1 UseDst32bLo=1, Broadcast1RowTo8=1 Move4Rows=1 BroadcastCol0=1 UseDst32bLo=1, but ttsim stopped in every case we tried."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: src_b_row=… ; src_a_fmt=14 ; CFG_STATE_ID_StateID ; src_a_fmt=2 ; and 14 more."
+     },
+     {
+      "from": "units",
+      "text": "ttsim turns on a bias bit when an address mode's BiasIncr is odd, and stops at the next instruction that uses an address mode. RWCs.md says only Wormhole has that bit. Everything else those runs changed was the same. Seen in 4 runs."
+     },
+     {
+      "from": "units",
+      "text": "BLOCK_DEST_MOV was always 0."
      },
      {
       "from": "issue",
@@ -1999,11 +2960,12 @@
    },
    "TRNSPSRCB": {
     "page": "TRNSPSRCB",
-    "state": "read",
+    "compared": 1500,
+    "state": "same",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 1,414 random cases that ttsim finished, and in 86 where both wait. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
      }
     ]
    },
@@ -2129,21 +3091,66 @@
    },
    "MVMUL": {
     "page": "MVMUL",
-    "state": "read",
+    "compared": 1089,
+    "modes": [
+     [
+      "BroadcastSrcBRow",
+      19,
+      1
+     ]
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 800 random cases that ttsim finished, and in 289 where both wait (BroadcastSrcBRow 0–1). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: bf16 src_a_fmt=11 src_b_fmt=11 ; bf16 src_a_fmt=9 src_b_fmt=7 ; dst=… ; src_a_row=… ; and 17 more."
+     },
+     {
+      "from": "units",
+      "text": "ttsim turns on a bias bit when an address mode's BiasIncr is odd, and stops at the next instruction that uses an address mode. RWCs.md says only Wormhole has that bit. Everything else those runs changed was the same. Seen in 2 runs."
+     },
+     {
+      "from": "units",
+      "text": "Where the page writes the arithmetic as ordinary float, we put in the bit-exact functions of MatrixUnitArithmetic.md, and a Dst row marked undefined reads as 0 (negative infinity in GMPOOL). That part is our reading of the pages, so agreement there is weaker evidence."
      }
     ]
    },
    "ELWMUL": {
     "page": "ELWMUL",
-    "state": "read",
+    "compared": 1026,
+    "modes": [
+     [
+      "BroadcastSrcBRow",
+      20,
+      1
+     ],
+     [
+      "BroadcastSrcBCol0",
+      19,
+      1
+     ]
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 525 random cases that ttsim finished, and in 501 where both wait (BroadcastSrcBRow=0 BroadcastSrcBCol0=0, BroadcastSrcBRow=1 BroadcastSrcBCol0=0, BroadcastSrcBRow=0 BroadcastSrcBCol0=1, BroadcastSrcBRow=1 BroadcastSrcBCol0=1). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: dst_row=… ; dst=… ; CFG_STATE_ID_StateID ; bf16 src_a_fmt=14 src_b_fmt=14 ; and 30 more."
+     },
+     {
+      "from": "units",
+      "text": "ttsim turns on a bias bit when an address mode's BiasIncr is odd, and stops at the next instruction that uses an address mode. RWCs.md says only Wormhole has that bit. Everything else those runs changed was the same. Seen in 4 runs."
+     },
+     {
+      "from": "units",
+      "text": "Where the page writes the arithmetic as ordinary float, we put in the bit-exact functions of MatrixUnitArithmetic.md, and a Dst row marked undefined reads as 0 (negative infinity in GMPOOL). That part is our reading of the pages, so agreement there is weaker evidence."
      },
      {
       "from": "issue",
@@ -2154,11 +3161,41 @@
    },
    "ELWADD": {
     "page": "ELWADD",
-    "state": "read",
+    "compared": 1555,
+    "modes": [
+     [
+      "AddDst",
+      21,
+      1
+     ],
+     [
+      "BroadcastSrcBRow",
+      20,
+      1
+     ],
+     [
+      "BroadcastSrcBCol0",
+      19,
+      1
+     ]
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 557 random cases that ttsim finished, and in 998 where both wait (AddDst=0 BroadcastSrcBRow=0 BroadcastSrcBCol0=0, AddDst=1 BroadcastSrcBRow=0 BroadcastSrcBCol0=0, AddDst=0 BroadcastSrcBRow=1 BroadcastSrcBCol0=0, AddDst=1 BroadcastSrcBRow=1 BroadcastSrcBCol0=0, AddDst=0 BroadcastSrcBRow=0 BroadcastSrcBCol0=1, AddDst=1 BroadcastSrcBRow=0 BroadcastSrcBCol0=1 and 2 more). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: dst_row=… ; dst=… ; CFG_STATE_ID_StateID ; reg=6 ; and 41 more."
+     },
+     {
+      "from": "units",
+      "text": "ttsim turns on a bias bit when an address mode's BiasIncr is odd, and stops at the next instruction that uses an address mode. RWCs.md says only Wormhole has that bit. Everything else those runs changed was the same. Seen in 3 runs."
+     },
+     {
+      "from": "units",
+      "text": "Where the page writes the arithmetic as ordinary float, we put in the bit-exact functions of MatrixUnitArithmetic.md, and a Dst row marked undefined reads as 0 (negative infinity in GMPOOL). That part is our reading of the pages, so agreement there is weaker evidence."
      },
      {
       "from": "issue",
@@ -2179,11 +3216,41 @@
    },
    "ELWSUB": {
     "page": "ELWSUB",
-    "state": "read",
+    "compared": 1617,
+    "modes": [
+     [
+      "AddDst",
+      21,
+      1
+     ],
+     [
+      "BroadcastSrcBRow",
+      20,
+      1
+     ],
+     [
+      "BroadcastSrcBCol0",
+      19,
+      1
+     ]
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 589 random cases that ttsim finished, and in 1,028 where both wait (AddDst=0 BroadcastSrcBRow=0 BroadcastSrcBCol0=0, AddDst=1 BroadcastSrcBRow=0 BroadcastSrcBCol0=0, AddDst=0 BroadcastSrcBRow=1 BroadcastSrcBCol0=0, AddDst=1 BroadcastSrcBRow=1 BroadcastSrcBCol0=0, AddDst=0 BroadcastSrcBRow=0 BroadcastSrcBCol0=1, AddDst=1 BroadcastSrcBRow=0 BroadcastSrcBCol0=1 and 2 more). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: dst_row=… ; dst=… ; CFG_STATE_ID_StateID ; reg=6 ; and 42 more."
+     },
+     {
+      "from": "units",
+      "text": "ttsim turns on a bias bit when an address mode's BiasIncr is odd, and stops at the next instruction that uses an address mode. RWCs.md says only Wormhole has that bit. Everything else those runs changed was the same. Seen in 1 runs."
+     },
+     {
+      "from": "units",
+      "text": "Where the page writes the arithmetic as ordinary float, we put in the bit-exact functions of MatrixUnitArithmetic.md, and a Dst row marked undefined reads as 0 (negative infinity in GMPOOL). That part is our reading of the pages, so agreement there is weaker evidence."
      },
      {
       "from": "issue",
@@ -2214,61 +3281,185 @@
    },
    "GMPOOL": {
     "page": "GMPOOL",
-    "state": "read",
+    "compared": 204,
+    "modes": [
+     [
+      "ArgMax",
+      14,
+      1
+     ]
+    ],
+    "refused": [
+     "ArgMax=1"
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 12 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 74 random cases that ttsim finished, and in 130 where both wait (ArgMax 0). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "The docs define ArgMax 1, but ttsim stopped in every case we tried."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: src_a_fmt=5 src_b_fmt=9 ; dst_row=… ; dst=… ; src_a_row=… ; and 8 more."
+     },
+     {
+      "from": "units",
+      "text": "ttsim turns on a bias bit when an address mode's BiasIncr is odd, and stops at the next instruction that uses an address mode. RWCs.md says only Wormhole has that bit. Everything else those runs changed was the same. Seen in 1 runs."
+     },
+     {
+      "from": "units",
+      "text": "Where the page writes the arithmetic as ordinary float, we put in the bit-exact functions of MatrixUnitArithmetic.md, and a Dst row marked undefined reads as 0 (negative infinity in GMPOOL). That part is our reading of the pages, so agreement there is weaker evidence."
      }
     ]
    },
    "GAPOOL": {
     "page": "GAPOOL",
-    "state": "read",
+    "compared": 530,
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 2 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 395 random cases that ttsim finished, and in 135 where both wait. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: dst=… ; bf16 src_a_fmt=8 src_b_fmt=3 ; src_a_row=… ; int8 src_a_fmt=14 src_b_fmt=10 ; and 12 more."
+     },
+     {
+      "from": "units",
+      "text": "Where the page writes the arithmetic as ordinary float, we put in the bit-exact functions of MatrixUnitArithmetic.md, and a Dst row marked undefined reads as 0 (negative infinity in GMPOOL). That part is our reading of the pages, so agreement there is weaker evidence."
      }
     ]
    },
    "GATESRCRST": {
     "page": "GATESRCRST",
-    "state": "read",
+    "compared": 1500,
+    "state": "same",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 1,416 random cases that ttsim finished, and in 84 where both wait. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
      }
     ]
    },
    "CLEARDVALID": {
     "page": "CLEARDVALID",
-    "state": "read",
+    "compared": 4162,
+    "modes": [
+     [
+      "Reset",
+      0,
+      1
+     ],
+     [
+      "KeepReadingSameSrc",
+      1,
+      1
+     ],
+     [
+      "FlipSrcA",
+      22,
+      1
+     ],
+     [
+      "FlipSrcB",
+      23,
+      1
+     ]
+    ],
+    "refused": [
+     "Reset=0 KeepReadingSameSrc=0 FlipSrcA=0 FlipSrcB=0",
+     "Reset=0 KeepReadingSameSrc=1 FlipSrcA=0 FlipSrcB=0",
+     "Reset=0 KeepReadingSameSrc=1 FlipSrcA=0 FlipSrcB=1",
+     "Reset=0 KeepReadingSameSrc=1 FlipSrcA=1 FlipSrcB=0",
+     "Reset=0 KeepReadingSameSrc=1 FlipSrcA=1 FlipSrcB=1"
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 4,162 random cases that ttsim finished (Reset=0 KeepReadingSameSrc=0 FlipSrcA=1 FlipSrcB=0, Reset=0 KeepReadingSameSrc=0 FlipSrcA=0 FlipSrcB=1, Reset=0 KeepReadingSameSrc=0 FlipSrcA=1 FlipSrcB=1). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "The docs define Reset=0 KeepReadingSameSrc=0 FlipSrcA=0 FlipSrcB=0, Reset=0 KeepReadingSameSrc=1 FlipSrcA=0 FlipSrcB=0, Reset=0 KeepReadingSameSrc=1 FlipSrcA=1 FlipSrcB=0, Reset=0 KeepReadingSameSrc=1 FlipSrcA=0 FlipSrcB=1, Reset=0 KeepReadingSameSrc=1 FlipSrcA=1 FlipSrcB=1, but ttsim stopped in every case we tried."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: SrcA bank is not valid ; SrcB bank is not valid ."
      }
     ]
    },
    "SETRWC": {
     "page": "SETRWC",
-    "state": "read",
+    "compared": 351,
+    "modes": [
+     [
+      "DstCtoCr",
+      21,
+      1
+     ]
+    ],
+    "refused": [
+     "DstCtoCr=1"
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 351 random cases that ttsim finished (DstCtoCr 0). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "The docs define DstCtoCr 1, but ttsim stopped in every case we tried."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: invalid opcode bits set in inst=… ; rwc_cr=1 without bit_mask=6 ; SrcA bank is not valid ; SrcB bank is not valid ."
      }
     ]
    },
    "INCRWC": {
     "page": "INCRWC",
-    "state": "read",
+    "compared": 3000,
+    "modes": [
+     [
+      "SrcACr",
+      18,
+      1
+     ],
+     [
+      "SrcBCr",
+      19,
+      1
+     ],
+     [
+      "DstCr",
+      20,
+      1
+     ]
+    ],
+    "refused": [
+     "SrcACr=0 SrcBCr=1 DstCr=0",
+     "SrcACr=0 SrcBCr=1 DstCr=1",
+     "SrcACr=1 SrcBCr=0 DstCr=0",
+     "SrcACr=1 SrcBCr=0 DstCr=1",
+     "SrcACr=1 SrcBCr=1 DstCr=0",
+     "SrcACr=1 SrcBCr=1 DstCr=1"
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 3,000 random cases that ttsim finished (SrcACr=0 SrcBCr=0 DstCr=0, SrcACr=0 SrcBCr=0 DstCr=1). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "The docs define SrcACr=1 SrcBCr=0 DstCr=0, SrcACr=0 SrcBCr=1 DstCr=0, SrcACr=1 SrcBCr=1 DstCr=0, SrcACr=1 SrcBCr=0 DstCr=1, SrcACr=0 SrcBCr=1 DstCr=1, SrcACr=1 SrcBCr=1 DstCr=1, but ttsim stopped in every case we tried."
      }
     ]
    },
@@ -2308,7 +3499,7 @@
     "notes": [
      {
       "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 65 checks that stop the run on a setting it doesn't support."
+      "text": "Not compared: its model is spread over the packers' address, edge-mask, ReLU, format and compression pages and writes streams to L1, and we haven't put those together. Only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 65 checks that stop the run on a setting it doesn't support."
      },
      {
       "from": "source",
@@ -2337,7 +3528,7 @@
      },
      {
       "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 45 checks that stop the run on a setting it doesn't support."
+      "text": "Not compared: its model reads tiles from L1 through descriptors, address counters and format conversions spread over several pages, and we haven't put those together. Only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 45 checks that stop the run on a setting it doesn't support."
      },
      {
       "from": "source",
@@ -2363,15 +3554,46 @@
    },
    "UNPACR_NOP": {
     "page": "UNPACR_NOP",
-    "state": "read",
+    "compared": 3725,
+    "modes": [
+     [
+      "Mode",
+      0,
+      2
+     ],
+     [
+      "ClearValue",
+      2,
+      2
+     ],
+     [
+      "SetDvalid",
+      8,
+      1
+     ],
+     [
+      "WaitLikeUnpacr",
+      5,
+      1
+     ]
+    ],
+    "state": "partial",
     "notes": [
      {
       "from": "encoding",
       "text": "The docs give this instruction the operands ClearCount, Value11, AddrSel. ttsim takes them only in part or not at all, and stops otherwise."
      },
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 9 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 1,886 random cases that ttsim finished, and in 1,839 where both wait (Mode=1 ClearValue=0 SetDvalid=0 WaitLikeUnpacr=0, Mode=1 ClearValue=1 SetDvalid=0 WaitLikeUnpacr=0, Mode=1 ClearValue=0 SetDvalid=1 WaitLikeUnpacr=0, Mode=1 ClearValue=1 SetDvalid=1 WaitLikeUnpacr=0, Mode=1 ClearValue=0 SetDvalid=0 WaitLikeUnpacr=1, Mode=1 ClearValue=1 SetDvalid=0 WaitLikeUnpacr=1 and 2 more). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: CFG_STATE_ID_StateID ."
+     },
+     {
+      "from": "units",
+      "text": "The unpackers' own row counters and WriteThread aren't in ttsim, so they weren't compared."
      },
      {
       "from": "source",
@@ -2397,11 +3619,16 @@
    },
    "SETGPR": {
     "page": "SETDMAREG",
-    "state": "read",
+    "compared": 1500,
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 1,500 random cases that ttsim finished. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "Only the immediate form was compared."
      }
     ]
    },
@@ -2421,7 +3648,7 @@
     "notes": [
      {
       "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 5 checks that stop the run on a setting it doesn't support."
+      "text": "Not compared: the docs call every use of it on Blackhole non-contractual, so they promise no result. Only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 5 checks that stop the run on a setting it doesn't support."
      }
     ]
    },
@@ -2457,71 +3684,160 @@
    },
    "SETADC": {
     "page": "SETADC",
-    "state": "read",
+    "compared": 2690,
+    "modes": [
+     [
+      "XYZW",
+      18,
+      2
+     ],
+     [
+      "Channel",
+      20,
+      1
+     ]
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 2 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 2,690 random cases that ttsim finished (XYZW=0 Channel=0, XYZW=1 Channel=0, XYZW=2 Channel=0, XYZW=3 Channel=0, XYZW=0 Channel=1, XYZW=1 Channel=1 and 2 more). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: no-op mask: cnt_set_mask=0 ."
      }
     ]
    },
    "SETADCXY": {
     "page": "SETADCXY",
-    "state": "read",
+    "compared": 1253,
+    "modes": [
+     [
+      "ThreadOverride",
+      18,
+      2
+     ]
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 1,253 random cases that ttsim finished (ThreadOverride 0). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: no-op mask: cnt_set_mask=0 ; no-op mask: bit_mask=0 ."
      }
     ]
    },
    "INCADCXY": {
     "page": "INCADCXY",
-    "state": "read",
+    "compared": 1311,
+    "modes": [
+     [
+      "ThreadOverride",
+      18,
+      2
+     ]
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 2 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 1,311 random cases that ttsim finished (ThreadOverride 0). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: no-op mask: cnt_set_mask=0 ."
      }
     ]
    },
    "ADDRCRXY": {
     "page": "ADDRCRXY",
-    "state": "read",
+    "compared": 1214,
+    "modes": [
+     [
+      "ThreadOverride",
+      18,
+      2
+     ]
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 1,214 random cases that ttsim finished (ThreadOverride 0). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: no-op mask: cnt_set_mask=0 ; no-op mask: bit_mask=0 ."
      }
     ]
    },
    "SETADCZW": {
     "page": "SETADCZW",
-    "state": "read",
+    "compared": 1223,
+    "modes": [
+     [
+      "ThreadOverride",
+      18,
+      2
+     ]
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 1,223 random cases that ttsim finished (ThreadOverride 0). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: no-op mask: cnt_set_mask=0 ; no-op mask: bit_mask=0 ."
      }
     ]
    },
    "INCADCZW": {
     "page": "INCADCZW",
-    "state": "read",
+    "compared": 1301,
+    "modes": [
+     [
+      "ThreadOverride",
+      18,
+      2
+     ]
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 2 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 1,301 random cases that ttsim finished (ThreadOverride 0). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: no-op mask: cnt_set_mask=0 ."
      }
     ]
    },
    "ADDRCRZW": {
     "page": "ADDRCRZW",
-    "state": "read",
+    "compared": 1245,
+    "modes": [
+     [
+      "ThreadOverride",
+      18,
+      2
+     ]
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 1,245 random cases that ttsim finished (ThreadOverride 0). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: no-op mask: cnt_set_mask=0 ; no-op mask: bit_mask=0 ."
      }
     ]
    },
@@ -2531,17 +3847,29 @@
     "notes": [
      {
       "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
+      "text": "Not compared: the docs call every use of it on Blackhole non-contractual, so they promise no result. Only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
      }
     ]
    },
    "ADDGPR": {
     "page": "ADDDMAREG",
-    "state": "read",
+    "compared": 745,
+    "modes": [
+     [
+      "OpBisConst",
+      23,
+      1
+     ]
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 745 random cases that ttsim finished (OpBisConst 0). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: invalid opcode bits set in inst=… ."
      }
     ]
    },
@@ -2557,11 +3885,23 @@
    },
    "MULGPR": {
     "page": "MULDMAREG",
-    "state": "read",
+    "compared": 780,
+    "modes": [
+     [
+      "OpBisConst",
+      23,
+      1
+     ]
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 780 random cases that ttsim finished (OpBisConst 0). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: invalid opcode bits set in inst=… ."
      }
     ]
    },
@@ -2597,21 +3937,27 @@
    },
    "SETADCXX": {
     "page": "SETADCXX",
-    "state": "read",
+    "compared": 1317,
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 1,317 random cases that ttsim finished. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: no-op mask: cnt_set_mask=0 ."
      }
     ]
    },
    "DMANOP": {
     "page": "DMANOP",
-    "state": "read",
+    "compared": 1500,
+    "state": "same",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 1,500 random cases that ttsim finished. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
      }
     ]
    },
@@ -2667,11 +4013,16 @@
    },
    "STOREREG": {
     "page": "STOREREG",
-    "state": "read",
+    "compared": 1324,
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 1,324 random cases that ttsim finished. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "The address and data it hands to the tile were compared, not what the register does with them."
      }
     ]
    },
@@ -3338,7 +4689,7 @@
     "notes": [
      {
       "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "text": "It changes nothing on its page or in ttsim, so there is nothing to compare. Only its encoding, ttsim's source and the issue tracker were read."
      }
     ]
    },
@@ -3508,7 +4859,7 @@
     "notes": [
      {
       "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "text": "Not compared: ttsim stops at every use of it, on purpose. Only its encoding, ttsim's source and the issue tracker were read."
      }
     ]
    },
@@ -3666,71 +5017,124 @@
    },
    "ATGETM": {
     "page": "ATGETM",
-    "state": "read",
+    "compared": 507,
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 251 random cases that ttsim finished, and in 256 where both wait. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "One instruction at a time: threads queueing for a mutex were not compared."
      }
     ]
    },
    "ATRELM": {
     "page": "ATRELM",
-    "state": "read",
+    "compared": 131,
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 131 random cases that ttsim finished. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "One instruction at a time: threads queueing for a mutex were not compared."
      }
     ]
    },
    "STALLWAIT": {
     "page": "STALLWAIT",
-    "state": "read",
+    "compared": 742,
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 3 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 361 random cases that ttsim finished, and in 381 where both wait. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "What it latches was compared, and whether it waits on a semaphore or a source bank. That the other conditions, on work still under way, hold with nothing under way is our reading. When it waits for real work was not compared. Which opcodes each block bit holds back was compared for the instructions both sides list."
      }
     ]
    },
    "SEMINIT": {
     "page": "SEMINIT",
-    "state": "read",
+    "compared": 574,
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 574 random cases that ttsim finished. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: sem_sel=… is not one-hot ."
      }
     ]
    },
    "SEMPOST": {
     "page": "SEMPOST",
-    "state": "read",
+    "compared": 873,
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 873 random cases that ttsim finished. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: sem_sel=… is not one-hot ."
      }
     ]
    },
    "SEMGET": {
     "page": "SEMGET",
-    "state": "read",
+    "compared": 913,
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 913 random cases that ttsim finished. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: sem_sel=… is not one-hot ."
      }
     ]
    },
    "SEMWAIT": {
     "page": "SEMWAIT",
-    "state": "read",
+    "compared": 2171,
+    "modes": [
+     [
+      "ConditionMask",
+      0,
+      2
+     ]
+    ],
+    "refused": [
+     "ConditionMask=3"
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 2 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 1,752 random cases that ttsim finished, and in 419 where both wait (ConditionMask 1–2). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "The docs define ConditionMask 3, but ttsim stopped in every case we tried."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: sem_sel=… is not one-hot ."
+     },
+     {
+      "from": "units",
+      "text": "What it latches was compared, and whether it waits on a semaphore or a source bank. That the other conditions, on work still under way, hold with nothing under way is our reading. When it waits for real work was not compared."
      }
     ]
    },
@@ -3746,11 +5150,27 @@
    },
    "WRCFG": {
     "page": "WRCFG",
-    "state": "read",
+    "compared": 217,
+    "modes": [
+     [
+      "Is128Bit",
+      15,
+      1
+     ]
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 217 random cases that ttsim finished (Is128Bit 0–1). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: reg=60 ; reg=204 ; CFG_STATE_ID_StateID ; DEST_TARGET_REG_CFG_PACK_SEC1_ZOffset ; and 44 more."
+     },
+     {
+      "from": "units",
+      "text": "Only settings that ttsim keeps were compared; it stops at the others. Seeding the random generators was left out."
      },
      {
       "from": "source",
@@ -3761,11 +5181,20 @@
    },
    "RDCFG": {
     "page": "RDCFG",
-    "state": "read",
+    "compared": 303,
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 303 random cases that ttsim finished. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: reg=201 ; CFG_STATE_ID_StateID ."
+     },
+     {
+      "from": "units",
+      "text": "Only settings that ttsim keeps were compared; it stops at the others."
      },
      {
       "from": "source",
@@ -3776,51 +5205,96 @@
    },
    "SETC16": {
     "page": "SETC16",
-    "state": "read",
+    "compared": 740,
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 2 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 740 random cases that ttsim finished. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: setc16_reg=58 ."
+     },
+     {
+      "from": "units",
+      "text": "Only settings that ttsim keeps were compared; it stops at the others. Seeding the random generators was left out."
      }
     ]
    },
    "RMWCIB0": {
     "page": "RMWCIB",
-    "state": "read",
+    "compared": 194,
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 194 random cases that ttsim finished. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: reg=95 ; CFG_STATE_ID_StateID ; reg=66 ; THCON_SEC1_REG1_Downsample_mask ; and 12 more."
+     },
+     {
+      "from": "units",
+      "text": "Only settings that ttsim keeps were compared; it stops at the others. Seeding the random generators was left out."
      }
     ]
    },
    "RMWCIB1": {
     "page": "RMWCIB",
-    "state": "read",
+    "compared": 203,
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 203 random cases that ttsim finished. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: reg=158 ; CFG_STATE_ID_StateID ; reg=66 ; THCON_SEC0_REG1_Downsample_mask ; and 15 more."
+     },
+     {
+      "from": "units",
+      "text": "Only settings that ttsim keeps were compared; it stops at the others. Seeding the random generators was left out."
      }
     ]
    },
    "RMWCIB2": {
     "page": "RMWCIB",
-    "state": "read",
+    "compared": 210,
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 210 random cases that ttsim finished. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: reg=161 ; CFG_STATE_ID_StateID ; reg=115 ; PCK0_ADDR_CTRL_ZW_REG_1_Wstride ; and 12 more."
+     },
+     {
+      "from": "units",
+      "text": "Only settings that ttsim keeps were compared; it stops at the others. Seeding the random generators was left out."
      }
     ]
    },
    "RMWCIB3": {
     "page": "RMWCIB",
-    "state": "read",
+    "compared": 211,
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+      "from": "units",
+      "text": "Same as the docs' model in all 211 random cases that ttsim finished. Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: reg=191 ; CFG_STATE_ID_StateID ; reg=67 ; THCON_SEC0_REG2_Metadata_x_end ; and 10 more."
+     },
+     {
+      "from": "units",
+      "text": "Only settings that ttsim keeps were compared; it stops at the others. Seeding the random generators was left out."
      }
     ]
    },
@@ -3836,11 +5310,32 @@
    },
    "CFGSHIFTMASK": {
     "page": "CFGSHIFTMASK",
-    "state": "read",
+    "compared": 113,
+    "modes": [
+     [
+      "AluMode",
+      20,
+      3
+     ],
+     [
+      "MaskMode",
+      23,
+      1
+     ]
+    ],
+    "state": "partial",
     "notes": [
      {
-      "from": "read",
-      "text": "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read. ttsim's code has 5 checks that stop the run on a setting it doesn't support."
+      "from": "units",
+      "text": "Same as the docs' model in all 113 random cases that ttsim finished (AluMode=3 MaskMode=1). Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen."
+     },
+     {
+      "from": "units",
+      "text": "In the modes it runs, ttsim also stopped at some values or settings. The most common checks: reg=91 ; CFG_STATE_ID_StateID ; reg=115 ; THCON_SEC1_REG7_Unpack_data_format_cntx1 ; and 17 more."
+     },
+     {
+      "from": "units",
+      "text": "Only settings that ttsim keeps were compared; it stops at the others. Seeding the random generators was left out."
      }
     ]
    }

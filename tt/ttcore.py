@@ -324,6 +324,8 @@ def listing(asm, chip):
 
 def modes(chip, name, word):
     """The mode this instruction word picks, spelled as the audit spells it."""
+    if fields := facts(chip, name).get("modes"):
+        return " ".join(f"{n}={word >> low & (1 << width) - 1}" for n, low, width in fields)
     if name in ("SFPLOAD", "SFPSTORE", "SFPLOADI", "SFPLUT"):
         return f"Mod0={word >> 16 & 15}"
     if name == "SFPENCC":
