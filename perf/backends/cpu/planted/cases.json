@@ -8,10 +8,10 @@
  {"file": "tally.c", "cause": "sharing", "fixed": "tally_fixed.c", "held_out": false},
  {"file": "triangle.c", "cause": "imbalance", "fixed": "triangle_fixed.c", "held_out": false},
  {"file": "ledger.c", "cause": "sync", "fixed": "ledger_fixed.c", "held_out": false},
- {"file": "checksum.c", "function": "checksum", "cause": "dependency", "fixed": "checksum_fixed.c", "held_out": true},
+ {"file": "checksum.c", "function": "checksum", "cause": "dependency", "fixed": "checksum_fixed.c", "held_out": false},
  {"file": "orders.c", "cause": "memory", "fixed": "orders_fixed.c", "held_out": true},
  {"file": "keep.c", "cause": "branch", "fixed": "keep_fixed.c", "held_out": true},
- {"file": "bucket.c", "function": "bucket", "cause": "divide", "fixed": "bucket_fixed.c", "held_out": true},
+ {"file": "bucket.c", "function": "bucket", "cause": "divide", "fixed": "bucket_fixed.c", "held_out": false},
  {"file": "mix.c", "function": "mix", "cause": "compute", "held_out": true},
  {"file": "letters.c", "cause": "sharing", "fixed": "letters_fixed.c", "held_out": false},
  {"file": "darts.c", "cause": "sync", "fixed": "darts_fixed.c", "held_out": true},
@@ -22,5 +22,7 @@
  {"file": "bins.c", "cause": "sharing", "fixed": "bins_fixed.c", "held_out": true},
  {"file": "progress.c", "cause": "sharing", "fixed": "progress_fixed.c", "held_out": true},
  {"file": "differ.c", "function": "differ", "cause": "scalar", "fixed": "differ_fixed.c", "held_out": true},
- {"file": "louder.c", "function": "louder", "cause": "scalar", "fixed": "louder_fixed.c", "held_out": true}
+ {"file": "louder.c", "function": "louder", "cause": "scalar", "fixed": "louder_fixed.c", "held_out": true},
+ {"file": "energy.c", "function": "energy", "cause": "dependency", "fixed": "energy_fixed.c", "held_out": true},
+ {"file": "wrap.c", "function": "wrap", "cause": "divide", "fixed": "wrap_fixed.c", "held_out": true}
 ]
