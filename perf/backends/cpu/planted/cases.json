@@ -13,10 +13,14 @@
  {"file": "keep.c", "cause": "branch", "fixed": "keep_fixed.c", "held_out": true},
  {"file": "bucket.c", "function": "bucket", "cause": "divide", "fixed": "bucket_fixed.c", "held_out": true},
  {"file": "mix.c", "function": "mix", "cause": "compute", "held_out": true},
- {"file": "letters.c", "cause": "sharing", "fixed": "letters_fixed.c", "held_out": true},
+ {"file": "letters.c", "cause": "sharing", "fixed": "letters_fixed.c", "held_out": false},
  {"file": "darts.c", "cause": "sync", "fixed": "darts_fixed.c", "held_out": true},
  {"file": "fractal.c", "cause": "imbalance", "fixed": "fractal_fixed.c", "held_out": true},
  {"file": "sensors.c", "cause": "tlb", "fixed": "sensors_fixed.c", "held_out": true},
- {"file": "fade.c", "function": "fade", "cause": "scalar", "fixed": "fade_fixed.c", "held_out": true},
- {"file": "shade.c", "cause": "compute", "held_out": true}
+ {"file": "fade.c", "function": "fade", "cause": "scalar", "fixed": "fade_fixed.c", "held_out": false},
+ {"file": "shade.c", "cause": "compute", "held_out": true},
+ {"file": "bins.c", "cause": "sharing", "fixed": "bins_fixed.c", "held_out": true},
+ {"file": "progress.c", "cause": "sharing", "fixed": "progress_fixed.c", "held_out": true},
+ {"file": "differ.c", "function": "differ", "cause": "scalar", "fixed": "differ_fixed.c", "held_out": true},
+ {"file": "louder.c", "function": "louder", "cause": "scalar", "fixed": "louder_fixed.c", "held_out": true}
 ]
