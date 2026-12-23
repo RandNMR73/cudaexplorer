@@ -331,6 +331,18 @@ def unit_lines(units) -> list[str]:
     return columns(rows)
 
 
+def stage_lines(stages, most=12) -> list[str]:
+    """The stages that take the most time, and what halving each one would save."""
+    top = sorted(stages, key=lambda s: -s["share"])[:most]
+    rows = [["stage", "time", "halving it saves", "source", "why"]]
+    for s in top:
+        g = s["saves"]
+        saved = "not known" if g is None else part(g["high"]) if part(g["low"]) == part(g["high"]) else f"{part(g['low'])} to {part(g['high'])}"
+        rows.append([text(s["name"]) + (f" (in {text(s['parent'])})" if s["parent"] is not None else ""), part(s["share"]), saved, s["source"],
+                     ", ".join(names_of(s["causes"])[:2])])
+    return columns(rows, right=(1,)) + ([f"  and {len(stages) - most} more: add --json."] if len(stages) > most else [])
+
+
 def limit_text(rec) -> str:
     m, l = rec["metric"], rec["limit"]
     if not l:
@@ -363,6 +375,8 @@ def answer_text(k, bold=lambda s: s) -> str:
         out += ["", bold("Costliest lines")]
         out += columns([[f"{text(Path(str(l['file'])).name)}:{l['line']}", part(l["share"]), ", ".join(names_of(l["causes"])[:2]), l["source"], source_line(k, l)]
                         for l in sorted(rec["lines"], key=lambda l: -l["share"])[:5]], right=(1,))
+    if rec.get("stages"):
+        out += ["", bold("Stages")] + stage_lines(rec["stages"])
     if len(rec["units"]) > 1:
         out += ["", bold("Units")] + unit_lines(rec["units"])
     if rec["advice"]:
