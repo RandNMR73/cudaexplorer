@@ -31,6 +31,21 @@ class LoweringTest(unittest.TestCase):
             f(d)
             self.assertTrue(lowering.problems(d))
 
+    def test_published_examples_stay_apart(self):
+        def add(**k):
+            d = copy.deepcopy(GOOD)
+            d["forms"] += [{**d["forms"][1], "id": "ttir", "from": None, "origin": "published", "note": "vendor/docs@abc", **k},
+                           {**d["forms"][1], "id": "ttnn", "from": "ttir", "origin": "published", "note": "vendor/docs@abc"}]
+            return lowering.problems(d)
+        self.assertEqual(add(), [])
+        self.assertTrue(add(**{"from": "src"}))
+        self.assertTrue(add(note=""))
+
+    def test_expanded_source_comes_from_the_source(self):
+        d = copy.deepcopy(GOOD)
+        d["forms"][1]["kind"] = "expanded"
+        self.assertEqual(lowering.problems(d), [])
+
 
 if __name__ == "__main__":
     unittest.main()
