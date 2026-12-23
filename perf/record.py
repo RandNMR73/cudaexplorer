@@ -6,14 +6,14 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import sys
 
-BACKENDS = ("cpu", "cuda", "tt")
 SOURCES = ("measured", "sampled", "translated", "modelled", "simulated", "recorded")
 CAUSES = ("compute", "scalar", "dependency", "l1_miss", "l2_miss", "memory", "tlb", "branch", "frontend", "divide", "store_order",
-          "sync", "divergence", "occupancy", "transfer", "launch", "overhead")
+          "sync", "sharing", "imbalance", "divergence", "occupancy", "transfer", "launch", "overhead")
 FIELDS = {"format": int, "backend": str, "target": dict, "subject": dict, "workload": dict, "metric": dict, "limit": (dict, type(None)),
-          "causes": list, "unexplained": (int, float), "lines": list, "advice": list, "caveats": list, "answer": str}
+          "causes": list, "unexplained": (int, float), "units": list, "lines": list, "advice": list, "moves": list, "spans": list, "caveats": list, "answer": str}
 
 
 def problems(rec) -> list[str]:
@@ -45,8 +45,8 @@ def problems(rec) -> list[str]:
 
     if rec["format"] != 1:
         bad.append("format must be 1")
-    if rec["backend"] not in BACKENDS:
-        bad.append(f"backend must be one of {', '.join(BACKENDS)}")
+    if not re.fullmatch(r"[a-z][a-z0-9_]*", rec["backend"]):
+        bad.append("backend must be its folder's name in perf/backends")
     need("target", rec["target"], "name", "detail")
     need("subject", rec["subject"], "file", "function", "digest")
     need("workload", rec["workload"], "inputs", "generated")
@@ -72,6 +72,36 @@ def problems(rec) -> list[str]:
                 bad.append(f"{w} has no evidence")
     if abs(total - 1) > 0.005:
         bad.append(f"the causes and unexplained add up to {total:.3f}, not 1")
+    ids = set()
+    for i, u in enumerate(rec["units"]):
+        w = f"units[{i}]"
+        if need(w, u, "id", "kind", "parent", "busy", "share", "causes", "source"):
+            num(f"{w}.busy", u["busy"], 0, 1)
+            num(f"{w}.share", u["share"], 0, 1)
+            source(w, u)
+            if u["id"] in ids or u["parent"] is not None and u["parent"] not in ids:
+                bad.append(f"{w}: ids are unique and a parent comes before its children")
+            ids.add(u["id"])
+    for i, v in enumerate(rec["moves"]):
+        w = f"moves[{i}]"
+        if need(w, v, "from", "to", "bytes", "busy", "limit", "source"):
+            source(w, v)
+            num(f"{w}.bytes", v["bytes"])
+            for k, top in (("busy", 1), ("limit", math.inf)):
+                if v[k] is not None:
+                    num(f"{w}.{k}", v[k], 0, top)
+            if v["from"] not in ids or v["to"] not in ids:
+                bad.append(f"{w}: from and to must be ids in units")
+    for i, v in enumerate(rec["spans"]):
+        w = f"spans[{i}]"
+        if need(w, v, "unit", "name", "start", "end", "cause", "source"):
+            source(w, v)
+            if num(f"{w}.start", v["start"]) > num(f"{w}.end", v["end"]):
+                bad.append(f"{w} ends before it starts")
+            if v["unit"] not in ids:
+                bad.append(f"{w}.unit must be an id in units")
+            if v["cause"] is not None and v["cause"] not in CAUSES:
+                bad.append(f"{w}.cause {v['cause']!r} is unknown")
     for i, l in enumerate(rec["lines"]):
         if need(f"lines[{i}]", l, "file", "line", "share", "causes", "source"):
             num(f"lines[{i}].share", l["share"], 0, 1)
