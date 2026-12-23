@@ -280,7 +280,10 @@ def build(home=None):
 if __name__ == "__main__":
     d = build()
     ins = d["instructions"]
-    (HERE / "facts.json").write_text(json.dumps(d, indent=0, ensure_ascii=False) + "\n")
+    line = lambda x: json.dumps(x, ensure_ascii=False)       # one line for each instruction, so a change is easy to see
+    rows = ",\n".join(f"{line(k)}: {line(v)}" for k, v in d["instructions"].items())
+    top = "".join(f"{line(k)}: {line(v)},\n" for k, v in d.items() if k != "instructions")
+    (HERE / "facts.json").write_text(f'{{\n{top}"instructions": {{\n{rows}\n}}}}\n')
     print(len(ins), "instructions;", sum(bool(x["timing"]) for x in ins.values()), "with documented cycles;", sum(x["unit"] is None for x in ins.values()), "with no unit named")
     for c in ARCH:
         print(c, sum(x["chips"][c] is not None for x in ins.values()), "present;", sum(bool(x["chips"][c] and x["chips"][c]["calls"]) for x in ins.values()), "reached from the compute API")
