@@ -8,6 +8,20 @@ from . import chips
 TITLE = "Tenstorrent (Wormhole, Blackhole)"
 SUFFIXES = (".csv",)        # a saved report. Programs and bare-metal kernels are asked for with `--on tt`, so nobody else's files are taken
 
+PROGRAMS = True             # `--run COMMAND`: the logs come from tt-metal, which every language below goes through
+_SEEN = "Read from saved reports of real cards; no cause has been confirmed on a card."
+LANGUAGES = [
+    {"name": "TT-NN (Python)", "state": "untested", "note": f"{_SEEN} Names the operation, its kernels and, for a script, the Python line."},
+    {"name": "TT-Metalium host (C++)", "state": "untested", "note": "Names the kernels. Programs that carry no id are told apart by time, checked on real logs with the ids removed."},
+    {"name": "TT-Metalium kernels (C++)", "state": "untested", "note": "Time by core and RISC-V core, and by line where the kernel has DeviceZoneScopedN zones."},
+    {"name": "TT-NN (C++)", "state": "untested", "note": "Like TT-NN in Python, without the calling line."},
+    {"name": "tt-lang", "state": "untested", "note": "Names the thread; with TTLANG_AUTO_PROFILE=1 also the line of the program. Checked against tt-lang's source, not a log of it."},
+    {"name": "Models through tt-mlir, TT-Forge or tt-xla (PyTorch, JAX, ONNX)", "state": "untested",
+     "note": "They run as TT-NN operations, which are named. The model's line needs a report by `ttrt perf`, whose LOC column is read."},
+    {"name": "Bare-metal kernels in tt/ (C, assembly)", "state": "no",
+     "note": "They run in the simulator only, which checks what they compute. Its cycles are not a chip's, so there is no time to explain."},
+]
+
 
 def ready() -> Ready:
     """Reading a saved report needs nothing. Running a program needs a card, and `why` says so if there is none."""
@@ -23,8 +37,12 @@ def targets() -> list[dict]:
 def why(request: Request) -> dict:
     from . import explain, logs, run
     path = request.path
+    if request.command:
+        return run.why(request)
     if path.suffix.lower() == ".csv" or path.is_dir():
-        return explain.record(logs.load(path), request.function, inputs=dict(request.inputs))
+        log = logs.load(path)
+        logs.ttlang_lines(log, {f for r in log.runs for f, _ in r.calls if f.endswith(".py")})
+        return explain.record(log, request.function, inputs=dict(request.inputs))
     return run.why(request)
 
 

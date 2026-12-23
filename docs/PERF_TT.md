@@ -6,16 +6,45 @@ profilers write. [PERF.md](PERF.md) has the command and [FORMAT.md](../perf/FORM
 **Nothing here has run on a Tenstorrent card yet.** The parsers were checked on reports others recorded on real cards. The step from evidence to
 cause was checked only on logs written for the tests. [What is proven](#what-is-proven) says which is which.
 
-## Three ways in
+## Four ways in
 
 | You have | Run | Numbers are |
 | --- | --- | --- |
 | a saved report | `python3 explorer.py why ops_perf_results.csv:Matmul` (or `profile_log_device.csv`, or a program's id in place of the name) | `recorded` |
 | a card in this computer | `python3 explorer.py why --on tt program.py:Matmul` | `measured` |
+| any program at all, and a card in this computer | `python3 explorer.py why --on tt --run ./app its arguments` | `measured` |
 | a card somewhere else | `python3 perf/backends/tt/remote.py run HOST program.py:Matmul` | `measured` |
 
 A program is a TT-NN script or a built tt-metal binary, unchanged. Without `:NAME` the answer covers the whole run with the gaps between operations.
 A bare-metal kernel (`.c`) is refused: [ttsim](../tt/README.md) checks what it computes and isn't cycle-accurate, so it can't be timed.
+
+### Any language
+
+Everything that runs on a card goes through tt-metal, and tt-metal writes the logs. So the tool reads those, whatever the program was written in, and
+gets back to the source from what each layer leaves in them:
+
+| Written in | What is named | Where the name comes from |
+| --- | --- | --- |
+| TT-NN, Python or C++ | the operation and its kernel files; for a script also the Python line | the operations report or the Inspector's log; the line from the TT-NN report, or from starting the script |
+| TT-Metalium, C++ | the kernel files, and the lines of zones marked with `DeviceZoneScopedN` | the Inspector's log; the device log |
+| tt-lang | the thread, and with `TTLANG_AUTO_PROFILE=1` the line of the program | the file tt-lang writes for each thread; its zones, named after thread and line |
+| PyTorch, JAX or ONNX through tt-mlir, TT-Forge or tt-xla | the TT-NN operation and its kernel files; the model's line from a report by `ttrt perf` | as TT-NN; the report's `LOC` column |
+
+Operations with their kernels are the record's `stages`, and lines are its `lines`. A name that isn't in the logs is left out, and a caveat says what
+would put it there. **None of these has been tried on a card**: `python3 explorer.py hardware` lists every one as untested. The TT-NN part was
+read from real reports; what tt-metal, tt-lang and tt-mlir write was taken from their source code.
+
+A TT-Metalium program gives its programs no id, so all of them are logged as 0. They are told apart by time, since a core runs one program at a
+time. On the real reports here, with every id wiped, that finds exactly the same programs, cores and times again. Two programs that ran at the same
+time on different cores would be shown as one. When several different programs were built, nothing says which run was which, so their kernels are
+listed and not matched to runs.
+
+`--run` starts the command once, in the current folder, with its own arguments and nothing changed but environment variables. Those turn the
+profilers on and send tt-metal's logs to a temporary folder. If the command fails, the error gives its exit code. One run can't hold everything: to
+see why data was late, set `TT_METAL_DEVICE_PROFILER_NOC_EVENTS=1` and run it again, though times are then longer.
+
+It needs a card in `/dev/tenstorrent` and a tt-metal built with its profiler (Tracy), and the program must close its device. A program on several
+hosts, or one that sets `TT_METAL_PROFILER_DIR` itself, isn't covered.
 
 ### On another computer
 
@@ -82,6 +111,7 @@ found by name, so a 13-column log from 2025 reads too. Unread rows are counted i
 | `ops_perf_results*.csv`, `cpp_device_perf_report.csv` | operation names, fidelity, grid, tt-metal's model |
 | `noc_trace_dev*_ID*.json` | transfers: from, to, bytes, time |
 | `db.sqlite` | the Python line that called each operation, when the report has it |
+| `kernels.yaml`, `programs_log.yaml`, `mesh_workloads_log.yaml` | the Inspector's: each program's kernel files, and the operation behind each run id |
 
 [ttnn-visualizer](https://github.com/tenstorrent/ttnn-visualizer) already ranks operations and shows memory; use it for those. This adds one main
 cause with shares that add up, and the same record as other hardware.
@@ -95,7 +125,7 @@ The planted programs are in `planted/`: 16, of which 8 are held out, written bef
 | --- | --- |
 | Right main cause | not proven: needs a card |
 | Time explained | not proven: needs a card. Zones alone leave 28% to 75% unexplained on the recorded reports, so the counters have to earn it |
-| Unmodified code | not proven on a card. The planted programs run unchanged against a stand-in for TT-NN |
+| Unmodified code | not proven on a card. The planted programs run unchanged against a stand-in for TT-NN, and a whole command against a script that writes made-up logs |
 | First answer | not proven, and doubtful: opening a device and compiling kernels comes before the first number. A saved report takes under a second |
 | Proof | not proven: needs a card |
 | Agents | proven for saved reports: the command line and MCP return the same record |
@@ -112,5 +142,6 @@ Tune only on those marked `"held_out": false`.
 ## Tests
 
     python3 perf/backends/tt/tests/test_tt.py
+    python3 perf/backends/tt/tests/test_layers.py       # other languages, and whole commands
 
 A few seconds, with no card, network or TT-NN. The remote run is tested against a pretend `ssh` and TT-NN; it says STAND-IN and never prints a grade.

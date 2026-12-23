@@ -1,16 +1,18 @@
 """Runs a program on a card with tt-metal's profilers on, here or on another computer over SSH, and brings the logs back.
 
 Nothing is installed and nothing outside one temporary folder is written. The program is an ordinary TT-NN script or a built tt-metal
-binary; it is copied, run once a pass, and never changed.
+binary; it is copied, run once a pass, and never changed. A whole command (`why --run`) isn't even copied: it is started once, where it is.
 """
 from __future__ import annotations
 
 import hashlib
 import io
 import json
+import os
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tarfile
@@ -31,6 +33,9 @@ PASSES = {
             "TT_METAL_DEVICE_PROFILER_NOC_EVENTS": "1", "TT_METAL_DEVICE_PROFILER_NOC_EVENTS_RPT_PATH": "{out}/.logs"},
     "sync": {"TT_METAL_STREAMING_PROFILER": "1", "TT_METAL_STREAMING_PROFILER_SYNC_EVENTS": "1", "TT_METAL_STREAMING_PROFILER_ZONE_CSV": "{out}/.logs/profile_log_device.csv"},
 }
+# The Inspector sits below every language and writes down each kernel's file and each TT-NN operation's name
+INSPECT = {"TT_METAL_INSPECTOR": "1", "TT_METAL_INSPECTOR_LOG_RUNTIME_ENTRIES": "1", "TT_METAL_INSPECTOR_CAPTURE_TENSOR_SPECS": "0", "TT_METAL_LOGS_PATH": "{out}"}
+PASSES["waits"] |= INSPECT
 PROBE = """import json,sys
 out={"python":sys.version.split()[0]}
 try:
@@ -52,6 +57,7 @@ def note(kind):
     def call(self,*a,**k):
         if not deep[0]:
             f=sys._getframe(1)
+            while f.f_back and f.f_globals.get("__name__","").split(".")[0] in ("ttnn","ttl"): f=f.f_back      # tt-lang calls ttnn for the program
             calls.append([str(getattr(self,"python_fully_qualified_name","")),f.f_code.co_filename,f.f_lineno])
         deep[0]+=1
         try: return real(self,*a,**k)
@@ -157,7 +163,7 @@ class Place:
             why = " This tt-metal was built without Tracy, which its profilers need." if "Tracy-enabled build" in said else ""
             raise Failed(f"{Path(program).name} failed on {self.name} ({r.returncode}, {which} pass).{why} It said: {said}")
         # Only what the parsers read comes back
-        got = self.must(f"cd {shlex.quote(out)}/.logs && ls | grep -E '^(profile_log_device.*[.]csv|cpp_device_perf_report[.]csv|calls[.]json|noc_trace_dev.*[.]json)$' | tar -czf - -T - && rm -rf {shlex.quote(out)}", timeout=120)
+        got = self.must(f"cd {shlex.quote(out)}/.logs && {{ cp ../generated/inspector/*.yaml . 2>/dev/null; ls; }} | grep -E '^((kernels|programs_log|mesh_workloads_log)[.]yaml|profile_log_device.*[.]csv|cpp_device_perf_report[.]csv|calls[.]json|noc_trace_dev.*[.]json)$' | tar -czf - -T - && rm -rf {shlex.quote(out)}", timeout=120)
         to.mkdir(parents=True, exist_ok=True)
         with tarfile.open(fileobj=io.BytesIO(got), mode="r:gz") as tar:
             for m in tar.getmembers():
@@ -189,9 +195,12 @@ def cards() -> int:
     return len(list(d.iterdir())) if d.is_dir() else 0
 
 
-def place() -> Place:
+def place(command=()) -> Place:
     if _place:
         return _place
+    if not cards() and command:
+        raise NoCard(f"There is no Tenstorrent card in this computer ({DEVICES} is not there), so {command[0]} was not started. The same command works on a computer "
+                     "with a card whose tt-metal was built with its profiler (Tracy). A folder of logs from there can be explained here.")
     if not cards():
         raise NoCard(f"There is no Tenstorrent card in this computer ({DEVICES} is not there), and a simulator can't say how fast a program is. "
                      "On a computer with one: python3 perf/backends/tt/remote.py run HOST PROGRAM.py. A saved profile_log_device.csv or ops_perf_results.csv can be explained here.")
@@ -217,6 +226,8 @@ def with_imports(program) -> list[Path]:
 def why(request) -> dict:
     """Runs the program and explains it. A second and third pass run only when the first can't say what compute waited for."""
     from . import explain, logs
+    if request.command:
+        return why_command(request)
     program = Path(request.path)
     if program.suffix in (".cpp", ".cc", ".c", ".S", ".s"):
         raise NoCard(f"{program.name} is source code. Give the built tt-metal program, a TT-NN script (.py), or a saved report (.csv). "
@@ -238,6 +249,7 @@ def why(request) -> dict:
             return rec
         p.run(program, "waits", to / "waits")
         log = logs.load(to / "waits")
+        logs.ttlang_lines(log, with_imports(program) if program.suffix == ".py" else [])
         rec = told(log)
         for extra, needs in (("noc", True), ("sync", log.arch.startswith("blackhole"))):
             if needs and _unsettled(rec, extra):
@@ -252,6 +264,59 @@ def why(request) -> dict:
         p.close()
         if not keep:
             shutil.rmtree(to, ignore_errors=True)
+
+
+def why_command(request) -> dict:
+    """Starts a whole program once, as it is and where it is, with tt-metal's profilers on, and explains what it ran on the chip. The language
+    doesn't matter: the logs come from tt-metal, which everything that runs on a card goes through."""
+    from . import explain, logs
+    command = [str(c) for c in request.command]
+    p = place(command)
+    if p.host:
+        raise NoCard(f"A command runs on the computer it is given on. Run it on {p.host} itself.")
+    if not p.check()["cards"] and not p.stand_in:
+        raise NoCard(f"There is no Tenstorrent card in this computer ({DEVICES} is empty), so {command[0]} was not started.")
+    out = Path(tempfile.mkdtemp(prefix="perf-tt-"))
+    try:
+        (out / ".logs").mkdir()
+        env = {k: v.replace("{out}", str(out)) for k, v in PASSES["waits"].items()}
+        env |= {"TT_METAL_PROFILER_DIR": str(out), "TT_METAL_DEVICE_PROFILER_NOC_EVENTS_RPT_PATH": str(out / ".logs")}
+        t0 = time.perf_counter()
+        try:
+            code = subprocess.run(command, env=os.environ | env).returncode
+        except OSError as err:
+            raise Failed(f"{command[0]} could not be started: {err.strerror or err}.") from None
+        took = time.perf_counter() - t0
+        if code:
+            how = f"was ended by {signal.Signals(-code).name}" if code < 0 and -code in set(signal.Signals) else f"ended with exit code {code}"
+            raise Failed(f"{command[0]} {how}, so nothing is explained. What it printed is above. If that speaks of a Tracy-enabled build, "
+                         "its tt-metal was built without the profiler.")
+        if not (out / ".logs" / "profile_log_device.csv").exists():
+            raise Failed(f"{command[0]} ran to its end and tt-metal wrote no device log. Either it ran nothing on the chip, or it didn't close its device, "
+                         "or its tt-metal was built without the profiler (Tracy), or it chose its own TT_METAL_PROFILER_DIR.")
+        log = logs.load(out / ".logs")
+        path = Path(request.path) if request.path else None
+        beside = [q for q in ([path] if path else []) + [Path(c) for c in command[1:]] if q.suffix == ".py" and q.is_file()]
+        logs.ttlang_lines(log, {f for q in beside for f in with_imports(q)})
+        chip = max(sum(r.free - r.start for r in log.runs if r.chip == c) for c in {r.chip for r in log.runs}) / log.clock
+        notes = [f"The command was started once, unchanged, with tt-metal's profilers on. It took {took:.3g} s from start to end, and the chip worked for {_part(chip / took)} of that: "
+                 "the rest (loading, compiling, the host's own work) is not explained here."]
+        if os.environ.get("TT_METAL_DEVICE_PROFILER_NOC_EVENTS") == "1":
+            notes.append("The NoC trace was on in this same run, which makes every time here longer than without it.")
+        digest = hashlib.sha256(path.read_bytes() if path and path.is_file() else "\0".join(command).encode()).hexdigest()
+        rec = explain.record(log, request.function, live=not p.stand_in, inputs=dict(request.inputs), notes=notes, stand_in=p.stand_in,
+                             subject={"file": str(path or command[0]), "function": request.function or "", "digest": digest[:16]})
+        rec["target"]["detail"] += f", on {'a STAND-IN for a card' if p.stand_in else 'the card'}"
+        if not rec["lines"]:
+            rec["caveats"].append("No source line is shown, because none was recorded; the operations and kernel files are under stages. For the Python line of each TT-NN operation, give the "
+                                  "script instead of a command. For lines in a kernel, mark its parts with DeviceZoneScopedN(\"name\"); in tt-lang set TTLANG_AUTO_PROFILE=1.")
+        return rec
+    finally:
+        shutil.rmtree(out, ignore_errors=True)
+
+
+def _part(x):
+    return "less than 1%" if x < 0.01 else f"{min(x, 1):.0%}"
 
 
 def _unsettled(rec, extra) -> bool:

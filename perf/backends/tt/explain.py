@@ -9,6 +9,7 @@ import hashlib
 import re
 from collections import defaultdict
 from dataclasses import dataclass, field
+from pathlib import Path
 from statistics import median
 
 from . import chips, logs, noc
@@ -16,7 +17,8 @@ from . import chips, logs, noc
 WEAK = ("measured", "recorded", "simulated", "modelled")        # a cause is only as good as its weakest part
 CHIP_TO_CHIP = re.compile(r"all_?gather|reduce_?scatter|all_?reduce|all_?broadcast|all_?to_?all|point_?to_?point|line_?all|ccl|mesh_?partition", re.I)
 FEW = 0.25                  # tt-metal's visualizer flags an operation that uses less of the grid than this
-MOVES, SPANS = 1000, 3000   # the most a record carries
+MOVES, SPANS, STAGES = 1000, 3000, 200      # the most a record carries
+BUFFER = re.compile(r"_L\d+_(?:implicit_)?cb_(?:wait|reserve)$")     # tt-lang's zone around a wait for a circular buffer
 
 CAPTURE = "python3 perf/backends/tt/remote.py run HOST PROGRAM.py"
 
@@ -252,7 +254,7 @@ def _pick(log, function):
     runs = log.runs
     if function:
         want = function.strip()
-        runs = [r for r in log.runs if str(r.id) == want] or [r for r in log.runs if r.op.lower() == want.lower()] or [r for r in log.runs if want.lower() in r.op.lower()]
+        runs = [r for r in log.runs if want in (str(r.id), r.label)] or [r for r in log.runs if r.op.lower() == want.lower()] or [r for r in log.runs if want.lower() in r.op.lower()]
         if not runs:
             names = sorted({r.op for r in log.runs})
             raise LookupError(f"No operation here is called {want}. There are: {', '.join(names[:20])}{' and more' if len(names) > 20 else ''}.")
@@ -281,7 +283,8 @@ def record(log, function=None, live=False, subject=None, inputs=None, notes=(), 
             caveats.append(f"{shown[0].op} ran {len(mine)} times; the one explained took the middle time.")
     else:
         shown, samples = mine, 1
-        gaps, first = _gaps(mine, log.clock)
+        gaps, first, said = _gaps(mine, log)
+        caveats += said
         value = low = high = sum((r.end - r.start) / log.clock for r in mine) + sum(gaps.values())
         if first:
             caveats.append(f"{first:.3g} s before programs that ran for the first time were left out: they hold compiling, which happens once.")
@@ -328,31 +331,39 @@ def record(log, function=None, live=False, subject=None, inputs=None, notes=(), 
         "metric": {"name": "device time" if function else "device time with the gaps between operations", "unit": "s", "value": value, "low": min(low, value), "high": max(high, value), "samples": samples, "source": ours},
         "limit": {"value": limit, "unit": "s", "reason": "; ".join(dict.fromkeys(t.why for t in sorted(told, key=lambda t: -t.limit)[:3] if t.why)), "source": "modelled"} if limit else None,
         "causes": causes, "unexplained": unexplained, "units": units, "lines": _lines(told, gaps, value, log, ours), "moves": moves,
-        "spans": _spans(told, mine[0].start if not function else shown[0].start, log, ours, caveats),
+        "stages": _stages(told, value, nchips, ours, caveats), "spans": _spans(told, mine[0].start if not function else shown[0].start, log, ours, caveats),
         "advice": _advice(causes, limit / value if limit else 0, book, told, unexplained), "caveats": caveats, "answer": "",
     }
     rec["answer"] = _answer(rec, told, function)
     return rec
 
 
-def _gaps(runs, clock):
-    """Seconds the chip stood idle before each program, by id, and the seconds before those that ran for the first time."""
-    gaps, seen, first = {}, set(), 0.0
+def _gaps(runs, log):
+    """Seconds the chip stood idle before each program, by id, the seconds before those that ran for the first time, and what to say of them."""
+    gaps, seen, first, notes = {}, set(), 0.0, []
     for a, b in zip([None, *runs], runs):
-        gap = max(0, b.start - a.free) / clock if a else 0
+        gap = max(0, b.start - a.free) / log.clock if a else 0
         if b.row.get("PROGRAM CACHE HIT") == "False" or b.kind not in seen:
             first += gap
         elif gap:
             gaps[id(b)] = gap
         seen.add(b.kind)
-    return gaps, first
+    bare = [r for r in runs if r.id == 0]
+    if len(bare) > 1:           # nothing names these, so two different programs on the same cores look like one that ran twice
+        more = max(0, (log.programs or 0) - len({r.kind for r in bare}))
+        for r in sorted((r for r in bare if id(r) in gaps), key=lambda r: -gaps[id(r)])[:more]:
+            first += gaps.pop(id(r))
+            notes = [f"{log.programs} different programs were built and the log doesn't say before which runs, so the longest gaps were taken to be where."]
+        if log.programs is None:
+            notes = ["The programs have no names and no Inspector log says how many were built, so a gap between two of them may hold compiling."]
+    return gaps, first, notes
 
 
 def cost(log, function=None) -> float:
     """The headline cost alone, in seconds."""
     mine = _pick(log, function)[0]
     times = [(r.end - r.start) / log.clock for r in mine]
-    return median(times) if function else sum(times) + sum(_gaps(mine, log.clock)[0].values())
+    return median(times) if function else sum(times) + sum(_gaps(mine, log)[0].values())
 
 
 def _missing(log, unexplained):
@@ -455,9 +466,11 @@ def _spans(told, zero, log, ours, caveats):
         return [{"unit": f"chip{t.run.chip}", "name": t.run.op, "start": at(t.run.start), "end": at(t.run.end), "cause": None, "source": ours} for t in told[:SPANS]]
     r = told[0].run
     word = {"front": "dependency", "back": "dependency", "sem": "sync"}
+    compute = r.kernels.get("compute", [])      # reports don't say which data-movement core ran which file
+    name = lambda risc: f"kernel {_file(compute[0])}" if risc.startswith("TRISC") and len(compute) == 1 else "kernel"     # noqa: E731
     for xy, c in r.cores.items():
         me = f"chip{r.chip}/{xy[0]}-{xy[1]}"
-        out += [{"unit": f"{me}/{risc}", "name": "kernel", "start": at(s), "end": at(e), "cause": None, "source": ours} for risc, (s, e) in c.kernel.items()]
+        out += [{"unit": f"{me}/{risc}", "name": name(risc), "start": at(s), "end": at(e), "cause": None, "source": ours} for risc, (s, e) in c.kernel.items()]
     zones = [(z, xy) for xy, c in r.cores.items() for z in c.zones if z.risc in c.kernel]
     zones.sort(key=lambda p: p[0].start - p[0].end)
     if len(out) + len(zones) > SPANS:
@@ -465,6 +478,42 @@ def _spans(told, zero, log, ours, caveats):
     out += [{"unit": f"chip{r.chip}/{xy[0]}-{xy[1]}/{z.risc}", "name": z.name, "start": at(z.start), "end": at(z.end), "cause": word.get(logs.WAITS.get(z.name)), "source": ours}
             for z, xy in zones[:max(0, SPANS - len(out))]]
     return out
+
+
+def _file(path):
+    """A kernel's file for a reader. tt-lang writes a file for each thread of the program, and the thread is what its author knows."""
+    m = logs.TTLANG.search(path)
+    return f"tt-lang thread {m[1]}" if m else Path(path).name
+
+
+def _kernels(run, most=4):
+    files = list(dict.fromkeys(_file(f) for k in run.kernels.values() for f in k))
+    return ", ".join(files[:most]) + (f" and {len(files) - most} more" if len(files) > most else "")
+
+
+def _stages(told, value, nchips, ours, caveats):
+    """One stage for each operation, with the kernels it ran: the name its caller knows, and the code that took the time."""
+    by = defaultdict(list)
+    for t in told:
+        kernels = _kernels(t.run)
+        by[f"{t.run.op} (kernels: {kernels})" if kernels else t.run.op].append(t)
+    out = []
+    for name, ts in by.items():
+        took, book = sum(t.seconds for t in ts), Book()
+        for t in ts:
+            book.merge(t.book, t.seconds / took if took else 0)
+        share = min(1.0, took / value)
+        known = all(t.limit for t in ts)
+        traced = [t.traffic for t in ts if t.traffic]
+        out.append({"name": name, "parent": None, "share": round(share, 6), "causes": book.short(), "source": ours,
+                    "limit": {"value": sum(t.limit for t in ts), "unit": "s", "reason": next((t.why for t in ts if t.why), "documented peaks"), "source": "modelled"} if known else None,
+                    "bytes": sum(sum(t.pairs.values()) for t in traced) if len(traced) == len(ts) else None,
+                    # One chip runs one program at a time, so half of one is that much less. With more chips another can still hold the run up
+                    "saves": {"low": 0 if nchips > 1 else round(share / 2, 6), "high": round(share / 2, 6), "source": "modelled"}})
+    out.sort(key=lambda s: -s["share"])
+    if len(out) > STAGES:
+        caveats.append(f"Only the {STAGES} longest of {len(out)} operations are listed.")
+    return out[:STAGES]
 
 
 def _lines(told, gaps, value, log, ours):
@@ -479,10 +528,15 @@ def _lines(told, gaps, value, log, ours):
             b.add("launch", "", gaps.get(id(t.run), 0), ours)
         per = 1 / len(t.run.cores) / log.clock / value
         for c in t.run.cores.values():
-            for z in c.zones:
+            done = {}           # zones on one line can be inside each other: count that time once
+            for z in sorted(c.zones, key=lambda z: (z.start, -z.end)):
                 if z.line and z.file and z.name not in logs.WAITS:
                     row = out.setdefault((z.file, z.line), [0.0, Book()])
-                    row[0] += (z.end - z.start) * per
+                    key = z.risc, z.file, z.line
+                    row[0] += max(0, z.end - max(z.start, done.get(key, 0))) * per
+                    done[key] = max(z.end, done.get(key, 0))
+                    if BUFFER.search(z.name):
+                        row[1].add("dependency", "waiting on a circular buffer", (z.end - z.start) * per * value, ours)
     rows = []
     for (f, n), (share, b) in out.items():
         whole = share * value or 1
@@ -530,10 +584,16 @@ def _advice(causes, floor, book, told, unexplained):
 
 
 def _answer(rec, told, function):
-    what = told[0].run.op if function else f"{len(told)} program{'s' * (len(told) > 1)}"
+    if function or len(told) == 1:
+        kernels = _kernels(told[0].run)
+        what = told[0].run.op[:1].upper() + told[0].run.op[1:] + (f" (kernels: {kernels})" if kernels else "")
+    else:
+        what = f"{len(told)} programs"
     took = _time(rec["metric"]["value"])
     top = rec["causes"][0] if rec["causes"] else None
     limit = f" The documented peaks allow {_time(rec['limit']['value'])}." if rec["limit"] else ""
+    if len(rec["stages"]) > 1 and rec["stages"][0]["share"] >= 0.2:
+        limit += f" {rec['stages'][0]['share']:.0%} of the time was {rec['stages'][0]['name']}."
     if not top or top["share"] <= rec["unexplained"]:
         return f"{what} took {took}, and this capture can't say why: {rec['unexplained']:.0%} of the time is unexplained.{limit}"
     if top["id"] == "compute":
