@@ -48,7 +48,7 @@ def linked(doc, a, b):
 
 class Published(unittest.TestCase):
     def test_every_saved_document_is_sound_and_says_where_it_came_from(self):
-        self.assertEqual(lower.published(), ["cosh", "linear", "matmul", "tiles_add"])
+        self.assertEqual(lower.published(), ["cosh", "linear", "matmul", "tiles_add", "unary_chain"])
         for name in lower.published():
             doc = lower.published(name)
             self.assertEqual(lowering.problems(doc), [], name)
@@ -56,7 +56,7 @@ class Published(unittest.TestCase):
             self.assertRegex(doc["forms"][0]["note"], r"github\.com/tenstorrent/\S+ \(Apache-2\.0\)", name)
             if name != "tiles_add":                      # these pages give no locations, so there is nothing to link by
                 self.assertEqual(doc["links"], [], name)
-                self.assertTrue(all("Published example, not made here" in f["note"] for f in doc["forms"]), name)
+                self.assertTrue(all(f["origin"] == "published" and "Published example, not made here" in f["note"] for f in doc["forms"]), name)
 
     def test_programs_that_differ_are_not_joined(self):
         self.assertTrue(all("simple_linear" in f["text"] for f in lower.published("linear")["forms"]))
@@ -148,6 +148,12 @@ class Explorer(unittest.TestCase):
             self.assertGreater(s["before"].count("br "), 0)
             self.assertNotEqual(s["before"], s["after"])
 
+    def test_every_pass_that_changed_something_shows_before_and_after(self):
+        for f in ("two_cores", "square"):
+            for s in lower.kernel((HERE / f"examples/{f}.c").read_text())["steps"]:
+                if s["changed"]:
+                    self.assertTrue(s["before"] and s["after"], s["name"])
+
     def test_what_a_file_cannot_hold_is_named(self):
         titles = lambda s: [m["title"] for m in lower.kernel(s)["missing"]]
         self.assertNotIn("Instructions built while running", titles(BOTH))
@@ -167,7 +173,7 @@ class Explorer(unittest.TestCase):
         self.assertEqual(lowering.problems(json.loads(out.stdout)), [], out.stderr)
         out = subprocess.run([sys.executable, str(HERE / "lower.py"), "--published", "nothing"], capture_output=True, text=True)
         self.assertEqual((out.returncode, out.stdout), (1, ""))
-        self.assertIn("cosh, linear, matmul, tiles_add", out.stderr)
+        self.assertIn("cosh, linear, matmul, tiles_add, unary_chain", out.stderr)
 
 
 if __name__ == "__main__":

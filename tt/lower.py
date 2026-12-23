@@ -122,7 +122,7 @@ def passes(err):
         return None, None, {}, [], False
     body = lambda p: p.partition("\n")[2].strip("\n")
     first = module = body(parts[starts[-1]])
-    machine, steps, kept, cut = {}, [], 0, False
+    machine, late, steps, kept, cut = {}, {}, [], 0, False      # late: each function as code generation last printed it
     for p in parts[starts[-1] + 1:]:
         head = p.partition("\n")[0]
         m = re.match(r"(?:# )?\*\*\* IR (?:Dump|Deleted) After (.+?)(?: on (.+?))?( omitted because no change)? \*\*\*", head)
@@ -136,14 +136,16 @@ def passes(err):
             step["form"] = "machine" if machine or text.startswith("# Machine code") else "optimized"
         if not same and text:
             if text.startswith("# Machine code"):
-                step.update(form="machine", before=machine.get(fn), after=text)
+                step.update(form="machine", before=machine.get(fn) or late.get(fn) or function(module, fn), after=text)
                 machine[fn] = text
             elif "; ModuleID" in text[:200]:
                 before, after = function(module, fn), function(text, fn)
                 step.update(before=before, after=after) if before and after and before != after else step.update(before=module, after=text)
                 module = text
             else:                                           # code generation prints the function alone
-                step["after"] = text
+                before, after = late.get(fn) or function(module, fn), function(text, fn) or text
+                step.update(before=before if before != after else None, after=after)
+                late[fn] = after
             kept += len(step["before"] or "") + len(step["after"] or "")
             if kept > STEP_TEXT:
                 step["before"] = step["after"] = None
@@ -194,8 +196,7 @@ def kernel(source, chip="bh", flags="-O2", lang="c", file=None):
             raise tt.Refused(found[0] if found else err[-300:])
         version = _tool(tmp, "clang", "--version").splitlines()[0]
         expanded = Path(tmp, "kernel.ii" if lang == "c++" else "kernel.i").read_text()
-        # The kinds have none for source that has been through the preprocessor; "ir" is the nearest.
-        add(form("expanded", "After the preprocessor", "ir", lang, "source", version, f"{shown} -E {own}", expanded, "emitted",
+        add(form("expanded", "After the preprocessor", "expanded", lang, "source", version, f"{shown} -E {own}", expanded, "emitted",
                  "Each TTI_ macro is now a .word holding the instruction, turned left by two bits so the core can tell it from its own. Buffers are plain addresses in L1."), marked(expanded, own))
         tree = "".join(core._call([*fixed, "-fsyntax-only", "-fno-color-diagnostics", "-Xclang", "-ast-dump", "-Xclang", f"-ast-dump-filter={c}", own], tmp, 30, 60_000_000)[1] for c in p["cores"])
         if tree.strip():
@@ -204,7 +205,7 @@ def kernel(source, chip="bh", flags="-O2", lang="c", file=None):
         first, last, machine, steps, cut = passes(err)
         if first:
             add(form("ir", "LLVM IR, before any optimization", "ir", "llvm", "expanded", version, f"{shown} -S -emit-llvm -Xclang -disable-llvm-passes {own}", first, "emitted"), located(first, own))
-            add(form("optimized", "LLVM IR, optimized", "ir", "llvm", "ir", version, f"{shown} -S -emit-llvm {own}", last, "emitted", "The steps show each pass that made it."), located(last, own))
+            add(form("optimized", "LLVM IR, optimized", "ir", "llvm", "ir", version, f"{shown} -S -emit-llvm {own}", last, "emitted", "The steps show each pass that made it. The last few, such as constant hoisting, run once this is written, as code generation starts; their results are in the steps."), located(last, own))
         if machine:
             text = "\n\n".join(machine.values())
             add(form("machine", "Machine instructions inside the compiler", "machine_ir", "mir", "optimized", version, f"{shown} -mllvm -print-changed -S {own}", text, "emitted",
@@ -313,7 +314,7 @@ def compute(source, chip="bh", file="kernel.cpp", tree=None):
             if code:
                 raise tt.Refused(next((x for x in err.splitlines() if "error:" in x), "The preprocessor failed.")[:300])
             text, found = _reached(Path(tmp, "kernel.ii").read_text(), str(tree))
-        forms.append(form(f"for-{c}", f"{c.capitalize()} core: what is left of it", "ir", "c++", "source", version, f"clang++ -E -DTRISC_{name} (and tt-metal's include folders)", text, "rebuilt",
+        forms.append(form(f"for-{c}", f"{c.capitalize()} core: what is left of it", "expanded", "c++", "source", version, f"clang++ -E -DTRISC_{name} (and tt-metal's include folders)", text, "rebuilt",
                           f"The kernel and the functions it calls, from tt-metal {build.METAL['tag']}, after MATH(), PACK() and UNPACK() kept or dropped their contents. Found by name, so every overload is here. "
                           f"tt-metal's own build adds settings for the data formats. {len(absent)} headers of types and constants weren't here and were left empty."))
         links.append({"from": "source", "to": f"for-{c}", "origin": "emitted", "pairs": pairs(found)})

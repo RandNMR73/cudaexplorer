@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | `python3 tt/lower.py tt/examples/square.c` | C, the preprocessed source, the syntax tree, LLVM IR before and after optimization with every pass, machine instructions with every pass, RISC-V assembly, then for each core its final words and the Tensix instructions among them | One build on this computer. The syntax tree is a second run |
 | `python3 tt/lower.py KERNEL.cpp --metal` | A tt-metal compute kernel as the unpack, math and pack cores each get it, followed down to where instructions are pushed | tt-metal's own headers, after the preprocessor. Needs `python3 tt/isa/build.py` once |
-| `python3 tt/lower.py --published NAME` | `cosh`: TTNN in Python to TTIR. `linear`: TTIR to TTNN. `matmul`: D2M to TTKernel and TTMetal. `tiles_add`: a tt-metal kernel, split by core | Files saved here |
+| `python3 tt/lower.py --published NAME` | `cosh`: TTNN in Python to TTIR. `unary_chain`: four TTNN operations to one D2M kernel. `linear`: TTIR to TTNN. `matmul`: D2M to TTKernel and TTMetal. `tiles_add`: a tt-metal kernel, split by core | Files saved here |
 
 Add `--chip wh` for Wormhole.
 

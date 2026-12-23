@@ -19,7 +19,7 @@
    "tool": "tt-mlir 7dfb85863cb4",
    "command": "",
    "text": "@ttnn_jit.jit()\ndef cosh(input_tensor):\n  e_pos_x = ttnn.exp(input_tensor)\n  e_neg_x = ttnn.exp(ttnn.neg(input_tensor))\n  nr_term = ttnn.add(e_pos_x, e_neg_x)\n  return ttnn.multiply(nr_term, 0.5)\n\ndef model(input_0, input_1):\n  x = cosh(input_0)\n  y = ttnn.exp(input_1)\n  return ttnn.matmul(x, y)\n",
-   "origin": "rebuilt",
+   "origin": "published",
    "note": "Published example, not made here: https://github.com/tenstorrent/tt-mlir/blob/7dfb85863cb481b0ff32476ad47ee984f671acff/docs/src/ttnn-jit.md (Apache-2.0)."
   },
   {
@@ -31,7 +31,7 @@
    "tool": "tt-mlir 7dfb85863cb4",
    "command": "",
    "text": "module {\n  func.func @cosh(%arg0: tensor<32x32xbf16, #ttnn_layout>) -> tensor<32x32xbf16, #ttnn_layout> {\n    %0 = \"ttir.exp\"(%arg0) : (tensor<32x32xbf16, #ttnn_layout>) -> tensor<32x32xbf16>\n    %1 = \"ttir.neg\"(%arg0) : (tensor<32x32xbf16, #ttnn_layout>) -> tensor<32x32xbf16>\n    %2 = \"ttir.exp\"(%1) : (tensor<32x32xbf16>) -> tensor<32x32xbf16>\n    %3 = \"ttir.add\"(%0, %2) : (tensor<32x32xbf16>, tensor<32x32xbf16>) -> tensor<32x32xbf16>\n    %cst = \"ttir.full\"() <{shape = array<i32: 32, 32>, fill_value = 5.000000e-01 : f32}> : () -> tensor<32x32xf32>\n    %4 = \"ttir.multiply\"(%3, %cst) : (tensor<32x32xbf16>, tensor<32x32xf32>) -> tensor<32x32xbf16>\n    %5 = ttir.empty() : tensor<32x32xbf16, #ttnn_layout>\n    %6 = ttir.to_layout %4, %5 : tensor<32x32xbf16> into tensor<32x32xbf16, #ttnn_layout> -> tensor<32x32xbf16, #ttnn_layout>\n    return %6 : tensor<32x32xbf16, #ttnn_layout>\n  }\n}\n",
-   "origin": "rebuilt",
+   "origin": "published",
    "note": "Published example, not made here: https://github.com/tenstorrent/tt-mlir/blob/7dfb85863cb481b0ff32476ad47ee984f671acff/docs/src/ttnn-jit.md (Apache-2.0). Each ttnn call became one operation on whole tensors, and the number 0.5 became a tensor. The page says operations like these."
   }
  ],
