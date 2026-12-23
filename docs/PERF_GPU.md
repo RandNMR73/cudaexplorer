@@ -4,6 +4,12 @@ The NVIDIA GPU backend of `python3 explorer.py why` (see [the record](../perf/FO
 measured yet, so it has no grade.** To read a timeline another tool saved, which needs no GPU, see
 [PERF_TRACE.md](PERF_TRACE.md).
 
+## Nsight Compute doesn't start on Modal (found 2026-12-23)
+
+An ordinary kernel runs and is timed on Modal's L4 (`poly`: 405 us a launch, 65 samples). Profiling it fails with `LibraryNotLoaded`. A loader trace names the
+file: `libnvcuextend.so.620.70.10`, part of NVIDIA's 620 driver, which Modal's containers don't get. The driver itself allows profiling
+(`RmProfilingAdminOnly: 0`). Until that file is there, no hardware counter or stall sample can be read, on any kernel.
+
 ## Ways to time stages inside a kernel
 
 Compared from documentation and source, before any run here. The costs are to be measured.
