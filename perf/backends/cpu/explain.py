@@ -124,6 +124,9 @@ def _steps(rec, micros, threads, prog, slide):
         while len(keep) > least and abs(cyc / ins / want - 1) > 0.03:
             d = keep.pop(0 if cyc / ins < want else -1)[2]
             cyc, ins, dropped = cyc - d["FIXED_CYCLES"], ins - d["FIXED_INSTRUCTIONS"], dropped + 1
+        if keep and ins:                            # what still differs is other programs' cycles: the exact count decides
+            for _, _, d in keep:
+                d["FIXED_CYCLES"] *= want * ins / cyc
         by[tid] = keep
     groups, outside = {}, Group(("outside",))
     for tid, steps in by.items():
@@ -206,7 +209,7 @@ def _explain(g, prog, places, costs, locks):
         waits["sync" if locks or seen["atomics"] else "sharing"] += true * fight
         ev["memory"] = f"{1000 * far:.1f} lines from memory for every 1,000 instructions (replayed addresses)"
         ev["l1_miss"] = f"{1000 * l2:.1f} lines from the second cache for every 1,000 instructions (replayed addresses)"
-        ev["sharing"] = f"{seen['false'] / max(1, seen['n']):.0%} of its loads and stores met a line another core had just changed, at other bytes of it"
+        ev["sharing"] = f"{seen['false'] / max(1, seen['n']):.0%} of its loads and stores are to a line that cores keep taking from each other, at other bytes of it"
         ev["_far"] = far
     ev["branch"] = f"{1000 * per['BRANCH_MISPRED_NONSPEC']:.1f} mispredicted branches for every 1,000 instructions, at {wrong:.0f} cycles each"
     ev["tlb"] = f"{1000 * per['L1D_TLB_MISS_NONSPEC']:.1f} first-level and {1000 * per['L2_TLB_MISS_DATA']:.1f} second-level page-table misses for every 1,000 instructions"

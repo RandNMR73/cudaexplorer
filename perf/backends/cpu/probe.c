@@ -23,14 +23,14 @@ typedef struct { u64 pc, n, l1, l2, false_, true_, forward, writes, atomics, byt
 typedef struct Th { u64 l1[L1S][L1W]; Place p[PCS]; struct { u64 a, at; } recent[256]; u64 clock; int id; } Th;
 static u64 l2[L2S][L2W];
 #define LINES (1 << 18)
-static struct { u64 line; u32 valid, used[8]; int writer; } own[LINES];
+static struct { u64 line; u32 valid, used[8], held; int writer, contested; } own[LINES];
 static __thread Th *me;
 static Th *all[64];
 static atomic_int count, over;
 u8 *probe_lo[32], *probe_hi[32]; u64 probe_reach[32], probe_under[32], probe_accesses; int probe_n;      /* a function's buffers, set by call.c */
 static u64 now(void) { return clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID); }     /* its own time, so a busy Mac doesn't cut it short */
 void probe_report(void) {
-  if (atomic_exchange(&over, 1)) return;
+  if (atomic_exchange(&over, 1)) for (;;) pause();        /* another thread is printing, and ends the program when it has */
   int n = atomic_load(&count);
   if (n > 64) n = 64;
   printf("\n@perf image %llu\n", (u64)_dyld_get_image_vmaddr_slide(0));
@@ -79,14 +79,20 @@ static __attribute__((noinline)) void seen(u64 a, int size, int write, int atomi
   int id = t->id & 31;
   u32 o = (u32)line * 2654435761u >> 14, bits = 0;
   for (int b = (a & 127) >> 2; b <= (int)((a & 127) + size - 1) >> 2 && b < 32; b++) bits |= 1u << b;
-  if (own[o].line != line) { own[o].line = line; own[o].valid = 1u << id; memset(own[o].used, 0, sizeof own[o].used); own[o].writer = write ? id : -1; }
+  if (own[o].line != line) { own[o].line = line; own[o].valid = 1u << id; memset(own[o].used, 0, sizeof own[o].used); own[o].writer = write ? id : -1; own[o].held = 1u << id; own[o].contested = 0; }
   else {
-    int lost = !(own[o].valid >> id & 1), alone = own[o].valid == 1u << id, w = own[o].writer;
-    if (own[o].writer >= 0 || write) if (lost || (write && !alone)) {
+    int lost = !(own[o].valid >> id & 1), w = own[o].writer;
+    /* A line that a thread had, lost to another's write and wants back is contested. From then on each use of it may have to fetch it from
+       another core: how often it does depends on who runs when, and this slow replay on a busy Mac can't tell. Data that one thread
+       makes and others then read never comes back, so it isn't. */
+    if (lost && w >= 0 && own[o].held >> id & 1) own[o].contested = 1;
+    if (own[o].contested) {
       u32 others = 0;
       for (int k = 0; k < 8; k++) if (k != (id & 7)) others |= own[o].used[k];
-      if (w != id || !alone) { if (others & bits) p->true_++; else p->false_++; in1 = 1; }
+      if (others & bits) p->true_++; else p->false_++;
+      in1 = 1;
     }
+    own[o].held |= 1u << id;
     if (write) own[o].valid = 1u << id, own[o].writer = id; else own[o].valid |= 1u << id;
   }
   own[o].used[id & 7] |= bits;
