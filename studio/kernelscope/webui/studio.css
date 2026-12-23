@@ -1,0 +1,160 @@
+/* studio.css: this fork's shell, loaded after every upstream sheet (index.html), so an upstream merge rarely meets it.
+   One header row, a rail for the panes, one quiet frame per pane, system type for controls and monospace for code.
+   studio.js moves the few controls that need a new home. A phone (body.ks-mobile) keeps upstream's layout.
+   docs/STUDIO_SHELL.md lists what moved. */
+
+/* ---- type: controls read in the system face. Upstream asks for var(--mono) by name, so naming the variable on a
+   container turns everything inside it, and code surfaces put it back. */
+:is(body.lp > header, .pane-bar, .pane-head, .ks-pop, .context-view, dialog, #ksNotices, .src-foot, .sass-foot, .op-body,
+  .op-headline, .sass-viewstrip, .atl-body, .tooltip) { --mono: var(--sans); font-family: var(--sans); }
+:is(.lp-rows, pre, code, kbd, .monaco-editor, table.rf, #waveGrid, .ov-body code, .se-code, #livebar .lv-regs, canvas) {
+  --mono: var(--code); font-family: var(--code); }
+body.lp { font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+
+@media (min-width: 701px) {
+  /* ---- frame: header across the top, the rail down the left */
+  body.lp:not(.ks-mobile) { padding-left: var(--rail-w); }
+  body.lp:not(.ks-mobile) > header { margin-left: calc(-1 * var(--rail-w)); min-height: var(--bar-h); padding: 0 10px 0 0;
+    background: var(--panel); }
+  body.lp:not(.ks-mobile) > .pane-bar { position: fixed; z-index: 40; left: 0; bottom: 0; top: var(--studio-top, 44px);
+    width: var(--rail-w); min-height: 0; padding: 8px 6px; display: flex; flex-direction: column; flex-wrap: nowrap;
+    align-items: stretch; gap: 2px; overflow: hidden auto; scrollbar-width: none; background: var(--panel);
+    border: 0; border-right: 1px solid var(--border); }
+  body.lp:not(.ks-mobile) .pane-bar .pb-pills { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 2px; }
+  body.lp:not(.ks-mobile) .pane-bar .pb-pills:not(.pb-layouts) { order: 1; }
+  body.lp:not(.ks-mobile) .pane-bar > .pb-adv-menu { order: 2; }
+  body.lp:not(.ks-mobile) .pane-bar > .pb-layouts { order: 7; margin-top: auto; }
+  body.lp:not(.ks-mobile) .pane-bar > .pb-layout-menu { order: 8; }
+  body.lp:not(.ks-mobile) .pane-bar > .pb-focus-chip { order: 0; }
+  body.lp:not(.ks-mobile) .pane-bar .pb-sep { display: none; }
+  body.lp:not(.ks-mobile) .pane-bar .pill-wrap:not([hidden]) { display: block; }
+
+  /* a rail item: icon over label */
+  body.lp:not(.ks-mobile) .pane-bar :is(.pane-pill, .pb-laychip, summary, .pb-focus-chip):not([hidden]) {
+    position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    box-sizing: border-box; width: 100%; min-height: 46px; padding: 5px 0 4px; border: 0; border-radius: var(--r2);
+    background: none; box-shadow: none; color: var(--muted); font: 500 10px/1.15 var(--sans); letter-spacing: 0;
+    text-align: center; text-transform: none; white-space: normal; cursor: pointer; }
+  body.lp:not(.ks-mobile) .pane-bar :is(.pane-pill, .pb-laychip, summary, .pb-focus-chip):hover { background: var(--ch-hover); color: var(--fg); }
+  body.lp:not(.ks-mobile) .pane-bar .pane-pill::before,
+  body.lp:not(.ks-mobile) .pane-bar summary::before { content: ""; flex: none; position: static; width: 18px; height: 18px;
+    margin: 0; border: 0; border-radius: 0; box-shadow: none; background: currentColor;
+    -webkit-mask: var(--pi) center / contain no-repeat; mask: var(--pi) center / contain no-repeat; }
+  body.lp:not(.ks-mobile) .pane-bar .pane-pill.on { color: var(--fg); background: var(--ch-press); }
+  body.lp:not(.ks-mobile) .pane-bar .pane-pill.on::before { background: var(--accent); }
+  body.lp:not(.ks-mobile) .pane-bar .pane-pill.focused { color: var(--warn); }
+  body.lp:not(.ks-mobile) .pane-bar .pane-pill::after,
+  body.lp:not(.ks-mobile) .pane-bar summary::after { content: none; }
+  body.lp:not(.ks-mobile) .pane-bar .pb-laychip > svg { display: block; width: 16px; height: 16px; }
+  body.lp:not(.ks-mobile) .pane-bar .pb-laychip-name { display: -webkit-box; min-height: 2.3em; max-width: 100%; overflow: hidden; white-space: normal;
+    -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  body.lp:not(.ks-mobile) .pane-bar summary > * { display: none; }
+  /* notes about the trace (app_source.js) hang off the bar: beside the rail they read whole */
+  body.lp:not(.ks-mobile) .pane-bar > .pane-note:not(:empty) { position: fixed; left: calc(var(--rail-w) + 12px); bottom: 12px;
+    max-width: 60ch; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--r2); background: var(--panel); }
+  .pill-wrap.pill-drop-before { box-shadow: 0 -2px 0 0 var(--accent); }
+  .pill-wrap.pill-drop-after { box-shadow: 0 2px 0 0 var(--accent); }
+
+  /* ---- header: what you are looking at on the left, where it runs and help on the right */
+  body.lp:not(.ks-mobile) > header > h1 { height: var(--bar-h); margin: 0 6px 0 0; padding: 0 14px 0 21px; font: 600 13px/1 var(--sans);
+    border-right: 1px solid var(--border); }
+  body.lp:not(.ks-mobile) > header > #ksTipsBtn { order: 15; }
+  body.lp > header #ksTipsBtn { border-color: transparent; background: none; color: var(--muted); }
+  body.lp > header #ksTipsBtn .kts-txt { display: none; }
+  body.lp > header #ksTipsBtn:hover { background: var(--ch-hover); color: var(--fg); }
+  body.lp > header #ksCrumb #ksPickBtn { border-color: transparent; background: none; }
+  body.lp > header #ksCrumb #ksPickBtn:hover { background: var(--ch-hover); }
+  body.lp > header :is(#ksNewBtn, #bndChip, .hdr-visitor, .hdr-kbd) { height: 28px; min-height: 28px; border-radius: var(--r1);
+    border: 1px solid var(--border); background: none; box-shadow: none; }
+  body.lp > header :is(#ksNewBtn, #bndChip):hover { background: var(--ch-hover); }
+  body.lp > header .hdr-kbd { padding: 0 8px; }
+  body.lp > header #ksStepsNav .sb-btn { border-radius: var(--r1); }
+  /* Welcome is a row of the ? menu, and the size stepper moves there too (studio.js) */
+  html body.lp > header > #ksWelcomeBtn { display: none; }
+  #ksHelpMenu .hdr-size { position: static; display: flex; justify-content: flex-end; border: 0; background: none; }
+  .st-sizerow { display: flex; align-items: center; justify-content: space-between; min-height: 34px; padding: 0 4px 0 10px; }
+}
+
+/* ---- pane frames: one line, no coloured edge; the title names the pane */
+.pane > h2.pane-head { min-height: var(--head-h); padding-inline: 8px 6px; border-top: 0; background: var(--panel);
+  border-bottom: 1px solid var(--border); }
+body.lp .pane > h2.pane-head > .pane-title { font: 600 12.5px/1 var(--sans); letter-spacing: 0; text-transform: none; color: var(--fg); }
+.pane-head > .pane-grip { opacity: 0; transition: opacity .12s; }
+.pane-head:is(:hover, :focus-within) > .pane-grip { opacity: 1; }
+.pane-head .pane-winbtns { opacity: .65; transition: opacity .12s; }
+.pane-head:is(:hover, :focus-within) .pane-winbtns { opacity: 1; }
+.pane-head :is(button, select, .ed-btn, .tb-item) { border-radius: var(--r1); }
+.pane-head .tb-div { border-left-color: transparent; }
+:is(.pane-divider, .pane-row-divider) { background: var(--border); }
+:is(.pane-divider, .pane-row-divider):is(:hover, :focus-visible, .dragging) { background: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .pane-head > .pane-grip, .pane-head .pane-winbtns { transition: none; } }
+
+/* ---- listings sit on the pane, not on a tinted card */
+.sbcard { background: var(--bg); border-color: var(--border); border-radius: var(--r2); }
+#sassColHead, .sass-viewstrip { background: var(--bg); font-family: var(--sans); }
+
+/* the one main action of a pane is filled; the rest are quiet */
+html:root #edGo.ed-go, #outputPane #exTop .lx-bar button.lx-verb[data-verb="run"] { background: var(--action); border-color: var(--action);
+  color: var(--on-action, var(--bg)); font-weight: 600; }
+html:root #edGo.ed-go:hover, #exTop .lx-bar button.lx-verb[data-verb="run"]:hover { background: color-mix(in srgb, var(--action) 88%, var(--fg)); }
+html:root #edGo.ed-go:disabled, #exTop .lx-bar button.lx-verb[data-verb="run"]:disabled { opacity: .5; }
+
+/* ---- Execution: tabs with an underline, even cards */
+#outputPane > h2.pane-head .op-tabbtn { height: var(--head-h); border: 0; border-radius: 0; background: none; font-weight: 500;
+  box-shadow: none; }
+#outputPane > h2.pane-head .op-tabbtn:hover { background: none; }
+#outputPane > h2.pane-head .op-tabbtn.op-on { background: none; box-shadow: inset 0 -2px 0 var(--accent); }
+#outputPane .lx-bar { gap: 8px; padding: 10px 12px 4px; }
+#outputPane #exTop .lx-verbs { display: flex; flex-wrap: wrap; gap: 6px; border: 0; background: none; }
+#outputPane #exTop .lx-bar button.lx-verb { margin: 0; height: 28px; padding: 0 11px; border: 1px solid var(--border); border-radius: var(--r1); }
+#outputPane .lx-bar .lx-verb:is([data-verb="run"], [data-verb="time"], [data-verb="build"]) { text-transform: capitalize; }
+#outputPane #exTop .lx-bar button.lx-queue { height: 28px; border-radius: var(--r1); text-transform: capitalize; }
+#outputPane .ov-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; padding: 12px; align-items: stretch; }
+#outputPane .ov-grid > .ov-card { min-width: 0; max-width: none; }
+#outputPane .ov-card { display: flex; flex-direction: column; gap: 6px; height: auto; min-height: 92px; margin: 0; padding: 12px 14px;
+  width: auto; border: 1px solid var(--border); border-radius: var(--r2); background: var(--panel); box-shadow: none; }
+#outputPane .ov-card[role="button"]:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+#outputPane .ov-card .ov-title { color: var(--muted); font: 500 11.5px/1.3 var(--sans); }
+#outputPane .ov-card .ov-title::first-letter { text-transform: uppercase; }
+#outputPane .ov-card .ov-big { font: 600 19px/1.2 var(--sans); color: var(--fg); }
+#outputPane .ov-card .ov-body { line-height: 1.5; }
+
+/* ---- recorded example (studio/recorded/serve.py): no account to sign in to, and a banner that says what it is */
+html[data-recorded] #ksVisitor { display: none; }
+html[data-recorded] .ex-preview-gpu { font-size: 0; }
+html[data-recorded] .ex-preview-gpu::after { content: "Recorded example. Running needs a studio with a GPU."; font: 12px/1.4 var(--sans); color: var(--muted); }
+.st-recorded { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 12px; font: 12px/1.4 var(--sans); color: var(--muted);
+  background: var(--bg2); border-bottom: 1px solid var(--border); }
+.st-recorded b { color: var(--fg); font-weight: 600; }
+.st-recorded a { color: var(--accent); margin-left: auto; }
+
+/* ---- light and paper: upstream tints each pane's frame its own colour; here a pane's name says which it is, and
+   colour is kept for state and data */
+:root:is([data-theme="light"], [data-theme="paper"]) body.lp > header,
+:root:is([data-theme="light"], [data-theme="paper"]) body.lp .pane-bar { background: var(--panel); border-color: var(--border); }
+:root:is([data-theme="light"], [data-theme="paper"]) body.lp .pane { border-radius: 0; }
+:root:is([data-theme="light"], [data-theme="paper"]) body.lp .pane:not(.pane-flash) { outline: 0; }
+:root:is([data-theme="light"], [data-theme="paper"]) body.lp .pane > h2.pane-head { --panel: inherit; background: var(--bg2);
+  border-top-color: transparent; box-shadow: none; }
+:root:is([data-theme="light"], [data-theme="paper"]) body.lp .pane > h2.pane-head > .pane-title { color: var(--fg); }
+:root:is([data-theme="light"], [data-theme="paper"]) body.lp .pane-bar .pane-pill.on:not(.focused) { color: var(--fg);
+  background: var(--ch-press); box-shadow: none; }
+:root:is([data-theme="light"], [data-theme="paper"]) #outputPane > h2.pane-head .op-tabbtn.op-on { color: var(--fg); background: none;
+  box-shadow: inset 0 -2px 0 var(--accent); }
+
+/* ---- rail icons: 24-unit strokes, one per pane */
+.pane-pill[data-pane="output"] { --pi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 4l13 8-13 8z'/%3E%3C/svg%3E"); }
+.pane-pill[data-pane="orig"] { --pi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 6l-6 6 6 6M16 6l6 6-6 6'/%3E%3C/svg%3E"); }
+.pane-pill[data-pane="sass"] { --pi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h16M4 12h10M4 18h13'/%3E%3C/svg%3E"); }
+.pane-pill[data-pane="diff"] { --pi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4v10M7 9h10M7 20h10'/%3E%3C/svg%3E"); }
+.pane-pill[data-pane="editor"] { --pi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L20 8l-4-4L4 16z'/%3E%3C/svg%3E"); }
+.pane-pill[data-pane="ptx"] { --pi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5h16v14H4zM4 10h16M10 10v9'/%3E%3C/svg%3E"); }
+.pane-pill[data-pane="atlas"] { --pi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'/%3E%3C/svg%3E"); }
+.pane-pill[data-pane="h5"] { --pi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l9 5-9 5-9-5zM3 13l9 5 9-5'/%3E%3C/svg%3E"); }
+.pane-pill[data-pane="regs"] { --pi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 7a4 4 0 100 8M15 7a4 4 0 110 8M8 11h8'/%3E%3C/svg%3E"); }
+.pane-pill[data-pane="split"] { --pi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4h16v16H4zM12 4v16'/%3E%3C/svg%3E"); }
+.pane-pill[data-pane="lat"] { --pi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12h4l3-8 4 16 3-8h4'/%3E%3C/svg%3E"); }
+.pane-pill[data-pane="proj"] { --pi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6h7l2 2h9v11H3z'/%3E%3C/svg%3E"); }
+.pane-pill[data-pane="history"] { --pi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 7v5l4 2M3 12a9 9 0 109-9 9 9 0 00-7 3.5M3 4v4h4'/%3E%3C/svg%3E"); }
+.pb-adv-menu > summary { --pi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h.01M12 12h.01M19 12h.01'/%3E%3C/svg%3E"); }
+.pb-layout-menu > summary { --pi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4h18v16H3zM9 4v16M9 12h12'/%3E%3C/svg%3E"); }

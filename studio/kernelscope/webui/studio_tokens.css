@@ -1,0 +1,52 @@
+/* studio_tokens.css: this fork's palette, type and metrics. The GPU explorer (studio.css) and the CPU explorer (cpu/)
+   both load it, so they read as one product. The names are upstream's (theme.css); only the values of the dark and
+   light themes change, and paper, dusk, ember and high contrast keep upstream's. Contrast: scripts/studio_contrast.py. */
+:root {
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
+  --code: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --rail-w: 60px;
+  --bar-h: 44px;
+  --head-h: 36px;
+  --r1: 5px;
+  --r2: 8px;
+}
+:root, :root[data-theme="dark"] {
+  --bg: #101112;
+  --bg2: #0c0d0e;
+  --panel: #161718;
+  --chip: #212325;
+  --border: #2b2d30;
+  --fg: #e6e7e9;
+  --muted: #9ba0a6;
+  --muted2: #a5aab0;
+  --accent: #58a6f0;
+  --info: #84bff5;
+  --info2: #84bff5;
+  --ok: #4cc07a;
+  --ok2: #369e60;
+  --warn: #dfb04a;
+  --warn2: #c4922c;
+  --bad: #f2716b;
+  --bad2: #f58d88;
+  --action: var(--accent);
+  --on-action: #07131f;
+}
+:root[data-theme="light"] {
+  --bg: #ffffff;
+  --bg2: #f5f5f6;
+  --panel: #fafafa;
+  --chip: #ececee;
+  --border: #dcdde0;
+  --fg: #1a1b1e;
+  --muted: #5b5f66;
+  --muted2: #565a61;
+  --accent: #0a62bd;
+  --info: #0a5aad;
+  --info2: #0a5aad;
+  --ok: #1a6e3b;
+  --ok2: #2c9a58;
+  --warn: #7d5200;
+  --bad: #b3261e;
+  --action: var(--accent);
+  --on-action: #ffffff;
+}
