@@ -65,10 +65,10 @@ def build_args(body):
 
 
 def api_state(_):
-    t = core.tools()
-    return {"compilers": {k: {x: v[x] for x in ("label", "version", "archs")} for k, v in t["compilers"].items()},
+    t, steps = core.tools(), providers.load("cpu")
+    return {"compilers": {k: {x: v[x] for x in ("label", "version", "archs", "kind")} for k, v in t["compilers"].items()},
             "mca": bool(t["mca"]), "rosetta": t["rosetta"], "targets": core.TARGETS, "models": core.MODELS,
-            "machine": core.machine(),
+            "machine": core.machine(), "forms": {k: [[i, steps.TITLES[i]] for i in v] for k, v in steps.FORMS.items()},
             "python": {"compilers": {k: {x: v[x] for x in ("label", "version", "archs", "numpy")} for k, v in pycore.interpreters().items()},
                        "targets": pycore.TARGETS},
             "examples": [{"id": f.stem, "name": f.name, "lang": "python" if f.suffix == ".py" else "c", "source": f.read_text()}

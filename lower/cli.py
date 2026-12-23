@@ -94,11 +94,17 @@ def show_outline(doc, passes) -> str:
     got = outline(doc)
     wide = max(len(f["id"]) for f in got["forms"])
     out = [f"{got['subject']['file']} for {got['target']['name']}  ({got['target']['detail']})", ""]
-    for f in got["forms"]:
+    ours, theirs = [f for f in got["forms"] if f["origin"] != "published"], [f for f in got["forms"] if f["origin"] == "published"]
+    for f in [*ours, None, *theirs] if theirs else ours:
+        if f is None:
+            out += ["", "The vendor's example, not your program:"]
+            continue
         more = f", {f['changed']} of {f['passes']} passes changed it" if f["passes"] else ""
         out.append(f"  {f['id']:<{wide}}  {f['title']}: {f['lines']:,} lines, {f['origin']}{more}")
         if passes:
             out += [f"  {'':<{wide}}  {s['number']:>5}  {'changed' if s['changed'] else '      -'}  {s['name']}" for s in f["steps"]]
+        if f["origin"] == "published":
+            out.append(f"  {'':<{wide}}  {f['note']}")
     if got["missing"]:
         out += ["", "Can't be shown:"] + [f"  {m['title']}. {m['why']} Instead: {m['how']}" if m["how"] else f"  {m['title']}. {m['why']}" for m in got["missing"]]
     if not passes:
@@ -125,8 +131,28 @@ def part(doc, form, want, diff) -> dict:
             "text": difference(steps[at]) if diff else stood(doc, form, at)}
 
 
+ALONE = ("--list", "--diff", "--json", "--help", "-h")      # the options that take no value
+
+
+def tidy(argv):
+    """The arguments with each value joined to its option, so that `--flags -O0` isn't read as two options; and the first file named."""
+    out, first, i = [], None, 0
+    while i < len(argv):
+        a = argv[i]
+        if a == "--":
+            return out + argv[i:], first or next(iter(argv[i + 1:]), None)
+        if a.startswith("--") and "=" not in a and a not in ALONE and i + 1 < len(argv):
+            i += 1
+            a += "=" + argv[i]
+        elif i and not a.startswith("-"):       # the first word is `lower`
+            first = first or a
+        out.append(a)
+        i += 1
+    return out, first
+
+
 def main(argv=None):
-    argv = list(sys.argv[1:] if argv is None else argv)
+    argv, first = tidy(list(sys.argv[1:] if argv is None else argv))
     p = argparse.ArgumentParser(prog="python3 explorer.py lower", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False)
     p.add_argument("verb", choices=["lower"], help=argparse.SUPPRESS)
     p.add_argument("file", help="the source file")
@@ -138,11 +164,10 @@ def main(argv=None):
     p.add_argument("--diff", action="store_true", help="what the pass changed, instead of the whole function")
     p.add_argument("--lines", metavar="A:B", help="only these lines of what is printed")
     p.add_argument("--json", action="store_true", help="the document, or the part asked for, as JSON")
-    first = next((a for i, a in enumerate(argv) if i and not a.startswith("-") and not argv[i - 1].startswith("--")), None)
     try:
         options = {}
         if first:                               # the options of whoever takes the file
-            on = next((argv[i + 1] for i, a in enumerate(argv[:-1]) if a == "--on"), None)
+            on = next((a[5:] for a in argv if a.startswith("--on=")), None)
             mod = providers.load(providers.choose(first, on))
             options = mod.OPTIONS
             for k, about in options.items():

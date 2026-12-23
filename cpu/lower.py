@@ -29,6 +29,13 @@ SUFFIXES = (".c", ".cc", ".cpp", ".cxx", ".py")
 OPTIONS = {"compiler": "clang, apple-clang or gcc; for a .py file a Python version, such as 3.14",
            "flags": "the compiler's flags, -O3 unless you say"}
 Refused = core.Refused
+TITLES = {"source": "Source", "preprocessed": "Preprocessed source", "ast": "Syntax tree", "ir": "LLVM IR, before optimization", "ir-opt": "LLVM IR, optimized",
+          "ir-target": "LLVM IR, ready for the target", "mir": "Machine IR, first", "mir-final": "Machine IR, final", "generic": "GCC's syntax tree (GENERIC)", "gimple": "GIMPLE, first",
+          "gimple-final": "GIMPLE, optimized", "rtl": "RTL, first", "rtl-final": "RTL, final", "asm": "Assembly", "bytes": "Machine code", "bytecode": "Bytecode",
+          "specialized": "Specialized bytecode", "processor": "Processor instructions that ran"}
+FORMS = {"clang": ("source", "preprocessed", "ast", "ir", "ir-opt", "ir-target", "mir", "mir-final", "asm", "bytes"),      # what a page can offer before it has a document
+         "gcc": ("source", "preprocessed", "generic", "gimple", "gimple-final", "rtl", "rtl-final", "asm", "bytes"),
+         "python": ("source", "ast", "bytecode", "specialized", "processor")}
 MOST_TEXT = 24_000_000                          # the most that the steps' text may take, in characters
 MINE = r"(?:^|/)kernel\.\w+$"                   # the kernel's own file, in a path a compiler prints
 ROSETTA = {"title": "The ARM code Rosetta 2 makes from it", "how": "None that Apple documents.",
@@ -67,8 +74,8 @@ def lower(path, target, options):
 
 # ---------------------------------------------------------------- parts of a document
 
-def _form(ident, title, kind, language, made_from, tool, command, text, origin, note=""):
-    return {"id": ident, "title": title, "kind": kind, "language": language, "from": made_from, "tool": tool, "command": command, "text": text,
+def _form(ident, kind, language, made_from, tool, command, text, origin, note=""):
+    return {"id": ident, "title": TITLES[ident], "kind": kind, "language": language, "from": made_from, "tool": tool, "command": command, "text": text,
             "origin": origin, "note": note}
 
 
@@ -152,17 +159,16 @@ def compiled(source, compiler="clang", target="arm-native", flags="-O3", lang="c
         coded = _disassembly(call(["/usr/bin/objdump", "-d", "-l", *(["--x86-asm-syntax=intel"] if style else [] if x86 else ["--mattr=+all"]),
                                    "kernel.o" if same else "plain.o"], 40_000_000)[0])
         most, origin = len(source.splitlines()), "emitted" if same else "rebuilt"
-        forms = [_form("source", "C++ source" if lang == "c++" else "C source", "source", lang, None, "", "", source, "emitted")]
+        forms = [_form("source", "source", lang, None, "", "", source, "emitted")]
         links, steps = [], []
 
-        def add(ident, title, kind, language, rows, how, came=origin, note="", by=program):
-            forms.append(_form(ident, title, kind, language, forms[-1]["id"], by, how, _join(rows), came, note))
+        def add(ident, kind, language, rows, how, came=origin, note="", by=program):
+            forms.append(_form(ident, kind, language, forms[-1]["id"], by, how, _join(rows), came, note))
             links.append(_links(ident, rows, most))
-        # FORMAT.md has no kind for a second source text; "ir" is the nearest it allows
-        add("preprocessed", "Preprocessed source", "ir", lang, _preprocessed(expanded), f"{typed} -E {file}", "rebuilt",
+        add("preprocessed", "expanded", lang, _preprocessed(expanded), f"{typed} -E {file}", "rebuilt",
             "Every #include and macro written out. The lines that only say where the text came from are left out.")
         if clang:
-            add("ast", "Syntax tree", "tree", "clang-ast", _syntax_tree(tree), " ".join([typed, *ast]), "rebuilt",
+            add("ast", "tree", "clang-ast", _syntax_tree(tree), " ".join([typed, *ast]), "rebuilt",
                 "Declarations with kernel in their name. The addresses Clang prints are left out, since they differ each time.")
             _llvm(printed, symbol, file, add, steps, " ".join([typed, "-g1", *dumps, "-S", file]))
         else:
@@ -171,8 +177,8 @@ def compiled(source, compiler="clang", target="arm-native", flags="-O3", lang="c
         if len(text) == 2:
             links.append({"from": "ir-opt", "to": "ir-target", "origin": "matched", "pairs": _alike(*text.values())})
         asm = _assembly(Path(tmp, "kernel.s").read_text())
-        add("asm", "Assembly", "assembly", "asm", asm, " ".join([typed, *style, "-S", file]), note="Lines that only carry debug information are left out.")
-        add("bytes", "Machine code", "machine_code", "objdump", coded, f"{typed} -c {file} && objdump -d kernel.o", "decoded",
+        add("asm", "assembly", "asm", asm, " ".join([typed, *style, "-S", file]), note="Lines that only carry debug information are left out.")
+        add("bytes", "machine_code", "objdump", coded, f"{typed} -c {file} && objdump -d kernel.o", "decoded",
             "The bytes the processor reads, before linking, so the addresses of other functions and data are still blank."
             + (" They are the same as in a build that wrote no steps." if same else " Asking for the steps changed the build, so the forms above belong to one that differs from these bytes."), "objdump")
         if same:
@@ -381,13 +387,13 @@ def _llvm(text, symbol, file, add, steps, how):
         raise Refused("This compiler didn't print its steps.")
     same = "Debug information is left out, and each piece of metadata keeps one number in every step, so that two steps compare."
     only = " The steps follow the kernel: a pass that changed only another function counts as no change."
-    for ident, title, kind, language, note in (
-            ("ir", "LLVM IR, before optimization", "ir", "llvm-ir", same), ("ir-opt", "LLVM IR, optimized", "ir", "llvm-ir", same + only),
-            ("ir-target", "LLVM IR, ready for the target", "ir", "llvm-ir", "The kernel's function alone, after the code generator's own passes over LLVM IR. Debug information and references to metadata are left out."),
-            ("mir", "Machine IR, first", "machine_ir", "llvm-mir", "The kernel's function alone, as the target's own instructions with registers still to be chosen."),
-            ("mir-final", "Machine IR, final", "machine_ir", "llvm-mir", "The kernel's function alone, with registers chosen and instructions in their final order.")):
+    for ident, kind, language, note in (
+            ("ir", "ir", "llvm-ir", same), ("ir-opt", "ir", "llvm-ir", same + only),
+            ("ir-target", "ir", "llvm-ir", "The kernel's function alone, after the code generator's own passes over LLVM IR. Debug information and references to metadata are left out."),
+            ("mir", "machine_ir", "llvm-mir", "The kernel's function alone, as the target's own instructions with registers still to be chosen."),
+            ("mir-final", "machine_ir", "llvm-mir", "The kernel's function alone, with registers chosen and instructions in their final order.")):
         if ident in kept:
-            add(ident, title, kind, language, kept[ident], how, note=note)
+            add(ident, kind, language, kept[ident], how, note=note)
 
 
 # --- GCC: one file for each pass
@@ -424,11 +430,11 @@ def _gcc(tmp, add, steps, typed, file):
         raise Refused("This GCC didn't print its steps.")
     note = "Source locations are left out of the text."
     both = note + " So are the numbers of each instruction's two neighbours, which change whenever one is added."
-    for ident, title, kind, language, option, more in (
-            ("generic", "GCC's syntax tree (GENERIC)", "tree", "gimple", "-fdump-tree-original-lineno", note), ("gimple", "GIMPLE, first", "ir", "gimple", "-fdump-tree-gimple-lineno", note),
-            ("gimple-final", "GIMPLE, optimized", "ir", "gimple", "-fdump-tree-all-lineno", note), ("rtl", "RTL, first", "machine_ir", "gcc-rtl", "-fdump-rtl-expand-lineno", both),
-            ("rtl-final", "RTL, final", "machine_ir", "gcc-rtl", "-fdump-rtl-all-lineno", both)):
-        add(ident, title, kind, language, kept[ident], f"{typed} -g1 {option} -S {file}", note=more)
+    for ident, kind, language, option, more in (
+            ("generic", "tree", "gimple", "-fdump-tree-original-lineno", note), ("gimple", "ir", "gimple", "-fdump-tree-gimple-lineno", note),
+            ("gimple-final", "ir", "gimple", "-fdump-tree-all-lineno", note), ("rtl", "machine_ir", "gcc-rtl", "-fdump-rtl-expand-lineno", both),
+            ("rtl-final", "machine_ir", "gcc-rtl", "-fdump-rtl-all-lineno", both)):
+        add(ident, kind, language, kept[ident], f"{typed} -g1 {option} -S {file}", note=more)
 
 
 def _located(lines):
@@ -540,9 +546,9 @@ def python(source, compiler, target, name="kernel.py"):
         pycore._put(tmp, source)
         tree = [tuple(x) for x in json.loads(pycore._python(tmp, tool, arch, ["tree", "kernel.py"], 40))]
     most, first = len(source.splitlines()), _bytecode(built)
-    forms = [_form("source", "Python source", "source", "python", None, "", "", source, "emitted"),
-             _form("ast", "Syntax tree", "tree", "python-ast", "source", program, f"{typed} -m ast {name}", _join(tree), "rebuilt", "One part of the program a line."),
-             _form("bytecode", "Bytecode", "bytecode", "bytecode", "ast", program, f"{typed} -m dis {name}", _join(first), "decoded",
+    forms = [_form("source", "source", "python", None, "", "", source, "emitted"),
+             _form("ast", "tree", "python-ast", "source", program, f"{typed} -m ast {name}", _join(tree), "rebuilt", "One part of the program a line."),
+             _form("bytecode", "bytecode", "bytecode", "ast", program, f"{typed} -m dis {name}", _join(first), "decoded",
                    "What Python's compiler makes, read back by Python's dis module. The numbers are each instruction's place in the bytecode.")]
     links, steps, missing = [_links("ast", tree, most), _links("bytecode", first, most)], [], []
     try:
@@ -555,7 +561,7 @@ def python(source, compiler, target, name="kernel.py"):
         asm, now = f"python3 explorer.py asm {name}" + (" --x86" if arch == "x86_64" else ""), first
         if number >= (3, 11):
             now = _bytecode(built, ran["became"])
-            forms.append(_form("specialized", "Specialized bytecode", "bytecode", "bytecode", "bytecode", program, asm, _join(now), "recorded",
+            forms.append(_form("specialized", "bytecode", "bytecode", "bytecode", program, asm, _join(now), "recorded",
                                "What Python had rewritten the bytecode into after 200 calls, to suit the types it saw."))
             steps.append(_step("specialized", "Specialization, while running", _join(first), _join(now)) if now != first else _step("specialized", "Specialization, while running"))
             same = [[[i, i], [i, i]] for i, (t, _) in enumerate(now, 1) if re.match(r" *\d+  ", t)]
@@ -566,7 +572,7 @@ def python(source, compiler, target, name="kernel.py"):
         note += " The call was longer than the most that is recorded, so this is its first part." if ran["over"] else ""
         note += f" Python's own counts differ for {len(ran['differs'])} bytecode instructions, so treat those with care." if ran["differs"] else ""
         above = forms[-1]["id"]
-        forms.append(_form("processor", "Processor instructions that ran", "machine_code", "asm", above, program, asm, _join(rows), "recorded", note))
+        forms.append(_form("processor", "machine_code", "asm", above, program, asm, _join(rows), "recorded", note))
         links += [_links("processor", rows, most, "recorded"), {"from": above, "to": "processor", "origin": "recorded", "pairs": pairs}]
     missing += [{"title": "Machine code made from your source", "how": "Write the kernel in C or C++ to see machine code of its own.",
                  "why": "Python makes none here. Its interpreter is a C program that reads the bytecode and runs its own instructions for each one."},

@@ -29,9 +29,11 @@ LEGACY = ("2025-11-25", "2025-06-18", "2024-11-05")
 META = "io.modelcontextprotocol/"
 SERVER = {"name": "perf-explorer", "version": "1.0.0"}
 RUN = [sys.executable, str(Path(__file__).resolve().parent / "cli.py")]
+FORMS = [sys.executable, str(Path(__file__).resolve().parents[1] / "lower/cli.py")]
 HELP = ("Says why a function is slow on the hardware here, from evidence. Call explain with an absolute path, then read_record for the parts "
         "you need. Every number has a source: measured, sampled, translated, modelled, simulated or recorded; never report a modelled "
-        "number as a measurement, and always pass on `unexplained` and the caveats. After changing the code, explain it again and compare the two ids.")
+        "number as a measurement, and always pass on `unexplained` and the caveats. After changing the code, explain it again and compare the two ids. "
+        "To read what a compiler made of a file at any step, call forms.")
 PARTS = ("summary", "target", "subject", "workload", "metric", "limit", "causes", "units", "moves", "spans", "stages", "lines", "advice", "caveats")
 
 
@@ -62,6 +64,18 @@ TOOLS = [
          "cost_ratio is B over A, so below 1 is faster.", {"a": {**ID, "description": "the earlier record's id"}, "b": {**ID, "description": "the later record's id"}}, ["a", "b"]),
     tool("history", "List saved records", "Saved answers, the newest first.",
          {"file": {**STR, "description": "only this file, as an absolute path"}, "limit": {"type": "integer", "minimum": 1, "maximum": 200, "description": "20 when left out"}}),
+    tool("forms", "Read what the compiler made", "Every form a source file takes on its way to the hardware (syntax tree, intermediate representations, assembly and so on) "
+         "and what each compiler pass changed. Call it with the file alone for the names, then with a form, and a pass if you want the form as it stood then. "
+         "Text comes in pages of lines; next_offset says where to go on.",
+         {"file": {**STR, "description": "absolute path of the source file"},
+          "on": {**STR, "description": "the kind of hardware, needed when more than one takes the file"},
+          "target": {**STR, "description": "what to build for; a wrong one is answered with the list"},
+          "options": {"type": "object", "additionalProperties": {"type": "string"}, "description": "the hardware's own options, such as compiler or flags; a wrong one is answered with the list"},
+          "form": {**STR, "description": "a form's id, from the list"},
+          "pass": {**STR, "description": "a pass of that form: its number from the list, or its name"},
+          "show": {"type": "string", "enum": ["names", "text", "diff"], "description": "names: the forms, with their passes. text: the form, or the form after the pass. "
+                   "diff: what the pass changed. When left out: names without a form, text with one"},
+          "offset": {"type": "integer", "minimum": 0}, "limit": {"type": "integer", "minimum": 1, "maximum": 2000, "description": "lines, 300 when left out"}}, ["file"], runs=True),
 ]
 KINDS = {"string": str, "integer": int, "object": dict}
 
@@ -217,7 +231,7 @@ class Server:
             if mid in self.open:
                 raise Bad(-32600, "That id is still in use.")
             self.open[mid] = True
-        if name in ("explain", "hardware"):
+        if name in ("explain", "hardware", "forms"):
             self.jobs.put((mid, modern, spec, args))
         else:
             self.call(mid, modern, spec, args)
@@ -265,11 +279,11 @@ class Server:
                 with contextlib.suppress(subprocess.TimeoutExpired):
                     proc.wait(wait)
 
-    def run(self, argv):
+    def run(self, argv, program=RUN):
         with self.lock:
             if self.closing or self.open.get(self.running) is False:
                 raise cli.Refused("Stopped.")
-            self.proc = subprocess.Popen(RUN + argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
+            self.proc = subprocess.Popen(program + argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
                                          errors="replace", start_new_session=True)
         out, err = self.proc.communicate()
         code, self.proc = self.proc.returncode, None
@@ -292,6 +306,24 @@ class Server:
         if not Path(args["file"]).is_file():
             raise cli.Refused(f"There is no file {Path(args['file']).absolute()}. Give its absolute path.")
         return summary(self.run(argv + ["--", args["file"] + (f":{args['function']}" if args.get("function") else "")]))
+
+    def do_forms(self, args):
+        if not Path(args["file"]).is_file():
+            raise cli.Refused(f"There is no file {Path(args['file']).absolute()}. Give its absolute path.")
+        show = args.get("show") or ("text" if "form" in args or "pass" in args else "names")
+        argv = ["lower", "--json", *(f"--{k}={args[k]}" for k in ("on", "target") if k in args)]
+        for k, v in args.get("options", {}).items():
+            if not k.replace("-", "").replace("_", "").isalnum() or not isinstance(v, str):
+                raise cli.Refused(f"options: {k} must be a name with a text value.")
+            if k in ("on", "target", "form", "pass", "lines", "list", "diff", "json", "help"):
+                raise cli.Refused(f"{k} is not one of the hardware's own options.")
+            argv.append(f"--{k}={v}")
+        if show == "names":
+            return self.run([*argv, "--list", "--", args["file"]], FORMS)
+        at, n = args.get("offset", 0), args.get("limit", 300)
+        argv += [f"--{k}={args[k]}" for k in ("form", "pass") if k in args] + ["--diff"] * (show == "diff") + [f"--lines={at + 1}:{at + n}"]
+        got = self.run([*argv, "--", args["file"]], FORMS)
+        return got | ({"next_offset": at + n} if at + n < got["total_lines"] else {})
 
     def do_read_record(self, args):
         return read_part(args)
