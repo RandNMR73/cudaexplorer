@@ -14,7 +14,7 @@ A document is JSON:
 | `forms` | list of `{id, title, kind, language, from, tool, command, text, origin, note}`, the source first |
 | `steps` | list of `{form, name, changed, before, after, seconds}`: the passes that worked inside one form, in order |
 | `links` | list of `{from, to, origin, pairs}`: which lines became which |
-| `missing` | list of `{title, why, how}`: forms that exist but can't be shown here, and what it would take |
+| `missing` | list of `{title, why, how}`: forms that exist but can't be shown here, and what it would take. An optional `after` is the id of the form it would come after, so it is listed there |
 
 A **form** is the whole program in one language: C++, an abstract syntax tree, LLVM IR, PTX, SASS, bytecode, FIRRTL, Verilog. `from` is
 the id of the form it was made from, or `null` for the source, so forms make a tree: one source can go to two chips. `kind` is one of

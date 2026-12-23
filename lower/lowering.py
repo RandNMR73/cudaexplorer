@@ -81,8 +81,11 @@ def problems(doc) -> list[str]:
                     bad.append(f"{w}: {p!r} isn't a pair of line ranges inside the two forms")
                     break
     for i, m in enumerate(doc["missing"]):
-        if need(f"missing[{i}]", m, "title", "why", "how") and not (m["title"] and m["why"]):
-            bad.append(f"missing[{i}] needs a title and a reason")
+        if need(f"missing[{i}]", m, "title", "why", "how"):
+            if not (m["title"] and m["why"]):
+                bad.append(f"missing[{i}] needs a title and a reason")
+            if m.get("after") is not None and m["after"] not in lines:
+                bad.append(f"missing[{i}].after must be the id of a form")
     return bad
 
 
