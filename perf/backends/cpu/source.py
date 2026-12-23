@@ -346,7 +346,12 @@ def choose_inputs(s: Subject, b: Built, given: dict, chip):
     s.given = any(p.role == "length" and p.name in given for p in s.params)
     for p in s.params:
         if p.name in given:
-            p.value = float(given[p.name])
+            try:
+                p.value = float(given[p.name])
+            except (TypeError, ValueError):
+                raise Refused(f"{p.name} must be a number" + (", its length." if p.role == "buffer" else ".")) from None
+            if p.role != "scalar" and not 0 <= p.value < 1 << 40:
+                raise Refused(f"{p.name} is a length, so it can't be {given[p.name]}.")
         elif p.role == "scalar":
             low = re.search(r"(^|_)(lo|low|min|lower)", p.name)
             p.value = (0.75 if low else 1.25) if p.kind in "fd" else (1 if low else 3)

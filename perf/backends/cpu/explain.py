@@ -326,7 +326,7 @@ def why(request) -> dict:
         locks = sum(t.locks for t in threads.values()) > 100
         for g in groups.values():
             _explain(g, prog, places, costs, locks)
-        out = _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveats, dropped, locks)
+        out = _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveats, dropped, locks, request.threads is not None)
         lap("work out")
         out["target"]["took"] = took
         return out
@@ -356,7 +356,7 @@ def _per_thread(t, groups, costs, locks):
     return got
 
 
-def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveats, dropped, locks):
+def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveats, dropped, locks, threads_asked=False):
     start, end = min(t.start for t in threads.values()), max(t.end for t in threads.values())
     order = sorted(threads.values(), key=lambda t: t.start)
     main, workers = order[0], order[1:]
@@ -398,7 +398,7 @@ def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveat
     share = {k: v for k, v in share.items() if v >= 0.005}
     unexplained += tiny
     cycles = sum(g.cycles for g in groups.values()) or 1
-    if any(t.locks for t in order):
+    if locks:
         evidence["sync"] = (f"{sum(t.locks for t in order):,} locks, {sum(t.waits for t in order):,} of them taken by another thread at the time; "
                             f"{sum(t.lock_wall for t in order) / 1e6:.0f} ms spent waiting")
     else:
@@ -416,7 +416,7 @@ def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveat
             if r and r.lanes > 1:
                 evidence.setdefault("scalar", f"the loop's arithmetic is on single elements; a vector holds {r.lanes}")
     source_of = {"branch": "sampled", "tlb": "sampled", "l1_miss": "simulated", "memory": "simulated", "sharing": "simulated", "imbalance": "measured", "occupancy": "measured",
-                 "sync": "measured" if any(t.locks for t in order) else "simulated"}
+                 "sync": "measured" if locks else "simulated"}
     causes = [{"id": k, "share": round(v, 4), "source": source_of.get(k, "modelled"), "detail": SAY[k][0],
                "evidence": evidence.get(k) or f"the loop's instructions, with latencies and widths measured on this chip ({whole and share[k]:.0%} of the time)"}
               for k, v in sorted(share.items(), key=lambda x: -x[1])]
@@ -480,6 +480,8 @@ def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveat
         jumps = sum(t.moved for t in order)
         if jumps > 10 * len(order):
             caveats.append(f"The system moved the threads between cores {jumps} times.")
+    if threads_asked:
+        caveats.append("The number of threads can't be set here: the program decides it, and a function runs on one.")
     if s.made_up:
         caveats.insert(0, "Made up here: " + "; ".join(s.made_up) + ". Other sizes or values can have another cause.")
     if s.function and not s.given:
@@ -504,7 +506,7 @@ def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveat
     limit = {"value": metric["value"] * ideal, "unit": metric["unit"], "reason": "the same work with full vectors, no waiting, and data in the first cache", "source": "modelled"} if ideal > 0 else None
     return {"format": 1, "backend": "cpu", "target": {"name": chip["name"], "detail": f"macOS {chip['os']}, {s.compiler} {' '.join(s.flags)}"},
             "subject": {"file": str(s.path), "function": s.function or "main", "digest": s.digest},
-            "workload": {"inputs": {p.name: p.value for p in s.params}, "generated": bool(s.made_up)},
+            "workload": {"inputs": {p.name: p.value if p.role == "scalar" and p.kind in "fd" else int(p.value) for p in s.params}, "generated": bool(s.made_up)},
             "metric": metric, "limit": limit, "causes": causes, "unexplained": unexplained, "units": units, "lines": shown, "advice": _advice(causes, ideal, detail), "moves": moves, "spans": spans,
             "caveats": caveats, "answer": answer}
 
