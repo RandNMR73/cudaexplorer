@@ -305,6 +305,14 @@ def one_at_a_time(region) -> int:
     return 16 // max(sizes) if sizes and max(sizes) <= 8 else 1
 
 
+def width_free(r) -> int:
+    """How many elements a vector would hold if the chain between them were broken: for the best this loop could do, not for its causes."""
+    data = {o.data for o in r.ops if o.data and o.data != "i"}
+    if not r.loop or not r.inner or not data or any("x" in d for d in data) or chases(r):
+        return 1
+    return 16 // max(SIZES[d[-1]] for d in data)
+
+
 def analyse(r, costs, remarks=()) -> Region:
     """Split the time a turn takes with everything at hand. `remarks` are the vectorizer's words about this loop's lines."""
     ops = [o for o in r.ops if o.name not in ("nop", "hint")]

@@ -156,6 +156,10 @@ def _places(text, probe_lines):
     return got
 
 
+def places_in(text):
+    return "@perf place" in text
+
+
 def _explain(g, prog, places, costs, locks):
     """Split a group's cycles an instruction into causes."""
     ins, c = g.counts["FIXED_INSTRUCTIONS"], g.counts["FIXED_CYCLES"] / max(1, g.counts["FIXED_INSTRUCTIONS"])
@@ -173,7 +177,7 @@ def _explain(g, prog, places, costs, locks):
         k = w / whole / len(r.ops)
         for cause, v in r.parts.items():
             core[cause] += k * v
-        ideal += k * r.ideal
+        ideal += k * (r.ideal if r.lanes > 1 else r.ideal / pipeline.width_free(r))
         volume += k * sum(pipeline.moved(o) for o in r.ops if "sp" not in o.mem)
         mine |= {x for o in r.ops if (x := prog.lines.find(o.addr))}
     base = sum(core.values())
@@ -206,9 +210,11 @@ def _explain(g, prog, places, costs, locks):
         ev["_far"] = far
     ev["branch"] = f"{1000 * per['BRANCH_MISPRED_NONSPEC']:.1f} mispredicted branches for every 1,000 instructions, at {wrong:.0f} cycles each"
     ev["tlb"] = f"{1000 * per['L1D_TLB_MISS_NONSPEC']:.1f} first-level and {1000 * per['L2_TLB_MISS_DATA']:.1f} second-level page-table misses for every 1,000 instructions"
+    if not seen["bytes"]:                          # misses were counted, but nothing says which level served them
+        waits["unknown"] = per["L1D_CACHE_MISS_LD_NONSPEC"] * costs["memory"]
     could = sum(waits.values())
     for cause, w in waits.items():
-        if w:
+        if w and cause != "unknown":
             split[cause] = split.get(cause, 0) + w * min(1, excess / could)
     g.split = {k: v / c for k, v in split.items() if v / c > 0.0005}
     g.ideal = ideal / c
@@ -281,16 +287,17 @@ def why(request) -> dict:
                 caveats.append(f"It runs for only {1000 * wall:.0f} ms, which gives few samples.")
         lap("first run")
         with ThreadPoolExecutor(2) as ex:
-            probing = None
+            # the recorder needs over a second and a half to start the program; the replay is stopped after 0.7 s, so they don't meet
+            probing = ex.submit(source.run, b, b.probe, (), 25) if not s.function and b.probe else None
+            prog = ex.submit(Program, b, costs)
             rec = collect.record(source.sandboxed(b.tmp, b.run, *args), EVENTS, micros=micros, limit=20, cwd=b.tmp)
             lap("record")
-            if not s.function and b.probe:
-                probing = ex.submit(source.run, b, b.probe, (), 8)
-            prog = Program(b, costs)
+            prog = prog.result()
             try:
                 replay = probing.result() if probing else (replay if s.function else "")
             except Refused:
                 replay = ""
+            if not places_in(replay):
                 caveats.append("Its addresses couldn't be replayed, so cache misses aren't split by level.")
         lap("replay")
         places = _places(replay, source.Lines(b.tmp / "probe.dSYM")) if replay else {}

@@ -70,7 +70,7 @@ class Causes(unittest.TestCase):
             def analyse(self, r):
                 return r
         r = hot("blend")
-        g = explain.Group(("blend", 0, 1), {1: (r, 10)}, Counter({"FIXED_INSTRUCTIONS": 10**6, "FIXED_CYCLES": cycles, **counts}), cycles)
+        g = explain.Group(("blend", 0, 1), {1: (r, 10)}, Counter({**dict.fromkeys(explain.EVENTS, 0), "FIXED_INSTRUCTIONS": 10**6, "FIXED_CYCLES": cycles, **counts}), cycles)
         explain._explain(g, Prog(), {}, COSTS, False)
         return g.split
 

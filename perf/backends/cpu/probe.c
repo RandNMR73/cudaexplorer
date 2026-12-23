@@ -27,9 +27,8 @@ static struct { u64 line; u32 valid, used[8]; int writer; } own[LINES];
 static __thread Th *me;
 static Th *all[64];
 static atomic_int count, over;
-static u64 stop_at;
 u8 *probe_lo[32], *probe_hi[32]; u64 probe_reach[32], probe_under[32], probe_accesses; int probe_n;      /* a function's buffers, set by call.c */
-static u64 now(void) { return clock_gettime_nsec_np(CLOCK_UPTIME_RAW); }
+static u64 now(void) { return clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID); }     /* its own time, so a busy Mac doesn't cut it short */
 void probe_report(void) {
   if (atomic_exchange(&over, 1)) return;
   int n = atomic_load(&count);
@@ -57,10 +56,9 @@ static __attribute__((noinline)) void seen(u64 a, int size, int write, int atomi
   if (!me) {
     me = calloc(1, sizeof *me); me->id = atomic_fetch_add(&count, 1);
     if (me->id < 64) all[me->id] = me;
-    if (!stop_at) stop_at = now() + PROBE_MS * 1000000ull;
   }
   Th *t = me;
-  if ((++t->clock & 65535) == 0 && !probe_n && now() > stop_at) { probe_report(); _exit(0); }
+  if ((++t->clock & 65535) == 0 && !probe_n && now() > PROBE_MS * 1000000ull) { probe_report(); _exit(0); }
   probe_accesses++;
   for (int i = 0; i < probe_n; i++) if (a >= (u64)probe_lo[i] - (32 << 20) && a < (u64)probe_hi[i]) {
     if (a >= (u64)probe_lo[i]) { u64 e = a + size - (u64)probe_lo[i]; if (e > probe_reach[i]) probe_reach[i] = e; }
