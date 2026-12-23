@@ -21,7 +21,7 @@ def linked(doc, form, words):
 
 class Triton(unittest.TestCase):
     def test_every_stage_is_its_own_form_and_links_come_from_its_own_places(self):
-        doc = lower.from_folder(BUNDLE)
+        doc = forms.from_folder(BUNDLE)
         self.assertEqual([f["id"] for f in doc["forms"]], ["source", "triton0", "ttir", "ttgir", "llir", "ptx"])
         self.assertEqual({k["origin"] for k in doc["links"]}, {"emitted"})
         for form, words in (("ttgir", "arith.mulf"), ("llir", "fmul float")):      # `return a + b * 2.0`, inlined into line 17
@@ -33,14 +33,14 @@ class Places(unittest.TestCase):
     def test_sass_inlined_code_belongs_to_the_line_that_called_it(self):
         text = ('\t//## File "/x/a.cu", line 3\n        /*0000*/  MOV R1, c[0x0][0x28] ;\n\t//## File "/h/m.h", line 90 inlined at "/x/a.cu", line 5\n'
                 '\t//## File "/x/a.cu", line 5\n        /*0010*/  FADD R2, R2, R3 ;\n        /*0020*/  EXIT ;\n\t//## File "/h/m.h", line 9\n        /*0030*/  NOP ;\n')
-        self.assertEqual(lower.lines_sass(text, "a.cu"), {2: 3, 5: 5, 6: 5})
+        self.assertEqual(forms.lines_sass(text, "a.cu"), {2: 3, 5: 5, 6: 5})
 
     def test_ptx_line_zero_and_other_files_are_linked_to_nothing(self):
         text = '.file 1 "/x/a.cu"\n.file 2 "/h/m.h"\n\t.loc 1 4 2\n\tadd.f32 %f1, %f2, %f3;\n\t.loc 1 0 0\n\tret;\n\t.loc 2 7 1\n\tret;\n\t.loc 2 7 1, function_name $L, inlined_at 1 6 3\n\tret;\n'
-        self.assertEqual(lower.lines_ptx(text, "a.cu"), {4: 4, 10: 6})
+        self.assertEqual(forms.lines_ptx(text, "a.cu"), {4: 4, 10: 6})
 
     def test_runs_of_lines_from_one_place_are_one_link(self):
-        self.assertEqual(lower.pairs({4: 2, 5: 2, 7: 2, 8: 3}), [[[2, 2], [4, 5]], [[2, 2], [7, 7]], [[3, 3], [8, 8]]])
+        self.assertEqual(forms.pairs({4: 2, 5: 2, 7: 2, 8: 3}), [[[2, 2], [4, 5]], [[2, 2], [7, 7]], [[3, 3], [8, 8]]])
 
 
 class Nvcc(unittest.TestCase):
@@ -49,7 +49,7 @@ class Nvcc(unittest.TestCase):
             for name, text in (("a.cu", "__global__ void f(int* y) {\n y[0] = 1; }\n"), ("a.cudafe1.cpp", '# 1 "a.cu"\nint x;\n'),
                                ("a.ptx", '.file 1 "/w/a.cu"\n\t.loc 1 2 1\n\tst.global.u32 [%rd1], 1;\n')):
                 (Path(t) / name).write_text(text)
-            doc = lower.from_folder(t)
+            doc = forms.from_folder(t)
         self.assertEqual({f["id"] for f in doc["forms"]}, {"source", "host_split", "ptx"})
         titles = [m["title"] for m in doc["missing"]]
         for want in ("SASS", "NVVM IR from nvcc", "What ptxas does between PTX and SASS"):
@@ -59,7 +59,7 @@ class Nvcc(unittest.TestCase):
 @unittest.skipUnless(forms.clang(), "no Clang that writes code for NVIDIA cards")
 class Clang(unittest.TestCase):
     def test_the_whole_route(self):
-        doc = lower.from_clang(GAIN)
+        doc = forms.from_clang(GAIN)
         self.assertEqual([f["id"] for f in doc["forms"]], ["source", "expanded", "tree", "llvm0", "llvm", "mir", "ptx"])
         self.assertEqual({f["origin"] for f in doc["forms"][1:]} | {k["origin"] for k in doc["links"]}, {"rebuilt"})
         self.assertEqual(linked(doc, "llvm", "fmul fast double"), {6})
@@ -74,7 +74,7 @@ class Clang(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             f = Path(t) / "a.cu"
             f.write_text("__global__ void f(float* y) { y[0] = not_a_function(y[0]); }\n")
-            doc = lower.from_clang(f)
+            doc = forms.from_clang(f)
         self.assertTrue(any("not_a_function" in m["why"] for m in doc["missing"]))
 
 

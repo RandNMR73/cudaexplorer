@@ -200,7 +200,7 @@ def launch(kernel, given=None, meets=False):
         elif OFFSETS.search(name) and p["bytes"] == 4:
             fill, words = f'fill = "offsets", n = {count}, total = {n}', "offsets of rows of equal length"
         elif masked or not subscript and not bound:
-            fill, words = f'fill = "randbytes", n = {count}', "random whole numbers"
+            fill, words = (f'fill = "randbytes", n = {count}' if p["bytes"] == 1 else f'fill = "randint", n = {count}, lo = 0, hi = {1 << 30}'), "random whole numbers"
         elif subscript and p["bytes"] == 4:
             fill, words = f'fill = "perm", n = {count}', "every index once, in random order"
         elif p["bytes"] == 4 and p["type"][-1] not in "1234":
@@ -233,7 +233,34 @@ def launch(kernel, given=None, meets=False):
                        "grid": grid, "block": block}}
 
 
+def bindable(text, kernel):
+    """(source, what was changed). The studio launches only arrays of numbers, so an array of structs is taken as floats and cast
+    back in the kernel's first statement. No line moves, and a cast is no instruction."""
+    casts, code = [], plain(text)
+    start = [m.start() for m in re.finditer(r"__global__\b", code) if re.search(r"\b" + kernel["name"] + r"\s*\($", code[m.start():code.find("(", m.start()) + 1])]
+    opening = code.index("(", start[0]) if start else None
+    if opening is None or not any(p["struct"] and p["pointer"] == 1 for p in kernel["params"]):
+        return text, []
+    end = closing(code, opening)
+    brace = code.index("{", end)
+    head = text[opening:end]
+    for p in (p for p in kernel["params"] if p["struct"] and p["pointer"] == 1):
+        const = "const " if p["input"] else ""
+        head, n = re.subn(r"(?:\bconst\s+|\bstruct\s+)*\b" + re.escape(p["type"].split()[-1]) + r"\b(?:\s+const\b)?(\s*\*[^,]*?)\b" + re.escape(p["name"]) + r"\b",
+                          lambda m: f"{const}float{m[1]}{p['name']}_floats", head, count=1)
+        if n:
+            casts.append(f"{const}{p['type']}* {p['name']} = reinterpret_cast<{const}{p['type']}*>({p['name']}_floats);")
+    return text[:opening] + head + text[end:brace + 1] + " " + " ".join(casts) + text[brace + 1:], casts
+
+
 def read(path, function=None, given=None):
+    """(source to build, kernel, launch plan)."""
     text = Path(path).read_text(encoding="utf-8", errors="replace")
     kernel = pick(text, function)
-    return text, kernel, launch(kernel, given, MEETS.search(plain(text)) is not None)
+    plan = launch(kernel, given, MEETS.search(plain(text)) is not None)
+    text, casts = bindable(text, kernel)
+    for p in kernel["params"] if casts else ():
+        if p["struct"] and p["pointer"] == 1:
+            plan["toml"] = re.sub(rf"^{re.escape(p['name'])} = ", f"{p['name']}_floats = ", plan["toml"], flags=re.M)
+            plan["made_up"].append(f"{p['name']} is passed as an array of floats and cast back to {p['type']} in the kernel's first statement")
+    return text, kernel, plan

@@ -56,6 +56,15 @@ class Launch(unittest.TestCase):
         t, _ = launch("struct P { float a[3], b; double d; }; __global__ void f(const P* p, float* y, int n) { y[0] = p[0].b; }", {"n": 10})
         self.assertEqual(t["args"]["p"]["n"], 10 * 24 // 4)
 
+    def test_an_array_of_structs_is_cast_and_no_line_moves(self):
+        src = "struct P { float a, b; };\n__global__ void f(const P* p, P *q,\n  int n)\n{\n  q[0] = p[n];\n}\n"
+        text, casts = plan.bindable(src, plan.pick(src))
+        self.assertIn("f(const float* p_floats, float *q_floats,", text)
+        self.assertIn("{ const P* p = reinterpret_cast<const P*>(p_floats); P* q = reinterpret_cast<P*>(q_floats);\n", text)
+        self.assertEqual((len(text.splitlines()), len(casts)), (len(src.splitlines()), 2))
+        same = "__global__ void f(const float* p, int n) {}"
+        self.assertEqual(plan.bindable(same, plan.pick(same)), (same, []))
+
     def test_the_words_for_what_cannot_be_launched(self):
         for src, words in (("int main() {}", "no __global__"), ("__global__ void a(int n) {} __global__ void b(int n) {}", "Name one"),
                            ("template <class T> __global__ void a(T* x) {}", "template"), ("__global__ void a(float** x) {}", "can't be made up")):
