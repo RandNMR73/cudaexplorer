@@ -278,7 +278,7 @@ class Ways(Made):
         said = json.loads(r.stdout)
         ask = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}},
                {"jsonrpc": "2.0", "method": "notifications/initialized"},
-               {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "explain", "arguments": {"path": file, "function": "Matmul"}}}]
+               {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "explain", "arguments": {"file": file, "function": "Matmul"}}}]
         with subprocess.Popen([sys.executable, str(PERF / "mcp.py")], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env) as p:
             p.stdin.write("".join(json.dumps(m) + "\n" for m in ask))
             p.stdin.flush()
