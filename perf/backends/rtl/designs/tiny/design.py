@@ -81,15 +81,16 @@ MOVES = [
     {"from": "core {c}", "to": "memory", "bytes": "32 * (ls_sent[c] and t_store[c])", "most": 32}]
 LIMITS = [{"reason": "one vector instruction started a cycle in each core", "each": "i_vector[c]"},
           {"reason": "main memory takes one row a cycle", "all": "m_valid != 0"}]
+# `also`: causes that go away together with this one when the advice is followed
 ADVICE = {
-    "dependency": "Give the unit independent work while it waits: keep several running totals and add them at the end, or put other instructions between.",
-    "divide": "Replace the division: a shift for a power of two, or a multiplication by the reciprocal and a shift, which start every cycle.",
-    "memory": "Copy whole blocks into the scratchpad with dma.in while the last block is being worked on, and load from there.",
-    "sharing": "Put the block being copied and the block being worked on in different scratchpad banks (256 rows each).",
-    "branch": "Use a hardware loop (loop ... endloop), which costs nothing to go round, instead of a jump.",
-    "overhead": "Step addresses in the load itself, (x2)+1, and use a hardware loop, so no instruction only counts.",
-    "imbalance": "Share the rows out evenly between the cores.",
-    "divergence": "Compute both sides once without a mask and choose with vsel, vmax or vmin, instead of one masked pass for each side."}
+    "dependency": {"try": "Give the unit independent work while it waits: take several rows at a time, or keep several running totals and add them at the end."},
+    "divide": {"try": "Replace the division: a shift for a power of two, or a multiplication by the reciprocal and a shift. Those start every cycle."},
+    "memory": {"try": "Copy larger blocks into the scratchpad with dma.in, before they are needed, and load from there."},
+    "sharing": {"try": "Put the rows being copied and the rows being worked on in different scratchpad banks (256 rows each)."},
+    "branch": {"try": "Use a hardware loop (loop ... endloop), which costs nothing to go round, instead of a jump.", "also": ["overhead"]},
+    "overhead": {"try": "Step addresses in the load or store itself, (x2)+1, and use a hardware loop, so no instruction only counts."},
+    "imbalance": {"try": "Share the rows out evenly between the cores."},
+    "divergence": {"try": "Do the work once for all lanes with constants chosen for each lane, or jump over it when no lane needs it, instead of a masked pass for each case."}}
 
 
 def load(path, function, inputs, threads):

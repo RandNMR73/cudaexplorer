@@ -1,5 +1,6 @@
 """The tiny accelerator's assembler, and a plain model of what a program should compute, to check the hardware's answer against.
 
+    # or ; starts a comment, and // divides
     .param n 64                 a number the command line can change with --set n=128
     .cores 2                    how many cores start (--threads changes it)
     .data 0 n ramp              rows of main memory before the start: ramp, const V, or random SEED LOW HIGH (exclusive)
@@ -56,7 +57,7 @@ def number(text, names, where):
 def assemble(source, function=None, inputs=None, cores=None, name="program") -> dict:
     """{words, rows: [{pc, line, text}], mem, cores, params, function}"""
     inputs, names, rows, data, funcs, used, answer = dict(inputs or {}), {}, [], [], {}, 1, None
-    lines = [(i, re.split(r"[#;]|//", s)[0].strip()) for i, s in enumerate(source.splitlines(), 1)]
+    lines = [(i, re.split(r"[#;]", s)[0].strip()) for i, s in enumerate(source.splitlines(), 1)]
     for i, s in lines:
         where = f"{name}:{i}"
         if s.startswith(".param"):
@@ -143,6 +144,9 @@ def assemble(source, function=None, inputs=None, cores=None, name="program") -> 
                 word["a"] = int(r[2])
                 word["i"] = number(r[3] or r[1].strip() or "0", names, where)
                 code += bool(r[3])
+        more = 0
+        if op == "li" and -8191 <= word["i"] <= 8190:                   # a larger number takes a second instruction
+            more, word["i"] = word["i"] - max(-4096, min(4095, word["i"])), max(-4096, min(4095, word["i"]))
         if not -4096 <= word["i"] < 4096:
             raise Mistake(f"{where}: {word['i']} is outside -4096 to 4095.")
         if op == "loop":
@@ -153,6 +157,9 @@ def assemble(source, function=None, inputs=None, cores=None, name="program") -> 
             raise Mistake(f"{where}: {op} can't be inside a hardware loop.")
         out.append({"word": code << 26 | word["d"] << 22 | word["a"] << 18 | word["b"] << 14 | masked << 13 | word["i"] & 0x1FFF,
                     "line": i, "text": " ".join(s.split()), "loop_end": False})
+        if more:
+            out.append({"word": OPS["addi"][0] << 26 | word["d"] << 22 | word["d"] << 18 | more & 0x1FFF, "line": i,
+                        "text": f"addi x{word['d']}, x{word['d']}, {more}", "loop_end": False})
     if open_:
         raise Mistake(f"{name}:{out[open_[-1]]['line']}: this loop has no endloop.")
     if not out or out[-1]["text"] != "halt":

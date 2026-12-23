@@ -1,0 +1,25 @@
+# every third row, packed together
+.param n 80
+.data 0 3*n ramp
+.out 1500 n
+.func every
+  li x3, 3*n
+  dma.in x0, x0, x3
+  li x11, 0
+  li x12, 512
+  li x4, n
+  dma.wait
+  li x1, 0
+  loop x4
+    add x5, x1, x1
+    add x5, x5, x1
+    add x5, x5, x11
+    vld v1, 0(x5)
+    add x6, x1, x12
+    vst v1, 0(x6)
+    addi x1, x1, 1
+  endloop
+  li x2, 512
+  li x6, 1500
+  li x3, n
+  dma.out x6, x2, x3

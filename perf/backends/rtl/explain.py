@@ -137,9 +137,10 @@ def limit(a, slots) -> dict | None:
     return {"value": round(min(value, a.cycles), 1), "unit": "cycles", "reason": reason, "source": "modelled"}
 
 
-def predicted(share) -> dict:
-    """The new cost over the old if the advice works: at best every wait of this kind goes and a little of the work with it, at worst half stay."""
-    return {"low": round(max(0.02, (1 - share) * 0.75), 3), "high": round(1 - share * 0.5, 3)}
+def predicted(share, also=0.0) -> dict:
+    """The new cost over the old if the advice works. At worst 60% of these waits stay or uncover others. At best all go, and with them what the advice says
+    goes too (`also`) and a quarter of the rest, because a rewrite often needs fewer instructions."""
+    return {"low": round(max(0.02, (1 - share - also) * 0.75), 3), "high": round(1 - share * 0.4, 3)}
 
 
 def why(request) -> dict:
@@ -226,7 +227,9 @@ def record_of(note, file=None) -> dict:
     advice = []
     for c in causes:
         if c["id"] != "compute" and c["share"] >= 0.05 and c["id"] in d.get("ADVICE", {}):
-            advice.append({"cause": c["id"], "try": d.get("ADVICE")[c["id"]], "predicted": predicted(c["share"]), "why": f"{c['detail'][0].upper()}{c['detail'][1:]}: {c['share']:.0%} of the time."})
+            tip = d.get("ADVICE")[c["id"]]
+            also = sum(x["share"] for x in causes if x["id"] in tip.get("also", ()))
+            advice.append({"cause": c["id"], "try": tip["try"], "predicted": predicted(c["share"], also), "why": f"{c['detail'][0].upper()}{c['detail'][1:]}: {c['share']:.0%} of the time."})
     caveats = ["The cycles are exact for this hardware design in simulation. They are not a measurement of a chip: its clock, its memory and its build would differ.",
                f"Seconds in units, moves and spans assume {hz / 1e9:g} GHz, only to have a scale."]
     caveats += d.get("NOTES", [])

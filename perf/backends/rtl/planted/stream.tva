@@ -1,0 +1,18 @@
+# c = a + 3*b, straight from main memory
+.param n 128
+.data 0 n ramp
+.data 1000 n random 4 0 1000
+.out 2000 n
+.func stream
+  li x1, 0
+  li x2, 1000
+  li x3, 2000
+  li x4, n
+  li x5, 3
+  vmov v3, x5
+  loop x4
+    mld v1, (x1)+1
+    mld v2, (x2)+1
+    vmac v1, v2, v3
+    mst v1, (x3)+1
+  endloop

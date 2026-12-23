@@ -236,6 +236,9 @@ def faults(d: Design, causes) -> list[str]:
     for c in d.get("ADVICE", {}):
         if c not in causes:
             out.append(f"ADVICE.{c} is not a cause in perf/FORMAT.md")
+    for c, tip in d.get("ADVICE", {}).items():
+        if not isinstance(tip, dict) or not tip.get("try") or set(tip.get("also", ())) - set(causes):
+            out.append(f"ADVICE.{c} needs a try, and causes in also if it has one")
     return list(dict.fromkeys(out))
 
 
