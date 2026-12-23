@@ -1,6 +1,6 @@
 # saxpy in plain Python: y = a * x + y, one element at a time.
-# The listing is bytecode. After a run, the Interpreter tab shows how often each
-# instruction ran and which ones Python rewrote into faster forms.
+# The listing is bytecode. After a run, open a row to see what the processor
+# ran for it. The Interpreter tab shows how often each one ran.
 #@ n = 4096
 #@ a = 2.5
 #@ x: f32[n]
