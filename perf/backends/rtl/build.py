@@ -204,7 +204,8 @@ def simulate(d, target, loaded, into, window=(0, 0), most=None) -> dict:
         said["dumps"] = {}
         for i, p in enumerate(loaded.get("check", [])):
             a = array.array("I")
-            a.frombytes((Path(tmp) / f"dump{i}").read_bytes())
+            raw = (Path(tmp) / f"dump{i}").read_bytes()
+            a.frombytes(raw + bytes(-len(raw) % 4))                     # a signal of a few bits is one byte
             if sys.byteorder == "big":
                 a.byteswap()
             said["dumps"][p] = a

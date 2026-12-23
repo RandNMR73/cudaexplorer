@@ -292,7 +292,7 @@ class AgentTest(Front):
         c = Client(self)
         self.assertEqual(c.greet()["protocolVersion"], "2025-11-25")
         tools = c.ask("tools/list")["result"]["tools"]
-        self.assertEqual([t["name"] for t in tools], ["hardware", "explain", "read_record", "compare", "history"])
+        self.assertEqual([t["name"] for t in tools], ["hardware", "explain", "read_record", "look", "compare", "history"])
         self.assertEqual(c.ask("ping")["result"], {})
         self.assertEqual(c.tool("hardware")["hardware"][0]["title"], "Toy chip")
         a = c.tool("explain", file=str(self.file), function="sum", threads=3, inputs={"n": 64, "fast": True})
@@ -303,6 +303,7 @@ class AgentTest(Front):
         page = c.tool("read_record", id="last", part="spans", unit="core 1", limit=40)
         self.assertEqual((page["total"], len(page["value"]), page["next_offset"]), (60, 40, 40))
         self.assertNotIn("next_offset", c.tool("read_record", id="last", part="spans", unit="core 1", offset=40))
+        self.assertEqual(c.tool("look", id="last", what="longest"), "Toy chip doesn't keep single cycles.")
         self.file.write_text(SOURCE.replace("slow", "quick"))
         b = c.tool("explain", file=str(self.file), function="sum", inputs={"n": 64})
         self.assertEqual(c.tool("compare", a=a["id"], b=b["id"])["verdict"], "faster")

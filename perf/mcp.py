@@ -58,6 +58,14 @@ TOOLS = [
          {"id": ID, "part": {"type": "string", "enum": list(PARTS)},
           "unit": {**STR, "description": "for units, moves and spans: only this unit"},
           "offset": {"type": "integer", "minimum": 0}, "limit": {"type": "integer", "minimum": 1, "maximum": 500, "description": "50 when left out"}}, ["id", "part"]),
+    tool("look", "Look at single cycles", "What happened between two cycles of a saved record, for hardware that keeps them (its caveats say so); anything else is refused. "
+         "Start with longest, which finds the longest wait and names its signals.",
+         {"id": ID, "what": {"type": "string", "enum": ["longest", "pipeline", "signals", "names"],
+                             "description": "pipeline: each instruction's stages and waits; signals: the changes of `names`; names: every signal there is"},
+          "from": {"type": "integer", "minimum": 0}, "to": {"type": "integer", "minimum": 1, "description": "for pipeline and signals; a few hundred cycles at a time"},
+          "names": {**STR, "description": "for signals: names with spaces between them"}, "unit": {**STR, "description": "for pipeline: only this unit"},
+          "line": {"type": "integer", "minimum": 1, "description": "for longest: only this source line"},
+          "cause": {**STR, "description": "for longest: only this cause"}}, ["id", "what"]),
     tool("compare", "Compare two records", "What changed between two saved records of the same work on the same machine; anything else is refused. "
          "cost_ratio is B over A, so below 1 is faster.", {"a": {**ID, "description": "the earlier record's id"}, "b": {**ID, "description": "the later record's id"}}, ["a", "b"]),
     tool("history", "List saved records", "Saved answers, the newest first.",
@@ -295,6 +303,16 @@ class Server:
 
     def do_read_record(self, args):
         return read_part(args)
+
+    def do_look(self, args):
+        k = cli.find(args["id"])
+        mod = cli.backends.load(k["record"]["backend"])
+        if not hasattr(mod, "look"):
+            raise cli.Refused(f"{mod.TITLE} doesn't keep single cycles.")
+        try:
+            return mod.look(k["record"], args)
+        except (LookupError, ValueError) as err:
+            raise cli.Refused(str(err)) from err
 
     def do_compare(self, args):
         return cli.compare(cli.find(args["a"]), cli.find(args["b"]))

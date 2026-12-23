@@ -2,13 +2,14 @@
 """The kernel explorers on this computer: CPU (built and run here), Tenstorrent (built here, run in Tenstorrent's simulator)
 and GPU (the recorded example, or your own studio).
 
-    python3 explorer.py                       start all three and open the CPU one
+    python3 explorer.py                       start them all and open the CPU one
     python3 explorer.py open FILE             open a .c, .cpp or .py file, starting the explorer if needed (--tt for Tenstorrent)
     python3 explorer.py bench FILE            compile, model and run it here, as text (--json, --metric)
     python3 explorer.py tt FILE.c             build, check and simulate a Tenstorrent kernel, as text
     python3 explorer.py tt-setup              fetch and build ttsim, once
     python3 explorer.py why FILE[:FUNCTION]   say what limits a function on any hardware in perf/backends (docs/PERF.md)
     python3 explorer.py history | compare | hardware    its saved answers, two of them side by side, and what it can run on
+    python3 explorer.py rtl                   follow a program through a hardware design, cycle by cycle (docs/PERF_RTL.md)
     python3 explorer.py start | status | stop (status --json for other programs)
 
 Needs Python 3.10 or later and nothing else. Clang from Apple's tools is enough for the CPU one; Homebrew's llvm adds llvm-mca
@@ -18,9 +19,19 @@ import sys
 from pathlib import Path
 
 PERF = sys.argv[1:2] and sys.argv[1] in ("why", "history", "compare", "hardware")     # perf/cli.py; the rest is cpu/cli.py
-sys.path.insert(0, str(Path(__file__).resolve().parent / ("perf" if PERF else "cpu")))
+RTL = sys.argv[1:2] == ["rtl"]                                                        # perf/backends/rtl/cli.py
+sys.path.insert(0, str(Path(__file__).resolve().parent / ("perf" if PERF or RTL else "cpu")))
 
-from cli import main  # noqa: E402
+if RTL:
+    import importlib
+
+    import backends
+    backends.load("rtl")
+
+    def main():
+        return importlib.import_module("perf_backend_rtl.cli").main(sys.argv[2:] or ["--help"])
+else:
+    from cli import main  # noqa: E402
 
 if __name__ == "__main__":
     raise SystemExit(main())

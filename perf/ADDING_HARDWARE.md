@@ -19,6 +19,7 @@ and you change no file outside it.
 | `targets()` | the chips it can explain, the usual one first, each with where its numbers come from |
 | `why(request)` | the record in [FORMAT.md](FORMAT.md) |
 | `prove(slow, fixed, case)` | optional, needed for the grade: an interleaved A/B of two files, as `{ratio, low, high}`, new cost over old |
+| `look(record, ask)` | optional: single cycles of a run that the backend kept, for the agent tool `look`; `rtl` has one |
 
 `perf/backends/NAME/planted/`: ordinary programs with one known main cause each, and `cases.json`:
 

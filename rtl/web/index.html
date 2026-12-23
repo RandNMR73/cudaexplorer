@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en" data-key="%KEY%" data-api="/rtl/api/" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RTL explorer</title>
+<link rel="stylesheet" href="studio_tokens.css">
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <h1>Kernel explorer</h1>
+  <nav class="kinds" aria-label="Hardware"><a href="/cpu/">CPU</a><a href="/ide/#p=scratch&amp;t=guest_kernel">GPU</a><a href="/tt/">Tenstorrent</a><a href="/rtl/" aria-current="page">RTL</a></nav>
+  <select class="field" id="target" aria-label="Hardware design"></select>
+  <select class="field" id="example" aria-label="Example"></select>
+  <span class="grow"></span>
+  <button class="btn main" id="run" disabled>Simulate <kbd>⌘↵</kbd></button>
+  <button class="btn quiet" id="commands" title="Commands">⌘K</button>
+  <button class="btn quiet" id="help" aria-label="Help">?</button>
+</header>
+<main id="main">
+  <section id="sum" aria-label="Answer"></section>
+  <div id="cols">
+    <div id="left">
+      <section class="pane" aria-label="Source"><div class="head"><h2>Source</h2><span class="muted" id="srcinfo"></span></div>
+        <div class="body" id="editor"><div class="empty">Loading…</div></div></section>
+      <div class="split row" id="s2" aria-label="Resize source and instructions"></div>
+      <section class="pane" aria-label="Instructions"><div class="head"><h2>Instructions</h2><span class="muted" id="listinfo"></span></div><div class="body" id="listing"></div></section>
+    </div>
+    <div class="split col" id="s1" aria-label="Resize source and timeline"></div>
+    <section class="pane" id="time" aria-label="Timeline" tabindex="0">
+      <div class="head"><h2>Pipeline</h2><select class="field" id="unit" aria-label="Unit"></select><span class="muted" id="range"></span><span class="grow"></span>
+        <button class="btn quiet" id="prev" title="Previous wait (P)">‹ Wait</button><button class="btn quiet" id="next" title="Next wait (N)">Wait ›</button>
+        <button class="btn quiet" id="out" title="Zoom out (−)" aria-label="Zoom out">−</button><button class="btn quiet" id="in" title="Zoom in (+)" aria-label="Zoom in">+</button></div>
+      <div id="stripbox"><canvas id="strip" role="img" aria-label="The whole run, one row for each unit"></canvas></div>
+      <div id="said" role="status"></div>
+      <div id="legend" class="legend"></div>
+      <div id="panes">
+        <div class="plot" id="pipebox"><canvas id="pipe" role="img" aria-label="Instructions by cycle"></canvas></div>
+        <div class="split row" id="s3" aria-label="Resize pipeline and signals"></div>
+        <section class="pane" aria-label="Signals"><div class="head"><h2>Signals</h2><span class="muted" id="siginfo"></span><span class="grow"></span>
+          <input class="field" id="add" list="names" placeholder="Add a signal" aria-label="Add a signal" spellcheck="false"><datalist id="names"></datalist></div>
+          <div class="plot" id="wavebox"><canvas id="wave" role="img" aria-label="Signals by cycle"></canvas></div></section>
+      </div>
+    </section>
+  </div>
+</main>
+<dialog id="about" aria-label="Help"></dialog>
+<script src="/ide/monaco_loader.js"></script>
+<script src="shell.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

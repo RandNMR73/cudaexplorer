@@ -15,7 +15,7 @@ DESIGNS = HERE / "designs"
 MUST = {"TITLE": str, "ABOUT": str, "SOURCE": dict, "TOP": str, "CLOCK": str, "RESET": str, "DONE": str, "READABLE": list, "TARGETS": dict, "CLOCK_HZ": (int, float),
         "INDEX": dict, "SIGNALS": dict, "ISSUE": dict, "STAGES": list}
 MAY = {"SUFFIXES": tuple, "RESET_LOW": bool, "RESET_CYCLES": int, "DRAIN_CYCLES": int, "VERILATOR": list, "WINDOW": dict, "PARTS": list, "MOVES": list, "LIMITS": list,
-       "ADVICE": dict, "MAX_CYCLES": int, "NOTES": list, "NEEDS": str}
+       "ADVICE": dict, "MAX_CYCLES": int, "NOTES": list, "NEEDS": str, "ROOT": Path}
 CALLS = {"bit": lambda x, i: x >> i & 1, "bits": lambda x, hi, lo: x >> lo & (1 << hi - lo + 1) - 1, "ones": lambda x: bin(x).count("1")}
 
 

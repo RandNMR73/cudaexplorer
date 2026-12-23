@@ -43,6 +43,7 @@ def run(path, function=None, target=None, inputs=None, threads=None, window=(0, 
     path = Path(path).resolve()
     d, target = pick(path, target)
     build.build(d, target)
+    d.module.ROOT = build.source_root(d)
     loaded = d.module.load(path, function, dict(inputs or {}), threads)
     source = path.read_bytes()
     ident = hashlib.sha256(json.dumps([build.digest(d, target), target, hashlib.sha256(source).hexdigest(), path.name, loaded["function"], loaded["inputs"], threads],
@@ -203,7 +204,11 @@ def record_of(note, file=None) -> dict:
     def under(parent):                                                  # each unit after its parent, and beside it
         for u in [u for u in todo if u["parent"] == parent]:
             left.discard(u["id"])
-            at = max(i for i, x in enumerate(units) if x["id"] == parent or x["parent"] == parent)
+            at, inside = 0, {parent}
+            for i, x in enumerate(units):                               # after all that is inside the parent, so that nothing is parted from its own
+                if x["id"] in inside or x["parent"] in inside:
+                    at = i
+                    inside.add(x["id"])
             units.insert(at + 1, u)
             under(u["id"])
     for name in [u["id"] for u in units]:
@@ -233,6 +238,11 @@ def record_of(note, file=None) -> dict:
     caveats = ["The cycles are exact for this hardware design in simulation. They are not a measurement of a chip: its clock, its memory and its build would differ.",
                f"Seconds in units, moves and spans assume {hz / 1e9:g} GHz, only to have a scale."]
     caveats += d.get("NOTES", [])
+    for name in got["slots"]:
+        members = [u for u in a.issuers if u["slot"] == name]
+        having = sum(u["alive"] for u in members) / cycles
+        if len(members) > 1 and having < 0.75 * len(members):
+            caveats.append(f"On average only {having:.1f} of {len(members)} {s['kind']}s had work in {name}. With more of them busy, the wait of one would be filled by another.")
     unused = sorted(set(slots) - set(got["slots"]))
     if unused:
         caveats.append(f"Not started, so left out of the shares: {', '.join(unused)}.")
@@ -241,7 +251,8 @@ def record_of(note, file=None) -> dict:
     if note["wrong"]:
         caveats.insert(0, f"The design's result differs from the reference model: {note['wrong']}")
     if note["generated"]:
-        caveats.append("The data in memory was made by the program's own .data lines or by the tool.")
+        caveats.append("The data in memory was made for this run, by the program's file or by the tool.")
+    caveats.append(f"Every cycle is kept as recording {note['id']}: python3 explorer.py rtl open {note['id']}, or rtl rows and rtl signals for text.")
     return {"format": 1, "backend": "rtl", "target": {"name": d.get("TARGETS")[note["target"]]["name"], "detail": f"RTL {build.digest(d, note['target'])}, built with {build.version()}"},
             "subject": {"file": file, "function": note["function"], "digest": note["digest"]}, "workload": {"inputs": note["inputs"], "generated": note["generated"]},
             "metric": {"name": "run time", "unit": "cycles", "value": cycles, "low": cycles, "high": cycles, "samples": 1, "source": "simulated"},

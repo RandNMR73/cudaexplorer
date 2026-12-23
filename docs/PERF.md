@@ -46,6 +46,7 @@ For Claude Code: `claude mcp add perf -- python3 /path/to/perf/mcp.py`.
 | `hardware` | what there is, whether it is ready, its cost and its targets |
 | `explain` | runs a function and gives a summary with the record's id |
 | `read_record` | one part of a record, in pages, and for one unit if asked |
+| `look` | single cycles of a record, for hardware that keeps them, such as [RTL](PERF_RTL.md): pipeline rows and signals |
 | `compare` | what changed between two records |
 | `history` | saved records |
 
