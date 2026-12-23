@@ -2,6 +2,8 @@
 
     python -I pyharness.py list  kernel.py                          the bytecode, as JSON. Compiles the file and runs none of it.
     python -I pyharness.py time|dump|trace  kernel.py job.json      job: {n, function, samples, min_us, params, out}
+    python -I pyharness.py steps kernel.py job.json                 every processor instruction of one call, by bytecode instruction;
+                                                                    job also has {library, limit}: pystep.c built, and the most to record
 
 `time` prints the same S lines as harness.h: calls, wall ns, on-core ns, cycles, instructions, performance-core cycles.
 """
@@ -11,6 +13,7 @@ import dis
 import gc
 import json
 import os
+import re
 import resource
 import sys
 import time
@@ -201,6 +204,174 @@ def trace(call, args):
     return out
 
 
+class Where(ctypes.Structure):
+    _fields_ = [("file", ctypes.c_char_p), ("base", ctypes.c_void_p), ("name", ctypes.c_char_p), ("start", ctypes.c_void_p)]
+
+
+def signed(v, bits):
+    return v - (1 << bits) if v >> bits - 1 else v
+
+
+def goes_to(pc, raw):
+    """Where a direct branch, call or adr goes, or None. The rest of an instruction's text doesn't depend on where it is."""
+    if TRANSLATED:
+        at = 1 if raw[0] in (0x2e, 0x3e, 0xf2) else 0           # a branch hint or a bnd
+        if raw[at] in (0xe8, 0xe9):
+            return pc + at + 5 + int.from_bytes(raw[at + 1:at + 5], "little", signed=True)
+        if raw[at] == 0xeb or raw[at] >> 4 == 7:
+            return pc + at + 2 + signed(raw[at + 1], 8)
+        if raw[at] == 0x0f and raw[at + 1] >> 4 == 8:
+            return pc + at + 6 + int.from_bytes(raw[at + 2:at + 6], "little", signed=True)
+        return None
+    w = int.from_bytes(raw, "little")
+    if w & 0x7c000000 == 0x14000000:                            # b, bl
+        return pc + signed(w & 0x3ffffff, 26) * 4
+    if w & 0xff000000 == 0x54000000 or w & 0x7e000000 == 0x34000000:        # b.cond, cbz
+        return pc + signed(w >> 5 & 0x7ffff, 19) * 4
+    if w & 0x7e000000 == 0x36000000:                            # tbz
+        return pc + signed(w >> 5 & 0x3fff, 14) * 4
+    if w & 0x1f000000 == 0x10000000:                            # adr, adrp
+        by = signed((w >> 5 & 0x7ffff) << 2 | w >> 29 & 3, 21)
+        return (pc & ~0xfff) + by * 4096 if w >> 31 else pc + by
+    return None
+
+
+def jumps(raw):
+    """An indirect jump: how an interpreter goes from one bytecode instruction to the next."""
+    if TRANSLATED:
+        at = 1 if raw[0] >> 4 == 4 or raw[0] == 0x3e else 0
+        return raw[at] == 0xff and raw[at + 1] >> 3 & 7 == 4
+    w = int.from_bytes(raw, "little")
+    return w & 0xfffffc1f == 0xd61f0000 or w & 0xfffff800 in (0xd61f0800, 0xd71f0800)
+
+
+def start_of(code):
+    """The address of the bytecode that runs, which from 3.11 on is inside the code object and rewritten in place."""
+    return id(code) + types.CodeType.__basicsize__ if sys.version_info >= (3, 11) else id(code.co_code) + bytes.__basicsize__ - 1
+
+
+def steps(call, args, buffers, module, job):
+    """What the processor ran for each bytecode instruction in one call.
+
+    No table of Python's internals: an indirect branch into the interpreter's loop starts a bytecode instruction, and the
+    register that then points at the bytecode is the one whose opcode always goes with the same address. trace() counts the
+    same call in Python's own way, and `differs` lists every count that isn't equal, so an empty one is the proof.
+    """
+    lib = ctypes.PyDLL(os.path.abspath(job["library"]))
+    lib.step_on.argtypes, lib.step_count.restype, lib.step_rows.restype = [ctypes.c_uint64], ctypes.c_uint64, ctypes.c_void_p
+    ours = [(name(c), c, start_of(c), len(c.co_code)) for c in codes(module)]
+    gc.collect()
+    gc.disable()
+    for _ in range(job["warm"]):                                # until Python has rewritten its bytecode, as in a long run
+        restore(buffers)
+        call(*args)
+    restore(buffers)
+    failed = lib.step_on(job["limit"])
+    if failed:
+        raise OSError(f"This Python didn't let its instructions be recorded (step {failed}).")
+    try:
+        call(*args)
+    finally:
+        lib.step_off()
+    total = lib.step_count()
+    raw = memoryview((ctypes.c_uint64 * (32 * total)).from_address(lib.step_rows())).cast("B").cast("Q")
+    pcs = raw[::32].tolist()
+    dl = ctypes.CDLL(None).dladdr
+    dl.argtypes = [ctypes.c_void_p, ctypes.POINTER(Where)]
+    words, names, symbols, known = {}, {}, [], {}
+
+    def symbol(pc):
+        if pc not in names:
+            at = Where()
+            if dl(pc, ctypes.byref(at)):
+                said = (at.name.decode("utf-8", "replace") if at.name else "", os.path.basename(at.file.decode("utf-8", "replace")))
+                if said not in known:
+                    known[said] = len(symbols)
+                    symbols.append(said)
+                names[pc] = (known[said], pc - (at.start or at.base or 0))
+            else:
+                names[pc] = None
+        return names[pc]
+    for pc in set(pcs):
+        words[pc] = ctypes.string_at(pc, 15 if TRANSLATED else 4)
+        symbol(pc)
+    loop = {pc for pc in words if names[pc] and symbols[names[pc][0]][0].startswith(("_PyEval_EvalFrameDefault", "_TAIL_CALL_"))}
+    after = [i for i in range(1, total) if pcs[i] in loop and pcs[i - 1] in loop and jumps(words[pcs[i - 1]])]
+
+    def place(at):
+        for k, (_, _, start, size) in enumerate(ours):
+            if start <= at < start + size:
+                return k, at - start
+        return None
+    best = (0, 0, 0)
+    for r in range(31):
+        for by in (0, -2):
+            votes = {}
+            for i in after:
+                at = raw[32 * i + 1 + r] + by
+                if place(at):
+                    seen = votes.setdefault(ctypes.string_at(at, 1), {})
+                    seen[pcs[i]] = seen.get(pcs[i], 0) + 1
+            fits = {max(v, key=v.get): max(v.values()) for v in votes.values()}      # by address: two opcodes at one is no fit
+            best = max(best, (sum(fits.values()), r, by))
+    _, r, by = best
+    parts, inside = [], None                                    # (function, offset, first step, last step)
+    for i in after + [total]:
+        if inside:
+            parts.append((*inside[0], inside[1], i))
+        now = place(raw[32 * i + 1 + r] + by) if i < total else None
+        if now and parts and inside and parts[-1][:2] == now:   # the fast form gave up and the general one took over
+            inside = (now, parts.pop()[2])
+        else:
+            inside = (now, i) if now else None
+    over = bool(lib.step_over())
+    if over and parts:
+        parts.pop()                                             # cut off
+    index, code, ops = {}, [], {}
+    for k, at, a, b in parts:
+        op = ops.setdefault(ours[k][0], {}).setdefault(str(at), {"times": 0, "instructions": 0, "paths": {}})
+        op["times"] += 1
+        op["instructions"] += b - a
+        path = tuple(pcs[a:b])
+        op["paths"][path] = op["paths"].get(path, 0) + 1
+    for places in ops.values():
+        for op in places.values():
+            op["ways"] = len(op["paths"])
+            path, times = max(op["paths"].items(), key=lambda x: x[1])
+            op["length"], op["same"] = len(path), times
+            for pc in path[:job["longest"]]:
+                if pc not in index:
+                    index[pc] = len(code)
+                    to = goes_to(pc, words[pc])
+                    code.append([hex(pc), words[pc].hex(), names[pc], hex(to) if to is not None else None, symbol(to) if to is not None else None])
+            op["path"] = [index[pc] for pc in path[:job["longest"]]]
+            del op["paths"]
+    became = {ours[k][0]: {str(i.offset): i.opname for i, _ in instructions(c, **({"adaptive": True} if sys.version_info >= (3, 11) else {}))}
+              for k, (_, c, _, _) in enumerate(ours)}
+    restore(buffers)
+    differs, fused = [], {}
+    seen = trace(call, args)
+    for f, c, _, _ in ours:
+        got, said = {int(k): v["times"] for k, v in ops.get(f, {}).items()}, {int(k): v for k, v in seen.get(f, {}).items()}
+        order = [i.offset for i, _ in instructions(c)]
+        for at, then in zip(order, order[1:]):                  # Python 3.11 and 3.12 run some pairs as one
+            if re.search(r"\w__\w|^PRECALL_|_JUMP$", became[f].get(str(at), "")) and got.get(at) and got.get(then, 0) != said.get(then, 0):
+                got[then] = got.get(then, 0) + got[at]
+                fused.setdefault(f, {})[str(then)] = str(at)
+        made = next((at for at in order if became[f].get(str(at)) == "RETURN_GENERATOR"), -1)      # a generator starts after it is made
+        starts = next((at for at in order if at > made and became[f].get(str(at), "").startswith("RESUME")), -1)
+        for at in sorted({*got, *said}):
+            op = became[f].get(str(at), "")
+            if op.startswith("RESUME") or at < starts and at not in said:       # trace never sees RESUME, or what comes before the first
+                continue
+            if op == "NOT_TAKEN" and at not in got:                             # a mark that the jump above it steps over
+                continue
+            if got.get(at) != said.get(at):
+                differs.append([f, at, got.get(at, 0), said.get(at, 0)])
+    return {"n": job["n"], "instructions": sum(b - a for _, _, a, b in parts), "over": over, "differs": differs, "fused": fused,
+            "ops": ops, "code": code, "symbols": symbols, "became": became}
+
+
 def main():
     verb, path = sys.argv[1:3]
     with open(path, encoding="utf-8") as f:
@@ -216,7 +387,8 @@ def main():
         job = json.load(f)
     space = {"__name__": "kernel", "__file__": FILE}
     try:
-        exec(compile(source, FILE, "exec", dont_inherit=True), space)
+        module = compile(source, FILE, "exec", dont_inherit=True)
+        exec(module, space)
         call = space[job["function"]]
         args, buffers = arguments(job)
         if verb == "time":
@@ -224,6 +396,8 @@ def main():
             print("J", json.dumps(specialized(call)))
         elif verb == "trace":
             print("J", json.dumps(trace(call, args)))
+        elif verb == "steps":
+            print("J", json.dumps(steps(call, args, buffers, module, job)))
         else:
             whole(call, args, buffers)
             with open(job["out"], "wb") as f:
