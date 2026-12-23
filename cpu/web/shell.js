@@ -113,8 +113,8 @@ window.KX = (() => {
     return pick;
   }
 
-  /* A listing. rows: {label} or {text, op, line, vec, flag}. Hovering a row marks its source line, and back. */
-  function listing(host, { rows, functions, inside, onLine, onRow, wide, under }) {
+  /* A listing. rows: {label} or {text, op, line, vec, flag}. Hovering a row marks its source line, and back. link(row) is where its name leads. */
+  function listing(host, { rows, functions, inside, onLine, onRow, wide, under, link }) {
     const cells = [];
     const box = h("div", { class: "asm" + (wide ? " wide" : "") });
     const from = new Map(functions.map((f) => [f.start, f.name]));
@@ -125,7 +125,7 @@ window.KX = (() => {
       else {
         const [op, args] = r.text.split("\t");
         row = h("div", { class: "r" + (r.vec ? " vec" : "") }, h("span", { title: r.line ? "Source line " + r.line : "No source line" }, r.line || ""), h("span", { class: "loop" }),
-          h("span", {}, h("span", { class: "op" }, op), h("span", { class: "args" }, args || ""), r.flag && h("span", { class: "flag " + (r.flag.level || ""), title: r.flag.title || r.flag.text }, r.flag.text)));
+          h("span", {}, link ? h("a", { class: "op", href: link(r), target: "isa", tabindex: -1, title: "Look up " + op, onclick: (e) => e.stopPropagation() }, op) : h("span", { class: "op" }, op), h("span", { class: "args" }, args || ""), r.flag && h("span", { class: "flag " + (r.flag.level || ""), title: r.flag.title || r.flag.text }, r.flag.text)));
         if (r.line) row.addEventListener("mouseenter", () => onLine(r.line));
       }
       if (onRow) row.addEventListener("click", () => onRow(i));

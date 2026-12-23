@@ -39,6 +39,8 @@ import serve as recorded  # noqa: E402
 sys.path.insert(0, str(ROOT / "tt"))
 import ttapi  # noqa: E402
 
+sys.path.insert(0, str(ROOT / "cpu/isa"))
+import tool as isa  # noqa: E402
 sys.path.append(str(ROOT / "lower"))
 import providers  # noqa: E402
 
@@ -170,8 +172,17 @@ def api_drafted(body):
     return got
 
 
+def isa_api(call):
+    def go(body):
+        try:
+            return call(body)
+        except isa.atlas.Unknown as err:
+            raise core.Refused(str(err)) from None
+    return go
+
+
 API = {"state": api_state, "compile": api_compile, "model": api_model, "run": api_run, "steps": api_steps, "sweep": api_sweep, "lower": api_lower,
-       "draft": api_draft, "drafted": api_drafted}
+       "draft": api_draft, "drafted": api_drafted, **{name: isa_api(call) for name, call in isa.API.items()}}
 PAGES = {"cpu": (WEB, API), "tt": (ROOT / "tt/web", {**ttapi.API, "draft": api_draft, "drafted": api_drafted})}
 
 
@@ -219,7 +230,7 @@ class Handler(recorded.Handler):
             if not file.is_relative_to(base) or not file.is_file():
                 return self.reply(404, b'{"error":"No such file."}')
             data = file.read_bytes()
-            if rel == "index.html":
+            if file.suffix == ".html":
                 data = data.replace(b"%KEY%", self.key.encode())
             return self.send_page(data, mimetypes.guess_type(file.name)[0] or "application/octet-stream")
         return super().answer()
@@ -227,6 +238,7 @@ class Handler(recorded.Handler):
     def api(self, call, name):
         origin = self.headers.get("Origin")
         same = origin in (None, f"http://{self.headers.get('Host')}")
+        self.close_connection = True                    # until the body is read: what is left of it would be taken for the next request
         if not same or not hmac.compare_digest((self.headers.get("X-Explorer-Key") or "").encode(), self.key.encode()):
             return self.reply(403, b'{"error":"This page lost its key. Reload it."}')
         if self.command != "POST" or not call:
@@ -235,7 +247,9 @@ class Handler(recorded.Handler):
             size = int(self.headers.get("Content-Length") or 0)
             if not 0 <= size <= MAX_BODY:
                 raise core.Refused("The request is too large.")
-            body = json.loads(self.rfile.read(size) or b"{}")
+            raw = self.rfile.read(size)
+            self.close_connection = False
+            body = json.loads(raw or b"{}")
             if not isinstance(body, dict):
                 raise core.Refused("The request must be an object.")
             code, got = 200, call(body)
@@ -260,7 +274,7 @@ class Server(http.server.ThreadingHTTPServer):
 
 
 def make(port):
-    threading.Thread(target=lambda: (core.tools(), pycore.interpreters()), daemon=True).start()     # ready before the first page asks
+    threading.Thread(target=lambda: (core.tools(), pycore.interpreters(), isa.warm()), daemon=True).start()     # ready before the first page asks
     class Bound(Handler):
         key = secrets.token_urlsafe(24)
         store = recorded.load()

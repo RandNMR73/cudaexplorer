@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en" data-key="%KEY%" data-api="/cpu/api/" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instruction atlas</title>
+<link rel="stylesheet" href="studio_tokens.css">
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="isa.css">
+</head>
+<body>
+<header class="top">
+  <h1>Instruction atlas</h1>
+  <a class="btn quiet" href="/cpu/">CPU explorer</a>
+  <input class="field" id="q" type="search" role="combobox" aria-expanded="true" aria-controls="hits" aria-autocomplete="list" aria-label="Search instructions" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Name, line of assembly, hex, intrinsic, or what it does">
+  <div class="kinds" id="arch" role="group" aria-label="Architecture"><button data-a="">Both</button><button data-a="arm64">ARM</button><button data-a="x86_64">x86</button></div>
+  <button class="btn quiet" id="commands" title="Commands">⌘K</button>
+  <button class="btn quiet" id="help" aria-label="Help">?</button>
+</header>
+<main id="main">
+  <section class="pane" aria-label="Results"><div class="strip" id="found" role="status">Loading…</div><div class="body"><ul id="hits" role="listbox" aria-label="Instructions"></ul></div></section>
+  <section class="pane" id="page" aria-label="Forms"></section>
+  <section class="pane" id="detail" aria-label="One form"></section>
+</main>
+<dialog id="about" aria-label="Help"></dialog>
+<script src="shell.js"></script>
+<script src="isa.js"></script>
+</body>
+</html>

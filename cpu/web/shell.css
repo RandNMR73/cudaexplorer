@@ -81,6 +81,8 @@ main { display: grid; min-height: 0; }
 .asm .r > :first-child { color: var(--muted); text-align: right; padding-right: 8px; user-select: none; }
 .asm .r.lab { color: var(--info); margin-top: 3px; }
 .asm .r .op { display: inline-block; min-width: 10ch; padding-right: 1ch; }
+.asm a.op { color: inherit; text-decoration: none; }
+.asm a.op:hover { text-decoration: underline; text-underline-offset: 2px; }
 .asm .r.vec .op { color: var(--accent); font-weight: 600; }
 .asm .r .loop { border-left: 2px solid transparent; }
 .asm .r.in .loop { border-left-color: var(--accent); }
