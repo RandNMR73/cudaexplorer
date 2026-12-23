@@ -183,7 +183,7 @@
   const about = () => {
     $("about").replaceChildren(h("div", { class: "help" }, h("h2", {}, "Tenstorrent explorer"),
       h("p", {}, "Write functions called brisc, unpack, math or pack. Each runs on that RISC-V core of one Tensix tile, with nothing of TT-Metal in between. TTI_ macros push Tensix instructions."),
-      h("h3", {}, "How far to trust it"), h("p", {}, `ttsim ${S.state.audit.ttsim.tag} is Tenstorrent's own simulator. It lacks some instructions, refuses some modes and doesn't model some hardware bugs. Every instruction was checked against Tenstorrent's documentation: the Vector Unit's by running the docs' own pseudocode against ttsim, the rest by reading. Nothing was checked on a real chip.`),
+      h("h3", {}, "How far to trust it"), h("p", {}, `ttsim ${S.state.audit.ttsim.tag} is Tenstorrent's own simulator. It lacks some instructions, refuses some modes and doesn't model some hardware bugs. Most instructions were checked by running the pseudocode in Tenstorrent's documentation beside ttsim on random inputs. A few, such as UNPACR and PACR, were only read and say "Not compared". Nothing was checked on a real chip.`),
       h("h3", {}, "The //@ lines"), h("p", {}, "//@ x: f32[32] = -4 .. 4 makes an input called X, and //@ out y: f32[32] a result called Y. Types are f32, i32, u32, u16 and u8."),
       h("h3", {}, "Keys"), h("dl", {}, [["⌘↵", "Build"], ["⇧⌘↵", "Simulate"], ["⌘K", "Commands"], ["1 to 3", "Results tabs"], ["?", "This help"]].flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
       h("form", { method: "dialog", style: "margin-top:16px;text-align:right" }, h("button", { class: "btn" }, "Close"))));

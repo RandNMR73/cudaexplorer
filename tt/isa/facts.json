@@ -154,7 +154,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "ADDGPR"
 },
 "calls": [
@@ -315,7 +315,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "ADDGPR"
 },
 "calls": [],
@@ -504,7 +504,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "ADDRCRXY"
 },
 "calls": [
@@ -674,7 +674,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "ADDRCRXY"
 },
 "calls": [],
@@ -852,7 +852,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "ADDRCRZW"
 },
 "calls": [],
@@ -1007,7 +1007,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "ADDRCRZW"
 },
 "calls": [
@@ -1536,7 +1536,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "ATGETM"
 },
 "calls": [
@@ -1596,7 +1596,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "ATGETM"
 },
 "calls": [
@@ -2056,7 +2056,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "ATRELM"
 },
 "calls": [
@@ -2116,7 +2116,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "ATRELM"
 },
 "calls": [
@@ -2706,7 +2706,7 @@
 "disagree": [],
 "macros": {},
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "CFGSHIFTMASK"
 },
 "calls": [
@@ -2862,7 +2862,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "CLEARDVALID"
 },
 "calls": [
@@ -2975,7 +2975,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "CLEARDVALID"
 },
 "calls": [
@@ -3632,7 +3632,7 @@
 "DMANOP": []
 },
 "ttsim": {
-"state": "read",
+"state": "same",
 "as": "DMANOP"
 },
 "calls": [
@@ -3701,7 +3701,7 @@
 "DMANOP": []
 },
 "ttsim": {
-"state": "read",
+"state": "same",
 "as": "DMANOP"
 },
 "calls": [
@@ -4302,7 +4302,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "ELWADD"
 },
 "calls": [
@@ -4460,7 +4460,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "ELWADD"
 },
 "calls": [
@@ -4816,7 +4816,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "ELWMUL"
 },
 "calls": [
@@ -4971,7 +4971,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "ELWMUL"
 },
 "calls": [
@@ -5330,7 +5330,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "ELWSUB"
 },
 "calls": [
@@ -5488,7 +5488,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "ELWSUB"
 },
 "calls": [
@@ -5955,7 +5955,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "GAPOOL"
 },
 "calls": [
@@ -6092,7 +6092,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "GAPOOL"
 },
 "calls": [
@@ -6300,7 +6300,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "same",
 "as": "GATESRCRST"
 },
 "calls": [
@@ -6379,7 +6379,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "same",
 "as": "GATESRCRST"
 },
 "calls": [
@@ -6603,7 +6603,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "GMPOOL"
 },
 "calls": [
@@ -6736,7 +6736,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "GMPOOL"
 },
 "calls": [
@@ -7006,7 +7006,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "INCADCXY"
 },
 "calls": [
@@ -7174,7 +7174,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "INCADCXY"
 },
 "calls": [],
@@ -7322,7 +7322,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "INCADCZW"
 },
 "calls": [
@@ -7490,7 +7490,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "INCADCZW"
 },
 "calls": [
@@ -7666,7 +7666,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "INCRWC"
 },
 "calls": [
@@ -7809,7 +7809,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "INCRWC"
 },
 "calls": [
@@ -8976,7 +8976,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "MOVA2D"
 },
 "calls": [
@@ -9126,7 +9126,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "MOVA2D"
 },
 "calls": [
@@ -9387,7 +9387,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "MOVB2A"
 },
 "calls": [
@@ -9522,7 +9522,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "MOVB2A"
 },
 "calls": [
@@ -9815,7 +9815,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "MOVB2D"
 },
 "calls": [
@@ -9973,7 +9973,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "MOVB2D"
 },
 "calls": [
@@ -10253,7 +10253,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "MOVD2A"
 },
 "calls": [
@@ -10403,7 +10403,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "MOVD2A"
 },
 "calls": [
@@ -10661,7 +10661,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "MOVD2B"
 },
 "calls": [
@@ -10811,7 +10811,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "MOVD2B"
 },
 "calls": [
@@ -11559,7 +11559,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "MULGPR"
 },
 "calls": [
@@ -11699,7 +11699,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "MULGPR"
 },
 "calls": [
@@ -11928,7 +11928,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "MVMUL"
 },
 "calls": [
@@ -12066,7 +12066,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "MVMUL"
 },
 "calls": [
@@ -13178,7 +13178,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "RDCFG"
 },
 "calls": [
@@ -13281,7 +13281,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "RDCFG"
 },
 "calls": [],
@@ -13508,7 +13508,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "REG2FLOP"
 },
 "calls": [
@@ -14249,7 +14249,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "RMWCIB0"
 },
 "calls": [
@@ -14448,7 +14448,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "RMWCIB0"
 },
 "calls": [
@@ -14638,7 +14638,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "SEMGET"
 },
 "calls": [
@@ -14726,7 +14726,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "SEMGET"
 },
 "calls": [
@@ -14876,7 +14876,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "SEMINIT"
 },
 "calls": [
@@ -14959,7 +14959,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "SEMINIT"
 },
 "calls": [
@@ -15049,7 +15049,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "SEMPOST"
 },
 "calls": [
@@ -15137,7 +15137,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "SEMPOST"
 },
 "calls": [
@@ -15292,7 +15292,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "SEMWAIT"
 },
 "calls": [
@@ -15410,7 +15410,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "SEMWAIT"
 },
 "calls": [
@@ -15571,7 +15571,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "SETADC"
 },
 "calls": [
@@ -15714,7 +15714,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "SETADC"
 },
 "calls": [
@@ -15860,7 +15860,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "SETADCXX"
 },
 "calls": [
@@ -15988,7 +15988,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "SETADCXX"
 },
 "calls": [
@@ -16204,7 +16204,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "SETADCXY"
 },
 "calls": [
@@ -16381,7 +16381,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "SETADCXY"
 },
 "calls": [
@@ -16597,7 +16597,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "SETADCZW"
 },
 "calls": [
@@ -16795,7 +16795,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "SETADCZW"
 },
 "calls": [
@@ -17220,7 +17220,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "SETC16"
 },
 "calls": [
@@ -17323,7 +17323,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "SETC16"
 },
 "calls": [
@@ -17548,7 +17548,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "SETGPR"
 },
 "calls": [
@@ -17714,7 +17714,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "SETGPR"
 },
 "calls": [
@@ -17849,7 +17849,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "SETDVALID"
 },
 "calls": [
@@ -18351,7 +18351,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "SETRWC"
 },
 "calls": [
@@ -18549,7 +18549,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "SETRWC"
 },
 "calls": [
@@ -32047,7 +32047,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "STALLWAIT"
 },
 "calls": [
@@ -32150,7 +32150,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "STALLWAIT"
 },
 "calls": [
@@ -32641,7 +32641,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "STOREREG"
 },
 "calls": [
@@ -32723,7 +32723,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "STOREREG"
 },
 "calls": [
@@ -33366,7 +33366,7 @@
 "TRNSPSRCB": []
 },
 "ttsim": {
-"state": "read",
+"state": "same",
 "as": "TRNSPSRCB"
 },
 "calls": [
@@ -33428,7 +33428,7 @@
 "TRNSPSRCB": []
 },
 "ttsim": {
-"state": "read",
+"state": "same",
 "as": "TRNSPSRCB"
 },
 "calls": [
@@ -34376,7 +34376,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "UNPACR_NOP"
 },
 "calls": [
@@ -34639,7 +34639,7 @@
 ],
 "macros": {},
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "UNPACR_NOP"
 },
 "calls": [
@@ -34797,7 +34797,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "WRCFG"
 },
 "calls": [
@@ -34915,7 +34915,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "WRCFG"
 },
 "calls": [
@@ -35272,7 +35272,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "ZEROACC"
 },
 "calls": [
@@ -35422,7 +35422,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "partial",
 "as": "ZEROACC"
 },
 "calls": [
@@ -35637,7 +35637,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "same",
 "as": "ZEROSRC"
 },
 "calls": [
@@ -35754,7 +35754,7 @@
 ]
 },
 "ttsim": {
-"state": "read",
+"state": "same",
 "as": "ZEROSRC"
 },
 "calls": [
