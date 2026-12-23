@@ -22,6 +22,10 @@ class CannotLaunch(ValueError):
     """What stops this kernel from being launched as it is, in words for the person."""
 
 
+MEETS = re.compile(r"while\s*\([^{;]*gridDim|gridDim[^;{]*;[^}]*while\s*\(")      # a block spins until others arrive
+RESIDENT = 58       # SMs on an L4
+
+
 def plain(text):
     """The source without comments and strings, every line kept where it was."""
     def blank(m):
@@ -136,7 +140,7 @@ def number(v):
     return f'"{v}"' if isinstance(v, str) else str(v).lower() if isinstance(v, bool) else repr(v)
 
 
-def launch(kernel, given=None):
+def launch(kernel, given=None, meets=False):
     """{toml, inputs, made_up, n, grid, block}. `given` holds what the person said: argument name -> value or length."""
     given = dict(given or {})
     body, made, scalars, lines = kernel["body"], [], {}, []
@@ -210,6 +214,9 @@ def launch(kernel, given=None):
         block = [16, 16, 1] if re.search(r"threadIdx\.y", body) else [BLOCK, 1, 1]
         made.append("block of " + " x ".join(map(str, block[:2] if block[1] > 1 else block[:1])) + " threads")
     block = block if isinstance(block, list) else [int(block), 1, 1]
+    if grid is None and meets:          # more blocks than fit at once would wait for each other for ever
+        grid = [min(RESIDENT, 1 << 16), 1, 1]
+        made.append(f"grid of {RESIDENT} blocks, one for each SM of an L4, because the blocks wait for each other")
     if grid is None:
         flat = re.search(r"blockIdx\.x\s*\*\s*\(?\s*(\(int\)\s*)?(blockDim\.x|\w+)", body)
         if re.search(r"blockIdx\.y", body) and len(sized) > 1:
@@ -229,4 +236,4 @@ def launch(kernel, given=None):
 def read(path, function=None, given=None):
     text = Path(path).read_text(encoding="utf-8", errors="replace")
     kernel = pick(text, function)
-    return text, kernel, launch(kernel, given)
+    return text, kernel, launch(kernel, given, MEETS.search(plain(text)) is not None)

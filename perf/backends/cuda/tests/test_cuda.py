@@ -67,6 +67,15 @@ class Launch(unittest.TestCase):
         self.assertEqual(plan.kernels("\n\n__global__\nvoid f(int n) {\n}\n")[0]["line"], 4)
 
 
+    def test_blocks_that_wait_for_each_other_all_fit_at_once(self):
+        for f in sorted((HERE.parent / "planted/mega").glob("*.cu")):
+            text, _, got = plan.read(f)
+            meets = "meet(" in text
+            self.assertEqual(got["grid"] == [58, 1, 1], meets, f.name)
+        for f in sorted((HERE.parent / "planted").glob("*.cu")):
+            self.assertIsNone(plan.MEETS.search(plan.plain(f.read_text())), f.name)
+
+
 class Account(unittest.TestCase):
     def total(self, got):
         self.assertAlmostEqual(sum(got["causes"].values()) + got["unexplained"], 1, 6)
