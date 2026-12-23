@@ -1,12 +1,11 @@
-// Blend each block's values with their neighbours in a scratch buffer.
-extern "C" __global__ void blend(const float* in, float* out, int n) {
-    __shared__ float work[256];
-    int t = threadIdx.x, size = blockDim.x;
-    int i = blockIdx.x * size + t;
+// Each row of 32 threads follows one trail through a table and keeps the steps in a scratch buffer.
+extern "C" __global__ void walk(const int* next, int* out, int n) {
+    __shared__ int steps[256];
+    int t = threadIdx.x, i = blockIdx.x * blockDim.x + t;
     if (i >= n) return;
-    work[t] = in[i];
+    int at = i / 32 * 32;
+    for (int k = 0; k < 32; k++) at = next[at];
+    steps[t] = at;
     __syncthreads();
-    float v = 0.0f;
-    for (int k = 0; k < 64; k++) v = v * 0.5f + work[(t + k) % size];
-    out[i] = v;
+    out[i] = steps[t ^ 1];
 }

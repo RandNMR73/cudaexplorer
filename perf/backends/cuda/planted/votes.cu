@@ -1,5 +1,5 @@
-// Count the values above a limit.
-extern "C" __global__ void tally(const float* x, unsigned* count, float limit, int n) {
+// Count the dark and the bright pixels.
+extern "C" __global__ void tally(const unsigned char* pixels, unsigned* count, int limit, int n) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
-    if (i < n) atomicAdd(count, x[i] > limit ? 1u : 0u);
+    if (i < n) atomicAdd(&count[pixels[i] > limit], 1u);
 }

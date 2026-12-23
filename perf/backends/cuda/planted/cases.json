@@ -12,7 +12,7 @@
  {"file": "hash.cu", "function": "digest", "cause": "compute", "held_out": false},
  {"file": "poly.cu", "function": "poly", "cause": "compute", "held_out": false},
  {"file": "particles.cu", "function": "weigh", "cause": "memory", "held_out": false, "fixed": "particles_fixed.cu"},
- {"file": "scratch.cu", "function": "blend", "cause": "occupancy", "held_out": false, "fixed": "scratch_fixed.cu"},
+ {"file": "scratch.cu", "function": "walk", "cause": "occupancy", "held_out": false, "fixed": "scratch_fixed.cu"},
  {"file": "votes.cu", "function": "tally", "cause": "sync", "held_out": false, "fixed": "votes_fixed.cu"},
  {"file": "choose.cu", "function": "filter", "cause": "divergence", "held_out": false, "fixed": "choose_fixed.cu"},
  {"file": "leftover.cu", "function": "pack", "cause": "imbalance", "held_out": false, "fixed": "leftover_fixed.cu"},
