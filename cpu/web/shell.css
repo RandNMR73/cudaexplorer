@@ -136,3 +136,14 @@ dialog::backdrop { background: rgba(0,0,0,.4); }
 .help dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0; } .help dt { font-weight: 600; } .help dd { margin: 0; color: var(--muted); }
 .asm.wide .r .op { min-width: 24ch; }
 @media (max-width: 900px) { header.top > * { flex: none; } }
+
+/* What is under a row of a listing: a Python bytecode instruction's processor instructions. */
+.asm .r .more { margin-left: 2ch; padding: 0 7px; height: 17px; border: 1px solid var(--border); border-radius: var(--r1); background: none; color: var(--muted); font: 11.5px/15px var(--sans); cursor: pointer; vertical-align: 1px; }
+.asm .r .more::before { content: "▸ "; } .asm .r.open .more::before { content: "▾ "; }
+.asm .r .more:hover, .asm .r.open .more { color: var(--fg); background: var(--chip); }
+.asm .mc { margin: 2px 0 8px 54px; padding: 2px 0; border-left: 1px solid var(--border); }
+.asm .mc .i { display: grid; grid-template-columns: 58px 9ch 1fr; padding-right: 16px; }
+.asm .mc .i > :first-child { color: var(--muted); text-align: right; padding-right: 10px; }
+.asm .mc .args { white-space: pre; }
+.asm .mc .fnname { padding: 5px 10px 1px; color: var(--muted); font: 11.5px/17px var(--sans); } .asm .mc .fnname b { color: var(--fg); font-weight: 600; }
+.btn.deep[aria-pressed="true"] { color: var(--fg); background: var(--chip); }

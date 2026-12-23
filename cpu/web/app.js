@@ -4,7 +4,7 @@
 (async () => {
   const { $, h, call, store, num, size, kind, tip } = KX;
   KX.theme();
-  const S = { state: null, ed: null, line: 0, marks: null, problems: [], tab: "overview", running: false, sweeping: false, sweep: {} };
+  const S = { state: null, ed: null, line: 0, marks: null, problems: [], tab: "overview", running: false, sweeping: false, sweep: {}, deep: store.get("deep", true) };
   const SIDES = {
     arm: { id: "arm", arch: "arm64", name: "ARM", target: "arm-native", cpu: "neoverse-v2" },
     x86: { id: "x86", arch: "x86_64", name: "x86", target: "x86-v3", cpu: "sapphirerapids" },
@@ -76,6 +76,7 @@
     while (both.some((s) => s.busy)) await Promise.all(both.map((s) => s.pending));      // an edit since then started a newer build
     for (const s of both) s.runError = null;
     await inTurn("run", (s) => (s.error || s.stale || !s.built ? "Fix the build first." : null), (s, got, error) => { s.run = got; s.runError = error; });
+    if (S.deep) await record();
     S.running = false; buttons(); draw();
   }
 
@@ -86,6 +87,43 @@
     S.sweeping = false; draw();
   }
   const buttons = () => { $("run").disabled = S.running; $("run").firstChild.textContent = S.running ? "Running… " : "Run both "; };
+
+  /* What the processor ran for each bytecode instruction. It runs the kernel, so it waits for Run or for the button. */
+  async function record() {
+    if (S.recording || !py()) return;
+    S.recording = true;
+    for (const s of both) { s.stepsError = null; frame(s); }
+    await inTurn("steps", (s) => (s.error || s.stale || !s.built ? "Fix the build first." : null), (s, got, error) => { s.steps = got || s.steps; s.stepsError = error; if (s.built) { frame(s); list(s); } });
+    S.recording = false;
+    for (const s of both) frame(s);
+    draw();
+  }
+  const steps = (s) => (py() && S.deep && s.steps && s.steps.of === key(s) && !s.stale ? s.steps : null);
+  function under(s) {
+    const got = steps(s);
+    if (!got) return null;
+    s.opened ||= new Set();
+    return (r) => {
+      const o = got.ops[r.in]?.[r.at], id = r.in + " " + r.at;
+      if (!o) { r.note = got.fused[r.in]?.[r.at] ? "ran as one with the row above" : "didn't run"; return null; }
+      const each = o.instructions / o.times, became = got.became[r.in]?.[r.at];
+      return { text: `${num(each, each % 1 ? 1 : 0)} instructions`, title: `Ran ${o.times.toLocaleString("en-US")} times${became && became !== r.op ? " as " + became : ""}`, open: s.opened.has(id), onOpen: (on) => (on ? s.opened.add(id) : s.opened.delete(id)), body: () => machine(got, o) };
+    };
+  }
+  /* The commonest way through one bytecode instruction, function by function. */
+  function machine(got, o) {
+    const box = h("div", { class: "mc" });
+    if (o.ways > 1) box.append(h("div", { class: "fnname" }, `The commonest of ${o.ways} ways it went: ${o.same.toLocaleString("en-US")} of ${o.times.toLocaleString("en-US")} times`));
+    let last;
+    for (const i of o.path) {
+      const c = got.code[i];
+      if (c.in !== last) { const f = got.symbols[c.in] || { name: "", image: "unknown" }; box.append(h("div", { class: "fnname" }, h("b", {}, f.name || "No name"), " " + f.image)); last = c.in; }
+      const [op, args] = c.text.split("\t");
+      box.append(h("div", { class: "i", title: c.at }, h("span", {}, c.offset == null ? "" : "+" + c.offset.toString(16)), h("span", { class: "op" }, op), h("span", { class: "args" }, args || "")));
+    }
+    if (o.length > o.path.length) box.append(h("div", { class: "fnname" }, `and ${(o.length - o.path.length).toLocaleString("en-US")} more`));
+    return box;
+  }
 
   /* ---------------- a side: controls, a line about the build, the listing */
   function frame(s) {
@@ -116,6 +154,13 @@
       parts.push(h("span", {}, h("b", {}, rows.length), py() ? " bytecode instructions" : " instructions"), !py() && h("span", {}, h("b", {}, vec), " vector"));
       if (loops.length) parts.push(h("label", {}, "Loop ", h("select", { "aria-label": s.name + " loop", class: "field", style: "height:22px;padding:0 2px", onchange: async (e) => { s.loop = +e.target.value; s.picked = true; mark(s); await model(s); draw(); } },
         loops.map((l, i) => h("option", { value: i, selected: i === s.loop }, `${l.function === "kernel" ? "" : l.function + ", "}line ${l.lines[0] || "?"}, ${l.instructions} instructions${l.vector || py() ? "" : ", scalar"}`)))));
+      if (py()) {
+        const got = steps(s);
+        parts.push(h("button", { class: "btn quiet deep", "aria-pressed": String(S.deep), title: "Show what the processor ran under each bytecode instruction", onclick: () => { S.deep = !S.deep; store.set("deep", S.deep); for (const x of both) { frame(x); if (x.built) list(x); } if (S.deep && both.some((x) => !steps(x))) record(); } }, "Processor instructions"));
+        if (got) parts.push(h("button", { class: "btn quiet", onclick: () => { const all = Object.entries(got.ops).flatMap(([f, x]) => Object.keys(x).map((at) => f + " " + at)); s.opened = s.opened?.size ? new Set() : new Set(all); frame(s); list(s); } }, s.opened?.size ? "Close all" : "Open all"),
+          h("span", { class: "muted", title: "Recorded one at a time in one small call, so this is what ran and not a speed" }, h("b", {}, num(got.per_element, 0)), ` an element at n = ${got.n}`));
+        else if (S.deep) parts.push(h("span", { class: "muted" }, S.recording ? "Recording…" : live(s, s.stepsError) ? "" : "Run to record them"));
+      }
       if (s.stale) parts.push(h("span", { style: "color:var(--warn)" }, "From the last build that worked"));
     }
     s.strip.replaceChildren(...parts.filter(Boolean));
@@ -129,8 +174,12 @@
   function list(s) {
     if (s.error && !s.built) { s.list = null; return s.body.replaceChildren(h("div", { class: "error" }, s.error)); }
     if (!s.built) { s.list = null; return s.body.replaceChildren(h("div", { class: "empty" }, h("b", {}, "No listing yet"), "Fix the errors under the source and it appears here.")); }
-    s.list = KX.listing(s.body, { wide: py(), rows: s.built.rows, functions: s.built.functions, inside: inside(s), onLine: (l) => point(l, s), onRow: (i) => { const l = s.built.rows[i].line; if (l) { S.ed.revealLineInCenterIfOutsideViewport(l); S.ed.setPosition({ lineNumber: l, column: 1 }); } } });
+    s.list = KX.listing(s.body, { under: under(s), wide: py(), rows: s.built.rows, functions: s.built.functions, inside: inside(s), onLine: (l) => point(l, s), onRow: (i) => { const l = s.built.rows[i].line; if (l) { S.ed.revealLineInCenterIfOutsideViewport(l); S.ed.setPosition({ lineNumber: l, column: 1 }); } } });
     if (s.error) s.body.prepend(h("div", { class: "error" }, s.error));
+    const got = steps(s);
+    if (py() && S.deep && live(s, s.stepsError)) s.body.prepend(h("p", { class: "note" }, live(s, s.stepsError)));
+    if (got?.over) s.body.prepend(h("p", { class: "note" }, "The call was longer than the most that is recorded, so this is its first part."));
+    if (got?.differs.length) s.body.prepend(h("p", { class: "note", style: "color:var(--warn)" }, `Python's own counts differ for ${got.differs.length} bytecode instructions, so treat those with care.`));
     s.list.mark(S.line);
   }
 
@@ -221,7 +270,7 @@
   }
 
   function modelView() {
-    if (py()) return { body: h("div", { class: "empty" }, h("b", {}, "Nothing to model"), "Python runs bytecode in an interpreter, so the kernel has no loop of machine code. The Interpreter tab shows what it does instead.") };
+    if (py()) return { body: h("div", { class: "empty" }, h("b", {}, "Nothing to model"), "Python makes no machine code from your source. The processor runs the interpreter's own: turn on Processor instructions above a listing to see it.") };
     if (!S.state.mca) return { body: h("div", { class: "empty" }, h("b", {}, "llvm-mca isn't installed"), "It comes with Homebrew's llvm: brew install llvm.") };
     return { body: h("div", { class: "two" }, both.map((s) => {
       const pick = h("select", { class: "field", "aria-label": s.name + " CPU model", onchange: async (e) => { s.cpu = e.target.value; keep(s); await model(s); draw(); } }, S.state.models[s.arch].map((m) => h("option", { value: m.id, selected: m.id === s.cpu }, m.label)));
@@ -258,8 +307,8 @@
       if (!p) return h("div", {}, h("div", { class: "strip" }, h("b", {}, s.name)), h("div", { class: live(s, s.runError) ? "error" : "empty" }, live(s, s.runError) || "Not run yet."));
       const rows = s.built.rows.filter((r) => r.text && p.counts[r.in]?.[r.at]).sort((a, b) => p.counts[b.in][b.at] - p.counts[a.in][a.at] || 0);
       return h("div", {}, h("div", { class: "strip" }, h("b", {}, `${s.name}, Python ${p.version}`), `${num(p.per_element)} instructions per element, counted at n = ${p.traced}`),
-        h("table", { class: "t left" }, h("thead", {}, h("tr", {}, ["Line", "Instruction", "Times", "Became"].map((x) => h("th", {}, x)))), h("tbody", {}, rows.slice(0, 80).map((r) => h("tr", { onmouseenter: () => point(r.line) },
-          h("td", {}, r.line || ""), h("td", { class: "code" }, r.text.replace("\t", " ")), h("td", {}, p.counts[r.in][r.at].toLocaleString("en-US")), h("td", { class: "code" }, p.special?.[r.in]?.[r.at] || ""))))),
+        h("table", { class: "t left" }, h("thead", {}, h("tr", {}, ["Line", "Instruction", "Times", "Became", ...(steps(s) ? ["Processor instructions"] : [])].map((x) => h("th", {}, x)))), h("tbody", {}, rows.slice(0, 80).map((r) => h("tr", { onmouseenter: () => point(r.line) },
+          h("td", {}, r.line || ""), h("td", { class: "code" }, r.text.replace("\t", " ")), h("td", {}, p.counts[r.in][r.at].toLocaleString("en-US")), h("td", { class: "code" }, p.special?.[r.in]?.[r.at] || ""), steps(s) && h("td", {}, ((o) => (o ? num(o.instructions / o.times, 0) : "–"))(steps(s).ops[r.in]?.[r.at])))))),
         h("p", { class: "note" }, p.special ? "“Became” is the form Python had switched to by the end of the timed run." : `Python ${p.version} doesn't rewrite its instructions. That came with 3.11.`));
     })) };
   }
@@ -312,13 +361,13 @@
   function load(text, lang, example) {
     $("example").value = example || ""; $("lang").value = lang || "c";
     speak();
-    for (const s of both) Object.assign(s, { built: null, run: null, runError: null, model: null, picked: false, loop: 0 });
+    for (const s of both) Object.assign(s, { built: null, run: null, runError: null, steps: null, stepsError: null, opened: null, model: null, picked: false, loop: 0 });
     S.sweep = {}; S.sweepError = {};
     S.ed.setValue(text); clearTimeout(timer);
     return build();
   }
   $("example").onchange = (e) => { const x = examples.find((y) => y.name === e.target.value); if (x) load(x.source, x.lang, x.name); };
-  $("lang").onchange = () => { for (const s of both) Object.assign(s, { built: null, run: null, runError: null, model: null, error: null, picked: false, loop: 0 }); S.sweep = {}; S.sweepError = {}; speak(); build(); };
+  $("lang").onchange = () => { for (const s of both) Object.assign(s, { built: null, run: null, runError: null, steps: null, stepsError: null, opened: null, model: null, error: null, picked: false, loop: 0 }); S.sweep = {}; S.sweepError = {}; speak(); build(); };
   $("build").onclick = () => build(); $("run").onclick = run;
   const pickTab = KX.tabs($("tabs"), TABS, (id) => { S.tab = id; draw(); }, "tab");
   const about = () => {
@@ -332,6 +381,7 @@
   };
   $("help").onclick = about;
   const open = KX.palette(() => [["Build", () => build(), "⌘↵"], ["Run both", run, "⇧⌘↵"], ["Sweep the caches", () => { pickTab("sweep"); sweep(); }], ...TABS.map(([id, l], i) => ["Show " + $("tab-" + id).textContent, () => pickTab(id), String(i + 1)]),
+    ...(py() ? [["Record processor instructions", () => { S.deep = true; store.set("deep", true); record(); }]] : []),
     ...examples.map((x) => ["Open example " + x.name, () => load(x.source, x.lang, x.name)]), ["Switch light and dark", KX.flip], ["Reset the layout", () => { Object.assign(lay, { a: .34, b: .67, top: .58 }); apply(); }],
     ["Open the GPU explorer", () => (location.href = "/ide/#p=scratch&t=guest_kernel")], ["Open the Tenstorrent explorer", () => (location.href = "/tt/")], ["Help", about, "?"]]);
   $("commands").onclick = open;
