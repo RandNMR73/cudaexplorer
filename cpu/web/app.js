@@ -52,35 +52,37 @@
     try { const got = await call("model", { ...args(s), start: loop.start, end: loop.end, cpu: s.cpu }); if (ask === s.asked) s.model = got; } catch (e) { if (ask === s.asked) s.modelError = e.message; }
   }
 
-  const CHANGED = "The source or a setting changed during the run, so its numbers were dropped. Run it again.";
+  /* Ask the server for both sides, one after the other: two at once would measure each other. Both run the source and
+     settings there were at the start. An answer, or an error, only counts while its side still has those settings. */
+  const CHANGED = "The source or a setting changed before this side finished, so it has no numbers. Start it again.";
+  async function inTurn(verb, ready, put) {
+    const jobs = both.map((s) => [s, args(s), key(s)]);
+    for (const [s, a, of] of jobs) {
+      let got = null, error = of === key(s) ? (goal(s).runs ? ready(s) : goal(s).why) : CHANGED;
+      if (!error) try { got = { ...(await call(verb, a)), of }; } catch (e) { error = e.message; }
+      if (of !== key(s)) { got = null; error = CHANGED; }
+      put(s, got, error && { text: error, of: error === CHANGED ? null : of });
+      draw();
+    }
+  }
+  /* An error to show: about the settings there are now, or that they changed. */
+  const live = (s, e) => (e && (!e.of || e.of === key(s)) ? e.text : null);
+
   async function run() {
     if (S.running) return;
     S.running = true; buttons();
     if (S.tab === "sweep" || S.tab === "model") pickTab("overview");         // those two don't come from a run
     await build();
     while (both.some((s) => s.busy)) await Promise.all(both.map((s) => s.pending));      // an edit since then started a newer build
-    const jobs = new Map(both.map((s) => [s, args(s)]));                                 // both sides run one source
-    for (const s of both) {                      // one after the other: two at once would measure each other
-      s.runError = null;
-      if (!goal(s).runs) { s.run = null; s.runError = goal(s).why; continue; }
-      if (s.error || s.stale || !s.built) { s.run = null; s.runError = "Fix the build first."; continue; }
-      const a = jobs.get(s);
-      try { const got = await call("run", a); s.run = JSON.stringify(a) === key(s) ? { ...got, of: key(s) } : null; if (!s.run) s.runError = CHANGED; } catch (e) { s.run = null; s.runError = e.message; }
-      draw();
-    }
+    for (const s of both) s.runError = null;
+    await inTurn("run", (s) => (s.error || s.stale || !s.built ? "Fix the build first." : null), (s, got, error) => { s.run = got; s.runError = error; });
     S.running = false; buttons(); draw();
   }
 
   async function sweep() {
     if (S.sweeping) return;
-    S.sweeping = true; S.sweepError = {}; draw();
-    const jobs = new Map(both.map((s) => [s, args(s)]));
-    for (const s of both) {
-      delete S.sweep[s.id];
-      if (!goal(s).runs) { S.sweepError[s.id] = goal(s).why; continue; }
-      try { const a = jobs.get(s); S.sweep[s.id] = { ...(await call("sweep", a)), of: JSON.stringify(a) }; } catch (e) { S.sweepError[s.id] = e.message; }
-      draw();
-    }
+    S.sweeping = true; S.sweep = {}; S.sweepError = {}; draw();
+    await inTurn("sweep", () => null, (s, got, error) => { if (got) S.sweep[s.id] = got; S.sweepError[s.id] = error; });
     S.sweeping = false; draw();
   }
   const buttons = () => { $("run").disabled = S.running; $("run").firstChild.textContent = S.running ? "Running… " : "Run both "; };
@@ -168,7 +170,7 @@
       h("line", { x1: x(run.cycles), x2: x(run.cycles), y1: 0, y2: 12, stroke: "var(--fg)", "stroke-width": 2 }));
   }
   function overview() {
-    if (!both.some((s) => s.run || s.runError)) return { body: h("div", { class: "empty" }, h("b", {}, S.running ? "Running…" : "Not run yet"), S.running ? "ARM first, then x86, so they don't measure each other." : "Run both builds with ⇧⌘↵. ARM runs on this Mac's own cores. x86 runs through Rosetta 2, so its numbers describe the translated code and not an x86 chip.") };
+    if (!both.some((s) => s.run || live(s, s.runError))) return { body: h("div", { class: "empty" }, h("b", {}, S.running ? "Running…" : "Not run yet"), S.running ? "ARM first, then x86, so they don't measure each other." : "Run both builds with ⇧⌘↵. ARM runs on this Mac's own cores. x86 runs through Rosetta 2, so its numbers describe the translated code and not an x86 chip.") };
     const cell = (f) => both.map((s) => h("td", {}, s.run ? f(s.run) : "–"));
     const row = (label, f, cls) => h("tr", { class: cls }, h("td", {}, label), cell(f));
     const flops = both.some((s) => s.run && s.run.flops_per_cycle);
@@ -180,7 +182,7 @@
       row("Samples, in cycles", samples))))];
     if (py() && both.every((s) => s.run) && SIDES.arm.python !== SIDES.x86.python) body.push(h("p", { class: "note" }, "The two sides use different versions of Python, so part of the difference is the version."));
     for (const s of both) {
-      if (s.runError) body.push(h("div", { class: "error" }, `${s.name}: ${s.runError}`));
+      if (live(s, s.runError)) body.push(h("div", { class: "error" }, `${s.name}: ${live(s, s.runError)}`));
       for (const n of (s.run && s.run.notes) || []) body.push(h("p", { class: "note" }, `${s.name}: ${n}`));
     }
     if (SIDES.x86.run) body.push(h("p", { class: "note" }, "The x86 column counts this Mac's ARM cycles while it runs Rosetta 2's translation. Don't compare it with ARM as if it were an x86 chip. For a named x86 chip, see Pipeline model."));
@@ -192,7 +194,7 @@
     const swept = both.filter((s) => S.sweep[s.id] && S.sweep[s.id].points.length), got = swept.filter((s) => S.sweep[s.id].of === key(s)), body = [];
     const old = swept.filter((s) => !got.includes(s));
     if (old.length && !S.sweeping) body.push(h("p", { class: "note", style: "color:var(--warn)" }, `The source or a setting changed since ${old.length > 1 ? "the last sweep" : `${old[0].name}'s last sweep`}. Sweep again to see its line.`));
-    for (const s of both) if (S.sweepError && S.sweepError[s.id]) body.push(h("div", { class: "error" }, `${s.name}: ${S.sweepError[s.id]}`));
+    for (const s of both) if (live(s, S.sweepError?.[s.id])) body.push(h("div", { class: "error" }, `${s.name}: ${live(s, S.sweepError[s.id])}`));
     if (!got.length) return { tools, body: [...body, h("div", { class: "empty" }, h("b", {}, S.sweeping ? "Sweeping…" : "Not swept yet"), S.sweeping ? `The kernel runs at sizes from 4 KB to ${py() ? 16 : 64} MB. This takes up to a minute.` : "Sweep runs the kernel on data from 4 KB up to " + (py() ? 16 : 64) + " MB. The line drops where the data stops fitting a cache.")] };
     const m = S.sweep[got[0].id].machine, W = 900, H = 230, L = 46, R = 96, T = 14, B = 30;
     const all = got.flatMap((s) => S.sweep[s.id].points), x0 = Math.log2(Math.min(...all.map((p) => p.bytes))), x1 = Math.log2(Math.max(...all.map((p) => p.bytes))), top = Math.max(...all.map((p) => p.bytes_per_cycle)) * 1.08;
@@ -253,7 +255,7 @@
     if (!both.some((s) => s.run)) return { body: h("div", { class: "empty" }, h("b", {}, "Not run yet"), "After a run, this shows how often each bytecode instruction ran and which ones Python rewrote into faster forms.") };
     return { body: h("div", { class: "two" }, both.map((s) => {
       const p = s.run && s.run.python;
-      if (!p) return h("div", {}, h("div", { class: "strip" }, h("b", {}, s.name)), h("div", { class: s.runError ? "error" : "empty" }, s.runError || "Not run yet."));
+      if (!p) return h("div", {}, h("div", { class: "strip" }, h("b", {}, s.name)), h("div", { class: live(s, s.runError) ? "error" : "empty" }, live(s, s.runError) || "Not run yet."));
       const rows = s.built.rows.filter((r) => r.text && p.counts[r.in]?.[r.at]).sort((a, b) => p.counts[b.in][b.at] - p.counts[a.in][a.at] || 0);
       return h("div", {}, h("div", { class: "strip" }, h("b", {}, `${s.name}, Python ${p.version}`), `${num(p.per_element)} instructions per element, counted at n = ${p.traced}`),
         h("table", { class: "t left" }, h("thead", {}, h("tr", {}, ["Line", "Instruction", "Times", "Became"].map((x) => h("th", {}, x)))), h("tbody", {}, rows.slice(0, 80).map((r) => h("tr", { onmouseenter: () => point(r.line) },
@@ -276,8 +278,8 @@
     const words = (c) => (!c ? "–" : c.same ? "The same, bit for bit" : c.max == null ? "One has a number that isn't finite" : `Largest relative difference ${c.max.toExponential(1)}, at ${c.buffer}[${c.index}]`);
     if (!both.some((s) => s.run)) return { body: h("div", { class: "empty" }, h("b", {}, "Not run yet"), "After a run, this compares the kernel's output with reference() in your source, and ARM's output with x86's.") };
     const rows = both.filter((s) => s.run).map((s) => { const r = s.run.reference; return h("tr", {}, h("td", {}, `${s.name} against reference()`), h("td", {}, r ? (r.ok ? "Pass" : "Fail") : "No reference"), h("td", {}, r ? `${words(r)}. Allowed: ${r.tolerance}` : "Add void reference(…) with the same parameters.")); });
-    const x = SIDES.x86.run && SIDES.x86.run.agrees && SIDES.x86.run.agrees[target(SIDES.arm)];
-    if (x !== undefined) rows.push(h("tr", {}, h("td", {}, "x86 against ARM"), h("td", {}, x && x.same ? "Same" : "Differs"), h("td", {}, words(x))));
+    const x = both.every((s) => s.run) && SIDES.x86.run.agrees?.[target(SIDES.arm)];
+    if (x) rows.push(h("tr", {}, h("td", {}, "x86 against ARM"), h("td", {}, x.same ? "Same" : "Differs"), h("td", {}, words(x))));
     return { body: h("table", { class: "t left" }, h("thead", {}, h("tr", {}, h("th", {}, "Check"), h("th", {}, "Result"), h("th", {}, "Detail"))), h("tbody", {}, rows)) };
   }
 
