@@ -218,6 +218,13 @@ def named(x):
     return [named(v) for v in x] if isinstance(x, list) else x
 
 
+def ranked(rows) -> list[dict]:
+    """The ranking, with a wait that is mostly for a timer called that and not another program's."""
+    def timer(n):
+        return n["id"] == "waiting" and n["parts"] and max(n["parts"], key=lambda p: p["at_most"]["saves"])["name"].startswith("a timer")
+    return [{**n, "name": TIMERS} if timer(n) else n for n in rows]
+
+
 def page(k, plan) -> dict:
     rec, r = k["record"], k["request"]
     way, found = path(k), groups(k)
@@ -225,7 +232,7 @@ def page(k, plan) -> dict:
             "backend": rec["backend"], "target": rec["target"], "inputs": rec["workload"]["inputs"], "generated": rec["workload"]["generated"], "answer": rec["answer"], "metric": rec["metric"],
             "flags": flags(rec), "caveats": [c for c in rec["caveats"] if not UNSURE.match(c)], "groups": found, "absent": not_looked_at(k),
             "first": bottleneck(k, plan), "path": way, "lines": sorted(rec["lines"], key=lambda x: -x["share"]), "links": links(k, way["known"]),
-            "next": plan["next"], "aside": plan["aside"], "limits": plan["limits"], "own": plan["metric"],
+            "next": ranked(plan["next"]), "aside": plan["aside"], "limits": plan["limits"], "own": plan["metric"],
                   **{n: rec.get(n) for n in ("operations", "overheads", "stages", "energy", "units", "moves")}})
 
 
