@@ -55,6 +55,16 @@ for something that has a name. For the network, split a request where the eviden
 waiting for the first byte, receiving. The time until the first byte includes both the trip and the other machine's work, and one side alone
 can't tell them apart, so say that instead of guessing.
 
+`overheads` is an optional list of what a system costs a program besides the program's own work, one entry for each kind and never one lump:
+`{name, seen, count, seconds, blocking, file, line, source, why}`. `seen` is `seen`, `estimated` or `unseen`. An `unseen` one has no numbers, and
+`why` says what stops this tool from seeing it: a kind that can't be seen is listed, not left out. `seconds` is over all units and `blocking` as
+in `operations`; either is `null` when only the count is known. The entries overlap with `causes` and `operations` and are never added up. It is a
+list of its own because an operation has a time, and these include counts without a time and kinds with neither.
+
+A unit may have `states`, `{running, ready, blocked, source}`, three shares of its life that add up to 1. `ready` is able to run, with no core free.
+
+A cause may have `parts`, a list of `{name, share, source, file, line}`: what it is made of, the largest first, each a share of the whole run.
+
 `source` is one of `measured` (counted on that hardware), `sampled` (estimated from samples on it), `translated` (another machine
 running translated code), `modelled` (computed, nothing ran), `simulated`, `recorded` (measured earlier or elsewhere).
 In `units` and `lines`, `causes` is a list of `{id, share}`, each a share of that unit's or line's own time.
