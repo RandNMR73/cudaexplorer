@@ -33,10 +33,14 @@
     "source": "sysctl hw.perflevel0.l1dcachesize"
    },
    "line": {
-    "value": 128,
+    "value": 64,
     "unit": "bytes",
-    "kind": "documented",
-    "source": "sysctl hw.cachelinesize"
+    "kind": "measured",
+    "source": "python3 cache/measure.py half-p",
+    "spread": null,
+    "when": "2026-12-24",
+    "on": "Apple M3",
+    "note": "One word of each of 1,536 pieces of 128 bytes, half as many again as there would be places: 12.3 cycles a load or more if all lie in first halves, but 4.0 in 10 of 20 samples if every other page uses second halves. So each half has a place of its own. sysctl hw.cachelinesize says 128; that holds for L2."
    },
    "ways": {
     "value": 8,
@@ -44,17 +48,17 @@
     "kind": "measured",
     "source": "python3 cache/measure.py ways",
     "spread": null,
-    "when": "2026-12-24",
+    "when": "2026-12-23",
     "on": "Apple M3",
     "note": "8 lines 16 KB apart fit, 9 don't."
    },
    "sets": {
-    "value": 128,
+    "value": 256,
     "unit": "",
     "kind": "measured",
     "source": "python3 cache/measure.py ways",
     "spread": null,
-    "when": "2026-12-24",
+    "when": "2026-12-23",
     "on": "Apple M3",
     "note": "From the size, the line and the ways."
    },
@@ -306,10 +310,14 @@
     "source": "sysctl hw.perflevel1.l1dcachesize"
    },
    "line": {
-    "value": 128,
+    "value": 64,
     "unit": "bytes",
-    "kind": "documented",
-    "source": "sysctl hw.cachelinesize"
+    "kind": "measured",
+    "source": "python3 cache/measure.py half-e",
+    "spread": null,
+    "when": "2026-12-24",
+    "on": "Apple M3",
+    "note": "One word of each of 768 pieces of 128 bytes, half as many again as there would be places: 14.3 cycles a load or more if all lie in first halves, but 4.0 in 18 of 20 samples if every other page uses second halves. So each half has a place of its own. sysctl hw.cachelinesize says 128; that holds for L2."
    },
    "ways": {
     "value": 8,
@@ -317,17 +325,17 @@
     "kind": "measured",
     "source": "python3 cache/measure.py ways",
     "spread": null,
-    "when": "2026-12-24",
+    "when": "2026-12-23",
     "on": "Apple M3",
     "note": "8 lines 8 KB apart fit, 9 don't."
    },
    "sets": {
-    "value": 64,
+    "value": 128,
     "unit": "",
     "kind": "measured",
     "source": "python3 cache/measure.py ways",
     "spread": null,
-    "when": "2026-12-24",
+    "when": "2026-12-23",
     "on": "Apple M3",
     "note": "From the size, the line and the ways."
    },

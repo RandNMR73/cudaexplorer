@@ -157,8 +157,12 @@ def write():
     s = Samples(HERE / "samples" / f"{id_}.jsonl")
     cmd = lambda part: f"python3 cache/measure.py {part}"  # noqa: E731
 
+    def when(part):
+        """The last day this part was run."""
+        return max((x["when"] for x in s.all if x["run"] in PARTS.get(part, ())), default=s.when)
+
     def measured(value, unit, part, spread=None, note=None):
-        return {"value": value, "unit": unit, "kind": "measured", "source": cmd(part), "spread": spread, "when": s.when, "on": name, **({"note": note} if note else {})}
+        return {"value": value, "unit": unit, "kind": "measured", "source": cmd(part), "spread": spread, "when": when(part), "on": name, **({"note": note} if note else {})}
 
     def documented(value, unit, source, note=None):
         return {"value": value, "unit": unit, "kind": "documented", "source": source, **({"note": note} if note else {})}
@@ -173,6 +177,16 @@ def write():
         line = documented(int(sysctl("hw.cachelinesize")), "bytes", "sysctl hw.cachelinesize")
         lat, page = s.table(core, "random"), s.table(core, "page at a time")
         l1, l2 = ctl("l1dcachesize"), ctl("l2cachesize")
+        # 1.5 times as many lines as the first cache has room for, one word of each: they fit when every other word lies in a second half, so a half is a line of its own there
+        one = {off: sorted(x["cycles"] for x in s.all if x["what"] == "half" and x["core"] == core and x["gap"] == 0 and x["offset"] == off and x["x"] == l1 * 3 // 2) for off in (0, 64)}
+        # The lowest quarter, not the middle: on a performance core even 96 KB, which fits either way, takes 4 cycles in some samples and 10 to 14 in others, and why isn't known.
+        # Such a sample can only be too dear: at 4 cycles every load hit. (Chosen after the first 20 samples of each had shown that.)
+        line1, line1_ = 128, line
+        if min(map(len, one.values())) >= 8 and one[64][len(one[64]) // 4] < 4.4 and one[0][0] > 8:
+            line1 = 64
+            hit = sum(v < 4.4 for v in one[64])
+            line1_ = measured(64, "bytes", f"half-{k}", None, f"One word of each of {l1 * 3 // 256:,} pieces of 128 bytes, half as many again as there would be places: {one[0][0]:.1f} cycles a load or more if all lie in first halves, "
+                              f"but 4.0 in {hit} of {len(one[64])} samples if every other page uses second halves. So each half has a place of its own. sysctl hw.cachelinesize says 128; that holds for L2.")
         # ways: at the shortest step whose lines all fall into one set, the first count that doesn't fit is ways + 1
         ways = None
         for step in (8192, 16384):
@@ -198,10 +212,10 @@ def write():
         second = [n for n, v in pages.items() if n > fit and v[0] < base * (8 if core == "P" else 6.5)]
         tlb2 = {"P": (3136, [3072, 3200]), "E": (2112, [2048, 2176])}[core] if id_ == "apple_m3" else None
         l1d = {"id": f"{k}_l1d", "name": "L1 data", "kind": "cache", "next": f"{k}_l2", "about": f"Each {word.lower()} core's own first cache.",
-               "count": doc("physicalcpu", ""), "shared_by": {**documented(1, "core", "sysctl hw.cacheconfig")}, "size": doc("l1dcachesize"), "line": line}
+               "count": doc("physicalcpu", ""), "shared_by": {**documented(1, "core", "sysctl hw.cacheconfig")}, "size": doc("l1dcachesize"), "line": line1_}
         if ways:
             l1d["ways"] = measured(ways[0], "", "ways", None, f"{ways[0]} lines {ways[1] // 1024} KB apart fit, {ways[0] + 1} don't.")
-            l1d["sets"] = measured(l1 // 128 // ways[0], "", "ways", None, "From the size, the line and the ways.")
+            l1d["sets"] = measured(l1 // line1 // ways[0], "", "ways", None, "From the size, the line and the ways.")
         if inside:
             v = sorted(x for t in inside for x in t)
             l1d["latency"] = measured(*[low(v)[0], "cycles", f"latency-{k}", low(v)[1]], LOW)
@@ -231,7 +245,7 @@ def write():
                 pts = [[b, round(statistics.median(v), 1)] for b in sorted({x["x"] for x in o.all if x["window"] == min(w, x["pages"]) and x["x"] % 131072 == 0 and x["pages"] == x["x"] // 16384 and x["x"] <= l2}) for v in [o.of(b, min(w, b // 16384), b // 16384, g)] if len(v) >= 3]
                 if len(pts) > 3:
                     curves.append({"unit": f"{k}_core", "name": f"Load latency by how much of L2 is in use, {word.lower()} core, middle sample", "series": what + (f", {named(g)}" if len(o.groups) > 1 else ""), "levels": [f"{k}_l1d", f"{k}_l2"], "x": "bytes", "y": "cycles", "points": pts,
-                                   "source": cmd(f"fill-{k}"), "kind": "measured", "when": s.when, "on": name})
+                                   "source": cmd(f"fill-{k}"), "kind": "measured", "when": when(f"fill-{k}"), "on": name})
         l2_["bandwidth"] = band("read", 1, 2.0)
         memory.append(l2_)
         memory.append({"id": f"{k}_l1i", "name": "L1 instructions", "kind": "cache", "holds": "instructions", "next": f"{k}_l2", "count": doc("physicalcpu", ""), "size": doc("l1icachesize"), "line": line, "about": "Holds the program's code; its data never goes in."})
@@ -245,7 +259,7 @@ def write():
             t2["size"] = {"value": tlb2[0], "unit": "pages", "kind": "measured", "source": "python3 explorer.py ask 'ldr x0, [x1, x0]' (the instruction atlas's measurement)", "spread": tlb2[1], "when": "2026-12-23", "on": name, "note": f"Seen here too: {max(second)} pages still fit." if second else ""}
         memory += [t1, t2]
         series = f"{word} core"
-        base_c = {"kind": "measured", "when": s.when, "on": name}
+        base_c = {"kind": "measured", "when": when(f"latency-{k}"), "on": name}
         for what, t in (("any order", lat), ("a page at a time", page)):
             if t:
                 curves.append({"unit": f"{k}_core", "name": f"Load latency by size, {word.lower()} core", "series": what, "levels": [f"{k}_l1d", f"{k}_l2"], "x": "bytes", "y": "cycles", "points": [[x, round(v[0], 2)] for x, v in t.items()], "source": cmd(f"latency-{k}"), **base_c})
