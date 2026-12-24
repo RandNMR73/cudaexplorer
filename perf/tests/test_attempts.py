@@ -1,0 +1,293 @@
+"""What to do next, goals and attempts, with the toy hardware of test_front.py. No network."""
+import json
+import os
+import subprocess
+import sys
+import time
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import test_front as front  # noqa: E402
+import attempts  # noqa: E402
+import cli  # noqa: E402
+import record  # noqa: E402
+
+CHECK = f"{sys.executable} check.py"
+M = {"name": "wall time", "unit": "s", "value": 1.0, "low": 0.9, "high": 1.1, "samples": 5, "source": "measured"}
+
+
+class Loop(front.Front):
+    def setUp(self):
+        super().setUp()
+        self.work = self.dir / "work"
+        self.work.mkdir()
+        self.file = self.work / "sum.toy"
+        self.file.write_text(front.SOURCE)
+        (self.work / "check.py").write_text("import sys\nsys.exit('sum is gone' if 'total +=' not in open('sum.toy').read() else 0)\n")
+        self.addCleanup(os.chdir, os.getcwd())
+
+    def go(self, *args):
+        code, out, err = self.run_cli(*args, "--json")
+        self.assertEqual(code, 0, err)
+        return json.loads(out)
+
+    def refused(self, *args):
+        code, out, err = self.run_cli(*args)
+        self.assertEqual((code, out), (1, ""), out)
+        return " ".join(err.split())
+
+    def begin(self, *more):
+        return self.go("optimize", f"{self.file}:sum", "--check", CHECK, *more)
+
+
+class NextTest(Loop):
+    def test_bottlenecks_in_order(self):
+        self.run_cli("why", f"{self.file}:sum")
+        got = self.go("next")
+        rows = got["next"]
+        self.assertEqual([r["id"] for r in rows], ["dependency", "compute", "unexplained"])
+        top = rows[0]
+        self.assertAlmostEqual(top["at_most"]["saves"], 0.8)
+        self.assertAlmostEqual(top["at_most"]["cost"], 2.0)
+        self.assertAlmostEqual(top["at_most"]["times"], 5.0)
+        self.assertEqual((top["name"], top["where"][0]["line"], top["unit"], top["advice"][0]["predicted"]["low"]), ("adder stall", 3, None, 0.25))
+        self.assertIsNone(rows[2]["source"])
+        self.assertEqual((got["lines"][0]["line"], got["lines"][0]["causes"][0]), (3, "dependency"))
+        self.assertEqual((got["limits"][0]["of"], got["limits"][0]["gap"], got["limits"][0]["source"]), ("the whole run", 5.0, "modelled"))
+        out = self.run_cli("next")[1]
+        for want in ("arithmetic, not a prediction", "The most it can save is 80%", "unexplained: 1%", "least is 2 cycles (modelled)", "misses are not counted"):
+            self.assertIn(want, out)
+        self.assertTrue(all(len(x) <= 100 for x in out.splitlines()), out)
+
+    def test_a_unit_is_named_when_it_stands_out(self):
+        units = [{"id": "chip", "parent": None, "share": 1, "causes": []}] + [{"id": f"core {i}", "parent": "chip", "share": s, "causes": [{"id": "sync", "share": 0.5}]} for i, s in enumerate((0.2, 0.8))]
+        self.assertEqual([attempts.unit_of(units, "sync"), attempts.unit_of(units, "tlb"), attempts.unit_of(units[:2], "sync")], ["core 1", None, None])
+
+    def test_no_limit_is_never_made_up(self):
+        self.run_cli("why", f"{self.file}:sum")
+        rec = cli.find("last")["record"]
+        rec.update(limit=None, moves=[])
+        self.assertEqual(attempts.limits(rec), [])
+        self.assertIn("Not known", "\n".join(attempts.steps_text([], [], [])))
+        rec["moves"] = [{"from": "a", "to": "b", "bytes": 100, "busy": None, "limit": 50, "source": "measured"}, {"from": "a", "to": "b", "bytes": 1, "busy": None, "limit": None, "source": "measured"}]
+        self.assertEqual([(l["value"], l["gap"]) for l in attempts.limits(rec)], [(2.0, None)])
+
+
+class VerdictTest(unittest.TestCase):
+    def test_the_rules(self):
+        def verdict(beside=True, old=M, **new):
+            return attempts.judge(old, {**M, **new}, beside)[0]
+        self.assertEqual(verdict(value=0.5, low=0.4, high=0.6), "faster")
+        self.assertEqual(verdict(value=2, low=1.9, high=2.1), "slower")
+        self.assertEqual(verdict(value=0.5, low=0.4, high=0.95), "unclear")         # the ranges touch
+        self.assertEqual(verdict(value=0.5, low=0.5, high=0.5, samples=1), "unclear")
+        self.assertEqual(verdict(value=0.5, low=0.4, high=0.6, unit="ms"), "unclear")
+        self.assertEqual(verdict(value=0.5, low=0.4, high=0.6, source="modelled"), "unclear")
+        tight = {**M, "low": 0.999, "high": 1.001}
+        self.assertEqual(verdict(old=tight, value=0.99, low=0.989, high=0.991), "unclear")     # apart, and still too small
+        self.assertEqual(verdict(old=tight, value=0.95, low=0.949, high=0.951), "faster")
+        self.assertEqual(verdict(False, tight, value=0.95, low=0.949, high=0.951), "unclear")   # a time from earlier needs more
+        count = {**M, "unit": "instructions", "source": "simulated"}
+        self.assertEqual(attempts.judge(count, {**count, "value": 0.1, "low": 0.1, "high": 0.1}, True)[0], "unclear")
+        self.assertEqual(attempts.judge({**M, "value": 0, "low": 0, "high": 0}, M, True)[2], None)
+
+    def test_the_spread(self):
+        self.assertEqual(attempts.spread([3, 1, 2]), (2, 1, 3))
+        self.assertEqual(attempts.spread([5, 1, 2, 3, 4]), (3, 1, 5))
+        self.assertEqual(attempts.spread(range(1, 10)), (5, 2, 8))
+        self.assertEqual(attempts.spread(range(1, 16)), (8, 4, 12))
+
+
+class GoalTest(Loop):
+    def test_from_start_to_finish(self):
+        g = self.begin()
+        self.assertEqual((g["baseline"]["metric"]["value"], g["status"], g["total"], g["stop"]["stop"]), (10, "open", None, False))
+        self.assertIn("same code as the first version", self.refused("try", "nothing"))
+        # broken, and faster: never a gain
+        self.file.write_text("int sum() { return 0; }\n")
+        g = self.go("try", "return 0", "--cause", "dependency")
+        a = g["attempts"][0]
+        self.assertEqual((a["verdict"], g["best"], a["check"]["passed"], a["metric"]["value"]), ("wrong", 0, False, 2.5))
+        self.assertIn("sum is gone", a["why"])
+        self.assertEqual(g["next"][0]["tried"], [{"n": 1, "note": "return 0", "verdict": "wrong"}])
+        self.file.write_text(front.SOURCE + "// other\n")
+        a = self.go("try", "a comment")["attempts"][1]
+        self.assertEqual((a["verdict"], a["change"]["files"]), ("unclear", ["sum.toy"]))
+        # the real one
+        good = front.SOURCE.replace("slow", "quick")
+        self.file.write_text(good)
+        g = self.go("try", "four totals", "--cause", "dependency")
+        a = g["attempts"][2]
+        self.assertEqual((a["verdict"], a["ratio"]["value"], g["best"], a["against"]["n"], a["against"]["side_by_side"]), ("faster", 0.25, 3, 0, True))
+        self.assertIn("+    total += a[i];  // quick", a["change"]["diff"])
+        self.assertEqual(a["causes"][0], {"id": "dependency", "before": 8.0, "after": 0.5})
+        self.assertEqual((Path(g["best_files"]) / "sum.toy").read_text(), good)
+        self.assertEqual(g["total"]["value"], 0.25)
+        # back to the slow one: slower than the best, and refused as already known
+        self.file.write_text(front.SOURCE)
+        self.assertIn("same code as the first version", self.refused("try", "back"))
+        g = self.go("try", "back", "--again")
+        self.assertEqual((g["attempts"][3]["verdict"], g["best"]), ("slower", 3))
+        self.assertIn("doesn't hold the best version", self.refused("finish"))
+        self.file.write_text(good)
+        g = self.go("finish")
+        self.assertEqual((g["status"], g["final"]["verdict"], g["final"]["ratio"]["value"], g["final"]["against"]["n"]), ("finished", "faster", 0.25, 0))
+        self.assertEqual([f.name for f in (attempts.home() / g["id"]).iterdir()], ["goal.json"])
+        self.assertIn("is finished", self.refused("try", "more", "--goal", g["id"]))
+        out = self.run_cli("attempts")[1]
+        self.assertTrue(out.startswith("sum.toy:sum is faster: 0.25x"), out)
+        for want in ("wrong results", "no clear difference", "slower", "return 0"):
+            self.assertIn(want, out)
+        self.assertIn("// quick", self.run_cli("attempts", "-n", 3)[1])
+        self.assertEqual(len(attempts.for_record(cli.find(g["attempts"][2]["record"]))), 1)
+
+    def test_when_to_stop(self):
+        g = self.begin()
+        for i in range(3):
+            self.file.write_text(front.SOURCE + f"// {i}\n")
+            g = self.go("try", f"idea {i}")
+        self.assertEqual((g["stop"]["stop"], g["stop"]["reason"]), (True, "stuck"))
+        self.assertIn("5x away", g["stop"]["said"])
+        g["attempts"][1]["verdict"] = "wrong"       # a broken version says nothing of the idea
+        self.assertFalse(attempts.stop(g, g["limits"])["stop"])
+        self.assertEqual(attempts.stop(g, [{**g["limits"][0], "gap": 1.05}])["reason"], "near_limit")
+        self.assertFalse(attempts.stop(g, [{**g["limits"][0], "gap": 0.5}])["stop"])        # a limit above the cost is wrong
+
+    def test_a_changed_check_vouches_for_nothing(self):
+        self.begin()
+        self.file.write_text(front.SOURCE.replace("slow", "quick"))
+        (self.work / "check.py").write_text("")
+        g = self.go("try", "quick")
+        self.assertEqual((g["attempts"][0]["verdict"], g["best"]), ("unclear", 0))
+        self.assertIn("check itself was changed", g["attempts"][0]["why"])
+
+    def test_what_is_refused(self):
+        what = f"{self.file}:sum"
+        for args, want in ((["optimize"], "Name a function or a whole program"), (["optimize", what], "Say how to tell that the results are right"),
+                           (["optimize", what, "--same-output"], "no output to compare"), (["optimize", what, "--check", "false"], "doesn't pass the check"),
+                           (["optimize", what, "--check", "true", "--folder", self.hw], "is not in the folder"),
+                           (["optimize", what, "--check", "true", "--build", "false"], "didn't build"),
+                           (["optimize", "--same-output", "--run", "true"], "whether the program may run many times"),
+                           (["optimize", "--once", "--same-output", "--run", "true"], "the output isn't compared"),
+                           (["try", "x"], "There is no goal yet"), (["attempts"], "There is no goal yet"), (["attempts", "zz"], "No goal matches")):
+            self.assertIn(want, self.refused(*args))
+        self.assertEqual(attempts.goals(), [])
+        self.assertEqual(list(attempts.home().glob("*")), [])       # nothing half made is left
+
+    def test_it_never_spends(self):
+        self.toy(cost="a dollar an hour")
+        self.assertIn("a dollar an hour", self.refused("optimize", f"{self.file}:sum", "--check", CHECK))
+        self.assertFalse(self.ran())
+        self.toy()
+        self.begin()
+        (self.hw / "toy" / "ran").unlink()
+        self.toy(cost="a dollar an hour")
+        self.file.write_text(front.SOURCE.replace("slow", "quick"))
+        self.assertIn("a dollar an hour", self.refused("try", "quick"))
+        self.assertFalse(self.ran())
+
+
+PROGRAM = '''import sys, time
+open("log.txt", "a").write("ran\\n")
+time.sleep(0.25)  # wait
+print("answer", 42)
+'''
+
+
+class ProgramTest(Loop):
+    def setUp(self):
+        super().setUp()
+        text = front.TOY % {"ok": True, "cost": ""} + front.PROGRAM + "ONCE = True\n"
+        text = text.replace('p = pathlib', 'import subprocess; subprocess.run(list(request.command), check=True); p = pathlib')
+        self.toy(text=text)
+        self.prog = self.work / "prog.py"
+        self.prog.write_text(PROGRAM)
+        os.chdir(self.work)
+
+    def runs(self):
+        return len((self.work / "log.txt").read_text().splitlines())
+
+    def begin(self, *how):
+        return self.go_run("optimize", "--on", "toy", *how, "--json", "--run", sys.executable, "prog.py")
+
+    def go_run(self, *args):
+        code, out, err = self.run_cli(*args)
+        self.assertEqual(code, 0, err)
+        return json.loads(out)
+
+    def test_a_program_by_its_output(self):
+        g = self.begin("--same-output", "--repeat")
+        self.assertEqual((g["writes"], g["copies"], g["baseline"]["metric"]["samples"]), (["log.txt"], True, 5))
+        self.prog.write_text(PROGRAM.replace("0.25", "0").replace("42", "41"))
+        a = self.go("try", "no wait")["attempts"][0]
+        self.assertEqual((a["verdict"], a["why"]), ("wrong", "Line 1 of the output should be 'answer 42' and is 'answer 41'."))
+        self.prog.write_text("raise SystemExit('boom')")
+        a = self.go("try", "broken")["attempts"][1]
+        self.assertEqual((a["verdict"], a["metric"], a["check"]["passed"]), ("wrong", None, None))
+        self.assertIn("boom", a["why"])
+        self.prog.write_text(PROGRAM.replace("0.25", "0"))
+        g = self.go("try", "no wait")
+        self.assertEqual((g["attempts"][2]["verdict"], g["attempts"][2]["change"]["files"]), ("faster", ["prog.py"]), g["attempts"][2])
+
+    def test_side_effects_happen_once(self):
+        g = self.begin("--check", "true", "--once")
+        self.assertEqual(self.runs(), 1)
+        self.assertFalse(g["copies"])
+        self.prog.write_text(PROGRAM.replace("0.25", "0"))
+        g = self.go("try", "no wait")
+        self.assertEqual(self.runs(), 2)
+        self.go("finish", "--drop")
+        self.assertEqual(self.runs(), 2)
+
+    def test_output_that_changes_by_itself(self):
+        self.prog.write_text("import time; print(time.time_ns())")
+        self.assertIn("gave different output", self.refused("optimize", "--on", "toy", "--same-output", "--repeat", "--run", sys.executable, "prog.py"))
+
+    def test_a_run_that_never_ends_is_stopped(self):
+        self.prog.write_text("import subprocess, sys; subprocess.run([sys.executable, '-c', 'import time; time.sleep(60)'])")
+        t0 = time.monotonic()
+        goal = {"subject": {"folder": str(self.work)}}
+        got = attempts.once(goal, [sys.executable, "prog.py"], self.work, self.dir / "out", 0.5)
+        self.assertTrue(got["late"])
+        self.assertLess(time.monotonic() - t0, 10)
+
+    def test_a_copy_runs_its_own_files(self):
+        goal = {"subject": {"folder": "/a/b"}}
+        self.assertEqual(attempts.moved(goal, ["x", "/a/b/c.py", "/a/bc", "/a/b"], "/copy"), ["x", "/copy/c.py", "/a/bc", "/copy"])
+
+    def test_a_git_folder_keeps_ignored_files_out(self):
+        for a in (["init", "-q"], ["add", "prog.py"]):
+            subprocess.run(["git", *a], check=True, cwd=self.work)
+        (self.work / ".gitignore").write_text("*.big\n")
+        (self.work / "data.big").write_text("x")
+        goal = {"copies": True, "writes": [], "build": None, "subject": {"file": None, "command": ["prog.py"]}}
+        self.assertEqual(sorted(attempts.files(goal)), [".gitignore", "check.py", "prog.py", "sum.toy"])
+
+
+class AgentTest(Loop):
+    def test_the_loop_through_the_tools(self):
+        c = front.Client(self)
+        c.greet()
+        g = c.tool("start_goal", file=str(self.file), function="sum", check=[sys.executable, "check.py"], note="less time")
+        self.assertEqual((g["next"][0]["id"], g["stop"]["stop"]), ("dependency", False), g)
+        self.assertEqual(c.tool("next_steps", id=g["baseline"]["record"])["next"][0]["id"], "dependency")
+        self.file.write_text(front.SOURCE.replace("slow", "quick"))
+        g = c.tool("try_change", note="four totals", cause="dependency")
+        self.assertEqual((g["attempts"][0]["verdict"], g["best"]), ("faster", 1), g)
+        self.assertNotIn("diff", json.dumps(g))
+        self.assertIn("quick", c.tool("goal", attempt=1)["change"]["diff"])
+        self.assertEqual(c.tool("finish_goal")["final"]["verdict"], "faster")
+        self.assertEqual(c.tool("goal", list=True)["goals"][0]["attempts"], 1)
+        self.assertIn("safe_to_repeat", c.tool("start_goal", command=["true"], check=["true"], on="toy"))
+        self.assertIn("list of words", c.tool("start_goal", file=str(self.file), check=[1]))
+
+    def test_the_page_can_rely_on_the_shape(self):
+        v = attempts.view(attempts.load(attempts.home() / self.begin()["id"]))
+        for k in ("id", "status", "subject", "check", "baseline", "attempts", "best", "final", "total", "next", "lines", "limits", "stop", "best_files"):
+            self.assertIn(k, v)
+        self.assertTrue(set(r["id"] for r in v["next"]) <= {*record.CAUSES, "unexplained"})
+
+
+if __name__ == "__main__":
+    unittest.main()
