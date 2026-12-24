@@ -401,12 +401,17 @@ def headline(g):
     return say
 
 
+FEW = 64                                # turns a call: with fewer, the steady time may never be reached
+
+
 def weigh(c, got):
     """What a measured time says about this modelled one."""
     over = c["cycles"] - got["cycles"]
     unexplained = round(max(0.0, over), 3)
     says = (f"{over:.2f} of the {c['cycles']:.2f} measured cycles a turn aren't explained by the model." if over > .03 * c["cycles"] else
                  f"The model is {-over:.2f} cycles a turn slower than the real core, so something it holds back really goes faster." if over < -.03 * c["cycles"] else "The model and the run agree within 3%.")
+    if over < -.03 * c["cycles"] and c.get("turns", FEW) < FEW:
+        says = f"The model is {-over:.2f} cycles a turn slower than the real core. A call takes only {c['turns']:,} turns of this loop, and the model's time is for one that goes on: a call can end before the queues have filled."
     return {"unexplained": unexplained, "says": says}
 
 

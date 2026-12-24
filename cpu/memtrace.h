@@ -386,7 +386,8 @@ static int mt_run(const Param *ps, int np, int ns, void (*call)(size_t), int arg
   mt_from = strtoull(argv[2], 0, 10); mt_count = strtoull(argv[3], 0, 10);
   const int warm = atoi(argv[4]);
   mt_line_bits = strtoull(argv[5], 0, 10); mt_l1 = strtoull(argv[6], 0, 10); mt_l2 = strtoull(argv[7], 0, 10);
-  mt_np = np; mt_first = pthread_self();
+  if (np) mt_np = np;                                    /* or anyfn.py laid the buffers out */
+  mt_first = pthread_self();
   for (int i = 0; i < ns; i++) scalar_[i] = strtod(argv[10 + np + i], 0);
   for (int i = 0; i < np; i++) {                         /* laid out as harness.h lays them out for a timed run */
     count_[i] = strtoull(argv[10 + i], 0, 10);
@@ -415,6 +416,7 @@ static int mt_run(const Param *ps, int np, int ns, void (*call)(size_t), int arg
   if (warm) {                                            /* one call to fill the caches, then start counting but remember what was touched when */
     call(n);
     atomic_store(&mt_on, 0);
+    if (restore_) restore_();
     for (int i = 0; i < np; i++) if (ps[i].out) memcpy(buf[i], pristine[i], count_[i] * ps[i].size);
     for (Thread *t = mt_threads; t; t = t->next) {
       memset(t->stat, 0, sizeof(Stat) * mt_nsites); memset(t->hist, 0, sizeof t->hist); memset(t->grid, 0, sizeof(Cell) * AB * TB * (MOST + 1));

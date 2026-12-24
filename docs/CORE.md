@@ -202,6 +202,7 @@ What it leaves out:
 - On an efficiency core, a wrong guess behind 16 or more dependent instructions costs 1 to 2 cycles a turn more than the model says.
 - The load value predictor, wrong guesses about whether a load may pass a store, and everything outside the loop.
 - The oldest instruction that is ready goes first, to the unit that can do the least else. How the real core chooses isn't known.
+- A short call can be quicker than the model. Its time is for a loop that goes on. A sum over structs that takes 16 turns a call was modelled at 42.5 cycles a turn and measured at 35.5 to 38.8; with 65,536 elements it measured 45.3, on a busy Mac. Under 64 turns a call, the view says this.
 - How long a floating-point compare takes to set the flags wasn't measured. The model uses one cycle, which is too short.
 
 ## Another chip

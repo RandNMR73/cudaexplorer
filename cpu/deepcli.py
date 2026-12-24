@@ -30,7 +30,7 @@ def add(sub):
     r.add_argument("--run", action="store_true", help="measure the call too, and say how much of its time the model can't explain")
     r.add_argument("--json", action="store_true")
     for p in (c, m, k):
-        p.add_argument("where", metavar="FILE[:FUNCTION]", nargs="?" if p is k else None, help="kernel, unless you name another function" + (". Left out: the chip alone" if p is k else ""))
+        p.add_argument("where", metavar="FILE[:FUNCTION]", nargs="?" if p is k else None, help="kernel or the only function, unless you name another" + (". Left out: the chip alone" if p is k else ""))
         p.add_argument("--target", default="arm-native", choices=list(core.TARGETS))
         p.add_argument("--compiler", default="clang" if (core.LLVM / "clang").exists() else "apple-clang")
         p.add_argument("--flags", default="-O3", help="written --flags=-O2")
@@ -72,13 +72,8 @@ def tag(kind):
 
 def cycles_(args, source, function, how):
     import cycles
-    if function != "kernel":
-        try:                                                # built inside the caller the harness needs: a static function then stays a function
-            source = deep.as_kernel(source, function)
-        except core.Refused:
-            if args.run:
-                raise
     built = deep.listing(source, function, **how)
+    asked, function = function, built["function"]["name"]
     loops = deep.loops_of(built)
     if not loops:
         raise core.Refused(f"{function} has no loop in this build. The compiler may have turned it into straight code or a library call.")
@@ -95,7 +90,7 @@ def cycles_(args, source, function, how):
     got = cycles.view(built, pick["start"], pick["end"], cpu, max(0, args.first), max(1, min(args.turns, 24)))
     got["loops"] = [{"loop": i + 1, "start": x["start"], "lines": x["lines"], "instructions": x["instructions"]} for i, x in enumerate(loops)]
     if args.run:
-        got["check"] = cycles.beside({"source": source, **how}, built, pick["start"], pick["end"], got)
+        got["check"] = cycles.beside({"source": source, "function": asked, **how}, built, pick["start"], pick["end"], got)
     if args.json:
         print(json.dumps(got, indent=1))
         return 0
@@ -148,6 +143,9 @@ def memory_(args, source, function, how):
         print(json.dumps(got))
         return 0
     box = got["machine"]
+    function = got["function"]
+    if got.get("says"):
+        print(got["says"])
     print(f"{function} at n = {got['n']:,}, {got['command']}{', second call' if got['warm'] else ', one call from empty caches'}")
     print(f"{tag('measured')}{got['accesses']:,} loads and stores, {got['lines']:,} lines of {box['line']} bytes, {got['pages']:,} pages of {size(box['page'])}")
     v = got["levels"]
@@ -246,6 +244,9 @@ def cache_(args, source, function, how):
     if args.json:
         print(json.dumps(got))
         return 0
+    function = got["function"]
+    if got["says"]:
+        print(got["says"])
     print(f"{function} at n = {got['n']:,}, {got['command']}{', second call' if got['warm'] else ', one call from empty caches'}, on {got['chip']['name']} from {got['start']}{', with ' + ', '.join(args.set) if args.set else ''}")
     print(f"{tag('measured')}{got['accesses']:,} loads and stores")
     print(f"{tag('modelled')}what follows\n")

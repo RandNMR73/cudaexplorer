@@ -8,7 +8,14 @@
 typedef struct { size_t size, count; int kind, out; } Param;      /* kind: 0 float, 1 double, 2 a whole number of `size` bytes */
 #define MOST 16
 static char *buf[MOST];
-#include "job.h"                                   /* NP, N, params[], call() */
+#include "job.h"                                   /* NP, N, params[], call(); or CALLS and given[], for a function called through calls/ */
+#ifdef CALLS
+#undef MOST
+#include "shared.h"
+#define NP 0
+static const Param params[1];
+void em_setup(void), em_target(void), em_dump(void);
+#endif
 
 #if defined(__aarch64__)
 #define ARENA 0x41000000ull
@@ -51,8 +58,25 @@ void fault(uint64_t kind, uint64_t pc) {
   for (;;) {}
 }
 
+#ifdef CALLS
+static uint64_t arena = ARENA;
+static void *em_room(__SIZE_TYPE__ bytes, Block **b) {
+  *b = (Block *)arena;
+  uint64_t at = (arena + sizeof **b + 63) & ~63ull;
+  arena = (at + bytes + 15) & ~15ull;
+  return (void *)at;
+}
+static void em_out(const void *p, unsigned n) { for (unsigned i = 0; i < n; i++) hex(((const uint8_t *)p)[i], 2); }
+#define call(n) em_target()
+#endif
+
 void bare(uint64_t vector_bytes) {
   uint64_t at = ARENA;
+  (void)at;
+#ifdef CALLS
+  for (int i = 0; i < MOST; i++) args[i] = given[i];
+  em_setup();
+#endif
   for (int i = 0; i < NP; i++) {
     at = (at + 16383) & ~16383ull;
     buf[i] = (char *)at + 256 * i;                 /* aligned and set apart as in harness.h */
@@ -69,6 +93,9 @@ void bare(uint64_t vector_bytes) {
     say("\n@D ");
     for (size_t k = 0; k < params[i].size * params[i].count; k++) hex((uint8_t)buf[i][k], 2);
   }
+#ifdef CALLS
+  say("\n@D "); em_dump(); em_flush();
+#endif
   say("\n@E\n");
   stop();
   for (;;) {}

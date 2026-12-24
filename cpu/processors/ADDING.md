@@ -16,6 +16,7 @@ a target on the page, in `bench`, `lower` and `across`, and a choice in Pipeline
 | `flags` | what the compiler is given |
 | `vector`, `bits` | its widest vectors in words, and one register's length in bits. For SVE and RISC-V vectors the code doesn't say the length, so elements are counted with `bits` |
 | `runs_in` | places from `runners.json`, best first. An x86 build goes to the first that has every instruction set that build uses |
+| `wide` | optional: true adds a second row built with `-mprefer-vector-width=512`, for chips where Clang uses 256 bits unless told |
 | `core` | optional: LLVM's name for the core it is made of, when that is another name (Grace is a Neoverse V2). Its table then counts as the chip's own |
 | `sold_as` | optional: products |
 

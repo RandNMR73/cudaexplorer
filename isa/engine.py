@@ -386,7 +386,7 @@ def look(text, set_=None):
             if not code:
                 return s.write(text)
             how, h = code
-            if how == "word" and s.bits == len(h) * 4 and s.order == "little":
+            if how == "word" and len(h) * 4 in getattr(s, "sizes", (s.bits,)) and s.order == "little":        # sizes: those of a set that has a few
                 h = bytes.fromhex(h)[::-1].hex()
             got = s.read(h)
             if set_ is None:                                # the same bits can be an instruction elsewhere

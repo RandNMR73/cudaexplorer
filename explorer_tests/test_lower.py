@@ -131,8 +131,12 @@ class Compiled(unittest.TestCase):
         for compiler in TOOLS:
             with self.assertRaisesRegex(CPU.Refused, r"^mine\.c:5:\d+: .*nope"):
                 CPU.compiled(bad, compiler, name="mine.c")
-        with self.assertRaisesRegex(CPU.Refused, "static or inline|function called kernel|kernel"):
-            CPU.compiled("int other(void) { return 1; }\n", next(iter(TOOLS)))
+        made = CPU.compiled("int other(void) { return 1; }\n", next(iter(TOOLS)))      # any function will do, whatever its name
+        self.assertEqual(made["subject"]["function"], "other")
+        self.assertEqual(lowering.problems(made), [])
+        for source, function in (("int nothing;\n", None), ("int other(void) { return 1; }\n", "missing")):
+            with self.assertRaisesRegex(CPU.Refused, "function"):
+                CPU.compiled(source, next(iter(TOOLS)), function=function)
 
 
 class Python(unittest.TestCase):

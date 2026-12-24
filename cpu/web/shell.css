@@ -72,7 +72,8 @@ main { display: grid; min-height: 0; }
 /* where a number comes from: a word every time, and a shape, so it never rests on colour */
 .kind { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; white-space: nowrap; color: var(--fg); }
 .kind::before { content: ""; width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--muted); }
-.kind.measured::before, .kind.simulated::before { background: var(--ok); border-color: var(--ok); }
+.kind.measured::before { background: var(--ok); border-color: var(--ok); }
+.kind.simulated::before { border-color: var(--s1); border-radius: 1px; }          /* a simulator's result is no measurement, so its mark isn't the green one */
 .kind.translated::before { border-color: var(--warn); border-radius: 1px; background: linear-gradient(90deg, var(--warn) 50%, transparent 50%); }
 .kind.documented::before { border-radius: 1px; }
 .kind.modelled::before { border-style: dotted; }

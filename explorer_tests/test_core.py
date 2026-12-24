@@ -1,6 +1,6 @@
 """Inside a core, against cases whose answer is known: python3 -m unittest explorer_tests/test_core.py
 
-Known because worked out by hand (core/tests/planted, each loop with its answer beside it), or because the hardware's own signals were recorded (core/tests/tiny). Nothing here measures time.
+Known because worked out by hand (core/tests/planted, each loop with its answer beside it), or because the hardware's own signals were recorded (core/tests/tiny). Only AnyFunction measures time, and it asks no more than that a time comes back.
 The planted loops are followed through a chip with the sizes written below, so the answers don't move when the M3 is measured again.
 """
 import contextlib
@@ -9,6 +9,7 @@ import importlib.util
 import io
 import json
 import sys
+import tempfile
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -37,7 +38,7 @@ def fixed():
 
 def look(file, function, **more):
     source = (PLANTED / file).read_text()
-    built = deep.listing(deep.as_kernel(source, function), function, compiler=CC)
+    built = deep.listing(source, function, compiler=CC)
     loop = deep.loops_of(built)[0]
     chip = fixed()
     with unittest.mock.patch.object(pipe, "chip", lambda name=None: chip):
@@ -226,6 +227,68 @@ class OneView(unittest.TestCase):
         got = cycles.view(built, loop["start"], loop["end"], "apple_m3:e")
         self.assertTrue(got["unchecked"])
         self.assertIn("error", cycles.beside({}, built, loop["start"], loop["end"], got))
+
+
+ANY = """typedef struct { float x, y; int hits; } Point;
+float heavy(const Point *p, int count) {
+  float s = 0;
+  for (int i = 0; i < count; i++) s += p[i].x * p[i].y;
+  return s;
+}
+int letters(const char *text, char c) {
+  int n = 0;
+  for (; *text; text++) n += *text == c;
+  return n;
+}
+"""
+
+
+@unittest.skipUnless(sys.platform == "darwin" and core.on_this_mac("arm-native"), "needs this Mac")
+class AnyFunction(unittest.TestCase):
+    """Functions as people write them: a struct pointer in and a float out, a string and a char. Nothing here is called `kernel`, and every way in measures the call too."""
+    NAMES = (("heavy", 4), ("letters", 9))
+
+    def seen(self, name, cycles_, check):
+        self.assertGreater(cycles_, 0)
+        self.assertNotIn("error", check, name)
+        self.assertGreater(check["cycles"], 0)
+        self.assertGreater(check["turns"], 1)
+
+    def test_the_commands(self):
+        import cli
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp, "any.c")
+            file.write_text(ANY)
+            for name, line in self.NAMES:
+                for words in (["core"], ["core", "--real"], ["cycles"]):
+                    out = []
+                    for more in ([], ["--json"]):
+                        text = io.StringIO()
+                        with contextlib.redirect_stdout(text):
+                            self.assertFalse(cli.main([words[0], f"{file}:{name}", *words[1:], "--compiler", CC, "--run", *more]))
+                        out.append(text.getvalue())
+                    self.assertIn(f"{name}, the loop at line {line}", out[0])
+                    self.assertIn("measured", out[0])
+                    got = json.loads(out[1])
+                    self.seen(name, got["cycles"], got["check"])
+
+    def test_the_page(self):
+        import server
+        calls = deep.api(server.build_args)
+        for name, line in self.NAMES:
+            built = core.compile_kernel(ANY, compiler=CC, function=name)
+            loop = next(x for x in built["loops"] if line in x["lines"])
+            body = {"source": ANY, "function": name, "compiler": CC, "start": loop["start"], "end": loop["end"], "run": True}
+            for call, more in (("pipe", {}), ("pipe", {"real": True}), ("cycles", {}), ("cycles", {"cpu": "measured-costs"})):
+                got = calls[call]({**body, **more})
+                self.seen(name, got["cycles"], got["check"])
+                self.assertIn(line, {r["line"] for r in got["rows"]})
+
+    def test_a_short_call_says_so(self):
+        c = {"cycles": 38.0, "turns": 16}
+        self.assertIn("only 16 turns", pipe.weigh(c, {"cycles": 42.0})["says"])
+        self.assertNotIn("only", pipe.weigh({**c, "turns": 4096}, {"cycles": 42.0})["says"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -27,7 +27,8 @@ import pycore  # noqa: E402
 TITLE = "CPU"
 SUFFIXES = (".c", ".cc", ".cpp", ".cxx", ".py")
 OPTIONS = {"compiler": "clang, apple-clang or gcc; for a .py file a Python version, such as 3.14",
-           "flags": "the compiler's flags, -O3 unless you say"}
+           "flags": "the compiler's flags, -O3 unless you say",
+           "function": "the function to follow, for C and C++: kernel or the only one, unless you say. FILE:FUNCTION means the same"}
 Refused = core.Refused
 TITLES = {"source": "Source", "preprocessed": "Preprocessed source", "ast": "Syntax tree", "ir": "LLVM IR, before optimization", "ir-opt": "LLVM IR, optimized",
           "ir-target": "LLVM IR, ready for the target", "mir": "Machine IR, first", "mir-final": "Machine IR, final", "generic": "GCC's syntax tree (GENERIC)", "gimple": "GIMPLE, first",
@@ -77,7 +78,7 @@ def lower(path, target, options):
     compiler = choose(suffix, target, options.get("compiler", ""))
     if suffix == ".py":
         return python(source, compiler, target, path.name)
-    return compiled(source, compiler, target, options.get("flags", "-O3"), "c" if suffix == ".c" else "c++", name=path.name)
+    return compiled(source, compiler, target, options.get("flags", "-O3"), "c" if suffix == ".c" else "c++", name=path.name, function=options.get("function"))
 
 
 # ---------------------------------------------------------------- parts of a document
@@ -110,7 +111,7 @@ def _links(to, rows, most, origin="emitted"):
     return {"from": "source", "to": to, "origin": origin, "pairs": pairs}
 
 
-def _document(name, source, target, detail, forms, steps, links, missing):
+def _document(name, source, target, detail, forms, steps, links, missing, function="kernel"):
     room, cut = MOST_TEXT, 0
     for s in steps:
         room -= len(s["before"] or "") + len(s["after"] or "")
@@ -121,15 +122,16 @@ def _document(name, source, target, detail, forms, steps, links, missing):
         missing.insert(0, {"title": f"The text of the last {cut} passes that changed something", "how": "Use a smaller kernel, or run the command shown for the form.",
                            "why": f"All the passes together print over {MOST_TEXT // 1_000_000} MB for this kernel, so these are here by name only."})
     return {"format": 1, "target": {"name": target, "detail": detail},
-            "subject": {"file": name, "function": "kernel", "digest": hashlib.sha256(source.encode()).hexdigest()},
+            "subject": {"file": name, "function": function, "digest": hashlib.sha256(source.encode()).hexdigest()},
             "forms": forms, "steps": steps, "links": [k for k in links if k["pairs"]], "missing": missing}
 
 
 # ---------------------------------------------------------------- C and C++
 
-def compiled(source, compiler="clang", target="arm-native", flags="-O3", lang="c", syntax="intel", name=None):
+def compiled(source, compiler="clang", target="arm-native", flags="-O3", lang="c", syntax="intel", name=None, function=None):
     """Every form of a C or C++ kernel, from the same compiler, flags and target as core.compile_kernel."""
-    core.plan(source)
+    p = core.plan(source, lang, function, target)
+    shown, source, function = source, p.get("source", source), p.get("function", "kernel")     # the build of a static function lets it be called
     cmd, tflags, tool, goal = core._base(compiler, target, lang)
     mine = core.check_flags(flags)
     clang, x86, riscv = tool["kind"] == "clang", goal["arch"] == "x86_64", goal["arch"] == "riscv64"
@@ -152,12 +154,12 @@ def compiled(source, compiler="clang", target="arm-native", flags="-O3", lang="c
             return out, err
         call([*base, "-c", file, "-o", "plain.o"])
         nm = [str(core.LLVM / "llvm-nm"), "-j"] if riscv else ["/usr/bin/nm", "-j"]           # Apple's tools don't read RISC-V files
-        symbol = next((s[not riscv:] for s in call([*nm, "plain.o"])[0].split() if re.fullmatch(r"(?:kernel|_Z6kernel\w*)" if riscv else r"_(kernel|_Z6kernel\w*)", s)), None)
+        symbol = next((s[not riscv:] for s in call([*nm, "plain.o"])[0].split() if (s[not riscv:] == p["symbol"] if p.get("symbol") else re.fullmatch(r"(?:kernel|_Z6kernel\w*)" if riscv else r"_(kernel|_Z6kernel\w*)", s))), None)
         if not symbol:
-            raise Refused("The build has no function called kernel. If it is static or inline, the compiler left it out.")
+            raise Refused(f"The build has no function called {function}. If it is static or inline, the compiler left it out.")
         dumps = (["-fno-discard-value-names", "-mllvm", "-print-changed", "-mllvm", "-print-module-scope", "-mllvm", f"-filter-print-funcs={symbol}"] if clang
                  else ["-fdump-tree-all-lineno", "-fdump-rtl-all-lineno", "-dumpbase", "k"])
-        ast = ["-fsyntax-only", "-Xclang", "-ast-dump", "-Xclang", "-ast-dump-filter=kernel", file]
+        ast = ["-fsyntax-only", "-Xclang", "-ast-dump", "-Xclang", f"-ast-dump-filter={function}", file]
         with concurrent.futures.ThreadPoolExecutor(3) as pool:
             build = pool.submit(call, [*base, *style, "-w", "-g1", *dumps, "-S", file, "-o", "kernel.s"], 200_000_000)
             expand = pool.submit(call, [*base, "-w", "-E", file], 40_000_000)
@@ -168,7 +170,7 @@ def compiled(source, compiler="clang", target="arm-native", flags="-O3", lang="c
         coded = _disassembly(call([str(core.LLVM / "llvm-objdump") if riscv else "/usr/bin/objdump", "-d", "-l", *(["-r"] if riscv else []), *(["--x86-asm-syntax=intel"] if style else [] if x86 or riscv else ["--mattr=+all"]),
                                    "kernel.o" if same else "plain.o"], 40_000_000)[0])
         most, origin = len(source.splitlines()), "emitted" if same else "rebuilt"
-        forms = [_form("source", "source", lang, None, "", "", source, "emitted")]
+        forms = [_form("source", "source", lang, None, "", "", shown, "emitted")]
         links, steps = [], []
 
         def add(ident, kind, language, rows, how, came=origin, note="", by=program):
@@ -178,10 +180,10 @@ def compiled(source, compiler="clang", target="arm-native", flags="-O3", lang="c
             "Every #include and macro written out. The lines that only say where the text came from are left out.")
         if clang:
             add("ast", "tree", "clang-ast", _syntax_tree(tree), " ".join([typed, *ast]), "rebuilt",
-                "Declarations with kernel in their name. The addresses Clang prints are left out, since they differ each time.")
+                f"Declarations with {function} in their name. The addresses Clang prints are left out, since they differ each time.")
             _llvm(printed, symbol, file, add, steps, " ".join([typed, "-g1", *dumps, "-S", file]))
         else:
-            _gcc(tmp, add, steps, typed, file)
+            _gcc(tmp, add, steps, typed, file, symbol, function)
         text = {f["id"]: _bare(f["text"]).splitlines() for f in forms if f["id"] in ("ir-opt", "ir-target")}
         if len(text) == 2:
             links.append({"from": "ir-opt", "to": "ir-target", "origin": "matched", "pairs": _alike(*text.values())})
@@ -205,7 +207,7 @@ def compiled(source, compiler="clang", target="arm-native", flags="-O3", lang="c
     if not clang:
         missing.insert(0, {"title": "GCC's passes over the whole program", "how": f"{typed} -fdump-ipa-all -c {file}",
                            "why": "GCC reports these (its IPA passes) in another form, without the whole function. What they changed shows up at the next pass here."})
-    return _document(name or file, source, f"{core.NAMES[goal['arch']]}, {goal['label']}", " ".join([program + ",", *tflags, *mine]), forms, steps, links, missing)
+    return _document(name or file, shown, f"{core.NAMES[goal['arch']]}, {goal['label']}", " ".join([program + ",", *tflags, *mine]), forms, steps, links, missing, function)
 
 
 def _code(data):
@@ -414,7 +416,7 @@ def _llvm(text, symbol, file, add, steps, how):
 
 # --- GCC: one file for each pass
 
-def _gcc(tmp, add, steps, typed, file):
+def _gcc(tmp, add, steps, typed, file, symbol, function):
     dumps = sorted((int(m[1]), m[2], m[3], f) for f in Path(tmp).iterdir() if (m := re.fullmatch(r"k\.(?:c\w*\.)?(\d+)([tr])\.([\w.-]+)", f.name)))
     kept, last = {}, ""
     for _, letter, name, path in dumps:
@@ -426,11 +428,11 @@ def _gcc(tmp, add, steps, typed, file):
         for fn, body in zip(parts[1::2], parts[2::2]):
             got = (_rtl if letter == "r" else _gimple)(body)
             rows += [*got, ("", None)] if got else []
-            if got and re.fullmatch(r"kernel|_Z6kernel\w*", fn):
+            if got and fn == symbol:
                 now = _join(got)
         if name == "gimple":                    # the one file that doesn't say which function is which
             rows = _located(text.splitlines())
-            m = re.search(r"^(?:__attribute__.*\n)?\S.*\bkernel \(.*\)\n\{\n(?:.*\n)*?\}\n", _join(rows), re.M)
+            m = re.search(r"^(?:__attribute__.*\n)?\S.*\b" + function + r" \(.*\)\n\{\n(?:.*\n)*?\}\n", _join(rows), re.M)
             now = m[0] if m else ""
         if not now:                             # statistics, or a pass that prints no code
             continue

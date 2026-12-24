@@ -34,7 +34,8 @@ A64FX, and six RISC-V cores. For each they show:
 - **cycles an element**, modelled by llvm-mca for the main loop: the cycles of one pass, over the elements one pass does. The elements come from what the
   compiler said when it vectorized or unrolled the loop. Where an emulator counts the instructions, that count checks it
 - **whose timing table** the number comes from
-- the **vectors** the compiler really used, which can be shorter than the chip's: Clang uses 256 bits on Intel's AVX-512 chips unless told `-mprefer-vector-width=512`
+- the **vectors** the compiler really used, which can be shorter than the chip's: Clang uses 256 bits on Intel's AVX-512 chips unless told
+  `-mprefer-vector-width=512`. Those chips have a second row built that way, modelled without any drop in clock speed
 - with `--run`, or Check results on the page, whether the **result** is right
 
 ```
@@ -43,8 +44,8 @@ python3 explorer.py across saxpy.c --json
 python3 explorer.py across --list                   # every chip, its table, and where it runs here
 ```
 
-Under each listing's target menu are the same chips. Choose a RISC-V one on the right side. Compiler steps works for all of them. The instruction atlas has ARM and
-x86 but no RISC-V yet, so RISC-V instructions aren't links.
+Under each listing's target menu are the same chips. Choose a RISC-V one on the right side. Compiler steps works for all of them, and
+instructions of all three architectures lead to the instruction atlas.
 
 ### Whose table
 
@@ -71,6 +72,13 @@ The build runs on made-up inputs, and the same source runs on this Mac's own cor
 within the source's `//@ tolerance` (1e-5 unless it says), because they legitimately can: a chip with a fused multiply-add rounds once where another
 rounds twice, and `-ffast-math` lets the compiler add in another order for each vector length. The largest difference is always shown.
 
+### Inside three of them
+
+`chips/zen4.json`, `chips/sapphire-rapids.json` and `chips/neoverse-v2.json` hold the parts of each core and its caches and TLBs, in the formats of `core/FORMAT.md` and
+`cache/FORMAT.md`. `python3 explorer.py cache --chip zen4` prints the memory levels, and with a file it sends the program's call through them.
+Nothing in these files was measured here: every number is somebody else's and says whose, and where two disagree the other one stays beside it. What nobody
+publishes, such as the Neoverse V2's load queue, is marked unknown.
+
 ## How code for other chips runs here
 
 | Code | Runs in | Notes |
@@ -81,14 +89,32 @@ rounds twice, and `-ffast-math` lets the compiler add in another order for each 
 | RISC-V with vectors | **QEMU** | set up with each chip's vector length and extensions. Needs an ELF linker: Rust's `rust-lld` or Homebrew's `lld` |
 
 There is no operating system inside the emulators, only the few instructions in `cpu/bare` that start the machine. So a kernel there can't call a system library:
-`memcpy`, `memset` and `sqrt` are provided, and anything else, such as `sinf` or C++'s containers, is refused by name. The object file is the listing's own. A run takes a second or two,
+`memcpy`, `memset` and `sqrt` are provided, and C++ headers such as `<algorithm>` and `<cmath>` can be included. A call to anything else, such as `sinf` or `malloc`, is refused by name. The object file is the listing's own. A run takes a second or two,
 and buffers over 256 KB of results are cut down to a smaller n, which the answer says. AMX, SME and AVX10.2 aren't covered.
 
 Not used: QEMU's user mode runs only on Linux and BSD, Compiler Explorer's public API sends your source to someone else, Blink's vector support is too small, and v86 is 32-bit.
 
-## The kernel
+## Any function
 
-Write a function called `kernel` that takes `n`, numbers and pointers. `//@` lines say the rest:
+Any C or C++ function works as it stands, `static` and namespaced ones too:
+
+    python3 explorer.py bench image.cpp:blur       # and cycles, memory, across, lower
+    python3 explorer.py bench image.cpp            # the only function, or the one called kernel
+
+On the page, a list above the source has the file's functions. What the function needs is made up from its types: numbers that look like a size get `n`, structs and
+pointers inside them are filled, and a buffer gets the length that one watched call on this Mac touches. **The first line of every result says what was made up.** A `//@` line
+sets any of it by name, as below. A result, and everything the function wrote, is what gets compared: with `reference`, if there is one that takes the same, with the other side, and with an
+emulator's run.
+
+- Each timed sample starts from the same data. The calls inside one sample go on from what the last call left, so time a function that sorts its input with that in mind.
+- With two sizes, such as a width and a height, both get `n`, and "an element" means one `n`. With none, the numbers are for a whole call.
+- Not covered: a function given another function, class members, templates that nothing uses, and numbers over 64 bits. Each is refused with what to do instead.
+
+This is shared with the Raspberry Pi and microcontroller page: `calls/callplan.py` reads the types and writes the call, and `cpu/anyfn.py` fits it to this page.
+
+## A kernel
+
+With a function called `kernel` that takes `n`, numbers and pointers to numbers, nothing is guessed. `//@` lines say the rest:
 
 ```c
 //@ n = 4096
@@ -191,10 +217,12 @@ Agents have the same in the `forms` tool ([PERF.md](PERF.md)). [lower/ADDING.md]
 | `cpu/processors`, `cpu/catalog.py` | the chips as data, and how to add one ([ADDING.md](../cpu/processors/ADDING.md)) |
 | `cpu/across.py`, `cpu/web/across.js` | one kernel over many chips |
 | `cpu/emulate.py`, `cpu/bare` | runs a build in Bochs or QEMU and compares its result |
+| `cpu/anyfn.py`, `calls/` | calls any function, with inputs made up and said |
 | `cpu/server.py`, `cpu/cli.py` | the local server and the command line |
 | `cpu/web/shell.js`, `shell.css` | what the CPU and Tenstorrent pages share |
 | `explorer_tests/test_explorers.py` | tests, about a minute: `python3 -m unittest explorer_tests/test_explorers.py` |
 | `explorer_tests/test_chips.py` | tests of the chips and emulators, about a minute |
+| `explorer_tests/test_any_function.py` | tests of functions of any name and type |
 | `explorer_tests/test_lower.py`, `lower/tests` | tests of the compiler steps, about half a minute |
 
 The server listens on 127.0.0.1 only and takes a call only with the key in its own page.

@@ -165,7 +165,7 @@ def look(chip_name=None, start=None, changes=None, most=MOST, **program):
     if c["kind"] and core.machine()["cpu"].lower().replace(" ", "_") != c["id"]:
         notes.append(f"The addresses are those of the ARM build that ran on this Mac, not of a build for {c['name']}.")
     return {"kind": "modelled", "chip": {k: c[k] for k in ("id", "name", "kind", "about", "memory", "starts", "notes")}, "curves": c["curves"], "start": start, "path": path, "changes": changes or {},
-            "n": shaped["n"], "warm": shaped["warm"], "command": shaped["command"], "accesses": got["accesses"], "of": shaped["accesses"], "bytes": got["bytes"], "names": got["names"],
+            "n": shaped["n"], "function": shaped["function"], "says": shaped.get("says", ""), "warm": shaped["warm"], "command": shaped["command"], "accesses": got["accesses"], "of": shaped["accesses"], "bytes": got["bytes"], "names": got["names"],
             "levels": main + [x for x in levels if x["id"] not in path], "wait": _wait(main, specs, m.value), "left_out": got["left_out"], "notes": notes,
             "sources": {"addresses": {"kind": "measured", "source": "one call added before each load and store of the build's own assembly (cpu/memtrace.h)"},
                         "caches": {"kind": "modelled", "source": f"cache/model.py, with the levels of {c['name']} as its file gives them"}}}

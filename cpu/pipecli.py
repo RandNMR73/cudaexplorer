@@ -80,11 +80,8 @@ def do(args):
         raise core.Refused("This view is for C and C++. For Python: explorer.py asm FILE.")
     source = Path(file).read_text()
     how = {"compiler": args.compiler, "target": args.target, "flags": args.flags, "lang": deep.language(file)}
-    if function != "kernel":
-        source, function_ = deep.as_kernel(source, function), function
-    else:
-        function_ = function
-    built = deep.listing(source, function_, **how)
+    built = deep.listing(source, function, **how)
+    asked, function = function, built["function"]["name"]
     loops = deep.loops_of(built)
     if not loops:
         raise core.Refused(f"{function} has no loop in this build. The compiler may have turned it into straight code or a library call.")
@@ -97,7 +94,7 @@ def do(args):
         if not 1 <= args.loop <= len(loops):
             raise core.Refused(f"{function} has {len(loops)} loops. Choose from 1.")
         pick = loops[args.loop - 1]
-    call = {"source": source, **how}
+    call = {"source": source, "function": asked, **how}
     results = []
     for which in ([c["id"] for c in got["cores"]] if args.core == "all" else [args.core]):
         g = pipe.look(built, pick["start"], pick["end"], got["id"], which, max(0, args.first), max(1, min(24, args.turns)), call, args.real, args.wrong)
