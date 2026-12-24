@@ -1,7 +1,9 @@
 """`cycles FILE:FUNCTION` and `memory FILE:FUNCTION`: the two close-up views as text, or everything they know as JSON."""
 from __future__ import annotations
 
+import importlib.util
 import json
+import sys
 from pathlib import Path
 
 import core
@@ -195,24 +197,34 @@ def memory_(args, source, function, how):
 MARKS = {"measured": "m", "documented": "d", "modelled": "~"}          # one each: measured and modelled share a first letter
 
 
-def said(level, key, default="?"):
-    """A value with its unit and a mark for how it is known."""
+def elsewhere(f, name, short=False):
+    """chips/book.py's: which other chip a number is about."""
+    if "chips_book" not in sys.modules:
+        spec = importlib.util.spec_from_file_location("chips_book", Path(__file__).resolve().parents[1] / "chips/book.py")
+        sys.modules["chips_book"] = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(sys.modules["chips_book"])
+    return sys.modules["chips_book"].elsewhere(f, name, short)
+
+
+def said(level, key, default="?", chip=""):
+    """A value with its unit, a mark for how it is known, and the chip it is about if that isn't `chip`."""
     f = level.get(key)
     if not isinstance(f, dict):
         return default
     if f.get("value") is None:
         return "not known"
     v = f["value"]
-    return f"{f'{v:,.1f}'.rstrip('0').rstrip('.') if isinstance(v, float) else f'{v:,}' if isinstance(v, int) and not isinstance(v, bool) else v}{' ' + f['unit'] if f.get('unit') else ''} ({MARKS.get(f['kind'], f['kind'])})"
+    return f"{f'{v:,.1f}'.rstrip('0').rstrip('.') if isinstance(v, float) else f'{v:,}' if isinstance(v, int) and not isinstance(v, bool) else v}{' ' + f['unit'] if f.get('unit') else ''} ({', '.join(x for x in (MARKS.get(f['kind'], f['kind']), elsewhere(f, chip, True) if chip else '') if x)})"
 
 
 def levels_(chip):
     print(", ".join(f"({mark}) {kind}" for kind, mark in MARKS.items()))
+    name = chip["name"]
     for x in chip["memory"]:
         s = x.get("shape")
-        placing = f"{s['sets']:,} sets of {s['ways']}" if s and x["kind"] != "tlb" else "ways " + said(x, "ways", "not looked for") if x["kind"] == "cache" else ""
-        late = "latency " + said(x, "latency").replace("cycles more when it misses", "cycles a miss") if x.get("latency") else ""
-        print(f"  {x['id']:<8} {x['name'][:22]:<22} {said(x, 'size'):<20} {'line ' + said(x, 'line') if x.get('line') else '':<22} {placing:<19} {late:<29} {'then ' + x['next'] if x.get('next') else ''}".rstrip())
+        placing = f"{s['sets']:,} sets of {s['ways']}" if s and x["kind"] != "tlb" else "ways " + said(x, "ways", "not looked for", name) if x["kind"] == "cache" else ""
+        late = "latency " + said(x, "latency", chip=name).replace("cycles more when it misses", "cycles a miss") if x.get("latency") else ""
+        print(f"  {x['id']:<8} {x['name'][:22]:<22} {said(x, 'size', chip=name):<20} {'line ' + said(x, 'line', chip=name) if x.get('line') else '':<22} {placing:<19} {late:<29} {'then ' + x['next'] if x.get('next') else ''}".rstrip())
 
 
 def chip_(args):

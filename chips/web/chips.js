@@ -57,15 +57,16 @@
   }
 
   /* ---------------- facts */
+  const other = (f, short) => KX.elsewhere(f, doc.name, short);            // a number about another chip says so beside it
   function source(f) {
-    const s = f.source, on = f.kind === "measured" && h("small", {}, [f.on, f.when].filter(Boolean).join(", "));
+    const s = f.source, on = f.kind === "measured" && h("small", {}, [!other(f) && f.on, f.when].filter(Boolean).join(", "));
     if (/^https?:\/\/\S+$/.test(s)) return [h("a", { href: s, target: "_blank", rel: "noreferrer" }, new URL(s).hostname.replace(/^www\./, "")), on];
     const mine = here() && /^python3 explorer\.py ask /.test(s);
     return [s.length > 44 ? h("details", {}, h("summary", {}, mine ? "The question asked" : s.slice(0, 40) + "…"), h("code", {}, s)) : h("code", {}, s), on];
   }
   function row(f) {
     return h("tr", {}, h("td", {}, f.name, f.note && f.value != null && h("small", {}, f.note), f.instructions && h("div", { class: "links" }, f.instructions.map((x) => h("a", { href: "/atlas/" + x.split("/").map(encodeURIComponent).join("/"), target: "isa", class: "code" }, x.slice(x.indexOf("/") + 1))))),
-      h("td", { class: "v " + f.kind }, h("b", {}, f.bound && f.bound[0].toUpperCase() + f.bound.slice(1) + " ", amount(f)), f.spread && h("small", {}, `${num(f.spread[0])} to ${num(f.spread[1])}`), f.weak && h("small", {}, "weak source"), f.value == null && h("small", {}, f.note)), h("td", {}, h("span", { class: "k " + f.kind }, KIND[f.kind] || f.kind)), h("td", {}, source(f)));
+      h("td", { class: "v " + f.kind }, h("b", {}, f.bound && f.bound[0].toUpperCase() + f.bound.slice(1) + " ", amount(f)), other(f) && h("small", {}, other(f)), f.spread && h("small", {}, `${num(f.spread[0])} to ${num(f.spread[1])}`), f.weak && h("small", {}, "weak source"), f.value == null && h("small", {}, f.note)), h("td", {}, h("span", { class: "k " + f.kind }, KIND[f.kind] || f.kind)), h("td", {}, source(f)));
   }
   const kids = (id) => doc.units.filter((u) => u.parent === id), order = (id = null, deep = 0) => kids(id).flatMap((u) => [{ u, deep }, ...order(u.id, deep + 1)]);
   const here = () => about.here && doc && about.here.id === doc.id;
@@ -83,7 +84,7 @@
       stage = r.stage;
       const more = h("tr", { class: "more", id, hidden: !isOpen }, h("td", { colspan: wide }, r.facts.length ? table(r.facts) : h("p", { class: "muted" }, "No values yet.")));
       const btn = h("button", { class: "link", "aria-expanded": String(isOpen), "aria-controls": id, onclick: () => { const on = more.hidden; more.hidden = !on; btn.setAttribute("aria-expanded", String(on)); opened[on ? "add" : "delete"](key); } }, r.name);
-      const cell = (k) => { const f = r.facts.find((x) => x.of === k); return h("td", { class: f ? "v " + f.kind : "" }, f && h("span", { class: "k " + f.kind, title: `${KIND[f.kind] || f.kind}. ${f.source}` }, f.value == null ? "Not known" : (f.bound ? f.bound + " " : "") + amount(f) + (f.weak ? ", weak source" : ""))); };
+      const cell = (k) => { const f = r.facts.find((x) => x.of === k); return h("td", { class: f ? "v " + f.kind : "" }, f && h("span", { class: "k " + f.kind, title: `${KIND[f.kind] || f.kind}. ${f.source}` }, f.value == null ? "Not known" : (f.bound ? f.bound + " " : "") + amount(f) + (f.weak ? ", weak source" : "")), f && other(f) && h("small", {}, other(f, true))); };
       return [first && h("tr", { class: "stage" }, h("th", { colspan: wide }, STAGE[r.stage] || r.stage)),
         h("tr", {}, h("td", {}, btn, h("small", {}, [WHAT[r.what] || r.what, r.about].filter(Boolean).join(". "))), cols.map(([k]) => cell(k)), NEXT[s.list] && h("td", {}, r.next.join(", "))), more].filter(Boolean);
     });
@@ -94,7 +95,7 @@
 
   function draw() {
     const w = where(), words = (w.q || "").toLowerCase().split(/\s+/).filter(Boolean), name = Object.fromEntries(doc.units.map((u) => [u.id, u.name]));
-    const text = (f) => [f.name, amount(f), f.note, f.series, KIND[f.kind], name[f.unit] || "whole chip"].join(" ").toLowerCase();
+    const text = (f) => [f.name, amount(f), f.on, f.note, f.series, KIND[f.kind], name[f.unit] || "whole chip"].join(" ").toLowerCase();
     const fits = (f) => (!w.k || f.kind === w.k) && words.every((x) => text(f).includes(x));
     const all = order(), inside = new Set(); (function add(id) { inside.add(id); kids(id).forEach((u) => add(u.id)); })(w.u || null);
     const got = doc.facts.filter(fits), lines = (doc.curves || []).filter(fits), filtered = !!(w.k || words.length);

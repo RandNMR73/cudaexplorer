@@ -13,7 +13,9 @@ window.KXCore = (() => {
 
   /* ---------------- one value and how it is known */
   const amount = (f, unit = true) => (f.value == null ? "not known" : `${f.weak ? "weak source: " : ""}${f.least ? "at least " : f.most ? "at most " : ""}${typeof f.value === "number" ? num(f.value, f.value % 1 ? 2 : 0) : f.value}${unit && f.unit ? " " + f.unit : ""}`);
-  const fact = (f, unit) => (f == null ? null : h("span", { class: "cv-f k-" + f.kind, title: `${up(f.kind)}${f.by ? " by " + f.by : ""}${Array.isArray(f.spread) && f.spread[0] !== f.spread[1] ? `, ${f.spread.map((x) => num(x, 2)).join(" to ")}` : ""}. ${f.note || f.source}` }, amount(f, unit)));
+  let drawn = "";                                           // the chip drawn, so that a number about another one says so beside it
+  const other = (f, short) => { const on = KX.elsewhere(f, drawn, short); return on && h("span", { class: "muted" }, ` (${on})`); };
+  const fact = (f, unit) => (f == null ? null : h("span", { class: "cv-f k-" + f.kind, title: `${up(f.kind)}${f.by ? " by " + f.by : ""}${Array.isArray(f.spread) && f.spread[0] !== f.spread[1] ? `, ${f.spread.map((x) => num(x, 2)).join(" to ")}` : ""}. ${f.note || f.source}` }, amount(f, unit), other(f, true)));
 
   /* why a slot was lost: one colour for each kind of cause, a shade for each queue */
   function colour(cause, order) {
@@ -41,6 +43,7 @@ window.KXCore = (() => {
       p.kind_of === "unit" && inside && h("span", { class: "pc-takes" }, p.takes.map((t) => inside[t] || t).join(", ")));
   }
   function core(chip, which, got, picked, open) {
+    drawn = chip.name;
     const mine = chip.pipeline.filter((p) => (p.core ?? null) === which), at = new Map(mine.map((p) => [p.id, p])), work = Object.fromEntries(chip.work.filter((w) => (w.core ?? null) === which).map((w) => [w.id, w.name])), out = h("div", { class: "pc-core" });
     STAGES.forEach(([id, name, about], n) => {
       const parts = mine.filter((p) => p.stage === id);
@@ -65,7 +68,7 @@ window.KXCore = (() => {
   const NAMES = { size: "Holds", width: "A cycle", packs: "Instructions in one place", jumps: "Taken jumps among them", count: "How many", latency: "Cycles", rate: "Each starts a cycle", shared_by: "Shared by" };
   const source = (f) => (/^https?:/.test(f.source || "") ? h("a", { href: f.source, target: "_blank", rel: "noreferrer" }, f.by || new URL(f.source).host) : h("span", {}, f.source));
   function part(p, chip) {
-    const rows = Object.keys(NAMES).filter((k) => p[k] && typeof p[k] === "object").flatMap((k) => [p[k], ...(p[k].others || [])].map((f, i) => h("tr", {}, h("td", {}, i ? "" : NAMES[k]), h("td", { class: "l" }, h("b", {}, amount(f)), Array.isArray(f.spread) && f.spread[0] !== f.spread[1] ? h("span", { class: "muted" }, ` ${f.spread.map((x) => num(x, 2)).join(" to ")}`) : ""), h("td", { class: "l" }, kind(f.kind)), h("td", { class: "l" }, source(f), f.note ? h("span", { class: "muted" }, " " + f.note) : ""))));
+    const rows = Object.keys(NAMES).filter((k) => p[k] && typeof p[k] === "object").flatMap((k) => [p[k], ...(p[k].others || [])].map((f, i) => h("tr", {}, h("td", {}, i ? "" : NAMES[k]), h("td", { class: "l" }, h("b", {}, amount(f)), other(f), Array.isArray(f.spread) && f.spread[0] !== f.spread[1] ? h("span", { class: "muted" }, ` ${f.spread.map((x) => num(x, 2)).join(" to ")}`) : ""), h("td", { class: "l" }, kind(f.kind)), h("td", { class: "l" }, source(f), f.note ? h("span", { class: "muted" }, " " + f.note) : ""))));
     const cases = p.cases || [];
     const SAYS = { joined: "Goes as one", removed: "Needs no unit", kept: "Two, or a unit", unknown: "Not known" };
     return h("div", { class: "pc-part" }, h("p", { class: "dp-h" }, p.name, " ", h("span", { class: "muted" }, p.about)),

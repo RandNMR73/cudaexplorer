@@ -359,14 +359,16 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/popping-the-hood-on-golden-cove",
     "by": "Chips and Cheese",
-    "note": "Given as 4K."
+    "note": "Given as 4K.",
+    "on": "desktop Golden Cove, same core"
    },
    "width": {
     "value": 8,
     "unit": "micro-ops a cycle",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/popping-the-hood-on-golden-cove",
-    "by": "Chips and Cheese"
+    "by": "Chips and Cheese",
+    "on": "desktop Golden Cove, same core"
    },
    "next": [
     "rename"
@@ -383,7 +385,8 @@
     "unit": "bytes a cycle",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/popping-the-hood-on-golden-cove",
-    "by": "Chips and Cheese"
+    "by": "Chips and Cheese",
+    "on": "desktop Golden Cove, same core"
    },
    "next": [
     "decode"
@@ -400,7 +403,8 @@
     "unit": "instructions a cycle",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/popping-the-hood-on-golden-cove",
-    "by": "Chips and Cheese"
+    "by": "Chips and Cheese",
+    "on": "desktop Golden Cove, same core"
    },
    "next": [
     "rename"
@@ -488,7 +492,8 @@
     "kind": "documented",
     "source": "https://en.wikipedia.org/wiki/Golden_Cove",
     "by": "Wikipedia",
-    "note": "All there are, given for the desktop core. Chips and Cheese found slightly fewer here, and only some hold 512 bits."
+    "note": "All there are. Chips and Cheese found slightly fewer here, and only some hold 512 bits.",
+    "on": "desktop Golden Cove, same core"
    },
    "next": [
     "wait_int"
@@ -628,7 +633,8 @@
     "kind": "documented",
     "source": "https://en.wikipedia.org/wiki/Golden_Cove",
     "by": "Wikipedia",
-    "note": "It credits Chips and Cheese, who measured it. They say Intel claims 240 for this chip, and that it isn't clear what is counted."
+    "note": "It credits Chips and Cheese, who measured it. They say Intel claims 240 for this chip, and that it isn't clear what is counted.",
+    "on": "desktop Golden Cove, same core"
    }
   },
   {
@@ -650,7 +656,7 @@
     "kind": "documented",
     "source": "https://en.wikipedia.org/wiki/Golden_Cove",
     "by": "Wikipedia",
-    "note": "Given for the desktop core."
+    "on": "desktop Golden Cove, same core"
    }
   },
   {

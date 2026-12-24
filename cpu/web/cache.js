@@ -18,12 +18,14 @@ window.KXCache = (() => {
     ["pushed", "Dropped from below", "var(--ok)", "The level below lost the line and must not have less than this one"]];
 
   /* ---------------- the chip */
+  let drawn = "";                                             // the chip drawn, so that a number about another one says so beside it
+  const other = (f, short) => { const on = KX.elsewhere(f, drawn, short); return on && h("span", { class: "muted" }, ` (${on})`); };
   const fact = (m, k, show) => {
     const f = m[k];
     if (f == null) return null;
     const v = f.value == null ? "not known" : show ? show(f.value, f) : `${typeof f.value === "number" ? num(f.value, f.value < 100 && !/^(cores|pages|ways)$/.test(f.unit) ? 1 : 0) : f.value}${f.unit ? " " + f.unit : ""}`;
     const spread = Array.isArray(f.spread) && f.spread[0] !== f.spread[1] ? `, ${f.spread.map((x) => num(x, 1)).join(" to ")}` : "";
-    return h("span", { class: "cv-f k-" + f.kind, title: `${f.kind[0].toUpperCase() + f.kind.slice(1)}${spread}. ${f.source || ""}${f.note ? ". " + f.note : ""}` }, v);
+    return h("span", { class: "cv-f k-" + f.kind, title: `${f.kind[0].toUpperCase() + f.kind.slice(1)}${spread}. ${f.source || ""}${f.note ? ". " + f.note : ""}` }, v, other(f, true));
   };
   function box(m, r, open) {
     const s = m.shape, tlb = m.kind === "tlb", row = (name, x) => x && h("div", {}, h("dt", {}, name), h("dd", {}, x));
@@ -54,6 +56,7 @@ window.KXCache = (() => {
   }
   /* The hierarchy. With `got`, what a program did stands in it; without, the chip alone. */
   function hierarchy(chip, got, open) {
+    drawn = chip.name;
     const { at, ways, paths, depth, beside } = layout(chip), by = new Map((got ? got.levels : []).map((x) => [x.id, x]));
     const grid = h("div", { class: "cv-grid", style: `grid-template-columns:repeat(${ways.length}, minmax(0, 1fr))` });
     ways.forEach(([name, id], c) => grid.append(h("div", { class: "cv-core" + (got && got.start === id ? " on" : ""), style: `grid-row:1;grid-column:${c + 1}` }, name)));
@@ -109,7 +112,7 @@ window.KXCache = (() => {
   const NAMES = { size: "Size", line: "Line", sector: "Sector", ways: "Ways", sets: "Sets", banks: "Banks", count: "How many", shared_by: "Shared by", latency: "Latency", bandwidth: "Bandwidth", misses_in_flight: "Misses in flight", write: "Writing", allocate: "Keeps what is written", inclusive: "Holds all that is above", replacement: "Which line it drops", coherent: "Sees other cores' writes" };
   function facts(m) {
     const show = (f) => (f.value == null ? "Not known" : f.value === true ? "Yes" : f.value === false ? "No" : `${typeof f.value === "number" ? num(f.value, 1) : f.value}${f.unit ? " " + f.unit : ""}`);
-    return h("div", {}, h("p", { class: "dp-h" }, m.name, " ", h("span", { class: "muted" }, m.about || "")), h("div", { class: "wrap" }, h("table", { class: "t dp-t cv-facts" }, h("tbody", {}, Object.keys(NAMES).filter((k) => m[k]).map((k) => h("tr", {}, h("td", {}, NAMES[k]), h("td", { class: "l" }, show(m[k])), h("td", { class: "l" }, kind(m[k].kind)), h("td", { class: "l" }, (m[k].spread && m[k].spread[0] !== m[k].spread[1] ? `${m[k].spread.map((x) => num(x, 1)).join(" to ")}. ` : "") + [m[k].source, m[k].note].filter(Boolean).join(". "))))))));
+    return h("div", {}, h("p", { class: "dp-h" }, m.name, " ", h("span", { class: "muted" }, m.about || "")), h("div", { class: "wrap" }, h("table", { class: "t dp-t cv-facts" }, h("tbody", {}, Object.keys(NAMES).filter((k) => m[k]).map((k) => h("tr", {}, h("td", {}, NAMES[k]), h("td", { class: "l" }, show(m[k]), other(m[k])), h("td", { class: "l" }, kind(m[k].kind)), h("td", { class: "l" }, (m[k].spread && m[k].spread[0] !== m[k].spread[1] ? `${m[k].spread.map((x) => num(x, 1)).join(" to ")}. ` : "") + [m[k].source, m[k].note].filter(Boolean).join(". "))))))));
   }
   const caches = (chip) => chip.memory.some((m) => m.kind === "cache");
   function chipOnly(chip, open, picked) {

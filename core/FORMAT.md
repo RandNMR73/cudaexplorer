@@ -52,7 +52,7 @@ A `predictor` or `rule` that takes `["jump"]` and has a `width` says how many ta
 `count`, `shared_by`, `size`, `width`, `packs`, `latency` and `rate` are `{"value", "unit", "kind", "source"}`, with `kind` one of `measured`, `documented`, `modelled`, `unknown`.
 
 - `measured` adds `when`, `on` and `spread` (lowest, highest), and `curve`, the `name` of a curve that shows it.
-- `documented` by somebody other than the maker adds `by`, the author. Measured by them on a sister chip: say so in `note`.
+- `documented` by somebody other than the maker adds `by`, the author. Measured by them on a sister chip with the same core: `on` says which, such as `"Meteor Lake, same Redwood Cove core"`, and it is shown beside the number. A page about the core and no chip: `"the core in general"`. Only what is inside the core may come from a sister chip.
 - `unknown` has `value` null and says why in `note`. A field left out means nobody looked.
 - `least`: true when the real number may be higher, `most`: true when it may be lower. "At least 9" is not 9.
 - `weak`: true for a number from a forum or the press. It is marked wherever it is shown. A weak size never stops the model: the result says it was left out. A model that rests on a weak width or latency says so.

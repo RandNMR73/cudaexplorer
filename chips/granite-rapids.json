@@ -4,7 +4,7 @@
  "maker": "Intel",
  "kind": "cpu",
  "page": "/cpu/",
- "about": "A server chip from 2024, sold as Xeon 6 with P-cores, with Redwood Cove cores. Nothing here was measured on this Mac: each number says who published it. Several were measured on Meteor Lake, a laptop chip with the same core and AVX-512 switched off, and say so. LLVM 23.1.8 has no timing table for this chip and uses Sapphire Rapids', so cycles that come from llvm-mca describe that chip's ports. No number here is taken from that table.",
+ "about": "A server chip from 2024, sold as Xeon 6 with P-cores, with Redwood Cove cores. Nothing here was measured on this Mac: each number says who published it. Several were measured on Meteor Lake, a laptop chip with the same core and AVX-512 switched off, and say so beside the number. LLVM 23.1.8 has no timing table for this chip and uses Sapphire Rapids', so cycles that come from llvm-mca describe that chip's ports. No number here is taken from that table.",
  "isa": "x86",
  "units": [
   {
@@ -213,7 +213,8 @@
     "unit": "lines",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/intels-redwood-cove-baby-steps-are-still-steps",
-    "note": "By Chips and Cheese. Measured on Meteor Lake, the laptop chip with the same core."
+    "on": "Meteor Lake, same Redwood Cove core",
+    "note": "By Chips and Cheese."
    }
   },
   {
@@ -269,7 +270,8 @@
     "unit": "lines",
     "kind": "documented",
     "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
-    "note": "48 in the core before it."
+    "note": "48 in the core before it.",
+    "on": "the core in general"
    }
   },
   {
@@ -345,7 +347,7 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/intels-redwood-cove-baby-steps-are-still-steps",
     "by": "Chips and Cheese",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core."
+    "on": "Meteor Lake, same Redwood Cove core"
    },
    "latency": {
     "value": 1,
@@ -353,7 +355,7 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/intels-redwood-cove-baby-steps-are-still-steps",
     "by": "Chips and Cheese",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core."
+    "on": "Meteor Lake, same Redwood Cove core"
    }
   },
   {
@@ -368,7 +370,8 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/intels-redwood-cove-baby-steps-are-still-steps",
     "by": "Chips and Cheese",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core. Given as 12K. One thread alone reached only half of it."
+    "note": "Given as 12K. One thread alone reached only half of it.",
+    "on": "Meteor Lake, same Redwood Cove core"
    },
    "latency": {
     "value": 2,
@@ -376,7 +379,7 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/intels-redwood-cove-baby-steps-are-still-steps",
     "by": "Chips and Cheese",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core."
+    "on": "Meteor Lake, same Redwood Cove core"
    }
   },
   {
@@ -391,7 +394,7 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/lion-cove-intels-p-core-roars",
     "by": "Chips and Cheese",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core."
+    "on": "the core in general"
    }
   },
   {
@@ -406,7 +409,7 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/intels-redwood-cove-baby-steps-are-still-steps",
     "by": "Chips and Cheese",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core."
+    "on": "Meteor Lake, same Redwood Cove core"
    },
    "next": [
     "loop"
@@ -424,7 +427,7 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/intels-redwood-cove-baby-steps-are-still-steps",
     "by": "Chips and Cheese",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core."
+    "on": "Meteor Lake, same Redwood Cove core"
    },
    "next": [
     "decode"
@@ -442,7 +445,7 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/lion-cove-intels-p-core-roars",
     "by": "Chips and Cheese",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core."
+    "on": "the core in general"
    },
    "next": [
     "loop"
@@ -461,6 +464,7 @@
     "kind": "documented",
     "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
     "note": "With one thread on the core. Two threads get 96 each.",
+    "on": "the core in general",
     "others": [
      {
       "value": 191,
@@ -511,7 +515,7 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/lion-cove-intels-p-core-roars",
     "by": "Chips and Cheese",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core.",
+    "on": "the core in general",
     "others": [
      {
       "value": 6,
@@ -542,7 +546,8 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core. 0.183 cycles each."
+    "note": "Worked out from 0.183 cycles each.",
+    "on": "Meteor Lake, same Redwood Cove core"
    },
    "cases": [
     {
@@ -707,7 +712,7 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/amds-strix-point-zen-5-hits-mobile",
     "by": "Chips and Cheese",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core."
+    "on": "Meteor Lake, same Redwood Cove core"
    },
    "next": [
     "alu",
@@ -805,7 +810,7 @@
     "kind": "documented",
     "source": "https://en.wikipedia.org/wiki/Lion_Cove",
     "by": "Wikipedia",
-    "note": "For this core in general.",
+    "on": "the core in general",
     "others": [
      {
       "value": 6,
@@ -813,7 +818,8 @@
       "kind": "documented",
       "source": "https://chipsandcheese.com/p/amds-strix-point-zen-5-hits-mobile",
       "by": "Chips and Cheese",
-      "note": "Measured on Meteor Lake, the laptop chip with the same core. Ports the scheduler feeds, not adders."
+      "note": "Ports the scheduler feeds, not adders.",
+      "on": "Meteor Lake, same Redwood Cove core"
      }
     ]
    },
@@ -823,7 +829,8 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core. Five adds a cycle on all of them."
+    "note": "Worked out from 0.200 cycles each: five a cycle on five units.",
+    "on": "Meteor Lake, same Redwood Cove core"
    },
    "note": "Vector work uses some of the same ports. Which ones isn't on the pages read for this file."
   },
@@ -850,7 +857,8 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core. With 256 bits."
+    "note": "Worked out from 0.500 cycles each, with 256 bits: two a cycle on two units.",
+    "on": "Meteor Lake, same Redwood Cove core"
    }
   },
   {
@@ -871,7 +879,8 @@
     "kind": "documented",
     "source": "https://en.wikipedia.org/wiki/Lion_Cove",
     "by": "Wikipedia",
-    "note": "For this core in general. It doesn't say how many work on 512 bits."
+    "note": "It doesn't say how many work on 512 bits.",
+    "on": "the core in general"
    },
    "rate": {
     "value": 1,
@@ -879,7 +888,8 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core. Whole-number vectors of 256 bits. Two floating-point adds a cycle on all of them."
+    "note": "Worked out from 0.334 cycles each for whole-number vectors of 256 bits: three a cycle on three units. Two floating-point adds a cycle on all of them.",
+    "on": "Meteor Lake, same Redwood Cove core"
    }
   },
   {
@@ -905,7 +915,8 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core."
+    "note": "Worked out from 0.333 cycles each: three a cycle on three ports.",
+    "on": "Meteor Lake, same Redwood Cove core"
    }
   },
   {
@@ -931,7 +942,8 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core."
+    "note": "Worked out from 0.500 cycles each: two a cycle on two ports.",
+    "on": "Meteor Lake, same Redwood Cove core"
    }
   },
   {
@@ -963,7 +975,7 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core."
+    "on": "Meteor Lake, same Redwood Cove core"
    },
    "rate": {
     "value": 5,
@@ -971,7 +983,8 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core. 0.200 cycles each."
+    "note": "Worked out from 0.200 cycles each.",
+    "on": "Meteor Lake, same Redwood Cove core"
    }
   },
   {
@@ -984,7 +997,7 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core."
+    "on": "Meteor Lake, same Redwood Cove core"
    },
    "rate": {
     "value": 2,
@@ -992,7 +1005,8 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core. 0.499 cycles each."
+    "note": "Worked out from 0.499 cycles each.",
+    "on": "Meteor Lake, same Redwood Cove core"
    }
   },
   {
@@ -1012,7 +1026,8 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core. 0.199 cycles each."
+    "note": "Worked out from 0.199 cycles each.",
+    "on": "Meteor Lake, same Redwood Cove core"
    }
   },
   {
@@ -1025,7 +1040,8 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core. As 2.99."
+    "note": "As 2.99.",
+    "on": "Meteor Lake, same Redwood Cove core"
    },
    "rate": {
     "value": 1,
@@ -1033,7 +1049,8 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core."
+    "note": "Worked out from 1.001 cycles each.",
+    "on": "Meteor Lake, same Redwood Cove core"
    }
   },
   {
@@ -1046,7 +1063,8 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core. 128 bits by 64. Depends on the numbers divided."
+    "note": "128 bits by 64. Depends on the numbers divided.",
+    "on": "Meteor Lake, same Redwood Cove core"
    },
    "rate": {
     "value": 0.1,
@@ -1054,7 +1072,8 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core. 10.006 cycles each."
+    "note": "Worked out from 10.006 cycles each.",
+    "on": "Meteor Lake, same Redwood Cove core"
    }
   },
   {
@@ -1067,7 +1086,7 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core."
+    "on": "Meteor Lake, same Redwood Cove core"
    },
    "rate": {
     "value": 1,
@@ -1075,7 +1094,8 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core."
+    "note": "Worked out from 1.001 cycles each.",
+    "on": "Meteor Lake, same Redwood Cove core"
    }
   },
   {
@@ -1114,7 +1134,8 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/intels-redwood-cove-baby-steps-are-still-steps",
     "by": "Chips and Cheese",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core. For up to 128 jumps. Two a cycle in loops of up to 32."
+    "note": "For up to 128 jumps. Two a cycle in loops of up to 32.",
+    "on": "Meteor Lake, same Redwood Cove core"
    }
   },
   {
@@ -1161,7 +1182,7 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core."
+    "on": "Meteor Lake, same Redwood Cove core"
    },
    "rate": {
     "value": 2,
@@ -1169,7 +1190,8 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core. 0.500 cycles each."
+    "note": "Worked out from 0.500 cycles each.",
+    "on": "Meteor Lake, same Redwood Cove core"
    }
   },
   {
@@ -1181,7 +1203,8 @@
     "unit": "cycles",
     "kind": "documented",
     "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
-    "note": "One less than the core before it."
+    "note": "One less than the core before it.",
+    "on": "the core in general"
    },
    "rate": {
     "value": 2,
@@ -1189,7 +1212,8 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core. 0.500 cycles each."
+    "note": "Worked out from 0.500 cycles each.",
+    "on": "Meteor Lake, same Redwood Cove core"
    }
   },
   {
@@ -1202,7 +1226,7 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core."
+    "on": "Meteor Lake, same Redwood Cove core"
    },
    "rate": {
     "value": 2,
@@ -1210,7 +1234,8 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core. 0.500 cycles each."
+    "note": "Worked out from 0.500 cycles each.",
+    "on": "Meteor Lake, same Redwood Cove core"
    }
   },
   {
@@ -1223,7 +1248,8 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core. Depends on the numbers divided."
+    "note": "Depends on the numbers divided.",
+    "on": "Meteor Lake, same Redwood Cove core"
    },
    "rate": {
     "value": 0.2,
@@ -1231,7 +1257,8 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core. 5.003 cycles each."
+    "note": "Worked out from 5.003 cycles each.",
+    "on": "Meteor Lake, same Redwood Cove core"
    }
   },
   {
@@ -1244,7 +1271,7 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core."
+    "on": "Meteor Lake, same Redwood Cove core"
    },
    "rate": {
     "value": 3,
@@ -1252,7 +1279,8 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core. 0.334 cycles each."
+    "note": "Worked out from 0.334 cycles each.",
+    "on": "Meteor Lake, same Redwood Cove core"
    }
   },
   {
@@ -1284,7 +1312,8 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core. As 0.18, the time to get through allocation."
+    "note": "As 0.18, the time to get through allocation.",
+    "on": "Meteor Lake, same Redwood Cove core"
    },
    "rate": {
     "value": 5.5,
@@ -1292,7 +1321,8 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "Measured on Meteor Lake, the laptop chip with the same core. 0.183 cycles each."
+    "note": "Worked out from 0.183 cycles each.",
+    "on": "Meteor Lake, same Redwood Cove core"
    }
   }
  ]

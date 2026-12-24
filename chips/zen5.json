@@ -174,7 +174,8 @@
     "unit": "cycles",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/amds-strix-point-zen-5-hits-mobile",
-    "note": "By Chips and Cheese. On top of the first. Measured on the laptop version."
+    "note": "By Chips and Cheese. On top of the first.",
+    "on": "Strix Point, the laptop chip with narrower Zen 5 cores"
    }
   },
   {
@@ -330,7 +331,8 @@
     "unit": "cycles",
     "kind": "documented",
     "source": "https://www.agner.org/optimize/microarchitecture.pdf",
-    "note": "By Agner Fog. About, on the chip with 96 MB. AMD says 3.5 cycles less than Zen 4 with 32 MB."
+    "note": "By Agner Fog. About. AMD says 3.5 cycles less than Zen 4 with 32 MB.",
+    "on": "the desktop chip with 96 MB"
    }
   },
   {
@@ -344,7 +346,8 @@
     "unit": "ns",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/amds-ryzen-9950x-zen-5-on-desktop",
-    "note": "By Chips and Cheese. Just over. They measured a desktop with DDR5-6000. A server takes much longer."
+    "note": "By Chips and Cheese. Just over. A server takes much longer.",
+    "on": "a desktop with DDR5-6000"
    }
   }
  ],
@@ -385,6 +388,7 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/amds-strix-point-zen-5-hits-mobile",
     "by": "Chips and Cheese",
+    "on": "Strix Point, the laptop chip with narrower Zen 5 cores",
     "others": [
      {
       "value": 16384,
@@ -553,7 +557,8 @@
       "kind": "documented",
       "source": "https://chipsandcheese.com/p/amds-strix-point-zen-5-hits-mobile",
       "by": "Chips and Cheese",
-      "note": "Only with two threads."
+      "note": "Only with two threads.",
+      "on": "Strix Point, the laptop chip with narrower Zen 5 cores"
      }
     ]
    },
@@ -757,6 +762,7 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/amds-strix-point-zen-5-hits-mobile",
     "by": "Chips and Cheese",
+    "on": "Strix Point, the laptop chip with narrower Zen 5 cores",
     "others": [
      {
       "value": 88,
@@ -791,6 +797,7 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/amds-strix-point-zen-5-hits-mobile",
     "by": "Chips and Cheese",
+    "on": "Strix Point, the laptop chip with narrower Zen 5 cores",
     "others": [
      {
       "value": 56,
@@ -1182,7 +1189,7 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/AuthenticAMD/AuthenticAMD0B40F40_K20_GraniteRidge_02_512b_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "0.189 cycles each. There are six units.",
+    "note": "Worked out from 0.189 cycles each. There are six units.",
     "others": [
      {
       "value": 5.5,
@@ -1212,7 +1219,7 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/AuthenticAMD/AuthenticAMD0B40F40_K20_GraniteRidge_02_512b_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "0.332 cycles each.",
+    "note": "Worked out from 0.332 cycles each.",
     "others": [
      {
       "value": 3,
@@ -1270,7 +1277,7 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/AuthenticAMD/AuthenticAMD0B40F40_K20_GraniteRidge_02_512b_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "0.331 cycles each.",
+    "note": "Worked out from 0.331 cycles each.",
     "others": [
      {
       "value": 3,
@@ -1301,7 +1308,7 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/AuthenticAMD/AuthenticAMD0B40F40_K20_GraniteRidge_02_512b_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "6.962 cycles each for 64 bits by 64. 13.233 for 128 by 64."
+    "note": "Worked out from 6.962 cycles each for 64 bits by 64. 13.233 for 128 by 64."
    }
   },
   {
@@ -1321,7 +1328,7 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/AuthenticAMD/AuthenticAMD0B40F40_K20_GraniteRidge_02_512b_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "0.192 cycles each."
+    "note": "Worked out from 0.192 cycles each."
    }
   },
   {
@@ -1389,7 +1396,7 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/AuthenticAMD/AuthenticAMD0B40F40_K20_GraniteRidge_02_512b_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "0.250 cycles each. Two into a vector register."
+    "note": "Worked out from 0.250 cycles each. Two into a vector register."
    }
   },
   {
@@ -1402,7 +1409,7 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/AuthenticAMD/AuthenticAMD0B40F40_K20_GraniteRidge_02_512b_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "0.497 cycles each."
+    "note": "Worked out from 0.497 cycles each."
    }
   },
   {
@@ -1415,7 +1422,7 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/AuthenticAMD/AuthenticAMD0B40F40_K20_GraniteRidge_02_512b_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "0.498 cycles each. One of 512 bits."
+    "note": "Worked out from 0.498 cycles each. One of 512 bits."
    }
   },
   {
@@ -1444,7 +1451,7 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/AuthenticAMD/AuthenticAMD0B40F40_K20_GraniteRidge_02_512b_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "0.498 cycles each."
+    "note": "Worked out from 0.498 cycles each."
    }
   },
   {
@@ -1474,7 +1481,7 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/AuthenticAMD/AuthenticAMD0B40F40_K20_GraniteRidge_02_512b_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "0.498 cycles each."
+    "note": "Worked out from 0.498 cycles each."
    }
   },
   {
@@ -1504,7 +1511,7 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/AuthenticAMD/AuthenticAMD0B40F40_K20_GraniteRidge_02_512b_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "2.486 cycles each, for 256 and for 512 bits."
+    "note": "Worked out from 2.486 cycles each, for 256 and for 512 bits."
    }
   },
   {
@@ -1542,7 +1549,7 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/AuthenticAMD/AuthenticAMD0B40F40_K20_GraniteRidge_02_512b_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "0.254 cycles each."
+    "note": "Worked out from 0.254 cycles each."
    }
   },
   {
@@ -1562,7 +1569,7 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/AuthenticAMD/AuthenticAMD0B40F40_K20_GraniteRidge_02_512b_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "0.498 cycles each."
+    "note": "Worked out from 0.498 cycles each."
    }
   },
   {
@@ -1602,7 +1609,7 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/AuthenticAMD/AuthenticAMD0B40F40_K20_GraniteRidge_02_512b_InstLatX64.txt",
     "by": "InstLatx64, who measured it",
-    "note": "0.144 cycles each."
+    "note": "Worked out from 0.144 cycles each."
    }
   }
  ]

@@ -80,7 +80,7 @@ Nothing in these files was measured here: every number is somebody else's and sa
 publishes, such as the Neoverse V2's load queue, is marked unknown.
 
 - **Zen 5** is the server and desktop core, which works on 512 bits at once. Notes say where the laptop version differs.
-- **Granite Rapids**: many numbers were measured on Meteor Lake, a laptop chip with the same Redwood Cove core, and each says so. Its register files, its schedulers for memory, its load
+- **Granite Rapids**: many numbers were measured on Meteor Lake, a laptop chip with the same Redwood Cove core, and each says so beside the number, on the page and in the commands. Numbers from a page about the core and no chip say `the core in general`. Its register files, its schedulers for memory, its load
   and store queues and the cost of a wrong guess are unknown.
 - LLVM has no table for either, so their costs come from measurements others published, and cycles from `llvm-mca` are Zen 4's and Sapphire Rapids'.
 - Where a core has several schedulers, each is a part of its own. How the chip chooses among them isn't published: a model has to pick a rule.

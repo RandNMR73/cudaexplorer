@@ -94,6 +94,37 @@ class Facts(unittest.TestCase):
         cli.say_chip(TOY, out)
         self.assertIn("    Through in a cycle: at least 4 instructions  [documented]", out)
 
+    def test_a_number_about_another_chip_says_so_beside_it(self):
+        sys.path.insert(0, str(ROOT / "cpu"))
+        import deepcli
+        import pipecli
+        out = []
+        cli.say_chip(TOY, out)
+        self.assertIn("    Latency: 1 cycle  (Toy Two, same core)  [documented]", out)
+        self.assertFalse([x for x in out if "(Toy One)" in x])
+        seen = 0
+        for id in ("granite-rapids", "sapphire-rapids", "zen5"):
+            doc, out = book.find(id)[1], []
+            cli.say_chip(doc, out)
+            for f in (f for s in book.sections(doc) for r in s["rows"] for f in r["facts"] if book.elsewhere(f, doc["name"])):
+                seen += 1
+                self.assertTrue(any(f"{cli.amount(f)}  ({f['on']})" in x for x in out), f)
+            for p in doc["pipeline"]:
+                for f in (f for k, _ in pipecli.VALUES if isinstance(p.get(k), dict) for f in (p[k], *p[k].get("others", [])) if book.elsewhere(f, doc["name"])):
+                    self.assertIn(f["on"], pipecli.said(f, doc["name"], False))
+                    self.assertIn(f["on"].split(",")[0], pipecli.said(f, doc["name"]))
+            for m in doc["memory"]:
+                for k in (k for k, f in m.items() if isinstance(f, dict) and book.elsewhere(f, doc["name"])):
+                    self.assertIn(m[k]["on"].split(",")[0], deepcli.said(m, k, chip=doc["name"]))
+        self.assertGreater(seen, 40)
+
+    @unittest.skipUnless(shutil.which("node"), "needs node")
+    def test_the_page_has_the_same_rule_for_another_chip(self):
+        rule = next(x for x in (ROOT / "cpu/web/shell.js").read_text().splitlines() if "const elsewhere = " in x)
+        cases = [({}, "Toy One"), ({"on": "Toy One"}, "Toy One"), ({"on": "the toy one, warm"}, "Toy One"), ({"on": "Toy Two, same core"}, "Toy One"), ({"on": None}, "Toy One")]
+        r = subprocess.run(["node", "-e", rule + f"console.log(JSON.stringify({json.dumps(cases)}.map(([f, n]) => [elsewhere(f, n), elsewhere(f, n, true)])))"], capture_output=True, text=True)
+        self.assertEqual(json.loads(r.stdout), [[book.elsewhere(f, n), book.elsewhere(f, n, True)] for f, n in cases], r.stderr)
+
     def test_other_folders_add_to_a_chip(self):
         with tempfile.TemporaryDirectory() as tmp:
             for d in ("chips", "cache/chips"):
