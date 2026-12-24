@@ -362,7 +362,7 @@
       r && h("p", {}, "The one you chose: ", h("span", { class: "code" }, `${r.text.replace("\t", " ")} at ${r.address.toString(16).padStart(6, "0")}, bytes ${r.bytes}`)),
       h("p", {}, "On ", Object.entries(S.state.chips).filter(([c]) => x.chips[c]).map(([, c]) => c.label).join(", ") + ".", !mine && ` Not on ${S.state.chips[chip].label}.`),
       mine && h("table", { class: "t left" }, h("thead", {}, h("tr", {}, ["Form", "Example", "Bytes in memory"].map((t) => h("th", {}, t)))), h("tbody", {}, mine.forms.map(([f, a, b]) => h("tr", {}, h("td", {}, f || "Only one"), h("td", { class: "code" }, `${now} ${a}`), h("td", { class: "code" }, b.match(/.{8}/g).join(" ")))))),
-      mine && mine.latency != null && h("p", {}, KX.kind("modelled"), ` ${many(mine.latency, "cycle")} until the result can be used, in the table LLVM uses to choose an order. Nobody here has measured it.`));
+      mine && mine.latency != null && h("p", {}, KX.kind("modelled"), ` ${/^gfx9/.test(chip) ? `${many(mine.latency, "pass", "passes")} of 4 cycles` : many(mine.latency, "cycle")} until the result can be used, in the table LLVM uses to choose an order. Nobody here has measured it.`));
   }
   function isa() {
     if (!S.isa) { S.isa = {}; load_isa(); }
