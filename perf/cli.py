@@ -248,14 +248,15 @@ def compare(a, b) -> dict:
     ma, mb = ra["metric"], rb["metric"]
     ratio = {"value": mb["value"] / ma["value"] if ma["value"] else None, "low": mb["low"] / ma["high"] if ma["high"] else None,
              "high": mb["high"] / ma["low"] if ma["low"] else None}
-    if None in ratio.values() or ratio["low"] <= 1 <= ratio["high"]:
+    count = ma["unit"] == "instructions"                         # an emulator's cost: fewer of them can still take longer
+    if count or None in ratio.values() or ratio["low"] <= 1 <= ratio["high"]:
         verdict = "unclear"
     else:
         verdict = "faster" if ratio["high"] < 1 else "slower"
     shares = [{c["id"]: c["share"] for c in r["causes"]} | {"unexplained": r["unexplained"]} for r in (ra, rb)]
     causes = [{"id": i, "before": shares[0].get(i, 0) * ma["value"], "after": shares[1].get(i, 0) * mb["value"]} for i in shares[0] | shares[1]]
     causes.sort(key=lambda c: -abs(c["after"] - c["before"]))
-    notes = []
+    notes = ["The cost is a count of instructions, not a time, so it can't say which is faster."] if count else []
     if ra["target"]["detail"] != rb["target"]["detail"]:
         notes.append(f"The build or machine details differ: {text(ra['target']['detail'])}; then {text(rb['target']['detail'])}.")
     if a["request"].get("file") != b["request"].get("file"):
@@ -444,7 +445,9 @@ def answer_text(k, bold=lambda s: s) -> str:
 
 def compare_text(d, a, b, bold=lambda s: s) -> str:
     r, ma, mb = d["cost_ratio"], d["before"], d["after"]
-    if d["verdict"] == "unclear":
+    if ma["unit"] == "instructions":
+        said = f"Whether {where(b)} is faster isn't known. It ran {times(r['value'])} the instructions." if r["value"] else f"Whether {where(b)} is faster isn't known."
+    elif d["verdict"] == "unclear":
         said = f"No clear difference for {where(b)}: the two runs' spreads overlap."
     else:
         said = f"{where(b)} is {d['verdict']}: {times(r['value'])} the cost, between {times(r['low'])} and {times(r['high'])}."

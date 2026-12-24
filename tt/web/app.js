@@ -194,7 +194,7 @@
   const open = KX.palette(() => [["Build", build, "⌘↵"], ["Simulate", run, "⇧⌘↵"], ...TABS.map(([id, l], i) => ["Show " + l.toLowerCase(), () => pickTab(id), String(i + 1)]),
     ...Object.entries(S.state.chips).map(([id, c]) => ["Build for " + c.label, () => { $("chip").value = id; build(); }]), ...examples.map((x) => ["Open example " + x.id, () => load(x.source, "c", x.id)]),
     ["Look up an instruction", () => window.open("/atlas/", "isa")], ["Switch light and dark", KX.flip], ["Reset the layout", () => { Object.assign(lay, { a: .46, top: .6 }); apply(); }], ["Open the CPU explorer", () => (location.href = "/cpu/")],
-    ["Open the GPU explorer", () => (location.href = "/ide/#p=scratch&t=guest_kernel")], ["Help", about, "?"]]);
+    ["Open the GPU explorer", () => (location.href = "/ide/#p=scratch&t=guest_kernel")], ["Open the AMD GPU explorer", () => (location.href = "/amd/")], ["Help", about, "?"]]);
   $("commands").onclick = open;
   KX.keys({ "mod+enter": build, "mod+shift+enter": run, "mod+k": open, "?": about, "shift+?": about, ...Object.fromEntries(TABS.map(([id], i) => [String(i + 1), () => pickTab(id)])) });
 

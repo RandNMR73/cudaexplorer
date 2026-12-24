@@ -88,6 +88,11 @@ def account(d: Design, file, cycles, window=(0, WINDOW), whole_run=None) -> Acco
             for at in d.places(t.get("unit", ""), t.get("from", ""), t.get("to", ""), t[text]):
                 counters.append((at, t[text]))
                 kinds.append((kind, t, at))
+                before = [f"not ({t[text]})"]                           # a part's rules hold when it isn't busy, and the first that is true counts
+                for r in t.get("waits", ()) if kind == "part" else ():
+                    counters.append((at, " and ".join([*before, f"({r['when']})"])))
+                    kinds.append(("wait", r, at))
+                    before.append(f"not ({r['when']})")
     for t in d.get("LIMITS", []):
         for at in d.places(t.get("each", t.get("all"))):
             counters.append((at, t.get("each", t.get("all"))))
@@ -170,7 +175,9 @@ def account(d: Design, file, cycles, window=(0, WINDOW), whole_run=None) -> Acco
         kinds = []
     for (kind, t, at), total, on in zip(kinds, sums, used):
         if kind == "part":
-            a.parts.append({"unit": fill(t["unit"], at), "kind": t["kind"], "parent": fill(t.get("parent") or "chip", at), "busy": on / cycles if cycles else 0})
+            a.parts.append({"unit": fill(t["unit"], at), "kind": t["kind"], "parent": fill(t.get("parent") or "chip", at), "busy": on / cycles if cycles else 0, "waits": []})
+        elif kind == "wait":
+            a.parts[-1]["waits"].append({"cause": t["cause"], "detail": t["detail"], "share": on / cycles if cycles else 0})
         elif kind == "move":
             a.moves.append({"from": fill(t["from"], at), "to": fill(t["to"], at), "bytes": total, "busy": on / cycles if cycles else 0, "most": t.get("most")})
         else:
