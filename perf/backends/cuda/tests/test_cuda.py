@@ -322,6 +322,18 @@ class Programs(unittest.TestCase):
         p = process(7, 1, (0, 20, "g", "collect garbage, generation 0", "", None), (5, 10, "s", "close", "", None))
         self.assertEqual([r[2] for rows in p["threads"].values() for r in rows], ["g"])
 
+    def test_the_memory_hooks_look_nothing_up_and_allocate_nothing(self):
+        # an allocator calls them with its lock held: a lookup or a string there hung NVIDIA's compiler for good
+        text = (HERE.parent / "cuda_calls.cpp").read_text(encoding="utf-8")
+        for name in ("mmap", "mmap64", "munmap", "madvise", "mlock", "sched_yield"):
+            body = next(r for r in text.splitlines() if f" {name}(" in r and "__THROW" in r)
+            self.assertNotIn("REAL", body)
+            self.assertIn("memory(", body)
+        body = text[text.index("long memory("):]
+        body = body[:body.index("\n}\n")]
+        for word in ("std::string", "dlsym", "python_line", "static"):
+            self.assertNotIn(word, body)
+
     def test_calls_too_short_to_note_are_added_up_by_name(self):
         p = cuda_timeline.read_calls(f"S\t{AT}\t7\t1\nT\tmmap\t30\t9000\nT\tmmap\t10\t1000", AT + 120_000)
         self.assertEqual(self.summary(p)["short"], [["mmap", 40, 1e-05]])

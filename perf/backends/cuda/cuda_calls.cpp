@@ -157,6 +157,24 @@ template <class F> F real(const char* name, const char* version = nullptr) {
   void* p = version ? dlvsym(RTLD_NEXT, name, version) : nullptr;
   return reinterpret_cast<F>(p ? p : dlsym(RTLD_NEXT, name));
 }
+Short mapped("mmap"), unmapped("munmap"), advised("madvise"), pinned("mlock"), yielded("sched_yield");
+
+long memory(Short& brief, const char* name, size_t bytes, long call, long a1 = 0, long a2 = 0, long a3 = 0, long a4 = 0, long a5 = 0, long a6 = 0) {
+  if (inside || log_fd < 0) return syscall(call, a1, a2, a3, a4, a5, a6);
+  u64 a = now();
+  long r = syscall(call, a1, a2, a3, a4, a5, a6);
+  int e = errno;
+  u64 b = now();
+  if (b - a < 20000) {
+    brief.count.fetch_add(1, std::memory_order_relaxed);
+    brief.ns.fetch_add(b - a, std::memory_order_relaxed);
+  } else {
+    char row[200];
+    put(row, snprintf(row, sizeof row, "B\t%llu\t%llu\t%ld\tm\t%s\t%zu\t%d\t\t\n", a, b, (long)syscall(SYS_gettid), name, bytes, r == -1));
+  }
+  errno = e;
+  return r;
+}
 }  // namespace
 
 // Times one call. KIND is worked out only for a call that took long enough to note.
@@ -267,12 +285,14 @@ int pthread_join(pthread_t t, void** v) { REAL(pthread_join); TIMED(f(t, v), 'l'
 int sem_wait(sem_t* s) { REAL(sem_wait); TIMED(f(s), 'l', "wait for a lock", 0, r < 0, true) }
 int sem_timedwait(sem_t* s, const timespec* t) { REAL(sem_timedwait); TIMED(f(s, t), 'l', "wait for a lock", 0, false, true) }
 int sem_clockwait(sem_t* s, clockid_t c, const timespec* t) { REAL(sem_clockwait); TIMED(f(s, c, t), 'l', "wait for a lock", 0, false, true) }
-void* mmap(void* at, size_t n, int p, int g, int fd, off_t o) __THROW { REAL(mmap); TIMED(f(at, n, p, g, fd, o), 'm', "map memory", (long)n, r == MAP_FAILED, true) }
-void* mmap64(void* at, size_t n, int p, int g, int fd, off64_t o) __THROW { REAL(mmap64); TIMED(f(at, n, p, g, fd, o), 'm', "map memory", (long)n, r == MAP_FAILED, true) }
-int munmap(void* at, size_t n) __THROW { REAL(munmap); TIMED(f(at, n), 'm', "give memory back", (long)n, r < 0, true) }
-int madvise(void* at, size_t n, int how) __THROW { REAL(madvise); TIMED(f(at, n, how), 'm', "advise on memory", 0, r < 0, true) }
-int mlock(const void* at, size_t n) __THROW { REAL(mlock); TIMED(f(at, n), 'm', "pin memory", (long)n, r < 0, true) }
-int sched_yield() __THROW { REAL(sched_yield); TIMED(f(), 'm', "give the core away", 0, false, false) }
+// An allocator calls these with its own lock held, sometimes before the program has started: NVIDIA's compiler hung when they looked up a function or made a string.
+// So they ask the kernel themselves, and allocate nothing, take no lock and never ask Python for a line.
+void* mmap(void* at, size_t n, int p, int g, int fd, off_t o) __THROW { return (void*)memory(mapped, "map memory", n, SYS_mmap, (long)at, n, p, g, fd, o); }
+void* mmap64(void* at, size_t n, int p, int g, int fd, off64_t o) __THROW { return (void*)memory(mapped, "map memory", n, SYS_mmap, (long)at, n, p, g, fd, o); }
+int munmap(void* at, size_t n) __THROW { return memory(unmapped, "give memory back", n, SYS_munmap, (long)at, n); }
+int madvise(void* at, size_t n, int how) __THROW { return memory(advised, "advise on memory", 0, SYS_madvise, (long)at, n, how); }
+int mlock(const void* at, size_t n) __THROW { return memory(pinned, "pin memory", n, SYS_mlock, (long)at, n); }
+int sched_yield() __THROW { return memory(yielded, "give the core away", 0, SYS_sched_yield); }
 pid_t fork() __THROWNL { REAL(fork); TIMED(f(), 'm', "start a process", 0, r < 0, true) }
 int posix_spawn(pid_t* p, const char* path, const posix_spawn_file_actions_t* a1, const posix_spawnattr_t* a2, char* const* v, char* const* e2) {
   REAL(posix_spawn);
