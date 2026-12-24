@@ -77,14 +77,14 @@ def one(args):
         if args.json:
             print(json.dumps(rows, indent=1))
             return 0
-        print(f"{'board':<14}{'core':<16}{'main loop, cycles':<40}{'code':>8}{'stack':>8}{'data':>10}  calls software for")
+        print(f"{'board':<14}{'core':<16}{'main loop, cycles':<46}{'code':>8}{'stack':>8}{'data':>10}  calls software for")
         for r in rows:
             if "memory" not in r:
                 print(f"{r['board']:<14}{r['core']:<16}{r['error']}")
                 continue
             t, m = r.get("timing"), r["memory"]
-            said = (e.tidy(t["cycles"]) + (f" to {e.tidy(t['most'])}" if t["most"] != t["cycles"] else "") + f", {t['kind']}" + ("" if t["complete"] else ", without its calls") + (f" ({t['table']}'s table)" if t.get("own") is False else "")) if t else "none: it calls a routine" if "calls" in r["error"] else "none"
-            print(f"{r['board']:<14}{r['core']:<16}{said:<40}{m['code'] + m['constants']:>6} B{m['stack'].get('kernel', {}).get('bytes', 0):>6} B{size(m['buffers']):>10}  {', '.join(r['notes']) or '-'}")
+            said = (e.tidy(t["cycles"]) + (f" to {e.tidy(t['most'])}" if t["most"] != t["cycles"] else "") + f", {t['kind']}" + ("" if t["complete"] else ", without its calls") + (", too low" if t.get("low") else "") + (f" ({t['table']}'s table)" if t.get("own") is False else "")) if t else "none: it calls a routine" if "calls" in r["error"] else "none"
+            print(f"{r['board']:<14}{r['core']:<16}{said:<46}{m['code'] + m['constants']:>6} B{m['stack'].get('kernel', {}).get('bytes', 0):>6} B{size(m['buffers']):>10}  {', '.join(r['notes']) or '-'}")
         print("\nCompilers unroll and vectorize differently for each core, so one iteration isn't the same work everywhere. Nothing ran.")
         return 0
     b = e.board(args.board)

@@ -146,7 +146,7 @@
     if (x.error) return { body: h("div", { class: "error" }, x.error) };
     return { body: [table(["Board", "Core", "Main loop, cycles", "", "Code", "Stack", "In software"], x.rows.map((r) => { const t = r.timing, m = r.memory;
       return h("tr", { class: r.board === $("board").value ? "me" : "", style: "cursor:pointer", onclick: () => { $("board").value = r.board; swap(); } }, h("td", {}, r.name), h("td", {}, r.core), h("td", {}, t ? span(t) + (t.complete ? "" : ", without its calls") : "None", !t && h("p", { class: "note", style: "margin:0;padding:0" }, r.error)),
-        h("td", {}, t && kind(t.kind), t && t.own === false && h("span", { class: "muted" }, ` with ${t.table}'s table`)), h("td", {}, m ? size(m.code + m.constants) : ""), h("td", {}, m?.stack.kernel ? size(m.stack.kernel.bytes) : ""), h("td", {}, (r.notes || []).map((n) => sorts[n]).join(", "))); })),
+        h("td", {}, t && kind(t.kind), t?.low?.length > 0 && h("span", { style: "color:var(--warn)", title: t.low.map((x) => x.text).join(" ") }, " too low"), t && t.own === false && h("span", { class: "muted" }, ` with ${t.table}'s table`)), h("td", {}, m ? size(m.code + m.constants) : ""), h("td", {}, m?.stack.kernel ? size(m.stack.kernel.bytes) : ""), h("td", {}, (r.notes || []).map((n) => sorts[n]).join(", "))); })),
       h("p", { class: "note" }, "Each board has its own usual flags. The compiler unrolls and vectorizes differently for each core, so one iteration isn't the same work everywhere. Nothing ran.")] };
   }
 

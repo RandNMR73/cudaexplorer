@@ -70,7 +70,7 @@ def compare(body):
             if not built["ok"]:
                 raise e.Refused(built["problems"][0]["text"])
             row.update(memory=built["memory"], notes=[x["sort"] for x in built["notes"]], instructions=built["loops"][0]["instructions"] if built["loops"] else None, vector=bool(built["loops"] and built["loops"][0]["vector"]))
-            row["timing"] = {k: v for k, v in e.timing(b, built).items() if k in ("kind", "cycles", "most", "complete", "calls", "warn", "own", "table")}
+            row["timing"] = {k: v for k, v in e.timing(b, built).items() if k in ("kind", "cycles", "most", "complete", "calls", "warn", "own", "table", "low")}
         except e.Refused as err:
             row["error"] = str(err)
         out.append(row)

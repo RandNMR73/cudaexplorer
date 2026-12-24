@@ -159,6 +159,10 @@ class Emulator(unittest.TestCase):
                 self.assertEqual(bool(got["ran"]["library"]), any(x["sort"] in ("float", "divide", "long") for x in e.compile_kernel(source, ident)["notes"]), (ident, name))
                 self.assertFalse({"seconds", "cycles", "time"} & set(got) | {"seconds", "cycles", "time"} & set(got["ran"]), "never a time")
 
+    def test_code_placed_in_ram(self):
+        got = emrun.run(SUM.replace("void kernel", '__attribute__((section(".RamFunc"), noinline)) void kernel'), "stm32f407")
+        self.assertTrue(got["mac"]["ok"] and got["ran"]["kernel"] > 0)
+
     def test_counts_are_exact(self):
         """The loop's instructions times its passes, and a few around it."""
         source = "//@ n = 40\n" + SUM

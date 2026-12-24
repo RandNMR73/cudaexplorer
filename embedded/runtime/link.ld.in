@@ -5,7 +5,7 @@ MEMORY {{ rom (rx) : ORIGIN = {rom:#x}, LENGTH = {rom_size:#x}
 SECTIONS {{
   .vectors : {{ KEEP(*(.vectors)) }} > rom
   .text : {{ *start.o(.text*) *main.o(.text*)
-    . = ALIGN(16); __kernel = .; *kernel.o(.text* .time_critical* .ramfunc* .fastrun* .flashmem*) __kernel_end = .;
+    . = ALIGN(16); __kernel = .; *kernel.o(.text* .time_critical* .ramfunc* .fastrun* .flashmem* .RamFunc* .scratch_x* .scratch_y*) __kernel_end = .;
     . = ALIGN(16); __soft = .; *soft.o(.text*) __soft_end = .; }} > rom
   .rodata : {{ *(.rodata* .srodata* .flashdata* .progmem*) }} > rom
   .data : {{ *(.data* .sdata* .dmabuffers*) }} > {ram}

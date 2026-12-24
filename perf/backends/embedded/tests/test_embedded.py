@@ -186,7 +186,6 @@ class Planted(unittest.TestCase):
             if "fixed" not in c or c["file"] == "hops.c":             # hops_fixed reads another table on purpose
                 continue
             slow, fast = ((PLANTED / c[k]).read_text() for k in ("file", "fixed"))
-            slow, fast = (s.replace('section(".RamFunc"), ', "") for s in (slow, fast))
             p = e.core.plan(slow)
             n = min(p["n"], 256)
             a, b = (emrun.on_this_mac(s, e.core.plan(s), n, "-O2", "c") for s in (slow, fast))

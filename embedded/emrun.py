@@ -195,6 +195,7 @@ def _outputs(p, lengths, raw):
 def on_this_mac(source, p, n, flags, lang, function="kernel"):
     """The same code, built for this Mac and run in the same sandbox: the results to compare with."""
     compiler = "clang" if "clang" in core.tools()["compilers"] else "apple-clang"
+    source = re.sub(r'section\s*\(\s*"[^"]*"\s*\)', "used", source)     # a chip's RAM section has a name that a Mac program can't have
     with tempfile.TemporaryDirectory(prefix="emb-") as tmp:
         host = " ".join(f for f in flags.split() if not f.startswith("-m"))
         core._build(tmp, source, p, compiler, "arm-native", host + " -ffp-contract=off", lang, function)
