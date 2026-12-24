@@ -28,6 +28,6 @@ int main(void) {
   for (uint32_t i = 0; i < TOWNS; i++) order[i] = mix(i, BITS);
   for (uint32_t i = 0; i < TOWNS; i++) town[order[i]] = (Town){order[(i + 1) % TOWNS], (float)(i % 101), (float)(i % 89), ""};
   double time = 0;
-  for (int k = 0; k < 3; k++) time += route(order[0]);
+  for (int k = 0; k < 3; k++) { time += route(order[0]); __asm__ volatile("" : : : "memory"); }
   printf("%.6f\n", time);
 }

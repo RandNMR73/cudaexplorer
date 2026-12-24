@@ -19,6 +19,6 @@ __attribute__((noinline)) static uint64_t worth(void) {
 int main(void) {
   for (uint32_t i = 0; i < ITEMS; i++) { stock[i].count = i & 63; stock[i].price = 5 + (i & 1023); list[i] = mix(i, BITS); }
   uint64_t sum = 0;
-  for (int t = 0; t < TIMES; t++) sum = sum * 3 + worth();
+  for (int t = 0; t < TIMES; t++) { sum = sum * 3 + worth(); __asm__ volatile("" : : : "memory"); }
   printf("%llu\n", (unsigned long long)sum);
 }
