@@ -8,6 +8,8 @@ One kernel, built for ARM and x86, with its assembly beside the source, on an Ap
 
 Everything runs on your computer. No source is sent anywhere.
 
+Click an instruction in the listing for its page in the [instruction atlas](CPU_ATLAS.md): forms, bits, and measured and modelled times.
+
 ## Where each number comes from
 
 | Label | Meaning |
