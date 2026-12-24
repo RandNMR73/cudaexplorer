@@ -2,7 +2,7 @@
 
     python3 chips/measure_mac.py            measure what isn't measured yet, then write the file. 10 to 30 minutes; best while the Mac is idle
     python3 chips/measure_mac.py --again    measure everything afresh
-    python3 chips/measure_mac.py --minutes 2     stop asking after so long; the next run goes on from there
+    python3 chips/measure_mac.py --turn         ask one part, about a minute, and save it; the next turn goes on from there. Ends with 1 when nothing is left
     python3 chips/measure_mac.py --first read,loads     begin with these of QUESTIONS below
     python3 chips/measure_mac.py --write    only write the file, from what was measured before
 
@@ -15,7 +15,6 @@ import json
 import math
 import os
 import sys
-import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -239,7 +238,7 @@ def make(asked):
         c.curve("memory", "Read by one core, by size", "read", core, "bytes/cycle", lambda v: 128 / v)
         c.curve("memory", "Written by one core, by size", "write", core, "bytes/cycle", lambda v: 128 / v)
     c.unknown("slc", "Size", "Apple doesn't state it, and macOS doesn't report it. Sizes just beyond L2 are a little quicker than memory, but that doesn't give a size.")
-    return {"id": mac["id"], "name": mac["name"], "maker": "Apple", "kind": "cpu", "page": "/cpu/", "isa": "arm64", "about": "Cycles are the core's own, counted by macOS for the thread that ran. Times that other programs could disturb were asked again until they agreed, or left out.",
+    return {"id": mac["id"], "name": mac["name"], "maker": "Apple", "kind": "cpu", "page": "/cpu/", "die": mac["id"].replace("apple_", "die-").replace("_", ""), "isa": "arm64", "about": "Cycles are the core's own, counted by macOS for the thread that ran. Times that other programs could disturb were asked again until they agreed, or left out.",
             "units": c.units, "facts": c.facts, "curves": c.curves}
 
 
@@ -275,37 +274,37 @@ def pieces(q, core):
     return whole, [{**q, name: part} if name in ("size", "step") else {**q, "sweep": {"name": name, "values": part}} for part in cut]
 
 
-def measure(mac, asked, keep, minutes, only):
-    """Ask what has no answer yet, for so many minutes. Returns how many parts are left: this Mac was too busy for them, or the time was up."""
-    left, end = 0, time.time() + 60 * minutes
-    for key, q in sorted(QUESTIONS.items(), key=lambda x: x[0] not in only):
+def measure(mac, asked, keep, turn, first):
+    """Ask what has no answer yet, a part at a time, those asked least often first. In a turn only one part is asked. Returns how many are left, and whether any was asked."""
+    todo = []
+    for n, key in enumerate(sorted(QUESTIONS, key=lambda k: k not in first)):
         for core in mac["cores"]:                                           # each kind of core apart: one that is too busy doesn't lose the other
             d = asked.setdefault(key, {"cores": {}, "parts": {}})
-            whole, parts = pieces(q, core)
             if core in d["cores"] and not d["cores"][core].get("missing"):
                 continue
-            got = d.setdefault("parts", {}).setdefault(core, {})
-            for i, part in enumerate(parts):
-                if str(i) in got:
-                    continue
-                if time.time() > end:
-                    left += 1
-                    continue
-                try:
-                    x = ask.ask(**part, patience=60)
-                    got[str(i)] = {**x["cores"][core], **{k: x[k] for k in ("when", "chip", "busy")}}
-                    said = f"others kept {x['busy']:.0%} of the cores busy"
-                except ask.Refused as err:
-                    said, left = str(err), left + 1
-                    d.setdefault("refused", {})[core] = "This Mac was too busy to trust an answer." if "too busy" in said or "over four minutes" in said else said
-                print(f"{key} on {core}, part {i + 1} of {len(parts)}: {said}", flush=True)
-                keep()
-            if len(got) * 2 > len(parts):                                    # most of it is enough: what is missing is left out
-                have = [got[k] for k in sorted(got, key=int)]
-                d["cores"][core] = {"points": [p for x in have for p in x["points"]], "ghz": max(x["ghz"] for x in have), "busy": max(x["busy"] for x in have), "when": max(x["when"] for x in have),
-                                    "chip": have[0]["chip"], "missing": len(parts) - len(got), "again": ask.again(whole)}
-                keep()
-    return left
+            whole, parts = pieces(QUESTIONS[key], core)
+            got, tries = d.setdefault("parts", {}).setdefault(core, {}), d.setdefault("tries", {}).setdefault(core, {})
+            todo += [(key not in first, tries.get(str(i), 0), n, key, core, i, len(parts), part, whole) for i, part in enumerate(parts) if str(i) not in got]
+    todo.sort(key=lambda t: t[:3])
+    left = len(todo)
+    for _, _, _, key, core, i, of, part, whole in todo[:1] if turn else todo:
+        d = asked[key]
+        got, tries = d["parts"][core], d["tries"][core]
+        tries[str(i)] = tries.get(str(i), 0) + 1
+        try:
+            x = ask.ask(**part, patience=60)
+            got[str(i)] = {**x["cores"][core], **{k: x[k] for k in ("when", "chip", "busy")}}
+            said, left = f"others kept {x['busy']:.0%} of the cores busy", left - 1
+        except ask.Refused as err:
+            said = str(err)
+            d.setdefault("refused", {})[core] = "This Mac was too busy to trust an answer." if "too busy" in said or "over four minutes" in said else said
+        print(f"{key} on {core}, part {i + 1} of {of}: {said}", flush=True)
+        if len(got) * 2 > of:                                               # most of it is enough: what is missing is left out
+            have = [got[k] for k in sorted(got, key=int)]
+            d["cores"][core] = {"points": [p for x in have for p in x["points"]], "ghz": max(x["ghz"] for x in have), "busy": max(x["busy"] for x in have), "when": max(x["when"] for x in have),
+                                "chip": have[0]["chip"], "missing": of - len(got), "again": ask.again(whole)}
+        keep()
+    return left, bool(todo)
 
 
 def main():
@@ -316,14 +315,22 @@ def main():
     def keep():
         HOME.mkdir(parents=True, exist_ok=True)
         kept.write_text(json.dumps(asked))
-    left = 0 if "--write" in sys.argv else measure(mac, asked, keep, float(sys.argv[sys.argv.index("--minutes") + 1]) if "--minutes" in sys.argv else 1e6, sys.argv[sys.argv.index("--first") + 1].split(",") if "--first" in sys.argv else [])
+    if "--again" in sys.argv and "--turn" in sys.argv:
+        sys.exit(f"--again forgets every answer, so each turn would start over. To begin afresh in turns, move {kept} away first.")
+    first = sys.argv[sys.argv.index("--first") + 1].split(",") if "--first" in sys.argv else []
+    left, any_ = (0, True) if "--write" in sys.argv else measure(mac, asked, keep, "--turn" in sys.argv, first)
     doc = make(asked)
     out = ROOT / f"chips/{mac['id']}.json"
     one = lambda rows: "[\n" + ",\n".join("  " + json.dumps(r, ensure_ascii=False) for r in rows) + "\n ]"  # noqa: E731
     head = {k: v for k, v in doc.items() if k not in ("units", "facts", "curves")}
-    out.write_text(json.dumps(head, ensure_ascii=False, indent=1)[:-2] + "".join(f',\n "{k}": {one(doc[k])}' for k in ("units", "facts", "curves")) + "\n}\n", encoding="utf-8")      # a line a fact, so that a diff can be read
+    was = json.loads(out.read_text(encoding="utf-8")) if out.exists() else {}
+    others = {k: was[k] for k in ("notes", "start", "memory", "cores", "pipeline", "work") if k in was}             # not from here, so left as they are
+    if others:
+        head.update({k: v for k, v in others.items() if not isinstance(v, list)})
+    out.write_text(json.dumps(head, ensure_ascii=False, indent=1)[:-2] + "".join(f',\n "{k}": {one(v)}' for k, v in {**{k: doc[k] for k in ("units", "facts", "curves")}, **others}.items() if isinstance(v, list)) + "\n}\n", encoding="utf-8")      # a line a fact, so that a diff can be read
     print(f"Wrote {out.relative_to(ROOT)}." + (f" {left} parts are left; run it again for those." if left else ""))
+    return 0 if any_ else 1
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

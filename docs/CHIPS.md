@@ -14,11 +14,21 @@ python3 explorer.py chips apple_m3 --unit p_core           # one unit and what i
 python3 explorer.py chips apple_m3 --kind unknown --json   # what isn't known yet, for other programs
 ```
 
+Below the units stand the chip's memory levels and the parts an instruction goes through in its core, where somebody has filled them in. Open a row for every value and its source. `--unit memory` or `--unit pipeline` gives only those. A chip whose die has a page of its own links to it, and the die links back.
+
 Each fact is **measured**, **documented**, **modelled** or **not known**, and says where it comes from. A measured one also has its spread, its day and the chip it ran on. A gap is written down with its reason, so nobody takes it for a zero. Facts about instructions lead to the [instruction atlas](CPU_ATLAS.md).
 
 To add a chip, write `chips/ID.json` as [chips/FORMAT.md](../chips/FORMAT.md) says and run `python3 chips/check.py ID`. The page needs no change.
 
 `python3 chips/measure_mac.py` writes the file for the Apple chip in your Mac. It takes 10 to 30 minutes, best while the Mac is idle. What the Mac was too busy for is asked again when you run it again.
+
+On a Mac that others are using too, ask in turns. Each takes about a minute, saves what it measured, and the next goes on from there. It ends with 1 when nothing is left:
+
+```sh
+while python3 chips/measure_mac.py --turn; do sleep 1; done
+```
+
+With a lock that jobs share, put it around the one turn and not around the loop.
 
 ## Ask the chip
 

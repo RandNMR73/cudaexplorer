@@ -85,7 +85,7 @@ def _call(f):
 
 def whole(body):
     id, doc = book.find(body.get("id") or "")
-    return {**doc, "id": id}
+    return {**doc, "id": id, "sections": book.sections(doc), **book.family(id, doc)}
 
 
 API = {"about": _call(lambda _: {**book.listing(), "here": ask.here(), "examples": ask.EXAMPLES}), "chip": _call(whole), "ask": _call(question)}
@@ -108,9 +108,13 @@ def size(n):
     return f"{n:,} bytes"
 
 
+def one_of(unit):
+    return unit.isalpha() and unit.endswith("s") and not unit.endswith("ss")
+
+
 def amount(f):
     v, u = f["value"], f.get("unit_of")
-    return n2(v) if v is None or isinstance(v, str) or not u else size(v) if u == "bytes" and isinstance(v, int) else f"{n2(v)} {'cycle' if u == 'cycles' and v == 1 else u}"
+    return n2(v) if v is None or isinstance(v, str) or not u else size(v) if u == "bytes" and isinstance(v, int) else f"{n2(v)} {u[:-1] if v == 1 and one_of(u) else u}"
 
 
 def say_chip(doc, out):
@@ -135,6 +139,13 @@ def say_chip(doc, out):
     say(None, "")
     for u in kids.get(None, []):
         one(u, 0)
+    for s in book.sections(doc):
+        out += ["", s["name"]]
+        for r in s["rows"]:
+            out.append(f"  {r['name']} [{r['id']}]" + (f", {r['what']}" if r["what"] else "") + (f", then {', '.join(r['next'])}" if r["next"] else ""))
+            for f in r["facts"]:
+                out.append(f"    {f['name']}: " + (f"{f['bound']} " if f.get("bound") else "") + amount(f) + (f" ({n2(f['spread'][0])} to {n2(f['spread'][1])})" if f.get("spread") else "") + f"  [{f['kind']}]"
+                           + (f"  {f['note']}" if f["value"] is None and f["note"] else ""))
     out += ["", "--json has every source, date and note."]
 
 

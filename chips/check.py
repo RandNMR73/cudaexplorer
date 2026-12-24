@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
@@ -13,10 +14,15 @@ import book  # noqa: E402
 NUM, TEXT, NONE = (int, float), str, type(None)
 CHIPS = ("cpu", "gpu", "accelerator", "microcontroller", "design")
 # what each thing may hold: name -> types; a name with ! must be there
-CHIP = {"id!": TEXT, "name!": TEXT, "maker!": TEXT, "kind!": TEXT, "page!": (TEXT, NONE), "units!": list, "facts!": list, "curves": list, "about": TEXT, "isa": TEXT}
+CHIP = {"id!": TEXT, "name!": TEXT, "maker!": TEXT, "kind!": TEXT, "page!": (TEXT, NONE), "units!": list, "facts!": list, "curves": list, "about": TEXT, "isa": TEXT, "die": TEXT, "notes": list,
+        "memory": list, "start": (dict, NONE), "cores": list, "pipeline": list, "work": list}
 UNIT = {"id!": TEXT, "name!": TEXT, "parent!": (TEXT, NONE), "count!": (*NUM, NONE), "about!": TEXT, "find": TEXT}
 FACT = {"unit!": (TEXT, NONE), "name!": TEXT, "value!": (*NUM, TEXT, NONE), "unit_of": (TEXT, NONE), "kind!": TEXT, "source!": TEXT, "spread": (list, NONE), "when": (TEXT, NONE), "on": (TEXT, NONE), "note": (TEXT, NONE), "instructions": list}
 CURVE = {"unit!": (TEXT, NONE), "name!": TEXT, "x!": TEXT, "y!": TEXT, "points!": list, "kind!": TEXT, "source!": TEXT, "series": TEXT, "when": (TEXT, NONE), "on": (TEXT, NONE), "note": (TEXT, NONE)}
+
+
+LISTS = {"memory": "memory level", "cores": "core", "pipeline": "part", "work": "work"}          # their fields are for the folders that own them
+OWNERS = {"memory": "cache/check.py", "pipeline": "core/check.py"}
 
 
 def number(x):
@@ -43,8 +49,8 @@ def shape(x, spec, at, out):
 
 def day(x):
     try:
-        return datetime.date.fromisoformat(x) <= datetime.date.today() + datetime.timedelta(days=1)
-    except (TypeError, ValueError):
+        return datetime.date.fromisoformat(x[7:] if x.startswith("before ") else x) <= datetime.date.today() + datetime.timedelta(days=1)
+    except (TypeError, ValueError, AttributeError):
         return False
 
 
@@ -127,6 +133,65 @@ def check(doc, stem=None):
             out.append(f"{at} needs two points or more, each [x, y]")
         elif [p[0] for p in c["points"]] != sorted({p[0] for p in c["points"]}):
             out.append(f"{at}: its points must go up in x, each x once")
+    for k, what in LISTS.items():
+        out += entries(doc, k, what)
+    return out
+
+
+def value(v, at, chip, out):
+    """A value of a level or part: {"value", "unit", "kind", "source"}."""
+    if v.get("kind") not in book.KINDS:
+        out.append(f"{at}: kind must be one of: {', '.join(book.KINDS)}")
+    if not isinstance(v.get("source"), str) or not v["source"].strip():
+        out.append(f"{at} has no source")
+    if (v.get("value") is None) != (v.get("kind") == "unknown"):
+        out.append(f"{at}: a value of null goes with the kind unknown, and only with it")
+    if isinstance(v.get("value"), float) and not number(v["value"]):
+        out.append(f"{at}: the value isn't a finite number")
+    if v.get("kind") == "measured":
+        measured(v, chip, at, out)
+    others = v.get("others", [])
+    if not isinstance(others, list) or not all(isinstance(o, dict) for o in others):
+        out.append(f"{at}: others must be a list of values")
+        return
+    for i, o in enumerate(others):
+        value(o, f"{at}, other {i + 1}", chip, out)
+
+
+def entries(doc, k, what):
+    """What memory levels and parts of a core have in common. The folder that owns the list checks the rest."""
+    out, seen = [], set()
+    rows = doc.get(k, [])
+    ids = {x.get("id") for x in rows if isinstance(x, dict) and isinstance(x.get("id"), str)}
+    for i, x in enumerate(rows):
+        if not isinstance(x, dict) or not isinstance(x.get("id"), str) or not isinstance(x.get("name"), str):
+            out.append(f"{what} {i + 1} needs an id and a name")
+            continue
+        at, key = f"{what} {x['id']}", (x["id"], x.get("core") if k == "work" else None)
+        if key in seen:
+            out.append(f"{at} is there twice")
+        seen.add(key)
+        after = x.get("next")
+        for n in after if isinstance(after, list) else [after] if after is not None else []:
+            if n not in ids:
+                out.append(f"{at}: there is no {n} for its next")
+        for f, v in x.items():
+            if isinstance(v, dict):
+                value(v, f"{at}: {f}", doc, out)
+            elif f in book.MEMORY or f in book.PARTS:
+                out.append(f"{at}: {f} needs a kind and a source, as an object")
+    return out
+
+
+def owners(path, doc):
+    """What the checkers of cache/ and core/ say, where those folders are here."""
+    out = []
+    for k, tool in OWNERS.items():
+        tool = book.HERE.parent / tool
+        if doc.get(k) and tool.is_file():
+            r = subprocess.run([sys.executable, str(tool), str(path)], capture_output=True, text=True)
+            if r.returncode:
+                out += (r.stdout + r.stderr).strip().splitlines()[-60:] or [f"{tool} failed"]
     return out
 
 
@@ -149,7 +214,7 @@ def main(argv=None):
     for f in todo:
         try:
             doc = json.loads(f.read_text(encoding="utf-8"))
-            said = check(doc, f.stem)
+            said = check(doc, f.stem) or owners(f.resolve(), doc)
         except (OSError, ValueError) as err:
             said, doc = [f"{err}"], None
         if doc and not said and any(x.get("instructions") for x in doc["facts"]):
@@ -161,7 +226,7 @@ def main(argv=None):
             print("".join(f"  {x}\n" for x in said[:60]), end="")
         else:
             b = book.brief(f.stem, doc)
-            print(f"{f.name}: good. {b['units']} units, " + ", ".join(f"{n} {k}" for k, n in b["facts"].items()) + f", {len(doc.get('curves', []))} curves")
+            print(f"{f.name}: good. {b['units']} units, " + ", ".join(f"{n} {k}" for k, n in b["facts"].items()) + f", {len(doc.get('curves', []))} curves" + "".join(f", {b[k]} {what}" for k, what in (("levels", "memory levels"), ("parts", "parts of a core")) if b[k]))
     return bool(wrong)
 
 

@@ -42,6 +42,7 @@ class Facts(unittest.TestCase):
             doc = copy.deepcopy(TOY)
             change(doc)
             return " ".join(check.check(doc, "toy_one"))
+        self.assertEqual(broken(lambda d: d["facts"][3].update(when="before 2026-12-23")), "")
         lat = next(i for i, f in enumerate(TOY["facts"]) if f["kind"] == "measured")
         hole = next(i for i, f in enumerate(TOY["facts"]) if f["kind"] == "unknown")
         for change, want in [
@@ -61,6 +62,12 @@ class Facts(unittest.TestCase):
             (lambda d: d["curves"][0]["points"].reverse(), "go up in x"),
             (lambda d: d.update(id="other"), "must agree"),
             (lambda d: d.update(extra=1), "doesn't have"),
+            (lambda d: d["memory"][0].update(next="gone"), "no gone for its next"),
+            (lambda d: d["memory"][0].update(size=64), "needs a kind and a source"),
+            (lambda d: d["memory"][0]["size"].pop("source"), "has no source"),
+            (lambda d: d["memory"].append(d["memory"][0]), "there twice"),
+            (lambda d: d["pipeline"][1]["size"]["others"][0].pop("on"), "must name this chip"),
+            (lambda d: d["pipeline"][1]["size"].update(value=None), "goes with the kind unknown"),
         ]:
             self.assertIn(want, broken(change))
 
@@ -72,6 +79,36 @@ class Facts(unittest.TestCase):
         self.assertEqual([f["name"] for f in book.part(TOY, words="cache latency")["facts"]], ["Load latency"])
         with self.assertRaisesRegex(book.Refused, "core"):
             book.part(TOY, unit="gone")
+        self.assertEqual([x["id"] for x in book.part(TOY, unit="l1d")["memory"]], ["l1d"])
+        self.assertEqual([x["id"] for x in book.part(TOY, unit="pipeline")["pipeline"]], ["decode", "rob", "fuse"])
+        got = book.part(TOY, kind="unknown")
+        self.assertEqual((len(got["memory"]), "size" in got["memory"][0], got["pipeline"]), (1, False, []))
+        self.assertEqual([x["id"] for x in book.part(TOY, words="joined")["pipeline"]], ["fuse"])
+
+    def test_levels_and_parts_ready_to_show(self):
+        got = {s["id"]: s for s in book.sections(TOY)}
+        self.assertEqual(list(got), ["+memory", "+pipeline:big", "+pipeline:small", "+work:big"])
+        self.assertEqual([(f["value"], f["kind"]) for f in got["+pipeline:big"]["rows"][1]["facts"]], [(100, "documented"), (98, "measured")])
+        self.assertEqual(got["+memory"]["rows"][0]["next"], ["Main memory"])
+        out = []
+        cli.say_chip(TOY, out)
+        self.assertIn("    Through in a cycle: at least 4 instructions  [documented]", out)
+
+    def test_other_folders_add_to_a_chip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for d in ("chips", "cache/chips"):
+                Path(tmp, d).mkdir(parents=True)
+            shutil.copy(Path(__file__).parent / "toy_one.json", Path(tmp, "chips"))
+            Path(tmp, "chips/die-toy.json").write_text(json.dumps({**TOY, "id": "die-toy", "name": "Toy die", "die": "nothing here"}))
+            Path(tmp, "cache/chips/toy-one.json").write_text(json.dumps({"id": "toy-one", "memory": [{"id": "l1d", "name": "Renamed"}, {"id": "l2", "name": "Second cache"}]}))
+            was, book.HERE = book.HERE, Path(tmp, "chips")
+            try:
+                id, doc = book.find("toy_one")
+                self.assertEqual([(x["id"], x["name"], "size" in x) for x in doc["memory"]], [("l1d", "Renamed", True), ("ram", "Main memory", True), ("l2", "Second cache", False)])
+                self.assertEqual(book.family(id, doc)["die"]["id"], "die-toy")
+                self.assertEqual([c["id"] for c in book.family("die-toy", book.find("die-toy")[1])["made_from_it"]], ["toy_one"])
+            finally:
+                book.HERE = was
 
     def test_one_bad_file_leaves_the_others(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -186,6 +223,7 @@ class Page(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             os.environ["KERNEL_EXPLORER_HOME"] = tmp + "/home"
             shutil.copy(Path(__file__).parent / "toy_one.json", tmp)
+            Path(tmp, "die-toy.json").write_text(json.dumps({k: v for k, v in TOY.items() if k not in ("memory", "pipeline", "work", "cores", "die")} | {"id": "die-toy", "name": "Toy die"}))
             sys.path.insert(0, str(ROOT / "cpu"))
             import server
             server.chips.book.HERE = Path(tmp)

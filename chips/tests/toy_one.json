@@ -1,4 +1,4 @@
-{"id": "toy_one", "name": "Toy One", "maker": "Toys", "kind": "cpu", "page": "/cpu/", "about": "A made-up chip for the tests.",
+{"id": "toy_one", "name": "Toy One", "maker": "Toys", "kind": "cpu", "page": "/cpu/", "about": "A made-up chip for the tests.", "die": "die-toy", "notes": ["Nothing here is real."],
  "units": [
   {"id": "core", "name": "Core", "parent": null, "count": 4, "about": "Runs one thread.", "find": "kind:divide"},
   {"id": "l1", "name": "L1 cache", "parent": "core", "count": 1, "about": "The data used last."},
@@ -11,4 +11,15 @@
   {"unit": "dram", "name": "Size", "value": null, "kind": "unknown", "source": "nothing found", "note": "The maker doesn't say."}],
  "curves": [
   {"unit": "l1", "name": "Load latency by size", "series": "Big core", "x": "bytes", "y": "cycles", "points": [[16384, 4], [65536, 4.1], [131072, 17], [1048576, 300]], "kind": "modelled", "source": "made up"},
-  {"unit": "l1", "name": "Load latency by size", "series": "Small core", "x": "bytes", "y": "cycles", "points": [[16384, 3], [65536, 15], [1048576, 400]], "kind": "modelled", "source": "made up"}]}
+  {"unit": "l1", "name": "Load latency by size", "series": "Small core", "x": "bytes", "y": "cycles", "points": [[16384, 3], [65536, 15], [1048576, 400]], "kind": "modelled", "source": "made up"}],
+ "memory": [
+  {"id": "l1d", "name": "First cache", "kind": "cache", "next": "ram", "size": {"value": 64, "unit": "KB", "kind": "documented", "source": "https://example.com/toy"},
+   "ways": {"value": null, "unit": "", "kind": "unknown", "source": "nothing found", "note": "Nobody says."}, "inclusive": {"value": false, "unit": "", "kind": "modelled", "source": "made up"}, "about": "The data used last."},
+  {"id": "ram", "name": "Main memory", "kind": "main", "next": null, "size": {"value": 1, "unit": "GB", "kind": "documented", "source": "https://example.com/toy"}, "about": "Outside the chip."}],
+ "cores": [{"id": "big", "name": "Big core"}, {"id": "small", "name": "Small core"}],
+ "pipeline": [
+  {"id": "decode", "core": "big", "stage": "front", "name": "Decode", "kind_of": "width", "next": ["rob"], "width": {"value": 4, "unit": "instructions", "kind": "documented", "source": "https://example.com/toy", "least": true}, "about": "Reads instructions."},
+  {"id": "rob", "core": "big", "stage": "middle", "name": "Retire queue", "kind_of": "queue", "next": [], "size": {"value": 100, "unit": "groups", "kind": "documented", "by": "A. Reader", "source": "https://example.com/toy",
+   "others": [{"value": 98, "unit": "groups", "kind": "measured", "source": "made up", "spread": [97, 99], "when": "2026-12-23", "on": "Toy One"}]}, "about": "Holds what isn't gone yet."},
+  {"id": "fuse", "core": "small", "stage": "front", "name": "Joined pairs", "kind_of": "rule", "cases": [{"text": "cmp + b.eq", "says": "joined", "kind": "documented", "source": "https://example.com/toy"}], "about": "Two that go as one."}],
+ "work": [{"id": "int", "core": "big", "name": "Add", "latency": {"value": 1, "unit": "cycles", "kind": "documented", "source": "https://example.com/toy"}}]}

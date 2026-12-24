@@ -11,7 +11,7 @@
 
   const size = (n) => { for (const [k, u] of [[2 ** 30, "GB"], [2 ** 20, "MB"], [2 ** 10, "KB"]]) if (n >= k && (n * 4) % k === 0) return `${n / k} ${u}`; return `${n.toLocaleString("en")} bytes`; };
   const num = (x) => (typeof x !== "number" ? String(x) : Number.isInteger(x) ? x.toLocaleString("en") : Math.abs(x) >= 1000 ? Math.round(x).toLocaleString("en") : String(+x.toPrecision(4)));
-  const amount = (f) => (f.value == null ? "Not known" : typeof f.value === "number" && f.unit_of === "bytes" && Number.isInteger(f.value) ? size(f.value) : num(f.value) + (f.unit_of && typeof f.value === "number" ? " " + (f.unit_of === "cycles" && f.value === 1 ? "cycle" : f.unit_of) : ""));
+  const amount = (f) => (f.value == null ? "Not known" : typeof f.value === "number" && f.unit_of === "bytes" && Number.isInteger(f.value) ? size(f.value) : num(f.value) + (f.unit_of && typeof f.value === "number" ? " " + (f.value === 1 && /^[a-z]*[^s]s$/i.test(f.unit_of) ? f.unit_of.slice(0, -1) : f.unit_of) : ""));
 
   function where() { return { ...Object.fromEntries(new URLSearchParams(location.hash.slice(1))), id: decodeURIComponent(location.pathname.slice(ROOT.length)) }; }
   function to(change, replace) {
@@ -65,10 +65,32 @@
   }
   function row(f) {
     return h("tr", {}, h("td", {}, f.name, f.note && f.value != null && h("small", {}, f.note), f.instructions && h("div", { class: "links" }, f.instructions.map((x) => h("a", { href: "/atlas/" + x.split("/").map(encodeURIComponent).join("/"), target: "isa", class: "code" }, x.slice(x.indexOf("/") + 1))))),
-      h("td", { class: "v " + f.kind }, h("b", {}, amount(f)), f.spread && h("small", {}, `${num(f.spread[0])} to ${num(f.spread[1])}`), f.value == null && h("small", {}, f.note)), h("td", {}, h("span", { class: "k " + f.kind }, KIND[f.kind] || f.kind)), h("td", {}, source(f)));
+      h("td", { class: "v " + f.kind }, h("b", {}, f.bound && f.bound[0].toUpperCase() + f.bound.slice(1) + " ", amount(f)), f.spread && h("small", {}, `${num(f.spread[0])} to ${num(f.spread[1])}`), f.value == null && h("small", {}, f.note)), h("td", {}, h("span", { class: "k " + f.kind }, KIND[f.kind] || f.kind)), h("td", {}, source(f)));
   }
   const kids = (id) => doc.units.filter((u) => u.parent === id), order = (id = null, deep = 0) => kids(id).flatMap((u) => [{ u, deep }, ...order(u.id, deep + 1)]);
   const here = () => about.here && doc && about.here.id === doc.id;
+
+  /* ---------------- memory levels and the parts of a core: a row each, that opens to every value with its source */
+  const COLUMNS = { memory: [["size", "Size"], ["line", "Line"], ["ways", "Ways"], ["shared_by", "Shared by"], ["latency", "Latency"]], pipeline: [["count", "How many"], ["size", "Places"], ["width", "In a cycle"], ["latency", "Latency"]], work: [["latency", "Latency"], ["rate", "Started in a cycle"]] };
+  const NEXT = { memory: "Then asks", pipeline: "Hands on to" }, STAGE = { front: "Front: until it is known what it is", middle: "Middle: until it has its place", back: "Back: until its result is there", end: "End: until it is gone" };
+  const WHAT = { cache: "Cache", scratchpad: "Memory the program fills itself", buffer: "Buffer", tlb: "Address cache", main: "Main memory", width: "Width", queue: "Queue", unit: "Does the work", predictor: "Predictor", table: "Table", rule: "Rule" };
+  const opened = new Set();
+  function parts(s, open) {
+    const cols = COLUMNS[s.list].filter(([k]) => s.rows.some((r) => r.facts.some((f) => f.of === k))), wide = cols.length + 1 + (NEXT[s.list] ? 1 : 0);
+    let stage = null;
+    const body = s.rows.flatMap((r) => {
+      const key = doc.id + s.id + r.id, isOpen = open || opened.has(key), first = r.stage && r.stage !== stage && s.rows.some((x) => x.stage !== r.stage), id = `row-${s.id.slice(1)}-${r.id}`;
+      stage = r.stage;
+      const more = h("tr", { class: "more", id, hidden: !isOpen }, h("td", { colspan: wide }, r.facts.length ? table(r.facts) : h("p", { class: "muted" }, "No values yet.")));
+      const btn = h("button", { class: "link", "aria-expanded": String(isOpen), "aria-controls": id, onclick: () => { const on = more.hidden; more.hidden = !on; btn.setAttribute("aria-expanded", String(on)); opened[on ? "add" : "delete"](key); } }, r.name);
+      const cell = (k) => { const f = r.facts.find((x) => x.of === k); return h("td", { class: f ? "v " + f.kind : "" }, f && h("span", { class: "k " + f.kind, title: `${KIND[f.kind] || f.kind}. ${f.source}` }, f.value == null ? "Not known" : (f.bound ? f.bound + " " : "") + amount(f))); };
+      return [first && h("tr", { class: "stage" }, h("th", { colspan: wide }, STAGE[r.stage] || r.stage)),
+        h("tr", {}, h("td", {}, btn, h("small", {}, [WHAT[r.what] || r.what, r.about].filter(Boolean).join(". "))), cols.map(([k]) => cell(k)), NEXT[s.list] && h("td", {}, r.next.join(", "))), more].filter(Boolean);
+    });
+    return h("section", { class: "unit parts", id: "unit-" + s.id }, h("h3", {}, s.name), h("p", {}, "Open a row for all its values and their sources.", Object.entries(KIND).map(([k, t]) => h("span", { class: "k " + k }, t))),
+      h("table", { class: "t wide" }, h("thead", {}, h("tr", {}, h("th", {}, s.list === "memory" ? "Level" : s.list === "work" ? "Work" : "Part"), cols.map(([, t]) => h("th", {}, t)), NEXT[s.list] && h("th", {}, NEXT[s.list]))), h("tbody", {}, body)));
+  }
+  const table = (list) => h("table", { class: "t" }, h("thead", {}, h("tr", {}, h("th", {}, "Fact"), h("th", {}, "Value"), h("th", {}, "Kind"), h("th", {}, "Source"))), h("tbody", {}, list.map(row)));
 
   function draw() {
     const w = where(), words = (w.q || "").toLowerCase().split(/\s+/).filter(Boolean), name = Object.fromEntries(doc.units.map((u) => [u.id, u.name]));
@@ -76,8 +98,10 @@
     const fits = (f) => (!w.k || f.kind === w.k) && words.every((x) => text(f).includes(x));
     const all = order(), inside = new Set(); (function add(id) { inside.add(id); kids(id).forEach((u) => add(u.id)); })(w.u || null);
     const got = doc.facts.filter(fits), lines = (doc.curves || []).filter(fits), filtered = !!(w.k || words.length);
+    const secs = doc.sections.map((s) => ({ ...s, rows: s.rows.map((r) => ({ ...r, facts: filtered ? r.facts.filter((f) => (!w.k || f.kind === w.k) && words.every((x) => (r.name + " " + text(f)).toLowerCase().includes(x))) : r.facts })).filter((r) => !filtered || r.facts.length) }));
     tree.replaceChildren(h("ul", {}, h("li", {}, h("button", { style: "--deep:0", "aria-current": String(!w.u), onclick: () => to({ u: "" }) }, "Whole chip", h("span", {}, got.length))),
-      all.map(({ u, deep }) => { const n = got.filter((f) => f.unit === u.id).length; return h("li", {}, h("button", { style: `--deep:${deep}`, class: filtered && !n ? "none" : "", "aria-current": String(w.u === u.id), title: u.about, onclick: () => to({ u: u.id }) }, u.name, u.count > 1 && h("small", { class: "muted" }, `× ${u.count}`), h("span", {}, n || ""))); })));
+      all.map(({ u, deep }) => { const n = got.filter((f) => f.unit === u.id).length; return h("li", {}, h("button", { style: `--deep:${deep}`, class: filtered && !n ? "none" : "", "aria-current": String(w.u === u.id), title: u.about, onclick: () => to({ u: u.id }) }, u.name, u.count > 1 && h("small", { class: "muted" }, `× ${u.count}`), h("span", {}, n || ""))); }),
+      secs.map((s, i) => h("li", { class: i ? "" : "first" }, h("button", { style: "--deep:0", class: s.rows.length ? "" : "none", "aria-current": String(w.u === s.id), onclick: () => to({ u: s.id }) }, s.name, h("span", {}, s.rows.length || ""))))));
     const kinds = Object.keys(KIND).map((k) => [k, doc.facts.filter((f) => f.kind === k).length]).filter(([, n]) => n);
     const section = (u) => {
       const mine = got.filter((f) => f.unit === u.id), curves = lines.filter((c) => c.unit === u.id);
@@ -85,13 +109,17 @@
       const groups = Object.values(curves.reduce((o, c) => { (o[c.name] ??= []).push(c); return o; }, {}));
       return h("section", { class: "unit", id: "unit-" + u.id }, h("h3", {}, u.name, u.count > 1 && h("span", {}, `${num(u.count)}${u.parent ? ` in each ${name[u.parent].toLowerCase()}` : ""}`), u.count == null && h("span", {}, "How many isn't known")), u.about && h("p", {}, u.about),
         u.find && h("div", { class: "links" }, h("a", { href: `/atlas/#q=${encodeURIComponent(u.find)}`, target: "isa" }, "Its instructions")),
-        mine.length > 0 && h("table", { class: "t" }, h("thead", {}, h("tr", {}, h("th", {}, "Fact"), h("th", {}, "Value"), h("th", {}, "Kind"), h("th", {}, "Source"))), h("tbody", {}, mine.map(row))),
+        mine.length > 0 && table(mine),
         groups.map((g) => chart({ title: g[0].name, x: g[0].x, y: g[0].y, series: g.map((c) => ({ name: c.series, points: c.points })), note: [[KIND[g[0].kind], g[0].on, g[0].when].filter(Boolean).join(", ") + ".", ...g.filter((c) => c.note).map((c) => (c.series ? c.series + ": " : "") + c.note)].join(" ") })));
     };
     const units = all.map(({ u }) => u).filter((u) => inside.has(u.id)).map(section).filter(Boolean);
     const whole = w.u ? null : section({ id: null, name: "Whole chip", count: 1 });
     if (whole) units.unshift(whole);
-    facts.replaceChildren(h("div", { class: "about" }, h("h2", {}, doc.name), h("p", {}, `${doc.maker}. ${kinds.map(([k, n]) => `${n} ${KIND[k].toLowerCase()}`).join(", ")}.`), doc.about && h("p", {}, doc.about)),
+    units.push(...secs.filter((s) => s.rows.length && (!w.u || w.u === s.id)).map((s) => parts(s, filtered)));
+    const chip = (c) => h("a", { href: ROOT + encodeURIComponent(c.id) }, c.name);
+    facts.replaceChildren(h("div", { class: "about" }, h("h2", {}, doc.name), h("p", {}, `${doc.maker}. ${kinds.map(([k, n]) => `${n} ${KIND[k].toLowerCase()}`).join(", ")}.`), doc.about && h("p", {}, doc.about),
+        doc.die && h("p", {}, "Made from: ", chip(doc.die), "."), doc.made_from_it?.length > 0 && h("p", {}, "Made from this die: ", doc.made_from_it.flatMap((c, i) => [i ? ", " : "", chip(c)]), "."),
+        doc.notes?.length > 0 && h("details", {}, h("summary", {}, "Notes on the sources"), doc.notes.map((n) => h("p", {}, n)))),
       ...(units.length ? units : [h("div", { class: "empty" }, h("b", {}, "Nothing matches"), "Try fewer words or all kinds of facts. ", h("button", { class: "link", onclick: () => to({ q: "", k: "", u: "" }) }, "Show everything"))]));
   }
 
@@ -168,7 +196,7 @@
   $("kind").addEventListener("change", () => to({ k: $("kind").value }));
   $("q").addEventListener("input", () => to({ q: $("q").value.trim() }, true));
   addEventListener("popstate", show); addEventListener("hashchange", show);
-  const palette = KX.palette(() => [...about.chips.map((c) => ["Open " + c.name, () => to({ id: c.id, u: "", q: "", k: "" })]), ...(doc ? doc.units.map((u) => ["Go to " + u.name, () => to({ u: u.id })]) : []), ["Switch light and dark", KX.flip]]);
+  const palette = KX.palette(() => [...about.chips.map((c) => ["Open " + c.name, () => to({ id: c.id, u: "", q: "", k: "" })]), ...(doc ? [...doc.units, ...doc.sections].map((u) => ["Go to " + u.name, () => to({ u: u.id })]) : []), ["Switch light and dark", KX.flip]]);
   $("commands").addEventListener("click", palette);
   KX.keys({ "mod+k": palette, "/": () => !$("q").hidden && $("q").focus() });
   if (about.here) askForm();

@@ -4,6 +4,7 @@
  "maker": "Apple",
  "kind": "cpu",
  "page": "/cpu/",
+ "die": "die-m3",
  "isa": "arm64",
  "about": "Cycles are the core's own, counted by macOS for the thread that ran. Times that other programs could disturb were asked again until they agreed, or left out.",
  "units": [

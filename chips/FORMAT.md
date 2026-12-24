@@ -19,10 +19,23 @@ One file a chip: `chips/ID.json`. The page at `/chips/`, `python3 explorer.py ch
 | `value` | A number, text, or null when it isn't known. A number needs `unit_of`, unless it is a plain count |
 | `kind` of a fact | `measured`, `documented`, `modelled` or `unknown` |
 | `source` | A link, a file in this repository, or the command that measured it |
-| `spread`, `when`, `on` | For what was measured: the lowest and highest it came out, the day, and the chip it ran on. `spread` may be null if `note` says why |
+| `spread`, `when`, `on` | For what was measured: the lowest and highest it came out, the day, and the chip it ran on. Where the day wasn't kept, `when` is `before` and a day. `spread` may be null if `note` says why |
 | `note` | What a reader should know. An unknown fact says here why it isn't known |
 
 Optional, for links into the [instruction atlas](../isa/FORMAT.md): `isa` on the chip (a set's id), `find` on a unit (a search in the atlas), `instructions` on a fact (`SET/ID`). A curve may have a `series`, the name of its line: curves with the same `unit` and `name` are drawn together. It may also have a `note`.
+
+## Memory levels and the parts of a core
+
+Two more lists, both optional. They show on the page below the units, and in the terminal and the agents' tool.
+
+| List | What it holds | Its fields |
+|---|---|---|
+| `memory` | Every cache, address cache, buffer, scratchpad and main memory, each with the level asked `next` | [cache/FORMAT.md](../cache/FORMAT.md), with `start` |
+| `pipeline` | Every part an instruction goes through, from fetch until it is gone | [core/FORMAT.md](../core/FORMAT.md), with `cores` and `work` |
+
+Each value in them is `{"value", "unit", "kind", "source"}`, by the rules above. `chips/check.py` checks what they share: ids, `next`, kinds, sources, days. Where the folders `cache/` and `core/` are here, their own checkers are asked too. What `cache/chips/ID.json` and `core/chips/ID.json` say of the same chip is joined in.
+
+`die` on a chip is the id of the file of the die it is made from, such as `die-m3`. Each of the two pages then links to the other. `notes` is a list of sentences about the sources.
 
 ## Rules
 
