@@ -8,6 +8,7 @@ run in Tenstorrent's simulator) and NVIDIA GPUs (the recorded example, or your o
     python3 explorer.py across FILE           one kernel over 35 AMD, Intel, ARM and RISC-V chips: --run checks each result, --list, --json
     python3 explorer.py cycles FILE[:FUNCTION]    a loop cycle by cycle: what each instruction waited for, and what limits it (docs/CPU_DEEP.md)
     python3 explorer.py memory FILE[:FUNCTION]    every load and store: steps, lines, reuse, lines two threads both write
+    python3 explorer.py cache [FILE[:FUNCTION]]     a chip's caches, TLBs and memory, and why a call's loads miss in each (docs/CACHES.md)
     python3 explorer.py lower FILE            every form it takes on the way to the hardware: --list, --form ID, --pass N, --diff
     python3 explorer.py tt FILE.c             build, check and simulate a Tenstorrent kernel, as text (--units: which unit takes each instruction, and its waits)
     python3 explorer.py tt grid | core | noc | memory  a saved Tenstorrent report closely: every core, one core over time, the network, memory (docs/PERF_TT.md)
@@ -20,6 +21,8 @@ run in Tenstorrent's simulator) and NVIDIA GPUs (the recorded example, or your o
     python3 explorer.py embedded FILE --board pi5    the same for a Raspberry Pi or a microcontroller, without having one (docs/EMBEDDED.md)
     python3 explorer.py forensics             which die this chip is, and which of its units are switched off (--time, --json; docs/FORENSICS.md)
     python3 explorer.py isa 'fmla v0.4s, v1.4s, v2.4s'    look up any instruction: forms, bits, times, on every hardware with an isa/ folder (isa/FORMAT.md)
+    python3 explorer.py chips [ID]            every unit of a chip: sizes, latencies, rates and limits, and where each number comes from (chips/FORMAT.md)
+    python3 explorer.py ask 'add x4, x4, x5'  how long instructions take on this Mac, measured now, over a range of sizes if you like (docs/CHIPS.md)
     python3 explorer.py start | status | stop | restart (status --json for other programs)
 
 Needs Python 3.9 or later and nothing else. Clang from Apple's tools is enough for the CPU one; Homebrew's llvm adds llvm-mca
@@ -28,7 +31,7 @@ and is what the AMD and Tenstorrent ones build with.
 import sys
 from pathlib import Path
 
-FOLDER = {"why": "perf", "history": "perf", "compare": "perf", "hardware": "perf", "lower": "lower", "isa": "isa", "rtl": "perf", "chip": "perf", "embedded": "embedded", "forensics": "forensics"}.get((sys.argv[1:2] or [""])[0], "cpu")
+FOLDER = {"why": "perf", "history": "perf", "compare": "perf", "hardware": "perf", "lower": "lower", "isa": "isa", "chips": "chips", "ask": "chips", "rtl": "perf", "chip": "perf", "embedded": "embedded", "forensics": "forensics"}.get((sys.argv[1:2] or [""])[0], "cpu")
 sys.path.insert(0, str(Path(__file__).resolve().parent / FOLDER))       # whose cli.py answers
 
 if FOLDER == "cpu":

@@ -23,6 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "cpu"), str(ROOT / "tt"), str(ROOT / "tt/audit")]
 import core  # noqa: E402
+import drawn  # noqa: E402
 import hazards  # noqa: E402
 import pycore  # noqa: E402
 import server  # noqa: E402
@@ -260,6 +261,7 @@ class Tenstorrent(unittest.TestCase):
             self.assertEqual(set(audit["chips"][chip]), set(ttcore.isa(chip)))
             self.assertTrue(all(x["notes"] for x in audit["chips"][chip].values()))
 
+    @unittest.skipUnless(drawn.python(), "the documentation's encoding table needs Python 3.10 or later, and none was found")
     def test_the_comparison_finds_planted_errors(self):
         import compare
         bad = compare.compare("bh", 200, planted=True)
@@ -267,6 +269,7 @@ class Tenstorrent(unittest.TestCase):
         good = compare.compare("bh", 200)
         self.assertEqual([op for op, rows in good.items() if any(r["differ"] for r in rows)], [])
 
+    @unittest.skipUnless(drawn.python(), "the documentation's encoding table needs Python 3.10 or later, and none was found")
     def test_the_other_units_comparison_finds_an_error_in_every_instruction(self):
         import units
         for chip in ttcore.CHIPS:                          # one error in each instruction's model, all in one build
@@ -275,6 +278,68 @@ class Tenstorrent(unittest.TestCase):
             self.assertEqual({op for op, n in differs.items() if not n}, units.UNREACHED[chip])
         good = units.compare("wh", 100)
         self.assertEqual([op for op, rows in good.items() if any(r["differ"] for r in rows)], [])
+
+
+class Diagrams(unittest.TestCase):
+    """The documentation's table of encodings needs Python 3.10. Nothing here needs Tenstorrent's files."""
+
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.folder = Path(d.name)
+        self.docs = self.folder / "docs"
+        (self.docs / "Diagrams/Src").mkdir(parents=True)
+        self.write("def bits(x: int | None = None):\n    return x\nDIAGRAMS = {'NOP': (((24, 8, '0x02'), (0, 24, 'Imm', {'y': 1})), 32, 0)}\n")
+
+    def write(self, text):
+        (self.docs / "Diagrams/Src/Bits32.py").write_text(text)
+
+    def fake(self, name, does):
+        p = self.folder / name
+        p.write_text("#!/bin/sh\n" + does + "\n")
+        p.chmod(0o755)
+        return str(p)
+
+    def old(self, *found):
+        """This Python as 3.9, with only these others on the computer."""
+        for what in (unittest.mock.patch.object(drawn.sys, "version_info", (3, 9, 6)), unittest.mock.patch.object(drawn, "candidates", lambda: list(found))):
+            what.start()
+            self.addCleanup(what.stop)
+
+    @unittest.skipUnless(drawn.python(), "no Python 3.10 or later was found")
+    def test_an_old_python_borrows_a_newer_one(self):
+        newer = drawn.python()
+        self.old(self.fake("gone", "exit 127"), self.fake("python3", "exit 1"), str(self.folder / "missing"), newer)
+        self.assertEqual(drawn.python(), newer, "names that don't start, or start something old, are passed over")
+        self.assertEqual(drawn.diagrams(self.docs), {"NOP": [[[24, 8, "0x02"], [0, 24, "Imm", {"y": 1}]], 32, 0]})
+        self.assertEqual([p.name for p in (self.docs / "Diagrams/Src").iterdir()], ["Bits32.py"], "nothing is written among the documents")
+
+    def test_without_a_newer_python_it_says_what_is_missing(self):
+        self.old(self.fake("python3", "exit 1"))
+        self.assertIsNone(drawn.python())
+        with self.assertRaises(drawn.NoDiagrams) as said:
+            drawn.diagrams(self.docs)
+        for words in ("need Python 3.10 or later", "This is 3.9", "Install one", "The explorer itself doesn't need it"):
+            self.assertIn(words, str(said.exception))
+
+    def test_the_command_ends_with_that_message_and_no_traceback(self):
+        code = """import pathlib, runpy, sys
+folder, script = map(pathlib.Path, sys.argv[1:3])
+sys.path[:0] = [str(script.parent), str(script.parents[1])]
+import drawn, ttcore
+drawn.python, ttcore.HOME, ttcore.docs = lambda: None, folder, lambda: folder / "docs"
+sys.argv = [str(script), "bh"]
+runpy.run_path(str(script), run_name="__main__")"""
+        r = subprocess.run([sys.executable, "-B", "-c", code, str(self.folder), str(ROOT / "tt/audit/compare.py")], capture_output=True, text=True, timeout=60)
+        self.assertEqual((r.returncode, "Traceback" in r.stderr), (1, False), r.stderr)
+        self.assertIn("need Python 3.10 or later", r.stderr)
+
+    @unittest.skipUnless(drawn.python(), "no Python 3.10 or later was found")
+    def test_a_table_that_cannot_be_read_says_why(self):
+        self.write("raise ValueError('half a file')\n")
+        with self.assertRaises(drawn.NoDiagrams) as said:
+            drawn.diagrams(self.docs)
+        self.assertIn("ValueError: half a file", str(said.exception))
 
 
 def oldest():
@@ -346,6 +411,26 @@ class OldPython(unittest.TestCase):
 
 
 class Background(unittest.TestCase):
+    def test_it_watches_all_code_it_may_load(self):
+        """A folder left out would let an update go unnoticed: the explorer would keep running the old code."""
+        import control
+        got = {str(f.relative_to(ROOT)) for f in control.code()}
+        for f in ("explorer.py", "cache/model.py", "chips/book.py", "forensics/forensic.py", "isa/engine.py", "studio/recorded/serve.py"):
+            self.assertIn(f, got)
+        self.assertEqual([f for f in got if "tests" in Path(f).parts], [])
+        ask = ("import sys, json; sys.path.insert(0, 'cpu'); import server, cli; [call({}) for page, name in (('chips', 'about'), ('atlas', 'about')) for call in [server.PAGES[page][1].get(name)] if call];"
+               "print(json.dumps(sorted({m.__file__ for m in list(sys.modules.values()) if getattr(m, '__file__', None)})))")
+        r = subprocess.run([sys.executable, "-c", ask], cwd=ROOT, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        loaded = {str(Path(f).relative_to(ROOT)) for f in json.loads(r.stdout.splitlines()[-1]) if Path(f).is_relative_to(ROOT)}
+        self.assertGreater(len(loaded), 10)
+        self.assertEqual(loaded - got, set())
+        with tempfile.TemporaryDirectory() as tmp:
+            for f in ("new_page/api.py", "new_page/tests/test_api.py", "torchgraph/x.py", ".hidden/x.py"):
+                Path(tmp, f).parent.mkdir(parents=True, exist_ok=True)
+                Path(tmp, f).touch()
+            self.assertEqual([str(f.relative_to(tmp)) for f in control.code(Path(tmp))], ["explorer.py", "new_page/api.py"])
+
     def test_it_says_when_it_is_older_than_the_code(self):
         """On a port and a state folder of its own, so the explorer someone is using is left alone."""
         with tempfile.TemporaryDirectory() as home, socket.socket() as s:
@@ -373,6 +458,14 @@ class Background(unittest.TestCase):
 
 
 class Server(unittest.TestCase):
+    def test_every_page_lists_the_same_hardware(self):
+        root = Path(__file__).resolve().parents[1]
+        bars = {str(p.relative_to(root)): re.findall(r'href="(/[a-z]+/)', nav[1])
+                for p in sorted(root.glob("*/web/*.html")) if (nav := re.search(r'<nav class="kinds"[^>]*>(.*?)</nav>', p.read_text(), re.S))}
+        self.assertGreater(len(bars), 7)
+        for page, links in bars.items():
+            self.assertEqual(links, bars["cpu/web/index.html"], page)
+
     @classmethod
     def setUpClass(cls):
         cls.httpd, cls.key = server.make(0)

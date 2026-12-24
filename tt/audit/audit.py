@@ -21,6 +21,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent), str(HERE)]
 import compare  # noqa: E402
+import drawn  # noqa: E402
 import ttcore  # noqa: E402
 import units  # noqa: E402
 
@@ -71,9 +72,7 @@ def refusals(source):
 
 def encoding(chip, docs):
     """{instruction: (opcode mismatch or None, documented operands ttsim refuses)}. Instructions with no diagram are left out."""
-    sys.path.insert(0, str(docs / "Diagrams/Src"))
-    import Bits32
-    names, out = Bits32.DIAGRAMS, {}
+    names, out = drawn.diagrams(docs), {}
     number = re.compile(r"0x[0-9A-Fa-f]+|\d+")
     for op, x in ttcore.isa(chip).items():
         name = ALIAS.get(op, op)
@@ -228,4 +227,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except drawn.NoDiagrams as err:
+        sys.exit(str(err))

@@ -353,7 +353,7 @@ class AgentTest(Front):
         c = Client(self)
         self.assertEqual(c.greet()["protocolVersion"], "2025-11-25")
         tools = c.ask("tools/list")["result"]["tools"]
-        self.assertEqual([t["name"] for t in tools], ["hardware", "explain", "read_record", "look", "compare", "history", "forms", "instruction", "find_instructions"])
+        self.assertEqual([t["name"] for t in tools], ["hardware", "explain", "read_record", "look", "compare", "history", "forms", "instruction", "find_instructions", "chip", "ask_chip"])
         self.assertEqual(c.ask("ping")["result"], {})
         self.assertEqual(c.tool("hardware")["hardware"][0]["title"], "Toy chip")
         a = c.tool("explain", file=str(self.file), function="sum", threads=3, inputs={"n": 64, "fast": True})
@@ -378,7 +378,9 @@ class AgentTest(Front):
         s.do_instruction({"what": "add"})
         s.do_find_instructions({"query": "add"})
         s.do_forms({"file": str(self.file)})
-        self.assertEqual(ran, [(None, mcp.ATLAS), (None, mcp.ATLAS), (None, mcp.FORMS)])
+        s.do_chip({"id": "toy", "unit": "core"})
+        s.do_ask_chip({"code": "nop"})
+        self.assertEqual(ran, [(None, mcp.ATLAS), (None, mcp.ATLAS), (None, mcp.FORMS), (None, mcp.CHIPS), (None, mcp.CHIPS)])
 
     def test_the_revision_without_a_handshake(self):
         c = Client(self, modern=True)
