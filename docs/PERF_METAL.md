@@ -24,7 +24,10 @@ Tried on an Apple M3 with macOS 15.8.1 and Xcode 16.1, on 24 December 2026.
 | GPU energy, clock states, reasons for a lower clock | IOReport, without root | **no, private** |
 | The clock of each state | the power manager's `voltage-states9` in the I/O registry | **no, private** |
 
-`xctrace` has the instruments Metal System Trace and Metal GPU Counters. {XCTRACE}
+`xctrace` has the instruments Metal System Trace and Metal GPU Counters. A recording of a small MLX program with the template Metal System Trace, made and
+exported from the command line, held as data: when each encoder ran on the GPU, each command buffer's hand-over and end, the clock's states, and the names of the shaders. The tables for counter values
+(`gpu-counter-value`, `metal-gpu-counter-intervals`) and for the shader profiler (`gpu-shader-profiler-sample`, `metal-shader-profiler-intervals`) are there and were **empty**. So the profiler
+doesn't use `xctrace`: what it exported, Metal gives a program directly.
 
 ## Where the numbers come from
 
@@ -86,4 +89,5 @@ third of a second, because the count changes only every 8 to 25 ms.
 
 ## How well it does
 
-{GRADE}
+23 planted programs with one known cause each were written before anything was measured: 11 for tuning and 12 held out. **They haven't been graded yet**, because the measurements wait for a quiet Mac.
+Until then, take the causes as untested. Run it yourself with `python3 perf/check.py metal --grade`.
