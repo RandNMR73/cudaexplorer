@@ -138,7 +138,7 @@ class Real(Case):
     def test_blocks_in_a_layout(self):
         """A layout has one piece, where `busy/_1_` is a whole name. OpenSTA must find those pins too: it says nothing of names it doesn't know, and guesses."""
         d = self.twins("sky130hd")
-        self.go(d, "layout")
+        self.go(d, "layout", period_ns=5.0)
         got = self.go(d, "power")
         self.assertEqual("routed", got["data"]["wires"], got["answer"])
         self.assertNotIn("didn't recognise", got["data"]["coverage"]["said"])
