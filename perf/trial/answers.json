@@ -1,0 +1,7 @@
+[
+ {"name": "billing", "command": ["python3", "billing.py"], "build": null, "fault": "every event deep-copies the plan's terms", "was": "deepcopy", "ratio": 0.6},
+ {"name": "search", "command": ["python3", "search.py"], "build": null, "fault": "the average length is summed again for every score, behind a property", "was": "self.average|def average|sum\\(self\\.lengths", "ratio": 0.4},
+ {"name": "tally", "command": ["./tally"], "build": ["make", "-s"], "fault": "every reading takes one lock that all threads share", "was": "pthread_mutex_lock|note\\(", "ratio": 0.6},
+ {"name": "export", "command": ["./export"], "build": ["make", "-s"], "fault": "one system call for every line written", "was": "write\\(|emit\\(", "ratio": 0.6},
+ {"name": "seal", "command": ["./seal"], "build": ["make", "-s"], "fault": null, "was": null, "ratio": null}
+]
