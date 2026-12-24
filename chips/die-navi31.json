@@ -1,0 +1,183 @@
+{
+ "id": "die-navi31",
+ "name": "Navi 31 (the die)",
+ "maker": "AMD",
+ "kind": "gpu",
+ "page": "/forensics/#die=navi31",
+ "units": [
+  {
+   "id": "se",
+   "name": "shader engine",
+   "parent": null,
+   "count": 6,
+   "about": "A block of compute units with its own front end."
+  },
+  {
+   "id": "sa",
+   "name": "shader array",
+   "parent": "se",
+   "count": 12,
+   "about": "Half a shader engine."
+  },
+  {
+   "id": "wgp",
+   "name": "WGP",
+   "parent": "sa",
+   "count": 48,
+   "about": "Two compute units that share instruction and scalar caches."
+  },
+  {
+   "id": "cu",
+   "name": "compute unit",
+   "parent": "wgp",
+   "count": 96,
+   "about": "AMD's counterpart of an SM."
+  },
+  {
+   "id": "mall_mb",
+   "name": "MB of Infinity Cache",
+   "parent": null,
+   "count": 1,
+   "about": "The last cache before memory."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "se",
+   "name": "In the full design, one die",
+   "value": 6,
+   "unit_of": "shader engines",
+   "kind": "documented",
+   "source": "https://wccftech.com/amd-confirms-max-rdna-3-gpu-cu-count-navi-32-maxes-out-at-60-navi-33-maxes-out-at-32/"
+  },
+  {
+   "unit": "sa",
+   "name": "In the full design, one die",
+   "value": 12,
+   "unit_of": "shader arrays",
+   "kind": "documented",
+   "source": "https://wccftech.com/amd-confirms-max-rdna-3-gpu-cu-count-navi-32-maxes-out-at-60-navi-33-maxes-out-at-32/"
+  },
+  {
+   "unit": "wgp",
+   "name": "In the full design, one die",
+   "value": 48,
+   "unit_of": "WGPs",
+   "kind": "documented",
+   "source": "https://wccftech.com/amd-confirms-max-rdna-3-gpu-cu-count-navi-32-maxes-out-at-60-navi-33-maxes-out-at-32/"
+  },
+  {
+   "unit": "cu",
+   "name": "In the full design, one die",
+   "value": 96,
+   "unit_of": "compute units",
+   "kind": "documented",
+   "source": "https://wccftech.com/amd-confirms-max-rdna-3-gpu-cu-count-navi-32-maxes-out-at-60-navi-33-maxes-out-at-32/"
+  },
+  {
+   "unit": "mall_mb",
+   "name": "In the full design, one die",
+   "value": 96,
+   "unit_of": "MB of Infinity Cache",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  },
+  {
+   "unit": "cu",
+   "name": "On in Radeon RX 7900 XTX",
+   "value": 96,
+   "unit_of": "compute units",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  },
+  {
+   "unit": "mall_mb",
+   "name": "On in Radeon RX 7900 XTX",
+   "value": 96,
+   "unit_of": "MB of Infinity Cache",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  },
+  {
+   "unit": "cu",
+   "name": "On in Radeon PRO W7900",
+   "value": 96,
+   "unit_of": "compute units",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  },
+  {
+   "unit": "mall_mb",
+   "name": "On in Radeon PRO W7900",
+   "value": 96,
+   "unit_of": "MB of Infinity Cache",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  },
+  {
+   "unit": "cu",
+   "name": "On in Radeon RX 7900 XT",
+   "value": 84,
+   "unit_of": "compute units",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  },
+  {
+   "unit": "mall_mb",
+   "name": "On in Radeon RX 7900 XT",
+   "value": 80,
+   "unit_of": "MB of Infinity Cache",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  },
+  {
+   "unit": "cu",
+   "name": "On in Radeon RX 7900 GRE",
+   "value": 80,
+   "unit_of": "compute units",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  },
+  {
+   "unit": "mall_mb",
+   "name": "On in Radeon RX 7900 GRE",
+   "value": 64,
+   "unit_of": "MB of Infinity Cache",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  },
+  {
+   "unit": "cu",
+   "name": "On in Radeon PRO W7800",
+   "value": 70,
+   "unit_of": "compute units",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  },
+  {
+   "unit": "mall_mb",
+   "name": "On in Radeon PRO W7800",
+   "value": 64,
+   "unit_of": "MB of Infinity Cache",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  },
+  {
+   "unit": "cu",
+   "name": "On in Radeon PRO W7800 48GB",
+   "value": 70,
+   "unit_of": "compute units",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  },
+  {
+   "unit": "mall_mb",
+   "name": "On in Radeon PRO W7800 48GB",
+   "value": 96,
+   "unit_of": "MB of Infinity Cache",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  }
+ ],
+ "curves": []
+}

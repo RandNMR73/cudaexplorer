@@ -1,0 +1,239 @@
+{
+ "id": "die-ad107",
+ "name": "AD107 (the die)",
+ "maker": "NVIDIA",
+ "kind": "gpu",
+ "page": "/forensics/#die=ad107",
+ "units": [
+  {
+   "id": "gpc",
+   "name": "GPC",
+   "parent": null,
+   "count": 2,
+   "about": "A graphics processing cluster: a block of TPCs with its own raster engine."
+  },
+  {
+   "id": "tpc",
+   "name": "TPC",
+   "parent": "gpc",
+   "count": 12,
+   "about": "Two SMs that share a geometry engine."
+  },
+  {
+   "id": "sm",
+   "name": "SM",
+   "parent": "tpc",
+   "count": 24,
+   "about": "A streaming multiprocessor: 128 CUDA cores with their registers and first cache."
+  },
+  {
+   "id": "rop",
+   "name": "ROP",
+   "parent": null,
+   "count": 32,
+   "about": "Units that write pixels."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "gpc",
+   "name": "In the full design, one die",
+   "value": 2,
+   "unit_of": "GPCs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Ada_Lovelace_(microarchitecture)"
+  },
+  {
+   "unit": "tpc",
+   "name": "In the full design, one die",
+   "value": 12,
+   "unit_of": "TPCs",
+   "kind": "modelled",
+   "source": "two SMs a TPC",
+   "note": "Inferred: two SMs a TPC"
+  },
+  {
+   "unit": "sm",
+   "name": "In the full design, one die",
+   "value": 24,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Ada_Lovelace_(microarchitecture)"
+  },
+  {
+   "unit": "rop",
+   "name": "In the full design, one die",
+   "value": 32,
+   "unit_of": "ROPs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Ada_Lovelace_(microarchitecture)"
+  },
+  {
+   "unit": "tpc",
+   "name": "On in GeForce RTX 4060",
+   "value": 12,
+   "unit_of": "TPCs",
+   "kind": "modelled",
+   "source": "two SMs a TPC",
+   "note": "Inferred: two SMs a TPC"
+  },
+  {
+   "unit": "sm",
+   "name": "On in GeForce RTX 4060",
+   "value": 24,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/GeForce_RTX_40_series"
+  },
+  {
+   "unit": null,
+   "name": "On in GeForce RTX 4060",
+   "value": 24,
+   "unit_of": "MB of L2",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/GeForce_RTX_40_series"
+  },
+  {
+   "unit": null,
+   "name": "On in GeForce RTX 4060",
+   "value": 128,
+   "unit_of": "bits of memory bus",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/GeForce_RTX_40_series"
+  },
+  {
+   "unit": "tpc",
+   "name": "On in GeForce RTX 4060 Laptop GPU",
+   "value": 12,
+   "unit_of": "TPCs",
+   "kind": "modelled",
+   "source": "two SMs a TPC",
+   "note": "Inferred: two SMs a TPC"
+  },
+  {
+   "unit": "sm",
+   "name": "On in GeForce RTX 4060 Laptop GPU",
+   "value": 24,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/GeForce_RTX_40_series"
+  },
+  {
+   "unit": null,
+   "name": "On in GeForce RTX 4060 Laptop GPU",
+   "value": 128,
+   "unit_of": "bits of memory bus",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/GeForce_RTX_40_series"
+  },
+  {
+   "unit": null,
+   "name": "On in GeForce RTX 4060 Laptop GPU",
+   "value": 32,
+   "unit_of": "MB of L2",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/GeForce_RTX_40_series"
+  },
+  {
+   "unit": "rop",
+   "name": "On in GeForce RTX 4060 Laptop GPU",
+   "value": 32,
+   "unit_of": "ROPs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/GeForce_RTX_40_series"
+  },
+  {
+   "unit": "tpc",
+   "name": "On in GeForce RTX 4050 Laptop GPU",
+   "value": 10,
+   "unit_of": "TPCs",
+   "kind": "modelled",
+   "source": "two SMs a TPC",
+   "note": "Inferred: two SMs a TPC"
+  },
+  {
+   "unit": "sm",
+   "name": "On in GeForce RTX 4050 Laptop GPU",
+   "value": 20,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/GeForce_RTX_40_series"
+  },
+  {
+   "unit": null,
+   "name": "On in GeForce RTX 4050 Laptop GPU",
+   "value": 12,
+   "unit_of": "MB of L2",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/GeForce_RTX_40_series"
+  },
+  {
+   "unit": null,
+   "name": "On in GeForce RTX 4050 Laptop GPU",
+   "value": 96,
+   "unit_of": "bits of memory bus",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/GeForce_RTX_40_series"
+  },
+  {
+   "unit": "rop",
+   "name": "On in GeForce RTX 4050 Laptop GPU",
+   "value": 32,
+   "unit_of": "ROPs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/GeForce_RTX_40_series"
+  },
+  {
+   "unit": "tpc",
+   "name": "On in RTX 2000 Ada Generation",
+   "value": 11,
+   "unit_of": "TPCs",
+   "kind": "modelled",
+   "source": "two SMs a TPC",
+   "note": "Inferred: two SMs a TPC"
+  },
+  {
+   "unit": "sm",
+   "name": "On in RTX 2000 Ada Generation",
+   "value": 22,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/List_of_Nvidia_graphics_processing_units"
+  },
+  {
+   "unit": null,
+   "name": "On in RTX 2000 Ada Generation",
+   "value": 128,
+   "unit_of": "bits of memory bus",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/List_of_Nvidia_graphics_processing_units"
+  },
+  {
+   "unit": null,
+   "name": "On in RTX 2000 Ada Generation",
+   "value": 12,
+   "unit_of": "MB of L2",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/List_of_Nvidia_graphics_processing_units"
+  },
+  {
+   "unit": null,
+   "name": "Sources disagree: ROPs on in the RTX 4060",
+   "value": 48,
+   "unit_of": "",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/GeForce_RTX_40_series",
+   "note": "AD107 has 32 in the full design, so 48 can't be right for it."
+  },
+  {
+   "unit": null,
+   "name": "Sources disagree: ROPs on in the RTX 4060",
+   "value": 32,
+   "unit_of": "",
+   "kind": "modelled",
+   "source": "the pixel rate on the same page, and AD107's own table (wiki-ada)",
+   "note": "AD107 has 32 in the full design, so 48 can't be right for it."
+  }
+ ],
+ "curves": []
+}
