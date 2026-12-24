@@ -148,4 +148,17 @@ emission, schedule safety or execution on a GPU. The scheduler uses a
 derived from earlier ISA samples and compiler output. Corpus Search draws
 its examples from the separate collection described above.
 
+## CPU instruction atlas
+
+[arm64-arm.json.gz](cpu/isa/data/more/arm64-arm.json.gz) is derived from the open-source edition of Arm's A-profile
+[machine-readable specification](https://developer.arm.com/architectures/a-profile-architecture#Downloads) (AARCHMRS, 2026-12), copyright 2010-2026
+Arm Limited or its affiliates, under the [BSD 3-clause license](licenses/arm-aarchmrs.txt). It keeps the names of encodings and their
+fields, the fields' positions and fixed values, and the features each needs.
+
+[x86_64-xed.json.gz](cpu/isa/data/more/x86_64-xed.json.gz) is derived from the `datafiles` of [Intel XED](https://github.com/intelxed/xed)
+v2026.11.29, copyright Intel Corporation, under the [Apache License 2.0](licenses/xed.txt). It keeps the names of encodings, the set each
+belongs to, what each does to the flags and which need privilege, matched to LLVM's names for the same bytes.
+
+[official.py](cpu/isa/official.py) rebuilds both, and holds their addresses, versions and checksum. Arm and Intel had no part in the atlas and don't endorse it.
+
 The installer obtains compilers, profilers and other dependencies separately. NVIDIA tools remain subject to the [CUDA Toolkit agreement](https://docs.nvidia.com/cuda/eula/index.html). CUDA Explorer is an independent project.

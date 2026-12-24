@@ -39,6 +39,22 @@ def split(name):
     return op, way and ":" + way
 
 
+def flags(rows):
+    """{verdict, say} from XED's flags: "sets OF, SF, ZF and PF", then what it clears, leaves undefined, reads or doesn't touch."""
+    words = lambda x: x[0] if len(x) == 1 else ", ".join(x[:-1]) + " and " + x[-1]  # noqa: E731
+    order, said = ("sets", "may set", "sets to 1", "clears", "leaves undefined", "reads"), []
+    for when, got in rows:
+        parts = [f"sets {words(got[k])} to 1" if k == "sets to 1" else f"leaves {words(got[k])} undefined" if k == "leaves undefined" else f"{k} {words(got[k])}" for k in order if k in got]
+        wrote = {x for k in got if k != "reads" for x in got[k]}
+        if {"ZF", "SF"} <= wrote and (left := [x for x in ("CF", "OF", "AF", "PF") if x not in wrote]):
+            parts.append(f"doesn't touch {words(left)}")
+        said.append([when, parts])
+    if len(said) == 1 and not said[0][0]:
+        first, *rest = said[0][1]
+        return {"verdict": first, **({"say": "It " + (", ".join(rest[:-1]) + " and " if len(rest) > 1 else "") + rest[-1] + "."} if rest else {})}
+    return {"verdict": "depends", "say": " ".join(f"{(w or 'Otherwise')[0].upper()}{(w or 'Otherwise')[1:]}, it {', '.join(p)}." for w, p in said)}
+
+
 class Cpu(Set):
     words = {**atlas.SAME, "needs sse4": "sse4."}
 
@@ -58,10 +74,10 @@ class Cpu(Set):
             "format": 1, "id": arch, "title": TITLE[arch], "aliases": ["arm", "aarch64", "a64"] if arm else ["x86", "x64", "amd64", "intel", "amd", "x86-64"],
             "about": f"Every {TITLE[arch]} instruction LLVM {d['llvm']} knows.", "chips": chips, "encoding": {"bits": 32 if arm else None, "order": "little"},
             "sources": {"llvm": {"title": "LLVM's scheduling tables", "version": d["llvm"], "url": "https://llvm.org", "licence": "Apache-2.0 WITH LLVM-exception", "detail": "Nothing ran. LLVM uses one table, written for the A7, for every Apple chip up to the M5." if arm else "Nothing ran."},
-                        **{slug(t["chip"]): {"title": f"Timed on {t['chip']}", "version": t["date"], "detail": f"{t['os']}. Loops of the instruction, timed twice on each kind of core, with loads from the first cache. Again: {t['again']}"} for t in runs}, **{M.slug(x): {"title": x} for x in extra}},
+                        **{slug(t["chip"]): {"title": f"Timed on {t['chip']}", "version": t["date"], "detail": f"{t['os']}. Loops of the instruction, timed twice on each kind of core, with loads from the first cache. Again: {t['again']}"} for t in runs}, **{x["id"]: {k: x[k] for k in ("title", "version", "url", "licence", "detail")} for x in d["official"]}, **{M.slug(x): {"title": x} for x in extra}},
             "states": [{"id": x} for x in sorted({atlas.FLAGS.get(r, r.lower()) for f in d["forms"] for k in ("reads", "writes") for r in f[k]})],
             "times": {"ports": {"title": "Runs on", "about": "The groups of execution units LLVM's table charges, and for how many cycles."}},
-            "notes": {"needs": {"title": "How its needs are known"}, "match": {"title": "LLVM's table against this chip"}},
+            "notes": {"official": {"title": "What Arm calls it" if arm else "What Intel calls it", "about": "From the maker's own data"}, "flags": {"title": "Flags, one by one"}, "needs": {"title": "How its needs are known"}, "match": {"title": "LLVM's table against this chip"}},
             "kinds": describe.KINDS, "try": TRY[arch], "home": "/cpu/",
             **({} if arm else {"caveats": ["Nothing here is measured: an ARM Mac would translate x86 code first, and that says nothing about an x86 chip."]})}
 
@@ -130,7 +146,7 @@ class Cpu(Set):
                 if t and t[0] >= 0:
                     brief.append({"chip": c["id"], "source": "modelled", **{k: round(v, 3) for k, v in zip(("latency", "every", "uops"), t) if v is not None}})
             state = lambda k: {atlas.FLAGS.get(r, r.lower()) for r in f[k]}  # noqa: E731
-            self._facts[id] = {"reads": state("reads"), "writes": state("writes"), "needs": self.needs(f), "width": f["w"], "acts": sorted({ACTS[x] for x in f["is"] if x in ACTS}), "here": atlas.here(self.arch, f), "brief": brief, "differs": [[{"cycles each": "every"}.get(w, w), brief[0]["chip"], mine, theirs, "modelled"] for w, mine, theirs in atlas.disagreement(self.b, f, self.arch)]}
+            self._facts[id] = {"reads": state("reads"), "writes": state("writes"), "needs": self.needs(f), "width": f["w"], "acts": sorted({ACTS[x] for x in f["is"] if x in ACTS} | {"privileged" for _ in "x" if f.get("official", {}).get("privileged")}), "here": atlas.here(self.arch, f), "brief": brief, "differs": [[{"cycles each": "every"}.get(w, w), brief[0]["chip"], mine, theirs, "modelled"] for w, mine, theirs in atlas.disagreement(self.b, f, self.arch)]}
         return self._facts[id]
 
     def times(self, f, id):
@@ -202,8 +218,15 @@ class Cpu(Set):
             out |= {"fields": atlas.fields_of(n.forms[split(id)[0]], f["word"]), "fixed": {"mask": f"{mask:08x}", "value": f"{f['word'] & mask:08x}"}}
         else:
             out["parts"] = atlas.parts_of(bytes.fromhex(f["hex"]))
-        if f.get("by") == "rule" and f["ext"]:
-            out["notes"] = [{"id": "needs", "verdict": "by our rule", "level": "unknown", "say": "Worked out from its encoding, not confirmed by a compiler."}]
+        notes, o = [], f.get("official")
+        if o:
+            notes.append({"id": "official", "verdict": o["name"], "level": "good", "say": (f"It needs {o['needs']}." if o["needs"] else "Arm lists no feature for it.") if arm else f"It is in the set {o['needs']}.", "by": o["by"]})
+            if o.get("flags"):
+                notes.append({"id": "flags", **flags(o["flags"]), "level": "good", "by": o["by"]})
+        if f.get("by") == "rule" and f["ext"] and not o:
+            notes.append({"id": "needs", "verdict": "by our rule", "level": "unknown", "say": "Worked out from its encoding, not confirmed by a compiler or by Intel's data."})
+        if notes:
+            out["notes"] = notes
         return out | ({"by": M.slug(f["source"])} if f.get("source") else {})
 
     def everything(self):

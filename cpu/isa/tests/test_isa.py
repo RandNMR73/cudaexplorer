@@ -71,7 +71,7 @@ class Encoding(unittest.TestCase):
         for f in rng.sample([f for f in ARM.data["forms"] if exact(f) and f["fields"]], 60):
             name, bits, *_ = rng.choice(f["fields"])
             v = rng.randrange(1 << len(bits))
-            got = engine.change("arm64", f["hex"], field=name, value=v)
+            got = engine.change("arm64", f["hex"], field=f.get("official", {}).get("names", {}).get(name, name), value=v)
             self.assertEqual(atlas.pull(int.from_bytes(bytes.fromhex(got["code"]), "little"), bits), v)
             if got["form"] and got["form"].split(":")[0] == f["op"]:
                 try:
@@ -91,7 +91,7 @@ class Encoding(unittest.TestCase):
             self.assertIn(want, engine.change("x86_64", at["code"], **edit)["text"])
         self.assertIn("bad", engine.change("arm64", "00000000", bit=25))
         with self.assertRaisesRegex(engine.Refused, "0 to 63"):
-            engine.change("arm64", engine.look("add x0, x1, x2", "arm64")["code"], field="amount", value=64)
+            engine.change("arm64", engine.look("add x0, x1, x2", "arm64")["code"], field="imm6", value=64)
 
     def test_one_line_can_never_be_a_directive(self):
         for text in ("add x0, x0, x0 %% .include \"/etc/hosts\"", ".include \"/etc/hosts\"", "nop\n.include \"/etc/hosts\"", "nop; .include \"/etc/hosts\""):
@@ -107,6 +107,51 @@ class Encoding(unittest.TestCase):
             self.assertEqual(bad[:5], [])
             self.assertEqual(n["instructions"], len(s.b.pages))
             self.assertGreaterEqual(n["forms"], len(s.b.forms))
+
+
+class Official(unittest.TestCase):
+    """What Arm and Intel say about their own instructions, laid beside LLVM's by cpu/isa/official.py."""
+
+    def test_nearly_every_form_is_found(self):
+        for book, n in ((ARM, 7480), (X86, 20493)):
+            self.assertEqual(sum("official" in f for f in book.data["forms"]), n)
+
+    def test_arm_names_every_bit_and_agrees_with_llvm(self):
+        """Two sources that never saw each other: a feature LLVM asks for is one that Arm lists."""
+        same = {"sme": "SME", "sme2": "SME2", "sve2": "SVE2", "lse": "LSE", "mops": "MOPS", "fp8": "FP8", "lsui": "LSUI", "cssc": "CSSC", "mte": "MTE", "i8mm": "I8MM", "dotprod": "DotProd", "crc": "CRC32", "lse128": "LSE128", "sve2p1": "SVE2p1", "bf16": "BF16"}
+        checked = 0
+        for f in ARM.data["forms"]:
+            o = f.get("official")
+            for x in f["ext"] if o else []:
+                if isinstance(x, str) and x in same:
+                    self.assertRegex(o["needs"], rf"FEAT_\w*{same[x]}", f["op"])
+                    checked += 1
+            for n, low, width, v in o.get("fixed", []) if o else []:
+                self.assertEqual(f["word"] >> low & (1 << width) - 1, v, (f["op"], n))
+        self.assertGreater(checked, 1300)
+        whole = engine.look("add x0, x1, x2, lsl #3", "arm64")
+        self.assertEqual([(f["name"], f["value"]) for f in whole["fields"]], [("sf", 1), ("op", 0), ("S", 0), ("op1", 0), ("shift", 0), ("Rm", 2), ("imm6", 3), ("Rn", 1), ("Rd", 0)])
+
+    def test_flags_one_by_one(self):
+        def note(op, id="flags"):
+            return next((n for n in X64.form(op).get("notes", []) if n["id"] == id), None)
+        self.assertEqual(note("INC32r")["verdict"], "sets OF, SF, ZF, AF and PF")
+        self.assertIn("doesn't touch CF", note("INC32r")["say"])
+        self.assertIn("clears", note("AND32rr")["say"])
+        self.assertIn("AF undefined", note("AND32rr")["say"])
+        self.assertIn("By more", note("SHL32ri")["say"])
+        self.assertIsNone(note("LEA64r"))
+        self.assertIsNone(note("ADD32rr_NF"))
+        for f in X86.data["forms"]:             # LLVM and XED agree on which plain instructions write the flags at all
+            if f.get("enc") == "legacy" and f.get("official") and f["m"] in ("add", "sub", "and", "or", "xor", "cmp", "test", "inc", "dec", "neg", "not", "mov", "lea", "mul", "imul"):
+                wrote = any(k != "reads" for _, g in f["official"].get("flags", []) for k in g)
+                self.assertEqual(wrote, "EFLAGS" in f["writes"], f["op"])
+
+    def test_privilege_and_corrected_extensions(self):
+        self.assertIn("privileged", X64.facts("MOV64cr")["acts"])
+        self.assertNotIn("privileged", X64.facts("ADD32rr")["acts"])
+        for op, want in (("PEXTRWmri", ["sse4.1"]), ("CMPCCXADDmr32_EVEX", ["apx", "cmpccxadd"]), ("SFENCE", ["sse"])):
+            self.assertEqual(X86.forms[op]["ext"], want)
 
 
 class Times(unittest.TestCase):
