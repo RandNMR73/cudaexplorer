@@ -60,34 +60,57 @@ Two things worth knowing when you write a loop:
   Why isn't known. Backwards is as good as forwards. A step of a page or more is never followed.
 - **A line that two kinds of core pass to and fro is dear**: 110 cycles there and back between two performance cores, 126 between two efficiency cores, 600 between one of each.
 
+## Two rules where the rule isn't known
+
+When a set is full, one line has to go, and for many chips nobody has published which. The M3 is one: with nine lines for each set of eight its first cache misses less than if the line
+unused longest always went, and more than if one were drawn by chance. So wherever a level's rule isn't known, the call runs twice, under both rules, and the page and the command show both ends:
+found, missed, why, and cycles. The random draw is always the same one, so an answer repeats. Within 1% they are one number. A rule that is documented, or that you ask for with
+`--set LEVEL.replacement=lru`, gives one number too.
+
+**The two ends are guesses, not limits.** That was tested, see below.
+
 ## The model against the chip
 
     python3 cache/compare.py [NAME] [--json]
 
-Loops made to hit one level each, run for real on a performance core. The model's figure is each level's answers times its measured latency; no figure was fitted to
-these loops.
+Loops made to hit one level each, run for real on a performance core. Each load needs the one before, except where it says otherwise. The model's figure is each level's answers times its
+measured latency, and 6 cycles for every page the first TLB lacks. No figure was fitted to these loops.
 
-| Loop | L1 misses, modelled | Modelled | Measured | |
-| --- | --- | --- | --- | --- |
-| fits L1, 112 KB | 0% | 4.00 | 3.96 | |
-| exactly L1, 128 KB | 0.1% | 4.01 | 4.01 | |
-| 32 of the 128 sets have nine lines for eight places | 27% | 7.61 | **5.96** | the replacement rule, see below |
-| every set has nine | 98% | 17.21 | **9.25** | the same |
-| twelve lines, all for one set | 100% | 17.50 | **10.64** | the same |
-| twice L1, 256 KB | 98% | 17.18 | 17.31 | |
-| fits L2, 4 MB | 82% | 15.10 | **19.41** | finding the page isn't in the model: 1.8 of the 4.3 cycles missing. The rest isn't explained |
-| over L2, 24 MB | 59% | 175.2 | 176.9 | better than it deserves: what the model leaves out may cancel here. It stops at four million accesses, a little before the end |
-| 32 MB read in order | 25% | 93.95 | **1.60** | fetched ahead, and many loads at once |
-| two threads, one line | 50% | 10.75 | **2.10** | 0.34 ns an access, as without sharing: a core seems to get many turns before the line leaves it. The model hands it over at every access |
-| two threads, two lines | 0% | 4.00 | 1.71 | nothing waits |
+### Three loops predicted first
 
-Cycles an access, in the lowest of three runs, with the caches as the call before left them. What it comes to:
+The model's range was written down and committed (d2ca2ed) before any of them had run. Inside means between the ends, give or take 1%.
 
-- **L1, L2 and memory are right to about 1%** where each load waits for the last and the loop either fits a level or is far too big for it.
-- **Just past the limit of L1 the model is up to 1.9 times too slow.** It drops the line unused longest. The M3 does something else: for nine lines a set that rule and its cheap form
-  (`tree-plru`) miss 98%, first in first out 25%, chance 22%, and the time measured fits about 39%. So "badly placed" counts are the worst case.
+| Loop | Predicted | Measured | |
+| --- | --- | --- | --- |
+| 1,408 lines, eleven for each set of eight | 10.82 to 17.50 | 11.69 | inside |
+| 24,576 words in 192 KB, any line may come next | 8.74 to 8.87 | 10.34 | **17% above** |
+| 3 MB: 192 pages for a first TLB of 160 | 18.52 to 18.53 | 22.71 | **23% above** |
+
+**One of three fell inside.** In the two misses the rule hardly matters, so the range is narrow, and the chip is slower than both ends. One likely part of it: L2's 17.5 cycles were measured a page at
+a time, and in any order it answers in 18 to 20. The rest isn't explained.
+
+### The others
+
+| Loop | Modelled | Measured | |
+| --- | --- | --- | --- |
+| fits L1, 112 KB | 4.00 | 4.02 | |
+| exactly L1, 128 KB | 4.00 | 4.23 | 4.01 in an earlier round |
+| 32 of the 128 sets have nine lines for eight places | 4.82 to 7.68 | 6.21 | inside |
+| every set has nine | 7.00 to 17.50 | 9.14 | inside |
+| twelve lines, all for one set | 12.07 to 17.50 | **11.63** | below; 10.64 in an earlier round |
+| twice L1, 256 KB | 14.92 to 17.50 | 14.75 | 1.1% below; 17.31 in an earlier round |
+| fits L2, 4 MB | 19.76 | **24.37** | 23% above, as the 3 MB loop |
+| over L2, 24 MB | 221 to 364 | 364 | at the strict end. The middle of nine runs is 433 |
+| 32 MB read in order | 74 to 94 | **1.60** | nothing waits: fetched ahead, and many loads at once |
+| two threads, one line | 10.75 | **2.10** | 0.34 ns an access, as without sharing |
+| two threads, two lines | 4.00 | 1.71 | nothing waits |
+
+Cycles an access, in the quickest run that stayed on a performance core, with the caches as the call before left them. The Mac was busy, and the middle run is often 5 to 20% slower than the quickest.
+What it comes to:
+
+- **What hits L1 is right**, and so is the direction of everything else. Beyond that, expect the chip to be a fifth slower than the figure, or a little quicker where lines fight for one set.
 - **The sum of the waits isn't a run time.** Loads that don't wait for each other overlap, and even steps are fetched ahead.
-- **False sharing is shown where it can happen, not what it costs.**
+- **False sharing is shown where it can happen, not what it costs.** The model hands the line over at every access. A core seems to get many turns before it goes.
 
 ## Another chip
 
