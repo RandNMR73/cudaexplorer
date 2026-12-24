@@ -43,7 +43,7 @@
     const inner = S.built.loops.filter(([a, b]) => !S.built.loops.some(([c, d]) => (c > a && d <= b) || (c >= a && d < b)));
     S.list = KX.listing(host, { rows: S.built.rows.slice(from, to), functions: fns.filter((x) => x.start >= from && x.end <= to).map((x) => ({ ...x, start: x.start - from })), onLine: (l) => point(l, true),
       inside: (i) => inner.some(([a, b]) => i + from >= a && i + from <= b),
-      onRow: (i) => { const r = S.built.rows[i + from]; if (!r.text) return; S.op = base(r.op); S.row = r; waited(r); if (r.line) S.ed.revealLineInCenterIfOutsideViewport(r.line); if (S.tab === "isa") draw(); } });
+      onRow: (i) => { const r = S.built.rows[i + from]; if (!r.text) return; S.op = base(r.op); S.row = r; waited(r); if (r.line) S.ed.revealLineInCenterIfOutsideViewport(r.line); if (S.tab === "isa") draw(); if (S.tab === "issue") { I.row = i + from; I.part = null; draw(); } } });
     if (S.error) host.prepend(h("div", { class: "error" }, S.error));
     if (S.built.missing.length) $("warn").replaceChildren(h("p", { class: "note" }, h("span", { class: "lv error" }, "Can't link"), `Nothing here defines ${S.built.missing.join(", ")}. AMD's device library may, but it comes with ROCm. The functions in gpu.h need no library.`));
     S.list.mark(S.line); counted();
@@ -81,13 +81,13 @@
   }
 
   /* ---------------- results */
-  const TABS = [["regs", "Registers and waves"], ["waits", "Waits"], ["mix", "Instruction mix"], ["isa", "All instructions"], ["run", "Run"], ["waves", "Waves"], ["memory", "Memory"]];
+  const TABS = [["regs", "Registers and waves"], ["waits", "Waits"], ["mix", "Instruction mix"], ["isa", "All instructions"], ["run", "Run"], ["waves", "Waves"], ["memory", "Memory"], ["caches", "Caches"], ["issue", "Issue"]];
   const nothing = () => ({ body: h("div", { class: "empty" }, h("b", {}, S.busy ? "Building…" : "No build yet"), S.busy ? "" : "Fix the errors under the source first.") });
   const shown = () => S.built.kernels.filter((k) => !$("kernel").value || k.name === $("kernel").value);
   const from = () => h("span", { class: "muted" }, "From the compiler. Nothing ran.");
   function draw() {
     if (!S.state) return;
-    const view = S.tab === "isa" ? isa() : S.tab === "waves" && T.path ? waves() : S.built ? { regs, waits, mix, run, waves, memory }[S.tab]() : nothing();
+    const view = S.tab === "isa" ? isa() : S.tab === "waves" && T.path ? waves() : S.built ? { regs, waits, mix, run, waves, memory, caches, issue }[S.tab]() : nothing();
     $("tabtools").replaceChildren(...(view.tools || []));
     $("out").replaceChildren(...[].concat(view.body));
   }
@@ -169,17 +169,17 @@
   }
 
   /* ---------------- step by step: each wave's instructions in order, and each address */
-  const T = { got: null, mem: null, of: null, ask: null, busy: false, error: null, seq: 0, path: "", wave: 0, step: 0, page: null, from: 0, colour: "kind", buffer: null, row: null, view: {}, mview: {} };
+  const T = { got: null, mem: null, of: null, ask: null, busy: false, error: null, seq: 0, path: "", wave: 0, step: 0, page: null, from: 0, colour: "kind", buffer: null, row: null, view: {}, mview: {}, cache: null, order: "turns", level: null, cacheError: null, cacheBusy: false };
   const GROUPS = [["Vector maths", "--g1", ["valu", "trans", "matrix"]], ["Global memory", "--g2", ["vmem", "smem", "atomic", "scratch"]], ["Local memory", "--g3", ["lds"]], ["Wait", "--g4", ["wait"]], ["Barrier", "--g5", ["sync"]], ["Scalar maths and branches", "--g0", ["salu", "branch", "other"]]];
   const ink = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
   const num = (x) => x.toLocaleString("en-US"), PAGE = 200;
   const traced = () => { const a = { ...args(), kernel: chosen() }; return { ...a, inputs: Object.fromEntries(Object.entries(R.inputs[a.kernel] || {}).filter(([, v]) => v.trim())) }; };
   const stale = () => !T.path && T.of !== JSON.stringify(traced());
-  const redraw = () => { if (S.tab === "waves" || S.tab === "memory") draw(); };
+  const redraw = () => { if (["waves", "memory", "caches", "issue"].includes(S.tab)) draw(); };
   async function go_trace() {
     if (T.busy || (!T.path && (!S.built || S.state.needs.length))) return;
     const ask = T.path ? { recording: T.path } : traced(), seq = ++T.seq;
-    Object.assign(T, { busy: true, error: null, view: {}, mview: {}, row: null }); redraw();
+    Object.assign(T, { busy: true, error: null, view: {}, mview: {}, row: null, cache: null, cacheError: null }); redraw();
     try {
       const got = await call("waves", ask), first = await call("wave", { ...ask, wave: 0, from: 0, count: PAGE });
       const mem = got.source === "simulated" ? await call("memory", { ...ask, buffer: T.buffer }) : null;
@@ -349,6 +349,129 @@
     return { tools: trace_tools("memory"), body: [...trace_notes(), h("div", { class: "regs wide" }, left, right)] };
   }
 
+  /* The caches: every level with what it had and why it lacked the rest, for one order of the waves, and how far the other orders differ. */
+  const WHY = [["hits", "Had it", "--g1"], ["capacity", "Too big", "--g2"], ["first", "First time", "--g3"], ["conflict", "Badly placed", "--g4"], ["taken", "Taken by another unit", "--g5"], ["pushed", "Pushed out from below", "--g0"]];
+  const WHAT = { capacity: "The program uses more than the cache holds before it comes back", first: "This cache never had the line", conflict: "Too many lines share one set; a cache that can put a line anywhere would have kept it" };
+  const FIELDS = [["size", "Size"], ["line", "Line"], ["sector", "Sector"], ["ways", "Ways"], ["sets", "Sets"], ["banks", "Banks"], ["count", "On the chip"], ["shared_by", "Shared by"], ["write", "Writes"], ["allocate", "A missing write brings the line in"], ["inclusive", "Holds what the levels above hold"], ["replacement", "Drops"], ["latency", "Latency"], ["bandwidth", "Bandwidth"], ["misses_in_flight", "Misses in flight"]];
+  const pct = (r) => r == null ? "" : r > .9995 && r < 1 ? "99.9%" : `${(100 * r).toFixed(r && r < .9995 ? 1 : 0)}%`;
+  async function go_cache() {
+    if (T.cacheBusy || !T.ask) return;
+    const seq = T.seq; T.cacheBusy = true; T.cacheError = null; redraw();
+    try { const got = await call("cache", { ...T.ask, order: T.order }); if (seq === T.seq) { T.cache = got; if (!got.levels.some((x) => x.id === T.level)) T.level = got.levels[0].id; } }
+    catch (e) { if (seq === T.seq) T.cacheError = e.message; }
+    T.cacheBusy = false; redraw();
+  }
+  const field_text = (k, f) => {
+    if (f.value == null) return "Not known";
+    if (typeof f.value === "boolean") return f.value ? "Yes" : "No";
+    if (f.unit === "bytes/s") return f.value >= 1e12 ? `${+(f.value / 1e12).toFixed(1)} TB/s` : `${num(f.value / 1e9)} GB/s`;
+    const by = { bytes: 1, KB: 1024, MB: 1048576, GB: 1073741824 }[f.unit];
+    if (by && ["size", "line", "sector"].includes(k)) return f.value * by >= 1073741824 ? `${+(f.value * by / 1073741824).toFixed(1)} GB` : size(f.value * by);
+    return `${typeof f.value === "number" ? num(f.value) : f.value}${f.unit ? " " + (f.value === 1 ? f.unit.replace(/s$/, "") : f.unit) : ""}`;
+  };
+  function bar(t, title) {
+    const all = t.accesses - (t.passed || 0) || 1, parts = WHY.map(([k, text, c]) => [k === "hits" ? t.hits : t.reasons[k], text, c]).filter(([n]) => n);
+    return h("div", { class: "why", role: "img", "aria-label": title }, parts.map(([n, text, c]) => h("i", { style: `flex:${n / all};background:var(${c})`, title: `${text}: ${num(n)} (${pct(n / all)})` })));
+  }
+  const said = (t) => WHY.slice(1).filter(([k]) => t.reasons[k]).map(([k, text]) => `${num(t.reasons[k])} ${text.toLowerCase()}`).join(", ");
+  function caches() {
+    if (T.path && T.got) return { tools: trace_tools("caches"), body: h("div", { class: "empty" }, h("b", {}, "No addresses in a recording"), "A thread trace has times and no addresses. Run the kernel in the emulator to see its caches.") };
+    const no = trace_top("caches"); if (no) return no;
+    const tools = trace_tools("caches"); tools[0] = KX.kind("modelled");
+    if (T.cacheError) return { tools, body: h("div", { class: "error" }, T.cacheError) };
+    const c = T.cache;
+    if (!c) { if (!T.cacheBusy) setTimeout(go_cache); return { tools, body: h("div", { class: "empty" }, h("b", {}, "Going through the caches…"), "Four times, with the waves in four orders.") }; }
+    const now = c.levels.find((x) => x.id === T.level), order = c.orders.find((o) => o.shown), main = (x) => x.kind === "main" || x.kind === "scratchpad", get = (x, k) => x.shape[k]?.value;
+    const shape = (x) => [get(x, "size") && field_text("size", x.shape.size), get(x, "line") && `${x.kind === "tlb" ? "pages" : "lines"} of ${field_text("line", x.shape.line)}`, get(x, "ways") && (get(x, "ways") === "full" ? "any line anywhere" : `${get(x, "ways")} ways`), get(x, "shared_by") > 1 && `shared by ${get(x, "shared_by")} ${x.shape.shared_by.unit || "units"}`].filter(Boolean).join(", ");
+    const card = (x) => h("button", { class: "level", "aria-pressed": String(x === now), onclick: () => { T.level = x.id; redraw(); } }, h("span", { class: "lname" }, h("b", {}, x.name), h("span", { class: "muted" }, shape(x))),
+      main(x) ? h("span", { class: "muted" }, `${many(x.accesses, "request")}`) : !x.simulated ? h("span", { class: "muted" }, "Not modelled: its size or line isn't known") : [bar(x, `${x.name}: ${pct(x.hit_rate)} hits`), h("span", { class: "lnums" }, h("span", {}, x.accesses ? `${pct(x.hit_rate)} of ${num(x.accesses)}` : "Not asked"), x.accesses > 0 && h("span", { class: x.most - x.least > .05 ? "wide" : "muted" }, x.least == null ? `Tried in one order. The kernel is ${size(x.code_bytes)}` : x.most - x.least > .0005 ? `${pct(x.least)} to ${pct(x.most)} across the orders` : "Same in every order"))]);
+    const pick = h("select", { class: "field", "aria-label": "Order of the waves", onchange: (e) => { T.order = e.target.value; go_cache(); } }, c.orders.map((o) => h("option", { value: o.id, selected: o.shown }, o.name)));
+    const widest = c.levels.filter((x) => x.simulated && x.accesses && !main(x)).sort((a, b) => (b.most - b.least) - (a.most - a.least))[0];
+    const left = h("div", {}, h("div", { class: "bar2" }, h("span", {}, "Waves:"), pick, h("span", { class: "muted grow" }, order.about)),
+      widest && widest.most - widest.least > .05 && h("p", { class: "note" }, h("b", {}, "The order decides this. "), `${widest.name} has ${pct(widest.least)} to ${pct(widest.most)} hits, and nobody knows which order a card would take.`),
+      legend(WHY.filter(([k]) => c.levels.some((x) => k === "hits" || x.reasons[k])).map(([, t, k]) => [t, k])), h("div", { class: "levels" }, c.levels.map(card)),
+      h("h3", { class: "sub" }, "Hits in each order"), h("div", { class: "wrap" }, h("table", { class: "t left" }, h("thead", {}, h("tr", {}, h("th", {}, "Level"), c.orders.map((o) => h("th", { title: o.about }, o.name)))),
+        h("tbody", {}, c.levels.filter((x) => x.simulated && x.accesses && !main(x)).map((x) => h("tr", {}, h("td", {}, x.name), c.orders.map((o) => h("td", { class: o.shown ? "strong" : "" }, pct(x.by_order[o.id].hit_rate) || "Not tried"))))))),
+      h("h3", { class: "sub" }, "Not in the model"), h("ul", { class: "out" }, c.left_out.map((t) => h("li", {}, t))));
+    const x = now, go_row = (row) => ({ tabindex: 0, onclick: () => { if (!stale() && !S.stale) go(row); }, onkeydown: (e) => { if (e.key === "Enter") e.currentTarget.click(); } });
+    const table = (head, rows) => h("div", { class: "wrap" }, h("table", { class: "t left" }, h("thead", {}, h("tr", {}, head.map((t) => h("th", {}, t)))), h("tbody", {}, rows)));
+    const line = (t) => [h("td", {}, num(t.accesses)), !main(x) && h("td", { class: "whycell" }, bar(t, "")), !main(x) && h("td", {}, said(t) || (t.passed ? `${num(t.passed)} writes passed on` : "None missed"))].filter(Boolean), cols = main(x) ? ["Requests"] : ["Requests", "", "Missed"];
+    const right = h("div", {}, h("div", { class: "bar2" }, h("b", {}, x.name), h("span", { class: "muted" }, x.about)),
+      x.accesses > 0 && [x.buffers.length > 0 && h("h3", { class: "sub" }, "By buffer"), x.buffers.length > 0 && table(["Buffer", ...cols], x.buffers.map((b) => h("tr", {}, h("td", {}, b.name), line(b)))),
+        h("h3", { class: "sub" }, "By line"), table(["Line", ...cols], x.lines.map((r) => h("tr", go_row(r.row), h("td", {}, r.line || "No line"), line(r)))),
+        h("h3", { class: "sub" }, "By instruction"), table(["Line", "Instruction", ...cols], x.instructions.slice(0, 60).map((r) => h("tr", go_row(r.row), h("td", {}, r.line || ""), h("td", { class: "code" }, r.op), line(r))))],
+      x.sets && x.sets.count > 1 && x.accesses > 0 && set_map(x), x.over_time?.length > 1 && held(x),
+      h("h3", { class: "sub" }, "What it is"), h("div", { class: "wrap" }, h("table", { class: "t left" }, h("tbody", {}, FIELDS.filter(([k]) => x.shape[k]).map(([k, t]) => fact_row(k, t, x.shape[k]))))));
+    return { tools, body: [...trace_notes(), h("div", { class: "regs wide" }, left, right)] };
+  }
+  function fact_row(k, text, f) {
+    const from = (g) => /^https?:/.test(g.source || "") ? h("a", { href: g.source, target: "_blank", rel: "noopener" }, "Source") : g.source || "";
+    return h("tr", {}, h("td", {}, text), h("td", {}, field_text(k, f)), h("td", {}, f.value == null ? "" : KX.kind(f.kind)), h("td", { class: "muted" }, f.note ? f.note + " " : "", from(f)));
+  }
+  /* How often each set of the cache was asked, and how much of that missed. */
+  function set_map(x) {
+    const s = x.sets, bins = Math.min(s.count, 256), per = s.count / bins, sum = (list, b) => { let n = 0; for (let i = Math.floor(b * per); i < Math.floor((b + 1) * per); i++) n += list[i]; return n; };
+    const all = Array.from({ length: bins }, (_, b) => [sum(s.accesses, b), sum(s.misses, b)]), most = Math.max(1, ...all.map(([n]) => n)), used = s.accesses.filter((n) => n).length, H = 74;
+    const paint = (c, w) => {
+      const each = (w - LEFT) / bins; c.font = "11px " + ink("--sans"); c.fillStyle = ink("--muted"); c.textBaseline = "middle"; c.textAlign = "right"; c.fillText(num(most), LEFT - 8, 12);
+      c.fillText("0", LEFT - 8, H); c.textAlign = "left"; c.fillText("Set 0", LEFT, H + 12); c.textAlign = "right"; c.fillText(num(s.count - 1), w, H + 12);
+      all.forEach(([n, m], b) => { const a = LEFT + Math.round(b * each), t = (H - 8) * n / most, u = (H - 8) * m / most; c.fillStyle = ink("--g1"); c.fillRect(a, H - t, wide(b, each), t); c.fillStyle = ink("--g2"); c.fillRect(a, H - u, wide(b, each), u); });
+    };
+    return [h("h3", { class: "sub" }, "Its sets"), h("p", { class: "note" }, used < s.count ? `Only ${num(used)} of ${num(s.count)} sets were used` + (used < s.count / 2 + 1 && s.conflict.some((n) => n) ? ", so lines crowd each other out while the rest stays empty." : ".") : `All ${num(s.count)} sets were used at some time.`), legend([["Requests that hit", "--g1"], ["Missed", "--g2"]]),
+      canvas(H + 22, `Requests to each set of ${x.name}`, paint, { say: (a, b, w) => { const n = Math.floor((a - LEFT) / (w - LEFT) * bins); if (n < 0 || n >= bins) return ""; const lo = Math.floor(n * per), hi = Math.floor((n + 1) * per) - 1; return `${lo === hi ? `Set ${lo}` : `Sets ${lo} to ${hi}`}: ${many(all[n][0], "request")}, ${num(all[n][1])} missed`; }, pick: () => {}, zoom: () => {} })];
+  }
+  /* How many of the cache's lines each buffer held as the run went on. */
+  function held(x) {
+    const room = x.room, last = x.over_time.length - 1, rows = x.names.map((n, i) => [n, x.over_time.map(([, l]) => l[i])]).filter(([, l]) => l.some((n) => n)), most = Math.max(1, ...rows.flatMap(([, l]) => l));
+    return [h("h3", { class: "sub" }, "What stayed in it"), h("p", { class: "note" }, `Lines held as the run went on, over ${many(x.instances, "cache")} with room for ${num(room)}. The order of requests, not time.`), h("div", { class: "heldrows" }, rows.flatMap(([n, l]) => {
+      const pts = l.map((v, i) => `${(100 * i / last).toFixed(2)},${(24 - 24 * v / most).toFixed(2)}`).join(" L");
+      return [h("span", {}, n), h("svg", { viewBox: "0 0 100 24", preserveAspectRatio: "none", role: "img", "aria-label": `${n}: up to ${Math.max(...l)} lines` }, h("path", { d: `M0,24 L${pts} L100,24 Z` })), h("span", {}, `${num(l[last])} at the end, ${num(Math.max(...l))} at most`)];
+    }))];
+  }
+
+  /* ---------------- the inside of the compute unit: which slot and unit each instruction takes */
+  const I = { got: null, of: null, busy: false, error: null, row: null, part: null };
+  const issue_ask = () => { const a = { ...args(), kernel: chosen() }; return T.got && !T.path && !stale() && T.ask ? { ...T.ask, ran: true } : a; };
+  async function go_issue(ask, key) {
+    I.busy = true; I.error = null;
+    try { I.got = await call("issue", ask); } catch (e) { I.got = null; I.error = e.message; }
+    I.of = key; I.busy = false; if (S.tab === "issue") draw();
+  }
+  const STAGES = [["front", "Front"], ["middle", "Issue and registers"], ["back", "Units"], ["end", "End"]];
+  const PARTS = [["count", "How many"], ["size", "Size"], ["width", "Width"], ["rate", "Rate"], ["latency", "Latency"], ["shared_by", "Shared by"]];
+  const TRIED = { could: "Could be one", needs: "The second needs the first", banks: "Same register bank", literal: "Two constants", scalar: "Too many scalar registers", kind: "Can't be in a pair", other: "Refused" };
+  function issue() {
+    if (!S.built.kernels.length) return { body: h("div", { class: "empty" }, h("b", {}, "No kernel here"), "") };
+    const ask = issue_ask(), key = JSON.stringify(ask);
+    if (I.of !== key && !I.busy) setTimeout(() => { if (!I.busy && I.of !== key) go_issue(ask, key); });
+    const tools = [KX.kind("modelled"), " ", !T.path && h("button", { class: "btn main", id: "trace", disabled: T.busy || S.state.needs.length > 0, title: S.state.needs.length ? "The emulator isn't set up" : "", onclick: go_trace }, T.busy ? "Running…" : ask.ran ? "Run again" : "Count along a run")].filter(Boolean);
+    if (I.error) return { tools, body: h("div", { class: "error" }, I.error) };
+    const d = I.got; if (!d) return { tools, body: h("div", { class: "empty" }, h("b", {}, "Looking at each instruction…"), "") };
+    const at = Object.fromEntries(d.parts.map((p) => [p.id, p])), x = d.instructions.find((r) => r.row === I.row), rows = S.built.rows, per = (n) => n >= 100 || n === Math.round(n) ? num(Math.round(n)) : n.toFixed(1), each = d.waves || 1;
+    const slot = d.slots.find((s) => s.id === d.busiest), most = Math.max(1, ...d.slots.map((s) => s.a_wave)), kinds = (s) => Object.entries(s.by).filter(([, n]) => n).sort((a, b) => b[1] - a[1]).map(([c, n]) => `${d.names[c] || c} ${per(n / each)}`).join(", ");
+    const part = (id) => { I.part = I.part === id ? null : id; draw(); }, pick = (row) => { I.row = row; I.part = null; draw(); if (!S.stale) go(row); };
+    const tried = d.dual.tried, tally = Object.entries(TRIED).map(([k, t]) => [k, t, tried.filter((p) => p.kind === k).length]).filter(([, , n]) => n);
+    const left = h("div", {}, h("h3", { class: "sub" }, d.waves ? `Instructions a wave sends to each slot, over ${many(d.waves, "wave")}` : "Instructions for each slot, each counted once"),
+      h("div", { class: "bars slots" }, d.slots.flatMap((s) => [h("button", { class: "link", onclick: () => part(s.id) }, s.name), h("span", { class: "bar" + (s.id === d.busiest ? " here" : s.id === "iss_internal" ? " off" : ""), title: kinds(s), style: `width:${100 * s.a_wave / most}%` }), h("span", { class: s.id === d.busiest ? "on" : null }, per(s.a_wave))])),
+      slot && h("p", { class: "note" }, h("b", {}, `${slot.name} is needed most. `), `A slot takes one instruction a turn, and a SIMD gets a turn every ${d.turn === "1 cycle" ? "cycle" : d.turn}. A wave sends at most one a turn, so alone it needs at least ${per(d.alone)} turns. Many waves together can reach ${d.together.toFixed(2)} instructions a turn${d.bound ? `, and ${d.bound}` : ", and no more"}.`),
+      h("h3", { class: "sub" }, "Two vector instructions at once"), d.dual.why_not ? h("p", { class: "note" }, d.dual.why_not) : [h("p", { class: "note" }, `Clang made ${many(d.dual.made.length, "dual instruction")}. ${d.dual.could.length ? `${many(d.dual.could.length, "more pair")} could be made.` : "No other two in a row could be one."}`),
+        tally.length > 0 && h("div", { class: "wrap" }, h("table", { class: "t left" }, h("thead", {}, h("tr", {}, ["Other two in a row", "Pairs"].map((t) => h("th", {}, t)))), h("tbody", {}, tally.map(([, t, n]) => h("tr", {}, h("td", {}, t), h("td", {}, num(n))))))),
+        tried.some((p) => p.kind !== "kind" && p.kind !== "needs") && h("div", { class: "wrap" }, h("table", { class: "t left" }, h("thead", {}, h("tr", {}, ["Line", "These two", "Why"].map((t) => h("th", {}, t)))), h("tbody", {}, tried.filter((p) => p.kind !== "kind" && p.kind !== "needs").slice(0, 60).map((p) => h("tr", { tabindex: 0, onclick: () => pick(p.rows[0]), onkeydown: (e) => { if (e.key === "Enter") pick(p.rows[0]); } }, h("td", {}, rows[p.rows[0]].line || ""), h("td", { class: "code" }, p.rows.map((i) => h("div", {}, rows[i].text.replace("\t", " ")))), h("td", {}, p.why))))))],
+      h("h3", { class: "sub" }, "Not in this"), h("ul", { class: "out" }, d.left_out.map((t) => h("li", {}, t))));
+    const cell = (p) => h("button", { class: "part" + (x?.route.includes(p.id) ? " on" : ""), "aria-pressed": String(I.part === p.id), title: p.about, onclick: () => part(p.id) }, p.name);
+    const shows = at[I.part], cls = x ? x.classes : [], rules = d.rules.filter((r) => shows ? r.takes.some((t) => t !== "all" && shows.takes.includes(t)) : x && r.takes.some((t) => cls.includes(t) || (t === "flat" && cls.length > 1)));
+    const other = x && [...new Set(d.slots.filter((s) => s.id !== "iss_internal" && !x.slots.some((y) => y === s.id || (y === "iss_vopd" && s.id === "iss_valu"))).map((s) => s.name))];
+    const right = h("div", {}, h("div", { class: "stages" }, STAGES.map(([s, t]) => h("div", {}, h("h4", {}, t), d.parts.filter((p) => p.stage === s).map(cell)))),
+      !x && !shows && h("p", { class: "note" }, "Choose an instruction in the assembly to see its way through, or a part to see what is known of it."),
+      x && !shows && [h("h3", { class: "sub code" }, x.text), h("p", { class: "note" }, `${x.classes.map((c) => d.names[c] || c).join(" and ")}. `, x.slots[0] === "iss_internal" ? "It goes to no unit, so it takes none of the slots. " : `It takes ${x.slots.map((s) => at[s]?.name || s).join(" and ")}. In the same turn, other waves could send: ${other.join(", ") || "nothing of this kernel's"}. `, d.waves ? `Waves ran it ${num(x.runs)} times.` : ""),
+        ...x.units.filter((u) => at[u]).flatMap((u) => known(at[u]))],
+      shows && known(shows), rules.length > 0 && [h("h3", { class: "sub" }, "Rules"), h("div", { class: "wrap" }, h("table", { class: "t left" }, h("tbody", {}, rules.map((r) => { const c = r.cases[0]; return h("tr", {}, h("td", {}, r.about), h("td", {}, KX.kind(c.kind)), h("td", { class: "muted" }, c.note ? c.note + " " : "", h("a", { href: c.source, target: "_blank", rel: "noopener" }, "Source"))); }))))]);
+    return { tools, body: h("div", { class: "regs wide" }, left, right) };
+  }
+  function known(p) {
+    return [h("h3", { class: "sub" }, p.name), h("p", { class: "note" }, p.about), h("div", { class: "wrap" }, h("table", { class: "t left" }, h("tbody", {}, PARTS.filter(([k]) => p[k]).flatMap(([k, t]) => [fact_row(k, t, p[k]), ...(p[k].others || []).map((o) => fact_row(k, "Another source", o))]))))];
+  }
+
   /* ---------------- every instruction */
   async function load_isa() {
     try { S.isa = await call("isa"); } catch (e) { S.isa = { error: e.message }; }
@@ -455,13 +578,15 @@
       h("h3", {}, "How far to trust it"), h("p", {}, "The assembly, bytes, registers and waves are the compiler's own, for a build of this source with these flags. ROCm's compiler is a different version and may choose differently. Nothing runs on a GPU here, so there are no times."),
       h("h3", {}, "Run"), h("p", {}, "AMD's emulator, rocjitsu, runs the kernel on made-up numbers and counts what each instruction did. Set a buffer's length, a value, the grid or the group above the results."),
       h("h3", {}, "Waves and Memory"), h("p", {}, "The same emulator writes down every instruction of every wave and every address. That is an order, not a time. A folder that rocprofv3 recorded on a card has real cycles; give its path in Waves."),
+      h("h3", {}, "Issue"), h("p", {}, "Which slot and unit each instruction takes, and which slot runs out first. On RDNA it asks the assembler which two vector instructions could have been one."),
+      h("h3", {}, "Caches"), h("p", {}, "Those addresses go through a model of the chip's caches. How waves really take turns isn't known, so four orders are compared: where they disagree, trust the range and not the number."),
       h("h3", {}, "Waits"), h("p", {}, "A wave goes on while its loads are on their way, until a wait instruction. Choose a wait in the assembly to mark what it waits for. The marks follow the straight path to it; where a jump also leads there, it says so."),
-      h("h3", {}, "Keys"), h("dl", {}, [["⌘↵", "Build"], ["⌘K", "Commands"], ["1 to 7", "Results tabs"], ["R", "Run"], ["T", "Write a run down step by step"], ["↑ ↓", "In Waves: the step before or after"], ["S", "Compiler steps"], ["?", "This help"]].flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
+      h("h3", {}, "Keys"), h("dl", {}, [["⌘↵", "Build"], ["⌘K", "Commands"], ["1 to 9", "Results tabs"], ["R", "Run"], ["T", "Write a run down step by step"], ["↑ ↓", "In Waves: the step before or after"], ["S", "Compiler steps"], ["?", "This help"]].flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
       h("form", { method: "dialog", style: "margin-top:16px;text-align:right" }, h("button", { class: "btn" }, "Close"))));
     $("about").showModal();
   };
   $("help").onclick = about;
-  const retrace = () => { if (L.on || !S.built) return; T.path = ""; if (S.tab !== "memory") pickTab("waves"); go_trace(); };
+  const retrace = () => { if (L.on || !S.built) return; T.path = ""; if (!["memory", "caches", "issue"].includes(S.tab)) pickTab("waves"); go_trace(); };
   const steps = () => $("steps").click();
   const rerun = () => { if (L.on || !S.built) return; pickTab("run"); go_run(); };
   const open = KX.palette(() => [["Build", build, "⌘↵"], ["Run in the emulator", () => { leave(); rerun(); }, "R"], ["Write a run down step by step", () => { leave(); retrace(); }, "T"], [L.on ? "Back to the kernel" : "Compiler steps", steps, "S"], ...(L.on ? L.view.commands() : []), ...TABS.map(([id, l], i) => ["Show " + l.toLowerCase(), () => { leave(); pickTab(id); }, String(i + 1)]),

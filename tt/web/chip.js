@@ -6,7 +6,7 @@
   const LETTER = { compute: "C", dependency: "D", transfer: "T", launch: "L", imbalance: "E", memory: "M", sync: "S", scalar: "R", frontend: "F", unexplained: "?" };
   const TILE = { dram: ["D", "DRAM"], ethernet: ["E", "Ethernet"], pcie: ["P", "PCI Express"], arc: ["A", "ARC, board management"], security: ["S", "Security"], l2cpu: ["U", "L2CPU: four x280 processors"], "": ["", "A router with no tile"], tensix: ["", "Tensix"] };
   const WAIT = { front: "waiting for data", back: "waiting for room", sem: "waiting for another core", barrier: "waiting for the network", zone: "the program's own zone" };
-  const at = { report: "", run: "", view: "grid", core: null, by: "limit", nets: "both", zoom: null };
+  const at = { report: "", run: "", view: "grid", core: null, by: "limit", nets: "both", zoom: null, level: "l1", map: 0 };
   let data = null, names = [], pickTab = null, turn = 0;
   const pct = (x) => (x >= 0.995 ? "100%" : x < 0.0005 ? "0%" : (100 * x).toFixed(x < 0.1 ? 1 : 0) + "%");
   const many = (n, one) => `${n.toLocaleString("en-US")} ${one}${n === 1 ? "" : "s"}`;
@@ -35,9 +35,10 @@
       names = got.programs;
       if (![...$("report").options].some((o) => o.value === report)) $("report").prepend(h("option", { value: report }, report.split("/").slice(-2).join("/")));
       $("report").value = report;
-      $("run").replaceChildren(...names.map((r) => h("option", { value: "@" + r.at }, `${r.op}, ${num(r.cycles, 0)} cycles` + (names.some((o) => o.chip !== r.chip) ? `, chip ${r.chip}` : ""))));
+      $("run").replaceChildren(...names.map((r) => h("option", { value: "@" + r.at }, r.cycles == null ? `${r.op}, operation ${r.id}` : `${r.op}, ${num(r.cycles, 0)} cycles` + (names.some((o) => o.chip !== r.chip) ? `, chip ${r.chip}` : ""))));
       $("run").hidden = !names.length;
-      if (!names.length) { at.view = "noc"; at.run = ""; }
+      if (!names.length) { if (at.view !== "memory") at.view = "noc"; at.run = ""; }
+      else if (names[0].cycles == null) { at.view = "memory"; if (!names.some((r) => "@" + r.at === at.run)) at.run = "@" + names.reduce((a, b) => (b.l1 > a.l1 ? b : a)).at; }
       else if (!names.some((r) => "@" + r.at === at.run)) at.run = "@" + names.reduce((a, b) => (b.cycles > a.cycles ? b : a)).at;
       $("run").value = at.run;
       pickTab(at.view);
@@ -52,7 +53,7 @@
       const [x, y] = at.core || [];
       const got = await call(at.view, { report: at.report, run: at.run, x, y });
       if (mine !== turn) return;
-      data = got; at.zoom = null;
+      data = got; at.zoom = null; at.map = 0;
       if (at.view === "core") at.core = data.core;
       write(); draw();
     } catch (err) {
@@ -64,13 +65,13 @@
 
   function draw() {
     const r = data.run;
-    $("facts").replaceChildren(kind("recorded"), h("span", {}, h("b", {}, data.name)), ...(r ? [h("span", {}, h("b", {}, num(r.seconds * 1e6, 1) + " µs"), ` ${r.cycles.toLocaleString("en-US")} cycles`), h("span", {}, `Chip ${r.chip}, ${num(data.clock / 1e9, 2)} GHz`)] : []),
-      data.example ? h("span", {}, data.example + ". Not run here.") : h("span", {}, data.report));
-    ({ grid: drawGrid, core: drawCore, noc: drawNoc })[at.view]();
+    $("facts").replaceChildren(kind("recorded"), h("span", {}, h("b", {}, data.name)), ...(r && r.cycles != null ? [h("span", {}, h("b", {}, num(r.seconds * 1e6, 1) + " µs"), ` ${r.cycles.toLocaleString("en-US")} cycles`), h("span", {}, `Chip ${r.chip}, ${num(data.clock / 1e9, 2)} GHz`)] : []),
+      data.example ? h("span", {}, data.example + ". Not run here.") : h("span", { class: "where" }, data.report));
+    ({ grid: drawGrid, core: drawCore, noc: drawNoc, memory: drawMemory })[at.view]();
   }
 
   const lacks = () => [data.notes.length && h("div", { class: "notes" }, data.notes.map((n) => h("p", {}, n))),
-    data.record.length && h("section", { class: "lacks" }, h("h3", {}, "Not in this report"), h("dl", {}, data.record.flatMap((r) => [h("dt", {}, r.lacks), h("dd", {}, r.set && [h("span", {}, "To record it, set"), h("code", {}, r.set)], r.note)])))].filter(Boolean);
+    data.record.length && h("section", { class: "lacks" }, h("h3", {}, "Not in this report"), h("dl", {}, data.record.flatMap((r) => [h("dt", {}, r.lacks), h("dd", {}, r.set && [h("span", {}, r.set.startsWith("python") ? "To record it, run" : "To record it, set"), h("code", {}, r.set)], r.note)])))].filter(Boolean);
 
   /* ---- the chip's tiles, drawn once for the grid and the networks */
   const S = 44, PAD = 22;
@@ -222,6 +223,56 @@
       h("table", { class: "t" }, h("thead", {}, h("tr", {}, ["Link", "Bytes", "Of its peak (modelled)"].map((x) => h("th", { scope: "col" }, x)))), h("tbody", {}, links.map((l) => h("tr", { onmouseenter: () => lines.get(l).classList.add("on"), onmouseleave: () => lines.get(l).classList.remove("on") }, h("td", {}, `NoC ${l.noc}  ${l.x},${l.y} → ${l.to.join(",")}`), h("td", {}, l.bytes.toLocaleString("en-US")), h("td", {}, l.of_peak == null ? "–" : pct(l.of_peak)))))));
   }
 
+  /* ---- the memory levels, and what lies in L1 */
+  const KINDS = { main: "Main memory", scratchpad: "Plain memory", cache: "Cache", buffer: "Buffer", tlb: "Address cache" };
+  const FIELDS = [["size", "Size"], ["line", "Line or width"], ["banks", "Banks"], ["ways", "Ways"], ["sets", "Sets"], ["latency", "Latency"], ["bandwidth", "Bandwidth"], ["write", "Writes"], ["inclusive", "Holds what is above it"], ["replacement", "What it drops"], ["misses_in_flight", "Misses at once"], ["coherent", "Notices others' writes"], ["count", "On the chip"]];
+  const PIECE = { tensor: "work", buffer: "move", free: "free", unknown: "unknown", system: "" };
+  const bytes = (n) => n.toLocaleString("en-US");
+  function says(v) {
+    if (!v) return "–";
+    if (v.value == null) return "Not known";
+    if (v.unit === "bytes") return v.value >= 2 ** 30 ? num(v.value / 2 ** 30, 0) + " GB" : size(v.value);
+    return typeof v.value === "boolean" ? (v.value ? "Yes" : "No") : `${typeof v.value === "number" ? v.value.toLocaleString("en-US") : v.value} ${v.unit || ""}`.trim();
+  }
+  function drawMemory() {
+    $("tools").replaceChildren();
+    const far = (m) => m.elsewhere, what = (m) => (m.registers ? "Registers" : KINDS[m.kind]), chosen = data.levels.find((m) => m.id === at.level) || data.levels[1];
+    const pick = (m, keep) => { at.level = m.id; drawMemory(); if (keep) document.querySelector(".levels tr.on").focus(); };
+    const row = (m) => h("tr", { tabindex: 0, class: m === chosen ? "on" : null, onclick: () => pick(m), onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(m, true); } } },
+      h("td", {}, m.name + (m.each > 1 ? ` ×${m.each}` : "")), h("td", { class: m.kind === "cache" || m.kind === "tlb" ? "iscache" : "" }, what(m)), h("td", {}, says(m.size)), h("td", {}, says(m.latency)), h("td", {}, says(m.bandwidth)), h("td", {}, m.used == null ? "–" : `${pct(m.used)}${m.traffic.some((t) => t.busy != null) ? " busy" : ""}`));
+    const table = (rows) => h("table", { class: "t levels" }, h("thead", {}, h("tr", {}, ["Level", "What it is", "Size", "Latency", "Bandwidth", "In use"].map((x) => h("th", { scope: "col" }, x)))), h("tbody", {}, rows.map(row)));
+    const near = data.levels.filter((m) => !far(m)), away = data.levels.filter(far);
+    $("out").replaceChildren(...inL1(), h("h3", { class: "over" }, "Every level a Tensix uses"), table(near), h("details", { class: "away", open: far(chosen) }, h("summary", {}, "Elsewhere on the chip"), table(away)), ...lacks());
+    const flows = chosen.traffic;
+    $("sidename").textContent = chosen.name;
+    $("side").replaceChildren(h("div", { class: "side-top" }, h("p", {}, h("b", {}, what(chosen) + ". "), chosen.about), h("p", { class: "muted" }, `Used by: ${chosen.shared_by.note[0].toLowerCase() + chosen.shared_by.note.slice(1)}`)),
+      flows.length ? h("div", { class: "parts" }, h("h3", {}, "In this program"), flows.map((t) => { const share = t.of_peak ?? t.busy; return h("div", {}, h("div", { class: "n" }, h("span", {}, t.name), h("span", {}, [t.bytes == null ? "" : size(t.bytes), share == null ? "" : pct(share)].filter(Boolean).join(", "))), share == null ? "" : h("div", { class: "bar " + (t.source === "modelled" ? "modelled" : "work"), style: `width: ${Math.min(100, 100 * share)}%` }), h("small", {}, `${cap(t.source)}. ${t.note}`)); }))
+        : h("p", { class: "note" }, "This report has no traffic for this level."),
+      h("dl", { class: "spec" }, FIELDS.filter(([k]) => chosen[k]).flatMap(([k, name]) => { const v = chosen[k]; return [h("dt", {}, name), h("dd", {}, h("b", {}, says(v)), " ", h("a", { href: v.source, target: "_blank", rel: "noreferrer", class: "src-link" }, v.kind === "modelled" ? "Worked out" : v.kind === "unknown" ? "Looked here" : "Documented"), v.note ? h("small", {}, v.note) : "")]; })));
+  }
+  function inL1() {
+    if (!data.l1) {
+      const here = data.sizes, l1 = data.levels.find((m) => m.id === "l1").size.value, k = data.known;
+      if (!here.length) return [h("p", { class: "empty" }, h("b", {}, "No addresses in this report"), "It doesn't say what lies in L1.")];
+      const part = (n, cls, words) => h("i", { class: cls, style: `width: ${100 * n / l1}%`, onmousemove: (e) => tip(e, words), onmouseleave: (e) => tip(e) });
+      return [h("h3", { class: "over" }, "Known to be in one core's L1"), k ? h("div", { class: "l1" }, h("div", { class: "strip-l1", role: "img", "aria-label": `At most ${bytes(k.tensors + k.code)} of ${bytes(l1)} bytes known` }, part(k.tensors, "work", `Tensors: at most ${bytes(k.tensors)} bytes`), part(k.code, "code", `Kernels: at most ${bytes(k.code)} bytes`), part(l1 - k.tensors - k.code, "unknown", `Not recorded: ${bytes(l1 - k.tensors - k.code)} bytes`)),
+        h("div", { class: "keys" }, h("span", {}, h("i", { class: "work" }), `This program's tensors, ${size(k.tensors)}`), h("span", {}, h("i", { class: "code" }), `Kernels, ${size(k.code)}`), h("span", {}, h("i", { class: "unknown" }), "Not recorded: circular buffers, other tensors, free space")),
+        h("p", { class: "muted" }, `Modelled, at most ${pct((k.tensors + k.code) / l1)} of L1. Sizes only: this report has no addresses.`)) : "",
+      h("table", { class: "t" }, h("thead", {}, h("tr", {}, ["What", "Where", "Shape", "All of it", "On one core"].map((x) => h("th", { scope: "col" }, x)))), h("tbody", {}, here.map((s) => h("tr", {}, h("td", {}, s.name), h("td", {}, s.kind === "code" ? "L1" : { l1: "L1", dram: "DRAM" }[s.place] || s.place), h("td", {}, s.shape ? `${s.shape.join(" × ")} ${s.format}` : s.format || "–"), h("td", {}, s.kind === "code" ? "–" : s.bytes == null ? "–" : size(s.bytes)), h("td", {}, s.kind === "code" ? size(s.bytes) : s.each ? size(s.each) : "–")))))];
+    }
+    const { maps, size: all, buffers } = data.l1, one = maps[Math.min(at.map, maps.length - 1)];
+    const W = 1000, ROW = 26, X = (n) => n / all * W;
+    const words = (p) => `${p.name}${p.role ? `, ${p.role}` : ""}: ${bytes(p.start)} to ${bytes(p.end)}, ${bytes(p.end - p.start)} bytes` + (p.over ? ", over what is before it" : "");
+    const who = (m) => (m.cores.length === 1 ? "Core " + m.cores[0].join(",") : `${many(m.cores.length, "core")}, such as ${m.cores[0].join(",")}`);
+    const choose = (i, keep) => { at.map = i; drawMemory(); if (keep) document.querySelectorAll(".core-map")[i].focus(); };
+    const lines = maps.slice(0, 40).map((m, i) => h("button", { class: "core-map" + (m === one ? " on" : ""), "aria-pressed": String(m === one), onclick: () => choose(i, true) },
+      h("span", {}, who(m)), h("svg", { viewBox: `0 0 ${W} ${ROW}`, preserveAspectRatio: "none", "aria-hidden": "true" }, m.pieces.map((p) => h("rect", { class: "p-" + p.kind, x: X(p.start), y: p.over ? 9 : 1, width: Math.max(1, X(p.end) - X(p.start) - 1), height: p.over ? 8 : ROW - 2, onmousemove: (e) => tip(e, words(p)), onmouseleave: (e) => tip(e) }))),
+      h("span", {}, `${pct((m.bytes.tensor + m.bytes.buffer) / all)} used`)));
+    const key = (cls, text) => h("span", {}, h("i", { class: cls }), text);
+    return [h("h3", { class: "over" }, "L1 by address, from 0 to " + size(all)), h("div", { class: "maps" }, lines), h("div", { class: "keys" }, key("", "tt-metal's own, with the kernels"), key("move", "Circular buffer"), key("work", "Tensor"), buffers ? key("free", "Free") : key("unknown", "Free, or circular buffers"), maps.length > 40 ? h("span", { class: "muted" }, `${maps.length - 40} more kinds of core are in the command's --json.`) : ""),
+      h("table", { class: "t" }, h("thead", {}, h("tr", {}, [who(one), "From", "To", "Bytes"].map((x) => h("th", { scope: "col" }, x)))), h("tbody", {}, one.pieces.map((p) => h("tr", {}, h("td", {}, p.name + (p.role ? `, ${p.role}` : ""), p.shape || p.format ? h("small", { class: "muted" }, ` ${p.shape} ${p.format}`) : ""), h("td", {}, bytes(p.start)), h("td", {}, bytes(p.end)), h("td", {}, bytes(p.end - p.start))))))];
+  }
+
   /* ---- start */
   theme();
   $("theme").onclick = flip;
@@ -229,8 +280,8 @@
   read();
   const wanted = at.view;
   let ready = false;
-  pickTab = tabs($("tabs"), [["grid", "Core grid"], ["core", "One core over time"], ["noc", "Network"]], (id) => { at.view = id; if (ready) show(); }, "tt.chip.view");
-  at.view = ["grid", "core", "noc"].includes(wanted) && location.hash ? wanted : at.view;
+  pickTab = tabs($("tabs"), [["grid", "Core grid"], ["core", "One core over time"], ["noc", "Network"], ["memory", "Memory"]], (id) => { at.view = id; if (ready) show(); }, "tt.chip.view");
+  at.view = ["grid", "core", "noc", "memory"].includes(wanted) && location.hash ? wanted : at.view;
   ready = true;
   addEventListener("resize", () => { if (data && at.view === "core") drawCore(); });
   addEventListener("hashchange", () => { read(); load(at.report); });

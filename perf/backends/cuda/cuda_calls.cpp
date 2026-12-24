@@ -2,8 +2,10 @@
 // program and in every process that one starts; the program itself is unchanged. It writes $CUDA_CALLS_OUT.PID, tab-separated:
 //   S time pid parent                                        the process started
 //   B start end thread kind name bytes failed with file line function      one call of 20 us or more; the last three only when a Python line is known
-//   E time                                                   the process ended. One that was killed has none
-// Times are nanoseconds of CLOCK_REALTIME. Kinds: n network, s storage, t timer, p another process, l a lock or a thread.
+//   T name count ns                                          all calls of this kind that were shorter than that, together, at the process's end
+//   E time                                                   the process ended. One that was killed has neither
+// Times are nanoseconds of CLOCK_REALTIME. Kinds: n network, s storage, t timer, p another process, l a lock or a thread, m the operating system's own work:
+// memory and starting processes, i Python's interpreter lock. cuda_python_gc.py adds g, garbage collection, to the same file.
 // `with` is an address, a host's name or a file's path, never what was sent or read.
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
@@ -16,12 +18,15 @@
 #include <netinet/in.h>
 #include <poll.h>
 #include <pthread.h>
+#include <sched.h>
 #include <semaphore.h>
+#include <spawn.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/epoll.h>
 #include <sys/file.h>
+#include <sys/mman.h>
 #include <sys/select.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
@@ -30,6 +35,8 @@
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
+
+#include <atomic>
 
 #include "cuda_python.h"
 
@@ -45,6 +52,19 @@ u64 now() {
   clock_gettime(CLOCK_REALTIME, &t);
   return t.tv_sec * 1000000000ull + t.tv_nsec;
 }
+
+struct Short {        // the calls of one function that were too short to note one by one
+  const char* name;
+  std::atomic<u64> count{0}, ns{0};
+  Short* next;
+  static std::atomic<Short*> all;
+  explicit Short(const char* n) : name(n) {
+    next = all.load();
+    while (!all.compare_exchange_weak(next, this)) {
+    }
+  }
+};
+std::atomic<Short*> Short::all{nullptr};
 
 void put(const char* text, int n) {
   if (log_fd >= 0 && n > 0) syscall(SYS_write, log_fd, text, (size_t)n);
@@ -66,12 +86,18 @@ void begin() {
 
 __attribute__((constructor)) void start() {
   begin();
-  pthread_atfork(nullptr, nullptr, [] { begin(); });
+  pthread_atfork(nullptr, nullptr, [] {
+    for (Short* s = Short::all.load(); s; s = s->next) s->count = 0, s->ns = 0;      // the parent writes its own
+    begin();
+  });
 }
 
 __attribute__((destructor)) void stop() {
-  char row[64];
-  if (getpid() == mine) put(row, snprintf(row, sizeof row, "E\t%llu\n", now()));
+  char row[160];
+  if (getpid() != mine) return;
+  for (Short* s = Short::all.load(); s; s = s->next)
+    if (u64 n = s->count.exchange(0)) put(row, snprintf(row, sizeof row, "T\t%s\t%llu\t%llu\n", s->name, n, (u64)s->ns.exchange(0)));
+  put(row, snprintf(row, sizeof row, "E\t%llu\n", now()));
 }
 
 std::string address(const sockaddr* a) {
@@ -119,9 +145,35 @@ void note(u64 a, char kind, const char* name, long bytes, bool failed, std::stri
   put(row.data(), row.size());
 }
 
+char lock_kind(void* caller) {        // Python takes its interpreter lock with a condition variable, and nothing else in it does
+  Dl_info d;
+  if (!dladdr(caller, &d) || !d.dli_fname) return 'l';
+  const char* file = strrchr(d.dli_fname, '/');
+  file = file ? file + 1 : d.dli_fname;
+  return !strncmp(file, "python", 6) || !strncmp(file, "libpython", 9) ? 'i' : 'l';
+}
+
 template <class F> F real(const char* name, const char* version = nullptr) {
   void* p = version ? dlvsym(RTLD_NEXT, name, version) : nullptr;
   return reinterpret_cast<F>(p ? p : dlsym(RTLD_NEXT, name));
+}
+Short mapped("mmap"), unmapped("munmap"), advised("madvise"), pinned("mlock"), yielded("sched_yield");
+
+long memory(Short& brief, const char* name, size_t bytes, long call, long a1 = 0, long a2 = 0, long a3 = 0, long a4 = 0, long a5 = 0, long a6 = 0) {
+  if (inside || log_fd < 0) return syscall(call, a1, a2, a3, a4, a5, a6);
+  u64 a = now();
+  long r = syscall(call, a1, a2, a3, a4, a5, a6);
+  int e = errno;
+  u64 b = now();
+  if (b - a < 20000) {
+    brief.count.fetch_add(1, std::memory_order_relaxed);
+    brief.ns.fetch_add(b - a, std::memory_order_relaxed);
+  } else {
+    char row[200];
+    put(row, snprintf(row, sizeof row, "B\t%llu\t%llu\t%ld\tm\t%s\t%zu\t%d\t\t\n", a, b, (long)syscall(SYS_gettid), name, bytes, r == -1));
+  }
+  errno = e;
+  return r;
 }
 }  // namespace
 
@@ -132,7 +184,12 @@ template <class F> F real(const char* name, const char* version = nullptr) {
   u64 a = now();                                               \
   auto r = CALL;                                               \
   int e = errno;                                               \
-  if (now() - a >= 20000) {                                    \
+  static Short brief(__func__);                                \
+  u64 took = now() - a;                                        \
+  if (took < 20000) {                                          \
+    brief.count.fetch_add(1, std::memory_order_relaxed);       \
+    brief.ns.fetch_add(took, std::memory_order_relaxed);       \
+  } else {                                                     \
     std::string with;                                          \
     char kind = KIND;                                          \
     note(a, kind, NAME, BYTES, FAILED, with, LINE);            \
@@ -222,10 +279,23 @@ pid_t waitpid(pid_t p, int* s, int o) { REAL(waitpid); TIMED(f(p, s, o), 'p', "w
 pid_t wait4(pid_t p, int* s, int o, rusage* u) __THROWNL { REAL(wait4); TIMED(f(p, s, o, u), 'p', "wait for a process", 0, r < 0, true) }
 int flock(int fd, int op) __THROW { REAL(flock); TIMED(f(fd, op), (kind_of(fd, &with), 'p'), "lock a file", 0, r < 0, true) }
 // Python waits for its interpreter lock with condition variables, so those never ask it for a line. Its own locks are semaphores.
-int pthread_cond_wait(pthread_cond_t* c, pthread_mutex_t* m) { REALV(pthread_cond_wait, "GLIBC_2.3.2"); TIMED(f(c, m), 'l', "wait for a thread", 0, false, false) }
-int pthread_cond_timedwait(pthread_cond_t* c, pthread_mutex_t* m, const timespec* t) { REALV(pthread_cond_timedwait, "GLIBC_2.3.2"); TIMED(f(c, m, t), 'l', "wait for a thread", 0, false, false) }
+int pthread_cond_wait(pthread_cond_t* c, pthread_mutex_t* m) { REALV(pthread_cond_wait, "GLIBC_2.3.2"); TIMED(f(c, m), lock_kind(__builtin_return_address(0)), kind == 'i' ? "wait for Python's lock" : "wait for a thread", 0, false, false) }
+int pthread_cond_timedwait(pthread_cond_t* c, pthread_mutex_t* m, const timespec* t) { REALV(pthread_cond_timedwait, "GLIBC_2.3.2"); TIMED(f(c, m, t), lock_kind(__builtin_return_address(0)), kind == 'i' ? "wait for Python's lock" : "wait for a thread", 0, false, false) }
 int pthread_join(pthread_t t, void** v) { REAL(pthread_join); TIMED(f(t, v), 'l', "wait for a thread to end", 0, false, false) }
 int sem_wait(sem_t* s) { REAL(sem_wait); TIMED(f(s), 'l', "wait for a lock", 0, r < 0, true) }
 int sem_timedwait(sem_t* s, const timespec* t) { REAL(sem_timedwait); TIMED(f(s, t), 'l', "wait for a lock", 0, false, true) }
 int sem_clockwait(sem_t* s, clockid_t c, const timespec* t) { REAL(sem_clockwait); TIMED(f(s, c, t), 'l', "wait for a lock", 0, false, true) }
+// An allocator calls these with its own lock held, sometimes before the program has started: NVIDIA's compiler hung when they looked up a function or made a string.
+// So they ask the kernel themselves, and allocate nothing, take no lock and never ask Python for a line.
+void* mmap(void* at, size_t n, int p, int g, int fd, off_t o) __THROW { return (void*)memory(mapped, "map memory", n, SYS_mmap, (long)at, n, p, g, fd, o); }
+void* mmap64(void* at, size_t n, int p, int g, int fd, off64_t o) __THROW { return (void*)memory(mapped, "map memory", n, SYS_mmap, (long)at, n, p, g, fd, o); }
+int munmap(void* at, size_t n) __THROW { return memory(unmapped, "give memory back", n, SYS_munmap, (long)at, n); }
+int madvise(void* at, size_t n, int how) __THROW { return memory(advised, "advise on memory", 0, SYS_madvise, (long)at, n, how); }
+int mlock(const void* at, size_t n) __THROW { return memory(pinned, "pin memory", n, SYS_mlock, (long)at, n); }
+int sched_yield() __THROW { return memory(yielded, "give the core away", 0, SYS_sched_yield); }
+pid_t fork() __THROWNL { REAL(fork); TIMED(f(), 'm', "start a process", 0, r < 0, true) }
+int posix_spawn(pid_t* p, const char* path, const posix_spawn_file_actions_t* a1, const posix_spawnattr_t* a2, char* const* v, char* const* e2) {
+  REAL(posix_spawn);
+  TIMED(f(p, path, a1, a2, v, e2), 'm', "start a process", 0, r != 0, true)
+}
 }

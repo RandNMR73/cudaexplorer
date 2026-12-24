@@ -1,0 +1,11 @@
+{
+ "about": "AMD's x86-64 cores. ADDING.md says what each field is.",
+ "chips": [
+  {"id": "zen1", "name": "AMD Zen", "maker": "AMD", "arch": "x86_64", "cpu": "znver1", "flags": ["-march=znver1"], "vector": "AVX2", "bits": 256, "runs_in": ["rosetta"], "sold_as": "EPYC 7001, Ryzen 1000"},
+  {"id": "zen2", "name": "AMD Zen 2", "maker": "AMD", "arch": "x86_64", "cpu": "znver2", "flags": ["-march=znver2"], "vector": "AVX2", "bits": 256, "runs_in": ["rosetta"], "sold_as": "EPYC 7002, Ryzen 3000"},
+  {"id": "zen3", "name": "AMD Zen 3", "maker": "AMD", "arch": "x86_64", "cpu": "znver3", "flags": ["-march=znver3"], "vector": "AVX2", "bits": 256, "runs_in": ["rosetta"], "sold_as": "EPYC 7003, Ryzen 5000"},
+  {"id": "zen4", "name": "AMD Zen 4", "maker": "AMD", "arch": "x86_64", "cpu": "znver4", "flags": ["-march=znver4"], "vector": "AVX-512", "bits": 512, "runs_in": ["bochs-sapphire-rapids"], "sold_as": "EPYC 9004, Ryzen 7000"},
+  {"id": "zen5", "name": "AMD Zen 5", "maker": "AMD", "arch": "x86_64", "cpu": "znver5", "flags": ["-march=znver5"], "vector": "AVX-512", "bits": 512, "runs_in": ["bochs-sapphire-rapids"], "sold_as": "EPYC 9005, Ryzen 9000"},
+  {"id": "zen6", "name": "AMD Zen 6", "maker": "AMD", "arch": "x86_64", "cpu": "znver6", "flags": ["-march=znver6"], "vector": "AVX-512", "bits": 512, "runs_in": ["bochs-sapphire-rapids"]}
+ ]
+}

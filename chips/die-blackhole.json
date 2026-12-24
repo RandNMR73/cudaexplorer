@@ -1,0 +1,230 @@
+{
+ "id": "die-blackhole",
+ "name": "Blackhole A0 (the die)",
+ "maker": "Tenstorrent",
+ "kind": "accelerator",
+ "page": "/forensics/#die=blackhole",
+ "units": [
+  {
+   "id": "tensix_line",
+   "name": "line of Tensix",
+   "parent": null,
+   "count": 14,
+   "about": "The row (Wormhole) or column (Blackhole) that is switched off as one."
+  },
+  {
+   "id": "tensix",
+   "name": "Tensix core",
+   "parent": "tensix_line",
+   "count": 140,
+   "about": "Five small RISC-V cores with a matrix engine and their own memory."
+  },
+  {
+   "id": "dram_tile",
+   "name": "DRAM tile",
+   "parent": null,
+   "count": 24,
+   "about": "A stop on the network that leads to memory."
+  },
+  {
+   "id": "eth_tile",
+   "name": "Ethernet tile",
+   "parent": null,
+   "count": 14,
+   "about": "A stop on the network that leads to another chip."
+  },
+  {
+   "id": "cpu_tile",
+   "name": "CPU tile",
+   "parent": null,
+   "count": 4,
+   "about": "Four x280 RISC-V cores."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "tensix_line",
+   "name": "In the full design, one die",
+   "value": 14,
+   "unit_of": "lines of Tensix",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/main/BlackholeA0/README.md"
+  },
+  {
+   "unit": "tensix",
+   "name": "In the full design, one die",
+   "value": 140,
+   "unit_of": "Tensix cores",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/main/BlackholeA0/README.md"
+  },
+  {
+   "unit": "dram_tile",
+   "name": "In the full design, one die",
+   "value": 24,
+   "unit_of": "DRAM tiles",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/main/BlackholeA0/README.md"
+  },
+  {
+   "unit": "eth_tile",
+   "name": "In the full design, one die",
+   "value": 14,
+   "unit_of": "Ethernet tiles",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/main/BlackholeA0/README.md"
+  },
+  {
+   "unit": "cpu_tile",
+   "name": "In the full design, one die",
+   "value": 4,
+   "unit_of": "CPU tiles",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/main/BlackholeA0/README.md"
+  },
+  {
+   "unit": "tensix_line",
+   "name": "On in Blackhole p100a",
+   "value": 12,
+   "unit_of": "lines of Tensix",
+   "kind": "modelled",
+   "source": "twelve columns of 10",
+   "note": "Inferred: twelve columns of 10"
+  },
+  {
+   "unit": "tensix",
+   "name": "On in Blackhole p100a",
+   "value": 120,
+   "unit_of": "Tensix cores",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/main/BlackholeA0/README.md"
+  },
+  {
+   "unit": "dram_tile",
+   "name": "On in Blackhole p100a",
+   "value": 21,
+   "unit_of": "DRAM tiles",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/main/BlackholeA0/README.md"
+  },
+  {
+   "unit": "eth_tile",
+   "name": "On in Blackhole p100a",
+   "value": 0,
+   "unit_of": "Ethernet tiles",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/main/BlackholeA0/README.md"
+  },
+  {
+   "unit": "tensix_line",
+   "name": "On in Blackhole p150",
+   "value": 12,
+   "unit_of": "lines of Tensix",
+   "kind": "modelled",
+   "source": "twelve columns of 10",
+   "note": "Inferred: twelve columns of 10"
+  },
+  {
+   "unit": "tensix",
+   "name": "On in Blackhole p150",
+   "value": 120,
+   "unit_of": "Tensix cores",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/main/BlackholeA0/README.md"
+  },
+  {
+   "unit": "dram_tile",
+   "name": "On in Blackhole p150",
+   "value": 24,
+   "unit_of": "DRAM tiles",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/main/BlackholeA0/README.md"
+  },
+  {
+   "unit": "eth_tile",
+   "name": "On in Blackhole p150",
+   "value": 12,
+   "unit_of": "Ethernet tiles",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/main/BlackholeA0/README.md"
+  },
+  {
+   "unit": "tensix_line",
+   "name": "On in Blackhole p150, firmware before 19.5",
+   "value": 14,
+   "unit_of": "lines of Tensix",
+   "kind": "modelled",
+   "source": "140 is every column",
+   "note": "Inferred: 140 is every column"
+  },
+  {
+   "unit": "tensix",
+   "name": "On in Blackhole p150, firmware before 19.5",
+   "value": 140,
+   "unit_of": "Tensix cores",
+   "kind": "documented",
+   "source": "https://www.tomshardware.com/tech-industry/semiconductors/jim-kellers-tenstorrent-is-downgrading-blackhole-p150-cards-from-140-to-120-tensor-cores-via-firmware-update-will-ship-cards-with-120-tensor-cores-going-forward-company-claims-existing-users-should-expect-1-2-percent-performance-drop"
+  },
+  {
+   "unit": "tensix_line",
+   "name": "On in Blackhole p300 (each of two dies)",
+   "value": 12,
+   "unit_of": "lines of Tensix",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-umd/blob/main/descriptors/cluster_descriptor_examples/blackhole_P300_both_mmio.yaml"
+  },
+  {
+   "unit": "tensix",
+   "name": "On in Blackhole p300 (each of two dies)",
+   "value": 120,
+   "unit_of": "Tensix cores",
+   "kind": "modelled",
+   "source": "twelve columns of 10",
+   "note": "Inferred: twelve columns of 10"
+  },
+  {
+   "unit": "dram_tile",
+   "name": "On in Blackhole p300 (each of two dies)",
+   "value": 24,
+   "unit_of": "DRAM tiles",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-umd/blob/main/descriptors/cluster_descriptor_examples/blackhole_P300_both_mmio.yaml"
+  },
+  {
+   "unit": "eth_tile",
+   "name": "On in Blackhole p300 (each of two dies)",
+   "value": 12,
+   "unit_of": "Ethernet tiles",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-umd/blob/main/descriptors/cluster_descriptor_examples/blackhole_P300_both_mmio.yaml"
+  },
+  {
+   "unit": null,
+   "name": "Sources disagree: Tensix cores on in p150",
+   "value": 120,
+   "unit_of": "",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/main/BlackholeA0/README.md",
+   "note": "Both were true: firmware 19.5 took the p150 from 140 to 120, so the same card can read either way."
+  },
+  {
+   "unit": null,
+   "name": "Sources disagree: Tensix cores on in p150",
+   "value": 140,
+   "unit_of": "",
+   "kind": "documented",
+   "source": "https://docs.tenstorrent.com/aibs/blackhole/specifications.html",
+   "note": "Both were true: firmware 19.5 took the p150 from 140 to 120, so the same card can read either way."
+  },
+  {
+   "unit": null,
+   "name": "Sources disagree: Tensix cores on in p150",
+   "value": "140, then 120 after a firmware update",
+   "unit_of": "",
+   "kind": "documented",
+   "source": "https://www.tomshardware.com/tech-industry/semiconductors/jim-kellers-tenstorrent-is-downgrading-blackhole-p150-cards-from-140-to-120-tensor-cores-via-firmware-update-will-ship-cards-with-120-tensor-cores-going-forward-company-claims-existing-users-should-expect-1-2-percent-performance-drop",
+   "note": "Both were true: firmware 19.5 took the p150 from 140 to 120, so the same card can read either way."
+  }
+ ],
+ "curves": []
+}

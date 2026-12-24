@@ -22,6 +22,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent / "cpu"), str(HERE)]
 import core  # noqa: E402
 import hazards  # noqa: E402
+import pipeline  # noqa: E402
 
 Refused = core.Refused
 HOME = Path(os.environ.get("KERNEL_EXPLORER_HOME", Path.home() / ".cache/kernel-explorer"))
@@ -342,7 +343,8 @@ def listing(asm, chip):
         f["end"] = functions[i + 1]["start"] if i + 1 < len(functions) else len(rows)
     functions = [f for f in functions if f["end"] > f["start"]]
     early = mark_early_reads(rows, chip)
-    return {"rows": rows, "functions": functions, "early": early, "used": [{"op": k, "count": v, **facts(chip, k)} for k, v in used.items()]}
+    pipe = pipeline.model(rows, functions, chip, atlas("tensix"))
+    return {"rows": rows, "functions": functions, "early": early, "pipeline": pipe, "used": [{"op": k, "count": v, **facts(chip, k)} for k, v in used.items()]}
 
 
 def modes(chip, name, word):

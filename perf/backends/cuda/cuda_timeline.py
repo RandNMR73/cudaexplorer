@@ -9,7 +9,7 @@ import bisect
 from collections import defaultdict
 
 KINDS = {"1": "host to device", "2": "device to host", "8": "device to device", "10": "GPU to GPU", "fill": "fill"}
-CAUSE = {"n": "network", "s": "storage", "t": "waiting", "p": "waiting", "l": "sync"}
+CAUSE = {"n": "network", "s": "storage", "t": "waiting", "p": "waiting", "l": "sync", "i": "sync", "m": "system", "g": "overhead"}
 MOST = 400
 
 
@@ -50,17 +50,26 @@ def read_calls(text, end) -> dict | None:
         f = row.split("\t")
         try:
             if f[0] == "S" and not out:       # a second one is the same process after it started another program in its place
-                out = {"pid": int(f[2]), "parent": int(f[3]), "start": int(f[1]), "end": end, "threads": defaultdict(list)}
-            elif f[0] == "B" and out and not f[8].startswith(("/proc/", "/sys/", "/tmp/watch.")):       # no disk behind these, and the last is ours
+                out = {"pid": int(f[2]), "parent": int(f[3]), "start": int(f[1]), "end": end, "threads": defaultdict(list), "short": {}}
+            elif f[0] == "B" and out and not f[8].startswith(("/proc/", "/sys/", "/tmp/watch.", "/tmp/calls.")):       # no disk behind these, and the last two are ours
                 line = (f[9], int(f[10]), f[11]) if len(f) > 11 else None
                 out["threads"][int(f[3])].append((int(f[1]), int(f[2]), f[4], f[5], int(f[6]), f[7] == "1", f[8], line))
+            elif f[0] == "T" and out:
+                n, ns = out["short"].get(f[1], (0, 0))
+                out["short"][f[1]] = (n + int(f[2]), ns + int(f[3]))
             elif f[0] == "E" and out:
                 out["end"] = int(f[1])
         except (ValueError, IndexError):
             continue
     if out:
-        for rows in out["threads"].values():
-            rows.sort()
+        for t, rows in out["threads"].items():
+            rows.sort(key=lambda r: r[:2])
+            clear, at = [], 0
+            for r in rows:            # one inside another, such as a file closed by a garbage collection, is counted once
+                if r[1] > at:
+                    clear.append((max(r[0], at), *r[1:]))
+                    at = r[1]
+            out["threads"][t] = clear
     return out
 
 
@@ -102,6 +111,10 @@ def follow(lo, hi, call, thread, home, family):
     for kinds in ("n", "s"):
             # a call that was still waiting when this one woke up can't be what woke it
         take([(a, b, CAUSE[kinds], c) for _, _, rows in others for a, b, c in during(rows, lo, hi) if c[2] in kinds and c[1] <= hi + 1_000_000])
+    children = [p for p in family if p["parent"] == home["pid"]]
+    for p in children if call[2] == "p" else []:
+        if lo < p["start"] < hi and not any(o["start"] < p["start"] and o["end"] > lo for o in children if o is not p):
+            take([(lo, p["start"], "system", call)])        # it waited for a process that had not begun to run yet
     for p in family:
         if p is not home and call[2] == "p" or p is not home and p["parent"] == home["pid"]:
             main = p["threads"].get(p["pid"], [])
@@ -228,7 +241,17 @@ def summary(seen, sms, line_of=lambda addresses, kernel: None, processes=(), beg
             "kernels": len(seen["kernels"]), "copies": len(seen["copies"]), "driver_calls": len(seen["calls"]), "looked_up": len(seen["own"]),
             "before_cuda": (seen["begin"] - begin) * 1e-9 if seen["begin"] else None, "before_first": None if first is None else (first - begin) * 1e-9,
             "calls": dict(sorted(inside.items(), key=lambda kv: -kv[1])[:8]), "notes": seen["notes"], "spans": [s[1:] for s in spans[:MOST]],
-            "waits": operations(processes, blocked, begin, end)}
+            "waits": operations(processes, blocked, begin, end), "short": short(processes)}
+
+
+def short(processes) -> list:
+    """The calls too short to note one by one, by name, over all processes: [name, count, seconds]. Which of them held the program up isn't known."""
+    by = defaultdict(lambda: [0, 0])
+    for p in processes:
+        for name, (n, ns) in p["short"].items():
+            by[name][0] += n
+            by[name][1] += ns
+    return sorted(([k, n, ns * 1e-9] for k, (n, ns) in by.items()), key=lambda r: -r[2])
 
 
 def operations(processes, blocked, begin, end) -> list:
