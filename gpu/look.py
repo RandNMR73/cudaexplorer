@@ -14,6 +14,7 @@ All but `take` read the saved file: they run nothing and cost nothing. Add --jso
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import re
 import sys
@@ -21,11 +22,26 @@ from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-for p in (HERE, HERE.parent / "perf", HERE.parent / "perf" / "backends" / "cuda"):
-    if str(p) not in sys.path:
-        sys.path.insert(0, str(p))
 
-import units  # noqa: E402
+
+def beside(name, folder=HERE):
+    """A file under a name of its own: the explorer has other modules called units and cli."""
+    if "gpu_" + name not in sys.modules:
+        spec = importlib.util.spec_from_file_location("gpu_" + name, folder / f"{name}.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        sys.modules["gpu_" + name] = mod
+    return sys.modules["gpu_" + name]
+
+
+def studio_paths():
+    """Where `take` finds the backend. The views need none of it, so whoever loads this file keeps their own order of folders."""
+    for p in (HERE.parent / "perf", HERE.parent / "perf" / "backends" / "cuda"):
+        if str(p) not in sys.path:
+            sys.path.insert(0, str(p))
+
+
+units = beside("units")
 
 BINS = 96                       # pieces the launch is cut into for the picture of all SMs
 LINE, SECTOR = 128, 32          # bytes of a cache line, and of the part of one that is moved
@@ -39,6 +55,7 @@ KINDS = "'sb_wait','bar','mbar_wait'"
 # ---------------------------------------------------------------- one paid run, saved
 
 def take(path, gpu="L4", function=None, inputs=None, sms=()):
+    studio_paths()
     import cuda_run
     import cuda_studio
     import cuda_waits as waits
@@ -53,7 +70,8 @@ def take(path, gpu="L4", function=None, inputs=None, sms=()):
             worded = pool.submit(cuda_run.attempt, job.call, "sass_textedit", dump_only=True, read_only=True, ctrl={"spans": True}, max_bytes=8_000_000)
             listed = pool.submit(cuda_run.attempt, job.call, "sass_provenance", max_bytes=8_000_000)
         out = {"look": 1, "gpu": gpu, "file": Path(path).name, "function": job.function, "digest": job.digest, "blocks": job.blocks, "warps_a_block": job.per_block,
-               "inputs": job.plan["inputs"], "made_up": job.plan["made_up"], "notes": [], "time": None, "trace": None}
+               "inputs": job.plan["inputs"], "made_up": job.plan["made_up"], "notes": [], "time": None, "trace": None,
+               "source": Path(path).read_text(encoding="utf-8", errors="replace")}
         kernel = next((k for k in job.build.get("kernels", []) if k["function"] == job.function), {})
         out["registers"] = {"used": kernel.get("registers"), "live_peak": kernel.get("live_peak"), "shared_bytes": kernel.get("shared_bytes")}
         rows = (listed.result()[0] or {}).get("rows")
@@ -311,7 +329,6 @@ def caches(run) -> dict:
     notes = traced(run)
     if not MODEL.is_file():
         raise Missing("This view needs the cache simulator, cache/model.py, and this copy of the explorer doesn't have it yet.")
-    import importlib.util
     spec = importlib.util.spec_from_file_location("cache_model", str(MODEL))
     model = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(model)
@@ -473,8 +490,9 @@ def main(argv=None) -> int:
     a.add_argument("--json", action="store_true")
     a = a.parse_args(argv)
     if a.what == "take":
+        studio_paths()
         import backends
-        from cli import ask_person
+        ask_person = beside("cli", HERE.parent / "perf").ask_person
         mod = backends.load("cuda")
         state = mod.ready()
         if not state.ok or not a.out:

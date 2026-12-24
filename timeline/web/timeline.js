@@ -300,6 +300,7 @@
       $("tools").hidden = false; $("chain").disabled = !T.chain; $("chain").title = T.chain ? "Outline the chain of work that set the run's length (C)" : T.answer;
       const who = [T.tool === T.machine ? "" : T.tool, T.machine, T.detail].filter(Boolean).join(", "), many = (n, w) => `${n.toLocaleString("en-US")} ${w}${n === 1 ? "" : "s"}`;
       $("say").replaceChildren(h("p", { class: "lead" }, T.answer), h("p", { class: "muted" }, T.made ? h("span", { class: "madeup" }, "Made up, to show the page. ") : null, `${T.title}. ${who}. ${many(T.places.length, T.place)}` + (alone() ? "" : `, ${many(T.workers.length, T.kind)}`) + (T.runs.length > 1 ? `. The middle one of ${T.runs.length} runs, which took ${span(Math.min(...T.runs))} to ${span(Math.max(...T.runs))}` : "") + "."),
+        ...(T.closer || []).map((c) => h("p", { class: "muted" }, h("a", { href: c.page }, "Look inside a launch"), ` ${c.text}.`)),
         T.aligned ? "" : h("p", { class: "warnline" }, `Each row starts at its own zero, because this file doesn't line the ${T.place}s up. Compare lengths between rows, not positions.`));
       document.title = `${T.title}: timeline`;
       paint(); layout(); legend(); detail(); chainButton(); panel(); host.scrollTop = 0;

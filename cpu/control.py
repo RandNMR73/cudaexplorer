@@ -20,7 +20,7 @@ from pathlib import Path
 
 PORT = 8770
 STATE = Path(os.environ.get("KERNEL_EXPLORER_HOME", Path.home() / ".cache/kernel-explorer")) / "state.json"
-PAGES = {"cpu": "/cpu/", "isa": "/atlas/", "chips": "/chips/", "gpu": "/ide/#p=scratch&t=guest_kernel", "amd": "/amd/", "tt": "/tt/", "rtl": "/rtl/", "chip": "/chip/", "embedded": "/embedded/", "forensics": "/forensics/", "timeline": "/timeline/"}
+PAGES = {"profile": "/profile/", "cpu": "/cpu/", "isa": "/atlas/", "chips": "/chips/", "gpu": "/ide/#p=scratch&t=guest_kernel", "amd": "/amd/", "tt": "/tt/", "rtl": "/rtl/", "chip": "/chip/", "embedded": "/embedded/", "forensics": "/forensics/", "timeline": "/timeline/", "launch": "/launch/"}
 VERBS = ("open", "start", "status", "stop", "restart")
 
 
