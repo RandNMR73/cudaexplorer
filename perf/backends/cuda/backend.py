@@ -12,6 +12,14 @@ from backends import Ready, Request  # noqa: E402
 
 TITLE = "NVIDIA GPU (Modal)"
 SUFFIXES = (".cu",)
+_L4 = {"depth": 4, "can": "causes by line and instruction, stages, and whole programs that use CUDA", "do": "python3 explorer.py why FILE.cu, which asks before it costs money",
+       "proof": ["perf/backends/cuda/tests/test_cuda.py::Answers.test_real_replies_give_a_valid_record_with_the_right_cause"]}
+DEPTHS = [
+    {**_L4, "names": r"\bl4\b", "state": "measured", "cannot": "why PyTorch's own kernels are slow inside", "next": "Nothing deeper is written; docs/PERF_GPU.md says what is missing"},
+    {**_L4, "names": r"\b(nvidia(?! (grace|vera)\b)|geforce|quadro|tesla|[rg]tx ?\d+|[abhpv][1238]00|a(10g|16|30|40|6000)|h20|gb ?\d{3}|gh ?\d{3}|t4|l40s?|blackwell|hopper|ada lovelace|ampere gpu|turing|rubin)\b", "state": "untested",
+     "cannot": "it was tried on an L4 only, and other cards have other limits", "do": "a run on an L4 with --on cuda; or record on that machine and give a Chrome-format timeline, such as PyTorch's export_chrome_trace, to --on trace",
+     "next": "Add the card to CARDS in perf/backends/cuda/backend.py and run its planted programs there, which costs money"},
+]
 PROGRAMS = True
 CARDS = {"L4": 0.74}     # dollars an hour from `modal billing rates`, 2026-12-23
 COST = ("about 1 to 2 cents for a kernel on an L4 ($0.74 an hour while it works, and about 6 cents an hour for the studio until it has been idle "

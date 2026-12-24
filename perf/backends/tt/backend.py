@@ -7,6 +7,11 @@ from . import chips
 
 TITLE = "Tenstorrent (Wormhole, Blackhole)"
 SUFFIXES = (".csv",)        # a saved report. Programs and bare-metal kernels are asked for with `--on tt`, so nobody else's files are taken
+DEPTHS = [
+    {"depth": 4, "names": r"tenstorrent|wormhole|blackhole|tensix|\b[np][13][05]0[a-d]?\b", "state": "untested", "can": "causes by core, kernel and operation, from the logs tt-metal writes", "cannot": "no cause was confirmed on a card; read from saved reports of real ones",
+     "do": "python3 explorer.py why REPORT.csv --on tt, or --on tt --run COMMAND on a machine with a card", "next": "Run the planted programs of perf/backends/tt on a card",
+     "proof": ["perf/backends/tt/tests/test_tt.py::Real.test_blackhole_matmul_and_the_other_clock"]},
+]
 
 ONCE = True                 # `why` starts a command one time, always
 PROGRAMS = True             # `--run COMMAND`: the logs come from tt-metal, which every language below goes through

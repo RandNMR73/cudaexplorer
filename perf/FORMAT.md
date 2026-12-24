@@ -31,6 +31,7 @@ to try. It is JSON:
 | `lines` | list of `{file, line, share, causes, source}`, the costliest first. Optional `function`: the name of the function the line is in, so that a whole program's hot line can be looked into on its own |
 | `advice` | list of `{cause, try, predicted, why}`; `predicted` is `{low, high}`, the new cost over the old, or `null`. Optional `at_most`: the part of the run it could save if all of that time went away. That is arithmetic and not a prediction, so `predicted` is then `null` |
 | `caveats` | plain sentences: a busy machine, a counter that was not available, a model that stands in for the real chip |
+| `energy` | optional: joules, watts and where they went. See "Energy and power" |
 | `answer` | one sentence for a person who reads nothing else |
 
 A stage is a part of the work with a name, such as a layer in a megakernel, a phase of a CPU program or a step of a Tensix pipeline.
@@ -56,8 +57,48 @@ for something that has a name. For the network, split a request where the eviden
 waiting for the first byte, receiving. The time until the first byte includes both the trip and the other machine's work, and one side alone
 can't tell them apart, so say that instead of guessing.
 
-`energy` is an optional `{joules, fast, wakeups, source, covers}`, for a system that keeps count of it: what the program used, how much of that on the fast cores (`null` when the
-system doesn't say), how often an interrupt woke a core for it, and in `covers` a sentence on what the number includes and who worked it out. Leave `energy` out when it isn't known.
+## Energy and power
+
+`energy` is optional: what the program used, and where. `perf/energy.py` builds and checks it. Time and energy have different answers, so it has its own lists and never
+borrows a time share: a line that waits for memory is slow and cheap, and one full of vector arithmetic is quick and dear.
+
+Every number has a `kind`: `measured` (a meter or a counter of the hardware), `estimate` (the maker's own model, such as macOS's or a chip's telemetry that is
+computed from activity), `modelled` (worked out here from counts and prices), `unknown`. `source` says, as everywhere, whether it was counted now, sampled, recorded
+earlier or simulated; the two are different questions.
+
+| Field | Meaning |
+| --- | --- |
+| `joules`, `kind`, `source`, `covers` | the total, and a sentence on what is in it (cores only? the whole board? other programs?) and who worked it out. These four are all a backend must give |
+| `seconds` | the time those joules cover |
+| `low`, `high` | the range a repeated run is expected to stay in |
+| `watts` | `{average, peak, kind}`; `average` is `joules / seconds`, `peak` is `null` when power wasn't followed over time |
+| `delay` | `joules * seconds`, in joule-seconds: less is better at both, so it says whether a slower and cheaper version is worth it |
+| `idle` | `{joules, kind, why}`: what the machine would have used in that time without the program, when the total includes it |
+| `causes` | `[{id, joules, kind}]`, with the ids of the record's causes. With `idle` and `unexplained` they add up to `joules` |
+| `unexplained` | joules nothing accounts for. Never spread over the rest |
+| `lines` | `[{file, line, function, joules, kind, causes}]`, the dearest first. It can hold lines that the record's `lines` doesn't. Never `measured`: no meter sees a line. `low` and `high` are optional |
+| `units`, `stages` | `[{id or name, joules, kind}]`, for the record's own units and stages. One with a `parent` is inside it and not added again |
+| `parts` | `[{name, joules, kind, shared}]`: parts of the machine, such as the memory or the fast cores. `shared: true` means that other programs' energy is in it, so it is not a part of `joules` |
+| `clock` | `{hz, most, kind}`: how fast it ran, and the most it can (`null` when not known) |
+| `throttle` | the reasons the hardware gave for holding the clock back: `[]` is none, `null` or left out is not known |
+| `model` | `{name, error, tested}` behind every `modelled` number: its error as a part of a total, and on what it was tested. Needed when a share is modelled |
+| `fast`, `wakeups` | for a processor: joules on its fast cores, and how often an interrupt woke a core for it |
+| `notes` | plain sentences that belong to the energy only |
+| `needs` | with `kind: "unknown"`, `joules: null`: what would be needed to know it |
+
+A backend fills it in with
+
+    import energy
+    rec["energy"] = energy.of(41.2, 0.83, kind="measured", source="measured", covers="the whole board, from its own energy counter, with its idle power",
+                              idle={"joules": 9.1, "kind": "measured", "why": "11 W before the first launch"}, throttle=["power cap"])
+    rec["energy"] = energy.unknown("a power meter on the board's supply; its log can be given with --set meter=FILE")
+
+and gets `watts`, `delay` and `unexplained` worked out. Rules:
+
+- A meter with one number for a whole board says nothing of a line. Give `lines` only from a model with a tested error, scaled to the measured total, `kind: "modelled"`.
+- A run shorter than the meter's refresh has no measured energy. Repeat the work, or say `unknown`; never a number from less than about ten readings.
+- `kind` is the weakest thing the number rests on.
+- Records from before these fields hold `{joules, fast, wakeups, source, covers}` and still load; read them with `energy.kind(e)`.
 
 `overheads` is an optional list of what a system costs a program besides the program's own work, one entry for each kind and never one lump:
 `{name, seen, count, seconds, blocking, file, line, source, why}`. `seen` is `seen`, `estimated` or `unseen`. An `unseen` one has no numbers, and

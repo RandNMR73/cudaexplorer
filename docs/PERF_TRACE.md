@@ -1,4 +1,4 @@
-# Reading a timeline another tool saved
+# Reading what another tool saved
 
     python3 explorer.py why FILE
 
@@ -11,8 +11,37 @@ stage would shorten the run. `python3 explorer.py timeline FILE` draws it: see [
 | `.json` | [Intra-Kernel Profiler](https://github.com/yao-jz/intra-kernel-profiler), with its `_summary.json` beside it |
 | `.mkprof` 1.2 | the `throughput` branch of [Megakernels](https://github.com/HazyResearch/Megakernels) |
 | `.json` | any other Chrome trace, the format most profilers can write. Each thread is a unit |
+| `.json`, a bare list | the same format as ONNX Runtime writes it, also when the tool was stopped before the last bracket |
 
-Any of them may be gzipped.
+Any of them may be gzipped, up to 512 MB unzipped.
+
+## Profiles: samples or counts by function
+
+A name that isn't in the first column needs `--on trace`.
+
+| File | From | Tried on |
+| --- | --- | --- |
+| `.pb.gz`, `.pb`, `.pprof` | pprof: Go's `runtime/pprof` and many others | a real file of Go 1.27 |
+| `.cpuprofile` | V8: `node --cpu-prof`, Chrome's Performance panel | a real file of Node.js |
+| `.txt` | `perf script > FILE.txt` on any Linux machine | its documentation |
+| `.folded`, `.collapsed`, `.txt` | collapsed stacks: `py-spy record -f raw`, async-profiler, flame graph scripts | its documentation |
+| `.speedscope`, `.json` | [speedscope](https://www.speedscope.app): `py-spy record -f speedscope`, rbspy | its documentation |
+| `.callgrind`, `callgrind.out.*` | `valgrind --tool=callgrind`: instructions, not time | its documentation |
+
+The answer names the hottest functions and lines. **It says where, not why**: only functions whose names say that they wait, or that clean up a language's memory,
+get a cause, and the rest is unexplained. Folders and labels in the file are left out of the answer.
+
+## Timelines from makers' tools
+
+| Processor | What to run |
+| --- | --- |
+| Intel GPU | `unitrace --output-format json --chrome-kernel-logging PROGRAM`, then the `PROGRAM.PID.json` it writes. Its default is protobuf, which isn't read |
+| anything ONNX Runtime drives | `SessionOptions.enable_profiling = True` |
+| anything PyTorch's profiler sees | `prof.export_chrome_trace("trace.json")` |
+
+Not read: Perfetto's protobuf, NVIDIA Nsight files, Instruments' `.trace`, `perf.data` (use `perf script`, or [linux_record.sh](PERF_LINUX.md)), VTune's folders.
+
+## Timelines
 
 - **Working time stays unexplained.** A timeline says when a stage ran, not what limited it.
 - **What halving a stage saves** comes from replaying the run with that stage's work halved. The files don't say who released a wait, so it is
