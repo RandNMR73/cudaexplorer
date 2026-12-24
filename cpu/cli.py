@@ -351,7 +351,8 @@ def amd_place(args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="explorer.py", description="Kernel explorers for CPU, NVIDIA and AMD GPUs, and Tenstorrent, on this computer.",
-                                     epilog="Also: lower FILE, every form it takes on the way to the hardware (lower FILE --help); why FILE[:FUNCTION], history, compare and hardware, which say what limits a function. See docs/PERF.md.")
+                                     epilog="Also: lower FILE, every form it takes on the way to the hardware (lower FILE --help); why FILE[:FUNCTION], history, compare and hardware, which say what limits a function. See docs/PERF.md. "
+                                            "And isa, which looks up any instruction. See isa/FORMAT.md.")
     parser.add_argument("--port", type=int, default=PORT)
     parser.add_argument("--no-browser", action="store_true")
     sub = parser.add_subparsers(dest="verb")
@@ -434,7 +435,7 @@ def main(argv=None):
             if args.verb == "status" and args.json:
                 import server
                 url = f"http://127.0.0.1:{json.loads(server.STATE.read_text())['port']}" if pid else None
-                print(json.dumps({"running": bool(pid), "url": url, "pages": {"cpu": "/cpu/", "gpu": "/ide/#p=scratch&t=guest_kernel", "amd": "/amd/", "tt": "/tt/"}}))
+                print(json.dumps({"running": bool(pid), "url": url, "pages": {"cpu": "/cpu/", "isa": "/atlas/", "gpu": "/ide/#p=scratch&t=guest_kernel", "amd": "/amd/", "tt": "/tt/"}}))
                 return 0
             if not pid:
                 print("Not running.")

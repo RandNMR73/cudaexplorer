@@ -1,4 +1,4 @@
-"""The explorers' local server: the CPU explorer at /cpu/, AMD's at /amd/, Tenstorrent's at /tt/, the recorded GPU one at /ide/ and /isa/.
+"""The explorers' local server: the CPU explorer at /cpu/, AMD's at /amd/, Tenstorrent's at /tt/, the instruction atlas at /atlas/, the recorded GPU one at /ide/ and /isa/.
 
 It compiles and runs code, so it only listens on 127.0.0.1, answers only to that name (no DNS rebinding) and takes an
 API call only with the key in its own page, which another site can't read. The key is also in state.json (mode 0600)
@@ -10,6 +10,7 @@ import collections
 import hashlib
 import hmac
 import http.server
+import importlib.util
 import json
 import mimetypes
 import os
@@ -41,6 +42,10 @@ import ttapi  # noqa: E402
 
 sys.path.append(str(ROOT / "amd"))
 import amdapi  # noqa: E402
+
+_spec = importlib.util.spec_from_file_location("isa_cli", ROOT / "isa/cli.py")              # by its file: this folder has a cli.py too
+isa = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(isa)
 sys.path.append(str(ROOT / "lower"))
 import providers  # noqa: E402
 
@@ -174,10 +179,20 @@ def api_drafted(body):
     return got
 
 
+def isa_api(call):
+    def go(body):
+        try:
+            return call(body)
+        except isa.Refused as err:
+            raise core.Refused(str(err)) from None
+    return go
+
+
 API = {"state": api_state, "compile": api_compile, "model": api_model, "run": api_run, "steps": api_steps, "sweep": api_sweep, "lower": api_lower,
        "draft": api_draft, "drafted": api_drafted}
 PAGES = {"cpu": (WEB, API), "tt": (ROOT / "tt/web", {**ttapi.API, "draft": api_draft, "drafted": api_drafted}),
-         "amd": (ROOT / "amd/web", {**amdapi.API, "draft": api_draft, "drafted": api_drafted})}
+         "amd": (ROOT / "amd/web", {**amdapi.API, "draft": api_draft, "drafted": api_drafted}),
+         "atlas": (ROOT / "isa/web", {name: isa_api(call) for name, call in isa.API.items()})}
 
 
 class Handler(recorded.Handler):
@@ -218,13 +233,13 @@ class Handler(recorded.Handler):
         if page in PAGES and rel.startswith("api/"):
             return self.api(PAGES[page][1].get(rel.removeprefix("api/")), rel)
         if page in PAGES and self.command in ("GET", "HEAD"):
-            rel = rel or "index.html"
+            rel = "index.html" if not rel or page == "atlas" and "/" in rel else rel        # /atlas/SET/ID is a place on the page
             base = SHARED.get(rel, PAGES[page][0])
             file = (base / rel).resolve()
             if not file.is_relative_to(base) or not file.is_file():
                 return self.reply(404, b'{"error":"No such file."}')
             data = file.read_bytes()
-            if rel == "index.html":
+            if file.suffix == ".html":
                 data = data.replace(b"%KEY%", self.key.encode())
             return self.send_page(data, mimetypes.guess_type(file.name)[0] or "application/octet-stream")
         return super().answer()
@@ -232,6 +247,7 @@ class Handler(recorded.Handler):
     def api(self, call, name):
         origin = self.headers.get("Origin")
         same = origin in (None, f"http://{self.headers.get('Host')}")
+        self.close_connection = True                    # until the body is read: what is left of it would be taken for the next request
         if not same or not hmac.compare_digest((self.headers.get("X-Explorer-Key") or "").encode(), self.key.encode()):
             return self.reply(403, b'{"error":"This page lost its key. Reload it."}')
         if self.command != "POST" or not call:
@@ -240,7 +256,9 @@ class Handler(recorded.Handler):
             size = int(self.headers.get("Content-Length") or 0)
             if not 0 <= size <= MAX_BODY:
                 raise core.Refused("The request is too large.")
-            body = json.loads(self.rfile.read(size) or b"{}")
+            raw = self.rfile.read(size)
+            self.close_connection = False
+            body = json.loads(raw or b"{}")
             if not isinstance(body, dict):
                 raise core.Refused("The request must be an object.")
             code, got = 200, call(body)
@@ -265,7 +283,7 @@ class Server(http.server.ThreadingHTTPServer):
 
 
 def make(port):
-    threading.Thread(target=lambda: (core.tools(), pycore.interpreters()), daemon=True).start()     # ready before the first page asks
+    threading.Thread(target=lambda: (core.tools(), pycore.interpreters(), isa.warm()), daemon=True).start()     # ready before the first page asks
     class Bound(Handler):
         key = secrets.token_urlsafe(24)
         store = recorded.load()
