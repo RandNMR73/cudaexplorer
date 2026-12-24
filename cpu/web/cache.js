@@ -63,12 +63,16 @@ window.KXCache = (() => {
       done.add(id);
       const cols = paths.map((q, i) => (q.includes(id) ? i : -1)).filter((i) => i >= 0), m = at.get(id), x = by.get(id), d = depth.get(id);
       grid.append(h("div", { class: "cv-cell" + (got && !x ? " off" : ""), style: `grid-row:${d + 2};grid-column:${cols[0] + 1} / ${cols[cols.length - 1] + 2}` },
-        box(m, x, open), x && x.kind !== "main" && x.kind !== "scratchpad" && h("div", { class: "cv-hit" }, h("b", {}, pct(x.hits, x.accesses)), ` of ${big(x.accesses)} found here`, whyBar(x)),
-        x && (x.kind === "main" || x.kind === "scratchpad") && h("div", { class: "cv-hit" }, h("b", {}, big(x.accesses)), " requests came this far"), m.next && flow(x)));
+        box(m, x, open), x && x.kind !== "main" && x.kind !== "scratchpad" && h("div", { class: "cv-hit" }, h("b", {}, found(x)), ` of ${both(x, (t) => t.accesses)} found here`, whyBar(x)),
+        x && (x.kind === "main" || x.kind === "scratchpad") && h("div", { class: "cv-hit" }, h("b", {}, both(x, (t) => t.accesses)), " requests came this far"), m.next && flow(x)));
     }));
-    ways.forEach((_, c) => { const side = beside(paths[c], c === 0); if (side.length) grid.append(h("div", { class: "cv-side", style: `grid-row:${Math.max(...depth.values()) + 3};grid-column:${c + 1}` }, side.map((m) => h("div", {}, box(m, by.get(m.id), open), by.get(m.id) && h("div", { class: "cv-hit" }, h("b", {}, pct(by.get(m.id).hits, by.get(m.id).accesses)), ` of ${big(by.get(m.id).accesses)} found here`, whyBar(by.get(m.id))))))); });
+    ways.forEach((_, c) => { const side = beside(paths[c], c === 0); if (side.length) grid.append(h("div", { class: "cv-side", style: `grid-row:${Math.max(...depth.values()) + 3};grid-column:${c + 1}` }, side.map((m) => h("div", {}, box(m, by.get(m.id), open), by.get(m.id) && h("div", { class: "cv-hit" }, h("b", {}, found(by.get(m.id))), ` of ${both(by.get(m.id), (t) => t.accesses)} found here`, whyBar(by.get(m.id))))))); });
     return grid;
   }
+  /* A count under both rules for the line to drop: one number when they agree within 1%, else both ends. */
+  const both = (x, key, show = big) => { const a = key(x), b = x.random ? key(x.random) : a, lo = Math.min(a, b), hi = Math.max(a, b); return hi - lo <= .01 * Math.abs(hi) ? show(a) : `${show(lo).replace(/%$/, show(hi).endsWith("%") ? "" : "%")} to ${show(hi)}`; };
+  const found = (x) => both(x, (t) => (t.accesses ? t.hits / t.accesses : 0), (v) => pct(v, 1)), missed = (x) => both(x, (t) => (t.accesses ? t.misses / t.accesses : 0), (v) => pct(v, 1)), misses = (x) => both(x, (t) => t.misses);
+  const cause = (x, k) => both(x, (t) => t.reasons[k]), has = (x, k) => x.reasons[k] || (x.random && x.random.reasons[k]);
   const whyBar = (x, wide) => (x.misses ? h("div", { class: "cv-why" + (wide ? " wide" : ""), title: WHY.filter(([k]) => x.reasons[k]).map(([k, n]) => `${n}: ${big(x.reasons[k])}`).join(", ") }, WHY.filter(([k]) => x.reasons[k]).map(([k, , c]) => h("i", { style: `flex:${x.reasons[k] / x.misses};background:${c}` }))) : null);
   const legend = (used) => h("div", { class: "dp-key" }, WHY.filter(([k]) => used(k)).map(([, name, c, long]) => h("span", { title: long }, h("span", { class: "dp-sw", style: `background:${c}` }), name)));
 
@@ -136,20 +140,20 @@ window.KXCache = (() => {
     return h("div", {}, h("p", { class: "dp-h" }, "What stays in it ", h("span", { class: "muted" }, `lines held as the call goes on, ${full === room ? "up to all" : "of"} ${big(room)}`)), h("div", { class: "cv-sets" }, svg), h("div", { class: "dp-key" }, used.map(([n], k) => h("span", {}, h("span", { class: "dp-sw", style: `background:${COL[k % 5]}` }), n === "other" ? "Everything else" : n))));
   }
   function result(got, { level, pick, go }) {
-    const x = got.levels.find((l) => l.id === level) || got.levels[0], real = got.levels.filter((l) => l.sets), name = (id) => got.chip.memory.find((m) => m.id === id).name, seen = (k) => got.levels.some((l) => l.reasons[k]);
+    const x = got.levels.find((l) => l.id === level) || got.levels[0], real = got.levels.filter((l) => l.sets), name = (id) => got.chip.memory.find((m) => m.id === id).name, seen = (k) => got.levels.some((l) => has(l, k));
     const table = (heads, rows) => h("div", { class: "wrap", style: "padding-bottom:6px" }, h("table", { class: "t dp-t" }, h("thead", {}, h("tr", {}, heads.map(([t, l]) => h("th", { class: l ? "l" : "" }, t)))), h("tbody", {}, rows)));
-    const why = (r) => WHY.filter(([k]) => seen(k)).map(([k]) => h("td", {}, r.reasons[k] ? big(r.reasons[k]) : "–")), heads = WHY.filter(([k]) => seen(k)).map(([, n]) => [n]);
+    const why = (r) => WHY.filter(([k]) => seen(k)).map(([k]) => h("td", {}, has(r, k) ? cause(r, k) : "–")), heads = WHY.filter(([k]) => seen(k)).map(([, n]) => [n]);
     const one = !x.sets ? null : h("div", {},
       h("div", { class: "strip dp-top" }, h("div", { class: "lw-seg", role: "group", "aria-label": "Level" }, real.map((l) => h("button", { "aria-pressed": String(l === x), onclick: () => pick(l.id) }, name(l.id)))),
-        x.used != null && h("span", {}, `Fetched ${size(x.fetched)}, used ${size(x.used)} (${pct(x.used, x.fetched)})`), x.false_sharing > 0 && h("b", { class: "dp-warn" }, `${big(x.false_sharing)} misses from false sharing`), x.passed > 0 && h("span", { class: "muted" }, `${big(x.passed)} writes passed by`)),
+        x.used != null && h("span", {}, `Fetched ${size(x.fetched)}, used ${size(x.used)} (${pct(x.used, x.fetched)})`), x.false_sharing > 0 && h("b", { class: "dp-warn", title: got.sharing }, `${big(x.false_sharing)} misses from false sharing`), x.passed > 0 && h("span", { class: "muted" }, `${big(x.passed)} writes passed by`)),
       h("div", { class: "dp-cols" }, h("div", {}, h("p", { class: "dp-h" }, "Its sets ", h("span", { class: "muted" }, "accesses to each")), sets(x), stays(x, got.names)),
-        h("div", {}, h("p", { class: "dp-h" }, "Why it missed"), x.misses ? h("table", { class: "t" }, h("tbody", {}, WHY.filter(([k]) => x.reasons[k]).map(([k, n, c, long]) => h("tr", { title: long }, h("td", {}, h("span", { class: "dp-sw", style: `background:${c}` }), " " + n), h("td", {}, big(x.reasons[k])), h("td", {}, pct(x.reasons[k], x.misses)))))) : h("p", { class: "note" }, "It never missed."))),
-      h("p", { class: "dp-h" }, "By line of code"), table([["Line"], ["Accesses"], ["Misses"], ["Missed"], ...heads, ["", 1]], x.lines.slice(0, 12).map((r) => h("tr", { "data-line": r.line || "", onclick: () => r.line && go && go(r.line) }, h("td", {}, r.line || "–"), h("td", {}, big(r.accesses)), h("td", {}, big(r.misses)), h("td", {}, pct(r.misses, r.accesses)), why(r), h("td", {}, whyBar(r, true))))),
-      h("p", { class: "dp-h" }, "By instruction"), table([["Line"], ["Instruction", 1], ["Array", 1], ["Accesses"], ["Misses"], ...heads], x.rows.slice(0, 12).map((r) => h("tr", { "data-line": r.line || "", onclick: () => r.line && go && go(r.line, r.row) }, h("td", {}, r.line || "–"), h("td", { class: "code l" }, r.text.replace("\t", " ")), h("td", { class: "l" }, r.array), h("td", {}, big(r.accesses)), h("td", {}, big(r.misses)), why(r)))),
-      h("p", { class: "dp-h" }, "By array"), table([["Array", 1], ["Accesses"], ["Misses"], ["Missed"], ...heads], x.arrays.map((r) => h("tr", {}, h("td", {}, r.name), h("td", {}, big(r.accesses)), h("td", {}, big(r.misses)), h("td", {}, pct(r.misses, r.accesses)), why(r)))));
+        h("div", {}, h("p", { class: "dp-h" }, "Why it missed"), x.misses ? h("table", { class: "t" }, h("tbody", {}, WHY.filter(([k]) => has(x, k)).map(([k, n, c, long]) => h("tr", { title: long }, h("td", {}, h("span", { class: "dp-sw", style: `background:${c}` }), " " + n), h("td", {}, cause(x, k)), h("td", {}, both(x, (t) => (t.misses ? t.reasons[k] / t.misses : 0), (v) => pct(v, 1))))))) : h("p", { class: "note" }, "It never missed."))),
+      h("p", { class: "dp-h" }, "By line of code"), table([["Line"], ["Accesses"], ["Misses"], ["Missed"], ...heads, ["", 1]], x.lines.slice(0, 12).map((r) => h("tr", { "data-line": r.line || "", onclick: () => r.line && go && go(r.line) }, h("td", {}, r.line || "–"), h("td", {}, big(r.accesses)), h("td", {}, misses(r)), h("td", {}, missed(r)), why(r), h("td", {}, whyBar(r, true))))),
+      h("p", { class: "dp-h" }, "By instruction"), table([["Line"], ["Instruction", 1], ["Array", 1], ["Accesses"], ["Misses"], ...heads], x.rows.slice(0, 12).map((r) => h("tr", { "data-line": r.line || "", onclick: () => r.line && go && go(r.line, r.row) }, h("td", {}, r.line || "–"), h("td", { class: "code l" }, r.text.replace("\t", " ")), h("td", { class: "l" }, r.array), h("td", {}, big(r.accesses)), h("td", {}, misses(r)), why(r)))),
+      h("p", { class: "dp-h" }, "By array"), table([["Array", 1], ["Accesses"], ["Misses"], ["Missed"], ...heads], x.arrays.map((r) => h("tr", {}, h("td", {}, r.name), h("td", {}, big(r.accesses)), h("td", {}, misses(r)), h("td", {}, missed(r)), why(r)))));
     const w = got.wait;
-    return [...got.notes.map((t) => h("p", { class: "note" }, t)), legend(seen), hierarchy(got.chip, got, (id) => pick(id)), one,
-      w && h("p", { class: "note", title: w.parts.map((p) => `${name(p.id)}: ${big(p.answers)} × ${num(p.latency, 1)}`).join(", ") }, `If every access waited for the one before: ${big(w.cycles)} cycles, from the measured latencies. ${w.says}`),
+    return [got.sharing && h("p", { class: "note" }, h("b", {}, "False sharing. "), got.sharing), ...got.notes.map((t) => h("p", { class: "note" }, t)), got.rules && h("p", { class: "note" }, got.rules.why), legend(seen), hierarchy(got.chip, got, (id) => pick(id)),
+      w && h("p", { class: "note", title: w.parts.map((p) => `${name(p.id)}: ${big(p.answers)} ${p.pages ? "pages looked up" : "answers"} × ${num(p.latency, 1)}`).join(", ") }, h("b", {}, `${both({ c: w.cycles, random: { c: w.random == null ? w.cycles : w.random } }, (t) => t.c)} cycles if every access waited for the one before.`), " " + w.says), one,
       h("details", { class: "dp-more" }, h("summary", {}, "What this leaves out, and where it comes from"), h("ul", {}, got.left_out.map((t) => h("li", {}, t))), Object.values(got.sources).map((s) => h("p", {}, KX.kind(s.kind), s.source)))];
   }
 
@@ -183,7 +187,7 @@ window.KXCache = (() => {
       const pick = (id) => { C.level = id; app.draw(); };
       if (!got) return { body: [...body, h("div", { class: "dp-say" }, h("span", { class: "big" }, C.chip.name), h("p", {}, C.chip.about)), ...chipOnly(C.chip, pick, C.level)].filter(Boolean) };
       const top = got.levels.find((x) => x.sets) || got.levels[0];
-      body.push(h("div", { class: "dp-say" }, h("span", { class: "big" }, `${pct(top.hits, top.accesses)} found in the first level`, KX.kind("modelled")), h("p", {}, headline(got))), ...result(got, { level: C.level || top.id, pick, go: (l, r) => { app.go(l); if (r != null) app.row(s, r); } }));
+      body.push(h("div", { class: "dp-say" }, h("span", { class: "big" }, `${found(top)} found in the first level`, KX.kind("modelled")), h("p", {}, headline(got))), ...result(got, { level: C.level || top.id, pick, go: (l, r) => { app.go(l); if (r != null) app.row(s, r); } }));
       return { body: body.filter(Boolean) };
     };
   }
@@ -192,7 +196,7 @@ window.KXCache = (() => {
     if (!x) return "Nothing missed.";
     const [k, name] = WHY.map((w) => w).sort((a, b) => x.reasons[b[0]] - x.reasons[a[0]])[0], line = x.lines[0], part = x.reasons[k] / x.misses;
     const what = { first: "the first touch of a line", capacity: "more data in use than fits", conflict: "lines that share a set, although there is room elsewhere", taken: "another core writing to the line", pushed: "the level below dropping the line" }[k];
-    return `${big(x.misses)} misses${line && line.line ? `, ${line.misses === x.misses ? "all" : big(line.misses)} on line ${line.line}` : ""}. ${part > .95 ? "The cause is" : `${num(part * 100, 0)}% come from`} ${what}.`;
+    return `${misses(x)} misses${line && line.line ? `, ${line.misses === x.misses ? "all" : misses(line)} on line ${line.line}` : ""}. ${part > .95 ? "The cause is" : `${both(x, (t) => (t.misses ? t.reasons[k] / t.misses : 0), (v) => num(v * 100, 0))}% come from`} ${what}.`;
   }
   return { hierarchy, result, chipOnly, curves, tab, name: WHY };
 })();

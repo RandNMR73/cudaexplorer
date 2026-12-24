@@ -79,6 +79,21 @@ def explain(trace) -> list[dict]:
     return rows
 
 
+def shown(trace, have) -> tuple[dict, list[str]]:
+    """The timeline for the record: a span for each warp's stages and waits, and the units they belong to that aren't in `have`."""
+    spans, said = trace_stages.kept_spans(trace, "measured")
+    segs = trace_stages.segments(trace)
+    lone = {w: sum(b - a for a, b, _, s in ss if s == WORK) for w, ss in segs.items()}
+    each, everyone = {}, sum(lone.values()) or 1.0
+    for w, v in lone.items():
+        each[trace.workers[w]] = each.get(trace.workers[w], 0.0) + v
+
+    def unit(name, kind, parent, v):
+        return {"id": name, "kind": kind, "parent": parent, "busy": min(1.0, v / trace.length), "share": v / everyone, "causes": [], "source": "measured"}
+    return {"units": [unit(p, trace.place, None, v) for p, v in each.items() if p not in have] + [unit(w, trace.kind, trace.workers[w], v) for w, v in lone.items()],
+            "spans": spans}, said
+
+
 def unfinished(warps) -> float:
     """The part of the launch for which the average SM had nothing left to run."""
     last = {}

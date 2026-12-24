@@ -97,17 +97,71 @@ def _group(values, by):
 
 
 def _wait(levels, specs, value):
-    """Cycles the accesses would take one after another: each answered by the first level that has it, at that level's measured latency. None if one isn't known."""
+    """Cycles the accesses would take one after another: each answered by the first level that has it, at that level's measured latency. None if one isn't known.
+    Where the chip's file gives what a miss of the first TLB costs, that is added for accesses a cache answered: memory's latency was measured with it already in."""
     total, parts = 0, []
     for x in levels:
         lat = value(specs[x["id"]], "latency")
+        if x["kind"] == "tlb":
+            if isinstance(lat, (int, float)) and "miss" in str(specs[x["id"]]["latency"].get("unit")) and x.get("near"):
+                parts.append({"id": x["id"], "answers": x["near"], "latency": lat, "cycles": round(x["near"] * lat, 1), "pages": True})
+                total += x["near"] * lat
+            continue
         if not x["hits"]:
             continue
         if not isinstance(lat, (int, float)):
             return None
         parts.append({"id": x["id"], "answers": x["hits"], "latency": lat, "cycles": round(x["hits"] * lat, 1)})
         total += x["hits"] * lat
-    return {"kind": "modelled", "cycles": round(total, 1), "parts": parts, "says": "As if every access waited for the one before. Most programs overlap them and take less. What finding the page costs isn't in it, nor what a line taken by another core costs."}
+    return {"kind": "modelled", "cycles": round(total, 1), "parts": parts, "says": WAIT}
+
+
+WAIT = ("This is not a run time. Lines read in order are fetched ahead, and loads that don't wait for each other overlap: 32 MB read in order took an Apple M3 1.6 cycles an access "
+        "where this sum says 74 to 94. For loads that each need the one before it comes closer, but don't lean on it: of three loops timed on an M3 to test it, one fell inside its range and two took "
+        "17% and 23% longer. What a line taken by another core costs isn't in it.")
+SHARING = ("This shows where threads can take a line from each other, not what it costs. The model hands the line over at every access. A core may get many turns first: on an Apple M3 "
+           "two threads adding to one line took no longer than on two lines.")
+
+
+def _beside(strict, other):
+    """Puts the counts of the random rule beside those of the strict one, in every tally."""
+    names = {x["id"]: x for x in other}
+    for x in strict:
+        y = names.get(x["id"], x)
+        x["random"] = _counts(y)
+        for part, by in (("rows", "row"), ("lines", "line"), ("arrays", "name")):
+            there = {r[by]: r for r in y[part]}
+            for r in x[part]:
+                r["random"] = _counts(there.get(r[by], r))
+
+
+def _counts(x):
+    return dict({k: x[k] for k in ("accesses", "hits", "misses", "false_sharing")}, reasons=dict(x["reasons"]))
+
+
+def _shaped(levels, row, rows_of, reasons):
+    """The simulator's levels, with what each instruction, line of code, array and group of sets did."""
+    out = []
+    for x in levels:
+        if not x["accesses"]:
+            continue
+        sites, lines = {}, {}
+        for s, t in x.pop("sites").items():
+            r = row.get(rows_of[s], {"line": None, "text": "", "array": ""})
+            sites[rows_of[s]] = {"row": rows_of[s], "line": r["line"], "text": r["text"], "array": r["array"], **t}
+            sum_ = lines.setdefault(r["line"], {"line": r["line"], "accesses": 0, "hits": 0, "misses": 0, "false_sharing": 0, "reasons": dict.fromkeys(reasons, 0)})
+            for k in ("accesses", "hits", "misses", "false_sharing"):
+                sum_[k] += t[k]
+            for k, v in t["reasons"].items():
+                sum_["reasons"][k] += v
+        x["rows"] = sorted(sites.values(), key=lambda r: (-r["misses"], -r["accesses"]))
+        x["lines"] = sorted(lines.values(), key=lambda r: (-r["misses"], -r["accesses"]))
+        x["arrays"] = [{"name": k if k != "other" else "everything else", **v} for k, v in sorted(x.pop("regions").items(), key=lambda kv: -kv[1]["misses"])]
+        if "sets" in x:
+            by = -(-x["sets"]["count"] // SETS)
+            x["sets"] = {"count": x["sets"]["count"], "each": by, **{k: _group(x["sets"][k], by) for k in ("accesses", "misses", "conflict")}}
+        out.append(x)
+    return out
 
 
 def look(chip_name=None, start=None, changes=None, most=MOST, **program):
@@ -135,28 +189,23 @@ def look(chip_name=None, start=None, changes=None, most=MOST, **program):
     while at:
         path.append(at)
         at = specs[at].get("next")
-    levels = []
-    for x in got["levels"]:
-        if not x["accesses"]:
-            continue
-        sites, lines = {}, {}
-        for s, t in x.pop("sites").items():
-            r = row.get(rows_of[s], {"line": None, "text": "", "array": ""})
-            sites[rows_of[s]] = {"row": rows_of[s], "line": r["line"], "text": r["text"], "array": r["array"], **t}
-            sum_ = lines.setdefault(r["line"], {"line": r["line"], "accesses": 0, "hits": 0, "misses": 0, "false_sharing": 0, "reasons": dict.fromkeys(m.REASONS, 0)})
-            for k in ("accesses", "hits", "misses", "false_sharing"):
-                sum_[k] += t[k]
-            for k, v in t["reasons"].items():
-                sum_["reasons"][k] += v
-        x["rows"] = sorted(sites.values(), key=lambda r: (-r["misses"], -r["accesses"]))
-        x["lines"] = sorted(lines.values(), key=lambda r: (-r["misses"], -r["accesses"]))
-        x["arrays"] = [{"name": k if k != "other" else "everything else", **v} for k, v in sorted(x.pop("regions").items(), key=lambda kv: -kv[1]["misses"])]
-        if "sets" in x:
-            by = -(-x["sets"]["count"] // SETS)
-            x["sets"] = {"count": x["sets"]["count"], "each": by, **{k: _group(x["sets"][k], by) for k in ("accesses", "misses", "conflict")}}
-        levels.append(x)
-    main = [x for x in levels if x["id"] in path]
-    main.sort(key=lambda x: path.index(x["id"]))
+    levels = _shaped(got["levels"], row, rows_of, m.REASONS)
+    onpath = lambda list_: sorted((x for x in list_ if x["id"] in path), key=lambda x: path.index(x["id"])) + [x for x in list_ if x["id"] not in path]  # noqa: E731
+    levels = onpath(levels)
+    wait, rules, left_out = _wait(levels, specs, m.value), None, got["left_out"]
+    # where nobody knows which line a level drops, the call runs a second time with a line drawn at random. Nothing dropped, nothing to tell apart
+    loose = [x["id"] for x in levels if "sets" in x and not x["rule_known"]]
+    if any(x["ever_dropped"] for x in levels if x["id"] in loose):
+        drawn = [dict(x, replacement={"value": "random", "unit": "", "kind": "modelled", "source": "to see how much the rule matters"}) if x["id"] in loose else x for x in c["memory"]]
+        other = onpath(_shaped(m.run(drawn, accesses, {u: (start, u) for u in range(cores)}, regions, skip=fill)["levels"], row, rows_of, m.REASONS))
+        _beside(levels, other)
+        if wait:
+            wait["random"] = _wait(other, specs, m.value)["cycles"]
+        who = [x["id"] for x in levels if x["id"] in loose and x["ever_dropped"]]
+        names = " and ".join(specs[k]["name"] for k in who)
+        rules = {"levels": who, "why": f"Which line {names} {'drop' if len(who) > 1 else 'drops'} when there is no room isn't known. So the call ran under two rules: the line unused longest goes, or one drawn at random. "
+                 "Where they differ by more than 1% you see both ends. They are two guesses, not limits: the chip may do something else. The pictures show the first rule."}
+        left_out = [t for t in left_out if not t.endswith("The one unused longest is dropped here.")]
     notes = list(shaped["notes"])
     if shaped["accesses"] > got["accesses"]:
         notes.insert(0, f"Only the first {got['accesses']:,} of {shaped['accesses']:,} accesses went through the caches.")
@@ -166,6 +215,6 @@ def look(chip_name=None, start=None, changes=None, most=MOST, **program):
         notes.append(f"The addresses are those of the ARM build that ran on this Mac, not of a build for {c['name']}.")
     return {"kind": "modelled", "chip": {k: c[k] for k in ("id", "name", "kind", "about", "memory", "starts", "notes")}, "curves": c["curves"], "start": start, "path": path, "changes": changes or {},
             "n": shaped["n"], "function": shaped["function"], "says": shaped.get("says", ""), "warm": shaped["warm"], "command": shaped["command"], "accesses": got["accesses"], "of": shaped["accesses"], "bytes": got["bytes"], "names": got["names"],
-            "levels": main + [x for x in levels if x["id"] not in path], "wait": _wait(main, specs, m.value), "left_out": got["left_out"], "notes": notes,
+            "levels": levels, "wait": wait, "rules": rules, "sharing": SHARING if any(x["false_sharing"] for x in levels) else None, "left_out": left_out, "notes": notes,
             "sources": {"addresses": {"kind": "measured", "source": "one call added before each load and store of the build's own assembly (cpu/memtrace.h)"},
                         "caches": {"kind": "modelled", "source": f"cache/model.py, with the levels of {c['name']} as its file gives them"}}}

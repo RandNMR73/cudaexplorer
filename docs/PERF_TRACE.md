@@ -3,7 +3,7 @@
     python3 explorer.py why FILE
 
 It runs nothing and costs nothing. It takes a file from any machine and says what each stage took, who waited, which unit was last, and which
-stage would shorten the run.
+stage would shorten the run. `python3 explorer.py timeline FILE` draws it: see [TIMELINE.md](TIMELINE.md).
 
 | File | From |
 | --- | --- |

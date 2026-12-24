@@ -5,6 +5,7 @@
     python3 cache/measure.py list        the parts
 
 Every number is the lowest of its samples: another program can slow a load down and can't speed it up. The spread goes up to the middle sample, so a wide one means the Mac was busy.
+Steps are the exception: a run can meet lines an earlier one left in L2, so there the middle sample counts.
 """
 from __future__ import annotations
 
@@ -142,7 +143,7 @@ def write():
             v = sorted(x for t in inside for x in t)
             l1d["latency"] = measured(*[low(v)[0], "cycles", f"latency-{k}", low(v)[1]], LOW)
         l1d["bandwidth"] = band("read", 1, 0.0625 if core == "P" else 0.0312)
-        l1d["replacement"] = unknown("Not found out. Nine lines in a set of eight miss less often than they would if the one unused longest always went.")
+        l1d["replacement"] = unknown("None of the four rules the simulator knows. With nine lines for each set of eight, dropping the one unused longest or its tree of bits would miss 98% of the time, first in first out 25% and chance 22%. The measured time fits about 39% (python3 cache/compare.py 'just over L1')." if (id_, core) == ("apple_m3", "P") else "Not looked for.")
         memory.append(l1d)
         groups = [x for x in s.all if x["core"] == core and x["what"] == "group" and x["ways"] and x["with"] > x["without"] * 1.5 > 0]
         found = statistics.multimode([x["ways"] for x in groups]) if groups else []
@@ -175,7 +176,7 @@ def write():
                 curves.append({"unit": f"{k}_core", "name": f"Load latency by size, {word.lower()} core", "series": what, "levels": [f"{k}_l1d", f"{k}_l2"], "x": "bytes", "y": "cycles", "points": [[x, round(v[0], 2)] for x, v in t.items()], "source": cmd(f"latency-{k}"), **base_c})
         st = s.table(core, "stride")
         for sign, what in ((1, f"{series}, forwards"), (-1, f"{series}, backwards")):
-            pts = [[abs(x) // 128, round(v[0], 1)] for x, v in st.items() if x * sign > 0]
+            pts = [[abs(x) // 128, round(statistics.median(v), 1)] for x, v in st.items() if x * sign > 0]    # the middle: a low one may have met lines left over from before
             if pts:
                 curves.append({"unit": f"{k}_core", "name": "Load latency by step, out of all caches", "series": what, "x": "lines from one load to the next", "y": "cycles", "points": sorted(pts), "source": cmd(f"stride-{k}"), **base_c})
         ns[k] = {"far": sorted(far), "near": sorted(near)}
@@ -208,6 +209,12 @@ def pattern(s):
         x = [first(a[c][w]) for w in ("in a row", "pages shuffled", "lines shuffled too")]
         if all(x):
             out.append(f"Measured, {word} core reading 128 MB where each load waits for the last: {x[0]:.0f} cycles a load line after line, {x[1]:.0f} with the pages in random order, {x[2]:.0f} with the lines of each page shuffled too.")
+    st = s.table("P", "stride")
+    if st:
+        middle, alone = {x // 128: statistics.median(v) for x, v in st.items()}, statistics.median(st.get(16384, [0]))
+        yes, no = [sorted({abs(x) for x, v in middle.items() if abs(x) < 128 and (v < alone * .65) == want}) for want in (True, False)]
+        out.append(f"Measured, a performance core's prefetchers: of the steps tried they follow {', '.join(map(str, yes))} lines, forwards and backwards, and none of {', '.join(map(str, no))}, nor a page or more. A step that isn't followed costs about {alone:.0f} cycles a load.")
+        out.append("An efficiency core follows steps of 1 and 2 lines, forwards and backwards. For longer ones its samples lie too far apart to tell.")
     p = [s.table("P", "to P"), s.table("P", "to E"), s.table("E", "to E")]
     if all(p):
         x = [first(t) for t in p]

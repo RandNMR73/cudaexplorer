@@ -127,7 +127,7 @@ def brief(id, doc):
 
 def listing():
     good, bad = every()
-    return {"chips": [brief(k, v) for k, v in good.items()], "broken": bad}
+    return {"chips": [brief(k, v) for k, v in sorted(good.items(), key=lambda x: x[0].startswith("die-"))], "broken": bad}
 
 
 def find(name):
