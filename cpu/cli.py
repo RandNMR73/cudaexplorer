@@ -313,7 +313,8 @@ def asm(args):
                 s = got["symbols"][c["in"]] if c["in"] is not None else {"name": "", "image": "unknown"}
                 print(f"           {s['name'] or 'no name'}  ({s['image']})")
                 last = c["in"]
-            print(f"      {f'+{c['offset']:#x}' if c['offset'] is not None else '':>8}  {c['text'].replace(chr(9), ' ')}")
+            offset = "" if c["offset"] is None else f"+{c['offset']:#x}"
+            print(f"      {offset:>8}  {c['text'].replace(chr(9), ' ')}")
         if o["length"] > len(o["path"]):
             print(f"             and {o['length'] - len(o['path']):,} more")
     return 0
