@@ -345,7 +345,7 @@ class Background(unittest.TestCase):
         """A folder left out would let an update go unnoticed: the explorer would keep running the old code."""
         import control
         got = {str(f.relative_to(ROOT)) for f in control.code()}
-        for f in ("explorer.py", "cache/model.py", "chips/book.py", "forensics/forensic.py", "isa/engine.py", "studio/recorded/server.py"):
+        for f in ("explorer.py", "cache/model.py", "chips/book.py", "forensics/forensic.py", "isa/engine.py", "studio/recorded/serve.py"):
             self.assertIn(f, got)
         self.assertEqual([f for f in got if "tests" in Path(f).parts], [])
         ask = ("import sys, json; sys.path.insert(0, 'cpu'); import server, cli; [call({}) for page, name in (('chips', 'about'), ('atlas', 'about')) for call in [server.PAGES[page][1].get(name)] if call];"
