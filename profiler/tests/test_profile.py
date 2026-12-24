@@ -59,12 +59,16 @@ def save(k):
     return k
 
 
+def page(k):
+    return view.page(k, api.ATTEMPTS.plan(k))
+
+
 class View(unittest.TestCase):
     def test_the_made_up_answer_is_a_valid_record(self):
         self.assertEqual(record.problems(program()["record"]), [])
 
     def test_every_level_adds_up_to_the_one_above(self):
-        p = view.page(program())
+        p = page(program())
         self.assertAlmostEqual(sum(g["share"] for g in p["groups"]), 1)
         for g in p["groups"]:
             if g["parts"]:
@@ -73,49 +77,51 @@ class View(unittest.TestCase):
         self.assertAlmostEqual(p["path"]["covered"], 1)
 
     def test_every_kind_of_wait_has_its_own_line(self):
-        groups = {g["id"]: g for g in view.page(program())["groups"]}
+        groups = {g["id"]: g for g in page(program())["groups"]}
         self.assertLessEqual({"system", "network", "storage", "sync", "timers", "launch", "ours", "unexplained"}, set(groups))
         self.assertAlmostEqual(groups["timers"]["share"], .4)
         self.assertAlmostEqual(groups["ours"]["share"], .05)
         self.assertTrue(groups["network"]["known"])                       # it looked, and nothing waited for it
-        blind = {g["id"]: g for g in view.page(program(units=[], spans=[], operations=[]))["groups"]}
+        blind = {g["id"]: g for g in page(program(units=[], spans=[], operations=[]))["groups"]}
         self.assertFalse(blind["network"]["known"])
 
     def test_a_function_says_what_it_did_not_look_at(self):
         k = program()
         k["request"].update(command=None, file=str(SCRIPT))
-        p = view.page(k)
+        p = page(k)
         self.assertIn("Network", p["absent"])
         self.assertNotIn("network", {g["id"] for g in p["groups"]})
 
     def test_the_first_screen_names_the_bottleneck(self):
-        f = view.page(program())["first"]
-        self.assertEqual((f["name"], f["line"], f["most"], f["try"]), ("sleeping", 2, .4, "Wait for the thing itself"))
-        self.assertIsNone(view.page(program(causes=[], unexplained=1))["first"])
+        f = page(program())["first"]
+        self.assertEqual((f["name"], f["line"], f["tip"]["try"]), ("sleeping", 2, "Wait for the thing itself"))
+        self.assertAlmostEqual(f["most"]["saves"], .4 / .95)                                # of the program's own time, as in the command
+        self.assertEqual([a["id"] for a in page(program())["aside"]], ["profiler"])
+        self.assertIsNone(page(program(causes=[], unexplained=1))["first"])
 
     def test_a_busy_machine_and_an_unsure_answer_stand_first(self):
-        self.assertIn("load 52 on 8", view.page(program(target={"name": "Chip", "detail": "", "load": [52, 30], "cores": 8}))["busy"])
-        self.assertIn("load 38 on 8", view.page(program(caveats=["The Mac's load was 38 on 8 cores when it began."]))["busy"])
-        self.assertEqual(view.page(program(target={"name": "Chip", "detail": "", "load": [2, 3], "cores": 8}))["busy"], "")
-        self.assertTrue(view.page(program(target={"name": "Chip", "detail": "", "reliable": False}))["flags"])
-        self.assertTrue(view.page(program(answer="A (40%) and B (39%): too close to say which is more."))["flags"])
+        self.assertIn("load 52 on 8", page(program(target={"name": "Chip", "detail": "", "load": [52, 30], "cores": 8}))["busy"])
+        self.assertIn("load 38 on 8", page(program(caveats=["The Mac's load was 38 on 8 cores when it began."]))["busy"])
+        self.assertEqual(page(program(target={"name": "Chip", "detail": "", "load": [2, 3], "cores": 8}))["busy"], "")
+        self.assertTrue(page(program(target={"name": "Chip", "detail": "", "reliable": False}))["flags"])
+        self.assertTrue(page(program(answer="A (40%) and B (39%): too close to say which is more."))["flags"])
 
     def test_the_path_says_who_ended_a_wait_or_that_it_is_not_known(self):
-        self.assertEqual(view.page(program())["path"]["steps"][1]["ended"], "the clock")
+        self.assertEqual(page(program())["path"]["steps"][1]["ended"], "the clock")
         spans = copy.deepcopy(program()["record"]["spans"])
         spans[1].update(name="waiting for a lock", cause="sync")
-        self.assertEqual(view.page(program(spans=spans))["path"]["steps"][1]["ended"], "not known")
-        p = view.page(program(timeline={"aligned": True, "complete": True}))["path"]
+        self.assertEqual(page(program(spans=spans))["path"]["steps"][1]["ended"], "not known")
+        p = page(program(timeline={"aligned": True, "complete": True}))["path"]
         self.assertFalse(p["known"])
         self.assertIn("not which", p["why"])
-        self.assertIn("Not known", view.page(program(spans=[]))["path"]["why"])
+        self.assertIn("Not known", page(program(spans=[]))["path"]["why"])
 
 
 class Change(unittest.TestCase):
     def verdict(self, before, after, digest="d2"):
         a = [program(f"a{i}", when=100 + i, value=v) for i, v in enumerate(before)]
         b = [program(f"b{i}", when=200 + i, value=v, digest=digest) for i, v in enumerate(after)]
-        return view.change(api.history(), a[-1], b[-1], a + b)
+        return view.change(api.CLI, a[-1], b[-1], a + b)
 
     def test_two_single_runs_cannot_tell_a_change_from_noise(self):
         self.assertEqual(self.verdict([2], [1])["verdict"], "unknown")

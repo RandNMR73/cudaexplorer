@@ -158,7 +158,7 @@ class Work:
             if t > 0:
                 kinds[name] -= t
                 stopped -= t
-                self.parts.append((t, "overhead", "this profiler", "measured", p, tid, None, None) if name == A.OURS else
+                self.parts.append((t, "overhead", A.OURS, "measured", p, tid, None, None) if name == A.OURS else
                                   (t, "storage", "a page read from the disk", "measured", p, tid, self.usual(p, tid, inside), None))
         if stopped > 0:
             self.stopped(p, tid, stopped, inside)
@@ -213,7 +213,7 @@ class Work:
         for name, t in kinds.items():
             t *= fault_time / sum(kinds.values()) if fault_time else 0
             if name == A.OURS:
-                self.parts.append((t, "overhead", "this profiler", "measured" if exact_faults else "sampled", p, tid, None, None))
+                self.parts.append((t, "overhead", A.OURS, "measured" if exact_faults else "sampled", p, tid, None, None))
                 continue
             for s, w in outside.items() if whole else [(None, 1)]:
                 self.parts.append((t * w / (whole or 1), "system", name, "measured" if exact_faults else "sampled", p, tid, s, None))
@@ -499,10 +499,9 @@ def inside(request, command, base, trivially, added, load, processes, begun, sta
     units, called = A.units(run_)
     spans = A.spans(steps, called, wall, begun)
     ranked = sorted(((v, c, i) for (c, i), v in by_item.items() if c), reverse=True)
-    top_t, top_cause, top_item = ranked[0] if ranked else (0, None, "")
-    line = item_line[top_cause, top_item].most_common(1)
-    where = f", mostly at {Path(line[0][0][0]).name}:{line[0][0][1]}" if line else ""
-    answer = A.sentence(top_cause, top_item, top_t, wall, where, unexplained, by_cause)
+    import attempts                     # late: it loads the whole command
+    top = A.largest(ranked, item_line, wall, attempts.crowded({"units": units, "target": {"cores": os.cpu_count()}}))
+    answer = A.sentence(*top, wall, unexplained, by_cause)
     seen = [p for p in processes]
     often = "twice" if runs == 2 else "three times, because a recording failed"
     caveats = [f"It ran once, watched, as --once asks: {seconds(wall)}. How long it takes with nothing added isn't known; it can be shorter." if once else

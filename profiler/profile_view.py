@@ -67,32 +67,19 @@ def not_looked_at(k) -> list[str]:
     return [] if is_program(k) else [label for ident, label in ALWAYS if ident not in have]
 
 
-def bottleneck(k, found) -> dict | None:
-    """The first screen: the largest named thing, where, why, the most that fixing it could save, and what to try. Only from the record: ranking several is
-    perf/optimize's work. None when more is unexplained than explained by any one."""
-    rec = k["record"]
-    top = max((g for g in found if g["cause"] and g["id"] != "ours"), key=lambda g: g["share"], default=None)
-    if not top or top["share"] <= rec["unexplained"]:
+def bottleneck(k, plan) -> dict | None:
+    """The first screen: the largest thing a change to the program could save, where, why, the most it could save, and what to try. The order and every ceiling are
+    perf/attempts.py's, as in the command: parts of the program's own time, without this profiler's. None when more is unexplained than explained by any one."""
+    top = plan["next"][0] if plan["next"] else None
+    if not top or top["id"] == "unexplained":
         return None
-    part = top["parts"][0] if top["parts"] else None
-    line = part if part and part.get("file") else None
-    if not line and not top["parts"]:
-        line = max((x for x in rec["lines"] if any(c["id"] == top["cause"] for c in x["causes"])),
-                   key=lambda x: x["share"] * sum(c["share"] for c in x["causes"] if c["id"] == top["cause"]), default=None)
-    tip = next((a for a in rec["advice"] if a["cause"] == top["cause"]), None)
-    size = part["share"] if part else top["share"]
-    return {"group": top["id"], "label": top["label"], "name": part["name"] if part else top["label"], "share": size, "of": top["share"], "source": part["source"] if part else top["source"],
-            "why": top["evidence"], "file": line and line["file"], "line": line and line["line"],
-            "most": size,                                   # arithmetic, not a prediction: what takes 40% of the time can't give back more than 40%
-            "try": tip and tip["try"], "at_most": tip and tip.get("at_most"), "predicted": tip and tip["predicted"]}
-
-
-def limit_gap(rec) -> dict | None:
-    """How far from the least this machine could take, when both are counted alike."""
-    m, l = rec["metric"], rec["limit"]
-    if not l or l["unit"] != m["unit"] or not l["value"] > 0:
-        return None
-    return {"times": m["value"] / l["value"], "reason": l["reason"], "source": l["source"]}
+    part = max(top["parts"], key=lambda p: p["at_most"]["saves"], default=None)
+    raw = next((p for c in k["record"]["causes"] if c["id"] == top["id"] for p in c.get("parts") or [] if part and p["name"] == part["name"]), None)
+    line = raw if raw and raw.get("file") else top["where"][0] if top["where"] and not part else None
+    tip = next((a for a in top["advice"] if not a["about"] or part and a["about"] == part["name"]), None)
+    name = part["name"] if part else top["name"] or LABELS[top["id"]]
+    return {"group": "timers" if name.startswith("a timer") and top["id"] == "waiting" else top["id"], "name": name, "most": (part or top)["at_most"], "source": (part or top)["source"], "why": top["evidence"],
+            "file": line and line["file"], "line": line and line["line"], "tip": tip}
 
 
 # --- the path ---
@@ -227,18 +214,19 @@ def busy(rec) -> str:
 def named(x):
     """The same record with the names a person knows, wherever a wait is named."""
     if isinstance(x, dict):
-        return {k: SAID.get(v, v) if k == "name" and isinstance(v, str) else named(v) for k, v in x.items()}
+        return {k: SAID.get(v, v) if k in ("name", "about") and isinstance(v, str) else named(v) for k, v in x.items()}
     return [named(v) for v in x] if isinstance(x, list) else x
 
 
-def page(k) -> dict:
+def page(k, plan) -> dict:
     rec, r = k["record"], k["request"]
     way, found = path(k), groups(k)
     return named({"id": k["id"], "when": k["when"], "title": title(k), "busy": busy(rec), "program": is_program(k), "folder": r.get("folder"), "function": rec["subject"]["function"], "again": again(k),
             "backend": rec["backend"], "target": rec["target"], "inputs": rec["workload"]["inputs"], "generated": rec["workload"]["generated"], "answer": rec["answer"], "metric": rec["metric"],
-            "limit": rec["limit"], "gap": limit_gap(rec), "flags": flags(rec), "caveats": [c for c in rec["caveats"] if not UNSURE.match(c)], "groups": found, "absent": not_looked_at(k),
-            "first": bottleneck(k, found), "path": way, "lines": sorted(rec["lines"], key=lambda x: -x["share"]), "links": links(k, way["known"]),
-            **{n: rec.get(n) for n in ("operations", "overheads", "stages", "energy", "units", "moves", "advice")}})
+            "flags": flags(rec), "caveats": [c for c in rec["caveats"] if not UNSURE.match(c)], "groups": found, "absent": not_looked_at(k),
+            "first": bottleneck(k, plan), "path": way, "lines": sorted(rec["lines"], key=lambda x: -x["share"]), "links": links(k, way["known"]),
+            "next": plan["next"], "aside": plan["aside"], "limits": plan["limits"], "own": plan["metric"],
+                  **{n: rec.get(n) for n in ("operations", "overheads", "stages", "energy", "units", "moves")}})
 
 
 # --- two answers ---

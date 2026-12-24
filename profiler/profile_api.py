@@ -23,42 +23,46 @@ HARDWARE: dict = {}
 LOCK = threading.Lock()
 
 
-def history():
-    """perf/cli.py, by its file: the server has other modules called cli."""
-    if "profile_history" not in sys.modules:
-        spec = importlib.util.spec_from_file_location("profile_history", ROOT / "perf/cli.py")
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        sys.modules["profile_history"] = mod
-    return sys.modules["profile_history"]
+def ours():
+    """(perf/cli.py, perf/attempts.py): the saved answers, and what to do next and what was tried. Both are the command's too, so the page and the command can't disagree.
+    Loaded once, before the server answers anything: it has another module called cli, and attempts.py must get perf's."""
+    sys.path.append(str(ROOT / "perf"))
+    spec = importlib.util.spec_from_file_location("profile_history", ROOT / "perf/cli.py")
+    cli = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cli)
+    other = sys.modules.get("cli")
+    sys.modules["cli"] = cli
+    try:
+        return cli, importlib.import_module("attempts")
+    finally:
+        if other:
+            sys.modules["cli"] = other
+        else:
+            del sys.modules["cli"]
 
 
-def attempts():
-    """perf/attempts.py ranks what to do next and keeps what was tried. None where it isn't there."""
-    history()                               # puts perf/ on the path
-    return importlib.import_module("attempts") if (ROOT / "perf/attempts.py").is_file() else None
+CLI, ATTEMPTS = ours()
 
 
 def kept(ident) -> dict:
-    cli = history()
     if not isinstance(ident, str) or not ident:
         raise Refused("Name a saved answer.")
     try:
-        return cli.find(ident)
-    except cli.Refused as err:
+        return CLI.find(ident)
+    except CLI.Refused as err:
         raise Refused(str(err)) from None
 
 
 def rows() -> tuple[list, int]:
     """The saved answers, the newest first, and how many there are."""
-    cli, out = history(), []
-    files = sorted(cli.folder().glob("*.json"), key=lambda f: f.name, reverse=True)
+    out = []
+    files = sorted(CLI.folder().glob("*.json"), key=lambda f: f.name, reverse=True)
     for f in files[:MOST]:
         if str(f) not in ROWS:
-            k = cli.read(f)
+            k = CLI.read(f)
             ROWS[str(f)] = k and {"id": k["id"], "when": k["when"], "title": view.title(k), "program": view.is_program(k), "backend": k["record"]["backend"],
-                                  "target": k["record"]["target"]["name"], "metric": k["record"]["metric"], "main": view.LABELS.get(cli.record.main_cause(k["record"])),
-                                  "unsure": k["record"]["target"].get("reliable") is False or bool(view.busy(k["record"])), "same": json.dumps([cli.subject(k), k["request"].get("command"), k["request"].get("folder")])}
+                                  "target": k["record"]["target"]["name"], "metric": k["record"]["metric"], "main": view.LABELS.get(CLI.record.main_cause(k["record"])),
+                                  "unsure": k["record"]["target"].get("reliable") is False or bool(view.busy(k["record"])), "same": json.dumps([CLI.subject(k), k["request"].get("command"), k["request"].get("folder")])}
         if ROWS[str(f)]:
             out.append(ROWS[str(f)])
     return sorted(out, key=lambda r: -r["when"]), len(files)
@@ -79,15 +83,14 @@ def of_the_same(k) -> list[dict]:
 
 def opened(body):
     k = kept(body.get("id"))
-    others, more = of_the_same(k), attempts()
+    others = of_the_same(k)
     before = next((x for x in others if x["when"] < k["when"]), None)
-    return {**view.page(k), "since": view.change(history(), before, k, others) if before else None,
-            "next": more.steps(k) if more else None, "limits": more.limits(k["record"]) if more else None, "goals": more.for_record(k) if more else None}
+    return {**view.page(k, ATTEMPTS.plan(k)), "since": view.change(CLI, before, k, others) if before else None, "goals": ATTEMPTS.for_record(k)}
 
 
 def compared(body):
     a, b = sorted((kept(body.get("a")), kept(body.get("b"))), key=lambda k: k["when"])
-    return view.change(history(), a, b, list({x["id"]: x for x in of_the_same(a) + of_the_same(b)}.values()))
+    return view.change(CLI, a, b, list({x["id"]: x for x in of_the_same(a) + of_the_same(b)}.values()))
 
 
 def source(body):

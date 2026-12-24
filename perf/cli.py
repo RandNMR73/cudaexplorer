@@ -8,6 +8,7 @@
     python3 explorer.py history [FILE]          saved answers, the newest first
     python3 explorer.py compare [A B]           two answers for the same work, by default the last two
     python3 explorer.py hardware                what this can explain here, and what the rest needs
+    python3 explorer.py next | optimize | try | attempts | goals | finish     from an answer to a faster program (docs/OPTIMIZE.md)
 
 Every record is kept in ~/.cache/kernel-explorer/records (or $KERNEL_EXPLORER_HOME/records). Agents use perf/mcp.py.
 """
@@ -20,6 +21,7 @@ import json
 import os
 import re
 import secrets
+import shlex
 import shutil
 import signal
 import sys
@@ -33,7 +35,6 @@ import record  # noqa: E402
 
 PROG = "python3 explorer.py"
 WIDTH = 100
-VERBS = ("why", "history", "compare", "hardware")
 OURS = (TypeError, KeyError, IndexError, AttributeError, NameError, NotImplementedError, AssertionError, ZeroDivisionError, ImportError)
 
 
@@ -119,7 +120,7 @@ def quiet():
         os.close(keep)
 
 
-def explain(row, path, function=None, target=None, threads=None, inputs=None, may_spend=False, command=(), once=False) -> dict:
+def explain(row, path, function=None, target=None, threads=None, inputs=None, may_spend=False, command=(), once=False, keep=True) -> dict:
     """Run a backend and save what it says. `may_spend` is only ever a person's answer to the question in `ask_person`."""
     title = row["title"]
     if row["cost"] and not may_spend:
@@ -139,7 +140,8 @@ def explain(row, path, function=None, target=None, threads=None, inputs=None, ma
         if isinstance(err, OURS):
             said = f"it failed with {type(err).__name__}: {said}. That is a fault in the tool, not in your file: python3 perf/check.py {row['name']}"
         raise Refused(said if said.startswith(title) else f"{title}: {said}") from err
-    return save(rec, {"file": str(path) if path else None, "command": list(command), "folder": str(Path.cwd()) if command else None, "function": function, "target": target, "threads": threads, "inputs": ask.inputs, **({"once": True} if once else {})}, before)
+    request = {"file": str(path) if path else None, "command": list(command), "folder": str(Path.cwd()) if command else None, "function": function, "target": target, "threads": threads, "inputs": ask.inputs, **({"once": True} if once else {})}
+    return save(rec, request, before) if keep else {"id": None, "when": time.time(), "request": request, "file_sha256": before, "record": rec}
 
 
 # --- history ---
@@ -253,7 +255,8 @@ def compare(a, b) -> dict:
     ratio = {"value": mb["value"] / ma["value"] if ma["value"] else None, "low": mb["low"] / ma["high"] if ma["high"] else None,
              "high": mb["high"] / ma["low"] if ma["low"] else None}
     count = ma["unit"] == "instructions"                         # an emulator's cost: fewer of them can still take longer
-    if count or None in ratio.values() or ratio["low"] <= 1 <= ratio["high"]:
+    lone = ma["source"] == "measured" and min(ma["samples"], mb["samples"]) == 1        # nothing says how much two runs of the same code differ
+    if count or lone or None in ratio.values() or ratio["low"] <= 1 <= ratio["high"]:
         verdict = "unclear"
     else:
         verdict = "faster" if ratio["high"] < 1 else "slower"
@@ -261,6 +264,8 @@ def compare(a, b) -> dict:
     causes = [{"id": i, "before": shares[0].get(i, 0) * ma["value"], "after": shares[1].get(i, 0) * mb["value"]} for i in shares[0] | shares[1]]
     causes.sort(key=lambda c: -abs(c["after"] - c["before"]))
     notes = ["The cost is a count of instructions, not a time, so it can't say which is faster."] if count else []
+    if lone:
+        notes.append(f"One of them ran only one time, so the noise isn't known. {PROG} optimize times both versions side by side.")
     if ra["target"]["detail"] != rb["target"]["detail"]:
         notes.append(f"The build or machine details differ: {text(ra['target']['detail'])}; then {text(rb['target']['detail'])}.")
     if a["request"].get("file") != b["request"].get("file"):
@@ -301,6 +306,10 @@ def names_of(causes) -> list[str]:
 
 
 def where(k) -> str:
+    """What was explained, as it was asked for: FILE:FUNCTION, or the command."""
+    if k["request"].get("command"):
+        said = text(shlex.join(map(str, k["request"]["command"])))
+        return said if len(said) <= 60 else said[:57] + "..."
     _, file, function = subject(k)
     return text(f"{file}:{function}" if function else file)
 
@@ -483,7 +492,7 @@ def compare_text(d, a, b, bold=lambda s: s) -> str:
     if ma["unit"] == "instructions":
         said = f"Whether {where(b)} is faster isn't known. It ran {times(r['value'])} the instructions." if r["value"] else f"Whether {where(b)} is faster isn't known."
     elif d["verdict"] == "unclear":
-        said = f"No clear difference for {where(b)}: the two runs' spreads overlap."
+        said = f"No clear difference for {where(b)}: " + ("the two runs' spreads overlap." if min(ma["samples"], mb["samples"]) > 1 else f"{times(r['value'])} the cost, from too few runs to know the noise." if r["value"] else "the cost is too small.")
     else:
         said = f"{where(b)} is {d['verdict']}: {times(r['value'])} the cost, between {times(r['low'])} and {times(r['high'])}."
     unit = text(ma["unit"])
@@ -494,14 +503,15 @@ def compare_text(d, a, b, bold=lambda s: s) -> str:
 
 
 def history_rows(path=None, limit=20) -> list[dict]:
+    import attempts
     out = []
     for k in saved(path):
         if len(out) >= limit:
             break
         r = k["record"]
         out.append({"id": k["id"], "when": time.strftime("%Y-%m-%d %H:%M", time.localtime(k["when"])), "file": k["request"].get("file"),
-                    "function": r["subject"]["function"], "backend": r["backend"], "target": r["target"]["name"], "cost": r["metric"]["value"],
-                    "unit": r["metric"]["unit"], "source": r["metric"]["source"], "main_cause": record.main_cause(r), "answer": r["answer"]})
+                    "command": k["request"].get("command"), "title": where(k), "function": r["subject"]["function"], "backend": r["backend"], "target": r["target"]["name"], "cost": r["metric"]["value"],
+                    "unit": r["metric"]["unit"], "source": r["metric"]["source"], "main_cause": max(attempts.fixable(r)["causes"], key=lambda c: c["share"], default={"id": None})["id"], "answer": r["answer"]})
     return out
 
 
@@ -599,6 +609,8 @@ def main(argv=None):
     c.add_argument("--json", action="store_true")
     r = sub.add_parser("hardware", help="what can be explained here")
     r.add_argument("--json", action="store_true")
+    import attempts
+    attempts.add(sub)
     args = ap.parse_args(argv)
     colour = sys.stdout.isatty() and not os.environ.get("NO_COLOR") and os.environ.get("TERM") != "dumb"
 
@@ -619,7 +631,7 @@ def main(argv=None):
             elif not rows:
                 print(f"Nothing is saved{f' for {args.file}' if args.file else ' yet'}. Start with: {PROG} why FILE:FUNCTION")
             else:
-                print("\n".join(columns([[x["id"], text(f"{Path(str(x['file'])).name}:{x['function']}"), text(x["backend"]), f"{num(x['cost'])} {text(x['unit'])}",
+                print("\n".join(columns([[x["id"], x["title"], text(x["backend"]), f"{num(x['cost'])} {text(x['unit'])}",
                                           x["source"], x["main_cause"] or "unexplained"] for x in rows], right=(3,))))
             return 0
         if args.verb == "compare":
@@ -629,6 +641,8 @@ def main(argv=None):
             d = compare(a, b)
             print(json.dumps(d, indent=1) if args.json else compare_text(d, a, b, bold))
             return 0
+        if args.verb in attempts.VERBS:
+            return attempts.main(args, bold)
         with quiet():
             rows = hardware()
         if args.json:
@@ -650,4 +664,5 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    import cli      # by its name, so that attempts.py and this are one module and not two
+    raise SystemExit(cli.main())

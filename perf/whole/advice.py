@@ -6,14 +6,13 @@ import statistics
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from record import CAUSES
+from record import CAUSES, NO_CORE, OURS
 
 from . import records as R
 
 FAULTS = {"Zero Fill": "first touch of fresh memory", "Copy On Write": "a shared page copied", "Page Cache Hit": "a page already in memory",
           "Decompress Memory": "a page unpacked"}
 FROM_DISK = {"File Backed Page In"}
-OURS = "this profiler"              # a page of our own record
 FUNCTIONS = Path(__file__).resolve().parent.parent / "backends" / "cpu" / "backend.py"      # explains single functions, once it is here
 TRY = {
     "waiting for the answer": "Ask for several things at once, or for all of them in one request, instead of one after the other. If it is one slow answer, look at the other side",
@@ -54,7 +53,7 @@ def advise(ranked, item_line, wall, item_function=None) -> list:
         share = min(1.0, t / wall)
         if share < 0.05 or len(out) == 3:
             break
-        if item == "this profiler":
+        if item == OURS:
             continue
         own = item == "the program's own code"
         if own:
@@ -83,8 +82,18 @@ def own_work(lines, functions) -> str:
                    else ". This answer doesn't say why the line is slow")
 
 
-def sentence(cause, item, t, wall, where, unexplained, by_cause) -> str:
-    share = t / wall if wall else 0
+def largest(ranked, item_line, wall, crowded) -> tuple:
+    """(cause, item, share, line) of the largest part that belongs to the program. The profiler's own time is out of the share too, and so is time in which
+    other programs had the cores, unless this program itself wants more than there are."""
+    own = wall - sum(t for t, _, item in ranked if item == OURS)
+    for t, cause, item in ranked:
+        if item != OURS and (crowded or item != NO_CORE):
+            line = item_line[cause, item].most_common(1)
+            return cause, item, min(1.0, t / own) if own > 0 else 0.0, f", mostly at {Path(line[0][0][0]).name}:{line[0][0][1]}" if line else ""
+    return None, "", 0.0, ""
+
+
+def sentence(cause, item, share, where, wall, unexplained, by_cause) -> str:
     if cause is None or unexplained > max(by_cause.values(), default=0) / wall:
         return f"Most of the time can't be explained here ({unexplained:.0%}); the largest part that has a name is {item or 'nothing'} ({share:.0%})."
     start = {"a timer: sleep": "Sleeping takes", "the program's own code": "The program's own calculation takes", "running Python code in the interpreter": "Running Python code, step by step, takes"}.get(item)

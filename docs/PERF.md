@@ -11,6 +11,8 @@ folder there ([how to add one](../perf/ADDING_HARDWARE.md)) appears in all three
     python3 explorer.py why --last                the newest answer again; nothing runs
     python3 explorer.py history [FILE]            saved answers, with their ids
     python3 explorer.py compare                   the last two answers for one function, or name two ids
+    python3 explorer.py next [ID]                 the bottlenecks in order, and the most each could save; nothing runs
+    python3 explorer.py optimize | try | attempts | finish     change the code and prove each gain (OPTIMIZE.md)
 
 Whole programs on this Mac, with every overhead by name: [PERF_WHOLE.md](PERF_WHOLE.md).
 
@@ -53,6 +55,8 @@ For Claude Code: `claude mcp add perf -- python3 /path/to/perf/mcp.py`.
 | `look` | single cycles of a record, for hardware that keeps them, such as [RTL](PERF_RTL.md): pipeline rows and signals |
 | `compare` | what changed between two records |
 | `history` | saved records |
+| `next_steps` | a record's bottlenecks in order, with the most each could save |
+| `start_goal`, `try_change`, `goal`, `finish_goal` | make it faster and prove it: [OPTIMIZE.md](OPTIMIZE.md) |
 | `instruction`, `find_instructions` | an instruction's forms, bits and times, or a search for one. From every [instruction set](../isa/ADDING_AN_ISA.md) in the project |
 | `forms` | every form the compiler took a file through, one form or pass at a time, in pages ([lower/ADDING.md](../lower/ADDING.md)) |
 
@@ -97,5 +101,6 @@ Optional settings, with what they are when left out:
 ## Tests
 
     python3 perf/tests/test_front.py
+    python3 perf/tests/test_attempts.py
 
 It makes a toy kind of hardware in a temporary folder, so it needs no real one and no network. The editor part is skipped without `nvim`.

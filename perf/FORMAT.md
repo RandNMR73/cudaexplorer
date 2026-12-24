@@ -68,6 +68,8 @@ list of its own because an operation has a time, and these include counts withou
 A unit may have `states`, `{running, ready, blocked, source}`, three shares of its life that add up to 1. `ready` is able to run, with no core free.
 
 A cause may have `parts`, a list of `{name, share, source, file, line}`: what it is made of, the largest first, each a share of the whole run.
+Two names mean the same everywhere: `this profiler` is the profiler's own time, and `ready, but no core was free` is time in which others had the cores. `next` takes
+both out of what a fix can save. A metric whose name ends in `while watched` has the profiler's time in it.
 
 `source` is one of `measured` (counted on that hardware), `sampled` (estimated from samples on it), `translated` (another machine
 running translated code), `modelled` (computed, nothing ran), `simulated`, `recorded` (measured earlier or elsewhere).
