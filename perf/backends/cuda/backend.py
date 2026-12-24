@@ -55,6 +55,16 @@ def why(request: Request) -> dict:
     return cuda_run.why(request, next(iter(CARDS)))
 
 
+def closer(kept) -> list[dict]:
+    """Recorded launches of the kernel this answer is about, or how to record one. See docs/LAUNCH.md."""
+    import importlib.util
+    if "launch_api" not in sys.modules:
+        spec = importlib.util.spec_from_file_location("launch_api", HERE.parents[2] / "launch/launch_api.py")
+        sys.modules["launch_api"] = mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+    return sys.modules["launch_api"].closer(kept)
+
+
 def prove(slow, fixed, case) -> dict:
     if case.get("run"):
         import cuda_program

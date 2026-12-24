@@ -272,6 +272,15 @@ class CommandTest(Front):
         self.assertEqual(d["verdict"], "unclear")
         self.assertIn("isn't known", cli.compare_text(d, k, less))
 
+    def test_compare_keeps_the_profilers_own_work_apart(self):
+        self.run_cli("why", f"{self.file}:sum")
+        k = cli.find("last")
+        k["record"].update(causes=[{"id": "overhead", "share": .6, "source": "sampled", "evidence": "", "parts": [{"name": record.OURS, "share": .2, "source": "sampled", "file": None, "line": None}]}], unexplained=.4)
+        k["record"]["metric"].update(value=100)
+        d = cli.compare(k, k)
+        self.assertEqual({c["id"]: round(c["before"]) for c in d["causes"]}, {"overhead": 40, "profiler": 20, "unexplained": 40})
+        self.assertIn("this profiler", cli.compare_text(d, k, k))
+
     def test_compare_refuses_what_differs(self):
         self.run_cli("why", f"{self.file}:sum")
         k = cli.find("last")
@@ -353,7 +362,7 @@ class AgentTest(Front):
         c = Client(self)
         self.assertEqual(c.greet()["protocolVersion"], "2025-11-25")
         tools = c.ask("tools/list")["result"]["tools"]
-        self.assertEqual([t["name"] for t in tools], ["hardware", "explain", "read_record", "look", "compare", "history", "forms", "instruction", "find_instructions", "chip", "ask_chip"])
+        self.assertEqual([t["name"] for t in tools], ["hardware", "explain", "read_record", "look", "compare", "history", "next_steps", "start_goal", "try_change", "goal", "finish_goal", "close_up", "forms", "instruction", "find_instructions", "chip", "ask_chip"])
         self.assertEqual(c.ask("ping")["result"], {})
         self.assertEqual(c.tool("hardware")["hardware"][0]["title"], "Toy chip")
         a = c.tool("explain", file=str(self.file), function="sum", threads=3, inputs={"n": 64, "fast": True})
@@ -585,7 +594,7 @@ class EditorTest(Front):
 
 class NeutralTest(unittest.TestCase):
     def test_the_front_names_no_hardware(self):
-        for f in (PERF / "cli.py", PERF / "mcp.py", *(PERF / "nvim").rglob("*.lua")):
+        for f in (PERF / "cli.py", PERF / "attempts.py", PERF / "closeups.py", PERF / "mcp.py", *(PERF / "nvim").rglob("*.lua")):
             for n in backends.names() + ["cuda", "nvidia", "tenstorrent", "arm64", "cpu", "gpu"]:
                 self.assertNotRegex(f.read_text().lower(), rf"\b{n}\b", f)
 
