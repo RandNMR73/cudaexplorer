@@ -1,0 +1,6 @@
+{"for": ["embedded"],
+ "views": [
+  {"id": "board", "about": "One C or C++ function built for a Raspberry Pi or a microcontroller: cycles of its main loop, code size, stack, data, against what the board has.", "source": "modelled; code and data sizes are translated from the build, and nothing runs", "run": ["explorer.py", "embedded"], "text": ["--no-run"], "takes": {"file": ""}, "function": ":", "suffixes": [".c", ".cc", ".cpp"], "options": {"board": {"type": "string", "about": "its id, such as pi5 or pico; pico unless you say"}, "all": {"type": "boolean", "about": "every board, side by side"}, "n": {"type": "integer", "about": "the size, instead of the file's own", "flag": "-n"}, "flags": {"type": "string", "about": "the compiler's flags, such as -O2"}}, "causes": ["compute", "memory", "divide", "scalar"]},
+  {"id": "core", "about": "The inside of a board's core: widths, which instructions pair, units, hazards and branches.", "source": "documented", "run": ["explorer.py", "embedded", "core"], "takes": {"name": ""}, "causes": ["frontend", "branch", "dependency"]},
+  {"id": "memory", "about": "A board's caches, memories and address tables, and where there is no cache.", "source": "documented", "run": ["explorer.py", "embedded", "memory"], "takes": {"name": ""}, "causes": ["memory", "l1_miss", "l2_miss", "tlb"]}
+ ]}
