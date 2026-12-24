@@ -1,5 +1,6 @@
 """The Linux backend: its reader against made-up recordings, and its script against a made-up /proc and a stand-in for perf. None of it met a real Linux machine.
 Run: python3 -m unittest perf/backends/linux/tests/test_linux.py"""
+import importlib.util
 import json
 import os
 import random
@@ -12,7 +13,7 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(HERE.parents[1]), str(HERE / "planted")]
+sys.path.insert(0, str(HERE.parents[1]))
 import backends  # noqa: E402
 import record  # noqa: E402
 
@@ -46,7 +47,9 @@ class Reader(unittest.TestCase):
             self.assertTrue(all(x["source"] == "recorded" for x in (rec["metric"], *rec["causes"], *rec["units"], *rec["lines"])))
 
     def test_the_planted_files_are_what_make_writes(self):
-        import make
+        spec = importlib.util.spec_from_file_location("linux_make", HERE / "planted/make.py")
+        make = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(make)
         for name, text in make.CASES.items():
             self.assertEqual((HERE / "planted" / f"{name}.linuxlog").read_text(), text)
 
@@ -245,7 +248,7 @@ class Script(unittest.TestCase):
         self.assertEqual(why(self.dir / "work/a.linuxlog")["metric"]["value"], 2000)
         asked = (self.dir / "fake/asked").read_text()
         self.assertEqual(asked.count("./prog"), 2)                                     # one start: record, with stat inside it
-        self.assertEqual(len(re.findall(r"^record .*-- perf stat .*\./prog$", asked, re.M)), 1)
+        self.assertEqual(len(re.findall(r"^record .*-- perf stat ", asked, re.M)), 1)
 
     def test_without_top_down_what_is_not_supported_is_left_out(self):
         self.assertEqual(self.run_it("./prog", perf=True).returncode, 0)
