@@ -24,9 +24,9 @@ SET = {}
 INDEX = {}
 
 CHIP = ("running start start_mul g_busy g_at g_last step moving m_busy m_store m_at m_left ask ask_store read_a have_a m_write a_ok b_ok").split()
-AROUND = "at op row late who active need_load need_sums w_mover_bank w_same_bank w_command w_late w_bytes w_storing w_order w_sums done".split()
+AROUND = "at op row late who active need_load need_sums w_mover_bank w_same_bank w_command w_late w_bytes w_storing w_order w_sums sums_last done".split()
 SIGNALS = {**{n: "abacus." + n for n in AROUND}, **{n: "abacus.chip." + n for n in CHIP}}
-WINDOW = {n: "abacus.chip." + n for n in "k a_row b_row a_bank b_bank m_bank m_pad a_now b_now row_in row_out".split()}       # they change every cycle: only in the window
+WINDOW = {n: "abacus.chip." + n for n in "k a_row b_row a_bank b_bank m_bank m_pad a_now b_now row_in row_out sums_in".split()} | {"ends": "abacus.ends"}       # they change every cycle: only in the window
 
 STAGES = [{"name": "Queue", "at": "running", "tag": "at", "pc": "at"},
           {"name": "Latency", "at": "ask and !ask_store", "tag": "at", "after": 1},
@@ -72,7 +72,7 @@ def configure(s):
                 {"when": "w_bytes", "cause": load[0], "detail": load[1], "by": "m_at", "signals": ["w_bytes", "need_load", *mover]},
                 {"when": "w_storing", "cause": store[0], "detail": store[1], "by": "m_at", "signals": ["w_storing", *mover]},
                 {"when": "w_order", "cause": "frontend", "detail": "command order: a multiply that has its numbers is behind a command that waits for the mover", "by": "m_at", "signals": ["w_order", "op", "need_load", *mover]},
-                {"when": "w_sums", "cause": "dependency", "detail": "the last steps are still crossing the grid", "signals": ["w_sums", "moving", "op", "need_sums"]}],
+                {"when": "w_sums", "cause": "dependency", "detail": "the last steps are still crossing the grid", "signals": ["w_sums", "moving", "op", "need_sums", "sums_last", "ends"]}],
             "idle": [{"when": "!running", "cause": "launch", "detail": "starting and stopping", "signals": ["running", "done"]}]},
         "PARTS": [
             {"unit": "main memory", "kind": "memory", "parent": "chip", "busy": "m_busy and !late", "waits": [
@@ -98,7 +98,8 @@ def configure(s):
             {"reason": "main memory and the data mover moving the bytes these commands ask for", "all": f"row * ({store_cycles} if m_store else {load_cycles})"}],
         "NOTES": [f"Main memory is a model: at most {bw} bytes in a cycle, and {s['MEM_LATENCY']} cycles to the first ones. A store waits only until its bytes are taken.",
                   "The matrices are already in panels in main memory when the run starts. Packing them isn't counted.",
-                  "When the grid waits for a load and for its last steps at once, the cycle is given to the load."]}
+                  "When the grid waits for the data mover and for its own last steps at once, the cycle is given to the one that ends later.",
+                  "A cycle is named after what held the grid in that cycle. The part of a load that a multiply hides isn't counted, though it makes the load end later."]}
 
 
 globals().update(configure({k: p["default"] for k, p in PARAMS.items()}))

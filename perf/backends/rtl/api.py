@@ -5,7 +5,7 @@ import re
 import threading
 from pathlib import Path
 
-from . import build, design, explain, view
+from . import build, chip, design, explain, view
 
 RUNNING = threading.Lock()
 
@@ -100,4 +100,17 @@ def longest(body):
     return {"found": view.longest(explain.kept(text(body, "id")), whole(body, "line"), whole(body, "pc"), text(body, "cause") or None)}
 
 
-API = {k: said(v) for k, v in {"state": state, "run": run, "open": reopen, "rows": rows, "signals": signals, "longest": longest}.items()}
+def chip_run(body):
+    """The chip designer's page (chip/web): one version on one matrix multiply."""
+    settings = body.get("settings", {})
+    if not isinstance(settings, dict):
+        raise Refused("settings must be an object of parameters.")
+    if not RUNNING.acquire(blocking=False):
+        raise Refused("A program is already running. Wait for it to finish.")
+    try:
+        return chip.run(body.get("work"), settings)
+    finally:
+        RUNNING.release()
+
+
+API = {k: said(v) for k, v in {"chip_state": lambda _: chip.state(), "chip_run": chip_run, "state": state, "run": run, "open": reopen, "rows": rows, "signals": signals, "longest": longest}.items()}

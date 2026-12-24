@@ -30,7 +30,8 @@ module grid import types::*; #(parameter int GRID = 8) (
   input  logic [GRID-1:0][7:0] a, b,              // one number for each row, and one for each column
   output logic [GRID-1:0][GRID-1:0][31:0] sum,
   output logic [GRID-1:0][GRID-1:0] work,         // which units multiply in this cycle
-  output logic moving);                           // a step is still on its way, so the sums aren't finished
+  output logic moving,                            // a step is still on its way, so the sums aren't finished
+  output logic [31:0] ends);                      // only for the profiler: cycles until the last one has crossed
   number_t to_right[GRID][GRID+1], down[GRID+1][GRID];
   for (genvar i = 0; i < GRID; i++) begin : line  // the delay lines. Their first register is the one behind the scratchpad's read port
     number_t a_late[i+1], b_late[i+1];
@@ -53,4 +54,8 @@ module grid import types::*; #(parameter int GRID = 8) (
   logic [2*GRID-2:0] wave;                        // the steps that entered in the last 2 x GRID - 1 cycles: the time one needs to cross
   always_ff @(posedge clk) wave <= rst ? '0 : {wave[2*GRID-3:0], step};
   assign moving = |wave;
+  always_comb begin
+    ends = 0;
+    for (int i = 2 * GRID - 2; i >= 0; i--) if (wave[i]) ends = 32'(2 * GRID - 1 - i);
+  end
 endmodule

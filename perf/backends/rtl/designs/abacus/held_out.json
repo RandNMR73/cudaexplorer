@@ -1,4 +1,4 @@
-[
+{"first": [
  {"work": [128, 128, 128], "set": {}, "cause": "compute", "why": "128 steps against 15 cycles of crossing for each of 256 tiles; 64 loads, most of them beside a multiply"},
  {"work": [64, 8, 64], "set": {}, "cause": "dependency", "why": "8 steps, then 15 cycles until the last one has crossed, for each of 64 tiles"},
  {"work": [96, 64, 96], "set": {"MEM_BW": 1}, "cause": "memory", "why": "256 cycles to store a tile that takes 64 steps, and 512 to load a panel"},
@@ -7,4 +7,14 @@
  {"work": [64, 16, 64], "set": {"MEM_LATENCY": 800}, "cause": "memory", "why": "16 loads of 800 cycles against 64 tiles of about 35"},
  {"work": [240, 256, 240], "set": {"GRID": 16, "PAD_KB": 256, "MEM_BW": 64}, "cause": "compute", "why": "whole tiles of 256 steps, and everything stays in the scratchpad"},
  {"work": [64, 64, 64], "set": {"GRID": 32, "PAD_KB": 1, "MEM_BW": 128, "MEM_LATENCY": 1}, "cause": "transfer", "why": "parts of 8 steps, two loads of 8 rows for each, and one row a cycle through the mover"}
-]
+],
+"second": [
+ {"work": [48, 8, 48], "set": {"GRID": 16, "MEM_BW": 64}, "cause": "memory", "why": "a load takes 48 cycles, a multiply and its crossing 39: the first two loads and four more show"},
+ {"work": [96, 8, 96], "set": {"MEM_LATENCY": 1, "MEM_BW": 64}, "cause": "dependency", "why": "15 cycles of crossing for 8 steps; a store takes 8 and a load 9, so both are hidden"},
+ {"work": [128, 12, 128], "set": {"MEM_BW": 2}, "cause": "memory", "why": "128 cycles to store a tile of 12 steps"},
+ {"work": [17, 128, 17], "set": {"GRID": 16, "PAD_KB": 64, "MEM_BW": 64}, "cause": "divergence", "why": "17 on a grid of 16: 28% of the units have work, 368 of 512 steps' worth is lost, against 256 for the first two loads"},
+ {"work": [64, 128, 64], "set": {"PAD_KB": 2}, "cause": "compute", "why": "K in two parts, and B's loaded every time: 104 cycles beside 64 steps, so 40 show"},
+ {"work": [64, 64, 64], "set": {"BANKS": 2}, "cause": "compute", "why": "A and B have a bank each; only loads beside a multiply collide"},
+ {"work": [1, 256, 1], "set": {}, "cause": "transfer", "why": "two loads of 256 rows, one a cycle, before 256 steps in which 1 unit of 64 works"},
+ {"work": [64, 32, 64], "set": {"GRID": 32, "MEM_BW": 128}, "cause": "dependency", "why": "63 cycles of crossing for 32 steps in each of 4 tiles; the first two loads take 144"}
+]}

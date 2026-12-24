@@ -20,6 +20,7 @@ module chip import types::*; #(parameter int GRID = 8, PAD_KB = 16, BANKS = 4) (
 
   // ---- commands
   logic running, start, start_mul;
+  logic [31:0] sums_in;                           // only for the profiler: cycles until the last step has crossed the grid
   logic g_busy, g_last, step, moving;
   logic m_busy, m_store;
   assign running = !rst && !done;
@@ -98,7 +99,7 @@ module chip import types::*; #(parameter int GRID = 8, PAD_KB = 16, BANKS = 4) (
   end
   logic [GRID-1:0][GRID-1:0][31:0] sum, out;
   logic [GRID-1:0][GRID-1:0] work;
-  grid #(GRID) grid (.clk, .rst, .step, .first(g_first && k == 0), .rows(g_rows), .cols(g_cols), .a(a_now), .b(b_now), .sum, .work, .moving);
+  grid #(GRID) grid (.clk, .rst, .step, .first(g_first && k == 0), .rows(g_rows), .cols(g_cols), .a(a_now), .b(b_now), .sum, .work, .moving, .ends(sums_in));
 
   // ---- finished sums: a store takes them all at once, so that the grid is free while they go out row by row
   always_ff @(posedge clk) if (ask && ask_store) out <= sum;
