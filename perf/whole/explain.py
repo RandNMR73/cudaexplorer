@@ -17,6 +17,7 @@ from pathlib import Path
 from . import advice as A
 from . import others
 from . import path as P
+from . import power
 from . import recorder
 from . import records as R
 from .names import Names
@@ -79,11 +80,16 @@ def watching(logs) -> dict:
 
 def plain(starter, command, tmp, env=None) -> dict:
     """Run it and wait, with nothing added unless `env` says so."""
+    meter = power.machine()
+    before = meter.read() if meter else None
     code = run([starter, "plain", f"{tmp}/plain", *command], env)
     if not Path(f"{tmp}/plain").exists():
         raise Failed(f"It couldn't be started (code {code}).")
     c = counted(f"{tmp}/plain")
     c["seconds"] = (c["end"] - c["start"]) * R.TICK
+    c["around"] = power.parts(before, meter.read()) if meter else []
+    if meter:
+        meter.close()
     if c["status"] and env is None:              # with --once there is no second try, so what it did is explained all the same
         raise Failed(f"The program ended with an error, code {c['status']}, before anything was added to it. Its own messages are above.")
     return c
@@ -529,7 +535,7 @@ def inside(request, command, base, trivially, added, load, processes, begun, sta
             "subject": subject(request, command), "workload": {"inputs": {"command": " ".join(command)}, "generated": False},
             "metric": {"name": "wall time while watched" if once else "wall time", "unit": "s", "value": base["seconds"], "low": base["seconds"], "high": base["seconds"], "samples": 1,
                        "source": "measured"}, "limit": None, "causes": causes, "unexplained": unexplained, "units": units, "moves": [], "spans": spans,
-            "timeline": {"aligned": True, "complete": False, "path": True}, **A.energy(base, once, len(run_.by_pid) > 1), "operations": operations, "overheads": overheads,
+            "timeline": {"aligned": True, "complete": False, "path": True}, **power.of(base, once, run_, work, at, base["around"]), "operations": operations, "overheads": overheads,
             "lines": lines, "advice": A.advise(ranked, item_line, wall, item_function), "caveats": caveats, "answer": answer}
 
 

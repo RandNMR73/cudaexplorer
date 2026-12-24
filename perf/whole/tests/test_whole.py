@@ -14,6 +14,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
 import backends  # noqa: E402
+import energy  # noqa: E402
 import record  # noqa: E402
 
 READY = backends.load("cpu").ready().ok
@@ -40,6 +41,20 @@ int main(int argc, char **argv) {
     pthread_mutex_unlock(&m);
     pthread_join(t, 0);
     return argc > 1 ? 3 : 0;
+}
+"""
+
+HOG = r"""
+#include <arm_neon.h>
+#include <stdlib.h>
+int main(int argc, char **argv) {
+    float32x4_t x[8];
+    for (int i = 0; i < 8; i++) x[i] = vdupq_n_f32(0.3f + i * 0.05f);
+    for (long n = atol(argv[1]) * 100000; n; n--)
+        for (int i = 0; i < 8; i++) x[i] = vmulq_n_f32(vmulq_f32(x[i], vsubq_f32(vdupq_n_f32(1), x[i])), 3.99f);  /* hog */
+    float s = 0;
+    for (int i = 0; i < 8; i++) s += vaddvq_f32(x[i]);
+    return s < 0;
 }
 """
 
@@ -72,6 +87,18 @@ class Whole(unittest.TestCase):
                 with self.assertRaisesRegex(Exception, "Nothing was run"):
                     self.why(*command, options=options, target=target)
             self.assertEqual(f.read_text() if f.exists() else "", "x" * times)
+
+    def test_energy_adds_up_and_doubles_with_the_work(self):
+        exe = Path(self.tmp.name) / "hog"
+        exe.with_suffix(".c").write_text(HOG)
+        subprocess.run(["/usr/bin/clang", "-g", "-O2", str(exe.with_suffix(".c")), "-o", str(exe)], check=True)
+        one, two = (self.why(exe, n)["energy"] for n in (300, 600))
+        for e in (one, two):
+            self.assertEqual(energy.kind(e), "estimate")
+            self.assertAlmostEqual(sum(c["joules"] for c in e["causes"]) + e["unexplained"], e["joules"], delta=e["joules"] * 0.005)
+            self.assertLess(e["unexplained"], 0.3 * e["joules"])
+            self.assertEqual((Path(e["lines"][0]["file"]).name, e["lines"][0]["line"]), ("hog.c", HOG[:HOG.index("/* hog */")].count("\n") + 1))
+        self.assertTrue(1.5 < two["joules"] / one["joules"] < 2.7, (one["joules"], two["joules"]))        # other programs change which cores it gets
 
     def test_once_explains_a_program_that_fails(self):
         self.assertIn("code 3", " ".join(self.why(self.exe, "fail", options={"once": True})["caveats"]))

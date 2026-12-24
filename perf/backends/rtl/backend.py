@@ -5,6 +5,7 @@ from backends import Ready, Request
 
 TITLE = "RTL simulation"
 SUFFIXES = (".tva", ".matmul")            # a design that runs .c or .cpp files is named with --target, so ordinary C still goes to the CPU without asking
+ENERGY_NEEDS = "how often each wire changes, which a recording here already has, times the energy of each cell, which needs the design synthesised for a named process; until it is laid out the wires' own part is a guess"
 
 
 def ready() -> Ready:

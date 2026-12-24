@@ -7,6 +7,7 @@ from . import chips
 
 TITLE = "Tenstorrent (Wormhole, Blackhole)"
 SUFFIXES = (".csv",)        # a saved report. Programs and bare-metal kernels are asked for with `--on tt`, so nobody else's files are taken
+ENERGY_NEEDS = "the card's own telemetry (tt-smi reads its power), logged beside the run with the time of each reading. The device log holds no power"
 
 ONCE = True                 # `why` starts a command one time, always
 PROGRAMS = True             # `--run COMMAND`: the logs come from tt-metal, which every language below goes through

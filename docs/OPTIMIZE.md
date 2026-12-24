@@ -44,6 +44,18 @@ All take `--json`.
 For a program, both versions run in turns, after one untimed start each, so that a change in the machine's load hits both. The range holds the
 median with at least 93% confidence; with five timings it is the fastest to the slowest. On a busy machine ranges are wide and small gains stay unclear: use `--runs 15`, or `try --again` later.
 
+## Energy
+
+Where the energy is known, every attempt has it beside the time, and a change that is faster but uses more energy is said so in as many words, and the other way round. `compare` does the same for two answers.
+
+    python3 explorer.py next --by energy                                 the same answer, ranked by the joules each cause and line has
+    python3 explorer.py optimize sum.c:average --check 'make test' --by energy      a goal about joules: `less` is then the verdict that counts, and time is watched
+
+A program's energy is counted at every timing where the hardware can do that for one process (`OWN_ENERGY`; on a Mac, the processor cores). Not when the program leaves over 2% of its
+work to processes it starts, because their energy isn't in the count. Elsewhere it comes from the answer, so one number for each attempt and no verdict on a small difference.
+The same work costs more at a higher clock. So against a version that ran earlier, a difference under 25% isn't called one, and `compare` says when the clock alone explains it.
+An answer whose energy is only a total can't be ranked; `next --by energy` then says what is missing.
+
 ## How much is left
 
 If the hardware's answer has a known least cost, `next` and `attempts` show it with the gap and whether it is measured or modelled. If not, they

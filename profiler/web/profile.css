@@ -68,3 +68,4 @@
   #main { grid-template: minmax(0, 3fr) minmax(0, 2fr) / minmax(0, 1fr); } #divide { display: none; } #right { border-top: 1px solid var(--border); }
   #pick { max-width: 240px; } #answer > section { padding: 12px 12px 14px; } .t .why { display: none; }
 }
+.btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }

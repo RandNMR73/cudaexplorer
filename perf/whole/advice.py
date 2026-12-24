@@ -6,6 +6,7 @@ import statistics
 from collections import Counter, defaultdict
 from pathlib import Path
 
+import energy as E
 from record import CAUSES, NO_CORE, OURS
 
 from . import less
@@ -346,9 +347,12 @@ def energy(base, once, more) -> dict:
     """What macOS says the program's cores used, as the record's `energy`; nothing when macOS gives nothing. `more`: it started others; None when that can't be seen."""
     if not base.get("energy_nj"):
         return {}
-    return {"energy": {"joules": base["energy_nj"] / 1e9, "fast": base["p_energy_nj"] / 1e9, "wakeups": base["interrupt_wakeups"], "source": "modelled",
-            "covers": "macOS's own estimate for the processor cores this program ran on, not the memory, the graphics chip, the screen or the disk"
-            + (", and only for the first process, not those it started" if more else ", and only for the first process, not any it may have started" if more is None else "") + (". This profiler's own work is in it" if once else "")}}
+    return {"energy": E.of(
+        base["energy_nj"] / 1e9, base["seconds"], "estimate", "measured",
+        "macOS's own count for the processor cores this program ran on, not the memory, the graphics chip, the screen or the disk"
+        + (", and only for the first process, not those it started" if more else ", and only for the first process, not any it may have started" if more is None else "")
+        + (". This profiler's own work is in it" if once else ""),
+        fast=base["p_energy_nj"] / 1e9, wakeups=base["interrupt_wakeups"], notes=["macOS doesn't let anything look inside, so the energy can't be split by line."])}
 
 
 def unseen_all(base) -> list:
