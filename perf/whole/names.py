@@ -39,7 +39,7 @@ class Names:
     def __init__(self, process):
         self.images = sorted(process.images)
         self.bases = [i[0] for i in self.images]
-        self.codes = process.codes
+        self.codes, self.program, self.go = process.codes, process.program, False
         self.want, self.known = {}, {}
 
     def image(self, pc):
@@ -74,12 +74,14 @@ class Names:
         for path, offsets in want.items():
             offsets = sorted(offsets)
             got = golines.lines(path, offsets)
+            go = bool(got)
             if not got and os.path.exists(path):
                 got = Names._atos(path, offsets)
                 Names._no_line(path, got)
             for n in all_names:
                 for (base, p), pcs in n.want.items():
                     if p == path:
+                        n.go = n.go or go
                         n.known.update((pc, got.get(pc - base) or [("", "", 0)]) for pc in pcs)
         for n in all_names:
             n.want = {}

@@ -31,6 +31,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import backends  # noqa: E402
+import flame  # noqa: E402
 import record  # noqa: E402
 
 PROG = "python3 explorer.py"
@@ -135,13 +136,14 @@ def explain(row, path, function=None, target=None, threads=None, inputs=None, ma
     ask = backends.Request(path=path, function=function, target=target, inputs=dict(inputs or {}), threads=threads, may_spend=may_spend, command=tuple(command), options={"once": True} if once else {})
     try:
         rec = backends.why(ask, row["name"])
+        drawn = rec.pop("flame", None)            # kept beside the record: it is large, and few who read an answer need it
     except (Exception, SystemExit) as err:  # noqa: BLE001 - whatever a backend raises, say it in words
         said = str(err).strip() or type(err).__name__
         if isinstance(err, OURS):
             said = f"it failed with {type(err).__name__}: {said}. That is a fault in the tool, not in your file: python3 perf/check.py {row['name']}"
         raise Refused(said if said.startswith(title) else f"{title}: {said}") from err
     request = {"file": str(path) if path else None, "command": list(command), "folder": str(Path.cwd()) if command else None, "function": function, "target": target, "threads": threads, "inputs": ask.inputs, **({"once": True} if once else {})}
-    return save(rec, request, before) if keep else {"id": None, "when": time.time(), "request": request, "file_sha256": before, "record": rec}
+    return save(rec, request, before, drawn) if keep else {"id": None, "when": time.time(), "request": request, "file_sha256": before, "record": rec}
 
 
 # --- history ---
@@ -158,17 +160,38 @@ def sha(path):
         return None
 
 
-def save(rec, request, file_sha) -> dict:
+def flame_file(ident) -> Path:
+    return folder().parent / "flames" / f"{ident}.json"
+
+
+def flame_of(k) -> dict:
+    """The flame graph's data for a saved answer (perf/flame.py)."""
+    try:
+        got = json.loads(flame_file(k["id"]).read_text(encoding="utf-8"))
+        if not flame.problems(got):
+            return got
+    except (OSError, ValueError, TypeError, KeyError):
+        pass
+    raise Refused(f"The answer {k['id']} has no flame graph. Whole programs on the CPU have one: {PROG} why --on cpu --run COMMAND")
+
+
+def write_new(file, what):
+    file.parent.mkdir(parents=True, exist_ok=True)
+    tmp = file.with_name(f".{file.stem}.{os.getpid()}")
+    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
+        json.dump(what, f, separators=(",", ":"))
+    os.replace(tmp, file)
+
+
+def save(rec, request, file_sha, drawn=None) -> dict:
     """Keep a record with its id, time and request. A folder that can't be written costs the history, not the answer."""
     now = time.time()
     kept = {"id": time.strftime("%Y%m%d-%H%M%S-", time.localtime(now)) + secrets.token_hex(2), "when": now, "request": request,
             "file_sha256": file_sha, "record": rec}
     try:
-        folder().mkdir(parents=True, exist_ok=True)
-        tmp = folder() / f".{kept['id']}.{os.getpid()}"
-        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
-            json.dump(kept, f)
-        os.replace(tmp, folder() / f"{kept['id']}.json")
+        if drawn and not flame.problems(drawn):
+            write_new(flame_file(kept["id"]), drawn)
+        write_new(folder() / f"{kept['id']}.json", kept)
     except OSError as err:
         print(f"Not saved in the history: {err}", file=sys.stderr)
         kept["id"] = None
