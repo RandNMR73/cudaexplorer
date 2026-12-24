@@ -20,6 +20,7 @@ LOCKS = {"mutex": "waiting for a lock", "rwlock": "waiting for a lock", "unfair_
 MEMORY = {"mmap", "munmap", "madvise", "mprotect"}
 MANY_THINGS = {"poll", "select", "kevent"}
 SLOP = 5e-6
+GIL = "waiting for the interpreter's lock"
 
 
 class Clock:
@@ -123,7 +124,7 @@ class Run:
         if k in LOCKS:
             n = self.names.get(p)
             if k == "cond" and n and c.stack in p.stacks and any(f in ("take_gil", "PyEval_AcquireThread") for f in n.functions(p.stacks[c.stack])[:4]):
-                return "sync", "waiting for the interpreter's lock", None, "thread"
+                return "sync", GIL, None, "thread"
             if c.why == R.TIMEOUT:
                 return "waiting", "a timer: gave up waiting for a signal", None, ""
             return "sync", LOCKS[k], None, "thread"
@@ -156,7 +157,7 @@ class Run:
         if what == "t" and k in ("read", "poll", "select", "kevent"):
             return "waiting", "a person at the terminal", None, ""
         if k in FORCED:
-            return "storage", "forcing data to the disk", where or None, ""
+            return "storage", "a forced write to the disk", where or None, ""
         if k in FILES:
             return "storage", "reading a file" if "read" in k else "writing a file", where or None, ""
         if k in LOOKUPS:
@@ -177,8 +178,9 @@ class Run:
         if who == "thread":
             if k == "join":
                 rows = [x for x in p.handles.get(c.a, ()) if x[0] <= c.t1]
-                if rows and rows[-1][1] in p.stops:
-                    return min(p.stops[rows[-1][1]], c.t1), p, rows[-1][1]
+                stop = p.stops.get(rows[-1][1]) if rows else None
+                if stop and stop >= c.t0:       # else it had long ended, and the call was only a look
+                    return min(stop, c.t1), p, rows[-1][1]
                 return None
             got = p.woke(c.a, c.t1, c.t0 - SLOP, tid)
             if k == "cond":                     # signalled while the lock was held: free to go on only once it was let go
@@ -198,6 +200,17 @@ class Run:
                 t, q = max(done, key=lambda x: x[0])
                 return t, q, q.main
         return None
+
+    def holder(self, p, tid, a, b):
+        """Python gives up a wait for its lock every 5 ms to ask for it, and waits again. Nobody ended such a wait: the thread that ran meanwhile had
+        the lock. None when no single thread clearly did."""
+        ran = [(self.clocks[p, x].at(b) - self.clocks[p, x].at(a), x) for x in p.threads() if x != tid]
+        most, who = max(ran, default=(0, None))
+        if most < (b - a) / 2:
+            return None
+        i = bisect_left(self.wait_ends[p, who], b)      # inside a call of its own then, it would lead back here
+        calls = self.waits[p, who]
+        return None if i < len(calls) and calls[i].t0 < b else who
 
     # --- the walk ---
 
@@ -275,6 +288,9 @@ class Run:
             if got and got[0] <= t and not (got[1] is p and got[2] == tid):
                 out.append(Step(got[0], t, p, tid, "system", "wake-up delay", c))
                 return got[1], got[2], got[0]
+            holder = self.holder(p, tid, c.t0, t) if item == GIL else None
+            if holder:
+                return p, holder, t
             out.append(Step(c.t0, t, p, tid, cause, item, c))
             return p, tid, c.t0
         if who == "child" and c.a:

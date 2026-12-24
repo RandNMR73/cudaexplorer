@@ -19,7 +19,7 @@ TRY = {
     "finding the name": "Look the name up once and keep the answer, or keep the connection open",
     "sending": "Send less, or send it while other work goes on",
     "waiting for somebody to connect": "Nothing here is slow: it waited for a caller",
-    "forcing data to the disk": "Force once for a group of writes, such as one transaction for many rows, instead of after each",
+    "a forced write to the disk": "Force once for a group of writes, such as one transaction for many rows, instead of after each",
     "reading a file": "Read in larger pieces, or start the read before the data is needed",
     "writing a file": "Write in larger pieces, or from another thread",
     "opening and looking up files": "Open each file once and keep it, and look for fewer files",
