@@ -58,9 +58,10 @@ class Cpu(unittest.TestCase):
 
     def test_a_kernel_with_too_many_buffers_is_refused(self):
         kernel = lambda k: "#include <stddef.h>\nvoid kernel(size_t n, %s) { b0[0] = 1; }" % ", ".join(f"float *b{i}" for i in range(k))
-        with self.assertRaisesRegex(core.Refused, "up to 16"):
-            core.plan(kernel(17))
-        self.assertGreater(core.run(kernel(16), "arm-native", CC, n=16)["cycles"], 0)
+        with self.assertRaisesRegex(core.Refused, "more than 46"):
+            core.plan(kernel(47))
+        for k in (16, 17, 40):                              # past 16 the call is made the way it is for any other function
+            self.assertGreater(core.run(kernel(k), "arm-native", CC, n=16)["cycles"], 0, k)
 
     def test_numbers_follow_n(self):
         """A number written with n is worked out for the size that runs, not the one in the source."""
