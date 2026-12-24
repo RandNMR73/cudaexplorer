@@ -72,6 +72,13 @@ The build runs on made-up inputs, and the same source runs on this Mac's own cor
 within the source's `//@ tolerance` (1e-5 unless it says), because they legitimately can: a chip with a fused multiply-add rounds once where another
 rounds twice, and `-ffast-math` lets the compiler add in another order for each vector length. The largest difference is always shown.
 
+### Inside three of them
+
+`chips/zen4.json`, `chips/sapphire-rapids.json` and `chips/neoverse-v2.json` hold the parts of each core and its caches and TLBs, in the formats of `core/FORMAT.md` and
+`cache/FORMAT.md`. `python3 explorer.py cache --chip zen4` prints the memory levels, and with a file it sends the program's call through them.
+Nothing in these files was measured here: every number is somebody else's and says whose, and where two disagree the other one stays beside it. What nobody
+publishes, such as the Neoverse V2's load queue, is marked unknown.
+
 ## How code for other chips runs here
 
 | Code | Runs in | Notes |
