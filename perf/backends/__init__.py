@@ -11,9 +11,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-# Whole programs on this computer's processor are one thing for every language, so they have a folder of their own. The cpu backend, which explains
-# single functions, gets them from there: `load` adds them, and stands in for it where that folder has no backend.py yet.
-WHOLE = {"cpu": HERE.parent / "whole" / "backend.py"}
 NEEDS = {"TITLE": str, "SUFFIXES": tuple, "ready": "()", "targets": "()", "why": "(request)"}
 
 
@@ -61,7 +58,13 @@ def planted(folder, case) -> Request:
 
 
 def names() -> list[str]:
-    return sorted({p.parent.name for p in HERE.glob("*/backend.py")} | {n for n, f in WHOLE.items() if f.exists()})
+    return sorted({p.parent.name for p in HERE.glob("*/backend.py")} | {p.stem for p in _whole("*")})
+
+
+def _whole(name) -> list[Path]:
+    """Whole programs on this computer's own processor are one thing for every language, so they have a folder of their own, perf/whole. A file there
+    has the name of the backend it gives them to, and stands in for that backend while it has no backend.py."""
+    return list((HERE.parent / "whole" / "backends").glob(f"{name}.py"))
 
 
 def load(name: str):
@@ -70,10 +73,9 @@ def load(name: str):
         raise LookupError(f"There is no backend called {name}. There are: {', '.join(names()) or 'none'}.")
     key = f"perf_backend_{name}"
     if key not in sys.modules:
-        file = HERE / name / "backend.py"
-        whole = WHOLE.get(name)
+        file, whole = HERE / name / "backend.py", _whole(name)
         if not file.exists():
-            file, whole = whole, None
+            file = whole.pop()
         spec = importlib.util.spec_from_file_location(key, file, submodule_search_locations=[str(file.parent)])
         mod = importlib.util.module_from_spec(spec)
         sys.modules[key] = mod
@@ -82,8 +84,8 @@ def load(name: str):
         except BaseException:
             del sys.modules[key]
             raise
-        if whole and whole.exists():
-            _add_whole(mod, whole)
+        if whole:
+            _add_whole(mod, whole[0])
     return sys.modules[key]
 
 
