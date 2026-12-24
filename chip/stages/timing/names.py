@@ -11,7 +11,6 @@ from typing import Optional
 from chipsuite import Refused
 
 MOST_CELLS = 400_000
-NO_LINE = "No single line"
 
 
 @dataclass

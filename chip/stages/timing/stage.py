@@ -5,7 +5,7 @@ import json
 import re
 from collections import defaultdict
 
-from chipsuite import Refused, stages
+from chipsuite import stages
 from chipsuite.stages import program
 
 from . import netlist, paths, sta
@@ -242,6 +242,3 @@ def workload(job, period, limit):
     cycles = next((n["value"] for n in got["numbers"] if n["name"] in ("Cycles", "Cycles recorded")), None)
     times = [{"at": f"{p:.4g} ns" + (", the fastest clock" if x else ""), "ns": cycles * p} for p, x in ((period, False), (limit, True)) if p] if cycles else []
     return {"cycles": cycles, "times": times} if times else None
-
-
-__all__ = ["run", "tools", "Refused"]

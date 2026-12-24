@@ -8,7 +8,6 @@ from __future__ import annotations
 import importlib
 import json
 import re
-from pathlib import Path
 
 from chipsuite import Refused, stages
 
