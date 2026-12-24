@@ -113,6 +113,17 @@ class _Level:
         self.by_set = {"accesses": [0] * self.sets, "misses": [0] * self.sets, "conflict": [0] * self.sets}
         self.full = self.sets == 1 and self.policy == "lru"      # it is its own comparison
 
+    def clear(self):
+        """Forget the counts, and keep what is held."""
+        self.all, self.sites, self.regions = _Tally(), {}, [_Tally() for _ in self.regions]
+        self.fetched = self.used = self.read = self.written = self.evictions = self.thrown = self.lucky = self.upgrades = 0
+        if self.real:
+            self.by_set = {k: [0] * self.sets for k in self.by_set}
+            for box in self.instances.values():
+                for way in box.sets:
+                    for e in way.values():
+                        e[2] = 0
+
     def index(self, core):
         if self.count == 1 or self.kind == "main":
             return 0
@@ -556,9 +567,10 @@ class _Sim:
         return path
 
 
-def run(memory, accesses, enter=None, regions=(), coherent=True, buckets=64):
+def run(memory, accesses, enter=None, regions=(), coherent=True, buckets=64, skip=0):
     """Every access through the levels. `enter`: the id of the level a unit starts at, or {unit: id or (id, index)}, for a chip with more than one kind of core.
-    `regions`: (name, first address, address after the last) of each array. `coherent` False: no unit's write is seen by another's cache, as in many GPUs."""
+    `regions`: (name, first address, address after the last) of each array. `coherent` False: no unit's write is seen by another's cache, as in many GPUs.
+    `skip`: the first so many accesses only fill the caches and aren't counted."""
     sim = _Sim(memory, enter, regions, coherent, buckets)
     count = moved = 0
     step, shots, last = 1, [], None
@@ -575,6 +587,12 @@ def run(memory, accesses, enter=None, regions=(), coherent=True, buckets=64):
         if coherent and len(units) > 1:
             sim.others(path, address, size, write)
         sim.ask(path, 0, address, size, write, site, region)
+        if skip:
+            skip -= 1
+            if not skip:
+                for x in sim.levels.values():
+                    x.clear()
+            continue
         count, moved, last = count + 1, moved + size, time
         if count % step == 0:
             shots.append((time, {x.id: list(x.held) for x in sim.levels.values() if x.real}))
