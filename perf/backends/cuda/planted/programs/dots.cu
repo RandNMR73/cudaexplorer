@@ -11,7 +11,7 @@ int main() {
   float* x;
   cudaMalloc(&x, n * sizeof(float));
   cudaMemset(x, 0, n * sizeof(float));
-  for (int step = 0; step < 100000; step++) {
+  for (int step = 0; step < 500000; step++) {
     add<<<n / 256, 256>>>(x, 0.5f, n);
     cudaDeviceSynchronize();
   }

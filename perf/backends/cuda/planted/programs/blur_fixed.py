@@ -12,7 +12,7 @@ def blur(a, b):
 
 a = np.random.rand(1 << 26).astype(np.float32)
 a, b = cuda.to_device(a), cuda.to_device(np.zeros_like(a))
-for step in range(10):
+for step in range(60):
     blur[1 << 18, 256](a, b)
     a, b = b, a
 print(float(a.copy_to_host()[5]))

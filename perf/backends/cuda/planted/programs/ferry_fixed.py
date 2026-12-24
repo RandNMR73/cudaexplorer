@@ -2,6 +2,6 @@
 import torch
 
 field = torch.rand(16384, 8192).to("cuda")
-for step in range(12):
+for step in range(48):
     field = field * 0.99 + 0.005
 print(float(field[0, 0]))

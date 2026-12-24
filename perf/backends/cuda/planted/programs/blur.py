@@ -12,7 +12,7 @@ def blur(a, b):
 
 a = np.random.rand(1 << 26).astype(np.float32)
 b = np.zeros_like(a)
-for step in range(10):
+for step in range(60):
     blur[1 << 18, 256](a, b)
     a, b = b, a
 print(float(a[5]))

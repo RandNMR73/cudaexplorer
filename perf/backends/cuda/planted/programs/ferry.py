@@ -2,7 +2,7 @@
 import torch
 
 field = torch.rand(16384, 8192)
-for step in range(12):
+for step in range(48):
     on_gpu = field.to("cuda")
     on_gpu = on_gpu * 0.99 + 0.005
     field = on_gpu.cpu()

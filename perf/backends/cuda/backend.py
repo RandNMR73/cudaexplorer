@@ -14,8 +14,8 @@ TITLE = "NVIDIA GPU (Modal)"
 SUFFIXES = (".cu",)
 PROGRAMS = True
 CARDS = {"L4": 0.74, "RTX-PRO-6000": 3.39}     # dollars an hour from `modal billing rates`, 2026-12-23
-COST = ("about 1 to 2 cents for an answer on an L4 ($0.74 an hour while it works, and about 6 cents an hour for the studio until it has been idle "
-        "for 3 minutes), billed to the Modal workspace {workspace}")
+COST = ("about 1 to 2 cents for a kernel on an L4 ($0.74 an hour while it works, and about 6 cents an hour for the studio until it has been idle "
+        "for 3 minutes). A whole program is run four times, which costs what those runs take and at most about 31 cents. Billed to the Modal workspace {workspace}")
 
 
 def ready() -> Ready:

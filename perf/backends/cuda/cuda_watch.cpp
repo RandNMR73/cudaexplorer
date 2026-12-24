@@ -7,7 +7,8 @@
 //   P correlation file line function             the Python line a launch or copy came from
 //   N correlation module+offset ...              the native addresses it came from, innermost first
 //   W start end                               this library was looking up a line: time that isn't the program's
-//   I time / E time                              CUDA started / the process ended
+//   I time realtime pid                         CUDA started
+//   E time                                      the process ended
 // Times are nanoseconds on CUPTI's clock.
 #include <cupti.h>
 #include <cxxabi.h>
@@ -21,85 +22,13 @@
 #include <mutex>
 #include <string>
 
+#include "cuda_python.h"
+
 namespace {
 FILE* out;
 std::mutex lock;
-bool recording;
 pid_t owner;
 const char* called_by[2][2000];       // the calls' names, read once at the start: CUPTI's delivery thread must not call back into it
-
-template <class F> F find(const char* name) { return reinterpret_cast<F>(dlsym(RTLD_DEFAULT, name)); }
-
-struct Python {      // the interpreter's stable functions, when this process has one
-  int (*on)();
-  int (*ensure)();
-  void (*release)(int);
-  void* (*mine)();
-  void* (*interp)();
-  void* (*head)(void*);
-  void* (*next)(void*);
-  void* (*frame)(void*);
-  void* (*back)(void*);
-  void* (*code)(void*);
-  int (*line)(void*);
-  void* (*attr)(void*, const char*);
-  const char* (*text)(void*);
-  void (*drop)(void*);
-  void (*clear)();
-  bool ok = false;
-  Python() {
-    on = find<int (*)()>("Py_IsInitialized");
-    if (!on) return;
-    ensure = find<int (*)()>("PyGILState_Ensure");
-    release = find<void (*)(int)>("PyGILState_Release");
-    mine = find<void* (*)()>("PyThreadState_Get");
-    interp = find<void* (*)()>("PyInterpreterState_Main");
-    head = find<void* (*)(void*)>("PyInterpreterState_ThreadHead");
-    next = find<void* (*)(void*)>("PyThreadState_Next");
-    frame = find<void* (*)(void*)>("PyThreadState_GetFrame");
-    back = find<void* (*)(void*)>("PyFrame_GetBack");
-    code = find<void* (*)(void*)>("PyFrame_GetCode");
-    line = find<int (*)(void*)>("PyFrame_GetLineNumber");
-    attr = find<void* (*)(void*, const char*)>("PyObject_GetAttrString");
-    text = find<const char* (*)(void*)>("PyUnicode_AsUTF8");
-    drop = find<void (*)(void*)>("Py_DecRef");
-    clear = find<void (*)()>("PyErr_Clear");
-    ok = ensure && release && mine && interp && head && next && frame && back && code && line && attr && text && drop && clear;
-  }
-};
-
-// The innermost frame of the person's own code: not the standard library's and not an installed package's.
-bool python(uint32_t id) {
-  static Python py;
-  if (!py.ok || !py.on()) return false;
-  int state = py.ensure();
-  void* f = py.frame(py.mine());
-  if (!f) {      // a framework's own thread: use what the main thread, the oldest one, is doing
-    void* t = py.head(py.interp());
-    for (void* n = t; n; n = py.next(n)) t = n;
-    f = t ? py.frame(t) : nullptr;
-  }
-  bool done = false;
-  while (f) {
-    void* c = py.code(f);
-    void *file = py.attr(c, "co_filename"), *name = py.attr(c, "co_name");
-    const char *a = file ? py.text(file) : nullptr, *b = name ? py.text(name) : nullptr;
-    if (a && b && !strstr(a, "site-packages") && !strstr(a, "/lib/python") && a[0] != '<') {
-      std::lock_guard<std::mutex> hold(lock);
-      if (out) fprintf(out, "P\t%u\t%s\t%d\t%s\n", id, a, py.line(f), b);
-      done = true;
-    }
-    if (file) py.drop(file);
-    if (name) py.drop(name);
-    py.drop(c);
-    void* up = done ? nullptr : py.back(f);
-    py.drop(f);
-    f = up;
-  }
-  py.clear();
-  py.release(state);
-  return done;
-}
 
 void native(uint32_t id) {
   void* at[48];
@@ -125,7 +54,13 @@ void CUPTIAPI called(void*, CUpti_CallbackDomain, CUpti_CallbackId, const void* 
   inside = true;
   uint64_t from = 0, to = 0;
   cuptiGetTimestamp(&from);
-  if (!python(d->correlationId)) native(d->correlationId);
+  std::string line = python_line(true);
+  if (line.empty()) {
+    native(d->correlationId);
+  } else {
+    std::lock_guard<std::mutex> hold(lock);
+    if (out) fprintf(out, "P\t%u\t%s\n", d->correlationId, line.c_str());
+  }
   cuptiGetTimestamp(&to);
   {
     std::lock_guard<std::mutex> hold(lock);
@@ -183,7 +118,7 @@ void stamp(char what) {
 void finish() {
   if (getpid() != owner) return;      // a forked helper of the program: CUPTI doesn't work in it
   stamp('E');
-  if (recording) cuptiActivityFlushAll(1);
+  cuptiActivityFlushAll(1);
   std::lock_guard<std::mutex> hold(lock);
   if (out) fclose(out);
   out = nullptr;
@@ -199,10 +134,15 @@ extern "C" int cuda_watch_begin() {
   out = fopen((std::string(to) + "." + std::to_string(getpid())).c_str(), "w");
   if (!out) return 1;
   owner = getpid();
-  stamp('I');
+  {
+    uint64_t t = 0;
+    timespec w;
+    cuptiGetTimestamp(&t);
+    clock_gettime(CLOCK_REALTIME, &w);
+    fprintf(out, "I\t%llu\t%llu\t%d\n", (unsigned long long)t, w.tv_sec * 1000000000ull + w.tv_nsec, getpid());
+  }
+  cuptiSetThreadIdType(CUPTI_ACTIVITY_THREAD_ID_TYPE_SYSTEM);
   atexit(finish);
-  if (getenv("CUDA_WATCH_LIGHT")) return 1;      // only the two times, for a run that is not slowed down
-  recording = true;
   for (int i = 0; i < 2000; i++) {
     cuptiGetCallbackName(CUPTI_CB_DOMAIN_DRIVER_API, i, &called_by[0][i]);
     cuptiGetCallbackName(CUPTI_CB_DOMAIN_RUNTIME_API, i, &called_by[1][i]);

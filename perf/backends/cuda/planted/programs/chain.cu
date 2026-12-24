@@ -15,7 +15,7 @@ int main() {
   cudaMalloc(&in, n * sizeof(float));
   cudaMalloc(&out, n * sizeof(float));
   cudaMemset(in, 0, n * sizeof(float));
-  for (int step = 0; step < 3; step++) running<<<1, 1>>>(in, out, n);
+  for (int step = 0; step < 180; step++) running<<<1, 1>>>(in, out, n);
   cudaDeviceSynchronize();
   float last;
   cudaMemcpy(&last, out + n - 1, sizeof last, cudaMemcpyDeviceToHost);

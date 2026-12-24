@@ -27,7 +27,7 @@ int main() {
   cudaMalloc(&out, n * sizeof(float));
   cudaMalloc(&sums, n / PART * sizeof(float));
   cudaMemset(in, 0, n * sizeof(float));
-  for (int step = 0; step < 3; step++) {
+  for (int step = 0; step < 180; step++) {
     parts<<<n / PART, 1>>>(in, out, sums);
     shift<<<n / PART, 64>>>(out, sums);
   }

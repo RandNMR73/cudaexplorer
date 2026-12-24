@@ -11,8 +11,8 @@ def draw(h, key):
 
 
 h, picked = jnp.ones(512), []
-keys = jax.random.split(jax.random.PRNGKey(1), 300)
-for step in range(300):
+keys = jax.random.split(jax.random.PRNGKey(1), 1200)
+for step in range(1200):
     picked.append(draw(h, keys[step]))
     h = h + 0.001
 print(int(jnp.stack(picked).sum()))

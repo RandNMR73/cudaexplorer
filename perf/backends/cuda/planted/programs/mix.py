@@ -14,7 +14,7 @@ def mix(a, b, out, n, SIZE: tl.constexpr):
 n = 1 << 26
 left, right = torch.rand(n), torch.rand(n)
 out = torch.empty(n, device="cuda")
-for take in range(12):
+for take in range(48):
     a, b = left.cuda(), right.cuda()
     mix[(n // 1024,)](a, b, out, n, SIZE=1024)
 torch.cuda.synchronize()

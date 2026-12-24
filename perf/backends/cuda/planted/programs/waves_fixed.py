@@ -4,7 +4,7 @@ import numpy as np
 
 g = cp.asarray(np.random.rand(8192, 8192).astype(np.float32))
 energy = []
-for step in range(15):
+for step in range(75):
     g = g + 0.1 * (cp.roll(g, 1, axis=0) - g)
     energy.append(float(g.sum()))
 print(energy[-1])

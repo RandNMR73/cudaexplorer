@@ -13,7 +13,7 @@ def logits(h):
 
 h, picked = jnp.ones(512), []
 rng = np.random.default_rng(0)
-for step in range(300):
+for step in range(1200):
     p = np.exp(np.asarray(logits(h), dtype=np.float64) / 50)
     order = np.argsort(-p)
     p = p[order] / p.sum()

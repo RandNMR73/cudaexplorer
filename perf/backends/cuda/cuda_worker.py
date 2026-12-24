@@ -10,6 +10,7 @@ import base64
 import io
 import json
 import os
+import resource
 import signal
 import subprocess
 import sys
@@ -37,6 +38,8 @@ def image(kind):
     return (modal.Image.debian_slim(python_version="3.12").apt_install("build-essential", "binutils").uv_pip_install(*IMAGES[kind])
             .add_local_file(HERE / "cuda_watch.cpp", f"{WATCH}/cuda_watch.cpp", copy=True)
             .add_local_file(HERE / "cuda_watch_start.cpp", f"{WATCH}/cuda_watch_start.cpp", copy=True)
+            .add_local_file(HERE / "cuda_calls.cpp", f"{WATCH}/cuda_calls.cpp", copy=True)
+            .add_local_file(HERE / "cuda_python.h", f"{WATCH}/cuda_python.h", copy=True)
             .add_local_file(HERE / "cuda_watch.sh", f"{WATCH}/cuda_watch.sh", copy=True).run_commands(f"bash {WATCH}/cuda_watch.sh")
             .add_local_file(HERE / "cuda_timeline.py", f"{WATCH}/cuda_timeline.py", copy=True)
             .env({"PATH": "/opt/cuda/bin:/usr/local/bin:/usr/bin:/bin", "PYTHONUNBUFFERED": "1", "CUDA_HOME": "/opt/cuda"}))
@@ -67,23 +70,26 @@ def native_line(addresses, kernel, known={}):  # noqa: B006 - a cache
     return stub
 
 
-def once(command, light, limit):
-    for f in Path("/tmp").glob("watch.*"):
+def once(command, watched, limit):
+    """One run: its wall time, and when watched also the CPU time of it and its helpers and the two logs' files. An unwatched run is the plain program."""
+    for f in [*Path("/tmp").glob("watch.*"), *Path("/tmp").glob("calls.*")]:
         f.unlink()
-    env = {**os.environ, "CUDA_INJECTION64_PATH": f"{WATCH}/cuda_watch_start.so", "CUDA_WATCH_OUT": "/tmp/watch", **({"CUDA_WATCH_LIGHT": "1"} if light else {})}
-    t0 = time.perf_counter()
+    env = {**os.environ, **({"CUDA_INJECTION64_PATH": f"{WATCH}/cuda_watch_start.so", "CUDA_WATCH_OUT": "/tmp/watch", "CUDA_CALLS_OUT": "/tmp/calls",
+                             "LD_PRELOAD": f"{WATCH}/cuda_calls.so"} if watched else {})}
+    cpu = resource.getrusage(resource.RUSAGE_CHILDREN)
+    begin = time.time_ns()
     p = subprocess.Popen(command, cwd="/work", env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace", start_new_session=True)
     try:
         said, wrong = p.communicate(timeout=limit)
     except subprocess.TimeoutExpired:
         os.killpg(p.pid, signal.SIGKILL)        # with anything it started
         p.communicate()
-        size = sum(f.stat().st_size for f in Path("/tmp").glob("watch.*"))
-        return {"error": f"The program was still running after {limit} seconds and was stopped" + ("." if light else f", while it was being recorded ({size:,} bytes so far).")}, []
-    wall = time.perf_counter() - t0
+        return {"error": f"The program was still running after {limit} seconds and was stopped" + (", while it was being recorded." if watched else ".")}
+    end = time.time_ns()
     if p.returncode:
-        return {"error": f"The program ended with exit code {p.returncode}: {(wrong or said)[-1500:]}"}, []
-    return {"wall": wall, "said": said[-600:]}, sorted(Path("/tmp").glob("watch.*"), key=lambda f: -f.stat().st_size)
+        return {"error": f"The program ended with exit code {p.returncode}: {(wrong or said)[-1500:]}"}
+    used = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return {"wall": (end - begin) * 1e-9, "begin": begin, "end": end, "user": used.ru_utime - cpu.ru_utime, "system": used.ru_stime - cpu.ru_stime}
 
 
 @app.function(image=image(KIND), gpu=GPU, cpu=2, memory=8192, timeout=1500, max_containers=1)
@@ -94,24 +100,28 @@ def run(files, commands, sms, rounds, limit):
     with tarfile.open(fileobj=io.BytesIO(files), mode="r:gz") as t:
         t.extractall("/work", filter="data")
     times = [[] for _ in commands]
+    for command in commands:       # a new container's first run mostly reads libraries from a cold disk
+        got = once(command, False, limit)
+        if "error" in got:
+            return got
+    cold = got["wall"]
     for r in range(rounds):        # programs take turns, and who goes first changes, so that a drift falls on both
         for i in (range(len(commands)) if r % 2 == 0 else reversed(range(len(commands)))):
-            got, logs = once(commands[i], True, limit)
+            got = once(commands[i], False, limit)
             if "error" in got:
                 return got
-            seen = [timeline.read(f.read_text(errors="replace")) for f in logs]
-            seen = [s for s in seen if s["begin"] and s["end"]]
-            if not seen:
-                return {"error": "The program never started CUDA, so there is nothing on the GPU to explain.", "wall": got["wall"]}
-            times[i].append((max(s["end"] - s["begin"] for s in seen) * 1e-9, got["wall"]))
+            times[i].append(got["wall"])
     if len(commands) > 1:
         return {"times": times}
-    got, logs = once(commands[0], False, limit)
+    got = once(commands[0], True, limit)
     if "error" in got:
         return got
-    seen = [s for s in (timeline.read(f.read_text(errors="replace")) for f in logs) if s["begin"] and s["end"]]
+    seen = [s for s in (timeline.read(f.read_text(errors="replace")) for f in Path("/tmp").glob("watch.*")) if s["begin"] and s["end"]]
     seen.sort(key=lambda s: -sum(k[1] - k[0] for k in s["kernels"]))
-    return {**got, "times": times, "processes": sum(bool(s["kernels"] or s["copies"]) for s in seen), "summary": timeline.summary(seen[0], sms, native_line)}
+    processes = [p for p in (timeline.read_calls(f.read_text(errors="replace"), got["end"]) for f in Path("/tmp").glob("calls.*")) if p]
+    top = seen[0] if seen else {**timeline.read(""), "pid": min(processes, key=lambda p: p["start"])["pid"] if processes else None}
+    return {**got, "cold": cold, "times": times, "processes": sum(bool(s["kernels"] or s["copies"]) for s in seen),
+            "summary": timeline.summary(top, sms, native_line, processes, got["begin"], got["end"])}
 
 
 @app.local_entrypoint()
