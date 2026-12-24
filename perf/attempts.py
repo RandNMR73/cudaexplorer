@@ -51,25 +51,94 @@ EXACT = ("modelled", "simulated")               # the same code gives the same n
 
 # --- what to do next, and how much is left ---
 
-def steps(kept, tried=(), metric=None) -> list[dict]:
-    """The bottlenecks of a saved answer, the largest first, with unexplained time as a row of its own.
+def plan(kept, tried=(), metric=None) -> dict:
+    """What to do about a saved answer. The command, the agent tools and the page all show this, so they can't disagree:
 
-    `at_most` is arithmetic and no prediction: a cause with 40% of the time can't save more than 40%. `metric` is the cost to count from, when
-    it was timed more often than the answer was.
+    `metric`, the program's own cost; `next`, its bottlenecks in order (see steps); `aside`, time that no change to the program can save;
+    `lines`, the costliest ones; and `limits`, how near the least possible is.
+    """
+    f = fixable(kept["record"], metric)
+    return {"metric": f["metric"], "next": steps(kept, tried, metric), "aside": f["aside"], "lines": lines(kept, metric), "limits": limits(kept["record"], f["metric"])}
+
+
+def fixable(rec, metric=None) -> dict:
+    """A record's causes without what no change to the program can save, each a share of the program's own time.
+
+    The profiler's own time goes out altogether, also from the cost when the cost was taken while it watched. Time in which the program was
+    ready and other programs had the cores stays in the cost, because it was spent, but it is no bottleneck of this program. Both are in `aside`.
+    `metric` is a cost to use in place of the record's; it must be one without the profiler.
+    """
+    m = rec["metric"]
+    ours, others = (min(1.0, sum(p["share"] for c in rec["causes"] for p in c.get("parts") or [] if p["name"] == n)) for n in (record.OURS, record.NO_CORE))
+    left = 1 - ours
+    if metric is None and m["name"].endswith(record.WATCHED):
+        metric = {**m, "name": m["name"][:-len(record.WATCHED)].rstrip() + ", without the profiler", "source": "sampled", **{k: m[k] * left for k in ("value", "low", "high")}}
+    metric = metric or m
+    own = crowded(rec)
+    gone = (record.OURS,) if own else (record.OURS, record.NO_CORE)
+    scale = 1 / left if left > 1e-6 else 0.0
+    causes = []
+    for c in rec["causes"]:
+        parts = c.get("parts") or []
+        out = [p for p in parts if p["name"] in gone]
+        said = "; ".join(x for x in c["evidence"].split("; ") if not any(x.startswith(p["name"]) for p in out))
+        share = max(0.0, c["share"] - sum(p["share"] for p in out)) * scale
+        if share > 1e-6:
+            causes.append({**c, "share": min(1.0, share), "evidence": said or "the rest of it", "parts": [{**p, "share": p["share"] * scale} for p in parts if p not in out], "cut": bool(out)})
+    aside = []
+    if ours > 0:
+        aside.append({"id": "profiler", "share": ours, "cost": m["value"] * ours if m["name"].endswith(record.WATCHED) else None, "unit": m["unit"],
+                      "said": f"This profiler's own work was {cli.part(ours)} of the run it watched. It isn't the program's, so it is in none of the numbers here."})
+    if others > 0 and not own:
+        aside.append({"id": "other_programs", "share": others * scale, "cost": metric["value"] * others * scale, "unit": metric["unit"],
+                      "said": f"For {cli.part(others * scale)} of the time the program was ready to run and other programs had the cores. No change to it saves that: close them, or run it again when the machine is calm."})
+    return {"metric": metric, "causes": causes, "unexplained": min(1.0, rec["unexplained"] * scale), "aside": aside, "scale": scale}
+
+
+def crowded(rec) -> bool:
+    """Whether the program itself wants more cores than there are, so that waiting for one is its own doing."""
+    inside, cores = {u["parent"] for u in rec["units"]}, rec["target"].get("cores")
+    want = sum((s["running"] + s["ready"]) if (s := u.get("states")) else u["busy"] for u in rec["units"] if u["id"] not in inside)
+    return bool(cores) and want > cores
+
+
+def steps(kept, tried=(), metric=None) -> list[dict]:
+    """The bottlenecks of a saved answer, the one that could save most first, with unexplained time as a row of its own.
+
+    `at_most` is arithmetic and no prediction: a cause with 40% of the time can't save more than 40%, and less when the backend says that less of
+    it is on the path from start to end. A cause made of several parts has a ceiling for each, and advice about one part has that part's.
+    `metric` is the cost to count from, when it was timed more often than the answer was.
     """
     rec, rows = kept["record"], []
-    metric = metric or rec["metric"]
-    for c in [*rec["causes"], {"id": "unexplained", "share": rec["unexplained"], "source": None, "evidence": "No evidence says where this time went."}]:
-        share = c["share"]
-        if share <= 0:
+    f = fixable(rec, metric)
+    for c in [*f["causes"], {"id": "unexplained", "share": f["unexplained"], "source": None, "evidence": "No evidence says where this time went."}]:
+        if c["share"] <= 0:
             continue
+        advice = [x for a in rec["advice"] if a["cause"] == c["id"] and (x := advised(a, c, rec, f))]
+        known = [a["at_most"]["saves"] for a in advice if a["at_most"]]
+        most = min(c["share"], max(known)) if known and not c.get("parts") else c["share"]         # without parts, less than the share means that the rest overlaps other work
         where = places(kept, c)
-        rows.append({"id": c["id"], "name": c.get("detail"), "share": share, "source": c["source"], "evidence": c["evidence"], "where": where,
-                     "unit": unit_of(rec["units"], c["id"]),
-                     "advice": [{k: a[k] for k in ("try", "why", "predicted")} for a in rec["advice"] if a["cause"] == c["id"]],
-                     "at_most": at_most(share, metric), "closer": closeups.closer(kept, c["id"], where) if share >= 0.05 else [],
+        rows.append({"id": c["id"], "name": c.get("detail"), "share": c["share"], "source": c["source"], "evidence": c["evidence"], "where": where,
+                     "unit": None if c.get("cut") else unit_of(rec["units"], c["id"]),
+                     "parts": [{"name": p["name"], "source": p["source"], "at_most": at_most(p["share"], f["metric"])} for p in c.get("parts") or [] if p["share"] >= 0.01],
+                     "advice": advice, "at_most": at_most(most, f["metric"]), "closer": closeups.closer(kept, c["id"], where) if most >= 0.05 else [],
                      "tried": [{"n": a["n"], "note": a["note"], "verdict": a["verdict"]} for a in tried if a["cause"] == c["id"]]})
-    return sorted(rows, key=lambda r: -r["share"])
+    return sorted(rows, key=lambda r: -r["at_most"]["saves"])
+
+
+def advised(a, cause, rec, f) -> dict | None:
+    """One piece of advice with the part it is about and that part's ceiling, or None when it is about time that isn't the program's."""
+    p, most = a["predicted"], a.get("at_most")
+    whole = next(c for c in rec["causes"] if c["id"] == cause["id"])
+    if most is None and p and p["high"] == 1:            # some backends write the ceiling as a prediction that ends in no gain at all
+        most = 1 - p["low"]
+    about = next((x for x in whole.get("parts") or [] if most is not None and abs(x["share"] - most) < 0.0006), None)
+    if about and about["name"] not in [x["name"] for x in cause["parts"]]:
+        return None
+    if about or a.get("at_most") is not None:
+        saves = min(cause["share"], (about["share"] if about else most) * f["scale"])
+        return {"try": a["try"], "why": "All the time it takes, if nothing took its place: arithmetic, not a prediction.", "predicted": None, "about": about and about["name"], "at_most": at_most(saves, f["metric"])}
+    return {"try": a["try"], "why": a["why"], "predicted": p, "about": None, "at_most": None}
 
 
 def at_most(share, metric) -> dict:
@@ -79,9 +148,21 @@ def at_most(share, metric) -> dict:
 
 def lines(kept, metric=None, most=3) -> list[dict]:
     """The costliest lines with all their causes together. A better line can remove several causes at once, so it can save more than any one of them."""
-    rec = kept["record"]
-    return [{"file": l["file"], "line": l["line"], "text": cli.source_line(kept, l) or None, "share": l["share"], "source": l["source"], "causes": [c["id"] for c in sorted(l["causes"], key=lambda c: -c["share"])],
-             "at_most": at_most(l["share"], metric or rec["metric"])} for l in sorted(rec["lines"], key=lambda l: -l["share"])[:most] if l["share"] > 0]
+    rec, out = kept["record"], []
+    f = fixable(rec, metric)
+    room = {c["id"]: c["share"] for c in f["causes"]}
+    cut = {c["id"] for c in rec["causes"]} - {c["id"] for c in f["causes"] if not c["cut"]}
+    for l in rec["lines"]:
+        mine = {c["id"]: l["share"] * c["share"] * f["scale"] for c in l["causes"]}
+        for i in cut & set(mine):          # part of this cause isn't the program's: take off what is known to be here, and keep no more than there is of the rest
+            here = sum(p["share"] for c in rec["causes"] if c["id"] == i for p in c.get("parts") or [] if p["name"] in (record.OURS, record.NO_CORE) and [p["file"], p["line"]] == [l["file"], l["line"]]
+                       and p["name"] not in [x["name"] for k in f["causes"] if k["id"] == i for x in k["parts"]])
+            mine[i] = min(max(0.0, mine[i] - here * f["scale"]), room.get(i, 0.0))
+        share = min(1.0, sum(mine.values()) + max(0.0, l["share"] * f["scale"] - sum(l["share"] * c["share"] * f["scale"] for c in l["causes"])))
+        if share > 1e-6:
+            out.append({"file": l["file"], "line": l["line"], "text": cli.source_line(kept, l) or None, "share": share, "source": l["source"], "causes": sorted((i for i in mine if mine[i] > 0), key=lambda i: -mine[i]),
+                        "at_most": at_most(share, f["metric"])})
+    return sorted(out, key=lambda l: -l["share"])[:most]
 
 
 def places(kept, cause, most=3) -> list[dict]:
@@ -107,9 +188,9 @@ def unit_of(units, cause) -> str | None:
     return lost[0][1] if len(ends) > 1 and len(lost) > 1 and lost[0][0] > 1.1 * lost[1][0] else None
 
 
-def limits(rec) -> list[dict]:
+def limits(rec, metric=None) -> list[dict]:
     """The least each limit of the hardware allows, where the backend gave one, and how far the run is from it. Empty means it isn't known."""
-    m, out = rec["metric"], []
+    m, out = metric or rec["metric"], []
 
     def add(of, value, unit, reason, source, gap, why):
         out.append({"of": of, "value": value, "unit": unit, "reason": reason, "source": source, "gap": gap, "why": why})
@@ -521,7 +602,7 @@ class Timing:
                 self.kept = explain(self.goal, self.row)
             except Refused as err:
                 raise Failed(str(err)) from err
-            self.new = self.kept["record"]["metric"]
+            self.new = fixable(self.kept["record"])["metric"]
         elif s["command"]:
             self.program()
             try:
@@ -536,8 +617,11 @@ class Timing:
         return self
 
     def shares(self) -> list[dict]:
-        r = self.kept["record"] if self.kept else None
-        return [{"id": c["id"], "share": c["share"]} for c in r["causes"]] + [{"id": "unexplained", "share": r["unexplained"]}] if r else []
+        """The program's own time by cause. The profiler's is left out, and other programs' has a name of its own, so neither can look like a gain."""
+        if not self.kept:
+            return []
+        f = fixable(self.kept["record"])
+        return [{"id": c["id"], "share": c["share"]} for c in [*f["causes"], *(a for a in f["aside"] if a["id"] == "other_programs"), {"id": "unexplained", "share": f["unexplained"]}]]
 
 
 # --- right results ---
@@ -812,14 +896,14 @@ def view(goal) -> dict:
     """The goal with what follows from it: the gain so far, what to do next, how much is left, and whether to stop."""
     best = version(goal, goal["best"])
     k = kept_of(best)
-    left = limits(k["record"]) if k else []
+    todo = plan(k, goal["attempts"], best["metric"]) if k else {"next": [], "aside": [], "lines": [], "limits": []}
     total = None
     if goal["final"]:
         total = goal["final"]["ratio"]
     elif goal["best"]:
         total = judge(goal["baseline"]["metric"], best["metric"], False)[2]
     copy = home() / goal["id"] / f"v{goal['best']}"
-    return {**goal, "total": total, "next": steps(k, goal["attempts"], best["metric"]) if k else [], "lines": lines(k, best["metric"]) if k else [], "limits": left, "stop": stop(goal, left), "best_files": str(copy) if copy.is_dir() else None}
+    return {**goal, "total": total, **{i: todo[i] for i in ("next", "aside", "lines", "limits")}, "stop": stop(goal, todo["limits"]), "best_files": str(copy) if copy.is_dir() else None}
 
 
 def brief(v) -> dict:
@@ -830,7 +914,7 @@ def brief(v) -> dict:
     return {"goal": v["id"], "status": v["status"], "subject": v["subject"], "check": {k: v["check"][k] for k in ("kind", "command")}, "once": v["once"],
             "baseline": {k: b[k] for k in ("metric", "record", "notes")}, "attempts": [short(a) for a in v["attempts"]], "best": v["best"], "best_files": v["best_files"], "total": v["total"],
             "total_is": "timed side by side" if v["final"] and v["final"]["against"]["side_by_side"] else "from separate runs; finish times the two side by side", "final": v["final"],
-            "next": v["next"][:5], "lines": v["lines"], "limits": v["limits"][:3] or "not known", "stop": v["stop"], "caveats": (kept_of(version(v, v["best"])) or {"record": {"caveats": []}})["record"]["caveats"][:4]}
+            "next": v["next"][:5], "aside": v["aside"], "lines": v["lines"], "limits": v["limits"][:3] or "not known", "stop": v["stop"], "caveats": (kept_of(version(v, v["best"])) or {"record": {"caveats": []}})["record"]["caveats"][:4]}
 
 
 # --- text ---
@@ -847,11 +931,12 @@ def cost(m) -> str:
     return "-" if not m else f"{cli.num(m['value'])} {cli.text(m['unit'])}" + (f" ({cli.num(m['low'])} to {cli.num(m['high'])})" if m["low"] != m["high"] else "")
 
 
-def steps_text(rows, spots, left, caveats=(), bold=lambda s: s) -> list[str]:
+def steps_text(todo, caveats=(), bold=lambda s: s) -> list[str]:
+    rows, spots, left = todo["next"], todo["lines"], todo["limits"]
     out = [bold("What to do next"), "  The most is arithmetic, not a prediction: a cause can't save more than the time it has."]
     for i, r in enumerate(rows[:6], 1):
         m = r["at_most"]
-        out += ["", *cli.wrap(f"{r['id']}: {cli.part(r['share'])} of the time" + (f" ({r['source']})" if r["source"] else "") + f". The most it can save is {cli.part(m['saves'])}: from here to {cli.num(m['cost'])} {m['unit']}"
+        out += ["", *cli.wrap(f"{r['id']}: {cli.part(r['share'])} of the time" + (f" ({r['source']})" if r["source"] else "") + (f", {cli.part(m['saves'])} on the path from start to end" if m["saves"] < r["share"] - 0.005 else "") + f". The most it can save is {cli.part(m['saves'])}: from here to {cli.num(m['cost'])} {m['unit']}"
                               + (f", {cli.times(m['times'])} as fast." if m["times"] else "."), f"  {i}. ")]
         out += cli.wrap((f"{r['name']}: " if r["name"] else "") + r["evidence"], "     ")
         if r["where"]:
@@ -860,7 +945,8 @@ def steps_text(rows, spots, left, caveats=(), bold=lambda s: s) -> list[str]:
             out += cli.wrap(f"Most of it is on {r['unit']}.", "     ")
         for a in r["advice"]:
             p = a["predicted"]
-            out += cli.wrap(f"Try: {a['try']}" + (f" Predicted: {cli.times(p['low'])} to {cli.times(p['high'])} the cost now." if p else ""), "     ")
+            most = (f" This is about {a['about']}, so it" if a["about"] else " It") + f" can save at most {cli.part(a['at_most']['saves'])}." if a["at_most"] else ""
+            out += cli.wrap(f"Try: {a['try']}{'.' if most else ''}" + (f" Predicted: {cli.times(p['low'])} to {cli.times(p['high'])} the cost now." if p else most), "     ")
             if p and p["high"] < 1 - r["share"] - 0.005:
                 out += cli.wrap("That prediction is more than this cause holds, so part of it must come from another one.", "     ")
         if not r["advice"]:
@@ -870,6 +956,8 @@ def steps_text(rows, spots, left, caveats=(), bold=lambda s: s) -> list[str]:
             out.append("       " + cli.text(closeups.command(c)))         # in one piece, to copy
         for t in r["tried"]:
             out += cli.wrap(f"Tried in attempt {t['n']}: {t['note']}. Result: {VERDICT[t['verdict']]}.", "     ")
+    if todo["aside"]:
+        out += ["", "  Not the program's, so not in the list:"] + [x for a in todo["aside"] for x in cli.wrap(a["said"], "  - ")]
     if spots:
         out += ["", "  The costliest lines, all causes together. A better line can save up to this much:"]
         out += cli.columns([[f"  {cli.text(Path(str(l['file'])).name)}:{l['line']}", cli.part(l["share"]), f"to {cli.num(l['at_most']['cost'])} {l['at_most']['unit']}", l["text"] or ", ".join(l["causes"][:3])] for l in spots], right=(1,))
@@ -904,7 +992,7 @@ def goal_text(v, bold=lambda s: s) -> str:
     notes = f["notes"] if f else (v["attempts"][-1] if v["attempts"] else v["baseline"])["notes"]
     out += [""] * bool(notes) + [x for y in notes for x in cli.wrap(y, "  - ")]
     if v["status"] == "open":
-        out += ["", *steps_text(v["next"], v["lines"], v["limits"], (), bold), "", *[bold(x) for x in cli.wrap(v["stop"]["said"])]]
+        out += ["", *steps_text(v, (), bold), "", *[bold(x) for x in cli.wrap(v["stop"]["said"])]]
         if v["best_files"]:
             out += cli.wrap(f"The best version's files, to go back to: {v['best_files']}")
     return "\n".join(out)
@@ -964,11 +1052,11 @@ def add(sub):
 def main(args, bold) -> int:
     if args.verb == "next":
         k = cli.find(args.id)
-        rows, spots, left = steps(k), lines(k), limits(k["record"])
+        todo = plan(k)
         if args.json:
-            print(json.dumps({"id": k["id"], "metric": k["record"]["metric"], "next": rows, "lines": spots, "limits": left, "caveats": k["record"]["caveats"]}, indent=1))
+            print(json.dumps({"id": k["id"], "command": k["request"].get("command"), **todo, "caveats": k["record"]["caveats"]}, indent=1))
         else:
-            print("\n".join([*cli.wrap(f"{cli.where(k)}: {cost(k['record']['metric'])}, {k['record']['metric']['source']}"), "", *steps_text(rows, spots, left, k["record"]["caveats"], bold)]))
+            print("\n".join([*cli.wrap(f"{cli.where(k)}: {cost(todo['metric'])}, {todo['metric']['source']}"), "", *steps_text(todo, k["record"]["caveats"], bold)]))
         return 0
     if args.verb == "goals":
         every = goals()

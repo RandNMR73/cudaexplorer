@@ -84,7 +84,7 @@ TOOLS = [
     tool("history", "List saved records", "Saved answers, the newest first.",
          {"file": {**STR, "description": "only this file, as an absolute path"}, "limit": {"type": "integer", "minimum": 1, "maximum": 200, "description": "20 when left out"}}),
     tool("next_steps", "What to fix next", "For a saved record, without running anything: the bottlenecks in order, each with its share of the time, where it is, the evidence, what to try, and `at_most`, the most that fixing it "
-         "could save. at_most is arithmetic, not a prediction: a cause with 40% of the time can't save more than 40%. `lines` is the same for the costliest lines, all their causes together. `limits` is how near the hardware's least possible time it is, or \"not known\".",
+         "could save. at_most is arithmetic, not a prediction: a cause with 40% of the time can't save more than 40%. `aside` is time that no change to the program can save: this profiler's own, and other programs'. `lines` is the same for the costliest lines, all their causes together. `limits` is how near the hardware's least possible time it is, or \"not known\".",
          {"id": ID}, ["id"]),
     tool("start_goal", "Begin making a program faster", "Begins a record of attempts for one program or function: runs it as it is, checks that its results are right, times it several times and explains it. "
          "The answer has `next` (bottlenecks in order) and the goal's id. Then edit the code yourself and call try_change. Nothing here edits your files. "
@@ -437,7 +437,8 @@ class Server:
     def do_next_steps(self, args):
         k = cli.find(args["id"])
         r = k["record"]
-        return {"id": k["id"], "metric": r["metric"], "next": attempts.steps(k), "lines": attempts.lines(k), "limits": attempts.limits(r) or "not known", "caveats": r["caveats"]}
+        todo = attempts.plan(k)
+        return {"id": k["id"], "command": k["request"].get("command"), **todo, "limits": todo["limits"] or "not known", "caveats": r["caveats"]}
 
     def do_start_goal(self, args):
         if ("file" in args) == ("command" in args):
