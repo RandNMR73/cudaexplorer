@@ -95,6 +95,7 @@ class Steps(unittest.TestCase):
 
     def test_a_step_is_found_where_it_was_put(self):
         self.assertEqual(mac.step(self.curve(lambda x: (400 if x <= 200 else 800) + x / 4 + x % 30)), (205, 200, 210))
+        self.assertEqual(mac.step(self.curve(lambda x: 1500 if x == 300 else 400 if x <= 200 else 800))[1:], (200, 210))        # a lone spike isn't the step
         self.assertIsNone(mac.step(self.curve(lambda x: 400 + x)))
         self.assertIsNone(mac.step(self.curve(lambda x: 400 if x <= 100 else 700 if x <= 250 else 1200)))       # two steps: neither is the answer
 

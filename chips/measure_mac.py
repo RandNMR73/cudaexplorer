@@ -2,6 +2,8 @@
 
     python3 chips/measure_mac.py            measure what isn't measured yet, then write the file. 10 to 30 minutes; best while the Mac is idle
     python3 chips/measure_mac.py --again    measure everything afresh
+    python3 chips/measure_mac.py --minutes 2     stop asking after so long; the next run goes on from there
+    python3 chips/measure_mac.py --first read,loads     begin with these of QUESTIONS below
     python3 chips/measure_mac.py --write    only write the file, from what was measured before
 
 Every answer is kept beside the explorer's other files. What this Mac was too busy for
@@ -13,6 +15,7 @@ import json
 import math
 import os
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -52,7 +55,8 @@ QUESTIONS = {
 
 def step(points):
     """Where a curve climbs most, as (the middle, the last point before, the first after), or None when no climb stands out. In ratios, as every curve here goes on rising."""
-    ys, xs = [math.log(p["cycles"]) for p in points], [p["x"] for p in points]
+    raw, xs = [math.log(p["cycles"]) for p in points], [p["x"] for p in points]
+    ys = [sorted(raw[max(0, i - 1):i + 2])[1] if 0 < i < len(raw) - 1 else v for i, v in enumerate(raw)]       # a lone spike is another program, not the chip
     climbs = sorted(((ys[i + n] - ys[i], -n, i) for n in (1, 2) for i in range(len(ys) - n)), reverse=True)
     if len(ys) < 6 or climbs[0][0] < math.log(1.25):
         return None
@@ -126,6 +130,8 @@ class Chip:
         g, d = self.got(key, core)
         if not g:
             return self.unknown(unit, name, d.get("refused", {}).get(core) or "Not measured yet.", "python3 chips/measure_mac.py")
+        if g.get("missing"):
+            return self.unknown(unit, name, "This Mac was too busy for part of the curve, so a step could be missed.", d["again"])
         at = find([p for p in g["points"] if p["steady"]])
         if not at:
             return self.unknown(unit, name, f"No clear step up to {g['points'][-1]['x'] // each:,} {what}.", d["again"])
@@ -269,18 +275,21 @@ def pieces(q, core):
     return whole, [{**q, name: part} if name in ("size", "step") else {**q, "sweep": {"name": name, "values": part}} for part in cut]
 
 
-def measure(mac, asked, keep):
-    """Ask what has no answer yet. Returns how many parts this Mac was too busy for."""
-    left = 0
-    for key, q in QUESTIONS.items():
+def measure(mac, asked, keep, minutes, only):
+    """Ask what has no answer yet, for so many minutes. Returns how many parts are left: this Mac was too busy for them, or the time was up."""
+    left, end = 0, time.time() + 60 * minutes
+    for key, q in sorted(QUESTIONS.items(), key=lambda x: x[0] not in only):
         for core in mac["cores"]:                                           # each kind of core apart: one that is too busy doesn't lose the other
             d = asked.setdefault(key, {"cores": {}, "parts": {}})
             whole, parts = pieces(q, core)
-            if core in d["cores"] and len(d["cores"][core]["points"]) >= len(whole["points"]):
+            if core in d["cores"] and not d["cores"][core].get("missing"):
                 continue
             got = d.setdefault("parts", {}).setdefault(core, {})
             for i, part in enumerate(parts):
                 if str(i) in got:
+                    continue
+                if time.time() > end:
+                    left += 1
                     continue
                 try:
                     x = ask.ask(**part, patience=60)
@@ -294,7 +303,7 @@ def measure(mac, asked, keep):
             if len(got) * 2 > len(parts):                                    # most of it is enough: what is missing is left out
                 have = [got[k] for k in sorted(got, key=int)]
                 d["cores"][core] = {"points": [p for x in have for p in x["points"]], "ghz": max(x["ghz"] for x in have), "busy": max(x["busy"] for x in have), "when": max(x["when"] for x in have),
-                                    "chip": have[0]["chip"], "again": ask.again(whole)}
+                                    "chip": have[0]["chip"], "missing": len(parts) - len(got), "again": ask.again(whole)}
                 keep()
     return left
 
@@ -307,13 +316,13 @@ def main():
     def keep():
         HOME.mkdir(parents=True, exist_ok=True)
         kept.write_text(json.dumps(asked))
-    left = 0 if "--write" in sys.argv else measure(mac, asked, keep)
+    left = 0 if "--write" in sys.argv else measure(mac, asked, keep, float(sys.argv[sys.argv.index("--minutes") + 1]) if "--minutes" in sys.argv else 1e6, sys.argv[sys.argv.index("--first") + 1].split(",") if "--first" in sys.argv else [])
     doc = make(asked)
     out = ROOT / f"chips/{mac['id']}.json"
     one = lambda rows: "[\n" + ",\n".join("  " + json.dumps(r, ensure_ascii=False) for r in rows) + "\n ]"  # noqa: E731
     head = {k: v for k, v in doc.items() if k not in ("units", "facts", "curves")}
     out.write_text(json.dumps(head, ensure_ascii=False, indent=1)[:-2] + "".join(f',\n "{k}": {one(doc[k])}' for k in ("units", "facts", "curves")) + "\n}\n", encoding="utf-8")      # a line a fact, so that a diff can be read
-    print(f"Wrote {out.relative_to(ROOT)}." + (f" This Mac was too busy for {left} parts; run it again for those." if left else ""))
+    print(f"Wrote {out.relative_to(ROOT)}." + (f" {left} parts are left; run it again for those." if left else ""))
 
 
 if __name__ == "__main__":
