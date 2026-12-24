@@ -1,0 +1,44 @@
+{
+ "id": "arm-forum-a53-fmla",
+ "title": "Dual emission problem related to NEON instruction set on A53",
+ "author": "a user of Arm's community forum",
+ "weak": true,
+ "source": "https://community.arm.com/support-forums/f/dev-platforms-forum/12796/dual-emission-problem-related-to-neon-instruction-set-on-a53",
+ "core": "cortex-a53",
+ "arch": "arm64",
+ "measured_on": "a Cortex-A53 on an NXP board that isn't named",
+ "method": "The running time of a loop around the sequence. No more is said.",
+ "blind": "The code was read first, with the results held back. The predictions were committed before anybody here read a result.",
+ "sequences": [
+  {
+   "code": [
+    "fmla v0.4s, v0.4s, v20.s[0]",
+    "ldr q30, [x1]",
+    "fmla v1.4s, v1.4s, v20.s[1]"
+   ],
+   "predicted": 8.0,
+   "slower": [
+    "Whether fmla v0.4s, v0.4s, v20.s[0] and ldr q30, [x1] start together isn't sure: no source says. Here they do."
+   ]
+  },
+  {
+   "code": [
+    "fmla v0.4s, v0.4s, v20.s[0]",
+    "add v22.4s, v22.4s, v23.4s",
+    "fmla v1.4s, v1.4s, v20.s[1]"
+   ],
+   "predicted": 8.0
+  },
+  {
+   "code": [
+    "fmla v0.4s, v0.4s, v20.s[0]",
+    "str q30, [x1]",
+    "fmla v1.4s, v1.4s, v20.s[1]"
+   ],
+   "predicted": 8.0,
+   "slower": [
+    "Whether fmla v0.4s, v0.4s, v20.s[0] and str q30, [x1] start together isn't sure: no source says. Here they do."
+   ]
+  }
+ ]
+}

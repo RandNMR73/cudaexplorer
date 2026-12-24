@@ -21,7 +21,7 @@ A64 = [  # pattern of the name, class: the first that fits
     (r"(adds?|subs?|ands?|orr|eor|bics?|orn|eon|negs?|mvn|adcs?|sbcs?)", "int"), (r"(csel|csinc|csinv|csneg|cset|csetm|cinc)", "int"), (r"(cmp|cmn|tst)", "flags"),
     (r"(lsl|lsr|asr|ror)", "shift"), (r"(ubfx|sbfx|ubfiz|sbfiz|bfi|bfxil|[us]xt[bhw])", "shifted"), (r"mov", "move"), (r"mov[znk]", "shift"), (r"(clz|cls|rbit|rev(16|32)?)", "bits"),
     (r"(mul|madd|msub|mneg|[us]mull|[us]maddl)", "mul"), (r"[us]div", "div"), (rf"(b\.({COND})|b|bl|cbn?z|tbn?z)", "branch"), (r"(br|blr|ret)", "jump"),
-    (r"ld(r|ur)(s?[bhw])?|ldp", "load"), (r"st(r|ur)[bh]?|stp", "store"), (r"(ldxr|stxr|ldaxr|stlxr)", "atomic"), (r"(fadd|fsub|fabs|fneg|fmax|fmin)", "fp"), (r"fmul", "fmul"), (r"(fmadd|fmsub)", "fmadd"),
+    (r"ld(r|ur)(s?[bhw])?|ldp", "load"), (r"st(r|ur)[bh]?|stp", "store"), (r"(ldxr|stxr|ldaxr|stlxr)", "atomic"), (r"(fadd|fsub|fabs|fneg|fmax|fmin)", "fp"), (r"fmul", "fmul"), (r"(fmadd|fmsub|fmla|fmls)", "fmadd"),
     (r"(fdiv|fsqrt)", "fdiv"), (r"aes(e|d|mc|imc)", "crypto")]
 THUMB = [
     (r"nop", "nop"), (r"it[te]{0,3}", "it"), (r"(add|sub|rsb|adc|sbc|and|orr|eor|bic|orn)s?w?|mvns?", "int"), (r"(cmp|cmn|tst|teq)", "flags"), (r"(lsl|lsr|asr|ror)s?", "shift"), (r"(movs?|movw|movt)", "move"),
@@ -65,7 +65,9 @@ def read(text, arch, classes):
     if arch == "arm64":
         if re.search(WIDE, whole) and cls in ("int", "fp", "fmul", "mul"):
             cls = "vmul" if cls in ("fmul", "mul") else "simd"
-        elif re.search(r"\bv\d+\.", whole) and cls != "crypto":
+        elif re.search(r"\bv\d+\.2s", whole) and cls in ("fp", "fmul"):
+            pass                                                        # a 64-bit vector takes one of the two halves, as a scalar does
+        elif re.search(r"\bv\d+\.", whole) and cls not in ("crypto", "fmadd"):
             cls = None
         elif cls in ("int", "flags") and re.search(MORE, whole):
             cls = "shifted"
@@ -107,11 +109,11 @@ def read(text, arch, classes):
         return dict(op, uses=[r for x in every for r in x], defs=["flags"])
     two = 2 if arch != "arm64" and bare in ("umull", "smull", "umlal", "smlal") else 1
     op["defs"], rest = [r for x in every[:two] for r in x], [r for x in every[two:] for r in x]
-    again = cls in ("fma", "fma64") or bare in ("movk", "movt", "bfi", "bfxil", "umlal", "smlal", "aese", "aesd") or arch != "arm64" and len(args) == 2 and cls in ("int", "shift", "mul") and not bare.startswith("mvn")
+    again = cls in ("fma", "fma64") or bare in ("fmla", "fmls") or bare in ("movk", "movt", "bfi", "bfxil", "umlal", "smlal", "aese", "aesd") or arch != "arm64" and len(args) == 2 and cls in ("int", "shift", "mul") and not bare.startswith("mvn")
     op["uses"] = rest + (op["defs"][:] if again else [])
     if bare in ("adc", "adcs", "sbc", "sbcs", "csel", "csinc", "csinv", "csneg", "cset", "csetm", "cinc"):
         op["uses"].append("flags")
-    if cls in ("fma", "fma64"):
+    if cls in ("fma", "fma64") or bare in ("fmla", "fmls"):
         sums, early = op["defs"][:], rest
     elif bare in ("umlal", "smlal"):
         sums, early = op["defs"][:], rest
