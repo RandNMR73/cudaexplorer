@@ -58,7 +58,8 @@ def groups(k) -> list[dict]:
             if ident not in here:
                 out.append({**group(ident, label, None, 0.0, None, "Nothing on the path waited for this." if looked else "Not known: this program let nothing look inside it.", []), "known": looked})
     out.sort(key=lambda g: (not g["known"], -g["share"]))
-    return out + [group("unexplained", "Unexplained", None, rec["unexplained"], None, "No evidence says where this went." if rec["unexplained"] else "Everything has a name.", [])]
+    left = rec["unexplained"] if rec["unexplained"] > 1e-9 else 0.0       # less is only rounding
+    return out + [group("unexplained", "Unexplained", None, left, None, "No evidence says where this went." if left else "Everything has a name.", [])]
 
 
 def not_looked_at(k) -> list[str]:
@@ -148,13 +149,38 @@ def where_is(name, k) -> Path:
 OPENS = {".c": "cpu", ".cc": "cpu", ".cpp": "cpu", ".cxx": "cpu", ".py": "cpu", ".cl": "amd", ".hip": "amd"}
 
 
+def deeper(k) -> list[dict]:
+    """The hot lines of a whole program whose function can be looked into on its own, which says why the line is slow."""
+    if not is_program(k) or k["record"]["backend"] != "cpu":
+        return []
+    return [{"file": l["file"], "line": l["line"], "function": l["function"]} for l in k["record"]["lines"]
+            if re.fullmatch(r"[A-Za-z_]\w*", l.get("function") or "") and Path(str(l["file"])).suffix in (".c", ".cc", ".cpp", ".cxx") and Path(l["file"]).is_absolute()]
+
+
+CLOSER = {"cpu/cycles": "cycles", "cpu/core": "cycles", "cpu/cache": "cache", "cpu/memory": "memory"}       # the views that are a tab of a page this one can open
+
+
+def closer(rows, command) -> list[dict]:
+    """The closer views of one cause: each with the page that shows it, or else the command for a terminal."""
+    out = []
+    for r in rows:
+        a = r["arguments"]
+        opens = {"page": "cpu", "file": a["file"], "function": a.get("function", ""), "tab": CLOSER[a["view"]]} if a["view"] in CLOSER and a.get("file") and not r.get("ask") else None
+        try:
+            typed = command(r)
+        except ValueError:
+            typed = None
+        out.append({"shows": r["shows"], "source": r["source"], "ask": r.get("ask", ""), "opens": opens, "command": typed})
+    return out
+
+
 def links(k, known) -> list[dict]:
     """The other pages that can show more, and for those that can't, why not."""
     rec, out = k["record"], []
     file = str(k["request"].get("file") or rec["subject"]["file"])
     kind = OPENS.get(Path(file).suffix.lower())
     if is_program(k):
-        out.append({"title": "Instructions, Cycle by cycle, Core, Cache levels", "why": "They take one function at a time. Open a line's file below: when it is C, C++ or Python there is a button for them."})
+        pass                                               # closer() has what fits each cause, and a line's file has a button of its own
     elif kind == "cpu":
         out += [{"page": "cpu", "title": t, "file": file, "function": rec["subject"]["function"] or "", "tab": tab} for tab, t in (("overview", "Instructions"), ("cycles", "Cycle by cycle and Core"), ("cache", "Cache levels"))]
     elif kind:
@@ -218,21 +244,21 @@ def named(x):
     return [named(v) for v in x] if isinstance(x, list) else x
 
 
-def ranked(rows) -> list[dict]:
+def ranked(rows, command) -> list[dict]:
     """The ranking, with a wait that is mostly for a timer called that and not another program's."""
     def timer(n):
         return n["id"] == "waiting" and n["parts"] and max(n["parts"], key=lambda p: p["at_most"]["saves"])["name"].startswith("a timer")
-    return [{**n, "name": TIMERS} if timer(n) else n for n in rows]
+    return [{**n, "closer": closer(n.get("closer", []), command), **({"name": TIMERS} if timer(n) else {})} for n in rows]
 
 
-def page(k, plan) -> dict:
+def page(k, plan, command) -> dict:
     rec, r = k["record"], k["request"]
     way, found = path(k), groups(k)
     return named({"id": k["id"], "when": k["when"], "title": title(k), "busy": busy(rec), "program": is_program(k), "folder": r.get("folder"), "function": rec["subject"]["function"], "again": again(k),
             "backend": rec["backend"], "target": rec["target"], "inputs": rec["workload"]["inputs"], "generated": rec["workload"]["generated"], "answer": rec["answer"], "metric": rec["metric"],
             "flags": flags(rec), "caveats": [c for c in rec["caveats"] if c not in flags(rec)], "groups": found, "absent": not_looked_at(k),
             "first": bottleneck(k, plan), "path": way, "lines": sorted(rec["lines"], key=lambda x: -x["share"]), "links": links(k, way["known"]),
-            "next": ranked(plan["next"]), "aside": plan["aside"], "limits": plan["limits"], "own": plan["metric"],
+            "next": ranked(plan["next"], command), "deeper": deeper(k), "aside": plan["aside"], "limits": plan["limits"], "own": plan["metric"],
                   **{n: rec.get(n) for n in ("operations", "overheads", "stages", "energy", "units", "moves")}})
 
 

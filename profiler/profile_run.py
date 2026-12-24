@@ -12,6 +12,7 @@ import collections
 import contextlib
 import json
 import os
+import re
 import secrets
 import shlex
 import shutil
@@ -107,6 +108,31 @@ def plan(body, rows) -> dict:
             "times": "once" if once or row["runs"] == 1 else "twice" if how == "twice" else "twice, or three times if the recording fails"}
 
 
+def plan_function(file, function, sizes, rows, since) -> dict:
+    """The same for one function of a file, which says why its lines are slow. The profiler builds it and calls it; the person's program isn't run."""
+    path, row = Path(file), next((r for r in rows if r["name"] == "cpu" and Path(file).suffix in r["suffixes"]), None)
+    if not row:
+        raise Refused(f"Nothing here can look into a {path.suffix} file.")
+    if not path.is_file():
+        raise Refused(f"{path} is gone.")
+    got = words(sizes) if isinstance(sizes, str) and sizes.strip() else []
+    odd = next((w for w in got if not re.fullmatch(r"[A-Za-z_]\w*=-?\d[\d.e+-]*", w)), None)
+    if odd:
+        raise Refused(f"{odd} should be an argument's name and a number, such as n=1000000.")
+    whole = function == "main"
+    if whole and got:
+        raise Refused("main takes no sizes here. Leave them out.")
+    argv = ["why", "--on", "cpu", *(x for w in got for x in ("--set", w)), f"{path}:{function}"]
+    notes = ["The file has changed since this answer. This looks at it as it is now."] if path.stat().st_mtime > since else []
+    if not whole and not got:
+        notes.append("The profiler makes up the arguments, small enough for the fastest cache. If your program works on more data, give its size below, or this can't show what memory costs.")
+    why = "" if row["ready"] else f"{row['title']} can't run here: {row['why']} {row['setup']}".strip()
+    return {"program": f"{path}:{function}", "shown": shlex.join(["why", *argv[3:]]), "folder": str(path.parent), "argv": argv, "notes": notes, "why": why, "free": not why,
+            "what": (f"Builds {path.name} by itself and runs its main three or four times, without the arguments your program had." if whole else
+                     f"Builds {path.name} by itself and calls {function} again and again for some seconds.") + " It can't use the network, read your home folder or write outside a temporary folder.",
+            "terminal": f"python3 {shlex.quote(str(CLI.parents[1] / 'explorer.py'))} {shlex.join(argv)}", "times": "three or four times" if whole else "again and again"}
+
+
 class Job:
     def __init__(self, p):
         self.id, self.plan, self.began, self.ended = secrets.token_urlsafe(8), p, time.time(), None
@@ -171,7 +197,7 @@ class Job:
 
     def public(self) -> dict:
         state = "running" if self.ended is None else "stopped" if self.stopped else "done" if self.record else "failed"
-        return {"id": self.id, "state": "stopping" if state == "running" and self.stopped else state, "shown": self.plan["shown"], "folder": self.plan["folder"], "times": self.plan["times"],
+        return {"id": self.id, "state": "stopping" if state == "running" and self.stopped else state, "shown": self.plan["shown"], "folder": self.plan["folder"], "times": self.plan["times"], "what": self.plan.get("what", ""),
                 "seconds": (self.ended or time.time()) - self.began, "lines": list(self.tail)[-40:], "record": self.record if state == "done" else None}
 
 

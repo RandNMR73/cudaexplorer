@@ -86,6 +86,8 @@ class Closeups(unittest.TestCase):
         self.assertEqual(closeups.closer(kept, "branch", spot), [])
         whole = {**kept, "request": {"command": ["./sum"], "file": str(self.root / "sum")}}
         self.assertIn("line 2", closeups.closer(whole, "compute", spot)[0]["ask"])
+        told = {**whole, "record": {**kept["record"], "lines": [{"file": str(self.file), "line": 2, "function": "f"}]}}         # the answer knows whose line it is
+        self.assertEqual(closeups.closer(told, "memory", spot)[0]["arguments"]["function"], "f")
         self.assertEqual(closeups.closer({**kept, "record": {**kept["record"], "backend": "other"}}, "memory", spot), [])
 
     def test_a_file_with_a_mistake_is_left_out(self):

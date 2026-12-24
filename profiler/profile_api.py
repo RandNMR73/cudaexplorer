@@ -85,7 +85,7 @@ def opened(body):
     k = kept(body.get("id"))
     others = of_the_same(k)
     before = view.before(k, others)
-    return {**view.page(k, ATTEMPTS.plan(k)), "since": view.change(CLI, before, k, others) if before else None, "goals": ATTEMPTS.for_record(k)}
+    return {**view.page(k, ATTEMPTS.plan(k), ATTEMPTS.closeups.command), "since": view.change(CLI, before, k, others) if before else None, "goals": ATTEMPTS.for_record(k)}
 
 
 def compared(body):
@@ -131,13 +131,24 @@ def programs(_):
     return {"hardware": [{**{k: r[k] for k in ("name", "title", "ready", "cost", "once", "runs")}, "recorded": any(t["id"] == "recorded" for t in r["targets"])} for r in hardware() if r["programs"]]}
 
 
+def intended(body) -> dict:
+    """What a click would start: the command that was typed, or, with `of`, a hot line of a saved answer. Of the line only its place counts: the function comes from the answer."""
+    if "of" not in body:
+        return run.plan(body, hardware())
+    k = kept(body["of"])
+    line = next((x for x in view.deeper(k) if (x["file"], x["line"]) == (body.get("file"), body.get("line"))), None)
+    if not line:
+        raise Refused("This answer names no C or C++ function at that line.")
+    return run.plan_function(line["file"], line["function"], body.get("sizes"), hardware(), k["when"])
+
+
 def planned(body):
-    got = run.plan(body, hardware())
+    got = intended(body)
     return {k: v for k, v in got.items() if k != "argv"}
 
 
 def started(body):
-    p = run.plan(body, hardware())
+    p = intended(body)
     if (body.get("program"), body.get("times")) != (p["program"], p["times"]):          # what the page showed is what runs
         raise Refused("This isn't what the page showed. Look at the command again, then click Run.")
     return run.start(p).public()

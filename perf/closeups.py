@@ -181,6 +181,8 @@ def closer(kept, cause, spots, most=3) -> list[dict]:
         file = (None if asked.get("command") else asked.get("file")) or next((str(s["file"]) for s in lines if Path(str(s["file"])).suffix in v.get("suffixes", [Path(str(s["file"])).suffix])), None)
         at = next((s["line"] for s in lines if str(s["file"]) == file), None)
         function = asked.get("function") or (None if asked.get("command") else rec["subject"]["function"])
+        if asked.get("command") and at:                 # a whole program: the function of the line, when the answer says it
+            function = next((l["function"] for l in rec.get("lines", []) if (str(l["file"]), l["line"]) == (file, at) and re.fullmatch(r"\w+", l.get("function") or "")), None)
         if "record" in v["takes"] and kept.get("id"):
             args["record"] = kept["id"]
         elif "file" in v["takes"] and file and Path(file).is_absolute() and Path(file).suffix in v.get("suffixes", [Path(file).suffix]):
