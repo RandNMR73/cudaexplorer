@@ -1,0 +1,225 @@
+"""One answer for a whole program started by a command, in any language that reaches CUDA: `why --on cuda --run python train.py`.
+
+It runs on a GPU in the person's own Modal workspace (cuda_worker.py), watched by a library that CUDA itself loads (cuda_watch.cpp), so the program needs no change
+and no profiler of its own. The timeline says when the GPU ran, copied or waited and which line asked. It can't say why a kernel is slow inside: that part is
+`unexplained`, and a single .cu kernel can be asked about by file and function.
+"""
+from __future__ import annotations
+
+import ast
+import base64
+import hashlib
+import io
+import json
+import os
+import re
+import shutil
+import subprocess
+import tarfile
+import tempfile
+from pathlib import Path
+
+import cuda_studio
+import cuda_waits as waits
+
+HERE = Path(__file__).resolve().parent
+USES = (("jax", ("jax", "flax")), ("arrays", ("cupy", "numba", "warp")), ("torch", ("torch", "triton")))
+LIMIT = 120         # seconds for one run of the program. A stuck one is stopped, so it can't go on billing
+SAYS = {
+    "launch": ("starting work", "Do more in each launch: batch the small operations, or let a compiler fuse them (torch.compile, jax.jit, one kernel in place of many).",
+               "The GPU stood idle while the program was inside CUDA's calls: starting work, or waiting for it to begin or to report back."),
+    "overhead": ("the program's own work between launches", "Move the host work off this loop: prepare the next input while the GPU runs, or do that step on the GPU.",
+                 "The GPU stood idle while the program ran code of its own or its framework's."),
+    "transfer": ("copies", "Copy less often: keep the data on the GPU between steps, and copy in one piece.", "The GPU's kernels waited for copies."),
+    "occupancy": ("too few blocks", "Give each launch more work, so that its blocks reach every SM.", "Kernels ran with fewer blocks than the card has SMs."),
+}
+
+
+def imports(path, root, seen) -> set:
+    """The names a Python file imports, following those that are files of the person's own under `root`, which are added to `seen`."""
+    seen.add(path)
+    names = set()
+    try:
+        tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
+    except SyntaxError:
+        return names
+    for node in ast.walk(tree):
+        found = [a.name for a in node.names] if isinstance(node, ast.Import) else \
+            [node.module or "", *(f"{node.module or ''}.{a.name}".strip(".") for a in node.names)] if isinstance(node, ast.ImportFrom) else []
+        for name in filter(None, found):
+            here = False
+            for base in (path.parent, root):
+                at = base.joinpath(*name.split("."))
+                for f in (at.with_suffix(".py"), at / "__init__.py", at.parent / "__init__.py"):
+                    if f.is_file() and root in f.resolve().parents and at != base:
+                        here = True
+                        if f.resolve() not in seen:
+                            names |= imports(f.resolve(), root, seen)
+            if not here:
+                names.add(name.split(".")[0])
+    return names
+
+
+def pack(command, path=None, folder=None):
+    """(the command as the worker runs it, the files to send, the image, the root). Only files the command, its scripts or its imports name are sent."""
+    folder = Path(folder or Path.cwd()).resolve()
+    given = [Path(w) for w in command if Path(folder, w).is_file() and "/usr/" not in w and "/bin/" not in w]
+    main = Path(folder, path).resolve() if path else Path(folder, given[0]).resolve() if given else None
+    root = folder if main is None or folder in main.parents else main.parent
+    files, out, names = set(), [], set()
+    for w in command:
+        f = Path(folder, w).resolve()
+        if f.is_file() and root in f.parents:
+            files.add(f)
+            rel = str(f.relative_to(root))
+            out.append(rel if out else "./" + rel)
+        else:
+            out.append("python" if not out and re.fullmatch(r"python[\d.]*", Path(w).name) else w)
+    for f in list(files):
+        if f.suffix == ".py":
+            names |= imports(f, root, files)
+        elif f.suffix in (".sh", ""):
+            head = f.read_bytes()[:200_000]
+            if b"\0" not in head:
+                for w in re.findall(r"[\w./-]+", head.decode("utf-8", "replace")):
+                    for at in {Path(root, w).resolve(), Path(f.parent, w).resolve()}:
+                        if at.is_file() and root in at.parents:
+                            files.add(at)
+                            names |= imports(at, root, files) if at.suffix == ".py" else set()
+    if "-m" in command:
+        raise ValueError("A module run with -m can't be packed yet. Give the program's file.")
+    kind = next((k for k, words in USES if names & set(words)), "native")
+    return out, sorted(files), kind, root
+
+
+def bundle(files, root) -> bytes:
+    raw = io.BytesIO()
+    with tarfile.open(fileobj=raw, mode="w:gz") as t:
+        for f in files:
+            t.add(f, arcname=str(f.relative_to(root)), filter=lambda i: (setattr(i, "uname", ""), setattr(i, "gname", ""), setattr(i, "uid", 0), setattr(i, "gid", 0), i)[-1])
+    return raw.getvalue()
+
+
+def ask(commands, files, kind, gpu, rounds) -> dict:
+    uv, config = shutil.which("uv"), cuda_studio.installation()
+    if not uv or not config:
+        raise cuda_studio.StudioError("Programs run in your own Modal workspace. Run: uv run deploy.py")
+    with tempfile.TemporaryDirectory() as tmp:
+        reply = Path(tmp, "reply.json")
+        env = {**os.environ, "PERF_IMAGE": kind, "PERF_GPU": gpu, "MODAL_PROFILE": config.parent.parent.name}      # the studio's own workspace, never another
+        p = subprocess.run([uv, "run", "--quiet", "--no-project", "--python", "3.12", "--with", "modal==1.5.5", "modal", "run", "--env", config.parent.name, str(HERE / "cuda_worker.py")],
+                           input=json.dumps({"files": base64.b64encode(files).decode(), "commands": commands, "sms": waits.CARDS[gpu]["sms"], "rounds": rounds,
+                                             "limit": LIMIT, "reply": str(reply)}), env=env, capture_output=True, text=True)
+        if not reply.is_file():
+            raise cuda_studio.StudioError(f"The program could not be started on Modal: {(p.stderr or p.stdout)[-900:]}")
+        got = json.loads(reply.read_text(encoding="utf-8"))
+    if "error" in got:
+        raise RuntimeError(got["error"])
+    return got
+
+
+def place(where, root):
+    """(the person's own file, line) for a line seen in the worker, or None."""
+    if not where:
+        return None
+    file = where[0].removeprefix("/work/")
+    return (str(Path(root, file)) if Path(root, file).is_file() else file, where[1])
+
+
+def unwatched(s, plain) -> dict:
+    """The recorded run's shares as they are in the plain run. What the GPU did takes as long in both. The time it stood idle is what is left of the plain
+    run, split as in the recorded one with the watcher's own time taken out."""
+    busy = sum(s["states"].get(k, 0.0) for k in ("kernel", "copy"))
+    idle = sum(s["states"].get(k, 0.0) for k in ("host", "launch"))
+    fit = min(1.0, plain / busy) if busy else 1.0
+    left = max(0.0, plain - busy * fit)
+    return {"busy": fit / plain, "idle": left / idle / plain if idle else 0.0}
+
+
+def record(got, command, main, root, gpu, sent) -> dict:
+    s = got["summary"]
+    span = s["seconds"]
+    plain = sorted(t[0] for t in got["times"][0])
+    of = unwatched(s, plain[len(plain) // 2])
+    st = {k: v * of["busy" if k in ("kernel", "copy") else "idle"] for k, v in s["states"].items() if k != "own"}
+    kernel, few = st.get("kernel", 0.0), s["few"] * of["busy"]
+    big = max(s["ops"], key=lambda o: o["seconds"] if o["kind"] == "kernel" else 0, default=None)
+    causes = [("overhead", st.get("host", 0.0), f"no kernel or copy ran and the program was in no CUDA call; {s['kernels']:,} kernels and {s['copies']:,} copies ran in all"),
+              ("launch", st.get("launch", 0.0), "no kernel or copy ran while the program was in CUDA's calls, most of it in " + ", ".join(list(s["calls"])[:3])),
+              ("transfer", st.get("copy", 0.0), f"copies ran with no kernel beside them: {sum(o['bytes'] for o in s['ops'] if o['kind'] == 'copy') / 1e6:,.1f} MB in {s['copies']:,} copies"),
+              ("occupancy", few, f"kernels with fewer blocks than the card's {waits.CARDS[gpu]['sms']} SMs, counted by the SMs they could not reach")]
+    causes = sorted(({"id": k, "share": round(v, 5), "source": "measured" if k != "occupancy" else "modelled", "evidence": e, "detail": SAYS[k][0]} for k, v, e in causes if v >= 0.0005),
+                    key=lambda c: -c["share"])
+    unexplained = round(max(0.0, 1 - sum(c["share"] for c in causes)), 5)
+    lines = {}
+    for o in s["ops"]:
+        at = place(o["where"], root)
+        if at:
+            by = lines.setdefault(at, {})
+            for k, v in (("overhead", o["host"] * of["idle"]), ("launch", o["launch"] * of["idle"]), ("transfer" if o["kind"] == "copy" else "kernel", o["seconds"] * of["busy"])):
+                by[k] = by.get(k, 0.0) + v
+    ranked = sorted(lines.items(), key=lambda kv: -sum(kv[1].values()))[:15]
+    caveats = [f"The program ran {len(plain) + 1} times: {len(plain)} timed with nothing recorded, and one recorded. The times come from the plain runs. The recorded one took {span / plain[len(plain) // 2]:.2f} times as long; its idle time is scaled to the plain run's, and what the recording itself took is left out.",
+               "Why a kernel is slow inside can't be read for a whole program, because NVIDIA's stall sampling doesn't start on Modal. Time in kernels is under unexplained.",
+               f"The time runs from when the program started CUDA to its end. It ran for {got['wall'] - span:.1f} s before that, which isn't counted.",
+               f"Sent to your Modal workspace: {', '.join(sent)}.", *s["notes"]]
+    if got.get("processes", 1) > 1:
+        caveats.append(f"{got['processes']} processes used the GPU. This is about the one that used it most.")
+    if s["ops"] and not lines:
+        caveats.append("No launch could be traced to a line. For C++, build with -g.")
+    if any(o["where"] is None for o in s["ops"]) and lines:
+        caveats.append("Some work has no source line, so the lines don't add up to the whole.")
+    if ranked:
+        caveats.append("Idle time is charged to the line that gave the GPU its next work, which is where the wait ended and not always what caused it.")
+    top = causes[0] if causes and causes[0]["share"] > unexplained else None
+    where = ranked[0][0] if ranked else None
+    if top:
+        at = max(ranked, key=lambda kv: kv[1].get(top["id"], 0), default=None)
+        answer = f"After it started CUDA the program ran for {plain[len(plain) // 2]:.3g} s, and for {top['share']:.0%} of that the GPU ran no kernel, because of {SAYS[top['id']][0]}" if top["id"] != "occupancy" \
+            else f"After it started CUDA the program ran for {plain[len(plain) // 2]:.3g} s, and {top['share']:.0%} of that was lost to kernels with too few blocks to fill the card"
+        answer += f", mostly at {Path(at[0][0]).name} line {at[0][1]}." if at and at[1].get(top["id"], 0) > 0 else "."
+    else:
+        answer = f"After it started CUDA the program ran for {plain[len(plain) // 2]:.3g} s, and the GPU ran kernels for {kernel:.0%} of it"
+        answer += f", most in {big['name'][:80]}" + (f" from {Path(where[0]).name} line {place(big['where'], root)[1]}" if place(big["where"], root) else "") if big else ""
+        answer += ". What slows those kernels inside isn't known."
+    advice = [{"cause": c["id"], "try": SAYS[c["id"]][1], "why": SAYS[c["id"]][2], "predicted": {"low": round(max(0.005, 0.9 * (1 - c["share"])), 3), "high": round(1 - c["share"] / 3, 3)}}
+              for c in causes if c["share"] >= 0.05]
+    digest = hashlib.sha256(main.read_bytes() if main else " ".join(command).encode()).hexdigest()
+    return {"format": 1, "backend": "cuda", "target": {"name": f"NVIDIA {gpu}", "detail": "on Modal, in a container of its own"},
+            "subject": {"file": main.name if main else command[0], "function": None, "digest": digest},
+            "workload": {"inputs": " ".join(command), "generated": False},
+            "metric": {"name": "time from CUDA's start to the program's end", "unit": "ms", "value": plain[len(plain) // 2] * 1e3, "low": plain[0] * 1e3, "high": plain[-1] * 1e3,
+                       "samples": len(plain), "source": "measured"},
+            "limit": {"value": kernel * plain[len(plain) // 2] * 1e3, "unit": "ms", "reason": "the kernels as they are, with nothing between them", "source": "measured"},
+            "causes": causes, "unexplained": unexplained,
+            "units": [{"id": "GPU", "kind": "GPU", "parent": None, "busy": min(1.0, kernel), "share": 1.0, "source": "measured", "causes": []}],
+            "moves": [], "spans": [{"unit": "GPU", "name": n[:120], "start": max(0.0, a), "end": b, "cause": "transfer" if k == "copy" else None, "source": "measured"} for k, n, a, b in s["spans"]],
+            "lines": [{"file": f, "line": n, "share": round(min(1.0, sum(by.values())), 5), "source": "measured",
+                       "causes": [{"id": k, "share": round(v / sum(by.values()), 4)} for k, v in sorted(by.items(), key=lambda kv: -kv[1]) if v > 0 and k != "kernel"]}
+                      for (f, n), by in ranked if sum(by.values()) > 0],
+            "advice": advice, "caveats": caveats, "answer": answer}
+
+
+def why(request, card) -> dict:
+    gpu = request.target or card
+    if gpu not in waits.CARDS:
+        raise ValueError(f"{gpu} isn't supported yet. There is: {', '.join(waits.CARDS)}.")
+    if request.function or request.inputs or request.threads:
+        raise ValueError("A whole program takes no function, inputs or threads: put them in its own arguments.")
+    command, files, kind, root = pack(request.command, request.path)
+    got = ask([command], bundle(files, root), kind, gpu, 3)
+    main = next((f for f in files if request.path and f == Path(request.path).resolve()), files[0] if files else None)
+    return record(got, command, main, root, gpu, [str(f.relative_to(root)) for f in files])
+
+
+def prove(slow, fixed, case, card, rounds=6) -> dict:
+    """The fixed program's time over the slow one's, from CUDA's start to the end, taking turns on one card."""
+    folder = Path(str(slow)[:-len(case["file"])])          # where the case's ./names start
+    swap = lambda w, name: str(folder / name) if w == f"./{case['file']}" else str(folder / w[2:]) if w.startswith("./") else w
+    a, fa, kind, root = pack([swap(w, case["file"]) for w in case["run"]], slow)
+    b, fb, other, _ = pack([swap(w, case["fixed"]) for w in case.get("fixed_run", case["run"])], fixed)
+    if kind != other:
+        raise ValueError("The two programs need different images.")
+    got = ask([a, b], bundle(sorted({*fa, *fb}), root), kind, card, rounds)
+    one, two = (sorted(t[0] for t in side) for side in got["times"])
+    return {"ratio": two[len(two) // 2] / one[len(one) // 2], "low": two[0] / one[-1], "high": two[-1] / one[0], "samples": rounds}

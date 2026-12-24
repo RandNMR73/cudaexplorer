@@ -12,6 +12,7 @@ from backends import Ready, Request  # noqa: E402
 
 TITLE = "NVIDIA GPU (Modal)"
 SUFFIXES = (".cu",)
+PROGRAMS = True
 CARDS = {"L4": 0.74, "RTX-PRO-6000": 3.39}     # dollars an hour from `modal billing rates`, 2026-12-23
 COST = ("about 1 to 2 cents for an answer on an L4 ($0.74 an hour while it works, and about 6 cents an hour for the studio until it has been idle "
         "for 3 minutes), billed to the Modal workspace {workspace}")
@@ -33,10 +34,16 @@ def targets() -> list[dict]:
 
 
 def why(request: Request) -> dict:
+    if request.command:
+        import cuda_program
+        return cuda_program.why(request, next(iter(CARDS)))
     import cuda_run
     return cuda_run.why(request, next(iter(CARDS)))
 
 
 def prove(slow, fixed, case) -> dict:
+    if case.get("run"):
+        import cuda_program
+        return cuda_program.prove(slow, fixed, case, next(iter(CARDS)))
     import cuda_run
     return cuda_run.prove(slow, fixed, case, next(iter(CARDS)))

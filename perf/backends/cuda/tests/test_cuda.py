@@ -2,6 +2,7 @@
 import gzip
 import json
 import sys
+import tempfile
 import tomllib
 import unittest
 from pathlib import Path
@@ -10,9 +11,11 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parents[2]), str(HERE.parent)]
 import cuda_explain as explain  # noqa: E402
 import cuda_plan as plan  # noqa: E402
+import cuda_program  # noqa: E402
 import cuda_run  # noqa: E402
 import cuda_stages  # noqa: E402
 import cuda_studio  # noqa: E402
+import cuda_timeline  # noqa: E402
 import cuda_waits as waits  # noqa: E402
 import record  # noqa: E402
 
@@ -206,6 +209,48 @@ class Stages(unittest.TestCase):
 
     def test_no_saving_is_claimed_when_some_warps_were_not_captured(self):
         self.assertIsNone(self.rows(launched=400)["b"]["saves"])
+
+
+# Made up, in microseconds: 10 a launch call, 20 a kernel on one SM, 10 the program's own, 10 the watcher's, 40 a copy, 10 nothing until the end.
+LOG = "\n".join(("I\t0", "D\t0\t10000\t1\t1\tcudaLaunchKernel", "K\t10000\t30000\t1\t1x1x1\t32x1x1\tadd(float*)", "P\t1\t/work/a.py\t7\tstep",
+                 "W\t40000\t50000", "C\t50000\t90000\t2\t2\t4000", "P\t2\t/work/a.py\t9\tstep", "E\t100000", "K\t5"))
+
+
+class Programs(unittest.TestCase):
+    def summary(self):
+        return cuda_timeline.summary(cuda_timeline.read(LOG), 58)
+
+    def test_every_moment_is_counted_once(self):
+        s = self.summary()
+        for state, us in (("launch", 10), ("kernel", 20), ("host", 20), ("own", 10), ("copy", 40)):
+            self.assertAlmostEqual(s["states"][state] * 1e6, us, msg=state)
+        self.assertAlmostEqual(s["few"] * 1e6, 20 * 57 / 58)
+
+    def test_the_record_fits_the_plain_run_and_leaves_the_watcher_out(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            main = Path(tmp, "a.py").resolve()
+            main.write_text("pass\n" * 10)
+            got = {"summary": self.summary(), "times": [[[75e-6, 1.0]]], "wall": 1.0}       # plain: 60 us of GPU work and 15 idle, where the recorded run had 30
+            rec = cuda_program.record(got, ["python", "a.py"], main, main.parent, "L4", ["a.py"])
+        self.assertEqual(record.problems(rec), [])
+        share = {c["id"]: c["share"] for c in rec["causes"]}
+        self.assertAlmostEqual(share["transfer"], 40 / 75, places=4)
+        self.assertAlmostEqual(share["launch"], 5 / 75, places=4)
+        self.assertAlmostEqual(share["overhead"], 10 / 75, places=4)
+        self.assertEqual(record.main_cause(rec), "transfer")
+        self.assertEqual((rec["lines"][0]["file"], rec["lines"][0]["line"]), (str(main), 9))
+
+    def test_only_files_the_program_names_or_imports_are_sent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            (root / "pkg").mkdir()
+            for name, text in (("main.py", "import torch\nfrom pkg import tool\n"), ("pkg/__init__.py", ""), ("pkg/tool.py", "import jaxtyping\n"), ("secret.env", "KEY=1"),
+                               ("other.py", "import jax\n"), ("go.sh", "nvcc x.cu -o x\n./x\n"), ("x.cu", "")):
+                (root / name).write_text(text)
+            command, files, kind, _ = cuda_program.pack(["python3", "main.py", "--steps", "5"], folder=root)
+            self.assertEqual((command, kind), (["python", "main.py", "--steps", "5"], "torch"))
+            self.assertEqual([str(f.relative_to(root)) for f in files], ["main.py", "pkg/__init__.py", "pkg/tool.py"])
+            self.assertEqual([f.name for f in cuda_program.pack(["bash", "go.sh"], folder=root)[1]], ["go.sh", "x.cu"])
 
 
 if __name__ == "__main__":
