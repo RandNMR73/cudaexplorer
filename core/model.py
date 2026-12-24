@@ -339,7 +339,19 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360):
             n = buffer[0]
             op = _at(program[n % count], n // count)
             if op.get("joined") and n:
+                keeps = [q for q in queues if q.until == "retired" and "all" not in q.takes and not q.file and q.need(op)] if op["class"] in ("branch", "jump") else []
+                full = next((q for q in keeps if q.used >= q.size), None)
+                if full:                                    # one place at decode for both, but the way back is still kept
+                    why = full
+                    break
                 S[n] = _state(n, count, op, cycle, 0)
+                for q in keeps:
+                    q.used += 1
+                    q.most = max(q.most, q.used)
+                    q.holders.append(n)
+                    S[n]["holds"].setdefault("retired", []).append((q, 1))
+                if op["class"] in ("branch", "jump"):
+                    group_left = 0
                 p = S[n - 1]
                 S[n].update(done=p["done"], group=p["group"], joined=True, issued=p["issued"])
                 if p["done"] is None:

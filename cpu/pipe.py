@@ -345,7 +345,7 @@ def limit(x, names, got, which):
     if x["id"] == "units":
         w = {y["id"]: y["name"].lower() for y in got["work"] if y.get("core") == which}
         return f"{x['use']} of {' and '.join(w.get(k, k) for k in x['classes'])}, for units that take {x['of']:g} a cycle"
-    return f"{x['use']} instructions, {x['of']} a cycle at {names[x['id']]}"
+    return f"{x['use']} places at {names[x['id']]}, {x['of']} a cycle"
 
 
 def headline(g):

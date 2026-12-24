@@ -131,16 +131,16 @@ and the second nearly that of two.
 
 | Queue | Fits, by hand | modelled | measured | Too many, by hand | modelled | measured |
 | --- | --- | --- | --- | --- | --- | --- |
-| Integer registers | 312 | 330 | 339 | 624 | 626 | 651 |
-| Flag registers | 312 | 317 | 333 | 624 | 633 | 651 |
-| Branches in flight | 312 | 318 | 341 | 624 | 630 | 651 |
+| Integer registers | 312 | 330 | 339 | 624 | 633 | 651 |
+| Flag registers | 312 | 319 | 333 | 624 | 633 | 651 |
+| Branches in flight | 312 | 318 | 341 | 624 | 631 | 651 |
 | Retire queue | 312 | 328 | 343 | 624 | 634 | 644 |
-| Renames in flight | 312 | 328 | 343 | 624 | 622 | 643 |
-| Integer scheduler | 312 | 323 | 334 | 624 | 636 | 644 |
-| Of those, multiplies | 312 | 325 | 329 | 624 | 641 | 652 |
+| Renames in flight | 312 | 334 | 343 | 624 | 632 | 643 |
+| Integer scheduler | 312 | 324 | 334 | 624 | 638 | 644 |
+| Of those, multiplies | 312 | 326 | 329 | 624 | 642 | 652 |
 | Load and store scheduler | 312 | 322 | 325 | 624 | 645 | 653 |
-| Vector registers | 182 | 194 | 228 | 364 | 367 | 393 |
-| Vector scheduler | 182 | 200 | 215 | 364 | 379 | 389 |
+| Vector registers | 182 | 195 | 228 | 364 | 371 | 393 |
+| Vector scheduler | 182 | 200 | 215 | 364 | 380 | 389 |
 
 In each loop on the right the model loses most places to the queue it was made for. The measured times are 1 to 8% above the model, but for the vector registers that fit: 18%, and why isn't known.
 No loop fills the load or the store queue in the model, because a load there is over as soon as its data is there, and the scheduler fills first.
