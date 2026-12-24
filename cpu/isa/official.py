@@ -80,7 +80,7 @@ def arm(folder, forms):
     for f in forms:
         hits = [t[v] for m, t in index.items() if (v := f["word"] & m) in t]
         if hits:
-            got[f["op"]] = max(hits, key=lambda r: r[0].bit_count())
+            got[f["op"]] = max(hits, key=lambda r: bin(r[0]).count("1"))
     return got, rows, meta
 
 

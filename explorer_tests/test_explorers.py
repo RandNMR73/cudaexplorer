@@ -411,6 +411,26 @@ class OldPython(unittest.TestCase):
 
 
 class Background(unittest.TestCase):
+    def test_it_watches_all_code_it_may_load(self):
+        """A folder left out would let an update go unnoticed: the explorer would keep running the old code."""
+        import control
+        got = {str(f.relative_to(ROOT)) for f in control.code()}
+        for f in ("explorer.py", "cache/model.py", "chips/book.py", "forensics/forensic.py", "isa/engine.py", "studio/recorded/serve.py"):
+            self.assertIn(f, got)
+        self.assertEqual([f for f in got if "tests" in Path(f).parts], [])
+        ask = ("import sys, json; sys.path.insert(0, 'cpu'); import server, cli; [call({}) for page, name in (('chips', 'about'), ('atlas', 'about')) for call in [server.PAGES[page][1].get(name)] if call];"
+               "print(json.dumps(sorted({m.__file__ for m in list(sys.modules.values()) if getattr(m, '__file__', None)})))")
+        r = subprocess.run([sys.executable, "-c", ask], cwd=ROOT, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        loaded = {str(Path(f).relative_to(ROOT)) for f in json.loads(r.stdout.splitlines()[-1]) if Path(f).is_relative_to(ROOT)}
+        self.assertGreater(len(loaded), 10)
+        self.assertEqual(loaded - got, set())
+        with tempfile.TemporaryDirectory() as tmp:
+            for f in ("new_page/api.py", "new_page/tests/test_api.py", "torchgraph/x.py", ".hidden/x.py"):
+                Path(tmp, f).parent.mkdir(parents=True, exist_ok=True)
+                Path(tmp, f).touch()
+            self.assertEqual([str(f.relative_to(tmp)) for f in control.code(Path(tmp))], ["explorer.py", "new_page/api.py"])
+
     def test_it_says_when_it_is_older_than_the_code(self):
         """On a port and a state folder of its own, so the explorer someone is using is left alone."""
         with tempfile.TemporaryDirectory() as home, socket.socket() as s:
