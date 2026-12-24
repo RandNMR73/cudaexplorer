@@ -88,8 +88,20 @@ def _close(code, i):
 
 def _defined(head):
     """The name a definition's head gives, and where it stands: the word before the first bracket that isn't an attribute's."""
+    for m in reversed(list(re.finditer(r"\b(?:__attribute__|__attribute|__declspec|alignas|_Alignas)\s*(?=\()|\[(?=\[)", head))):      # what stands in brackets there isn't a name
+        end, pair = m.end(), "()" if head[m.end()] == "(" else "[]"
+        depth = 0 if pair == "()" else 1
+        while end < len(head):
+            depth += (head[end] == pair[0]) - (head[end] == pair[1])
+            end += 1
+            if not depth:
+                break
+        head = head[:m.start()] + " " * (end - m.start()) + head[end:]
     if "=" in re.sub(r"\([^()]*\)|operator\s*\S+", "", head):
         return None
+    m = re.search(r"\b\w+\(\s*([A-Za-z_]\w*)\s*\)\s*\(", head)                    # a macro around the name, as in void __not_in_flash_func(name)(int x)
+    if m and m[1] not in _NOT and head[:m.start()].strip():
+        return m[1], m.start(1)
     for m in _CALLS.finditer(head):
         if m[1] in _NOT or not head[:m.start()].strip():
             continue
@@ -282,11 +294,18 @@ def types(source, got, target, lang):
 # ---------------------------------------------------------------- what to give it
 
 _SIZES = re.compile(r"(?i)^_*(n\w{0,2}|num\w*|\w*_?(len|length|size|count|cnt|samples|elements|width|height|rows|cols|bytes)|blocksize|num_?\w+)$")
+_INSIDE = re.compile(r"(?i)^_*([nwh]|stride|pitch|cap|capacity)$")                  # and in a struct, where no code says what a member is for
+_STEP, _FIRST = re.compile(r"(?i)^_*(\w+_)?(stride|step|skip|inc|incr|pitch)\w?$"), re.compile(r"(?i)^_*(lo|low|left|start|begin|first|from|offset|off|\w+_(start|offset))$")
+_ELEMENT = re.compile(r"(\]|(->|\.)\s*\w+|(^|[^\w\s)\]])\s*\*\s*(\+\+|--)?\s*\w+(\+\+|--)?)\s*$")          # what stands before `< key` when one number of a buffer is compared with it
 
 
 def _is_size(name, body):
     x = re.escape(name)
-    return bool(re.search(rf"(?<!-)[<>]=?\s*\(?\s*(\(\w+\)\s*)?{x}\b(?!\s*[\[(.]|->)|\b{x}\s*(--|>>=|[-]=)|--\s*{x}\b|\bwhile\s*\(\s*{x}\s*\)|\b{x}\s*(>|!=)\s*0", body))
+    if _STEP.match(name) or _FIRST.match(name):
+        return False
+    if any(not _ELEMENT.search(body[max(0, m.start() - 80):m.start()]) for m in re.finditer(rf"(?<!-)[<>]=?\s*\(?\s*(\(\w+\)\s*)?{x}\b(?!\s*[\[(.]|->)", body)):
+        return True
+    return bool(re.search(rf"\b{x}\s*(--|>>=|[-]=)|--\s*{x}\b|\bwhile\s*\(\s*{x}\s*\)|\b{x}\s*(>|!=)\s*0", body))
 
 
 def _walks(name, body):
@@ -333,7 +352,7 @@ class _Writer:
         if "?" in t["type"]:                                              # a type without a name can only be asked for by where it stands
             t = dict(t, type=f"__typeof__({at})")
         k, put = t["k"], f"*({t['type']} *)&({at})"
-        if k == "int" and "." in name and _SIZES.match(name.split(".")[-1]):
+        if k == "int" and "." in name and (_SIZES.match(name.split(".")[-1]) or _INSIDE.match(name.split(".")[-1])):
             self.sized = True
             return f"{put} = ({t['type']})em_arg({MOST - 1});"
         if k in ("int", "bool"):
@@ -556,7 +575,7 @@ def sized(p, n):
         elif x["name"] in given:
             v, own = core.evaluate(given[x["name"]], n), False
         else:
-            v, own = min(n, most) if x["is_size"] else 1.5 if t["k"] == "float" else ord("a") if t["k"] == "char" else t["values"][0] if t["k"] == "enum" else 1 if t["k"] == "bool" else 3, True
+            v, own = min(n, most) if x["is_size"] else 1.5 if t["k"] == "float" else ord("a") if t["k"] == "char" else t["values"][0] if t["k"] == "enum" else 1 if t["k"] == "bool" or _STEP.match(x["name"]) else 0 if _FIRST.match(x["name"]) else 3, True
         v = float(v) if t["k"] == "float" else int(v)
         numbers.append((x["slot"], v, t))
         if own:
