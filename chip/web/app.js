@@ -11,6 +11,7 @@
   const swatch = (c) => h("i", { class: "sw", style: `background:var(--${CAUSES.includes(c) ? c : "launch"})` });
   const words = (set) => Object.entries(set).map(([k, v]) => `${k}=${v}`).join(" ") || "the default chip";
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const registers = (r) => r.made_of.filter((x) => /^(Sum r|R)egisters/.test(x.what)).reduce((a, x) => a + x.n, 0);
   const loss = (r) => r.reasons.find((x) => x.cause !== "compute");
   const differ = (a, b) => Object.keys(a).filter((k) => a[k] !== b[k]);
   const say = (e, text) => { KX.tip(e, text); };
@@ -194,7 +195,7 @@
     const title = (r, o) => differ(r.settings, o.settings).map((k) => `${k}=${r.settings[k]}`).join(" ") || "same chip", load = (r) => r.fetched.loaded;
     $("out").replaceChildren(h("div", { class: "wrap cmp" }, h("table", { class: "t" }, h("thead", {}, h("tr", {}, h("th", {}, `${b.work.join(" x ")}, simulated`), h("th", {}, `${S.held ? "Held" : "Before"}: ${title(a, b)}`), h("th", {}, `Now: ${title(b, a)}`), h("th", {}, "Change"))),
       h("tbody", {}, row(h("b", {}, "Cycles"), a.cycles, b.cycles, n0), causes.map((c) => row(h("span", {}, swatch(c), c), cyc(a, c), cyc(b, c), n0, c === "compute" ? null : true)), row("unexplained", a.unexplained * a.cycles, b.unexplained * b.cycles, n0),
-        row("Multipliers", a.settings.GRID ** 2, b.settings.GRID ** 2, n0, null), row("Bytes loaded", load(a), load(b), bytes), h("tr", {}, h("td", {}, "Multipliers working"), h("td", {}, pc(a.used)), h("td", {}, pc(b.used)), h("td", {}, `${((b.used - a.used) * 100).toFixed(1)} points`)))),
+        row("Multipliers", a.settings.GRID ** 2, b.settings.GRID ** 2, n0, null), row("Register bits", registers(a), registers(b), n0, null), row("Bytes loaded", load(a), load(b), bytes), h("tr", {}, h("td", {}, "Multipliers working"), h("td", {}, pc(a.used)), h("td", {}, pc(b.used)), h("td", {}, `${((b.used - a.used) * 100).toFixed(1)} points`)))),
       h("p", { class: "note" }, "Both gave the right product for the same matrices. Cycles by reason add up to the whole run; on a larger grid a cycle of work does more multiplies.")));
   }
 
