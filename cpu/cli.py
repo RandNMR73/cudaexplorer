@@ -170,6 +170,9 @@ def amd_views(args):
             got["wave"] = amdtrace.wave(tr, args.wave, args.start, args.count)
         if args.memory:
             got["memory"] = {**amdtrace.accesses(tr), **({"picture": amdtrace.picture(tr, args.buffer, row=None)} if args.buffer else {})}
+        if args.issue:
+            import amdpipe
+            got["issue"] = amdpipe.of_run(tr)
         if args.cache:
             import amdcache
             got["cache"] = amdcache.document(tr, args.order)
@@ -185,6 +188,8 @@ def amd_views(args):
             amd_say_wave(got["wave"], amdtrace)
         if args.memory:
             amd_say_memory(got["memory"], amdtrace)
+        if args.issue:
+            amd_say_issue(got["issue"], tr.rows)
         if args.cache:
             amd_say_cache(got["cache"])
     if args.json:
@@ -276,6 +281,30 @@ def amd_say_memory(got, amdtrace):
         amd_say_same([(i, " " + line, line) for i, line in enumerate(lines)])
 
 
+def amd_say_issue(got, rows):
+    """How often each issue slot is needed, and which vector instructions could have been one."""
+    print(f"  Issue slots, from chips/{got['chip']}.json. Instructions a wave on average over {got['waves']:,} waves; a slot takes one a turn, and a SIMD has a turn every {got['turn'].replace('1 cycle', 'cycle')}")
+    for s in got["slots"]:
+        kinds = ", ".join(f"{got['names'].get(c, c).lower()} {n / got['waves']:,.1f}" for c, n in sorted(s["by"].items(), key=lambda x: -x[1]) if n)
+        print(f"    {s['name']:<30}{s['a_wave']:>10,.1f}{'  needed most' if s['id'] == got['busiest'] else '':<13}  {kinds}")
+    if got["together"]:
+        print(f"  One wave sends at most one instruction a turn, so alone it needs at least {got['alone']:,.0f} turns. Many waves together can reach {got['together']:.2f} instructions a turn, and {got['bound'] or 'no more'}.")
+    dual = got["dual"]
+    if dual["why_not"]:
+        print(f"  Two vector instructions at once: {dual['why_not']}")
+    else:
+        print(f"  Dual instructions: {len(dual['made'])} made by Clang. Of the other vector instructions in a row, {len(dual['could'])} pairs could be made too.")
+        for p in dual["tried"]:
+            a, b = (rows[i] for i in p["rows"])
+            if p["kind"] in ("could", "banks", "literal", "scalar"):
+                print(f"    line {a['line']}: {a['op']} and {b['op']}: {p['why']}")
+        lost = {k: sum(p["kind"] == k for p in dual["tried"]) for k in ("needs", "kind")}
+        print(f"    {lost['needs']} pairs need each other's result, and {lost['kind']} have an operation that can't be in a pair.")
+    print("  Not in this:")
+    for x in got["left_out"]:
+        print(f"    {x}")
+
+
 def amd_say_cache(got):
     """The caches: what each level was asked, what it had, and why it lacked the rest."""
     share = lambda x: "–" if x is None else f"{x:.1%}"  # noqa: E731
@@ -346,7 +375,7 @@ def amd(args):
         import amdemu
         amdemu.setup()
         return 0
-    if args.waves or args.memory or args.cache or args.wave is not None:
+    if args.waves or args.memory or args.cache or args.issue or args.wave is not None:
         return amd_views(args)
     if not args.file.endswith((".cl", ".hip")):
         return amd_run(args) if args.run else amd_object(args)
@@ -537,10 +566,11 @@ def main(argv=None):
     g.add_argument("--count", type=int, default=100, metavar="N", help="with --wave: how many steps")
     g.add_argument("--memory", action="store_true", help="the memory map: strides, cache lines an instruction touches, and lines that waves share")
     g.add_argument("--cache", action="store_true", help="the caches, modelled: hits and misses by level, line and buffer, why each missed, and how much the order of the waves changes")
+    g.add_argument("--issue", action="store_true", help="which issue slot and unit each instruction takes, how often each slot is needed, and which vector instructions could have been one")
     g.add_argument("--order", default="turns", choices=["turns", "through", "mixed", "packed"], help="with --cache: the order of the waves whose details to show")
     g.add_argument("--buffer", metavar="NAME", help="with --memory: draw this buffer against the waves")
     g.add_argument("--kernel", help="which kernel, when there are several")
-    g.add_argument("--input", action="append", metavar="NAME=N", help="with --run, --waves, --wave, --memory or --cache: an argument's value or a buffer's length (f32:1024 where the file has no types), or grid=1024, group=64")
+    g.add_argument("--input", action="append", metavar="NAME=N", help="with --run, --waves, --wave, --memory, --cache or --issue: an argument's value or a buffer's length (f32:1024 where the file has no types), or grid=1024, group=64")
     g.add_argument("--json", action="store_true")
     sub.add_parser("amd-setup", help="fetch AMD's emulator, rocjitsu, from GitHub and build it here (20 minutes or more, half a GB)")
     sub.add_parser("tt-setup", help="fetch ttsim's source from GitHub and build it here")

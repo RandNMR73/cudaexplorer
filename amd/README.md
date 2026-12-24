@@ -117,6 +117,24 @@ mixed at random, and packed onto as few compute units as they fit on. Each hit r
 those are far apart, the range is the answer. What else is left out (prefetching, time, where a card would put the buffers, how it picks a
 set) is listed with every result, as is each value that had to be assumed because no source gives it.
 
+### Issue
+
+![Which slot each instruction takes, the way of one through the compute unit, and why two vector instructions couldn't be one](../docs/amd-issue.jpg)
+
+    python3 explorer.py amd kernel.cl --chip gfx1100 --issue
+
+A SIMD can send several instructions in one turn, if they come from different waves and go to different slots: vector, scalar, vector memory,
+local memory, branch. The Issue tab counts how often a kernel needs each slot, each instruction once or along a run in the emulator. The slot
+that is needed most sets how many instructions a turn many waves can reach together. Choose an instruction to see its way from fetch to
+finish, or a part to see what is known of it. The parts and rules are the `pipeline` list of `chips/ID.json`
+([core/FORMAT.md](../core/FORMAT.md)), and `python3 core/check.py` checks them.
+
+RDNA can put two vector operations into one instruction (VOPD). For every two vector instructions in a row, [amdpipe.py](amdpipe.py) asks
+Clang's assembler whether they could have been one, and shows what it has against it: the same register bank, two constants, an operation
+that pairs don't have. MI300 and MI350 sometimes send two at once as well. AMD doesn't say when, so no pair is named there.
+
+There are no times in this. It gives the fewest turns a kernel needs, not how many it takes.
+
 ### Other languages
 
 [amdobj.py](amdobj.py) reads a finished code object, so the text commands work for any language; the page takes OpenCL C and HIP only. What it
@@ -157,6 +175,7 @@ are there. `amd/tests/test_chips.py` checks them against the compiler where it c
     python3 -m unittest amd/tests/test_emulator.py                # about a minute; skips the runs when the emulator isn't set up
     python3 -m unittest amd/tests/test_trace.py                   # step by step and the memory map, half a minute
     python3 -m unittest amd/tests/test_caches.py                  # the caches, against cases worked out by hand
+    python3 -m unittest amd/tests/test_pipe.py                    # issue slots, units and pairs, against the assembler and Clang
     python3 -m unittest amd/tests/test_chips.py                   # the chip facts
     python3 amd/emu/audit.py                                      # the whole audit, half a minute (--save rewrites audit.json)
     python3 -m unittest perf/backends/amd/tests/test_amd.py       # why a kernel is slow: docs/PERF_AMD.md

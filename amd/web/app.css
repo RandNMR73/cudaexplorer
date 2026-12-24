@@ -56,10 +56,15 @@
 .why { display: flex; gap: 2px; height: 10px; } .why i { min-width: 2px; border-radius: 2px; } .whycell { min-width: 90px; width: 24%; }
 h3.sub { margin: 0; padding: 14px 12px 4px; font-size: 13px; } .t td.strong { font-weight: 600; } .out { margin: 0; padding: 0 12px 14px 28px; } .out li { margin: 3px 0; }
 .heldrows { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 0 12px; font-size: 12px; } .heldrows svg { width: 100%; height: 24px; background: var(--chip); border-radius: 2px; } .heldrows path { fill: var(--g1); }
+.stages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding: 10px 12px 4px; } .stages > div { display: grid; gap: 4px; align-content: start; } .stages h4 { margin: 0 0 2px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.part { padding: 5px 8px; font: inherit; font-size: 12px; text-align: left; color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: var(--r1); cursor: pointer; overflow-wrap: anywhere; }
+.part:hover { background: var(--chip); } .part.on { border-color: var(--accent); background: var(--hit); font-weight: 600; } .part[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: -1px; }
+.link { padding: 0; font: inherit; color: inherit; text-align: inherit; background: none; border: 0; cursor: pointer; } .link:hover { text-decoration: underline; }
 .lanebox { display: grid; gap: 2px; margin-top: 6px; } .lanebox i { height: 9px; border-radius: 2px; border: 1px solid var(--border); } .lanebox i.on { background: var(--g1); border-color: var(--g1); }
 
 @media (max-width: 1300px) { header.top h1 { position: absolute; clip-path: inset(50%); } }      /* its room goes to the menus */
 @media (max-width: 900px) {
+  .stages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   body { overflow: auto; } #main { display: block; } #cols { display: block; } .split { display: none; }
   .pane { height: 62vh; border-bottom: 1px solid var(--border); } header.top { overflow-x: auto; }
   .regs, .regs.wide, .isa { grid-template-columns: 1fr; height: auto; } .field.path { width: 150px; } .regs > * + * { border-left: 0; } .isa .names { max-height: 40vh; border-right: 0; border-bottom: 1px solid var(--border); }

@@ -12,6 +12,7 @@ import amdcache  # noqa: E402
 import amdcore  # noqa: E402
 import amdemu  # noqa: E402
 import amdlower  # noqa: E402
+import amdpipe  # noqa: E402
 import amdtrace  # noqa: E402
 
 LOWERED: collections.OrderedDict = collections.OrderedDict()     # the last documents, so going back to one is quick
@@ -136,8 +137,18 @@ def cache(body):
     return _one(lambda: amdcache.document(tr, order))
 
 
+def issue(body):
+    """Which slot and unit each instruction takes. Counted along the emulator's run if the body says `ran`, else each instruction once."""
+    args = _args(body, ("kernel", ""))
+    kernel = args.pop("kernel") or None
+    built = amdcore.compile_kernel(**args)
+    if not built["ok"]:
+        raise amdcore.Refused("The source has errors.")
+    return amdpipe.document(built, *(amdpipe.counted(_trace({k: v for k, v in body.items() if k != "ran"})) if body.get("ran") else (None, None)), function=kernel)
+
+
 def isa(_):
     return json.loads((HERE / "isa/facts.json").read_text())
 
 
-API = {"state": state, "compile": lambda body: amdcore.compile_kernel(**_args(body)), "lower": lower, "run": run, "isa": isa, "waves": waves, "wave": wave, "step": step, "memory": memory, "cache": cache}
+API = {"state": state, "compile": lambda body: amdcore.compile_kernel(**_args(body)), "lower": lower, "run": run, "isa": isa, "waves": waves, "wave": wave, "step": step, "memory": memory, "cache": cache, "issue": issue}
