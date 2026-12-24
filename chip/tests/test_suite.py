@@ -347,6 +347,15 @@ class Simulate(Case):
             stages.run("simulate", folder.Folder(PLANTED / "thermostat"))
 
 
+class Reports(unittest.TestCase):
+    def test_a_failure_is_told_once_with_its_path_and_a_stop_is_one_too(self):
+        read = stages.find("simulate").module.read
+        got, printed = read("\x1f@50\nhello\n[50] %Error: a_tb.sv:19: Assertion failed in top.a_tb: 10 again\n\x1f!50 /d/a_tb.sv:19\n[60] %Warning: a_tb.sv:3: odd\n\x1f!60 /d/a_tb.sv:20\n- /d/a_tb.sv:22: Verilog $finish\n")
+        self.assertEqual([(m["level"], m["file"], m["line"], m["text"]) for m in got],
+                         [("error", "/d/a_tb.sv", 19, "10 again"), ("warning", "a_tb.sv", 3, "odd"), ("error", "/d/a_tb.sv", 20, "$stop")])
+        self.assertEqual(printed, "hello")
+
+
 class Waves(Case):
     def test_values_are_those_before_the_edge(self):
         (self.tmp / "tb.v").write_text("one\ntwo\n")
