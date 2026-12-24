@@ -111,6 +111,7 @@ def folder(path):
         doc = json.loads(text)
         head = [x.strip() for x in (doc["header"].split(",") if isinstance(doc["header"], str) else doc["header"])]
         at = {k: head.index(c) for k, c in (("text", "ISA"), ("source", "Source"), ("hits", "Hit"), ("latency", "Latency"), ("stall", "Stall"), ("idle", "Idle"))}
+        number_at = head.index("LineNumber")
         code = doc["code"]
     except (ValueError, KeyError, TypeError, AttributeError) as err:
         raise BadFile(f"{path.name} isn't the code.json of a thread trace: {err}. {TAKES}") from err
@@ -119,15 +120,15 @@ def folder(path):
         if str(r[at["text"]]).startswith(";"):
             kernel = r[at["text"]][1:].strip()
             continue
-        rows.append({"text": r[at["text"]], "at": place(r[at["source"]]), "kernel": kernel, **{k: int(r[at[k]]) for k in ("hits", "latency", "stall", "idle")}})
+        rows.append({"text": r[at["text"]], "at": place(r[at["source"]]), "kernel": kernel, "number": int(r[number_at]), **{k: int(r[at[k]]) for k in ("hits", "latency", "stall", "idle")}})
     check(rows, path.name)
     waves = []
     for f in sorted(path.parent.glob("se*_sm*_sl*_wv*.json")):
         m = re.match(r"se(\d+)_sm(\d+)_sl(\d+)_wv(\d+)", f.name)
         got = json.loads(f.read_text(encoding="utf-8")).get("wave", {}).get("instructions") or []
-        if m and got:                                    # [time, category, stall, duration, line]
+        if m and got:                                    # [time in shader clocks, category, stall, duration, LineNumber in code.json]: att-tool/wave.cpp in ROCm/rocm-systems
             waves.append({"se": int(m[1]), "simd": int(m[2]), "slot": int(m[3]), "wave": int(m[4]), "start": got[0][0], "end": max(x[0] + x[3] for x in got),
-                          "issued": sum(x[3] - min(x[2], x[3]) for x in got)})
+                          "issued": sum(x[3] - min(x[2], x[3]) for x in got), "steps": got})
     return {"path": path, "digest": hashlib.sha256(text.encode()).hexdigest(), "what": "trace", "rows": rows, "waves": waves or None}
 
 

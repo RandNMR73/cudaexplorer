@@ -1,0 +1,137 @@
+{
+ "id": "die-gb207",
+ "name": "GB207 (the die)",
+ "maker": "NVIDIA",
+ "kind": "gpu",
+ "page": "/forensics/#die=gb207",
+ "units": [
+  {
+   "id": "gpc",
+   "name": "GPC",
+   "parent": null,
+   "count": 2,
+   "about": "A graphics processing cluster: a block of TPCs with its own raster engine."
+  },
+  {
+   "id": "tpc",
+   "name": "TPC",
+   "parent": "gpc",
+   "count": 10,
+   "about": "Two SMs that share a geometry engine."
+  },
+  {
+   "id": "sm",
+   "name": "SM",
+   "parent": "tpc",
+   "count": 20,
+   "about": "A streaming multiprocessor: 128 CUDA cores with their registers and first cache."
+  },
+  {
+   "id": "mem_bits",
+   "name": "bit of memory bus",
+   "parent": null,
+   "count": 1,
+   "about": "How wide the path to memory is."
+  },
+  {
+   "id": "l2_mb",
+   "name": "MB of L2",
+   "parent": null,
+   "count": 1,
+   "about": "The cache all SMs share."
+  },
+  {
+   "id": "rop",
+   "name": "ROP",
+   "parent": null,
+   "count": 32,
+   "about": "Units that write pixels."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "gpc",
+   "name": "In the full design, one die",
+   "value": 2,
+   "unit_of": "GPCs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Blackwell_(microarchitecture)"
+  },
+  {
+   "unit": "tpc",
+   "name": "In the full design, one die",
+   "value": 10,
+   "unit_of": "TPCs",
+   "kind": "modelled",
+   "source": "two SMs a TPC",
+   "note": "Inferred: two SMs a TPC"
+  },
+  {
+   "unit": "sm",
+   "name": "In the full design, one die",
+   "value": 20,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Blackwell_(microarchitecture)"
+  },
+  {
+   "unit": "mem_bits",
+   "name": "In the full design, one die",
+   "value": 128,
+   "unit_of": "bits of memory bus",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Blackwell_(microarchitecture)"
+  },
+  {
+   "unit": "l2_mb",
+   "name": "In the full design, one die",
+   "value": 32,
+   "unit_of": "MB of L2",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Blackwell_(microarchitecture)"
+  },
+  {
+   "unit": "rop",
+   "name": "In the full design, one die",
+   "value": 32,
+   "unit_of": "ROPs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Blackwell_(microarchitecture)"
+  },
+  {
+   "unit": "tpc",
+   "name": "On in GeForce RTX 5050",
+   "value": 10,
+   "unit_of": "TPCs",
+   "kind": "modelled",
+   "source": "two SMs a TPC",
+   "note": "Inferred: two SMs a TPC"
+  },
+  {
+   "unit": "sm",
+   "name": "On in GeForce RTX 5050",
+   "value": 20,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/GeForce_RTX_50_series"
+  },
+  {
+   "unit": "tpc",
+   "name": "On in GeForce RTX 5050 Laptop GPU",
+   "value": 10,
+   "unit_of": "TPCs",
+   "kind": "modelled",
+   "source": "two SMs a TPC",
+   "note": "Inferred: two SMs a TPC"
+  },
+  {
+   "unit": "sm",
+   "name": "On in GeForce RTX 5050 Laptop GPU",
+   "value": 20,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/GeForce_RTX_50_series"
+  }
+ ],
+ "curves": []
+}

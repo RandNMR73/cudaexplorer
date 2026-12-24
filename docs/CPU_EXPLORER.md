@@ -81,6 +81,11 @@ the callback's last instruction. macOS doesn't allow recording in Apple's own Py
 
 There is no pipeline model for Python: the loop runs inside the interpreter or NumPy, not in code made from your source.
 
+## Close up
+
+**Cycle by cycle** shows what each instruction of a loop waited for, and what limits the loop (modelled). **Memory map** records every load and
+store of one call: its steps, the lines it shares and how soon it comes back to them (measured). Both are also commands: [CPU_DEEP.md](CPU_DEEP.md).
+
 ## Compiler steps
 
 **Compiler steps**, above each listing, shows every form the source takes on the way to the processor. The list on the left names them all.

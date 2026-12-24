@@ -1,10 +1,12 @@
 """The shared parts: the record's checks, and that a new kind of hardware needs nothing but its own folder."""
 import copy
+import io
 import json
 import shutil
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -114,6 +116,16 @@ class NewHardwareTest(unittest.TestCase):
         with self.assertRaises(PermissionError):
             backends.why(backends.Request(Path("a.toy")))
         self.assertTrue(backends.why(backends.Request(Path("a.toy"), may_spend=True)))
+
+    def test_a_grade_that_costs_money_needs_a_person(self):
+        d = check.new("toy")
+        (d / "backend.py").write_text(TOY.replace('COST = ""', 'COST = "a dollar"'))
+        (d / "planted" / "cases.json").write_text(json.dumps([{"file": "a.toy", "cause": "dependency", "held_out": True}]))
+        with unittest.mock.patch("sys.stdin", None), unittest.mock.patch("sys.stderr", io.StringIO()) as said:
+            self.assertEqual(check.main(["toy", "--grade"]), 2)
+        self.assertIn("a dollar", said.getvalue())
+        self.assertIn("PermissionError", check.grade("toy", say=lambda *_: None)["rows"][0]["error"])
+        self.assertIsNone(check.grade("toy", say=lambda *_: None, may_spend=True)["rows"][0]["error"])
 
     def test_a_broken_one_stops_nobody(self):
         (check.new("toy") / "backend.py").write_text(TOY)

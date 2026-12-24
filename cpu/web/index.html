@@ -8,11 +8,12 @@
 <link rel="stylesheet" href="shell.css">
 <link rel="stylesheet" href="lower.css">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="deep.css">
 </head>
 <body>
 <header class="top">
   <h1>Kernel explorer</h1>
-  <nav class="kinds" aria-label="Hardware"><a href="/cpu/" aria-current="page">CPU</a><a href="/ide/#p=scratch&amp;t=guest_kernel">GPU</a><a href="/amd/">AMD</a><a href="/tt/">Tenstorrent</a><a href="/rtl/">RTL</a><a href="/chip/">Chip</a></nav>
+  <nav class="kinds" aria-label="Hardware"><a href="/cpu/" aria-current="page">CPU</a><a href="/ide/#p=scratch&amp;t=guest_kernel">GPU</a><a href="/amd/">AMD</a><a href="/tt/">Tenstorrent</a><a href="/rtl/">RTL</a><a href="/chip/">Chip</a><a href="/embedded/">Embedded</a></nav>
   <select class="field" id="example" aria-label="Example"></select>
   <select class="field" id="lang" aria-label="Language"><option value="c">C</option><option value="c++">C++</option><option value="python">Python</option></select>
   <span class="grow"></span>
@@ -20,6 +21,7 @@
   <button class="btn main" id="run" disabled>Run both <kbd>⇧⌘↵</kbd></button>
   <a class="btn quiet" href="/atlas/" target="isa">Instructions</a>
   <a class="btn quiet" href="/chips/" target="chips">Chip facts</a>
+  <a class="btn quiet" href="/forensics/">Which chip is this?</a>
   <button class="btn quiet" id="commands" title="Commands">⌘K</button>
   <button class="btn quiet" id="help" aria-label="Help">?</button>
 </header>
@@ -41,6 +43,8 @@
 <script src="/ide/monaco_loader.js"></script>
 <script src="shell.js"></script>
 <script src="lower.js"></script>
+<script src="cache.js"></script>
+<script src="deep.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

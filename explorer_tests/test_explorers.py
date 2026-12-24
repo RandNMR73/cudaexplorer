@@ -282,7 +282,7 @@ def oldest():
 
 class OldPython(unittest.TestCase):
     """Bolt runs explorer.py on the Mac's own Python, 3.9. Newer syntax in one file once took its whole page down."""
-    PARTS = ("amd", "chip", "cpu", "isa", "lower", "perf", "rtl", "tt", "studio/recorded")
+    PARTS = ("amd", "chip", "cpu", "embedded", "isa", "lower", "perf", "rtl", "tt", "studio/recorded")
 
     def test_starting_needs_no_explorer(self):
         with tempfile.TemporaryDirectory() as d:
@@ -312,7 +312,7 @@ class OldPython(unittest.TestCase):
                 for page in json.loads(go("status", "--json").stdout)["pages"].values():
                     with urllib.request.urlopen(f"http://127.0.0.1:{port}{page.split('#')[0]}", timeout=60) as r:
                         self.assertEqual(r.status, 200, page)
-                for page in ("cpu", "tt", "amd", "rtl", "chip", "atlas"):
+                for page in ("cpu", "tt", "amd", "rtl", "chip", "atlas", "embedded"):
                     call = {"atlas": "find"}.get(page, "state")
                     req = urllib.request.Request(f"http://127.0.0.1:{port}/{page}/api/{call}", b'{"q": "add"}', {"Content-Type": "application/json", "X-Explorer-Key": key})
                     with urllib.request.urlopen(req, timeout=60) as r:
@@ -341,6 +341,26 @@ class OldPython(unittest.TestCase):
 
 
 class Background(unittest.TestCase):
+    def test_it_watches_all_code_it_may_load(self):
+        """A folder left out would let an update go unnoticed: the explorer would keep running the old code."""
+        import control
+        got = {str(f.relative_to(ROOT)) for f in control.code()}
+        for f in ("explorer.py", "cache/model.py", "chips/book.py", "forensics/forensic.py", "isa/engine.py", "studio/recorded/server.py"):
+            self.assertIn(f, got)
+        self.assertEqual([f for f in got if "tests" in Path(f).parts], [])
+        ask = ("import sys, json; sys.path.insert(0, 'cpu'); import server, cli; [call({}) for page, name in (('chips', 'about'), ('atlas', 'about')) for call in [server.PAGES[page][1].get(name)] if call];"
+               "print(json.dumps(sorted({m.__file__ for m in list(sys.modules.values()) if getattr(m, '__file__', None)})))")
+        r = subprocess.run([sys.executable, "-c", ask], cwd=ROOT, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        loaded = {str(Path(f).relative_to(ROOT)) for f in json.loads(r.stdout.splitlines()[-1]) if Path(f).is_relative_to(ROOT)}
+        self.assertGreater(len(loaded), 10)
+        self.assertEqual(loaded - got, set())
+        with tempfile.TemporaryDirectory() as tmp:
+            for f in ("new_page/api.py", "new_page/tests/test_api.py", "torchgraph/x.py", ".hidden/x.py"):
+                Path(tmp, f).parent.mkdir(parents=True, exist_ok=True)
+                Path(tmp, f).touch()
+            self.assertEqual([str(f.relative_to(tmp)) for f in control.code(Path(tmp))], ["explorer.py", "new_page/api.py"])
+
     def test_it_says_when_it_is_older_than_the_code(self):
         """On a port and a state folder of its own, so the explorer someone is using is left alone."""
         with tempfile.TemporaryDirectory() as home, socket.socket() as s:
@@ -389,12 +409,27 @@ class Server(unittest.TestCase):
                 return err.code, err.read()
 
     def test_pages(self):
-        for page in ("/cpu/", "/tt/", "/amd/", "/rtl/", "/chip/"):
+        for page in ("/cpu/", "/tt/", "/amd/", "/rtl/", "/chip/", "/embedded/", "/forensics/"):
             code, got = self.ask(page)
             self.assertEqual(code, 200)
             self.assertIn(self.key.encode(), got)
             for asset in re.findall(rb'(?:src|href)="([\w.]+)"', got):
                 self.assertEqual(self.ask(page + asset.decode())[0], 200, asset)
+
+    def test_tenstorrent_reports_need_no_simulator(self):
+        good, call = {"X-Explorer-Key": self.key}, "/tt/api/"
+        code, page = self.ask("/tt/chip.html")
+        self.assertEqual(code, 200)
+        for asset in re.findall(rb'(?:src|href)="([\w.]+)"', page):
+            self.assertEqual(self.ask("/tt/" + asset.decode())[0], 200, asset)
+        for r in json.loads(self.ask(call + "reports", {}, **good)[1])["reports"]:
+            for run in json.loads(self.ask(call + "programs", {"report": r["report"]}, **good)[1])["programs"]:
+                for view in ("grid", "core", "noc", "memory"):
+                    code, got = self.ask(call + view, {"report": r["report"], "run": f"@{run['at']}"}, **good)
+                    self.assertEqual((code, json.loads(got)["source"]), (200, "recorded"))
+        self.assertTrue(json.loads(self.ask(call + "noc", {"report": "noc-allgather"}, **good)[1])["links"])
+        for body in ({}, {"report": "nowhere"}, {"report": "blackhole-matmul", "x": "1", "y": 2}, {"report": "blackhole-matmul", "x": 0, "y": 0}):
+            self.assertEqual(self.ask(call + "core", body, **good)[0], 422, body)
 
     def test_compiler_steps(self):
         good = {"X-Explorer-Key": self.key}

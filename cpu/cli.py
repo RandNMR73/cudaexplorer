@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import os
 import signal
@@ -12,6 +13,7 @@ from pathlib import Path
 
 import control
 import core
+import deepcli
 import pycore
 
 
@@ -23,7 +25,7 @@ def serve(port, browser):
         raise SystemExit(f"Port {port} is taken. Choose another with --port.") from err
     server.write_state(httpd.server_port, key)
     url = f"http://127.0.0.1:{httpd.server_port}"
-    print(f"CPU explorer: {url}/cpu/\nAMD GPU explorer: {url}/amd/\nTenstorrent explorer: {url}/tt/\nRTL explorer: {url}/rtl/\nChip designer: {url}/chip/\nGPU explorer, recorded example: {url}/ide/#p=scratch&t=guest_kernel", flush=True)
+    print(f"CPU explorer: {url}/cpu/\nAMD GPU explorer: {url}/amd/\nTenstorrent explorer: {url}/tt/\nRTL explorer: {url}/rtl/\nChip designer: {url}/chip/\nRaspberry Pi and microcontrollers: {url}/embedded/\nChip forensics: {url}/forensics/\nGPU explorer, recorded example: {url}/ide/#p=scratch&t=guest_kernel", flush=True)
     if browser:
         webbrowser.open(url + "/cpu/")
     signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))
@@ -52,6 +54,8 @@ def tenstorrent(args):
         raise SystemExit("Name a kernel file, or use --audit.")
     source, lang = Path(args.file).read_text(), "c++" if args.file.endswith((".cc", ".cpp", ".cxx")) else "c"
     out, bad = {}, False
+    if args.units:
+        return tt_units(args, source, lang)
     for chip in args.chip or list(ttcore.CHIPS):
         built = ttcore.compile_kernel(source, chip, args.flags, lang)
         if not built["ok"]:
@@ -82,6 +86,39 @@ def tenstorrent(args):
     if args.json:
         print(json.dumps(out, indent=1))
     return 1 if bad else 0
+
+
+def tt_units(args, source, lang):
+    """`tt FILE --units`: which unit takes each instruction, what it waits for and what may be working beside it."""
+    import ttcore
+    out = {}
+    for chip in args.chip or list(ttcore.CHIPS):
+        built = ttcore.compile_kernel(source, chip, args.flags, lang)
+        if not built["ok"]:
+            raise SystemExit("\n".join(f"{args.file}:{x['line']}:{x['col']}: {x['text']}" for x in built["problems"]))
+        names = built["pipeline"]["units"]
+        out[chip] = {"kind": built["pipeline"]["kind"], "functions": built["pipeline"]["functions"], "rows": [{"row": i, **r} for i, r in enumerate(built["rows"])]}
+        if args.json:
+            continue
+        print(f"{ttcore.CHIPS[chip]['label']}, modelled from Tenstorrent's documents: the earliest cycle each instruction could start, never a measured time")
+        for f in built["functions"]:
+            rows = [(i, r) for i, r in enumerate(built["rows"][f["start"]:f["end"]], f["start"]) if r.get("vec") == "tensix" or r.get("pipe", {}).get("why")]
+            if not rows:
+                continue
+            print(f"  {f['name']}")
+            built_later = sum(r["pipe"]["unit"] is None and r["op"] == "sw" for _, r in rows)
+            if built_later:
+                print(f"    {built_later} instructions are built while running, so their units aren't known here.")
+            for _, r in rows:
+                p = r["pipe"]
+                if p["unit"] is None and r["op"] == "sw":
+                    continue
+                print(f"    {'' if p['at'] is None else p['at']:>4}  {r['op']:<12} {names.get(p['unit'], '?'):<19} {'beside ' + ', '.join(names[u].lower() for u in p['beside']) if p['beside'] else ''}".rstrip())
+                for text in ([p["why"]] if p.get("why") else []) + [f"waits for {w['for']}" + (f": {w['cycles']} cycle{'s' * (w['cycles'] != 1)}" if w["cycles"] else "" if w["sure"] else " (if it isn't there yet)") for w in p["waits"]]:
+                    print(f"          {text}")
+    if args.json:
+        print(json.dumps(out, indent=1))
+    return 0
 
 
 def amd_run(args, source=None, lang=None):
@@ -134,6 +171,172 @@ def amd_run(args, source=None, lang=None):
     return 0 if all(g["ok"] and not g["strays"] for g in out.values()) else 1
 
 
+CACHE_WHY = {"first": "first time", "capacity": "too big", "conflict": "badly placed", "taken": "taken by another unit", "pushed": "pushed out from below"}
+AMD_LETTER = {"valu": "v", "trans": "t", "matrix": "m", "salu": "s", "smem": "L", "vmem": "G", "lds": "l", "scratch": "p", "atomic": "A", "wait": "W", "sync": "B", "branch": "b", "other": "."}
+
+
+def amd_views(args):
+    """`amd FILE --waves`, `--wave N` and `--memory`: a run in AMD's emulator, or a recorded thread trace, step by step."""
+    import amdcore
+    import amdemu
+    import amdobj
+    import amdtrace
+    path, inputs, out = Path(args.file).expanduser(), {}, {}
+    for x in args.input or []:
+        name, eq, value = x.partition("=")
+        if not eq:
+            raise SystemExit("Write an input as name=number, such as --input width=128.")
+        inputs[name] = value
+    recorded = path.is_dir() or path.name == "code.json"
+    for chip in ["recording"] if recorded else args.chip or ["gfx942"]:
+        much = (amdtrace.STEPS, amdtrace.ADDRESSES)
+        if recorded:
+            tr = amdtrace.recorded(path, args.kernel)
+        elif path.suffix in (".cl", ".hip"):
+            tr = amdtrace.simulated(amdemu.run(path.read_text(), chip, args.flags, path.suffix[1:], args.kernel, inputs, trace=much))
+        else:
+            part, kernel = amdobj.pick(amdobj.load(args.file, chip if args.chip else None), args.kernel)
+            chip = part["chip"]
+            tr = amdtrace.simulated(amdemu.run_object(part, kernel, inputs, trace=much))
+        got = out[chip] = {}
+        if args.waves:
+            got["waves"] = amdtrace.waves(tr)
+        if args.wave is not None:
+            got["wave"] = amdtrace.wave(tr, args.wave, args.start, args.count)
+        if args.memory:
+            got["memory"] = {**amdtrace.accesses(tr), **({"picture": amdtrace.picture(tr, args.buffer, row=None)} if args.buffer else {})}
+        if args.cache:
+            import amdcache
+            got["cache"] = amdcache.document(tr, args.order)
+        if args.json:
+            continue
+        print(f"{tr.kernel}, recorded on a card by rocprofv3. Times are in shader clock cycles" if recorded else
+              f"{tr.kernel} on {amdcore.CHIPS[chip]['label']} ({chip}), simulated by rocjitsu: the order of steps, not their time")
+        for n in tr.notes:
+            print(f"  note  {n}")
+        if args.waves:
+            amd_say_waves(got["waves"], amdtrace.strip(tr, bins=64))
+        if args.wave is not None:
+            amd_say_wave(got["wave"], amdtrace)
+        if args.memory:
+            amd_say_memory(got["memory"], amdtrace)
+        if args.cache:
+            amd_say_cache(got["cache"])
+    if args.json:
+        print(json.dumps(out, indent=1))
+    return 0
+
+
+def amd_say_waves(got, strip):
+    import amdcore
+    timed = got["order"] == "cycles"
+    for p in got["paths"][:6]:
+        print(f"  path {p['path']}: {len(p['waves']):,} waves ran the same {p['steps']:,} instructions in the same order")
+    if len(got["paths"]) > 6:
+        print(f"  and {len(got['paths']) - 6} more paths")
+    print(f"  {'wave':>5} {'group':>5} {'path':>4} {'steps':>7} " + (f"{'starts':>9} {'cycles':>9} {'in waits':>9}  " if timed else f"{'lanes on':>8}  ") + ("each letter is a piece of the time" if timed else f"each letter is up to {strip['to'] - strip['from']:,}/{strip['bins']} steps"))
+    said = []
+    for w, s in zip(got["waves"], strip["strips"]):
+        line = "".join(" " if k < 0 else AMD_LETTER[strip["names"][k]] for k in s["kinds"])
+        said.append((w["id"], f" {w.get('group', ''):>5} {w['path']:>4} {w['steps']:>7,} " + (f"{w['start']:>9,} {w['cycles']:>9,} {w['cycles_waiting']:>9,}  " if timed else f"{'' if w['lanes_on'] is None else format(w['lanes_on'], '.0%'):>8}  ") + line,
+                     None if timed else (w["path"], w["lanes_on"])))
+    amd_say_same(said)
+    print("  letters: " + ", ".join(f"{v} {amdcore.KINDS[k].lower()}" for k, v in AMD_LETTER.items()))
+
+
+def amd_say_same(said, most=40):
+    """Print numbered lines, with a run that says the same as the one before it folded into one. `said` is [(number, text, what makes it the same)]."""
+    shown, n = 0, 0
+    while n < len(said) and shown < most:
+        end = n + 1
+        while end < len(said) and said[end][2] is not None and said[end][2] == said[n][2]:
+            end += 1
+        print(f"  {said[n][0]:>5}{said[n][1]}")
+        if end - n > 1:
+            print(f"  {'':>5} waves {said[n + 1][0]} to {said[end - 1][0]} are the same")
+        n, shown = end, shown + 1
+    if n < len(said):
+        print(f"  and {len(said) - n:,} more waves; --json has them all")
+
+
+def amd_say_access(a, amdtrace):
+    said = f"{amdtrace.HOW[a['how']]}s {a['lanes']} x {a['bytes']} bytes at {a['place']}+{a['first']:,}"
+    if a["lanes"] > 1:
+        said += f", {a['pattern']}"
+    return said + (f", {a['lines']} line{'s' * (a['lines'] != 1)}" if "lines" in a else "")
+
+
+def amd_say_wave(got, amdtrace):
+    w, timed = got["wave"], got["order"] == "cycles"
+    print(f"  wave {w['id']}" + (f", group {w['group']}" if "group" in w else f", {w['place']}") + f": steps {got['from']:,} to {got['from'] + len(got['steps']) - 1:,} of {w['steps']:,}")
+    for s in got["steps"]:
+        print(f"  {s['step']:>6} " + (f"{s['start']:>8,} {s['cycles']:>6,} " if timed and "cycles" in s else f"{s.get('lanes', ''):>3} on " if not timed else "") + f"{'line ' + str(s['line']) if s.get('line') else '':<10}{s['text'].replace(chr(9), ' ')}")
+        for a in s.get("access", []):
+            print(f"{'':>18}{amd_say_access(a, amdtrace)}")
+        if s.get("waits"):
+            for x in s["waits"][:8]:
+                print(f"{'':>18}waits for step {x['step']} ({x['ago']} before), {x['text'].replace(chr(9), ' ')}")
+            if len(s["waits"]) > 8:
+                print(f"{'':>18}and {len(s['waits']) - 8} more")
+            if not s["sure"]:
+                print(f"{'':>18}Scalar loads and local memory share this counter and can finish in either order, so it may be others of them.")
+            if s["first_use"]:
+                print(f"{'':>18}first used at step {s['first_use']['step']}, {s['first_use']['text'].replace(chr(9), ' ')}")
+        elif "waits" in s:
+            print(f"{'':>18}nothing was outstanding")
+        if s.get("why"):
+            print(f"{'':>18}{s['why']}")
+        if s.get("meets"):
+            print(f"{'':>18}meets wave{'s' * (len(s['meets']) > 1)} {', '.join(map(str, s['meets'][:16]))}")
+
+
+def amd_say_memory(got, amdtrace):
+    print(f"  lines are {got['line_bytes']} bytes, as in the level-2 cache. {got['shared']['lines']:,} of the {got['shared']['of']:,} touched were touched by more than one wave")
+    for b in got["buffers"]:
+        print(f"  {b['name']}: {b['bytes']:,} bytes, {b['touched']:,} of its {b['lines']:,} lines touched" + (f", {b['shared']:,} by more than one wave" if b["shared"] else "")
+              + (f"; {b['fought']:,} are written by one and used by another, " + ("at the same bytes" if b["same_bytes"] == b["fought"] else "at different bytes" if not b["same_bytes"] else f"{b['same_bytes']:,} at the same bytes") if b["fought"] else ""))
+    same = {}
+    for x in got["instructions"]:
+        said = (f"  {'line ' + str(x['line']) if x['line'] else 'no line':<9}{x['op']:<24}{x['place'][:20]:<21}{x['runs']:>7,} times, {x['pattern']}"
+                + (f"; {x['lines']:.3g} line{'s' * (x['lines'] != 1)} each time" + (f" where {x['lines_needed']:.3g} would hold it" if x["lines"] > x["lines_needed"] else "") if "lines" in x else "")
+                + (f"; next time {x['again'][0][0]:+,} bytes" if x["again"] and x["again"][0][1] * 2 > x["runs"] * 0.8 else ""))
+        same[said] = same.get(said, 0) + 1
+    for said, n in same.items():
+        print(said + (f"  ({n} instructions like this)" if n > 1 else ""))
+    if got.get("picture"):
+        p = got["picture"]
+        print(f"  {p['buffer']} from byte {p['from']:,} to {p['to']:,}, {p['each'] * max(1, -(-p['bins'] // 96)):,} bytes a letter (r read, w written, x both); the numbers are waves")
+        fold = max(1, -(-p["bins"] // 96))
+        lines = ["".join(" rwx"[functools.reduce(lambda a, b: a | b, row[n:n + fold])] for n in range(0, len(row), fold)) for row in p["waves"]]
+        amd_say_same([(i, " " + line, line) for i, line in enumerate(lines)])
+
+
+def amd_say_cache(got):
+    """The caches: what each level was asked, what it had, and why it lacked the rest."""
+    share = lambda x: "–" if x is None else f"{x:.1%}"  # noqa: E731
+    why = lambda t: ", ".join(f"{n:,} {CACHE_WHY[r]}" for r, n in t["reasons"].items() if n)  # noqa: E731
+    print(f"  The caches are modelled, from chips/{got['chip']}.json: {got['requests']:,} requests of up to {got['line']} bytes. Work-groups are dealt out over {got['units']} compute units" + (f" on {got['dies']} dies" if got["dies"] > 1 else ""))
+    print(f"  {'':<36}{'asked':>10}{'had it':>8}   across the orders       why it missed")
+    for x in got["levels"]:
+        if not x["accesses"]:
+            continue
+        apart = "(one order only)" if x["least"] is None else f"{share(x['least'])} to {share(x['most'])}"
+        print(f"  {x['name'][:35]:<36}{x['accesses']:>10,}{share(x['hit_rate']) if x['simulated'] and x['kind'] not in ('main', 'scratchpad') else '':>8}   {apart if x['simulated'] and x['kind'] != 'main' else '' if x['kind'] in ('main', 'scratchpad') else 'not known enough':<19}   {why(x)}" + (f"{', ' if x['misses'] else ''}{x['passed']:,} writes passed on" if x["passed"] else ""))
+    for x in got["levels"]:
+        if x["misses"] and x["kind"] != "main":
+            print(f"  {x['name']}, where it missed:")
+            for r in x["lines"][:6]:
+                if r["misses"]:
+                    print(f"    {'line ' + str(r['line']) if r['line'] else 'no line':<9}{r['misses']:>9,} of {r['accesses']:,}: {why(r)}")
+            print("    by buffer: " + ", ".join(f"{b['name']} {b['misses']:,} of {b['accesses']:,}" for b in x["buffers"]))
+    print("  Orders compared:")
+    for o in got["orders"]:
+        print(f"    {o['name']}{' (used above)' if o['shown'] else ''}: {o['about']}")
+    print("  Not in the model:")
+    for x in got["left_out"]:
+        print(f"    {x}")
+
+
 def amd_object(args):
     """`amd FILE` for a code object, a program with some inside, or a source in another language: what is in it, from the file itself."""
     import amdcore
@@ -178,6 +381,8 @@ def amd(args):
         import amdemu
         amdemu.setup()
         return 0
+    if args.waves or args.memory or args.cache or args.wave is not None:
+        return amd_views(args)
     if not args.file.endswith((".cl", ".hip")):
         return amd_run(args) if args.run else amd_object(args)
     if args.run:
@@ -361,8 +566,16 @@ def main(argv=None):
     g.add_argument("--flags", default="-O3")
     g.add_argument("--asm", action="store_true", help="the listing too")
     g.add_argument("--run", action="store_true", help="run it in AMD's emulator: results and counts, no times (needs amd-setup)")
+    g.add_argument("--waves", action="store_true", help="every wave of an emulator run and the path it took; or, for a ui_output_ folder that rocprofv3 recorded, with real cycles")
+    g.add_argument("--wave", type=int, metavar="N", help="one wave's instructions in order: lanes on, addresses, and what each wait waits for")
+    g.add_argument("--from", dest="start", type=int, default=0, metavar="STEP", help="with --wave: the first step to show")
+    g.add_argument("--count", type=int, default=100, metavar="N", help="with --wave: how many steps")
+    g.add_argument("--memory", action="store_true", help="the memory map: strides, cache lines an instruction touches, and lines that waves share")
+    g.add_argument("--cache", action="store_true", help="the caches, modelled: hits and misses by level, line and buffer, why each missed, and how much the order of the waves changes")
+    g.add_argument("--order", default="turns", choices=["turns", "through", "mixed", "packed"], help="with --cache: the order of the waves whose details to show")
+    g.add_argument("--buffer", metavar="NAME", help="with --memory: draw this buffer against the waves")
     g.add_argument("--kernel", help="which kernel, when there are several")
-    g.add_argument("--input", action="append", metavar="NAME=N", help="with --run: an argument's value or a buffer's length (f32:1024 where the file has no types), or grid=1024, group=64")
+    g.add_argument("--input", action="append", metavar="NAME=N", help="with --run, --waves, --wave, --memory or --cache: an argument's value or a buffer's length (f32:1024 where the file has no types), or grid=1024, group=64")
     g.add_argument("--json", action="store_true")
     sub.add_parser("amd-setup", help="fetch AMD's emulator, rocjitsu, from GitHub and build it here (20 minutes or more, half a GB)")
     sub.add_parser("tt-setup", help="fetch ttsim's source from GitHub and build it here")
@@ -371,6 +584,7 @@ def main(argv=None):
     t.add_argument("--chip", action="append", choices=["wh", "bh"])
     t.add_argument("--flags", default="-O2")
     t.add_argument("--json", action="store_true")
+    t.add_argument("--units", action="store_true", help="which unit takes each instruction, what it waits for and what may work beside it, without simulating")
     t.add_argument("--audit", action="store_true", help="compare ttsim with the docs again and rewrite tt/audit/audit.json")
     b = sub.add_parser("bench", help="compile, model and run a file, as text")
     b.add_argument("file")
@@ -388,6 +602,7 @@ def main(argv=None):
     a.add_argument("-n", type=int, help="the size, 32 at most")
     a.add_argument("--brief", action="store_true", help="only how many instructions each took")
     a.add_argument("--json", action="store_true")
+    deepcli.add(sub)
     args = parser.parse_args(argv)
     if args.verb in control.VERBS:
         return control.do(args)
@@ -396,6 +611,8 @@ def main(argv=None):
             return bench(args)
         if args.verb == "asm":
             return asm(args)
+        if args.verb in deepcli.VERBS:
+            return deepcli.do(args)
         if args.verb in ("tt", "tt-setup"):
             sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tt"))
             return tenstorrent(args)

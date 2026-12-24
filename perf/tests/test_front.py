@@ -136,6 +136,17 @@ class CommandTest(Front):
             self.assertEqual(code, 1)
             self.assertIn(said, " ".join(err.split()))
         self.assertIn("any program with --run", self.run_cli("hardware")[1])
+
+    def test_a_program_that_must_start_only_once(self):
+        self.toy(text=TOY % {"ok": True, "cost": ""} + PROGRAM)
+        code, _, err = self.run_cli("why", "--on", "toy", "--once", "--run", sys.executable)
+        self.assertEqual((code, self.ran()), (1, False))
+        self.assertIn("Nothing was run", " ".join(err.split()))
+        self.toy(text=TOY % {"ok": True, "cost": ""} + PROGRAM + "ONCE, RUNS = True, 2\n")
+        self.assertEqual(self.run_cli("why", "--on", "toy", "--once", "--run", sys.executable)[0], 0)
+        self.assertTrue(cli.find("last")["request"]["once"])
+        self.assertIn("runs it twice", self.run_cli("hardware")[1])
+        self.assertIn("before --run", " ".join(self.run_cli("why", "--once", "x.toy:sum")[2].split()))
         self.assertIn("proven", self.run_cli("hardware")[1])
 
     def test_a_program_from_an_agent(self):

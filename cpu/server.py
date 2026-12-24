@@ -1,4 +1,4 @@
-"""The explorers' local server: the CPU explorer at /cpu/, AMD's at /amd/, Tenstorrent's at /tt/, hardware designs at /rtl/, the chip designer at /chip/, the instruction atlas at /atlas/, what each chip is made of at /chips/, the recorded GPU one at /ide/ and /isa/.
+"""The explorers' local server: the CPU explorer at /cpu/, AMD's at /amd/, Tenstorrent's at /tt/, hardware designs at /rtl/, the chip designer at /chip/, Raspberry Pi and microcontrollers at /embedded/, the instruction atlas at /atlas/, what each chip is made of at /chips/, chip forensics at /forensics/, the recorded GPU one at /ide/ and /isa/.
 
 It compiles and runs code, so it only listens on 127.0.0.1, answers only to that name (no DNS rebinding) and takes an
 API call only with the key in its own page, which another site can't read. The key is also in state.json (mode 0600)
@@ -65,6 +65,10 @@ sys.path.append(str(ROOT / "amd"))
 amdapi = part("amd", lambda: importlib.import_module("amdapi"))
 isa = part("atlas", lambda: load_cli("isa"))
 chips = part("chips", lambda: load_cli("chips"))
+sys.path.append(str(ROOT / "embedded"))
+emapi = part("embedded", lambda: importlib.import_module("emapi"))
+sys.path.append(str(ROOT / "forensics"))
+forensics = part("forensics", lambda: importlib.import_module("forensic_api"))
 sys.path.append(str(ROOT / "lower"))
 import providers  # noqa: E402
 
@@ -213,6 +217,7 @@ def own_refusal(mod, call):
 
 API = {"state": api_state, "compile": api_compile, "model": api_model, "run": api_run, "steps": api_steps, "sweep": api_sweep, "lower": api_lower,
        "draft": api_draft, "drafted": api_drafted}
+API.update(part("cycles and memory", lambda: importlib.import_module("deep").api(build_args)) or {})      # the two close-up views
 def rtl(name):
     """A call of the RTL page. Its backend is loaded on the first one, so that a fault in it can't stop the other pages."""
     def call(body):
@@ -230,8 +235,10 @@ def rtl(name):
 
 PAGES = {"cpu": (WEB, API), "tt": (ROOT / "tt/web", {**(ttapi.API if ttapi else {}), "draft": api_draft, "drafted": api_drafted}),
          "amd": (ROOT / "amd/web", {**(amdapi.API if amdapi else {}), "draft": api_draft, "drafted": api_drafted}),
+         "embedded": (ROOT / "embedded/web", {**(emapi.API if emapi else {}), "draft": api_draft, "drafted": api_drafted}),
          "rtl": (ROOT / "rtl/web", {n: rtl(n) for n in ("state", "run", "open", "rows", "signals", "longest")}),
          "chip": (ROOT / "chip/web", {n: rtl("chip_" + n) for n in ("state", "run", "stops")}),
+         "forensics": (ROOT / "forensics/web", {name: own_refusal(forensics.forensic, call) for name, call in (forensics.API if forensics else {}).items()}),
          "atlas": (ROOT / "isa/web", api_of(isa)), "chips": (ROOT / "chips/web", api_of(chips))}
 
 

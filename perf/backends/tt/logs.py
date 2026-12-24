@@ -27,6 +27,8 @@ RISCS = ("BRISC", "NCRISC", "TRISC_0", "TRISC_1", "TRISC_2", "ERISC")
 COUNTER = "9090"            # the marker id tt-metal gives a performance counter reading (profiler_common.h)
 WAITS = {"CB-COMPUTE-WAIT-FRONT": "front", "CB-COMPUTE-RESERVE-BACK": "back",       # totals, with TT_METAL_PROFILER_SUM=1
          "SYNC-CB-WAIT": "front", "SYNC-CB-RESERVE": "back", "SYNC-SEM-WAIT": "sem"}    # zones, with the streaming profiler
+# The streaming profiler's CSV gives these no name, only a number (zone_csv.cpp). Their data is the circular buffer's number and nothing else
+BUFFER = {"1000": "push", "1010": "pop", "1008": "front", "1009": "back"}       # front and back: the buffer a wait inside a SYNC-CB zone was for
 APART = 600                 # seconds between two cores of one run id that mean another clock and not a later program
 FAR = 10_000_000            # cores of one program start within microseconds, so a start this many cycles away is another clock
 
@@ -52,6 +54,7 @@ class Core:
     zones: list = field(default_factory=list)       # the program's own zones
     waits: dict = field(default_factory=lambda: defaultdict(int))       # (RISC, front | back | sem) -> cycles
     counters: dict = field(default_factory=dict)    # name -> (value, cycles counted over)
+    buffers: list = field(default_factory=list)     # (RISC, "push" | "pop" | "front" | "back", buffer, time)
     marks: list = field(default_factory=list)       # as read, until they are settled: (RISC, "fw" | "kernel", start, end)
     readings: list = field(default_factory=list)    # as read: (RISC, "waits" | "counters", key, value, time)
     moved: int = 0                                  # cycles its times were shifted by, to be on the other cores' clock
@@ -85,6 +88,7 @@ class Core:
         for z in self.zones:
             z.start += by
             z.end += by
+        self.buffers = [(risc, what, n, t + by) for risc, what, n, t in self.buffers]
 
 
 @dataclass
@@ -220,6 +224,9 @@ def device_log(path) -> Log:
                 if name in WAITS:
                     core.readings.append((unit, "waits", WAITS[name], int(number(r[data], 0)), t))
                     log.has.add(WAITS[name])
+            elif what == "TS_DATA" and r[marker].strip() in BUFFER and file is not None and file < len(r) and r[file].strip() == "streaming":
+                core.buffers.append((unit, BUFFER[r[marker].strip()], int(number(r[data], 0)), t))
+                log.has.add("buffers")
             elif r[marker].strip() == COUNTER and meta is not None and meta < len(r):
                 try:
                     d = json.loads(",".join(r[meta:]).strip().replace(";", ","))
@@ -267,6 +274,8 @@ def _programs(run, clock) -> list[Run]:
             read(r[0], r[4]).readings.append(r)
         for z in core.zones:
             at((z.start + z.end) / 2).zones.append(z)
+        for b in core.buffers:
+            at(b[3]).buffers.append(b)
         parts += [(min(m[2] for m in c.marks), max(m[3] for m in c.marks), xy, c.settle()) for c in mine if c.marks]
         if not core.marks:
             core.settle()
