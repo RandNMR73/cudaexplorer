@@ -10,8 +10,10 @@ import re
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+if str(Path(__file__).resolve().parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
 import energy  # noqa: E402
+import parts as job_parts  # noqa: E402
 
 SOURCES = ("measured", "sampled", "translated", "modelled", "simulated", "recorded")
 CAUSES = ("compute", "scalar", "dependency", "l1_miss", "l2_miss", "memory", "tlb", "branch", "frontend", "divide", "store_order",
@@ -20,7 +22,7 @@ FIELDS = {"format": int, "backend": str, "target": dict, "subject": dict, "workl
           "causes": list, "unexplained": (int, float), "units": list, "lines": list, "advice": list, "moves": list, "spans": list, "caveats": list, "answer": str}
 
 
-OPTIONAL = {"timeline": dict, "stages": list, "operations": list, "overheads": list, "energy": dict}
+OPTIONAL = {"timeline": dict, "stages": list, "operations": list, "overheads": list, "energy": dict, "part": dict, "steps": list}
 OURS = "this profiler"                          # in a cause's `parts`, the profiler's own time: never something a fix can save
 NO_CORE = "ready, but no core was free"         # and time in which others had the cores
 WATCHED = "while watched"                       # how a metric's name ends when the profiler's own time is in it
@@ -203,6 +205,10 @@ def problems(rec) -> list[str]:
                 num(f"advice[{i}].predicted.high", a["predicted"]["high"])
         if isinstance(a, dict) and a.get("at_most") is not None:
             num(f"advice[{i}].at_most", a["at_most"], 0, 1)
+    bad += job_parts.problems(rec)
+    for i, s in enumerate(rec.get("steps", [])):
+        if isinstance(s, dict) and "source" in s:
+            source(f"steps[{i}]", s)
     if not rec["answer"].strip():
         bad.append("answer is empty")
     return bad
