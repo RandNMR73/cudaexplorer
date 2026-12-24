@@ -72,7 +72,7 @@ CASES = [
 
 
 def one(name, about, source, tries=3):
-    got = caches.look(source=source, most=4_000_000)
+    got = caches.look(source=source, most=4_000_000, warm=True)    # the run is repeated too, so its caches are full
     runs = [core.run(source, "arm-native", compiler="clang") for _ in range(tries)]
     run = min((r for r in runs if r["pcore"]), key=lambda r: r["cycles"], default=None)
     each = got["accesses"]
