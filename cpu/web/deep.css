@@ -77,3 +77,31 @@
 .cv-curves { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 0 12px; } .cv-curve svg { max-width: 640px; }
 .cv-facts td:last-child { white-space: normal; color: var(--muted); min-width: 260px; }
 .dp-more ul { padding-left: 18px; max-width: 90ch; } .dp-more li { padding: 2px 0; }
+
+/* inside the core (pipe.js) */
+.pc-top { border-top: 1px solid var(--border); margin-top: 8px; }
+.pc-key { padding: 0 12px 6px; } .pc-key .cv-f { display: inline; }
+.pc-core { padding: 0 12px 10px; }
+.pc-lane { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 12px; background: var(--panel); border-radius: 8px; padding: 10px 12px; }
+.pc-stage b { display: block; } .pc-stage .muted { font-size: 11.5px; line-height: 1.35; display: block; padding-top: 2px; }
+.pc-flow { text-align: center; color: var(--muted); height: 18px; line-height: 18px; font-size: 12px; }
+.pc-parts { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.pc-group { display: grid; gap: 6px; border: 1px solid var(--border); border-radius: 7px; padding: 6px; background: var(--bg2); flex: 1 1 290px; align-content: start; }
+.pc-units { display: flex; flex-wrap: wrap; gap: 6px; } .pc-units > * { flex: 1 1 118px; }
+.pc-box { display: grid; gap: 3px; align-content: start; text-align: left; font: inherit; font-size: 12px; color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: 5px; padding: 6px 9px; cursor: pointer; min-width: 112px; max-width: 100%; }
+.pc-box:hover { border-color: var(--accent); } .pc-box.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); } .pc-box.stops { border-color: var(--s2); }
+.pc-box.predictor, .pc-box.rule { border-style: dashed; }
+.pc-name { font-weight: 600; font-size: 12.5px; }
+.pc-facts { display: flex; flex-wrap: wrap; gap: 0 12px; } .pc-takes, .pc-say { color: var(--muted); font-size: 11.5px; } .pc-say b { color: var(--fg); font-weight: 500; }
+.pc-cells { display: flex; gap: 3px; padding: 2px 0; } .pc-cells i { width: 13px; height: 13px; border: 1px solid var(--muted); border-radius: 2px; background: linear-gradient(0deg, var(--s1) var(--f, 0%), transparent var(--f, 0%)); } .pc-cells.round i { border-radius: 7px; }
+.pc-fill { position: relative; display: block; height: 7px; border-radius: 2px; background: var(--chip); min-width: 90px; } .pc-fill i { position: absolute; inset: 0 auto 0 0; background: var(--s1); border-radius: 2px; } .pc-fill b { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: var(--fg); }
+.pc-box.stops .pc-fill i { background: var(--s2); }
+.pc-part { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding-bottom: 6px; } .pc-part td { vertical-align: top; } .pc-removed, .pc-joined { color: var(--ok); }
+.pc-slots { display: flex; gap: 1px; height: 26px; margin: 4px 12px 8px; border-radius: 3px; overflow: hidden; } .pc-slots i { min-width: 2px; }
+.pc-lost td { vertical-align: top; } .pc-lost td:first-child { white-space: nowrap; } .pc-lost td.l { text-align: left; white-space: normal; }
+.pc-link { font: inherit; color: var(--info); background: none; border: 0; padding: 0; cursor: pointer; text-align: left; } .pc-link:hover { text-decoration: underline; }
+.pc-queues { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; padding: 4px 12px; }
+.pc-queue { font: inherit; font-size: 12px; color: inherit; text-align: left; background: none; border: 1px solid var(--border); border-radius: 5px; padding: 5px 8px; cursor: pointer; } .pc-queue svg { display: block; width: 100%; height: 56px; margin-top: 3px; } .pc-queue:hover, .pc-queue.on { border-color: var(--accent); }
+.dp-bar.place { border: 1px dashed var(--s2); background: none; }
+.pc-life { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); background: var(--panel); } .pc-life ol { list-style: none; margin: 0; padding: 0 12px 10px; } .pc-life li { display: grid; grid-template-columns: 86px 62px 52px minmax(0, 1fr); gap: 8px; padding: 3px 0; } .pc-life .n { text-align: right; }
+@media (max-width: 760px) { .pc-lane { grid-template-columns: minmax(0, 1fr); } .pc-stage .muted { display: none; } .pc-lost td.l { min-width: 200px; } .pc-life li { grid-template-columns: 74px 46px 40px minmax(0, 1fr); } }

@@ -1,0 +1,14 @@
+# the scratchpad: a load, work, a store
+.param n 120
+.func near
+  li x3, n
+  li x1, 0
+  li x2, 512
+  li x5, 7
+  vmov v2, x5
+  loop x3
+    vld v1, (x1)+1
+    vmul v3, v1, v2
+    vadd v3, v3, v2
+    vst v3, (x2)+1
+  endloop

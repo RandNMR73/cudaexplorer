@@ -1,0 +1,15 @@
+# scratchpad loads that wait behind main memory's in the one queue
+.param n 60
+.func behind
+  li x3, n
+  li x2, 0
+  li x1, 0
+  loop x3
+    mld v1, (x2)+1
+    vld v2, 0(x1)
+    vld v3, 1(x1)
+    mld v4, (x2)+1
+    vld v5, 2(x1)
+    vadd v6, v7, v8
+    vadd v9, v7, v8
+  endloop

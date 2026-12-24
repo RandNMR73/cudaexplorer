@@ -6,6 +6,7 @@ trusted differently: the first is a model, the second is counted.
     python3 explorer.py cycles FILE[:FUNCTION]                # why is this loop as slow as it is, instruction by instruction?
     python3 explorer.py cycles FILE --line 14 --turns 6       # the loop with line 14 in it, six turns
     python3 explorer.py cycles FILE --run                     # with the real run's cycles a turn beside the model's
+    python3 explorer.py cycles FILE --cpu apple_m3:e          # on an efficiency core
     python3 explorer.py cycles FILE --cpu neoverse-v2         # another chip, by llvm-mca (also --target x86-v3 --cpu znver4)
     python3 explorer.py memory FILE[:FUNCTION]                # what does it touch, in what order, and does it come back in time?
     python3 explorer.py memory FILE -n 100000 --warm          # another size; a second call, after the first has filled the caches
@@ -15,10 +16,22 @@ trusted differently: the first is a model, the second is counted.
 `FUNCTION` is `kernel` unless you name another. Any function works in `cycles`. In `memory`, and with `--run`, it must take numbers and pointers
 to numbers; the first whole number it takes is the size, and the `//@` lines set the rest as they do for a kernel ([CPU_EXPLORER.md](CPU_EXPLORER.md)).
 
-On the page they are the tabs Cycle by cycle and Memory map (keys 6 and 7); the one after them runs the same accesses through the chip's caches ([CACHES.md](CACHES.md)). Clicking a row goes to its line in the source and its place in the listing. Pointing at a
+On the page they are the tabs Cycle by cycle and Memory map (keys 7 and 8); the one after them runs the same accesses through the chip's caches ([CACHES.md](CACHES.md)). Clicking a row goes to its line in the source and its place in the listing. Pointing at a
 source line marks its rows.
 
 ## Cycle by cycle: modelled
+
+**Two models, and each view names the one it used.**
+
+| Chip | Model | |
+| --- | --- | --- |
+| Apple M3, either core | `core/model.py`: every queue, scheduler and unit with its measured size | the default on an M3. The page draws the core itself: [CORE.md](CORE.md) |
+| other chips | llvm-mca with LLVM's table | times, and no picture of the core |
+| `--cpu measured-costs` | `cpu/cycles.py`: this Mac's measured costs in a simple core without schedulers | the only one until now, and still what an Apple chip nobody has taken apart gets |
+
+A loop can have two steady states: a counter in memory, in a loop shorter than the core is wide, runs at either speed, and which one a run gets isn't predicted. Both times are shown.
+
+The rest of this section is about the last two. How far the first can be trusted is in [CORE.md](CORE.md).
 
 One row an instruction, one column a cycle, for a few turns of the chosen loop.
 
@@ -33,7 +46,7 @@ One row an instruction, one column a cycle, for a few turns of the chosen loop.
 largest is what the loop can't go below. **Where a settled turn goes** walks back from the last result, always to the thing that held it up, so
 its parts add up to the turn.
 
-Nothing watched the core. The schedule is worked out by `cpu/cycles.py`: a small out-of-order core with this chip's own costs.
+Nothing watched the core. `--cpu measured-costs` works its schedule out in `cpu/cycles.py`: a small out-of-order core with this chip's own costs.
 
 | What | Kind | Where from |
 | --- | --- | --- |
@@ -52,7 +65,7 @@ outside the loop is in that number, so trust it for a loop that is most of the c
 
 ### How far to trust it
 
-Whole calls measured on an Apple M3 with `--run`, the steadiest of three, against the model:
+Whole calls measured on an Apple M3 with `--run`, the steadiest of three, against `--cpu measured-costs`:
 
 | Loop | Modelled | Measured | |
 | --- | --- | --- | --- |
@@ -79,7 +92,8 @@ The hand-over from a store to a load of the same place isn't one cost on an M3. 
 | four | 25.01 | 24.70 |
 | eight, as in `calibrate.c` | 50.01 | 50.06 |
 
-So the core can hand a value over without the wait, at times. What decides it isn't known here. For such a loop the view gives a range: from no wait at all to
+So the core can hand a value over without the wait, at times. It depends on whether both are renamed in one cycle:
+[CORE.md](CORE.md#a-stored-value-read-back) has the rule, found later, and a view that uses it. This view doesn't. For such a loop the view gives a range: from no wait at all to
 the model's figure and 12% more, the furthest one was measured above it. The schedule is drawn with the wait.
 
 The view says so on every loop with a hand-over or a locked operation. Zeroing or copying a whole vector register takes no unit: sixteen a turn

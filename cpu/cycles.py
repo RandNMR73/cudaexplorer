@@ -385,6 +385,55 @@ def look(built, start, end, cpu=OWN, first=0, turns=3, syntax="intel"):
             "doubts": [text for on, text in ((span, FORWARD), (any(op.kind == "atomic" for op in ops), ATOMIC)) if on]}
 
 
+def through(cpu):
+    """(chip, core) when that chip's pipeline is known in full (core/chips/) and ARM code can be followed through it, else None. `cpu`: a chip, chip:core, or None for this Mac."""
+    import pipe
+    name, _, which = (cpu or "").partition(":")
+    if name == OWN:
+        return None
+    all_, same = pipe.chips(), pipe._module("chips").same
+    c = next((x for x in all_ if x["programs"] and (x["id"] == name if name else same(x["id"]) == same(core.machine()["cpu"]))), None)
+    if c and which and which not in [x["id"] for x in c["cores"]]:
+        raise core.Refused(f"{c['name']} has these cores: {', '.join(str(x['id']) for x in c['cores'])}.")
+    return (c["id"], which or c["cores"][0]["id"]) if c else None
+
+
+def view(built, start, end, cpu=None, first=0, turns=3, syntax="intel"):
+    """The loop on the best model there is for a chip: its pipeline part by part where core/chips/ has it, else `look`. The same shape from both; "model" says which it was."""
+    at = through(cpu) if built["arch"] == "arm64" else None
+    if not at:
+        got = look(built, start, end, cpu or OWN, first, turns, syntax)
+        return {**got, "states": None, "unchecked": None, "model": "cpu/cycles.py, this Mac's measured costs in a simple out-of-order core" if got["cpu"]["id"] == OWN else "llvm-mca, with LLVM's table for this chip"}
+    import pipe
+    g = pipe.look(built, start, end, *at, first, turns)
+    n, work = g["instructions"], g["work"]
+    steps = []
+    for s in g["life"]:
+        if s["how"] != "run":                               # no unit of its own: it waits for nothing on the way
+            s = {**s, "issued": s["done"], "ready": s["done"]}
+        steps.append({"row": s["row"], "turn": s["turn"], "in": s["renamed"], "could": s["ready"] if s["ready"] is not None else s["renamed"], "start": s["issued"] if s["issued"] is not None else s["renamed"],
+                      "end": s["done"], "out": s["retired"], "unit": s["unit"], "how": s["how"], "waits": [{"kind": w["kind"], "row": w.get("row"), "turn": w.get("turn"), "cycles": w["cycles"], "text": w["text"]} for w in s["waits"] if w["kind"] != "order"]})
+    chain = set(g["chain"]["rows"])
+    rows = [{"row": r["row"], "line": r["line"], "text": r["text"], "unit": ", ".join(sorted(r["units"])) or None, "unit_name": work.get(r["class"]), "how": r["how"], "waits_for_data": r["wait_result"], "waits_for_unit": r["wait_unit"],
+             "waits_for_place": r["wait_place"], "chain": r["row"] in chain} for r in g["rows"]]
+    chip = next(c for c in pipe.chips() if c["id"] == at[0])
+    return {"kind": "modelled", "model": f"core/model.py, with core/chips/{at[0]}.json: each part of the core and its size", "cpu": {"id": ":".join(at), "label": f"{chip['name']}, {next(c['name'] for c in chip['cores'] if c['id'] == at[1]).lower()}"},
+            "start": start, "end": end, "first": g["from"], "turns": turns, "cycles": g["cycles"], "range": None, "states": g["states"], "unchecked": g["unchecked"], "ipc": g["ipc"], "instructions": n,
+            "limit": {"id": g["least"][0]["id"] if g["least"] else None, "text": g["headline"]}, "bounds": [{"id": x["id"], "cycles": round(x["cycles"], 3), "text": x["text"], "kind": "modelled"} for x in g["least"]],
+            "chain": g["chain"], "held": [{"kind": b["cause"], "row": b["row"], "unit": None, "cycles": round(b["slots"] / g["slot_total"] * g["cycles"], 3), "text": b["text"]} for b in g["because"]],
+            "rows": rows, "steps": steps, "units": {}, "width": g["width"], "sources": g["sources"], "note": g["note"], "doubts": g["doubts"]}
+
+
+def beside(args, built, start, end, got):
+    """`compare` for whichever model `got` came from."""
+    if ":" not in got["cpu"]["id"]:
+        return compare(args, built, start, end, got)
+    if got["unchecked"]:
+        return {"error": got["unchecked"]}
+    import pipe
+    return pipe.compare(args, built, start, end, {"cycles": got["cycles"], "states": got["states"]})
+
+
 def _chain(free, n):
     """The instructions of the chain that crosses turns: back from the last result, through what each waited for."""
     k, seen = max(range(len(free) - n, len(free)), key=lambda x: free[x]["end"]), []

@@ -1,0 +1,12 @@
+# two divisions a turn for the one divider
+.param n 60
+.func divider
+  li x3, n
+  li x5, 7
+  vmov v2, x5
+  vmov v1, x5
+  loop x3
+    vdiv v3, v1, v2
+    vadd v4, v1, v2
+    vdiv v5, v1, v2
+  endloop
