@@ -101,8 +101,8 @@ def do(args):
     results = []
     for which in ([c["id"] for c in got["cores"]] if args.core == "all" else [args.core]):
         g = pipe.look(built, pick["start"], pick["end"], got["id"], which, max(0, args.first), max(1, min(24, args.turns)), call, args.real, args.wrong)
-        if args.run and g["core"] == got["cores"][0]["id"]:
-            g["check"] = pipe.compare(call, built, pick["start"], pick["end"], g)
+        if args.run:
+            g["check"] = pipe.compare(call, built, pick["start"], pick["end"], g) if g["core"] == got["cores"][0]["id"] else {"error": "macOS runs what it measures on a performance core, so this core's time isn't compared."}
         results.append(g)
     if args.json:
         print(json.dumps(results[0] if len(results) == 1 else results))

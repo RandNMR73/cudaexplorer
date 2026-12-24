@@ -86,6 +86,9 @@ There is no pipeline model for Python: the loop runs inside the interpreter or N
 **Cycle by cycle** shows what each instruction of a loop waited for, and what limits the loop (modelled). **Memory map** records every load and
 store of one call: its steps, the lines it shares and how soon it comes back to them (measured). Both are also commands: [CPU_DEEP.md](CPU_DEEP.md).
 
+**Inside the core** draws the parts of a processor core, from the front end to retirement, with what is known of each and how. With your loop, it shows where every slot of
+every cycle went, how full each queue was, and one instruction's whole life (modelled). It is `python3 explorer.py core` as text: [CORE.md](CORE.md).
+
 ## Compiler steps
 
 **Compiler steps**, above each listing, shows every form the source takes on the way to the processor. The list on the left names them all.

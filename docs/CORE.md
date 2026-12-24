@@ -1,0 +1,190 @@
+# Inside a core
+
+What a processor core is made of, from the front end to retirement, and what one loop of your program does in it.
+
+    python3 explorer.py core                              # this Mac's cores: every part, with its size or width and how that is known
+    python3 explorer.py core apple_m3 --part p_rob        # everything known of one part, who says so, and the curve behind it
+    python3 explorer.py core FILE[:FUNCTION]              # a loop through it: where every slot went, how full each queue was
+    python3 explorer.py core FILE --run                   # with the measured time, and the part of it the model can't explain
+    python3 explorer.py core FILE --core e --turns 3      # on an efficiency core, three turns instruction by instruction
+    python3 explorer.py core FILE --real                  # with the addresses one call really touches
+    python3 explorer.py core FILE --wrong 20              # what if a branch in it is guessed wrong once in 20 turns
+    … --json                                              # everything the view knows
+
+On the page it is the last tab, **Inside the core** (key 9). Choose a part to see each value anybody has for it, and its curve. Choose an instruction to see its whole life.
+
+![A loop inside an M3's performance core](core-dark.jpg)
+
+## What is measured and what is modelled
+
+| | Kind |
+| --- | --- |
+| sizes, widths, latencies of the M3's cores | measured on this Mac by timing, without admin rights, unless marked otherwise |
+| values for an M1 or an A17 Pro beside them | published by the person named |
+| what Apple has published | almost nothing. What nobody has measured says **not known** |
+| what your loop does in the core | **modelled**, one cycle at a time. Nothing watched the core: macOS shows its counters only to an administrator |
+
+**Every slot is accounted for.** The narrowest part of a performance core takes 9 instructions a cycle, so a cycle has 9 slots. Each is used, or lost to one cause:
+
+| Cause | |
+| --- | --- |
+| a queue is full | with the instruction that holds it up, and what that one waits for |
+| front end empty | nothing had been fetched, or a jump ended what could be |
+| wrong guess | the time to get back to the right path |
+| unexplained | with **Measure it too**: the run took longer than the model has a reason for. It is never shared out over the others |
+
+"Which queue stops the core first" is the first one to be full in the run. The one that costs most can be another, and is the first in the list.
+
+## The Apple M3's two cores
+
+Sizes are how many of one kind fit behind something unfinished. In brackets, what others published for an M1, or for an A17 Pro (same generation) where it says so.
+
+| | Performance core | Efficiency core |
+| --- | --- | --- |
+| Fetch, instructions a cycle | 16 (16) | 8 (8) |
+| Decode, instructions a cycle | 9 (A17 Pro: 9) | 5 |
+| Taken jumps a cycle | 1, over 4 KB of code; every 2 cycles to about 12 KB, then 3 | 1, over 4 KB; then 3 |
+| Return stack | 50 calls (50) | 32 (32) |
+| Instruction TLB | 192 pages (192) | about 192 (128) |
+| Instruction cache | 192 KB, from macOS | 128 KB, from macOS |
+| A wrong guess costs | 14.1 cycles; another loop gave 15.7 | 14.5 |
+| Retire queue | 315 groups of up to 7 (A17 Pro: 320) | 107 groups of up to 7 (59, 60) |
+| Renames in flight | 654 (623) | 128 (111) |
+| Integer registers free | 343 (362) | at least 122 (77) |
+| Vector registers free | 386 (382) | at least 123 (74) |
+| Flag registers free | 118 (123) | 43 (38) |
+| Branches in flight | 135 (144) | 55 |
+| Loads, stores in flight | 213, 133; behind a miss 142, 122 (130, 60) | 59, 43 (30, 18) |
+| Integer scheduler | 189 (A17 Pro: 163 + 24) | 46 (36) |
+| Load and store scheduler | 70 (A17 Pro: 60 + 10) | 24 (24) |
+| Vector scheduler | 174 (A17 Pro: 160 + 14) | 38 (36) |
+| Integer units | 8: 4 set flags, 2 of them branch; 2 multiply, 1 of them does the rest | 4: 3 set flags, 2 branch, 1 multiplies |
+| Load and store units | 4: 3 load, 2 store | 2: both load, 1 stores |
+| Vector units | 4: 1 divides | 2: 1 divides |
+| A compare and its branch | one place at decode if it jumps, else two; one unit | one place at decode |
+| Retire | no limit seen, at least 9 | 3.4 to 4.2 groups a cycle (4) |
+| Not known | how much is fetched ahead; which unit takes which rarer instruction | the same |
+
+The published numbers are by Dougall Johnson ([M1 performance core](https://dougallj.github.io/applecpu/firestorm.html), [efficiency core](https://dougallj.github.io/applecpu/icestorm.html),
+[A17 Pro](https://mastodon.social/@dougall/111107168146061508)) and Jiajie Chen ([M1](https://jia.je/hardware/2024/12/26/apple-m1/)). The load value predictor is from Jason Kim and others
+([FLOP](http://yuval.yarom.org/pdfs/KimCGY25.pdf)). Where a value differs, both are kept.
+
+**Where others disagree with these numbers**
+
+- An A17 Pro takes 3 untaken branches a cycle (Dougall Johnson). This M3 took 1.99, however far they would have jumped.
+- An A17 Pro takes 6 `adr` a cycle (the same). This M3 took 2.56, less than its adds.
+- This Mac's chip page found 4.0 vector multiply-and-adds a cycle, and `rates` here 3.24. Which loop is at fault isn't known.
+
+### How a size is found
+
+One long chain A of square roots, N instructions of one kind, then a second chain B that needs nothing from A. While the N fit into the core behind the unfinished A, B runs beside A
+and the two take the time of one. Where B has to wait, something is full. Henry Wong described the method in 2013, and both people above used it on Apple's cores.
+
+    python3 core/measure.py list            # every experiment, and what it found
+    python3 core/measure.py show adds       # its curve
+    python3 core/measure.py run --again     # all of them again, about 40 seconds
+    python3 core/measure.py write           # into core/chips/apple_m3.json
+
+A size read like this is a limit on one kind of instruction. What the queue is called inside, only Apple knows. And if nine instructions enter together or not at all, as the next
+section suggests, a queue may be up to eight places bigger than its curve shows.
+
+## A stored value read back
+
+A load of what a store has just written has no single cost on an M3: 1 to 7 cycles from store to store, for one and the same `ldr`, `add`, `str`. This is what decides it.
+
+**On a performance core it costs nothing if the load is renamed in a later cycle than the store, and about 6 cycles more if both are renamed in the same one.**
+
+A cycle's group is 9 instructions, and it runs on across jumps. A compare and the branch after it count as one of them if the branch jumps. So a load D instructions after its store shares its cycle in 9 − D of 9 turns, and not at all from 9 on:
+
+D and the loop count places, not instructions:
+
+| D | Loop | Rule | Measured |
+| --- | --- | --- | --- |
+| 1 | 11 | 6.33 | 6.35 |
+| 4 | 13 | 4.33 | 4.35 |
+| 7 | 14 | 2.33 | 2.34 |
+| 9 or more | 16 | 1.78, the width alone | 1.78 |
+
+The rule was written down first and then tried on 74 new loops: 72 came within 0.15 cycles. The model, which has the rule but none of these numbers, gives the same 72 within 0.35. It only does so if
+a group of nine enters whole or not at all: when a full window may split a group, the model has the pair in different cycles far too often.
+
+| | |
+| --- | --- |
+| quick | 4, 8 or 16 bytes, integer or vector, always at the same place: also over a 64-byte line, with an index, by another base register, on the stack |
+| never quick | 1 byte; a pair (`ldp` after `stp`); another size than was stored; **a place that moves each turn**, as in `a[i] = a[i-1] + …` |
+| two answers | a loop shorter than 9. If each turn enters in a cycle of its own it is quick and stays so; once it has fallen behind, groups of nine cut across the turns and it is slow. The same loop took 1.02 cycles in one run and 3.01 in another |
+| not explained | the two of 74: one that took 27, and one of 17 instructions that took 3.99 instead of 1.89 |
+
+So a counter or a running sum in memory is as good as in a register, once 9 instructions lie between its store and its next load. A sum along an array never is: keep it in a register.
+
+An efficiency core doesn't do this: 5.2 to 5.4 cycles, at every distance. Now and then a whole run of it takes 36 to 52 cycles a turn, and why isn't known.
+
+## How far to trust the model
+
+**Against hardware whose inside can be read.** The tiny accelerator of [PERF_RTL.md](PERF_RTL.md) is simulated from its Verilog, so its queue can be watched. For five programs, the model gives the same time, the
+same number of instructions in the queue in every one of the cycles compared, and the same reasons to wait. It starts instructions in order, so this says nothing about the parts that are out of order.
+
+    python3 core/tests/tiny/truth.py --kept
+
+**Against loops worked out by hand.** `core/tests/planted/queues.c` has two loops for each queue that a loop can fill: one that fits and one that doesn't. By hand, the first takes one chain's time
+and the second nearly that of two.
+
+| Queue | Fits, by hand | modelled | measured | Too many, by hand | modelled | measured |
+| --- | --- | --- | --- | --- | --- | --- |
+| Integer registers | 312 | 330 | 339 | 624 | 626 | 651 |
+| Flag registers | 312 | 317 | 333 | 624 | 633 | 651 |
+| Branches in flight | 312 | 318 | 341 | 624 | 630 | 651 |
+| Retire queue | 312 | 328 | 343 | 624 | 634 | 644 |
+| Renames in flight | 312 | 328 | 343 | 624 | 622 | 643 |
+| Integer scheduler | 312 | 323 | 334 | 624 | 636 | 644 |
+| Of those, multiplies | 312 | 325 | 329 | 624 | 641 | 652 |
+| Load and store scheduler | 312 | 322 | 325 | 624 | 645 | 653 |
+| Vector registers | 182 | 194 | 228 | 364 | 367 | 393 |
+| Vector scheduler | 182 | 200 | 215 | 364 | 379 | 389 |
+
+In each loop on the right the model loses most places to the queue it was made for. The measured times are 1 to 8% above the model, but for the vector registers that fit: 18%, and why isn't known.
+No loop fills the load or the store queue in the model, because a load there is over as soon as its data is there, and the scheduler fills first.
+
+**Against ordinary loops.** Whole calls on this M3:
+
+| Loop | Modelled, cycles a turn | Measured | |
+| --- | --- | --- | --- |
+| `dot.c` | 42.55 | 42.94 | the running sum, and a full vector scheduler |
+| `saxpy.c` | 3.20 | 3.13 | **Cycle by cycle** says 2.67: it has no schedulers |
+| `int8_dot.c` | 3.00 | 2.83 | the model is too slow. It gives `sdot` 3 cycles from one sum to the next; an add of the same kind was measured at 2.66 |
+| `gemm.c` | 3.20 | 4.31 | short inner loops, so much of a call is outside them |
+| `deep/chain.c` | 16.04 | 15.87 |  |
+| `deep/divider.c` | 8.00 | 8.02 |  |
+| `deep/front.c` | 4.00 | 4.09 | 37 instructions, the last two as one |
+| `deep/prefix.c` | 7.02 | 6.96 | a sum along an array |
+| `deep/random.c` | 3.01 | 3.01 |  |
+| `deep/forward.c` | 1.00 | 3.95 | a counter in memory, in a loop of 5: the other of its two answers |
+| `planted/handover.c:near` | 1.00 | 1.02 | the same, and here the quick one |
+| `planted/handover.c:far` | 1.33 | 1.34 | 13 instructions, the last two as one |
+| `deep/collide.c` | 1.00 | 1.87 | loads that push each other out of the cache; 3.16 in another run. With `--real` 1.26, since only the reuse is modelled and not the sets |
+| `deep/twice.c` | 1.00 | 2.20 | half of its loads miss the first cache |
+
+What it leaves out:
+
+- Every load hits the first cache and every branch is guessed right, unless you ask for **Real addresses** or **Wrong guess**. A load that steps evenly is taken as fetched ahead.
+- Every branch inside the loop is taken as not jumping.
+- The load and store queues are only filled by loads that miss, so without real addresses they never stop the model.
+- The load value predictor, wrong guesses about whether a load may pass a store, and everything outside the loop.
+- The oldest instruction that is ready goes first, to the unit that can do the least else. How the real core chooses isn't known.
+- How long a floating-point compare takes to set the flags wasn't measured. The model uses one cycle, which is too short.
+
+## Another chip
+
+Write `core/chips/ID.json` as [core/FORMAT.md](../core/FORMAT.md) says and run `python3 core/check.py ID`. The command and the page show it, for a GPU or a Tensix core too. A program can be followed
+through it once `work` says what each class of ARM instruction costs.
+
+## Files
+
+| File | What it does |
+| --- | --- |
+| `core/FORMAT.md`, `core/check.py`, `core/chips.py` | the format, its checker, and what reads it |
+| `core/chips/apple_m3.json` | the M3, written by `core/measure.py write` from `core/mac_parts.py` and the measurements |
+| `core/measure.py`, `core/probe.c` | the experiments |
+| `core/model.py` | a loop through any such core, cycle by cycle |
+| `cpu/pipe.py`, `cpu/pipecli.py`, `cpu/web/pipe.js` | ARM instructions as classes of work, the command, and the tab |
+| `core/tests/`, `explorer_tests/test_core.py` | `python3 -m unittest explorer_tests/test_core.py`, about a minute; `core/tests/test_model.py` and `test_check.py`, a second, each on its own |

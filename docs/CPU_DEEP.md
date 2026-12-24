@@ -79,7 +79,8 @@ The hand-over from a store to a load of the same place isn't one cost on an M3. 
 | four | 25.01 | 24.70 |
 | eight, as in `calibrate.c` | 50.01 | 50.06 |
 
-So the core can hand a value over without the wait, at times. What decides it isn't known here. For such a loop the view gives a range: from no wait at all to
+So the core can hand a value over without the wait, at times. It depends on whether both are renamed in one cycle:
+[CORE.md](CORE.md#a-stored-value-read-back) has the rule, found later, and a view that uses it. This view doesn't. For such a loop the view gives a range: from no wait at all to
 the model's figure and 12% more, the furthest one was measured above it. The schedule is drawn with the wait.
 
 The view says so on every loop with a hand-over or a locked operation. Zeroing or copying a whole vector register takes no unit: sixteen a turn
