@@ -200,7 +200,7 @@ class Set:
         if form_id not in self._facts:
             x, f = self.kept[self.place[form_id][0]], self.place[form_id][1]
             state = [*x.get("state", []), *f.get("state", [])]
-            brief = briefs({"times": [*x.get("times", []), *f.get("times", [])]}, self.chips)
+            brief = briefs({"times": [*x.get("times", []), *f.get("times", [])]}, self.on(f))
             self._facts[form_id] = {"reads": {s["name"].lower() for s in state if s["how"] != "write"}, "writes": {s["name"].lower() for s in state if s["how"] != "read"}, "needs": f.get("needs", []), "width": f.get("width"), "acts": f.get("acts", []), "here": f.get("here"),
                                     "brief": brief, "differs": apart(brief)}
         return self._facts[form_id]
@@ -264,7 +264,24 @@ class Set:
         if not fits:
             raise Refused("Those bits are no instruction this atlas knows.")
         id, f = self.place[min(fits)[3]]
-        return self.line(id, f, code[:n * 2], word) | {"rest": code[n * 2:]}
+        got = self.line(id, f, code[:n * 2], word) | {"rest": code[n * 2:]}
+        return got if prefer else got | self.twins(f, [(self.place[x[3]][1], code[:n * 2]) for x in sorted(fits)])
+
+    def on(self, f):
+        """The chips that have a form."""
+        gone = {*f.get("absent", []), *self.kept[self.of(f["id"])].get("absent", [])}
+        return [c for c in self.chips if c["id"] not in gone]
+
+    def twins(self, f, fits):
+        """{others}: what the same line or bytes are on the chips that don't have this form. fits: [(form, code)], the likeliest first."""
+        left, out = {c["id"] for c in self.chips} - {c["id"] for c in self.on(f)}, []
+        for g, code in fits:
+            here = [c for c in self.on(g) if c["id"] in left]
+            if here:
+                left -= {c["id"] for c in here}
+                x = self.read(code, g["id"])
+                out.append({k: x[k] for k in ("set", "id", "form", "text", "code")} | {"say": f"What it is on {' and '.join(c['title'] for c in here)}"})
+        return {"others": out} if out else {}
 
     def line(self, id, f, code, word):
         shown = [{**x, "value": check.pull(word, x)} for x in f.get("fields", [])]
@@ -279,7 +296,7 @@ class Set:
         id = m and self.resolve(m[1])
         if not id:
             raise Refused(f"{self.title} has no instruction written “{text.strip()[:80]}”.")
-        given = [x.strip() for x in m[2].split(",") if x.strip()]
+        given, got, why = [x.strip() for x in m[2].split(",") if x.strip()], [], None
         for f in self.kept[id]["forms"]:
             free = [x for x in f.get("fields", []) if "fixed" not in x]
             pairs = [x.split("=", 1) for x in given] if all("=" in x for x in given) else [[x["name"], v] for x, v in zip(free, given)] if len(given) == len(free) else None
@@ -287,9 +304,17 @@ class Set:
             if pairs is None or any(k.strip().lower() not in names_ for k, _ in pairs):
                 continue
             word = int.from_bytes(bytes.fromhex(self.code(f)), self.order)
-            for k, v in pairs:
-                word = put(word, names_[k.strip().lower()], number(v, k.strip()), checked=True)
-            return self.read(word.to_bytes(self.bits // 8, self.order).hex(), f["id"])
+            try:
+                for k, v in pairs:
+                    word = put(word, names_[k.strip().lower()], number(v, k.strip()), checked=True)
+            except Refused as err:                          # too big for this form, but another chip's may hold it
+                why = why or err
+                continue
+            got.append((f, word.to_bytes(self.bits // 8, self.order).hex()))
+        if got:
+            return self.read(got[0][1], got[0][0]["id"]) | self.twins(got[0][0], got[1:])
+        if why:
+            raise why
         fs = [", ".join(x["name"] for x in f.get("fields", []) if "fixed" not in x) for f in self.kept[id]["forms"]]
         raise Refused(f"{id} takes its fields by name or all in order: {' or '.join(dict.fromkeys(fs))}.")
 
@@ -365,7 +390,7 @@ def look(text, set_=None):
                 h = bytes.fromhex(h)[::-1].hex()
             got = s.read(h)
             if set_ is None:                                # the same bits can be an instruction elsewhere
-                got["others"] = [x for o in sets() if o is not s and (x := tried(o, h))]
+                got["others"] = got.get("others", []) + [x for o in sets() if o is not s and (x := tried(o, h))]
             return got
         except Refused as err:
             why = why or err
@@ -581,6 +606,10 @@ def form(set_, id):
         if up:
             f, x = s.form(id), s.whole(up)
             joined = {k: [*x.get(k, []), *f.get(k, [])] for k in ("state", "times", "rules", "notes")}
+            source = [*f.get("code_from", []), *x.get("code", [])]          # the form's own first, since the page may cut the list
+            joined |= {"code_from": [c for i, c in enumerate(source) if c not in source[:i]]} if source else {}
+            if gone := {*x.get("absent", []), *f.get("absent", [])}:         # leave out what is only about chips that don't have this form
+                joined = {k: [e for e in v if not e.get("chips") or set(e["chips"]) - gone] for k, v in joined.items()}
             return {**f, **joined, "set": s.id, "of": up, "line": s.read(s.code(f), id), "brief": s.facts(id)["brief"], "differs": s.facts(id)["differs"]}
     raise Refused(f"No form is called {id}.")
 
