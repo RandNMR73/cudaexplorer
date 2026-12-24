@@ -15,6 +15,7 @@ folder there ([how to add one](../perf/ADDING_HARDWARE.md)) appears in all three
     python3 explorer.py optimize | try | attempts | finish     change the code and prove each gain (OPTIMIZE.md)
 
 Whole programs on this Mac, with every overhead by name: [PERF_WHOLE.md](PERF_WHOLE.md).
+The GPU of this Mac, for `.metal` files and programs that use Metal: [PERF_METAL.md](PERF_METAL.md).
 
 The first line is the answer. Below it: the cost and how far it is from the least possible, the causes as shares of the time with what is
 unexplained, the costliest lines, the units when there is more than one, what to try with its predicted range, and what to keep in mind.
