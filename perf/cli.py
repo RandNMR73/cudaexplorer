@@ -31,6 +31,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import backends  # noqa: E402
+import energy  # noqa: E402
 import record  # noqa: E402
 
 PROG = "python3 explorer.py"
@@ -481,9 +482,7 @@ def answer_text(k, bold=lambda s: s) -> str:
     if rec.get("operations"):
         out += ["", bold("What it waited for and called")] + operation_lines(rec["operations"])
     if rec.get("energy"):
-        e = rec["energy"]
-        fast = f", {e['fast'] / e['joules']:.0%} of it on the fast cores" if e["fast"] is not None and e["joules"] else ""
-        out += ["", bold("Energy")] + wrap(f"{e['joules']:.3g} J{fast}; {e['wakeups']:,} wake-ups by interrupts. {e['covers']}.", "  ")
+        out += ["", bold("Energy")] + [x for said in energy.said(rec["energy"]) for x in wrap(said, "  ")]
     if rec.get("overheads"):
         out += ["", bold("Overhead, one by one")] + overhead_lines(rec["overheads"])
     if rec.get("stages"):

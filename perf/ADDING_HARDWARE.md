@@ -71,6 +71,8 @@ after exactly 50 ms, and check that a slow call hidden behind useful work isn't 
 5. **Split the time into causes** from evidence. What is left over is `unexplained`; leave it there.
 6. **Break it down by unit** (cores, SMs, tiles) and by line.
 7. **Predict, then prove**: give the advice a range before running the fixed version.
+8. **Give the energy**, if the hardware has any count of it: `energy.of(...)` with a total, its kind and what it covers is enough. If it has none,
+   `energy.unknown(...)` says what would be needed. See "Energy and power" in [FORMAT.md](FORMAT.md).
 
 ## Rules
 
