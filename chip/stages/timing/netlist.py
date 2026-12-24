@@ -17,6 +17,7 @@ class Flat:
     cells: dict = field(default_factory=dict)                           # name: (type, {pin: [net]})
     ports: dict = field(default_factory=dict)                           # name: (input or output, [net], the number of its first bit)
     count: int = 0
+    nested: bool = False                                                # whether u/_12_ is _12_ in the block u, or one name: a layout makes one piece of all blocks
 
     def joined(self, outputs) -> tuple:
         """({net: (cell, pin, bit)}, {net: [(cell, pin, bit)]}): who drives each net and who reads it. `outputs(type)` gives a cell's output pins."""
@@ -35,7 +36,7 @@ class Flat:
 
 def from_gates(modules, top, spelled) -> Flat:
     """`spelled` has each cell's name as gates.v writes it: Names.spelled."""
-    flat, same = Flat(), {}
+    flat, same = Flat(nested=True), {}
 
     def first(n):
         while n in same:

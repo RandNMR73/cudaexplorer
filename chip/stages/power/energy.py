@@ -6,6 +6,8 @@ from __future__ import annotations
 import json
 import re
 
+from chipsuite import Refused
+
 from .activity import ones
 
 SCRIPT = r"""
@@ -40,7 +42,7 @@ def tree(flat, wires) -> dict:
         if not got:
             continue
         at = root
-        for part in name.split("/"):
+        for part in name.split("/") if flat.nested else [name]:
             at = at["in"].setdefault(part, {"pins": [], "in": {}})
         at["pins"] += got
     return root
@@ -95,7 +97,7 @@ def ask(job, s, period, flat, wires, first, last, assumed, windows, most) -> dic
         for i, (a, b) in enumerate(spans):
             saif(job.out / f"at{i}.saif", root, s.top, ps(b - a), of(a, b))
         q = f"-scope {s.top}"
-        then += f"read_saif {q} run.saif\ncells run.json\nreport_activity_annotation\nputs \"@design [total]\"\nread_saif {q} still.saif\ncells still.json\n"
+        then += f"read_saif {q} run.saif\ncells run.json\nputs \"@missing\"\nreport_activity_annotation -report_unannotated\nputs \"@there\"\nputs \"@design [total]\"\nread_saif {q} still.saif\ncells still.json\n"
         then += f'for {{set i 0}} {{$i < {len(spans)}}} {{incr i}} {{ read_saif {q} at$i.saif; puts "@at $i [total]" }}\n'
     else:
         then += (f"set_power_activity -input -activity {assumed:g} -duty 0.5\ncells run.json\nputs \"@design [total]\"\n"
@@ -109,11 +111,17 @@ def ask(job, s, period, flat, wires, first, last, assumed, windows, most) -> dic
     for f in (*(p.name for p in job.out.glob("*.saif")), "run.json", "still.json"):
         (job.out / f).unlink(missing_ok=True)
     at = {int(i): float(w) for i, w in re.findall(r"^@at (\d+) (\S+)$", said, re.M)}
-    m = re.search(r"^unannotated\s+(\d+)", said, re.M)
-    return {"total": sum(sum(c) for c in cells.values()), "design": float(re.search(r"^@design (\S+)$", said, re.M)[1]), "cells": cells, "unannotated": int(m[1]) if m else 0,
+    lost = 0
+    if wires:                                                           # did OpenSTA find every pin that was named to it? It says nothing of those it doesn't, and guesses
+        without = {x.strip().replace("\\", "") for x in re.search(r"@missing\n(.*?)@there", said, re.S)[1].splitlines()}
+        meant = [f"{name}/{p}" for name, (kind, pins) in flat.cells.items() for p, bits in pins.items() if kind in s.process.library.cells and len(bits) == 1 and bits[0] in wires.how and bits[0] not in wires.clock_nets]
+        lost = sum(p in without for p in meant)
+        if lost > len(meant) / 100:
+            raise Refused(f"OpenSTA didn't recognise {lost:,} of the {len(meant):,} pins whose switching is known, so it would have guessed it.")
+    return {"total": sum(sum(c) for c in cells.values()), "design": float(re.search(r"^@design (\S+)$", said, re.M)[1]), "cells": cells, "lost": lost,
             "windows": [{"first": a, "last": b, "watts": at[i]} for i, (a, b) in enumerate(spans)]}
 
 
 def table(file) -> dict:
     """{cell: (inside it, its wire, leakage)} in watts. All cells are asked for at once: one at a time, OpenSTA goes through the whole design for each."""
-    return {c["name"].replace("\\", ""): (float(c["internal"]), float(c["switching"]), float(c["leakage"])) for c in json.loads(file.read_text())}
+    return {c["name"].replace("\\", ""): (float(c["internal"]), float(c["switching"]), float(c["leakage"])) for c in json.loads(re.sub(r"\A.*?^\[\n", "[\n", file.read_text(), flags=re.S | re.M))}         # OpenSTA's warnings go to the file too

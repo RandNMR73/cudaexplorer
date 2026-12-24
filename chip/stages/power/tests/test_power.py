@@ -135,6 +135,15 @@ class Real(Case):
         """asap7's flip-flops have only an inverted output."""
         self.twins("asap7")
 
+    def test_blocks_in_a_layout(self):
+        """A layout has one piece, where `busy/_1_` is a whole name. OpenSTA must find those pins too: it says nothing of names it doesn't know, and guesses."""
+        d = self.twins("sky130hd")
+        self.go(d, "layout")
+        got = self.go(d, "power")
+        self.assertEqual("routed", got["data"]["wires"], got["answer"])
+        self.assertNotIn("didn't recognise", got["data"]["coverage"]["said"])
+        self.assertEqual(0, got["data"]["coverage"]["differ"])
+
     def twins(self, process):
         d = self.design("twins", {"twins.sv": TWINS, "twins_tb.sv": TWINS_BENCH}, clock="clk", process=process)
         for stage in ("gates", "simulate"):
@@ -152,6 +161,7 @@ class Real(Case):
         # the moments of the run add up to the whole
         w = got["data"]["windows"]
         self.assertAlmostEqual(got["data"]["watts"], sum(x["watts"] * (x["last"] - x["first"]) for x in w) / sum(x["last"] - x["first"] for x in w), delta=0.01 * got["data"]["watts"])
+        return d
 
     def test_a_memory_left_whole(self):
         """Its energy is not known, and says so. With a price for each use it is 200 writes, and one read for each change of address (199, 1 and 199), whatever OpenSTA says of the rest."""

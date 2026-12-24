@@ -238,6 +238,8 @@ def coverage(s, w, f) -> dict:
             f"{known / max(1, len(nets)):.1%} of {len(nets):,} are known in every cycle.")
     if w.compared:
         text += f" Checked against the run: of {w.compared:,} values the gates give their registers, {w.differ:,} differ."
+    if f["lost"]:
+        text += f" OpenSTA didn't recognise {f['lost']:,} pins and guessed those."
     if known < len(nets):
         text += f" For the other {len(nets) - known:,} OpenSTA guesses from the known ones."
     return {"registers": regs, "found": found, "inputs": w.inputs, "inputs_found": w.inputs_found, "wires": len(nets), "known": known, "compared": w.compared, "differ": w.differ, "said": text}
