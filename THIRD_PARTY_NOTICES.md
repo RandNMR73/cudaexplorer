@@ -76,7 +76,7 @@ masks in [the architecture registry](core/rsi_core/arches.py) came from the
 The [MIT license](LICENSE) applies to those contributions. [KernelBox](studio/kernelbox/python/kernelbox/pageside.py) uses the same model to
 map existing allocations.
 
-The Tensix sets of the instruction atlas ([tt/isa](tt/isa/)) take facts from three Tenstorrent projects: the encodings, cycle counts and
+The Tensix sets of the instruction atlas ([tt/isa](tt/isa/)) and the facts in [chips](chips/) on Tenstorrent chips take facts from three Tenstorrent projects: the encodings, cycle counts and
 ordering rules in [tt-isa-documentation](https://github.com/tenstorrent/tt-isa-documentation) (code under Apache 2.0, images under CC BY-ND 4.0),
 the instruction table of [ttsim](https://github.com/tenstorrent/ttsim) (Apache 2.0), and the macros and call names of
 [tt-metal](https://github.com/tenstorrent/tt-metal) (Apache 2.0). The descriptions are ours, and no page or image of theirs is included. Notes
