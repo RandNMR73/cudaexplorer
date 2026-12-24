@@ -108,7 +108,7 @@ def record(path, source, request, goal, built, row, m, ran):
 def _advice(causes):
     share = {c["id"]: c["share"] for c in causes}
     if share.get("dependency", 0) >= 0.2:
-        return [{"cause": "dependency", "try": "Keep several independent sums and add them at the end, or let the compiler: -ffast-math when rounding may change.", "predicted": None, "at_most": share["dependency"], "why": "In the model each turn waits for the one before it."}]
+        return [{"cause": "dependency", "try": "Keep several independent sums and add them at the end, or let the compiler: -ffast-math when rounding may change.", "predicted": None, "at_most": share["dependency"] if share["dependency"] < 0.95 else None, "why": "In the model each turn waits for the one before it."}]
     if share.get("divide", 0) >= 0.2:
         return [{"cause": "divide", "try": "Divide by a constant, or multiply by a reciprocal worked out once.", "predicted": None, "at_most": share["divide"], "why": "The model's divider takes one division at a time."}]
     return []
