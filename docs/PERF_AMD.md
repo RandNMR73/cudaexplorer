@@ -1,10 +1,11 @@
 # Why an AMD kernel is slow
 
-`why` reads what AMD's profiler, rocprofv3, recorded on a machine with an AMD card. It can't run a kernel: there is no card here, and AMD's
-emulator isn't set up.
+`why` reads what AMD's profiler, rocprofv3, recorded on a machine with an AMD card. Given a kernel instead, it runs it in AMD's emulator, which
+can say what the kernel does but **not why it is slow**.
 
     python3 explorer.py why NAME_pc_sampling_stochastic.csv --on amd
     python3 explorer.py why stats_ui_output_agent_1_dispatch_2.csv:my_kernel --on amd
+    python3 explorer.py why kernel.cl --on amd --target gfx1201                        # in the emulator, after amd-setup
 
 | File | Made with | What it can say |
 | --- | --- | --- |
@@ -31,23 +32,31 @@ What stays **unexplained**, because AMD's documentation gives more than one reas
 dependency, another wave's turn or an instruction cache miss), waits of under 100 cycles a time (nearly always waves competing to issue), and
 samples with no reason. `memory` never says which cache or DRAM answered, since the recording doesn't.
 
+## A kernel in the emulator
+
+The cost is a number of instructions, labelled `simulated`. No cause gets any of it and all of it is unexplained, because a count can't say how
+long anything took. `compare` won't call one version faster from it. A line's share is its share of the instructions.
+
+What the counts do show comes as advice without a prediction: lanes switched off (`divergence`), waves of unequal length (`imbalance`), many
+barriers (`sync`), divisions and square roots (`divide`), and loads whose lanes are scattered over many lines (`memory`). Each says what was
+counted. Whether it matters for the time, only a card can tell. How to set the emulator up and how far it was checked:
+[amd/README.md](../amd/README.md#running-a-kernel).
+
 ## What is proven
 
 | | State |
 | --- | --- |
 | PC samples and dispatch times are read right | Proven on four files AMD recorded on its own cards and publishes. The shares match a count by hand |
 | A thread trace is read right | Checked only on a file made up from AMD's description of the layout. AMD publishes no real one |
-| The causes are right | **Not proven.** No planted program has ever run |
+| The causes are right | **Not proven.** No planted program has ever run on a card |
+| The emulator's results | The same as this Mac's processor for 326 expressions on each of five chips, and right for the example kernels. Never compared with a card |
 | The advice helps | **Not proven**, so no gain is predicted |
 | Limits, counters, local-memory bank conflicts | Not there |
 
-The planted programs in `perf/backends/amd/planted` were written before any tuning, and they build for MI300. `perf/check.py amd --grade` fails
-all of them, because none can run.
+The planted programs in `perf/backends/amd/planted` were written before any tuning. All run in the emulator, which gives no cause for any, so
+`perf/check.py amd --grade` fails: 0 of 6 main causes, 0 of 6 explained, 0 of 5 fixes proven.
 
-**Impossible without a card:** any time, any real stall, cache or DRAM behaviour, a predicted gain, and so the grade.
-
-**Possible with AMD's emulator, [rocjitsu](https://github.com/ROCm/rocm-systems/tree/develop/emulation/rocjitsu):** results, how often each
-instruction ran, memory and wait counts, lanes in use, and local-memory bank conflicts on MI350. Not time: its documentation says that its
-clocked mode "makes no prediction of hardware latency".
+**Impossible without a card:** any time, any real stall, cache or DRAM behaviour, a predicted gain, and so the grade. rocjitsu also has a clocked
+mode, but its documentation says it "makes no prediction of hardware latency", so it isn't used.
 
 File layouts: ROCm/rocm-systems at `d116b53`, `projects/rocprofiler-sdk/source/docs/how-to`.

@@ -8,9 +8,10 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 PERF = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(PERF))
+sys.path[:0] = [str(PERF), str(PERF.parent / "amd")]
 import backends  # noqa: E402
 import record  # noqa: E402
 
@@ -88,13 +89,29 @@ class Amd(unittest.TestCase):
         bad = self.stats([('1', 0, 'v_mov_b32_e32 v0, v1', 1, 4, 9, 0, 'k.cl:1')])
         other = self.tmp / "ops.csv"
         other.write_text("a,b\n1,2\n")
-        kernel = self.tmp / "k.cl"
-        kernel.write_text("kernel void k(void) {}")
-        for f, why in ((bad, "can't be"), (other, "none of the columns"), (kernel, "needs an AMD card"), (SAVED / "vectors_counter_collection.csv", "holds counters")):
+        for f, why in ((bad, "can't be"), (other, "none of the columns"), (SAVED / "vectors_counter_collection.csv", "holds counters")):
             with self.assertRaisesRegex(Exception, why):
                 ask(f)
         with self.assertRaisesRegex(Exception, "There is: .*divide_kernel"):
             ask(SAVED / "vectors_kernel_trace.csv", "nothing")
+
+    def test_a_kernel_without_the_emulator(self):
+        import amdemu
+        with mock.patch.object(amdemu, "driver", lambda: self.tmp / "none"), self.assertRaisesRegex(Exception, "needs an AMD card.*amd-setup"):
+            ask(PERF / "backends/amd/planted/escape.cl")
+
+    def test_a_kernel_in_the_emulator_explains_no_time(self):
+        import amdemu
+        if amdemu.missing():
+            self.skipTest("the emulator isn't set up: python3 explorer.py amd-setup")
+        for f, sign in (("escape.cl", "divergence"), ("rounds.cl", "sync"), ("triangle.cl", "imbalance"), ("ratios.cl", "divide"), ("gather.cl", "memory")):
+            rec = ask(PERF / "backends/amd/planted" / f)
+            self.assertEqual((rec["causes"], rec["unexplained"], record.main_cause(rec)), ([], 1.0, None))
+            self.assertEqual((rec["metric"]["unit"], rec["metric"]["source"], rec["units"]), ("instructions", "simulated", []))
+            self.assertIn(sign, [a["cause"] for a in rec["advice"]], f)
+            self.assertEqual({a["predicted"] for a in rec["advice"]}, {None})
+            self.assertAlmostEqual(sum(l["share"] for l in rec["lines"]), 1, delta=0.05)
+            self.assertIn("can't say", rec["answer"])
 
     def test_planted_kernels_build(self):
         import amdcore
