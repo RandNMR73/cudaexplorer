@@ -29,10 +29,13 @@ LEGACY = ("2025-11-25", "2025-06-18", "2024-11-05")
 META = "io.modelcontextprotocol/"
 SERVER = {"name": "perf-explorer", "version": "1.0.0"}
 RUN = [sys.executable, str(Path(__file__).resolve().parent / "cli.py")]
+ATLAS = [sys.executable, str(Path(__file__).resolve().parents[1] / "isa/cli.py")]          # finds every instruction set itself
+FORMS = [sys.executable, str(Path(__file__).resolve().parents[1] / "lower/cli.py")]
 HELP = ("Says why a function is slow on the hardware here, from evidence. Call explain with an absolute path, then read_record for the parts "
         "you need. Every number has a source: measured, sampled, translated, modelled, simulated or recorded; never report a modelled "
-        "number as a measurement, and always pass on `unexplained` and the caveats. After changing the code, explain it again and compare the two ids.")
-PARTS = ("summary", "target", "subject", "workload", "metric", "limit", "causes", "units", "moves", "spans", "stages", "lines", "advice", "caveats")
+        "number as a measurement, and always pass on `unexplained` and the caveats. After changing the code, explain it again and compare the two ids. "
+        "To read what a compiler made of a file at any step, call forms.")
+PARTS = ("summary", "target", "subject", "workload", "metric", "limit", "causes", "units", "moves", "spans", "stages", "operations", "lines", "advice", "caveats")
 
 
 def tool(name, title, about, props, required=(), runs=False):
@@ -47,13 +50,15 @@ TOOLS = [
          "the files it takes and its targets.", {}),
     tool("explain", "Explain a function", "Builds and runs the function on this computer, or as the chosen hardware does, and says what limits it: a short "
          "summary with the record's id. Takes seconds. Hardware that costs money is refused; tell the person the cost and leave running it to them.",
-         {"file": {**STR, "description": "absolute path of the source file"},
+         {"file": {**STR, "description": "absolute path of the source file; leave out with command"},
+          "command": {"type": "array", "items": STR, "minItems": 1, "description": "instead of file: a whole program in any language and its arguments, run as it is. Needs on"},
+          "folder": {**STR, "description": "with command: the absolute path of the folder to run it in"},
           "function": {**STR, "description": "the function to explain; the hardware chooses when left out"},
           "on": {**STR, "description": "a name from hardware, needed when more than one takes the file"},
           "target": {**STR, "description": "a target id from hardware"},
           "threads": {"type": "integer", "minimum": 1, "description": "how many run in parallel"},
           "inputs": {"type": "object", "additionalProperties": {"type": ["number", "string", "boolean"]},
-                     "description": "argument name to its value, or to an array's length"}}, ["file"], runs=True),
+                     "description": "argument name to its value, or to an array's length"}}, runs=True),
     tool("read_record", "Read part of a record", "One part of a saved record, so the whole need not be loaded. Lists come in pages; next_offset says where to go on.",
          {"id": ID, "part": {"type": "string", "enum": list(PARTS)},
           "unit": {**STR, "description": "for units, moves and spans: only this unit"},
@@ -70,8 +75,30 @@ TOOLS = [
          "cost_ratio is B over A, so below 1 is faster.", {"a": {**ID, "description": "the earlier record's id"}, "b": {**ID, "description": "the later record's id"}}, ["a", "b"]),
     tool("history", "List saved records", "Saved answers, the newest first.",
          {"file": {**STR, "description": "only this file, as an absolute path"}, "limit": {"type": "integer", "minimum": 1, "maximum": 200, "description": "20 when left out"}}),
+    tool("forms", "Read what the compiler made", "Every form a source file takes on its way to the hardware (syntax tree, intermediate representations, assembly and so on) "
+         "and what each compiler pass changed. Call it with the file alone for the names, then with a form, and a pass if you want the form as it stood then. "
+         "Text comes in pages of lines; next_offset says where to go on.",
+         {"file": {**STR, "description": "absolute path of the source file"},
+          "on": {**STR, "description": "the kind of hardware, needed when more than one takes the file"},
+          "target": {**STR, "description": "what to build for; a wrong one is answered with the list"},
+          "options": {"type": "object", "additionalProperties": {"type": "string"}, "description": "the hardware's own options, such as compiler or flags; a wrong one is answered with the list"},
+          "form": {**STR, "description": "a form's id, from the list"},
+          "pass": {**STR, "description": "a pass of that form: its number from the list, or its name"},
+          "show": {"type": "string", "enum": ["names", "text", "diff"], "description": "names: the forms, with their passes. text: the form, or the form after the pass. "
+                   "diff: what the pass changed. When left out: names without a form, text with one"},
+          "offset": {"type": "integer", "minimum": 0}, "limit": {"type": "integer", "minimum": 1, "maximum": 2000, "description": "lines, 300 when left out"}}, ["file"], runs=True),
 ]
-KINDS = {"string": str, "integer": int, "object": dict}
+if Path(ATLAS[1]).exists():
+    ISA = {**STR, "description": "only this instruction set, by the name an answer gives it"}
+    TOOLS += [
+        tool("instruction", "Look up an instruction", "One instruction taken apart: its forms, encoding, what it reads and writes, what it needs, how long it takes and "
+             "where each time comes from (`measured`, `documented` or `modelled`), the order software must keep, the source code that becomes it and the nearest one elsewhere. Nothing of yours is run.",
+             {"what": {**STR, "description": "a mnemonic, a line of assembly, its bytes in hex, an intrinsic, or path/file.c:12 for the instructions a source line becomes"},
+              "record": {**STR, "description": "instead of what: a saved record's id, or \"last\", for the instructions of its costliest lines"}, "isa": ISA}),
+        tool("find_instructions", "Search instructions", "Instructions by what they do or by a property: rotate right; reads flags; latency>4; needs <extension>; width 256; kind:divide. Words can be combined.",
+             {"query": STR, "isa": ISA, "limit": {"type": "integer", "minimum": 1, "maximum": 200, "description": "30 when left out"}}, ["query"]),
+    ]
+KINDS = {"string": str, "integer": int, "object": dict, "array": list}
 
 
 class Bad(Exception):
@@ -103,7 +130,7 @@ def summary(k) -> dict:
     return {"id": k["id"], "answer": r["answer"], "main_cause": record.main_cause(r), "backend": r["backend"], "target": r["target"], "subject": r["subject"],
             "workload": r["workload"], "metric": r["metric"], "limit": r["limit"], "causes": r["causes"], "unexplained": r["unexplained"],
             "lines": sorted(r["lines"], key=lambda l: -l["share"])[:5], "advice": r["advice"], "caveats": r["caveats"],
-            "in_record": {n: len(r.get(n, [])) for n in ("lines", "units", "moves", "spans", "stages")}}
+            "in_record": {n: len(r.get(n, [])) for n in ("lines", "units", "moves", "spans", "stages", "operations")}}
 
 
 def read_part(args) -> dict:
@@ -225,7 +252,7 @@ class Server:
             if mid in self.open:
                 raise Bad(-32600, "That id is still in use.")
             self.open[mid] = True
-        if name in ("explain", "hardware"):
+        if name in ("explain", "hardware", "forms", "instruction", "find_instructions"):
             self.jobs.put((mid, modern, spec, args))
         else:
             self.call(mid, modern, spec, args)
@@ -273,12 +300,12 @@ class Server:
                 with contextlib.suppress(subprocess.TimeoutExpired):
                     proc.wait(wait)
 
-    def run(self, argv):
+    def run(self, argv, *, folder=None, program=None):
         with self.lock:
             if self.closing or self.open.get(self.running) is False:
                 raise cli.Refused("Stopped.")
-            self.proc = subprocess.Popen(RUN + argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
-                                         errors="replace", start_new_session=True)
+            self.proc = subprocess.Popen((program or RUN) + argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
+                                         errors="replace", start_new_session=True, cwd=folder)
         out, err = self.proc.communicate()
         code, self.proc = self.proc.returncode, None
         if code:
@@ -297,9 +324,46 @@ class Server:
             if not isinstance(v, (int, float, str)) or "=" in k:
                 raise cli.Refused(f"inputs: {k} must be a number, a word, true or false.")
             argv.append(f"--set={k}={str(v).lower() if isinstance(v, bool) else v}")
+        if ("file" in args) == ("command" in args):
+            raise cli.Refused("Give either file or command.")
+        if "command" in args:
+            if not all(isinstance(x, str) for x in args["command"]) or "on" not in args or "inputs" in args or "function" in args:
+                raise cli.Refused("With command, give on as well, words only in command, and no inputs or function.")
+            if not Path(args.get("folder", "")).is_absolute() or not Path(args["folder"]).is_dir():
+                raise cli.Refused("With command, give folder: the absolute path of the folder to run it in.")
+            return summary(self.run(argv + ["--run", *args["command"]], folder=args["folder"]))
         if not Path(args["file"]).is_file():
             raise cli.Refused(f"There is no file {Path(args['file']).absolute()}. Give its absolute path.")
         return summary(self.run(argv + ["--", args["file"] + (f":{args['function']}" if args.get("function") else "")]))
+
+    def atlas(self, argv, args):
+        return self.run(["--json", "--short", *([f"--isa={args['isa']}"] if "isa" in args else []), *argv], program=ATLAS)
+
+    def do_instruction(self, args):
+        if ("what" in args) == ("record" in args):
+            raise cli.Refused("Give either what or record.")
+        return self.atlas([f"--record={args['record']}"] if "record" in args else ["--", args["what"]], args)
+
+    def do_find_instructions(self, args):
+        return self.atlas(["--find", f"--limit={args.get('limit', 30)}", "--", args["query"]], args)
+
+    def do_forms(self, args):
+        if not Path(args["file"]).is_file():
+            raise cli.Refused(f"There is no file {Path(args['file']).absolute()}. Give its absolute path.")
+        show = args.get("show") or ("text" if "form" in args or "pass" in args else "names")
+        argv = ["lower", "--json", *(f"--{k}={args[k]}" for k in ("on", "target") if k in args)]
+        for k, v in args.get("options", {}).items():
+            if not k.replace("-", "").replace("_", "").isalnum() or not isinstance(v, str):
+                raise cli.Refused(f"options: {k} must be a name with a text value.")
+            if k in ("on", "target", "form", "pass", "lines", "list", "diff", "json", "help"):
+                raise cli.Refused(f"{k} is not one of the hardware's own options.")
+            argv.append(f"--{k}={v}")
+        if show == "names":
+            return self.run([*argv, "--list", "--", args["file"]], program=FORMS)
+        at, n = args.get("offset", 0), args.get("limit", 300)
+        argv += [f"--{k}={args[k]}" for k in ("form", "pass") if k in args] + ["--diff"] * (show == "diff") + [f"--lines={at + 1}:{at + n}"]
+        got = self.run([*argv, "--", args["file"]], program=FORMS)
+        return got | ({"next_offset": at + n} if at + n < got["total_lines"] else {})
 
     def do_read_record(self, args):
         return read_part(args)

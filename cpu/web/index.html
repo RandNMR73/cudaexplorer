@@ -6,6 +6,7 @@
 <title>CPU explorer</title>
 <link rel="stylesheet" href="studio_tokens.css">
 <link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="lower.css">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -17,6 +18,7 @@
   <span class="grow"></span>
   <button class="btn" id="build" disabled>Build <kbd>⌘↵</kbd></button>
   <button class="btn main" id="run" disabled>Run both <kbd>⇧⌘↵</kbd></button>
+  <a class="btn quiet" href="/atlas/" target="isa">Instructions</a>
   <button class="btn quiet" id="commands" title="Commands">⌘K</button>
   <button class="btn quiet" id="help" aria-label="Help">?</button>
 </header>
@@ -33,9 +35,11 @@
   <section class="pane" aria-label="Results"><div class="head"><div class="tabs" id="tabs"></div><span class="grow"></span><span id="tabtools"></span></div>
     <div class="body" id="out" role="tabpanel" tabindex="0"></div></section>
 </main>
+<main id="lower" hidden aria-label="Compiler steps"></main>
 <dialog id="about" aria-label="Help"></dialog>
 <script src="/ide/monaco_loader.js"></script>
 <script src="shell.js"></script>
+<script src="lower.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

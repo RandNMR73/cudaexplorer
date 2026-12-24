@@ -71,6 +71,10 @@ def missing(name) -> list[str]:
                 out.append(f"targets(): {t} needs id, name and a source from FORMAT.md")
         if not mod.targets():
             out.append("targets() is empty")
+        try:
+            backends.languages(mod)
+        except (KeyError, TypeError, ValueError) as err:
+            out.append(str(err))
     rows = cases(name)
     folder = backends.HERE / name / "planted"
     for c in rows:
@@ -100,7 +104,7 @@ def grade(name, only=None, say=print) -> dict:
         t0 = time.perf_counter()
         row = {"file": c["file"], "want": c["cause"], "held_out": c["held_out"], "got": None, "unexplained": None, "error": None}
         try:
-            rec = backends.why(backends.Request(path=folder / c["file"], function=c.get("function"), threads=c.get("threads")), name)
+            rec = backends.why(backends.planted(folder, c), name)
             row.update(got=record.main_cause(rec), unexplained=rec["unexplained"], cost=rec["metric"]["value"], digest=rec["subject"]["digest"],
                        predicted=next((a["predicted"] for a in rec["advice"] if a["cause"] == c["cause"]), None))
             row["seconds"] = round(time.perf_counter() - t0, 2)

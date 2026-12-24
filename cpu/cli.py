@@ -9,6 +9,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import webbrowser
 from pathlib import Path
@@ -256,14 +257,33 @@ def report(args, out, targets):
     return 1 if failed else 0
 
 
+def place(args):
+    """The part of the address that shows one form, built as `lower FILE` builds it, so that a pass has the same number in both."""
+    import lower
+    suffix = Path(args.file).suffix.lower()
+    ids = lower.targets(suffix)
+    target = args.target or next(iter(ids))
+    if target not in ids:
+        raise core.Refused(f"There is no target {target} for this file. There is {', '.join(ids)}.")
+    side = "x86" if (lower.pycore.TARGETS if suffix == ".py" else core.TARGETS)[target]["arch"] == "x86_64" else "arm"
+    return {"lower": side, "target": target, "compiler": lower.choose(suffix, target, args.compiler), "flags": args.flags, "form": args.form,
+            **({"pass": args.step} if args.step else {})}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="explorer.py", description="Kernel explorers for CPU, GPU and Tenstorrent, on this computer.",
-                                     epilog="Also: why FILE[:FUNCTION], history, compare and hardware, which say what limits a function (docs/PERF.md), and rtl, which follows one through a hardware design (docs/PERF_RTL.md).")
+                                     epilog="Also: lower FILE, every form it takes on the way to the hardware (lower FILE --help); why FILE[:FUNCTION], history, compare and hardware, which say what limits a function. See docs/PERF.md; rtl, which follows one through a hardware design. See docs/PERF_RTL.md. "
+                                            "And isa, which looks up any instruction. See isa/FORMAT.md.")
     parser.add_argument("--port", type=int, default=PORT)
     parser.add_argument("--no-browser", action="store_true")
     sub = parser.add_subparsers(dest="verb")
     o = sub.add_parser("open", help="open a C, C++ or Python file in the CPU explorer")
     o.add_argument("file")
+    o.add_argument("--form", help="show this form of it, such as ir-opt (lower FILE names them)")
+    o.add_argument("--pass", dest="step", type=int, help="with --form: as it was after this pass, by number")
+    o.add_argument("--target", help="with --form: as for lower FILE")
+    o.add_argument("--compiler", default="", help="with --form: as for lower FILE")
+    o.add_argument("--flags", default="-O3", help="with --form: as for lower FILE, written --flags=-O2")
     o.add_argument("--tt", action="store_true", help="in the Tenstorrent explorer instead")
     sub.add_parser("tt-setup", help="fetch ttsim's source from GitHub and build it here")
     t = sub.add_parser("tt", help="build, check and simulate a Tenstorrent kernel, as text")
@@ -307,6 +327,8 @@ def main(argv=None):
             if not got:
                 raise SystemExit("The explorer stopped answering.")
             url = f"http://127.0.0.1:{state['port']}/{'tt' if args.tt else 'cpu'}/#d={got[1]['id']}"
+            if args.form and not args.tt:
+                url += "&" + urllib.parse.urlencode(place(args))
             print(url)
             if not args.no_browser:
                 webbrowser.open(url)
@@ -319,7 +341,7 @@ def main(argv=None):
             if args.verb == "status" and args.json:
                 import server
                 url = f"http://127.0.0.1:{json.loads(server.STATE.read_text())['port']}" if pid else None
-                print(json.dumps({"running": bool(pid), "url": url, "pages": {"cpu": "/cpu/", "gpu": "/ide/#p=scratch&t=guest_kernel", "tt": "/tt/", "rtl": "/rtl/"}}))
+                print(json.dumps({"running": bool(pid), "url": url, "pages": {"cpu": "/cpu/", "isa": "/atlas/", "gpu": "/ide/#p=scratch&t=guest_kernel", "tt": "/tt/", "rtl": "/rtl/"}}))
                 return 0
             if not pid:
                 print("Not running.")

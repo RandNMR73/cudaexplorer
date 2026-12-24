@@ -49,6 +49,8 @@ For Claude Code: `claude mcp add perf -- python3 /path/to/perf/mcp.py`.
 | `look` | single cycles of a record, for hardware that keeps them, such as [RTL](PERF_RTL.md): pipeline rows and signals |
 | `compare` | what changed between two records |
 | `history` | saved records |
+| `instruction`, `find_instructions` | an instruction's forms, bits and times, or a search for one. From every [instruction set](../isa/ADDING_AN_ISA.md) in the project |
+| `forms` | every form the compiler took a file through, one form or pass at a time, in pages ([lower/ADDING.md](../lower/ADDING.md)) |
 
 No argument approves a cost. An agent is told the cost and that a person has to run it. This stops an agent that asks; it is not a wall
 against one that has a terminal of its own. Explanations run one at a time, each in its own process, and can be cancelled.
