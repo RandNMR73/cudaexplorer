@@ -2,13 +2,9 @@
 import json
 from pathlib import Path
 
-COUNTER = """module counter #(parameter int W = 8) (
-  input  logic clk, rst, up,
-  output logic [W-1:0] count
-);
-  always_ff @(posedge clk)
-    if (rst) count <= '0;
-    else if (up) count <= count + 1'b1;
+# With these cells the router has to add a patch to a piece of metal that would be too small, which Layout checks looks for
+COUNTER = """module counter(input clk, rst, en, output reg [7:0] n);
+  always @(posedge clk) if (rst) n <= 0; else if (en) n <= (n == 199) ? 0 : n + 1;
 endmodule
 """
 

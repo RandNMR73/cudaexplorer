@@ -6,6 +6,8 @@ import json
 import re
 from dataclasses import dataclass
 
+from .geometry import lines
+
 NAME = r"(?:\\\S+ |[A-Za-z_$][\w$]*)"
 CELL = re.compile(rf"^  ({NAME}) ({NAME}) \($")
 
@@ -22,7 +24,7 @@ class Owner:
 def named(file) -> dict:
     """{module: [(cell type, name)]} of the netlist that Yosys wrote, in its order."""
     out, at = {}, None
-    for line in open(file, errors="replace"):
+    for line in lines(file):
         if line.startswith("module "):
             at = out.setdefault(re.match(rf"module ({NAME})", line)[1].strip().lstrip("\\"), [])
         elif line.startswith("endmodule"):
@@ -40,7 +42,7 @@ def owners(gates, top) -> tuple[dict, list, list]:
     Yosys gives cells other names in Verilog than in its JSON, which has their lines. Both list a module's cells in one order. That is only relied on where every cell has the same
     type in both, one after the other."""
     names, made, lost = named(gates / "gates.v"), json.loads((gates / "gates.json").read_text())["modules"], []
-    lines, titles = {}, {}
+    where, titles = {}, {}
     for b in json.loads((gates / "blocks.json").read_text()):
         mod = b["module"]
         titles[mod] = b["title"]
@@ -55,7 +57,7 @@ def owners(gates, top) -> tuple[dict, list, list]:
         for (_, name), r in zip(names[mod], got["gates"]):
             g = b["groups"][r[1]]
             file, line = g["at"] or (None, None)
-            lines[mod, name] = (file, line, r[4] if len(r) > 4 and g["kind"] == "register" else g["name"] if g["kind"] in ("shared", "memory") else "", g["kind"] == "shared")
+            where[mod, name] = (file, line, r[4] if len(r) > 4 and g["kind"] == "register" else g["name"] if g["kind"] in ("shared", "memory") else "", g["kind"] == "shared")
     found, blocks = {}, []
 
     def go(mod, path):
@@ -65,6 +67,6 @@ def owners(gates, top) -> tuple[dict, list, list]:
             if kind in names:
                 go(kind, full)
             else:
-                found[full] = Owner(path, *lines.get((mod, name), ()))
+                found[full] = Owner(path, *where.get((mod, name), ()))
     go(top, "")
     return found, blocks, lost
