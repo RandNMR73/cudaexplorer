@@ -21,8 +21,8 @@ from functools import lru_cache
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-JOBS = min(4, os.cpu_count() or 1)
-KEEP_RUNS, KEEP_BUILT = 12, 8
+JOBS = int(os.environ.get("KERNEL_EXPLORER_JOBS") or min(4, os.cpu_count() or 1))
+KEEP_RUNS, KEEP_BUILT = 12, 40             # a simulator is about 1 MB, and a sweep needs one for each value
 
 
 class Unavailable(RuntimeError):

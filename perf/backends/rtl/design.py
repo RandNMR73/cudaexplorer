@@ -254,6 +254,8 @@ def faults(d: Design, causes) -> list[str]:
     for i, p in enumerate(d.get("PARTS", [])):
         for at in d.places(p.get("unit", ""), p.get("busy", "")):
             expression(f"PARTS[{i}].busy", p.get("busy"), at)
+            if "waits" in p:
+                rules(f"PARTS[{i}].waits", p["waits"], at)
             if fill(p.get("parent") or "", at) not in parts:
                 out.append(f"PARTS[{i}].parent {p.get('parent')!r} is not a unit")
     for i, p in enumerate(d.get("MOVES", [])):

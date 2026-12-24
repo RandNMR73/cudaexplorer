@@ -1,0 +1,2 @@
+# Only 4 steps for each tile, and then its sums have to leave.
+matmul 64 4 64

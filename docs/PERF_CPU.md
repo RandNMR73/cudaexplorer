@@ -71,3 +71,85 @@ lost most samples twice. The causes that were seen are still listed, but don't a
 - A function's arguments must be numbers or pointers to numbers. For others, give a file with a `main` that calls it.
 - Made-up sizes fit in the first cache. Give your own (`n=1000000`) to see what memory costs.
 - Not covered: x86, Python, C++ templates and methods, OpenMP, Grand Central Dispatch, and programs with several source files.
+
+## The last grade: not passed
+
+**No grade is claimed.** Commit `9096c77`, whose backend is the same as here, was graded once, on 23 December 2026, and failed all four checks of `perf/check.py`. The checks count the `held`
+programs only: 13 written before the tool was changed and not run until the grade. The first and the last lines give the load: it began at 10.6, reached 37, and was
+between 15 and 32 while the held-out programs ran, on 8 cores. The Mac was not quiet, which probably hurt the times; what it did to the rest isn't known.
+
+```
+9096c77 CPU: name front-end and kernel time, price in ranges, time on P cores
+20:00  up 8 days,  4:46, 5 users, load averages: 10.62 11.33 14.34
+ok  tuned average.c                    want dependency  got dependency  unexplained 0%    1.4 s
+ok  tuned brighten.c                   want memory      got memory      unexplained 0%    9.7 s
+ok  tuned positives.c                  want branch      got branch      unexplained 1%    6.94 s
+ok  tuned scale.c                      want divide      got divide      unexplained 0%    1.15 s
+ok  tuned blend.c                      want compute     got compute     unexplained 3%    5.3 s
+ok  tuned broken.c                     want scalar      got scalar      unexplained 2%    1.02 s
+ok  tuned tally.c                      want sharing     got sharing     unexplained 0%    11.35 s
+ok  tuned triangle.c                   want imbalance   got imbalance   unexplained 0%    8.63 s
+ok  tuned ledger.c                     want sync        got sync        unexplained 1%    8.64 s
+ok  tuned checksum.c                   want dependency  got dependency  unexplained 0%    0.91 s
+ok  tuned orders.c                     want memory      got memory      unexplained 0%    5.71 s
+ok  tuned keep.c                       want branch      got branch      unexplained 0%    6.42 s
+ok  tuned bucket.c                     want divide      got divide      unexplained 0%    0.81 s
+ok  tuned mix.c                        want compute     got compute     unexplained 1%    5.19 s
+ok  tuned letters.c                    want sharing     got sharing     unexplained 1%    5.76 s
+ok  tuned darts.c                      want sync        got sync        unexplained 1%    6.83 s
+ok  tuned fractal.c                    want imbalance   got imbalance   unexplained 1%    9.88 s
+ok  tuned sensors.c                    want tlb         got tlb         unexplained 0%    6.22 s
+ok  tuned fade.c                       want scalar      got scalar      unexplained 0%    1.54 s
+ok  tuned shade.c                      want compute     got compute     unexplained 0%    6.06 s
+ok  tuned bins.c                       want sharing     got sharing     unexplained 1%    5.91 s
+ok  tuned progress.c                   want sharing     got sharing     unexplained 0%    15.5 s
+ok  tuned differ.c                     want scalar      got scalar      unexplained 29%   8.28 s
+ok  tuned louder.c                     want scalar      got scalar      unexplained 1%    0.88 s
+ok  tuned energy.c                     want dependency  got dependency  unexplained 3%    1.08 s
+ok  tuned wrap.c                       want divide      got divide      unexplained 3%    1.45 s
+NO  tuned stations.c                   want tlb         got dependency  unexplained 0%    7.71 s
+ok  tuned stripes.c                    want sharing     got sharing     unexplained 0%    8.9 s
+ok  tuned peaks.c                      want sharing     got sharing     unexplained 0%    6.45 s
+ok  tuned tint.c                       want scalar      got scalar      unexplained 1%    18.6 s
+ok  tuned plain.c                      want scalar      got scalar      unexplained 0%    6.43 s
+ok  tuned people.c                     want memory      got memory      unexplained 0%    5.19 s
+ok  tuned maze.c                       want l1_miss     got l1_miss     unexplained 5%    7.35 s
+ok  tuned growth.c                     want dependency  got dependency  unexplained 0%    1.04 s
+ok  tuned sensor.c                     want divide      got divide      unexplained 4%    1.82 s
+ok  tuned grades.c                     want frontend    got frontend    unexplained 12%   8.83 s
+ok  tuned tickets.c                    want sync        got sync        unexplained 1%    10.81 s
+ok  tuned orbits.c                     want imbalance   got imbalance   unexplained 1%    15.5 s
+ok  tuned rotate.c                     want compute     got compute     unexplained 4%    1.99 s
+ok  tuned waves.c                      want compute     got compute     unexplained 1%    12.16 s
+ok  held  machine.c                    want branch      got branch      unexplained 6%    8.52 s
+ok  held  varint.c                     want branch      got branch      unexplained 0%    8.58 s
+ok  held  join.c                       want memory      got memory      unexplained 0%    4.53 s
+ok  held  friends.c                    want memory      got memory      unexplained 0%    4.82 s
+ok  held  tokens.c                     want l1_miss     got l1_miss     unexplained 0%    4.96 s
+NO  held  queue.c                      want l1_miss     got None        unexplained 67%   8.98 s
+ok  held  summaries.c                  want sharing     got sharing     unexplained 1%    4.54 s
+NO  held  seeds.c                      want sharing     got dependency  unexplained 1%    4.78 s
+ok  held  soften.c                     want compute     got compute     unexplained 10%   18.98 s
+ok  held  mixhash.c                    want compute     got compute     unexplained 0%    1.68 s
+ok  held  tree.c                       want memory      got memory      unexplained 11%   8.87 s
+ok  held  rounds.c                     want memory      got memory      unexplained 0%    16.54 s
+ok  held  trend.c                      want dependency  got dependency  unexplained 14%   21.79 s
+FAIL  right main cause: 11 of 13
+FAIL  time explained: 8 of 13 at 95% or more
+FAIL  first answer: slowest 21.79 s
+FAIL  proof: 7 of 11 fixes won inside the predicted range
+exit 1
+20:13  up 8 days,  4:59, 5 users, load averages: 33.09 23.28 18.06
+```
+
+What this does not prove:
+
+- `grades.c` was relabelled from `branch` to `frontend` **after** its result was known, because the counters show the core had learned its branches. Its `ok` is not
+  a cause the tool got right. It is a `tuned` program, so it is in none of the four checks.
+- `tuned` programs were used to develop the tool. Their results show that nothing broke, not that the tool is right on new code. The 13 `held` ones are now tuned too.
+- The causes of the held-out programs were set by how they were written, not checked by a measurement first. For `seeds.c` the fix won only about 8%, within
+  the noise, so its label may be wrong. It counts as a miss.
+- Why 67% of `queue.c` is unexplained isn't known, nor the 10 to 14% of `soften.c`, `tree.c` and `trend.c`.
+- The predicted range is not reliable yet: of the 11 held-out fixes, 7 landed inside it, 1 beat it, 1 fell short and 2 had no prediction.
+- Whether the first answer comes within 10 seconds on a quiet Mac has not been shown for every program.
+- Everything was measured on one Apple M3.

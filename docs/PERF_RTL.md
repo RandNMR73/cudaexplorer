@@ -37,6 +37,7 @@ other libraries (d3-wave, WaveDrom), and none shares its cycle axis with a pipel
 | --- | --- |
 | `tiny` | a vector accelerator written for this tool: 2 cores of 8 lanes, scratchpads, DMA, one shared memory. Programs are `.tva` files; examples are in `perf/backends/rtl/planted` |
 | `vortex` | [Vortex](https://github.com/vortexgpgpu/vortex) (Apache-2.0), an open-source RISC-V GPU: 1 core, 4 warps of 4 threads. Get it once with `python3 explorer.py rtl setup vortex` |
+| `abacus` | a small matrix accelerator to change: a grid of int8 multipliers, a scratchpad in banks, one data mover. Programs are `.matmul` files; [the chip designer](CHIP.md) has its own page |
 
 Vortex's kernels are ordinary C++ with [`kernel.h`](../perf/backends/rtl/designs/vortex/kernel.h); examples are in `designs/vortex/kernels`.
 Run them with `--target vortex` (`why` also needs `--on rtl`). They are compiled with an ordinary clang that has a RISC-V target (Homebrew's
@@ -92,7 +93,7 @@ then says everything that is wrong or missing in it, before anything is built; a
 | `SIGNALS`, `WINDOW` | short name to path, `"pc[c]": "tiny.cores[{c}].core.pc"`. Those in `WINDOW` are kept only for the first 20,000 cycles; put wide ones there |
 | `ISSUE` | what starts instructions: `unit`, `kind`, `slot` and `parent`; `alive`, `fires`, `pc`, `tag` as expressions; optional `valid` (when `pc` and `tag` hold), `lanes` with `active`; and the rules `work`, `waits`, `idle` |
 | `STAGES` | in order, `{name, at, tag, pc}`: the instruction `tag` enters the stage when `at` is true. The last has `end: True` |
-| `PARTS`, `MOVES`, `LIMITS` | optional: other units and when they are busy, bytes moved, and the least cycles the work could take |
+| `PARTS`, `MOVES`, `LIMITS` | optional: other units and when they are busy (`waits`, rules as below, say what each waited for when it wasn't), bytes moved, and the least cycles the work could take |
 | `PARAMS` | optional: the top module's parameters that may be changed, `{"N": {default, about, values}}`. `configure(settings)` returns the fields that change with them, such as `INDEX`; `SET` in the module holds the values in use |
 | `ROW` | optional: what one line of work is called, if not an instruction |
 | `LANGUAGE`, `ASSEMBLY` | optional: how to colour the source and the instructions |
@@ -105,6 +106,7 @@ that show it. `by` is the tag of the instruction waited for. Expressions use sig
 One function is needed: `load(path, function, inputs, threads)` returns `memories` (path to words or bytes), `rows` (`{pc, line, text}`),
 `function` and `inputs`. Write `check(loaded, dumps)` too: it compares the memories named in `load`'s `check` with a reference, and a
 design whose answers are wrong says nothing about speed. `answer` lets a faster version be compared; `prepare(root)` runs once after a fetch.
+`counted(loaded, dumps)` is optional: units whose busy cycles the hardware counted itself, `{unit, kind, parent, cycles}`, such as each multiplier of a grid.
 
 **It need not be a processor.** `pc` is any number that says which entry of `rows` this is, such as a command's place in a list, and `tag` tells two
 of them apart. [`tests/grid`](../perf/backends/rtl/tests/grid/design.py) is a multiply-accumulate grid with a list of commands and no program counter.
