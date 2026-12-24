@@ -6,11 +6,12 @@ wait instruction waits for. For MI200, MI300 and MI350 (CDNA 2, 3 and 4), RX 790
     python3 explorer.py                                             # http://127.0.0.1:8770/amd/
     python3 explorer.py open amd/examples/saxpy.hip                 # a file of yours
     python3 explorer.py amd amd/examples/many_registers.cl          # the same as text (--chip, --asm, --json)
+    python3 explorer.py amd amd/examples/saxpy.cl --run             # run it in AMD's emulator (--kernel, --input x=5000, --input grid=64x64)
     python3 explorer.py lower amd/examples/saxpy.cl --list          # every form it takes on the way to the bytes (--form mir-final)
 
 ![A kernel, its assembly, its registers and how many waves fit](../docs/amd-registers.jpg)
 
-It needs Homebrew's `llvm` and nothing of ROCm. **Nothing runs here**: there is no AMD card and no emulator, so there are no times.
+It needs Homebrew's `llvm` and nothing of ROCm. There is no AMD card, so **there are no times**. Kernels run in AMD's emulator, if you set it up.
 
 ## Without ROCm
 
@@ -30,6 +31,34 @@ ROCm's compiler is a different version of Clang and may choose differently.
 | What a wait waits for | worked out here from the counters each instruction raises, along the straight path to the wait. Where a jump also leads there, it says so |
 | Every instruction's encodings | LLVM's assembler and disassembler, see below |
 | Cycles until a result can be used | LLVM's scheduling tables, labelled Modelled |
+
+## Running a kernel
+
+![A loop where half the lanes are switched off, seen in the emulator](../docs/amd-run.jpg)
+
+    python3 explorer.py amd-setup
+
+fetches [rocjitsu](https://github.com/ROCm/rocm-systems/tree/develop/emulation/rocjitsu), AMD's own emulator, at one commit, and builds the part
+that is needed. It takes 20 minutes or more and half a gigabyte, in `~/.cache/kernel-explorer/rocjitsu`. It needs `git`, `cmake`, `ninja`,
+`zstd` and `ld.lld`, and installs nothing.
+
+A run shows what the kernel wrote, how often each instruction ran and with how many of its lanes, how many bytes and 128-byte lines each load
+and store touched, and any access outside the buffers. Buffers have a million elements and made-up contents, whole numbers are 64 and others
+1.5, unless you say otherwise. **It shows no cycles or times**: AMD writes that rocjitsu's clocked mode "makes no prediction of hardware
+latency".
+
+rocjitsu is made for Linux and starts kernels through Linux's driver. [emu/run.cpp](emu/run.cpp) hands the kernel to the emulated card
+directly, as rocjitsu's own tests do, and [emu/rocjitsu.patch](emu/rocjitsu.patch) is what it took to build on a Mac.
+
+| Checked | How | Result |
+| --- | --- | --- |
+| Arithmetic | [emu/audit.py](emu/audit.py): 163 expressions of whole numbers, floats and doubles, each on vector and on scalar registers, against this Mac's processor, bit by bit | the same, all 326 on all five chips. They use 197 to 231 different instructions a chip |
+| Kernels | saxpy, histogram and matrix multiply against the same sums in Python; grids with part groups, scratch memory, barriers and pointers to each kind of memory | right on all five chips |
+| Counts | instructions, lanes, bytes and lines that can be worked out on paper | right |
+
+**Not checked:** against a real AMD card, since there is none. Matrix (MFMA), packed, 8-bit float, image and most atomic instructions aren't in the
+audit, and a run names the ones it used that aren't. The compilers for the card and for the Mac are the same Clang, so a mistake that Clang makes on
+both would go unseen.
 
 ## Compiler steps
 
@@ -55,4 +84,6 @@ were found for are listed as `unreached`. There are no descriptions: those are i
 ## Tests
 
     python3 -m unittest amd/tests/test_explorer.py                # under a minute
+    python3 -m unittest amd/tests/test_emulator.py                # about a minute; skips the runs when the emulator isn't set up
+    python3 amd/emu/audit.py                                      # the whole audit, half a minute (--save rewrites audit.json)
     python3 -m unittest perf/backends/amd/tests/test_amd.py       # why a kernel is slow: docs/PERF_AMD.md

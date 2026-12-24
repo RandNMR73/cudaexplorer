@@ -145,4 +145,7 @@ its examples from the separate collection described above.
 Four profiler recordings in [perf/backends/amd/tests/saved](perf/backends/amd/tests/saved) are AMD's published samples from rocprofiler-sdk,
 unchanged, under the [MIT license](licenses/rocprofiler-sdk.txt). Their names were changed so that each says what it holds.
 
+[amd/emu/rocjitsu.patch](amd/emu/rocjitsu.patch) quotes lines of rocjitsu, AMD's emulator, which is under the same kind of licence. The emulator
+itself isn't included: `python3 explorer.py amd-setup` fetches it from AMD, and its build fetches FlatBuffers.
+
 The installer obtains compilers, profilers and other dependencies separately. NVIDIA tools remain subject to the [CUDA Toolkit agreement](https://docs.nvidia.com/cuda/eula/index.html). CUDA Explorer is an independent project.

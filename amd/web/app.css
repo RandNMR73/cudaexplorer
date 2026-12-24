@@ -24,6 +24,9 @@
 .t td.code, .code { font-family: var(--code); font-size: 12px; }
 .t tbody tr[tabindex] { cursor: pointer; } .t tbody tr[tabindex]:hover { background: var(--chip); }
 
+.ins { display: flex; flex-wrap: wrap; gap: 8px 14px; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.ins label { display: flex; align-items: center; gap: 6px; font-size: 12px; } .ins .field { width: 104px; }
+
 .isa { display: grid; grid-template-columns: minmax(220px, 340px) minmax(0, 1fr); height: 100%; min-height: 0; }
 .isa > * { overflow: auto; min-height: 0; } .isa .names { border-right: 1px solid var(--border); }
 .isa .names button { display: grid; grid-template-columns: 1fr auto; gap: 10px; width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: left; padding: 4px 12px; cursor: pointer; }

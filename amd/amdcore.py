@@ -27,6 +27,7 @@ CHIPS = {
     "gfx1100": {"label": "RX 7900", "family": "RDNA 3", "stores": True, "split": False},
     "gfx1201": {"label": "RX 9070", "family": "RDNA 4", "stores": True, "split": True},
 }
+MATHS = {f"-cl-{x}" for x in ("fast-relaxed-math", "finite-math-only", "unsafe-math-optimizations", "no-signed-zeros", "mad-enable", "denorms-are-zero", "fp32-correctly-rounded-divide-sqrt")}
 LANGS = {"cl": {"label": "OpenCL C", "file": "kernel.cl"}, "hip": {"label": "HIP", "file": "kernel.hip"}}
 KINDS = {"valu": "Vector maths", "trans": "Vector maths, long", "matrix": "Matrix maths", "salu": "Scalar maths", "smem": "Scalar load",
          "vmem": "Global memory", "lds": "Local memory", "scratch": "Scratch memory", "atomic": "Atomic", "wait": "Wait", "sync": "Barrier",
@@ -36,7 +37,7 @@ KINDS = {"valu": "Vector maths", "trans": "Vector maths, long", "matrix": "Matri
 def status():
     clang = core.LLVM / "clang"
     return {"ready": clang.exists(), "missing": [] if clang.exists() else ["Homebrew's llvm (brew install llvm), because Apple's Clang can't build for AMD GPUs"],
-            "clang": version(), "emulator": None}
+            "clang": version()}
 
 
 @functools.cache
@@ -161,7 +162,8 @@ def check(source, chip, flags, lang):
         raise Refused("The source is over 200 KB.")
     if not status()["ready"]:
         raise Refused("This needs " + status()["missing"][0] + ".")
-    return core.check_flags(flags)
+    mine = [f for f in flags.split() if lang == "cl" and f in MATHS]
+    return [*core.check_flags(" ".join(f for f in flags.split() if f not in mine)), *mine]
 
 
 def clang(tmp, args, timeout=30):

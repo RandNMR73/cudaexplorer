@@ -1,0 +1,270 @@
+diff --git a/emulation/rocjitsu/CMakeLists.txt b/emulation/rocjitsu/CMakeLists.txt
+index 804cb86..4625307 100644
+--- a/emulation/rocjitsu/CMakeLists.txt
++++ b/emulation/rocjitsu/CMakeLists.txt
+@@ -684,3 +684,8 @@ install(
+     FILES_MATCHING
+     PATTERN "*.fbs"
+ )
++
++# Kernel explorer: our own driver, built with the simulator parts above.
++if(KX_DRIVER)
++    add_subdirectory(${KX_DRIVER} ${CMAKE_BINARY_DIR}/kx)
++endif()
+diff --git a/emulation/rocjitsu/cmake/rj_add_object_library.cmake b/emulation/rocjitsu/cmake/rj_add_object_library.cmake
+index c6a5483..054f486 100644
+--- a/emulation/rocjitsu/cmake/rj_add_object_library.cmake
++++ b/emulation/rocjitsu/cmake/rj_add_object_library.cmake
+@@ -25,7 +25,7 @@ function(_rj_configure_object_library name)
+     elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
+         target_compile_options(
+             ${name}
+-            PRIVATE -Wall -Wextra -Wpedantic -Werror -fvisibility=hidden
++            PRIVATE -Wall -Wextra -Wpedantic -fvisibility=hidden
+         )
+         if(
+             CMAKE_CXX_COMPILER_ID MATCHES "GNU"
+diff --git a/emulation/rocjitsu/cmake/rj_configure_target.cmake b/emulation/rocjitsu/cmake/rj_configure_target.cmake
+index b379a69..c5075b8 100644
+--- a/emulation/rocjitsu/cmake/rj_configure_target.cmake
++++ b/emulation/rocjitsu/cmake/rj_configure_target.cmake
+@@ -85,7 +85,7 @@ function(rj_configure_target target)
+         elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
+             target_compile_options(
+                 ${target}
+-                PRIVATE -Wall -Wextra -Wpedantic -Werror
++                PRIVATE -Wall -Wextra -Wpedantic
+             )
+             if(
+                 CMAKE_CXX_COMPILER_ID MATCHES "GNU"
+diff --git a/emulation/rocjitsu/lib/rocjitsu/src/rocjitsu/isa/CMakeLists.txt b/emulation/rocjitsu/lib/rocjitsu/src/rocjitsu/isa/CMakeLists.txt
+index 6ba8b86..fd007f8 100644
+--- a/emulation/rocjitsu/lib/rocjitsu/src/rocjitsu/isa/CMakeLists.txt
++++ b/emulation/rocjitsu/lib/rocjitsu/src/rocjitsu/isa/CMakeLists.txt
+@@ -124,24 +124,11 @@ function(rj_add_split_amdgpu_isa_library arch)
+     endif()
+ endfunction()
+ 
+-add_subdirectory(arch/amdgpu/cdna1)
+ add_subdirectory(arch/amdgpu/cdna2)
+ add_subdirectory(arch/amdgpu/cdna3)
+ add_subdirectory(arch/amdgpu/cdna4)
+-add_subdirectory(arch/amdgpu/rdna1)
+-add_subdirectory(arch/amdgpu/rdna2)
+ add_subdirectory(arch/amdgpu/rdna3)
+-add_subdirectory(arch/amdgpu/rdna3_5)
+ add_subdirectory(arch/amdgpu/rdna4)
+-add_subdirectory(arch/amdgpu/cdna5)
+-
+-# Narrow production composition for the fixed-profile gfx1250 B0-to-A0
+-# library and other model-only consumers. It supplies the default enum entry
+-# points for each final image that links it without pulling execution objects.
+-rj_add_isa_target_registry(
+-    rocjitsu_cdna5_model_registry
+-    PROVIDERS rocjitsu_isa_cdna5_model
+-)
+ 
+ get_property(
+     _rj_builtin_amdgpu_isa_model_providers
+diff --git a/emulation/rocjitsu/lib/rocjitsu/src/rocjitsu/isa/arch/amdgpu/shared/tensor_dma.h b/emulation/rocjitsu/lib/rocjitsu/src/rocjitsu/isa/arch/amdgpu/shared/tensor_dma.h
+index e5afcd0..a9e173c 100644
+--- a/emulation/rocjitsu/lib/rocjitsu/src/rocjitsu/isa/arch/amdgpu/shared/tensor_dma.h
++++ b/emulation/rocjitsu/lib/rocjitsu/src/rocjitsu/isa/arch/amdgpu/shared/tensor_dma.h
+@@ -965,7 +965,7 @@ inline size_t try_dense_transfer(TensorDmaState &state, Wavefront &wf, size_t re
+ 
+   constexpr size_t page_size = IdentityAddressSpaceTranslator::kPageSize;
+   const size_t limit =
+-      std::min(GpuVmAccess::kMaxContiguousBytes, page_size - (address % page_size));
++      std::min<uint64_t>(GpuVmAccess::kMaxContiguousBytes, page_size - (address % page_size));
+   const size_t contiguous = state.desc.global_strides[0] == width ? remaining : width - column;
+   const size_t count = std::min(contiguous, limit / size);
+   if (count < 2) {
+diff --git a/emulation/rocjitsu/lib/rocjitsu/src/rocjitsu/kmd/linux/libc_passthrough.h b/emulation/rocjitsu/lib/rocjitsu/src/rocjitsu/kmd/linux/libc_passthrough.h
+index 80355f2..a13f450 100644
+--- a/emulation/rocjitsu/lib/rocjitsu/src/rocjitsu/kmd/linux/libc_passthrough.h
++++ b/emulation/rocjitsu/lib/rocjitsu/src/rocjitsu/kmd/linux/libc_passthrough.h
+@@ -5,6 +5,9 @@
+ /// @brief Resolved libc entry points used to bypass rocjitsu interposer wrappers.
+ 
+ #pragma once
++#if defined(__APPLE__)
++#include "kx_host.h"
++#else
+ 
+ #include "util/unique_handle.h"
+ 
+@@ -206,3 +209,4 @@ struct PassthroughFdTraits {
+ using UniqueDriverFd = util::BasicUniqueHandle<PassthroughFdTraits>;
+ 
+ } // namespace rocjitsu
++#endif // __APPLE__
+diff --git a/emulation/rocjitsu/lib/rocjitsu/src/rocjitsu/kmd/linux/private_kfd_fd.h b/emulation/rocjitsu/lib/rocjitsu/src/rocjitsu/kmd/linux/private_kfd_fd.h
+index eaac33b..90ac56a 100644
+--- a/emulation/rocjitsu/lib/rocjitsu/src/rocjitsu/kmd/linux/private_kfd_fd.h
++++ b/emulation/rocjitsu/lib/rocjitsu/src/rocjitsu/kmd/linux/private_kfd_fd.h
+@@ -2,6 +2,9 @@
+ // SPDX-License-Identifier: MIT
+ 
+ #pragma once
++#if defined(__APPLE__)
++#include "kx_host.h"
++#else
+ 
+ #include "rocjitsu/kmd/linux/libc_passthrough.h"
+ #include "rocjitsu/kmd/linux/syscall_compat.h"
+@@ -2933,3 +2936,4 @@ template <typename Read> int read_vm_maps(const Read &read) {
+ }
+ 
+ } // namespace rocjitsu
++#endif // __APPLE__
+diff --git a/emulation/rocjitsu/lib/rocjitsu/src/rocjitsu/vm/amdgpu/gpu_vm.h b/emulation/rocjitsu/lib/rocjitsu/src/rocjitsu/vm/amdgpu/gpu_vm.h
+index 149a531..9387fa3 100644
+--- a/emulation/rocjitsu/lib/rocjitsu/src/rocjitsu/vm/amdgpu/gpu_vm.h
++++ b/emulation/rocjitsu/lib/rocjitsu/src/rocjitsu/vm/amdgpu/gpu_vm.h
+@@ -6,6 +6,9 @@
+ 
+ #pragma once
+ 
++#if defined(__APPLE__)
++#include "kx_atomic.h"
++#endif
+ #include "rocjitsu/isa/isa_family.h"
+ #include "rocjitsu/vm/amdgpu/gpu_vm_config.h"
+ #include "util/distributed_shared_mutex.h"
+diff --git a/emulation/rocjitsu/lib/rocjitsu/src/rocjitsu/vm/amdgpu/interrupt_sink.h b/emulation/rocjitsu/lib/rocjitsu/src/rocjitsu/vm/amdgpu/interrupt_sink.h
+index b8dd125..cfff080 100644
+--- a/emulation/rocjitsu/lib/rocjitsu/src/rocjitsu/vm/amdgpu/interrupt_sink.h
++++ b/emulation/rocjitsu/lib/rocjitsu/src/rocjitsu/vm/amdgpu/interrupt_sink.h
+@@ -6,6 +6,9 @@
+ 
+ #pragma once
+ 
++#if defined(__APPLE__)
++#include "kx_atomic.h"
++#endif
+ #include <atomic>
+ #include <condition_variable>
+ #include <cstdint>
+diff --git a/emulation/rocjitsu/lib/rocjitsu/src/rocjitsu/vm/amdgpu/legacy_address_space.h b/emulation/rocjitsu/lib/rocjitsu/src/rocjitsu/vm/amdgpu/legacy_address_space.h
+index 148f403..5743f93 100644
+--- a/emulation/rocjitsu/lib/rocjitsu/src/rocjitsu/vm/amdgpu/legacy_address_space.h
++++ b/emulation/rocjitsu/lib/rocjitsu/src/rocjitsu/vm/amdgpu/legacy_address_space.h
+@@ -1583,7 +1583,7 @@ public:
+     while (offset < len) {
+       const uint64_t src_ea = src_addr + offset;
+       const uint64_t dst_ea = dst_addr + offset;
+-      const size_t chunk = std::min(
++      const size_t chunk = std::min<uint64_t>(
+           {len - offset, PAGE_SIZE - (src_ea & PAGE_MASK), PAGE_SIZE - (dst_ea & PAGE_MASK)});
+ 
+       // An endpoint that is merely not mapped yet is worth waiting for, so it
+@@ -2627,7 +2627,7 @@ private:
+     size_t offset = 0;
+     while (offset < len) {
+       const uint64_t ea = addr + offset;
+-      const size_t chunk = std::min(len - offset, PAGE_SIZE - (ea & PAGE_MASK));
++      const size_t chunk = std::min<uint64_t>(len - offset, PAGE_SIZE - (ea & PAGE_MASK));
+       fn(ea, offset, chunk);
+       offset += chunk;
+     }
+@@ -2653,7 +2653,7 @@ private:
+     size_t offset = 0;
+     while (offset < len) {
+       const uint64_t ea = addr + offset;
+-      const size_t chunk = std::min(len - offset, PAGE_SIZE - (ea & PAGE_MASK));
++      const size_t chunk = std::min<uint64_t>(len - offset, PAGE_SIZE - (ea & PAGE_MASK));
+       if (!fn(ea, offset, chunk)) {
+         return false;
+       }
+@@ -2678,7 +2678,7 @@ private:
+       if (!pred(ea)) {
+         return false;
+       }
+-      offset += std::min(size - offset, PAGE_SIZE - (ea & PAGE_MASK));
++      offset += std::min<uint64_t>(size - offset, PAGE_SIZE - (ea & PAGE_MASK));
+     }
+     return true;
+   }
+@@ -3826,7 +3826,7 @@ private:
+     if (remaining == 0) {
+       return {.outcome = CopyOutcome::Complete};
+     }
+-    const size_t chunk = std::min(remaining, PAGE_SIZE - (addr & PAGE_MASK));
++    const size_t chunk = std::min<uint64_t>(remaining, PAGE_SIZE - (addr & PAGE_MASK));
+     // Allocate staging before any mapping admission. A failed physical read
+     // leaves its destination unchanged, including a guarded host-access fault.
+     std::array<uint8_t, kMaxMemoryTransactionBytes> inline_staged;
+diff --git a/emulation/rocjitsu/lib/rocjitsu/src/rocjitsu/vm/amdgpu/prt_residency.h b/emulation/rocjitsu/lib/rocjitsu/src/rocjitsu/vm/amdgpu/prt_residency.h
+index 1163f3d..534c36c 100644
+--- a/emulation/rocjitsu/lib/rocjitsu/src/rocjitsu/vm/amdgpu/prt_residency.h
++++ b/emulation/rocjitsu/lib/rocjitsu/src/rocjitsu/vm/amdgpu/prt_residency.h
+@@ -3,6 +3,9 @@
+ 
+ #pragma once
+ 
++#if defined(__APPLE__)
++#include "kx_atomic.h"
++#endif
+ #include <atomic>
+ #include <cstdint>
+ #include <memory>
+diff --git a/emulation/rocjitsu/lib/simdojo/CMakeLists.txt b/emulation/rocjitsu/lib/simdojo/CMakeLists.txt
+index 75708a2..be87d52 100644
+--- a/emulation/rocjitsu/lib/simdojo/CMakeLists.txt
++++ b/emulation/rocjitsu/lib/simdojo/CMakeLists.txt
+@@ -22,6 +22,6 @@ if(MSVC)
+ elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
+     target_compile_options(
+         simdojo
+-        PRIVATE -Wall -Wextra -Wpedantic -Werror -fvisibility=hidden
++        PRIVATE -Wall -Wextra -Wpedantic -fvisibility=hidden
+     )
+ endif()
+diff --git a/emulation/rocjitsu/lib/simdojo/include/simdojo/components/sparse_memory.h b/emulation/rocjitsu/lib/simdojo/include/simdojo/components/sparse_memory.h
+index 9086dd2..bcf7082 100644
+--- a/emulation/rocjitsu/lib/simdojo/include/simdojo/components/sparse_memory.h
++++ b/emulation/rocjitsu/lib/simdojo/include/simdojo/components/sparse_memory.h
+@@ -163,7 +163,7 @@ public:
+         std::unique_lock<std::shared_mutex> lock(stripe.mutex);
+         (void)get_page_locked(stripe, ea);
+       }
+-      visited += std::min(size - visited, PAGE_SIZE - (ea & PAGE_MASK));
++      visited += std::min<uint64_t>(size - visited, PAGE_SIZE - (ea & PAGE_MASK));
+     }
+     return true;
+   }
+diff --git a/emulation/rocjitsu/lib/util/include/util/conditional_wake_spinlock.h b/emulation/rocjitsu/lib/util/include/util/conditional_wake_spinlock.h
+index 7a2a551..d33ac5e 100644
+--- a/emulation/rocjitsu/lib/util/include/util/conditional_wake_spinlock.h
++++ b/emulation/rocjitsu/lib/util/include/util/conditional_wake_spinlock.h
+@@ -6,7 +6,7 @@
+ 
+ #pragma once
+ 
+-#if defined(__linux__)
++#if defined(__linux__) || defined(__APPLE__)
+ 
+ #include "util/host_target.h"
+ 
+diff --git a/emulation/rocjitsu/lib/util/include/util/unique_handle.h b/emulation/rocjitsu/lib/util/include/util/unique_handle.h
+index 3d91242..a64e1f1 100644
+--- a/emulation/rocjitsu/lib/util/include/util/unique_handle.h
++++ b/emulation/rocjitsu/lib/util/include/util/unique_handle.h
+@@ -11,7 +11,7 @@
+ 
+ #ifdef _WIN32
+ #include <windows.h>
+-#elif defined(__linux__)
++#elif defined(__linux__) || defined(__APPLE__)
+ #include <unistd.h>
+ #else
+ #error "Unsupported platform: expected _WIN32 or __linux__"
+@@ -85,7 +85,7 @@ struct NativeHandleTraits {
+   }
+   static void close(handle_type handle) noexcept { static_cast<void>(::CloseHandle(handle)); }
+ };
+-#elif defined(__linux__)
++#elif defined(__linux__) || defined(__APPLE__)
+ struct NativeHandleTraits {
+   using handle_type = int;
+ 
