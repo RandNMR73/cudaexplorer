@@ -3,7 +3,7 @@
 :root[data-theme="light"] { --s1: #2a78d6; --s2: #eb6834; --hit: rgba(10,98,189,.10); --grid: #ececee; }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
-body { display: grid; grid-template: var(--bar-h) minmax(0, 1fr) / minmax(0, 1fr); background: var(--bg2); color: var(--fg);
+body { display: grid; grid-template: minmax(var(--bar-h), auto) minmax(0, 1fr) / minmax(0, 1fr); background: var(--bg2); color: var(--fg);
   font: 13px/1.45 var(--sans); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; overflow: hidden; }
 [hidden] { display: none !important; }
 button, select, input { font: inherit; color: inherit; }
@@ -30,13 +30,21 @@ select.field { padding: 0 4px 0 8px; }
 /* header */
 header.top { display: flex; align-items: center; gap: 8px; padding: 0 10px 0 16px; background: var(--panel); border-bottom: 1px solid var(--border); min-width: 0; }
 header.top h1 { font: 600 13px/1 var(--sans); margin: 0 6px 0 0; white-space: nowrap; }
-.kinds { display: flex; border: 1px solid var(--border); border-radius: var(--r1); overflow: hidden; }
-.kinds a { padding: 0 11px; height: 26px; line-height: 26px; color: var(--muted); text-decoration: none; font-weight: 500; }
-.kinds a + a { border-left: 1px solid var(--border); }
+/* The links to the other pages. However many there are, none is cut off: short of room they take a second line of their own. The 1px
+   gaps show the border's colour between links, side by side or stacked. */
+.kinds { display: flex; flex-wrap: wrap; gap: 1px; min-width: 0; border: 1px solid var(--border); border-radius: var(--r1); overflow: hidden; background: var(--border); }
+header.top > .kinds { flex: 0 1 auto; } header.top > :not(.kinds, .grow) { flex-shrink: 0; }
+.kinds a { flex: 1 0 auto; text-align: center; padding: 0 11px; height: 26px; line-height: 26px; color: var(--muted); background: var(--panel); text-decoration: none; font-weight: 500; }
 .kinds a:hover { color: var(--fg); background: var(--chip); }
 .kinds a[aria-current] { color: var(--fg); background: var(--chip); font-weight: 600; }
 .kinds a:focus-visible { outline-offset: -2px; }
 .grow { flex: 1; min-width: 0; }
+@media (max-width: 1340px) {                    /* links in the first row, the page's own controls in the second */
+  header.top:has(.kinds) { flex-wrap: wrap; row-gap: 6px; padding-top: 6px; padding-bottom: 6px; }
+  header.top:has(.kinds)::after { content: ""; order: 1; flex-basis: 100%; }
+  header.top:has(.kinds) > :not(h1, .kinds) { order: 2; }
+  header.top > .kinds { max-width: calc(100% - 140px); }
+}
 
 /* panes */
 main { display: grid; min-height: 0; }

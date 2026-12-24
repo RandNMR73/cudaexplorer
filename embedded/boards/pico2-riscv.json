@@ -1,0 +1,162 @@
+{
+ "id": "pico2-riscv",
+ "name": "Raspberry Pi Pico 2, RISC-V core",
+ "maker": "Raspberry Pi",
+ "kind": "microcontroller",
+ "page": "/embedded/#board=pico2-riscv",
+ "units": [
+  {
+   "id": "core",
+   "name": "Hazard3",
+   "parent": null,
+   "count": 2,
+   "about": "Runs the program, with no operating system unless you add one."
+  },
+  {
+   "id": "ram",
+   "name": "SRAM",
+   "parent": null,
+   "count": 10,
+   "about": "Ten banks, seen as one."
+  },
+  {
+   "id": "flash",
+   "name": "QSPI flash",
+   "parent": null,
+   "count": 1,
+   "about": "A separate chip that code runs from, through the XIP cache."
+  },
+  {
+   "id": "xip",
+   "name": "XIP cache",
+   "parent": null,
+   "count": 1,
+   "about": "Holds the flash contents used last, code and data."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "core",
+   "name": "chip",
+   "value": "RP2350",
+   "unit_of": "",
+   "kind": "documented",
+   "source": "https://datasheets.raspberrypi.com/rp2350/rp2350-product-brief.pdf",
+   "note": ""
+  },
+  {
+   "unit": "core",
+   "name": "clock",
+   "value": 150000000,
+   "unit_of": "Hz",
+   "kind": "documented",
+   "source": "https://datasheets.raspberrypi.com/rp2350/rp2350-product-brief.pdf",
+   "note": ""
+  },
+  {
+   "unit": "ram",
+   "name": "size",
+   "value": 532480,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://datasheets.raspberrypi.com/rp2350/rp2350-product-brief.pdf",
+   "note": ""
+  },
+  {
+   "unit": "flash",
+   "name": "size",
+   "value": 4194304,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://github.com/raspberrypi/pico-sdk/blob/master/src/boards/include/boards/pico2.h",
+   "note": ""
+  },
+  {
+   "unit": "flash",
+   "name": "least wait",
+   "value": 40,
+   "unit_of": "cycles",
+   "kind": "modelled",
+   "source": "https://github.com/raspberrypi/pico-sdk/blob/master/src/rp2350/boot_stage2/boot2_w25q080.S",
+   "note": "The least a cache miss can take for one 32-bit word: 8 clocks of address and mode, 4 of waiting and 8 of data at the flash's clock, which the board's file sets to half the processor's. Chip select and the bus come on top, so the real cost is higher."
+  },
+  {
+   "unit": "xip",
+   "name": "size",
+   "value": null,
+   "unit_of": "bytes",
+   "kind": "unknown",
+   "source": "https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf",
+   "note": "The product brief doesn't say, and the datasheet was too large to be read here. It is in the datasheet."
+  },
+  {
+   "unit": "core",
+   "name": "divide",
+   "value": 18,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/Wren6991/Hazard3/blob/stable/doc/sections/instruction_timings.adoc",
+   "note": "18 or 19, in the configuration that document describes."
+  },
+  {
+   "unit": "core",
+   "name": "configuration",
+   "value": null,
+   "unit_of": "",
+   "kind": "unknown",
+   "source": "https://github.com/Wren6991/Hazard3/blob/stable/doc/sections/instruction_timings.adoc",
+   "note": "That document times the core with MUL_FAST = 1 and MULDIV_UNROLL = 2. That the RP2350 is built so was not checked."
+  }
+ ],
+ "curves": [],
+ "core": "rp2350-hazard3",
+ "simd": false,
+ "code": {
+  "runs": "flash",
+  "ram_sections": [
+   ".time_critical",
+   ".data",
+   ".scratch_x",
+   ".scratch_y"
+  ],
+  "how": "__not_in_flash_func(name) from the Pico SDK",
+  "source": "https://github.com/raspberrypi/pico-sdk/blob/master/src/rp2_common/pico_platform_sections/include/pico/platform/sections.h",
+  "fetch": {
+   "bytes": 4,
+   "cycles": "least wait",
+   "cache": "xip"
+  }
+ },
+ "fpu": "none",
+ "build": {
+  "arch": "riscv32",
+  "triple": "riscv32-none-elf",
+  "flags": [
+   "-mcpu=rp2350-hazard3",
+   "-mabi=ilp32"
+  ],
+  "opt": "-O2"
+ },
+ "timing": {
+  "by": "documented",
+  "table": "hazard3",
+  "source": "https://github.com/Wren6991/Hazard3/blob/stable/doc/sections/instruction_timings.adoc",
+  "warn": "LLVM has no timing table for Hazard3, so this adds up the cycles in the core's own document."
+ },
+ "emulator": {
+  "program": "qemu-system-riscv32",
+  "machine": "virt",
+  "cpu": "rv32,f=off,d=off,zfa=off,zcd=off,zcf=off,zba=on,zbb=on,zbs=on,zbkb=on,zca=on,zcb=on,zcmp=on",
+  "exact": false,
+  "says": "QEMU's general RISC-V machine, set to this core's instructions. QEMU has no Pico 2",
+  "source": "https://www.qemu.org/docs/master/system/riscv/virt.html",
+  "rom": 2147483648,
+  "rom_size": 67108864,
+  "ram": null,
+  "room": 2097152
+ },
+ "recording": {
+  "how": "cycles.h",
+  "timer": "mcycle"
+ }
+}

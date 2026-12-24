@@ -1,0 +1,14 @@
+boardlog 1
+made_up yes
+kind mcu
+board pico
+file gain.c
+function kernel
+n 256
+clock 125000000
+timer systick
+run flash cold 90000
+run flash warm 80000
+run ram warm 80000
+cache flash 40000 40000
+end

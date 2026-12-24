@@ -1,0 +1,157 @@
+{
+ "id": "pico2",
+ "name": "Raspberry Pi Pico 2",
+ "maker": "Raspberry Pi",
+ "kind": "microcontroller",
+ "page": "/embedded/#board=pico2",
+ "units": [
+  {
+   "id": "core",
+   "name": "Cortex-M33",
+   "parent": null,
+   "count": 2,
+   "about": "Runs the program, with no operating system unless you add one."
+  },
+  {
+   "id": "ram",
+   "name": "SRAM",
+   "parent": null,
+   "count": 10,
+   "about": "Ten banks, seen as one."
+  },
+  {
+   "id": "flash",
+   "name": "QSPI flash",
+   "parent": null,
+   "count": 1,
+   "about": "A separate chip that code runs from, through the XIP cache."
+  },
+  {
+   "id": "xip",
+   "name": "XIP cache",
+   "parent": null,
+   "count": 1,
+   "about": "Holds the flash contents used last, code and data."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "core",
+   "name": "chip",
+   "value": "RP2350",
+   "unit_of": "",
+   "kind": "documented",
+   "source": "https://datasheets.raspberrypi.com/rp2350/rp2350-product-brief.pdf",
+   "note": ""
+  },
+  {
+   "unit": "core",
+   "name": "clock",
+   "value": 150000000,
+   "unit_of": "Hz",
+   "kind": "documented",
+   "source": "https://datasheets.raspberrypi.com/rp2350/rp2350-product-brief.pdf",
+   "note": ""
+  },
+  {
+   "unit": "ram",
+   "name": "size",
+   "value": 532480,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://datasheets.raspberrypi.com/rp2350/rp2350-product-brief.pdf",
+   "note": ""
+  },
+  {
+   "unit": "flash",
+   "name": "size",
+   "value": 4194304,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://github.com/raspberrypi/pico-sdk/blob/master/src/boards/include/boards/pico2.h",
+   "note": ""
+  },
+  {
+   "unit": "flash",
+   "name": "least wait",
+   "value": 40,
+   "unit_of": "cycles",
+   "kind": "modelled",
+   "source": "https://github.com/raspberrypi/pico-sdk/blob/master/src/rp2350/boot_stage2/boot2_w25q080.S",
+   "note": "The least a cache miss can take for one 32-bit word: 8 clocks of address and mode, 4 of waiting and 8 of data at the flash's clock, which the board's file sets to half the processor's. Chip select and the bus come on top, so the real cost is higher."
+  },
+  {
+   "unit": "xip",
+   "name": "size",
+   "value": null,
+   "unit_of": "bytes",
+   "kind": "unknown",
+   "source": "https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf",
+   "note": "The product brief doesn't say, and the datasheet was too large to be read here. It is in the datasheet."
+  }
+ ],
+ "curves": [],
+ "core": "cortex-m33",
+ "simd": false,
+ "code": {
+  "runs": "flash",
+  "ram_sections": [
+   ".time_critical",
+   ".data",
+   ".scratch_x",
+   ".scratch_y"
+  ],
+  "how": "__not_in_flash_func(name) from the Pico SDK",
+  "source": "https://github.com/raspberrypi/pico-sdk/blob/master/src/rp2_common/pico_platform_sections/include/pico/platform/sections.h",
+  "fetch": {
+   "bytes": 4,
+   "cycles": "least wait",
+   "cache": "xip"
+  }
+ },
+ "fpu": "single",
+ "build": {
+  "arch": "thumb",
+  "triple": "thumbv8m.main-none-eabihf",
+  "flags": [
+   "-mcpu=cortex-m33",
+   "-mfloat-abi=hard",
+   "-mfpu=fpv5-sp-d16"
+  ],
+  "opt": "-O2"
+ },
+ "timing": {
+  "by": "llvm-mca",
+  "cpu": "cortex-m33",
+  "table": "Cortex-M4",
+  "own": false,
+  "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMProcessors.td",
+  "warn": "LLVM has no table of its own for this core. It uses the Cortex-M4's.",
+  "low": [
+   {
+    "op": "[us]div(\\.w)?",
+    "name": "divide",
+    "charged": 1,
+    "cycles": null,
+    "most": null,
+    "source": "Read from llvm-mca 23.1.8. Arm's time for the Cortex-M33 wasn't found, so none is given."
+   }
+  ]
+ },
+ "emulator": {
+  "program": "qemu-system-arm",
+  "machine": "mps2-an505",
+  "cpu": null,
+  "exact": false,
+  "says": "QEMU's Arm MPS2 board with a Cortex-M33. QEMU has no Pico 2",
+  "source": "https://www.qemu.org/docs/master/system/arm/mps2.html",
+  "rom": 268435456,
+  "rom_size": 4194304,
+  "ram": 939524096,
+  "room": 2097152
+ },
+ "recording": {
+  "how": "cycles.h",
+  "timer": "DWT"
+ }
+}
