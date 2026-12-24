@@ -49,6 +49,9 @@ step floorplan {
   set m $S(margin)
   set far [expr {$side + 2 * $m}]
   initialize_floorplan -die_area "0 0 $far $far" -core_area "$m $m [expr {$side + $m}] [expr {$side + $m}]" -site $S(site)
+  set rows 0.0
+  foreach r [[ord::get_db_block] getRows] { set b [$r getBBox]; set rows [expr {$rows + ([$b xMax] - [$b xMin]) * 1.0 * ([$b yMax] - [$b yMin]) / [room] / [room]}] }
+  fact core_um2 [format %.3f $rows]
   source $S(tracks)
   source $S(tap)
   source $S(connect)
@@ -121,6 +124,8 @@ step finish {
   write_sdc -no_timestamp route.sdc
 }
 
+# The files above are written before this: extracting drops the small patches of metal that the router adds to shapes that would be too small, and a DEF written after it breaks
+# the rule for the least area of metal
 step extract {
   define_process_corner -ext_model_index 0 X
   extract_parasitics -ext_model_file $S(rcx)
