@@ -187,7 +187,7 @@ window.KXCache = (() => {
       const pick = (id) => { C.level = id; app.draw(); };
       if (!got) return { body: [...body, h("div", { class: "dp-say" }, h("span", { class: "big" }, C.chip.name), h("p", {}, C.chip.about)), ...chipOnly(C.chip, pick, C.level)].filter(Boolean) };
       const top = got.levels.find((x) => x.sets) || got.levels[0];
-      body.push(h("div", { class: "dp-say" }, h("span", { class: "big" }, `${found(top)} found in the first level`, KX.kind("modelled")), h("p", {}, headline(got)), got.says && h("p", { class: "note" }, got.says)), ...result(got, { level: C.level || top.id, pick, go: (l, r) => { app.go(l); if (r != null) app.row(s, r); } }));
+      body.push(h("div", { class: "dp-say" }, h("span", { class: "big" }, `${found(top)} found in the first level`, KX.kind("modelled")), h("p", {}, headline(got))), got.says && h("p", { class: "note" }, got.says), ...result(got, { level: C.level || top.id, pick, go: (l, r) => { app.go(l); if (r != null) app.row(s, r); } }));
       return { body: body.filter(Boolean) };
     };
   }

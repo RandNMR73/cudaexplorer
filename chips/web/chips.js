@@ -117,7 +117,7 @@
     if (whole) units.unshift(whole);
     units.push(...secs.filter((s) => s.rows.length && (!w.u || w.u === s.id)).map((s) => parts(s, filtered)));
     const chip = (c) => h("a", { href: ROOT + encodeURIComponent(c.id) }, c.name);
-    facts.replaceChildren(h("div", { class: "about" }, h("h2", {}, doc.name), h("p", {}, `${doc.maker}. ${kinds.map(([k, n]) => `${n} ${KIND[k].toLowerCase()}`).join(", ")}.`), doc.about && h("p", {}, doc.about),
+    facts.replaceChildren(h("div", { class: "about" }, h("h2", {}, doc.name), h("p", {}, `${doc.maker}.` + (kinds.length ? ` ${kinds.map(([k, n]) => `${n} ${KIND[k].toLowerCase()}`).join(", ")}.` : "")), doc.about && h("p", {}, doc.about),
         doc.die && h("p", {}, "Made from: ", chip(doc.die), "."), doc.made_from_it?.length > 0 && h("p", {}, "Made from this die: ", doc.made_from_it.flatMap((c, i) => [i ? ", " : "", chip(c)]), "."),
         doc.notes?.length > 0 && h("details", {}, h("summary", {}, "Notes on the sources"), doc.notes.map((n) => h("p", {}, n)))),
       ...(units.length ? units : [h("div", { class: "empty" }, h("b", {}, "Nothing matches"), "Try fewer words or all kinds of facts. ", h("button", { class: "link", onclick: () => to({ q: "", k: "", u: "" }) }, "Show everything"))]));
