@@ -6,11 +6,13 @@
 #flags { width: 88px; font-family: var(--code); font-size: 12px; } #flags.bad { border-color: var(--bad); }
 #board { max-width: 220px; }
 #editor { overflow: hidden; }
-#listinfo, #srcinfo { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#says { flex: none; padding: 7px 12px; border-bottom: 1px solid var(--border); line-height: 1.45; } #says:empty { display: none; }
+#fn { max-width: 190px; }
+#listinfo { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #problems { flex: none; max-height: 34%; overflow: auto; border-top: 1px solid var(--border); }
 #problems:empty { display: none; }
 #problems button { display: block; width: 100%; text-align: left; border: 0; background: none; color: inherit; padding: 6px 12px; cursor: pointer; font: inherit; }
-#problems button:hover { background: var(--chip); }
+#problems p { margin: 0; padding: 7px 12px; line-height: 1.45; } #problems button:hover { background: var(--chip); }
 .lv { font-weight: 600; margin-right: 6px; } .lv.error { color: var(--bad); } .lv.warning { color: var(--warn); }
 #loop { flex: none; padding: 7px 12px; border-bottom: 1px solid var(--border); display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; } #loop:empty { display: none; }
 #loop .calls { color: var(--warn); }
@@ -22,7 +24,19 @@
 td.size { white-space: nowrap; }
 td.src { color: var(--muted); font-size: 12px; max-width: 52ch; overflow-wrap: anywhere; } td.wide { max-width: 60ch; }
 tr.me td { background: var(--chip); }
+.ways { padding: 14px 16px 4px; overflow-x: auto; } .way { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; } .way > .muted { width: 150px; flex: none; } .way i { color: var(--muted); font-style: normal; }
+.stages { display: grid; grid-template-columns: repeat(4, minmax(132px, 1fr)); gap: 12px; padding: 14px 16px 4px; overflow-x: auto; }
+.stages h3, .about h3 { font-size: 12px; font-weight: 600; margin: 0 0 8px; } .stages .part { width: 100%; margin-bottom: 6px; }
+.part { display: block; text-align: left; font: inherit; color: inherit; background: var(--chip); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+.part b { display: block; font-weight: 500; } .part span { font-size: 12px; color: var(--muted); } .part.again { background: none; border-style: dashed; }
+.part:hover { border-color: var(--muted); } .part.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.inner { display: grid; height: 100%; grid-template-columns: minmax(0, 3fr) minmax(300px, 2fr); } .drawn, .detail { overflow: auto; min-height: 0; }
+.detail { border-left: 1px solid var(--border); padding: 14px 16px; line-height: 1.5; } .detail h3 { font-size: 13px; font-weight: 600; margin: 0 0 4px; } .detail p { margin: 0; color: var(--muted); }
+.detail dl { margin: 12px 0 0; display: grid; grid-template-columns: minmax(90px, 32%) minmax(0, 1fr); gap: 10px 14px; } .detail dt { color: var(--muted); overflow-wrap: anywhere; } .detail dt.code { color: inherit; font-family: var(--code); font-size: 12px; }
+.detail dd { margin: 0; } .detail dd .kind { margin-left: 8px; } .detail .from { font-size: 12px; overflow-wrap: anywhere; }
+.about { padding: 14px 16px 0; max-width: 108ch; } .about p { margin: 0; color: var(--muted); } .about ul { margin: 0; padding: 0 0 14px 18px; color: var(--muted); line-height: 1.5; }
 @media (max-width: 900px) {
   body { overflow: auto; } #main { display: block; } #cols { display: block; } .split { display: none; }
+  .inner { grid-template-columns: 1fr; height: auto; } .detail { border-left: 0; border-top: 1px solid var(--border); }
   .pane { height: 62vh; border-bottom: 1px solid var(--border); } header.top { overflow-x: auto; }
 }

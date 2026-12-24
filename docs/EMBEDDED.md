@@ -1,17 +1,31 @@
 # Raspberry Pi and microcontrollers
 
-Write a kernel in C or C++, choose a board, and see its assembly, what its loop should cost, how much of the chip it takes, and what it does
-in QEMU. You don't need the board. To learn why a kernel is slow on one you have, record it there and ask `why`.
+Take any function in C or C++, choose a board, and see its assembly, what its loop should cost, how much of the chip it takes, and what it does
+in QEMU. You don't need the board. To learn why code is slow on one you have, record it there and ask `why`.
 
     python3 explorer.py open embedded                                          # the page, /embedded/
     python3 explorer.py embedded embedded/examples/divide.c --board pico       # the same as text; --json for an agent
+    python3 explorer.py embedded src/filter.c:rms --board pi5                  # one function of a file of yours
     python3 explorer.py embedded embedded/examples/divide.c --all              # every board, side by side
-    python3 explorer.py embedded boards pico                                   # everything known about one board, with sources
+    python3 explorer.py embedded boards pico                                   # the facts about one board, with sources
+    python3 explorer.py embedded memory pi5                                    # its caches, memories and address tables
+    python3 explorer.py embedded core pico2                                    # inside its core, from fetch to finish
     python3 explorer.py lower embedded/examples/divide.c --on embedded --target pico    # every form the compiler makes
     python3 explorer.py perf why run.boardlog                                  # explain a recording from a real board
 
 It needs Homebrew's LLVM (`brew install llvm`). Running also needs QEMU (`brew install qemu`) and a linker that writes ELF: `ld.lld`, or the
 `rust-lld` that comes with Rust. Without them, the listing, timing and compiler steps still work.
+
+## Any function
+
+Name it as `FILE:FUNCTION`, or leave the name out when the file has one, or one that the others don't call. It may take numbers, pointers, structs, lists and text, and return anything.
+What the file doesn't give is made up, and the first line says so:
+
+    rms, line 12. Made up: len = 256, x[256]. 1 KB of data.
+
+A line such as `//@ len = 64` or `//@ x = len + 16` in the file sets one yourself. A buffer's length comes from running the function once on this Mac with every load and store watched.
+Code that only the chip can run, such as a write to a pin's register, can't be watched: its lengths are a guess, and its results aren't compared. [calls/README.md](../calls/README.md) has the rules and
+what can't be called: a function that is given another function, a member of a class, a template nothing uses. A function without a loop is timed as a whole.
 
 ## The boards
 
@@ -34,7 +48,7 @@ It needs Homebrew's LLVM (`brew install llvm`). Running also needs QEMU (`brew i
   loop in your source. How many of them one pass of the machine code does is LLVM's own count, from its line table. "At least" means that something isn't in the time.
 - **Modelled**: llvm-mca's estimate, from LLVM's table for the core. Nothing ran. Where LLVM borrows another core's table, it says so. Where a
   table is known to be too low, the time shown first is put right with the maker's number: LLVM 23 lets a Cortex-M4 divide start every cycle,
-  and Arm's manual says 2 to 12 cycles. Without such a number (the Cortex-M33), it says "at least".
+  and Arm's manual says 2 to 12 cycles. Without such a number, it would say "at least".
 - **Documented**: cycles added up from the maker's manual, for cores that LLVM has no table for. A range means that a branch may or may not be
   taken. Time inside a called routine isn't included, so the time is "at least", the calls are counted, and a short run in QEMU shows what share of the instructions is theirs.
 - **Flash**: the reads a loop needs, times what the maker says one wait costs. It is a range from nothing to the most, since whether the
@@ -46,6 +60,14 @@ A software routine's instructions (floating point on a Pico, say) are counted ap
 [soft.c](../embedded/runtime/soft.c), so on a real board the count differs: a Pico's SDK uses faster ones in its boot ROM.
 
 QEMU is lenient about some things. A Pico's core traps on unaligned addresses, and QEMU's does too; caches, bus contention and flash don't exist there.
+
+## Memory levels, and inside the core
+
+The Memory tab draws each way into memory: the caches and address tables of a Pi, the flash cache of a Pico, tightly coupled memory, the STM32's flash accelerator. It says so where there is no cache.
+Inside the core shows each part from fetch to finish: how many instructions go at once, which pairs can, each unit, what makes one wait, and what a branch costs. Choose a part for its numbers,
+each with its source and, where sources disagree, the others' numbers too. **What nobody has published says "Not known".** Some of it was measured by people outside the makers, on another board with the same core; the note then says which.
+
+Nothing here simulates your program through these parts yet: the time in Cost is LLVM's or the manual's.
 
 ## Why is it slow on my board?
 
@@ -73,5 +95,6 @@ What a recording can tell depends on the core:
 
 ## Tests
 
+    python3 calls/tests/test_calls.py                            # calling any function
     python3 embedded/tests/test_boards.py                        # the Emulator class starts QEMU many times
     python3 perf/backends/embedded/tests/test_embedded.py        # the readers, on made-up recordings

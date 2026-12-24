@@ -133,5 +133,766 @@
    "note": ""
   }
  ],
- "curves": []
+ "curves": [],
+ "start": {
+  "SRAM": "ram",
+  "Flash": "xip"
+ },
+ "memory": [
+  {
+   "id": "ram",
+   "name": "SRAM",
+   "kind": "main",
+   "next": null,
+   "about": "Six banks seen as one. Words go round the four large banks in turn, so two users rarely meet at the same one.",
+   "size": {
+    "value": 264,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+    "note": "Section 2.6.2: four banks of 64 KB and two of 4 KB."
+   },
+   "banks": {
+    "value": 6,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+    "note": "Section 2.6.2. The first four take turns word by word. The two small ones don't."
+   },
+   "shared_by": {
+    "value": 4,
+    "unit": "bus masters",
+    "kind": "modelled",
+    "source": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+    "note": "Section 2.1: two cores, and DMA with a way for reads and one for writes."
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+    "note": "Section 2.6.2: every bank answers in one cycle when nobody else uses it. The core's load takes 2 with the address. Otherwise users take turns."
+   },
+   "bandwidth": {
+    "value": 16,
+    "unit": "bytes/cycle",
+    "kind": "modelled",
+    "source": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+    "note": "Section 2.6.2: up to four accesses of 32 bits a cycle, one for each bus master. 4 x 4 bytes."
+   }
+  },
+  {
+   "id": "xip",
+   "name": "Flash cache (XIP)",
+   "kind": "cache",
+   "next": "flash",
+   "about": "Holds code and data read from flash. Both cores share it, and memory other than flash never goes through it.",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+    "note": "Section 2.6.3.1."
+   },
+   "shared_by": {
+    "value": 2,
+    "unit": "cores",
+    "kind": "modelled",
+    "source": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+    "note": "One cache behind the bus that both cores and DMA use, section 2.6.3."
+   },
+   "size": {
+    "value": 16,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+    "note": "Section 2.6.3.1."
+   },
+   "line": {
+    "value": 8,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+    "note": "Section 2.6.3.2."
+   },
+   "ways": {
+    "value": 2,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+    "note": "Section 2.6.3.1."
+   },
+   "sets": {
+    "value": 1024,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+    "note": "16 KB / 8 bytes / 2 ways, the datasheet's own sum in 2.6.3.2."
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+    "note": "Section 2.6.3.1: a hit."
+   },
+   "allocate": {
+    "value": false,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+    "note": "Section 2.6.3.2: the cache is for reading. A write drops the line."
+   },
+   "replacement": {
+    "value": null,
+    "unit": "",
+    "kind": "unknown",
+    "source": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+    "note": "Section 2.6.3 doesn't say which way is dropped."
+   }
+  },
+  {
+   "id": "flash",
+   "name": "Flash",
+   "kind": "main",
+   "next": null,
+   "about": "A chip of its own, read over four wires.",
+   "size": {
+    "value": 2,
+    "unit": "MB",
+    "kind": "documented",
+    "source": "https://github.com/raspberrypi/pico-sdk/blob/master/src/boards/include/boards/pico.h",
+    "note": "PICO_FLASH_SIZE_BYTES."
+   },
+   "latency": {
+    "value": 40,
+    "unit": "cycles",
+    "kind": "modelled",
+    "source": "https://github.com/raspberrypi/pico-sdk/blob/master/src/rp2040/boot_stage2/boot2_w25q080.S",
+    "note": "The least for one 32-bit word: (8 clocks for address and mode + 4 of waiting + 8 of data) x 2, as pico.h sets the flash to half the core's clock. A whole 8-byte line in one go would be 56. The datasheet doesn't say how much a miss reads. Starting and stopping come on top."
+   },
+   "bandwidth": {
+    "value": 0.25,
+    "unit": "bytes/cycle",
+    "kind": "modelled",
+    "source": "https://github.com/raspberrypi/pico-sdk/blob/master/src/rp2040/boot_stage2/boot2_w25q080.S",
+    "note": "Four wires, one flash clock every 2 core clocks: 4 bits / 2. Only during the data."
+   }
+  }
+ ],
+ "cores": [
+  {
+   "id": "core",
+   "name": "Cortex-M0+",
+   "about": "An in-order core with two stages: fetch, then decode and execute together."
+  }
+ ],
+ "pipeline": [
+  {
+   "id": "fetch",
+   "core": "core",
+   "stage": "front",
+   "name": "Fetch",
+   "kind_of": "width",
+   "next": [
+    "queue"
+   ],
+   "about": "Reads 32 bits of code at a time, which is two of the usual 16-bit instructions.",
+   "takes": [
+    "all"
+   ],
+   "width": {
+    "value": 32,
+    "unit": "bits",
+    "kind": "documented",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "Table 1-1 lists the choice between 16-bit fetches only and mostly 32-bit ones. The chip's maker picks. The RP2040 has 32 bits."
+   }
+  },
+  {
+   "id": "queue",
+   "core": "core",
+   "stage": "front",
+   "name": "Instruction queue",
+   "kind_of": "queue",
+   "next": [
+    "issue"
+   ],
+   "about": "Keeps the code that was read ahead until it is wanted.",
+   "takes": [
+    "all"
+   ],
+   "held": [
+    "fetched",
+    "decoded"
+   ],
+   "size": {
+    "value": 32,
+    "unit": "bits",
+    "kind": "documented",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "Section 2.2.1: the core reads ahead by 32 bits at most, to save power. That is two 16-bit instructions.",
+    "most": true
+   }
+  },
+  {
+   "id": "guess",
+   "core": "core",
+   "stage": "front",
+   "name": "Taken branch",
+   "kind_of": "rule",
+   "next": [
+    "fetch"
+   ],
+   "about": "Nothing is guessed: a branch that jumps costs one cycle more than one that doesn't.",
+   "takes": [
+    "branch"
+   ],
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "modelled",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "ARM DDI 0484C, table 3-1, note e: 2 cycles when taken less 1 when not. A branch without a condition always takes 2."
+   },
+   "cases": [
+    {
+     "text": "bne, not taken",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://developer.arm.com/documentation/ddi0484/c",
+     "note": "ARM DDI 0484C, table 3-1: 1 cycle."
+    },
+    {
+     "text": "bne, taken",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://developer.arm.com/documentation/ddi0484/c",
+     "note": "ARM DDI 0484C, table 3-1: 2 cycles."
+    },
+    {
+     "text": "b label, or bx lr",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://developer.arm.com/documentation/ddi0484/c",
+     "note": "ARM DDI 0484C, table 3-1: 2 cycles."
+    },
+    {
+     "text": "bl label",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://developer.arm.com/documentation/ddi0484/c",
+     "note": "ARM DDI 0484C, table 3-1: 3 cycles."
+    },
+    {
+     "text": "pop {r4, pc}",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://developer.arm.com/documentation/ddi0484/c",
+     "note": "ARM DDI 0484C, table 3-1: 3 cycles and one more for each register, the program counter included."
+    }
+   ]
+  },
+  {
+   "id": "issue",
+   "core": "core",
+   "stage": "middle",
+   "name": "Decode and start",
+   "kind_of": "width",
+   "next": [
+    "alu",
+    "mul",
+    "lsu",
+    "iop",
+    "branch_unit",
+    "system"
+   ],
+   "about": "Decodes one instruction and runs it in the same stage.",
+   "takes": [
+    "all"
+   ],
+   "width": {
+    "value": 1,
+    "unit": "instructions",
+    "kind": "modelled",
+    "source": "https://documentation-service.arm.com/static/620545c494e7af28dd7c9cbc",
+    "note": "The datasheet's pipeline figure has one decoder and one path through the second stage, and no entry of the manual's table 3-1 is below 1 cycle."
+   }
+  },
+  {
+   "id": "pairs",
+   "core": "core",
+   "stage": "middle",
+   "name": "Two at once",
+   "kind_of": "rule",
+   "next": [],
+   "about": "Never happens on this core.",
+   "takes": [
+    "all"
+   ],
+   "cases": [
+    {
+     "text": "adds r0, r1, r2 + adds r3, r4, r5",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://developer.arm.com/documentation/ddi0484/c",
+     "note": "ARM DDI 0484C, table 3-1: 1 cycle each, and no pairing is described."
+    }
+   ]
+  },
+  {
+   "id": "alu",
+   "core": "core",
+   "stage": "back",
+   "name": "Adder and shifter",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "about": "Adds, compares, shifts and moves.",
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "move",
+    "bits",
+    "nop"
+   ],
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "ARM DDI 0484C, table 3-1."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "One instruction at a time, each taking the 1 cycle of table 3-1."
+   }
+  },
+  {
+   "id": "mul",
+   "core": "core",
+   "stage": "back",
+   "name": "Multiplier",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "about": "Multiplies 32 by 32 bits and keeps the low 32.",
+   "takes": [
+    "mul"
+   ],
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "Section 1.4.1: 1 cycle with the fast multiplier, 32 with the small one. The chip's maker picks. The RP2040 has the fast one."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "With the fast multiplier."
+   }
+  },
+  {
+   "id": "lsu",
+   "core": "core",
+   "stage": "back",
+   "name": "Loads and stores",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "about": "Uses the one bus that code is read through as well, so a load and a fetch take turns.",
+   "takes": [
+    "load",
+    "store"
+   ],
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "ARM DDI 0484C, table 3-1, note b. Memory that waits adds to this."
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "1 / 2 cycles: a second load doesn't start while the first one runs."
+   }
+  },
+  {
+   "id": "iop",
+   "core": "core",
+   "stage": "back",
+   "name": "Single-cycle I/O port",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "about": "A second way out of the core, for pins and other parts close to it. Code can't run from there.",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "ARM DDI 0484C, table 3-1, note b, and section 2.2.2. The port is optional."
+   }
+  },
+  {
+   "id": "branch_unit",
+   "core": "core",
+   "stage": "back",
+   "name": "Branches",
+   "kind_of": "unit",
+   "next": [
+    "finish",
+    "fetch"
+   ],
+   "about": "Decides a branch and sends fetch to the new address.",
+   "takes": [
+    "branch",
+    "jump"
+   ],
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "ARM DDI 0484C, table 3-1: 1 when not taken, 2 when taken."
+   }
+  },
+  {
+   "id": "system",
+   "core": "core",
+   "stage": "back",
+   "name": "System instructions",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "about": "Barriers and special registers.",
+   "takes": [
+    "system"
+   ],
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "ARM DDI 0484C, table 3-1: MRS, MSR, ISB, DMB and DSB."
+   }
+  },
+  {
+   "id": "hazards",
+   "core": "core",
+   "stage": "back",
+   "name": "Waiting for a result",
+   "kind_of": "rule",
+   "next": [],
+   "about": "There is none: a result, also one from memory, can be used by the very next instruction.",
+   "cases": [
+    {
+     "text": "ldr r0, [r1] + adds r0, r0, #1",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m0.md",
+     "note": "Documented by jnk0le, who found no extra wait after a load. Arm's table 3-1 names none either. The chip it was measured on isn't given."
+    },
+    {
+     "text": "ldmia r0!, {r1-r4}",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://developer.arm.com/documentation/ddi0484/c",
+     "note": "ARM DDI 0484C, table 3-1: 1 cycle and one more for each register, so 5 here."
+    }
+   ]
+  },
+  {
+   "id": "finish",
+   "core": "core",
+   "stage": "end",
+   "name": "Finish",
+   "kind_of": "rule",
+   "next": [],
+   "about": "An instruction is done when it leaves the second stage. The next one starts only then, so all finish in order.",
+   "takes": [
+    "all"
+   ]
+  }
+ ],
+ "work": [
+  {
+   "id": "int",
+   "core": "core",
+   "name": "Add, subtract, and, or",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "ARM DDI 0484C, table 3-1."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "One instruction at a time, each taking the 1 cycle of table 3-1."
+   },
+   "example": "adds r0, r1, r2"
+  },
+  {
+   "id": "shift",
+   "core": "core",
+   "name": "Shift",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "ARM DDI 0484C, table 3-1."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "One instruction at a time, each taking the 1 cycle of table 3-1."
+   },
+   "example": "lsls r0, r1, #3"
+  },
+  {
+   "id": "flags",
+   "core": "core",
+   "name": "Compare",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "ARM DDI 0484C, table 3-1."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "One instruction at a time, each taking the 1 cycle of table 3-1."
+   },
+   "example": "cmp r0, r1"
+  },
+  {
+   "id": "move",
+   "core": "core",
+   "name": "Move",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "ARM DDI 0484C, table 3-1. 2 when the target is the program counter."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "One instruction at a time, each taking the 1 cycle of table 3-1."
+   },
+   "example": "movs r0, #1"
+  },
+  {
+   "id": "bits",
+   "core": "core",
+   "name": "Sign extend, swap bytes",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "ARM DDI 0484C, table 3-1."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "One instruction at a time, each taking the 1 cycle of table 3-1."
+   },
+   "example": "uxtb r0, r1"
+  },
+  {
+   "id": "nop",
+   "core": "core",
+   "name": "Nothing",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "ARM DDI 0484C, table 3-1."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "One instruction at a time, each taking the 1 cycle of table 3-1."
+   },
+   "example": "nop"
+  },
+  {
+   "id": "mul",
+   "core": "core",
+   "name": "Multiply",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "Section 1.4.1. 32 on a chip with the small multiplier."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "One instruction at a time, each taking the 1 cycle of table 3-1."
+   },
+   "example": "muls r0, r1, r0"
+  },
+  {
+   "id": "div",
+   "core": "core",
+   "name": "Divide",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "There is no divide instruction in table 3-1. A library routine does it, or something the chip adds."
+   },
+   "example": "none"
+  },
+  {
+   "id": "branch",
+   "core": "core",
+   "name": "Branch with a condition",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "ARM DDI 0484C, table 3-1: 1 when not taken, 2 when taken."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "One instruction at a time, each taking the 1 cycle of table 3-1."
+   },
+   "example": "bne loop"
+  },
+  {
+   "id": "jump",
+   "core": "core",
+   "name": "Jump",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "ARM DDI 0484C, table 3-1. BL takes 3."
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "1 / 2 cycles."
+   },
+   "example": "b loop"
+  },
+  {
+   "id": "load",
+   "core": "core",
+   "name": "Load",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "ARM DDI 0484C, table 3-1, note b: 2 over the bus, 1 from the I/O port, without waits."
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "1 / 2 cycles."
+   },
+   "example": "ldr r0, [r1]"
+  },
+  {
+   "id": "store",
+   "core": "core",
+   "name": "Store",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "ARM DDI 0484C, table 3-1, note b: 2 over the bus, 1 to the I/O port, without waits."
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "1 / 2 cycles."
+   },
+   "example": "str r0, [r1]"
+  },
+  {
+   "id": "system",
+   "core": "core",
+   "name": "Barrier, special register",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "ARM DDI 0484C, table 3-1"
+   },
+   "rate": {
+    "value": 0.3333333333333333,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://developer.arm.com/documentation/ddi0484/c",
+    "note": "1 / 3 cycles."
+   },
+   "example": "dmb"
+  }
+ ],
+ "notes": [
+  "The core has no cache, no store buffer and no tightly coupled memory: Arm's manual describes none. A chip may put a cache in front of slow memory.",
+  "Code and data share one bus, so a load or store and a fetch can't use it in the same cycle.",
+  "There is no floating-point unit and no divide instruction.",
+  "The chip has no data cache for its SRAM and none in the cores: only flash is cached, code and data in the same 16 KB.",
+  "The cache can be switched off and used as 16 KB more SRAM.",
+  "A stream of flash data can be read in the background into a queue of 2 words for DMA. It waits for normal reads, and for 7 cycles after a miss.",
+  "Each core reaches the pins and a divider through its own single-cycle port. The divider needs 8 cycles.",
+  "The two small banks can be kept for one core each, so that it never waits for the other."
+ ]
 }

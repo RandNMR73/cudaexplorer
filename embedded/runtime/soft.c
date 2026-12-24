@@ -263,6 +263,14 @@ WEAK int memcmp(const void *a, const void *b, size n) {
   for (; n--; x++, y++) if (*x != *y) return *x - *y;
   return 0;
 }
+WEAK size strlen(const char *s) { size n = 0; while (s[n]) n++; return n; }
+WEAK int strcmp(const char *a, const char *b) { while (*a && *a == *b) a++, b++; return (unsigned char)*a - (unsigned char)*b; }
+WEAK int strncmp(const char *a, const char *b, size n) { for (; n && *a && *a == *b; n--) a++, b++; return n ? (unsigned char)*a - (unsigned char)*b : 0; }
+WEAK char *strcpy(char *d, const char *s) { char *at = d; while ((*at++ = *s++)) {} return d; }
+WEAK char *strncpy(char *d, const char *s, size n) { size i = 0; for (; i < n && s[i]; i++) d[i] = s[i]; for (; i < n; i++) d[i] = 0; return d; }
+WEAK char *strcat(char *d, const char *s) { strcpy(d + strlen(d), s); return d; }
+WEAK char *strchr(const char *s, int c) { for (; *s != (char)c; s++) if (!*s) return 0; return (char *)s; }
+WEAK void *memchr(const void *p, int c, size n) { for (const char *s = p; n--; s++) if (*s == (char)c) return (void *)s; return 0; }
 #ifdef __arm__
 #define SAME(name, args, call) WEAK void name args { call; } WEAK void name##4 args { call; } WEAK void name##8 args { call; }
 SAME(__aeabi_memcpy, (void *d, const void *s, size n), memcpy(d, s, n))
