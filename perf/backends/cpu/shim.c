@@ -1,12 +1,14 @@
 /* shim.c: linked beside an unmodified program. It notes when each thread lived, what it counted, and how long it waited for a lock,
    and prints that at the end as lines beginning "@perf". It changes no result. */
 #include <errno.h>
+#include <mach/mach.h>
 #include <mach/mach_time.h>
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <sys/resource.h>
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
@@ -14,10 +16,15 @@
 typedef uint64_t u64;
 extern int thread_selfcounts(uint32_t type, void *buf, size_t size);   /* {instructions, cycles} on P cores, then on E cores */
 static u64 now(void) { return clock_gettime_nsec_np(CLOCK_UPTIME_RAW); }
+static u64 kernel(void) {                          /* this thread's time inside the system, in ns */
+  thread_basic_info_data_t b; mach_msg_type_number_t n = THREAD_BASIC_INFO_COUNT;
+  if (thread_info(pthread_mach_thread_np(pthread_self()), THREAD_BASIC_INFO, (thread_info_t)&b, &n)) return 0;
+  return b.system_time.seconds * 1000000000ull + b.system_time.microseconds * 1000ull;
+}
 static u64 cpu(void) { return clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID); }
 #define SPANS 4096
 typedef struct { u64 a, b; char kind; } Span;
-typedef struct T { u64 tid, start, end, cpu, c[4], lock_wall, lock_cpu, locks, waits, join_wall; void *(*f)(void *); void *arg; void *caller; int n; Span *s; } T;
+typedef struct T { u64 tid, start, end, cpu, c[4], lock_wall, lock_cpu, locks, waits, join_wall, kernel; void *(*f)(void *); void *arg; void *caller; int n; Span *s; } T;
 #define MOST 1024
 static T *all[MOST];
 static atomic_int count;
@@ -29,6 +36,7 @@ static T *begin(T *t) {
   pthread_threadid_np(0, &t->tid);
   t->s = calloc(SPANS, sizeof *t->s);
   thread_selfcounts(2, t->c, sizeof t->c);
+  t->kernel = kernel();
   t->cpu = cpu();
   t->start = now();
   return me = t;
@@ -37,6 +45,7 @@ static void finish(T *t) {
   if (t->end) return;
   t->end = now();
   t->cpu = cpu() - t->cpu;
+  t->kernel = kernel() - t->kernel;
   u64 c[4] = {0};
   thread_selfcounts(2, c, sizeof c);
   for (int i = 0; i < 4; i++) t->c[i] = c[i] - t->c[i];
@@ -92,12 +101,15 @@ static void report(void) {
   int n = atomic_load(&count);
   if (n > MOST) n = MOST;
   fflush(stdout);
-  printf("\n@perf image %llu\n", (u64)_dyld_get_image_vmaddr_slide(0));
+  struct rusage r;
+  getrusage(RUSAGE_SELF, &r);
+  printf("\n@perf faults %ld\n", r.ru_minflt + r.ru_majflt);
+  printf("@perf image %llu\n", (u64)_dyld_get_image_vmaddr_slide(0));
   for (int i = 0; i < n; i++) {
     T *t = all[i];
     if (!t->end) finish(t);
-    printf("@perf thread %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu\n", t->tid, t->start, t->end, t->cpu, t->c[0], t->c[1], t->c[2], t->c[3],
-           t->lock_wall, t->lock_cpu, t->locks, t->waits, t->join_wall);
+    printf("@perf thread %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu\n", t->tid, t->start, t->end, t->cpu, t->c[0], t->c[1], t->c[2], t->c[3],
+           t->lock_wall, t->lock_cpu, t->locks, t->waits, t->join_wall, t->kernel);
     for (int k = 0; k < t->n; k++) printf("@perf span %llu %c %llu %llu\n", t->tid, t->s[k].kind, t->s[k].a, t->s[k].b);
   }
   fflush(stdout);

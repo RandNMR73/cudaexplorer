@@ -322,13 +322,14 @@ def least(r, costs) -> float:
         if o.name in ("mov", "dup", "ins", "umov", "smov", "fmov", "movi") or o.kind in ("load", "store", "branch", "none") or not o.data or "flags" in o.defs:
             continue
         if o.data == "i":
-            whole += lanes > 1 and o in work
+            # each at its own width, so that 32-bit work with one 64-bit step stays mostly 32, and no wider than the data: bytes are worked on in 32-bit registers
+            whole += o in work and min(SIZES.get(o.text[:1], 8) / 16, 1 / lanes)
             continue
         n = 1 if "x" in o.data else SIZES[o.data[-1]] / 16
         fp += n
         times += n * (o.name in ("fmul", "fnmul"))
         adds += n * (o.name in ("fadd", "fsub"))
-    fp += whole / lanes - min(times, adds)
+    fp += (whole if lanes > 1 else 0) - min(times, adds)
     wholes = len(work) if lanes == 1 else 0
     loads, stores = (sum(moved(o) for o in r.ops if o.kind == k and "sp" not in o.mem and not fixed_place(o, r)) / 16 for k in ("load", "store"))
     got = max(fp / ports["fp"], loads / ports["load"], stores / ports["store"], wholes / ports["int"], (fp + loads + stores) / ports["width"])
@@ -345,7 +346,7 @@ def width_free(r) -> int:
     # whole numbers: the width of the registers it works in, leaving out those that only make addresses
     addresses = {x for o in r.ops if o.mem for x in _regs(o.mem)}
     sizes = [SIZES[o.text[0]] for o in r.ops if o.data == "i" and o.text[:1] in ("w", "x") and not set(o.defs) & addresses and "flags" not in o.defs]
-    return 16 // max(sizes) if sizes and any(o.kind == "load" for o in r.ops) else 1
+    return 16 // max(sizes) if sizes and any(o.kind in ("load", "store") for o in r.ops) else 1
 
 
 def remainder_cost(r, costs) -> float:

@@ -69,6 +69,8 @@ class Advice(unittest.TestCase):
         self.assertEqual([x["cause"] for x in a], ["sync", "branch"])
         self.assertAlmostEqual(a[0]["predicted"]["low"], 0.07)
         self.assertAlmostEqual(a[0]["predicted"]["high"], 0.64)
+        a = explain._advice([{"id": "sync", "share": 0.9}], 1.0, {}, clock=0.5)
+        self.assertAlmostEqual(a[0]["predicted"]["low"], 0.035)
 
 
 class Samples(unittest.TestCase):
@@ -100,7 +102,19 @@ class Causes(unittest.TestCase):
 
     def test_a_count_buys_only_what_it_costs(self):
         s = self.split(2 * 10**6, BRANCH_MISPRED_NONSPEC=20000)
-        self.assertAlmostEqual(s["branch"], 20000 * COSTS["mispredict"] / 2e6, places=2)
+        price = 20000 * COSTS["mispredict"] / 2e6
+        self.assertGreaterEqual(s["branch"], price * 0.999)
+        self.assertLessEqual(s["branch"], price * 1.051)
+
+    def test_a_gap_after_a_wrong_guess_is_not_the_front_ends(self):
+        quiet = self.split(2 * 10**6, BRANCH_MISPRED_NONSPEC=20000, MAP_DISPATCH_BUBBLE=int(20000 * COSTS["refill"]))
+        self.assertLess(quiet.get("frontend", 0), 0.001)
+        self.assertAlmostEqual(self.split(2 * 10**6, MAP_DISPATCH_BUBBLE=800000)["frontend"], 0.41, places=1)
+
+    def test_kernel_time_is_the_systems_and_no_more(self):
+        t = explain.Thread(1, 0, 1000, 1000.0, 10**6, 10**6, 0, kernel=300.0, shares={("outside",): 1.0})
+        got = explain._per_thread(t, {}, COSTS, False)
+        self.assertEqual((got["system"], got["unexplained"]), (300.0, 700.0))
 
     def test_never_more_than_all_of_it(self):
         self.assertLessEqual(sum(self.split(3 * 10**5, BRANCH_MISPRED_NONSPEC=10**5, L2_TLB_MISS_DATA=10**5).values()), 1.0001)
@@ -114,7 +128,8 @@ class Files(unittest.TestCase):
                 source.check_flags([bad])
 
     def test_thread_lines(self):
-        t, slide = explain._threads("out\n@perf image 64\n@perf thread 5 10 110 90 1000 400 100 50 7 3 2 1 0\n@perf span 5 l 20 27\n")
+        t, slide = explain._threads("out\n@perf image 64\n@perf thread 5 10 110 90 1000 400 100 50 7 3 2 1 0 25\n@perf span 5 l 20 27\n")
+        self.assertEqual(t[5].kernel, 25)
         self.assertEqual((slide, t[5].ins, t[5].cyc, t[5].cyc_e, t[5].locks, t[5].spans), (64, 1100, 450, 50, 2, [("l", 20, 27)]))
 
 

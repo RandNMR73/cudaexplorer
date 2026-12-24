@@ -11,7 +11,8 @@ file isn't changed.
 | Number | How |
 | --- | --- |
 | cycles and instructions of each thread | exact: macOS counts them for every thread, performance and efficiency cores apart |
-| mispredictions, page-table misses | hardware counters, sampled every 0.25 to 1 ms by an instrument the tool builds with Xcode |
+| the system's own time (page faults, calls) | exact: macOS keeps it for every thread |
+| mispredictions, late instructions, page-table misses | hardware counters, sampled every 0.25 to 1 ms by an instrument the tool builds with Xcode |
 | which core, which line | the same samples |
 | lock waiting, threads finishing early | timed inside the program by a small library linked beside it |
 | which cache served an access, and lines two cores fight over | **simulated**: the program is built a second time to report its addresses, which are replayed through caches of this chip's sizes |
@@ -23,10 +24,17 @@ gets its part. If they come to less, the rest is `unexplained`.
 
 A load that misses both the page tables and the first cache pays for both, so each cause gets its own count times its own price: a first-level
 page-table miss about 7 cycles, a page walk about 32, a line from the second cache about 17. Those prices moved between calibrations (page
-walks by a third, shared lines and locks by 30%, others by 5 to 15%). When the first two causes are closer than that, the answer names both and says so.
+walks by a third, shared lines and locks by 30%, others by 5 to 15%), so a price is a range: time left over may still belong to the events that
+were counted, up to the top of their ranges. When the first two causes are closer than that, the answer names both and says so.
 
-**The predicted range.** Low: the fewest cycles the same operations could take on this chip's units, and never more than the other causes leave.
-High: an assumption, that a fair try removes at least 40% of the cause.
+`branch` is wrong guesses. `frontend` is the cycles in which no instruction arrived although the guesses were right, which is what many short jumps
+cost. A wrong guess leaves about 9.8 such cycles itself (measured with a loop of random branches); those stay with `branch`.
+
+A function's cycles are taken on performance cores only, even when the system moves the thread: macOS counts the two kinds of core apart.
+
+**The predicted range.** Low: the fewest cycles the same operations could take on this chip's units, and never more than the other causes leave;
+less two standard errors when there are few samples. For several threads it is in time, so it also leaves out what the threads lost to other
+programs and to efficiency cores. High: an assumption, that a fair try removes at least 40% of the cause.
 
 ## A busy Mac
 
@@ -52,8 +60,12 @@ lost most samples twice. The causes that were seen are still listed, but don't a
   says so if that fails too. Such a load also changes the program: threads that rarely run together rarely fight over a line.
 - Most of the wait is Xcode's recorder starting and saving. When a function is one loop whose instructions account for its exact cycles to within
   5%, nothing is left for a counter to explain, so nothing is recorded and the full answer takes a second or two. Pass the option `record` to record anyway.
-- A loop that keeps every whole-number unit busy can run slower than the model when the loaded values vary. That difference is `unexplained`.
-- Time in system libraries and the kernel is `unexplained`, except for locks.
+- When five or more whole-number operations a turn hang on a counter that changes every cycle, a turn that should take 1 cycle takes 1.4 to 1.7
+  here; with the same operations on values that don't change it takes 1. Fourteen such operations take only 1.96, so no number of units explains it, and
+  no counter names it. That difference stays `unexplained`.
+- Xcode's recorder costs about 4.4 seconds around any program on a fairly quiet Mac: 2.0 to start, 0.8 to save, 1.7 to export. Fewer counters or a
+  shorter window don't change that. The addresses are replayed during the export.
+- Time in system libraries is `unexplained`, except for locks. Time in the kernel is `system`.
 - A program is run three times in a sandbox (four when samples were lost): recorded, plain, and with its addresses watched. It can't write outside a temporary folder, use the
   network or read your home folder, so a program that needs its data files will fail.
 - A function's arguments must be numbers or pointers to numbers. For others, give a file with a `main` that calls it.
