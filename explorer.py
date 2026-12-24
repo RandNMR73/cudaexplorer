@@ -2,7 +2,7 @@
 """The kernel explorers on this computer: CPU (built and run here), Tenstorrent (built here, run in Tenstorrent's simulator)
 and GPU (the recorded example, or your own studio).
 
-    python3 explorer.py                       start all three and open the CPU one
+    python3 explorer.py                       start them all and open the CPU one
     python3 explorer.py open FILE             open a .c, .cpp or .py file, starting the explorer if needed (--tt for Tenstorrent)
     python3 explorer.py bench FILE            compile, model and run it here, as text (--json, --metric)
     python3 explorer.py lower FILE            every form it takes on the way to the hardware: --list, --form ID, --pass N, --diff
@@ -10,6 +10,7 @@ and GPU (the recorded example, or your own studio).
     python3 explorer.py tt-setup              fetch and build ttsim, once
     python3 explorer.py why FILE[:FUNCTION]   say what limits a function on any hardware in perf/backends (docs/PERF.md)
     python3 explorer.py history | compare | hardware    its saved answers, two of them side by side, and what it can run on
+    python3 explorer.py rtl                   follow a program through a hardware design, cycle by cycle (docs/PERF_RTL.md)
     python3 explorer.py isa 'fmla v0.4s, v1.4s, v2.4s'    look up any instruction: forms, bits, times, on every hardware with an isa/ folder (isa/FORMAT.md)
     python3 explorer.py start | status | stop (status --json for other programs)
 
@@ -19,10 +20,19 @@ and is what the Tenstorrent one builds with.
 import sys
 from pathlib import Path
 
-FOLDER = {"why": "perf", "history": "perf", "compare": "perf", "hardware": "perf", "lower": "lower", "isa": "isa"}.get((sys.argv[1:2] or [""])[0], "cpu")
+FOLDER = {"why": "perf", "history": "perf", "compare": "perf", "hardware": "perf", "lower": "lower", "isa": "isa", "rtl": "perf"}.get((sys.argv[1:2] or [""])[0], "cpu")
 sys.path.insert(0, str(Path(__file__).resolve().parent / FOLDER))       # whose cli.py answers
 
-from cli import main  # noqa: E402
+if sys.argv[1:2] == ["rtl"]:
+    import importlib
+
+    import backends
+    backends.load("rtl")
+
+    def main():
+        return importlib.import_module("perf_backend_rtl.cli").main(sys.argv[2:] or ["--help"])
+else:
+    from cli import main  # noqa: E402
 
 if __name__ == "__main__":
     raise SystemExit(main(sys.argv[2:]) if sys.argv[1:2] == ["isa"] else main())

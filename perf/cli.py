@@ -355,6 +355,27 @@ def unit_lines(units) -> list[str]:
     return columns(rows)
 
 
+def seconds(t) -> str:
+    if t is None:
+        return "-"
+    for unit, by in (("s", 1), ("ms", 1e3), ("us", 1e6)):
+        if t * by >= 1:
+            return f"{num(t * by)} {unit}"
+    return f"{num(t * 1e9)} ns"
+
+
+def operation_lines(ops, most=8) -> list[str]:
+    """The calls that held the run up most, with the usual and the worst time of one."""
+    top = sorted(ops, key=lambda o: (-(o["blocking"] or 0), -o["seconds"]["total"]))[:most]
+    rows = [["", "held up", "calls", "usual", "worst", ""]]
+    for o in top:
+        at = f"{Path(str(o['file'])).name}:{o['line']}" if o["file"] and o["line"] else ""
+        rows.append([text(o["name"]) + (f" {text(o['with'])}" if o["with"] else ""), part(o["blocking"]) if o["blocking"] is not None else "-",
+                     f"{o['count']:,}" + (f" ({o['failed']:,} failed)" if o["failed"] else ""), seconds(o["seconds"]["median"]), seconds(o["seconds"]["longest"]),
+                     ", ".join(x for x in (o["cause"], text(at), o["source"]) if x)])
+    return columns(rows, right=(1, 2, 3, 4)) + ([f"  and {len(ops) - most} more: add --json."] if len(ops) > most else [])
+
+
 def stage_lines(stages, most=12) -> list[str]:
     """The stages that take the most time, and what halving each one would save."""
     top = sorted(stages, key=lambda s: -s["share"])[:most]
@@ -399,6 +420,8 @@ def answer_text(k, bold=lambda s: s) -> str:
         out += ["", bold("Costliest lines")]
         out += columns([[f"{text(Path(str(l['file'])).name)}:{l['line']}", part(l["share"]), ", ".join(names_of(l["causes"])[:2]), l["source"], source_line(k, l)]
                         for l in sorted(rec["lines"], key=lambda l: -l["share"])[:5]], right=(1,))
+    if rec.get("operations"):
+        out += ["", bold("What it waited for and called")] + operation_lines(rec["operations"])
     if rec.get("stages"):
         out += ["", bold("Stages")] + stage_lines(rec["stages"])
     if len(rec["units"]) > 1:

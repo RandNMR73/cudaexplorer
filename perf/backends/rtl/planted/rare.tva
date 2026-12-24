@@ -1,0 +1,35 @@
+# values over 960 are refined twelve times, the others are kept
+.param n 96
+.data 0 n random 25 0 1000
+.out 800 n
+.func rare
+  li x3, n
+  dma.in x0, x0, x3
+  li x5, 960
+  vmov v8, x5
+  li x5, 5
+  vmov v7, x5
+  li x2, 256
+  li x4, 12
+  addi x7, x3, 0
+  dma.wait
+  loop x3
+    vld v1, (x1)+1
+    vlt v9, v8, v1
+    vshr v2, v1, 1
+    vmask v9
+    loop x4
+      vshr? v5, v1, 3
+      vshr? v6, v2, 2
+      vsub? v1, v1, v5
+      vsub? v2, v2, v6
+      vadd? v1, v1, v7
+      vadd? v2, v2, v7
+    endloop
+    vadd? v1, v1, v2
+    vst v1, (x2)+1
+  endloop
+  li x2, 256
+  li x6, 800
+  li x3, n
+  dma.out x6, x2, x3

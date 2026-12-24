@@ -1,0 +1,22 @@
+# the same, with the step in the load and the store
+.param n 80
+.data 0 3*n ramp
+.out 1500 n
+.func every
+  li x3, 3*n
+  dma.in x0, x0, x3
+  li x2, 512
+  li x4, n//2
+  dma.wait
+  li x1, 0
+  loop x4
+    vld v1, (x1)+3
+    vld v2, (x1)+3
+    nop
+    vst v1, (x2)+1
+    vst v2, (x2)+1
+  endloop
+  li x2, 512
+  li x6, 1500
+  li x3, n
+  dma.out x6, x2, x3

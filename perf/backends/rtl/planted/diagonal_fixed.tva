@@ -1,0 +1,30 @@
+# the same, stepping in the load and the store
+.param n 21
+.param turns 6
+.data 0 n*(n+1) ramp
+.out 1700 n
+.func diagonal
+  li x3, n*(n+1)
+  dma.in x0, x0, x3
+  li x10, n+1
+  li x7, turns
+  li x9, 512
+  li x8, n
+  vmov v5, x7
+  dma.wait
+  loop x7
+    li x4, 0
+    li x1, 0
+    li x2, 512
+    loop x8
+      vld v1, (x1)+n+1
+      vst v5, 256(x2)
+      nop
+      vst v1, (x2)+1
+    endloop
+    nop
+  endloop
+  li x2, 512
+  li x6, 1700
+  li x3, n
+  dma.out x6, x2, x3

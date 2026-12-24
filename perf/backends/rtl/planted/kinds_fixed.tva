@@ -1,0 +1,99 @@
+# the same: choose the constants for each lane, then one pass
+.param n 60
+.data 0 n random 8 0 4000
+.out 1000 2*n
+.func kinds
+  li x3, n
+  dma.in x0, x0, x3
+  li x2, 256
+  li x4, 1
+  vmov v15, x4
+  li x4, 3
+  vmov v14, x4
+  li x4, 3
+  vmov v4, x4
+  li x4, 9
+  vmov v8, x4
+  li x4, 5
+  vmov v5, x4
+  li x4, 6
+  vmov v9, x4
+  li x4, 11
+  vmov v6, x4
+  li x4, 1
+  vmov v10, x4
+  li x4, 2
+  vmov v7, x4
+  li x4, 12
+  vmov v11, x4
+  li x10, 0
+  li x11, 1
+  li x12, 2
+  li x13, 3
+  dma.wait
+  loop x3
+    vld v1, (x1)+1
+    nop
+    nop
+    vshr v2, v1, 2
+    vand v13, v1, v14
+    vadd v3, v1, v14
+    vmov v12, x10
+    nop
+    vxor v12, v12, v13
+    nop
+    vlt v12, v12, v15
+    nop
+    vmask v12
+    vmax? v0, v4, v4
+    vmax? v1, v8, v8
+    vmov v12, x11
+    nop
+    vxor v12, v12, v13
+    nop
+    vlt v12, v12, v15
+    nop
+    vmask v12
+    vmax? v0, v5, v5
+    vmax? v1, v9, v9
+    vmov v12, x12
+    nop
+    vxor v12, v12, v13
+    nop
+    vlt v12, v12, v15
+    nop
+    vmask v12
+    vmax? v0, v6, v6
+    vmax? v1, v10, v10
+    vmov v12, x13
+    nop
+    vxor v12, v12, v13
+    nop
+    vlt v12, v12, v15
+    nop
+    vmask v12
+    vmax? v0, v7, v7
+    vmax? v1, v11, v11
+    vadd v2, v2, v0
+    vxor v3, v3, v1
+    vshr v2, v2, 1
+    vadd v3, v3, v0
+    vadd v2, v2, v0
+    vxor v3, v3, v1
+    vshr v2, v2, 1
+    vadd v3, v3, v0
+    vadd v2, v2, v0
+    vxor v3, v3, v1
+    vshr v2, v2, 1
+    vadd v3, v3, v0
+    vadd v2, v2, v0
+    vxor v3, v3, v1
+    vshr v2, v2, 1
+    vadd v3, v3, v0
+    vst v2, (x2)+1
+    vst v3, (x2)+1
+  endloop
+  li x2, 256
+  li x6, 1000
+  li x3, 2*n
+  dma.out x6, x2, x3
