@@ -1,6 +1,7 @@
 """The CPU backend's own tests, from saved output: they need no counters, no compiler and no Mac."""
 import json
 import sys
+import tempfile
 import unittest
 from collections import Counter
 from pathlib import Path
@@ -82,7 +83,7 @@ class Samples(unittest.TestCase):
 
 
 class Causes(unittest.TestCase):
-    def split(self, cycles, **counts):
+    def split(self, cycles, places=None, missed=(), **counts):
         class Lines:
             def find(self, addr):
                 return ("blend.c", 5)
@@ -94,7 +95,7 @@ class Causes(unittest.TestCase):
                 return r
         r = hot("blend")
         g = explain.Group(("blend", 0, 1), {1: (r, 10)}, Counter({**dict.fromkeys(explain.EVENTS, 0), "FIXED_INSTRUCTIONS": 10**6, "FIXED_CYCLES": cycles, **counts}), cycles)
-        explain._explain(g, Prog(), {}, COSTS, False)
+        explain._explain(g, Prog(), places or {}, COSTS, False, missed)
         return g.split
 
     def test_waiting_without_evidence_stays_unexplained(self):
@@ -110,6 +111,13 @@ class Causes(unittest.TestCase):
         quiet = self.split(2 * 10**6, BRANCH_MISPRED_NONSPEC=20000, MAP_DISPATCH_BUBBLE=int(20000 * COSTS["refill"]))
         self.assertLess(quiet.get("frontend", 0), 0.001)
         self.assertAlmostEqual(self.split(2 * 10**6, MAP_DISPATCH_BUBBLE=800000)["frontend"], 0.41, places=1)
+
+    def test_a_line_the_replay_missed_gets_no_rate(self):
+        seen = {("blend.c", 5): Counter(n=1000, l1=500, l2=500, bytes=16000, read1=500)}
+        misses = {"L1D_CACHE_MISS_LD_NONSPEC": 10**5}
+        self.assertGreater(self.split(10**7, seen, **misses)["memory"], 0.5)
+        self.assertLess(self.split(10**7, seen, {("blend.c", 5)}, **misses).get("memory", 0), 0.001)
+        self.assertLess(self.split(10**7, {("blend.c", 9): seen["blend.c", 5]}, **misses).get("memory", 0), 0.001)
 
     def test_kernel_time_is_the_systems_and_no_more(self):
         t = explain.Thread(1, 0, 1000, 1000.0, 10**6, 10**6, 0, kernel=300.0, shares={("outside",): 1.0})
@@ -131,6 +139,46 @@ class Files(unittest.TestCase):
         t, slide = explain._threads("out\n@perf image 64\n@perf thread 5 10 110 90 1000 400 100 50 7 3 2 1 0 25\n@perf span 5 l 20 27\n")
         self.assertEqual(t[5].kernel, 25)
         self.assertEqual((slide, t[5].ins, t[5].cyc, t[5].cyc_e, t[5].locks, t[5].spans), (64, 1100, 450, 50, 2, [("l", 20, 27)]))
+
+
+PHASES = """#include <stdio.h>
+enum { N = 1 << 22 };
+static unsigned next[N], small[1024];
+static unsigned step(unsigned at) { for (int i = 0; i < 2000000; i++) at = next[at] ^ 1; return at; }
+int main(void) {
+  for (unsigned i = 0; i < N; i++) next[i] = (i * 2654435761u + 1) & (N - 1);
+  for (long k = 0; k < 150000000; k++)
+    small[k * 7 & 1023] += (unsigned)k;
+  unsigned at = small[3] & (N - 1);
+  for (long k = 0; k < 6000000; k++)
+    at = next[at];
+  printf("%u", step(at));
+}
+"""
+
+
+@unittest.skipUnless(sys.platform == "darwin", "it builds and runs a program for this Mac")
+class Replay(unittest.TestCase):
+    def test_a_loop_behind_a_long_preparation_is_seen_when_asked_for(self):
+        import costs
+        walk, fill, step = ("phases.c", 11), ("phases.c", 8), ("phases.c", 4)
+        with tempfile.TemporaryDirectory(prefix="perf-test-") as d:
+            f = Path(d) / "phases.c"
+            f.write_text(PHASES)
+            b = source.build(source.Subject(f, None, ["-O2"]), Path(d), costs.chip())
+            lines = source.Lines(b.tmp / "probe.dSYM")
+            first = explain._places(source.run(b, b.probe, (), 25), lines)
+            again = explain._places(source.run(b, b.probe, (), 25, lines.spans({walk})), lines)
+            exe = b.focus({step})
+            table = source.Lines(exe.with_suffix(".dSYM"))
+            alone = explain._places(source.run(b, exe, (), 25, table.spans({step})), table)
+        self.assertGreater(first[fill]["n"], 10**6)
+        self.assertLess(first[fill]["l1"] / first[fill]["n"], 0.01)
+        self.assertGreater(again[walk]["l1"] / again[walk]["n"], 0.8)
+        self.assertGreater(again[walk]["n"], 10**5)
+        self.assertGreater(alone[step]["n"], 10**5)
+        self.assertEqual([k for k, v in alone.items() if v["n"]], [step])
+        self.assertNotIn(fill, {k for k, v in again.items() if v["l1"] > 0.5 * v["n"]})
 
 
 if __name__ == "__main__":

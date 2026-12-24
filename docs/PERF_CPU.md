@@ -19,6 +19,10 @@ file isn't changed.
 | the time a loop needs with everything at hand | **modelled**: a small out-of-order core with this chip's measured latencies and widths |
 | what each event costs | measured on this chip by `calibrate.c`, kept in `costs/` or measured on the first run |
 
+The replay watches a program's first half second whole and then stretches of it. When the samples say that a line cost time and the replay hardly
+saw it, a second replay leaves everything else alone and goes to that line, however long the preparation before it. Each loop is
+priced only by what was seen at its own lines. If a line still wasn't reached, the answer says which, and its misses stay `unexplained`.
+
 A wait gets at most its count times its measured cost. Waits overlap in this core, so if they come to more than the time there is, each
 gets its part. If they come to less, the rest is `unexplained`.
 
@@ -74,7 +78,7 @@ lost most samples twice. The causes that were seen are still listed, but don't a
 
 ## The last grade: not passed
 
-**No grade is claimed.** Commit `9096c77`, whose backend is the same as here, was graded once, on 23 December 2026, and failed all four checks of `perf/check.py`. The checks count the `held`
+**No grade is claimed.** Commit `9096c77` was graded once, on 23 December 2026, and failed all four checks of `perf/check.py`. The checks count the `held`
 programs only: 13 written before the tool was changed and not run until the grade. The first and the last lines give the load: it began at 10.6, reached 37, and was
 between 15 and 32 while the held-out programs ran, on 8 cores. The Mac was not quiet, which probably hurt the times; what it did to the rest isn't known.
 
@@ -141,6 +145,9 @@ FAIL  proof: 7 of 11 fixes won inside the predicted range
 exit 1
 20:13  up 8 days,  4:59, 5 users, load averages: 33.09 23.28 18.06
 ```
+
+Changed since, and not graded: how the replay covers a program whose costly loop comes after a long preparation. Before, such a loop could get the rate of
+the preparation, or no cause at all: `at = next[at]` through 32 MB, after a shuffle of 8 million numbers, was 91% `unexplained`.
 
 What this does not prove:
 

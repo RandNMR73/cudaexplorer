@@ -174,8 +174,29 @@ def _places(text, probe_lines):
     return got
 
 
-def _explain(g, prog, places, costs, locks):
-    """Split a group's cycles an instruction into causes."""
+def _missed(groups, prog, places, threads):
+    """The costly lines whose loads and stores the replay didn't get to, or hardly: what it saw elsewhere says nothing about them."""
+    cycles, sampled = sum(g.cycles for g in groups.values()) or 1, sum(g.counts["FIXED_INSTRUCTIONS"] for g in groups.values()) or 1
+    ran, out = sum(t.ins for t in threads.values()), set()
+    for g in groups.values():
+        if g.key == ("outside",):
+            continue
+        rs = [(prog.analyse(r), n) for r, n in g.regions.values() if r.ops]
+        whole, work = sum(n for _, n in rs) or 1, sum(n * len(r.ops) / r.core for r, n in rs if r.core) or 1
+        for r, n in rs:
+            mem = [o for o in r.ops if o.kind in ("load", "store", "atomic") and "sp" not in o.mem and "r29" not in pipeline._regs(o.mem)]
+            if not mem or not r.core or n / whole * g.cycles / cycles < 0.05:
+                continue
+            lines = {x for o in mem if (x := prog.lines.find(o.addr))}
+            seen = sum(places[x]["n"] for x in lines if x in places)
+            did = ran * g.counts["FIXED_INSTRUCTIONS"] / sampled * (n * len(r.ops) / r.core / work) * len(mem) / len(r.ops)
+            if seen < 20000 and did > 20 * seen:
+                out |= lines
+    return out
+
+
+def _explain(g, prog, places, costs, locks, missed=()):
+    """Split a group's cycles an instruction into causes. `missed` are lines the replay didn't get to."""
     ins, c = g.counts["FIXED_INSTRUCTIONS"], g.counts["FIXED_CYCLES"] / max(1, g.counts["FIXED_INSTRUCTIONS"])
     if g.key == ("outside",):
         return
@@ -186,15 +207,24 @@ def _explain(g, prog, places, costs, locks):
         return
     work = [(r, n * len(r.ops) / r.core) for r, n in rs]
     whole = sum(w for _, w in work)
-    core, ideal, volume, mine, instead = Counter(), 0.0, 0.0, set(), 0.0
+    core, ideal, volume, blind, instead, seen = Counter(), 0.0, 0.0, 0.0, 0.0, Counter()
     for r, w in work:
         k = w / whole / len(r.ops)
         for cause, v in r.parts.items():
             core[cause] += k * v
         ideal += k * pipeline.least(r, costs)
         instead += k * pipeline.remainder_cost(r, costs)
-        volume += k * sum(pipeline.moved(o) for o in r.ops if "sp" not in o.mem)
-        mine |= {x for o in r.ops if (x := prog.lines.find(o.addr))}
+        # what the replay saw at this loop's own lines, for each instruction here. It ran the loop another number of times, so compare by
+        # bytes. A loop it didn't get to has no rate: another loop's would be wrong
+        moved, lines, there = k * sum(pipeline.moved(o) for o in r.ops if "sp" not in o.mem), {x for o in r.ops if (x := prog.lines.find(o.addr))}, Counter()
+        for at in lines:
+            there.update(places.get(at, {}))
+        volume += moved
+        if moved and (lines & set(missed) or not there["bytes"]):
+            blind += moved
+        elif moved:
+            for key, v in there.items():
+                seen[key] += v * moved / there["bytes"]
     base = sum(core.values())
     per = {k: v / ins for k, v in g.counts.items()}
     excess = c - base
@@ -210,15 +240,10 @@ def _explain(g, prog, places, costs, locks):
     # cycles in which the front end had nothing to hand on, beyond those that follow a wrong guess
     waits["frontend"] = max(0.0, per["MAP_DISPATCH_BUBBLE"] - per["BRANCH_MISPRED_NONSPEC"] * costs.get("refill", costs["mispredict"]))
     ev["frontend"] = f"{1000 * waits['frontend']:.0f} cycles for every 1,000 instructions in which no instruction arrived, though the branches were guessed right"
-    seen = Counter()
-    for at in mine:
-        seen.update(places.get(at, {}))
     if seen["bytes"]:
-        k = volume / seen["bytes"]                  # the replay ran the loop another number of times: compare by bytes
-        l2, far = max(0, seen["l1"] - seen["l2"]) * k, seen["l2"] * k
-        false, true = seen["false"] * k, seen["true"] * k
+        l2, far, false, true = max(0, seen["l1"] - seen["l2"]), seen["l2"], seen["false"], seen["true"]
         # the replay has no prefetcher. The counter says how many loads really found their line missing; the others never waited
-        reads = seen["read1"] * k
+        reads = seen["read1"]
         if reads > per["L1D_CACHE_MISS_LD_NONSPEC"]:
             late = (l2 + far - reads + per["L1D_CACHE_MISS_LD_NONSPEC"]) / (l2 + far)
             l2, far = l2 * late, far * late
@@ -229,12 +254,12 @@ def _explain(g, prog, places, costs, locks):
         waits["sync" if locks or seen["atomics"] else "sharing"] += true * fight
         ev["memory"] = f"{1000 * far:.1f} lines from memory for every 1,000 instructions (replayed addresses)"
         ev["l1_miss"] = f"{1000 * l2:.1f} lines from the second cache for every 1,000 instructions (replayed addresses)"
-        ev["sharing"] = f"{seen['false'] / max(1, seen['n']):.0%} of its loads and stores are to a line that cores keep taking from each other, at other bytes of it"
+        ev["sharing"] = f"{seen['false'] / (seen['n'] or 1):.0%} of its loads and stores are to a line that cores keep taking from each other, at other bytes of it"
         ev["_far"] = far
     ev["branch"] = f"{1000 * per['BRANCH_MISPRED_NONSPEC']:.1f} mispredicted branches for every 1,000 instructions, at {wrong:.0f} cycles each"
     ev["tlb"] = f"{1000 * per['L1D_TLB_MISS_NONSPEC']:.1f} first-level and {1000 * per['L2_TLB_MISS_DATA']:.1f} second-level page-table misses for every 1,000 instructions"
-    if not seen["bytes"]:                          # misses were counted, but nothing says which level served them
-        waits["unknown"] = per["L1D_CACHE_MISS_LD_NONSPEC"] * costs["memory"]
+    if not seen["bytes"] or blind > 0.05 * volume:  # misses were counted, but nothing says which level served them
+        waits["unknown"] = max(0.0, per["L1D_CACHE_MISS_LD_NONSPEC"] - seen["read1"]) * costs["memory"]
     could = sum(waits.values())
     for cause, w in waits.items():
         if w and cause != "unknown":
@@ -318,6 +343,7 @@ class Run:
     exact: float = 0                # cycles an instruction, timed without the recorder. 0: not known
     alone: object = None            # the one loop that explains `exact` by itself, if there is one: then nothing is recorded
     replay: object = None           # () -> text of the address replay, to run once the program has ended
+    again: object = None            # (lines) -> places, from a second replay that looks at nothing before the program gets to these lines
     places: dict = field(default_factory=dict)
     lines: object = None            # the replay's own line table
     unsure: str = ""                # why the answer can't be relied on, if that is known before anything is recorded
@@ -388,8 +414,25 @@ def _program(s, b, costs, chip, request, lap) -> Run:
     r = Run(source.sandboxed(b.tmp, b.run), b.tmp, Program(b, costs), 1000 if wall > 0.25 else 250, {}, threads)
     if b.probe:
         r.replay, r.lines = lambda: source.run(b, b.probe, (), 25), source.Lines(b.tmp / "probe.dSYM")
+
+        def again(lines):
+            exe = b.focus(lines) or b.probe
+            table = source.Lines(exe.with_suffix(".dSYM"))
+            return _places(source.run(b, exe, (), 15, table.spans(lines)), table)
+        r.again = again
     lap("read the code")
     return r
+
+
+def _look_again(run, missed, groups, prog, threads):
+    """Replay once more, looking at nothing until the program gets to the lines that cost time and weren't seen. Returns those still missing."""
+    try:
+        again = run.again(missed)
+    except Refused:
+        return missed
+    for at in missed & set(again):
+        run.places[at] = again[at]
+    return _missed(groups, prog, run.places, threads)
 
 
 def _record_run(run, took, caveats):
@@ -448,7 +491,7 @@ def why(request) -> dict:
         b = source.build(s, Path(tmp), chip)
         lap("build")
         run = (_function if s.function else _program)(s, b, costs, chip, request, lap)
-        prog, one, caveats, unsure = run.prog, run.alone, [], ""
+        prog, one, caveats, unsure, missed = run.prog, run.alone, [], "", set()
         if one:
             # nothing was sampled: one group whose counts are the exact ones, and no event has any time left to have cost
             rec, slide, metric, dropped = collect.Recording((), [], "", 0), 0, run.metric, 0
@@ -462,6 +505,10 @@ def why(request) -> dict:
             threads, slide, metric = run.threads(rec)
             unsure = unsure or run.unsure
             groups, dropped = _steps(rec, micros, threads, prog, slide)
+            if run.again and run.places and (missed := _missed(groups, prog, run.places, threads)):
+                lap("work out")
+                missed = _look_again(run, missed, groups, prog, threads)
+                lap("replay the costly lines")
         last = {}
         for x in rec.samples:
             if x.tid in threads:
@@ -471,8 +518,14 @@ def why(request) -> dict:
                 last[x.tid] = x.core
         locks = sum(t.locks for t in threads.values()) > 100
         for g in groups.values():
-            _explain(g, prog, run.places, costs, locks)
+            _explain(g, prog, run.places, costs, locks, missed)
+        here = sorted(at[1] for at in missed if at[0] == s.path.name)
+        blind = f"The replay of its addresses didn't reach line{'s' * (len(here) > 1)} {', '.join(map(str, here[:4]))}, so cache misses there are in the unexplained part." if here else ""
+        if blind:
+            caveats.insert(0, blind)
         out = _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveats, dropped, locks, request.threads is not None, one, unsure, before)
+        if blind and out["unexplained"] > 0.05:
+            out["answer"] += " " + blind
         lap("work out")
         out["target"]["took"] = took
         return out
