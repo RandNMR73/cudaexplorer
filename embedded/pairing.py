@@ -78,6 +78,11 @@ def read(text, arch, classes):
             cls = "intshift"
         if cls in ("fp", "fma", "fdiv") and ".f64" in plain:
             cls = {"fp": "fp64", "fma": "fma64", "fdiv": "fdiv64"}[cls]
+        own = {"vadd.f64": "fadd64", "vsub.f64": "fadd64", "vsqrt": "fsqrt", "vsqrt.f64": "fsqrt64", "vmla": "fmla", "vmls": "fmla", "vmla.f64": "fmla64", "vmls.f64": "fmla64"}.get(bare + (".f64" if ".f64" in plain else ""))
+        if own in classes:                                              # a core's file may tell these apart
+            cls = own
+        elif cls == "fp64" and "fadd64" in classes and bare != "vmul":
+            cls = "fsign64"                                             # its fp64 is the multiply, and nothing is said of vabs and vneg
     if cls not in classes:
         raise e.Refused(f"{name} isn't one of the instructions there are facts for on this core. Its kinds: {', '.join(classes)}.")
     op = {"class": cls, "text": " ".join(text.split()), "uses": [], "defs": []}
@@ -109,16 +114,19 @@ def read(text, arch, classes):
         return dict(op, uses=[r for x in every for r in x], defs=["flags"])
     two = 2 if arch != "arm64" and bare in ("umull", "smull", "umlal", "smlal") else 1
     op["defs"], rest = [r for x in every[:two] for r in x], [r for x in every[two:] for r in x]
-    again = cls in ("fma", "fma64") or bare in ("fmla", "fmls") or bare in ("movk", "movt", "bfi", "bfxil", "umlal", "smlal", "aese", "aesd") or arch != "arm64" and len(args) == 2 and cls in ("int", "shift", "mul") and not bare.startswith("mvn")
+    fused = cls in ("fma", "fma64", "fmla", "fmla64") or bare in ("fmla", "fmls")
+    again = fused or bare in ("movk", "movt", "bfi", "bfxil", "umlal", "smlal", "aese", "aesd") or arch != "arm64" and len(args) == 2 and cls in ("int", "shift", "mul") and not bare.startswith("mvn")
     op["uses"] = rest + (op["defs"][:] if again else [])
     if bare in ("adc", "adcs", "sbc", "sbcs", "csel", "csinc", "csinv", "csneg", "cset", "csetm", "cinc"):
         op["uses"].append("flags")
-    if cls in ("fma", "fma64") or bare in ("fmla", "fmls"):
+    if fused:
         sums, early = op["defs"][:], rest
     elif bare in ("umlal", "smlal"):
         sums, early = op["defs"][:], rest
     elif bare in ("madd", "msub", "umaddl", "smaddl", "fmadd", "fmsub", "mla", "mls") and len(every) > 3:
         sums, early = every[3], every[1] + every[2]
+    elif cls == "intshift" and len(every) > 2 and every[1] and every[2]:
+        sums, early = every[1], [r for x in every[2:] for r in x]       # the input that isn't shifted
     else:
         sums = early = []
     if [r for r in sums if r not in early]:                             # a register that is multiplied as well is wanted early

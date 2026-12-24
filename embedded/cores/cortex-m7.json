@@ -345,10 +345,12 @@
      "note": "Documented by jnk0le, measured on an STM32H743. Two float calculations don't pair.",
      "first": [
       "fp",
+      "fadd64",
       "fp64"
      ],
      "second": [
       "fp",
+      "fadd64",
       "fp64"
      ]
     },
@@ -359,7 +361,8 @@
      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
      "note": "Documented by jnk0le, measured on an STM32H743. Except for the first multiply-add of a row.",
      "first": [
-      "fma"
+      "fma",
+      "fmla"
      ],
      "second": [
       "load"
@@ -885,8 +888,11 @@
    "takes": [
     "fp",
     "fma",
+    "fmla",
+    "fadd64",
     "fp64",
-    "fma64"
+    "fma64",
+    "fmla64"
    ],
    "latency": {
     "value": 3,
@@ -917,7 +923,9 @@
    "about": "Holds the core until it is done, apart from one whole-number instruction beside it.",
    "takes": [
     "fdiv",
-    "fdiv64"
+    "fsqrt",
+    "fdiv64",
+    "fsqrt64"
    ],
    "latency": {
     "value": 16,
@@ -1005,6 +1013,14 @@
       "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
       "by": "jnk0le",
       "note": "A simple add, done early, feeds a late one in the same cycle. A longer chain may not go on like that, so a chain's time is a lower limit. Measured by jnk0le on an STM32H743."
+     },
+     "later": {
+      "value": 1,
+      "unit": "cycles",
+      "kind": "modelled",
+      "source": "http://www.quinapalus.com/cm7cycles.html",
+      "note": "An add that takes its input this early runs in the late adder, and its own result comes a cycle later. Worked out from chains: two adds, each feeding the next, take 2 cycles, and a load, an add and the next address take 3.",
+      "by": "Quinapalus"
      }
     },
     {
@@ -1041,7 +1057,15 @@
     "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
     "by": "LLVM"
    },
-   "example": "add r0, r1, r2, lsl #3"
+   "example": "add r0, r1, r2, lsl #3",
+   "late": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "modelled",
+    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "note": "Worked out from two chains of two: 3 cycles where one of them takes the other's result unshifted, 4 where both shift it. So the input that isn't shifted may come a cycle later.",
+    "by": "Quinapalus"
+   }
   },
   {
    "id": "shift",
@@ -1407,6 +1431,29 @@
       "by": "jnk0le",
       "note": "A store takes the value in the same cycle. Measured by jnk0le on an STM32H743."
      }
+    },
+    {
+     "to": [
+      "int",
+      "flags",
+      "move"
+     ],
+     "latency": {
+      "value": 1,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+      "by": "jnk0le",
+      "note": "To the late adder. Measured by jnk0le on an STM32H743."
+     },
+     "later": {
+      "value": 1,
+      "unit": "cycles",
+      "kind": "modelled",
+      "source": "http://www.quinapalus.com/cm7cycles.html",
+      "note": "An add that takes its input this early runs in the late adder, and its own result comes a cycle later. Worked out from chains: two adds, each feeding the next, take 2 cycles, and a load, an add and the next address take 3.",
+      "by": "Quinapalus"
+     }
     }
    ]
   },
@@ -1493,9 +1540,39 @@
    ]
   },
   {
+   "id": "fadd64",
+   "core": "core",
+   "name": "64-bit float add",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "note": "One feeding the next: 4. Measured by Quinapalus on an STM32H730.",
+    "by": "Quinapalus"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "note": "1 / 2 cycles.",
+    "by": "Quinapalus"
+   },
+   "example": "vadd.f64 d0, d1, d2",
+   "holds": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "note": "One after another, unrelated: 2 each. Measured by Quinapalus on an STM32H730.",
+    "by": "Quinapalus"
+   }
+  },
+  {
    "id": "fma",
    "core": "core",
-   "name": "Float multiply-add",
+   "name": "Float multiply-add, rounded once",
    "latency": {
     "value": 5,
     "unit": "cycles",
@@ -1533,17 +1610,55 @@
    }
   },
   {
-   "id": "fdiv",
+   "id": "fmla",
    "core": "core",
-   "name": "Float divide, root",
+   "name": "Float multiply, then add",
    "latency": {
-    "value": 16,
+    "value": 6,
     "unit": "cycles",
     "kind": "documented",
-    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
-    "note": "32-bit divide. A root takes 14. Measured by jnk0le on an STM32H743.",
-    "by": "jnk0le",
+    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "note": "One feeding the next as a number to multiply: 6. Measured by Quinapalus on an STM32H730.",
+    "by": "Quinapalus"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "note": "By vfma, which has the same unit.",
+    "by": "Quinapalus"
+   },
+   "example": "vmla.f32 s0, s1, s2",
+   "late": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "note": "6 as a number to multiply, 3 as the number the next one adds to. Measured by Quinapalus on an STM32H730.",
+    "by": "Quinapalus"
+   }
+  },
+  {
+   "id": "fdiv",
+   "core": "core",
+   "name": "Float divide",
+   "latency": {
+    "value": 18,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "note": "One feeding the next: 18. Measured by Quinapalus on an STM32H730.",
+    "by": "Quinapalus",
     "others": [
+     {
+      "value": 16,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+      "note": "32-bit divide. A root takes 14. Measured by jnk0le on an STM32H743.",
+      "by": "jnk0le"
+     },
      {
       "value": 16,
       "unit": "cycles",
@@ -1558,10 +1673,49 @@
     "value": 0.0625,
     "unit": "per cycle",
     "kind": "modelled",
-    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
-    "note": "1 / 16 cycles."
+    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "note": "1 / 16 cycles.",
+    "by": "Quinapalus"
    },
-   "example": "vdiv.f32 s0, s1, s2"
+   "example": "vdiv.f32 s0, s1, s2",
+   "holds": {
+    "value": 16,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "note": "One after another, unrelated: 16 each. Measured by Quinapalus on an STM32H730.",
+    "by": "Quinapalus"
+   }
+  },
+  {
+   "id": "fsqrt",
+   "core": "core",
+   "name": "Float root",
+   "latency": {
+    "value": 16,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "note": "One feeding the next: 16. Measured by Quinapalus on an STM32H730.",
+    "by": "Quinapalus"
+   },
+   "rate": {
+    "value": 0.07142857142857142,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "note": "1 / 14 cycles.",
+    "by": "Quinapalus"
+   },
+   "example": "vsqrt.f32 s0, s1",
+   "holds": {
+    "value": 14,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "note": "One after another, unrelated: 14 each. Measured by Quinapalus on an STM32H730.",
+    "by": "Quinapalus"
+   }
   },
   {
    "id": "fp64",
@@ -1571,53 +1725,128 @@
     "value": 7,
     "unit": "cycles",
     "kind": "documented",
-    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
-    "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time. An add takes 4. jnk0le gives 3 for the wait after either, on top of the cycles they take.",
-    "by": "LLVM"
+    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "note": "One feeding the next: 7. Measured by Quinapalus on an STM32H730.",
+    "by": "Quinapalus",
+    "others": [
+     {
+      "value": 7,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+      "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time. An add takes 4. jnk0le gives 3 for the wait after either, on top of the cycles they take.",
+      "by": "LLVM"
+     }
+    ]
    },
    "rate": {
     "value": 0.2,
     "unit": "per cycle",
-    "kind": "documented",
-    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
-    "note": "Multiply: one every 5 cycles. An add takes 1 or 2. Measured by jnk0le on an STM32H743.",
-    "by": "jnk0le"
+    "kind": "modelled",
+    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "note": "1 / 5 cycles.",
+    "by": "Quinapalus"
    },
-   "example": "vmul.f64 d0, d1, d2"
+   "example": "vmul.f64 d0, d1, d2",
+   "holds": {
+    "value": 5,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "note": "One after another, unrelated: 5 each. A 64-bit add and a multiply: 7 for the two. Measured by Quinapalus on an STM32H730.",
+    "by": "Quinapalus"
+   }
   },
   {
    "id": "fma64",
    "core": "core",
-   "name": "64-bit float multiply-add",
+   "name": "64-bit float multiply-add, rounded once",
+   "latency": {
+    "value": 10,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "note": "One feeding the next: 10, as the sum or as a number to multiply. Measured by Quinapalus on an STM32H730.",
+    "by": "Quinapalus",
+    "others": [
+     {
+      "value": 11,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+      "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
+      "by": "LLVM"
+     }
+    ]
+   },
+   "rate": {
+    "value": 0.16666666666666666,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "note": "1 / 6 cycles.",
+    "by": "Quinapalus"
+   },
+   "example": "vfma.f64 d0, d1, d2",
+   "holds": {
+    "value": 6,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+    "note": "7 for the first, 6 to 7 for the next ones. The lower number is taken, so a time from it is a lower limit. Measured by jnk0le on an STM32H743.",
+    "by": "jnk0le"
+   }
+  },
+  {
+   "id": "fmla64",
+   "core": "core",
+   "name": "64-bit float multiply, then add",
    "latency": {
     "value": 11,
     "unit": "cycles",
     "kind": "documented",
-    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
-    "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
-    "by": "LLVM"
+    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "note": "One feeding the next: 11, as the sum or as a number to multiply. Measured by Quinapalus on an STM32H730.",
+    "by": "Quinapalus"
    },
    "rate": {
-    "value": 0.14285714285714285,
+    "value": 0.16666666666666666,
     "unit": "per cycle",
     "kind": "modelled",
-    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
-    "note": "1 / 7 cycles for the first, 6 to 7 for the next ones, by jnk0le."
+    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "note": "1 / 6 cycles.",
+    "by": "Quinapalus"
    },
-   "example": "vfma.f64 d0, d1, d2"
+   "example": "vmla.f64 d0, d1, d2",
+   "holds": {
+    "value": 6,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+    "note": "7 for the first, 6 to 7 for the next ones. The lower number is taken, so a time from it is a lower limit. Measured by jnk0le on an STM32H743.",
+    "by": "jnk0le"
+   }
   },
   {
    "id": "fdiv64",
    "core": "core",
    "name": "64-bit float divide",
    "latency": {
-    "value": 30,
+    "value": 32,
     "unit": "cycles",
     "kind": "documented",
-    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
-    "note": " Measured by jnk0le on an STM32H743.",
-    "by": "jnk0le",
+    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "note": "One feeding the next: 32. Measured by Quinapalus on an STM32H730.",
+    "by": "Quinapalus",
     "others": [
+     {
+      "value": 30,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+      "note": " Measured by jnk0le on an STM32H743.",
+      "by": "jnk0le"
+     },
      {
       "value": 30,
       "unit": "cycles",
@@ -1632,10 +1861,49 @@
     "value": 0.03333333333333333,
     "unit": "per cycle",
     "kind": "modelled",
-    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
-    "note": "1 / 30 cycles."
+    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "note": "1 / 30 cycles.",
+    "by": "Quinapalus"
    },
-   "example": "vdiv.f64 d0, d1, d2"
+   "example": "vdiv.f64 d0, d1, d2",
+   "holds": {
+    "value": 30,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "note": "One after another, unrelated: 30 each. Measured by Quinapalus on an STM32H730.",
+    "by": "Quinapalus"
+   }
+  },
+  {
+   "id": "fsqrt64",
+   "core": "core",
+   "name": "64-bit float root",
+   "latency": {
+    "value": 30,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "note": "One feeding the next: 30. Measured by Quinapalus on an STM32H730.",
+    "by": "Quinapalus"
+   },
+   "rate": {
+    "value": 0.03571428571428571,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "note": "1 / 28 cycles.",
+    "by": "Quinapalus"
+   },
+   "example": "vsqrt.f64 d0, d1",
+   "holds": {
+    "value": 28,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "note": "One after another, unrelated: 28 each. Measured by Quinapalus on an STM32H730.",
+    "by": "Quinapalus"
+   }
   }
  ],
  "memory": [
