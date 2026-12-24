@@ -1,11 +1,12 @@
 """Write audit.json: what is known, instruction by instruction, of how far ttsim can be trusted.
 
-    python3 tt/audit/audit.py            about a minute; needs clang++ and what `explorer.py tt-setup` fetched
+    python3 tt/audit/audit.py            about five minutes; needs clang++ and what `explorer.py tt-setup` fetched
 
-Five sources, each named in the notes it leaves:
+Six sources, each named in the notes it leaves:
   table     ttsim's own instruction table: what it says it doesn't have
   encoding  ttsim's opcodes and operand bits beside the docs' encoding diagrams
   compare   compare.py: the docs' functional models and ttsim's code, run side by side on the same inputs
+  units     units.py: the same for the Matrix Unit, the Scalar Unit, counters, settings, semaphores and bank handovers
   source    comments in ttsim's tensix.cpp where its authors say a hardware behaviour is not modelled or not checked
   issue     known.json: open reports on ttsim's issue tracker, read by hand
 Nothing here was run on Tenstorrent hardware.
@@ -21,12 +22,13 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent), str(HERE)]
 import compare  # noqa: E402
 import ttcore  # noqa: E402
+import units  # noqa: E402
 
 ALIAS = {"ADDGPR": "ADDDMAREG", "SUBGPR": "SUBDMAREG", "MULGPR": "MULDMAREG", "CMPGPR": "CMPDMAREG", "SHIFTGPR": "SHIFTDMAREG", "BITWOPGPR": "BITWOPDMAREG",
          "SETGPR": "SETDMAREG", "SFP_STOCH_RND": "SFPSTOCHRND", **{f"RMWCIB{i}": "RMWCIB" for i in range(4)}}
 SAYS = re.compile(r"not modell?ed|not checked|not detected|not simulated", re.I)
 ONLY = {"wh": re.compile(r"^(on )?(Blackhole|BH)\b", re.I), "bh": re.compile(r"^(on )?(Wormhole|WH)\b(?! and Blackhole)", re.I)}    # says it is about the other chip
-NOT_VECTOR = "Our comparison covers the Vector Unit only. For this one, only its encoding, ttsim's source and the issue tracker were read."
+ONLY_READ = " Only its encoding, ttsim's source and the issue tracker were read."
 
 
 def unmodelled(source):
@@ -112,8 +114,53 @@ def spans(modes):
     return simple[0][1] + " " + ", ".join(str(a) if a == b else f"{a}–{b}" for a, b in parts)
 
 
+MODE_CHECK = re.compile(r"\b(instr_mod|clear_mode|reset|rwc_cr|wait_sem_cond|no_op|setvalid|max_pool_index_en)=")     # ttsim's names for the bits that pick a mode
+
+
+def unit_notes(op, rows, extra):
+    """(state, notes, extra fields) of one instruction units.py ran, or None when no run had a documented result to compare."""
+    settings = {id(r): sum(int(w.split(" × ")[0]) for w in r["why"] if "[a setting]" in w) for r in rows}
+    done, stops = [r for r in rows if r["same"] + r["differ"] > r["waited"]], [r for r in rows if r["refused"] > settings[id(r)]]
+    if not done:
+        return None
+    wrong, never = [r for r in rows if r["differ"]], [r for r in stops if r not in done]
+    cause = {r["mode"]: max(((int(w.split(" × ")[0]), w.split(" × ", 1)[1]) for w in r["why"] if "[a setting]" not in w)) for r in never}
+    unsure = [r for r in never if not MODE_CHECK.search(cause[r["mode"]][1]) and cause[r["mode"]][0] < 0.6 * (r["refused"] - settings[id(r)])]    # no one check stands out, so a rarer case might run
+    never = [r for r in never if r not in unsure]
+    left, notes, more = units.LEFT.get(op), [], {"compared": sum(r["same"] + r["differ"] for r in rows)}
+    if wrong:
+        notes.append(f"Results differ from the docs' model in {spans([r['mode'] for r in wrong]) or 'some runs'}. First case: {wrong[0]['first']}")
+    same, waited = sum(r["same"] for r in done), sum(r["waited"] for r in done)
+    notes.append(f"Same as the docs' model in {'all ' if not wrong else ''}{same - waited:,} random cases that ttsim finished" + (f", and in {waited:,} where both wait" if waited else "")
+                 + (f" ({spans([r['mode'] for r in done])})" if done[0]["mode"] else "") + ". Registers, counters, settings, semaphores and bank ownership were all checked, also for changes that shouldn't happen.")
+    if any(r["mode"] for r in rows):
+        more["modes"] = rows[0]["fields"]
+    if never:
+        notes.append(f"The docs define {spans([r['mode'] for r in never])}, but ttsim stopped in every case we tried.")
+        more["refused"] = sorted(r["mode"] for r in never)
+    if unsure:
+        notes.append(f"No case with {spans([r['mode'] for r in unsure])} finished: ttsim stopped, but at various checks, so others may run.")
+    reasons = {}
+    for r in done:
+        for w in r["why"]:
+            n, text = w.split(" × ", 1)
+            text = re.sub(r"^(\[a setting\] )?\w+: \w+: |0x[0-9a-f]+", lambda m: "" if ":" in m[0] else "…", text)
+            text = re.sub(r"\b(dst|dst_row|src_[ab]_row|src_row|srca|srcb)=\d+", r"\1=…", text)
+            reasons[text] = reasons.get(text, 0) + int(n)
+    if reasons:
+        top = sorted(reasons, key=lambda t: -reasons[t])
+        notes.append("In the modes it runs, ttsim also stopped at some values or settings. The most common checks: " + "; ".join(top[:4]) + (f"; and {len(top) - 4} more" if len(top) > 4 else "") + ".")
+    if any(r["bias"] for r in rows):
+        notes.append(f"{units.BIAS} Seen in {sum(r['bias'] for r in rows):,} runs.")
+    if left:
+        notes.append(left)
+    partial = stops or any(settings.values()) or left or extra or any(r["bias"] for r in rows)
+    return "differs" if wrong else "partial" if partial else "same", [{"from": "units", "text": t} for t in notes], more
+
+
 def one_chip(chip, trials, docs, source, known):
     ran, codes = compare.compare(chip, trials), encoding(chip, docs)
+    others = units.compare(chip, trials)
     said, checks = unmodelled(source), refusals(source)
     pages = docs / "TensixTile/TensixCoprocessor"
     out = {}
@@ -146,8 +193,12 @@ def one_chip(chip, trials, docs, source, known):
             if never:
                 notes.append({"from": "compare", "text": f"The docs define {spans([r['mode'] for r in never])}, but ttsim stops there."})
                 entry["refused"] = sorted({r["mode"].split(" argmin")[0].split(" inverted")[0] for r in never})
+        elif not x["unsupported"] and op in others and (got := unit_notes(op, others[op], extra)):
+            state = "differs" if state == "differs" else got[0]
+            notes += got[1]
+            entry.update(got[2])
         elif not x["unsupported"]:
-            notes.append({"from": "read", "text": NOT_VECTOR + (f" ttsim's code has {checks[op]} checks that stop the run on a setting it doesn't support." if checks.get(op, 0) > 1 else "")})
+            notes.append({"from": "read", "text": units.WHY_NOT[op] + ONLY_READ + (f" ttsim's code has {checks[op]} checks that stop the run on a setting it doesn't support." if checks.get(op, 0) > 1 else "")})
         for line, text in said.get(op, []):
             if ONLY[chip].match(text):
                 continue

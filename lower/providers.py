@@ -55,7 +55,7 @@ def choose(path, on=None) -> str:
             broken.append(f"{n} ({type(err).__name__}: {err})")
             continue
         known.append(f"{n} takes {' '.join(mod.SUFFIXES)}")
-        if suffix in mod.SUFFIXES:
+        if suffix in mod.SUFFIXES or on and suffix in getattr(mod, "NAMED", ()):
             fits.append(n)
     if len(fits) == 1:
         return fits[0]
