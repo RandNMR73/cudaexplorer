@@ -1,6 +1,5 @@
-/* Runs one kernel in QEMU: reads its inputs from in.bin, calls it once, writes the buffers and the stack's depth to out.bin.
-   emrun.py writes the few lines around this (the kernel's declaration, its buffers and CALL). The files go through semihosting,
-   which reaches only the folder of the run, because QEMU itself is in the explorer's sandbox. */
+/* Runs one function in QEMU: in.bin gives each buffer's length and each number, and says which function; out.bin takes what it left and the
+   stack's depth. The files go through semihosting, which reaches only the folder of the run, because QEMU itself is in the explorer's sandbox. */
 #include <stddef.h>
 #include <stdint.h>
 typedef uintptr_t word;
@@ -33,6 +32,20 @@ void faulted(word pc, word why, word address) {
   move(5, f, got, sizeof got);
   leave(3);
 }
+#include "shared.h"
+extern char __pool[], __pool_end[];
+void em_setup(void), em_target(void), em_reference(void), em_dump(void);
+static char *next = __pool;
+static word file;
+static void em_out(const void *p, unsigned n) { move(5, file, (void *)p, n); }
+static void *em_room(__SIZE_TYPE__ bytes, Block **b) {
+  *b = (Block *)next;
+  char *at = next + ((sizeof(Block) + 15) & ~(word)15);
+  if (bytes > (word)(__pool_end - at)) leave(4);
+  next = at + ((bytes + 15) & ~(word)15);
+  return at;
+}
+
 #define FILL 0x5a5aa5a5u
 static __attribute__((noinline)) word around(void (*call)(void)) {        /* how deep the stack went under the call */
   volatile uint32_t here = 0, *p;
@@ -40,4 +53,15 @@ static __attribute__((noinline)) word around(void (*call)(void)) {        /* how
   call();
   for (p = (volatile uint32_t *)__stack_low; p < &here && *p == FILL; p++) {}
   return (word)&here - (word)p;
+}
+
+void go(void) {
+  char which = 0;
+  word f = open_("in.bin", 6, 1);
+  move(6, f, args, sizeof args); move(6, f, &which, 1); semi(2, &f);
+  em_setup();
+  uint32_t deep = (uint32_t)around(which == 'r' ? em_reference : em_target);
+  file = open_("out.bin", 7, 5);
+  em_dump(); em_flush(); move(5, file, &deep, 4); semi(2, &file);
+  leave(0);
 }

@@ -11,7 +11,7 @@
 
   const size = (n) => { for (const [k, u] of [[2 ** 30, "GB"], [2 ** 20, "MB"], [2 ** 10, "KB"]]) if (n >= k && (n * 4) % k === 0) return `${n / k} ${u}`; return `${n.toLocaleString("en")} bytes`; };
   const num = (x) => (typeof x !== "number" ? String(x) : Number.isInteger(x) ? x.toLocaleString("en") : Math.abs(x) >= 1000 ? Math.round(x).toLocaleString("en") : String(+x.toPrecision(4)));
-  const amount = (f) => (f.value == null ? "Not known" : typeof f.value === "number" && f.unit_of === "bytes" && Number.isInteger(f.value) ? size(f.value) : num(f.value) + (f.unit_of && typeof f.value === "number" ? " " + (f.value === 1 && /^[a-z]*[^s]s$/i.test(f.unit_of) ? f.unit_of.slice(0, -1) : f.unit_of) : ""));
+  const amount = (f) => (f.value == null ? "Not known" : typeof f.value === "number" && f.unit_of === "bytes" && Number.isInteger(f.value) ? size(f.value) : num(f.value) + (f.unit_of && typeof f.value === "number" ? " " + (f.value === 1 && /^[a-z ]*[^s]s$/i.test(f.unit_of) ? f.unit_of.slice(0, -1) : f.unit_of) : ""));
 
   function where() { return { ...Object.fromEntries(new URLSearchParams(location.hash.slice(1))), id: decodeURIComponent(location.pathname.slice(ROOT.length)) }; }
   function to(change, replace) {
@@ -65,7 +65,7 @@
   }
   function row(f) {
     return h("tr", {}, h("td", {}, f.name, f.note && f.value != null && h("small", {}, f.note), f.instructions && h("div", { class: "links" }, f.instructions.map((x) => h("a", { href: "/atlas/" + x.split("/").map(encodeURIComponent).join("/"), target: "isa", class: "code" }, x.slice(x.indexOf("/") + 1))))),
-      h("td", { class: "v " + f.kind }, h("b", {}, f.bound && f.bound[0].toUpperCase() + f.bound.slice(1) + " ", amount(f)), f.spread && h("small", {}, `${num(f.spread[0])} to ${num(f.spread[1])}`), f.value == null && h("small", {}, f.note)), h("td", {}, h("span", { class: "k " + f.kind }, KIND[f.kind] || f.kind)), h("td", {}, source(f)));
+      h("td", { class: "v " + f.kind }, h("b", {}, f.bound && f.bound[0].toUpperCase() + f.bound.slice(1) + " ", amount(f)), f.spread && h("small", {}, `${num(f.spread[0])} to ${num(f.spread[1])}`), f.weak && h("small", {}, "weak source"), f.value == null && h("small", {}, f.note)), h("td", {}, h("span", { class: "k " + f.kind }, KIND[f.kind] || f.kind)), h("td", {}, source(f)));
   }
   const kids = (id) => doc.units.filter((u) => u.parent === id), order = (id = null, deep = 0) => kids(id).flatMap((u) => [{ u, deep }, ...order(u.id, deep + 1)]);
   const here = () => about.here && doc && about.here.id === doc.id;
@@ -83,7 +83,7 @@
       stage = r.stage;
       const more = h("tr", { class: "more", id, hidden: !isOpen }, h("td", { colspan: wide }, r.facts.length ? table(r.facts) : h("p", { class: "muted" }, "No values yet.")));
       const btn = h("button", { class: "link", "aria-expanded": String(isOpen), "aria-controls": id, onclick: () => { const on = more.hidden; more.hidden = !on; btn.setAttribute("aria-expanded", String(on)); opened[on ? "add" : "delete"](key); } }, r.name);
-      const cell = (k) => { const f = r.facts.find((x) => x.of === k); return h("td", { class: f ? "v " + f.kind : "" }, f && h("span", { class: "k " + f.kind, title: `${KIND[f.kind] || f.kind}. ${f.source}` }, f.value == null ? "Not known" : (f.bound ? f.bound + " " : "") + amount(f))); };
+      const cell = (k) => { const f = r.facts.find((x) => x.of === k); return h("td", { class: f ? "v " + f.kind : "" }, f && h("span", { class: "k " + f.kind, title: `${KIND[f.kind] || f.kind}. ${f.source}` }, f.value == null ? "Not known" : (f.bound ? f.bound + " " : "") + amount(f) + (f.weak ? ", weak source" : ""))); };
       return [first && h("tr", { class: "stage" }, h("th", { colspan: wide }, STAGE[r.stage] || r.stage)),
         h("tr", {}, h("td", {}, btn, h("small", {}, [WHAT[r.what] || r.what, r.about].filter(Boolean).join(". "))), cols.map(([k]) => cell(k)), NEXT[s.list] && h("td", {}, r.next.join(", "))), more].filter(Boolean);
     });

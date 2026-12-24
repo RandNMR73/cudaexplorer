@@ -16,6 +16,7 @@ typedef struct { const char *name, *type; size_t size; int out; } Param;
 static void *buf[MOST], *pristine[MOST];
 static size_t count_[MOST];
 static double scalar_[MOST];
+static void (*restore_)(void), (*dump_)(FILE *);        /* set for a function called through calls/, which makes its own buffers (anyfn.py) */
 
 /* On-core time. Under Rosetta 2 CLOCK_THREAD_CPUTIME_ID counts 24 MHz ticks and calls them nanoseconds (measured:
    cycles over it gave 110 GHz), so a translated build asks getrusage, which is right in both, to the microsecond. */
@@ -70,11 +71,12 @@ static void run(const Param *ps, int np, int ns, void (*call)(size_t), int argc,
     fill(buf[i], ps[i].type, count_[i], (uint32_t)i + 1);
     if (ps[i].out) { pristine[i] = malloc(bytes + 1); memcpy(pristine[i], buf[i], bytes); }
   }
-#define RESTORE for (int i = 0; i < np; i++) if (ps[i].out) memcpy(buf[i], pristine[i], count_[i] * ps[i].size)
+#define RESTORE if (restore_) restore_(); else for (int i = 0; i < np; i++) if (ps[i].out) memcpy(buf[i], pristine[i], count_[i] * ps[i].size)
   if (dump) {
     call(n);
     FILE *f = fopen(argv[5], "wb");
     if (!f) { fprintf(stderr, "harness: cannot write the result\n"); exit(66); }
+    if (dump_) dump_(f);
     for (int i = 0; i < np; i++) if (ps[i].out) fwrite(buf[i], ps[i].size, count_[i], f);
     fclose(f);
     return;

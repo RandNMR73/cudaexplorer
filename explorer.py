@@ -8,6 +8,7 @@ run in Tenstorrent's simulator) and NVIDIA GPUs (the recorded example, or your o
     python3 explorer.py across FILE           one kernel over 35 AMD, Intel, ARM and RISC-V chips: --run checks each result, --list, --json
     python3 explorer.py cycles FILE[:FUNCTION]    a loop cycle by cycle: what each instruction waited for, and what limits it (docs/CPU_DEEP.md)
     python3 explorer.py memory FILE[:FUNCTION]    every load and store: steps, lines, reuse, lines two threads both write
+    python3 explorer.py core [CHIP] [FILE:FUNCTION]    inside a processor core, front end to retirement, and where every slot of a loop went (docs/CORE.md)
     python3 explorer.py cache [FILE[:FUNCTION]]     a chip's caches, TLBs and memory, and why a call's loads miss in each (docs/CACHES.md)
     python3 explorer.py lower FILE            every form it takes on the way to the hardware: --list, --form ID, --pass N, --diff
     python3 explorer.py tt FILE.c             build, check and simulate a Tenstorrent kernel, as text (--units: which unit takes each instruction, and its waits)
@@ -15,6 +16,7 @@ run in Tenstorrent's simulator) and NVIDIA GPUs (the recorded example, or your o
     python3 explorer.py amd FILE.cl           build an OpenCL C or HIP kernel for AMD GPUs: registers, waves, assembly (--chip, --asm, --json)
     python3 explorer.py tt-setup              fetch and build ttsim, once
     python3 explorer.py why FILE[:FUNCTION]   say what limits a function on any hardware in perf/backends (docs/PERF.md)
+    python3 explorer.py timeline FILE         every SM, warp or thread over time, what ended each wait, and what set the run's length (docs/TIMELINE.md)
     python3 explorer.py history | compare | hardware    its saved answers, two of them side by side, and what it can run on
     python3 explorer.py rtl                   follow a program through a hardware design, cycle by cycle (docs/PERF_RTL.md)
     python3 explorer.py chip                  change a small matrix accelerator, run it, and see what holds it up (docs/CHIP.md)
@@ -31,7 +33,7 @@ and is what the AMD and Tenstorrent ones build with.
 import sys
 from pathlib import Path
 
-FOLDER = {"why": "perf", "history": "perf", "compare": "perf", "hardware": "perf", "lower": "lower", "isa": "isa", "chips": "chips", "ask": "chips", "rtl": "perf", "chip": "perf", "embedded": "embedded", "forensics": "forensics"}.get((sys.argv[1:2] or [""])[0], "cpu")
+FOLDER = {"why": "perf", "history": "perf", "compare": "perf", "hardware": "perf", "lower": "lower", "isa": "isa", "chips": "chips", "ask": "chips", "rtl": "perf", "chip": "perf", "embedded": "embedded", "forensics": "forensics", "timeline": "timeline"}.get((sys.argv[1:2] or [""])[0], "cpu")
 sys.path.insert(0, str(Path(__file__).resolve().parent / FOLDER))       # whose cli.py answers
 
 if FOLDER == "cpu":

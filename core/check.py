@@ -12,9 +12,10 @@ STAGES = ("front", "middle", "back", "end")
 KINDS = ("width", "queue", "unit", "predictor", "table", "rule")
 SAYS = ("measured", "documented", "modelled", "unknown")
 MOMENTS = ("fetched", "decoded", "renamed", "issued", "done", "retired", "written")
-VALUES = ("count", "shared_by", "size", "width", "packs", "latency", "rate")
-PLAIN = ("id", "core", "stage", "name", "kind_of", "takes", "next", "about", "held", "per", "file", "cases", "note")
-INSIDE = ("value", "unit", "kind", "source", "spread", "when", "on", "note", "by", "least", "most", "others", "curve")
+VALUES = ("count", "shared_by", "size", "width", "packs", "latency", "rate", "jumps")
+WAYS = (None, "data", "address")
+PLAIN = ("id", "core", "stage", "name", "kind_of", "takes", "next", "within", "about", "held", "order", "per", "file", "cases", "saves", "whole", "note")
+INSIDE = ("value", "unit", "kind", "source", "spread", "when", "on", "note", "by", "least", "most", "weak", "others", "curve")
 RULED = ("joined", "removed", "kept", "unknown")
 
 
@@ -46,7 +47,11 @@ def value(at, v, curves):
 def problems(chip):
     out, parts = [], chip["pipeline"]
     ids, cores, curves = [p.get("id") for p in parts], {c["id"] for c in chip["cores"]}, {c.get("name") for c in chip["curves"]}
-    out += [f"{chip['id']}: two parts are called {i}" for i in sorted({str(i) for i in ids if ids.count(i) > 1})]
+    out += [f"{chip['id']}: two parts are called {i}" for i in chip.get("twice", [])]
+    out += [f"{chip['id']}, core {c['id']}: order is \"in\" or left out" for c in chip["cores"] if c.get("order") not in (None, "in")]
+    out += [f"{chip['id']}, core {c['id']}: rewrite is \"waits\" or left out" for c in chip["cores"] if c.get("rewrite") not in (None, "waits")]
+    if chip.get("programs") not in (None, "arm64") or chip.get("programs") and not any(w["id"] == "int" for w in chip["work"]):
+        out.append(f"{chip['id']}: programs is \"arm64\" or left out, and needs `work` that says what each class of instruction costs")
     known = {w["id"] for w in chip["work"]} | {"all"}
     for p in parts:
         at = f"{chip['id']}, {p.get('id', 'a part without an id')}"
@@ -58,8 +63,14 @@ def problems(chip):
         if p.get("core") not in cores:
             out.append(f"{at}: core {p.get('core')!r} isn't in cores")
         out += [f"{at}: next, {n!r}, isn't a part" for n in p.get("next", []) if n not in ids]
+        if "within" in p and p["within"] not in ids:
+            out.append(f"{at}: within, {p['within']!r}, isn't a part")
         if "held" in p and not (isinstance(p["held"], list) and len(p["held"]) == 2 and all(m in MOMENTS for m in p["held"]) and MOMENTS.index(p["held"][0]) < MOMENTS.index(p["held"][1])):
             out.append(f"{at}: held is [from, until], two of {', '.join(MOMENTS)}, in that order")
+        if p.get("saves") not in (None, "place", "unit"):
+            out.append(f"{at}: saves is \"place\" or \"unit\"")
+        if p.get("order") not in (None, "in"):
+            out.append(f"{at}: order is \"in\" or left out")
         if chip["work"]:
             out += [f"{at}: takes {t!r}, which work doesn't have" for t in p.get("takes", []) if t not in known]
         for c in p.get("cases", []):
@@ -74,9 +85,13 @@ def problems(chip):
         at = f"{chip['id']}, work {w.get('id')}"
         if w.get("core") not in cores:
             out.append(f"{at}: core {w.get('core')!r} isn't in cores")
-        for k in ("latency", "rate"):
+        for k in ("latency", "rate", "late"):
             if k in w:
                 out += value(f"{at}: {k}", w[k], curves)
+        for i, f in enumerate(w.get("feeds", [])):
+            if not isinstance(f.get("to"), list) or not f["to"] or f.get("as") not in WAYS or [k for k in f if k not in ("to", "as", "latency")]:
+                out.append(f"{at}: feeds {i + 1} is {{\"to\": [classes], \"as\": \"data\" or \"address\" or left out, \"latency\"}}")
+            out += value(f"{at}: feeds {i + 1}, latency", f.get("latency"), curves)
     for c in chip["curves"]:
         at = f"{chip['id']}, curve {c.get('name')!r}"
         if c.get("part") not in ids:

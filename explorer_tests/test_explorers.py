@@ -58,9 +58,10 @@ class Cpu(unittest.TestCase):
 
     def test_a_kernel_with_too_many_buffers_is_refused(self):
         kernel = lambda k: "#include <stddef.h>\nvoid kernel(size_t n, %s) { b0[0] = 1; }" % ", ".join(f"float *b{i}" for i in range(k))
-        with self.assertRaisesRegex(core.Refused, "up to 16"):
-            core.plan(kernel(17))
-        self.assertGreater(core.run(kernel(16), "arm-native", CC, n=16)["cycles"], 0)
+        with self.assertRaisesRegex(core.Refused, "more than 46"):
+            core.plan(kernel(47))
+        for k in (16, 17, 40):                              # past 16 the call is made the way it is for any other function
+            self.assertGreater(core.run(kernel(k), "arm-native", CC, n=16)["cycles"], 0, k)
 
     def test_numbers_follow_n(self):
         """A number written with n is worked out for the size that runs, not the one in the source."""
@@ -352,7 +353,7 @@ def oldest():
 
 class OldPython(unittest.TestCase):
     """Bolt runs explorer.py on the Mac's own Python, 3.9. Newer syntax in one file once took its whole page down."""
-    PARTS = ("amd", "chip", "cpu", "embedded", "isa", "lower", "perf", "rtl", "tt", "studio/recorded")
+    PARTS = ("amd", "calls", "chip", "cpu", "embedded", "isa", "lower", "perf", "rtl", "tt", "studio/recorded")
 
     def test_starting_needs_no_explorer(self):
         with tempfile.TemporaryDirectory() as d:
@@ -463,6 +464,7 @@ class Server(unittest.TestCase):
         bars = {str(p.relative_to(root)): re.findall(r'href="(/[a-z]+/)', nav[1])
                 for p in sorted(root.glob("*/web/*.html")) if (nav := re.search(r'<nav class="kinds"[^>]*>(.*?)</nav>', p.read_text(), re.S))}
         self.assertGreater(len(bars), 7)
+        self.assertEqual([p for p in (str(p.relative_to(root)) for p in sorted(root.glob("*/web/index.html"))) if p not in bars], [], "without the bar there is no way back to the other explorers")
         for page, links in bars.items():
             self.assertEqual(links, bars["cpu/web/index.html"], page)
 

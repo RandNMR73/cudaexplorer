@@ -7,22 +7,37 @@ from pathlib import Path
 import core
 import deep
 
-VERBS = ("cycles", "memory", "cache")
+VERBS = ("cycles", "memory", "cache", "core")
 
 
 def add(sub):
     c = sub.add_parser("cycles", help="a loop cycle by cycle: what each instruction waited for, the longest chain, what limits it (modelled)")
     m = sub.add_parser("memory", help="every load and store of one call: strides, lines, pages, reuse, lines two threads both write (measured)")
     k = sub.add_parser("cache", help="a chip's cache levels, and one call of a program through them: what each level found, and why the rest missed (modelled)")
+    r = sub.add_parser("core", help="what is inside a processor core, front end to retirement; and one loop in it: where every slot of every cycle went (modelled)")
+    r.add_argument("where", metavar="[CHIP] [FILE[:FUNCTION]]", nargs="*", help="a chip by its id, a file, or both. Without a file: the core alone. Without a chip: this Mac's")
+    r.add_argument("--core", help="which kind of core, by id, such as e; the first when left out. --core all shows each")
+    r.add_argument("--part", help="everything known of one part, by id, with the curve behind it")
+    r.add_argument("--target", default="arm-native", choices=list(core.TARGETS))
+    r.add_argument("--compiler", default="clang" if (core.LLVM / "clang").exists() else "apple-clang")
+    r.add_argument("--flags", default="-O3", help="written --flags=-O2")
+    r.add_argument("--loop", type=int, help="which loop, by its number; 1 is the busiest guess")
+    r.add_argument("--line", type=int, help="the loop with this source line in it")
+    r.add_argument("--first", type=int, default=0, help="the first turn whose instructions are listed, counted from 0")
+    r.add_argument("--turns", type=int, default=1)
+    r.add_argument("--real", action="store_true", help="use the addresses one call really touches, recorded here")
+    r.add_argument("--wrong", type=int, metavar="N", help="what if a branch of the loop is guessed wrong once in N turns")
+    r.add_argument("--run", action="store_true", help="measure the call too, and say how much of its time the model can't explain")
+    r.add_argument("--json", action="store_true")
     for p in (c, m, k):
-        p.add_argument("where", metavar="FILE[:FUNCTION]", nargs="?" if p is k else None, help="kernel, unless you name another function" + (". Left out: the chip alone" if p is k else ""))
+        p.add_argument("where", metavar="FILE[:FUNCTION]", nargs="?" if p is k else None, help="kernel or the only function, unless you name another" + (". Left out: the chip alone" if p is k else ""))
         p.add_argument("--target", default="arm-native", choices=list(core.TARGETS))
         p.add_argument("--compiler", default="clang" if (core.LLVM / "clang").exists() else "apple-clang")
         p.add_argument("--flags", default="-O3", help="written --flags=-O2")
         p.add_argument("--json", action="store_true")
     c.add_argument("--loop", type=int, help="which loop, by the number this prints; 1 is the busiest guess")
     c.add_argument("--line", type=int, help="the loop with this source line in it")
-    c.add_argument("--cpu", help="a chip LLVM has a table for, such as neoverse-v2 or znver4. Without it: this Mac's measured costs")
+    c.add_argument("--cpu", help="apple_m3 or apple_m3:e for a core known part by part, a chip LLVM has a table for, such as neoverse-v2 or znver4, or measured-costs for the simpler model of this Mac. Without it: the best there is for this Mac")
     c.add_argument("--first", type=int, default=0, help="the first turn to show, counted from 0")
     c.add_argument("--turns", type=int, default=3)
     c.add_argument("--run", action="store_true", help="measure the call too, and put its cycles a turn beside the model's")
@@ -38,6 +53,9 @@ def add(sub):
 
 
 def do(args):
+    if args.verb == "core":
+        import pipecli
+        return pipecli.do(args)
     if args.verb == "cache" and (args.chip == "list" or not args.where):
         return chip_(args)
     file, function = deep.parts(args.where)
@@ -54,13 +72,8 @@ def tag(kind):
 
 def cycles_(args, source, function, how):
     import cycles
-    if function != "kernel":
-        try:                                                # built inside the caller the harness needs: a static function then stays a function
-            source = deep.as_kernel(source, function)
-        except core.Refused:
-            if args.run:
-                raise
     built = deep.listing(source, function, **how)
+    asked, function = function, built["function"]["name"]
     loops = deep.loops_of(built)
     if not loops:
         raise core.Refused(f"{function} has no loop in this build. The compiler may have turned it into straight code or a library call.")
@@ -73,23 +86,26 @@ def cycles_(args, source, function, how):
         if not 1 <= args.loop <= len(loops):
             raise core.Refused(f"{function} has {len(loops)} loops. Choose from 1.")
         pick = loops[args.loop - 1]
-    cpu = args.cpu or (cycles.OWN if core.on_this_mac(built["target"]) else core.TARGETS[built["target"]].get("cpu") or "sapphirerapids")
-    got = cycles.look(built, pick["start"], pick["end"], cpu, max(0, args.first), max(1, min(args.turns, 24)))
+    cpu = args.cpu or (None if core.on_this_mac(built["target"]) else core.TARGETS[built["target"]].get("cpu") or "sapphirerapids")
+    got = cycles.view(built, pick["start"], pick["end"], cpu, max(0, args.first), max(1, min(args.turns, 24)))
     got["loops"] = [{"loop": i + 1, "start": x["start"], "lines": x["lines"], "instructions": x["instructions"]} for i, x in enumerate(loops)]
     if args.run:
-        got["check"] = cycles.compare({"source": source, **how}, built, pick["start"], pick["end"], got)
+        got["check"] = cycles.beside({"source": source, "function": asked, **how}, built, pick["start"], pick["end"], got)
     if args.json:
         print(json.dumps(got, indent=1))
         return 0
     at = {r["row"]: r for r in got["rows"]}
     print(f"{function}, the loop at line {pick['lines'][0] if pick['lines'] else '?'} ({loops.index(pick) + 1} of {len(loops)}), {built['command']}")
-    each = "{:.2g} to {:.2g}".format(*got["range"]) if got.get("range") else f"{got['cycles']:.2f}"
+    each = "{:.2g} to {:.2g}".format(*got["range"]) if got.get("range") else " or ".join(f"{x:.2f}" for x in got["states"]["cycles"]) if got["states"] else f"{got['cycles']:.2f}"
     print(f"{tag('modelled')}{each} cycles a turn on {got['cpu']['label']}, {got['instructions']} instructions")
-    for text in [got["limit"]["text"], *got.get("doubts", [])]:
+    print(f"{'':<11}Model: {got['model']}.")
+    for text in [got["unchecked"], got["states"] and got["states"]["text"], got["limit"]["text"], *got.get("doubts", [])]:
+        if not text:
+            continue
         print(f"{'':<11}{text}")
     if "check" in got:
         c = got["check"]
-        print(f"{tag('measured')}{c['cycles']:.2f} cycles a turn. {c['text']}" if "cycles" in c else f"{'':<11}{c['error']}")
+        print(f"{tag('measured')}{c['cycles']:.2f} cycles a turn. {c.get('says') or c['text']}" if "cycles" in c else f"{'':<11}{c['error']}")
         for note in c.get("notes", []):
             print(f"{'':<11}{note}")
     print("\nThe least a turn could take, by each limit alone")
@@ -127,6 +143,9 @@ def memory_(args, source, function, how):
         print(json.dumps(got))
         return 0
     box = got["machine"]
+    function = got["function"]
+    if got.get("says"):
+        print(got["says"])
     print(f"{function} at n = {got['n']:,}, {got['command']}{', second call' if got['warm'] else ', one call from empty caches'}")
     print(f"{tag('measured')}{got['accesses']:,} loads and stores, {got['lines']:,} lines of {box['line']} bytes, {got['pages']:,} pages of {size(box['page'])}")
     v = got["levels"]
@@ -239,6 +258,9 @@ def cache_(args, source, function, how):
     if args.json:
         print(json.dumps(got))
         return 0
+    function = got["function"]
+    if got["says"]:
+        print(got["says"])
     print(f"{function} at n = {got['n']:,}, {got['command']}{', second call' if got['warm'] else ', one call from empty caches'}, on {got['chip']['name']} from {got['start']}{', with ' + ', '.join(args.set) if args.set else ''}")
     print(f"{tag('measured')}{got['accesses']:,} loads and stores")
     print(f"{tag('modelled')}what follows\n")

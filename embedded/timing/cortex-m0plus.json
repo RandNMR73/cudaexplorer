@@ -48,7 +48,7 @@
    "cycles": 3
   },
   {
-   "op": "blx?x?",
+   "op": "bl?x",
    "cycles": 2
   },
   {

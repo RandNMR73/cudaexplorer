@@ -1,0 +1,12 @@
+# each result is needed by the next
+.param n 200
+.func chain
+  li x3, n
+  li x5, 3
+  vmov v2, x5
+  vmov v1, x5
+  loop x3
+    vmul v1, v1, v2
+    vadd v1, v1, v2
+    vshr v3, v1, 1
+  endloop

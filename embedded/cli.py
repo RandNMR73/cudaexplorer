@@ -1,8 +1,11 @@
-"""One kernel on a Raspberry Pi or a microcontroller, as text. Nothing is sent anywhere, and no board is needed.
+"""One C or C++ function on a Raspberry Pi or a microcontroller, as text. Nothing is sent anywhere, and no board is needed.
 
     python3 explorer.py embedded FILE --board pi5     build it, time its main loop, hold it against the chip, run it in QEMU
-    python3 explorer.py embedded FILE --all           the same kernel on every board, side by side; nothing runs
+    python3 explorer.py embedded FILE:FUNCTION        which function, in a file with several; its inputs are made up, and the first line says how
+    python3 explorer.py embedded FILE --all           the same function on every board, side by side
     python3 explorer.py embedded boards [ID]          the boards, or everything known about one, with sources
+    python3 explorer.py embedded memory ID            its caches, memories and address tables, and where there is no cache
+    python3 explorer.py embedded core ID              the inside of its core: widths, pairs, units, hazards, branches
     python3 explorer.py embedded check                look for mistakes in the board files
     python3 explorer.py embedded chips                write chips/*.json, the shared format for facts about chips
 """
@@ -18,6 +21,7 @@ import emcore as e  # noqa: E402
 import emrun  # noqa: E402
 
 SHARED = ("id", "name", "maker", "kind", "page", "units", "facts", "curves")
+INSIDE = ("start", "memory", "cores", "pipeline", "work", "notes")
 
 
 def size(x):
@@ -25,12 +29,12 @@ def size(x):
 
 
 def part(x, whole):
-    return f"{x:,} B" + (f", {'under 0.01%' if x / whole < .0001 else format(x / whole, '.2%' if x / whole < .01 else '.1%')} of {size(whole)}" if whole else "")
+    return "none" if not x else f"{x:,} B" + (f", {'under 0.01%' if x / whole < .0001 else format(x / whole, '.2%' if x / whole < .01 else '.1%')} of {size(whole)}" if whole else "")
 
 
-def calls(count, ran):
+def calls(count, ran, whole=False):
     """What a time leaves out, and how much of the work it is when a run has shown that."""
-    text = f"That leaves out {count} call{'s' if count != 1 else ''} to software routines in each pass" if count else "The software routines"
+    text = f"That leaves out {count} call{'s' if count != 1 else ''} to software routines" + ("" if whole else " in each pass") if count else "The software routines"
     if not ran or not ran["library"]:
         return text + "."
     part = ran["library"] / (ran["kernel"] + ran["library"])
@@ -40,13 +44,14 @@ def calls(count, ran):
 
 def show(b, out):
     built, m = out["build"], out["build"]["memory"]
+    print(built["plan"]["says"])
     print(f"{b['name']}: {b['core']} at {e.value(b, 'core', 'clock') / 1e6:,.0f} MHz   ({built['command']})")
     t = out.get("timing")
     if t:
-        print(f"  {t['kind']:<11}" + (f"{t['text_each']} cycles an element: " if t["text_each"] else "") + f"{t['text_cycles']} for one pass of the loop at line {out['loop']['lines'][0] if out['loop']['lines'] else '?'}"
+        print(f"  {t['kind']:<11}" + (f"{t['text_each']} cycles an element: " if t["text_each"] else "") + f"{t['text_cycles']} " + ("cycles for one call" if t["whole"] else f"for one pass of the loop at line {out['loop']['lines'][0] if out['loop']['lines'] else '?'}")
               + (f", which does {t['elements']} element{'s' if t['elements'] > 1 else ''} in {t['instructions']} instructions" if t["elements"] else ""))
         if not t["complete"]:
-            print(f"  {'':<11}" + calls(t["call_count"], (out.get("run") or {}).get("ran")))
+            print(f"  {'':<11}" + calls(t["call_count"], (out.get("run") or {}).get("ran"), t["whole"]))
         if t["low"]:
             print(f"  {'':<11}LLVM's table alone gives {e.tidy(t['model'])}.")
         print(f"  {'':<11}{t['text']}" if t["text"] and not t["complete"] else f"  {'':<11}" + " ".join(x["text"] for x in t["low"]) if t["low"] else f"  {'':<11}{t['limit']['text']}" if t.get("limit") else f"  {'':<11}{t['text']}")
@@ -57,8 +62,8 @@ def show(b, out):
         if out.get("run") and out["run"]["ran"]["library"]:
             print(f"  {'':<11}" + calls(None, out["run"]["ran"]))
     print(f"  {'code':<11}{part(m['code'] + m['constants'], m['flash_size'])}" + (f", with {m['constants']} B of constants" if m["constants"] else ""))
-    k = m["stack"].get("kernel")
-    print(f"  {'stack':<11}{k['bytes'] if k else '?'} B in the kernel itself" + ("" if not k or k["fixed"] else ", and more that depends on the input"))
+    k = m["stack"].get(built["function"])
+    print(f"  {'stack':<11}{k['bytes'] if k else '?'} B in {built['function']} itself" + ("" if not k or k["fixed"] else ", and more that depends on the input"))
     print(f"  {'data':<11}{part(m['buffers'] + m['variables'] + m['ram_code'], m['ram_size'])} at n = {m['n']:,}")
     if m["ram_size"] and m["buffers"] + m["variables"] > m["ram_size"]:
         print(f"  {'too big':<11}The buffers at n = {m['n']:,} don't fit the chip's memory.")
@@ -72,9 +77,9 @@ def show(b, out):
         return
     same = lambda c: "the same bits" if c["same"] else f"largest difference {c['max']:.2g}" if c["max"] is not None else "not finite"  # noqa: E731
     print(f"  {'simulated':<11}in {r['says']}. Results only: QEMU says nothing about speed")
-    print(f"  {'':<11}{'right' if r['mac']['ok'] else 'WRONG'} against this Mac at n = {r['n']:,}: {same(r['mac'])}" + (f"; against its reference: {same(r['reference'])}{'' if r['reference']['ok'] else ', WRONG'}" if r["reference"] else ""))
+    print(f"  {'':<11}" + (f"not compared with this Mac: {r['mac']['why']}" if r["mac"]["ok"] is None else f"{'right' if r['mac']['ok'] else 'WRONG'} against this Mac at n = {r['n']:,}: {same(r['mac'])}") + (f"; against its reference: {same(r['reference'])}{'' if r['reference']['ok'] else ', WRONG'}" if r["reference"] else ""))
     c = r["ran"]
-    print(f"  {'':<11}{c['kernel'] + c['library']:,} instructions ran at n = {c['n']}{' before it was cut off' if c['cut'] else ''}: {c['kernel']:,} in the kernel, {c['library']:,} in library routines"
+    print(f"  {'':<11}{c['kernel'] + c['library']:,} instructions ran at n = {c['n']}{' before it was cut off' if c['cut'] else ''}: {c['kernel']:,} in this file's code, {c['library']:,} in library routines"
           + (f" ({', '.join(x['name'] for x in c['library_parts'][:4])})" if c["library_parts"] else ""))
     print(f"  {'':<11}{r['stack']:,} B of stack were touched")
     for n in [*r["notes"], *([c["note"]] if c["note"] else [])]:
@@ -82,15 +87,22 @@ def show(b, out):
 
 
 def one(args):
-    path = Path(args.file)
+    name, function = args.file, None
+    if not Path(name).exists() and ":" in name:
+        name, _, function = name.partition(":")
+        function = function.strip(":") or None                  # C++ writes space::name; the last name is what counts
+        function = function and function.split("::")[-1]
+    path = Path(name)
     source, lang = path.read_text(encoding="utf-8"), "c++" if path.suffix in (".cc", ".cpp", ".cxx") else "c"
     if args.all:
         sys.path.append(str(Path(__file__).resolve().parents[1] / "lower"))
         import emapi
-        rows = emapi.compare({"source": source, "lang": lang})["rows"]
+        got = emapi.compare({"source": source, "lang": lang, "function": function})
+        rows = got["rows"]
         if args.json:
-            print(json.dumps(rows, indent=1))
+            print(json.dumps(got, indent=1))
             return 0
+        print(got["says"])
         print(f"{'board':<14}{'core':<16}{'cycles an element':<20}{'cycles a pass':<16}{'does':>5}  {'from':<28}{'code':>8}{'stack':>8}{'data':>10}  calls software for")
         for r in rows:
             if "memory" not in r:
@@ -98,13 +110,13 @@ def one(args):
                 continue
             t, m = r.get("timing"), r["memory"]
             said = f"{t['text_each'] or '-':<20}{t['text_cycles']:<16}{t['elements'] or '-':>5}  " + f"{t['kind'] + (', ' + t['table'] + ' table' if t.get('own') is False else ''):<28}" if t else f"{'none: it calls a routine' if 'calls' in r['error'] else 'none':<71}"
-            print(f"{r['board']:<14}{r['core']:<16}{said}{m['code'] + m['constants']:>6} B{m['stack'].get('kernel', {}).get('bytes', 0):>6} B{size(m['buffers']):>10}  {', '.join(r['notes']) or '-'}")
-        print("\nAn element is one pass of the innermost loop in your source; `does` is how many of them one pass of the machine code does.\n'At least' leaves out calls to software routines, or an instruction whose time isn't known, so those rows come last. Nothing ran.")
+            print(f"{r['board']:<14}{r['core']:<16}{said}{m['code'] + m['constants']:>6} B{m['stack'].get(m['function'], {}).get('bytes', 0):>6} B{size(m['buffers']):>10}  {', '.join(r['notes']) or '-'}")
+        print("\nAn element is one pass of the innermost loop in your source; `does` is how many of them one pass of the machine code does.\n'At least' leaves out calls to software routines, or an instruction whose time isn't known, so those rows come last. No emulator ran.")
         return 0
     b = e.board(args.board)
-    built = e.compile_kernel(source, args.board, args.flags, lang)
+    built = e.compile_kernel(source, args.board, args.flags, lang, function)
     if not built["ok"]:
-        raise SystemExit("\n".join(f"{args.file}:{x['line']}:{x['col']}: {x['text']}" for x in built["problems"]))
+        raise SystemExit("\n".join(f"{name}:{x['line']}:{x['col']}: {x['text']}" for x in built["problems"]))
     out = {"board": args.board, "build": built, "loop": built["loops"][0] if built["loops"] else None}
     try:
         out["timing"] = e.timing(b, built)
@@ -114,7 +126,7 @@ def one(args):
         out["run_error"] = "You asked for no run."
     else:
         try:
-            out["run"] = emrun.run(source, args.board, args.flags, lang, args.n)
+            out["run"] = emrun.run(source, args.board, args.flags, lang, args.n, function)
         except e.Refused as err:
             out["run_error"] = str(err)
     if args.json:
@@ -122,7 +134,7 @@ def one(args):
     else:
         show(b, out)
     r = out.get("run")
-    return 1 if r and not (r["mac"]["ok"] and (r["reference"] or {"ok": True})["ok"]) else 0
+    return 1 if r and not (r["mac"]["ok"] is not False and (r["reference"] or {"ok": True})["ok"]) else 0
 
 
 def list_boards(ident, as_json):
@@ -142,6 +154,72 @@ def list_boards(ident, as_json):
     return 0
 
 
+def amount(v):
+    """A value with its unit, as words. One that isn't known says so."""
+    if not isinstance(v, dict) or v["value"] is None:
+        return "not known"
+    x = v["value"]
+    text = {True: "yes", False: "no"}[x] if isinstance(x, bool) else f"{x:,.3g}" if isinstance(x, float) else f"{x:,}" if isinstance(x, int) else str(x)
+    unit = v.get("unit") or ""
+    if unit in ("cycles", "entries", "instructions", "pages", "cores", "lines", "words", "places") and x == 1:
+        unit = {"entries": "entry"}.get(unit, unit[:-1])
+    return ("at least " if v.get("least") else "at most " if v.get("most") else "") + text + (f" {unit}" if unit else "") + "".join(f"; {o.get('by') or 'another source'} says {amount(o)}" for o in v.get("others", ()) if o["value"] != x)
+
+
+FIELDS = ("count", "shared_by", "size", "width", "packs", "sector", "line", "ways", "sets", "banks", "latency", "rate", "bandwidth", "misses_in_flight", "write", "allocate", "inclusive", "replacement", "coherent")
+STAGES = {"front": "Front end", "middle": "Issue", "back": "Units", "end": "Finish"}
+
+
+def fields(x):
+    """The numbers of a part, then where each comes from."""
+    known = [(k, x[k]) for k in FIELDS if isinstance(x.get(k), dict)]
+    for k, v in known:
+        print(f"    {k.replace('_', ' '):<18}{amount(v)} ({v['kind']}{' by ' + v['by'] if v.get('by') else ''}{', weak source' if v.get('weak') else ''})")
+    for source in dict.fromkeys(v["source"] for _, v in known):
+        print(f"      {source}")
+
+
+def show_inside(ident, what, as_json):
+    b = e.board(ident)
+    x = e.inside(b)
+    if as_json:
+        print(json.dumps({k: v for k, v in x.items() if k in (("memory", "start", "notes") if what == "memory" else ("cores", "pipeline", "work", "notes"))}, indent=1, ensure_ascii=False))
+        return 0
+    if what == "memory":
+        print(f"{b['name']}: memory")
+        at = {m["id"]: m for m in x["memory"]}
+        asked = {m.get("next") for m in x["memory"]}
+        for name, go in (x.get("start") or {m["name"]: m["id"] for m in x["memory"] if m["id"] not in asked}).items():
+            way = []
+            while go and go not in way:
+                way.append(go)
+                go = at[go].get("next")
+            print(f"  {name}: " + " -> ".join(at[i]["name"] for i in way))
+        for m in x["memory"]:
+            print(f"\n  {m['name']} ({m['kind']}). {m.get('about', '')}")
+            fields(m)
+    else:
+        print(f"{b['name']}: {x['cores'][0]['name']}. {x['cores'][0]['about']}")
+        for stage, title in STAGES.items():
+            print(f"\n{title}")
+            for p in (p for p in x["pipeline"] if p["stage"] == stage):
+                print(f"  {p['name']} ({p['kind_of']}). {p.get('about', '')}")
+                fields(p)
+                for c in p.get("cases", ()):
+                    print(f"    {CASES[c['says']]:<18}{c['text']}. {c.get('note', '')} ({c['kind']}{', weak source' if c.get('weak') else ''}) {c['source']}")
+        print("\nWhat each kind of work costs")
+        for w in x["work"]:
+            print(f"  {w['name']:<36}{w.get('example', '')}")
+            fields(w)
+    print()
+    for n in x["notes"]:
+        print(f"  {n}")
+    return 0
+
+
+CASES = {"joined": "together", "removed": "removed", "kept": "apart", "unknown": "not known"}
+
+
 def check():
     bad = 0
     for f in sorted((e.HERE / "boards").glob("*.json")):
@@ -155,12 +233,17 @@ def check():
     return int(bool(bad))
 
 
+def shared(b):
+    x = e.inside(b)
+    return dict({k: b[k] for k in SHARED}, **{k: x[k] for k in INSIDE if k in x})
+
+
 def chips():
     """The shared format's own fields of each board, for the page that shows every chip."""
     where = e.HERE.parent / "chips"
     where.mkdir(exist_ok=True)
     for ident, b in e.boards().items():
-        (where / f"{ident}.json").write_text(json.dumps({k: b[k] for k in SHARED}, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        (where / f"{ident}.json").write_text(json.dumps(shared(b), indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Wrote {len(e.boards())} files in {where}")
     return 0
 
@@ -170,8 +253,8 @@ def main(argv=None):
     if argv[:1] == ["embedded"]:
         argv = argv[1:]
     ap = argparse.ArgumentParser(prog="explorer.py embedded", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("file", help="a .c or .cpp file, or boards, check or chips")
-    ap.add_argument("ident", nargs="?", help="with boards: one of them")
+    ap.add_argument("file", help="a .c or .cpp file, FILE:FUNCTION, or boards, memory, core, check or chips")
+    ap.add_argument("ident", nargs="?", help="with boards, memory or core: one of them")
     ap.add_argument("--board", default="pico", help="which one (boards lists them); pico unless you say")
     ap.add_argument("--all", action="store_true", help="every board, side by side")
     ap.add_argument("--flags", help="the compiler's flags, written --flags=-O3")
@@ -182,6 +265,8 @@ def main(argv=None):
     try:
         if args.file == "boards":
             return list_boards(args.ident, args.json)
+        if args.file in ("memory", "core"):
+            return show_inside(args.ident or args.board, args.file, args.json)
         if args.file == "check":
             return check()
         if args.file == "chips":

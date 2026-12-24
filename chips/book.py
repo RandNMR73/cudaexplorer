@@ -68,6 +68,8 @@ def told(name, v):
     x = v.get("value")
     f = {"name": name, "value": ("yes" if x else "no") if isinstance(x, bool) else x, "unit_of": v.get("unit"), "kind": v.get("kind"), "source": v.get("source") or "", "note": note}
     f.update({k: v[k] for k in ("spread", "when", "on") if v.get(k)}, **({"bound": "at least" if v.get("least") else "at most"} if v.get("least") or v.get("most") else {}))
+    if v.get("weak"):
+        f["weak"] = True
     return [f, *(o for x in v.get("others") or [] for o in told(name, x))]
 
 
@@ -125,7 +127,7 @@ def brief(id, doc):
 
 def listing():
     good, bad = every()
-    return {"chips": [brief(k, v) for k, v in good.items()], "broken": bad}
+    return {"chips": [brief(k, v) for k, v in sorted(good.items(), key=lambda x: x[0].startswith("die-"))], "broken": bad}
 
 
 def find(name):

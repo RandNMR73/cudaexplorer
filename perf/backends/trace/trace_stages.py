@@ -5,7 +5,9 @@ A place (an SM, a core, a thread) holds one worker or more. A stage is known by 
 """
 from __future__ import annotations
 
+import bisect
 import hashlib
+import re
 import statistics
 from collections import defaultdict
 from pathlib import Path
@@ -13,6 +15,7 @@ from pathlib import Path
 from trace_read import GAP, WAIT, WORK, Trace
 
 MOST_SPANS = 20_000
+BETWEEN = "present, between stages"          # the name of a span that is in no stage
 TRIED = 12          # stages the replay tries, the largest first
 
 
@@ -75,20 +78,24 @@ def per_place(trace: Trace, segs: dict) -> dict:
     return out
 
 
-def replay(trace: Trace, segs: dict, stage: tuple | None, factor: float, wide: bool) -> float:
+def in_order(trace: Trace, segs: dict) -> tuple[list, dict]:
+    """What `replay` needs and every replay of one run shares: its segments by when they end, and who each worker took its place over from."""
+    rows, left = [], defaultdict(list)
+    for w, ss in segs.items():
+        rows += [(b, state == WAIT, w, i, a, path, state) for i, (a, b, path, state) in enumerate(ss)]
+        left[trace.workers[w]].append((ss[-1][1], w))
+    rows.sort(key=lambda r: r[:4])
+    return rows, {w: max((x for x in left[trace.workers[w]] if x[0] <= ss[0][0] and x[1] != w), default=None) for w, ss in segs.items()}
+
+
+def replay(trace: Trace, segs: dict, stage: tuple | None, factor: float, wide: bool, ready=None) -> float:
     """How long the run would take if the work in `stage`, and in what is inside it, took `factor` of its time.
 
     The file doesn't say who released whom. A wait is taken to end when the last other worker to finish a piece of work before it did so
     (`wide` false), or when every piece of work that had finished by then has (`wide` true, as at a barrier for everyone). A wait during
     which nobody finished anything keeps its length. A worker that took over a place starts when the one before it has left.
     """
-    rows, left, begin = [], defaultdict(list), {}
-    for w, ss in segs.items():
-        rows += [(b, state == WAIT, w, i, a, path, state) for i, (a, b, path, state) in enumerate(ss)]
-        left[trace.workers[w]].append((ss[-1][1], w))
-    rows.sort(key=lambda r: r[:4])
-    for w, ss in segs.items():
-        begin[w] = max((x for x in left[trace.workers[w]] if x[0] <= ss[0][0] and x[1] != w), default=None)
+    rows, begin = ready or in_order(trace, segs)
     new, most, last, before = {}, 0.0, (0.0, []), (0.0, [])
     for b, waits, w, i, a, path, state in rows:
         if i:
@@ -111,6 +118,63 @@ def replay(trace: Trace, segs: dict, stage: tuple | None, factor: float, wide: b
     return max(new.values())
 
 
+class Releases:
+    """What probably ended each wait: the last work another worker finished during it. The file doesn't say, so this is a guess from the times,
+    the same one `replay` makes when it isn't `wide`."""
+
+    def __init__(self, trace: Trace, segs: dict):
+        self.trace, self.segs = trace, segs
+        self.ends = sorted((b, w, i) for w, ss in segs.items() for i, (_, b, _, state) in enumerate(ss) if state == WORK)
+        self.left = defaultdict(list)
+        for w, ss in segs.items():
+            self.left[trace.workers[w]].append((ss[-1][1], w))
+
+    def of(self, w, a, b) -> tuple[float, list] | None:
+        """(when, [(worker, its segment)]) for a wait of worker w from a to b, or None when nobody else finished anything during it."""
+        i = bisect.bisect_right(self.ends, (b, "\U0010ffff"))
+        got = []
+        while i and self.ends[i - 1][0] > a and (not got or self.ends[i - 1][0] == got[0][0]):
+            i -= 1
+            if self.ends[i][1] != w:
+                got.append(self.ends[i])
+        return (got[0][0], [(x, k) for _, x, k in reversed(got)]) if got else None
+
+    def before(self, w):
+        """The worker that had w's place before it, as (when it left, its name), or None."""
+        start = self.segs[w][0][0]
+        return max((x for x in self.left[self.trace.workers[w]] if x[0] <= start and x[1] != w), default=None)
+
+
+def chain(trace: Trace, segs: dict, releases: Releases) -> list[dict]:
+    """The work and waits that made the run as long as it was, from its start to its end without a hole: from the last worker to finish back in
+    time, and at each wait on to the worker that probably ended it. Steps are {worker, start, end, path, state, by}; `by` says why the chain
+    went on to this worker: `last`, `same`, `released` or `replaced`. Only for a trace whose places share a clock and that holds them all."""
+    w = max(segs, key=lambda x: (segs[x][-1][1], x))
+    i, t, by, out = len(segs[w]) - 1, segs[w][-1][1], "last", []
+
+    def step(a, path, state):
+        if t > a:
+            out.append({"worker": w, "start": a, "end": t, "path": path, "state": state, "by": by})
+    while t > 0:
+        if i < 0:
+            left = releases.before(w)
+            step(left[0] if left else 0.0, (), "before")
+            if not left:
+                break
+            t, w, by = left[0], left[1], "replaced"
+            i = len(segs[w]) - 1
+            continue
+        a, _, path, state = segs[w][i]
+        got = releases.of(w, a, t) if state == WAIT else None
+        if got:
+            step(got[0], path, state)
+            t, (w, i), by = got[0], got[1][0], "released"
+        else:
+            step(a, path, state)
+            t, i, by = a, i - 1, "same"
+    return out[::-1]
+
+
 def stages(trace: Trace, segs: dict, places: dict) -> list[dict]:
     """The record's stages, an outer one before what is inside it. A share is of the whole run, averaged over the places in the file."""
     n, total, own = len(places), trace.length, defaultdict(lambda: [0.0, 0.0])
@@ -124,16 +188,27 @@ def stages(trace: Trace, segs: dict, places: dict) -> list[dict]:
         leaf[path[-1]] += 1
     name = {p: p[-1] if leaf[p[-1]] == 1 else " > ".join(p) for p in own}
     out = []
-    for path in sorted(own, key=lambda p: [(-sum(own[p[:k]]), p[:k]) for k in range(1, len(p) + 1)]):
+    for path in sorted(own, key=lambda p: [(-round(sum(own[p[:k]]), 3), [(not x.isdigit(), int(x) if x.isdigit() else 0, x) for x in re.split(r"(\d+)", p[k - 1])]) for k in range(1, len(p) + 1)]):
         work, wait = own[path]
         share = min(1.0, work + wait)
         out.append({"name": name[path], "parent": name.get(path[:-1]), "share": share, "limit": None, "bytes": None, "saves": None, "source": "recorded",
                     "causes": [{"id": "sync", "share": min(1.0, wait / share)}] if wait > 0 else [], "path": path})
     if trace.aligned and trace.complete:
+        ready = in_order(trace, segs)
         for s in sorted(out, key=lambda s: -s["share"])[:TRIED]:
-            saved = [min(1.0, max(0.0, 1 - replay(trace, segs, s["path"], 0.5, wide) / total)) for wide in (False, True)]
+            saved = [min(1.0, max(0.0, 1 - replay(trace, segs, s["path"], 0.5, wide, ready) / total)) for wide in (False, True)]
             s["saves"] = {"low": min(saved), "high": max(saved), "source": "modelled"}
     return out
+
+
+def kept_spans(trace: Trace, source="recorded") -> tuple[list[dict], list[str]]:
+    """The record's spans, and what to say when some were left out."""
+    spans, said = trace.spans, []
+    if len(spans) > MOST_SPANS:
+        keep = sorted(sorted(range(len(spans)), key=lambda i: spans[i][2] - spans[i][3])[:MOST_SPANS])
+        said = [f"Of {len(spans):,} spans only the {MOST_SPANS:,} longest are kept here. The shares use all of them."]
+        spans = [spans[i] for i in keep]
+    return [{"unit": w, "name": name or BETWEEN, "start": a, "end": b, "cause": "sync" if state == WAIT else None, "source": source} for w, name, a, b, state in spans], said
 
 
 def explain(trace: Trace, path) -> dict:
@@ -182,11 +257,8 @@ def explain(trace: Trace, path) -> dict:
     if whole:
         caveats.append("The file doesn't say who released each wait. What a faster stage would save is worked out twice, as if the last to finish before "
                        "the wait released it and as if everyone who had finished did. The range is those two answers.")
-    spans = trace.spans
-    if len(spans) > MOST_SPANS:
-        keep = sorted(sorted(range(len(spans)), key=lambda i: spans[i][2] - spans[i][3])[:MOST_SPANS])
-        caveats.append(f"Of {len(spans):,} spans only the {MOST_SPANS:,} longest are kept here. The shares use all of them.")
-        spans = [spans[i] for i in keep]
+    spans, dropped = kept_spans(trace)
+    caveats += dropped
     path = Path(path)
     lead = max(rows, key=lambda r: own(r["path"], WORK), default=None)
     said = f"The {many} spent {work:.0%} of the time working" + (f", most of it in {lead['name']} ({own(lead['path'], WORK):.0%})" if lead else "")
@@ -217,8 +289,7 @@ def explain(trace: Trace, path) -> dict:
             "metric": {"name": "time of one run" if whole else "time the timeline covers", "unit": "ms", "value": total * 1e3, "low": min(*trace.runs, total) * 1e3,
                        "high": max(*trace.runs, total) * 1e3, "samples": len(trace.runs), "source": "recorded"},
             "limit": None, "causes": causes, "unexplained": min(1.0, max(0.0, 1 - sum(c["share"] for c in causes))), "units": units, "moves": [],
-            "spans": [{"unit": w, "name": name or "present, between stages", "start": a, "end": b, "cause": "sync" if state == WAIT else None,
-                       "source": "recorded"} for w, name, a, b, state in spans],
+            "spans": spans, "timeline": {"aligned": trace.aligned, "complete": trace.complete},
             "stages": rows, "lines": [], "advice": advice, "caveats": caveats, "answer": said + "."}
 
 

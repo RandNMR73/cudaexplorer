@@ -22,6 +22,7 @@ import urllib.parse
 from pathlib import Path
 
 import across
+import anyfn
 import control
 import core
 import pycore
@@ -32,6 +33,7 @@ WEBUI = ROOT / "studio/kernelscope/webui"
 STATE = control.STATE
 SHARED = {"studio_tokens.css": WEBUI, "shell.css": WEB, "shell.js": WEB, "lower.css": ROOT / "lower/web", "lower.js": ROOT / "lower/web"}     # files every page loads, and where each is kept
 MAX_BODY = 1_000_000
+BIG = {"timeline": 300_000_000}          # a page that takes files of measurements, not source
 DRAFTS: collections.OrderedDict = collections.OrderedDict()
 OUTPUTS: collections.OrderedDict = collections.OrderedDict()   # the last runs' results, to compare ARM with x86
 LOWERED: collections.OrderedDict = collections.OrderedDict()   # the last documents of forms
@@ -69,6 +71,8 @@ chips = part("chips", lambda: load_cli("chips"))
 sys.path.append(str(ROOT / "embedded"))
 emapi = part("embedded", lambda: importlib.import_module("emapi"))
 sys.path.append(str(ROOT / "forensics"))
+sys.path.append(str(ROOT / "timeline"))
+timeline = part("timeline", lambda: importlib.import_module("timeline_api"))
 forensics = part("forensics", lambda: importlib.import_module("forensic_api"))
 sys.path.append(str(ROOT / "lower"))
 import providers  # noqa: E402
@@ -94,7 +98,7 @@ def build_args(body):
     if lang not in ("c", "c++"):
         raise core.Refused("The language must be c, c++ or python.")
     return {"source": text(body, "source"), "compiler": text(body, "compiler", "clang"),
-            "target": text(body, "target", "arm-native"), "flags": text(body, "flags", "-O3"), "lang": lang}
+            "target": text(body, "target", "arm-native"), "flags": text(body, "flags", "-O3"), "lang": lang, "function": text(body, "function", "") or None}
 
 
 def api_state(_):
@@ -112,7 +116,13 @@ def api_compile(body):
     args = build_args(body)
     if args.pop("lang") == "python":
         return pycore.compile_kernel(**args)
-    return core.compile_kernel(**build_args(body), syntax="att" if body.get("syntax") == "att" else "intel")
+    names = anyfn.names(text(body, "source"))
+    try:
+        return {**core.compile_kernel(**build_args(body), syntax="att" if body.get("syntax") == "att" else "intel"), "functions_here": names}
+    except core.Refused as err:
+        if not getattr(err, "names", None):             # it can mean several functions: the page offers them
+            raise
+        return {"ok": False, "choose": str(err), "problems": [], "remarks": [], "plan": None, "functions_here": names}
 
 
 def api_model(body):
@@ -136,14 +146,14 @@ def api_run(body):
     python = args["lang"] == "python"
     got = pycore.run(args["source"], args["compiler"], args["target"], n) if python else core.run(**args, n=n)
     made = got.pop("output")
-    name = hashlib.sha256(f"{args['lang']}\0{args['source']}\0{got['n']}".encode()).hexdigest()
+    name = hashlib.sha256(f"{args['lang']}\0{args['source']}\0{args.get('function') or ''}\0{got['n']}".encode()).hexdigest()
     with LOCK:
         others = OUTPUTS.setdefault(name, {})
         others[args["target"]] = made
         OUTPUTS.move_to_end(name)
         while len(OUTPUTS) > 4:
             OUTPUTS.popitem(last=False)
-        p = (pycore if python else core).plan(args["source"])
+        p = pycore.plan(args["source"]) if python else core.plan(args["source"], args["lang"], args["function"], args["target"])
         got["agrees"] = {t: core.agree(p, made, o) for t, o in others.items() if t != args["target"]}
     return got
 
@@ -240,6 +250,7 @@ PAGES = {"cpu": (WEB, API), "tt": (ROOT / "tt/web", {**(ttapi.API if ttapi else 
          "rtl": (ROOT / "rtl/web", {n: rtl(n) for n in ("state", "run", "open", "rows", "signals", "longest")}),
          "chip": (ROOT / "chip/web", {n: rtl("chip_" + n) for n in ("state", "run", "stops")}),
          "forensics": (ROOT / "forensics/web", {name: own_refusal(forensics.forensic, call) for name, call in (forensics.API if forensics else {}).items()}),
+         "timeline": (ROOT / "timeline/web", api_of(timeline)),
          "atlas": (ROOT / "isa/web", api_of(isa)), "chips": (ROOT / "chips/web", api_of(chips))}
 
 
@@ -281,7 +292,7 @@ class Handler(recorded.Handler):
         if page in BROKEN:
             return self.reply(500, json.dumps({"error": BROKEN[page]}).encode())
         if page in PAGES and rel.startswith("api/"):
-            return self.api(PAGES[page][1].get(rel.removeprefix("api/")), rel)
+            return self.api(PAGES[page][1].get(rel.removeprefix("api/")), rel, BIG.get(page, MAX_BODY))
         if page in PAGES and self.command in ("GET", "HEAD"):
             rel = "index.html" if not rel or page == "atlas" and "/" in rel or page == "chips" and "." not in rel else rel        # /atlas/SET/ID and /chips/ID are places on the page
             base = SHARED.get(rel, PAGES[page][0])
@@ -294,7 +305,7 @@ class Handler(recorded.Handler):
             return self.send_page(data, mimetypes.guess_type(file.name)[0] or "application/octet-stream")
         return super().answer()
 
-    def api(self, call, name):
+    def api(self, call, name, most=MAX_BODY):
         origin = self.headers.get("Origin")
         same = origin in (None, f"http://{self.headers.get('Host')}")
         self.close_connection = True                    # until the body is read: what is left of it would be taken for the next request
@@ -304,7 +315,7 @@ class Handler(recorded.Handler):
             return self.reply(404, b'{"error":"Unknown call."}')
         try:
             size = int(self.headers.get("Content-Length") or 0)
-            if not 0 <= size <= MAX_BODY:
+            if not 0 <= size <= most:
                 raise core.Refused("The request is too large.")
             raw = self.rfile.read(size)
             self.close_connection = False
