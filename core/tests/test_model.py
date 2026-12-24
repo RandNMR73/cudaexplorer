@@ -157,12 +157,11 @@ class Rules(unittest.TestCase):
         load = [{"class": "load", "uses": ["x1"], "defs": ["x0"]}]
         self.assertAlmostEqual(cycles(load), 1, 1)
         self.assertAlmostEqual(cycles(load, {"rewrite": "waits"}), 3, 1)
-        pair = [{"class": "int", "uses": ["x1"], "defs": ["x0"]}, {"class": "store", "uses": ["x0", "x2"], "defs": [], "data": "x0"}]
-        self.assertAlmostEqual(cycles(pair), 2, 1)                                     # the store waits a cycle for the add
-        same = [{"to": ["store"], "as": "data", "latency": v(0)}]
-        self.assertAlmostEqual(cycles(pair, {}, same), 1, 1)
-        at = [{**pair[0]}, {**pair[1], "data": "x2"}]
-        self.assertAlmostEqual(cycles(at, {}, same), 2, 1)                             # as an address it doesn't come sooner
+        ring = [{"class": "int", "uses": ["x3"], "defs": ["x0"]}, {"class": "load", "uses": ["x0"], "defs": ["x3"]}]
+        feeds = lambda way: [{"to": ["load"], "as": way, "latency": v(0)}]  # noqa: E731
+        self.assertAlmostEqual(cycles(ring), 4, 1)                                     # 1 for the add, 3 for the load
+        self.assertAlmostEqual(cycles(ring, {}, feeds("address")), 3, 1)               # the load starts beside its add
+        self.assertAlmostEqual(cycles(ring, {}, feeds("data")), 4, 1)                  # what it reads is an address
 
     def test_life(self):
         got = go([op("int", "x9", "x1"), op("mul", "x1", "x2"), op("int", "x2", "x3")], 30, keep=(0, 1))
