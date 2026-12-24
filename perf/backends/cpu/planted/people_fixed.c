@@ -13,6 +13,6 @@ int main(void) {
   Person *all = malloc(PEOPLE * sizeof *all);
   for (int i = 0; i < PEOPLE; i++) all[i] = i % 90;
   long sum = 0;
-  for (int k = 0; k < 250; k++) sum += ages(all);
+  for (int k = 0; k < 250; k++) { sum += ages(all); __asm__ volatile("" : : : "memory"); }
   printf("%ld\n", sum);
 }
