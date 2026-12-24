@@ -93,13 +93,16 @@ class Drawing:
                 h = min(e, (j + 1) * th) - max(b, j * th)
                 for i in range(max(0, int(a // tw)), min(nx - 1, int(c // tw)) + 1):
                     put(j * nx + i, min(c, (i + 1) * tw) - max(a, i * tw), h)
-        full = [0.0] * (nx * ny)
+        density = {}
+        for step, made in self.defs.items():
+            full = [0.0] * (nx * ny)
 
-        def cover(t, w, h):
-            full[t] += w * h
-        for placed in self.d.cells.values():
-            if not self.is_idle(placed[0]):
-                spread(self.box(placed), cover)
+            def cover(t, w, h):
+                full[t] += w * h                                        # noqa: B023  called before the next turn
+            for placed in made.cells.values():
+                if not self.is_idle(placed[0]):
+                    spread(self.box(placed), cover)
+            density[step] = [round(v / (tw * th), 3) for v in full]
         kit = self.p.kit
         low, high = (self.metals.index(n) for n in kit.signal)
         used, free = {}, {}
@@ -135,7 +138,7 @@ class Drawing:
                     spread(line, lambda t, a, c: row.__setitem__(t, row[t] + a + c))
         share = lambda a, b: [round(x / y, 3) if y else None for x, y in zip(a, b)]                          # noqa: E731
         layers = {n: share(used[n], free[n]) for n in used}
-        return {"nx": nx, "ny": ny, "w": tw, "h": th, "density": [round(v / (tw * th), 3) for v in full], "layers": layers,
+        return {"nx": nx, "ny": ny, "w": tw, "h": th, "density": density["route"], "steps": density, "layers": layers,
                 "wires": share([sum(v) for v in zip(*used.values())], [sum(v) for v in zip(*free.values())])}
 
     # --- files
@@ -165,6 +168,11 @@ class Drawing:
         def put(name, about, data):
             (self.out / name).write_text(json.dumps(data, separators=(",", ":"), ensure_ascii=False))
             made.append({"file": name, "about": about})
+        far, vias = defaultdict(int), defaultdict(int)
+        for (n, _), v in d.length.items():
+            far[n] += v
+        for n, *_ in d.vias:
+            vias[n] += 1
         steps = []
         for s, title in STEPS:
             if s not in self.defs:
@@ -202,7 +210,7 @@ class Drawing:
         put("view.json", "Names, blocks, lines, nets and maps, for the drawing", {
             "unit": d.unit, "die": d.die, "rows": self.core(), "steps": steps, "layers": layers, "masters": [[m, *self.size[m], self.kind(m)] for m in masters], "names": list(names),
             "block": [block[self.block_of(n)] for n in names], "line": line, "why": why, "says": says, "blocks": self.blocks, "places": [list(p) for p in places],
-            "whys": [list(w) for w in whys], "nets": list(nets), "clock": [i for n, i in nets.items() if d.nets[n][1] == "CLOCK"], "ends": ends, "pins": [list(p) for p in d.pins], "map": self.map})
+            "whys": [list(w) for w in whys], "nets": list(nets), "clock": [i for n, i in nets.items() if d.nets[n][1] == "CLOCK"], "ends": ends, "um": [round(self.um(far[n]), 2) for n in nets], "vias": [vias[n] for n in nets], "pins": [list(p) for p in d.pins], "map": self.map})
         self.tables(made)
         return made
 
