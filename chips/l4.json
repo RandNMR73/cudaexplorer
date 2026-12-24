@@ -161,7 +161,7 @@
    "spread": null,
    "when": "2026-12-23",
    "on": "NVIDIA L4",
-   "note": "Counted in one capture of 131,072 warps, so there is no spread."
+   "note": "Counted in one capture of 131,072 warps, so there is no spread. CUDA reports 58 on each of three other L4s too."
   },
   {
    "unit": "chip",
@@ -237,8 +237,8 @@
    "value": null,
    "unit_of": "TPCs",
    "kind": "unknown",
-   "source": "Not published, and not measured here",
-   "note": "Which TPC is off isn't documented. Reading it takes a call to the driver, not CUDA."
+   "source": "NVIDIA's driver, asked on Modal, 2026-12-23",
+   "note": "Which parts are off isn't documented. The driver can say, but in Modal's containers it refuses the call (\"not permitted\"), on each of three cards asked on 2026-12-23."
   },
   {
    "unit": "sm",
@@ -452,8 +452,8 @@
    "value": null,
    "unit_of": null,
    "kind": "unknown",
-   "source": "Not published, and not measured here",
-   "note": "Reading how many are on takes a call to the driver, not CUDA."
+   "source": "NVIDIA's driver, asked on Modal, 2026-12-23",
+   "note": "Which parts are off isn't documented. The driver can say, but in Modal's containers it refuses the call (\"not permitted\"), on each of three cards asked on 2026-12-23."
   },
   {
    "unit": "memory",
