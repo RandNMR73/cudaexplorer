@@ -150,4 +150,5 @@ own scheduler and which goroutine asked isn't seen, and the loop in `heartbeat.r
 | `crowd.c` | 0.956 s | 0.974 (0.882 to 1.142) | 31.4 |
 
 It costs most where a program switches threads or starts processes all the time. The kernel's recording adds more: `turns.c` took 0.98 s instead of 0.36 s in the one
-run tried, and the whole answer 105 s instead of about 6. The answer says so when watching made a run more than a quarter longer.
+run tried, and the whole answer took 105 and 149 s in two tries, instead of about 6.
+With it, `turns.c` and `crowd.c` were right in cause, part and line (loads 25 and 16); no other planted program was run that way. The answer says so when watching made a run more than a quarter longer.
