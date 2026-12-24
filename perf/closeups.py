@@ -3,7 +3,7 @@
 A folder of the project that has such views names them in its own `closeups.json`, and they appear in the agent tools and beside the
 bottlenecks of `next`. Nothing here knows any of them. The file:
 
-    {"for": ["cpu"],              the folders in perf/backends whose answers these views look closer at; [] for none
+    {"for": ["mychip"],           the folders in perf/backends whose answers these views look closer at; [] for none
      "views": [{
         "id": "cache",            its name is FOLDER/cache
         "about": "...",           the question it answers, in one sentence
@@ -15,7 +15,8 @@ bottlenecks of `next`. Nothing here knows any of them. The file:
         "function": ":",          how a function is named: ":" for FILE:FUNCTION, or an option such as "--kernel"
         "suffixes": [".c"],       of the file
         "options": {"line": {"type": "integer", "about": "..."}},       type is integer, string or boolean, and "flag" when it isn't --line. "values" lists the only ones allowed
-        "causes": ["l1_miss"]}]}  the causes in a record it says more about
+        "causes": ["l1_miss"],    the causes in a record it says more about
+        "program": "..."}]}       what to do first when the answer is about a whole program; left out if nothing
 """
 from __future__ import annotations
 
@@ -41,7 +42,7 @@ def problems(views) -> list[str]:
     for v in views.get("views", []):
         w = v.get("id", "?")
         bad += [f"{w}: {k} is missing" for k in ("id", "about", "source", "run", "takes", "causes") if k not in v]
-        bad += [f"{w}: {k} is unknown" for k in set(v) - {"id", "about", "source", "run", "text", "takes", "optional", "function", "suffixes", "options", "causes"}]
+        bad += [f"{w}: {k} is unknown" for k in set(v) - {"id", "about", "source", "run", "text", "takes", "optional", "function", "suffixes", "options", "causes", "program"}]
         if re.split(r"\W", v.get("source", ""))[0] not in SOURCES:
             bad.append(f"{w}: source must begin with one of {', '.join(SOURCES)}")
         bad += [f"{w}: the cause {c!r} is unknown" for c in v.get("causes", []) if c not in record.CAUSES]
@@ -177,7 +178,7 @@ def closer(kept, cause, spots, most=3) -> list[dict]:
         if rec["backend"] not in v["for"] or cause not in v["causes"]:
             continue
         args, ask = {"view": name}, None
-        file = asked.get("file") or next((str(s["file"]) for s in lines if Path(str(s["file"])).suffix in v.get("suffixes", [Path(str(s["file"])).suffix])), None)
+        file = (None if asked.get("command") else asked.get("file")) or next((str(s["file"]) for s in lines if Path(str(s["file"])).suffix in v.get("suffixes", [Path(str(s["file"])).suffix])), None)
         at = next((s["line"] for s in lines if str(s["file"]) == file), None)
         function = asked.get("function") or (None if asked.get("command") else rec["subject"]["function"])
         if "record" in v["takes"] and kept.get("id"):
@@ -191,7 +192,9 @@ def closer(kept, cause, spots, most=3) -> list[dict]:
                     ask = "Add function: the one to look into" + (f", such as the one with line {at}." if at else ".")
             if "line" in v.get("options", {}) and at:
                 args["options"] = {"line": at}
-        elif v["takes"] and not v.get("optional"):
+            if asked.get("command") and "program" in v:
+                ask = " ".join(x for x in (ask, v["program"]) if x)
+        elif v["takes"]:
             continue
         out.append({"shows": v["about"], "source": v["source"], "arguments": args, **({"ask": ask} if ask else {})})
     return out[:most]
@@ -201,4 +204,4 @@ def command(row) -> str:
     """The same view as a command for a person."""
     a = row["arguments"]
     words = argv(a["view"], {k: x for k, x in a.items() if k != "view"})
-    return shlex.join(["python3", Path(words[0]).name, *words[1:]])
+    return shlex.join(["python3", str(Path(words[0]).relative_to(ROOT)), *words[1:]])

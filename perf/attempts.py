@@ -866,7 +866,8 @@ def steps_text(rows, spots, left, caveats=(), bold=lambda s: s) -> list[str]:
         if not r["advice"]:
             out += cli.wrap("Nothing is suggested for it." if r["id"] != "unexplained" else "Nothing can be suggested for what isn't explained.", "     ")
         for c in r["closer"][:2]:
-            out += cli.wrap(f"Look closer ({c['source'].split()[0].strip(',;:')}): {closeups.command(c)}" + (f"  {c['ask']}" if "ask" in c else ""), "     ", "       ")
+            out += cli.wrap(f"Look closer: {c['shows']} {c['source'][0].upper()}{c['source'][1:]}. {c.get('ask', '')}", "     ")
+            out.append("       " + cli.text(closeups.command(c)))         # in one piece, to copy
         for t in r["tried"]:
             out += cli.wrap(f"Tried in attempt {t['n']}: {t['note']}. Result: {VERDICT[t['verdict']]}.", "     ")
     if spots:

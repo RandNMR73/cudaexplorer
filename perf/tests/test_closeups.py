@@ -84,7 +84,7 @@ class Closeups(unittest.TestCase):
         self.assertEqual(closeups.command(got[0]), f"python3 view.py loop {self.file}:f --line=2")
         self.ask(**got[0]["arguments"])
         self.assertEqual(closeups.closer(kept, "branch", spot), [])
-        whole = {**kept, "request": {"command": ["./sum"]}}
+        whole = {**kept, "request": {"command": ["./sum"], "file": str(self.root / "sum")}}
         self.assertIn("line 2", closeups.closer(whole, "compute", spot)[0]["ask"])
         self.assertEqual(closeups.closer({**kept, "record": {**kept["record"], "backend": "other"}}, "memory", spot), [])
 
