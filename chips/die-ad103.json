@@ -1,0 +1,264 @@
+{
+ "id": "die-ad103",
+ "name": "AD103 (the die)",
+ "maker": "NVIDIA",
+ "kind": "gpu",
+ "page": "/forensics/#die=ad103",
+ "units": [
+  {
+   "id": "gpc",
+   "name": "GPC",
+   "parent": null,
+   "count": 7,
+   "about": "A graphics processing cluster: a block of TPCs with its own raster engine."
+  },
+  {
+   "id": "tpc",
+   "name": "TPC",
+   "parent": "gpc",
+   "count": 40,
+   "about": "Two SMs that share a geometry engine."
+  },
+  {
+   "id": "sm",
+   "name": "SM",
+   "parent": "tpc",
+   "count": 80,
+   "about": "A streaming multiprocessor: 128 CUDA cores with their registers and first cache."
+  },
+  {
+   "id": "mem_ctl",
+   "name": "memory controller",
+   "parent": null,
+   "count": 8,
+   "about": "Each drives 32 bits of GDDR."
+  },
+  {
+   "id": "mem_bits",
+   "name": "bit of memory bus",
+   "parent": null,
+   "count": 1,
+   "about": "How wide the path to memory is."
+  },
+  {
+   "id": "l2_mb",
+   "name": "MB of L2",
+   "parent": null,
+   "count": 1,
+   "about": "The cache all SMs share."
+  },
+  {
+   "id": "rop",
+   "name": "ROP",
+   "parent": null,
+   "count": 112,
+   "about": "Units that write pixels."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "gpc",
+   "name": "In the full design, one die",
+   "value": 7,
+   "unit_of": "GPCs",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=32"
+  },
+  {
+   "unit": "tpc",
+   "name": "In the full design, one die",
+   "value": 40,
+   "unit_of": "TPCs",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=32"
+  },
+  {
+   "unit": "sm",
+   "name": "In the full design, one die",
+   "value": 80,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=32"
+  },
+  {
+   "unit": "mem_ctl",
+   "name": "In the full design, one die",
+   "value": 8,
+   "unit_of": "memory controllers",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=32"
+  },
+  {
+   "unit": "mem_bits",
+   "name": "In the full design, one die",
+   "value": 256,
+   "unit_of": "bits of memory bus",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=32"
+  },
+  {
+   "unit": "l2_mb",
+   "name": "In the full design, one die",
+   "value": 64,
+   "unit_of": "MB of L2",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Ada_Lovelace_(microarchitecture)"
+  },
+  {
+   "unit": "rop",
+   "name": "In the full design, one die",
+   "value": 112,
+   "unit_of": "ROPs",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=32"
+  },
+  {
+   "unit": "tpc",
+   "name": "On in GeForce RTX 4080 SUPER",
+   "value": 40,
+   "unit_of": "TPCs",
+   "kind": "modelled",
+   "source": "two SMs a TPC",
+   "note": "Inferred: two SMs a TPC"
+  },
+  {
+   "unit": "sm",
+   "name": "On in GeForce RTX 4080 SUPER",
+   "value": 80,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/GeForce_RTX_40_series"
+  },
+  {
+   "unit": "rop",
+   "name": "On in GeForce RTX 4080 SUPER",
+   "value": 112,
+   "unit_of": "ROPs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/GeForce_RTX_40_series"
+  },
+  {
+   "unit": "gpc",
+   "name": "On in GeForce RTX 4080",
+   "value": 7,
+   "unit_of": "GPCs",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=32"
+  },
+  {
+   "unit": "tpc",
+   "name": "On in GeForce RTX 4080",
+   "value": 38,
+   "unit_of": "TPCs",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=32"
+  },
+  {
+   "unit": "sm",
+   "name": "On in GeForce RTX 4080",
+   "value": 76,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=32"
+  },
+  {
+   "unit": "mem_bits",
+   "name": "On in GeForce RTX 4080",
+   "value": 256,
+   "unit_of": "bits of memory bus",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=32"
+  },
+  {
+   "unit": "l2_mb",
+   "name": "On in GeForce RTX 4080",
+   "value": 64,
+   "unit_of": "MB of L2",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=32"
+  },
+  {
+   "unit": "rop",
+   "name": "On in GeForce RTX 4080",
+   "value": 112,
+   "unit_of": "ROPs",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=32"
+  },
+  {
+   "unit": "tpc",
+   "name": "On in GeForce RTX 4070 Ti SUPER",
+   "value": 33,
+   "unit_of": "TPCs",
+   "kind": "modelled",
+   "source": "two SMs a TPC",
+   "note": "Inferred: two SMs a TPC"
+  },
+  {
+   "unit": "sm",
+   "name": "On in GeForce RTX 4070 Ti SUPER",
+   "value": 66,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/GeForce_RTX_40_series"
+  },
+  {
+   "unit": "mem_bits",
+   "name": "On in GeForce RTX 4070 Ti SUPER",
+   "value": 256,
+   "unit_of": "bits of memory bus",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/GeForce_RTX_40_series"
+  },
+  {
+   "unit": "rop",
+   "name": "On in GeForce RTX 4070 Ti SUPER",
+   "value": 96,
+   "unit_of": "ROPs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/GeForce_RTX_40_series"
+  },
+  {
+   "unit": "tpc",
+   "name": "On in GeForce RTX 4090 Laptop GPU",
+   "value": 38,
+   "unit_of": "TPCs",
+   "kind": "modelled",
+   "source": "two SMs a TPC",
+   "note": "Inferred: two SMs a TPC"
+  },
+  {
+   "unit": "sm",
+   "name": "On in GeForce RTX 4090 Laptop GPU",
+   "value": 76,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/GeForce_RTX_40_series"
+  },
+  {
+   "unit": "mem_bits",
+   "name": "On in GeForce RTX 4090 Laptop GPU",
+   "value": 256,
+   "unit_of": "bits of memory bus",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/GeForce_RTX_40_series"
+  },
+  {
+   "unit": "l2_mb",
+   "name": "On in GeForce RTX 4090 Laptop GPU",
+   "value": 64,
+   "unit_of": "MB of L2",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/GeForce_RTX_40_series"
+  },
+  {
+   "unit": "rop",
+   "name": "On in GeForce RTX 4090 Laptop GPU",
+   "value": 112,
+   "unit_of": "ROPs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/GeForce_RTX_40_series"
+  }
+ ],
+ "curves": []
+}

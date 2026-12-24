@@ -62,7 +62,6 @@ h3.sub { margin: 0; padding: 14px 12px 4px; font-size: 13px; } .t td.strong { fo
 .link { padding: 0; font: inherit; color: inherit; text-align: inherit; background: none; border: 0; cursor: pointer; } .link:hover { text-decoration: underline; }
 .lanebox { display: grid; gap: 2px; margin-top: 6px; } .lanebox i { height: 9px; border-radius: 2px; border: 1px solid var(--border); } .lanebox i.on { background: var(--g1); border-color: var(--g1); }
 
-@media (max-width: 1300px) { header.top h1 { position: absolute; clip-path: inset(50%); } }      /* its room goes to the menus */
 @media (max-width: 900px) {
   .stages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   body { overflow: auto; } #main { display: block; } #cols { display: block; } .split { display: none; }

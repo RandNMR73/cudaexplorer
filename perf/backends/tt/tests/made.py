@@ -1,5 +1,6 @@
 """Writes device logs in tt-metal v0.84.0's format with numbers chosen by a test. Nothing here came from a chip."""
 import json
+import sqlite3
 from pathlib import Path
 
 HEAD = "PCIe slot, core_x, core_y, RISC processor type, timer_id, time[cycles since reset], data, run host ID, trace id, trace id counter, zone name, type, source line, source file, meta data"
@@ -51,3 +52,49 @@ def names(folder, rows):
     """tt-metal's own report, as far as names go: [(run, operation)]."""
     text = "GLOBAL CALL COUNT,METAL TRACE ID,METAL TRACE REPLAY SESSION ID,DEVICE ID,DEVICE ARCH,OP NAME,CORE COUNT,AVAILABLE WORKER CORE COUNT\n"
     (Path(folder) / "cpp_device_perf_report.csv").write_text(text + "".join(f"{r},,,0,wormhole_b0,{n},4,64\n" for r, n in rows), encoding="utf-8")
+
+
+def memory(path, programs, numbered=True, pages=True, size=1499136, grid=(2, 2)):
+    """TT-NN's memory report, with the tables and node types a report of 2026 has: [{"op", "run", "tensors": [(address, bytes a core, cores or None, role)], "buffers": [(address, bytes, cores)] or None}].
+
+    No buffers means a launch from the program cache, which records none. Without `numbered` the operations carry no program number."""
+    con = sqlite3.connect(path)
+    con.executescript("""
+        CREATE TABLE devices (device_id int, num_y_cores int, num_x_cores int, num_y_compute_cores int, num_x_compute_cores int, worker_l1_size int, l1_num_banks int, l1_bank_size int,
+            address_at_first_l1_bank int, address_at_first_l1_cb_buffer int, rank int NOT NULL DEFAULT 0);
+        CREATE TABLE operations (operation_id int, name text, duration float, rank int NOT NULL DEFAULT 0);
+        CREATE TABLE tensors (tensor_id int, shape text, dtype text, layout text, memory_config text, device_id int, address int, buffer_type int, rank int NOT NULL DEFAULT 0);
+        CREATE TABLE input_tensors (operation_id int, input_index int, tensor_id int, rank int NOT NULL DEFAULT 0);
+        CREATE TABLE output_tensors (operation_id int, output_index int, tensor_id int, rank int NOT NULL DEFAULT 0);
+        CREATE TABLE buffers (operation_id int, device_id int, address int, max_size_per_bank int, buffer_type int, buffer_layout int, rank int NOT NULL DEFAULT 0);
+        CREATE TABLE buffer_pages (operation_id int, device_id int, address int, core_y int, core_x int, bank_id int, page_index int, page_address int, page_size int, buffer_type int, rank int NOT NULL DEFAULT 0);
+        CREATE TABLE captured_graph (operation_id int, captured_graph text, rank int NOT NULL DEFAULT 0);""")
+    if numbered:
+        con.execute("CREATE TABLE operation_executions (execution_id int, operation_id int, device_id int, physical_device_id int, runtime_id int, global_call_count int, command_queue_id int, rank int NOT NULL DEFAULT 0)")
+
+    def put(table, *values):
+        con.execute(f"INSERT INTO {table} VALUES ({','.join('?' * len(values))}, 0)", values)
+    put("devices", 0, grid[1], grid[0], grid[1], grid[0], size, grid[0] * grid[1], size - 100_000 - 32_768, 100_000, 100_000)
+    known = {}
+    for op, p in enumerate(programs, 1):
+        put("operations", op, "ttnn." + p["op"].lower(), 0.1)
+        if numbered:
+            put("operation_executions", op, op, 0, 0, op, p["run"], 0)
+        for address, n, cores, role in p["tensors"]:
+            put("buffers", op, 0, address, n, 1, 0)
+            if address not in known:
+                known[address] = len(known) + 1
+                where = "INTERLEAVED" if cores is None else "HEIGHT_SHARDED, grid={" + ", ".join(f"[(x={x},y={y}) - (x={x},y={y})]" for x, y in cores) + "}"
+                put("tensors", known[address], "Shape([1, 1, 32, 64])", "DataType.BFLOAT16", "Layout.TILE", f"MemoryConfig({where})", 0, address, 1)
+            put(f"{role}_tensors", op, 0, known[address]) if role else None
+            for x, y in (cores or [(x, y) for x in range(grid[0]) for y in range(grid[1])]) if pages else []:
+                for i in range(n // 2048):
+                    put("buffer_pages", op, 0, address, y, x, 0, i, address + i * 2048, 2048, 1)
+        nodes = [{"node_type": "capture_start", "params": {}}, {"node_type": "function_start", "params": {"name": "ttnn::" + p["op"].lower()}}, {"node_type": "function_start", "params": {"name": p["op"]}},
+                 {"node_type": "circular_buffer_deallocate_all", "params": {"device_id": "0"}}]
+        for address, n, cores in p["buffers"] or []:
+            nodes.append({"node_type": "circular_buffer_allocate", "params": {"address": str(address), "size": str(n), "globally_allocated": "0", "device_id": "0", "core_range_set": "{" + ", ".join(f"[(x={x},y={y}) - (x={x},y={y})]" for x, y in cores) + "}"}})
+        put("captured_graph", op, json.dumps([{"id": i} | n for i, n in enumerate(nodes + [{"node_type": "function_end", "params": {}}, {"node_type": "function_end", "params": {}}, {"node_type": "capture_end", "params": {}}])]))
+    con.commit()
+    con.close()
+    return path

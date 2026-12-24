@@ -1,0 +1,73 @@
+{
+ "id": "die-zen4cccd",
+ "name": "Zen 4c CCD (the die)",
+ "maker": "AMD",
+ "kind": "cpu",
+ "page": "/forensics/#die=zen4cccd",
+ "units": [
+  {
+   "id": "ccx",
+   "name": "core complex",
+   "parent": null,
+   "count": 2,
+   "about": "Cores that share an L3."
+  },
+  {
+   "id": "core",
+   "name": "core",
+   "parent": "ccx",
+   "count": 16,
+   "about": "A CPU core."
+  },
+  {
+   "id": "l3_mb",
+   "name": "MB of L3",
+   "parent": null,
+   "count": 1,
+   "about": "The cache a core complex shares."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "ccx",
+   "name": "In the full design, one CCD",
+   "value": 2,
+   "unit_of": "core complexes",
+   "kind": "documented",
+   "source": "https://www.tomshardware.com/news/amds-epyc-bergamo-and-zen-4c-detailed-same-as-zen-4-but-denser"
+  },
+  {
+   "unit": "core",
+   "name": "In the full design, one CCD",
+   "value": 16,
+   "unit_of": "cores",
+   "kind": "documented",
+   "source": "https://www.tomshardware.com/news/amds-epyc-bergamo-and-zen-4c-detailed-same-as-zen-4-but-denser"
+  },
+  {
+   "unit": "l3_mb",
+   "name": "In the full design, one CCD",
+   "value": 32,
+   "unit_of": "MB of L3",
+   "kind": "documented",
+   "source": "https://www.tomshardware.com/news/amds-epyc-bergamo-and-zen-4c-detailed-same-as-zen-4-but-denser"
+  },
+  {
+   "unit": "core",
+   "name": "On in EPYC 9754 (8 CCDs)",
+   "value": 16,
+   "unit_of": "cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Zen_4"
+  },
+  {
+   "unit": "core",
+   "name": "On in EPYC 9734 (8 CCDs)",
+   "value": 14,
+   "unit_of": "cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Zen_4"
+  }
+ ],
+ "curves": []
+}

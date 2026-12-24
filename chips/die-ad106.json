@@ -1,0 +1,146 @@
+{
+ "id": "die-ad106",
+ "name": "AD106 (the die)",
+ "maker": "NVIDIA",
+ "kind": "gpu",
+ "page": "/forensics/#die=ad106",
+ "units": [
+  {
+   "id": "gpc",
+   "name": "GPC",
+   "parent": null,
+   "count": 3,
+   "about": "A graphics processing cluster: a block of TPCs with its own raster engine."
+  },
+  {
+   "id": "tpc",
+   "name": "TPC",
+   "parent": "gpc",
+   "count": 18,
+   "about": "Two SMs that share a geometry engine."
+  },
+  {
+   "id": "sm",
+   "name": "SM",
+   "parent": "tpc",
+   "count": 36,
+   "about": "A streaming multiprocessor: 128 CUDA cores with their registers and first cache."
+  },
+  {
+   "id": "l2_mb",
+   "name": "MB of L2",
+   "parent": null,
+   "count": 1,
+   "about": "The cache all SMs share."
+  },
+  {
+   "id": "rop",
+   "name": "ROP",
+   "parent": null,
+   "count": 48,
+   "about": "Units that write pixels."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "gpc",
+   "name": "In the full design, one die",
+   "value": 3,
+   "unit_of": "GPCs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Ada_Lovelace_(microarchitecture)"
+  },
+  {
+   "unit": "tpc",
+   "name": "In the full design, one die",
+   "value": 18,
+   "unit_of": "TPCs",
+   "kind": "modelled",
+   "source": "two SMs a TPC",
+   "note": "Inferred: two SMs a TPC"
+  },
+  {
+   "unit": "sm",
+   "name": "In the full design, one die",
+   "value": 36,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Ada_Lovelace_(microarchitecture)"
+  },
+  {
+   "unit": "l2_mb",
+   "name": "In the full design, one die",
+   "value": 32,
+   "unit_of": "MB of L2",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Ada_Lovelace_(microarchitecture)"
+  },
+  {
+   "unit": "rop",
+   "name": "In the full design, one die",
+   "value": 48,
+   "unit_of": "ROPs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Ada_Lovelace_(microarchitecture)"
+  },
+  {
+   "unit": "tpc",
+   "name": "On in GeForce RTX 4060 Ti",
+   "value": 17,
+   "unit_of": "TPCs",
+   "kind": "modelled",
+   "source": "two SMs a TPC",
+   "note": "Inferred: two SMs a TPC"
+  },
+  {
+   "unit": "sm",
+   "name": "On in GeForce RTX 4060 Ti",
+   "value": 34,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/GeForce_RTX_40_series"
+  },
+  {
+   "unit": "l2_mb",
+   "name": "On in GeForce RTX 4060 Ti",
+   "value": 32,
+   "unit_of": "MB of L2",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/GeForce_RTX_40_series"
+  },
+  {
+   "unit": "rop",
+   "name": "On in GeForce RTX 4060 Ti",
+   "value": 48,
+   "unit_of": "ROPs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/GeForce_RTX_40_series"
+  },
+  {
+   "unit": "tpc",
+   "name": "On in GeForce RTX 4070 Laptop GPU",
+   "value": 18,
+   "unit_of": "TPCs",
+   "kind": "modelled",
+   "source": "two SMs a TPC",
+   "note": "Inferred: two SMs a TPC"
+  },
+  {
+   "unit": "sm",
+   "name": "On in GeForce RTX 4070 Laptop GPU",
+   "value": 36,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/GeForce_RTX_40_series"
+  },
+  {
+   "unit": "rop",
+   "name": "On in GeForce RTX 4070 Laptop GPU",
+   "value": 48,
+   "unit_of": "ROPs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/GeForce_RTX_40_series"
+  }
+ ],
+ "curves": []
+}

@@ -1,0 +1,105 @@
+{
+ "id": "die-zen5ccd",
+ "name": "Zen 5 CCD (the die)",
+ "maker": "AMD",
+ "kind": "cpu",
+ "page": "/forensics/#die=zen5ccd",
+ "units": [
+  {
+   "id": "ccx",
+   "name": "core complex",
+   "parent": null,
+   "count": 1,
+   "about": "Cores that share an L3."
+  },
+  {
+   "id": "core",
+   "name": "core",
+   "parent": "ccx",
+   "count": 8,
+   "about": "A CPU core."
+  },
+  {
+   "id": "l3_mb",
+   "name": "MB of L3",
+   "parent": null,
+   "count": 1,
+   "about": "The cache a core complex shares."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "ccx",
+   "name": "In the full design, one CCD",
+   "value": 1,
+   "unit_of": "core complexes",
+   "kind": "documented",
+   "source": "https://www.amd.com/content/dam/amd/en/documents/epyc-technical-docs/user-guides/58462_amd-epyc-9005-tg-architecture-overview.pdf"
+  },
+  {
+   "unit": "core",
+   "name": "In the full design, one CCD",
+   "value": 8,
+   "unit_of": "cores",
+   "kind": "documented",
+   "source": "https://www.amd.com/content/dam/amd/en/documents/epyc-technical-docs/user-guides/58462_amd-epyc-9005-tg-architecture-overview.pdf"
+  },
+  {
+   "unit": "l3_mb",
+   "name": "In the full design, one CCD",
+   "value": 32,
+   "unit_of": "MB of L3",
+   "kind": "documented",
+   "source": "https://www.amd.com/content/dam/amd/en/documents/epyc-technical-docs/user-guides/58462_amd-epyc-9005-tg-architecture-overview.pdf"
+  },
+  {
+   "unit": "core",
+   "name": "On in Ryzen 7 9700X",
+   "value": 8,
+   "unit_of": "cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Zen_5"
+  },
+  {
+   "unit": "l3_mb",
+   "name": "On in Ryzen 7 9700X",
+   "value": 32,
+   "unit_of": "MB of L3",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Zen_5"
+  },
+  {
+   "unit": "core",
+   "name": "On in Ryzen 5 9600X",
+   "value": 6,
+   "unit_of": "cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Zen_5"
+  },
+  {
+   "unit": "l3_mb",
+   "name": "On in Ryzen 5 9600X",
+   "value": 32,
+   "unit_of": "MB of L3",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Zen_5"
+  },
+  {
+   "unit": "core",
+   "name": "On in EPYC 9755 (16 CCDs)",
+   "value": 8,
+   "unit_of": "cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Zen_5"
+  },
+  {
+   "unit": "l3_mb",
+   "name": "On in EPYC 9755 (16 CCDs)",
+   "value": 32,
+   "unit_of": "MB of L3",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Zen_5"
+  }
+ ],
+ "curves": []
+}

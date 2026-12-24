@@ -61,6 +61,19 @@ CHIPS = {
                       "512 GB/s of GDDR6 (p150; a p100 has 448)"),
 }
 
+
+def tiles(chip: Chip) -> dict:
+    """NoC 0 coordinates -> what stands there, by DOCS (NoC/Coordinates.md and the layout in each chip's README). "" is a router with no tile."""
+    w, h = chip.grid
+    out = {(x, y): "tensix" for x in range(w) for y in range(h)}
+    if chip.id == "blackhole":
+        out.update({(8, y): "" for y in range(h)} | {(x, 0): "" for x in range(w)} | {(x, 1): "ethernet" for x in range(1, w) if x not in (8, 9)})
+        out.update({(8, 0): "arc", (8, 2): "security", (2, 0): "pcie", (11, 0): "pcie"} | {(8, y): "l2cpu" for y in (3, 5, 7, 9)})
+    else:
+        out.update({(x, y): "ethernet" for x in range(w) for y in (0, 6)} | {(x, y): "" for x in (0, 5) for y in range(h)} | {(0, 3): "pcie", (0, 10): "arc"})
+    return out | {xy: "dram" for c in chip.channels for xy in c}
+
+
 def find(arch: str) -> Chip | None:
     a = (arch or "").strip().lower()
     return CHIPS.get("wormhole_b0" if a.startswith("wormhole") else a)
