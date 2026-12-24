@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["modal==1.5.5"]
 # ///
-"""Builds measure.cu and runs it once on a GPU in the person's Modal workspace. Started by measure.py. Nothing stays: the app ends with the run."""
+"""Builds measure.cu, or caches.cu, and runs it once on a GPU in the person's Modal workspace. Started by measure.py. Nothing stays: the app ends with the run."""
 import os
 import subprocess
 from pathlib import Path
@@ -10,6 +10,7 @@ from pathlib import Path
 import modal
 
 HERE = Path(__file__).resolve().parent
+PROGRAM = os.environ.get("MEASURE_PROGRAM", "measure.cu")
 
 
 def image():
@@ -18,7 +19,7 @@ def image():
     find = "import nvidia,os; print(os.path.join(list(nvidia.__path__)[0],'cu13'))"
     return (modal.Image.debian_slim(python_version="3.12").apt_install("build-essential", "binutils")
             .uv_pip_install("nvidia-cuda-nvcc", "nvidia-cuda-crt", "nvidia-nvvm", "nvidia-cuda-runtime")
-            .add_local_file(HERE / "measure.cu", "/opt/measure.cu", copy=True)
+            .add_local_file(HERE / PROGRAM, "/opt/measure.cu", copy=True)
             .run_commands(f'ln -sfn "$(python -c "{find}")" /opt/cuda', "/opt/cuda/bin/nvcc -O3 -std=c++17 /opt/measure.cu -o /opt/measure"))
 
 

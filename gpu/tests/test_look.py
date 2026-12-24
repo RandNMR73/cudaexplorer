@@ -86,6 +86,37 @@ class Memory(unittest.TestCase):
             look.memory(run(notes=["the studio's reason"]))
 
 
+class Caches(unittest.TestCase):
+    def test_a_request_is_a_stretch_of_touched_sectors_in_a_line(self):
+        whole = look.requests(run([[access(range(4096, 4096 + 128, 4))]]))
+        self.assertEqual([r[2:5] for r in whole], [(4096, 128, "r")])
+        apart = look.requests(run([[access(4096 + 64 * i for i in range(4))]]))
+        self.assertEqual([r[2:4] for r in apart], [(4096, 4), (4160, 4), (4224, 4), (4288, 4)])
+        self.assertEqual([r[2:4] for r in look.requests(run([[access([4096] * 32)]]))], [(4096, 4)])
+
+    def test_warps_take_turns(self):
+        self.assertEqual([(r[0], r[1]) for r in look.requests(run([[access([4096]), access([8192])], [access([4096])]]))], [(0, 0), (0, 1), (1, 0)])
+
+    def test_l1_is_as_large_as_shared_memory_leaves_it(self):
+        size = lambda b, used=10: next(m for m in look.levels(run(registers={"used": used, "live_peak": 5, "shared_bytes": b}, warps_a_block=8))[0] if m["id"] == "l1")["size"]["value"]  # noqa: E731
+        self.assertEqual([size(0), size(1024), size(16384)], [91136, 58368, 21504])
+
+    def test_without_the_simulator_it_says_so(self):
+        real, look.MODEL = look.MODEL, ROOT / "cache" / "nothing.py"
+        try:
+            with self.assertRaisesRegex(look.Missing, "cache simulator"):
+                look.caches(run([[access([4096])]]))
+        finally:
+            look.MODEL = real
+
+    @unittest.skipUnless(look.MODEL.is_file(), "cache/model.py is in another change")
+    def test_a_line_loaded_twice_hits_once_and_a_stored_one_does_not_stay(self):
+        v = look.caches(run([[access([4096]), access([4100]), access([8192], "w", row=9), access([8192], row=9)]]))
+        l1 = next(x for x in v["levels"] if x["id"] == "l1")
+        self.assertEqual((l1["hits"], l1["misses"], l1["passed"]), (1, 2, 1))
+        self.assertEqual(v["source"], "modelled")
+
+
 class Registers(unittest.TestCase):
     def test_warps_that_fit(self):
         self.assertEqual([look.fit(n) for n in (1, 40, 41, 64, 148, 255)], [48, 48, 40, 32, 12, 8])
@@ -103,7 +134,7 @@ class Commands(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "look.json"
             f.write_text(json.dumps(run([[access(range(4096, 4224, 4)), [9, 0xFF]]])))
-            for what in look.VIEWS:
+            for what in (v for v in look.VIEWS if v != "caches" or look.MODEL.is_file()):
                 for more in ([], ["--json"]):
                     out = io.StringIO()
                     with contextlib.redirect_stdout(out):
@@ -139,6 +170,28 @@ class Chip(unittest.TestCase):
         self.assertEqual([x["name"] for x in got["facts"]], ["kept", "SMs, as the driver says", "Copy to the card, pinned memory"])
         self.assertEqual((got["facts"][2]["value"], got["facts"][2]["unit_of"], got["facts"][2]["spread"]), (12, "GB/s", [10, 13]))
         self.assertEqual(got["curves"][0]["points"], [[16384, 41]])
+
+    def test_curves_keep_their_series_and_the_other_programs_facts_stay(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "x.json"
+            f.write_text(json.dumps({"facts": []}))
+            measure.write(self.TEXT, f, "2026-12-23")
+            measure.write("D\tname\t\tNVIDIA L4\nC\tL2, latency by places\t64 bytes apart\t100\tcycles\t1\t2\t3\nM\tLoad of a line, with nothing before it\tcycles\t1\t2\t3\n", f, "2026-12-23", "caches.cu")
+            got = json.loads(f.read_text())
+        self.assertEqual(len(got["facts"]), 3)
+        self.assertEqual([(c["name"], c.get("series"), c["x"], c["unit"]) for c in got["curves"]],
+                         [("Load latency by size", None, "bytes", "memory"), ("L2, latency by places", "64 bytes apart", "places", "l2")])
+
+    def test_the_memory_levels_say_where_each_value_is_from(self):
+        levels = json.loads((ROOT / "chips/l4.json").read_text(encoding="utf-8"))["memory"]
+        ids = {m["id"] for m in levels}
+        for m in levels:
+            self.assertIn(m["next"], ids | {None})
+            for k, v in m.items():
+                if isinstance(v, dict):
+                    self.assertTrue(v["source"], (m["id"], k))
+                    self.assertEqual(v["value"] is None, v["kind"] == "unknown", (m["id"], k))
+                    self.assertTrue(v["kind"] != "measured" or v["on"] == "NVIDIA L4")
 
     def test_the_l4s_file_keeps_the_rules(self):
         doc = json.loads((ROOT / "chips/l4.json").read_text(encoding="utf-8"))

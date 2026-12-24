@@ -131,6 +131,27 @@
    "parent": "chip",
    "count": 4,
    "about": "Not used by CUDA kernels."
+  },
+  {
+   "id": "tlb1",
+   "name": "First TLB seen",
+   "parent": "chip",
+   "count": null,
+   "about": "Turns a program's addresses into places in memory for loads that leave L1."
+  },
+  {
+   "id": "l1i",
+   "name": "Instruction cache behind L0",
+   "parent": "chip",
+   "count": null,
+   "about": "Which SMs share one isn't known."
+  },
+  {
+   "id": "c0",
+   "name": "First constant cache",
+   "parent": "chip",
+   "count": null,
+   "about": "Which partitions share one isn't known."
   }
  ],
  "facts": [
@@ -538,6 +559,96 @@
    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=40"
   },
   {
+   "unit": "l1",
+   "name": "Load of a line, with nothing before it",
+   "value": 703.0,
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "spread": [
+    682.0,
+    977.0
+   ],
+   "note": "The middle of 5 runs. With the clock's own reading in it. A line only stored to is not in L1 but is in L2; a line loaded before the store is still in L1."
+  },
+  {
+   "unit": "l1",
+   "name": "Load of a line, with a load before it",
+   "value": 87.0,
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "spread": [
+    87.0,
+    87.0
+   ],
+   "note": "The middle of 5 runs. With the clock's own reading in it. A line only stored to is not in L1 but is in L2; a line loaded before the store is still in L1."
+  },
+  {
+   "unit": "l1",
+   "name": "Load of a line, with a store before it",
+   "value": 312.0,
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "spread": [
+    311.0,
+    323.0
+   ],
+   "note": "The middle of 5 runs. With the clock's own reading in it. A line only stored to is not in L1 but is in L2; a line loaded before the store is still in L1."
+  },
+  {
+   "unit": "l1",
+   "name": "Load of a line, with a load and a store before it",
+   "value": 87.0,
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "spread": [
+    87.0,
+    87.0
+   ],
+   "note": "The middle of 5 runs. With the clock's own reading in it. A line only stored to is not in L1 but is in L2; a line loaded before the store is still in L1."
+  },
+  {
+   "unit": "l1",
+   "name": "Read bandwidth from the L1 cache, all SMs",
+   "value": 11810.0,
+   "unit_of": "GB/s",
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "spread": [
+    11780.0,
+    13610.0
+   ],
+   "note": "The middle of 5 runs. Every SM reads its own copy of the same 16 KB."
+  },
+  {
+   "unit": "l1",
+   "name": "Read bandwidth from shared memory, all SMs",
+   "value": 12690.0,
+   "unit_of": "GB/s",
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "spread": [
+    12480.0,
+    12930.0
+   ],
+   "note": "The middle of 5 runs."
+  },
+  {
    "unit": "sm",
    "name": "SMs, as the driver says",
    "value": 58,
@@ -865,6 +976,2642 @@
  ],
  "curves": [
   {
+   "unit": "l1",
+   "name": "First cache, latency by size",
+   "series": "0 KB of shared memory",
+   "x": "bytes",
+   "y": "cycles",
+   "points": [
+    [
+     4096,
+     43.05
+    ],
+    [
+     8192,
+     43.05
+    ],
+    [
+     12288,
+     43.04
+    ],
+    [
+     16384,
+     43.05
+    ],
+    [
+     24576,
+     43.05
+    ],
+    [
+     32768,
+     43.05
+    ],
+    [
+     40960,
+     43.05
+    ],
+    [
+     49152,
+     43.05
+    ],
+    [
+     57344,
+     43.05
+    ],
+    [
+     65536,
+     43.05
+    ],
+    [
+     73728,
+     43.05
+    ],
+    [
+     81920,
+     43.05
+    ],
+    [
+     90112,
+     43.05
+    ],
+    [
+     98304,
+     118.3
+    ],
+    [
+     106496,
+     121.7
+    ],
+    [
+     114688,
+     175.1
+    ],
+    [
+     122880,
+     225.1
+    ],
+    [
+     131072,
+     230.5
+    ],
+    [
+     139264,
+     256.5
+    ],
+    [
+     147456,
+     268.7
+    ],
+    [
+     155648,
+     271.4
+    ],
+    [
+     163840,
+     271.6
+    ]
+   ],
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "note": "One lane follows a ring in random order, a new 128-byte line each time."
+  },
+  {
+   "unit": "l1",
+   "name": "First cache, latency by size",
+   "series": "32 KB of shared memory",
+   "x": "bytes",
+   "y": "cycles",
+   "points": [
+    [
+     4096,
+     43.05
+    ],
+    [
+     8192,
+     43.04
+    ],
+    [
+     12288,
+     43.04
+    ],
+    [
+     16384,
+     43.05
+    ],
+    [
+     24576,
+     103.1
+    ],
+    [
+     32768,
+     204.7
+    ],
+    [
+     40960,
+     234.1
+    ],
+    [
+     49152,
+     271.4
+    ],
+    [
+     57344,
+     271.7
+    ],
+    [
+     65536,
+     271.6
+    ],
+    [
+     73728,
+     271.6
+    ],
+    [
+     81920,
+     271.6
+    ],
+    [
+     90112,
+     271.6
+    ],
+    [
+     98304,
+     271.6
+    ],
+    [
+     106496,
+     271.6
+    ],
+    [
+     114688,
+     271.6
+    ],
+    [
+     122880,
+     271.6
+    ],
+    [
+     131072,
+     271.6
+    ],
+    [
+     139264,
+     271.6
+    ],
+    [
+     147456,
+     271.6
+    ],
+    [
+     155648,
+     271.6
+    ],
+    [
+     163840,
+     271.6
+    ]
+   ],
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "note": "One lane follows a ring in random order, a new 128-byte line each time."
+  },
+  {
+   "unit": "l1",
+   "name": "First cache, latency by size",
+   "series": "64 KB of shared memory",
+   "x": "bytes",
+   "y": "cycles",
+   "points": [
+    [
+     4096,
+     43.05
+    ],
+    [
+     8192,
+     43.04
+    ],
+    [
+     12288,
+     43.04
+    ],
+    [
+     16384,
+     43.05
+    ],
+    [
+     24576,
+     104.0
+    ],
+    [
+     32768,
+     212.9
+    ],
+    [
+     40960,
+     235.6
+    ],
+    [
+     49152,
+     271.5
+    ],
+    [
+     57344,
+     271.7
+    ],
+    [
+     65536,
+     271.7
+    ],
+    [
+     73728,
+     271.7
+    ],
+    [
+     81920,
+     271.6
+    ],
+    [
+     90112,
+     271.6
+    ],
+    [
+     98304,
+     271.6
+    ],
+    [
+     106496,
+     271.6
+    ],
+    [
+     114688,
+     271.6
+    ],
+    [
+     122880,
+     271.6
+    ],
+    [
+     131072,
+     271.6
+    ],
+    [
+     139264,
+     271.6
+    ],
+    [
+     147456,
+     271.6
+    ],
+    [
+     155648,
+     271.6
+    ],
+    [
+     163840,
+     271.6
+    ]
+   ],
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "note": "One lane follows a ring in random order, a new 128-byte line each time."
+  },
+  {
+   "unit": "l1",
+   "name": "First cache, latency by size",
+   "series": "96 KB of shared memory",
+   "x": "bytes",
+   "y": "cycles",
+   "points": [
+    [
+     4096,
+     43.05
+    ],
+    [
+     8192,
+     43.04
+    ],
+    [
+     12288,
+     43.04
+    ],
+    [
+     16384,
+     43.05
+    ],
+    [
+     24576,
+     101.5
+    ],
+    [
+     32768,
+     204.5
+    ],
+    [
+     40960,
+     234.3
+    ],
+    [
+     49152,
+     271.6
+    ],
+    [
+     57344,
+     271.6
+    ],
+    [
+     65536,
+     271.6
+    ],
+    [
+     73728,
+     271.6
+    ],
+    [
+     81920,
+     271.5
+    ],
+    [
+     90112,
+     271.7
+    ],
+    [
+     98304,
+     271.6
+    ],
+    [
+     106496,
+     271.7
+    ],
+    [
+     114688,
+     271.5
+    ],
+    [
+     122880,
+     271.6
+    ],
+    [
+     131072,
+     271.6
+    ],
+    [
+     139264,
+     271.6
+    ],
+    [
+     147456,
+     271.6
+    ],
+    [
+     155648,
+     271.6
+    ],
+    [
+     163840,
+     271.6
+    ]
+   ],
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "note": "One lane follows a ring in random order, a new 128-byte line each time."
+  },
+  {
+   "unit": "l1",
+   "name": "First cache, latency by places",
+   "series": "32 bytes apart",
+   "x": "places",
+   "y": "cycles",
+   "points": [
+    [
+     2,
+     43.04
+    ],
+    [
+     4,
+     43.04
+    ],
+    [
+     6,
+     43.04
+    ],
+    [
+     8,
+     43.04
+    ],
+    [
+     12,
+     43.04
+    ],
+    [
+     16,
+     43.05
+    ],
+    [
+     24,
+     43.04
+    ],
+    [
+     32,
+     43.05
+    ],
+    [
+     48,
+     43.04
+    ],
+    [
+     64,
+     43.04
+    ],
+    [
+     96,
+     43.04
+    ],
+    [
+     128,
+     43.05
+    ],
+    [
+     192,
+     43.05
+    ],
+    [
+     256,
+     43.05
+    ],
+    [
+     384,
+     43.05
+    ],
+    [
+     512,
+     43.05
+    ],
+    [
+     768,
+     43.05
+    ],
+    [
+     1024,
+     43.05
+    ],
+    [
+     1536,
+     43.06
+    ],
+    [
+     2048,
+     43.05
+    ],
+    [
+     3072,
+     141.2
+    ],
+    [
+     4096,
+     242.2
+    ],
+    [
+     6144,
+     264.1
+    ]
+   ],
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "note": "The same number of places stays however far apart they are, from 128 bytes to 1 MB. So the address doesn't decide where a line may go."
+  },
+  {
+   "unit": "l1",
+   "name": "First cache, latency by places",
+   "series": "64 bytes apart",
+   "x": "places",
+   "y": "cycles",
+   "points": [
+    [
+     2,
+     43.04
+    ],
+    [
+     4,
+     43.04
+    ],
+    [
+     6,
+     43.04
+    ],
+    [
+     8,
+     43.04
+    ],
+    [
+     12,
+     43.04
+    ],
+    [
+     16,
+     43.05
+    ],
+    [
+     24,
+     43.04
+    ],
+    [
+     32,
+     43.05
+    ],
+    [
+     48,
+     43.04
+    ],
+    [
+     64,
+     43.04
+    ],
+    [
+     96,
+     43.04
+    ],
+    [
+     128,
+     43.05
+    ],
+    [
+     192,
+     43.05
+    ],
+    [
+     256,
+     43.05
+    ],
+    [
+     384,
+     43.05
+    ],
+    [
+     512,
+     43.05
+    ],
+    [
+     768,
+     43.05
+    ],
+    [
+     1024,
+     43.05
+    ],
+    [
+     1536,
+     119.5
+    ],
+    [
+     2048,
+     201.3
+    ],
+    [
+     3072,
+     237.8
+    ],
+    [
+     4096,
+     251.7
+    ],
+    [
+     6144,
+     262.5
+    ]
+   ],
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "note": "The same number of places stays however far apart they are, from 128 bytes to 1 MB. So the address doesn't decide where a line may go."
+  },
+  {
+   "unit": "l1",
+   "name": "First cache, latency by places",
+   "series": "128 bytes apart",
+   "x": "places",
+   "y": "cycles",
+   "points": [
+    [
+     2,
+     43.04
+    ],
+    [
+     4,
+     43.04
+    ],
+    [
+     6,
+     43.04
+    ],
+    [
+     8,
+     43.04
+    ],
+    [
+     12,
+     43.04
+    ],
+    [
+     16,
+     43.05
+    ],
+    [
+     24,
+     43.04
+    ],
+    [
+     32,
+     43.05
+    ],
+    [
+     48,
+     43.04
+    ],
+    [
+     64,
+     43.04
+    ],
+    [
+     96,
+     43.04
+    ],
+    [
+     128,
+     43.05
+    ],
+    [
+     192,
+     43.05
+    ],
+    [
+     256,
+     43.05
+    ],
+    [
+     384,
+     43.05
+    ],
+    [
+     512,
+     43.05
+    ],
+    [
+     768,
+     118.7
+    ],
+    [
+     1024,
+     226.3
+    ],
+    [
+     1536,
+     271.6
+    ]
+   ],
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "note": "The same number of places stays however far apart they are, from 128 bytes to 1 MB. So the address doesn't decide where a line may go."
+  },
+  {
+   "unit": "l1",
+   "name": "First cache, latency by places",
+   "series": "256 bytes apart",
+   "x": "places",
+   "y": "cycles",
+   "points": [
+    [
+     2,
+     43.04
+    ],
+    [
+     4,
+     43.04
+    ],
+    [
+     6,
+     43.04
+    ],
+    [
+     8,
+     43.04
+    ],
+    [
+     12,
+     43.04
+    ],
+    [
+     16,
+     43.05
+    ],
+    [
+     24,
+     43.04
+    ],
+    [
+     32,
+     43.05
+    ],
+    [
+     48,
+     43.04
+    ],
+    [
+     64,
+     43.04
+    ],
+    [
+     96,
+     43.04
+    ],
+    [
+     128,
+     43.05
+    ],
+    [
+     192,
+     43.05
+    ],
+    [
+     256,
+     43.05
+    ],
+    [
+     384,
+     43.05
+    ],
+    [
+     512,
+     43.05
+    ],
+    [
+     768,
+     116.4
+    ],
+    [
+     1024,
+     223.8
+    ],
+    [
+     1536,
+     271.6
+    ]
+   ],
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "note": "The same number of places stays however far apart they are, from 128 bytes to 1 MB. So the address doesn't decide where a line may go."
+  },
+  {
+   "unit": "l1",
+   "name": "First cache, latency by places",
+   "series": "512 bytes apart",
+   "x": "places",
+   "y": "cycles",
+   "points": [
+    [
+     2,
+     43.04
+    ],
+    [
+     4,
+     43.04
+    ],
+    [
+     6,
+     43.04
+    ],
+    [
+     8,
+     43.04
+    ],
+    [
+     12,
+     43.04
+    ],
+    [
+     16,
+     43.05
+    ],
+    [
+     24,
+     43.04
+    ],
+    [
+     32,
+     43.05
+    ],
+    [
+     48,
+     43.04
+    ],
+    [
+     64,
+     43.04
+    ],
+    [
+     96,
+     43.04
+    ],
+    [
+     128,
+     43.05
+    ],
+    [
+     192,
+     43.05
+    ],
+    [
+     256,
+     43.05
+    ],
+    [
+     384,
+     43.05
+    ],
+    [
+     512,
+     43.05
+    ],
+    [
+     768,
+     118.3
+    ],
+    [
+     1024,
+     234.6
+    ],
+    [
+     1536,
+     271.6
+    ]
+   ],
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "note": "The same number of places stays however far apart they are, from 128 bytes to 1 MB. So the address doesn't decide where a line may go."
+  },
+  {
+   "unit": "l1",
+   "name": "First cache, latency by places",
+   "series": "1024 bytes apart",
+   "x": "places",
+   "y": "cycles",
+   "points": [
+    [
+     2,
+     43.04
+    ],
+    [
+     4,
+     43.04
+    ],
+    [
+     6,
+     43.04
+    ],
+    [
+     8,
+     43.04
+    ],
+    [
+     12,
+     43.04
+    ],
+    [
+     16,
+     43.05
+    ],
+    [
+     24,
+     43.04
+    ],
+    [
+     32,
+     43.05
+    ],
+    [
+     48,
+     43.04
+    ],
+    [
+     64,
+     43.04
+    ],
+    [
+     96,
+     43.04
+    ],
+    [
+     128,
+     43.05
+    ],
+    [
+     192,
+     43.05
+    ],
+    [
+     256,
+     43.05
+    ],
+    [
+     384,
+     43.05
+    ],
+    [
+     512,
+     43.05
+    ],
+    [
+     768,
+     118.8
+    ],
+    [
+     1024,
+     231.4
+    ],
+    [
+     1536,
+     271.6
+    ]
+   ],
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "note": "The same number of places stays however far apart they are, from 128 bytes to 1 MB. So the address doesn't decide where a line may go."
+  },
+  {
+   "unit": "l1",
+   "name": "First cache, latency by places",
+   "series": "2048 bytes apart",
+   "x": "places",
+   "y": "cycles",
+   "points": [
+    [
+     2,
+     43.04
+    ],
+    [
+     4,
+     43.04
+    ],
+    [
+     6,
+     43.04
+    ],
+    [
+     8,
+     43.04
+    ],
+    [
+     12,
+     43.04
+    ],
+    [
+     16,
+     43.05
+    ],
+    [
+     24,
+     43.04
+    ],
+    [
+     32,
+     43.05
+    ],
+    [
+     48,
+     43.04
+    ],
+    [
+     64,
+     43.04
+    ],
+    [
+     96,
+     43.04
+    ],
+    [
+     128,
+     43.05
+    ],
+    [
+     192,
+     43.05
+    ],
+    [
+     256,
+     43.05
+    ],
+    [
+     384,
+     43.05
+    ],
+    [
+     512,
+     43.05
+    ],
+    [
+     768,
+     118.8
+    ],
+    [
+     1024,
+     225.3
+    ],
+    [
+     1536,
+     271.6
+    ]
+   ],
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "note": "The same number of places stays however far apart they are, from 128 bytes to 1 MB. So the address doesn't decide where a line may go."
+  },
+  {
+   "unit": "l1",
+   "name": "First cache, latency by places",
+   "series": "4096 bytes apart",
+   "x": "places",
+   "y": "cycles",
+   "points": [
+    [
+     2,
+     43.04
+    ],
+    [
+     4,
+     43.04
+    ],
+    [
+     6,
+     43.04
+    ],
+    [
+     8,
+     43.04
+    ],
+    [
+     12,
+     43.04
+    ],
+    [
+     16,
+     43.05
+    ],
+    [
+     24,
+     43.04
+    ],
+    [
+     32,
+     43.05
+    ],
+    [
+     48,
+     43.04
+    ],
+    [
+     64,
+     43.04
+    ],
+    [
+     96,
+     43.04
+    ],
+    [
+     128,
+     43.05
+    ],
+    [
+     192,
+     43.05
+    ],
+    [
+     256,
+     43.05
+    ],
+    [
+     384,
+     43.05
+    ],
+    [
+     512,
+     43.05
+    ],
+    [
+     768,
+     118.2
+    ],
+    [
+     1024,
+     228.9
+    ],
+    [
+     1536,
+     271.6
+    ]
+   ],
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "note": "The same number of places stays however far apart they are, from 128 bytes to 1 MB. So the address doesn't decide where a line may go."
+  },
+  {
+   "unit": "l1",
+   "name": "First cache, latency by places",
+   "series": "8192 bytes apart",
+   "x": "places",
+   "y": "cycles",
+   "points": [
+    [
+     2,
+     43.04
+    ],
+    [
+     4,
+     43.04
+    ],
+    [
+     6,
+     43.04
+    ],
+    [
+     8,
+     43.04
+    ],
+    [
+     12,
+     43.04
+    ],
+    [
+     16,
+     43.05
+    ],
+    [
+     24,
+     43.04
+    ],
+    [
+     32,
+     43.05
+    ],
+    [
+     48,
+     43.04
+    ],
+    [
+     64,
+     43.04
+    ],
+    [
+     96,
+     43.04
+    ],
+    [
+     128,
+     43.05
+    ],
+    [
+     192,
+     43.05
+    ],
+    [
+     256,
+     43.05
+    ],
+    [
+     384,
+     43.05
+    ],
+    [
+     512,
+     43.05
+    ],
+    [
+     768,
+     118.2
+    ],
+    [
+     1024,
+     226.0
+    ],
+    [
+     1536,
+     271.6
+    ]
+   ],
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "note": "The same number of places stays however far apart they are, from 128 bytes to 1 MB. So the address doesn't decide where a line may go."
+  },
+  {
+   "unit": "l1",
+   "name": "First cache, latency by places",
+   "series": "16384 bytes apart",
+   "x": "places",
+   "y": "cycles",
+   "points": [
+    [
+     2,
+     43.04
+    ],
+    [
+     4,
+     43.04
+    ],
+    [
+     6,
+     43.04
+    ],
+    [
+     8,
+     43.04
+    ],
+    [
+     12,
+     43.04
+    ],
+    [
+     16,
+     43.05
+    ],
+    [
+     24,
+     43.04
+    ],
+    [
+     32,
+     43.05
+    ],
+    [
+     48,
+     43.04
+    ],
+    [
+     64,
+     43.04
+    ],
+    [
+     96,
+     43.04
+    ],
+    [
+     128,
+     43.05
+    ],
+    [
+     192,
+     43.05
+    ],
+    [
+     256,
+     43.05
+    ],
+    [
+     384,
+     43.05
+    ],
+    [
+     512,
+     43.05
+    ],
+    [
+     768,
+     118.1
+    ],
+    [
+     1024,
+     231.3
+    ],
+    [
+     1536,
+     271.6
+    ]
+   ],
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "note": "The same number of places stays however far apart they are, from 128 bytes to 1 MB. So the address doesn't decide where a line may go."
+  },
+  {
+   "unit": "l1",
+   "name": "First cache, latency by places",
+   "series": "32768 bytes apart",
+   "x": "places",
+   "y": "cycles",
+   "points": [
+    [
+     2,
+     43.04
+    ],
+    [
+     4,
+     43.04
+    ],
+    [
+     6,
+     43.04
+    ],
+    [
+     8,
+     43.04
+    ],
+    [
+     12,
+     43.04
+    ],
+    [
+     16,
+     43.05
+    ],
+    [
+     24,
+     43.04
+    ],
+    [
+     32,
+     43.05
+    ],
+    [
+     48,
+     43.04
+    ],
+    [
+     64,
+     43.04
+    ],
+    [
+     96,
+     43.04
+    ],
+    [
+     128,
+     43.05
+    ],
+    [
+     192,
+     43.05
+    ],
+    [
+     256,
+     43.05
+    ],
+    [
+     384,
+     43.05
+    ],
+    [
+     512,
+     43.05
+    ],
+    [
+     768,
+     117.7
+    ],
+    [
+     1024,
+     232.6
+    ],
+    [
+     1536,
+     274.9
+    ]
+   ],
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "note": "The same number of places stays however far apart they are, from 128 bytes to 1 MB. So the address doesn't decide where a line may go."
+  },
+  {
+   "unit": "l1",
+   "name": "First cache, latency by places",
+   "series": "65536 bytes apart",
+   "x": "places",
+   "y": "cycles",
+   "points": [
+    [
+     2,
+     43.04
+    ],
+    [
+     4,
+     43.04
+    ],
+    [
+     6,
+     43.04
+    ],
+    [
+     8,
+     43.04
+    ],
+    [
+     12,
+     43.04
+    ],
+    [
+     16,
+     43.05
+    ],
+    [
+     24,
+     43.04
+    ],
+    [
+     32,
+     43.05
+    ],
+    [
+     48,
+     43.04
+    ],
+    [
+     64,
+     43.04
+    ],
+    [
+     96,
+     43.04
+    ],
+    [
+     128,
+     43.05
+    ],
+    [
+     192,
+     43.05
+    ],
+    [
+     256,
+     43.05
+    ],
+    [
+     384,
+     43.05
+    ],
+    [
+     512,
+     43.05
+    ],
+    [
+     768,
+     119.3
+    ],
+    [
+     1024,
+     228.5
+    ],
+    [
+     1536,
+     278.4
+    ]
+   ],
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "note": "The same number of places stays however far apart they are, from 128 bytes to 1 MB. So the address doesn't decide where a line may go."
+  },
+  {
+   "unit": "l1",
+   "name": "First cache, latency by places",
+   "series": "131072 bytes apart",
+   "x": "places",
+   "y": "cycles",
+   "points": [
+    [
+     2,
+     43.04
+    ],
+    [
+     4,
+     43.04
+    ],
+    [
+     6,
+     43.04
+    ],
+    [
+     8,
+     43.04
+    ],
+    [
+     12,
+     43.04
+    ],
+    [
+     16,
+     43.05
+    ],
+    [
+     24,
+     43.04
+    ],
+    [
+     32,
+     43.05
+    ],
+    [
+     48,
+     43.04
+    ],
+    [
+     64,
+     43.04
+    ],
+    [
+     96,
+     43.04
+    ],
+    [
+     128,
+     43.05
+    ],
+    [
+     192,
+     43.05
+    ],
+    [
+     256,
+     43.05
+    ],
+    [
+     384,
+     43.05
+    ],
+    [
+     512,
+     43.05
+    ],
+    [
+     768,
+     120.4
+    ],
+    [
+     1024,
+     235.8
+    ],
+    [
+     1536,
+     279.9
+    ]
+   ],
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "note": "The same number of places stays however far apart they are, from 128 bytes to 1 MB. So the address doesn't decide where a line may go."
+  },
+  {
+   "unit": "l1",
+   "name": "First cache, latency by places",
+   "series": "262144 bytes apart",
+   "x": "places",
+   "y": "cycles",
+   "points": [
+    [
+     2,
+     43.04
+    ],
+    [
+     4,
+     43.04
+    ],
+    [
+     6,
+     43.04
+    ],
+    [
+     8,
+     43.04
+    ],
+    [
+     12,
+     43.04
+    ],
+    [
+     16,
+     43.05
+    ],
+    [
+     24,
+     43.04
+    ],
+    [
+     32,
+     43.05
+    ],
+    [
+     48,
+     43.04
+    ],
+    [
+     64,
+     43.04
+    ],
+    [
+     96,
+     43.04
+    ],
+    [
+     128,
+     43.05
+    ],
+    [
+     192,
+     43.05
+    ],
+    [
+     256,
+     43.05
+    ],
+    [
+     384,
+     43.05
+    ],
+    [
+     512,
+     43.05
+    ],
+    [
+     768,
+     119.3
+    ],
+    [
+     1024,
+     266.4
+    ],
+    [
+     1536,
+     280.9
+    ]
+   ],
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "note": "The same number of places stays however far apart they are, from 128 bytes to 1 MB. So the address doesn't decide where a line may go."
+  },
+  {
+   "unit": "l1",
+   "name": "First cache, latency by places",
+   "series": "524288 bytes apart",
+   "x": "places",
+   "y": "cycles",
+   "points": [
+    [
+     2,
+     43.04
+    ],
+    [
+     4,
+     43.04
+    ],
+    [
+     6,
+     43.04
+    ],
+    [
+     8,
+     43.04
+    ],
+    [
+     12,
+     43.04
+    ],
+    [
+     16,
+     43.05
+    ],
+    [
+     24,
+     43.04
+    ],
+    [
+     32,
+     43.05
+    ],
+    [
+     48,
+     43.04
+    ],
+    [
+     64,
+     43.04
+    ],
+    [
+     96,
+     43.04
+    ],
+    [
+     128,
+     43.05
+    ],
+    [
+     192,
+     43.05
+    ],
+    [
+     256,
+     43.05
+    ],
+    [
+     384,
+     43.05
+    ],
+    [
+     512,
+     43.05
+    ],
+    [
+     768,
+     119.2
+    ],
+    [
+     1024,
+     251.5
+    ],
+    [
+     1536,
+     281.2
+    ]
+   ],
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "note": "The same number of places stays however far apart they are, from 128 bytes to 1 MB. So the address doesn't decide where a line may go."
+  },
+  {
+   "unit": "l1",
+   "name": "First cache, latency by places",
+   "series": "1048576 bytes apart",
+   "x": "places",
+   "y": "cycles",
+   "points": [
+    [
+     2,
+     43.04
+    ],
+    [
+     4,
+     43.04
+    ],
+    [
+     6,
+     43.04
+    ],
+    [
+     8,
+     43.04
+    ],
+    [
+     12,
+     43.04
+    ],
+    [
+     16,
+     43.05
+    ],
+    [
+     24,
+     43.04
+    ],
+    [
+     32,
+     43.05
+    ],
+    [
+     48,
+     43.04
+    ],
+    [
+     64,
+     43.04
+    ],
+    [
+     96,
+     43.04
+    ],
+    [
+     128,
+     43.05
+    ],
+    [
+     192,
+     43.05
+    ],
+    [
+     256,
+     43.05
+    ],
+    [
+     384,
+     43.05
+    ],
+    [
+     512,
+     43.05
+    ],
+    [
+     768,
+     121.6
+    ],
+    [
+     1024,
+     240.0
+    ],
+    [
+     1536,
+     281.5
+    ]
+   ],
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "note": "The same number of places stays however far apart they are, from 128 bytes to 1 MB. So the address doesn't decide where a line may go."
+  },
+  {
+   "unit": "l1",
+   "name": "First cache, places that all stay",
+   "series": "one lane",
+   "x": "bytes",
+   "y": "places",
+   "points": [
+    [
+     32,
+     2848.0
+    ],
+    [
+     64,
+     1424.0
+    ],
+    [
+     128,
+     712.0
+    ],
+    [
+     256,
+     712.0
+    ],
+    [
+     512,
+     712.0
+    ],
+    [
+     1024,
+     712.0
+    ],
+    [
+     2048,
+     712.0
+    ],
+    [
+     4096,
+     712.0
+    ],
+    [
+     8192,
+     712.0
+    ],
+    [
+     16384,
+     712.0
+    ],
+    [
+     32768,
+     712.0
+    ],
+    [
+     65536,
+     712.0
+    ],
+    [
+     131072,
+     712.0
+    ],
+    [
+     262144,
+     712.0
+    ],
+    [
+     524288,
+     712.0
+    ],
+    [
+     1048576,
+     712.0
+    ]
+   ],
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "note": "Found by halving, to one place. Two places in one 128-byte line share it: that is the line. Any more, and some loads miss."
+  },
+  {
+   "unit": "l1",
+   "name": "First cache, bytes that all stay by shared memory",
+   "series": "one lane",
+   "x": "bytes",
+   "y": "bytes",
+   "points": [
+    [
+     0,
+     91140.0
+    ],
+    [
+     1024,
+     58370.0
+    ],
+    [
+     4096,
+     21500.0
+    ],
+    [
+     8192,
+     21500.0
+    ],
+    [
+     12288,
+     21500.0
+    ],
+    [
+     16384,
+     21500.0
+    ],
+    [
+     24576,
+     21500.0
+    ],
+    [
+     32768,
+     21500.0
+    ],
+    [
+     49152,
+     21500.0
+    ],
+    [
+     65536,
+     21500.0
+    ],
+    [
+     81920,
+     21500.0
+    ],
+    [
+     98304,
+     21500.0
+    ]
+   ],
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "note": "For blocks of one lane. The driver sets shared memory aside for as many blocks as could live on the SM, not for one, so a larger block may leave more."
+  },
+  {
+   "unit": "l1",
+   "name": "Second load after a miss",
+   "series": "from L2",
+   "x": "bytes",
+   "y": "cycles",
+   "points": [
+    [
+     8,
+     90.0
+    ],
+    [
+     16,
+     90.0
+    ],
+    [
+     24,
+     90.0
+    ],
+    [
+     32,
+     321.0
+    ],
+    [
+     48,
+     321.0
+    ],
+    [
+     64,
+     322.0
+    ],
+    [
+     96,
+     321.0
+    ],
+    [
+     128,
+     321.0
+    ],
+    [
+     192,
+     325.0
+    ],
+    [
+     256,
+     308.0
+    ],
+    [
+     512,
+     321.0
+    ],
+    [
+     1024,
+     314.0
+    ],
+    [
+     2048,
+     314.0
+    ],
+    [
+     4096,
+     327.0
+    ]
+   ],
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "note": "The clock's own reading is in each point: a hit shows as 90 here. 32 bytes further is a new miss, so a miss brings 32 bytes and not the line."
+  },
+  {
+   "unit": "l2",
+   "name": "Second load after a miss",
+   "series": "from device memory",
+   "x": "bytes",
+   "y": "cycles",
+   "points": [
+    [
+     8,
+     90.0
+    ],
+    [
+     16,
+     90.0
+    ],
+    [
+     24,
+     90.0
+    ],
+    [
+     32,
+     693.0
+    ],
+    [
+     48,
+     693.0
+    ],
+    [
+     64,
+     695.0
+    ],
+    [
+     96,
+     692.0
+    ],
+    [
+     128,
+     694.0
+    ],
+    [
+     192,
+     701.0
+    ],
+    [
+     256,
+     737.0
+    ],
+    [
+     512,
+     694.0
+    ],
+    [
+     1024,
+     737.0
+    ],
+    [
+     2048,
+     702.0
+    ],
+    [
+     4096,
+     652.0
+    ]
+   ],
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "note": "The clock's own reading is in each point: a hit shows as 90 here. 32 bytes further is a new miss, so a miss brings 32 bytes and not the line."
+  },
+  {
+   "unit": "l2",
+   "name": "L2, latency by places",
+   "series": "32 bytes apart",
+   "x": "places",
+   "y": "cycles",
+   "points": [
+    [
+     786432,
+     271.6
+    ],
+    [
+     1179648,
+     272.7
+    ],
+    [
+     1415577,
+     274.8
+    ],
+    [
+     1572864,
+     354.0
+    ],
+    [
+     1730150,
+     518.2
+    ],
+    [
+     1966080,
+     637.5
+    ],
+    [
+     2359296,
+     655.7
+    ]
+   ],
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "note": "Places 32 or 64 bytes apart fill it as densely as 128, so its line is 128 bytes. 4,096 apart, some are lost from three quarters of its size on: there the address matters."
+  },
+  {
+   "unit": "l2",
+   "name": "L2, latency by places",
+   "series": "64 bytes apart",
+   "x": "places",
+   "y": "cycles",
+   "points": [
+    [
+     393216,
+     271.6
+    ],
+    [
+     589824,
+     272.7
+    ],
+    [
+     707788,
+     274.6
+    ],
+    [
+     786432,
+     347.9
+    ],
+    [
+     865075,
+     495.5
+    ],
+    [
+     983040,
+     612.1
+    ],
+    [
+     1179648,
+     655.0
+    ]
+   ],
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "note": "Places 32 or 64 bytes apart fill it as densely as 128, so its line is 128 bytes. 4,096 apart, some are lost from three quarters of its size on: there the address matters."
+  },
+  {
+   "unit": "l2",
+   "name": "L2, latency by places",
+   "series": "128 bytes apart",
+   "x": "places",
+   "y": "cycles",
+   "points": [
+    [
+     196608,
+     271.6
+    ],
+    [
+     294912,
+     272.7
+    ],
+    [
+     353894,
+     274.5
+    ],
+    [
+     393216,
+     426.5
+    ],
+    [
+     432537,
+     633.4
+    ],
+    [
+     491520,
+     655.4
+    ],
+    [
+     589824,
+     655.8
+    ]
+   ],
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "note": "Places 32 or 64 bytes apart fill it as densely as 128, so its line is 128 bytes. 4,096 apart, some are lost from three quarters of its size on: there the address matters."
+  },
+  {
+   "unit": "l2",
+   "name": "L2, latency by places",
+   "series": "256 bytes apart",
+   "x": "places",
+   "y": "cycles",
+   "points": [
+    [
+     196608,
+     274.9
+    ],
+    [
+     294912,
+     277.1
+    ],
+    [
+     353894,
+     278.0
+    ],
+    [
+     393216,
+     373.6
+    ],
+    [
+     432537,
+     656.8
+    ],
+    [
+     491520,
+     657.2
+    ],
+    [
+     589824,
+     657.5
+    ]
+   ],
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "note": "Places 32 or 64 bytes apart fill it as densely as 128, so its line is 128 bytes. 4,096 apart, some are lost from three quarters of its size on: there the address matters."
+  },
+  {
+   "unit": "l2",
+   "name": "L2, latency by places",
+   "series": "4096 bytes apart",
+   "x": "places",
+   "y": "cycles",
+   "points": [
+    [
+     196608,
+     282.6
+    ],
+    [
+     294912,
+     337.9
+    ],
+    [
+     353894,
+     421.8
+    ],
+    [
+     393216,
+     491.2
+    ],
+    [
+     432537,
+     551.8
+    ],
+    [
+     491520,
+     613.1
+    ],
+    [
+     589824,
+     651.1
+    ]
+   ],
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "note": "Places 32 or 64 bytes apart fill it as densely as 128, so its line is 128 bytes. 4,096 apart, some are lost from three quarters of its size on: there the address matters."
+  },
+  {
+   "unit": "tlb1",
+   "name": "Load latency by span",
+   "series": "16384 lines in L2",
+   "x": "bytes",
+   "y": "cycles",
+   "points": [
+    [
+     2097152,
+     271.6
+    ],
+    [
+     3145728,
+     271.6
+    ],
+    [
+     4194304,
+     271.6
+    ],
+    [
+     6291456,
+     271.6
+    ],
+    [
+     8388608,
+     271.6
+    ],
+    [
+     12582912,
+     271.6
+    ],
+    [
+     16777216,
+     271.6
+    ],
+    [
+     25165824,
+     271.6
+    ],
+    [
+     33554432,
+     271.5
+    ],
+    [
+     50331648,
+     274.9
+    ],
+    [
+     67108864,
+     276.6
+    ],
+    [
+     100663296,
+     278.3
+    ],
+    [
+     134217728,
+     279.1
+    ],
+    [
+     201326592,
+     280.0
+    ],
+    [
+     268435456,
+     280.4
+    ],
+    [
+     402653184,
+     280.7
+    ],
+    [
+     536870912,
+     281.0
+    ],
+    [
+     805306368,
+     281.1
+    ],
+    [
+     1073741824,
+     281.2
+    ],
+    [
+     1610612736,
+     281.4
+    ],
+    [
+     2147483648,
+     281.4
+    ],
+    [
+     3221225472,
+     281.5
+    ],
+    [
+     4294967296,
+     281.5
+    ],
+    [
+     6442450944,
+     281.6
+    ],
+    [
+     8589934592,
+     281.5
+    ],
+    [
+     12884901888,
+     281.5
+    ],
+    [
+     17179869184,
+     281.5
+    ]
+   ],
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "note": "Always the same 2 MB of lines, all in L2, spread over ever more memory. Past 32 MB a load takes about 10 cycles more, and nothing more happens up to 16 GB."
+  },
+  {
+   "unit": "c0",
+   "name": "Constant load latency by size",
+   "series": "one lane",
+   "x": "bytes",
+   "y": "cycles",
+   "points": [
+    [
+     256,
+     34.04
+    ],
+    [
+     384,
+     34.04
+    ],
+    [
+     512,
+     34.04
+    ],
+    [
+     768,
+     34.04
+    ],
+    [
+     1024,
+     34.04
+    ],
+    [
+     1536,
+     34.04
+    ],
+    [
+     2048,
+     34.04
+    ],
+    [
+     3072,
+     121.0
+    ],
+    [
+     4096,
+     121.0
+    ],
+    [
+     6144,
+     121.0
+    ],
+    [
+     8192,
+     121.0
+    ],
+    [
+     12288,
+     121.0
+    ],
+    [
+     16384,
+     121.0
+    ],
+    [
+     24576,
+     121.0
+    ],
+    [
+     32768,
+     121.0
+    ],
+    [
+     49152,
+     121.0
+    ],
+    [
+     65536,
+     121.0
+    ]
+   ],
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "note": "The first 2 KB are quick. The next level holds all 64 KB a program can have, so where it ends isn't seen."
+  },
+  {
+   "unit": "l1i",
+   "name": "Time an instruction by code size",
+   "series": "one warp",
+   "x": "bytes",
+   "y": "cycles",
+   "points": [
+    [
+     2048,
+     4.422
+    ],
+    [
+     4096,
+     4.243
+    ],
+    [
+     8192,
+     4.108
+    ],
+    [
+     16384,
+     4.054
+    ],
+    [
+     24576,
+     4.036
+    ],
+    [
+     32768,
+     4.027
+    ],
+    [
+     49152,
+     4.018
+    ],
+    [
+     65536,
+     4.03
+    ],
+    [
+     98304,
+     4.02
+    ],
+    [
+     131072,
+     4.13
+    ],
+    [
+     196608,
+     5.237
+    ],
+    [
+     262144,
+     5.231
+    ]
+   ],
+   "kind": "measured",
+   "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "note": "Multiply-adds that each wait for the one before, which takes 4 cycles. So a cache whose misses are fetched ahead in that time, such as L0, doesn't show."
+  },
+  {
    "unit": "memory",
    "name": "Load latency by size",
    "x": "bytes",
@@ -1000,6 +3747,562 @@
    "when": "2026-12-23",
    "on": "NVIDIA L4",
    "note": "One lane follows a ring in random order, a new 128-byte line each time. Each step includes working out the address."
+  }
+ ],
+ "memory": [
+  {
+   "id": "regs",
+   "name": "Registers",
+   "kind": "scratchpad",
+   "next": null,
+   "count": {
+    "value": 232,
+    "unit": "partitions",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10"
+   },
+   "shared_by": {
+    "value": 12,
+    "unit": "warps",
+    "kind": "documented",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+   },
+   "size": {
+    "value": 64,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10"
+   },
+   "banks": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Not published, and not measured here"
+   },
+   "about": "The warps of one partition share it. The compiler decides what is in it, so nothing hits or misses."
+  },
+  {
+   "id": "shared",
+   "name": "Shared memory",
+   "kind": "scratchpad",
+   "next": null,
+   "count": {
+    "value": 58,
+    "unit": "SMs",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=39"
+   },
+   "shared_by": {
+    "value": 48,
+    "unit": "warps",
+    "kind": "documented",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+   },
+   "size": {
+    "value": 100,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+   },
+   "banks": {
+    "value": 32,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+   },
+   "latency": {
+    "value": 24.06,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "gpu/measure.cu, 2026-12-23",
+    "when": "2026-12-23",
+    "on": "NVIDIA L4"
+   },
+   "bandwidth": {
+    "value": 12690,
+    "unit": "GB/s",
+    "kind": "measured",
+    "source": "gpu/caches.cu, 2026-12-23",
+    "when": "2026-12-23",
+    "on": "NVIDIA L4"
+   },
+   "about": "A part of the same 128 KB as L1, set aside at launch. The bandwidth is of all SMs together."
+  },
+  {
+   "id": "l1",
+   "name": "L1 cache",
+   "kind": "cache",
+   "next": "l2",
+   "count": {
+    "value": 58,
+    "unit": "SMs",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=39"
+   },
+   "shared_by": {
+    "value": 48,
+    "unit": "warps",
+    "kind": "documented",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+   },
+   "size": {
+    "value": 91136,
+    "unit": "bytes",
+    "kind": "measured",
+    "source": "gpu/caches.cu, 2026-12-23",
+    "when": "2026-12-23",
+    "on": "NVIDIA L4"
+   },
+   "line": {
+    "value": 128,
+    "unit": "bytes",
+    "kind": "measured",
+    "source": "gpu/caches.cu, 2026-12-23",
+    "when": "2026-12-23",
+    "on": "NVIDIA L4"
+   },
+   "sector": {
+    "value": 32,
+    "unit": "bytes",
+    "kind": "measured",
+    "source": "gpu/caches.cu, 2026-12-23",
+    "when": "2026-12-23",
+    "on": "NVIDIA L4"
+   },
+   "ways": {
+    "value": "full",
+    "unit": null,
+    "kind": "measured",
+    "source": "gpu/caches.cu, 2026-12-23",
+    "when": "2026-12-23",
+    "on": "NVIDIA L4"
+   },
+   "sets": {
+    "value": 1,
+    "unit": null,
+    "kind": "measured",
+    "source": "gpu/caches.cu, 2026-12-23",
+    "when": "2026-12-23",
+    "on": "NVIDIA L4"
+   },
+   "banks": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Not published, and not measured here"
+   },
+   "write": {
+    "value": "through",
+    "unit": null,
+    "kind": "measured",
+    "source": "gpu/caches.cu, 2026-12-23",
+    "when": "2026-12-23",
+    "on": "NVIDIA L4"
+   },
+   "allocate": {
+    "value": false,
+    "unit": null,
+    "kind": "measured",
+    "source": "gpu/caches.cu, 2026-12-23",
+    "when": "2026-12-23",
+    "on": "NVIDIA L4"
+   },
+   "inclusive": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Not measured: it takes pushing a line out of L2 while L1 holds it."
+   },
+   "replacement": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "A ring of 768 lines in room for 712 misses about a third of its loads, and one of 1,024 about four fifths. Dropping the line unused longest would miss all of them, and dropping one at random about 15% and 55%. So it is neither."
+   },
+   "latency": {
+    "value": 43.05,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "gpu/caches.cu, 2026-12-23",
+    "when": "2026-12-23",
+    "on": "NVIDIA L4"
+   },
+   "bandwidth": {
+    "value": 11810,
+    "unit": "GB/s",
+    "kind": "measured",
+    "source": "gpu/caches.cu, 2026-12-23",
+    "when": "2026-12-23",
+    "on": "NVIDIA L4"
+   },
+   "about": "The part of the SM's 128 KB that one launch can use as a cache: 89 KB without shared memory, 57 KB when a little is set aside, and 21 KB when most is. Where a line goes doesn't depend on its address, so no two arrays can get in each other's way here."
+  },
+  {
+   "id": "l2",
+   "name": "L2 cache",
+   "kind": "cache",
+   "next": "dram",
+   "count": {
+    "value": 1,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=40"
+   },
+   "shared_by": {
+    "value": 2784,
+    "unit": "warps",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=39"
+   },
+   "size": {
+    "value": 48,
+    "unit": "MB",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=40"
+   },
+   "line": {
+    "value": 128,
+    "unit": "bytes",
+    "kind": "measured",
+    "source": "gpu/caches.cu, 2026-12-23",
+    "when": "2026-12-23",
+    "on": "NVIDIA L4"
+   },
+   "sector": {
+    "value": 32,
+    "unit": "bytes",
+    "kind": "measured",
+    "source": "gpu/caches.cu, 2026-12-23",
+    "when": "2026-12-23",
+    "on": "NVIDIA L4"
+   },
+   "ways": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Places 4,096 bytes apart start to miss at three quarters of its size, so it has sets, but the address is mixed before it picks one, and that hides their number."
+   },
+   "sets": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "As for the ways."
+   },
+   "banks": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Its slices: the driver knows how many are on, and refuses the call in Modal's containers."
+   },
+   "write": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Not measured."
+   },
+   "inclusive": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Not measured."
+   },
+   "replacement": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Not measured."
+   },
+   "latency": {
+    "value": 271.6,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "gpu/caches.cu, 2026-12-23",
+    "when": "2026-12-23",
+    "on": "NVIDIA L4"
+   },
+   "bandwidth": {
+    "value": 2209,
+    "unit": "GB/s",
+    "kind": "measured",
+    "source": "gpu/measure.cu, 2026-12-23",
+    "when": "2026-12-23",
+    "on": "NVIDIA L4"
+   },
+   "about": "All SMs share it, and atomics are done here. The latency came out between 270 and 284 on three runs, perhaps because it has a clock of its own."
+  },
+  {
+   "id": "dram",
+   "name": "Device memory, GDDR6",
+   "kind": "main",
+   "next": null,
+   "count": {
+    "value": 1,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=40"
+   },
+   "shared_by": {
+    "value": 2784,
+    "unit": "warps",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=39"
+   },
+   "size": {
+    "value": 24,
+    "unit": "GB",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=40"
+   },
+   "latency": {
+    "value": 635.7,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "gpu/measure.cu, 2026-12-23",
+    "when": "2026-12-23",
+    "on": "NVIDIA L4"
+   },
+   "bandwidth": {
+    "value": 306.3,
+    "unit": "GB/s",
+    "kind": "measured",
+    "source": "gpu/measure.cu, 2026-12-23",
+    "when": "2026-12-23",
+    "on": "NVIDIA L4"
+   },
+   "about": "192 bits wide. The latency is for a ring of 256 MB."
+  },
+  {
+   "id": "tlb1",
+   "name": "First TLB seen",
+   "kind": "tlb",
+   "next": "tlb2",
+   "count": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Which SMs share one isn't known: only one lane was used."
+   },
+   "shared_by": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "As above."
+   },
+   "for": "l1",
+   "size": {
+    "value": 32,
+    "unit": "MB",
+    "kind": "measured",
+    "source": "gpu/caches.cu, 2026-12-23",
+    "when": "2026-12-23",
+    "on": "NVIDIA L4"
+   },
+   "line": {
+    "value": 2,
+    "unit": "MB",
+    "kind": "modelled",
+    "source": "The page the driver gives large arrays. Not measured"
+   },
+   "ways": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Not published, and not measured here"
+   },
+   "about": "Covers 32 MB of addresses. Up to there a load that hits L2 costs the same however far its addresses are apart. A smaller one before it, whose misses cost nothing more, wouldn't show."
+  },
+  {
+   "id": "tlb2",
+   "name": "Next TLB",
+   "kind": "tlb",
+   "next": null,
+   "count": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "As above."
+   },
+   "shared_by": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "As above."
+   },
+   "size": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Larger than 16 GB: spreading loads over that much cost no more than over 1 GB."
+   },
+   "line": {
+    "value": 2,
+    "unit": "MB",
+    "kind": "modelled",
+    "source": "As above."
+   },
+   "latency": {
+    "value": 10,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "gpu/caches.cu, 2026-12-23",
+    "when": "2026-12-23",
+    "on": "NVIDIA L4"
+   },
+   "about": "A load that misses the first and hits this one takes about 10 cycles more."
+  },
+  {
+   "id": "l0i",
+   "name": "L0 instruction cache",
+   "kind": "cache",
+   "next": "l1i",
+   "holds": "instructions",
+   "count": {
+    "value": 232,
+    "unit": "partitions",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10"
+   },
+   "shared_by": {
+    "value": 12,
+    "unit": "warps",
+    "kind": "documented",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+   },
+   "size": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "The paper names it without a size, and one warp of 4-cycle instructions never waited for it."
+   },
+   "line": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Not published, and not measured here"
+   },
+   "about": "Each partition has its own."
+  },
+  {
+   "id": "l1i",
+   "name": "Instruction cache behind it",
+   "kind": "cache",
+   "next": "l2",
+   "holds": "instructions",
+   "count": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Not measured with more than one SM."
+   },
+   "shared_by": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "As above."
+   },
+   "size": {
+    "value": 128,
+    "unit": "KB",
+    "kind": "measured",
+    "source": "gpu/caches.cu, 2026-12-23",
+    "when": "2026-12-23",
+    "on": "NVIDIA L4"
+   },
+   "line": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Not published, and not measured here"
+   },
+   "latency": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Only its misses showed: 1.2 to 1.5 cycles more an instruction."
+   },
+   "about": "A loop of up to 96 KB runs at full speed, one of 128 KB almost, and one of 192 KB doesn't."
+  },
+  {
+   "id": "c0",
+   "name": "First constant cache",
+   "kind": "cache",
+   "next": "c1",
+   "holds": "constants",
+   "count": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Not measured with more than one partition."
+   },
+   "shared_by": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "As above."
+   },
+   "size": {
+    "value": 2,
+    "unit": "KB",
+    "kind": "measured",
+    "source": "gpu/caches.cu, 2026-12-23",
+    "when": "2026-12-23",
+    "on": "NVIDIA L4"
+   },
+   "line": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Loads were 64 bytes apart. Closer ones weren't tried."
+   },
+   "latency": {
+    "value": 34.04,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "gpu/caches.cu, 2026-12-23",
+    "when": "2026-12-23",
+    "on": "NVIDIA L4"
+   },
+   "about": "Holds __constant__ data and a launch's arguments. 3 KB no longer fit."
+  },
+  {
+   "id": "c1",
+   "name": "Next constant cache",
+   "kind": "cache",
+   "next": "l2",
+   "holds": "constants",
+   "count": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "As above."
+   },
+   "shared_by": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "As above."
+   },
+   "size": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "At least the 64 KB a program can have."
+   },
+   "line": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Not published, and not measured here"
+   },
+   "latency": {
+    "value": 121,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "gpu/caches.cu, 2026-12-23",
+    "when": "2026-12-23",
+    "on": "NVIDIA L4"
+   },
+   "about": "Takes over past 2 KB."
   }
  ]
 }
