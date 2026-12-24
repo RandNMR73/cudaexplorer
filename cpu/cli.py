@@ -7,32 +7,12 @@ import os
 import signal
 import subprocess
 import sys
-import time
-import urllib.error
-import urllib.parse
-import urllib.request
 import webbrowser
 from pathlib import Path
 
+import control
 import core
 import pycore
-
-PORT = 8770
-
-
-def ask(name, body=None, timeout=60):
-    """One call to the running explorer, or None when there is none. A busy Mac can take a while to answer."""
-    import server
-    try:
-        state = json.loads(server.STATE.read_text())
-        req = urllib.request.Request(f"http://127.0.0.1:{state['port']}/cpu/api/{name}", json.dumps(body or {}).encode(),
-                                     {"Content-Type": "application/json", "X-Explorer-Key": state["key"]})
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            return state, json.loads(r.read())
-    except urllib.error.HTTPError as err:
-        raise SystemExit(json.loads(err.read() or b"{}").get("error", str(err))) from err
-    except (OSError, ValueError, KeyError):
-        return None
 
 
 def serve(port, browser):
@@ -43,7 +23,7 @@ def serve(port, browser):
         raise SystemExit(f"Port {port} is taken. Choose another with --port.") from err
     server.write_state(httpd.server_port, key)
     url = f"http://127.0.0.1:{httpd.server_port}"
-    print(f"CPU explorer: {url}/cpu/\nTenstorrent explorer: {url}/tt/\nRTL explorer: {url}/rtl/\nGPU explorer, recorded example: {url}/ide/#p=scratch&t=guest_kernel", flush=True)
+    print(f"CPU explorer: {url}/cpu/\nTenstorrent explorer: {url}/tt/\nRTL explorer: {url}/rtl/\nChip designer: {url}/chip/\nGPU explorer, recorded example: {url}/ide/#p=scratch&t=guest_kernel", flush=True)
     if browser:
         webbrowser.open(url + "/cpu/")
     signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))
@@ -53,29 +33,11 @@ def serve(port, browser):
         pass
     finally:
         try:
-            if json.loads(server.STATE.read_text()).get("pid") == os.getpid():
-                server.STATE.unlink()
+            if json.loads(control.STATE.read_text()).get("pid") == os.getpid():
+                control.STATE.unlink()
         except (OSError, ValueError):
             pass
     return 0
-
-
-def ensure(port):
-    """The running explorer's state, starting one in the background when there is none."""
-    import server
-    got = running() and ask("state")
-    if got:
-        return got[0]
-    server.STATE.parent.mkdir(parents=True, exist_ok=True)
-    with open(server.STATE.with_name("server.log"), "ab") as log:
-        subprocess.Popen([sys.executable, str(Path(__file__).resolve().parents[1] / "explorer.py"), "--no-browser", "--port", str(port)],
-                         stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
-    for _ in range(300):
-        time.sleep(0.1)
-        got = running() and ask("state")
-        if got:
-            return got[0]
-    raise SystemExit(f"The explorer didn't start. See {server.STATE.with_name('server.log')}.")
 
 
 def tenstorrent(args):
@@ -120,17 +82,6 @@ def tenstorrent(args):
     if args.json:
         print(json.dumps(out, indent=1))
     return 1 if bad else 0
-
-
-def running():
-    """The explorer's process id from its own file, when that process is alive and is this program."""
-    import server
-    try:
-        pid = json.loads(server.STATE.read_text())["pid"]
-        said = subprocess.run(["ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True).stdout
-        return pid if "explorer.py" in said else None
-    except (OSError, ValueError, KeyError):
-        return None
 
 
 def bench_python(args, source):
@@ -192,7 +143,8 @@ def asm(args):
                 s = got["symbols"][c["in"]] if c["in"] is not None else {"name": "", "image": "unknown"}
                 print(f"           {s['name'] or 'no name'}  ({s['image']})")
                 last = c["in"]
-            print(f"      {f'+{c['offset']:#x}' if c['offset'] is not None else '':>8}  {c['text'].replace(chr(9), ' ')}")
+            offset = "" if c["offset"] is None else f"+{c['offset']:#x}"
+            print(f"      {offset:>8}  {c['text'].replace(chr(9), ' ')}")
         if o["length"] > len(o["path"]):
             print(f"             and {o['length'] - len(o['path']):,} more")
     return 0
@@ -274,17 +226,9 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="explorer.py", description="Kernel explorers for CPU, GPU and Tenstorrent, on this computer.",
                                      epilog="Also: lower FILE, every form it takes on the way to the hardware (lower FILE --help); why FILE[:FUNCTION], history, compare and hardware, which say what limits a function. See docs/PERF.md; rtl, which follows one through a hardware design. See docs/PERF_RTL.md. "
                                             "And isa, which looks up any instruction. See isa/FORMAT.md.")
-    parser.add_argument("--port", type=int, default=PORT)
-    parser.add_argument("--no-browser", action="store_true")
+    control.options(parser)
     sub = parser.add_subparsers(dest="verb")
-    o = sub.add_parser("open", help="open a C, C++ or Python file in the CPU explorer")
-    o.add_argument("file")
-    o.add_argument("--form", help="show this form of it, such as ir-opt (lower FILE names them)")
-    o.add_argument("--pass", dest="step", type=int, help="with --form: as it was after this pass, by number")
-    o.add_argument("--target", help="with --form: as for lower FILE")
-    o.add_argument("--compiler", default="", help="with --form: as for lower FILE")
-    o.add_argument("--flags", default="-O3", help="with --form: as for lower FILE, written --flags=-O2")
-    o.add_argument("--tt", action="store_true", help="in the Tenstorrent explorer instead")
+    control.add(sub)
     sub.add_parser("tt-setup", help="fetch ttsim's source from GitHub and build it here")
     t = sub.add_parser("tt", help="build, check and simulate a Tenstorrent kernel, as text")
     t.add_argument("file", nargs="?")
@@ -308,11 +252,9 @@ def main(argv=None):
     a.add_argument("-n", type=int, help="the size, 32 at most")
     a.add_argument("--brief", action="store_true", help="only how many instructions each took")
     a.add_argument("--json", action="store_true")
-    sub.add_parser("start", help="start it in the background and print where it is")
-    st = sub.add_parser("status")
-    st.add_argument("--json", action="store_true", help="for other programs: {running, url, pages}")
-    sub.add_parser("stop")
     args = parser.parse_args(argv)
+    if args.verb in control.VERBS:
+        return control.do(args)
     try:
         if args.verb == "bench":
             return bench(args)
@@ -321,46 +263,11 @@ def main(argv=None):
         if args.verb in ("tt", "tt-setup"):
             sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tt"))
             return tenstorrent(args)
-        if args.verb == "open":
-            state = ensure(args.port)
-            got = ask("draft", {"name": Path(args.file).name, "source": Path(args.file).read_text()})
-            if not got:
-                raise SystemExit("The explorer stopped answering.")
-            url = f"http://127.0.0.1:{state['port']}/{'tt' if args.tt else 'cpu'}/#d={got[1]['id']}"
-            if args.form and not args.tt:
-                url += "&" + urllib.parse.urlencode(place(args))
-            print(url)
-            if not args.no_browser:
-                webbrowser.open(url)
-            return 0
-        if args.verb == "start":
-            print(f"http://127.0.0.1:{ensure(args.port)['port']}/cpu/")
-            return 0
-        if args.verb in ("status", "stop"):
-            pid = running()
-            if args.verb == "status" and args.json:
-                import server
-                url = f"http://127.0.0.1:{json.loads(server.STATE.read_text())['port']}" if pid else None
-                print(json.dumps({"running": bool(pid), "url": url, "pages": {"cpu": "/cpu/", "isa": "/atlas/", "gpu": "/ide/#p=scratch&t=guest_kernel", "tt": "/tt/", "rtl": "/rtl/"}}))
-                return 0
-            if not pid:
-                print("Not running.")
-                return 1 if args.verb == "status" else 0
-            if args.verb == "stop":
-                os.kill(pid, signal.SIGTERM)
-                for _ in range(100):
-                    if not running():
-                        break
-                    time.sleep(0.1)
-                print("Stopped.")
-            else:
-                import server
-                print(f"Running: http://127.0.0.1:{json.loads(server.STATE.read_text())['port']}/cpu/")
-            return 0
-        there = running() and ask("state")
+        there = control.running() and control.ask("state")
         if there:
             url = f"http://127.0.0.1:{there[0]['port']}/cpu/"
             print(f"Already running: {url}")
+            control.say_outdated()
             if not args.no_browser:
                 webbrowser.open(url)
             return 0

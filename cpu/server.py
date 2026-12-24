@@ -1,4 +1,4 @@
-"""The explorers' local server: the CPU explorer at /cpu/, Tenstorrent's at /tt/, hardware designs at /rtl/, the instruction atlas at /atlas/, the recorded GPU one at /ide/ and /isa/.
+"""The explorers' local server: the CPU explorer at /cpu/, Tenstorrent's at /tt/, hardware designs at /rtl/, the chip designer at /chip/, the instruction atlas at /atlas/, the recorded GPU one at /ide/ and /isa/.
 
 It compiles and runs code, so it only listens on 127.0.0.1, answers only to that name (no DNS rebinding) and takes an
 API call only with the key in its own page, which another site can't read. The key is also in state.json (mode 0600)
@@ -21,13 +21,14 @@ import threading
 import urllib.parse
 from pathlib import Path
 
+import control
 import core
 import pycore
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "cpu/web"
 WEBUI = ROOT / "studio/kernelscope/webui"
-STATE = Path(os.environ.get("KERNEL_EXPLORER_HOME", Path.home() / ".cache/kernel-explorer")) / "state.json"
+STATE = control.STATE
 SHARED = {"studio_tokens.css": WEBUI, "shell.css": WEB, "shell.js": WEB, "lower.css": ROOT / "lower/web", "lower.js": ROOT / "lower/web"}     # files every page loads, and where each is kept
 MAX_BODY = 1_000_000
 DRAFTS: collections.OrderedDict = collections.OrderedDict()
@@ -39,11 +40,28 @@ sys.path.insert(0, str(ROOT / "studio/recorded"))
 import serve as recorded  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "tt"))
-import ttapi  # noqa: E402
+BROKEN = {}                 # page: why it couldn't be loaded
 
-_spec = importlib.util.spec_from_file_location("isa_cli", ROOT / "isa/cli.py")              # by its file: this folder has a cli.py too
-isa = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(isa)
+
+def part(page, load):
+    """What a page needs, or None with the reason kept: a fault in one page's code must not take the others down."""
+    try:
+        return load()
+    except Exception as err:            # noqa: BLE001  whatever it is, the other pages go on
+        BROKEN[page] = f"This page couldn't be loaded on Python {sys.version.split()[0]}: {type(err).__name__}: {err}"
+        print(f"/{page}/: {BROKEN[page]}", file=sys.stderr, flush=True)
+        return None
+
+
+def load_isa():
+    spec = importlib.util.spec_from_file_location("isa_cli", ROOT / "isa/cli.py")          # by its file: this folder has a cli.py too
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+ttapi = part("tt", lambda: importlib.import_module("ttapi"))
+isa = part("atlas", load_isa)
 sys.path.append(str(ROOT / "lower"))
 import providers  # noqa: E402
 
@@ -201,9 +219,10 @@ def rtl(name):
     return call
 
 
-PAGES = {"cpu": (WEB, API), "tt": (ROOT / "tt/web", {**ttapi.API, "draft": api_draft, "drafted": api_drafted}),
+PAGES = {"cpu": (WEB, API), "tt": (ROOT / "tt/web", {**(ttapi.API if ttapi else {}), "draft": api_draft, "drafted": api_drafted}),
          "rtl": (ROOT / "rtl/web", {n: rtl(n) for n in ("state", "run", "open", "rows", "signals", "longest")}),
-         "atlas": (ROOT / "isa/web", {name: isa_api(call) for name, call in isa.API.items()})}
+         "chip": (ROOT / "chip/web", {n: rtl("chip_" + n) for n in ("state", "run", "stops")}),
+         "atlas": (ROOT / "isa/web", {name: isa_api(call) for name, call in (isa.API if isa else {}).items()})}
 
 
 class Handler(recorded.Handler):
@@ -241,6 +260,8 @@ class Handler(recorded.Handler):
             self.send_header("Location", path + "/")
             self.send_header("Content-Length", "0")
             return self.end_headers()
+        if page in BROKEN:
+            return self.reply(500, json.dumps({"error": BROKEN[page]}).encode())
         if page in PAGES and rel.startswith("api/"):
             return self.api(PAGES[page][1].get(rel.removeprefix("api/")), rel)
         if page in PAGES and self.command in ("GET", "HEAD"):
@@ -294,7 +315,7 @@ class Server(http.server.ThreadingHTTPServer):
 
 
 def make(port):
-    threading.Thread(target=lambda: (core.tools(), pycore.interpreters(), isa.warm()), daemon=True).start()     # ready before the first page asks
+    threading.Thread(target=lambda: (core.tools(), pycore.interpreters(), isa and isa.warm()), daemon=True).start()     # ready before the first page asks
     class Bound(Handler):
         key = secrets.token_urlsafe(24)
         store = recorded.load()

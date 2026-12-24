@@ -1,0 +1,175 @@
+"""Starts, stops and finds the explorer: `start`, `stop`, `restart`, `status` and `open`.
+
+Bolt and other programs call these, on whatever Python they have, so this file imports nothing of the explorers and stays
+within Python 3.9. A fault in one of the explorers then can't take these down with it.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import webbrowser
+from pathlib import Path
+
+PORT = 8770
+STATE = Path(os.environ.get("KERNEL_EXPLORER_HOME", Path.home() / ".cache/kernel-explorer")) / "state.json"
+PAGES = {"cpu": "/cpu/", "isa": "/atlas/", "gpu": "/ide/#p=scratch&t=guest_kernel", "tt": "/tt/", "rtl": "/rtl/", "chip": "/chip/"}
+VERBS = ("open", "start", "status", "stop", "restart")
+
+
+def verb(argv) -> str:
+    """The command in a command line: the first word that is no option, nor --port's number."""
+    after = None
+    for x in argv:
+        if not x.startswith("-") and after != "--port":
+            return x
+        after = x
+    return ""
+
+
+def ask(name, body=None, timeout=60):
+    """One call to the running explorer, or None when there is none. A busy Mac can take a while to answer."""
+    try:
+        state = json.loads(STATE.read_text())
+        req = urllib.request.Request(f"http://127.0.0.1:{state['port']}/cpu/api/{name}", json.dumps(body or {}).encode(),
+                                     {"Content-Type": "application/json", "X-Explorer-Key": state["key"]})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return state, json.loads(r.read())
+    except urllib.error.HTTPError as err:
+        raise SystemExit(json.loads(err.read() or b"{}").get("error", str(err))) from err
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def ensure(port):
+    """The running explorer's state, starting one in the background when there is none."""
+    got = running() and ask("state")
+    if got:
+        return got[0]
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    with open(STATE.with_name("server.log"), "ab") as log:
+        subprocess.Popen([sys.executable, str(Path(__file__).resolve().parents[1] / "explorer.py"), "--no-browser", "--port", str(port)],
+                         stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
+    for _ in range(300):
+        time.sleep(0.1)
+        got = running() and ask("state")
+        if got:
+            return got[0]
+    log = STATE.with_name("server.log")
+    said = [x for x in log.read_text(errors="replace").splitlines() if x.strip()][-1:]
+    raise SystemExit(f"The explorer didn't start. See {log}." + (f" It ends with: {said[0].strip()[:200]}" if said else ""))
+
+
+def running():
+    """The explorer's process id from its own file, when that process is alive and is this program."""
+    try:
+        pid = json.loads(STATE.read_text())["pid"]
+        said = subprocess.run(["ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True).stdout
+        return pid if "explorer.py" in said else None
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def outdated() -> bool:
+    """Whether the explorer that is running started before its code last changed here, by an update or an edit."""
+    root = Path(__file__).resolve().parents[1]
+    files = [root / "explorer.py", *(f for d in ("chip", "cpu", "isa", "lower", "perf", "rtl", "tt") for f in (root / d).rglob("*.py") if "tests" not in f.parts)]
+    try:
+        return max(f.stat().st_mtime for f in files) > STATE.stat().st_mtime
+    except OSError:
+        return False
+
+
+def say_outdated():
+    if running() and outdated():
+        print("It started before the code here last changed, so new pages may be missing. Bring it up to date: python3 explorer.py restart", file=sys.stderr)
+
+
+def halt(pid) -> None:
+    os.kill(pid, signal.SIGTERM)
+    for _ in range(100):                                    # its state file goes first, its port only with the process
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return
+        time.sleep(0.1)
+    raise SystemExit(f"The explorer (process {pid}) is still running after 10 seconds.")
+
+
+def options(parser):
+    parser.add_argument("--port", type=int, default=PORT)
+    parser.add_argument("--no-browser", action="store_true")
+
+
+def add(sub):
+    """The commands' own options, here and in the whole program's --help."""
+    o = sub.add_parser("open", help="open a C, C++ or Python file in the CPU explorer")
+    o.add_argument("file")
+    o.add_argument("--form", help="show this form of it, such as ir-opt (lower FILE names them)")
+    o.add_argument("--pass", dest="step", type=int, help="with --form: as it was after this pass, by number")
+    o.add_argument("--target", help="with --form: as for lower FILE")
+    o.add_argument("--compiler", default="", help="with --form: as for lower FILE")
+    o.add_argument("--flags", default="-O3", help="with --form: as for lower FILE, written --flags=-O2")
+    o.add_argument("--tt", action="store_true", help="in the Tenstorrent explorer instead")
+    sub.add_parser("start", help="start it in the background and print where it is")
+    st = sub.add_parser("status")
+    st.add_argument("--json", action="store_true", help="for other programs: {running, url, pages, outdated}")
+    sub.add_parser("stop")
+    sub.add_parser("restart", help="stop it and start it again, on the same port, after an update")
+
+
+def do(args) -> int:
+    pid = running()
+    if args.verb == "open":
+        try:
+            source = Path(args.file).read_text()
+        except (OSError, UnicodeDecodeError) as err:
+            raise SystemExit(str(err)) from err
+        state = ensure(args.port)
+        got = ask("draft", {"name": Path(args.file).name, "source": source})
+        if not got:
+            raise SystemExit("The explorer stopped answering.")
+        url = f"http://127.0.0.1:{state['port']}/{'tt' if args.tt else 'cpu'}/#d={got[1]['id']}"
+        if args.form and not args.tt:
+            import cli                                      # only this needs the compilers
+            url += "&" + urllib.parse.urlencode(cli.place(args))
+        print(url)
+        say_outdated()
+        if not args.no_browser:
+            webbrowser.open(url)
+        return 0
+    if args.verb in ("start", "restart"):
+        if args.verb == "restart" and pid:
+            args.port = json.loads(STATE.read_text())["port"]
+            halt(pid)
+        print(f"http://127.0.0.1:{ensure(args.port)['port']}/cpu/")
+        say_outdated()
+        return 0
+    url = f"http://127.0.0.1:{json.loads(STATE.read_text())['port']}" if pid else None
+    if args.verb == "status" and args.json:
+        print(json.dumps({"running": bool(pid), "url": url, "pages": PAGES, "outdated": bool(pid) and outdated()}))
+        return 0
+    if not pid:
+        print("Not running.")
+        return 1 if args.verb == "status" else 0
+    if args.verb == "stop":
+        halt(pid)
+        print("Stopped.")
+        return 0
+    print(f"Running: {url}/cpu/")
+    say_outdated()
+    return 0
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(prog="explorer.py")
+    options(parser)
+    add(parser.add_subparsers(dest="verb"))
+    return do(parser.parse_args(argv))
