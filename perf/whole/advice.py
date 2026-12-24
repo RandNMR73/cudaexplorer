@@ -193,7 +193,7 @@ ALWAYS_UNSEEN = [
     ("code signing checks", "they happen in the kernel and in another process when a program or library is first loaded: part of starting a process, and not to be told apart"),
     ("time a page fault waited for the disk", "only the kernel's recording times single faults, and there is none for them in this run; page-ins are counted"),
     ("single requests to the disk", "Xcode's Disk I/O Latency and Filesystem Activity instruments hang without admin rights; a call that waits for the disk is timed as a whole"),
-    ("system calls made without the C library", "a program that enters the kernel by itself passes the library by; the total count shows that there were some"),
+    ("system calls made without the C library", "a program that enters the kernel by itself passes the library by; only the count of all calls has them"),
 ]
 
 
@@ -271,11 +271,11 @@ def overheads(run, work, steps, by_item, item_line, base, wall, recorded) -> lis
         out.append(row("moves between cores", "unseen", "only the kernel's recording shows single moves, and there is none for this run"))
         out.append(row("interrupts", "unseen", "only the kernel's recording shows them, and there is none for this run"))
     slow = 1 - ptime / all_time if all_time else 0
-    out.append(row("time on efficient cores", "seen", f"{slow:.0%} of its processor time, on cores that do about a third as much", None, (all_time - ptime) * R.TICK, None, None, "measured"))
+    out.append(row("time on efficient cores", "seen", f"{slow:.0%} of its processor time, on the slower cores", None, (all_time - ptime) * R.TICK, None, None, "measured"))
     if ptime:
         pressure = heat()
-        out.append(row("clock and heat", "seen", f"fast cores ran at {base['p_cycles'] / (ptime * R.TICK) / 1e9:.2f} GHz on average; macOS says heat is "
-                       f"{'not known' if pressure is None else 'not holding the chip back now' if pressure == 0 else f'holding it back (level {pressure})'}", None, None, None, None, "measured"))
+        out.append(row("clock and heat", "seen", f"fast cores ran at {base['p_cycles'] / (ptime * R.TICK) / 1e9:.2f} GHz on average. Right after the run macOS said heat was "
+                       f"{'not known' if pressure is None else 'not holding the chip back' if pressure == 0 else f'holding it back (level {pressure})'}", None, None, None, None, "measured"))
     # starting
     for item, name in (("starting a process", "starting processes"), ("starting a thread", "starting threads"), ("loading libraries", "loading libraries after the start"),
                        ("importing modules", "importing modules"), ("the interpreter's own start and end", "the interpreter's own start and end")):
@@ -301,4 +301,6 @@ def unseen_all(base) -> list:
            row("context switches it chose", "seen", "", base["chosen_switches"], None, None, None, "measured"),
            row("context switches forced on it", "seen", "", base["forced_switches"], None, None, None, "measured"),
            row("page faults", "seen", f"{base['major_faults']:,} of them read from the disk; the time isn't known", base["minor_faults"] + base["major_faults"], None, None, None, "measured")]
-    return out + [row("everything else", "unseen", "this program refuses the library that would show it")]
+    return out + [row(n, "unseen", "this program refuses the library that would show it") for n in (
+        "system calls by name", "memory compression and swap", "memory allocation", "wake-up delay", "timers that came late", "moves between cores", "interrupts", "starting processes",
+        "starting threads", "loading libraries after the start", "garbage collection", "logging", "code signing checks", "single requests to the disk")]

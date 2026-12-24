@@ -5,6 +5,7 @@ import ctypes
 import functools
 import os
 import re
+import shutil
 import subprocess
 from bisect import bisect_right
 
@@ -81,12 +82,32 @@ class Names:
                         break
                     for x, frames in zip(some, out.split("\x1f")):      # with -i: a line for each inlined frame, and the mark after each address
                         got[x] = [Names._one(f) for f in frames.splitlines() if f]
+            if got and not any(f[2] for frames in got.values() for f in frames):
+                got.update(Names._go(path, offsets))
             for n in all_names:
                 for (base, p), pcs in n.want.items():
                     if p == path:
                         n.known.update((pc, got.get(pc - base) or [("", "", 0)]) for pc in pcs)
         for n in all_names:
             n.want = {}
+
+    @staticmethod
+    def _go(path, offsets):
+        """atos can't read the lines of a Go program, which are compressed. Go's own tool can, where Go is installed; it says nothing of other programs."""
+        go = shutil.which("go")
+        with open(path, "rb") as f:
+            if not go or b"__gopclntab" not in f.read(16384):
+                return {}
+        try:
+            out = subprocess.run([go, "tool", "addr2line", path], input="".join(f"{BASE + x:#x}\n" for x in offsets), capture_output=True, text=True, timeout=60).stdout.splitlines()
+        except (OSError, subprocess.TimeoutExpired):
+            return {}
+        rows = {}
+        for x, name, at in zip(offsets, out[::2], out[1::2]):
+            file, _, line = at.rpartition(":")
+            if line.isdigit() and int(line):
+                rows[x] = [(name, file, int(line))]
+        return rows
 
     @staticmethod
     def _one(text):
