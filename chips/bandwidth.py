@@ -60,6 +60,11 @@ def answers(samples):
     return out
 
 
+def length(k):
+    """Milliseconds of one sample. The more cores, the sooner another program takes one of them and moves a thread to the other kind: 60 ms never went well with four."""
+    return 25 if k[1] == "memory" else 8
+
+
 def ask(seconds):
     _, id_ = here()
     f, samples = kept(id_)
@@ -73,14 +78,14 @@ def ask(seconds):
             count = {k: 0 for k in todo}
             for k, a in answers(samples).items():
                 count[k] = a["n"]
-            tried = {k: sum((s["core"], s["what"], s["threads"], s["bytes"]) == (k[0], k[2], k[3], SIZES[k[0]][k[1]]) for s in samples) for k in todo}
-            left = [k for k in todo if count[k] < ENOUGH and tried[k] < 5 * ENOUGH]
+            tried = {k: sum((s["core"], s["what"], s["threads"], s["bytes"], s.get("ms")) == (k[0], k[2], k[3], SIZES[k[0]][k[1]], length(k)) for s in samples) for k in todo}
+            left = [k for k in todo if count[k] < ENOUGH and tried[k] < 20 * ENOUGH]
             if not left:
                 print("all asked")
                 return 0
             c, w, k, n = min(left, key=lambda x: (tried[x], todo.index(x)))
-            r = subprocess.run([str(exe), c, k, str(n), str(SIZES[c][w]), "60", "4"], capture_output=True, text=True, timeout=60)
-            more = [{**json.loads(x), "when": time.strftime("%Y-%m-%d"), "busy": round(os.getloadavg()[0], 1)} for x in r.stdout.splitlines()]
+            r = subprocess.run([str(exe), c, k, str(n), str(SIZES[c][w]), str(length((c, w, k, n))), "8"], capture_output=True, text=True, timeout=60)
+            more = [{**json.loads(x), "ms": length((c, w, k, n)), "when": time.strftime("%Y-%m-%d"), "busy": round(os.getloadavg()[0], 1)} for x in r.stdout.splitlines()]
             samples += more
             with open(f, "a") as out:
                 out.writelines(json.dumps(x) + "\n" for x in more)
