@@ -138,4 +138,16 @@ own scheduler and which goroutine asked isn't seen, and the loop in `heartbeat.r
 
 **Its own cost**, five pairs with and without the library, in turn. The time with nothing added is always the one reported.
 
-COST
+| Program | Alone | Watched, times as long (lowest to highest pair) | Load |
+| --- | --- | --- | --- |
+| `sum.c` | 0.972 s | 1.006 (0.916 to 1.022) | 10.8 |
+| `tiny_calls.c` | 1.295 s | 1.055 (1.028 to 1.261) | 9.7 |
+| `turns.c` | 0.268 s | 1.488 (1.223 to 2.736) | 8.6 |
+| `churn.c` | 2.039 s | 1.171 (1.118 to 1.301) | 8.6 |
+| `spawn.py` | 0.241 s | 1.411 (1.126 to 1.527) | 37.9 |
+| `slow_answer.py` | 0.723 s | 1.080 (1.064 to 1.466) | 35.1 |
+| `two_threads.py` | 0.992 s | 0.996 (0.898 to 1.043) | 36.7 |
+| `crowd.c` | 0.956 s | 0.974 (0.882 to 1.142) | 31.4 |
+
+It costs most where a program switches threads or starts processes all the time. The kernel's recording adds more: `turns.c` took 0.98 s instead of 0.36 s in the one
+run tried, and the whole answer 105 s instead of about 6. The answer says so when watching made a run more than a quarter longer.
