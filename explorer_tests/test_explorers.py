@@ -352,7 +352,7 @@ def oldest():
 
 class OldPython(unittest.TestCase):
     """Bolt runs explorer.py on the Mac's own Python, 3.9. Newer syntax in one file once took its whole page down."""
-    PARTS = ("amd", "chip", "cpu", "embedded", "isa", "lower", "perf", "rtl", "tt", "studio/recorded")
+    PARTS = ("amd", "calls", "chip", "cpu", "embedded", "isa", "lower", "perf", "rtl", "tt", "studio/recorded")
 
     def test_starting_needs_no_explorer(self):
         with tempfile.TemporaryDirectory() as d:

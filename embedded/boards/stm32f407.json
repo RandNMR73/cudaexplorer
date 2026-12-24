@@ -177,5 +177,259 @@
  "recording": {
   "how": "cycles.h",
   "timer": "DWT"
- }
+ },
+ "memory": [
+  {
+   "id": "ram",
+   "name": "SRAM",
+   "kind": "main",
+   "next": null,
+   "about": "Two blocks that the core and DMA can use at the same time.",
+   "size": {
+    "value": 128,
+    "unit": "KB",
+    "kind": "modelled",
+    "source": "https://www.st.com/resource/en/datasheet/stm32f407vg.pdf",
+    "note": "DS8626 rev 12, figure 6: 112 KB + 16 KB."
+   },
+   "banks": {
+    "value": 2,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.st.com/resource/en/datasheet/stm32f407vg.pdf",
+    "note": "DS8626 rev 12, figure 6: SRAM1 and SRAM2."
+   },
+   "latency": {
+    "value": 0,
+    "unit": "wait states",
+    "kind": "documented",
+    "source": "https://www.st.com/resource/en/datasheet/stm32f407vg.pdf",
+    "note": "DS8626 rev 12, section 3.6: at the core's clock."
+   }
+  },
+  {
+   "id": "ccm",
+   "name": "Core-coupled memory",
+   "kind": "scratchpad",
+   "next": null,
+   "about": "Only the core's data bus reaches it: no code runs from it and DMA can't use it.",
+   "size": {
+    "value": 64,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://www.st.com/resource/en/datasheet/stm32f407vg.pdf",
+    "note": "DS8626 rev 12, section 3.6."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "cores",
+    "kind": "documented",
+    "source": "https://www.st.com/resource/en/datasheet/stm32f407vg.pdf",
+    "note": "DS8626 rev 12, figure 6: joined to the core's D-bus alone, which code and DMA don't use."
+   },
+   "latency": {
+    "value": 0,
+    "unit": "wait states",
+    "kind": "documented",
+    "source": "https://www.st.com/resource/en/datasheet/stm32f407vg.pdf",
+    "note": "DS8626 rev 12, section 3.6."
+   }
+  },
+  {
+   "id": "art_i",
+   "name": "Flash cache for code",
+   "kind": "cache",
+   "next": "art_next",
+   "about": "Keeps lines of code from flash that a jump had to wait for, so that loops don't wait again.",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "ST PM0081 rev 1, section 1.2."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "cores",
+    "kind": "modelled",
+    "source": "https://www.st.com/resource/en/datasheet/stm32f407vg.pdf",
+    "note": "The chip has one core."
+   },
+   "size": {
+    "value": 1024,
+    "unit": "bytes",
+    "kind": "modelled",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "64 lines x 128 bits, section 1.2."
+   },
+   "line": {
+    "value": 16,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "ST PM0081 rev 1, section 1.2: 128 bits."
+   },
+   "ways": {
+    "value": null,
+    "unit": "",
+    "kind": "unknown",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "Section 1.4.2 says that the line unused longest of all is dropped once every line is full, which fits a cache where a line may go anywhere, but it doesn't say so."
+   },
+   "replacement": {
+    "value": "lru",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "ST PM0081 rev 1, section 1.4.2."
+   },
+   "latency": {
+    "value": 0,
+    "unit": "wait states",
+    "kind": "documented",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "ST PM0081 rev 1, section 1.4.2: a hit adds no delay."
+   },
+   "allocate": {
+    "value": false,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "ST PM0081 rev 1, section 1.5: a write to flash is a programming step. It changes the cached copy if there is one."
+   },
+   "holds": "instructions"
+  },
+  {
+   "id": "art_next",
+   "name": "Line read ahead",
+   "kind": "buffer",
+   "next": "flash",
+   "holds": "instructions",
+   "about": "While one line of code runs, the next one is read from flash. The program has to switch this on.",
+   "size": {
+    "value": 16,
+    "unit": "bytes",
+    "kind": "modelled",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "One line of 128 bits, section 1.4.2: the next line in order."
+   },
+   "line": {
+    "value": 16,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "ST PM0081 rev 1, section 1.4.2."
+   },
+   "latency": {
+    "value": 0,
+    "unit": "wait states",
+    "kind": "documented",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "ST PM0081 rev 1, section 1.4.2: figure 2, once the line has arrived."
+   }
+  },
+  {
+   "id": "art_d",
+   "name": "Flash cache for constants",
+   "kind": "cache",
+   "next": "flash",
+   "about": "The same for data that code reads from flash, such as large constants.",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "ST PM0081 rev 1, section 1.2."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "cores",
+    "kind": "modelled",
+    "source": "https://www.st.com/resource/en/datasheet/stm32f407vg.pdf",
+    "note": "The chip has one core."
+   },
+   "size": {
+    "value": 128,
+    "unit": "bytes",
+    "kind": "modelled",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "8 lines x 128 bits, section 1.2."
+   },
+   "line": {
+    "value": 16,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "ST PM0081 rev 1, section 1.2: 128 bits."
+   },
+   "ways": {
+    "value": null,
+    "unit": "",
+    "kind": "unknown",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "Section 1.4.2 says that the line unused longest of all is dropped once every line is full, which fits a cache where a line may go anywhere, but it doesn't say so."
+   },
+   "replacement": {
+    "value": "lru",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "ST PM0081 rev 1, section 1.4.2: it works like the one for code."
+   },
+   "latency": {
+    "value": 0,
+    "unit": "wait states",
+    "kind": "documented",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "ST PM0081 rev 1, section 1.4.2: a hit adds no delay."
+   },
+   "allocate": {
+    "value": false,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "ST PM0081 rev 1, section 1.5: a write to flash is a programming step. It changes the cached copy if there is one."
+   }
+  },
+  {
+   "id": "flash",
+   "name": "Flash",
+   "kind": "main",
+   "next": null,
+   "about": "On the chip, read 16 bytes at a time, which is 4 to 8 instructions.",
+   "size": {
+    "value": 1,
+    "unit": "MB",
+    "kind": "documented",
+    "source": "https://www.st.com/resource/en/datasheet/stm32f407vg.pdf",
+    "note": "DS8626 rev 12, section 3.4, for the VG part."
+   },
+   "line": {
+    "value": 16,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "ST PM0081 rev 1, section 1.3: reads are 128 bits wide."
+   },
+   "latency": {
+    "value": 5,
+    "unit": "wait states",
+    "kind": "documented",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "ST PM0081 rev 1, table 2: 5 waits, so 6 cycles, from 150 to 168 MHz at 2.7 to 3.6 V. One wait less for each 30 MHz less. At 2.4 to 2.7 V one more for each 24 MHz, so 6 at 168 MHz."
+   }
+  }
+ ],
+ "start": {
+  "SRAM": "ram",
+  "Core-coupled memory": "ccm",
+  "Code in flash": "art_i",
+  "Constants in flash": "art_d"
+ },
+ "notes": [
+  "The chip has no cache for its SRAM and none in the core. The only caches are the two small ones of ST's ART accelerator, in front of the flash.",
+  "A jump to code that is in neither the cache nor the line read ahead waits at least the flash's wait states.",
+  "Loads of constants from flash go before fetching code when both want it.",
+  "Below 2.4 V ST's documents differ: the flash manual (PM0081 rev 1, table 2) stops at 138 MHz with 7 waits, and the later datasheet (DS8626 rev 12, table 15) allows 168 MHz with 7."
+ ]
 }

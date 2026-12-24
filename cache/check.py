@@ -13,7 +13,7 @@ KINDS = ("cache", "scratchpad", "buffer", "tlb", "main")
 SAYS = ("measured", "documented", "modelled", "unknown")
 VALUES = ("count", "shared_by", "size", "line", "sector", "ways", "sets", "banks", "write", "allocate", "inclusive", "replacement", "latency", "bandwidth", "misses_in_flight", "coherent")
 PLAIN = ("id", "name", "kind", "next", "about", "holds", "for", "note")
-INSIDE = ("value", "unit", "kind", "source", "spread", "when", "on", "note")
+INSIDE = ("value", "unit", "kind", "source", "spread", "when", "on", "note", "by", "weak")
 
 
 def problems(chip):

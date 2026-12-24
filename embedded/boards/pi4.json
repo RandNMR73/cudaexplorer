@@ -129,5 +129,140 @@
   "part": "0xd08",
   "events": "https://github.com/torvalds/linux/tree/master/tools/perf/pmu-events/arch/arm64/arm/cortex-a57-a72",
   "width": 3
- }
+ },
+ "memory": [
+  {
+   "id": "l1i",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A72 cores, by Raspberry Pi's processor page."
+   },
+   "size": {
+    "value": 48,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "BCM2711: 48 kB for code in each core."
+   }
+  },
+  {
+   "id": "l1d",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A72 cores, by Raspberry Pi's processor page."
+   },
+   "size": {
+    "value": 32,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "BCM2711: 32 kB for data in each core."
+   }
+  },
+  {
+   "id": "l2",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/torvalds/linux/master/arch/arm/boot/dts/broadcom/bcm2711.dtsi",
+    "note": "One for all four cores in Linux's description of the chip."
+   },
+   "shared_by": {
+    "value": 4,
+    "unit": "cores",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/torvalds/linux/master/arch/arm/boot/dts/broadcom/bcm2711.dtsi",
+    "note": "One for all four cores in Linux's description of the chip."
+   },
+   "size": {
+    "value": 1,
+    "unit": "MB",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "BCM2711: 1 MB. Linux's description agrees, with 1024 sets of 16 ways."
+   },
+   "latency": {
+    "value": 22.5,
+    "unit": "cycles",
+    "kind": "modelled",
+    "source": "https://raw.githubusercontent.com/ThomasKaiser/sbc-bench/master/results/3EgS.txt",
+    "note": "From a Pi 4B at 1.5 GHz in the sbc-bench results: 12.3 ns more than the first cache for random reads in 256 KB. 12.3 x 1.5 + 4 = 22.5. A run at 1.8 GHz (3OBF.txt) gives 10.3 x 1.8 + 4 = 22.5 too. It is an average over random places, so waits for the small address tables are in it."
+   }
+  },
+  {
+   "id": "itlb",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A72 cores, by Raspberry Pi's processor page. Each has its own."
+   }
+  },
+  {
+   "id": "dtlb",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A72 cores, by Raspberry Pi's processor page. Each has its own."
+   }
+  },
+  {
+   "id": "tlb",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A72 cores, by Raspberry Pi's processor page. Each has its own."
+   }
+  },
+  {
+   "id": "walk",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A72 cores, by Raspberry Pi's processor page. Each has its own."
+   }
+  },
+  {
+   "id": "ram",
+   "about": "LPDDR4 on the board. Raspberry Pi's processor page calls it LPDDR4-2400 and its product page LPDDR4-3200.",
+   "size": {
+    "value": 8,
+    "unit": "GB",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/products/raspberry-pi-4-model-b/",
+    "note": "The largest. Also sold with 1, 2, 3 or 4 GB."
+   },
+   "latency": {
+    "value": 158,
+    "unit": "ns",
+    "kind": "modelled",
+    "source": "https://raw.githubusercontent.com/ThomasKaiser/sbc-bench/master/results/3EgS.txt",
+    "note": "From a Pi 4B at 1.5 GHz in the sbc-bench results: 154.9 ns more than the first cache for random reads in 64 MB, plus its 4 cycles. 154.9 + 4 / 1.5 = 158. It is an average over random places, so waits for the small address tables are in it."
+   },
+   "bandwidth": {
+    "value": null,
+    "unit": "GB/s",
+    "kind": "unknown",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Raspberry Pi gives no figure. The sbc-bench list has 2550 MB/s for copying and 3430 MB/s for filling memory at 1.5 GHz."
+   }
+  }
+ ],
+ "notes": [
+  "How many misses the second cache can wait for depends on a choice Broadcom hasn't published for this chip."
+ ]
 }

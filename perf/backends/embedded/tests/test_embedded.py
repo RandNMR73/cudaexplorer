@@ -148,7 +148,7 @@ class Samples(unittest.TestCase):
         for name, sort, cause in (("gain", "float", "overhead"), ("normalize", "divide", "divide"), ("packet", "unaligned", "overhead"), ("checksum", "own", "compute")):
             source = (PLANTED / (name + ".c")).read_text()
             with tempfile.TemporaryDirectory() as tmp:
-                emrun._link(b, b["build"]["opt"], tmp, source, e.core.plan(source), 64, "kernel", "c")
+                emrun._link(b, b["build"]["opt"], tmp, e.plan(source, b, b["build"]["opt"]))
                 at = emrun.symbols(tmp)
                 shutil.copy(Path(tmp, "run.elf"), Path(tmp, "a.elf"))
                 routine = next((v for k, v in at.items() if (e.helper(k) or [""])[0] == sort), None)
@@ -186,10 +186,11 @@ class Planted(unittest.TestCase):
             if "fixed" not in c or c["file"] == "hops.c":             # hops_fixed reads another table on purpose
                 continue
             slow, fast = ((PLANTED / c[k]).read_text() for k in ("file", "fixed"))
-            p = e.core.plan(slow)
-            n = min(p["n"], 256)
-            a, b = (emrun.on_this_mac(s, e.core.plan(s), n, "-O2", "c") for s in (slow, fast))
-            got = e.core._compare(a, b, p, n)
+            calls, left = e.callplan, []
+            for s in (slow, fast):
+                p = e.plan(s, e.board(c["board"]), "-O2")
+                left.append(calls.mac(p, calls.packed(p, calls.sized(p, min(p["n"], 256))), "target"))
+            got = calls.compare(p, *left)
             self.assertTrue(got["same"] or got["max"] is not None and got["max"] <= (p["tolerance"] or 1e-6), (c["file"], got))
 
 

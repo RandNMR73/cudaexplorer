@@ -5,6 +5,7 @@ Parts that need Homebrew's LLVM, QEMU or a linker are skipped without them.
 import json
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -47,7 +48,57 @@ class Boards(unittest.TestCase):
         import cli
         for ident, b in e.boards().items():
             got = json.loads((ROOT / "chips" / f"{ident}.json").read_text())
-            self.assertEqual(got, {k: b[k] for k in cli.SHARED}, "run python3 explorer.py embedded chips")
+            self.assertEqual(got, cli.shared(b), "run python3 explorer.py embedded chips")
+
+
+class Inside(unittest.TestCase):
+    """The memory levels and the parts of the core, in the shared formats. Those formats have checkers of their own, on the branches that hold them."""
+
+    def values(self, x):
+        for k, v in x.items():
+            if isinstance(v, dict) and "kind" in v:
+                yield k, v
+                for o in v.get("others", ()):
+                    yield k, o
+
+    def test_every_number_has_a_source(self):
+        for ident, b in e.boards().items():
+            got = e.inside(b)
+            for x in got["memory"] + got["pipeline"] + got["work"]:
+                for k, v in [*self.values(x), *(("case", c) for c in x.get("cases", ()) if "note" in c)]:
+                    if any(h in v["source"] for h in ("forum.", "semiaccurate", "tomshardware", "androidauthority")):
+                        self.assertTrue(v.get("weak") and v.get("by"), (ident, x["id"], k, "the press and forums are weak sources"))
+                for k, v in self.values(x):
+                    self.assertTrue(v["source"].startswith("https://"), (ident, x["id"], k))
+                    self.assertIn(v["kind"], ("documented", "modelled", "unknown"), "nothing here was measured on a board of ours")
+                    self.assertEqual(v["value"] is None, v["kind"] == "unknown", (ident, x["id"], k))
+                    self.assertTrue(v["value"] is not None or v.get("note"), (ident, x["id"], k, "says why it isn't known"))
+                for c in x.get("cases", ()):
+                    self.assertTrue(c["says"] in ("joined", "removed", "kept", "unknown") and c["source"].startswith("https://"), (ident, x["id"]))
+
+    def test_the_drawing_holds_together(self):
+        for ident, b in e.boards().items():
+            got = e.inside(b)
+            levels, parts = {x["id"]: x for x in got["memory"]}, {x["id"]: x for x in got["pipeline"]}
+            self.assertTrue(all(x.get("next") is None or x["next"] in levels for x in levels.values()), ident)
+            self.assertTrue(set(got.get("start", {}).values()) <= set(levels), ident)
+            self.assertTrue(all(n in parts for x in parts.values() for n in x.get("next") or ()), ident)
+            self.assertEqual({x["stage"] for x in parts.values()}, {"front", "middle", "back", "end"}, ident)
+            self.assertTrue({x["kind"] for x in levels.values()} >= {"main"} and all(x.get("name") for x in [*levels.values(), *parts.values()]), ident)
+
+    def test_facts_and_levels_agree(self):
+        """A board's cache sizes stand in two places, for two pages."""
+        scale = {"bytes": 1, "KB": 1024, "MB": 1 << 20, "GB": 1 << 30}
+        for ident, b in e.boards().items():
+            levels = {x["id"]: x for x in e.inside(b)["memory"]}
+            for unit in ("l1i", "l1d", "l2", "l3", "xip"):
+                fact, level = e.value(b, unit, "size"), levels.get(unit, {}).get("size")
+                if fact and level:
+                    self.assertEqual(fact, level["value"] * scale[level["unit"]], (ident, unit))
+
+    def test_where_there_is_no_cache(self):
+        for ident in ("pico", "pico2", "pico2-riscv", "stm32f407"):
+            self.assertTrue(any("no cache" in x or "no data cache" in x for x in e.inside(e.board(ident))["notes"]), ident)
 
 
 @unittest.skipUnless(LLVM, "no Homebrew LLVM")
@@ -114,7 +165,7 @@ class Listing(unittest.TestCase):
         self.assertEqual((t["cycles"], t["most"]), (round(t["model"] + n), round(t["model"] + 11 * n)), "the headline has Arm's 2 to 12 cycles in it")
         self.assertIn("2 to 12 cycles each", t["low"][0]["text"])
         t = e.timing(e.board("pico2"), e.compile_kernel(EXAMPLES["divide"], "pico2"))
-        self.assertEqual((t["most"], t["text_cycles"]), (None, f"at least {e.tidy(round(t['model']))}"))
+        self.assertIn("2 to 11 cycles each", t["low"][0]["text"])
         self.assertEqual(e.timing(e.board("stm32f407"), e.compile_kernel(SUM, "stm32f407"))["low"], [])
 
     def test_elements(self):
@@ -139,7 +190,28 @@ class Listing(unittest.TestCase):
         rows = emapi.compare({"source": EXAMPLES["divide"], "lang": "c"})["rows"]
         known = [r["timing"]["each"] for r in rows if r.get("timing") and r["timing"]["each_most"]]
         self.assertEqual(known, sorted(known))
-        self.assertEqual([r["board"] for r in rows[len(known):]], ["pico2", "pico"], "lower bounds come last")
+        self.assertEqual([r["board"] for r in rows[len(known):]], ["pico"], "lower bounds come last")
+
+    def test_any_function(self):
+        node = "struct node { int v; struct node *next; };\nint total(const struct node *l) { int t = 0; while (l) { t += l->v; l = l->next; } return t; }\n"
+        for ident in e.boards():
+            got = e.compile_kernel(node, ident)
+            t = e.timing(e.board(ident), got)
+            self.assertEqual((got["function"], got["loops"][0]["function"], t["whole"]), ("total", "total", False), ident)
+            self.assertIn("total, line 2. Made up: l[256].", got["plan"]["says"])
+        got = e.compile_kernel("int sq(int x) { return x * x; }", "pico")
+        t = e.timing(e.board("pico"), got)
+        self.assertTrue(t["whole"] and got["loops"][0]["elements"] is None and t["text_each"] is None)
+        got = e.compile_kernel("namespace dsp { static float half(float x) { return x / 2; } }", "pico2", lang="c++")
+        self.assertEqual(got["functions"][0]["name"], "half")
+
+    def test_a_reason_is_given_once(self):
+        """What is wrong with the file is no news nine times."""
+        for source, want in (("int f(int x) { return y; }", "undeclared identifier"), ("void f(int *x, int (*g)(int)) { *x = g(1); }", "make up a function"), ("int f(int x) { return x; }\nint g(int x) { return x; }", "FILE:FUNCTION: f, g")):
+            with self.assertRaisesRegex(e.Refused, want) as got:
+                emapi.compare({"source": source, "lang": "c"})
+            self.assertEqual(str(got.exception).count(want), 1)
+        self.assertEqual(emapi.compile_({"source": "int f(int x) { return x; }\nint g(int x) { return x; }"})["choose"], ["f", "g"])
 
     def test_flash(self):
         got = e.compile_kernel(SUM, "stm32f407")["flash"]
@@ -156,6 +228,11 @@ class Listing(unittest.TestCase):
         self.assertEqual((r.returncode, got["timing"]["kind"], got["run_error"]), (0, "documented", "You asked for no run."))
         r = subprocess.run([sys.executable, str(ROOT / "explorer.py"), "embedded", str(ROOT / "embedded/examples/divide.c"), "--all"], capture_output=True, text=True)
         self.assertTrue(all(x in r.stdout for x in e.boards()))
+        self.assertTrue(r.stdout.startswith("kernel, line "))
+        for ident in e.boards():
+            for what in ("memory", "core"):
+                r = subprocess.run([sys.executable, str(ROOT / "explorer.py"), "embedded", what, ident], capture_output=True, text=True)
+                self.assertEqual((r.returncode, "https://" in r.stdout), (0, True), r.stderr)
 
 
 @unittest.skipUnless(LLVM, "no Homebrew LLVM")
@@ -214,6 +291,24 @@ class Emulator(unittest.TestCase):
                         total += passes * x["elements"]
                 self.assertEqual(total, each * got["n"], (ident, name))
 
+    def test_any_function(self):
+        """Lists, text, a struct by value, 64-bit numbers and a returned pointer, on a core of each kind."""
+        for source in ("struct node { int v; struct node *next; };\nstruct node *turn(struct node *l) { struct node *p = 0; while (l) { struct node *n = l->next; l->next = p; p = l; l = n; } return p; }",
+                       "#include <string.h>\nsize_t words(const char *s) { size_t n = 0; for (size_t i = 0; i < strlen(s); i++) n += s[i] == ' '; return n; }",
+                       "typedef struct { double re, im; } cx; cx mul(cx a, cx b) { cx r = { a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re }; return r; }",
+                       "long long sum(const long long *x, unsigned count) { long long t = 0; while (count--) t += *x++ / 3; return t; }"):
+            for ident in ("pico", "pico2-riscv", "teensy41", "pi5"):
+                got = emrun.run(source, ident)
+                self.assertTrue(got["mac"]["ok"], (ident, source, got["mac"]))
+                self.assertGreater(got["ran"]["kernel"], 0)
+
+    def test_what_only_the_chip_can_do(self):
+        got = emrun.run("void f(int count) { while (count--) *(volatile unsigned *)0x40014000 = 1; }", "pico")
+        self.assertIsNone(got["mac"]["ok"])
+        self.assertIn("0x40014000", got["mac"]["why"])
+        with self.assertRaisesRegex(e.Refused, "f needs printf, which"):
+            emrun.run('#include <stdio.h>\nvoid f(int x) { printf("%d", x); }', "pico")
+
     def test_wrong_results_are_found(self):
         source = SUM.replace("x[i] + 1", "x[i] + sizeof(void *)")
         self.assertFalse(emrun.run(source, "pico")["mac"]["ok"])
@@ -241,11 +336,12 @@ class Emulator(unittest.TestCase):
             source = SUM.replace("void kernel", f'''static int sys(int op, void *p) {{ register int a __asm__("r0") = op; register void *b __asm__("r1") = p; __asm__ volatile("bkpt 0xab" : "+r"(a) : "r"(b) : "memory"); return a; }}
 void kernel''').replace("for (size_t", f'''static const char path[] = "{secret}/a.txt"; uint32_t ask[3] = {{(uint32_t)(uintptr_t)path, 0, sizeof path - 1}}; uint32_t got = sys(1, ask) == -1 ? 7 : 9;
   for (size_t''').replace("x[i] + 1", "got")
-            b, p = e.board("pico"), e.core.plan(source)
+            b, p = e.board("pico"), e.plan("//@ x = n\n//@ y = n\n" + source, e.board("pico"), "-O1")
             with tempfile.TemporaryDirectory(prefix="emb-") as tmp:
-                lengths = emrun._link(b, "-O1", tmp, source, p, 4, "kernel", "c")
-                raw, _, _ = emrun._go(b, tmp, emrun.emulator(b), b"".join(emrun.fill("uint32_t", n, i + 1) for i, n in enumerate(lengths)), 20)
-                self.assertEqual(emrun._outputs(p, lengths, raw)[0][:4], (7).to_bytes(4, "little"))
+                emrun._link(b, "-O1", tmp, p)
+                raw, _ = emrun._dumped(emrun._go(b, tmp, emrun.emulator(b), e.callplan.packed(p, e.callplan.sized(p, 4)) + b"t", 20)[0])
+                left = [v for k, v in struct.iter_unpack("<cq", raw) if k == b"i"]
+                self.assertEqual(set(left), {7})
         finally:
             shutil.rmtree(secret)
 
@@ -256,13 +352,6 @@ class Helpers(unittest.TestCase):
         if not node:
             self.skipTest("no node")
         self.assertEqual(subprocess.run([node, "--check", str(ROOT / "embedded/web/app.js")], capture_output=True).returncode, 0)
-
-    def test_buffers_match_the_mac(self):
-        """fill() here and in cpu/harness.h must make the same bits: the copy kernel's output on this Mac is the input."""
-        for kind in ("float", "double", "int32_t", "uint8_t", "int64_t"):
-            source = f"#include <stddef.h>\n#include <stdint.h>\nvoid kernel(size_t n, const {kind} *restrict x, {kind} *restrict y) {{ for (size_t i = 0; i < n; i++) y[i] = x[i]; }}\n"
-            p = e.core.plan(source)
-            self.assertEqual(emrun.on_this_mac(source, p, 100, "-O1", "c"), emrun.fill(kind, 100, 1), kind)
 
     def test_soft_library(self):
         """runtime/soft.c gives this Mac's own bits, on edge cases and a few million random numbers."""
