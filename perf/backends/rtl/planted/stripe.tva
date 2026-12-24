@@ -1,0 +1,13 @@
+# a stripe down main memory
+.param n 300
+.out 5000 n
+.func stripe
+  li x5, 1234-1000
+  vmov v1, x5
+  li x1, 2500
+  add x1, x1, x1
+  li x2, 2500+n//2
+  add x2, x2, x2
+next:
+  mst v1, (x1)+1
+  bne x1, x2, next

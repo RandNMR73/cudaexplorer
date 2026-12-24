@@ -1,0 +1,27 @@
+# the largest value in each block of 16 rows: copy a block, look at it, copy the next
+.param blocks 24
+.data 0 blocks*16 random 22 0 100000
+.out 4000 blocks
+.func blocks
+  li x3, 16
+  li x9, 0
+  li x8, 4000
+  li x7, blocks
+again:
+  dma.in x0, x9, x3
+  dma.wait
+  li x1, 0
+  li x4, 8
+  vmov v0, x0
+  vmov v3, x0
+  loop x4
+    vld v1, (x1)+1
+    vld v2, (x1)+1
+    vmax v0, v0, v1
+    vmax v3, v3, v2
+  endloop
+  vmax v0, v0, v3
+  mst v0, (x8)+1
+  addi x9, x9, 16
+  addi x7, x7, -1
+  bne x7, x0, again

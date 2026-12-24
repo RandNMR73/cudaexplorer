@@ -1,0 +1,38 @@
+# go over 64 rows while the next 192 are copied in beside them
+.param blocks 8
+.data 0 64+blocks*192 random 6 0 500
+.out 4000 65
+.func smooth
+  li x3, 64
+  dma.in x0, x0, x3
+  li x9, 64
+  li x7, blocks
+  li x10, 64
+  li x3, 192
+  li x4, 16
+  li x6, 256
+  vmov v0, x0
+  vmov v9, x0
+  dma.wait
+again:
+  dma.in x10, x9, x3
+  li x1, 0
+  loop x4
+    vld v1, (x1)+1
+    vld v2, (x1)+1
+    vld v3, (x1)+1
+    vld v4, (x1)+1
+    vadd v0, v0, v1
+    vadd v9, v9, v2
+    vadd v0, v0, v3
+    vadd v9, v9, v4
+  endloop
+  dma.wait
+  addi x9, x9, 192
+  addi x7, x7, -1
+  bne x7, x0, again
+  vadd v0, v0, v9
+  li x8, 4000
+  mst v0, 64(x8)
+  li x3, 64
+  dma.out x8, x10, x3

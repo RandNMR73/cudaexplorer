@@ -1,0 +1,19 @@
+# the same with a shift
+.param n 96
+.data 0 n random 5 0 100000
+.out 1000 n
+.func scale
+  li x3, n
+  dma.in x0, x0, x3
+  dma.wait
+  li x2, 256
+  li x5, 16
+  vmov v2, x5
+  loop x3
+    vld v1, (x1)+1
+    vshr v1, v1, 4
+    vst v1, (x2)+1
+  endloop
+  li x2, 256
+  li x6, 1000
+  dma.out x6, x2, x3

@@ -52,6 +52,19 @@ class RecordTest(unittest.TestCase):
                   lambda r: r["moves"][0].update(to="moon"), lambda r: r["spans"][0].update(end=-1), lambda r: r["spans"][0].update(cause="magic")):
             self.assertTrue(bad(f))
 
+    def test_operations(self):
+        op = {"name": "GET", "unit": None, "with": "api.test:443", "cause": "network", "count": 200, "failed": 3, "bytes": 9000, "file": "/x/app.py", "line": 12,
+              "seconds": {"total": 14.0, "median": 0.05, "p99": 0.4, "longest": 2.5}, "blocking": 0.62, "source": "measured"}
+        few = {**op, "name": "read", "cause": "storage", "failed": 0, "count": 1, "blocking": None, "with": None, "seconds": {"total": 1e-5, "median": None, "p99": None, "longest": 1e-5}}
+        self.assertEqual(record.problems({**GOOD, "operations": [op, few]}), [])
+        for bad in ({"cause": "slow"}, {"failed": 201}, {"count": 0}, {"blocking": 1.2}, {"unit": "nobody"}, {"source": "guessed"},
+                    {"seconds": {**op["seconds"], "median": 3.0}}, {"seconds": {"total": 1}}):
+            self.assertTrue(record.problems({**GOOD, "operations": [{**op, **bad}]}), bad)
+        said = "\n".join(cli.operation_lines([few, op]))
+        self.assertLess(said.index("GET api.test:443"), said.index("read"))        # the one that held the run up comes first
+        for part in ("62%", "200 (3 failed)", "50 ms", "2.5 s", "app.py:12", "10 us"):
+            self.assertIn(part, said)
+
     def test_stages(self):
         base = {"causes": [{"id": "memory", "share": 0.5}], "limit": None, "bytes": 64, "saves": {"low": 0.1, "high": 0.2, "source": "modelled"}, "source": "simulated"}
         stages = [{"name": "attention", "parent": None, "share": 0.7, **base}, {"name": "load", "parent": "attention", "share": 0.6, **base},

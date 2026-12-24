@@ -1,0 +1,36 @@
+# five rounds over a list, meeting after each
+.param n 128
+.param rounds 5
+.cores 2
+.data 0 n random 26 0 5000
+.out 900 n
+.func queue
+  core x9
+  li x10, 0
+  li x4, 112
+  bne x9, x0, second
+  bne x4, x0, go
+second: li x10, 112
+  li x4, n-112
+go:
+  dma.in x0, x10, x4
+  li x7, rounds
+  li x5, 9
+  vmov v7, x5
+  dma.wait
+round:
+  li x1, 0
+  li x2, 0
+  loop x4
+    vld v1, (x1)+1
+    vmul v2, v1, v7
+    vshr v3, v1, 2
+    vsub v2, v2, v3
+    vshr v2, v2, 3
+    vst v2, (x2)+1
+  endloop
+  barrier
+  addi x7, x7, -1
+  bne x7, x0, round
+  addi x6, x10, 900
+  dma.out x6, x0, x4

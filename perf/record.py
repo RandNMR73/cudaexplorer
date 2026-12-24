@@ -11,12 +11,12 @@ import sys
 
 SOURCES = ("measured", "sampled", "translated", "modelled", "simulated", "recorded")
 CAUSES = ("compute", "scalar", "dependency", "l1_miss", "l2_miss", "memory", "tlb", "branch", "frontend", "divide", "store_order",
-          "sync", "sharing", "imbalance", "divergence", "occupancy", "transfer", "launch", "overhead")
+          "sync", "sharing", "imbalance", "divergence", "occupancy", "transfer", "launch", "overhead", "network", "storage", "system", "waiting")
 FIELDS = {"format": int, "backend": str, "target": dict, "subject": dict, "workload": dict, "metric": dict, "limit": (dict, type(None)),
           "causes": list, "unexplained": (int, float), "units": list, "lines": list, "advice": list, "moves": list, "spans": list, "caveats": list, "answer": str}
 
 
-OPTIONAL = {"stages": list}
+OPTIONAL = {"stages": list, "operations": list}
 
 
 def problems(rec) -> list[str]:
@@ -139,6 +139,26 @@ def problems(rec) -> list[str]:
                     bad.append(f"{w}.saves needs low <= high")
     if top > 1.005:
         bad.append(f"the outermost stages add up to {top:.3f}, more than 1")
+    for i, o in enumerate(rec.get("operations", [])):
+        w = f"operations[{i}]"
+        if need(w, o, "name", "unit", "with", "cause", "count", "failed", "seconds", "blocking", "bytes", "file", "line", "source"):
+            source(w, o)
+            if o["cause"] not in CAUSES:
+                bad.append(f"{w}.cause {o['cause']!r} is unknown")
+            if o["unit"] is not None and o["unit"] not in ids:
+                bad.append(f"{w}.unit must be an id in units")
+            if num(f"{w}.failed", o["failed"]) > num(f"{w}.count", o["count"], 1):
+                bad.append(f"{w} failed more often than it ran")
+            if o["blocking"] is not None:
+                num(f"{w}.blocking", o["blocking"], 0, 1)
+            if o["bytes"] is not None:
+                num(f"{w}.bytes", o["bytes"])
+            t = o["seconds"]
+            if need(f"{w}.seconds", t, "total", "median", "p99", "longest"):
+                num(f"{w}.seconds.total", t["total"])
+                known = [num(f"{w}.seconds.{k}", t[k]) for k in ("median", "p99", "longest") if t[k] is not None]
+                if known != sorted(known):
+                    bad.append(f"{w}.seconds needs median <= p99 <= longest")
     for i, l in enumerate(rec["lines"]):
         if need(f"lines[{i}]", l, "file", "line", "share", "causes", "source"):
             num(f"lines[{i}].share", l["share"], 0, 1)
