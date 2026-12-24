@@ -153,7 +153,7 @@ class Rules(Case):
     def test_the_stages_here_are_right_and_in_order(self):
         got = [s.described() for s in stages.every()]
         self.assertEqual([s.fault for s in stages.every() if s.fault], [])
-        self.assertEqual([s["title"] for s in got], ["Check", "Simulate", "Prove", "Gates", "Timing and power", "Layout", "Layout checks"])
+        self.assertEqual([s["title"] for s in got], ["Check", "Simulate", "Prove", "Gates", "Layout", "Layout checks", "Timing", "Power"])
         for s in got:
             self.assertTrue(s["shows"].endswith("."), s["id"])
             self.assertTrue(s["ready"] or s["why"], s["id"])
