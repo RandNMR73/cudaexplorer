@@ -2,7 +2,7 @@
 
     mac()                 IORegistry and sysctl on Apple silicon                        run for real on an M3
     linux(root)           /proc and /sys: AMD GPUs by KFD, AMD and Intel processors      UNTESTED on hardware, only on made-up trees
-    nvidia(answers)       what nvidia_probe.py printed                                   counts read on an L4; masks UNTESTED, only on made-up answers
+    nvidia(answers)       what nvidia_probe.py printed                                   run for real on an L4, no other card
     tenstorrent(text)     the cluster descriptor Tenstorrent's driver library writes     UNTESTED on a card, checked on their published examples
 """
 from __future__ import annotations
@@ -304,7 +304,7 @@ def nvidia(answers):
     for g in answers.get("gpus") or []:
         n, c, d = g.get("nvml") or {}, g.get("cuda") or {}, g.get("driver") or {}
         lit, now, mem = d.get("design") or {}, d.get("now") or {}, d.get("memory") or {}
-        notes, units = ["The masks come from a part of nvidia_probe.py that hasn't yet worked on a card." if d else "nvidia_probe.py got no masks from the driver, so only the counts are known."], []
+        notes, units = ["" if d else "nvidia_probe.py got no masks from the driver, so only the counts are known."], []
         per_tpc, tpcs = lit.get("sms_per_tpc"), lit.get("tpcs_per_gpc")
         gpcs = [x for x in d.get("gpcs") or [] if x.get("tpc_mask") is not None]
         placed = {x["gpc"] if x.get("place") is None else x["place"]: x["tpc_mask"] for x in gpcs}
@@ -316,13 +316,13 @@ def nvidia(answers):
         if placed:
             on = sum(map(ones, placed.values()))
             room = max([tpcs or 0] + [x.bit_length() for x in placed.values()])
-            wide = max(lit.get("gpcs") or 0, max(placed) + 1)
+            wide = max(placed) + 1                                      # judge() adds the GPCs of the die that come after
             groups = [bits(placed[i], room) if i in placed else None for i in range(wide)]
             text_ = ", ".join(f"GPC {i} {drawn(placed[i], room)}" for i in sorted(placed))
-            units.append(unit("gpc", sum(1 for x in placed.values() if x), lit.get("gpcs"), how=f"The driver lists {len(placed)} GPCs" + (f" of {lit['gpcs']} in the design." if lit.get("gpcs") else ".")))
-            units.append(unit("tpc", on, lit["gpcs"] * tpcs if lit.get("gpcs") and tpcs else None, groups, f"TPC masks from {way}, TPC 0 first: {text_}. {on} on."))
+            units.append(unit("gpc", sum(1 for x in placed.values() if x), how=f"The driver lists {len(placed)} GPCs."))
+            units.append(unit("tpc", on, None, groups, f"TPC masks from {way}, TPC 0 first: {text_}. {on} on."))
             if per_tpc:
-                units.append(unit("sm", on * per_tpc, lit["gpcs"] * tpcs * per_tpc if lit.get("gpcs") and tpcs else None, how=f"{on} TPCs of {per_tpc} SMs."))
+                units.append(unit("sm", on * per_tpc, how=f"{on} TPCs of {per_tpc} SMs."))
         sms = {"CUDA": c.get("sms"), "NVML (cores / 128)": n["cores"] // 128 if n.get("cores") else None, "the TPC masks": next((u["on"] for u in units if u["level"] == "sm"), None)}
         known = {k: v for k, v in sms.items() if v}
         if len(set(known.values())) > 1:
@@ -337,8 +337,11 @@ def nvidia(answers):
             units.append(unit("mem_bits", width, how=f"The driver gives a memory bus of {width} bits."))
         if mem.get("l2_bytes"):
             units.append(unit("l2_mb", mem["l2_bytes"] // 2 ** 20, how=f"The driver gives {mem['l2_bytes'] / 2 ** 20:g} MB of L2" + (f" in {mem['slices_on']} slices" if mem.get("slices_on") else "") + "."))
-        if d.get("fbp_mask") and lit.get("fbps"):
-            notes.append(f"Memory partitions on: {ones(d['fbp_mask'])} of {lit['fbps']} ({drawn(d['fbp_mask'], lit['fbps'])}, partition 0 first).")
+        parts = d.get("fbp_mask") or mem.get("fbp_mask")
+        if parts:
+            notes.append(f"Memory partitions on: {ones(parts)}, numbers {', '.join(str(i) for i, x in enumerate(bits(parts, parts.bit_length())) if x)}.")
+        if lit.get("gpcs") and tpcs:
+            notes.append(f"The driver's own limits, {lit['gpcs']} GPCs of {tpcs} TPCs, are those of the largest die in the family, not of this one, so the full design is taken from the catalogue.")
         slices = [x["slice_mask"] for x in d.get("fbps") or [] if x.get("slice_mask")]
         if slices:
             notes.append("Cache slices on, by partition: " + ", ".join(f"{f['fbp']}: {ones(f['slice_mask'])}" for f in d["fbps"] if f.get("slice_mask")) + ".")

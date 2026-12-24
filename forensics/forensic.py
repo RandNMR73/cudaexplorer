@@ -139,6 +139,8 @@ def judge(chip, timing=None):
         else:
             out["disagreements"].append(f"The CPU family is {chip['ids']['cpufamily']:#x}, but {d['name']} has {want:#x}.")
     design = d["design"] if d else {}
+    if d and chip["maker"] == "NVIDIA":
+        chip = {**chip, "units": [{**u, "groups": fitted(u["groups"], d["layout"], u["level"])} for u in chip["units"]]}
     # Linux shows each half of an MI250X as a GPU; a processor may carry several CCDs. The catalogue counts one package, or one CCD.
     scale = Fraction(chip["parts"])
     if d and d["per"] == "package":
@@ -191,6 +193,15 @@ def judge(chip, timing=None):
     out["scope"] = SCOPE
     out["sure"], out["why"] = sure(out, kind, read_design, agreed, d, chip)
     return out
+
+
+def fitted(groups, layout, level):
+    """TPC masks cut to the die's own GPCs. The driver counts slots by the largest die of the family, so a smaller one gets places that don't exist."""
+    if not groups or layout["levels"].index(level) != 1:
+        return groups
+    many, room = layout["each"][:2]
+    groups = [g and g[:max([room] + [i + 1 for i, x in enumerate(g) if x])] for g in groups]
+    return groups + [None] * (many - len(groups))
 
 
 def places(groups, full):

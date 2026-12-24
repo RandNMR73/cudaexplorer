@@ -178,7 +178,7 @@
    "value": 192,
    "unit_of": "bits of memory bus",
    "kind": "documented",
-   "source": "An L4 read by nvidia_probe.py on 2026-12-23: CUDA and NVML"
+   "source": "An L4 read by nvidia_probe.py on 2026-12-23"
   },
   {
    "unit": "l2_mb",
@@ -408,7 +408,7 @@
    "unit_of": "",
    "kind": "documented",
    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=39",
-   "note": "NVIDIA's own table says 5 GPCs, 29 TPCs, 58 SMs and 7,424 cores, and 7,424 / 128 = 58. Some specification sites say 60, which is the full die. An L4 read on 2026-12-23 has 58 by CUDA and by NVML, with the full 192-bit bus. So 58 is right for that card, as NVIDIA says."
+   "note": "NVIDIA's own table says 5 GPCs, 29 TPCs, 58 SMs and 7,424 cores, and 7,424 / 128 = 58. Some specification sites say 60, which is the full die. An L4 read on 2026-12-23 has 58 by CUDA, by NVML and by the driver's masks: 5 GPCs of 6 TPCs with one TPC off, and the full 192-bit bus. So 58 is right for that card, as NVIDIA says."
   },
   {
    "unit": null,
@@ -417,7 +417,7 @@
    "unit_of": "",
    "kind": "documented",
    "source": "https://www.aiwiki.ai/wiki/nvidia_l4",
-   "note": "NVIDIA's own table says 5 GPCs, 29 TPCs, 58 SMs and 7,424 cores, and 7,424 / 128 = 58. Some specification sites say 60, which is the full die. An L4 read on 2026-12-23 has 58 by CUDA and by NVML, with the full 192-bit bus. So 58 is right for that card, as NVIDIA says."
+   "note": "NVIDIA's own table says 5 GPCs, 29 TPCs, 58 SMs and 7,424 cores, and 7,424 / 128 = 58. Some specification sites say 60, which is the full die. An L4 read on 2026-12-23 has 58 by CUDA, by NVML and by the driver's masks: 5 GPCs of 6 TPCs with one TPC off, and the full 192-bit bus. So 58 is right for that card, as NVIDIA says."
   },
   {
    "unit": null,
@@ -425,8 +425,8 @@
    "value": 58,
    "unit_of": "",
    "kind": "documented",
-   "source": "An L4 read by nvidia_probe.py on 2026-12-23: CUDA and NVML",
-   "note": "NVIDIA's own table says 5 GPCs, 29 TPCs, 58 SMs and 7,424 cores, and 7,424 / 128 = 58. Some specification sites say 60, which is the full die. An L4 read on 2026-12-23 has 58 by CUDA and by NVML, with the full 192-bit bus. So 58 is right for that card, as NVIDIA says."
+   "source": "An L4 read by nvidia_probe.py on 2026-12-23",
+   "note": "NVIDIA's own table says 5 GPCs, 29 TPCs, 58 SMs and 7,424 cores, and 7,424 / 128 = 58. Some specification sites say 60, which is the full die. An L4 read on 2026-12-23 has 58 by CUDA, by NVML and by the driver's masks: 5 GPCs of 6 TPCs with one TPC off, and the full 192-bit bus. So 58 is right for that card, as NVIDIA says."
   },
   {
    "unit": null,

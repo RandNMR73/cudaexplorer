@@ -160,7 +160,8 @@ class Nvidia(unittest.TestCase):
     def test_l4(self):
         v = judged(probe(fake_nvidia.l4()))
         self.assertEqual((v["die"], row(v, "gpc"), row(v, "tpc"), row(v, "sm")), ("ad104", (5, 5, 0), (29, 30, 1), (58, 60, 2)))
-        self.assertEqual((v["off"][0]["slots"], v["disagreements"], v["sure"]), ([[2, 4]], [], "high"))
+        self.assertEqual((v["off"][0]["slots"], v["off"][0]["missing"], v["disagreements"], v["sure"]), ([[2, 4]], [], [], "medium"))
+        self.assertTrue(any("12 GPCs of 6 TPCs, are those of the largest die" in n for n in v["notes"]))
         self.assertEqual(v["products"][0]["name"], "L4")
         self.assertIn("GeForce RTX 4080 Laptop GPU", [p["name"] for p in v["products"] if p["fits"]])
 
@@ -182,6 +183,11 @@ class Nvidia(unittest.TestCase):
         v = judged({"format": "nvidia-probe/1", "gpus": [{"nvml": {"name": "NVIDIA L4", "cores": 7424, "bus_width": 192, "mig": None, "pci_device": "10de:27b8"}, "cuda": {"sms": 58, "bus_width": 192}}]})
         self.assertEqual((v["die"], row(v, "sm"), row(v, "mem_bits"), v["sure"], v["disagreements"], v["off"]), ("ad104", (58, 60, 2), (192, 192, 0), "medium", [], []))
         self.assertTrue(v["products"][0]["fits"] and v["products"][0]["name"] == "L4")
+
+    def test_a_smaller_die_has_no_places_of_the_largest(self):         # GB203 has 7 GPCs of 6 TPCs; the family's limits are 12 of 8
+        fake = fake_nvidia.Fake(0x1B0, 3, 12, {g: 63 for g in range(5)}, 8, 8, 0xF, 64, 256)
+        v = judged(probe(fake, "NVIDIA made-up", 60 * 128))
+        self.assertEqual((row(v, "tpc"), v["off"][0]["slots"], v["off"][0]["missing"]), ((30, 42, 12), [], [5, 6]))
 
     def test_newer_info_call(self):
         self.assertEqual(row(judged(probe(fake_nvidia.l4(old_info=False))), "sm"), (58, 60, 2))

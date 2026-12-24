@@ -4,13 +4,13 @@
     python3 nvidia_probe.py > l4.json                   then, on any computer: python3 explorer.py forensics l4.json
     python3 nvidia_probe.py --no-driver > l4.json       NVML and CUDA only, without talking to the driver directly
 
-One file, Python 3.8 or later, nothing to install, no administrator rights. The NVML and CUDA parts ran on an L4 on 2026-12-23. THE DRIVER PART
-HAS NOT YET WORKED ON A CARD: it is written from NVIDIA's open driver headers and tested against made-up replies. If a call fails, the output says which one and with what status, and the rest still runs.
+One file, Python 3.8 or later, nothing to install, no administrator rights. It ran on an L4 (AD104, driver 620.70.10) on 2026-12-23 and
+on no other card. There the driver gave no memory slices by partition (FB_GET_FS_INFO: not supported). If a call fails, the output says which one and with what status, and the rest still runs.
 
 It only reads. Three sources, kept apart so they can be compared:
   nvml    libnvidia-ml.so.1: name, cores, bus width, memory, PCI device id (the model's number, not the card's)
   cuda    libcuda.so.1: how many SMs a program can use, bus width. No context is made and nothing runs on the GPU
-  driver  /dev/nvidiactl: which GPCs and TPCs are on, which memory partitions and cache slices, and how many the design has.
+  driver  /dev/nvidiactl: which GPCs and TPCs are on, which memory partitions and cache slices, and the family's limits.
           The same calls nvidia-smi and the CUDA library make. Every one used here is marked NON_PRIVILEGED in the driver's own table.
 It never asks for the serial number, the UUID or any other number of the card itself, and prints no PCI address.
 """
@@ -29,7 +29,7 @@ ARCH_INFO = 0x20801701                                  # ctrl2080mc.h
 GR_INFO, GR_INFO_V2, GPC_MASK, TPC_MASK = 0x20801201, 0x20801228, 0x2080122A, 0x2080122B         # ctrl2080gr.h
 FB_INFO, FB_INFO_V2, FB_FS = 0x20801301, 0x20801303, 0x20801346                                  # ctrl2080fb.h
 GR_FS = 0x20803801                                      # ctrl2080grmgr.h
-# What the design holds before anything is switched off: "litter" values, ctrl0080gr.h
+# "Litter" values, ctrl0080gr.h. An L4 (AD104) gives 12 GPCs and 6 partitions, which are AD102's: limits of the family, not this die's design
 LITTER = {"gpcs": 0x14, "fbps": 0x15, "tpcs_per_gpc": 0x17, "fbpas": 0x1B, "pes_per_gpc": 0x1C, "sms_per_tpc": 0x20, "ltcs": 0x25, "ltc_slices": 0x26, "ltcs_per_fbp": 0x28,
           "rops_per_gpc": 0x29, "fbpas_per_fbp": 0x2B, "slices_per_ltc": 0x32, "gpcs_per_dielet": 0x38, "cpcs_per_gpc": 0x3A}
 GR_NOW = {"gpcs_on": 0x07, "cores_on": 0x1D, "sm_version": 0x0C, "warps_per_sm": 0x0D}

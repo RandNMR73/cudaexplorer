@@ -1,4 +1,7 @@
-"""A made-up NVIDIA driver for the tests: it answers nvidia_probe.Driver's ioctls from a description of a GPU. No card behaves like this for sure."""
+"""A made-up NVIDIA driver for the tests: it answers nvidia_probe.Driver's ioctls from a description of a GPU.
+
+Its shape follows what a real L4 answered on 2026-12-23: gpcs, tpcs_per_gpc and fbps are the family's limits (AD102's), and FB_GET_FS_INFO may be refused.
+"""
 import ctypes as C
 import struct
 
@@ -81,7 +84,7 @@ class Fake:
 
 def l4(**more):
     """What an L4 would answer if NVIDIA's whitepaper is right: 5 GPCs of 6 TPCs, one TPC off. Which one is made up."""
-    return Fake(0x190, 4, 5, {0: 63, 1: 63, 2: 0b101111, 3: 63, 4: 63}, 6, 3, 0b111, 48, 192, **more)
+    return Fake(0x190, 4, 12, {0: 63, 1: 63, 2: 0b101111, 3: 63, 4: 63}, 6, 6, 0b111, 48, 192, **more)
 
 
 def rtx5090(**more):

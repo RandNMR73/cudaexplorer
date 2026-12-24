@@ -35,8 +35,8 @@ Certainty is about the die and what is switched on. A spare that no driver menti
 | Mac: `uname`, sysctl | chip number, CPU family, cores and L2 by kind | on an M3 |
 | Mac: the registry's `cpus` node | cores by cluster | on an M3 |
 | Mac: the GPU's `GPUConfigurationVariable` | `num_cores`, the slots in the design; `core_mask_list`, one mask a cluster of those that are on | on an M3 with all on, and against registry listings people published for an M2 Pro (19 of 20) and an M3 Max (30 of 40), where the masks add up to `gpu-core-count` |
-| NVIDIA: `nvidia_probe.py`, NVML and CUDA | SMs, bus width, PCI number | on an L4 on a shared computer: 58 SMs by both, 192 bits |
-| NVIDIA: `nvidia_probe.py`, the driver | GPC and TPC masks, memory partitions, cache slices, and the design's counts | **not yet on a card**: on that L4 the driver refused, see below. Struct sizes and numbers compared with NVIDIA's open headers; tests use a made-up driver |
+| NVIDIA: `nvidia_probe.py`, NVML and CUDA | SMs, bus width, PCI number | on an L4: 58 SMs by both, 192 bits |
+| NVIDIA: `nvidia_probe.py`, the driver | GPC and TPC masks, memory partitions, size of the L2 | on an L4, no other card: 5 GPCs and 29 of 30 TPCs on, which is 58 SMs again. Struct sizes and numbers compared with NVIDIA's open headers |
 | AMD GPU: KFD topology | compute units on, and slots in the design | **not on hardware**; made-up files |
 | AMD RDNA GPU: `AMDGPU_INFO_DEV_INFO` | which compute units are on. Dropped if it doesn't add up to KFD's count | **not on hardware**. Offsets compared with the kernel's header |
 | Tenstorrent: the cluster descriptor | the harvesting masks: Tensix columns (Blackhole) or rows (Wormhole), memory banks, Ethernet and CPU tiles | **not on a card**; the masks in Tenstorrent's published example reports |
@@ -45,9 +45,9 @@ Certainty is about the die and what is switched on. A spare that no driver menti
 Apple doesn't document its registry fields; their meaning above is inferred from those listings. Two of the published M3 Max masks are identical, so the
 positions may be logical slots and not the place of a defect. APIC ids can skip numbers with nothing switched off, so a gap is a hint.
 
-On the L4 the driver refused to open the GPU. The script had taken the first GPU in the driver's list, which on a shared computer can be someone
-else's, and the driver opens only a GPU whose device file the program holds. It now looks for its own GPU by PCI address and leaves the rest alone.
-That this was the cause is inferred from the driver's source; it hasn't been run again.
+The L4 corrected two things. The driver also gives counts that look like the design's, but for an AD104 it said 12 GPCs and 6 memory partitions, which are
+AD102's. They are limits of the family, so the full design of an NVIDIA die comes from the catalogue, and certainty there is medium at most. And on a
+shared computer the driver's list holds other people's GPUs, which it refuses to open, so the script looks for its own by PCI address and leaves the rest alone.
 
 A Tenstorrent mask counts columns or rows in NoC 0 order. The reader also gives their places on the die by the table in Tenstorrent's driver library.
 In its example reports for a p100 and a p150 the two columns that are off are the last two places in that table, so they may be the firmware's
