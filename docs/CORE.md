@@ -18,10 +18,10 @@ On the page it is the tab **Cycle by cycle** (key 7), for a chip whose parts are
 
 What limits only some places of a scheduler, such as how many multiplies it can hold, shows once you choose that scheduler.
 
-One instruction's life, and a part with the curve its size was read from:
+A loop with two steady states, and one instruction's life:
 
+![A counter in memory: 1.00 or 4.01 cycles a turn](core-light.jpg)
 ![Three turns, instruction by instruction](core-life-light.jpg)
-![The integer scheduler of an efficiency core](core-light.jpg)
 
 ## What is measured and what is modelled
 
@@ -207,7 +207,7 @@ What it leaves out:
 ## Another chip
 
 Write `core/chips/ID.json` as [core/FORMAT.md](../core/FORMAT.md) says and run `python3 core/check.py ID`. The command and the page show it, for a GPU or a Tensix core too. A program can be followed
-through it once `work` says what each class of ARM instruction costs.
+through it once `work` says what each class of ARM instruction costs and the file says `"programs": "arm64"`: do that when you have compared the model with the chip.
 
 ## Files
 

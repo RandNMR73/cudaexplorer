@@ -50,6 +50,8 @@ def problems(chip):
     out += [f"{chip['id']}: two parts are called {i}" for i in chip.get("twice", [])]
     out += [f"{chip['id']}, core {c['id']}: order is \"in\" or left out" for c in chip["cores"] if c.get("order") not in (None, "in")]
     out += [f"{chip['id']}, core {c['id']}: rewrite is \"waits\" or left out" for c in chip["cores"] if c.get("rewrite") not in (None, "waits")]
+    if chip.get("programs") not in (None, "arm64") or chip.get("programs") and not any(w["id"] == "int" for w in chip["work"]):
+        out.append(f"{chip['id']}: programs is \"arm64\" or left out, and needs `work` that says what each class of instruction costs")
     known = {w["id"] for w in chip["work"]} | {"all"}
     for p in parts:
         at = f"{chip['id']}, {p.get('id', 'a part without an id')}"

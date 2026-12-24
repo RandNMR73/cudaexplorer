@@ -188,7 +188,7 @@ window.KXCore = (() => {
       if (T.core !== whichCore) { T.core = whichCore; T.part = null; }
       if (T.why) return { body: h("div", { class: "error" }, T.why) };
       if (!T.got) { load().then(app.draw); return { body: h("div", { class: "empty" }, "Loading the core…") }; }
-      const chip = T.got, s = app.sides.arm, w = chip.cores.some((c) => c.id === T.core) ? T.core : chip.cores[0].id, loop = loopOf(s), can = !app.py() && loop && chip.work.some((x) => x.id === "int");
+      const chip = T.got, s = app.sides.arm, w = chip.cores.some((c) => c.id === T.core) ? T.core : chip.cores[0].id, loop = loopOf(s), can = !app.py() && loop && chip.programs === "arm64";
       const on = T.with && can, of = keyOf(s, w), g = on && T.view && T.view.of === of ? T.view : null, error = on && T.error && T.error.of === of ? T.error.text : null;
       if (on && !g && !error && !s.busy && !s.stale) ask(s, w);
       const seg = (label, all, value, set) => h("span", { class: "lw-seg", role: "group", "aria-label": label }, all.map(([v, t]) => h("button", { "aria-pressed": String(v === value), onclick: () => { set(v); keep(); app.draw(); } }, t)));
@@ -219,6 +219,6 @@ window.KXCore = (() => {
   }
   const key = () => h("div", { class: "dp-key pc-key" }, [["measured", "Measured here"], ["modelled", "Fitted with the model"], ["documented", "Published by somebody"], ["unknown", "Not known"]].map(([k, t]) => h("span", { class: "cv-f k-" + k }, t)));
   /* The chips a program can be followed through part by part, and whether this Mac is one: [value, label] for a menu. */
-  const choices = (chips) => chips.filter((c) => c.kind === "cpu" && c.programs).flatMap((c) => c.cores.map((k) => [`${c.id}:${k.id}`, c.cores.length > 1 ? `${c.name}, ${k.name.toLowerCase()}` : c.name]));
+  const choices = (chips) => chips.filter((c) => c.programs === "arm64").flatMap((c) => c.cores.map((k) => [`${c.id}:${k.id}`, c.cores.length > 1 ? `${c.name}, ${k.name.toLowerCase()}` : c.name]));
   return { tab, core, part, choices };
 })();

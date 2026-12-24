@@ -77,6 +77,8 @@ renaming, `handover_later`, for a load that is renamed in a later cycle than its
 
 ## A program on it
 
+A file with `"programs": "arm64"` at the top lets the CPU page and `explorer.py cycles` follow ARM code through the chip. Say it only once the model has been compared with the real chip: until then it is drawn, and no program runs on it.
+
 `core/model.py` runs a loop through the parts of a CPU core, one cycle at a time. It reads `width` parts, every `queue` with `held` and a known `size`, every `unit` with `takes`, and `work`.
 A part whose size isn't known never stops the model, and is named in the result's `left_out`: **show it**. What it says is always `modelled`. Other kinds of chip are drawn, and get their
 own model from whoever knows how they work.

@@ -41,9 +41,9 @@ def _join(into, rows, key):
 
 
 def put_together(files, name=""):
-    out = {"id": files[0]["id"], "name": files[0].get("name", name), "kind": None, "about": "", "cores": [], "pipeline": [], "work": [], "curves": [], "notes": [], "twice": []}
+    out = {"id": files[0]["id"], "name": files[0].get("name", name), "kind": None, "about": "", "cores": [], "pipeline": [], "work": [], "curves": [], "notes": [], "twice": [], "programs": None}
     for x in files:
-        for k in ("name", "kind", "about"):
+        for k in ("name", "kind", "about", "programs"):
             out[k] = x.get(k) or out[k]
         out["notes"] += [n for n in x.get("notes", []) if isinstance(n, str) and x.get("pipeline")]
         out["curves"] += [c for c in x.get("curves", []) if c.get("part")]
@@ -64,7 +64,7 @@ def load(chip):
 
 
 def every():
-    return [{"id": x["id"], "name": x["name"], "kind": x["kind"], "cores": [{"id": c["id"], "name": c["name"]} for c in x["cores"]], "programs": any(w["id"] == "int" for w in x["work"])} for x in (put_together(f) for f in _files().values() if any(y.get("pipeline") for y in f))]
+    return [{"id": x["id"], "name": x["name"], "kind": x["kind"], "cores": [{"id": c["id"], "name": c["name"]} for c in x["cores"]], "programs": x["programs"]} for x in (put_together(f) for f in _files().values() if any(y.get("pipeline") for y in f))]
 
 
 def value(part, key, default=None):

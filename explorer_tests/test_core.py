@@ -195,6 +195,13 @@ class OneView(unittest.TestCase):
         with self.assertRaises(core.Refused):
             cycles.through("apple_m3:x")
 
+    def test_a_chip_nobody_checked_only_gets_drawn(self):
+        """The boards' cores say what instructions cost too, but the model hasn't been compared with them."""
+        self.assertIsNone(cycles.through("pi4"))
+        self.assertEqual([c["id"] for c in pipe.chips() if c["programs"]], ["apple_m3"])
+        with self.assertRaises(core.Refused):
+            pipe.look(self.build(HAND)[0], 0, 1, "pi4")
+
     def test_the_longest_chain(self):
         built, loop = self.build((ROOT / "cpu/examples/dot.c").read_text())
         got = cycles.view(built, loop["start"], loop["end"], "apple_m3")

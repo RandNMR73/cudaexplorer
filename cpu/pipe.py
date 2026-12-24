@@ -209,8 +209,8 @@ def look(built, start, end, chip_=None, which=None, first=0, turns=3, args=None,
     m, got = _module("model"), chip(chip_)
     if built["arch"] != "arm64":
         raise core.Refused("Only ARM code can be followed through a core so far. Choose the ARM build.")
-    if not any(w["id"] == "int" for w in got["work"]):
-        raise core.Refused(f"{got['name']} can be drawn, but nobody has written what each ARM instruction costs on it, so no program can be followed.")
+    if got["programs"] != "arm64":
+        raise core.Refused(f"{got['name']} can be drawn, but no program can be followed through it yet: nobody has checked this model against that chip.")
     which = which or got["cores"][0]["id"]
     if which not in [c["id"] for c in got["cores"]]:
         raise core.Refused(f"{got['name']} has these cores: {', '.join(str(c['id']) for c in got['cores'])}.")

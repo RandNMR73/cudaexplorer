@@ -70,7 +70,7 @@ class Core:
         title = f"{title or e['title']}, {'performance' if self.id == 'p' else 'efficiency'} core"
         if any(c["name"] == title for c in self.curves):
             return title
-        pts = sorted([p[0], round(1 / p[1] if invert else p[1], 3)] for p in g["points"] if keep is None or keep(p[0]))
+        pts = sorted([p[0], round(1 / p[1] if invert else p[1], 3)] for p in g["points"] if keep is None or keep(p[0])) if all(not isinstance(p[0], str) for p in g["points"]) else [[p[0], round(1 / p[1] if invert else p[1], 3)] for p in g["points"] if keep is None or keep(p[0])]
         if len(pts) > 90:                                   # every point near the step, and fewer far from it
             near = g["at"][0] if g["at"] else 0
             step = len(pts) // 60 + 1
@@ -112,7 +112,7 @@ def main():
     p, e = Core("p", answers), Core("e", answers)
     mac_parts.performance(p)
     mac_parts.efficiency(e)
-    out = {"id": measure.re.sub(r"[^a-z0-9]+", "_", p.on.lower()), "name": p.on, "kind": "cpu", "about": mac_parts.ABOUT, "cores": mac_parts.CORES,
+    out = {"id": measure.re.sub(r"[^a-z0-9]+", "_", p.on.lower()), "name": p.on, "kind": "cpu", "programs": "arm64", "about": mac_parts.ABOUT, "cores": mac_parts.CORES,
            "pipeline": p.parts + e.parts, "work": p.work + e.work, "curves": p.curves + e.curves, "notes": mac_parts.NOTES}
     rows = ",\n".join(f' "{k}": ' + ("[\n" + ",\n".join("  " + json.dumps(x, ensure_ascii=False) for x in v) + "]" if isinstance(v, list) else json.dumps(v, ensure_ascii=False)) for k, v in out.items())
     f = HERE / "chips" / f"{out['id']}.json"
