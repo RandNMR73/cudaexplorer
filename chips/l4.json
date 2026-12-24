@@ -3917,7 +3917,7 @@
     "value": null,
     "unit": null,
     "kind": "unknown",
-    "source": "A ring of 768 lines in room for 712 misses about a third of its loads, and one of 1,024 about four fifths. Dropping the line unused longest would miss all of them, and dropping one at random about 15% and 55%. So it is neither."
+    "source": "A ring of 768 lines in room for 712 misses about a third of its loads, and one of 1,024 about four fifths. Dropping the line unused longest would miss all of them, and dropping one at random about 14% and 55%. So it is neither."
    },
    "latency": {
     "value": 43.05,
