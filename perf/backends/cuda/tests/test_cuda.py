@@ -3,9 +3,13 @@ import gzip
 import json
 import sys
 import tempfile
-import tomllib
 import unittest
 from pathlib import Path
+
+try:
+    import tomllib
+except ImportError:            # before Python 3.11; the tool itself doesn't need it
+    tomllib = None
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parents[2]), str(HERE.parent)]
@@ -23,6 +27,8 @@ import record  # noqa: E402
 def launch(src, given=None, function=None):
     k = plan.pick(src, function)
     got = plan.launch(k, given)
+    if tomllib is None:
+        raise unittest.SkipTest("reading a plan back needs Python 3.11")
     return tomllib.loads(got["toml"]), got
 
 
