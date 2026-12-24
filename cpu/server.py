@@ -26,10 +26,11 @@ ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "cpu/web"
 WEBUI = ROOT / "studio/kernelscope/webui"
 STATE = Path(os.environ.get("KERNEL_EXPLORER_HOME", Path.home() / ".cache/kernel-explorer")) / "state.json"
-SHARED = {"studio_tokens.css": WEBUI, "shell.css": WEB, "shell.js": WEB}     # files every page loads, and where each is kept
+SHARED = {"studio_tokens.css": WEBUI, "shell.css": WEB, "shell.js": WEB, "lower.css": ROOT / "lower/web", "lower.js": ROOT / "lower/web"}     # files every page loads, and where each is kept
 MAX_BODY = 1_000_000
 DRAFTS: collections.OrderedDict = collections.OrderedDict()
 OUTPUTS: collections.OrderedDict = collections.OrderedDict()   # the last runs' results, to compare ARM with x86
+LOWERED: collections.OrderedDict = collections.OrderedDict()   # the last documents of forms
 LOCK = threading.Lock()
 
 sys.path.insert(0, str(ROOT / "studio/recorded"))
@@ -37,6 +38,9 @@ import serve as recorded  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "tt"))
 import ttapi  # noqa: E402
+
+sys.path.append(str(ROOT / "lower"))
+import providers  # noqa: E402
 
 
 def text(body, name, default=""):
@@ -61,10 +65,10 @@ def build_args(body):
 
 
 def api_state(_):
-    t = core.tools()
-    return {"compilers": {k: {x: v[x] for x in ("label", "version", "archs")} for k, v in t["compilers"].items()},
+    t, steps = core.tools(), providers.load("cpu")
+    return {"compilers": {k: {x: v[x] for x in ("label", "version", "archs", "kind")} for k, v in t["compilers"].items()},
             "mca": bool(t["mca"]), "rosetta": t["rosetta"], "targets": core.TARGETS, "models": core.MODELS,
-            "machine": core.machine(),
+            "machine": core.machine(), "forms": {k: [[i, steps.TITLES[i]] for i in v] for k, v in steps.FORMS.items()},
             "python": {"compilers": {k: {x: v[x] for x in ("label", "version", "archs", "numpy")} for k, v in pycore.interpreters().items()},
                        "targets": pycore.TARGETS},
             "examples": [{"id": f.stem, "name": f.name, "lang": "python" if f.suffix == ".py" else "c", "source": f.read_text()}
@@ -111,11 +115,39 @@ def api_run(body):
     return got
 
 
+def api_steps(body):
+    args = build_args(body)
+    if args.pop("lang") != "python":
+        raise core.Refused("Only Python needs this: the listing of a compiled kernel is already what the processor runs.")
+    return pycore.steps(**args)
+
+
 def api_sweep(body):
     args = build_args(body)
     if args["lang"] == "python":
         return pycore.run(args["source"], args["compiler"], args["target"], sweep=True)
     return core.run(**args, sweep=True)
+
+
+def api_lower(body):
+    """Every form the kernel takes (lower/FORMAT.md). The last few are kept, so going back to one is quick."""
+    args, style = build_args(body), "att" if body.get("syntax") == "att" else "intel"
+    name = text(body, "name", "") or {"python": "kernel.py", "c++": "kernel.cpp"}.get(args["lang"], "kernel.c")
+    key = json.dumps([args, style, name], sort_keys=True)
+    with LOCK:
+        if key in LOWERED:
+            LOWERED.move_to_end(key)
+            return LOWERED[key]
+    mod = providers.load("cpu")
+    if args.pop("lang") == "python":
+        got = mod.python(**args, name=name)
+    else:
+        got = mod.compiled(**build_args(body), syntax=style, name=name)
+    with LOCK:
+        LOWERED[key] = got
+        while len(LOWERED) > 4:
+            LOWERED.popitem(last=False)
+    return got
 
 
 def api_draft(body):
@@ -138,7 +170,7 @@ def api_drafted(body):
     return got
 
 
-API = {"state": api_state, "compile": api_compile, "model": api_model, "run": api_run, "sweep": api_sweep,
+API = {"state": api_state, "compile": api_compile, "model": api_model, "run": api_run, "steps": api_steps, "sweep": api_sweep, "lower": api_lower,
        "draft": api_draft, "drafted": api_drafted}
 PAGES = {"cpu": (WEB, API), "tt": (ROOT / "tt/web", {**ttapi.API, "draft": api_draft, "drafted": api_drafted})}
 

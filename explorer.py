@@ -5,6 +5,7 @@ and GPU (the recorded example, or your own studio).
     python3 explorer.py                       start all three and open the CPU one
     python3 explorer.py open FILE             open a .c, .cpp or .py file, starting the explorer if needed (--tt for Tenstorrent)
     python3 explorer.py bench FILE            compile, model and run it here, as text (--json, --metric)
+    python3 explorer.py lower FILE            every form it takes on the way to the hardware: --list, --form ID, --pass N, --diff
     python3 explorer.py tt FILE.c             build, check and simulate a Tenstorrent kernel, as text
     python3 explorer.py tt-setup              fetch and build ttsim, once
     python3 explorer.py why FILE[:FUNCTION]   say what limits a function on any hardware in perf/backends (docs/PERF.md)
@@ -17,8 +18,8 @@ and is what the Tenstorrent one builds with.
 import sys
 from pathlib import Path
 
-PERF = sys.argv[1:2] and sys.argv[1] in ("why", "history", "compare", "hardware")     # perf/cli.py; the rest is cpu/cli.py
-sys.path.insert(0, str(Path(__file__).resolve().parent / ("perf" if PERF else "cpu")))
+FOLDER = {"why": "perf", "history": "perf", "compare": "perf", "hardware": "perf", "lower": "lower"}.get((sys.argv[1:2] or [""])[0], "cpu")
+sys.path.insert(0, str(Path(__file__).resolve().parent / FOLDER))       # whose cli.py answers
 
 from cli import main  # noqa: E402
 
