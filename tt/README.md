@@ -69,6 +69,20 @@ pair split by a jump, a label or a call. Other ordering rules between units aren
 Add what you read on ttsim's issue tracker to `audit/known.json`. For another version of ttsim or the docs, change the pins at the
 top of `ttcore.py`, delete nothing, and run `tt-setup` and the audit again. A test fails when the audit and the pins disagree.
 
+## Every instruction, looked up
+
+Click an instruction's name in the listing, or open http://127.0.0.1:8770/atlas/tt/SFPMAD. The [instruction atlas](../docs/CPU_ATLAS.md) that
+the CPU explorer uses has all 134 Tensix instructions: their bits on each chip, what they read and write, the documented times, the order to
+keep, how far ttsim follows them, and the compute API calls that lead to them. A second set has the RISC-V cores' 84 integer instructions.
+
+    python3 explorer.py isa --isa tt "TTI_SFPMAD(1, 2, 3, 4, 0)"     # one line taken apart
+    python3 explorer.py isa --isa tt --find "latency>4"              # a search
+    python3 tt/isa/build.py                                          # gathers the facts again, then writes both sets
+
+[isa/facts.json](isa/facts.json) holds what the sources say, and [isa/convert.py](isa/convert.py) puts it in the
+[shared format](../isa/FORMAT.md). **No time in it was measured:** they are the documentation's. Where the documentation, ttsim and tt-metal
+split a word differently, each has a form of its own. Not there yet: Blackhole's floating point, half precision and vector instructions.
+
 ## The kernel
 
 Write `brisc`, `unpack`, `math` or `pack`: each runs on that RISC-V core, with nothing of TT-Metal in between.

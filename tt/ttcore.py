@@ -159,6 +159,29 @@ def decode(chip, word):
     return None
 
 
+@functools.cache
+def atlas(name):
+    """One of the two sets of tt/isa for links: {every name, in small letters: the instruction}."""
+    ins = json.loads((HERE / f"isa/{name}.isa.json").read_text())["instructions"]
+    return {k.lower(): x for x in ins for k in [*(a["id"] for a in x.get("also", [])), x["id"]]}
+
+
+def look_up(chip, name, word=None):
+    """Where the atlas has an instruction: this very word of a Tensix one, or a RISC-V one by its name. None if it isn't there."""
+    x = atlas("riscv" if word is None else "tensix").get(name.lower())
+    if not x:
+        return None
+    if word is None:
+        return f"/atlas/tt-riscv/{x['id']}"
+    here, best = CHIPS[chip]["label"].lower(), None
+    for f in x["forms"]:
+        fixed = [y for y in f["fields"] if "fixed" in y]
+        if here not in f.get("absent", []) and all(word >> y["low"] & (1 << y["width"]) - 1 == y["fixed"] for y in fixed):
+            n = sum(y["width"] for y in fixed)
+            best = max(best or (0, ""), (n, f["id"]), key=lambda b: b[0])
+    return f"/atlas/tt/{x['id']}" + (f"#f={best[1]}&x={word.to_bytes(4, 'little').hex()}" if best else "")
+
+
 def header(chip):
     """tensix.h for one chip: TTI_X(…) puts a fixed instruction in the code, TT_X(…) builds one while running."""
     out = ["#pragma once", "#include <stdint.h>", f"#define TT_CHIP_{'WORMHOLE' if chip == 'wh' else 'BLACKHOLE'} 1",
@@ -306,7 +329,7 @@ def listing(asm, chip):
                 name, args = got
                 used[name] = used.get(name, 0) + 1
                 rows.append({"text": name + "\t" + ", ".join(f"{a}={v}" for a, v in args), "op": name, "line": line, "vec": "tensix",
-                             "word": word, "flag": flag(chip, name, word)})
+                             "word": word, "flag": flag(chip, name, word), "atlas": look_up(chip, name, word)})
             else:
                 rows.append({"text": f".word\t{word:#010x}", "op": ".word", "line": line, "vec": None,
                              "flag": {"level": "no", "text": "Not a Tensix instruction", "title": "Pushing it is UndefinedBehavior (PushTensixInstruction.md)."}})
@@ -314,7 +337,7 @@ def listing(asm, chip):
         if bare.startswith("."):
             continue
         op, _, args = bare.partition("\t")
-        rows.append({"text": op + ("\t" + args.strip() if args.strip() else ""), "op": op, "line": line, "vec": None, "flag": None})
+        rows.append({"text": op + ("\t" + args.strip() if args.strip() else ""), "op": op, "line": line, "vec": None, "flag": None, "atlas": look_up(chip, op)})
     for i, f in enumerate(functions):
         f["end"] = functions[i + 1]["start"] if i + 1 < len(functions) else len(rows)
     functions = [f for f in functions if f["end"] > f["start"]]

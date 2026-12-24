@@ -1,7 +1,9 @@
 """The atlas's data, checked without ttsim, a card or a network. The last class reads the docs too, when `explorer.py tt-setup` has fetched them."""
+import importlib.util
 import json
 import random
 import re
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -9,6 +11,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent), str(HERE)]
 import build  # noqa: E402
+import convert  # noqa: E402
 import isa  # noqa: E402
 import riscv  # noqa: E402
 import rules  # noqa: E402
@@ -95,11 +98,83 @@ class Claims(unittest.TestCase):
 
     def test_the_rules_agree_with_the_hazard_checker(self):
         import hazards
-        two = {c: {n for ops, on, effect, _, page in rules.RULES if page == "SFPMAD" and c in on for n in ops.split() if set(ops.split()) >= {"SFPMAD", "SFPMUL"}} for c in CHIPS}
+        two = {c: {n for ops, on, effect, _, page, _ in rules.RULES if page == "SFPMAD" and c in on for n in ops.split() if set(ops.split()) >= {"SFPMAD", "SFPMUL"}} for c in CHIPS}
         self.assertEqual(two, {"wh": hazards.LATE, "bh": hazards.LATE_BLACKHOLE})
 
     def test_the_pins_are_the_explorers(self):
         self.assertEqual((isa.facts()["ttsim"], isa.facts()["docs"], isa.facts()["tt_metal"]), (ttcore.TTSIM, ttcore.DOCS, build.METAL))
+
+
+class Shared(unittest.TestCase):
+    """The same facts in the shared atlas's format."""
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location("isa_engine", HERE.parents[1] / "isa/engine.py")
+        cls.engine = sys.modules["isa_engine"] = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.engine)
+        cls.set = cls.engine.Set(json.loads((HERE / "tensix.isa.json").read_text()))
+        cls.cores = cls.engine.Set(json.loads((HERE / "riscv.isa.json").read_text()))
+
+    def test_the_files_are_what_the_facts_make(self):
+        for s, made in ((self.set, convert.tensix(isa.facts())), (self.cores, convert.cores())):
+            self.assertEqual({**s.head, "instructions": list(s.everything())}, json.loads(json.dumps(made)), f"{s.id}: run tt/isa/convert.py again")
+
+    def test_nothing_is_wrong_with_them(self):
+        for s in (self.set, self.cores):
+            self.assertEqual(self.engine.check.check(s.head, s.everything())[0], [])
+
+    def test_a_listed_word_opens_on_a_form_of_its_own_chip_that_reads_it_alike(self):
+        pick = random.Random(2)
+        for chip, name, x in present():
+            title = ttcore.CHIPS[chip]["label"].lower()
+            for i, form in enumerate(isa.fields(chip, name)):
+                values = {f["name"]: pick.randrange(1 << f["width"]) for f in form["fields"] if "value" not in f}
+                word = isa.encode(chip, name, values, i)
+                at = ttcore.look_up(chip, x["ttsim"]["as"], word)
+                self.assertRegex(at, rf"^/atlas/tt/{name}#f=[\w.]+&x=[0-9a-f]{{8}}$", (chip, name))
+                id, code = re.search(r"f=(.*)&x=(.*)", at).groups()
+                self.assertNotIn(title, self.set.form(id).get("absent", []))
+                self.assertEqual(int.from_bytes(bytes.fromhex(code), "little"), word)
+                got = self.set.read(code, id)
+                self.assertEqual((got["id"], got["form"]), (name, id))
+                if self.set.form(id)["by"] == "docs" and id.split(".")[0] == form["name"]:
+                    self.assertEqual({f["name"]: f["value"] for f in got["fields"] if "fixed" not in f}, {k.removesuffix(" (signed)"): v for k, v in values.items()}, (chip, id))
+
+    def test_a_macro_with_its_arguments_reads_as_tt_metal_builds_it(self):
+        pick, tried = random.Random(3), 0
+        for chip, name, x in present():
+            args = x["encodings"]["tt-metal"] or []
+            macro = next(iter(x["macros"]), None)
+            if not args or self.set.resolve(f"TTI_{macro}") != name:
+                continue
+            first = next(f for f in self.set.kept[name]["forms"] if sum("fixed" not in y for y in f["fields"]) == len(args))
+            if ttcore.CHIPS[chip]["label"].lower() in first.get("absent", []):
+                continue                                                      # a line of text can't say which chip it is for
+            tried += 1
+            values = {f["low"]: pick.randrange(1 << f["width"]) for f in first["fields"] if "fixed" not in f}
+            got = self.set.write(f"TTI_{macro}({', '.join(str(values[a['low']]) for a in args)})")
+            self.assertEqual(int.from_bytes(bytes.fromhex(got["code"]), "little"), x["opcodes"][0] << 24 | sum(v << low for low, v in values.items()), (chip, name))
+        self.assertGreater(tried, 100)
+
+    def test_what_ttsim_and_the_docs_split_differently_stays_two_forms(self):
+        self.assertEqual({f["by"] for f in self.set.kept["UNPACR"]["forms"]}, {"docs", "ttsim"})
+        self.assertEqual([f["id"] for f in self.set.kept["SFPLOAD"]["forms"]], ["SFPLOAD.blackhole", "SFPLOAD.wormhole"])
+        self.assertEqual(len(self.set.kept["SFPMAD"]["forms"]), 1)
+
+    def test_the_words_of_the_tables_become_numbers(self):
+        self.assertEqual([convert.number(t) for t in ("3 or 4", "≥ 15", "≤ 1/12", "0.5")], [(3, 4, None), (15, None, "least"), (1 / 12, None, "most"), (0.5, None, None)])
+        every = {(t["value"], t.get("bound")) for t in self.set.kept["ATINCGET"]["times"] if t["what"] == "every"}
+        self.assertEqual(every, {(12, "least")})
+
+    def test_every_riscv_word_is_the_assemblers(self):
+        mc = ttcore.core.LLVM / "llvm-mc"
+        if not mc.exists():
+            self.skipTest("needs Homebrew's llvm")
+        text = "".join(x["forms"][0]["text"] + "\n" for x in self.cores.everything())
+        out = subprocess.run([str(mc), "-triple=riscv32", "-mattr=+m,+zicsr,+zaamo,+zba,+zbb", "-show-encoding"], input=text, capture_output=True, text=True, timeout=30)
+        self.assertEqual(["".join(b[2:] for b in m.split(",")) for m in re.findall(r"encoding: \[(.*?)\]", out.stdout)], [x["forms"][0]["code"] for x in self.cores.everything()], out.stderr)
+        for x in self.cores.everything():
+            self.assertEqual(self.cores.read(x["forms"][0]["code"])["id"], x["id"])
 
 
 @unittest.skipUnless(build.PAGES.exists(), "the docs aren't here: python3 explorer.py tt-setup")

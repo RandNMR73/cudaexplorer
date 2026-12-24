@@ -221,6 +221,13 @@ class Tenstorrent(unittest.TestCase):
         self.assertEqual([len(ttcore.compile_kernel(source, c)["early"]) for c in ("wh", "bh")], [1, 0])
         self.assertEqual(ttcore.compile_kernel((TT / "square.c").read_text(), "wh")["early"], [])
 
+    def test_every_listed_instruction_leads_to_the_atlas(self):
+        for chip in ttcore.CHIPS:
+            for f in sorted(TT.glob("*.c")):
+                for r in ttcore.compile_kernel(f.read_text(), chip)["rows"]:
+                    if "text" in r:
+                        self.assertRegex(r["atlas"] or "", r"^/atlas/tt/\w+#f=" if r["vec"] else r"^/atlas/tt-riscv/\w+$", (chip, f.name, r["text"]))
+
     def test_a_refused_mode_is_flagged_and_does_stop(self):
         source = '#include "tensix.h"\nvoid math(void) { TTI_SFPMAD(0, 0, 10, 1, 4); TT_SFPNOP(); }\n'
         for chip in ttcore.CHIPS:

@@ -100,6 +100,12 @@ trace over the documented peak. It is always `modelled`. So is a link's load: th
 There is no cycle model for bare-metal kernels. The documentation gives the latency of Vector Unit instructions but not of the RISC-V cores'
 issue and polling around them, and there are no published measurements of single kernels to check such a model against.
 
+## The instruction atlas
+
+Every Tensix instruction has a page at `/atlas/tt/NAME`, and the RISC-V cores' integer instructions at `/atlas/tt-riscv/NAME`. The listing of the
+[Tenstorrent explorer](../tt/README.md) links to them, and agents use `instruction` and `find_instructions`. The times there are the documentation's,
+not measurements.
+
 ## Formats
 
 tt-metal v0.84.0 (`c40b7c5`), read from its source: `profiler.cpp`, `kernel_profiler.hpp`, `perf_counters.hpp`, `process_ops_logs.py`. Columns are
@@ -143,5 +149,6 @@ Tune only on those marked `"held_out": false`.
 
     python3 perf/backends/tt/tests/test_tt.py
     python3 perf/backends/tt/tests/test_layers.py       # other languages, and whole commands
+    python3 tt/isa/test_isa.py                          # the atlas: its bits, its links, and that its files are current
 
 A few seconds, with no card, network or TT-NN. The remote run is tested against a pretend `ssh` and TT-NN; it says STAND-IN and never prints a grade.

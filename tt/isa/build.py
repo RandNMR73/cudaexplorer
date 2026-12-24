@@ -17,6 +17,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent), str(HERE)]
+import convert  # noqa: E402
 import rules  # noqa: E402
 import ttcore  # noqa: E402
 import words  # noqa: E402
@@ -71,11 +72,11 @@ def documented(name, chip, drawn):
 
 def macros(chip, tree):
     t = (tree / f"tt_metal/tt-llk/tt_llk_{ARCH[chip]}/common/inc/ckernel_ops.h").read_text().replace("\\\n", " ")
-    out = {}
+    out, wide = {}, {m[1]: dict(re.findall(r"is_valid\((\w+), (\d+)\)", m[2])) for m in re.finditer(r"#define TT_(\w+)_VALID\([^)]*\)(.*)", t)}
     for m in re.finditer(r"#define TT_OP_(\w+)(?:\(([^)]*)\))?\s+TT_OP\((0x[0-9a-fA-F]+),(.*)", t):
         low = {a: int(s) for a, s in re.findall(r"\(\((\w+)\)\s*<<\s*(\d+)\)", m[4])}
         args = [a.strip() for a in (m[2] or "").split(",") if a.strip()]
-        out[m[1]] = {"opcode": int(m[3], 16), "args": [{"name": a, "low": low[a]} for a in args if a in low]}
+        out[m[1]] = {"opcode": int(m[3], 16), "args": [{"name": a, "low": low[a], "width": int(wide[m[1]][a])} for a in args if a in low]}
     return out
 
 
@@ -272,7 +273,7 @@ def build(home=None):
                         "calls": pick([x for s in here for x in used[c].get(METAL_NAME.get(s, s), [])], words.USUAL.get(name, ())), "call_count": len({x["call"] for s in here for x in used[c].get(METAL_NAME.get(s, s), [])})}
         out[name] = {"does": does, "unit": unit(name), "page": page if text(page) and name not in words.QUASAR_ONLY else "MatrixUnit" if name in LEGACY else None,
                      "state": state(reads, "read") + state(writes, "write"), "settings": settings(name) if does else [], "timing": timing.get(name, []), "chips": chips,
-                     "rules": [{"with": [x for x in ops.split() if x != name], "chips": list(on), "effect": e, "rule": r, "source": p} for ops, on, e, r, p in rules.RULES if name in ops.split()],
+                     "rules": [{"with": [x for x in ops.split() if x != name], "chips": list(on), "effect": e, "rule": r, "source": p, "order": o} for ops, on, e, r, p, o in rules.RULES if name in ops.split()],
                      "near": [{"isa": k, "op": v[0], "but": v[1]} for k, v in near.items()]}
     return {"ttsim": ttcore.TTSIM, "docs": ttcore.DOCS, "tt_metal": METAL, "instructions": out}
 
@@ -290,3 +291,4 @@ if __name__ == "__main__":
         for n, x in ins.items():
             if x["chips"][c] and x["chips"][c]["disagree"]:
                 print("  ", n, " ".join(x["chips"][c]["disagree"]))
+    convert.write(d)

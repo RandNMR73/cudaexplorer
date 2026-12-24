@@ -53,7 +53,7 @@
     $("core").replaceChildren(h("option", { value: "" }, "Every function"), ...fns.map((f) => h("option", { value: f.id }, f.name)));
     $("core").value = fns.some((f) => f.id === was) ? was : "";
     const f = fns.find((x) => x.id === $("core").value), from = f ? f.start : 0, to = f ? f.end : S.built.rows.length;
-    S.list = KX.listing(host, { rows: S.built.rows.slice(from, to), functions: fns.filter((x) => x.start >= from && x.end <= to).map((x) => ({ ...x, start: x.start - from })), onLine: (l) => point(l, true),
+    S.list = KX.listing(host, { rows: S.built.rows.slice(from, to), functions: fns.filter((x) => x.start >= from && x.end <= to).map((x) => ({ ...x, start: x.start - from })), link: (r) => r.atlas || "/atlas/", onLine: (l) => point(l, true),
       onRow: (i) => { const r = S.built.rows[i + from]; if (r.vec) { S.op = r.op; pickTab("isa"); } if (r.line) S.ed.revealLineInCenterIfOutsideViewport(r.line); } });
     if (S.error) host.prepend(h("div", { class: "error" }, S.error));
     $("warn").replaceChildren(...S.built.early.map((w) => h("button", { onclick: () => { $("core").value = ""; list(); S.list.row(w.row).scrollIntoView({ block: "center" }); point(w.line); } },
@@ -110,7 +110,7 @@
   function detail(op) {
     const x = facts(op);
     if (!x) return h("div", { class: "empty" }, h("b", {}, "Choose an instruction"), "Its known limits in ttsim appear here.");
-    return h("div", { class: "detail" }, h("h3", {}, op), h("span", { class: "st " + x.state }, STATES[x.state]), x.page && h("span", {}, "  ", link("Tenstorrent's page", page(x))),
+    return h("div", { class: "detail" }, h("h3", {}, op), h("span", { class: "st " + x.state }, STATES[x.state]), h("span", {}, "  ", h("a", { href: "/atlas/tt/" + op, target: "isa" }, "Its bits, times and rules")), x.page && h("span", {}, "  ", link("Tenstorrent's page", page(x))),
       h("ul", {}, x.notes.map((n) => { const l = LINKS[n.from]?.(n); return h("li", {}, n.text, l && h("span", { class: "src" }, link(l[0], l[1]))); })));
   }
 
@@ -186,13 +186,14 @@
       h("h3", {}, "How far to trust it"), h("p", {}, `ttsim ${S.state.audit.ttsim.tag} is Tenstorrent's own simulator. It lacks some instructions, refuses some modes and doesn't model some hardware bugs. Most instructions were checked by running the pseudocode in Tenstorrent's documentation beside ttsim on random inputs. A few, such as UNPACR and PACR, were only read and say "Not compared". Nothing was checked on a real chip.`),
       h("h3", {}, "The //@ lines"), h("p", {}, "//@ x: f32[32] = -4 .. 4 makes an input called X, and //@ out y: f32[32] a result called Y. Types are f32, i32, u32, u16 and u8."),
       h("h3", {}, "Keys"), h("dl", {}, [["⌘↵", "Build"], ["⇧⌘↵", "Simulate"], ["⌘K", "Commands"], ["1 to 3", "Results tabs"], ["?", "This help"]].flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
+      h("h3", {}, "Instructions"), h("p", {}, "Click an instruction's name in the listing to look it up in the ", h("a", { href: "/atlas/", target: "isa" }, "instruction atlas"), ": its bits, what it reads and writes, its documented times and the order to keep."),
       h("form", { method: "dialog", style: "margin-top:16px;text-align:right" }, h("button", { class: "btn" }, "Close"))));
     $("about").showModal();
   };
   $("help").onclick = about;
   const open = KX.palette(() => [["Build", build, "⌘↵"], ["Simulate", run, "⇧⌘↵"], ...TABS.map(([id, l], i) => ["Show " + l.toLowerCase(), () => pickTab(id), String(i + 1)]),
     ...Object.entries(S.state.chips).map(([id, c]) => ["Build for " + c.label, () => { $("chip").value = id; build(); }]), ...examples.map((x) => ["Open example " + x.id, () => load(x.source, "c", x.id)]),
-    ["Switch light and dark", KX.flip], ["Reset the layout", () => { Object.assign(lay, { a: .46, top: .6 }); apply(); }], ["Open the CPU explorer", () => (location.href = "/cpu/")],
+    ["Look up an instruction", () => window.open("/atlas/", "isa")], ["Switch light and dark", KX.flip], ["Reset the layout", () => { Object.assign(lay, { a: .46, top: .6 }); apply(); }], ["Open the CPU explorer", () => (location.href = "/cpu/")],
     ["Open the GPU explorer", () => (location.href = "/ide/#p=scratch&t=guest_kernel")], ["Help", about, "?"]]);
   $("commands").onclick = open;
   KX.keys({ "mod+enter": build, "mod+shift+enter": run, "mod+k": open, "?": about, "shift+?": about, ...Object.fromEntries(TABS.map(([id], i) => [String(i + 1), () => pickTab(id)])) });
