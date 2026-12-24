@@ -219,6 +219,20 @@ def chip_(args):
 WHY = {"first": "first touch", "capacity": "too big", "conflict": "badly placed", "taken": "taken by another core", "pushed": "dropped from below"}
 
 
+def both(x, key, f=lambda v: f"{v:,}"):
+    """A count under both rules: one number when they agree within 1%, else "low to high"."""
+    get = lambda t: key(t) if callable(key) else t[key]  # noqa: E731
+    a = get(x)
+    b = get(x["random"]) if x.get("random") else a
+    lo, hi = sorted((a, b))
+    return f(a) if hi - lo <= .01 * abs(hi) else f"{f(lo)} to {f(hi)}"
+
+
+def reasons(x, sep=", "):
+    keys = [k for k in WHY if x["reasons"].get(k) or (x.get("random") or x)["reasons"].get(k)]
+    return sep.join(f"{both(x, lambda t, k=k: t['reasons'][k])} {WHY[k]}" for k in keys)
+
+
 def cache_(args, source, function, how):
     import caches
     got = caches.look(args.chip, args.core, dict(x.split("=", 1) if "=" in x else (x, "") for x in args.set), source=source, function=function, n=args.n, warm=args.warm, **how)
@@ -230,27 +244,31 @@ def cache_(args, source, function, how):
     print(f"{tag('modelled')}what follows\n")
     for x in got["levels"]:
         if "sets" not in x:
-            print(f"  {x['id']:<9}{x['accesses']:>11,} requests, {size(x['bytes_in'])} read, {size(x['bytes_out'])} written")
+            print(f"  {x['id']:<9}{both(x, 'accesses'):>11} requests, {size(x['bytes_in'])} read, {size(x['bytes_out'])} written")
             continue
-        why = ", ".join(f"{v:,} {WHY[k]}" for k, v in x["reasons"].items() if v)
-        print(f"  {x['id']:<9}{x['accesses']:>11,} asked, {x['hits'] / max(1, x['accesses']) * 100:5.1f}% found, {x['misses']:,} missed{': ' + why if why else ''}")
+        why, found = reasons(x), both(x, lambda t: t["hits"] / max(1, t["accesses"]) * 100, lambda v: f"{v:.1f}")
+        print(f"  {x['id']:<9}{both(x, 'accesses'):>11} asked, {found:>5}% found, {both(x, 'misses')} missed{': ' + why if why else ''}")
         if x["used"] is not None and x["fetched"]:
             print(f"  {'':<9}{size(x['bytes_in'])} in, {size(x['bytes_out'])} out. Of what it fetched, {x['used'] / x['fetched'] * 100:.0f}% was used{'. False sharing: ' + format(x['false_sharing'], ',') + ' misses' if x['false_sharing'] else ''}")
     x = next((x for x in got["levels"] if "sets" in x), None)
     if x:
         print(f"\n{x['id']} by line of code")
         for r in x["lines"][:10]:
-            print(f"  line {r['line'] or '?':>4}{r['accesses']:>11,} asked{r['misses']:>10,} missed  {', '.join(f'{v:,} {WHY[k]}' for k, v in r['reasons'].items() if v)}")
+            print(f"  line {r['line'] or '?':>4}{r['accesses']:>11,} asked  {both(r, 'misses'):>16} missed  {reasons(r)}")
         print(f"{x['id']} by array")
         for r in x["arrays"]:
-            print(f"  {r['name'][:18]:<19}{r['accesses']:>9,} asked{r['misses']:>10,} missed  {', '.join(f'{v:,} {WHY[k]}' for k, v in r['reasons'].items() if v)}")
+            print(f"  {r['name'][:18]:<19}{r['accesses']:>9,} asked  {both(r, 'misses'):>16} missed  {reasons(r)}")
         s = x["sets"]
         if s["count"] > 1:
             top = sorted(range(len(s["misses"])), key=lambda i: -s["conflict"][i])[:4]
             crowd = ", ".join(f"set {i * s['each']} with {s['conflict'][i]:,}" for i in top if s["conflict"][i])
             print(f"{x['id']} has {s['count']:,} sets, {sum(1 for a in s['accesses'] if a) * s['each']:,} of them used" + (f". Most crowded: {crowd}" if s["conflict"][top[0]] else ". None is crowded"))
     if got["wait"]:
-        print(f"\n{tag('modelled')}{got['wait']['cycles']:,.0f} cycles if every access waited for the one before. {got['wait']['says']}")
+        print(f"\n{tag('modelled')}{both({'cycles': got['wait']['cycles'], 'random': {'cycles': got['wait'].get('random', got['wait']['cycles'])}}, 'cycles', lambda v: f'{v:,.0f}')} cycles if every access waited for the one before. {got['wait']['says']}")
+    if got["sharing"]:
+        print("False sharing: " + got["sharing"])
+    if got["rules"]:
+        print("Ranges: " + got["rules"]["why"])
     print()
     for n in got["notes"] + got["left_out"]:
         print(n)

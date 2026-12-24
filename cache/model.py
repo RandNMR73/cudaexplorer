@@ -95,7 +95,7 @@ class _Level:
         self.count, self.shared = value(spec, "count"), value(spec, "shared_by")
         self.next, self.above = None, []
         self.all, self.sites, self.regions = _Tally(), {}, [_Tally() for _ in range(regions + 1)]
-        self.fetched = self.used = self.read = self.written = self.evictions = self.thrown = self.lucky = self.upgrades = 0
+        self.fetched = self.used = self.read = self.written = self.evictions = self.thrown = self.lucky = self.upgrades = self.near = 0
         self.instances, self.where, self.taken, self.pushed = {}, {}, {}, {}
         self.held = [0] * (regions + 1)
         if not s:
@@ -109,15 +109,16 @@ class _Level:
         inc = value(spec, "inclusive")
         self.inclusive, self.exclusive = _yes(inc, "inclusive", "yes"), isinstance(inc, str) and inc.lower() in ("exclusive", "victim")
         policy = str(value(spec, "replacement") or "").lower()
+        self.ever = False                                     # whether it dropped a line at all, in the call that fills it too
         self.known = bool(re.search(r"lru|fifo|random|round", policy))
         self.policy = "plru" if re.search(r"p(seudo)?-?\s?lru|tree", policy) and not self.ways & (self.ways - 1) and self.ways > 1 else "fifo" if re.search("fifo|round", policy) else "random" if "random" in policy else "lru"
         self.by_set = {"accesses": [0] * self.sets, "misses": [0] * self.sets, "conflict": [0] * self.sets}
-        self.full = self.sets == 1 and self.policy == "lru"      # it is its own comparison
+        self.full = self.sets == 1 and (self.policy == "lru" or s["guessed"])    # it is its own comparison, or nobody knows how lines are placed
 
     def clear(self):
         """Forget the counts, and keep what is held."""
         self.all, self.sites, self.regions = _Tally(), {}, [_Tally() for _ in self.regions]
-        self.fetched = self.used = self.read = self.written = self.evictions = self.thrown = self.lucky = self.upgrades = 0
+        self.fetched = self.used = self.read = self.written = self.evictions = self.thrown = self.lucky = self.upgrades = self.near = 0
         if self.real:
             self.by_set = {k: [0] * self.sets for k in self.by_set}
             for box in self.instances.values():
@@ -144,6 +145,7 @@ class _Instance:
         self.shadow = OrderedDict()                          # the same size, any line anywhere: line -> valid sectors
         self.seen = {}                                       # line -> sectors it ever had
         self.tree = [0] * level.sets if level.policy == "plru" else None
+        self.drawn = [[] for _ in range(level.sets)] if level.policy == "random" else None    # the lines of each set in a list, to draw one from
 
 
 def _spread(mask, sector):
@@ -188,6 +190,7 @@ class _Sim:
                 y = y.next
             if x.real and x.exclusive and (x.per > 1 or any(a.real and (a.line != x.line or a.per > 1) for a in x.above)):
                 raise Refused(f"{x.id}: a level that lives from what the one above drops needs whole lines of the same size as that one's.")
+        self.deep = False
         self.coherent, self.enter, self.chains, self.rng = coherent, enter, {}, random.Random(1)
         data = [x for x in self.levels.values() if x.kind != "tlb" and value(x.spec, "holds") != "instructions"]
         self.data = [x for x in data if x.real]
@@ -239,6 +242,7 @@ class _Sim:
             return 0
         level, box = path[k]
         if box is None:                                     # memory, or plain SRAM: always there
+            self.deep = True
             for t in self.tallies(level, site, region):
                 t.accesses += 1
                 t.hits += 1
@@ -390,7 +394,7 @@ class _Sim:
     def victim(self, level, box, n):
         way = box.sets[n]
         if level.policy == "random":
-            return self.rng.choice(list(way))
+            return box.drawn[n][int(self.rng.random() * len(box.drawn[n]))]
         if level.policy == "plru":
             node, span, at = 1, level.ways, 0
             while span > 1:
@@ -407,11 +411,15 @@ class _Sim:
             old = self.victim(level, box, n)
             slot = way[old][4]
             level.evictions += 1
+            level.ever = True
             self.drop(path, k, level, box, n, old)
         if level.policy == "plru":
             if slot is None:
                 slot = next(i for i in range(level.ways) if all(e[4] != i for e in way.values()))
             self.point(level, box, n, slot)
+        if level.policy == "random":
+            slot = len(box.drawn[n])
+            box.drawn[n].append(line)
         entry = way[line] = [sectors, dirty, 0, region, slot]
         level.where.setdefault(line, set()).add(box.i)
         level.held[region] += 1
@@ -420,6 +428,11 @@ class _Sim:
     def leave(self, level, box, n, line, keep=None):
         """Takes a line out; gives back its dirty bytes."""
         entry = box.sets[n].pop(line)
+        if level.policy == "random":                         # the last of the list takes its place
+            last = box.drawn[n].pop()
+            if last != line:
+                box.drawn[n][entry[4]] = last
+                box.sets[n][last][4] = entry[4]
         level.where[line].discard(box.i)
         level.held[entry[3]] -= 1
         level.used += _ones(entry[2])
@@ -581,11 +594,17 @@ def run(memory, accesses, enter=None, regions=(), coherent=True, buckets=64, ski
             raise Refused(f"Access {count} is of {size} bytes.")
         region = sim.region(address)
         if tlb:
+            was = tlb[0][0].all.hits
+            asked = tlb[0][0].all.accesses
             sim.ask(tlb, 0, address, size, False, site, region)
+            lost = tlb[0][0].all.accesses - asked - (tlb[0][0].all.hits - was)
         units.add(unit)
         if coherent and len(units) > 1:
             sim.others(path, address, size, write)
+        sim.deep = False
         sim.ask(path, 0, address, size, write, site, region)
+        if tlb and lost and not sim.deep:
+            tlb[0][0].near += lost
         if skip:
             skip -= 1
             if not skip:
@@ -608,7 +627,7 @@ def run(memory, accesses, enter=None, regions=(), coherent=True, buckets=64, ski
         if level.real:
             left = sum(_ones(e[2]) for box in level.instances.values() for way in box.sets for e in way.values())
             one.update(line=level.line, sector=level.sector, ways=level.ways, fetched=level.fetched, used=min(level.used + left, level.fetched) if level.kind != "tlb" else None,
-                       evictions=level.evictions, thrown_out=level.thrown, upgrades=level.upgrades, lucky=level.lucky, policy=level.policy, sets={"count": level.sets, **level.by_set},
+                       evictions=level.evictions, near=level.near, rule_known=level.known, ever_dropped=level.ever, thrown_out=level.thrown, upgrades=level.upgrades, lucky=level.lucky, policy=level.policy, sets={"count": level.sets, **level.by_set},
                        conflicts_known=not level.shape["guessed"], over_time=[[t, h[level.id]] for t, h in shots])
         out.append(one)
     return {"kind": "modelled", "accesses": count, "bytes": moved, "units": len(units), "names": sim.order + ["other"], "until": last, "levels": out, "left_out": _left_out(sim, units)}
