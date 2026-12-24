@@ -1,0 +1,86 @@
+# Inside a core: the parts of a chip's pipeline
+
+Every part an instruction goes through, from fetch to the end, as a list named `pipeline`. It stands in `chips/ID.json` beside `facts` and `memory`, or alone as
+`{"id": ID, "name": …, "cores": […], "pipeline": […], "work": […], "curves": […]}` in `core/chips/ID.json`; where both have a part, the second wins field by field.
+Check a file with `python3 core/check.py [ID or FILE]`. The page and `python3 explorer.py core ID` draw whatever is there; neither knows a chip by name.
+
+A CPU, a GPU and a Tensix core all fit. Say what your chip has, and leave out what it hasn't.
+
+```json
+{"id": "p_rob", "core": "p", "stage": "middle", "name": "Retire queue", "kind_of": "queue", "next": ["p_retire"],
+ "size": {"value": 320, "unit": "groups", "kind": "documented", "by": "Dougall Johnson", "source": "https://…",
+          "others": [{"value": 316, "unit": "groups", "kind": "measured", "source": "python3 core/measure.py groups", "spread": [315, 318], "when": "2026-12-23", "on": "Apple M3"}]},
+ "packs": {"value": 7, "unit": "instructions", "kind": "measured", "source": "…", "when": "…", "on": "…"},
+ "held": ["renamed", "retired"], "takes": ["all"], "about": "One plain sentence."}
+```
+
+## A part
+
+| Field | What it holds |
+| --- | --- |
+| `id`, `name`, `about` | `about` is one plain sentence, in your own words |
+| `core` | which kind of core it is in, by an id from `cores`: `[{"id": "p", "name": "Performance core", "about": …}]`. Left out on a chip with one kind |
+| `stage` | `front` (until an instruction is known), `middle` (until it has its place and registers), `back` (until its result is there), `end` (until it is gone) |
+| `kind_of` | `width` (so many a cycle go through), `queue` (holds instructions for a while, and stops the core when full), `unit` (does the work), `predictor`, `table` (remembers something: a cache, a TLB), `rule` (what is joined, removed or refused) |
+| `next` | ids of the parts it hands on to. The drawing follows them |
+| `count` | how many of this part one core has |
+| `shared_by` | how many cores, or threads, share one |
+| `size` | places in a queue, entries of a predictor or table |
+| `width` | how many a cycle |
+| `packs` | how many instructions one place can hold, when that is more than one |
+| `latency` | cycles: through a unit, of a miss in a table, of a wrong guess |
+| `rate` | how many one unit starts a cycle; 0.5 is one every second cycle |
+| `takes` | classes of work that go through it, or `["all"]` |
+| `held` | for a queue: `[from, until]`, when a place is taken and when it is free again. The moments are `fetched`, `decoded`, `renamed`, `issued`, `done`, `retired`, `written` (a store has reached the cache) |
+| `per` | what one of it belongs to when that isn't the core: `thread`, `warp`, `wave`, `subcore` |
+| `cases` | for a rule: `[{"text": "cmp + b.eq", "says": "joined", "kind", "source", "note"}]`, with `says` one of `joined`, `removed`, `kept`, `unknown` |
+
+Registers that can be renamed are a `queue` that `takes` the classes that write one, with `"held": ["renamed", "retired"]` and a `file`: `int`, `fp`, `flags` or a name of yours.
+What counts is how many are free for work in flight, not how many exist: say which in `note`.
+
+## Values
+
+`count`, `shared_by`, `size`, `width`, `packs`, `latency` and `rate` are `{"value", "unit", "kind", "source"}`, with `kind` one of `measured`, `documented`, `modelled`, `unknown`.
+
+- `measured` adds `when`, `on` and `spread` (lowest, highest), and `curve`, the `name` of a curve that shows it.
+- `documented` by somebody other than the maker adds `by`, the author. Measured by them on a sister chip: say so in `note`.
+- `unknown` has `value` null and says why in `note`. A field left out means nobody looked.
+- `least`: true when the real number may be higher, `most`: true when it may be lower. "At least 9" is not 9.
+- `others` keeps every value that disagrees, or agrees, each a value of its own. The first one is what the model uses. Never average two.
+
+## Classes of work
+
+`work` says what each class costs: `[{"id": "mul", "core": "p", "name": "Multiply", "latency": {…}, "rate": {…}, "example": "mul x0, x1, x2"}]`, with `rate` for the whole core.
+Use these ids where they fit, and add your own where they don't: `int` `shift` `flags` `mul` `div` `bits` `branch` `jump` `load` `store` `fp` `fdiv` `simd` `crypto` `move` `zero` `nop` `atomic`,
+and for a GPU or a matrix engine `math` `matrix` `memory` `texture` `sync` `pack` `unpack`.
+
+## Curves
+
+`{"part": "p_rob", "name": "Loads that fit", "x": "instructions between", "y": "cycles", "points": [[8, 412.0], …], "series": "Performance core", "at": 316, "kind", "source", "when", "on", "note"}`.
+`at` marks the step that was read off. A size read from a curve should keep the curve: it is the evidence.
+
+## A program on it
+
+`core/model.py` runs a loop through the parts of a CPU core, one cycle at a time. It reads `width` parts, every `queue` with `held` and a known `size`, every `unit` with `takes`, and `work`.
+A part whose size isn't known never stops the model, and is named in the result's `left_out`: **show it**. What it says is always `modelled`. Other kinds of chip are drawn, and get their
+own model from whoever knows how they work.
+
+```python
+got = model.run(chip, "p", program, turns)      # core/model.py, Python 3.9, nothing to install
+```
+
+`program` is a list of `{"class", "uses", "defs", "latency"?, "place"?, "text"?}` in program order, for one turn. The result:
+
+| Field | What it holds |
+| --- | --- |
+| `slots` | each place of the narrowest `width` in each cycle: `used`, or lost to one of the causes below. They add up to cycles x width, always |
+| `queues` | for each queue how full it was in every cycle, its most, and how many cycles it stopped the core |
+| `first` | the queue that stops the core first, and in which cycle |
+| `life` | for each instruction the cycle of each moment, and the reason for every wait |
+
+| Cause | Meaning |
+| --- | --- |
+| `front:ID` | nothing came from the front end, held up by this part (`front:jump`: the rest of the group after a taken branch) |
+| `guess` | the front end was on a wrong path, or getting back from it |
+| `back:ID` | this queue was full. `because` says what its oldest instruction was waiting for: a unit, a result, or a level of memory |
+| `unexplained` | the measured time that the model has no cycles for. Only there when the loop was measured too |

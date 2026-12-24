@@ -11,6 +11,7 @@ import sys
 import webbrowser
 from pathlib import Path
 
+import across
 import control
 import core
 import deepcli
@@ -205,6 +206,9 @@ def amd_views(args):
             got["wave"] = amdtrace.wave(tr, args.wave, args.start, args.count)
         if args.memory:
             got["memory"] = {**amdtrace.accesses(tr), **({"picture": amdtrace.picture(tr, args.buffer, row=None)} if args.buffer else {})}
+        if args.issue:
+            import amdpipe
+            got["issue"] = amdpipe.of_run(tr)
         if args.cache:
             import amdcache
             got["cache"] = amdcache.document(tr, args.order)
@@ -220,6 +224,8 @@ def amd_views(args):
             amd_say_wave(got["wave"], amdtrace)
         if args.memory:
             amd_say_memory(got["memory"], amdtrace)
+        if args.issue:
+            amd_say_issue(got["issue"], tr.rows)
         if args.cache:
             amd_say_cache(got["cache"])
     if args.json:
@@ -311,6 +317,30 @@ def amd_say_memory(got, amdtrace):
         amd_say_same([(i, " " + line, line) for i, line in enumerate(lines)])
 
 
+def amd_say_issue(got, rows):
+    """How often each issue slot is needed, and which vector instructions could have been one."""
+    print(f"  Issue slots, from chips/{got['chip']}.json. Instructions a wave on average over {got['waves']:,} waves; a slot takes one a turn, and a SIMD has a turn every {got['turn'].replace('1 cycle', 'cycle')}")
+    for s in got["slots"]:
+        kinds = ", ".join(f"{got['names'].get(c, c).lower()} {n / got['waves']:,.1f}" for c, n in sorted(s["by"].items(), key=lambda x: -x[1]) if n)
+        print(f"    {s['name']:<30}{s['a_wave']:>10,.1f}{'  needed most' if s['id'] == got['busiest'] else '':<13}  {kinds}")
+    if got["together"]:
+        print(f"  One wave sends at most one instruction a turn, so alone it needs at least {got['alone']:,.0f} turns. Many waves together can reach {got['together']:.2f} instructions a turn, and {got['bound'] or 'no more'}.")
+    dual = got["dual"]
+    if dual["why_not"]:
+        print(f"  Two vector instructions at once: {dual['why_not']}")
+    else:
+        print(f"  Dual instructions: {len(dual['made'])} made by Clang. Of the other vector instructions in a row, {len(dual['could'])} pairs could be made too.")
+        for p in dual["tried"]:
+            a, b = (rows[i] for i in p["rows"])
+            if p["kind"] in ("could", "banks", "literal", "scalar"):
+                print(f"    line {a['line']}: {a['op']} and {b['op']}: {p['why']}")
+        lost = {k: sum(p["kind"] == k for p in dual["tried"]) for k in ("needs", "kind")}
+        print(f"    {lost['needs']} pairs need each other's result, and {lost['kind']} have an operation that can't be in a pair.")
+    print("  Not in this:")
+    for x in got["left_out"]:
+        print(f"    {x}")
+
+
 def amd_say_cache(got):
     """The caches: what each level was asked, what it had, and why it lacked the rest."""
     share = lambda x: "–" if x is None else f"{x:.1%}"  # noqa: E731
@@ -381,7 +411,7 @@ def amd(args):
         import amdemu
         amdemu.setup()
         return 0
-    if args.waves or args.memory or args.cache or args.wave is not None:
+    if args.waves or args.memory or args.cache or args.issue or args.wave is not None:
         return amd_views(args)
     if not args.file.endswith((".cl", ".hip")):
         return amd_run(args) if args.run else amd_object(args)
@@ -490,7 +520,7 @@ def bench(args):
         if built["loops"]:
             loop = built["loops"][0]
             try:
-                m = core.model(built["rows"], loop["start"], loop["end"], built["arch"], core.MODELS[built["arch"]][0]["id"])
+                m = core.model(built["rows"], loop["start"], loop["end"], built["arch"], core.TARGETS[target].get("cpu") or core.MODELS[built["arch"]][0]["id"])
                 got["model"] = {k: m[k] for k in ("kind", "cycles", "ipc", "limit", "cpu")}
             except core.Refused as err:
                 got["model_error"] = str(err)
@@ -508,7 +538,7 @@ def report(args, out, targets):
     elif args.metric:
         # the Lab's own format (astral-hub lab, docs/lab.md): only numbers that were counted, named by where they ran
         for target, got in out.items():
-            if "run" in got:
+            if "cycles" in got.get("run", {}):
                 name = f"{got['run']['kind']}_{target.replace('-', '_')}"
                 print(f"METRIC {name}_cycles_per_element={got['run']['per_element']:.6g}")
                 print(f"METRIC {name}_cycles={got['run']['cycles']:.6g}")
@@ -517,7 +547,10 @@ def report(args, out, targets):
             print(f"{targets[target]['label']}  ({got['command']})")
             if "run" in got:
                 r = got["run"]
-                print(f"  {r['kind']:<11}{r['cycles']:,.0f} cycles a call, {r['per_element']:.3f} an element, {r['ipc']:.2f} instructions a cycle, n = {r['n']}")
+                if r["kind"] == "simulated":
+                    print(f"  {r['kind']:<11}by {r['label']}: {r['instructions']:,} instructions, n = {r['n']}. No time: an emulator has none to give.\n  {'check':<11}{across.answer({**r, 'ok': r['native']['ok']})}, against this Mac's own run")
+                else:
+                    print(f"  {r['kind']:<11}{r['cycles']:,.0f} cycles a call, {r['per_element']:.3f} an element, {r['ipc']:.2f} instructions a cycle, n = {r['n']}")
                 if r.get("reference"):
                     c = r["reference"]
                     size = "the same bits" if c["same"] else f"largest difference {c['max']:.2g}" if c["max"] is not None else "not finite"
@@ -531,7 +564,7 @@ def report(args, out, targets):
                 print(f"  {'modelled':<11}{m['cycles']} cycles an iteration of the main loop on {m['cpu']['label']}. {m['limit']['text']}")
             elif "model_error" in got:
                 print(f"  {'no model':<11}{got['model_error']}")
-    failed = any(g.get("run", {}).get("reference", {}).get("ok") is False for g in out.values())
+    failed = any(g.get("run", {}).get(x, {}).get("ok") is False for g in out.values() for x in ("reference", "native"))
     return 1 if failed else 0
 
 
@@ -572,10 +605,11 @@ def main(argv=None):
     g.add_argument("--count", type=int, default=100, metavar="N", help="with --wave: how many steps")
     g.add_argument("--memory", action="store_true", help="the memory map: strides, cache lines an instruction touches, and lines that waves share")
     g.add_argument("--cache", action="store_true", help="the caches, modelled: hits and misses by level, line and buffer, why each missed, and how much the order of the waves changes")
+    g.add_argument("--issue", action="store_true", help="which issue slot and unit each instruction takes, how often each slot is needed, and which vector instructions could have been one")
     g.add_argument("--order", default="turns", choices=["turns", "through", "mixed", "packed"], help="with --cache: the order of the waves whose details to show")
     g.add_argument("--buffer", metavar="NAME", help="with --memory: draw this buffer against the waves")
     g.add_argument("--kernel", help="which kernel, when there are several")
-    g.add_argument("--input", action="append", metavar="NAME=N", help="with --run, --waves, --wave, --memory or --cache: an argument's value or a buffer's length (f32:1024 where the file has no types), or grid=1024, group=64")
+    g.add_argument("--input", action="append", metavar="NAME=N", help="with --run, --waves, --wave, --memory, --cache or --issue: an argument's value or a buffer's length (f32:1024 where the file has no types), or grid=1024, group=64")
     g.add_argument("--json", action="store_true")
     sub.add_parser("amd-setup", help="fetch AMD's emulator, rocjitsu, from GitHub and build it here (20 minutes or more, half a GB)")
     sub.add_parser("tt-setup", help="fetch ttsim's source from GitHub and build it here")
@@ -595,6 +629,7 @@ def main(argv=None):
     b.add_argument("-n", type=int)
     b.add_argument("--json", action="store_true")
     b.add_argument("--metric", action="store_true", help="METRIC lines, for a Lab run")
+    across.add(sub)
     a = sub.add_parser("asm", help="a Python file's bytecode, and the processor instructions that ran for each")
     a.add_argument("file")
     a.add_argument("--python", help="a version, such as 3.14")
@@ -609,6 +644,8 @@ def main(argv=None):
     try:
         if args.verb == "bench":
             return bench(args)
+        if args.verb == "across":
+            return across.main(args)
         if args.verb == "asm":
             return asm(args)
         if args.verb in deepcli.VERBS:

@@ -185,8 +185,8 @@ def trace(source, compiler="clang", target="arm-native", flags="-O3", lang="c", 
         raise core.Refused("Unknown target.")
     if goal["arch"] != "arm64":
         raise core.Refused("The memory map records ARM builds. An x86 build of the same source mostly touches the same places, in steps of its own vector width.")
-    if not goal["runs"]:
-        raise core.Refused(goal["why"])
+    if not core.on_this_mac(target):
+        raise core.Refused(f"The memory map records a build that this Mac's own core runs, and it can't run one for {goal['label']}. Choose This Mac, or ARMv8.2.")
     n = int(n or p["n"])
     lengths, total = core.counts(p, n)
     if total > BIG:

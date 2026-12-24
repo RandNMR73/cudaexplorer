@@ -26,6 +26,9 @@ Versions: ttsim v1.19.0 (`9460479`), tt-isa-documentation `8c71bed`.
 
 ### What was compared
 
+Making the comparison again needs Python 3.10 or later for one file, the documentation's own table of encodings (`Diagrams/Src/Bits32.py`). `audit/drawn.py`
+finds one by itself, also when you start on 3.9, and says so when there is none. The explorer doesn't need it.
+
 **The Vector Unit.** `audit/compare.py` takes the pseudocode from Tenstorrent's documentation as it stands, compiles it into one program
 with ttsim's own `tensix.cpp`, and runs both on the same registers, flags and configuration: about 124,000 cases on Wormhole and
 149,000 on Blackhole, 32 lanes each. No result differed. To show that the comparison can fail, five errors can be planted in the
