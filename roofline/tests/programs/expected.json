@@ -1,0 +1,16 @@
+{"about": "Worked out by hand from the source before the first run, for an Apple M3's performance core: L1 128 KB in lines of 128 bytes, 8 ways, 128 sets; L2 16 MB. Never changed to fit a result.",
+ "programs": {
+  "triad": {"n": 4000000, "ops": 8000000, "bytes": {"l1": 48000000, "l2": 48000000, "mem": 48000000}, "within": {"l2": 0.01, "mem": 0.01}, "limited_by": "mem",
+    "how": "Two operations an element. Three arrays of 4 bytes an element: two read, one written. 48 MB doesn't fit in L2, so every line comes from memory and every written line goes back."},
+  "triad_small": {"file": "triad", "n": 1024, "ops": 2048, "bytes": {"l1": 12288, "l2": 0, "mem": 0},
+    "how": "12 KB stays in L1, so a second call asks nothing further down."},
+  "matmul_naive": {"n": 256, "ops": 33554432, "bytes": {"l1": 134479872, "l2": 2147483648, "mem": 0}, "within": {"l2": 0.02}, "limited_by": "arithmetic or l2",
+    "how": "2 n^3 operations. n^3 loads of a and of b and n^2 stores, 4 bytes each. A column of b is 256 lines 1024 bytes apart: they share 16 sets of 8 ways, 128 places, so each load of b misses L1 and brings 128 bytes. 768 KB fits in L2."},
+  "matmul_blocked": {"n": 256, "ops": 33554432, "bytes": {"l1": 203423744, "l2": 6553600, "mem": 0}, "within": {"l2": 0.05},
+    "how": "2 n^3 operations. c read and written and b read for each multiply-add, a once a row of a block: 12 n^3 + 4 n^3 / 32. A block is 32 lines. a changes 64 times, b and c 512 times, c is written back 512 times: (64 + 512 + 512 + 512) x 32 lines x 128 bytes."},
+  "polynomial": {"n": 4096, "ops": 131072, "bytes": {"l1": 32768, "l2": 0, "mem": 0}, "limited_by": "arithmetic", "at_least": 0.7,
+    "how": "16 multiply-adds an element, 4 bytes read and 4 written: 4 operations a byte."},
+  "chase": {"n": 4194304, "ops": 0, "bytes": {"l1": 33554440}, "limited_by": "nothing", "how": "One load of 8 bytes a step and one store at the end. No arithmetic on data. Each load needs the one before it, so bandwidth can't explain the time, and the answer must say that."},
+  "three_loops": {"n": 1000000, "loops": [
+     {"line": 4, "ops": 1000000, "bytes": {"l1": 16000000}}, {"line": 5, "ops": 32000000, "bytes": {"l1": 16000000}}, {"line": 10, "ops": 1000000, "bytes": {"l1": 24000000}}],
+    "how": "Loop 1: one multiply, 8 bytes read and 8 written an element. Loop 2: 16 multiply-adds, 8 read and 8 written. Loop 3: one add, 16 read and 8 written."}}}
