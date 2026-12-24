@@ -23,6 +23,7 @@ A CPU, a GPU and a Tensix core all fit. Say what your chip has, and leave out wh
 | `stage` | `front` (until an instruction is known), `middle` (until it has its place and registers), `back` (until its result is there), `end` (until it is gone) |
 | `kind_of` | `width` (so many a cycle go through), `queue` (holds instructions for a while, and stops the core when full), `unit` (does the work), `predictor`, `table` (remembers something: a cache, a TLB), `rule` (what is joined, removed or refused) |
 | `next` | ids of the parts it hands on to. The drawing follows them |
+| `within` | the id of the queue whose places these are, for a limit on some of them. It is drawn inside that queue |
 | `count` | how many of this part one core has |
 | `shared_by` | how many cores, or threads, share one |
 | `size` | places in a queue, entries of a predictor or table |
@@ -35,7 +36,7 @@ A CPU, a GPU and a Tensix core all fit. Say what your chip has, and leave out wh
 | `order` | on a queue: `"in"` when only its oldest may leave. On a core, in `cores`: `"in"` when no instruction starts before all earlier ones have. Left out: out of order |
 | `whole` | on a `width`: true when a cycle's group enters whole or not at all, so one instruction without a place holds up all of them |
 | `per` | what one of it belongs to when that isn't the core: `thread`, `warp`, `wave`, `subcore` |
-| `saves` | for a rule that joins two: `"place"` when the pair takes one place at decode, `"unit"` when it takes two and only the work is one |
+| `saves` | for a rule that joins two: `"place"` when the pair takes one place at decode, `"unit"` when it takes two and only the work is one. A case whose text ends in `, when it jumps` takes one place, for a branch that jumps |
 | `cases` | for a rule: `[{"text": "cmp + b.eq", "says": "joined", "kind", "source", "note"}]`, with `says` one of `joined`, `removed`, `kept`, `unknown` |
 
 Registers that can be renamed are a `queue` that `takes` the classes that write one, with `"held": ["renamed", "retired"]` and a `file`: `int`, `fp`, `flags` or a name of yours.

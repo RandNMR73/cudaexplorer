@@ -13,7 +13,7 @@ KINDS = ("width", "queue", "unit", "predictor", "table", "rule")
 SAYS = ("measured", "documented", "modelled", "unknown")
 MOMENTS = ("fetched", "decoded", "renamed", "issued", "done", "retired", "written")
 VALUES = ("count", "shared_by", "size", "width", "packs", "latency", "rate")
-PLAIN = ("id", "core", "stage", "name", "kind_of", "takes", "next", "about", "held", "order", "per", "file", "cases", "saves", "whole", "note")
+PLAIN = ("id", "core", "stage", "name", "kind_of", "takes", "next", "within", "about", "held", "order", "per", "file", "cases", "saves", "whole", "note")
 INSIDE = ("value", "unit", "kind", "source", "spread", "when", "on", "note", "by", "least", "most", "others", "curve")
 RULED = ("joined", "removed", "kept", "unknown")
 
@@ -59,6 +59,8 @@ def problems(chip):
         if p.get("core") not in cores:
             out.append(f"{at}: core {p.get('core')!r} isn't in cores")
         out += [f"{at}: next, {n!r}, isn't a part" for n in p.get("next", []) if n not in ids]
+        if "within" in p and p["within"] not in ids:
+            out.append(f"{at}: within, {p['within']!r}, isn't a part")
         if "held" in p and not (isinstance(p["held"], list) and len(p["held"]) == 2 and all(m in MOMENTS for m in p["held"]) and MOMENTS.index(p["held"][0]) < MOMENTS.index(p["held"][1])):
             out.append(f"{at}: held is [from, until], two of {', '.join(MOMENTS)}, in that order")
         if p.get("saves") not in (None, "place", "unit"):

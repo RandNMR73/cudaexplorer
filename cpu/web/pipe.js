@@ -49,8 +49,9 @@ window.KXCore = (() => {
       if (id === "back") {                                 // a queue stands above the units it feeds
         for (const q of parts.filter((p) => p.kind_of === "queue" && (p.next || []).some((x) => at.get(x)?.kind_of === "unit"))) {
           const units = q.next.map((x) => at.get(x)).filter((u) => u && u.kind_of === "unit" && !inside.has(u.id));
-          [q, ...units].forEach((x) => inside.add(x.id));
-          lane.append(h("div", { class: "pc-group" }, box(q, got, picked, open), h("div", { class: "pc-units" }, units.map((u) => box(u, got, picked, open, work)))));
+          const some = parts.filter((p) => p.within === q.id);         // limits on what some of its places can hold
+          [q, ...units, ...some].forEach((x) => inside.add(x.id));
+          lane.append(h("div", { class: "pc-group" }, box(q, got, picked, open), some.length > 0 && h("div", { class: "pc-units" }, some.map((p) => box(p, got, picked, open))), h("div", { class: "pc-units" }, units.map((u) => box(u, got, picked, open, work)))));
         }
       }
       for (const p of parts.filter((x) => !inside.has(x.id))) lane.append(box(p, got, picked, open, work));

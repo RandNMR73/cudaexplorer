@@ -85,9 +85,9 @@ class Planted(unittest.TestCase):
         self.pair("vectors_waiting_fit", "vectors_waiting_full", "p_wait_fp", 182)
 
     def test_handover(self):
-        """13 instructions of which the load always comes in a later cycle than the store: only the width counts, 13/9."""
+        """13 instructions, the last two of which take one place, and the load always comes in a later cycle than the store: only the width counts, 12/9."""
         g = look("handover.c", "far")
-        self.assertAlmostEqual(g["cycles"], 13 / 9, 1)
+        self.assertAlmostEqual(g["cycles"], 12 / 9, 2)
         self.assertIn("named", [s["handed"] for s in look("handover.c", "far", first=8)["life"]])
 
 

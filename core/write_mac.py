@@ -82,7 +82,7 @@ class Core:
         full = f"{self.id}_{id_}"
         p = {"id": full, "core": self.id, "stage": stage, "name": name, "kind_of": kind_of, "about": about}
         for k, v in more.items():
-            p[k] = [f"{self.id}_{x}" for x in v] if k == "next" else v
+            p[k] = [f"{self.id}_{x}" for x in v] if k == "next" else f"{self.id}_{v}" if k == "within" else v
         for c in self.curves:
             if c["part"] is None:
                 c["part"] = full

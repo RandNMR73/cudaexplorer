@@ -106,7 +106,7 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360):
        "place"    (what, first byte, bytes) of a load or store, "moves" how far it goes each turn, "level" (name, latency) where its data comes from
        "taken"    a branch that jumps.                    "wrong"    guessed wrong every so many turns, such as 10
        "each"     [{…}, …] any of these again for turn 0, 1, …, repeated
-       "data"     the register a store writes to memory.  "hand"     "steady": a load of one unmoving place, which this core may hand over by name
+       "data"     the register a store writes to memory.  "hand"     "steady": a load of one unmoving place, which this core may hand over by name; "named": it always does
        "quick"    [registers] it writes that are ready after one cycle, whatever the rest takes: a pointer that moves on
     `points`: how finely each queue's filling is told: at most so many numbers, each the highest of some cycles.
     `keep`: turns whose instructions are listed one by one, first and count. The slots are those of the settled part, the last `settle` of the turns."""
@@ -409,7 +409,7 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360):
                     for far, size, q in reversed(stores.get(place[0], ())):
                         if far < place[1] + place[2] and place[1] < far + size:
                             if not S[q]["gone"]:
-                                if later_ is not None and S[q]["renamed"] < cycle and op.get("hand") == "steady" and (far, size) == place[1:]:
+                                if later_ is not None and (op.get("hand") == "named" or op.get("hand") == "steady" and S[q]["renamed"] < cycle) and (far, size) == place[1:]:
                                     s["alias"] = S[q].get("data")       # the load is only a new name for the register that was stored
                                     s["handed"] = "named"
                                 else:

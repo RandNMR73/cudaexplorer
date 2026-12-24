@@ -62,9 +62,6 @@ def do(args):
     if len(words) > 1:
         raise core.Refused("Give a chip, a file, or a chip and then a file.")
     got = pipe.chip(name)
-    if name and name == "list":
-        print("\n".join(x["id"] for x in pipe.chips()))
-        return 0
     if args.part:
         part_(got, args.part)
         return 0

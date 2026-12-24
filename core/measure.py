@@ -391,6 +391,17 @@ def _(n):
     return straight([(n - 3, "nop")])
 
 
+ENDS = {"subs, b.ne": ("subs x3, x3, #1; b.ne 1b", 0), "subs, no-op, b.ne": ("subs x3, x3, #1; nop; b.ne 1b", 1), "sub, cbnz": ("sub x3, x3, #1; cbnz x3, 1b", 0), "sub, no-op, cbnz": ("sub x3, x3, #1; nop; cbnz x3, 1b", 1),
+        "sub, cmp, b.ne": ("sub x3, x3, #1; cmp x3, #0; b.ne 1b", 1)}
+
+
+@experiment("loop_end", "A loop of no-ops, by its length and what ends it: 1/9 less if the last two take one place at decode (1/5 on an efficiency core)", xs=[f"{k}, {n}" for k in ENDS for n in (11, 12, 13, 14, 15, 16)], find="table", x="what ends it, and how many instructions in all", y="cycles a turn")
+def _(x):
+    k, n = x.rsplit(", ", 1)
+    end, more = ENDS[k]
+    return straight([(1, "; ".join(["mov x3, #4000", "1: nop", *["nop"] * (int(n) - 3 - more), end]))], each=4000)
+
+
 for n_, f_, xs_, k_ in (("nops", "nop", {"P": steps(200, 2000, 200), "E": steps(80, 640, 80)}, 1), ("loads", "ldr x5, [x1]", {"P": steps(40, 280, 40), "E": steps(16, 96, 16)}, 1), ("adds", "add x5, x6, x7", {"P": steps(40, 320, 40), "E": steps(16, 112, 16)}, 1),
                           ("vectors", "fadd v5.4s, v6.4s, v7.4s", {"P": steps(40, 320, 40), "E": steps(16, 112, 16)}, 1), ("moves", "mov x5, x6", {"P": steps(80, 600, 80), "E": steps(16, 112, 16)}, 1)):
     experiment(f"leave_{n_}", f"How fast {n_} leave: a chain, N of these that are long done, and an isb, which waits until all have left", xs=xs_, find="slope", x="instructions that wait to leave", y="cycles a pass", what=f_)(

@@ -103,18 +103,19 @@ def rules(got, which):
     """What this core joins, from the cases of its rule: {"flags", "zero", "aes"} that are joined, and whether that saves a place or a unit."""
     p = next((p for p in got["pipeline"] if p.get("core") == which and p["kind_of"] == "rule" and p.get("saves")), None)
     said = [c["text"] for c in p.get("cases", []) if c["says"] == "joined"] if p else []
-    return {"saves": p["saves"] if p else "place", "what": {k for k, t in (("flags", "cmp + b.eq"), ("zero", "add + cbz"), ("aes", "aese + aesmc")) if t in said}}
+    pick = lambda more: {k for k, t in (("flags", "cmp + b.eq"), ("zero", "sub # + cbnz"), ("aes", "aese + aesmc")) if t + more in said}  # noqa: E731
+    return {"saves": p["saves"] if p else "place", "what": pick(""), "jumps": pick(", when it jumps")}
 
 
-def joined(op, before, rule):
+def joined(op, before, what):
     """Whether an instruction goes through as one with the one before it, on a core that joins such pairs."""
     if before is None:
         return False
     if op.kind == "branch":
         if "flags" in op.uses:
-            return "flags" in rule["what"] and before.name in JOINS_FLAGS and not before.extra
-        return "zero" in rule["what"] and op.name in ("cbz", "cbnz") and bool(JOINS_ZERO.match(before.name)) and not before.extra and before.defs[:1] == op.uses[:1]
-    return "aes" in rule["what"] and before.name.startswith(("aese", "aesd")) and (op.name.startswith("aes") and "mc" in op.name or op.name.startswith("eor") and "v" in op.args[0]) and before.defs[:1] == op.defs[:1] and bool(before.defs[:1])
+            return "flags" in what and before.name in JOINS_FLAGS and not before.extra
+        return "zero" in what and op.name in ("cbz", "cbnz") and bool(JOINS_ZERO.match(before.name)) and not before.extra and before.defs[:1] == op.uses[:1]
+    return "aes" in what and before.name.startswith(("aese", "aesd")) and (op.name.startswith("aes") and "mc" in op.name or op.name.startswith("eor") and "v" in op.args[0]) and before.defs[:1] == op.defs[:1] and bool(before.defs[:1])
 
 
 def program(ops, turns, rule, seen=None, wrong=None):
@@ -137,7 +138,10 @@ def program(ops, turns, rule, seen=None, wrong=None):
             x["removed"] = True
         if lat is not None:
             x["latency"] = lat
-        if joined(op, ops[i - 1] if i else None, rule):
+        before = ops[i - 1] if i else None
+        if i == len(ops) - 1 and joined(op, before, rule["jumps"]):
+            x["joined"] = x["pair"] = True                  # the jump back
+        elif joined(op, before, rule["what"]):
             x["joined" if rule["saves"] == "place" else "removed"] = x["pair"] = True
         if op.addend:
             x["late_ones"] = [r for r in op.addend if r not in op.defs[1:]]
@@ -229,7 +233,7 @@ def look(built, start, end, chip_=None, which=None, first=0, turns=3, args=None,
     try:
         r = m.run(got, which, prog, many, keep=(first, turns))
         least = m.least(got, which, prog)
-        free = m.run(_endless(got), which, prog, min(many, 400), keep=(0, 1))
+        free = m.run(_endless(got), which, [{**op, "hand": "named"} if op.get("hand") == "steady" else op for op in prog], min(many, 400), keep=(0, 1))
     except m.Refused as e:
         raise core.Refused(str(e))
     least.append({"id": "chain", "cycles": free["cycles"]})
@@ -306,7 +310,7 @@ def says(b, names, prog, index, rows):
     kind, _, part = b["cause"].partition(":")
     who = f"{_op(prog, b['op'])}{_line(rows, index, b['op'])}"
     if kind == "front":
-        return "The jump back ends the group: the rest of that cycle's places stay empty." if part == "jump" else "Nothing had come from the front end."
+        return "The core follows one jump a cycle, and this loop is shorter than a cycle's places: the rest stay empty." if part == "jump" else "Nothing had come from the front end."
     if kind == "guess":
         return f"After a wrong guess of {who}: the right instructions weren't there yet."
     full = f"{names.get(part, part)} {'all taken' if 'registers' in names.get(part, part) else 'full'}"
