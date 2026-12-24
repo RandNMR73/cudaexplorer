@@ -1,0 +1,206 @@
+# Why is this CUDA kernel slow?
+
+The NVIDIA GPU backend of `python3 explorer.py why KERNEL.cu` (see [the record](../perf/FORMAT.md)). It takes an ordinary `.cu` file, works out a
+launch, runs it on a card in your own Modal account and says where the time went, which line caused it and what to try.
+
+**Proven on:** an NVIDIA L4 (sm_89), on Modal, 2026-12-23. Nothing here has been run on Blackwell, Hopper or any other card.
+
+To read a timeline another tool saved, which needs no GPU, see [PERF_TRACE.md](PERF_TRACE.md).
+
+## The grade
+
+Single kernels, on an L4, 2026-12-23, printed by `perf/check.py`'s grade. Only the 10 held-out kernels count.
+
+```
+FAIL  right main cause: 7 of 10
+FAIL  time explained: 8 of 10 at 95% or more
+FAIL  first answer: slowest 199.05 s
+FAIL  proof: 6 of 8 fixes won inside the predicted range
+```
+
+| Held-out miss | What happened |
+| --- | --- |
+| `curve`, `fahrenheit` | the timing tools refused the kernel's machine code, so only its time is known and the record says so |
+| `halo` | said `compute`; the planted cause is `occupancy`. A wrong answer, with nothing in the record to warn of it |
+| `rays` (proof) | the fix won by more than predicted: 0.173 of the time, where the range began at 0.183 |
+
+Of the 8 tuning kernels, `poly` and `votes` were refused in the same way and the other 6 were right.
+
+Whole programs, on an L4, 2026-12-23. 11 held-out programs, as printed:
+
+```
+FAIL  right main cause: 9 of 11
+FAIL  time explained: 9 of 11 at 95% or more
+FAIL  first answer: slowest 351.88 s
+FAIL  proof: 7 of 11 fixes won inside the predicted range
+```
+
+| Held-out program | Language | Planted | Said | Fixed / slow time (predicted) |
+| --- | --- | --- | --- | --- |
+| `chain` | CUDA C++ | occupancy | occupancy | 0.105 (0.101 to 0.704) |
+| `blur` | Numba | transfer | transfer | 0.190 (0.060 to 0.689) |
+| `swarm` | Warp | overhead | overhead | 0.081 (0.055 to 0.687) |
+| `mix` | Triton | transfer | transfer | 0.564 (0.422 to 0.823) |
+| `remote` | PyTorch | network | network | 0.303 (0.184 to 0.735) |
+| `poll` | PyTorch | waiting | waiting | 0.278 (0.018 to 0.673) |
+| `beacon` | PyTorch | transfer | transfer | 0.177 (0.155 to 0.724) |
+| `waves` | CuPy | transfer | transfer | 0.174 (0.328 to 0.788): won by more than predicted |
+| `sample` | JAX | overhead | overhead | 1.021 (0.171 to 0.730): the planted fix is no faster, so the label isn't confirmed |
+| `keep` | PyTorch | storage | **overhead** | 0.772 (0.820 to 0.970): the disk was quick, so storage was not the largest part of a short run |
+| `shapes` | torch.compile | overhead | **no answer** | stopped after 300 seconds |
+
+`shapes` hung because PyTorch's own compiler helpers sometimes never end in Modal's sandbox: 2 of 4 plain runs, with nothing of this tool loaded. After the grade the helpers
+were switched off and it was run once more: the cause was right, all but 0.03% was explained, and the planted fix took 0.95 of the time, outside the predicted range. That is not in the
+table above.
+
+This is the third grade of whole programs, and the held-out set has changed on the way, so read it as less than a first look:
+
+- **First run: 3 of 7 right**, 4 of 7 explained, 3 of 7 proven. CuPy and Numba had failed because the container lacked libraries, and `shapes` was stopped.
+- **Second run: 5 of 7 right**, 6 of 7 explained, 2 of 7 proven, after the libraries were added.
+- Then the time began to count from the program's start, imports and compiling included. Six of the seven older programs were made longer (4 to 60 times the steps) so that starting
+  up wouldn't outweigh the planted fault, before any of them ran under the new account. `shapes` had been cut from 32 lengths to 8 after its first run was stopped. `remote`, `keep`, `poll` and `beacon` were written then, and first run in this grade.
+
+| Line in [FORMAT.md](../perf/FORMAT.md) | State |
+| --- | --- |
+| Right main cause | not proven: 7 of 10 kernels, 9 of 11 programs. No false alarm, but one healthy kernel got no answer |
+| Time explained | not proven: 8 of 10 kernels, 9 of 11 programs |
+| Unmodified code | proven on the L4, for the kernels the timing tools accept |
+| First answer under 10 seconds | not possible here: a rented card, a build and three captures took 20 to 199 seconds for a kernel, and 50 to 150 for a program |
+| Proof | not proven: 6 of 8 kernels, 7 of 11 programs |
+| Agents | the shared command line and MCP both read this backend; an answer through MCP was not tried on a card |
+
+## Where the numbers come from
+
+| Number | From | Kind |
+| --- | --- | --- |
+| Time a launch | a plain run of the unchanged kernel, dozens of samples | measured |
+| How long each warp waited, and for which instruction | `ktime`, on a copy of the kernel with timestamps in it | measured |
+| When each SM had its last warp | the same timed run | measured |
+| Instructions run, lanes switched on, addresses touched | `sass_trace` of one warp in the middle of the launch | measured on that warp, then scaled to all |
+| Share of time the schedulers were issuing | instructions x warps / (4 schedulers x cycles) | worked out from the two above |
+| How the idle time splits between causes | in proportion to the warps' own waits | **modelled** |
+| The least time possible | the bytes the kernel asks to read at 300 GB/s, or its instructions at full issue rate, whichever is longer | modelled |
+
+The timestamps slow a tight loop, up to 2.2 times on one planted kernel. So the time never comes from the timed copy, only the shares do, and the record says
+how much slower the copy ran.
+
+What no wait, turn at the scheduler or fixed latency covers is `unexplained`. It is not spread over the causes.
+
+## What it can't see
+
+**No hardware counters.** Nsight Compute doesn't start on Modal's GPUs. It fails with `LibraryNotLoaded`, and a loader trace names the file that isn't there:
+`libnvcuextend.so.620.70.10`, part of NVIDIA's driver. The driver itself allows profiling (`RmProfilingAdminOnly: 0`). So there are no cache hit rates, no
+measured memory use and no stall samples. Every record says so.
+
+Two of NVIDIA's driver packages of that version were checked against their published checksums and listed: `libcuda1` (Debian 12) and `libnvidia-compute`
+(Ubuntu 24.04). Neither holds the file. Which package does isn't known, so the GPU image is unchanged.
+
+**Kernels the timing tools refuse.** `ktime` and `sass_trace` rewrite the machine code, and some kernels can't be rewritten:
+
+- a long loop that the assembler leaves through `CALL.REL.NOINC`
+- a kernel that ends in an atomic and leaves no register that is safe to use
+
+Then only the plain time is known, the rest is `unexplained`, and the record gives the tool's own reason.
+
+**One warp stands for all** when instructions are counted. A kernel whose warps do very different work gets a rough `compute` share.
+
+## Whole programs, in any language
+
+`python3 explorer.py why --on cuda --run python train.py` runs a whole program in a container of its own in your Modal workspace. CUDA loads a small
+library into it ([cuda_watch.cpp](../perf/backends/cuda/cuda_watch.cpp)), whatever language started it. That library records every kernel, copy and CUDA call,
+and the line each launch came from: the innermost Python line that isn't in an installed package, or the C++ line from the debug tables (`-g`).
+
+A second library ([cuda_calls.cpp](../perf/backends/cuda/cuda_calls.cpp)) notes every call that kept a thread waiting for 20 microseconds or more, in the program and
+in every process it starts. The answer covers the whole run, from start to end. Each moment is one of these:
+
+| The GPU | The thread that feeds it | Cause |
+| --- | --- | --- |
+| runs a kernel | anything | `unexplained`: why a kernel is slow inside isn't known here. A kernel with fewer blocks than the card has SMs is `occupancy` |
+| only copies | anything | `transfer` |
+| idle | inside a CUDA call | `launch` |
+| idle | waits for a socket or a name | `network` |
+| idle | reads, writes or forces a file to disk | `storage` |
+| idle | sleeps, or waits for another process that gives no reason | `waiting` |
+| idle | waits for another thread that gives no reason | `sync` |
+| idle | none of these | `overhead`: it was running code, such as imports, a compiler or a Python loop |
+
+- **A wait is followed to its end.** A program that waits for a data loader whose worker waits for a server is `network`; if the worker was computing it is `overhead`.
+  A call still waiting when the program went on can't be what it waited for, so it isn't blamed. Which of several threads really woke another is worked out from times, not seen.
+- A slow call behind useful work goes in the `operations` table with its time, and takes no share.
+- For the network, finding the name, connecting, sending and waiting for the answer are separate rows. The trip and the other machine's work can't be told apart.
+- The program runs five times: once to warm up, three times with nothing loaded into it, which give the time, and once recorded, which gives the shares. A run longer than
+  300 seconds is stopped.
+- Only the files the command, its scripts and its imports name are sent, and the record lists them. Data files the program opens by itself aren't found.
+
+Not seen, because Modal's sandbox (gVisor) counts none of them: page faults, context switches, waiting for a free core, interrupts, swapping, clock and heat limits.
+This was checked on 2026-12-23 by touching 102,400 new pages, sleeping 200 times and crowding the cores: every counter stayed at 0, and `perf_event_open` isn't there. They
+count as `overhead`, and every record says so.
+
+Not named yet: memory allocation, garbage collection, the interpreter's lock, locks taken with `pthread_mutex_lock`, files read through `mmap`, `io_uring`, programs that make system calls without the C library (Go, static binaries), and lines of waits in C++.
+NCCL is **untested**: its kernels are counted as `transfer`, but that needs two GPUs, and one L4 can't show it. Network between machines is untested too; the planted
+servers run in the same container and answer after a set 50 ms.
+
+NVIDIA's stall sampling (CUPTI) was tried on Modal: it lists its 38 stall reasons and then refuses to start, and the same missing driver file is the only library that
+doesn't load.
+
+| Language | State | |
+| --- | --- | --- |
+| CUDA C++, PyTorch, CuPy, Numba, Warp, Triton | proven on the L4 | the cause was right and the fix won |
+| torch.compile, JAX | untested | they run and the cause was named, but the planted fixes saved little or nothing |
+| Julia, Rust, Fortran and others that use CUDA | untested | the recorder doesn't depend on the language, but the container has only the ones above |
+| Several GPUs (NCCL) | untested | needs two cards |
+
+Every torch program here runs with `TORCHINDUCTOR_COMPILE_THREADS=1`, for the reason under the grade.
+
+## What it changes and makes up
+
+Nothing in your file. An array of structs is passed to the studio's copy as floats and cast back in the first statement, because the studio launches only arrays of
+numbers. Sizes and values nobody gave are made up, and the record lists each one.
+
+## Planted programs
+
+18 ordinary kernels in `perf/backends/cuda/planted`, 10 of them held out. Before the grade, the held-out ones were only checked for whether they build and whether
+`ktime` accepts them; one launch rule was fixed because of that (random whole numbers wider than a byte). No result of theirs was looked at.
+
+Three of the tuning programs were redesigned after A/B runs showed that their labels were wrong:
+
+| Program | What the A/B run showed |
+| --- | --- |
+| `votes` | meant to be slow from atomics, but the compiler merged each warp's atomics into one and memory was the larger share |
+| `scratch` | meant to have too few warps, but it issued on three quarters of its slots anyway |
+| `choose` | useful work was as large as the waste; it now has four paths in place of two |
+
+## Every form a kernel takes
+
+`python3 gpu/forms.py` writes the documents that [lower/FORMAT.md](../lower/FORMAT.md) describes. It is free and starts nothing on Modal.
+
+| From | Gives |
+| --- | --- |
+| a `.cu` file | Clang's route on this computer: preprocessed source, syntax tree, LLVM IR before and after its passes, machine IR, PTX, and the text before and after every pass that changed something. A different compiler from nvcc, so marked `rebuilt` |
+| a folder made with `nvcc --keep` | nvcc's own files: preprocessed source, the front end's output for device and host, PTX, and SASS if `nvdisasm -c -g` wrote it |
+| a Triton cache or bundle | Triton IR, Triton GPU IR, LLVM IR and PTX |
+
+Not available: the NVVM IR inside nvcc, which has no documented option to write it, and anything ptxas does between PTX and SASS, which NVIDIA doesn't publish.
+
+## Stages inside a megakernel
+
+Put `__mark__("name");` before each stage. The record then has a `stages` table: each stage's share of the time, what it waited for, and what the whole launch would save if
+that stage took no time. Run on the L4, 2026-12-23:
+
+| | Largest stage right | Main cause right |
+| --- | --- | --- |
+| Tuning (`kiln`, `anchor`, `toll`) | 3 of 3 | 1 of 2 (`kiln` has only a stage planted) |
+| Held out (`press`, `relay`, `choir`) | 2 of 3 | 0 of 3 |
+
+`relay` named `handover` where the planted stage was `run`. No cause is given for the others, because the tools that explain the waits refuse those kernels. The fixed
+versions were never compared by A/B, so what a stage would save is **not proven**.
+
+| Way | Gives | Can't give |
+| --- | --- | --- |
+| `ktime`, `capture_mode: "probe"` (used) | every pass of every stage for one warp in each block, also for kernels the usual capture refuses. It took 1.00 to 1.04 times as long, and 2.38 times for `toll`, which has marks close together | the original binary: it is a recompiled build |
+| `ktime`, usual capture | each stage for each warp | every pass of a loop on an L4: it keeps the last, so it isn't used |
+| Stall samples and counters over time | why a stage is slow, with no change to the kernel | anything on Modal today, for the reason above |
+
+An SM's cycle counter can't be compared with another SM's, so `ktime` fits each one to the GPU-wide timer. That timer moves every 32 ns on H100 and Blackwell but
+every 1,024 ns on A100 and L4. On an L4, two events on different SMs less than about a microsecond apart have no known order. When the clocks can't be lined up, as for
+`toll`, the shares are still given and the savings are left out.
