@@ -289,6 +289,10 @@ class Results(Case):
         self.assertEqual([r["note"] for r in runs["runs"]], ["first", "one more register", "", ""])
         self.refused("no run 9. The runs kept are 1, 2, 3, 4", "compare_runs", design=str(self.at), stage="tried", before=1, now=9)
 
+    def test_what_was_aimed_at_is_found_in_the_options_and_the_data(self):
+        self.assertEqual(past.setup({"period": 2.0, "paths": [{"period": 1}], "a": {"b": {"process": "x", "c": {"corner": "too deep"}}}}), {"period": 2.0, "a/b/process": "x"})
+        self.assertEqual(past.setup(None), {})
+
     def test_the_oldest_runs_go(self):
         with mock.patch.object(past, "KEEP", 3):
             for _ in range(4):

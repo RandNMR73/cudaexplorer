@@ -77,7 +77,7 @@ A design's folder can hold somebody else's code. Reading it with a tool is fine;
 ```
 
 **Agents get your stage as it is**, and compare each run with the one before it. For that, keep a number's `name` free of values ("Slack", not "Slack at 3 ns"): the same name, source and basis is the
-same number. When `data` has a `period_ns`, `process` or `corner`, up to three levels deep, a comparison says so if it changed. Large results belong in `outputs`: `.csv` with a header row can be
+same number. When `data` has a `period_ns`, `period`, `process` or `corner`, up to three levels deep, or an option is called that, a comparison says so if it changed. Large results belong in `outputs`: `.csv` with a header row can be
 searched by column and sorted, `.json` read by place, text by line. `"drawing": True` on an output keeps it out of what an agent is offered, for files that only `view.js` reads.
 
 Only `status` and `answer` are needed. `level` is `error`, `warning` or `info`; `file` may be a whole path. A table's cell may be `{"text": "fifo", "file": "fifo.sv", "line": 3}`, which

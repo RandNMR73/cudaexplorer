@@ -13,7 +13,7 @@ from . import Refused
 
 KEEP = 30                                                               # runs of one stage of one design
 MOST_MESSAGES, MOST_TEXT = 400, 4_000_000
-SETUP = ("period_ns", "process", "corner")                              # what a stage aimed at. Where its data says one, two runs must agree on it to be compared
+SETUP = ("period_ns", "period", "process", "corner")                    # what a stage aimed at. Where its data or an option says one, two runs must agree on it to be compared
 FIELDS = ("run", "stage", "title", "status", "answer", "note", "options", "numbers", "when", "seconds", "digest", "made_with", "caveats")
 UNIT = re.compile(r"([pnµumkMG]?)(W|J|s|Hz|V|A|F|m)([²³]?)")
 SCALE = {"p": 1e-12, "n": 1e-9, "µ": 1e-6, "u": 1e-6, "m": 1e-3, "": 1, "k": 1e3, "M": 1e6, "G": 1e9}
@@ -33,7 +33,7 @@ def keep(place, result, contents) -> None:
     at = folder_of(place)
     at.mkdir(parents=True, exist_ok=True)
     texts = {n: b.decode("utf-8", "replace") for n, b in contents.items()} if sum(map(len, contents.values())) <= MOST_TEXT else None
-    full = {**{k: result.get(k) for k in FIELDS}, "messages": result["messages"][:MOST_MESSAGES], "messages_in_all": len(result["messages"]), "setup": setup(result.get("data")), "texts": texts}
+    full = {**{k: result.get(k) for k in FIELDS}, "messages": result["messages"][:MOST_MESSAGES], "messages_in_all": len(result["messages"]), "setup": {**setup(result.get("options")), **setup(result.get("data"))}, "texts": texts}
     tmp = at / f".{result['run']}.{os.getpid()}"
     tmp.write_bytes(gzip.compress(json.dumps(full).encode()))
     os.replace(tmp, at / f"{result['run']}.json.gz")
