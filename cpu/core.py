@@ -198,7 +198,7 @@ def kernel_plan(source):
     code = blank_comments(source)
     m = re.search(r"\bvoid\s+kernel\s*\(([^)]*)\)\s*\{", code)
     if not m:
-        raise Refused("Write a function called kernel that returns void, such as void kernel(size_t n, const float *x, float *y).")
+        raise Refused("There is no function here to call. Write one, such as void kernel(size_t n, const float *x, float *y) { … }. Any name and arguments will do.")
     params = []
     for piece in filter(None, (p.strip() for p in m.group(1).split(","))):
         words = re.sub(r"\b(restrict|__restrict__|__restrict|volatile|struct)\b", " ", piece)
