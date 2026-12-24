@@ -143,6 +143,16 @@ class Change(unittest.TestCase):
     def test_the_same_code_is_never_faster(self):
         self.assertEqual(self.verdict([2, 2], [1, 1], digest="d1")["verdict"], "same")
 
+    def test_what_moved_is_what_the_answers_themselves_say(self):
+        a, b = program("a", when=1, value=2.0), program("b", when=2, value=1.0, digest="d2")
+        moved = {c["id"]: c for c in view.change(api.CLI, a, b, [a, b])["causes"]}
+        for when, k in (("before", a), ("after", b)):
+            for g in page(k)["groups"]:
+                self.assertAlmostEqual(moved[g["id"]][when], g["share"] * k["record"]["metric"]["value"])
+        self.assertAlmostEqual(moved["ours"]["before"], .1)
+        self.assertAlmostEqual(moved["overhead"]["before"], .3)
+        self.assertAlmostEqual(moved["timers"]["before"], .8)
+
     def test_the_version_before_is_what_an_answer_is_held_against(self):
         old, same, new = program("a", when=1), program("b", when=2, digest="d2"), program("c", when=3, digest="d2")
         self.assertEqual(view.before(new, [new, same, old])["id"], "a")

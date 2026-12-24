@@ -79,7 +79,7 @@ TOOLS = [
           "line": {"type": "integer", "minimum": 1, "description": "for longest: only this source line"},
           "cause": {**STR, "description": "for longest: only this cause"}}, ["id", "what"]),
     tool("compare", "Compare two records", "What changed between two saved records of the same work on the same machine; anything else is refused. "
-         "cost_ratio is B over A, so below 1 is faster.", {"a": {**ID, "description": "the earlier record's id"}, "b": {**ID, "description": "the later record's id"}}, ["a", "b"]),
+         "cost_ratio is B over A, so below 1 is faster. In causes, `profiler` is this profiler's own work, not the program's.", {"a": {**ID, "description": "the earlier record's id"}, "b": {**ID, "description": "the later record's id"}}, ["a", "b"]),
     tool("history", "List saved records", "Saved answers, the newest first.",
          {"file": {**STR, "description": "only this file, as an absolute path"}, "limit": {"type": "integer", "minimum": 1, "maximum": 200, "description": "20 when left out"}}),
     tool("next_steps", "What to fix next", "For a saved record, without running anything: the bottlenecks in order, each with its share of the time, where it is, the evidence, what to try, and `at_most`, the most that fixing it "

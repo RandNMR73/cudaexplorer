@@ -8,6 +8,7 @@ from pathlib import Path
 
 from record import CAUSES, NO_CORE, OURS
 
+from . import less
 from . import records as R
 
 FAULTS = {"Zero Fill": "first touch of fresh memory", "Copy On Write": "a shared page copied", "Page Cache Hit": "a page already in memory",
@@ -39,7 +40,7 @@ TRY = {
     "the interpreter's own start and end": "Do more in one run instead of starting the interpreter often",
     "memory allocation": "Use one buffer again, or allocate in larger pieces",
     "garbage collection": "Make fewer objects that hold other objects",
-    "running Python code in the interpreter": "Move the inner loop into a library written in C, such as NumPy, or into a compiled function",
+    "running Python code in the interpreter": "Do less of it first: go round fewer times, or keep a result instead of working it out again. Then move what is left of the inner loop into a library written in C, such as NumPy, or into a compiled function",
     "waiting for a lock": "Hold the lock for less time",
     "waiting for the interpreter's lock": "Threads can't run Python code at the same time: use processes, or a library that lets go of the lock",
     "logging": "Log less inside the loop",
@@ -56,13 +57,16 @@ def advise(ranked, item_line, wall, item_function=None) -> list:
         if item == OURS:
             continue
         own = item == "the program's own code"
-        if own:
+        line = item_line[cause, item].most_common(1)
+        fewer = less.hint(*line[0][0]) if line and cause in ("overhead", "compute") else None       # doing less comes before doing it faster
+        if fewer:
+            said, own = fewer, False
+        elif own:
             said = own_work(item_line[cause, item], (item_function or {}).get((cause, item)) or Counter())
         else:
             said = TRY.get(item.split(":")[0] if item.startswith("page faults") else item) or ("Make fewer and larger calls, for example through a buffer" if item.startswith("system call") else None)
         if not said:
             continue
-        line = item_line[cause, item].most_common(1)
         at = f" (at {Path(line[0][0][0]).name}:{line[0][0][1]})" if line else ""
         out.append({"cause": cause, "try": said + ("" if own else at), "predicted": None, "at_most": round(share, 3),
                     "why": "That is all the time it takes from start to end: arithmetic, not a prediction."})

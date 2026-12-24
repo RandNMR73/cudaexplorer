@@ -32,7 +32,7 @@ Every number says where it comes from: `measured`, `sampled`, `translated`, `mod
 
 `compare` takes two records of the same function, inputs, machine and kind of number, and refuses anything else. The code may have changed; that
 is what it is for. Two copies of a file count as the same when they have the same name. When the two runs' spreads overlap it says there is no
-clear difference. They are separate runs, so on a busy machine run each again before believing a small one.
+clear difference. This profiler's own work has a row of its own, so it never looks like a change in the program. They are separate runs, so on a busy machine run each again before believing a small one.
 
 Records are JSON files in `~/.cache/kernel-explorer/records`, or `$KERNEL_EXPLORER_HOME/records`, readable only by you. Nothing removes old ones;
 delete any you like. They hold paths, function names and results, and not the source.

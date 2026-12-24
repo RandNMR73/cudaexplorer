@@ -280,6 +280,8 @@ def change(cli, a, b, runs) -> dict:
         verdict, said = "faster" if high[1] < low[0] else "slower", f"Larger than the noise: the {count[0]} runs before and the {count[1]} after don't overlap."
     else:
         verdict, said = "unclear", "Too close to say: the runs before and after overlap."
-    names = {**LABELS, "unexplained": "Unexplained"}
+    sides = [{g["id"]: g for g in groups(k)} for k in (a, b)]                                    # the rows of the answers themselves, so the two can't disagree
+    causes = [{"id": i, "label": (sides[1].get(i) or sides[0][i])["label"], **{when: side[i]["share"] * got[when]["value"] if i in side else 0.0 for when, side in zip(("before", "after"), sides)}}
+              for i in {**sides[0], **sides[1]}]
     return {"possible": True, "a": a["id"], "b": b["id"], "verdict": verdict, "said": said, "runs": count, "same": same, "before": got["before"], "after": got["after"], "ratio": got["cost_ratio"]["value"],
-            "causes": [{**c, "label": names[c["id"]]} for c in got["causes"]], "notes": got["notes"]}
+            "causes": sorted(causes, key=lambda c: -abs(c["after"] - c["before"])), "notes": got["notes"]}

@@ -33,6 +33,9 @@ choose otherwise) before Run can be clicked. **Stop** ends what the page started
 twice). When the code hasn't changed it shows the run before, and calls the difference noise. One run on each side can't tell a change from noise, and it says so. With two or more
 on each side it says faster or slower only when the slowest of one side beats the fastest of the other.
 
+**What to try** puts doing less before doing it faster. For Python, [less.py](../perf/whole/less.py) reads the hot line for a search through a list with `in` inside a loop, text that grows
+with `+=`, `pop(0)` or `insert(0, ...)`, and sorting again each time round a loop. What the source can't prove, such as whether a name holds a list, is said as an if.
+
 `profiler/profile_view.py` works out what is shown, `profile_run.py` starts and stops programs, `profile_api.py` has the calls. `python3 profiler/tests/test_profile.py` tests
 the sums, what isn't known, and who may start a program.
 

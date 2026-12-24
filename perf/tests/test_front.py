@@ -272,6 +272,15 @@ class CommandTest(Front):
         self.assertEqual(d["verdict"], "unclear")
         self.assertIn("isn't known", cli.compare_text(d, k, less))
 
+    def test_compare_keeps_the_profilers_own_work_apart(self):
+        self.run_cli("why", f"{self.file}:sum")
+        k = cli.find("last")
+        k["record"].update(causes=[{"id": "overhead", "share": .6, "source": "sampled", "evidence": "", "parts": [{"name": record.OURS, "share": .2, "source": "sampled", "file": None, "line": None}]}], unexplained=.4)
+        k["record"]["metric"].update(value=100)
+        d = cli.compare(k, k)
+        self.assertEqual({c["id"]: round(c["before"]) for c in d["causes"]}, {"overhead": 40, "profiler": 20, "unexplained": 40})
+        self.assertIn("this profiler", cli.compare_text(d, k, k))
+
     def test_compare_refuses_what_differs(self):
         self.run_cli("why", f"{self.file}:sum")
         k = cli.find("last")

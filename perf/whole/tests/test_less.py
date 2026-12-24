@@ -1,0 +1,97 @@
+"""What a slow line of Python shows by itself, and what only looks like it: python3 perf/whole/tests/test_less.py"""
+import sys
+import tempfile
+import unittest
+from collections import Counter
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from whole import advice, less  # noqa: E402
+
+WORK = "running Python code in the interpreter"
+
+
+def said(source):
+    """The hint for the line marked HOT."""
+    return less.look(source, next(i for i, l in enumerate(source.splitlines(), 1) if "HOT" in l))
+
+
+class Less(unittest.TestCase):
+    def yes(self, words, *sources):
+        for s in sources:
+            self.assertIn(words, said(s) or "nothing", s)
+
+    def no(self, *sources):
+        for s in sources:
+            self.assertIsNone(said(s), s)
+
+    def test_a_search_through_a_list(self):
+        self.yes("If b is a list", "def f(a, b):\n for w in a:\n  if w in b: n = 1 # HOT\n",
+                 "b = open('x').read().split()\nfor w in a:\n  if w not in b: pass # HOT\n",
+                 "def f(a, b):\n return [w for w in a if w in b] # HOT\n",
+                 "def f(a, b):\n return sum(w in b for w in a) # HOT\n",
+                 "def f(a, b):\n while next(a) in b: pass # HOT\n")
+        self.yes("If self.seen is a list", "class A:\n def __init__(self): self.seen = []\n def f(self, a):\n  for w in a:\n   if w in self.seen: pass # HOT\n")
+
+    def test_what_looks_like_a_search_and_is_not(self):
+        self.no("def f(b):\n for w in b: pass # HOT\n",                                        # the `in` of a loop
+                "def f(a, b):\n return a in b # HOT\n",                                      # once
+                "def f(a, b):\n for w in g(a in b): pass # HOT\n",                           # what a loop goes over is worked out once
+                "def f(a, b):\n b = set(b)\n for w in a:\n  if w in b: pass # HOT\n",
+                "def f(a, b: 'x', c: dict):\n for w in a:\n  if w in c: pass # HOT\n",
+                "b = {}\ndef f(a):\n for w in a:\n  if w in b: pass # HOT\n",
+                "def f(a):\n for w in a:\n  if w in ('x', 'y'): pass # HOT\n",
+                "def f(a, d):\n for w in a:\n  if w in d.keys(): pass # HOT\n",
+                "def f(a):\n for w in a:\n  if 'x in b' == w: pass # HOT\n",
+                "class A:\n def __init__(self): self.seen = set()\n def f(self, a):\n  for w in a:\n   if w in self.seen: pass # HOT\n",
+                "def f(a, b):\n for w in a:\n  def g(): return 1 in b # HOT\n")               # when g runs isn't known here
+
+    def test_text_that_grows(self):
+        self.yes("copy all of s", "s = ''\nfor w in a:\n  s += w # HOT\n", "def f(a, s):\n for w in a:\n  s += f'{w},' # HOT\n", "def f(a, s):\n for w in a:\n  s += w + '\\n' # HOT\n")
+        self.yes("bytearray", "s = b''\nfor w in a:\n  s += w # HOT\n")
+
+    def test_what_looks_like_text_that_grows_and_is_not(self):
+        self.no("n = 0\nfor w in a:\n  n += w # HOT\n", "def f(a, n):\n for w in a:\n  n += w # HOT\n", "s = []\nfor w in a:\n  s += 'ab' # HOT\n",
+                "s = bytearray()\nfor w in a:\n  s += b'x' # HOT\n", "s = ''\ns += 'x' # HOT\n", "s = 'x'\nfor w in a:\n  s *= 2 # HOT\n")
+
+    def test_the_front_of_a_list(self):
+        self.yes("popleft", "def f(q):\n while q:\n  x = q.pop(0) # HOT\n")
+        self.yes("appendleft", "q = []\nfor w in a:\n  q.insert(0, w) # HOT\n", "q = list(a)\nq = g(q)\nwhile q:\n  q.insert(0, 1) # HOT\n")
+        self.yes("popleft", "q = g()\nwhile q:\n  q.pop(0) # HOT\n")
+
+    def test_what_looks_like_the_front_of_a_list_and_is_not(self):
+        self.no("import sys\nsys.path.insert(0, 'x') # HOT\n", "def f(q):\n while q:\n  q.pop() # HOT\n", "def f(q):\n while q:\n  q.pop(-1) # HOT\n", "def f(q):\n while q:\n  q.pop(0, None) # HOT\n",
+                "q = {}\nwhile q:\n  q.pop(0) # HOT\n", "def f(q, i):\n while q:\n  q.insert(i, 0) # HOT\n", "def f(q):\n while q:\n  q.pop(False) # HOT\n",
+                "import collections\nq = collections.deque()\nwhile q:\n  q.insert(0, 1) # HOT\n")
+
+    def test_sorting_again(self):
+        self.yes("again each time", "def f(a, xs):\n for w in a:\n  xs.append(w)\n  xs.sort() # HOT\n", "def f(a, xs):\n for w in a:\n  y = sorted(xs, key=len)[0] # HOT\n")
+
+    def test_what_looks_like_sorting_again_and_is_not(self):
+        self.no("def f(xs):\n for w in sorted(xs): pass # HOT\n", "def f(xs):\n xs.sort() # HOT\n",
+                "def f(rows):\n for row in rows:\n  row.sort() # HOT\n",                        # another list each time
+                "def f(a):\n for w in a:\n  xs = g(w)\n  xs.sort() # HOT\n", "def f(a, np, xs):\n for w in a:\n  np.sort(xs) # HOT\n")
+
+    def test_no_guess_when_the_source_cannot_be_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bad, other = Path(tmp) / "bad.py", Path(tmp) / "a.js"
+            bad.write_text("for w in a:\n  if w in b\n")
+            other.write_text("x")
+            for f in (bad, other, Path(tmp) / "gone.py", "<string>"):
+                self.assertIsNone(less.hint(f, 2))
+
+    def test_doing_less_comes_first_in_the_advice(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "words.py"
+            f.write_text("def f(a, b):\n for w in a:\n  if w in b:\n   n = 1\n")
+            for line, first in ((3, "Check what b is"), (4, "Do less of it first")):
+                for item in (WORK,):
+                    got = advice.advise([(8.0, "overhead", item)], {("overhead", item): Counter({(str(f), line): 8.0})}, 10.0)[0]
+                    self.assertTrue(got["try"].startswith(first), got["try"])
+                    self.assertIn(f"(at words.py:{line})", got["try"])
+                    self.assertNotIn("NumPy", got["try"].split("Then")[0])
+                    self.assertEqual(got["at_most"], .8)
+
+
+if __name__ == "__main__":
+    unittest.main()

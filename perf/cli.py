@@ -231,6 +231,17 @@ def last_two() -> tuple[dict, dict]:
     return old, new
 
 
+def shares_of(rec) -> dict:
+    """Each cause's share of the cost. The profiler's own work has a row of its own, `profiler`: in a cause's row it would look like the program's."""
+    out, ours = {}, 0.0
+    for c in rec["causes"]:
+        mine = min(c["share"], sum(p["share"] for p in c.get("parts") or [] if p["name"] == record.OURS))
+        ours += mine
+        if c["share"] - mine > 1e-9 or not mine:
+            out[c["id"]] = c["share"] - mine
+    return {**out, **({"profiler": ours} if ours else {}), "unexplained": rec["unexplained"]}
+
+
 def compare(a, b) -> dict:
     """What changed from A to B, or Refused when they aren't the same work on the same machine, counted the same way."""
     ra, rb = a["record"], b["record"]
@@ -260,7 +271,7 @@ def compare(a, b) -> dict:
         verdict = "unclear"
     else:
         verdict = "faster" if ratio["high"] < 1 else "slower"
-    shares = [{c["id"]: c["share"] for c in r["causes"]} | {"unexplained": r["unexplained"]} for r in (ra, rb)]
+    shares = [shares_of(r) for r in (ra, rb)]
     causes = [{"id": i, "before": shares[0].get(i, 0) * ma["value"], "after": shares[1].get(i, 0) * mb["value"]} for i in shares[0] | shares[1]]
     causes.sort(key=lambda c: -abs(c["after"] - c["before"]))
     notes = ["The cost is a count of instructions, not a time, so it can't say which is faster."] if count else []
@@ -497,7 +508,7 @@ def compare_text(d, a, b, bold=lambda s: s) -> str:
         said = f"{where(b)} is {d['verdict']}: {times(r['value'])} the cost, between {times(r['low'])} and {times(r['high'])}."
     unit = text(ma["unit"])
     rows = [["", "before", "after", "change", ""], ["cost", num(ma["value"]), num(mb["value"]), f"{mb['value'] - ma['value']:+.3g}", f"{unit}, {d['source']}"]]
-    rows += [["  " + c["id"], num(c["before"]), num(c["after"]), f"{c['after'] - c['before']:+.3g}", ""] for c in d["causes"]]
+    rows += [["  " + ("this profiler" if c["id"] == "profiler" else c["id"]), num(c["before"]), num(c["after"]), f"{c['after'] - c['before']:+.3g}", ""] for c in d["causes"]]
     return "\n".join([bold(x) for x in wrap(said)] + [""] + columns(rows, right=(1, 2, 3)) + [""] + [x for n in d["notes"] for x in wrap(n, "  - ")]
                      + [f"Compared {a['id']} with {b['id']}."])
 
