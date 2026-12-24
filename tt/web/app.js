@@ -123,12 +123,12 @@
       if (!sum || !rows.length) continue;
       const later = b.rows.slice(f.start, f.end).filter((r) => r.pipe && r.pipe.unit === null && r.op === "sw").length;
       body.push(h("div", { class: "buf" }, h("b", { class: "plain" }, f.name), h("span", { class: "muted" }, `${sum.instructions} Tensix instructions, ${cyc(sum.waiting)} of waiting that the rules force` + (later ? `. ${later} more are built while running and can't be placed.` : "."))),
-        h("div", { class: "wrap" }, h("table", { class: "t left units" }, h("thead", {}, h("tr", {}, h("th", { title: "The earliest cycle it could leave the wait gate, from the last label or call" }, "Earliest"), h("th", {}, "Instruction"), units.map((u) => h("th", { class: "u", title: names[u] }, SHORT[u])), h("th", {}, "Takes"), h("th", {}, "Waits for"))),
+        h("div", { class: "wrap" }, h("table", { class: "t left units" }, h("thead", {}, h("tr", {}, h("th", { title: "The earliest cycle it could leave the wait gate, from the last label or call" }, "Earliest"), h("th", {}, "Instruction"), units.map((u) => h("th", { class: "u", title: names[u] }, SHORT[u])), h("th", { title: "Cycles" }, "Cycles"), h("th", {}, "Waits for"))),
           h("tbody", {}, rows.map(([r, i]) => { const p = r.pipe; return h("tr", { "data-row": i, "aria-selected": String(i === S.at), style: "cursor:pointer", onclick: () => { S.at = i; if (r.line) { point(r.line); S.ed.revealLineInCenterIfOutsideViewport(r.line); } } },
             h("td", {}, p.at ?? "–"), h("td", { class: "code" }, r.op),
             units.map((u) => { const own = p.unit === u, near = p.beside.includes(u), plays = p.plays?.includes(u), say = own ? `${names[u]} takes it` : plays ? `${names[u]} takes the instructions it plays` : near ? `${names[u]} may still be working` : "";
               return h("td", { class: "u" }, say && h("span", { class: "cell " + (own || plays ? "own" : "near"), role: "img", "aria-label": say, title: say })); }),
-            h("td", {}, p.takes || (p.at === null ? "–" : "Not given")),
+            h("td", {}, p.takes || (p.at === null || p.unit === "front" ? "–" : "Not given")),
             h("td", { class: "waits" }, p.why && h("div", {}, p.why), p.waits.map((w) => h("div", { class: w.sure ? "" : "muted" }, waitText(w), " ", w.source && link("Page", docsPage(w.source)))))); })))));
     }
     if (!body.length) body.push(h("div", { class: "empty" }, h("b", {}, "No Tensix instructions to place"), "RISC-V instructions stay on their own core. Add one with a TTI_ macro, for example TTI_SFPMAD, or open the example units."));

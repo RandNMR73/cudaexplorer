@@ -154,7 +154,9 @@ class Thread:
             out["why"] = "The documents name no unit for this one: it is left over from older chips."
         if self.latch and self.latch["row"] == row:
             held = [u for u, b in BLOCK.items() if self.latch["block"] == 0x1FF or b & self.latch["block"]]
-            out["holds"], out["asks"] = held, [a[0] for a in self.latch["asks"]]
+            asks = [a[0] for a in self.latch["asks"]]
+            who = "everything" if len(held) == len(BLOCK) else " and ".join(UNITS[u].lower() for u in held) or "nothing"
+            out |= {"holds": held, "asks": asks, "why": f"Holds this thread's next instruction for: {who}. It waits for {', and for '.join(asks) or 'nothing'}."}
         return out
 
     def matrix(self, name, wait, last):

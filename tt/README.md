@@ -87,6 +87,8 @@ split a word differently, each has a form of its own. Not there yet: Blackhole's
 
     python3 explorer.py tt tt/examples/units.c --units          # --json for programs, --chip wh or bh
 
+![The Pipeline tab: a column for each unit, and what each instruction waits for](../docs/tt-pipeline.jpg)
+
 Or the page's **Pipeline** tab. For every Tensix instruction with fixed operands it gives:
 
 - the unit that takes it, or the front-end stage that uses it up (`MOP`, `REPLAY`)
