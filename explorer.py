@@ -15,7 +15,7 @@ and GPU (the recorded example, or your own studio).
     python3 explorer.py isa 'fmla v0.4s, v1.4s, v2.4s'    look up any instruction: forms, bits, times, on every hardware with an isa/ folder (isa/FORMAT.md)
     python3 explorer.py start | status | stop | restart (status --json for other programs)
 
-Needs Python 3.10 or later and nothing else. Clang from Apple's tools is enough for the CPU one; Homebrew's llvm adds llvm-mca
+Needs Python 3.9 or later and nothing else. Clang from Apple's tools is enough for the CPU one; Homebrew's llvm adds llvm-mca
 and is what the Tenstorrent one builds with.
 """
 import sys
@@ -24,6 +24,8 @@ from pathlib import Path
 FOLDER = {"why": "perf", "history": "perf", "compare": "perf", "hardware": "perf", "lower": "lower", "isa": "isa", "rtl": "perf", "chip": "perf"}.get((sys.argv[1:2] or [""])[0], "cpu")
 sys.path.insert(0, str(Path(__file__).resolve().parent / FOLDER))       # whose cli.py answers
 
+if FOLDER == "cpu":
+    import control
 if sys.argv[1:2] in (["rtl"], ["chip"]):
     import importlib
 
@@ -32,6 +34,8 @@ if sys.argv[1:2] in (["rtl"], ["chip"]):
 
     def main():
         return importlib.import_module("perf_backend_rtl." + {"rtl": "cli"}.get(sys.argv[1], sys.argv[1])).main(sys.argv[2:] or ["--help"])
+elif FOLDER == "cpu" and control.verb(sys.argv[1:]) in control.VERBS:
+    main = control.main                                                 # starting and stopping needs none of the explorers
 else:
     from cli import main  # noqa: E402
 
