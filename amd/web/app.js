@@ -352,7 +352,7 @@
   /* The caches: every level with what it had and why it lacked the rest, for one order of the waves, and how far the other orders differ. */
   const WHY = [["hits", "Had it", "--g1"], ["capacity", "Too big", "--g2"], ["first", "First time", "--g3"], ["conflict", "Badly placed", "--g4"], ["taken", "Taken by another unit", "--g5"], ["pushed", "Pushed out from below", "--g0"]];
   const WHAT = { capacity: "The program uses more than the cache holds before it comes back", first: "This cache never had the line", conflict: "Too many lines share one set; a cache that can put a line anywhere would have kept it" };
-  const FIELDS = [["size", "Size"], ["line", "Line"], ["sector", "Sector"], ["ways", "Ways"], ["sets", "Sets"], ["banks", "Banks"], ["count", "On the chip"], ["shared_by", "Shared by"], ["write", "Writes"], ["allocate", "A missing write brings the line in"], ["inclusive", "Holds what the levels above hold"], ["replacement", "Drops"], ["latency", "Latency"], ["bandwidth", "Bandwidth"], ["misses_in_flight", "Misses in flight"], ["prefetch", "Prefetch"]];
+  const FIELDS = [["size", "Size"], ["line", "Line"], ["sector", "Sector"], ["ways", "Ways"], ["sets", "Sets"], ["banks", "Banks"], ["count", "On the chip"], ["shared_by", "Shared by"], ["write", "Writes"], ["allocate", "A missing write brings the line in"], ["inclusive", "Holds what the levels above hold"], ["replacement", "Drops"], ["latency", "Latency"], ["bandwidth", "Bandwidth"], ["misses_in_flight", "Misses in flight"]];
   const pct = (r) => r == null ? "" : r > .9995 && r < 1 ? "99.9%" : `${(100 * r).toFixed(r && r < .9995 ? 1 : 0)}%`;
   async function go_cache() {
     if (T.cacheBusy || !T.ask) return;
@@ -366,8 +366,8 @@
     if (typeof f.value === "boolean") return f.value ? "Yes" : "No";
     if (f.unit === "bytes/s") return f.value >= 1e12 ? `${+(f.value / 1e12).toFixed(1)} TB/s` : `${num(f.value / 1e9)} GB/s`;
     const by = { bytes: 1, KB: 1024, MB: 1048576, GB: 1073741824 }[f.unit];
-    if (by && ["size", "line", "sector"].includes(k)) return size(f.value * by);
-    return `${typeof f.value === "number" ? num(f.value) : f.value}${f.unit ? " " + f.unit : ""}`;
+    if (by && ["size", "line", "sector"].includes(k)) return f.value * by >= 1073741824 ? `${+(f.value * by / 1073741824).toFixed(1)} GB` : size(f.value * by);
+    return `${typeof f.value === "number" ? num(f.value) : f.value}${f.unit ? " " + (f.value === 1 ? f.unit.replace(/s$/, "") : f.unit) : ""}`;
   };
   function bar(t, title) {
     const all = t.accesses - (t.passed || 0) || 1, parts = WHY.map(([k, text, c]) => [k === "hits" ? t.hits : t.reasons[k], text, c]).filter(([n]) => n);
@@ -382,9 +382,9 @@
     const c = T.cache;
     if (!c) { if (!T.cacheBusy) setTimeout(go_cache); return { tools, body: h("div", { class: "empty" }, h("b", {}, "Going through the caches…"), "Four times, with the waves in four orders.") }; }
     const now = c.levels.find((x) => x.id === T.level), order = c.orders.find((o) => o.shown), main = (x) => x.kind === "main" || x.kind === "scratchpad", get = (x, k) => x.shape[k]?.value;
-    const shape = (x) => [get(x, "size") && field_text("size", x.shape.size), get(x, "line") && `lines of ${field_text("line", x.shape.line)}`, get(x, "ways") && (get(x, "ways") === "full" ? "any line anywhere" : `${get(x, "ways")} ways`), get(x, "shared_by") > 1 && `shared by ${get(x, "shared_by")} ${x.shape.shared_by.unit || "units"}`].filter(Boolean).join(", ");
+    const shape = (x) => [get(x, "size") && field_text("size", x.shape.size), get(x, "line") && `${x.kind === "tlb" ? "pages" : "lines"} of ${field_text("line", x.shape.line)}`, get(x, "ways") && (get(x, "ways") === "full" ? "any line anywhere" : `${get(x, "ways")} ways`), get(x, "shared_by") > 1 && `shared by ${get(x, "shared_by")} ${x.shape.shared_by.unit || "units"}`].filter(Boolean).join(", ");
     const card = (x) => h("button", { class: "level", "aria-pressed": String(x === now), onclick: () => { T.level = x.id; redraw(); } }, h("span", { class: "lname" }, h("b", {}, x.name), h("span", { class: "muted" }, shape(x))),
-      main(x) ? h("span", { class: "muted" }, `${many(x.accesses, "request")}`) : !x.simulated ? h("span", { class: "muted" }, "Not modelled: its size or line isn't known") : [bar(x, `${x.name}: ${pct(x.hit_rate)} hits`), h("span", { class: "lnums" }, h("span", {}, x.accesses ? `${pct(x.hit_rate)} of ${num(x.accesses)}` : "Not asked"), x.accesses > 0 && h("span", { class: x.most - x.least > .05 ? "wide" : "muted" }, x.least == null ? `Tried in one order. The kernel is ${size(x.code_bytes)}` : x.most - x.least > .0005 ? `${pct(x.least)} to ${pct(x.most)} in other orders` : "Same in every order"))]);
+      main(x) ? h("span", { class: "muted" }, `${many(x.accesses, "request")}`) : !x.simulated ? h("span", { class: "muted" }, "Not modelled: its size or line isn't known") : [bar(x, `${x.name}: ${pct(x.hit_rate)} hits`), h("span", { class: "lnums" }, h("span", {}, x.accesses ? `${pct(x.hit_rate)} of ${num(x.accesses)}` : "Not asked"), x.accesses > 0 && h("span", { class: x.most - x.least > .05 ? "wide" : "muted" }, x.least == null ? `Tried in one order. The kernel is ${size(x.code_bytes)}` : x.most - x.least > .0005 ? `${pct(x.least)} to ${pct(x.most)} across the orders` : "Same in every order"))]);
     const pick = h("select", { class: "field", "aria-label": "Order of the waves", onchange: (e) => { T.order = e.target.value; go_cache(); } }, c.orders.map((o) => h("option", { value: o.id, selected: o.shown }, o.name)));
     const widest = c.levels.filter((x) => x.simulated && x.accesses && !main(x)).sort((a, b) => (b.most - b.least) - (a.most - a.least))[0];
     const left = h("div", {}, h("div", { class: "bar2" }, h("span", {}, "Waves:"), pick, h("span", { class: "muted grow" }, order.about)),
@@ -406,7 +406,7 @@
   }
   function fact_row(k, text, f) {
     const from = (g) => /^https?:/.test(g.source || "") ? h("a", { href: g.source, target: "_blank", rel: "noopener" }, "Source") : g.source || "";
-    return h("tr", {}, h("td", {}, text), h("td", {}, field_text(k, f), (f.others || []).map((g) => h("div", { class: "muted" }, `Elsewhere: ${field_text(k, g)} `, from(g)))), h("td", {}, f.value == null ? "" : KX.kind(f.kind)), h("td", { class: "muted" }, f.note ? f.note + " " : "", from(f)));
+    return h("tr", {}, h("td", {}, text), h("td", {}, field_text(k, f)), h("td", {}, f.value == null ? "" : KX.kind(f.kind)), h("td", { class: "muted" }, f.note ? f.note + " " : "", from(f)));
   }
   /* How often each set of the cache was asked, and how much of that missed. */
   function set_map(x) {
@@ -417,13 +417,13 @@
       c.fillText("0", LEFT - 8, H); c.textAlign = "left"; c.fillText("Set 0", LEFT, H + 12); c.textAlign = "right"; c.fillText(num(s.count - 1), w, H + 12);
       all.forEach(([n, m], b) => { const a = LEFT + Math.round(b * each), t = (H - 8) * n / most, u = (H - 8) * m / most; c.fillStyle = ink("--g1"); c.fillRect(a, H - t, wide(b, each), t); c.fillStyle = ink("--g2"); c.fillRect(a, H - u, wide(b, each), u); });
     };
-    return [h("h3", { class: "sub" }, "Its sets"), h("p", { class: "note" }, used < s.count ? `Only ${num(used)} of ${num(s.count)} sets were used` + (used < s.count / 2 + 1 && s.conflict.some((n) => n) ? ", so lines crowd each other out while the rest stays empty." : ".") : `All ${num(s.count)} sets were used.`), legend([["Requests that hit", "--g1"], ["Missed", "--g2"]]),
+    return [h("h3", { class: "sub" }, "Its sets"), h("p", { class: "note" }, used < s.count ? `Only ${num(used)} of ${num(s.count)} sets were used` + (used < s.count / 2 + 1 && s.conflict.some((n) => n) ? ", so lines crowd each other out while the rest stays empty." : ".") : `All ${num(s.count)} sets were used at some time.`), legend([["Requests that hit", "--g1"], ["Missed", "--g2"]]),
       canvas(H + 22, `Requests to each set of ${x.name}`, paint, { say: (a, b, w) => { const n = Math.floor((a - LEFT) / (w - LEFT) * bins); if (n < 0 || n >= bins) return ""; const lo = Math.floor(n * per), hi = Math.floor((n + 1) * per) - 1; return `${lo === hi ? `Set ${lo}` : `Sets ${lo} to ${hi}`}: ${many(all[n][0], "request")}, ${num(all[n][1])} missed`; }, pick: () => {}, zoom: () => {} })];
   }
   /* How many of the cache's lines each buffer held as the run went on. */
   function held(x) {
     const room = x.room, last = x.over_time.length - 1, rows = x.names.map((n, i) => [n, x.over_time.map(([, l]) => l[i])]).filter(([, l]) => l.some((n) => n)), most = Math.max(1, ...rows.flatMap(([, l]) => l));
-    return [h("h3", { class: "sub" }, "What stayed in it"), h("p", { class: "note" }, `Lines held as the run went on, over ${many(x.instances, "cache")} with room for ${num(room)}. The order of requests, not time.`), h("div", { class: "heldrows" }, rows.map(([n, l]) => {
+    return [h("h3", { class: "sub" }, "What stayed in it"), h("p", { class: "note" }, `Lines held as the run went on, over ${many(x.instances, "cache")} with room for ${num(room)}. The order of requests, not time.`), h("div", { class: "heldrows" }, rows.flatMap(([n, l]) => {
       const pts = l.map((v, i) => `${(100 * i / last).toFixed(2)},${(24 - 24 * v / most).toFixed(2)}`).join(" L");
       return [h("span", {}, n), h("svg", { viewBox: "0 0 100 24", preserveAspectRatio: "none", role: "img", "aria-label": `${n}: up to ${Math.max(...l)} lines` }, h("path", { d: `M0,24 L${pts} L100,24 Z` })), h("span", {}, `${num(l[last])} at the end, ${num(Math.max(...l))} at most`)];
     }))];

@@ -281,7 +281,7 @@ def amd_say_cache(got):
     share = lambda x: "–" if x is None else f"{x:.1%}"  # noqa: E731
     why = lambda t: ", ".join(f"{n:,} {CACHE_WHY[r]}" for r, n in t["reasons"].items() if n)  # noqa: E731
     print(f"  The caches are modelled, from chips/{got['chip']}.json: {got['requests']:,} requests of up to {got['line']} bytes. Work-groups are dealt out over {got['units']} compute units" + (f" on {got['dies']} dies" if got["dies"] > 1 else ""))
-    print(f"  {'':<36}{'asked':>10}{'had it':>8}   in the other orders   why it missed")
+    print(f"  {'':<36}{'asked':>10}{'had it':>8}   across the orders       why it missed")
     for x in got["levels"]:
         if not x["accesses"]:
             continue

@@ -29,6 +29,8 @@ ORDERS = {
     "packed": ("Packed together", "Taking turns, with as many work-groups on each compute unit as its registers and wave slots hold."),
 }
 USUAL = "turns"
+# where each kind of access starts, by the level's id in the chip's file
+STARTS = {"vector": ("vl1", "vl0"), "scalar": ("sl1", "sl0"), "atomic": ("l2",), "code": ("icache",), "local": ("lds",)}
 
 
 def model():
@@ -61,8 +63,9 @@ def fact(doc, *names):
 
 
 def ways_in(doc):
-    """Where each kind of access starts: {"vector", "scalar", "atomic", "code"} -> a level's id."""
-    out = {x["use"]: x["id"] for x in doc["memory"] if x.get("use")}
+    """Where each kind of access starts: {"vector", "scalar", "atomic", "code", "local"} -> a level's id."""
+    there = {x["id"] for x in doc["memory"]}
+    out = {k: i for k, ids in STARTS.items() for i in ids if i in there}
     if not {"vector", "scalar", "atomic"} <= set(out):
         raise Refused("The chip's file doesn't say which cache vector loads, scalar loads and atomics start at.")
     return out
@@ -236,7 +239,7 @@ def shown(spec, got, tr, passes, order):
            "least": min(known, default=None), "most": max(known, default=None), "by_order": {o: {"hit_rate": rate[o], **{k: x[k] for k in keep}, "instances": x.get("instances")} for o, x in every.items()},
            "lines": sorted(lines.values(), key=worst), "instructions": sorted(places.values(), key=worst),
            "buffers": sorted(({"name": n, **{k: t[k] for k in keep}} for n, t in got["regions"].items()), key=worst), "bytes_in": got.get("bytes_in"), "bytes_out": got.get("bytes_out"),
-           "shape": {k: v for k, v in spec.items() if k not in ("id", "name", "kind", "about", "next", "use")}}
+           "shape": {k: v for k, v in spec.items() if k not in ("id", "name", "kind", "about", "next", "holds", "for")}}
     if got.get("sets"):
         out.update(instances=got["instances"], room=got["ways"] * got["sets"]["count"] * got["instances"], evictions=got["evictions"], conflicts_known=got["conflicts_known"], sets=got["sets"], over_time=got["over_time"], names=["code"] if got.get("code_bytes") else passes[order]["names"])
     return out
@@ -292,9 +295,8 @@ def left_out(tr, first, cut, memory):
     for x in memory:
         for key, what in (("line", "line"), ("ways", "ways"), ("size", "size"), ("write", "way of writing")):
             v = x.get(key) or {}
-            if x["id"] in real and v.get("value") is not None and (v["kind"] == "modelled" or v.get("others")):
-                other = ", ".join(str(o["value"]) for o in v.get("others", ()))
-                out.append(f"Doubt about the {what} of {x['name']}: {v['value']} is used" + (f", and another source says {other}" if other else "") + ". " + (v.get("note") or ""))
+            if x["id"] in real and v.get("value") is not None and (v["kind"] == "modelled" or "Another source" in v.get("note", "")):
+                out.append(f"Doubt about the {what} of {x['name']}: {v['value']} is used. {v.get('note', '')}")
     return out + ["Other kernels and the host, which use the shared levels too."] + together(first["left_out"], {x["id"]: x["name"] for x in memory})
 
 

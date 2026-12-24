@@ -86,7 +86,7 @@ class Caches(unittest.TestCase):
 
     def test_badly_placed(self):
         """Eight lines read four times fit easily. A set's width apart they meet in one set and throw each other out, unless the set has room for eight."""
-        v1 = next(x for x in c.chip("gfx942")["memory"] if x.get("use") == "vector")
+        v1 = next(x for x in c.chip("gfx942")["memory"] if x["id"] == "vl1")
         s = c.model().shape(v1)
         far = s["sets"] * s["line"] // 4
         for step, crowd in ((32, False), (far, not s["guessed"] and s["ways"] < 8)):
