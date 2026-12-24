@@ -110,7 +110,7 @@ def sound(run, name="This file") -> dict:
 
 
 def share(x) -> str:
-    return "under 1%" if 0 < x < 0.005 else "over 99%" if 0.995 < x < 1 else f"{x:.0%}"
+    return "under 1%" if 0 < x < 0.005 else "over 99%" if 0.995 < x < 1 else f"{int(100 * x + 0.5 + 1e-9)}%"        # halves go up, as on the page
 
 
 def at(line, sass="") -> str:
@@ -162,7 +162,7 @@ def head_memory(run, v):
     tail = f" {fought:,} cache lines are written by one traced warp and touched by another." if fought else ""
     if worst["used"] > 0.9:
         return "Every load and store used nearly all it touched." + tail
-    return f"{at(worst['line'], worst['text'])[:1].upper()}{at(worst['line'], worst['text'])[1:]} moves {worst['sectors'] / worst['sectors_needed']:.3g} times the memory it needs: its lanes ask for {worst['pattern']}." + tail
+    return f"{at(worst['line'], worst['text'])[:1].upper()}{at(worst['line'], worst['text'])[1:]} moves {worst['sectors'] / worst['sectors_needed']:.3g} times the memory it needs: its lanes' addresses are {worst['pattern']}." + tail
 
 
 def head_caches(run, v):

@@ -92,7 +92,7 @@
     warps(v) {
       const colours = new Map(v.waited_for.map((x, i) => [x.row, "c" + Math.min(5, i)]));
       return [h("h3", {}, "What warps waited for"), v.waited_for.length ? table(["Result of", "", ["Share of their time", "measured"], ["Cycles each time", "measured"], ["Waits", "measured"]], most(v.waited_for, 8, (x) => of(x.row, where(x.line), code(`#${x.row} ${x.sass}`), part(x.share), whole(x.cycles), whole(x.times)))) : h("p", { class: "note" }, "No wait was timed."),
-        ...oneSm(v, colours), h("h3", {}, "Every SM"), h("p", { class: "note" }, "Darker where more warps were alive. A pale end means the SM ran out of work before the others."), allSms(v)];
+        ...oneSm(v, colours), h("h3", {}, "Every SM"), h("p", { class: "note" }, "The stronger the colour, the more warps were alive. A faint end means the SM ran out of work before the others."), allSms(v)];
     },
     lanes(v) {
       return [h("h3", {}, "By source line"), table(["Line", ["Lanes on", "measured"], "", ["Part of all lost", "measured"], ["Times run", "measured"]], most(v.lines, 14, (r) => plain(where(r.line), part(1 - r.off), { wide: bar([[1 - r.off, "c0", "on"]]) }, part(r.part_of_all_lost), whole(r.runs)))),
@@ -159,7 +159,7 @@
       const v = got[id], same = out.dataset.view === name, at = out.scrollTop;
       redraw = [];
       say(v);
-      out.replaceChildren(...(v.checked ? [h("p", { class: "warnline" }, v.checked)] : []), ...(v.missing ? [h("p", { class: "empty" }, h("b", {}, "Not known for this launch"), v.missing)] : DRAW[name](v)),
+      out.replaceChildren(...(v.checked ? [h("p", { class: v.checked.startsWith("Checked:") ? "note" : "warnline" }, v.checked)] : []), ...(v.missing ? [h("p", { class: "empty" }, h("b", {}, "Not known for this launch"), v.missing)] : DRAW[name](v)),
         ...(v.notes.length ? [h("h3", {}, "Keep in mind"), h("ul", {}, v.notes.map((n) => h("li", {}, n)))] : []),
         ...(v.numbers.length ? [h("h3", {}, "Where the numbers come from"), table(["From", "Number", "How"], v.numbers.map((n) => plain(kind(n.kind), h("code", {}, n.number), n.how[0].toUpperCase() + n.how.slice(1))), "from")] : []));
       out.dataset.view = name; out.scrollTop = same ? at : 0;

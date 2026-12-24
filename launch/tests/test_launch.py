@@ -73,7 +73,7 @@ class Views(Home):
         run = view.sound(made())
         said = {g["view"]: g["headline"] for g in view.glance(run)}
         self.assertIn("28% of their time waiting for line 12 (LDG.E)", said["warps"])            # 40 of 145 cycles
-        self.assertIn("Only 62% of the lanes were on. 100% of what was lost is on line 13", said["lanes"])        # 32 and 8 of 64
+        self.assertIn("Only 63% of the lanes were on. 100% of what was lost is on line 13", said["lanes"])        # 32 and 8 of 64
         self.assertIn("8 times the memory it needs", said["memory"])
         self.assertIn("60 registers leave room for 32 warps", said["registers"])
         self.assertIn("At 56 registers or fewer, 36 would fit", said["registers"])

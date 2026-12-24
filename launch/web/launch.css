@@ -29,8 +29,8 @@
 .kind.elsewhere::before { border-color: var(--warn); }
 .kind.unknown::before { content: "?"; width: auto; height: auto; border: 0; color: var(--warn); font-weight: 700; }
 .kind.madeup::before { border-color: var(--warn); border-radius: 1px; }
-th .kind { margin-left: 5px; vertical-align: 0; }
-.from td:first-child { white-space: nowrap; width: 1%; } .from td { text-align: left !important; }
+th .kind { margin-left: 5px; vertical-align: 0; } dd .kind, .say .muted .kind, td .kind { margin-left: 4px; } td:first-child > .kind { margin-left: 0; }
+.from td:first-child { white-space: nowrap; width: 1%; } #out .from :is(th, td) { text-align: left; }
 
 .bar { display: flex; height: 12px; width: 100%; min-width: 90px; background: var(--chip); border-radius: 2px; overflow: hidden; }
 .bar i { display: block; height: 100%; }
