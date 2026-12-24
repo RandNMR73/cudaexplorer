@@ -406,7 +406,11 @@ def overhead_lines(rows, most=10) -> list[str]:
         out.append([text(o["name"]), part(o["blocking"]) if o["blocking"] is not None else "-", f"{o['count']:,}" if o["count"] is not None else "-", seconds(o["seconds"]),
                     ", ".join(x for x in (text(at), "estimated" if o["seen"] == "estimated" else o["source"]) if x)])
     out = columns(out, right=(1, 2, 3)) + ([f"  and {len(known) - most} more that cost less: add --json."] if len(known) > most else [])
-    return out + [x for o in rows if o["seen"] == "unseen" for x in wrap(f"Not seen: {text(o['name'])}. {text(o['why'])}", "  ", "    ")]
+    unseen = {}
+    for o in rows:
+        if o["seen"] == "unseen":
+            unseen.setdefault(text(o["why"]), []).append(text(o["name"]))
+    return out + [x for why, names in unseen.items() for x in wrap(f"Not seen: {', '.join(names)}. Why: {why}", "  ", "    ")]
 
 
 def limit_text(rec) -> str:

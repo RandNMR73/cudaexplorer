@@ -81,7 +81,7 @@ The same list, with this run's counts and times, is in every answer under "Overh
 
 ## What it doesn't do yet
 
-- JavaScript has no line numbers and no names of functions made while running. Python lines work for 3.9, 3.11 and 3.13 to 3.15.
+- JavaScript has no line numbers and no names of functions made while running. A Go program's own work has lines, its waits often don't. Python lines work for 3.9, 3.11 and 3.13 to 3.15.
 - An optimised loop can be given to the first line of its function, when the compiler says so of its constants. `why FILE:FUNCTION` looks inside the loop.
 - A network wait is one number: the trip, the other machine and its queue can't be told apart from this side.
 - Apple's own and hardened programs give only totals.
@@ -89,4 +89,53 @@ The same list, with this run's counts and times, is in every answer under "Overh
 
 ## How well it does
 
-RESULTS
+Planted programs whose delay is known, in C, Rust, Python, Go and JavaScript, all on 127.0.0.1 (`perf/whole/planted`). `python3 perf/whole/check.py` runs those
+used while building it, `--held-out` the others, `--cost` measures the slowdown. Without the kernel's recording, on a busy Mac, one run each, commit bc6e4be.
+
+**Held out**: written and committed before the profiler existed, this was their first run. Cause 15 of 16, named part 15 of 16, line 13 of 16.
+
+| Program | What it does | Cause wanted | Cause given | Named part | Line | Unexplained | Load |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `tail.rs` | one answer in 100 takes a second | network | network, hit | hit | hit | 0% | 11.8 |
+| `reconnect.c` | 15 ms before the server talks to each new connection | network | network, hit | hit | hit | 0% | 11.8 |
+| `lookup.c` | 8 name look-ups of 120 ms | network | none, miss | miss | hit | 98% | 11.4 |
+| `journal.rs` | 90 small files forced to disk | storage | storage, hit | hit | hit | 0% | 11.4 |
+| `cow.c` | copy on write in a child the parent waits for | system | system, hit | hit | hit | 0% | 10.8 |
+| `bytes.rs` | 2.3 million one-byte reads from memory | system | system, hit | hit | hit | 0% | 10.8 |
+| `ferry.c` | 80,000 round trips between two processes | system | system, hit | hit | hit | 0% | 10.4 |
+| `helpers.c` | 150 forks and execs | launch | launch, hit | hit | hit | 2% | 10.1 |
+| `words.rs` | 30 million short-lived strings | overhead | overhead, hit | hit | hit | 0% | 10.1 |
+| `paced.rs` | 45 pauses of 20 ms | waiting | waiting, hit | hit | hit | 0% | 9.5 |
+| `ledger.py` | 80 transactions | storage | storage, hit | hit | hit | 0% | 9.5 |
+| `handoff.py` | a queue, a worker, and 8 answers of 80 ms | network | network, hit | hit | hit | 0% | 9.8 |
+| `heartbeat.rs` | healthy: slow requests that nobody waits for | compute | compute, hit | hit | miss | 0% | 10.0 |
+| `digest.py` | healthy: C code called from Python | compute | compute, hit | hit | hit | 0% | 10.0 |
+| `ask.go` | 10 answers of 70 ms, from Go | network | network, hit | hit | miss | 0% | 12.1 |
+| `ask.js` | 10 answers of 70 ms, from Node | network | network, hit | hit | miss | 0% | 11.6 |
+
+`lookup.c` waits in a call the library didn't time, so it was left unexplained instead of blamed on something. That call is timed since, and the program is no longer
+held out. The other misses are lines: JavaScript lines aren't read yet, Go waits for the network in its
+own scheduler and which goroutine asked isn't seen, and the loop in `heartbeat.rs` was given its first line, 16, where 17 to 20 were wanted.
+
+**Used while building**: cause 14 of 14, named part 14 of 14, line 13 of 14 in the last full run. One part was renamed to match what its case expected.
+
+| Program | What it does | Cause wanted | Cause given | Named part | Line | Unexplained | Load |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `slow_answer.py` | 50 ms for each of 12 answers | network | network, hit | hit | hit | 0% | 17.0 |
+| `one_by_one.c` | 250 round trips of 2 ms | network | network, hit | hit | hit | 0% | 17.0 |
+| `sync_lines.c` | 150 forced writes | storage | storage, hit | hit | hit | 0% | 16.2 |
+| `touch.c` | 3 GB of first touches | system | system, hit | hit | hit | 0% | 16.2 |
+| `tiny_calls.c` | 4 million one-byte writes that never wait | system | system, hit | hit | hit | 0% | 16.2 |
+| `crowd.c` | 48 threads on 8 cores: ready, but no core | system | system, hit | hit | hit | 0% | 15.4 |
+| `sleeper.py` | 30 pauses of 30 ms | waiting | waiting, hit | hit | hit | 0% | 15.3 |
+| `held_lock.py` | a lock held over a request: the network, not the lock | network | network, hit | hit | hit | 0% | 15.3 |
+| `churn.c` | 25 million malloc and free pairs | overhead | overhead, hit | hit | hit | 0% | 14.9 |
+| `sum.c` | healthy | compute | compute, hit | hit | miss | 0% | 14.9 |
+| `behind.py` | healthy: the 500 ms request is hidden behind work | compute | compute, hit | hit | hit | 0% | 14.0 |
+| `spawn.py` | 120 processes that do nothing | launch | launch, hit | hit | hit | 3% | 13.2 |
+| `turns.c` | 200,000 hand-overs between two threads | system | system, hit | hit | hit | 0% | 13.2 |
+| `two_threads.py` | pure Python; the interpreter's lock must be listed | overhead | overhead, hit | hit | hit | 0% | 12.4 |
+
+**Its own cost**, five pairs with and without the library, in turn. The time with nothing added is always the one reported.
+
+COST
