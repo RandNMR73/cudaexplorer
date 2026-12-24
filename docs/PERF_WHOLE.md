@@ -52,4 +52,41 @@ Tried on macOS 15.8.1 with Xcode 16.1, 2026-12-23.
 
 A recording names other programs that ran meanwhile. It stays in a temporary folder, only the rows of the started process are read, and it is deleted.
 
-TABLES_GO_HERE
+## Every overhead, and whether it is seen
+
+The same list, with this run's counts and times, is in every answer under "Overhead, one by one" and in `overheads` for agents.
+
+| Overhead | Plain answer | With `--target recorded` |
+| --- | --- | --- |
+| System calls, by name | seen: every call through the C library, counted and timed, with the line | the same |
+| Page faults: first touch, copy on write, already in memory | counted; time estimated from samples | each one timed, by kind (up to 60,000 faults) |
+| Page faults read from the disk | counted | each one timed |
+| Memory compression and swap | pages unpacked for the program are counted; time unseen | the time too, as a kind of page fault |
+| Context switches, chosen and forced | counted. The time of a switch alone is unseen | the same |
+| Waiting for a free core | total measured by the kernel; where on the path is estimated | measured, moment by moment |
+| Moves between cores, fast to efficient | unseen; time on each kind of core is measured | seen. What the cold caches then cost is unseen |
+| Wake-up delay | seen, for waits on the path | seen |
+| Interrupts | unseen | seen, while the program's threads were on a core |
+| Timers that came late | seen | seen |
+| Clock and heat | average clock of the fast cores, and macOS's word for heat right after the run | the same |
+| Process and thread start, loading libraries | seen; loading after the start is estimated | the same |
+| Memory allocation | every call counted, one in 61 timed | the same |
+| Garbage collection | estimated from function names: Python, Go, V8 | the same |
+| Python's interpreter lock | seen | the same |
+| Logging | seen, through macOS's log; prints are writes | the same |
+| Code signing checks | unseen: in the kernel and another process, inside the start of a process | the same |
+| Single requests to the disk | unseen: the instruments for them never finish without admin rights | the same |
+| Calls that enter the kernel without the C library | unseen, only in the total | the same |
+| This profiler | seen: the run with nothing added against the watched one | the same |
+
+## What it doesn't do yet
+
+- JavaScript has no line numbers and no names of functions made while running. Python lines work for 3.9, 3.11 and 3.13 to 3.15.
+- An optimised loop can be given to the first line of its function, when the compiler says so of its constants. `why FILE:FUNCTION` looks inside the loop.
+- A network wait is one number: the trip, the other machine and its queue can't be told apart from this side.
+- Apple's own and hardened programs give only totals.
+- Every share comes from one watched run. On a busy Mac run it again before you act on a small one.
+
+## How well it does
+
+RESULTS

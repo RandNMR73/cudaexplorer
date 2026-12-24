@@ -141,14 +141,23 @@ def units(run) -> tuple:
         out.append({"id": name, "kind": "process", "parent": None, "busy": min(1.0, sum(work[p, t] for t in mine) / life), "share": min(1.0, sum(work[p, t] for t in mine) / total),
                     "causes": [], "source": "measured"})
         for t in sorted(mine, key=lambda t: -work[p, t])[:64]:
-            waits = Counter()
+            waits, blocked = Counter(), 0.0
             for c in run.waits[p, t]:
                 waits[run.meaning(p, c)[0]] += c.t1 - c.t0
+                blocked += c.t1 - c.t0
             first = run.begins(p, t)
             span = max((p.stops.get(t) or p.ended or p.last) - first, 1e-9)
+            told = run.states.split(t, first, first + span) if run.states else None
+            if told:
+                n = sum(told.values())
+                states = {"running": (told["Running"] + told["Interrupted"]) / n, "ready": (told["Runnable"] + told["Preempted"]) / n, "source": "measured"}
+            else:                               # neither on a core nor in a call that waits: it stood in line for a core
+                states = {"running": min(1.0, work[p, t] / span), "source": "sampled"}
+                states["ready"] = max(0.0, 1 - states["running"] - min(1.0, blocked / span))
+            states["blocked"] = max(0.0, 1 - states["running"] - states["ready"])
             called[p, t] = f"{name} {'main thread' if t == p.main else f'thread {t}'}"
             out.append({"id": called[p, t], "kind": "thread", "parent": name, "busy": min(1.0, work[p, t] / span), "share": min(1.0, work[p, t] / total),
-                        "causes": [{"id": i, "share": min(1.0, v / span)} for i, v in waits.most_common(4) if v / span >= 0.001], "source": "measured"})
+                        "causes": [{"id": i, "share": min(1.0, v / span)} for i, v in waits.most_common(4) if v / span >= 0.001], "source": "measured", "states": states})
         if len(out) > 300:
             break
     return out, called

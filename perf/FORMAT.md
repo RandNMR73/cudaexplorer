@@ -61,6 +61,8 @@ can't tell them apart, so say that instead of guessing.
 in `operations`; either is `null` when only the count is known. The entries overlap with `causes` and `operations` and are never added up. It is a
 list of its own because an operation has a time, and these include counts without a time and kinds with neither.
 
+A unit may have `states`, `{running, ready, blocked, source}`, three shares of its life that add up to 1. `ready` is able to run, with no core free.
+
 A cause may have `parts`, a list of `{name, share, source, file, line}`: what it is made of, the largest first, each a share of the whole run.
 
 `source` is one of `measured` (counted on that hardware), `sampled` (estimated from samples on it), `translated` (another machine

@@ -173,6 +173,11 @@ def problems(rec) -> list[str]:
             for k, top in (("count", math.inf), ("seconds", math.inf), ("blocking", 1)):
                 if o[k] is not None:
                     num(f"{w}.{k}", o[k], 0, top)
+    for i, u in enumerate(rec["units"]):
+        if isinstance(u, dict) and "states" in u and need(f"units[{i}].states", u["states"], "running", "ready", "blocked", "source"):
+            source(f"units[{i}].states", u["states"])
+            for k in ("running", "ready", "blocked"):
+                num(f"units[{i}].states.{k}", u["states"][k], 0, 1)
     for i, l in enumerate(rec["lines"]):
         if need(f"lines[{i}]", l, "file", "line", "share", "causes", "source"):
             num(f"lines[{i}].share", l["share"], 0, 1)

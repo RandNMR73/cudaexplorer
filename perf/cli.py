@@ -343,7 +343,7 @@ def unit_lines(units) -> list[str]:
         deep, rows = {}, []
         for u in units:
             deep[u["id"]] = deep.get(u["parent"], -1) + 1
-            rows.append(["  " * deep[u["id"]] + text(u["id"]), text(u["kind"]), f"busy {part(u['busy'])}", f"work {part(u['share'])}", u["source"],
+            rows.append(["  " * deep[u["id"]] + text(u["id"]), text(u["kind"]), f"busy {part(u['busy'])}" + states_of(u), f"work {part(u['share'])}", u["source"],
                          ", ".join(names_of(u["causes"])[:3])])
         return columns(rows)
     rows, kinds = [], {}
@@ -355,6 +355,12 @@ def unit_lines(units) -> list[str]:
         rows.append([f"{len(us)} x {kind}", f"busy {part(us[0]['busy'])} to {part(us[-1]['busy'])}", f"middle {part(us[len(us) // 2]['busy'])}",
                      ", ".join(sorted({u["source"] for u in us})), ends])
     return columns(rows)
+
+
+def states_of(unit) -> str:
+    """For a thread: the rest of its life, in line for a core or stopped."""
+    s = unit.get("states")
+    return f", ready {part(s['ready'])}, blocked {part(s['blocked'])}" if s else ""
 
 
 def seconds(t) -> str:

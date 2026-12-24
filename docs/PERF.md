@@ -7,9 +7,12 @@ folder there ([how to add one](../perf/ADDING_HARDWARE.md)) appears in all three
 
     python3 explorer.py hardware                  what can be explained here, and what the rest needs
     python3 explorer.py why FILE:FUNCTION         run it and say what limits it
+    python3 explorer.py why --on cpu --run COMMAND...   a whole program in any language
     python3 explorer.py why --last                the newest answer again; nothing runs
     python3 explorer.py history [FILE]            saved answers, with their ids
     python3 explorer.py compare                   the last two answers for one function, or name two ids
+
+Whole programs on this Mac, with every overhead by name: [PERF_WHOLE.md](PERF_WHOLE.md).
 
 The first line is the answer. Below it: the cost and how far it is from the least possible, the causes as shares of the time with what is
 unexplained, the costliest lines, the units when there is more than one, what to try with its predicted range, and what to keep in mind.
