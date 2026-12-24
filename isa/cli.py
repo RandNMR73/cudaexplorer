@@ -204,7 +204,14 @@ def say_line(d, out):
     if d.get("rest"):
         out.append(f"  {len(d['rest']) // 2} more bytes follow and belong to other instructions.")
     for x in d.get("others", []):
-        out.append(f"  The same bytes are {x['text']} on {title(x)}.")
+        out.append(f"  {x['say']}: {x['text']}, form {x['form']}, bytes {' '.join(re.findall('..', x['code']))}." if x.get("say") else f"  The same bytes are {x['text']} on {title(x)}.")
+
+
+def on(page, f):
+    """Which chips have a form, in a few words."""
+    chips, gone = engine.one(page["set"]).chips, {*page.get("absent", []), *f.get("absent", [])}
+    have, none = [c["title"] for c in chips if c["id"] not in gone], [c["title"] for c in chips if c["id"] in gone]
+    return "all" if not none else ", ".join(have) if len(have) <= len(none) else "not " + ", ".join(none)
 
 
 def amount(t, unit):
@@ -273,7 +280,8 @@ def say_form(d, out, head=True):
 def say_code(code, near, out):
     if code:
         out += ["", "Source that becomes it"]
-        out += [f"  {x['say']}" + (f"    with {'; '.join(x['lines'])}" if x.get("lines") else "") for x in code[:8]]
+        out += [f"  {x['say']}" + (f"    with {'; '.join(x['lines'])}" if x.get("lines") else "") + only(x) for x in code[:8]]
+        out += [f"  and {len(code) - 8} more; --json has them all"] if len(code) > 8 else []
     if near:
         out += ["", "Nearest elsewhere"]
         out += [f"  {engine.one(n['set']).title if n['set'] in {s.id for s in engine.sets()} else n['set']} {n['id']}, {n['close']}. {n.get('say', '')}".rstrip() for n in near[:6]]
@@ -301,7 +309,8 @@ def say(d):
         shown, first = d["forms"][:ROWS], next((f["brief"][0] for f in d["forms"] if f["brief"]), None)
         pick = lambda f: next((b for b in f["brief"] if first and (b["chip"], b["source"]) == (first["chip"], first["source"])), None)  # noqa: E731
         out.append("")
-        table([[f["text"], of(pick(f), "latency"), of(pick(f), "every"), {True: "yes", False: "no"}.get(f.get("here"), "–"), ", ".join(engine.needs(f)), f["id"]] for f in shown], ["form", "latency", "one every", "here", "needs", "name"], out)
+        where = any(f.get("absent") for f in d["forms"])
+        table([[f["text"], *([on(d, f)] if where else []), of(pick(f), "latency"), of(pick(f), "every"), {True: "yes", False: "no"}.get(f.get("here"), "–"), ", ".join(engine.needs(f)), f["id"]] for f in shown], ["form", *(["on"] if where else []), "latency", "one every", "here", "needs", "name"], out)
         if len(d["forms"]) > ROWS:
             out.append(f"  and {len(d['forms']) - ROWS} more; --json has them all")
         if first:

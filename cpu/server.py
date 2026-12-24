@@ -1,4 +1,4 @@
-"""The explorers' local server: the CPU explorer at /cpu/, AMD's at /amd/, Tenstorrent's at /tt/, the instruction atlas at /atlas/, the recorded GPU one at /ide/ and /isa/.
+"""The explorers' local server: the CPU explorer at /cpu/, AMD's at /amd/, Tenstorrent's at /tt/, hardware designs at /rtl/, the instruction atlas at /atlas/, the recorded GPU one at /ide/ and /isa/.
 
 It compiles and runs code, so it only listens on 127.0.0.1, answers only to that name (no DNS rebinding) and takes an
 API call only with the key in its own page, which another site can't read. The key is also in state.json (mode 0600)
@@ -10,6 +10,7 @@ import collections
 import hashlib
 import hmac
 import http.server
+import importlib
 import importlib.util
 import json
 import mimetypes
@@ -190,8 +191,24 @@ def isa_api(call):
 
 API = {"state": api_state, "compile": api_compile, "model": api_model, "run": api_run, "steps": api_steps, "sweep": api_sweep, "lower": api_lower,
        "draft": api_draft, "drafted": api_drafted}
+def rtl(name):
+    """A call of the RTL page. Its backend is loaded on the first one, so that a fault in it can't stop the other pages."""
+    def call(body):
+        if str(ROOT / "perf") not in sys.path:
+            sys.path.append(str(ROOT / "perf"))
+        import backends
+        backends.load("rtl")
+        api = importlib.import_module("perf_backend_rtl.api")
+        try:
+            return api.API[name](body)
+        except api.Refused as err:
+            raise core.Refused(str(err)) from err
+    return call
+
+
 PAGES = {"cpu": (WEB, API), "tt": (ROOT / "tt/web", {**ttapi.API, "draft": api_draft, "drafted": api_drafted}),
          "amd": (ROOT / "amd/web", {**amdapi.API, "draft": api_draft, "drafted": api_drafted}),
+         "rtl": (ROOT / "rtl/web", {n: rtl(n) for n in ("state", "run", "open", "rows", "signals", "longest")}),
          "atlas": (ROOT / "isa/web", {name: isa_api(call) for name, call in isa.API.items()})}
 
 

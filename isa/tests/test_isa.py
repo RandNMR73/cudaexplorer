@@ -1,5 +1,7 @@
 """The format, the checker and the engine, on a made-up set; then every real set in the project:  python3 isa/tests/test_isa.py"""
+import contextlib
 import copy
+import io
 import json
 import random
 import shutil
@@ -7,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -96,6 +99,26 @@ class Engine(unittest.TestCase):
         self.assertEqual(sorted((t["what"], t["value"]) for t in two), [("every", 1), ("latency", 3)])
         self.assertEqual([n["verdict"] for n in engine.holds(f["notes"], "two", engine.ABOUT["notes"])], ["missing"])
 
+    def test_what_differs_by_chip_is_said(self):
+        """An instruction's source reaches its forms, after their own; and a line that is something else on another chip says so."""
+        self.assertEqual([x["say"] for x in engine.form("toy", "PACK.one")["code_from"]][:2], ["TT_PACK(row)", "pack_0()"])
+        self.assertEqual(len(engine.form("toy", "PACK.two")["code_from"]), 12)
+        self.assertNotIn("pack_two()", [x["say"] for x in engine.form("toy", "PACK.one")["code_from"]])
+        got = engine.look("PACK(3)", "toy")
+        self.assertEqual((got["form"], got["code"]), ("PACK.one", "03000050"))
+        self.assertEqual([(x["form"], x["code"], x["say"]) for x in got["others"]], [("PACK.two", "30000050", "What it is on Toy Two")])
+        self.assertEqual([x["form"] for x in engine.look("0x50000003", "toy")["others"]], ["PACK.two"])
+        self.assertEqual(engine.look("PACK(200)", "toy")["form"], "PACK.two")          # only the second one's field holds it
+        with self.assertRaisesRegex(engine.Refused, "0 to 15"):
+            engine.look("PACK(999)", "toy")
+        self.assertNotIn("others", engine.look("VMAD(1, 2, 3, 0)", "toy"))
+        with contextlib.redirect_stdout(io.StringIO()) as out, unittest.mock.patch.object(cli.engine, "FOLDERS", HERE), unittest.mock.patch.dict(cli.engine._books, clear=True):
+            cli.main(["PACK"])
+            cli.main(["PACK(3)"])
+        self.assertRegex(out.getvalue(), r"PACK +Toy One .*\n +PACK +Toy Two ")
+        self.assertIn("What it is on Toy Two: PACK(row=3), form PACK.two, bytes 30 00 00 50.", out.getvalue())
+        self.assertIn("and 4 more", out.getvalue())
+
     def test_search(self):
         ids = lambda q: [h["id"] for h in engine.find(q)["hits"]]  # noqa: E731
         self.assertEqual(ids("vmad"), ["VMAD"])
@@ -103,7 +126,7 @@ class Engine(unittest.TestCase):
         self.assertEqual(ids("reads condition codes"), ["VMAD"])
         self.assertEqual(ids("unit:matrix"), ["SETR"])
         self.assertEqual(ids("issued by T0"), ["SETR"])
-        self.assertEqual(ids("chip:two"), ["VMAD"])
+        self.assertEqual(sorted(ids("chip:two")), ["PACK", "VMAD"])
         self.assertEqual(ids("note:missing"), ["VMAD"])
         self.assertEqual(ids("latency>2 chip:two"), ["VMAD"])
         self.assertEqual(ids("latency>2 chip:one"), [])                                 # words are never read as a number

@@ -1,0 +1,48 @@
+# c = 3a + 5b, four rows at a time
+.param n 256
+.data 0 2*n random 11 0 1000
+.out 5000 n
+.func blend
+  li x3, 2*n
+  dma.in x0, x0, x3
+  li x5, 3
+  vmov v14, x5
+  li x5, 5
+  vmov v15, x5
+  li x2, n
+  li x7, 512
+  li x4, n//4
+  li x9, 8
+  dma.wait
+  loop x9
+    li x1, 0
+    li x2, n
+    li x7, 512
+    loop x4
+      vld v1, (x1)+1
+      vld v2, (x1)+1
+      vld v3, (x1)+1
+      vld v4, (x1)+1
+      vld v5, (x2)+1
+      vld v6, (x2)+1
+      vld v7, (x2)+1
+      vld v8, (x2)+1
+      vmul v1, v1, v14
+      vmul v2, v2, v14
+      vmul v3, v3, v14
+      vmul v4, v4, v14
+      vmac v1, v5, v15
+      vmac v2, v6, v15
+      vmac v3, v7, v15
+      vmac v4, v8, v15
+      vst v1, (x7)+1
+      vst v2, (x7)+1
+      vst v3, (x7)+1
+      vst v4, (x7)+1
+    endloop
+    nop
+  endloop
+  li x7, 512
+  li x6, 5000
+  li x3, n
+  dma.out x6, x7, x3

@@ -35,7 +35,7 @@ HELP = ("Says why a function is slow on the hardware here, from evidence. Call e
         "you need. Every number has a source: measured, sampled, translated, modelled, simulated or recorded; never report a modelled "
         "number as a measurement, and always pass on `unexplained` and the caveats. After changing the code, explain it again and compare the two ids. "
         "To read what a compiler made of a file at any step, call forms.")
-PARTS = ("summary", "target", "subject", "workload", "metric", "limit", "causes", "units", "moves", "spans", "stages", "lines", "advice", "caveats")
+PARTS = ("summary", "target", "subject", "workload", "metric", "limit", "causes", "units", "moves", "spans", "stages", "operations", "lines", "advice", "caveats")
 
 
 def tool(name, title, about, props, required=(), runs=False):
@@ -63,6 +63,14 @@ TOOLS = [
          {"id": ID, "part": {"type": "string", "enum": list(PARTS)},
           "unit": {**STR, "description": "for units, moves and spans: only this unit"},
           "offset": {"type": "integer", "minimum": 0}, "limit": {"type": "integer", "minimum": 1, "maximum": 500, "description": "50 when left out"}}, ["id", "part"]),
+    tool("look", "Look at single cycles", "What happened between two cycles of a saved record, for hardware that keeps them (its caveats say so); anything else is refused. "
+         "Start with longest, which finds the longest wait and names its signals.",
+         {"id": ID, "what": {"type": "string", "enum": ["longest", "pipeline", "signals", "names"],
+                             "description": "pipeline: each instruction's stages and waits; signals: the changes of `names`; names: every signal there is"},
+          "from": {"type": "integer", "minimum": 0}, "to": {"type": "integer", "minimum": 1, "description": "for pipeline and signals; a few hundred cycles at a time"},
+          "names": {**STR, "description": "for signals: names with spaces between them"}, "unit": {**STR, "description": "for pipeline: only this unit"},
+          "line": {"type": "integer", "minimum": 1, "description": "for longest: only this source line"},
+          "cause": {**STR, "description": "for longest: only this cause"}}, ["id", "what"]),
     tool("compare", "Compare two records", "What changed between two saved records of the same work on the same machine; anything else is refused. "
          "cost_ratio is B over A, so below 1 is faster.", {"a": {**ID, "description": "the earlier record's id"}, "b": {**ID, "description": "the later record's id"}}, ["a", "b"]),
     tool("history", "List saved records", "Saved answers, the newest first.",
@@ -122,7 +130,7 @@ def summary(k) -> dict:
     return {"id": k["id"], "answer": r["answer"], "main_cause": record.main_cause(r), "backend": r["backend"], "target": r["target"], "subject": r["subject"],
             "workload": r["workload"], "metric": r["metric"], "limit": r["limit"], "causes": r["causes"], "unexplained": r["unexplained"],
             "lines": sorted(r["lines"], key=lambda l: -l["share"])[:5], "advice": r["advice"], "caveats": r["caveats"],
-            "in_record": {n: len(r.get(n, [])) for n in ("lines", "units", "moves", "spans", "stages")}}
+            "in_record": {n: len(r.get(n, [])) for n in ("lines", "units", "moves", "spans", "stages", "operations")}}
 
 
 def read_part(args) -> dict:
@@ -292,7 +300,7 @@ class Server:
                 with contextlib.suppress(subprocess.TimeoutExpired):
                     proc.wait(wait)
 
-    def run(self, argv, program=None, folder=None):
+    def run(self, argv, *, folder=None, program=None):
         with self.lock:
             if self.closing or self.open.get(self.running) is False:
                 raise cli.Refused("Stopped.")
@@ -323,13 +331,13 @@ class Server:
                 raise cli.Refused("With command, give on as well, words only in command, and no inputs or function.")
             if not Path(args.get("folder", "")).is_absolute() or not Path(args["folder"]).is_dir():
                 raise cli.Refused("With command, give folder: the absolute path of the folder to run it in.")
-            return summary(self.run(argv + ["--run", *args["command"]], args["folder"]))
+            return summary(self.run(argv + ["--run", *args["command"]], folder=args["folder"]))
         if not Path(args["file"]).is_file():
             raise cli.Refused(f"There is no file {Path(args['file']).absolute()}. Give its absolute path.")
         return summary(self.run(argv + ["--", args["file"] + (f":{args['function']}" if args.get("function") else "")]))
 
     def atlas(self, argv, args):
-        return self.run(["--json", "--short", *([f"--isa={args['isa']}"] if "isa" in args else []), *argv], ATLAS)
+        return self.run(["--json", "--short", *([f"--isa={args['isa']}"] if "isa" in args else []), *argv], program=ATLAS)
 
     def do_instruction(self, args):
         if ("what" in args) == ("record" in args):
@@ -351,14 +359,24 @@ class Server:
                 raise cli.Refused(f"{k} is not one of the hardware's own options.")
             argv.append(f"--{k}={v}")
         if show == "names":
-            return self.run([*argv, "--list", "--", args["file"]], FORMS)
+            return self.run([*argv, "--list", "--", args["file"]], program=FORMS)
         at, n = args.get("offset", 0), args.get("limit", 300)
         argv += [f"--{k}={args[k]}" for k in ("form", "pass") if k in args] + ["--diff"] * (show == "diff") + [f"--lines={at + 1}:{at + n}"]
-        got = self.run([*argv, "--", args["file"]], FORMS)
+        got = self.run([*argv, "--", args["file"]], program=FORMS)
         return got | ({"next_offset": at + n} if at + n < got["total_lines"] else {})
 
     def do_read_record(self, args):
         return read_part(args)
+
+    def do_look(self, args):
+        k = cli.find(args["id"])
+        mod = cli.backends.load(k["record"]["backend"])
+        if not hasattr(mod, "look"):
+            raise cli.Refused(f"{mod.TITLE} doesn't keep single cycles.")
+        try:
+            return mod.look(k["record"], args)
+        except (LookupError, ValueError) as err:
+            raise cli.Refused(str(err)) from err
 
     def do_compare(self, args):
         return cli.compare(cli.find(args["a"]), cli.find(args["b"]))

@@ -1,0 +1,41 @@
+# the same, four rows at a time
+.param n 32
+.data 0 n random 3 0 40
+.out 1024 n
+.func iterate
+  li x3, n
+  dma.in x0, x0, x3
+  dma.wait
+  li x2, 512
+  li x4, 24
+  li x5, 5
+  li x7, n//4
+  vmov v0, x5
+  loop x7
+    vld v1, (x1)+1
+    vld v2, (x1)+1
+    vld v3, (x1)+1
+    vld v4, (x1)+1
+    loop x4
+      vmul v1, v1, v1
+      vmul v2, v2, v2
+      vmul v3, v3, v3
+      vmul v4, v4, v4
+      vshr v1, v1, 4
+      vshr v2, v2, 4
+      vshr v3, v3, 4
+      vshr v4, v4, 4
+      vadd v1, v1, v0
+      vadd v2, v2, v0
+      vadd v3, v3, v0
+      vadd v4, v4, v0
+    endloop
+    vst v1, (x2)+1
+    vst v2, (x2)+1
+    vst v3, (x2)+1
+    vst v4, (x2)+1
+  endloop
+  li x2, 512
+  li x6, 1024
+  dma.out x6, x2, x3
+  dma.wait

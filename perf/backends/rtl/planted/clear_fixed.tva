@@ -1,0 +1,13 @@
+# the same with a hardware loop
+.param n 200
+.out 5000 n
+.func clear
+  li x1, 0
+  li x2, n
+  li x5, 77
+  vmov v1, x5
+  loop x2
+    vst v1, (x1)+1
+  endloop
+  li x6, 5000
+  dma.out x6, x0, x2

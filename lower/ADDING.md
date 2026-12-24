@@ -6,6 +6,7 @@ needs to change. It makes the document that [FORMAT.md](FORMAT.md) describes. `c
 ```python
 TITLE = "Loom"                                  # what people call it
 SUFFIXES = (".loom",)                           # the files it takes
+NAMED = (".c",)                                 # optional: files it takes only when --on names it, because they are usually another's
 OPTIONS = {"flags": "the compiler's flags"}     # its own options and what each is; each becomes --flags on the command line
 
 class Refused(Exception):                       # anything the person can act on, in plain words: a missing tool, a failing build

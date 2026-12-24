@@ -98,7 +98,7 @@ in words. `role` is `address` for something only used to find memory.
 `good`, `partly`, `bad` or `unknown`; `evidence` is what the verdict rests on.
 
 **`code`**: source that becomes it: `{say, lines, needs}`. `say` is the source; `lines` is everything it became, when that is more than this one instruction; `needs` is a header or option.
-On a form it is called `code_from`, since `code` is its bytes.
+On a form it is called `code_from`, since `code` is its bytes. Each form shows its own first, then its instruction's.
 
 **`near`**: the nearest in any set: `{set, id, close, say, text}`. `close` is `same`, `near` or `partly`, and `say` is why it isn't the same. `text` is a line to open there.
 
@@ -119,6 +119,7 @@ They are never mixed: the page shows each under its own heading, and a search sa
 
 **A line** is one real instruction taken apart: `{set, id, form, text, code, fields or parts, state, rest}`, with a `value` in every field and the form's `fixed`. `id` is `null` when the
 bits are no known instruction, and `bad` then says so. `rest` is any bytes that follow.
+`others` is what the same line or bytes are on a chip that doesn't have this form, or in another set: `{set, id, form, text, code, say}`.
 
 **A listing** is what lines of a source file became: `{set, file, how, note, lines: [{line, source, share, rows: [{times, text, id, form, say, brief}]}]}`.
 `brief` is `{chip, latency, every, uops, bound, source}`: a form's times in one row, with `bound` as `{latency: "most"}`. It is the longest latency, and for a load the one from its address.

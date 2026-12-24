@@ -1,0 +1,79 @@
+# the same, four points at a time
+.param n 64
+.data 0 n random 21 0 9
+.out 600 n
+.func horner
+  li x3, n
+  dma.in x0, x0, x3
+  li x5, 3
+  vmov v8, x5
+  li x5, 7
+  vmov v9, x5
+  li x5, -2
+  vmov v10, x5
+  li x5, 11
+  vmov v11, x5
+  li x2, 300
+  li x4, n//4
+  dma.wait
+  loop x4
+    vld v0, (x1)+1
+    vld v1, (x1)+1
+    vld v2, (x1)+1
+    vld v3, (x1)+1
+    vmul v4, v0, v8
+    vmul v5, v1, v8
+    vmul v6, v2, v8
+    vmul v7, v3, v8
+    vadd v4, v4, v9
+    vadd v5, v5, v9
+    vadd v6, v6, v9
+    vadd v7, v7, v9
+    vmul v4, v0, v4
+    vmul v5, v1, v5
+    vmul v6, v2, v6
+    vmul v7, v3, v7
+    vadd v4, v4, v10
+    vadd v5, v5, v10
+    vadd v6, v6, v10
+    vadd v7, v7, v10
+    vmul v4, v0, v4
+    vmul v5, v1, v5
+    vmul v6, v2, v6
+    vmul v7, v3, v7
+    vadd v4, v4, v11
+    vadd v5, v5, v11
+    vadd v6, v6, v11
+    vadd v7, v7, v11
+    vmul v4, v0, v4
+    vmul v5, v1, v5
+    vmul v6, v2, v6
+    vmul v7, v3, v7
+    vadd v4, v4, v8
+    vadd v5, v5, v8
+    vadd v6, v6, v8
+    vadd v7, v7, v8
+    vmul v4, v0, v4
+    vmul v5, v1, v5
+    vmul v6, v2, v6
+    vmul v7, v3, v7
+    vadd v4, v4, v9
+    vadd v5, v5, v9
+    vadd v6, v6, v9
+    vadd v7, v7, v9
+    vmul v4, v0, v4
+    vmul v5, v1, v5
+    vmul v6, v2, v6
+    vmul v7, v3, v7
+    vadd v4, v4, v10
+    vadd v5, v5, v10
+    vadd v6, v6, v10
+    vadd v7, v7, v10
+    vst v4, (x2)+1
+    vst v5, (x2)+1
+    vst v6, (x2)+1
+    vst v7, (x2)+1
+  endloop
+  li x2, 300
+  li x6, 600
+  dma.out x6, x2, x3
