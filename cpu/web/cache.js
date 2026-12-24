@@ -2,7 +2,8 @@
    tab() is the CPU explorer's own. Levels come from cache/chips.py, traffic and misses from cache/model.py (modelled). */
 "use strict";
 window.KXCache = (() => {
-  const { h, num, size, tip } = KX;
+  const { h, num, tip } = KX;
+  const size = (b) => (b >= 1073741824 ? +(b / 1073741824).toFixed(1) + " GB" : KX.size(b));
   const kind = (k) => (k === "unknown" ? h("span", { class: "muted" }, "Not known") : KX.kind(k));
   const big = (x) => (x == null ? "–" : Math.round(x).toLocaleString("en-US"));
   const val = (m, k) => (m[k] && typeof m[k] === "object" ? m[k].value : m[k]);
@@ -41,7 +42,9 @@ window.KXCache = (() => {
       again = false;
       for (const p of paths) p.forEach((id, i) => { const d = Math.max(depth.get(id) || 0, i ? depth.get(p[i - 1]) + 1 : 0); if (d !== depth.get(id)) { depth.set(id, d); again = true; } });
     }
-    const beside = (path, first) => chip.memory.filter((m) => !paths.flat().includes(m.id) && (m.kind === "tlb" ? (m.for ? m.for === path[0] : first) : path.includes(m.next) && !paths.some((p) => p !== path && p.includes(m.next) && paths.indexOf(p) < paths.indexOf(path))));
+    const whose = new Map(chip.memory.filter((m) => m.for).map((m) => [m.id, m.for]));    // a TLB behind another one belongs to the same core
+    for (let again = true; again;) { again = false; for (const m of chip.memory) if (whose.has(m.id) && m.kind === "tlb" && at.get(m.next) && !whose.has(m.next)) { whose.set(m.next, whose.get(m.id)); again = true; } }
+    const beside = (path, first) => chip.memory.filter((m) => !paths.flat().includes(m.id) && (m.kind === "tlb" ? (whose.has(m.id) ? whose.get(m.id) === path[0] : first) : path.includes(m.next) && !paths.some((p) => p !== path && p.includes(m.next) && paths.indexOf(p) < paths.indexOf(path))));
     return { at, ways, paths, depth, beside };
   }
   function flow(x, below) {
@@ -137,7 +140,7 @@ window.KXCache = (() => {
     const table = (heads, rows) => h("div", { class: "wrap", style: "padding-bottom:6px" }, h("table", { class: "t dp-t" }, h("thead", {}, h("tr", {}, heads.map(([t, l]) => h("th", { class: l ? "l" : "" }, t)))), h("tbody", {}, rows)));
     const why = (r) => WHY.filter(([k]) => seen(k)).map(([k]) => h("td", {}, r.reasons[k] ? big(r.reasons[k]) : "–")), heads = WHY.filter(([k]) => seen(k)).map(([, n]) => [n]);
     const one = !x.sets ? null : h("div", {},
-      h("div", { class: "strip dp-top" }, h("div", { class: "seg", role: "group", "aria-label": "Level" }, real.map((l) => h("button", { "aria-pressed": String(l === x), onclick: () => pick(l.id) }, name(l.id)))),
+      h("div", { class: "strip dp-top" }, h("div", { class: "lw-seg", role: "group", "aria-label": "Level" }, real.map((l) => h("button", { "aria-pressed": String(l === x), onclick: () => pick(l.id) }, name(l.id)))),
         x.used != null && h("span", {}, `Fetched ${size(x.fetched)}, used ${size(x.used)} (${pct(x.used, x.fetched)})`), x.false_sharing > 0 && h("b", { class: "dp-warn" }, `${big(x.false_sharing)} misses from false sharing`), x.passed > 0 && h("span", { class: "muted" }, `${big(x.passed)} writes passed by`)),
       h("div", { class: "dp-cols" }, h("div", {}, h("p", { class: "dp-h" }, "Its sets ", h("span", { class: "muted" }, "accesses to each")), sets(x), stays(x, got.names)),
         h("div", {}, h("p", { class: "dp-h" }, "Why it missed"), x.misses ? h("table", { class: "t" }, h("tbody", {}, WHY.filter(([k]) => x.reasons[k]).map(([k, n, c, long]) => h("tr", { title: long }, h("td", {}, h("span", { class: "dp-sw", style: `background:${c}` }), " " + n), h("td", {}, big(x.reasons[k])), h("td", {}, pct(x.reasons[k], x.misses)))))) : h("p", { class: "note" }, "It never missed."))),
