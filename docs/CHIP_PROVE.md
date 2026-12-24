@@ -42,6 +42,9 @@ helps is proven too, and is named beside the answer. More `induction` cycles can
 | `written(MEMORY, WHEN)` | no word is read before it was written |
 | `always(EXPRESSION)` | the expression is true in every cycle after the reset |
 
+`order` and `written` find what is wrong, but on a right design they often end at *no failure in N cycles*: a proof needs to know what the memory holds, and the
+stage doesn't guess rules about that.
+
 Put `assume` in front to promise it about the inputs instead: `assume handshake(in_valid, in_ready, in_data)`. Without any rule, the stage lists the ones that fit
 the design's signals.
 

@@ -135,7 +135,7 @@ class Planted(unittest.TestCase, Made):
                 want = {"h": ("proven", None), "f": ("fails", int(label[1:] or 0) if label[1:].isdigit() else 0), "c": ("reached", int(label[1:]) if label[1:].isdigit() else 0), "n": ("never", None)}[label[0]]
                 self.assertEqual(have[label], want, label)
         self.assertTrue(any(m["line"] == at["left_out"] for m in got["messages"]))
-        self.assertEqual(len(lines(got, "not checked")), 7)
+        self.assertEqual(len([m for m in got["messages"] if m.get("code") == "not checked" and m["level"] == "warning"]), 7)
 
 
 COUNT = """module d (input logic clk, rst, on, input logic [3:0] pick, output logic [3:0] n);
@@ -198,7 +198,9 @@ endmodule"""
   always_ff @(posedge clk) begin if (in) a <= x; if (in) b <= a; end
 endmodule"""
         rule = "rules=order(in, x, out, y, 2)"
-        self.assertEqual(ask(self.design(text % "n == 2 ? b : a"), rule)["status"], "pass")
+        got = ask(self.design(text % "n == 2 ? b : a"), rule)           # right, but the proof would need a rule about what a and b hold: no failure, and not called proven
+        self.assertEqual([(p["answer"], p["depth"]) for p in got["data"]["properties"]], [("held", 20)], got["answer"])
+        self.assertEqual(got["status"], "unknown")
         got = ask(self.design(text % "a"), rule)                        # the last word in comes out first
         self.assertEqual(got["status"], "fail")
 
