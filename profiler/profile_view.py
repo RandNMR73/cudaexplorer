@@ -1,0 +1,254 @@
+"""What the program profiler page shows of one saved answer (perf/FORMAT.md), worked out here so that it can be tested without a browser.
+
+Every level adds up to the one above it: the groups to the whole run, a group's parts to the group. What an answer doesn't have is named in it.
+"""
+from __future__ import annotations
+
+import re
+import shlex
+from pathlib import Path
+
+LABELS = {"compute": "Calculating", "scalar": "One at a time where many would fit", "dependency": "Waiting for the previous result", "l1_miss": "First-level cache misses",
+          "l2_miss": "Second-level cache misses", "memory": "Memory", "tlb": "Address lookups", "branch": "Wrongly guessed branches", "frontend": "Fetching instructions",
+          "divide": "Long operations such as division", "store_order": "Loads behind an earlier store", "sync": "Locks and signals", "sharing": "Cores fighting over a line",
+          "imbalance": "Some finish early", "divergence": "Lanes that part ways", "occupancy": "Units with nothing to do", "transfer": "Copies between chips", "launch": "Start-up",
+          "overhead": "Language runtime and memory", "network": "Network", "storage": "Disk and files", "system": "Operating system", "waiting": "Other programs and people"}
+TIMERS, OURS = "Timers", "This profiler"
+# What a whole program can wait for. Each has a line in every answer, also when it cost nothing or wasn't looked at.
+ALWAYS = (("system", LABELS["system"]), ("network", LABELS["network"]), ("storage", LABELS["storage"]), ("sync", LABELS["sync"]), ("timers", TIMERS), ("launch", LABELS["launch"]), ("ours", OURS))
+SURE = ("measured", "simulated", "translated", "recorded", "sampled", "modelled")             # from the most to the least
+MOST_SPANS = 3000
+UNSURE = re.compile(r"\s*(not reliable|don't act on|too close to say)", re.I)
+
+
+def group(ident, label, cause, size, source, evidence, parts) -> dict:
+    named = sum(p["share"] for p in parts)
+    return {"id": ident, "label": label, "cause": cause, "share": size, "source": source, "evidence": evidence, "parts": parts,
+            "rest": size - named if parts and size - named > 0.0005 else 0.0, "known": True}
+
+
+def is_program(k) -> bool:
+    """Whether this accounts for a whole program from start to end, and not for a function."""
+    return bool(k["request"].get("command"))
+
+
+def groups(k) -> list[dict]:
+    """Where all the time went. The shares and the unexplained part add up to 1, as the record's do."""
+    rec, program, out = k["record"], is_program(k), []
+    taken_out = {"waiting": (lambda n: n.startswith("a timer"), "timers", TIMERS), "overhead": (lambda n: n == "this profiler", "ours", OURS)}
+    for c in rec["causes"]:
+        label = LABELS[c["id"]] if program or not c.get("detail") else c["detail"][:1].upper() + c["detail"][1:]
+        parts, size = c.get("parts") or [], 0.0
+        if c["id"] in taken_out:
+            test, ident, name = taken_out[c["id"]]
+            off, parts = [p for p in parts if test(p["name"])], [p for p in parts if not test(p["name"])]
+            size = min(c["share"], sum(p["share"] for p in off))
+            if off and not parts and c["share"] - size < 0.0005:
+                size = c["share"]                          # rounding, not another cause
+            if off:
+                out.append(group(ident, name, c["id"], size, max((p["source"] for p in off), key=SURE.index), "; ".join(p["name"] for p in off[:4]), off))
+        if c["share"] - size > 1e-9 or not size:
+            seen = "; ".join(p["name"] for p in parts[:4]) if size and parts else c["evidence"]              # its sentence also names what was taken out
+            out.append(group(c["id"], label, c["id"], c["share"] - size, c["source"], seen, parts))
+    if program:
+        looked, here = bool(rec["units"]), {g["id"] for g in out}         # an answer without a thread in it saw only totals
+        for ident, label in ALWAYS:
+            if ident not in here:
+                out.append({**group(ident, label, None, 0.0, None, "Nothing on the path waited for this." if looked else "Not known: this program let nothing look inside it.", []), "known": looked})
+    out.sort(key=lambda g: (not g["known"], -g["share"]))
+    return out + [group("unexplained", "Unexplained", None, rec["unexplained"], None, "No evidence says where this went." if rec["unexplained"] else "Everything has a name.", [])]
+
+
+def not_looked_at(k) -> list[str]:
+    """For a function: what a whole program would be asked about and this answer says nothing of."""
+    have = {c["id"] for c in k["record"]["causes"]}
+    return [] if is_program(k) else [label for ident, label in ALWAYS if ident not in have]
+
+
+def bottleneck(k, found) -> dict | None:
+    """The first screen: the largest named thing, where, why, the most that fixing it could save, and what to try. Only from the record: ranking several is
+    perf/optimize's work. None when more is unexplained than explained by any one."""
+    rec = k["record"]
+    top = max((g for g in found if g["cause"] and g["id"] != "ours"), key=lambda g: g["share"], default=None)
+    if not top or top["share"] <= rec["unexplained"]:
+        return None
+    part = top["parts"][0] if top["parts"] else None
+    line = part if part and part.get("file") else None
+    if not line and not top["parts"]:
+        line = max((x for x in rec["lines"] if any(c["id"] == top["cause"] for c in x["causes"])),
+                   key=lambda x: x["share"] * sum(c["share"] for c in x["causes"] if c["id"] == top["cause"]), default=None)
+    tip = next((a for a in rec["advice"] if a["cause"] == top["cause"]), None)
+    size = part["share"] if part else top["share"]
+    return {"group": top["id"], "label": top["label"], "name": part["name"] if part else top["label"], "share": size, "of": top["share"], "source": part["source"] if part else top["source"],
+            "why": top["evidence"], "file": line and line["file"], "line": line and line["line"],
+            "most": size,                                   # arithmetic, not a prediction: what takes 40% of the time can't give back more than 40%
+            "try": tip and tip["try"], "try_why": tip and tip["why"], "predicted": tip and tip["predicted"]}
+
+
+def limit_gap(rec) -> dict | None:
+    """How far from the least this machine could take, when both are counted alike."""
+    m, l = rec["metric"], rec["limit"]
+    if not l or l["unit"] != m["unit"] or not l["value"] > 0:
+        return None
+    return {"times": m["value"] / l["value"], "reason": l["reason"], "source": l["source"]}
+
+
+# --- the path ---
+
+def is_path(k) -> bool:
+    known, rec = k["record"].get("timeline"), k["record"]
+    if known:
+        return bool(known.get("path"))
+    # answers from before `path` was written down: only the whole-program profiler gave both a command and `overheads`, and its spans were the path
+    return bool(rec["spans"] and is_program(k) and rec.get("overheads"))
+
+
+def ended_by(s) -> str:
+    """Who ended a wait on the path, in words. Only what the record says or the kind of wait makes certain."""
+    if s["cause"] is None:
+        return ""
+    if s.get("with"):
+        return s["with"]
+    if s["name"].startswith("a timer"):
+        return "the clock"
+    return {"storage": "the disk or the file system", "system": "the operating system"}.get(s["cause"], "not known")
+
+
+def path(k) -> dict:
+    """The run over time. `known` when the spans are the critical path; otherwise they are what each part did, and `why` says what is missing."""
+    rec, spans, units, known = k["record"], k["record"]["spans"], {u["id"]: u for u in k["record"]["units"]}, is_path(k)
+    if not spans:
+        return {"known": False, "steps": [], "lanes": [], "length": 0, "many": 0, "others": 0, "covered": None, "why": "Not known: this answer says how much time each cause took, not when."}
+    length = max(s["end"] for s in spans)
+    steps, before = [], None
+    for s in spans[:MOST_SPANS]:
+        one = {**s, "by": s.get("by"), "with": s.get("with"), "ended": ""}
+        if known:
+            one["by"] = one["by"] or (before if before != s["unit"] else None)
+            one["ended"] = ended_by(s)
+        before = s["unit"]
+        steps.append(one)
+    lanes = [{"unit": n, "kind": units[n]["kind"], "parent": units[n]["parent"], "share": sum(s["end"] - s["start"] for s in steps if s["unit"] == n) / length if known and length else None}
+             for n in dict.fromkeys(s["unit"] for s in steps)]
+    why = "" if known else "This shows what each part did when, not which of it the run waited for."
+    if len(spans) > MOST_SPANS:
+        why += f" Only the first {MOST_SPANS:,} of {len(spans):,} pieces are drawn here."
+    on = {x["unit"] for x in lanes} | {x["parent"] for x in lanes}
+    return {"known": known, "steps": steps, "lanes": lanes, "length": length, "many": len(spans), "why": why.strip(), "others": sum(u not in on for u in units),
+            "covered": min(1.0, sum(s["end"] - s["start"] for s in steps) / length) if known and length else None}
+
+
+# --- the source, and the other pages ---
+
+def files_of(k) -> list[str]:
+    """Every source file the answer names: the only ones the page may read."""
+    rec, request = k["record"], k["request"]
+    rows = [*rec["lines"], *rec.get("operations", []), *rec.get("overheads", []), *(p for c in rec["causes"] for p in c.get("parts") or [])]
+    names = [str(r["file"]) for r in rows if r.get("file")]
+    if not is_program(k):
+        names.append(str(request.get("file") or rec["subject"]["file"]))
+    return list(dict.fromkeys(names))
+
+
+def where_is(name, k) -> Path:
+    """A file the record names. A function's own file may be named without its folder."""
+    asked = k["request"].get("file")
+    return Path(asked) if asked and not is_program(k) and Path(name).name == Path(asked).name else Path(name)
+
+
+OPENS = {".c": "cpu", ".cc": "cpu", ".cpp": "cpu", ".cxx": "cpu", ".py": "cpu", ".cl": "amd", ".hip": "amd"}
+
+
+def links(k, known) -> list[dict]:
+    """The other pages that can show more, and for those that can't, why not."""
+    rec, out = k["record"], []
+    file = str(k["request"].get("file") or rec["subject"]["file"])
+    kind = OPENS.get(Path(file).suffix.lower())
+    if is_program(k):
+        out.append({"title": "Instructions, Cycle by cycle, Core, Cache levels", "why": "They take one function at a time. Open a line's file below: when it is C, C++ or Python there is a button for them."})
+    elif kind == "cpu":
+        out += [{"page": "cpu", "title": t, "file": file, "function": rec["subject"]["function"] or "", "tab": tab} for tab, t in (("overview", "Instructions"), ("cycles", "Cycle by cycle and Core"), ("cache", "Cache levels"))]
+    elif kind:
+        out.append({"page": kind, "title": "Instructions", "file": file, "function": "", "tab": ""})
+    else:
+        out.append({"title": "Instructions", "why": f"No page here opens {Path(file).suffix or 'a file without a suffix'}. The lines are all this answer has."})
+    if len(rec["spans"]) > 1 and not known:
+        out.append({"page": "timeline", "title": "Every part over time", "record": k["id"]})
+    elif not rec["spans"]:
+        out.append({"title": "Every part over time", "why": "This answer has no times in it."})
+    return out
+
+
+def again(k) -> str:
+    """The command that asks the same thing again, for a terminal."""
+    r, rec = k["request"], k["record"]
+    words = ["python3", "explorer.py", "why", "--on", rec["backend"]] + (["--target", r["target"]] if r.get("target") else []) + (["--threads", str(r["threads"])] if r.get("threads") else [])
+    if is_program(k):
+        words += (["--once"] if r.get("once") else []) + ["--run", *r["command"]]
+    else:
+        words += [x for n, v in (r.get("inputs") or {}).items() for x in ("--set", f"{n}={str(v).lower() if isinstance(v, bool) else v}")]
+        words.append(str(r.get("file") or rec["subject"]["file"]) + (f":{r['function']}" if r.get("function") else ""))
+    return shlex.join(map(str, words))
+
+
+def flags(rec) -> list[str]:
+    """What stands before everything else: that the answer isn't to be relied on, or that its causes are too close."""
+    said = [c for c in rec["caveats"] if UNSURE.match(c)]
+    if rec["target"].get("reliable") is False and not said:
+        said = ["Not reliable: the profiler marked this answer so. The notes say what it saw."]
+    return said
+
+
+def title(k) -> str:
+    r, s = k["request"], k["record"]["subject"]
+    if is_program(k):
+        return shlex.join([Path(r["command"][0]).name, *r["command"][1:]])
+    return Path(str(r.get("file") or s["file"])).name + (f": {s['function']}" if s["function"] else "")
+
+
+def page(k) -> dict:
+    rec, r = k["record"], k["request"]
+    way, found = path(k), groups(k)
+    return {"id": k["id"], "when": k["when"], "title": title(k), "program": is_program(k), "folder": r.get("folder"), "function": rec["subject"]["function"], "again": again(k),
+            "backend": rec["backend"], "target": rec["target"], "inputs": rec["workload"]["inputs"], "generated": rec["workload"]["generated"], "answer": rec["answer"], "metric": rec["metric"],
+            "limit": rec["limit"], "gap": limit_gap(rec), "flags": flags(rec), "caveats": [c for c in rec["caveats"] if not UNSURE.match(c)], "groups": found, "absent": not_looked_at(k),
+            "first": bottleneck(k, found), "path": way, "lines": sorted(rec["lines"], key=lambda x: -x["share"]), "links": links(k, way["known"]),
+            **{n: rec.get(n) for n in ("operations", "overheads", "stages", "energy", "units", "moves", "advice")}}
+
+
+# --- two answers ---
+
+def change(cli, a, b, runs) -> dict:
+    """What changed from the older answer a to the newer b. `runs` are all the saved answers: those of the same code and command as a or b show how much a run
+    varies by itself. Two single runs alone can't tell a change from noise, and then it says so."""
+    try:
+        got = cli.compare(a, b)
+    except cli.Refused as err:
+        return {"possible": False, "a": a["id"], "b": b["id"], "why": str(err).split(" Run both the same way:")[0]}
+
+    def like(k):
+        """The costs of k and of every other answer to the same question about the same code."""
+        costs = []
+        for x in runs:
+            if x["record"]["subject"] == k["record"]["subject"] and x["request"] == k["request"] and x["record"]["target"]["name"] == k["record"]["target"]["name"] and \
+                    x["record"]["metric"]["name"] == k["record"]["metric"]["name"]:
+                costs.append(x["record"]["metric"])
+        return costs or [k["record"]["metric"]]
+    same = a["record"]["subject"]["digest"] == b["record"]["subject"]["digest"]
+    old, new = like(a), like(b)
+    count = [sum(m["samples"] for m in x) for x in (old, new)]
+    low, high = [min(m["low"] for m in x) for x in (old, new)], [max(m["high"] for m in x) for x in (old, new)]
+    if got["before"]["unit"] == "instructions":
+        verdict, said = "unclear", "The cost is a count of instructions, so it can't say which is faster."
+    elif same:
+        verdict, said = "same", ("The file it starts from hasn't changed. If nothing else it uses has either, the difference is noise." if is_program(a) else
+                                 "The code is the same in both, so the difference is noise.")
+    elif min(count) < 2:
+        verdict, said = "unknown", "Too few runs to know the noise: " + " and ".join(f"{n} {w}" for n, w in zip(count, ("before", "after"))) + ". Run each at least twice before you believe the difference."
+    elif low[1] > high[0] or high[1] < low[0]:
+        verdict, said = "faster" if high[1] < low[0] else "slower", f"Larger than the noise: the {count[0]} runs before and the {count[1]} after don't overlap."
+    else:
+        verdict, said = "unclear", "Too close to say: the runs before and after overlap."
+    names = {**LABELS, "unexplained": "Unexplained"}
+    return {"possible": True, "a": a["id"], "b": b["id"], "verdict": verdict, "said": said, "before": got["before"], "after": got["after"], "ratio": got["cost_ratio"]["value"],
+            "causes": [{**c, "label": names[c["id"]]} for c in got["causes"]], "notes": got["notes"]}

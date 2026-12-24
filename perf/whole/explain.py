@@ -526,7 +526,8 @@ def inside(request, command, base, trivially, added, load, processes, begun, sta
             "target": {"name": f"{chip()} (macOS {platform.mac_ver()[0]})", "detail": "run as it is, with a library that times its calls"},
             "subject": subject(request, command), "workload": {"inputs": {"command": " ".join(command)}, "generated": False},
             "metric": {"name": "wall time while watched" if once else "wall time", "unit": "s", "value": base["seconds"], "low": base["seconds"], "high": base["seconds"], "samples": 1,
-                       "source": "measured"}, "limit": None, "causes": causes, "unexplained": unexplained, "units": units, "moves": [], "spans": spans, "operations": operations, "overheads": overheads,
+                       "source": "measured"}, "limit": None, "causes": causes, "unexplained": unexplained, "units": units, "moves": [], "spans": spans,
+            "timeline": {"aligned": True, "complete": False, "path": True}, "operations": operations, "overheads": overheads,
             "lines": lines, "advice": A.advise(ranked, item_line, wall), "caveats": caveats, "answer": answer}
 
 

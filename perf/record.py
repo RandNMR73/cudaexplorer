@@ -116,6 +116,8 @@ def problems(rec) -> list[str]:
                 bad.append(f"{w} ends before it starts")
             if v["unit"] not in ids:
                 bad.append(f"{w}.unit must be an id in units")
+            if v.get("by") is not None and v["by"] not in ids:
+                bad.append(f"{w}.by must be an id in units")
             if v["cause"] is not None and v["cause"] not in CAUSES:
                 bad.append(f"{w}.cause {v['cause']!r} is unknown")
     names, top = set(), 0.0

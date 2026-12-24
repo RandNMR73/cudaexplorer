@@ -170,16 +170,18 @@ def units(run) -> tuple:
 
 def spans(steps, called, wall, start) -> list:
     """The critical path in order, the pieces of one kind on one thread joined, without those too short to see."""
-    out = []
+    out, before = [], None
     for s in steps:
         unit, name = called.get((s.process, s.tid)), s.item or "running"
         if not unit:
             continue
+        by, before = before if before != unit else None, unit
         last = out[-1] if out else None
         if last and last["unit"] == unit and last["name"] == name and s.a - start - last["end"] < wall / 2000:
             last["end"] = max(last["end"], s.b - start)
         elif s.b - s.a >= wall / 2000:
-            out.append({"unit": unit, "name": name, "start": max(0.0, s.a - start), "end": s.b - start, "cause": None if s.running else s.cause, "source": s.source})
+            out.append({"unit": unit, "name": name, "start": max(0.0, s.a - start), "end": s.b - start, "cause": None if s.running else s.cause, "source": s.source,
+                        "by": by, "with": None if s.running or not s.other else str(getattr(s.other, "program", s.other))})
     return out[:2000]
 
 
