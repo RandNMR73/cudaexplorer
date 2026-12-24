@@ -1,0 +1,92 @@
+{
+ "id": "pi3",
+ "name": "Raspberry Pi 3",
+ "maker": "Raspberry Pi",
+ "kind": "cpu",
+ "page": "/embedded/#board=pi3",
+ "units": [
+  {
+   "id": "core",
+   "name": "Cortex-A53",
+   "parent": null,
+   "count": 4,
+   "about": "Runs one program at a time under Linux."
+  },
+  {
+   "id": "l1i",
+   "name": "L1 instruction cache",
+   "parent": "core",
+   "count": 1,
+   "about": "Holds the code that ran last."
+  },
+  {
+   "id": "l1d",
+   "name": "L1 data cache",
+   "parent": "core",
+   "count": 1,
+   "about": "Holds the data used last."
+  },
+  {
+   "id": "l2",
+   "name": "L2 cache",
+   "parent": null,
+   "count": 1,
+   "about": "Behind the L1 caches."
+  },
+  {
+   "id": "ram",
+   "name": "Memory",
+   "parent": null,
+   "count": 1,
+   "about": "The board's own DRAM; its size depends on the model."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "core",
+   "name": "chip",
+   "value": "BCM2837 (3B), BCM2837B0 (3A+, 3B+)",
+   "unit_of": "",
+   "kind": "documented",
+   "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+   "note": ""
+  },
+  {
+   "unit": "core",
+   "name": "clock",
+   "value": 1200000000,
+   "unit_of": "Hz",
+   "kind": "documented",
+   "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+   "note": "The 3B's. Up to 1.4 GHz on the 3A+ and 3B+."
+  },
+  {
+   "unit": "l1i",
+   "name": "size",
+   "value": null,
+   "unit_of": "bytes",
+   "kind": "unknown",
+   "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+   "note": "Raspberry Pi's processor page doesn't give it, and no maker's document was found that does. The recording script reads it on the board."
+  },
+  {
+   "unit": "l1d",
+   "name": "size",
+   "value": null,
+   "unit_of": "bytes",
+   "kind": "unknown",
+   "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+   "note": "Raspberry Pi's processor page doesn't give it, and no maker's document was found that does. The recording script reads it on the board."
+  },
+  {
+   "unit": "l2",
+   "name": "size",
+   "value": null,
+   "unit_of": "bytes",
+   "kind": "unknown",
+   "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+   "note": "Raspberry Pi's processor page doesn't give it, and no maker's document was found that does. The recording script reads it on the board."
+  }
+ ],
+ "curves": []
+}

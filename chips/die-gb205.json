@@ -1,0 +1,223 @@
+{
+ "id": "die-gb205",
+ "name": "GB205 (the die)",
+ "maker": "NVIDIA",
+ "kind": "gpu",
+ "page": "/forensics/#die=gb205",
+ "units": [
+  {
+   "id": "gpc",
+   "name": "GPC",
+   "parent": null,
+   "count": 5,
+   "about": "A graphics processing cluster: a block of TPCs with its own raster engine."
+  },
+  {
+   "id": "tpc",
+   "name": "TPC",
+   "parent": "gpc",
+   "count": 25,
+   "about": "Two SMs that share a geometry engine."
+  },
+  {
+   "id": "sm",
+   "name": "SM",
+   "parent": "tpc",
+   "count": 50,
+   "about": "A streaming multiprocessor: 128 CUDA cores with their registers and first cache."
+  },
+  {
+   "id": "mem_ctl",
+   "name": "memory controller",
+   "parent": null,
+   "count": 6,
+   "about": "Each drives 32 bits of GDDR."
+  },
+  {
+   "id": "mem_bits",
+   "name": "bit of memory bus",
+   "parent": null,
+   "count": 1,
+   "about": "How wide the path to memory is."
+  },
+  {
+   "id": "l2_mb",
+   "name": "MB of L2",
+   "parent": null,
+   "count": 1,
+   "about": "The cache all SMs share."
+  },
+  {
+   "id": "rop",
+   "name": "ROP",
+   "parent": null,
+   "count": 80,
+   "about": "Units that write pixels."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "gpc",
+   "name": "In the full design, one die",
+   "value": 5,
+   "unit_of": "GPCs",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=54"
+  },
+  {
+   "unit": "tpc",
+   "name": "In the full design, one die",
+   "value": 25,
+   "unit_of": "TPCs",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=54"
+  },
+  {
+   "unit": "sm",
+   "name": "In the full design, one die",
+   "value": 50,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=54"
+  },
+  {
+   "unit": "mem_ctl",
+   "name": "In the full design, one die",
+   "value": 6,
+   "unit_of": "memory controllers",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=54"
+  },
+  {
+   "unit": "mem_bits",
+   "name": "In the full design, one die",
+   "value": 192,
+   "unit_of": "bits of memory bus",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=54"
+  },
+  {
+   "unit": "l2_mb",
+   "name": "In the full design, one die",
+   "value": 48,
+   "unit_of": "MB of L2",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=54"
+  },
+  {
+   "unit": "rop",
+   "name": "In the full design, one die",
+   "value": 80,
+   "unit_of": "ROPs",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=54"
+  },
+  {
+   "unit": "gpc",
+   "name": "On in GeForce RTX 5070",
+   "value": 5,
+   "unit_of": "GPCs",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=54"
+  },
+  {
+   "unit": "tpc",
+   "name": "On in GeForce RTX 5070",
+   "value": 24,
+   "unit_of": "TPCs",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=54"
+  },
+  {
+   "unit": "sm",
+   "name": "On in GeForce RTX 5070",
+   "value": 48,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=54"
+  },
+  {
+   "unit": "mem_bits",
+   "name": "On in GeForce RTX 5070",
+   "value": 192,
+   "unit_of": "bits of memory bus",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=54"
+  },
+  {
+   "unit": "l2_mb",
+   "name": "On in GeForce RTX 5070",
+   "value": 48,
+   "unit_of": "MB of L2",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=54"
+  },
+  {
+   "unit": "rop",
+   "name": "On in GeForce RTX 5070",
+   "value": 80,
+   "unit_of": "ROPs",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=54"
+  },
+  {
+   "unit": "tpc",
+   "name": "On in GeForce RTX 5070 Ti Laptop GPU",
+   "value": 23,
+   "unit_of": "TPCs",
+   "kind": "modelled",
+   "source": "two SMs a TPC",
+   "note": "Inferred: two SMs a TPC"
+  },
+  {
+   "unit": "sm",
+   "name": "On in GeForce RTX 5070 Ti Laptop GPU",
+   "value": 46,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/GeForce_RTX_50_series"
+  },
+  {
+   "unit": "tpc",
+   "name": "On in RTX PRO 3000 Blackwell Laptop GPU",
+   "value": 23,
+   "unit_of": "TPCs",
+   "kind": "modelled",
+   "source": "two SMs a TPC",
+   "note": "Inferred: two SMs a TPC"
+  },
+  {
+   "unit": "sm",
+   "name": "On in RTX PRO 3000 Blackwell Laptop GPU",
+   "value": 46,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/List_of_Nvidia_graphics_processing_units"
+  },
+  {
+   "unit": "mem_bits",
+   "name": "On in RTX PRO 3000 Blackwell Laptop GPU",
+   "value": 192,
+   "unit_of": "bits of memory bus",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/List_of_Nvidia_graphics_processing_units"
+  },
+  {
+   "unit": "l2_mb",
+   "name": "On in RTX PRO 3000 Blackwell Laptop GPU",
+   "value": 48,
+   "unit_of": "MB of L2",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/List_of_Nvidia_graphics_processing_units"
+  },
+  {
+   "unit": "rop",
+   "name": "On in RTX PRO 3000 Blackwell Laptop GPU",
+   "value": 80,
+   "unit_of": "ROPs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/List_of_Nvidia_graphics_processing_units"
+  }
+ ],
+ "curves": []
+}

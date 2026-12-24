@@ -1,0 +1,325 @@
+"""What a run says to a person: operations, every kind of overhead one by one, what to try, and the sentence at the top."""
+from __future__ import annotations
+
+import ctypes
+import statistics
+from collections import Counter, defaultdict
+from pathlib import Path
+
+from record import CAUSES
+
+from . import records as R
+
+FAULTS = {"Zero Fill": "first touch of fresh memory", "Copy On Write": "a shared page copied", "Page Cache Hit": "a page already in memory",
+          "Decompress Memory": "a page unpacked"}
+FROM_DISK = {"File Backed Page In"}
+OURS = "this profiler"              # a page of our own record
+FUNCTIONS = Path(__file__).resolve().parent.parent / "backends" / "cpu" / "backend.py"      # explains single functions, once it is here
+TRY = {
+    "waiting for the answer": "Ask for several things at once, or for all of them in one request, instead of one after the other. If it is one slow answer, look at the other side",
+    "connecting": "Keep the connection open and use it again",
+    "finding the name": "Look the name up once and keep the answer, or keep the connection open",
+    "sending": "Send less, or send it while other work goes on",
+    "waiting for somebody to connect": "Nothing here is slow: it waited for a caller",
+    "a forced write to the disk": "Force once for a group of writes, such as one transaction for many rows, instead of after each",
+    "reading a file": "Read in larger pieces, or start the read before the data is needed",
+    "writing a file": "Write in larger pieces, or from another thread",
+    "opening and looking up files": "Open each file once and keep it, and look for fewer files",
+    "a timer: sleep": "Wait for the thing itself (a signal, a file descriptor, a join) instead of a fixed time",
+    "a timer: nothing came before the time was up": "Wait for the thing itself, or for a shorter time",
+    "another program": "Start it earlier and do other work meanwhile, or do its work in this program",
+    "another process, through a pipe": "Start that work earlier, or do other work meanwhile",
+    "ready, but no core was free": "Run fewer threads than there are cores, or close other busy programs. This Mac's other work counts here too",
+    "wake-up delay": "Hand over larger pieces of work, so that threads wait for each other less often",
+    "a timer that came late": "Sleep once for longer instead of often for a short time",
+    "page faults": "Use memory again instead of asking for fresh memory each time; after a fork, change fewer pages",
+    "starting a process": "Keep one helper running and send it work, or do the work in this program",
+    "starting a thread": "Keep threads and give them work, instead of a new one for each piece",
+    "loading libraries": "Load only what is used, and later",
+    "importing modules": "Import large modules only where they are used: python3 -X importtime shows which",
+    "the interpreter's own start and end": "Do more in one run instead of starting the interpreter often",
+    "memory allocation": "Use one buffer again, or allocate in larger pieces",
+    "garbage collection": "Make fewer objects that hold other objects",
+    "running Python code in the interpreter": "Move the inner loop into a library written in C, such as NumPy, or into a compiled function",
+    "the program's own code": "This is the program's own work. For why a line of it is slow, run `python3 explorer.py why FILE:FUNCTION` on that function",
+    "waiting for a lock": "Hold the lock for less time",
+    "waiting for the interpreter's lock": "Threads can't run Python code at the same time: use processes, or a library that lets go of the lock",
+    "logging": "Log less inside the loop",
+    "other work in the kernel": "Make fewer calls into the system in this line",
+}
+
+
+def advise(ranked, item_line, wall) -> list:
+    out = []
+    for t, cause, item in ranked:
+        share = min(1.0, t / wall)
+        if share < 0.05 or len(out) == 3:
+            break
+        if item == "this profiler":
+            continue
+        own = item == "the program's own code"
+        if own and not FUNCTIONS.exists():
+            said = "This is the program's own work, not overhead: a faster way to do it, or less of it, is what would help"
+        else:
+            said = TRY.get(item.split(":")[0] if item.startswith("page faults") else item) or ("Make fewer and larger calls, for example through a buffer" if item.startswith("system call") else None)
+        if not said:
+            continue
+        line = item_line[cause, item].most_common(1)
+        at = f" (at {Path(line[0][0][0]).name}:{line[0][0][1]})" if line else ""
+        out.append({"cause": cause, "try": said + ("" if own else at), "predicted": None if own else {"low": round(1 - share, 3), "high": 1.0},
+                    "why": "" if own else f"It is {share:.0%} of the time from start to end. The low end is if all of it went away and nothing else took its place."})
+    return out
+
+
+def sentence(cause, item, t, wall, where, unexplained, by_cause) -> str:
+    share = t / wall if wall else 0
+    if cause is None or unexplained > max(by_cause.values(), default=0) / wall:
+        return f"Most of the time can't be explained here ({unexplained:.0%}); the largest part that has a name is {item or 'nothing'} ({share:.0%})."
+    start = {"the program's own code": "The program's own calculation takes", "running Python code in the interpreter": "Running Python code, step by step, takes"}.get(item)
+    if start:
+        return f"{start} {share:.0%} of the time{where}. No wait and no overhead costs more."
+    return f"{item[0].upper()}{item[1:]} takes {share:.0%} of the time{where}."
+
+
+def spread(times) -> dict:
+    s = sorted(times)
+    return {"total": sum(s), "median": statistics.median(s), "p99": s[int(len(s) * 0.99)] if len(s) >= 100 else None, "longest": s[-1]}
+
+
+def operations(run, names, at, steps, wall) -> list:
+    """Every kind of call that took a while anywhere in the run, on the path or not."""
+    blocking, held = defaultdict(float), {}
+    for s in steps:
+        if s.call is not None:
+            blocking[id(s.call)] += s.b - s.a
+    rows = defaultdict(lambda: [[], 0.0, 0, 0])
+    for p in run.all:
+        looker = p.looker
+        for tid, calls in p.calls.items():
+            if tid == looker:
+                continue
+            for c in calls:
+                cause, item, other, _ = run.meaning(p, c)
+                line = at(p, c.stack)
+                r = rows[cause, item, other, line[:2] if line else None]
+                r[0].append(c.t1 - c.t0)
+                r[1] += blocking.get(id(c), 0.0)
+                r[2] += bool(c.errno)
+                r[3] += c.bytes
+    out = []
+    for (cause, item, other, line), (times, block, failed, size) in rows.items():
+        out.append({"name": item, "unit": None, "with": other, "cause": cause, "count": len(times), "failed": failed, "seconds": spread(times), "blocking": min(1.0, block / wall),
+                    "bytes": size or None, "file": line[0] if line else None, "line": line[1] if line else None, "source": "measured"})
+    small = defaultdict(lambda: [0, 0.0, 0, 0])
+    for p in run.all:
+        for tid, many in p.many.items():
+            for m in many:
+                k = p.kinds[m.kind]
+                line = at(p, m.stack)
+                r = small[k, line[:2] if line else None]
+                r[0], r[1], r[2], r[3] = r[0] + m.n, r[1] + m.spent, r[2] + m.failed, r[3] + m.bytes
+    for (k, line), (n, spent, failed, size) in small.items():
+        if spent < wall * 0.002:
+            continue
+        memory = k in ("malloc", "free")
+        out.append({"name": f"memory allocation: {k}" if memory else f"system call: {k}", "unit": None, "with": None, "cause": "overhead" if memory else "system", "count": n,
+                    "failed": min(failed, n), "seconds": {"total": spent, "median": None, "p99": None, "longest": None}, "blocking": None, "bytes": size or None,
+                    "file": line[0] if line else None, "line": line[1] if line else None, "source": "sampled" if memory else "measured"})
+    out.sort(key=lambda o: (-(o["blocking"] or 0), -o["seconds"]["total"]))
+    return out[:60]
+
+
+def units(run) -> tuple:
+    """Every process and thread, and what each (process, thread) is called."""
+    out, work, called = [], {}, {}
+    for p in run.all:
+        for tid in p.threads():
+            c = run.clocks[p, tid]
+            work[p, tid] = (c.v[-1] - (c.v[0] if tid != p.main or p.how == 2 else 0)) if c.v else 0.0
+    total = sum(work.values()) or 1
+    seen = Counter()
+    for p in run.all:
+        seen[p.pid] += 1
+        name = f"{Path(p.program).name or 'process'} {p.pid}" + (f" ({seen[p.pid]})" if seen[p.pid] > 1 else "")
+        mine = [t for t in p.threads()]
+        life = max((p.ended or p.last) - p.loaded, 1e-9)
+        out.append({"id": name, "kind": "process", "parent": None, "busy": min(1.0, sum(work[p, t] for t in mine) / life), "share": min(1.0, sum(work[p, t] for t in mine) / total),
+                    "causes": [], "source": "measured"})
+        for t in sorted(mine, key=lambda t: -work[p, t])[:64]:
+            waits, blocked = Counter(), 0.0
+            for c in run.waits[p, t]:
+                waits[run.meaning(p, c)[0]] += c.t1 - c.t0
+                blocked += c.t1 - c.t0
+            first = run.begins(p, t)
+            span = max((p.stops.get(t) or p.ended or p.last) - first, 1e-9)
+            told = run.states.split(t, first, first + span) if run.states else None
+            if told:
+                n = sum(told.values())
+                states = {"running": (told["Running"] + told["Interrupted"]) / n, "ready": (told["Runnable"] + told["Preempted"]) / n, "source": "measured"}
+            else:                               # neither on a core nor in a call that waits: it stood in line for a core
+                states = {"running": min(1.0, work[p, t] / span), "source": "sampled"}
+                states["ready"] = max(0.0, 1 - states["running"] - min(1.0, blocked / span))
+            states["blocked"] = max(0.0, 1 - states["running"] - states["ready"])
+            called[p, t] = f"{name} {'main thread' if t == p.main else f'thread {t}'}"
+            out.append({"id": called[p, t], "kind": "thread", "parent": name, "busy": states["running"], "share": min(1.0, work[p, t] / total),
+                        "causes": [{"id": i, "share": min(1.0, v / span)} for i, v in waits.most_common(4) if v / span >= 0.001], "source": "measured", "states": states})
+        if len(out) > 300:
+            break
+    return out, called
+
+
+def spans(steps, called, wall, start) -> list:
+    """The critical path in order, the pieces of one kind on one thread joined, without those too short to see."""
+    out = []
+    for s in steps:
+        unit, name = called.get((s.process, s.tid)), s.item or "running"
+        if not unit:
+            continue
+        last = out[-1] if out else None
+        if last and last["unit"] == unit and last["name"] == name and s.a - start - last["end"] < wall / 2000:
+            last["end"] = max(last["end"], s.b - start)
+        elif s.b - s.a >= wall / 2000:
+            out.append({"unit": unit, "name": name, "start": max(0.0, s.a - start), "end": s.b - start, "cause": None if s.running else s.cause, "source": s.source})
+    return out[:2000]
+
+
+# --- every kind of overhead ---
+
+def heat():
+    """macOS's own word for how much heat holds the chip back: 0 is not at all. None when it can't be read."""
+    try:
+        c = ctypes.CDLL(None)
+        token, state = ctypes.c_int(), ctypes.c_uint64()
+        if c.notify_register_check(b"com.apple.system.thermalpressurelevel", ctypes.byref(token)) or c.notify_get_state(token, ctypes.byref(state)):
+            return None
+        c.notify_cancel(token)
+        return state.value
+    except (OSError, AttributeError):
+        return None
+
+
+def row(name, seen, why="", count=None, seconds=None, blocking=None, line=None, source=None) -> dict:
+    return {"name": name, "seen": seen, "count": count, "seconds": seconds, "blocking": blocking, "file": line[0] if line else None, "line": line[1] if line else None,
+            "source": source, "why": why}
+
+
+ALWAYS_UNSEEN = [
+    ("code signing checks", "they happen in the kernel and in another process when a program or library is first loaded: part of starting a process, and not to be told apart"),
+    ("time a page fault waited for the disk", "only the kernel's recording times single faults, and there is none for them in this run; page-ins are counted"),
+    ("the network's trip apart from the other machine's time", "the only round trip macOS shows without admin rights counts until the other side's confirmation, which often travels "
+     "with its answer: it read 111 ms on this Mac for a server that took 100 ms and no trip at all. Opening a connection is timed on its own and is about one trip"),
+    ("single requests to the disk", "Xcode's Disk I/O Latency and Filesystem Activity instruments hang without admin rights; a call that waits for the disk is timed as a whole"),
+    ("system calls made without the C library", "a program that enters the kernel by itself passes the library by; only the count of all calls has them"),
+]
+
+
+def overheads(run, work, steps, by_item, item_line, base, wall, recorded, once) -> list:
+    out = []
+    on_path = defaultdict(float)
+    for (cause, item), t in by_item.items():
+        on_path[item] += t
+
+    def line(item):
+        rows = [c for (cause, i), c in item_line.items() if i == item and c]
+        return rows[0].most_common(1)[0][0] if rows else None
+
+    def path(item):
+        return min(1.0, on_path.get(item, 0.0) / wall)
+    # system calls, by name
+    calls, count = defaultdict(float), Counter()
+    for p in run.all:
+        for rows in p.many.values():
+            for m in rows:
+                if p.kinds[m.kind] not in ("malloc", "free"):
+                    calls[p.kinds[m.kind]] += m.spent
+                    count[p.kinds[m.kind]] += m.n
+        for tid, rows in p.calls.items():
+            for c in rows:
+                count[p.kinds[c.kind]] += 1
+    for k, t in sorted(calls.items(), key=lambda x: -x[1])[:12]:
+        out.append(row(f"system call: {k}", "seen", "the time of the short ones; a long one is in the table of waits", count[k], t, path(f"system call: {k}"), line(f"system call: {k}"), "measured"))
+    unix = sum(p.tasks[-1][4] - p.tasks[0][4] for p in run.all if p.tasks)
+    mach = sum(p.tasks[-1][5] - p.tasks[0][5] for p in run.all if p.tasks)
+    out.append(row("all calls into the kernel", "seen", f"{unix:,} Unix and {mach:,} Mach calls by the kernel's count, this profiler's own among them", unix + mach, None, None, None, "measured"))
+    # memory
+    faults, cow, disk, packed = (sum(p.tasks[-1][i] - p.tasks[0][i] for p in run.all if p.tasks) for i in (1, 3, 2, 10))
+    exact = [x for rows in run.states.faults.values() for x in rows] if recorded else []
+    named = Counter()
+    for _, _, k, _ in exact:
+        named[k] += k != OURS
+    for k, n in (+named).most_common():
+        item = f"page faults: {FAULTS.get(k, k.lower())}"
+        disk = k in FROM_DISK
+        out.append(row(item if not disk else "page faults: read from the disk", "seen", "every one, timed by the kernel", n, sum(b - a for a, b, x, _ in exact if x == k),
+                       path("a page read from the disk" if disk else item), line("a page read from the disk" if disk else item), "measured"))
+    t = on_path.get("page faults", 0.0)
+    ours = sum(p.bytes // R.PAGE for p in run.all)
+    if not exact:
+        out.append(row("page faults", "estimated", f"{faults:,} in all, about {min(ours, faults):,} of them this profiler's own: {cow:,} copied a page and {disk:,} read one from a file or the disk. The time is the kernel time of samples outside a system call",
+                       faults, t, path("page faults"), line("page faults"), "sampled"))
+    out.append(row("memory compression and swap", "seen" if not packed else "estimated", "pages of this program that had to be unpacked; how long that took isn't known" if packed else
+                   "no page of this program had to be unpacked", packed, 0.0 if not packed else None, None, None, "measured"))
+    allocations = sum(p.allocs for p in run.all)
+    spent = sum(m.spent for p in run.all for rows in p.many.values() for m in rows if p.kinds[m.kind] in ("malloc", "free"))
+    out.append(row("memory allocation", "estimated", "every call is counted and one in 61 is timed", allocations, spent, path("memory allocation"), line("memory allocation"), "sampled"))
+    # the scheduler
+    out.append(row("waiting for a free core", "seen", "all threads together, by the kernel's count in the run with nothing added", None, base["runnable"] * R.TICK,
+                   path("ready, but no core was free"), line("ready, but no core was free"), "measured"))
+    out.append(row("context switches it chose", "seen", "it stopped to wait; the time of a switch itself is in the kernel's part", base["chosen_switches"], None, None, None, "measured"))
+    out.append(row("context switches forced on it", "seen", "its turn ended or something more urgent came", base["forced_switches"], None, None, None, "measured"))
+    wakes = [s.b - s.a for s in steps if s.item == "wake-up delay"]
+    out.append(row("wake-up delay", "seen", "from the signal to the woken thread going on, for the waits on the path", len(wakes), sum(wakes), path("wake-up delay"),
+                   line("wake-up delay"), "measured"))
+    late = [(c.t1 - c.t0) - c.b * 1e-9 for p in run.all for rows in p.calls.values() for c in rows if p.kinds[c.kind] == "sleep" and c.b and c.why == R.TIMEOUT]
+    late = [max(0.0, x) for x in late]
+    out.append(row("timers that came late", "seen", "how much longer each sleep took than was asked for", len(late), sum(late), path("a timer that came late"), line("a timer that came late"), "measured"))
+    ptime, all_time = base["p_user"] + base["p_system"], base["cpu_user"] + base["cpu_system"]
+    if recorded:
+        moves = falls = 0
+        for t, rows in run.states.cores.items():
+            for (_, x), (_, y) in zip(rows, rows[1:]):
+                moves += x != y
+                falls += "P Core" in x and "E Core" in y
+        out.append(row("moves between cores", "seen", f"{falls:,} of them from a fast core to an efficient one. What the cold caches then cost isn't known", moves, None, None, None, "measured"))
+        n = sum(s == "Interrupted" for rows in run.states.rows.values() for _, _, s in rows)
+        out.append(row("interrupts", "seen", "while a thread of this program was on the core", n, sum(b - a for rows in run.states.rows.values() for a, b, s in rows if s == "Interrupted"),
+                       path("interrupts"), None, "measured"))
+    else:
+        out.append(row("moves between cores", "unseen", "only the kernel's recording shows single moves, and there is none for this run"))
+        out.append(row("interrupts", "unseen", "only the kernel's recording shows them, and there is none for this run"))
+    slow = 1 - ptime / all_time if all_time else 0
+    out.append(row("time on efficient cores", "seen", f"{slow:.0%} of its processor time, on the slower cores", None, (all_time - ptime) * R.TICK, None, None, "measured"))
+    if ptime:
+        pressure = heat()
+        out.append(row("clock and heat", "seen", f"fast cores ran at {base['p_cycles'] / (ptime * R.TICK) / 1e9:.2f} GHz on average. Right after the run macOS said heat was "
+                       f"{'not known' if pressure is None else 'not holding the chip back' if pressure == 0 else f'holding it back (level {pressure})'}", None, None, None, None, "measured"))
+    # starting
+    for item, name in (("starting a process", "starting processes"), ("starting a thread", "starting threads"), ("loading libraries", "loading libraries after the start"),
+                       ("importing modules", "importing modules"), ("the interpreter's own start and end", "the interpreter's own start and end")):
+        n = {"starting a process": len(run.all) + sum(1 for p in run.all for x in p.children if x[3] != 3 and x[2] not in run.by_pid), "starting a thread": sum(len(p.starts) for p in run.all)}.get(item)
+        out.append(row(name, "seen" if n is not None else "estimated", "the first includes loading the program's libraries and this profiler" if item == "starting a process" else "", n,
+                       on_path.get(item, 0.0), path(item), line(item), "measured" if n is not None else "sampled"))
+    python = any("ython" in i[1].rsplit("/", 1)[-1] for p in run.all for i in p.images)
+    out.append(row("garbage collection", "estimated", "from the names of functions in the samples: Python, Go and V8", None, on_path.get("garbage collection", 0.0), path("garbage collection"),
+                   line("garbage collection"), "sampled"))
+    if python:
+        gil = [c.t1 - c.t0 for p in run.all for rows in p.calls.values() for c in rows if p.kinds[c.kind] == "cond" and run.meaning(p, c)[1] == "waiting for the interpreter's lock"]
+        out.append(row("the interpreter's lock", "seen", "all threads together. While one waits another runs, so little of it may be on the path", len(gil), sum(gil),
+                       path("waiting for the interpreter's lock"), None, "measured"))
+    logs = count["os_log"]
+    out.append(row("logging", "seen", "through macOS's log; what a program prints is under write", logs, calls.get("os_log", 0.0), path("logging"), line("logging"), "measured"))
+    mine = on_path["this profiler"]
+    out.append(row("this profiler", "estimated", "its own part of the watched run, from samples and from what loading it into a program that does nothing costs. " + (
+        "With --once there is no run without it to compare with" if once else f"The run with nothing added took {base['seconds']:.3f} s and the watched one {wall:.3f} s; that difference has "
+        "the noise of two runs in it"), None, mine, path("this profiler"), None, "sampled"))
+    return out + [row(n, "unseen", w) for n, w in ALWAYS_UNSEEN if not (exact and "page fault" in n)]
+
+
+def unseen_all(base) -> list:
+    out = [row("waiting for a free core", "seen", "all threads together", None, base["runnable"] * R.TICK, None, None, "measured"),
+           row("context switches it chose", "seen", "", base["chosen_switches"], None, None, None, "measured"),
+           row("context switches forced on it", "seen", "", base["forced_switches"], None, None, None, "measured"),
+           row("page faults", "seen", f"{base['major_faults']:,} of them read from the disk; the time isn't known", base["minor_faults"] + base["major_faults"], None, None, None, "measured")]
+    return out + [row(n, "unseen", "this program refuses the library that would show it") for n in (
+        "system calls by name", "memory compression and swap", "memory allocation", "wake-up delay", "timers that came late", "moves between cores", "interrupts", "starting processes",
+        "starting threads", "loading libraries after the start", "garbage collection", "logging", "code signing checks", "single requests to the disk")]

@@ -1,0 +1,77 @@
+# Raspberry Pi and microcontrollers
+
+Write a kernel in C or C++, choose a board, and see its assembly, what its loop should cost, how much of the chip it takes, and what it does
+in QEMU. You don't need the board. To learn why a kernel is slow on one you have, record it there and ask `why`.
+
+    python3 explorer.py open embedded                                          # the page, /embedded/
+    python3 explorer.py embedded embedded/examples/divide.c --board pico       # the same as text; --json for an agent
+    python3 explorer.py embedded embedded/examples/divide.c --all              # every board, side by side
+    python3 explorer.py embedded boards pico                                   # everything known about one board, with sources
+    python3 explorer.py lower embedded/examples/divide.c --on embedded --target pico    # every form the compiler makes
+    python3 explorer.py perf why run.boardlog                                  # explain a recording from a real board
+
+It needs Homebrew's LLVM (`brew install llvm`). Running also needs QEMU (`brew install qemu`) and a linker that writes ELF: `ld.lld`, or the
+`rust-lld` that comes with Rust. Without them, the listing, timing and compiler steps still work.
+
+## The boards
+
+| Board | Core | Time of a loop | QEMU machine |
+| --- | --- | --- | --- |
+| `pi-zero-2w`, `pi3` | Cortex-A53 | modelled, own table | `raspi3b` |
+| `pi4` | Cortex-A72 | modelled with the Cortex-A57's table | `raspi4b` |
+| `pi5` | Cortex-A76 | modelled with the Neoverse N1's table | `virt` with this core: not a Pi |
+| `pico` | Cortex-M0+ | documented: Arm's manual | `microbit`, a Cortex-M0 |
+| `pico2` | Cortex-M33 | modelled with the Cortex-M4's table | `mps2-an505`, another board with this core |
+| `pico2-riscv` | Hazard3 | documented: the core's own document | `virt`, a plain RISC-V machine |
+| `stm32f407` | Cortex-M4 | modelled, own table | `netduinoplus2`, an STM32F405 |
+| `teensy41` | Cortex-M7 | modelled, own table | `mps2-an500`, another board with this core |
+
+[ADDING_A_BOARD.md](../embedded/ADDING_A_BOARD.md) adds one with a single file and no code.
+
+## What each number is
+
+- **Cycles an element** come first, since the compiler unrolls and vectorizes differently for each core. An element is one pass of the innermost
+  loop in your source. How many of them one pass of the machine code does is LLVM's own count, from its line table. "At least" means that something isn't in the time.
+- **Modelled**: llvm-mca's estimate, from LLVM's table for the core. Nothing ran. Where LLVM borrows another core's table, it says so. Where a
+  table is known to be too low, the time shown first is put right with the maker's number: LLVM 23 lets a Cortex-M4 divide start every cycle,
+  and Arm's manual says 2 to 12 cycles. Without such a number (the Cortex-M33), it says "at least".
+- **Documented**: cycles added up from the maker's manual, for cores that LLVM has no table for. A range means that a branch may or may not be
+  taken. Time inside a called routine isn't included, so the time is "at least", the calls are counted, and a short run in QEMU shows what share of the instructions is theirs.
+- **Flash**: the reads a loop needs, times what the maker says one wait costs. It is a range from nothing to the most, since whether the
+  chip's cache or fetch-ahead hides a wait can't be known without the chip. For a Pico's flash the cost is a lower bound worked out from the start-up code's clock settings.
+- **Simulated**: run in QEMU without an operating system. It shows that the results match the same code on this Mac, how many instructions
+  ran on each line, and how deep the stack went. **It never gives a time**: QEMU models no pipeline, cache or flash.
+
+A software routine's instructions (floating point on a Pico, say) are counted apart. They are this explorer's own small library,
+[soft.c](../embedded/runtime/soft.c), so on a real board the count differs: a Pico's SDK uses faster ones in its boot ROM.
+
+QEMU is lenient about some things. A Pico's core traps on unaligned addresses, and QEMU's does too; caches, bus contention and flash don't exist there.
+
+## Why is it slow on my board?
+
+**Nothing in this part has run on a real board.** The readers were tested on made-up recordings, each labelled as made up. Take the first answers with care.
+
+On a Raspberry Pi with Linux, copy [pi_record.sh](../embedded/record/pi_record.sh) over and run your program under it:
+
+    ./pi_record.sh -o dot.boardlog ./dot 4096
+
+In a microcontroller's project, add [cycles.h](../embedded/record/cycles.h). Its first lines show the five calls to make. Save what it prints as
+`fir.boardlog`, and put the program's `.elf` beside it as `fir.elf` so that samples find their lines.
+
+What a recording can tell depends on the core:
+
+| Core | What it can tell | What stays unexplained |
+| --- | --- | --- |
+| Cortex-A53 | cycles lost to load misses, earlier results, stores, instruction supply | the rest |
+| Cortex-A76 | cycles lost at the front end, and at the back end when loads miss | a full back end without misses |
+| Cortex-A72 | useful work only: its counters don't count stalled cycles | nearly everything; it lists suspects |
+| Cortex-M0+, M4, M33 | flash waits (needs a copy in RAM), software floating point, divides, 64-bit maths, unaligned data | time in interrupts |
+| Cortex-M7 | the same, but not what holds up your own code | that |
+| Hazard3 | flash waits only: sampling isn't written for it | the rest |
+
+[planted/](../perf/backends/embedded/planted) holds 12 programs with one known trouble each, for whoever has the boards to grade it with. There is no grade yet.
+
+## Tests
+
+    python3 embedded/tests/test_boards.py                        # the Emulator class starts QEMU many times
+    python3 perf/backends/embedded/tests/test_embedded.py        # the readers, on made-up recordings

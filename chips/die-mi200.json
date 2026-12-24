@@ -1,0 +1,91 @@
+{
+ "id": "die-mi200",
+ "name": "Aldebaran (MI200) (the die)",
+ "maker": "AMD",
+ "kind": "gpu",
+ "page": "/forensics/#die=mi200",
+ "units": [
+  {
+   "id": "xcd",
+   "name": "compute die",
+   "parent": null,
+   "count": 2,
+   "about": "XCD or GCD: one piece of silicon with compute units."
+  },
+  {
+   "id": "cu",
+   "name": "compute unit",
+   "parent": "xcd",
+   "count": 224,
+   "about": "AMD's counterpart of an SM."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "xcd",
+   "name": "In the full design, one package",
+   "value": 2,
+   "unit_of": "compute dies",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  },
+  {
+   "unit": "cu",
+   "name": "In the full design, one package",
+   "value": 224,
+   "unit_of": "compute units",
+   "kind": "documented",
+   "source": "https://anandtech.com/print/17054/amd-announces-instinct-mi200-accelerator-family-cdna2-exacale-servers"
+  },
+  {
+   "unit": "xcd",
+   "name": "On in Instinct MI250X",
+   "value": 2,
+   "unit_of": "compute dies",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  },
+  {
+   "unit": "cu",
+   "name": "On in Instinct MI250X",
+   "value": 220,
+   "unit_of": "compute units",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  },
+  {
+   "unit": "xcd",
+   "name": "On in Instinct MI250",
+   "value": 2,
+   "unit_of": "compute dies",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  },
+  {
+   "unit": "cu",
+   "name": "On in Instinct MI250",
+   "value": 208,
+   "unit_of": "compute units",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  },
+  {
+   "unit": "xcd",
+   "name": "On in Instinct MI210",
+   "value": 1,
+   "unit_of": "compute dies",
+   "kind": "modelled",
+   "source": "half of an MI250",
+   "note": "Inferred: half of an MI250"
+  },
+  {
+   "unit": "cu",
+   "name": "On in Instinct MI210",
+   "value": 104,
+   "unit_of": "compute units",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  }
+ ],
+ "curves": []
+}

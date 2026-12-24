@@ -88,8 +88,15 @@ def _whole(body, name, default, low, high):
     return v
 
 
+def _name(body, key):
+    v = body.get(key)
+    if v is not None and not (isinstance(v, str) and len(v) < 100):
+        raise core.Refused(f"{key} must be a name.")
+    return v or None
+
+
 def api(build_args):
-    """The page's calls: {"cycles": …, "memory": …}, as server.py wants them."""
+    """The page's calls by name, as server.py wants them."""
     import cycles
     import memory
 
@@ -113,4 +120,17 @@ def api(build_args):
     def memory_(body):
         return memory.trace(**settings(body), n=_whole(body, "n", None, 1, 999_999_999), start=_whole(body, "first", 0, 0, 10**12),
                             count=_whole(body, "count", 1000, 1, memory.WINDOW), warm=bool(body.get("warm")))
-    return {"cycles": cycles_, "memory": memory_}
+
+    def cache_(body):
+        import caches
+        return caches.look(_name(body, "chip"), _name(body, "start"), **settings(body), n=_whole(body, "n", None, 1, 999_999_999), warm=bool(body.get("warm")))
+
+    def caches_(body):
+        """The chips there are, and one of them; this Mac's when none is asked for."""
+        import caches
+        try:
+            one, why = caches.chip(_name(body, "chip")), None
+        except core.Refused as e:
+            one, why = None, str(e)
+        return {"chips": caches.chips(), "chip": one, "why": why}
+    return {"cycles": cycles_, "memory": memory_, "cache": cache_, "caches": caches_}

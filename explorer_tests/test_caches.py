@@ -1,0 +1,91 @@
+"""One call of a program through a chip's caches, on cases worked out by hand. The simulator itself is tested in cache/tests.
+python3 -m unittest explorer_tests/test_caches.py"""
+import json
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "cpu"))
+import caches  # noqa: E402
+import core  # noqa: E402
+
+CASES = ROOT / "explorer_tests" / "deep"
+TOY = {"id": "toy", "name": "Toy", "kind": "cpu", "about": "", "curves": [], "notes": [], "start": None, "memory": [
+    {"id": "l1", "name": "L1", "kind": "cache", "next": "l2", "count": 4, "shared_by": 1, "size": 131072, "line": 128, "ways": 8, "replacement": "lru", "latency": 4},
+    {"id": "l2", "name": "L2", "kind": "cache", "next": "mem", "count": 1, "shared_by": 4, "size": 16 << 20, "line": 128, "ways": 16, "replacement": "lru", "latency": 20},
+    {"id": "mem", "name": "Memory", "kind": "main", "next": None, "count": 1, "latency": 300}]}
+
+
+@unittest.skipUnless(core.TARGETS["arm-native"]["runs"], "needs an ARM Mac")
+class Programs(unittest.TestCase):
+    def setUp(self):
+        self.real = caches.chip
+        caches.chip = lambda name=None: {**json.loads(json.dumps(TOY)), "starts": {"Core": "l1"}}
+
+    def tearDown(self):
+        caches.chip = self.real
+
+    def look(self, name, change=None, **more):
+        source = (CASES / f"{name}.c").read_text()
+        for a, b in (change or {}).items():
+            self.assertIn(a, source)
+            source = source.replace(a, b)
+        got = caches.look(source=source, **more)
+        return got, {x["id"]: x for x in got["levels"]}
+
+    def test_addresses_that_collide(self):
+        """x starts at a page, so all sixteen lines are in set 0: 16 first touches, then every one of the other 1,584 is badly placed."""
+        got, at = self.look("collide")
+        x = next(a for a in at["l1"]["arrays"] if a["name"] == "x")
+        self.assertEqual((x["accesses"], x["hits"], x["reasons"]["first"], x["reasons"]["conflict"]), (1600, 0, 16, 1584))
+        self.assertEqual((sum(1 for v in at["l1"]["sets"]["conflict"] if v), max(at["l1"]["sets"]["conflict"])), (1, 1584))
+        self.assertEqual(got["wait"]["cycles"], 1584 * 20 + 16 * 300)
+        _, at = self.look("collide", changes={"l1.ways": "16"})                             # with sixteen places they fit
+        self.assertEqual(at["l1"]["misses"], 16)
+
+    def test_just_inside_and_just_outside(self):
+        source = (CASES / "twice.c").read_text()
+        n = next(int(x.split("=")[1]) for x in source.splitlines() if x.startswith("//@ n"))
+        for lines, second in ((1024, 0), (1025, 9)):
+            got = caches.look(source=source, n=lines * n // 1024 if n >= 1024 else lines)
+            l1 = got["levels"][0]
+            # in a circle of 1,025 lines only set 0 has nine for eight places: those nine miss, and the rest hit. Any line anywhere would lose all 1,025
+            self.assertEqual((l1["reasons"]["first"], l1["misses"] - l1["reasons"]["first"]), (lines, second))
+        self.assertEqual(l1["lucky"], 1016)
+
+    def test_false_sharing(self):
+        got, at = self.look("counters")
+        self.assertGreater(at["l1"]["false_sharing"], 1990)
+        self.assertIn("take turns", " ".join(got["notes"]))
+        _, at = self.look("counters", {"//@ gap = 1\n": "//@ gap = 16\n"})
+        self.assertEqual(at["l1"]["false_sharing"], 0)
+
+    def test_the_second_call(self):
+        got, at = self.look("stride", warm=True)
+        self.assertEqual((got["warm"], at["l1"]["misses"]), (True, 0))
+
+    def test_nothing_to_simulate(self):
+        with self.assertRaises(core.Refused):
+            self.look("chain")
+
+    def test_what_if_is_checked(self):
+        for bad in ({"l9.size": "1K"}, {"l1.colour": "2"}, {"l1.size": "1000"}):
+            with self.assertRaises(core.Refused):
+                self.look("stride", changes=bad)
+
+
+class Chips(unittest.TestCase):
+    def test_every_file_is_sound(self):
+        done = subprocess.run([sys.executable, str(ROOT / "cache/check.py")], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stdout)
+
+    def test_the_command_on_the_oldest_python(self):
+        python = "/usr/bin/python3" if Path("/usr/bin/python3").exists() else sys.executable
+        done = subprocess.run([python, str(ROOT / "explorer.py"), "cache", "--chip", "list", "--json"], capture_output=True, text=True, timeout=60)
+        self.assertIsInstance(json.loads(done.stdout), list, done.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

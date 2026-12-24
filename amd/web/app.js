@@ -81,13 +81,13 @@
   }
 
   /* ---------------- results */
-  const TABS = [["regs", "Registers and waves"], ["waits", "Waits"], ["mix", "Instruction mix"], ["isa", "All instructions"], ["run", "Run"], ["waves", "Waves"], ["memory", "Memory"]];
+  const TABS = [["regs", "Registers and waves"], ["waits", "Waits"], ["mix", "Instruction mix"], ["isa", "All instructions"], ["run", "Run"], ["waves", "Waves"], ["memory", "Memory"], ["caches", "Caches"]];
   const nothing = () => ({ body: h("div", { class: "empty" }, h("b", {}, S.busy ? "Building…" : "No build yet"), S.busy ? "" : "Fix the errors under the source first.") });
   const shown = () => S.built.kernels.filter((k) => !$("kernel").value || k.name === $("kernel").value);
   const from = () => h("span", { class: "muted" }, "From the compiler. Nothing ran.");
   function draw() {
     if (!S.state) return;
-    const view = S.tab === "isa" ? isa() : S.tab === "waves" && T.path ? waves() : S.built ? { regs, waits, mix, run, waves, memory }[S.tab]() : nothing();
+    const view = S.tab === "isa" ? isa() : S.tab === "waves" && T.path ? waves() : S.built ? { regs, waits, mix, run, waves, memory, caches }[S.tab]() : nothing();
     $("tabtools").replaceChildren(...(view.tools || []));
     $("out").replaceChildren(...[].concat(view.body));
   }
@@ -169,17 +169,17 @@
   }
 
   /* ---------------- step by step: each wave's instructions in order, and each address */
-  const T = { got: null, mem: null, of: null, ask: null, busy: false, error: null, seq: 0, path: "", wave: 0, step: 0, page: null, from: 0, colour: "kind", buffer: null, row: null, view: {}, mview: {} };
+  const T = { got: null, mem: null, of: null, ask: null, busy: false, error: null, seq: 0, path: "", wave: 0, step: 0, page: null, from: 0, colour: "kind", buffer: null, row: null, view: {}, mview: {}, cache: null, order: "turns", level: null, cacheError: null, cacheBusy: false };
   const GROUPS = [["Vector maths", "--g1", ["valu", "trans", "matrix"]], ["Global memory", "--g2", ["vmem", "smem", "atomic", "scratch"]], ["Local memory", "--g3", ["lds"]], ["Wait", "--g4", ["wait"]], ["Barrier", "--g5", ["sync"]], ["Scalar maths and branches", "--g0", ["salu", "branch", "other"]]];
   const ink = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
   const num = (x) => x.toLocaleString("en-US"), PAGE = 200;
   const traced = () => { const a = { ...args(), kernel: chosen() }; return { ...a, inputs: Object.fromEntries(Object.entries(R.inputs[a.kernel] || {}).filter(([, v]) => v.trim())) }; };
   const stale = () => !T.path && T.of !== JSON.stringify(traced());
-  const redraw = () => { if (S.tab === "waves" || S.tab === "memory") draw(); };
+  const redraw = () => { if (["waves", "memory", "caches"].includes(S.tab)) draw(); };
   async function go_trace() {
     if (T.busy || (!T.path && (!S.built || S.state.needs.length))) return;
     const ask = T.path ? { recording: T.path } : traced(), seq = ++T.seq;
-    Object.assign(T, { busy: true, error: null, view: {}, mview: {}, row: null }); redraw();
+    Object.assign(T, { busy: true, error: null, view: {}, mview: {}, row: null, cache: null, cacheError: null }); redraw();
     try {
       const got = await call("waves", ask), first = await call("wave", { ...ask, wave: 0, from: 0, count: PAGE });
       const mem = got.source === "simulated" ? await call("memory", { ...ask, buffer: T.buffer }) : null;
@@ -349,6 +349,86 @@
     return { tools: trace_tools("memory"), body: [...trace_notes(), h("div", { class: "regs wide" }, left, right)] };
   }
 
+  /* The caches: every level with what it had and why it lacked the rest, for one order of the waves, and how far the other orders differ. */
+  const WHY = [["hits", "Had it", "--g1"], ["capacity", "Too big", "--g2"], ["first", "First time", "--g3"], ["conflict", "Badly placed", "--g4"], ["taken", "Taken by another unit", "--g5"], ["pushed", "Pushed out from below", "--g0"]];
+  const WHAT = { capacity: "The program uses more than the cache holds before it comes back", first: "This cache never had the line", conflict: "Too many lines share one set; a cache that can put a line anywhere would have kept it" };
+  const FIELDS = [["size", "Size"], ["line", "Line"], ["sector", "Sector"], ["ways", "Ways"], ["sets", "Sets"], ["banks", "Banks"], ["count", "On the chip"], ["shared_by", "Shared by"], ["write", "Writes"], ["allocate", "A missing write brings the line in"], ["inclusive", "Holds what the levels above hold"], ["replacement", "Drops"], ["latency", "Latency"], ["bandwidth", "Bandwidth"], ["misses_in_flight", "Misses in flight"]];
+  const pct = (r) => r == null ? "" : r > .9995 && r < 1 ? "99.9%" : `${(100 * r).toFixed(r && r < .9995 ? 1 : 0)}%`;
+  async function go_cache() {
+    if (T.cacheBusy || !T.ask) return;
+    const seq = T.seq; T.cacheBusy = true; T.cacheError = null; redraw();
+    try { const got = await call("cache", { ...T.ask, order: T.order }); if (seq === T.seq) { T.cache = got; if (!got.levels.some((x) => x.id === T.level)) T.level = got.levels[0].id; } }
+    catch (e) { if (seq === T.seq) T.cacheError = e.message; }
+    T.cacheBusy = false; redraw();
+  }
+  const field_text = (k, f) => {
+    if (f.value == null) return "Not known";
+    if (typeof f.value === "boolean") return f.value ? "Yes" : "No";
+    if (f.unit === "bytes/s") return f.value >= 1e12 ? `${+(f.value / 1e12).toFixed(1)} TB/s` : `${num(f.value / 1e9)} GB/s`;
+    const by = { bytes: 1, KB: 1024, MB: 1048576, GB: 1073741824 }[f.unit];
+    if (by && ["size", "line", "sector"].includes(k)) return f.value * by >= 1073741824 ? `${+(f.value * by / 1073741824).toFixed(1)} GB` : size(f.value * by);
+    return `${typeof f.value === "number" ? num(f.value) : f.value}${f.unit ? " " + (f.value === 1 ? f.unit.replace(/s$/, "") : f.unit) : ""}`;
+  };
+  function bar(t, title) {
+    const all = t.accesses - (t.passed || 0) || 1, parts = WHY.map(([k, text, c]) => [k === "hits" ? t.hits : t.reasons[k], text, c]).filter(([n]) => n);
+    return h("div", { class: "why", role: "img", "aria-label": title }, parts.map(([n, text, c]) => h("i", { style: `flex:${n / all};background:var(${c})`, title: `${text}: ${num(n)} (${pct(n / all)})` })));
+  }
+  const said = (t) => WHY.slice(1).filter(([k]) => t.reasons[k]).map(([k, text]) => `${num(t.reasons[k])} ${text.toLowerCase()}`).join(", ");
+  function caches() {
+    if (T.path && T.got) return { tools: trace_tools("caches"), body: h("div", { class: "empty" }, h("b", {}, "No addresses in a recording"), "A thread trace has times and no addresses. Run the kernel in the emulator to see its caches.") };
+    const no = trace_top("caches"); if (no) return no;
+    const tools = trace_tools("caches"); tools[0] = KX.kind("modelled");
+    if (T.cacheError) return { tools, body: h("div", { class: "error" }, T.cacheError) };
+    const c = T.cache;
+    if (!c) { if (!T.cacheBusy) setTimeout(go_cache); return { tools, body: h("div", { class: "empty" }, h("b", {}, "Going through the caches…"), "Four times, with the waves in four orders.") }; }
+    const now = c.levels.find((x) => x.id === T.level), order = c.orders.find((o) => o.shown), main = (x) => x.kind === "main" || x.kind === "scratchpad", get = (x, k) => x.shape[k]?.value;
+    const shape = (x) => [get(x, "size") && field_text("size", x.shape.size), get(x, "line") && `${x.kind === "tlb" ? "pages" : "lines"} of ${field_text("line", x.shape.line)}`, get(x, "ways") && (get(x, "ways") === "full" ? "any line anywhere" : `${get(x, "ways")} ways`), get(x, "shared_by") > 1 && `shared by ${get(x, "shared_by")} ${x.shape.shared_by.unit || "units"}`].filter(Boolean).join(", ");
+    const card = (x) => h("button", { class: "level", "aria-pressed": String(x === now), onclick: () => { T.level = x.id; redraw(); } }, h("span", { class: "lname" }, h("b", {}, x.name), h("span", { class: "muted" }, shape(x))),
+      main(x) ? h("span", { class: "muted" }, `${many(x.accesses, "request")}`) : !x.simulated ? h("span", { class: "muted" }, "Not modelled: its size or line isn't known") : [bar(x, `${x.name}: ${pct(x.hit_rate)} hits`), h("span", { class: "lnums" }, h("span", {}, x.accesses ? `${pct(x.hit_rate)} of ${num(x.accesses)}` : "Not asked"), x.accesses > 0 && h("span", { class: x.most - x.least > .05 ? "wide" : "muted" }, x.least == null ? `Tried in one order. The kernel is ${size(x.code_bytes)}` : x.most - x.least > .0005 ? `${pct(x.least)} to ${pct(x.most)} across the orders` : "Same in every order"))]);
+    const pick = h("select", { class: "field", "aria-label": "Order of the waves", onchange: (e) => { T.order = e.target.value; go_cache(); } }, c.orders.map((o) => h("option", { value: o.id, selected: o.shown }, o.name)));
+    const widest = c.levels.filter((x) => x.simulated && x.accesses && !main(x)).sort((a, b) => (b.most - b.least) - (a.most - a.least))[0];
+    const left = h("div", {}, h("div", { class: "bar2" }, h("span", {}, "Waves:"), pick, h("span", { class: "muted grow" }, order.about)),
+      widest && widest.most - widest.least > .05 && h("p", { class: "note" }, h("b", {}, "The order decides this. "), `${widest.name} has ${pct(widest.least)} to ${pct(widest.most)} hits, and nobody knows which order a card would take.`),
+      legend(WHY.filter(([k]) => c.levels.some((x) => k === "hits" || x.reasons[k])).map(([, t, k]) => [t, k])), h("div", { class: "levels" }, c.levels.map(card)),
+      h("h3", { class: "sub" }, "Hits in each order"), h("div", { class: "wrap" }, h("table", { class: "t left" }, h("thead", {}, h("tr", {}, h("th", {}, "Level"), c.orders.map((o) => h("th", { title: o.about }, o.name)))),
+        h("tbody", {}, c.levels.filter((x) => x.simulated && x.accesses && !main(x)).map((x) => h("tr", {}, h("td", {}, x.name), c.orders.map((o) => h("td", { class: o.shown ? "strong" : "" }, pct(x.by_order[o.id].hit_rate) || "Not tried"))))))),
+      h("h3", { class: "sub" }, "Not in the model"), h("ul", { class: "out" }, c.left_out.map((t) => h("li", {}, t))));
+    const x = now, go_row = (row) => ({ tabindex: 0, onclick: () => { if (!stale() && !S.stale) go(row); }, onkeydown: (e) => { if (e.key === "Enter") e.currentTarget.click(); } });
+    const table = (head, rows) => h("div", { class: "wrap" }, h("table", { class: "t left" }, h("thead", {}, h("tr", {}, head.map((t) => h("th", {}, t)))), h("tbody", {}, rows)));
+    const line = (t) => [h("td", {}, num(t.accesses)), !main(x) && h("td", { class: "whycell" }, bar(t, "")), !main(x) && h("td", {}, said(t) || (t.passed ? `${num(t.passed)} writes passed on` : "None missed"))].filter(Boolean), cols = main(x) ? ["Requests"] : ["Requests", "", "Missed"];
+    const right = h("div", {}, h("div", { class: "bar2" }, h("b", {}, x.name), h("span", { class: "muted" }, x.about)),
+      x.accesses > 0 && [x.buffers.length > 0 && h("h3", { class: "sub" }, "By buffer"), x.buffers.length > 0 && table(["Buffer", ...cols], x.buffers.map((b) => h("tr", {}, h("td", {}, b.name), line(b)))),
+        h("h3", { class: "sub" }, "By line"), table(["Line", ...cols], x.lines.map((r) => h("tr", go_row(r.row), h("td", {}, r.line || "No line"), line(r)))),
+        h("h3", { class: "sub" }, "By instruction"), table(["Line", "Instruction", ...cols], x.instructions.slice(0, 60).map((r) => h("tr", go_row(r.row), h("td", {}, r.line || ""), h("td", { class: "code" }, r.op), line(r))))],
+      x.sets && x.sets.count > 1 && x.accesses > 0 && set_map(x), x.over_time?.length > 1 && held(x),
+      h("h3", { class: "sub" }, "What it is"), h("div", { class: "wrap" }, h("table", { class: "t left" }, h("tbody", {}, FIELDS.filter(([k]) => x.shape[k]).map(([k, t]) => fact_row(k, t, x.shape[k]))))));
+    return { tools, body: [...trace_notes(), h("div", { class: "regs wide" }, left, right)] };
+  }
+  function fact_row(k, text, f) {
+    const from = (g) => /^https?:/.test(g.source || "") ? h("a", { href: g.source, target: "_blank", rel: "noopener" }, "Source") : g.source || "";
+    return h("tr", {}, h("td", {}, text), h("td", {}, field_text(k, f)), h("td", {}, f.value == null ? "" : KX.kind(f.kind)), h("td", { class: "muted" }, f.note ? f.note + " " : "", from(f)));
+  }
+  /* How often each set of the cache was asked, and how much of that missed. */
+  function set_map(x) {
+    const s = x.sets, bins = Math.min(s.count, 256), per = s.count / bins, sum = (list, b) => { let n = 0; for (let i = Math.floor(b * per); i < Math.floor((b + 1) * per); i++) n += list[i]; return n; };
+    const all = Array.from({ length: bins }, (_, b) => [sum(s.accesses, b), sum(s.misses, b)]), most = Math.max(1, ...all.map(([n]) => n)), used = s.accesses.filter((n) => n).length, H = 74;
+    const paint = (c, w) => {
+      const each = (w - LEFT) / bins; c.font = "11px " + ink("--sans"); c.fillStyle = ink("--muted"); c.textBaseline = "middle"; c.textAlign = "right"; c.fillText(num(most), LEFT - 8, 12);
+      c.fillText("0", LEFT - 8, H); c.textAlign = "left"; c.fillText("Set 0", LEFT, H + 12); c.textAlign = "right"; c.fillText(num(s.count - 1), w, H + 12);
+      all.forEach(([n, m], b) => { const a = LEFT + Math.round(b * each), t = (H - 8) * n / most, u = (H - 8) * m / most; c.fillStyle = ink("--g1"); c.fillRect(a, H - t, wide(b, each), t); c.fillStyle = ink("--g2"); c.fillRect(a, H - u, wide(b, each), u); });
+    };
+    return [h("h3", { class: "sub" }, "Its sets"), h("p", { class: "note" }, used < s.count ? `Only ${num(used)} of ${num(s.count)} sets were used` + (used < s.count / 2 + 1 && s.conflict.some((n) => n) ? ", so lines crowd each other out while the rest stays empty." : ".") : `All ${num(s.count)} sets were used at some time.`), legend([["Requests that hit", "--g1"], ["Missed", "--g2"]]),
+      canvas(H + 22, `Requests to each set of ${x.name}`, paint, { say: (a, b, w) => { const n = Math.floor((a - LEFT) / (w - LEFT) * bins); if (n < 0 || n >= bins) return ""; const lo = Math.floor(n * per), hi = Math.floor((n + 1) * per) - 1; return `${lo === hi ? `Set ${lo}` : `Sets ${lo} to ${hi}`}: ${many(all[n][0], "request")}, ${num(all[n][1])} missed`; }, pick: () => {}, zoom: () => {} })];
+  }
+  /* How many of the cache's lines each buffer held as the run went on. */
+  function held(x) {
+    const room = x.room, last = x.over_time.length - 1, rows = x.names.map((n, i) => [n, x.over_time.map(([, l]) => l[i])]).filter(([, l]) => l.some((n) => n)), most = Math.max(1, ...rows.flatMap(([, l]) => l));
+    return [h("h3", { class: "sub" }, "What stayed in it"), h("p", { class: "note" }, `Lines held as the run went on, over ${many(x.instances, "cache")} with room for ${num(room)}. The order of requests, not time.`), h("div", { class: "heldrows" }, rows.flatMap(([n, l]) => {
+      const pts = l.map((v, i) => `${(100 * i / last).toFixed(2)},${(24 - 24 * v / most).toFixed(2)}`).join(" L");
+      return [h("span", {}, n), h("svg", { viewBox: "0 0 100 24", preserveAspectRatio: "none", role: "img", "aria-label": `${n}: up to ${Math.max(...l)} lines` }, h("path", { d: `M0,24 L${pts} L100,24 Z` })), h("span", {}, `${num(l[last])} at the end, ${num(Math.max(...l))} at most`)];
+    }))];
+  }
+
   /* ---------------- every instruction */
   async function load_isa() {
     try { S.isa = await call("isa"); } catch (e) { S.isa = { error: e.message }; }
@@ -455,13 +535,14 @@
       h("h3", {}, "How far to trust it"), h("p", {}, "The assembly, bytes, registers and waves are the compiler's own, for a build of this source with these flags. ROCm's compiler is a different version and may choose differently. Nothing runs on a GPU here, so there are no times."),
       h("h3", {}, "Run"), h("p", {}, "AMD's emulator, rocjitsu, runs the kernel on made-up numbers and counts what each instruction did. Set a buffer's length, a value, the grid or the group above the results."),
       h("h3", {}, "Waves and Memory"), h("p", {}, "The same emulator writes down every instruction of every wave and every address. That is an order, not a time. A folder that rocprofv3 recorded on a card has real cycles; give its path in Waves."),
+      h("h3", {}, "Caches"), h("p", {}, "Those addresses go through a model of the chip's caches. How waves really take turns isn't known, so four orders are compared: where they disagree, trust the range and not the number."),
       h("h3", {}, "Waits"), h("p", {}, "A wave goes on while its loads are on their way, until a wait instruction. Choose a wait in the assembly to mark what it waits for. The marks follow the straight path to it; where a jump also leads there, it says so."),
-      h("h3", {}, "Keys"), h("dl", {}, [["⌘↵", "Build"], ["⌘K", "Commands"], ["1 to 7", "Results tabs"], ["R", "Run"], ["T", "Write a run down step by step"], ["↑ ↓", "In Waves: the step before or after"], ["S", "Compiler steps"], ["?", "This help"]].flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
+      h("h3", {}, "Keys"), h("dl", {}, [["⌘↵", "Build"], ["⌘K", "Commands"], ["1 to 8", "Results tabs"], ["R", "Run"], ["T", "Write a run down step by step"], ["↑ ↓", "In Waves: the step before or after"], ["S", "Compiler steps"], ["?", "This help"]].flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
       h("form", { method: "dialog", style: "margin-top:16px;text-align:right" }, h("button", { class: "btn" }, "Close"))));
     $("about").showModal();
   };
   $("help").onclick = about;
-  const retrace = () => { if (L.on || !S.built) return; T.path = ""; if (S.tab !== "memory") pickTab("waves"); go_trace(); };
+  const retrace = () => { if (L.on || !S.built) return; T.path = ""; if (S.tab !== "memory" && S.tab !== "caches") pickTab("waves"); go_trace(); };
   const steps = () => $("steps").click();
   const rerun = () => { if (L.on || !S.built) return; pickTab("run"); go_run(); };
   const open = KX.palette(() => [["Build", build, "⌘↵"], ["Run in the emulator", () => { leave(); rerun(); }, "R"], ["Write a run down step by step", () => { leave(); retrace(); }, "T"], [L.on ? "Back to the kernel" : "Compiler steps", steps, "S"], ...(L.on ? L.view.commands() : []), ...TABS.map(([id, l], i) => ["Show " + l.toLowerCase(), () => { leave(); pickTab(id); }, String(i + 1)]),

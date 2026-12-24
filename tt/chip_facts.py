@@ -89,7 +89,7 @@ ONLY = {
         ("tensix", "In use on a product", "64, 72 or 80", None, WH_PAGE, r"either 64 or 72 or 80 will be available", "The rest are switched off at the factory."),
         ("tensix", "Clock", 1.0, "GHz", NOC, r"1 GHz → 1\.35 GHz", "The networks run on the same clock."),
         ("l1", "Size", 1464 * 1024, "bytes", T + "README.md", r"1464 KiB \(Wormhole\)", "1,464 KiB."),
-        ("l1", "Banks", 16, None, T + "L1.md", r"16 banks of 91\.5 KiB", "91.5 KiB each. Two users of one bank in the same cycle: one waits."),
+        ("l1", "Banks", 16, None, T + "L1.md", r"16 banks of 91\.5 KiB", "91.5 KiB each, behind 16 access ports, some shared by several units. Two users of one bank in the same cycle: one waits."),
         ("l1", "One bank", 16, "bytes/cycle", T + "L1.md", r"one 128-bit read or one 128-bit write per cycle", "A read or a write."),
         ("l1", "Access ports", 16, None, T + "L1.md", r"16 access ports", "Some are shared by several units."),
         ("riscv", "Instruction set", "RV32IM", None, T + "README.md", r"RV32IM on Wormhole", ""),
@@ -157,7 +157,7 @@ OTHER = {
         ("dram", "All channels, p150", 512, "GB/s", "documented", REPORT, "From Tenstorrent's tt-perf-report, not the chip's documentation."),
         ("dram", "All channels, p100", 448, "GB/s", "documented", REPORT, "From Tenstorrent's tt-perf-report, not the chip's documentation."),
         ("dram", "Part of that a program can reach", None, "GB/s", "unknown", BH_PAGE, "Published for Wormhole (92%) but not for Blackhole. It takes a card to measure."),
-        ("l1", "Banks and ports", None, None, "unknown", T + "L1.md", "The page describes Wormhole's banks and says only that Blackhole has more bandwidth, without a number."),
+        ("l1", "Banks and ports", None, None, "unknown", T + "L1.md", "The page describes Wormhole's banks. The page on the tile says Blackhole has more L1 bandwidth, without a number."),
         ("matrix", "MVMUL at 1.35 GHz, one phase", 5.53, "TFLOP/s", "modelled", C + "MatrixUnit.md", "Worked out: 8 x 16 x 16 multiply-adds, one MVMUL a cycle, 1.35 GHz. The page's own figures are for Wormhole only."),
         ("vector", "SFPMAD at 1.35 GHz", 0.0864, "TFLOP/s", "modelled", C + "VectorUnit.md", "Worked out: 64 operations, one instruction a cycle, 1.35 GHz."),
         ("vector", "Time of a whole function such as exp or sqrt", None, "cycles", "unknown", C + "VectorUnit.md", "The documents give single instructions. A whole function has to be measured on a card."),
@@ -165,6 +165,160 @@ OTHER = {
     ],
 }
 FLOPS = {"Matrix multiply (MVMUL)": (4.096, 2.048, 1.366, 1.024), "Column average or sum (GAPOOL)": (2.048, 1.024, 0.683, 0.512), "Element-wise multiply (ELWMUL)": (0.256, 0.128, 0.085, 0.064)}
+
+
+IC, CPU, DRAM_T = T + "BabyRISCV/InstructionCache.md", "BlackholeA0/L2CPUTile/Caches.md", "WormholeB0/DRAMTile/README.md"
+SIZES = r"\|2 KiB\|2 KiB\|512 bytes\|2 KiB\|512 bytes\|"
+
+
+def D(value, unit, page, words, note=""):
+    """A documented value: its page and the words that carry it there."""
+    return {"value": value, "unit": unit, "kind": "documented", "source": page, "words": words, "note": note}
+
+
+def W(value, unit, page, note):
+    """Worked out from what a page says."""
+    return {"value": value, "unit": unit, "kind": "modelled", "source": page, "note": note}
+
+
+def U(page, note):
+    return {"value": None, "unit": None, "kind": "unknown", "source": page, "note": note}
+
+
+def memory(chip) -> list[dict]:
+    """Every level from registers to DRAM, nearest DRAM first. `next` is where a level is filled from; a scratchpad or buffer is filled by the program."""
+    wh = chip == WH
+    big, small = (4096, 2048) if wh else (8192, 4096)
+    ram = r"4 KiB \(B, NC\) or 2 KiB \(T0, T1, T2\)" if wh else r"8 KiB \(B, NC\) or 4 KiB \(T0, T1, T2\)"
+    l1_load = D(8, "cycles", RV, rf"L1 scratchpad RAM \({'1464' if wh else '1536'} KiB\).*≥ 8", "A load by a RISC-V core, at least.")
+    own_load = D(2, "cycles", RV, r"(Core-local data RAM.*<td>2</td>|L0 data cache hit \| 2)")
+    out = [
+        {"id": "dram", "name": "GDDR6 memory", "kind": "main", "next": None, "count": 1, "shared_by": "every tile, over the networks",
+         "about": "The card's main memory. Programs copy from it to L1 and back; nothing caches it for a Tensix.",
+         "size": D(12 * 2**30, "bytes", WH_PAGE, r"exposing 12 GiB of GDDR6") if wh else D(32 * 2**30, "bytes", BH_PAGE, r"exposing 32 GiB of GDDR6", "28 GiB on a p100."),
+         "banks": D(12, "channels", DRAM_T, r"collectively exposing 12x 1 GiB channels", "1 GiB each, two behind each group of three tiles.") if wh
+         else D(8, "groups", "BlackholeA0/NoC/MemoryMap.md", r"DRAM tiles: group index rather than tile index, i\.e\. a value between `0` and `7`", "4 GiB each, seen through three tiles. A p100 has 7."),
+         "latency": U(DRAM_T if wh else "BlackholeA0/NoC/README.md", "The documents give the network's delay a hop but not the memory's own."),
+         "bandwidth": D(288, "GB/s", DRAM_T, r"this is 288 GB/s in aggregate", "In theory, reads and writes together.") if wh
+         else {"value": 512, "unit": "GB/s", "kind": "documented", "source": REPORT, "note": "A p150, from Tenstorrent's tt-perf-report. A p100 has 448."}},
+        {"id": "l1", "name": "L1 memory", "kind": "scratchpad", "next": "dram", "count": 1, "shared_by": "everything in one Tensix tile, and other tiles over the networks",
+         "about": "Plain memory, not a cache, despite its name. The program decides what is in it: circular buffers, tensors and kernel code."
+                  + ("" if wh else " A block that searches it for tags can help software build a cache in it."),
+         "size": D(1464 * 1024, "bytes", T + "README.md", r"1464 KiB \(Wormhole\)") if wh else D(1536 * 1024, "bytes", T + "README.md", r"1536 KiB \(Blackhole\)"),
+         "banks": D(16, None, T + "L1.md", r"16 banks of 91\.5 KiB", "91.5 KiB each, behind 16 access ports, some shared by several units. Two users of one bank in the same cycle: one waits.") if wh
+         else U(T + "L1.md", "The page describes Wormhole's banks and ports and gives no number for Blackhole."),
+         "line": D(16, "bytes", T + "L1.md", r"one 128-bit read or one 128-bit write per cycle", "The width of one access, not a cache line. A smaller write takes five cycles.") if wh
+         else U(T + "L1.md", "The page gives the width of Wormhole's banks only."),
+         "latency": l1_load,
+         "bandwidth": W(256, "bytes/cycle", T + "L1.md", "16 banks of 16 bytes each. A unit reaches only its own ports: one unpacker 64, both 80, a packer 16, each network 32 in and 32 out.") if wh
+         else U(T + "README.md", "The page says Blackhole has more than Wormhole, without a number.")},
+        {"id": "iram", "name": "Instruction memory of NC", "kind": "scratchpad", "next": "l1", "count": 1, "shared_by": "one RISC-V core, NC",
+         "about": "Plain memory for code. The mover fills it when the program asks.",
+         "size": D(16384, "bytes", T + "BabyRISCV/InstructionRAM.md", r"16 KiB core-local instruction RAM", "" if wh else "That page covers both chips. The page on the cores says Blackhole fetches instructions only from L1.")},
+    ]
+    for id_, who, n, size in (("icache_big", "B, T0 and T2", 3, 2048), ("icache_small", "T1 and NC", 2, 512)):
+        out.append({"id": id_, "name": f"Instruction cache of {who}", "kind": "cache", "next": "l1", "count": n, "shared_by": "one RISC-V core",
+                    "holds": "instructions",
+                    "about": "A real cache, for code only. A program has to clear it after writing new code to L1. It can fetch the lines that follow once software turns that on.",
+                    "coherent": D(False, None, IC, r"If writing new instructions to L1 and then writing to `RISCV_IC_INVALIDATE_InvalidateAll` to flush", "Software clears it."),
+                    "size": D(size, "bytes", IC, SIZES), "line": D(16, "bytes", IC, r"requests the 16-byte cache lines after the current one"),
+                    "ways": U(IC, "The page doesn't say how lines are placed."), "replacement": U(IC, "The page doesn't say.")})
+    if not wh:
+        out.append({"id": "dcache", "name": "Data cache of each RISC-V core", "kind": "cache", "next": "l1", "count": 5, "shared_by": "one RISC-V core",
+                    "about": "A real cache, for loads from L1. It doesn't notice when another unit writes to L1, so a program must clear it with a fence. About 1 request in 125 clears it anyway.",
+                    "size": D(64, "bytes", RV, r"a mere 64 bytes: 4 lines of 16 bytes each"), "line": D(16, "bytes", RV, r"4 lines of 16 bytes each"),
+                    "ways": U(RV, "The page doesn't say how lines are placed."), "replacement": U(RV, "The page doesn't say."),
+                    "coherent": D(False, None, RV, r"The entire L0 data cache will be flushed by any `fence`", "A fence clears it."),
+                    "write": D("through", None, RV, r"the L0 data cache is never dirty", "A store drops the line from the cache."), "latency": own_load})
+    for id_, who, n, size in (("local_big", "B and NC", 2, big), ("local_small", "T0, T1 and T2", 3, small)):
+        out.append({"id": id_, "name": f"Local memory of {who}", "kind": "scratchpad", "next": "l1", "count": n, "shared_by": "one RISC-V core",
+                    "about": "Plain memory for the call stack and variables." + (" Wormhole's cores have no data cache, so every load from L1 goes to L1." if wh else ""),
+                    "size": D(size, "bytes", RV, ram), "latency": own_load})
+    src = D(2, None, C + "SrcASrcB.md", r"2 banks of 64 rows of 16 columns of 19-bit data", "One fills while the matrix unit uses the other.")
+    out += [
+        {"id": x, "name": f"Src{x[-1].upper()}", "kind": "scratchpad", "next": "l1", "count": 1, "shared_by": "the matrix unit and an unpacker",
+         "about": f"Staging registers. Unpacker {n} fills it from L1 and converts the format.",
+         "size": W(4864, "bytes", C + "SrcASrcB.md", "2 banks of 64 rows of 16 values of 19 bits."), "banks": src,
+         "line": W(38, "bytes", C + "SrcASrcB.md", "One row: 16 values of 19 bits.")} for n, x in enumerate(("srca", "srcb"))]
+    out += [
+        {"id": "dst", "name": "Dst", "kind": "scratchpad", "next": "l1", "count": 1, "shared_by": "the matrix unit, vector unit, packers and unpacker 0",
+         "about": "Results wait here for a packer to take them to L1.",
+         "size": W(32768, "bytes", C + "Dst.md", "1,024 rows of 16 values of 16 bits, or 512 rows of 32 bits."),
+         "line": W(32, "bytes", C + "Dst.md", "One row: 16 values of 16 bits."),
+         "latency": D(5, "cycles", C + "Dst.md", r"for the next five cycles, the aligned 8x16 block", "How long a block can't be read after the matrix unit writes it.")},
+        {"id": "lreg", "name": "Vector registers", "kind": "scratchpad", "next": "dst", "count": 1, "shared_by": "the vector unit alone",
+         "about": "Eight registers for programs, filled from Dst. Nine more hold constants or serve SFPLOADMACRO.",
+         "size": W(1024, "bytes", C + "LReg.md", "8 registers of 32 lanes of 32 bits."),
+         "line": W(128, "bytes", C + "VectorUnit.md", "One register: 32 lanes of 32 bits.")},
+        {"id": "gpr", "name": "Scalar registers", "kind": "scratchpad", "next": "l1", "count": 1, "shared_by": "the three coprocessor threads",
+         "about": "64 registers of 32 bits for each thread, used for addresses and settings.",
+         "size": W(768, "bytes", C + "ScalarUnit.md", "3 threads of 64 registers of 32 bits."), "latency": D(4, "cycles", RV, r"Tensix GPRs.*≥ 4", "A load by a RISC-V core, at least.")},
+        {"id": "eth_l1", "name": "L1 of an Ethernet tile", "kind": "scratchpad", "next": "dram", "count": 1, "shared_by": "one Ethernet tile, and other tiles over the networks",
+         "about": "Plain memory. Tenstorrent's firmware uses part of it.",
+         "size": D(256 * 1024, "bytes", "WormholeB0/EthernetTile/L1.md", r"256 KiB of scratchpad RAM") if wh else D(512 * 1024, "bytes", "BlackholeA0/EthernetTile/README.md", r"512 KiB of RAM called L1"),
+         "banks": D(16, None, "WormholeB0/EthernetTile/L1.md", r"16 banks of 16 KiB") if wh else U("BlackholeA0/EthernetTile/L1.md", "The page describes Wormhole's.")},
+    ]
+    if not wh:
+        line = D(64, "bytes", CPU, r"with 64-byte lines")
+        one = {"count": 4, "shared_by": "one x280 processor", "line": line}
+        out += [
+            {"id": "cpu_l3", "name": "Third-level cache of an L2CPU tile", "kind": "cache", "next": "dram", "count": 1, "shared_by": "four x280 processors",
+             "about": "A real cache. It starts with one way; software turns the rest on, and until then they are plain memory.",
+             "size": D(2 * 2**20, "bytes", CPU, r"total capacity of 2 MiB", "128 KiB until software turns on more ways."), "line": line, "ways": D(16, None, CPU, r"16x 128 KiB pieces", "1 after a reset."),
+             "sets": W(2048, None, CPU, "128 KiB a way, 64 bytes a line."), "inclusive": D(True, None, CPU, r"coherent with, and inclusive of, the L2 and L1D caches")},
+            {"id": "cpu_l2", "name": "Second-level cache of an x280", "kind": "cache", "next": "cpu_l3", **one, "about": "A real cache, with a prefetcher.",
+             "size": D(131072, "bytes", CPU, r"128 KiB 8-way cache"), "ways": D(8, None, CPU, r"128 KiB 8-way cache"), "sets": W(256, None, CPU, "128 KiB, 8 ways, 64-byte lines."),
+             "write": D("back", None, CPU, r"Evicting modified data from L2 will write it back to L3")},
+            {"id": "cpu_l1d", "name": "First-level data cache of an x280", "kind": "cache", "next": "cpu_l2", **one, "about": "A real cache. It handles one miss at a time, so scattered reads are slow.",
+             "size": D(32768, "bytes", CPU, r"32 KiB 4-way"), "ways": D(4, None, CPU, r"32 KiB 4-way"), "sets": W(128, None, CPU, "32 KiB, 4 ways, 64-byte lines."),
+             "write": D("back", None, CPU, r"Evicting modified data from L1D will write it back to L2"), "misses_in_flight": D(1, None, CPU, r"only one outstanding cache line fill at a time")},
+            {"id": "cpu_l1i", "name": "First-level instruction cache of an x280", "kind": "cache", "next": "cpu_l2", **one, "holds": "instructions", "about": "A real cache, for code. It doesn't notice changes in the other levels.",
+             "coherent": D(False, None, CPU, r"L1 instruction cache is not coherent with any higher level caches"),
+             "size": D(32768, "bytes", CPU, r"32 KiB 2-way"), "ways": D(2, None, CPU, r"32 KiB 2-way"), "sets": W(256, None, CPU, "32 KiB, 2 ways, 64-byte lines.")},
+        ]
+        for id_, name, to, size, ways, words, start in (("cpu_tlb2", "Second-level TLB", None, 1024, 1, r"1024 entry direct-mapped L2 TLB", {}), ("cpu_dtlb", "Data TLB", "cpu_tlb2", 64, "full", r"64 entry fully-associative L1D TLB", {"for": "cpu_l1d"}),
+                                                        ("cpu_itlb", "Instruction TLB", "cpu_tlb2", 64, "full", r"64 entry fully-associative L1I TLB", {"for": "cpu_l1i", "holds": "instructions"})):
+            out.append({"id": id_, "name": f"{name} of an x280", "kind": "tlb", "next": to, "count": 4, "shared_by": "one x280 processor", **start, "about": "Remembers address translations, when the program uses virtual memory.",
+                        "size": D(size, "pages", CPU, words, "One address translation each."), "line": U(CPU, "The page counts translations and doesn't give the page size."), "ways": D(ways, None, CPU, words),
+                        "coherent": D(False, None, CPU, r"The MMU TLB caches are not coherent")})
+    return out
+
+
+USERS = {"l1": (5, "RISC-V cores"), "gpr": (3, "coprocessor threads"), "cpu_l3": (4, "processors")}     # the rest serve one
+
+
+def on_chip(m, chip) -> dict:
+    """One level in the shared format of cache/FORMAT.md: how many the chip has and how many share one, each with where that comes from."""
+    n = 3 if chip == WH else 4
+    tiles = {u[0]: u[n] for u in UNITS}
+    tile, name = ("ethernet", "Ethernet") if m["id"] == "eth_l1" else ("l2cpu", "L2CPU") if m["id"].startswith("cpu_") else ("tensix", "Tensix")
+    page = m["size"]["source"]
+    if m["id"] == "dram":
+        count, users = {"value": 1, "unit": "", "kind": "documented", "source": page, "note": "One memory to a program. Its banks are listed below."}, (tiles["tensix"], "Tensix tiles")
+    else:
+        count = W(m["count"] * tiles[tile], "", WH_PAGE if chip == WH else BH_PAGE, f"{m['count']} in each of {tiles[tile]} {name} tiles.")
+        users = USERS.get(m["id"], (1, ""))
+    shared = {"value": users[0], "unit": users[1], "kind": "documented", "source": page, "note": m["shared_by"][0].upper() + m["shared_by"][1:] + "."}
+    return m | {"count": count, "shared_by": shared}
+
+
+def stages(chip) -> list[dict]:
+    import pipeline_facts                       # it uses this file's helpers
+    return pipeline_facts.stages(chip)
+
+
+def work(chip) -> list[dict]:
+    import pipeline_facts
+    return pipeline_facts.work(chip)
+
+
+def clean(row) -> dict:
+    """A row as the chip file has it: links for pages, and no search words."""
+    return {k: {n: x for n, x in v.items() if n != "words" and x is not None or n == "value"} | {"source": link(v["source"])} if isinstance(v, dict) else v for k, v in row.items()}
+
+
+def values(level):
+    return [(k, v) for k, v in level.items() if isinstance(v, dict)]
 
 
 def link(page):
@@ -177,6 +331,7 @@ def commit():
 
 
 def build(chip) -> dict:
+    import pipeline_facts
     n = 3 if chip == WH else 4
     units = [{"id": u[0], "name": u[1], "parent": u[2], "count": u[n], "about": u[5]} for u in UNITS if u[n] is not None]
     facts = [{"unit": u, "name": name, "value": value, "unit_of": of, "kind": "documented", "source": link(page), "note": note}
@@ -192,7 +347,9 @@ def build(chip) -> dict:
         curves = [{"unit": "matrix", "name": "Matrix multiply (MVMUL): speed against fidelity", "x": "fidelity phases", "y": "TFLOP/s for one unit at 1.35 GHz",
                    "points": [[p, round(4096 * 1.35e9 / p / 1e12, 3)] for p in (1, 2, 3, 4)], "kind": "modelled", "source": source,
                    "note": "Worked out from one MVMUL a cycle; the page's own figures are for Wormhole only."}]
-    return {"id": chip, "name": NAMES[chip], "maker": "Tenstorrent", "kind": "accelerator", "page": "/tt/", "units": units, "facts": facts, "curves": curves}
+    return {"id": chip, "name": NAMES[chip], "maker": "Tenstorrent", "kind": "accelerator", "page": "/tt/", "units": units, "facts": facts, "curves": curves,
+            "memory": [clean(on_chip(m, chip)) for m in memory(chip)], "cores": pipeline_facts.CORES,
+            "pipeline": [clean(x) for x in stages(chip)], "work": [clean(x) for x in work(chip)]}
 
 
 def path(chip) -> Path:
@@ -210,6 +367,14 @@ def check(docs) -> list[str]:
             bad.append(f"{u}, {name}: no page {page}")
         elif not re.search(words, file.read_text(encoding="utf-8")):
             bad.append(f"{u}, {name}: {page} doesn't say it")
+    for chip in NAMES:
+        for level in memory(chip) + stages(chip) + work(chip):
+            for key, v in values(level):
+                file = Path(docs, v["source"])
+                if not v["source"].startswith("http") and not file.is_file():
+                    bad.append(f"{chip} {level['id']}, {key}: no page {v['source']}")
+                elif "words" in v and not re.search(v["words"], file.read_text(encoding="utf-8")):
+                    bad.append(f"{chip} {level['id']}, {key}: {v['source']} doesn't say it")
     return bad + [f"{u}, {name}: no page {page}" for rows in OTHER.values() for u, name, _, _, _, page, _ in rows if not page.startswith("http") and not Path(docs, page).is_file()]
 
 
@@ -218,7 +383,9 @@ def main(argv) -> int:
         import ttcore
         docs = ttcore.docs()
         bad = check(docs)
-        print("\n".join(bad) or f"All {len(BOTH) + len(ONLY[WH]) + len(ONLY[BH])} documented facts are on the pages they cite.")
+        levels = sum(bool(v.get("words")) for chip in NAMES for level in memory(chip) for _, v in values(level))
+        steps = sum(bool(v.get("words")) for chip in NAMES for x in stages(chip) + work(chip) for _, v in values(x))
+        print("\n".join(bad) or f"All {len(BOTH) + len(ONLY[WH]) + len(ONLY[BH])} documented facts, {levels} values of the memory levels and {steps} of the pipeline are on the pages they cite.")
         return 1 if bad else 0
     for chip in NAMES:
         path(chip).parent.mkdir(exist_ok=True)

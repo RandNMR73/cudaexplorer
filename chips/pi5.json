@@ -1,0 +1,108 @@
+{
+ "id": "pi5",
+ "name": "Raspberry Pi 5",
+ "maker": "Raspberry Pi",
+ "kind": "cpu",
+ "page": "/embedded/#board=pi5",
+ "units": [
+  {
+   "id": "core",
+   "name": "Cortex-A76",
+   "parent": null,
+   "count": 4,
+   "about": "Runs one program at a time under Linux."
+  },
+  {
+   "id": "l1i",
+   "name": "L1 instruction cache",
+   "parent": "core",
+   "count": 1,
+   "about": "Holds the code that ran last."
+  },
+  {
+   "id": "l1d",
+   "name": "L1 data cache",
+   "parent": "core",
+   "count": 1,
+   "about": "Holds the data used last."
+  },
+  {
+   "id": "l2",
+   "name": "L2 cache",
+   "parent": null,
+   "count": 4,
+   "about": "Behind the L1 caches."
+  },
+  {
+   "id": "l3",
+   "name": "L3 cache",
+   "parent": null,
+   "count": 1,
+   "about": "Shared by the four cores."
+  },
+  {
+   "id": "ram",
+   "name": "Memory",
+   "parent": null,
+   "count": 1,
+   "about": "The board's own DRAM; its size depends on the model."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "core",
+   "name": "chip",
+   "value": "BCM2712",
+   "unit_of": "",
+   "kind": "documented",
+   "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+   "note": ""
+  },
+  {
+   "unit": "core",
+   "name": "clock",
+   "value": 2400000000,
+   "unit_of": "Hz",
+   "kind": "documented",
+   "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+   "note": ""
+  },
+  {
+   "unit": "l1i",
+   "name": "size",
+   "value": 65536,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+   "note": "Each core's."
+  },
+  {
+   "unit": "l1d",
+   "name": "size",
+   "value": 65536,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+   "note": "Each core's."
+  },
+  {
+   "unit": "l2",
+   "name": "size",
+   "value": 524288,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+   "note": "Each core's."
+  },
+  {
+   "unit": "l3",
+   "name": "size",
+   "value": 2097152,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+   "note": "Shared."
+  }
+ ],
+ "curves": []
+}

@@ -1,0 +1,360 @@
+{
+ "id": "die-ad102",
+ "name": "AD102 (the die)",
+ "maker": "NVIDIA",
+ "kind": "gpu",
+ "page": "/forensics/#die=ad102",
+ "units": [
+  {
+   "id": "gpc",
+   "name": "GPC",
+   "parent": null,
+   "count": 12,
+   "about": "A graphics processing cluster: a block of TPCs with its own raster engine."
+  },
+  {
+   "id": "tpc",
+   "name": "TPC",
+   "parent": "gpc",
+   "count": 72,
+   "about": "Two SMs that share a geometry engine."
+  },
+  {
+   "id": "sm",
+   "name": "SM",
+   "parent": "tpc",
+   "count": 144,
+   "about": "A streaming multiprocessor: 128 CUDA cores with their registers and first cache."
+  },
+  {
+   "id": "mem_ctl",
+   "name": "memory controller",
+   "parent": null,
+   "count": 12,
+   "about": "Each drives 32 bits of GDDR."
+  },
+  {
+   "id": "mem_bits",
+   "name": "bit of memory bus",
+   "parent": null,
+   "count": 1,
+   "about": "How wide the path to memory is."
+  },
+  {
+   "id": "l2_mb",
+   "name": "MB of L2",
+   "parent": null,
+   "count": 1,
+   "about": "The cache all SMs share."
+  },
+  {
+   "id": "rop",
+   "name": "ROP",
+   "parent": null,
+   "count": 192,
+   "about": "Units that write pixels."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "gpc",
+   "name": "In the full design, one die",
+   "value": 12,
+   "unit_of": "GPCs",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=7"
+  },
+  {
+   "unit": "tpc",
+   "name": "In the full design, one die",
+   "value": 72,
+   "unit_of": "TPCs",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=7"
+  },
+  {
+   "unit": "sm",
+   "name": "In the full design, one die",
+   "value": 144,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=7"
+  },
+  {
+   "unit": "mem_ctl",
+   "name": "In the full design, one die",
+   "value": 12,
+   "unit_of": "memory controllers",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=7"
+  },
+  {
+   "unit": "mem_bits",
+   "name": "In the full design, one die",
+   "value": 384,
+   "unit_of": "bits of memory bus",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=7"
+  },
+  {
+   "unit": "l2_mb",
+   "name": "In the full design, one die",
+   "value": 96,
+   "unit_of": "MB of L2",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Ada_Lovelace_(microarchitecture)"
+  },
+  {
+   "unit": "rop",
+   "name": "In the full design, one die",
+   "value": 192,
+   "unit_of": "ROPs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Ada_Lovelace_(microarchitecture)"
+  },
+  {
+   "unit": "gpc",
+   "name": "On in RTX 6000 Ada Generation",
+   "value": 12,
+   "unit_of": "GPCs",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/content/dam/en-zz/Solutions/design-visualization/quadro-product-literature/pdf/NVIDIA-RTX-Blackwell-PRO-GPU-Architecture-v1_1.pdf#page=46"
+  },
+  {
+   "unit": "tpc",
+   "name": "On in RTX 6000 Ada Generation",
+   "value": 71,
+   "unit_of": "TPCs",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/content/dam/en-zz/Solutions/design-visualization/quadro-product-literature/pdf/NVIDIA-RTX-Blackwell-PRO-GPU-Architecture-v1_1.pdf#page=46"
+  },
+  {
+   "unit": "sm",
+   "name": "On in RTX 6000 Ada Generation",
+   "value": 142,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/content/dam/en-zz/Solutions/design-visualization/quadro-product-literature/pdf/NVIDIA-RTX-Blackwell-PRO-GPU-Architecture-v1_1.pdf#page=46"
+  },
+  {
+   "unit": "mem_bits",
+   "name": "On in RTX 6000 Ada Generation",
+   "value": 384,
+   "unit_of": "bits of memory bus",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/content/dam/en-zz/Solutions/design-visualization/quadro-product-literature/pdf/NVIDIA-RTX-Blackwell-PRO-GPU-Architecture-v1_1.pdf#page=46"
+  },
+  {
+   "unit": "l2_mb",
+   "name": "On in RTX 6000 Ada Generation",
+   "value": 96,
+   "unit_of": "MB of L2",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/content/dam/en-zz/Solutions/design-visualization/quadro-product-literature/pdf/NVIDIA-RTX-Blackwell-PRO-GPU-Architecture-v1_1.pdf#page=46"
+  },
+  {
+   "unit": "rop",
+   "name": "On in RTX 6000 Ada Generation",
+   "value": 192,
+   "unit_of": "ROPs",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/content/dam/en-zz/Solutions/design-visualization/quadro-product-literature/pdf/NVIDIA-RTX-Blackwell-PRO-GPU-Architecture-v1_1.pdf#page=46"
+  },
+  {
+   "unit": "gpc",
+   "name": "On in L40",
+   "value": 12,
+   "unit_of": "GPCs",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=36"
+  },
+  {
+   "unit": "tpc",
+   "name": "On in L40",
+   "value": 71,
+   "unit_of": "TPCs",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=36"
+  },
+  {
+   "unit": "sm",
+   "name": "On in L40",
+   "value": 142,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=36"
+  },
+  {
+   "unit": "l2_mb",
+   "name": "On in L40",
+   "value": 96,
+   "unit_of": "MB of L2",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=36"
+  },
+  {
+   "unit": "gpc",
+   "name": "On in GeForce RTX 4090",
+   "value": 11,
+   "unit_of": "GPCs",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=29"
+  },
+  {
+   "unit": "tpc",
+   "name": "On in GeForce RTX 4090",
+   "value": 64,
+   "unit_of": "TPCs",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=29"
+  },
+  {
+   "unit": "sm",
+   "name": "On in GeForce RTX 4090",
+   "value": 128,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=29"
+  },
+  {
+   "unit": "mem_bits",
+   "name": "On in GeForce RTX 4090",
+   "value": 384,
+   "unit_of": "bits of memory bus",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=29"
+  },
+  {
+   "unit": "l2_mb",
+   "name": "On in GeForce RTX 4090",
+   "value": 72,
+   "unit_of": "MB of L2",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=29"
+  },
+  {
+   "unit": "rop",
+   "name": "On in GeForce RTX 4090",
+   "value": 176,
+   "unit_of": "ROPs",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=29"
+  },
+  {
+   "unit": "tpc",
+   "name": "On in GeForce RTX 4090 D",
+   "value": 57,
+   "unit_of": "TPCs",
+   "kind": "modelled",
+   "source": "two SMs a TPC",
+   "note": "Inferred: two SMs a TPC"
+  },
+  {
+   "unit": "sm",
+   "name": "On in GeForce RTX 4090 D",
+   "value": 114,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/GeForce_RTX_40_series"
+  },
+  {
+   "unit": "mem_bits",
+   "name": "On in GeForce RTX 4090 D",
+   "value": 384,
+   "unit_of": "bits of memory bus",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/GeForce_RTX_40_series"
+  },
+  {
+   "unit": "l2_mb",
+   "name": "On in GeForce RTX 4090 D",
+   "value": 72,
+   "unit_of": "MB of L2",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/GeForce_RTX_40_series"
+  },
+  {
+   "unit": "rop",
+   "name": "On in GeForce RTX 4090 D",
+   "value": 176,
+   "unit_of": "ROPs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/GeForce_RTX_40_series"
+  },
+  {
+   "unit": "tpc",
+   "name": "On in RTX 5880 Ada Generation",
+   "value": 55,
+   "unit_of": "TPCs",
+   "kind": "modelled",
+   "source": "two SMs a TPC",
+   "note": "Inferred: two SMs a TPC"
+  },
+  {
+   "unit": "sm",
+   "name": "On in RTX 5880 Ada Generation",
+   "value": 110,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/List_of_Nvidia_graphics_processing_units"
+  },
+  {
+   "unit": "mem_bits",
+   "name": "On in RTX 5880 Ada Generation",
+   "value": 384,
+   "unit_of": "bits of memory bus",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/List_of_Nvidia_graphics_processing_units"
+  },
+  {
+   "unit": "rop",
+   "name": "On in RTX 5880 Ada Generation",
+   "value": 176,
+   "unit_of": "ROPs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/List_of_Nvidia_graphics_processing_units"
+  },
+  {
+   "unit": "tpc",
+   "name": "On in RTX 5000 Ada Generation",
+   "value": 50,
+   "unit_of": "TPCs",
+   "kind": "modelled",
+   "source": "two SMs a TPC",
+   "note": "Inferred: two SMs a TPC"
+  },
+  {
+   "unit": "sm",
+   "name": "On in RTX 5000 Ada Generation",
+   "value": 100,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/List_of_Nvidia_graphics_processing_units"
+  },
+  {
+   "unit": "mem_bits",
+   "name": "On in RTX 5000 Ada Generation",
+   "value": 256,
+   "unit_of": "bits of memory bus",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/List_of_Nvidia_graphics_processing_units"
+  },
+  {
+   "unit": "l2_mb",
+   "name": "On in RTX 5000 Ada Generation",
+   "value": 72,
+   "unit_of": "MB of L2",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/List_of_Nvidia_graphics_processing_units"
+  },
+  {
+   "unit": "rop",
+   "name": "On in RTX 5000 Ada Generation",
+   "value": 160,
+   "unit_of": "ROPs",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/List_of_Nvidia_graphics_processing_units"
+  }
+ ],
+ "curves": []
+}

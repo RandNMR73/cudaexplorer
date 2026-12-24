@@ -42,7 +42,7 @@ Nothing watched the core. The schedule is worked out by `cpu/cycles.py`: a small
 | every load hits the first cache, every branch is guessed right | assumed | look at the memory map to see whether the first is true |
 | other chips | modelled | llvm-mca with LLVM's table. It gives times but no reasons: which result was waited for is worked out from the registers |
 
-A measured rate close to a whole number is drawn as that many units: 2.87 loads a cycle are three units.
+A measured rate close to a whole number is drawn as that many units, and the label keeps the rate: 3 load units (2.87 a cycle measured).
 
 A load waits for an earlier store when the two addresses must be the same place, also when they are written differently (`[x8, #-8]` after
 `str …, [x8], #8`). Two pointers that happen to meet aren't seen. The memory map does see them.
@@ -79,7 +79,8 @@ The hand-over from a store to a load of the same place isn't one cost on an M3. 
 | four | 25.01 | 24.70 |
 | eight, as in `calibrate.c` | 50.01 | 50.06 |
 
-So the core can hand a value over without the wait, at times. What decides it isn't known here, and the model always charges the full wait.
+So the core can hand a value over without the wait, at times. What decides it isn't known here. For such a loop the view gives a range: from no wait at all to
+the model's figure and 12% more, the furthest one was measured above it. The schedule is drawn with the wait.
 
 The view says so on every loop with a hand-over or a locked operation. Zeroing or copying a whole vector register takes no unit: sixteen a turn
 took 2.0 cycles where sixteen `fadd` took 4.0. The CPU profiler's own model still gives them one.

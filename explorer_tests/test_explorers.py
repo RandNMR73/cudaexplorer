@@ -282,7 +282,7 @@ def oldest():
 
 class OldPython(unittest.TestCase):
     """Bolt runs explorer.py on the Mac's own Python, 3.9. Newer syntax in one file once took its whole page down."""
-    PARTS = ("amd", "chip", "cpu", "isa", "lower", "perf", "rtl", "tt", "studio/recorded")
+    PARTS = ("amd", "chip", "cpu", "embedded", "isa", "lower", "perf", "rtl", "tt", "studio/recorded")
 
     def test_starting_needs_no_explorer(self):
         with tempfile.TemporaryDirectory() as d:
@@ -312,7 +312,7 @@ class OldPython(unittest.TestCase):
                 for page in json.loads(go("status", "--json").stdout)["pages"].values():
                     with urllib.request.urlopen(f"http://127.0.0.1:{port}{page.split('#')[0]}", timeout=60) as r:
                         self.assertEqual(r.status, 200, page)
-                for page in ("cpu", "tt", "amd", "rtl", "chip", "atlas"):
+                for page in ("cpu", "tt", "amd", "rtl", "chip", "atlas", "embedded"):
                     call = {"atlas": "find"}.get(page, "state")
                     req = urllib.request.Request(f"http://127.0.0.1:{port}/{page}/api/{call}", b'{"q": "add"}', {"Content-Type": "application/json", "X-Explorer-Key": key})
                     with urllib.request.urlopen(req, timeout=60) as r:
@@ -389,7 +389,7 @@ class Server(unittest.TestCase):
                 return err.code, err.read()
 
     def test_pages(self):
-        for page in ("/cpu/", "/tt/", "/amd/", "/rtl/", "/chip/"):
+        for page in ("/cpu/", "/tt/", "/amd/", "/rtl/", "/chip/", "/embedded/", "/forensics/"):
             code, got = self.ask(page)
             self.assertEqual(code, 200)
             self.assertIn(self.key.encode(), got)
@@ -404,7 +404,7 @@ class Server(unittest.TestCase):
             self.assertEqual(self.ask("/tt/" + asset.decode())[0], 200, asset)
         for r in json.loads(self.ask(call + "reports", {}, **good)[1])["reports"]:
             for run in json.loads(self.ask(call + "programs", {"report": r["report"]}, **good)[1])["programs"]:
-                for view in ("grid", "core", "noc"):
+                for view in ("grid", "core", "noc", "memory"):
                     code, got = self.ask(call + view, {"report": r["report"], "run": f"@{run['at']}"}, **good)
                     self.assertEqual((code, json.loads(got)["source"]), (200, "recorded"))
         self.assertTrue(json.loads(self.ask(call + "noc", {"report": "noc-allgather"}, **good)[1])["links"])
