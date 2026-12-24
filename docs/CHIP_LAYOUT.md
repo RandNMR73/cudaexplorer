@@ -9,6 +9,53 @@ capacitance.
 
 It needs OpenROAD (tried with commit 5081f51) and the process's folder from OpenROAD-flow-scripts, which the Gates stage describes. Scripts of the process are run from there. None is copied here.
 
+## On the page
+
+The drawing shows the layout after each step: the floorplan, after placement, after the clock tree, after routing.
+
+| | |
+| --- | --- |
+| Blocks, Kinds | each cell in its block's colour (the three largest have one; any other can be chosen), or as register, logic, or added by the layout |
+| Wires | each layer on or off, with vias, the power grid and fillers |
+| Density | the part of each tile that cells cover, without fillers and taps |
+| Crowding | the length of wire in each tile out of the length of its tracks, for all signal layers or for one. Tracks under the power grid aren't counted as free. It is counted from the finished wires, so it isn't OpenROAD's own forecast |
+
+A click on a cell gives its name, block and place, the wires at it, and the source line, which one more click opens. A click on a wire gives its length, vias, and what it joins. Drag to move; after a
+click, scroll to zoom. The keys are the arrows, `+`, `-`, `0` for all of it, and Escape. Only what is in sight is drawn.
+
+A cell's line is the one Gates gives it. Yosys names cells one way in its JSON, which has the lines, and another in its Verilog, which goes to OpenROAD. Both list a block's cells in one order, and that is used
+only where every cell's type agrees. Otherwise the block's cells have no line, and the result says so.
+
+As data: `--json` for the numbers, `cells.csv` (each cell's place, area, block, file, line, and why the layout added it) and `nets.csv` (each wire's length by layer, vias and ends).
+
+    python3 explorer.py chip output layout FOLDER cells.csv
+
+A design that doesn't fit fails, with the step, OpenROAD's own words, and what to change. A memory that Gates left whole has no layout here, so it is refused by name: no size is made up for it.
+
+## Layout checks
+
+    python3 explorer.py chip layout_check FOLDER                      the finished layout, held to the process's rules and to the netlist
+    python3 explorer.py chip layout_check FOLDER transistors=1        with the rules of the transistor layers too
+
+It writes the final layout file, `route.gds`, with KLayout, and checks it three ways. It needs KLayout's Python package and three scripts of OpenROAD-flow-scripts. The process's rule files are run where they
+are, by KLayout's own Python; none is copied here.
+
+| Check | What it covers | What it leaves out |
+| --- | --- | --- |
+| Rules of the process (DRC) | widths, distances, areas, overlaps and the drawing grid, for the rules in the public file | The transistor layers of sky130hd, unless `transistors=1`. Density, antennas, pads, the seal ring, and every rule that the public file doesn't have |
+| Layout against netlist (LVS) | transistors and wires read back from the shapes, against the netlist after routing with the library's own circuits. KLayout takes no notice of the block's ports, so each port is also asked which cells its wire reaches | where power comes in, resistance and capacitance, and whether a wire can carry its current. asap7 has no files for this, so there the result is never a pass |
+| Logic after routing | a solver's proof that each register's and output's next value is what the Gates netlist gives | which clock each register gets, and all timing |
+
+**A pass isn't sign-off, and nothing here makes a design ready for a factory.** Each fault is listed with its rule in plain words, its place, and the wires there, and is shown in the drawing. `violations.csv` has
+all of them. asap7's own power grid and cells break some of its rules, so any layout in it fails here. The result says how many faults are in which part.
+
+### Two things about the layout file
+
+- OpenROAD's router adds small patches of metal where a piece would have less than the least area. `extract_parasitics` drops them from the database. A script that writes its DEF after extraction gets a layout
+  that breaks `m3.6` (metal 3 too small), without a word from OpenROAD's own check, which ran before. `flow.tcl` writes the DEF first. The capacitance of those patches isn't in `route.spef`.
+- The process's KLayout file puts the last piece of a port's wire on a marker layer only, which isn't metal. The stage copies it to the metal layer. It also gives KLayout the process's own LEF files, since the
+  one it names exists only after a whole run of OpenROAD-flow-scripts, and without it the vias are lost.
+
 ## What a run leaves behind
 
 One run places and routes. Every stage after it reads that run, so that all of them speak about the same wires. In another stage:
@@ -31,6 +78,8 @@ All names below are in `folder`, and are outputs of the stage.
 | `route.sdc` | the constraints in use at the end, from OpenROAD's `write_sdc`, with the clock propagated |
 | `route.spef` | resistance and capacitance of each wire, extracted from the routed wires, never estimated |
 | `floorplan.def`, `place.def`, `clock.def` | the layout after those steps. There is no `clock.def` without a clock |
+| `cells.csv`, `nets.csv` | each cell, and each wire, as a table |
+| `view.json`, `draw.*.json`, `wires.*.json` | for the drawing. Their form may change |
 | `added.json` | `{"added": {name: [cell, step, why]}, "removed": {name: [cell, step]}, "changed": {name: [was, is, step]}}` against the netlist from Gates |
 | `router.rpt`, `antennas.rpt`, `congestion.rpt` | what OpenROAD found wrong with its own result. Empty is good |
 | `openroad.log` | everything it said |

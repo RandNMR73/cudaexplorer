@@ -12,7 +12,7 @@ KINDS = (                                                               # what a
     (r"min\.? (?P<a>\w+) holes? area", "A hole in {a} is smaller than {n}"),
     (r"min\.? (?:(?P<a>\w+) area|area of (?P<b>\w+))", "A piece of {a} is too small: its area is less than {n}. It could come loose while the chip is made"),
     (r"min\.? (?P<a>\w+) spacing to (?P<b>\w+)", "{a} is closer than {n} to {b}"),
-    (r"min\.? (?:(?P<a>\w+) spacing|(?:\w+ )?spacing between (?P<b>\w+))", "Two pieces of {a} are closer than {n}, and could touch"),
+    (r"min\.? (?:(?P<a>\w+) spacing|(?:\w+ )?spacing between (?P<b>(?!two\b)\w+))", "Two pieces of {a} are closer than {n}, and could touch"),
     (r"min\.? (?P<a>\w+) enclosure of (?:[\d.]+um )?(?P<b>\w+).*2 opposite edges", "{a} doesn't reach {n} past {b} on two opposite sides"),
     (r"min\.? (?P<a>\w+) enclosure of (?:[\d.]+um )?(?P<b>\w+)", "{a} doesn't reach {n} past {b} on every side"),
     (r"(?P<a>\w+) must enclose (?:all )?(?P<b>\w+)", "{b} isn't covered by {a}, so the two layers may not be joined"),

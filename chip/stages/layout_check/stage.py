@@ -158,8 +158,15 @@ class Map:
             w, h = (round(v * d.unit) for v in lef.cells[cell])
             self.at[x + (w if turn in (1, 4) else 0), y + (h if turn in (1, 5) else 0), TURNS.get(turn)] = name
             self.boxes[name] = (x / d.unit, y / d.unit, (x + w) / d.unit, (y + h) / d.unit)
+        self.library, self.routed = set(lef.cells), {v for _, v, *_ in d.vias}
         self.net = {n.lower(): n for n in d.nets}
         self.fold = len(self.net) < len(d.nets) or len({n.lower() for n in d.cells}) < len(d.cells)
+
+    def whose(self, cell) -> str:
+        """Whose drawing a fault is in. KLayout puts "via_" before a via's name."""
+        if not cell:
+            return "the wires"
+        return "the library's cells" if cell in self.library else "the wires" if re.sub("^via_", "", cell, flags=re.I) in {v.lower() for v in self.routed} | self.routed else "the power grid's vias"
 
     def cell(self, at) -> str | None:
         x, y = (round(v * self.u) for v in at[:2])
@@ -226,7 +233,13 @@ def told(job, record, p, layout, found, wiring, logical, m) -> dict:
     about = dict(found["rules"])
     kl = next((t.version for t in tools() if t.name == "klayout"), "KLayout")
     marks = [{"rule": r, "text": plain(r, about[r])[0] + ".", "box": b, "layer": wires_of(r), "cell": c} for r, c, b in found["found"]]
+    whose = {c: m.whose(c) for c in {x["cell"] for x in marks}}
+    for x in marks:
+        x["whose"] = whose[x["cell"]]
     m.touching(marks)
+    for x in marks:
+        if not x["cell"] and not x["nets"]:
+            x["whose"] = "the space between cells"
     differ = differences(wiring, m) if wiring and not wiring["match"] else []
     if wiring and not wiring["match"] and not differ:
         differ = [{"rule": "CIRCUIT", "text": "The layout's circuit isn't the netlist's. KLayout doesn't name a single place: wiring.lvsdb has all it says.", "box": None, "nets": []}]
@@ -239,7 +252,7 @@ def told(job, record, p, layout, found, wiring, logical, m) -> dict:
         first.setdefault(x["rule"], x)
     for r, c in per.most_common(SHOWN):
         x = first[r]
-        inside = f", inside a {short(x['cell'])}" if x["cell"] else ""
+        inside = f", in {x['whose']}" if x["cell"] else ""
         messages.append({"level": "error", "code": r, "text": f"{x['text']}{place(x['box'])}{inside}" + (f", and in {c - 1:,} more {'place' if c == 2 else 'places'}." if c > 1 else "."),
                          **({"more": f"The wires there: {', '.join(x['nets'][:4])}."} if x["nets"] else {})})
     if logical["status"] == "fail":
@@ -262,7 +275,8 @@ def told(job, record, p, layout, found, wiring, logical, m) -> dict:
             f"Nothing: there are no files for it for {kit.name}", "Where power comes in, resistance and capacitance, and whether a wire is thick enough"),
         row("Logic after routing", {"pass": "The same as the gates", "fail": "Not shown to be the same", "unknown": "Not settled"}[logical["status"]], "Every register's and output's next value, by proof", "Which clock each register gets, and all timing")]}]
     if per:
-        tables.append({"title": "By rule", "columns": ["Rule", "In plain words", "Places"], "source": "counted", "rows": [[r, plain(r, about[r])[0], c] for r, c in per.most_common()]})
+        tables.append({"title": "By rule", "columns": ["Rule", "In plain words", "Places", "In"], "source": "counted",
+                       "rows": [[r, plain(r, about[r])[0], c, ", ".join(dict.fromkeys(x["whose"] for x in marks if x["rule"] == r))] for r, c in per.most_common()]})
     with open(out / "violations.csv", "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["check", "rule", "text", "x1_um", "y1_um", "x2_um", "y2_um", "inside_cell", "nets"])
@@ -280,8 +294,10 @@ def told(job, record, p, layout, found, wiring, logical, m) -> dict:
         caveats.append("Some names here differ only in upper and lower case. KLayout's comparison doesn't tell those apart, so differences around them may not be real.")
     if logical["status"] == "unknown":
         caveats.append(f"Whether the routed netlist still has the gates' logic isn't settled: {logical['why']}.")
-    if any(x["cell"] for x in marks):
-        caveats.append("A fault inside a cell is in the library's own drawing, or comes from a wire over that cell. It is listed for each place where the cell stands.")
+    by = Counter(x["whose"] for x in marks)
+    if set(by) & {"the library's cells", "the power grid's vias"}:
+        caveats.append(f"Of these places, {', '.join(f'{c:,} are in {w}' for w, c in by.most_common())}. The library's cells and the power grid's pattern come with the process's files, so another layout of this design would have the same kinds of fault. "
+                       "They count all the same.")
     drawn = [o for o in json.loads((layout / "result.json").read_text())["outputs"] if re.fullmatch(r"view\.json|(draw|wires)\.\w+\.json", o["file"])] if (layout / "result.json").is_file() else []
     for o in drawn:
         if (layout / o["file"]).is_file():
@@ -295,5 +311,5 @@ def told(job, record, p, layout, found, wiring, logical, m) -> dict:
     answer = (", ".join(parts[:-1]) + ", and " + parts[-1] if len(parts) > 1 else parts[0]) + "." + (" The transistor layers weren't checked." if found["left_out"] else "")
     every = [{k: x[k] for k in ("rule", "text", "box", "nets")} for x in [*differ, *marks] if x["box"]]
     return {"status": "fail" if bad else "pass" if wiring and logical["status"] == "pass" else "unknown", "answer": answer, "messages": messages, "numbers": numbers, "tables": tables, "outputs": outputs, "caveats": caveats,
-            "data": {"marks": every[:3000], "rules": {r: plain(r, a)[0] for r, a in found["rules"]}, "by_rule": dict(per), "wiring": wiring and {"match": wiring["match"], "differ": differ[:1000]}, "logic": logical,
+            "data": {"marks": every[:3000], "rules": {r: plain(r, a)[0] for r, a in found["rules"]}, "by_rule": dict(per), "by_owner": dict(by), "wiring": wiring and {"match": wiring["match"], "differ": differ[:1000]}, "logic": logical,
                      "process": record["process"], "corner": record["corner"], "basis": basis, "transistors": not found["left_out"], "layout": record["identity"]}}

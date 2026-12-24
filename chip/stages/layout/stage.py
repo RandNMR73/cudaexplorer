@@ -64,7 +64,7 @@ def failed(job, err):
     f, more = err.record["facts"], ""
     if "cells_um2_in" in f and "core_um2" in f:
         more = f" The cells took {rounded(f['cells_um2_in']):,} µm² at the start, before buffers and the clock tree, and the floorplan has {rounded(f['core_um2']):,} µm² of rows."
-    words = " ".join(x for s in err.record["steps"][-1:] for x in s["said"][-3:]) or err.said
+    words = " ".join(x for s in err.record["steps"][-1:] for x in s["said"] if x.startswith("[ERROR")) or err.said
     return {"status": "fail", "answer": f"No layout. {means}.{more} {then}", "messages": [{"level": "error", "text": words[:900], "code": err.step}], "tables": [steps(err.record)],
             "outputs": [{"file": x, "about": runs.FILES[x]} for x in err.record["files"]], "data": {"run": err.record}}
 
