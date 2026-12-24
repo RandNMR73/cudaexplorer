@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "gpu"))
 import look  # noqa: E402
 import measure  # noqa: E402
+import units  # noqa: E402
 
 ALL = 0xFFFFFFFF
 
@@ -133,7 +134,8 @@ class Commands(unittest.TestCase):
     def test_every_view_prints_words_and_json(self):
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "look.json"
-            f.write_text(json.dumps(run([[access(range(4096, 4224, 4)), [9, 0xFF]]])))
+            sample = run([[access(range(4096, 4224, 4)), [9, 0xFF]]])
+            f.write_text(json.dumps({**sample, "control": {r: [1, False, None, None, [], 0] for r in sample["rows"]}}))
             for what in (v for v in look.VIEWS if v != "caches" or look.MODEL.is_file()):
                 for more in ([], ["--json"]):
                     out = io.StringIO()
@@ -209,6 +211,94 @@ class Chip(unittest.TestCase):
     def test_the_views_and_the_chip_file_agree(self):
         facts = {(f["unit"], f["name"]): f["value"] for f in json.loads((ROOT / "chips/l4.json").read_text(encoding="utf-8"))["facts"]}
         self.assertEqual((look.FILE, look.fit(1), look.fit(40), look.fit(41) < 48), (facts["regs", "32-bit registers an SM"], facts["sm", "Warps that can live at once"], 48, True))
+
+
+class Core(unittest.TestCase):
+    """The core part: on a kernel NVIDIA's compiler made, whose instruction words come with this repository, and on schedules worked out by hand."""
+    def setUp(self):
+        d = json.loads((Path(__file__).parent / "sgemm_tiled.json").read_text(encoding="utf-8"))
+        self.run_ = {"look": 1, "gpu": "L4", "file": "gemm.cu", "function": d["function"], "warps_a_block": 8,
+                     "rows": {k: [None, v] for k, v in d["rows"].items()}, "control": {k: units.from_word(w) for k, w in d["words"].items()}}
+        self.chip = units.Chip()
+
+    def small(self, *rows):
+        """rows: (sass, stall, yields, sets, waits for)"""
+        return {"function": "f", "warps_a_block": 1, "rows": {str(i): [None, r[0]] for i, r in enumerate(rows)},
+                "control": {str(i): [r[1], r[2], r[3], None, r[4], 0] for i, r in enumerate(rows)}}
+
+    def test_each_use_waits_for_the_load_that_feeds_it(self):
+        rows = {r["row"]: r for r in units.table(self.run_, self.chip)["rows"]}
+        fed = {62: [52], 64: [53], 73: [60, 59, 58], 96: [95]}
+        for at, by in fed.items():
+            self.assertEqual([o["row"] for w in rows[at]["waits"] for o in w["on"]], by)
+        self.assertEqual(rows[62]["can"], ["fma_heavy", "fma_lite"])
+        self.assertEqual((rows[94]["sass"].split()[0], rows[94]["busy"]), ("IMAD.WIDE", 4))
+
+    def test_the_studio_text_says_the_same(self):
+        text = "[0xd0] {S5 Y W2 R- B0,3} FFMA R5, R4, R3, R2 ;\n[0xe0] {!S1 W- R1 B-}    IMAD.WIDE R2, R4, R5, c[0x0][0x168] ;"
+        self.assertEqual(units.from_spans(text), {"13": [5, True, 2, None, [0, 3], None], "14": [1, False, None, 1, [], None]})
+
+    def test_a_wait_in_a_loop_is_for_the_turn_before(self):
+        rows = units.table(self.small(("FADD R1, R0, R2", 4, False, None, [0]), ("LDS R0, [R3]", 1, False, 0, []), ("EXIT", 5, False, None, [])), self.chip)["rows"]
+        self.assertEqual([(o["row"], o["from_the_turn_before"]) for o in rows[0]["waits"][0]["on"]], [(1, True)])
+
+    def test_three_registers_of_one_bank(self):
+        rows = units.table(self.small(("FFMA R0, R28, R30, R32", 4, False, None, []), ("FFMA R0, R28, R29, R32", 4, False, None, []), ("EXIT", 5, False, None, [])), self.chip)["rows"]
+        self.assertEqual([r["bank"]["extra"] for r in rows[:2]], [1, 0])
+
+    def test_cycles_worked_out_by_hand(self):
+        chain = self.small(("LDS R0, [R3]", 1, False, 0, []), ("FADD R1, R0, R2", 4, False, None, [0]), ("EXIT", 5, False, None, []))
+        got = units.slots(chain, 1, chip=self.chip)                  # the load is there after 24, the add's reader 4 later
+        self.assertEqual([x["issued"] for x in got["life"]], [0, 24, 28])
+        self.assertEqual((got["cycles"], got["slots"]["result"], got["slots"]["count"]), (29, 23, 3))
+        wide = self.small(("DFMA R0, R2, R4, R6", 1, False, None, []), ("EXIT", 5, False, None, []))
+        got = units.slots(wide, 4, chip=self.chip)                   # one 64-bit unit for all four schedulers, 16 cycles a warp
+        self.assertEqual((got["cycles"], got["units"]["fp64"]["busy_cycles"]), (50, 64))
+        self.assertGreater(got["slots"]["unit:fp64"], 0)
+
+    def test_every_place_is_accounted_for(self):
+        for warps in (1, 8, 48):
+            for where in units.ANSWERS:
+                got = units.slots(self.run_, warps, where, self.chip)
+                s = dict(got["slots"])
+                self.assertEqual(s.pop("all"), 4 * got["cycles"])
+                self.assertEqual(sum(s.values()), 4 * got["cycles"])
+                self.assertEqual(s["used"], 100 * warps)
+        self.assertEqual({w["sass"].split(".")[0] for w in got["worst"] if w["cause"] == "sync"}, {"BAR"})
+
+    def test_a_barrier_that_never_opens_is_said(self):
+        run = self.small(("BAR.SYNC.DEFER_BLOCKING 0x0", 5, False, None, []), ("EXIT", 5, False, None, []))
+        run["warps_a_block"], run["trace"] = 2, [{"steps": [[0, 1], [1, 1]], "lost": 0}, {"steps": [[1, 1]], "lost": 0}]
+        self.assertEqual(units.slots(run, 2, chip=self.chip)["slots"]["used"], 3)         # the other has left, so it opens
+        with self.assertRaises(ValueError):
+            units.slots(run, 49, chip=self.chip)
+
+    def test_a_file_without_scheduling_says_so(self):
+        run = {**self.run_, "control": {}}
+        self.assertFalse(units.table(run, self.chip)["scheduling"])
+        with self.assertRaises(ValueError):
+            units.slots(run, chip=self.chip)
+
+    def test_the_commands_print_both(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "look.json"
+            f.write_text(json.dumps(self.run_))
+            for what in ("units", "slots"):
+                for more in ([], ["--json"]):
+                    out = io.StringIO()
+                    with contextlib.redirect_stdout(out):
+                        self.assertEqual(look.main([what, str(f), *more]), 0)
+                    self.assertGreater(len(out.getvalue()), 200)
+
+    def test_the_chip_file_agrees_with_the_timings_it_names(self):
+        floors, law = self.chip.floors, json.loads(units.LAW.read_text(encoding="utf-8"))["archs"]["sm_89"]
+        for part, op in (("alu", "IADD3"), ("xu", "I2F.S16"), ("fp64", "DFMA"), ("fma_heavy", "IMAD.U32")):
+            self.assertAlmostEqual(self.chip.parts[part]["rate"]["value"], 1 / floors[op]["floor_cyop"])
+        self.assertEqual(self.chip.parts["banks"]["count"]["value"], law["banks"]["count"])
+        self.assertEqual(self.chip.parts["pick"]["width"]["value"], law["issue"]["per_cycle"])
+        self.assertEqual([self.chip.work[k]["latency"]["value"] for k in ("load", "shared", "const", "double")], [law["release"]["values"][k]["value"] for k in ("LDG", "LDS", "LDC", "DFMA")])
+        for p in self.chip.parts.values():
+            self.assertTrue(all(n in self.chip.parts for n in p.get("next", [])), p["id"])
 
 
 if __name__ == "__main__":

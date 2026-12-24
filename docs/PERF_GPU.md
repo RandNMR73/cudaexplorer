@@ -178,7 +178,7 @@ Three of the tuning programs were redesigned after A/B runs showed that their la
 
 ## Look inside one launch
 
-One paid run is saved to a file, and five free views read it. Each takes `--json`.
+One paid run is saved to a file, and seven free views read it. Each takes `--json`.
 
 | Command | What it shows |
 | --- | --- |
@@ -188,6 +188,8 @@ One paid run is saved to a file, and five free views read it. Each takes `--json
 | `python3 gpu/look.py memory look.json` | For each load, store and atomic: the step between lanes and from one time to the next, sectors and lines touched against the fewest that would do, and lines that warps share |
 | `python3 gpu/look.py caches look.json` | Modelled: which loads and stores L1, L2 or device memory would answer, by line, and why the rest missed |
 | `python3 gpu/look.py registers look.json` | Registers used against the warps that fit an SM |
+| `python3 gpu/look.py units look.json` | For each SASS instruction: the unit that runs it, for how many cycles it is taken, the stall count and yield the compiler wrote, and which instruction's result it waits for |
+| `python3 gpu/look.py slots look.json` | Modelled: every cycle of an SM's four schedulers, used or lost to one named cause. `--warps N`, and `--answered l1`, `l2` or `memory` for where loads are answered |
 
 - Times are measured. The SMs' clocks agree to about a microsecond on an L4, so smaller differences between SMs mean nothing. In a loop only the last pass's waits are kept.
 - Lanes and addresses come from up to 16 warps of one block in the middle, and from the first 1,024 records of each.
@@ -196,6 +198,10 @@ One paid run is saved to a file, and five free views read it. Each takes `--json
 - Cache hits can't be measured on Modal, because that needs hardware counters. `caches` gives the traced addresses to the simulator all chips share (`cache/model.py`), with the
   sizes measured on the L4. It was compared with timed loads: the same while the data fits L1. Just past that the model misses everything, where the card misses about a third,
   because the card doesn't drop the line unused longest. Only the traced warps run in it, on empty caches.
+- `units` reads the scheduling out of the machine code. For instructions not timed on an L4, the unit comes from a Blackwell card, and is marked `?`.
+- `slots` plays the traced warps, or the listing once if none was traced. **It has not been compared with a timed launch**, so read it for what stands in the way, not for how long a kernel takes.
+  It names what it leaves out: misses of the instruction caches, register bank conflicts, the queue to memory, and any unit nobody has timed.
+- `take` saves the scheduling through a studio call that has only been tested on the text its documentation shows, not on a card. Files saved before this have none, and `units` then shows the units alone.
 - A kernel the timing tools refuse has only the registers view, and the file keeps the tool's reason.
 
 ## Facts about the L4
@@ -231,6 +237,24 @@ The `memory` part of the same file describes each level. These were measured by 
 
 L2 has 24 slices, as the driver says. Not known: its ways, whether it keeps what L1 holds, and which line either drops. The latency of L2 came out between 270 and 284 cycles on three runs.
 `python3 gpu/measure.py run -o caches.txt --caches` measures them again for 1 to 3 cents, after asking.
+
+### Inside an SM
+
+The `pipeline` and `work` parts of the same file follow an instruction from the instruction caches to the end of its warp, 27 parts in all. Nothing was run for them: the values are
+NVIDIA's documents, and timings on an L4 that come with this repository, made by CUDA Explorer's authors (`measured/data/isa/sm_89`, `sass-isa/timing/law.json`).
+
+| | |
+| --- | --- |
+| Four schedulers an SM | each starts one instruction a cycle, never two. A count of 1 with the yield costs the warp 2 cycles |
+| Float multiply-add | one a cycle for each scheduler, from two sets of 16 cores. The result is there after 4 cycles, or 5 for an integer instruction |
+| Integer and logic; whole-number multiply | one every 2 cycles |
+| Reciprocal, root, conversion | one every 8 cycles |
+| 64-bit multiply-add | one every 16 cycles, taken to be one unit for all four schedulers |
+| Loads, shared memory, indexed constants | one every 2 cycles for the whole SM |
+| Register banks | 2, even and odd. A third register from one bank costs a cycle, unless it was kept from the instruction before |
+
+Not known, and marked so with the reason: the size of the L0 instruction cache and of the instruction buffers, how many instructions are fetched at once, the depth of the queue to memory,
+how the scheduler picks among ready warps, and the rates of the branch, uniform, texture and tensor units on this card.
 
 ## Every form a kernel takes
 

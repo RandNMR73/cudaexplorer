@@ -6,8 +6,10 @@
   python3 gpu/look.py memory look.json                  for each load, store and atomic: stride between lanes, cache lines touched against needed, lines warps share
   python3 gpu/look.py caches look.json                  modelled: where each load and store is answered, L1, L2 or device memory, and why it missed
   python3 gpu/look.py registers look.json               registers used against the warps that fit an SM
+  python3 gpu/look.py units look.json                   for each instruction, the unit it uses, how long it takes it, and whose result it waits for
+  python3 gpu/look.py slots look.json [--warps N] [--answered l1|l2|memory]    modelled: every cycle of the four schedulers, used or lost, and to what
 
-The last five read the saved file: they run nothing and cost nothing. Add --json for the same as data. docs/PERF_GPU.md says what each number rests on.
+All but `take` read the saved file: they run nothing and cost nothing. Add --json for the same as data. docs/PERF_GPU.md says what each number rests on.
 """
 from __future__ import annotations
 
@@ -19,9 +21,11 @@ from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-for p in (HERE.parent / "perf", HERE.parent / "perf" / "backends" / "cuda"):
+for p in (HERE, HERE.parent / "perf", HERE.parent / "perf" / "backends" / "cuda"):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
+
+import units  # noqa: E402
 
 BINS = 96                       # pieces the launch is cut into for the picture of all SMs
 LINE, SECTOR = 128, 32          # bytes of a cache line, and of the part of one that is moved
@@ -43,9 +47,10 @@ def take(path, gpu="L4", function=None, inputs=None, sms=()):
         job = cuda_run.Launch(studio, path, function, inputs)
         some = min(WARPS, job.per_block)
         first = {"cta": job.blocks // 2, "warp": 0, "count": some}
-        with ThreadPoolExecutor(3) as pool:
+        with ThreadPoolExecutor(4) as pool:
             timed = pool.submit(cuda_run.attempt, job.call, "ktime", gpu_type=gpu, summary_only=True)
             traced = pool.submit(cuda_run.attempt, job.call, "sass_trace", gpu_type=gpu, reads="memory", limit=1024, ring_bytes=1 << 18, max_bytes=8_000_000, warps=first)
+            worded = pool.submit(cuda_run.attempt, job.call, "sass_textedit", dump_only=True, read_only=True, ctrl={"spans": True}, max_bytes=8_000_000)
             listed = pool.submit(cuda_run.attempt, job.call, "sass_provenance", max_bytes=8_000_000)
         out = {"look": 1, "gpu": gpu, "file": Path(path).name, "function": job.function, "digest": job.digest, "blocks": job.blocks, "warps_a_block": job.per_block,
                "inputs": job.plan["inputs"], "made_up": job.plan["made_up"], "notes": [], "time": None, "trace": None}
@@ -54,6 +59,12 @@ def take(path, gpu="L4", function=None, inputs=None, sms=()):
         rows = (listed.result()[0] or {}).get("rows")
         out["rows"] = {r["idx"]: [next((s["shown"] for s in r.get("stack") or [] if s.get("file", "").endswith(".cu") and s.get("shown")), None), r["sass"]]
                        for r in rows if "idx" in r} if isinstance(rows, list) else {}
+
+        got, why = worded.result()
+        out["control"] = units.from_spans((got or {}).get("text") or "")
+        if set(out["control"]) != {str(k) for k in out["rows"]}:                 # a listing of something else would name the wrong rows
+            out["control"] = {}
+            out["notes"].append(f"The scheduling in the machine code could not be read, so what an instruction waits for isn't known.{' The studio said: ' + why[:300] if why else ''}")
 
         def read(tool, **more):          # these only read what is stored, so asking again is free and safe
             for left in (3, 2, 1, 0):
@@ -408,13 +419,45 @@ def say_caches(v):
                 print(f"        {'line ' + str(r['line']) if r['line'] else 'no line':<9}{r['misses']:>7,} of {r['accesses']:,} missed  #{r['row']} {r['text']}")
 
 
+def say_units(v):
+    for r in v["rows"]:
+        c = r["control"]
+        names = "/".join(r["can"]) or "none"
+        text = f"  #{r['row']:<4} {r['sass'][:46]:<46} {names + ('' if r['sure'] or not r['can'] else '?'):<19}{'' if r['busy'] is None else format(r['busy'], 'g') + ' cy':<6}"
+        if c:
+            text += f" next after {c['stall']}" + (" or another warp" if c["yields"] else "")
+            for w in r["waits"]:
+                by = ", ".join(f"#{o['row']}" + (" of the turn before" if o["from_the_turn_before"] else "") + (" to read its registers" if o["until"] != "result" else "") for o in w["on"])
+                text += f"; waits for {by or 'a barrier nothing here sets'}"
+        if r["bank"] and r["bank"]["extra"]:
+            text += f"; {r['bank']['most_in_one']} registers from one bank, up to {r['bank']['extra']} cycle more"
+        print(text)
+    print("  " + ", ".join(f"{n} {k}" for k, n in v["units"].items()))
+
+
+WHY = {"count": "the compiler's own stall count", "result": "a result that wasn't there yet", "sync": "other warps at a barrier", "empty": "no warp left on that scheduler"}
+
+
+def say_slots(v):
+    s = v["slots"]
+    print(f"{v['warps']} warps, {v['cycles']:,} cycles, {s['all']:,} places for an instruction in the four schedulers")
+    print(f"  {s['used'] / s['all']:>5.1%} used")
+    for k, n in s.items():
+        if k not in ("all", "used"):
+            print(f"  {n / s['all']:>5.1%} lost: {WHY.get(k) or 'the ' + k[5:] + ' unit was busy'}")
+    for w in v["worst"][:8]:
+        print(f"    {w['slots']:>7,}  {WHY.get(w['cause']) or w['cause'][5:] + ' busy'}: #{w['row']} {w['sass']}" + (f" (line {w['line']})" if w["line"] else ""))
+    print("  busy: " + ", ".join(f"{u} {x['share']:.0%}" for u, x in v["units"].items() if x["busy_cycles"]))
+    print("  not in the model: " + "; ".join(v["left_out"]))
+
+
 def say_registers(v):
     print(f"{v['used']} registers used, {v['live_peak']} needed at once at the busiest place")
     print(f"{v['warps_fit']} warps fit an SM, {v['warps_in_whole_blocks']} in whole blocks" + (f"; {v['most_alive_seen']} were seen alive at once" if v["most_alive_seen"] else ""))
     print("  " + ", ".join(f"up to {t['registers']}: {t['warps']}" for t in v["table"]))
 
 
-VIEWS = {"warps": (warps, say_warps), "lanes": (lanes, say_lanes), "memory": (memory, say_memory), "caches": (caches, say_caches), "registers": (registers, say_registers)}
+VIEWS = {"warps": (warps, say_warps), "lanes": (lanes, say_lanes), "memory": (memory, say_memory), "caches": (caches, say_caches), "registers": (registers, say_registers), "units": (units.table, say_units), "slots": (units.slots, say_slots)}
 
 
 def main(argv=None) -> int:
@@ -425,6 +468,8 @@ def main(argv=None) -> int:
     a.add_argument("--function")
     a.add_argument("--set", action="append", default=[], metavar="NAME=VALUE")
     a.add_argument("--sm", type=int, action="append")
+    a.add_argument("--warps", type=int)
+    a.add_argument("--answered", choices=list(units.ANSWERS), default="l1")
     a.add_argument("--json", action="store_true")
     a = a.parse_args(argv)
     if a.what == "take":
@@ -447,7 +492,7 @@ def main(argv=None) -> int:
         if not isinstance(run, dict) or run.get("look") != 1:
             raise Missing(f"{a.file} was not saved by `take`.")
         make, say = VIEWS[a.what]
-        got = make(run, a.sm[0]) if a.what == "warps" and a.sm else make(run)
+        got = make(run, a.sm[0]) if a.what == "warps" and a.sm else make(run, a.warps, a.answered) if a.what == "slots" else make(run)
     except (OSError, ValueError) as err:
         print(err, file=sys.stderr)
         return 1
