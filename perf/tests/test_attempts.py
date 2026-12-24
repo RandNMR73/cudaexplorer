@@ -6,6 +6,7 @@ import sys
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_front as front  # noqa: E402
@@ -211,6 +212,15 @@ class ProgramTest(Loop):
         self.prog = self.work / "prog.py"
         self.prog.write_text(PROGRAM)
         os.chdir(self.work)
+        real = attempts.once
+
+        def once(goal, argv, where, *rest):
+            """Really run, but with a time that a busy computer can't change."""
+            got = real(goal, argv, where, *rest)
+            return {**got, "seconds": 1.0 if "0.25" in (Path(where) / "prog.py").read_text() else 0.1}
+        steady = mock.patch.object(attempts, "once", once)
+        steady.start()
+        self.addCleanup(steady.stop)
 
     def runs(self):
         return len((self.work / "log.txt").read_text().splitlines())
