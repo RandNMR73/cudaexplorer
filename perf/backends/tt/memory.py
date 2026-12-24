@@ -93,7 +93,8 @@ def cores_in(text) -> set:
 def programs(graph) -> list[dict]:
     """The device programs in an operation's captured graph, each with the circular buffers it allocated on each chip.
 
-    A launch frees the last one's buffers and then allocates its own. One that comes from the program cache allocates none, so its buffers are unknown."""
+    A launch frees the last one's buffers and then allocates its own. Some record none, from the program cache or not, so their buffers are unknown.
+    `freed` and `buffers` can number the same chip differently: see Book.buffers."""
     try:
         nodes = json.loads(graph)
     except (TypeError, ValueError, RecursionError):
@@ -104,24 +105,31 @@ def programs(graph) -> list[dict]:
             continue
         kind, p = n.get("node_type"), n.get("params") if isinstance(n.get("params"), dict) else {}
         if kind == "function_start":
-            scopes.append({"name": str(p.get("name", "")), "made": None})
+            scopes.append({"name": str(p.get("name", "")), "made": None, "cached": p.get("program_cache_hit")})
         elif kind == "function_end" and scopes:
             scopes.pop()
         elif kind in ("circular_buffer_deallocate_all", "circular_buffer_allocate") and scopes:
             chip = None if p.get("device_id") is None else int(p["device_id"])
             at = scopes[-1]["made"]
             if at is None:
-                at = scopes[-1]["made"] = {"name": scopes[-1]["name"], "chips": set(), "buffers": defaultdict(list)}
+                at = scopes[-1]["made"] = {"name": scopes[-1]["name"], "freed": set(), "cached": scopes[-1]["cached"], "buffers": defaultdict(list)}
                 out.append(at)
-            at["chips"].add(chip)
-            if kind == "circular_buffer_allocate":
+            if kind == "circular_buffer_deallocate_all":
+                at["freed"].add(chip)
+            else:
                 at["buffers"][chip].append({"address": int(p.get("address", 0)), "bytes": int(p.get("size", 0)), "cores": cores_in(p.get("core_range_set")),
                                             "shared": str(p.get("globally_allocated", "0")).lower() in ("1", "true")})
     return out
 
 
+NO_BUFFERS = "This launch recorded no circular buffers. Gaps may hold them."
+CACHED = "This launch recorded no circular buffers: a program from the cache doesn't. Gaps may hold them."
+FAILED = "The report says this operation failed, and has no circular buffers for it."
+NO_PROGRAM = "This operation started no program, so no circular buffers are recorded for it."
+
+
 def _named(graph, name, chip):
-    return [p for p in programs(graph) if (not name or p["name"] == name) and p["chips"] & {chip, None}]
+    return [p for p in programs(graph) if (not name or p["name"] == name) and (p["freed"] or set(p["buffers"])) & {chip, None}]
 
 
 class Book:
@@ -175,7 +183,7 @@ class Book:
             op, chip = ran[0]["operation_id"], ran[0]["device_id"]
             ids = {r["global_call_count"] for r in self.rows("operation_executions", "operation_id = ? AND device_id = ?", op, chip)}
             return op, chip, [r.id for r in log.runs if r.op == run.op and r.chip == run.chip and r.id in ids].index(run.id), ""
-        chips = {r["device_id"] for r in self.rows("devices")}
+        chips = {r["device_id"] for r in self.rows("buffers")} or {r["device_id"] for r in self.rows("devices")}     # a report can list chips the program never used
         chip = run.chip if run.chip in chips or len(chips) != 1 else next(iter(chips))
         same = [r for r in log.runs if r.op == run.op and r.chip == run.chip]
         found = []
@@ -187,6 +195,51 @@ class Book:
             return op, chip, nth, "The two reports share no program number, so this operation was matched by its name and order."
         return None, chip, 0, "The memory report beside this log doesn't say which operation this program came from."
 
+    def chip(self, op):
+        """The report's number for the chip that holds the most in L1 during an operation, or else one it ran on, or that anything is on."""
+        held = defaultdict(int)
+        for r in self.rows("buffers", "operation_id = ?", op):
+            held[r["device_id"]] += r["max_size_per_bank"] if PLACES.get(r["buffer_type"]) == "l1" else 0
+        if held:
+            return min(held, key=lambda c: (-held[c], c))
+        known = self.rows("operation_executions", "operation_id = ?", op) or self.rows("buffers") or self.rows("devices")
+        return known[0]["device_id"] if known else None
+
+    def physical(self) -> dict:
+        """The tray's number for a chip -> the report's own. A program opened on part of a tray has both, and TT-NN files some things under each."""
+        return {r["physical_device_id"]: r["device_id"] for r in self.rows("operation_executions")}
+
+    def buffers(self, made, chip):
+        """(the circular buffers of one program on a chip, what to say if they can't be told)."""
+        kept, own = made["buffers"], self.physical()
+        if None in kept or not kept:
+            return kept.get(chip) or kept.get(None) or [], ""
+        if not made["freed"] or set(kept) <= made["freed"]:     # numbered as the rest of the report
+            moved = any(own.get(c, c) != c for c in kept)
+            if moved and any(b != kept[chip] for b in kept.values()):
+                return [], "The report numbers its chips in two ways and the chips' circular buffers differ, so nothing says which are this chip's."
+            return kept.get(chip, []), ""
+        got = next((b for c, b in kept.items() if own.get(c) == chip), None)
+        return (got, "") if got is not None else ([], f"The circular buffers are filed under chip {', '.join(map(str, sorted(kept)))}, and nothing ties that to this one.")
+
+    def named(self, op, chip) -> dict:
+        """(address, place) -> the tensors there, the operation's own first and then the newest one made by then. An address is used again and again."""
+        own = defaultdict(list)
+        for way in ("input", "output"):
+            for r in self.rows(f"{way}_tensors", "operation_id = ?", op):
+                own[r["tensor_id"]] += [way] if way not in own[r["tensor_id"]] else []
+        by_then = {r["tensor_id"] for way in ("input", "output") for r in self.rows(f"{way}_tensors", "operation_id <= ?", op)}
+        last, chips = max(by_then, default=None), {chip} | {c for c, mine in self.physical().items() if mine == chip}
+        every = {t["tensor_id"]: t for t in self.rows("tensors")}
+        at = {(t["tensor_id"], t["address"]) for t in every.values() if t["address"] is not None and t["device_id"] == chip}
+        at |= {(r["tensor_id"], r["address"]) for r in self.rows("device_tensors") if r["address"] is not None and r["device_id"] in chips and r["tensor_id"] in every}
+        out = defaultdict(list)
+        for i, address in at:
+            out[address, PLACES.get(every[i]["buffer_type"])].append((every[i], own.get(i, [])))
+        for there in out.values():
+            there.sort(key=lambda t: (not t[1], last is not None and t[0]["tensor_id"] > last, -t[0]["tensor_id"]))
+        return out
+
     def layout(self, op, name, chip, nth=0) -> dict:
         """Every core's L1 during one operation: {"start", "end", "size", "cores": {(x, y): [piece]}, "buffers": were circular buffers recorded}."""
         dev = next(iter(self.rows("devices", "device_id = ?", chip)), None)
@@ -194,11 +247,7 @@ class Book:
             raise logs.BadLog(f"The memory report doesn't describe chip {chip}.")
         size, start = dev["worker_l1_size"], dev["address_at_first_l1_cb_buffer"]
         grid = {(x, y) for x in range(dev["num_x_compute_cores"] or dev["num_x_cores"]) for y in range(dev["num_y_compute_cores"] or dev["num_y_cores"])}
-        named = {}
-        for t in self.rows("tensors", "address IS NOT NULL"):
-            named.setdefault((t["device_id"], t["address"], PLACES.get(t["buffer_type"])), t)
-        own = {t: "input" for t in (r["tensor_id"] for r in self.rows("input_tensors", "operation_id = ?", op))}
-        own.update({r["tensor_id"]: "output" for r in self.rows("output_tensors", "operation_id = ?", op)})
+        named = self.named(op, chip)
         pages = defaultdict(int)
         for r in self.rows("buffer_pages", "operation_id = ? AND device_id = ?", op, chip):
             pages[r["address"], r["core_x"], r["core_y"]] += r["page_size"]
@@ -211,19 +260,24 @@ class Book:
             if place not in ("l1", "l1_small") or (b["address"], place) in seen:
                 continue
             seen.add((b["address"], place))
-            t = named.get((chip, b["address"], place))
+            there = named.get((b["address"], place), [])
+            t = there[0][0] if there else None
+            mine = sorted((t for t in there if t[1]), key=lambda t: t[0]["tensor_id"])
             here = {(x, y): n for (a, x, y), n in pages.items() if a == b["address"]}
             if not here:
                 where = cores_in(t["memory_config"]) if t is not None else set()
                 if not where and not (t is not None and "INTERLEAVED" in str(t["memory_config"])):
                     notes.add("The report doesn't say which cores hold some tensors, so they are drawn on every core. enable_detailed_buffer_report records it.")
                 here = {xy: b["max_size_per_bank"] for xy in where or grid}
-            what = {"name": f"Tensor {t['tensor_id']}", "shape": " x ".join(re.findall(r"\d+", str(t["shape"]))), "format": str(t["dtype"]).rsplit(".", 1)[-1], "role": own.get(t["tensor_id"], "")} if t is not None else {"name": "Tensor", "shape": "", "format": "", "role": ""}
+            what = {"name": ("Tensors " if len(mine) > 1 else "Tensor ") + " and ".join(str(x["tensor_id"]) for x, _ in mine or there[:1]), "shape": " x ".join(re.findall(r"\d+", str(t["shape"]))), "format": str(t["dtype"]).rsplit(".", 1)[-1], "role": " and ".join(w for w in ("input", "output") if any(w in ways for _, ways in mine))} if t is not None else {"name": "Tensor", "shape": "", "format": "", "role": ""}
             for xy, n in here.items():
                 cores.setdefault(xy, []).append({"kind": "tensor", "start": b["address"], "end": b["address"] + n, "source": "recorded", **what})
         made = _named(self.graph(op), name, chip)
         got = made[nth] if nth < len(made) else None
-        buffers = (got["buffers"].get(chip) or got["buffers"].get(None) or []) if got else []
+        buffers, unsure = self.buffers(got, chip) if got else ([], "")
+        if not buffers:
+            failed = self.rows("errors", "operation_id = ?", op)
+            notes.add(unsure or FAILED * bool(failed) or NO_PROGRAM * (not made) or (CACHED if got and got["cached"] is True else NO_BUFFERS))
         for i, b in enumerate(b for b in buffers if not b["shared"]):
             for xy in b["cores"]:
                 cores.setdefault(xy, []).append({"kind": "buffer", "start": b["address"], "end": b["address"] + b["bytes"], "source": "recorded", "name": f"Circular buffer {i + 1}", "shape": "", "format": "", "role": ""})
@@ -284,7 +338,9 @@ def flows(run, events, chip, clock, cycles, row, tensors_) -> dict:
         for way, name in (("Input", "Read from it, if each input is read once"), ("Output", "Written to it, if each output is written once")):
             n = sum(t["bytes"] or 0 for t in tensors_ if t["name"].startswith(way) and t["place"] == "dram")
             if n:
-                out["dram"].append({"name": name, "bytes": n, "of_peak": n / cycles / peak, "source": "modelled", "note": "From the tensors' shapes and the program's time. Rereading would add to it."})
+                full = n / cycles / peak
+                out["dram"].append({"name": name, "bytes": n, "of_peak": full, "source": "modelled", "note": "From the tensors' shapes and the program's time. Rereading would add to it."} if full <= 1 else
+                                   {"name": f"The {way.lower()}s' size. It can't all have moved: that is more than memory can do in this time", "bytes": n, "of_peak": None, "source": "modelled", "note": "An embedding, for one, reads only the rows it needs."})
     got = logs.number(row.get("DRAM BW UTIL (%)"))
     if got is not None:
         out["dram"].append({"name": "In use, by tt-npe", "bytes": None, "of_peak": got / 100, "source": "modelled", "note": "Tenstorrent's network model, run when the report was made."})

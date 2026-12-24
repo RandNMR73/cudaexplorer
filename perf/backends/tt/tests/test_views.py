@@ -5,8 +5,10 @@ The logs written here hold numbers chosen by the test, to show that what a log h
 import contextlib
 import io
 import json
+import sqlite3
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 
@@ -193,7 +195,7 @@ class Facts(unittest.TestCase):
 
 
 class Memory(unittest.TestCase):
-    """The memory view. Its recorded examples have no addresses, so the maps are tried on memory reports written here."""
+    """The memory view, on one real memory report and on others written here."""
     ALL = [(x, y) for x in range(2) for y in range(2)]
 
     def setUp(self):
@@ -230,7 +232,7 @@ class Memory(unittest.TestCase):
         got = views.memory(self.report([self.MATMUL | {"buffers": None}]))
         self.assertFalse(got["l1"]["buffers"])
         self.assertEqual({p["kind"] for m in got["l1"]["maps"] for p in m["pieces"]}, {"system", "tensor", "unknown"})
-        self.assertIn(views.NO_BUFFERS, got["notes"])
+        self.assertIn(memory.NO_BUFFERS, got["notes"])
 
     def test_programs_are_matched_by_number_or_by_name_and_order_or_not_at_all(self):
         two = [self.MATMUL, self.MATMUL | {"run": 9, "buffers": [(100_000, 4096, [(0, 0)])]}]
@@ -264,9 +266,74 @@ class Memory(unittest.TestCase):
         with self.assertRaises(logs.BadLog):
             views.memory(str(self.folder / "other.sqlite"))
 
-    def test_the_recorded_examples_have_sizes_but_no_addresses(self):
+    def pieces(self, got, xy):
+        return next(m["pieces"] for m in got["l1"]["maps"] if list(xy) in m["cores"])
+
+    def test_a_real_report_is_drawn_where_its_own_tables_say(self):
+        """The recorded Blackhole report, which files its circular buffers under another number for the chip than all else."""
+        con = sqlite3.connect(str(views.SAVED / "blackhole_matmul/db.sqlite"))
+        self.addCleanup(con.close)
+        for run, op in (("3072", 8), ("4096", 15)):
+            got = views.memory("blackhole-matmul", run)
+            want = {(x, y, a, a + n) for x, y, a, n in con.execute("SELECT core_x, core_y, address, chunk_size FROM buffer_chunks WHERE operation_id = ?", (op,))}
+            drawn = {(x, y, p["start"], p["end"]) for m in got["l1"]["maps"] for x, y in m["cores"] for p in m["pieces"] if p["kind"] == "tensor"}
+            self.assertEqual(drawn, want)
+            self.assertEqual(len({(x, y) for x, y, *_ in drawn}), 110)
+            self.assertFalse([p for m in got["l1"]["maps"] for p in m["pieces"] if p.get("over")])
+        got = views.memory("blackhole-matmul", "3072")
+        graph = json.loads(con.execute("SELECT captured_graph FROM captured_graph WHERE operation_id = 8").fetchone()[0])
+        made = [n["params"] for n in graph if n["node_type"] == "circular_buffer_allocate"]
+        self.assertEqual({p["device_id"] for p in made}, {0})
+        self.assertEqual([(p["start"], p["end"] - p["start"]) for p in self.pieces(got, (7, 7)) if p["kind"] == "buffer"], [(int(p["address"]), int(p["size"])) for p in made])
+        self.assertEqual([p for p in self.pieces(got, (8, 7)) if p["kind"] == "buffer"], [])
+        self.assertEqual([(p["name"], p["role"]) for p in self.pieces(got, (0, 0)) if p["kind"] == "tensor"], [("Tensors 54 and 55", "input and output"), ("Tensor 43", "input"), ("Tensor 40", "input")])
+
+    def test_sizes_worked_out_agree_with_the_recorded_ones(self):
+        got = views.memory("blackhole-matmul", "4096")
+        fullest = {p["role"]: max(q["end"] - q["start"] for m in got["l1"]["maps"] for q in m["pieces"] if q.get("role") == p["role"]) for m in got["l1"]["maps"] for p in m["pieces"] if p["kind"] == "tensor"}
+        size = {s["name"]: s["each"] for s in got["sizes"] if s["kind"] == "tensor"}
+        self.assertEqual((size["Input 0"], size["Output 0"]), (fullest["input"], fullest["output"]))
+        self.assertIn(memory.NO_BUFFERS, got["notes"], "the matmul wasn't from the cache and has none recorded all the same")
+
+    def test_a_memory_report_alone_opens_on_the_chip_in_use(self):
+        got = views.memory(str(views.SAVED / "blackhole_matmul/db.sqlite"), "8")
+        self.assertEqual((got["run"]["chip"], got["l1"]["maps"][0]["bytes"]["tensor"], got["l1"]["maps"][0]["bytes"]["buffer"]), (1, 233472, 458752))
+        self.assertTrue(any("Its device logs call it 0" in n for n in got["notes"]))
+
+    def test_buffers_filed_under_a_chip_nobody_names_are_not_guessed(self):
+        path = made.memory(self.folder / "db.sqlite", [self.MATMUL])
+        with sqlite3.connect(str(path)) as con:
+            text = con.execute("SELECT captured_graph FROM captured_graph").fetchone()[0]
+            nodes = json.loads(text)
+            for n in nodes:
+                if n["node_type"] == "circular_buffer_allocate":
+                    n["params"]["device_id"] = 5
+            con.execute("UPDATE captured_graph SET captured_graph = ?", (json.dumps(nodes),))
+        con.close()
+        got = views.memory(str(path))
+        self.assertFalse(got["l1"]["buffers"])
+        self.assertTrue(any("filed under chip 5" in n for n in got["notes"]))
+
+    def test_two_chips_that_swap_numbers_and_differ_are_not_guessed(self):
+        path = made.memory(self.folder / "db.sqlite", [self.MATMUL])
+        with memory.Book(path) as book:
+            book.physical = lambda: {0: 1, 1: 0}
+            a, b = [{"address": 1}], [{"address": 2}]
+            self.assertEqual(book.buffers({"freed": {0, 1}, "buffers": {0: a, 1: a}}, 0), (a, ""))
+            got, why = book.buffers({"freed": {0, 1}, "buffers": {0: a, 1: b}}, 0)
+            self.assertEqual((got, "two ways" in why), ([], True))
+
+    def test_more_than_memory_can_move_is_never_a_share_of_its_peak(self):
+        run, chip = types.SimpleNamespace(), chips.CHIPS["blackhole"]
+        one = {"name": "Input 0", "place": "dram", "bytes": 512_004_096}
+        got = memory.flows(run, None, chip, chip.clock, 44_936, {}, [one])["dram"]
+        self.assertEqual([(t["bytes"], t["of_peak"]) for t in got], [(512_004_096, None)])
+        self.assertIsNone(memory.used("dram", got))
+
+    def test_an_example_without_a_memory_report_has_sizes_but_no_addresses(self):
+        self.assertIsNone(views.memory("wormhole-n300")["l1"])
         got = views.memory("blackhole-matmul")
-        self.assertEqual((got["source"], got["l1"]), ("recorded", None))
+        self.assertEqual(got["source"], "recorded")
         size = {s["name"]: s for s in got["sizes"]}
         self.assertEqual((size["Kernel of B"]["bytes"], size["Kernel of B"]["source"]), (3268, "recorded"))
         # 8 x 512 x 1024 values of 2 bytes; 12,288 tiles of 1,088 bytes over 110 cores, 112 on the fullest
@@ -274,7 +341,8 @@ class Memory(unittest.TestCase):
         dram = next(m for m in got["levels"] if m["id"] == "dram")["traffic"]
         self.assertEqual([(t["bytes"], t["source"]) for t in dram], [((3072 + 96) * 1088, "modelled")])
         self.assertAlmostEqual(dram[0]["of_peak"], (3072 + 96) * 1088 / got["run"]["seconds"] / 512e9, places=9)
-        self.assertLessEqual({"layout", "noc", "counters", "l1"}, {r["id"] for r in got["record"]})
+        self.assertLessEqual({"noc", "counters", "l1"}, {r["id"] for r in got["record"]})
+        self.assertIn("layout", {r["id"] for r in views.memory("wormhole-n300")["record"]})
 
     def test_a_trace_gives_the_bytes_between_levels(self):
         got = {m["id"]: m["traffic"] for m in views.memory("noc-allgather")["levels"]}
