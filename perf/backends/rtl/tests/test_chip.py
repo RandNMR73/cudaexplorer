@@ -1,5 +1,5 @@
 """The chip designer: its tiler against a plain model of the commands, its hardware against products and hand-worked timings, and its calls.
-About a minute, no network. Without Verilator only the first part runs.
+A few minutes the first time, no network. Without Verilator only the first part runs.
 
     python3 perf/backends/rtl/tests/test_chip.py
     python3 perf/backends/rtl/tests/test_chip.py --held-out     the sizes whose main cause was written down before anything had run
@@ -24,7 +24,7 @@ import backends  # noqa: E402
 import record  # noqa: E402
 
 rtl = backends.load("rtl")
-api, build, chip, design, explain = (importlib.import_module("perf_backend_rtl." + n) for n in "api build chip design explain".split())
+api, build, chip, design, explain, view = (importlib.import_module("perf_backend_rtl." + n) for n in "api build chip design explain view".split())
 ABACUS = design.load("abacus").module
 tiler = sys.modules[ABACUS.__name__ + ".tiler"]
 READY = rtl.ready()
@@ -101,6 +101,7 @@ class TilerTest(unittest.TestCase):
             chip.planned("256x256x256", {"GRID": 2})
 
     def test_one_version_has_one_name(self):
+        self.assertEqual(chip.target({"OVERLAP": 1}), "abacus")
         self.assertEqual(chip.target({"GRID": 8, "MEM_BW": 16}), "abacus")
         self.assertEqual(chip.target({"MEM_BW": 32, "GRID": 16}), "abacus+GRID=16,MEM_BW=32")
 
@@ -112,6 +113,10 @@ class TilerTest(unittest.TestCase):
         self.assertEqual(of(100, 99, 120)["value"], 1)
         self.assertEqual(of(100, None, 50)["value"], 4)                 # one that couldn't run is passed over
         self.assertIsNone(of(100))
+        text = chip.show_stops({"param": "GRID", "stops": chip.stops([{"value": g, "cycles": c, "loss": None} for g, c in ((8, 400), (16, 124), (32, 100))])})
+        self.assertRegex(text, r"^The last step, GRID 16 to 32, gave 1.24x for 4x the multipliers. 32 is 4.00x faster than 8.$")
+        text = chip.show_stops({"param": "OVERLAP", "stops": chip.stops([{"value": g, "cycles": c, "loss": None} for g, c in ((0, 120), (1, 100))])})
+        self.assertRegex(text, r"^OVERLAP=1 is 1.20x faster than 0.$")
 
     def test_a_file_says_one_product(self):
         self.assertEqual(ABACUS.asked("# x\n\nmatmul 3 4 5 seed 9\n"), {"M": 3, "K": 4, "N": 5, "seed": 9, "line": 3})
@@ -125,20 +130,66 @@ class HardwareTest(unittest.TestCase):
     def test_cycles_worked_out_by_hand(self):
         """8 x 8 x 8: two loads (1 to start, 40 to the first bytes, the last of 8 rows at 47), the wait, the multiply, 8 steps, 15 cycles for the last to cross,
         the store and its 8 rows of 32 bytes, 16 in a cycle, and the end."""
-        load, tile = 1 + 39 + 8, 1 + 8 + 15
+        load, tile, off = 1 + 39 + 8, 1 + 8 + 15, {"OVERLAP": 0}
         for settings, want in (({}, 2 * load + 1 + tile + 1 + 16 + 1), ({"MEM_LATENCY": 1}, 2 * (load - 39) + 1 + tile + 1 + 16 + 1), ({"MEM_BW": 4}, 2 * (load + 8) + 1 + tile + 1 + 64 + 1),
                                ({"BANKS": 1}, 2 * load + 1 + tile + 8 + 1 + 16 + 1)):
             with self.subTest(settings):
-                self.assertEqual(chip.run("8x8x8", settings)["cycles"], want)
+                self.assertEqual(chip.run("8x8x8", {**settings, **off})["cycles"], want)
+
+    def test_cycles_of_overlapping_tiles_worked_out_by_hand(self):
+        """One tile: the store may go once row 0 is whole, 8 cycles after the last step's own: 7 cycles before the whole grid is done.
+        2 x 2 tiles (16 x 64 x 16): the last two need nothing that isn't there, and no cycle is lost between them."""
+        self.assertEqual(chip.run("8x8x8", {"OVERLAP": 0})["cycles"] - chip.run("8x8x8", {"OVERLAP": 1})["cycles"], 15 + 1 - 8)
+        r = chip.run("16x64x16", {"MEM_LATENCY": 1, "OVERLAP": 1})
+        steps = [i for i, x in enumerate(self.lane(r, "step")) if x][-128:]
+        self.assertEqual(steps, list(range(steps[0], steps[0] + 128)))
+
+    def test_short_tiles_go_at_the_pace_of_the_stores(self):
+        """Once everything is loaded, a tile takes as long as its steps, or as its store: 8 rows of S cycles and one to ask. Tiles with fewer steps wait."""
+        for k, bandwidth, want in ((1, 32, 9), (8, 32, 9), (8, 16, 17), (20, 16, 20), (4, 4, 65)):
+            with self.subTest(k=k, bandwidth=bandwidth):
+                r = chip.run([64, k, 64], {"MEM_BW": bandwidth, "MEM_LATENCY": 1, "PAD_KB": 256, "OVERLAP": 1})
+                last = [i for i, x in enumerate(self.lane(r, "g_last")) if x]
+                gaps = [b - a for a, b in zip(last, last[1:])]
+                self.assertEqual(max(set(gaps), key=gaps.count), want)          # the usual one; around a load it is longer, or a cycle shorter to catch up
+                self.assertGreaterEqual(min(gaps), want - 1)
+
+    @staticmethod
+    def unexplained(r):
+        """Counted cycle by cycle. The one in a record is what its rounded shares leave of 1, so it can be a millionth off."""
+        note = explain.kept(r["id"])
+        return explain.split(note, explain.accounted(note))["unexplained"]
+
+    @staticmethod
+    def lane(r, name):
+        """One signal in every cycle of a run."""
+        changes, out = view.signals(explain.kept(r["id"]), [name], 0, r["cycles"])["signals"][name]["changes"], []
+        for (at, v), (to, _) in zip(changes, [*changes[1:], (r["cycles"], 0)]):
+            out += [v] * (to - at)
+        return out
+
+    def test_any_shape_is_right_both_ways(self):
+        """K=1, K smaller than the grid, uneven edges, a scratchpad too small for one panel, and random sizes. Overlap is never slower."""
+        rng = random.Random(11)
+        for settings in ({}, {"MEM_BW": 128, "MEM_LATENCY": 1}, {"PAD_KB": 1, "BANKS": 1, "MEM_BW": 4}, {"GRID": 16, "PAD_KB": 1, "BANKS": 2, "MEM_BW": 128}):
+            shapes = [(1, 1, 1), (17, 1, 17), (33, 3, 9), (8, 16, 24), (40, 40, 23), *([rng.randint(1, 50) for _ in "MKN"] for _ in range(5))]
+            for work in shapes:
+                with self.subTest(work=work, settings=settings):
+                    off, on = (chip.run(work, {**settings, "OVERLAP": o}) for o in (0, 1))
+                    self.assertLessEqual(on["cycles"], off["cycles"])
+                    for r in (off, on):
+                        self.assertEqual((sum(r["grid"]), self.unexplained(r)), (r["multiplies"], 0))
+                        self.assertLessEqual(max(x["cycles"] for x in r["limits"]), r["cycles"])
+                    self.assertEqual(on["fetched"], off["fetched"])
 
     def test_every_cycle_and_every_multiply_is_accounted_for(self):
         for work, settings in (("1x1x1", {}), ("9x5x17", {}), ("1x200x1", {}), ("40x64x24", {"BANKS": 1}), ("33x70x20", {"GRID": 2, "PAD_KB": 1, "MEM_BW": 1, "MEM_LATENCY": 7}),
-                               ("50x33x47", {"GRID": 16, "PAD_KB": 1, "BANKS": 2}), ("65x40x33", {"GRID": 32, "PAD_KB": 1, "BANKS": 32, "MEM_BW": 128, "MEM_LATENCY": 1})):
+                               ("40x3x40", {"OVERLAP": 0}), ("50x33x47", {"GRID": 16, "PAD_KB": 1, "BANKS": 2}), ("65x40x33", {"GRID": 32, "PAD_KB": 1, "BANKS": 32, "MEM_BW": 128, "MEM_LATENCY": 1})):
             with self.subTest(work=work, settings=settings):
                 r = chip.run(work, settings)
                 self.assertEqual(sum(r["grid"]), r["multiplies"])
                 self.assertAlmostEqual(sum(x["cycles"] for x in r["reasons"]), r["cycles"], delta=0.1 * len(r["reasons"]))
-                self.assertEqual(r["unexplained"], 0)
+                self.assertEqual(self.unexplained(r), 0)
                 self.assertAlmostEqual(next(x["share"] for x in r["reasons"] if x["cause"] == "compute"), r["used"], 5)
                 self.assertLessEqual(max(x["cycles"] for x in r["limits"]), r["cycles"])
                 commands, grid = chip.planned(work, settings)["commands"], r["settings"]["GRID"]
@@ -166,8 +217,27 @@ class HardwareTest(unittest.TestCase):
             with mock.patch.object(chip, "NAME", str(bad)), self.assertRaisesRegex(build.Failed, "The product is wrong, so there is no timing"):
                 chip.run("8x8x8")
 
+    def test_a_short_tile_must_wait_for_the_way_out(self):
+        """Without that wait a tile writes over sums that haven't left. The product shows it, so the wait is needed; and it has a name when it happens."""
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = Path(tmp) / "abacus"
+            shutil.copytree(design.DESIGNS / "abacus", bad, ignore=shutil.ignore_patterns("__pycache__"))
+            f = bad / "chip.sv"
+            text = f.read_text()
+            f.write_text(text.replace("assign out_free = !full && out_n <= 16'(m_rows) + 1;", "assign out_free = 1;"))
+            self.assertNotEqual(text, f.read_text())
+            with mock.patch.object(chip, "NAME", str(bad)), self.assertRaisesRegex(build.Failed, "The product is wrong"):
+                chip.run("64x1x64")
+        # 9 rows: the second row of tiles is one row high, so its stores are short and only the crossing is left to wait for
+        said = [x["detail"] for work, bandwidth in (("9x1x64", 32), ("64x4x64", 16)) for x in chip.run(work, {"OVERLAP": 1, "MEM_BW": bandwidth})["reasons"]]
+        self.assertTrue(any("sums aren't ready to go" in x for x in said), said)
+        self.assertTrue(any("the last tile's sums are still going out" in x for x in said), said)
+
     def test_the_advice_can_be_tried(self):
-        r = chip.run("64x64x64", {"BANKS": 1})
+        r = chip.run("64x64x64", {"BANKS": 1, "OVERLAP": 0})
+        for cause, change in (("sharing", {"BANKS": 4}), ("dependency", {"OVERLAP": 1})):          # what is set is what the words are about
+            self.assertEqual(next(t["set"] for t in r["tries"] if t["cause"] == cause), change)
+        self.assertNotIn("OVERLAP", [k for t in chip.run("64x4x64", {"MEM_BW": 32})["tries"] for k in t["set"] or {}])
         self.assertEqual(r["reasons"][0]["cause"], "sharing")
         change = next(t["set"] for t in r["tries"] if t["cause"] == "sharing")
         self.assertLess(chip.run("64x64x64", {**r["settings"], **change})["cycles"], r["cycles"])
