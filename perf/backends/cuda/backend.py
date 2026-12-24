@@ -17,6 +17,20 @@ CARDS = {"L4": 0.74}     # dollars an hour from `modal billing rates`, 2026-12-2
 COST = ("about 1 to 2 cents for a kernel on an L4 ($0.74 an hour while it works, and about 6 cents an hour for the studio until it has been idle "
         "for 3 minutes). A whole program is run five times, which costs what those runs take and at most about 31 cents. Billed to the Modal workspace {workspace}")
 
+# proven: a planted program's cause was named and its fix won an A/B run on the L4, 2026-12-23 (docs/PERF_GPU.md)
+LANGUAGES = [
+    {"name": "CUDA C++", "state": "proven", "note": "Single kernels are explained inside; a whole program down to the kernel and, built with -g, the launching line."},
+    {"name": "PyTorch", "state": "proven", "note": "The Python line and the kernels it started. Why a kernel is slow inside isn't known."},
+    {"name": "CuPy", "state": "proven", "note": "The fix won by more than was predicted."},
+    {"name": "Numba", "state": "proven", "note": ""},
+    {"name": "Warp", "state": "proven", "note": ""},
+    {"name": "Triton", "state": "proven", "note": "Wrong on a short run of the same program, where the time before CUDA started wasn't counted yet."},
+    {"name": "torch.compile", "state": "untested", "note": "It runs and the planted cause was named, but the planted fix saved only 5%, so the cause isn't confirmed. Compiled on one thread here."},
+    {"name": "JAX", "state": "untested", "note": "It runs and the planted cause was named, but the planted fix was no faster, so the cause isn't confirmed."},
+    {"name": "Anything else that uses CUDA (Julia, Rust, Fortran)", "state": "untested", "note": "The recorder is CUDA's own and doesn't depend on the language, but the container has only the ones above."},
+    {"name": "Several GPUs (NCCL)", "state": "untested", "note": "Needs two cards. Its kernels are counted as transfer."},
+]
+
 
 def ready() -> Ready:
     import cuda_studio

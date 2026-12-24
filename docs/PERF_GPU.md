@@ -26,15 +26,47 @@ FAIL  proof: 6 of 8 fixes won inside the predicted range
 
 Of the 8 tuning kernels, `poly` and `votes` were refused in the same way and the other 6 were right.
 
-PROGRAM_GRADE_GOES_HERE
+Whole programs, on an L4, 2026-12-23. 11 held-out programs, as printed:
+
+```
+FAIL  right main cause: 9 of 11
+FAIL  time explained: 9 of 11 at 95% or more
+FAIL  first answer: slowest 351.88 s
+FAIL  proof: 7 of 11 fixes won inside the predicted range
+```
+
+| Held-out program | Language | Planted | Said | Fixed / slow time (predicted) |
+| --- | --- | --- | --- | --- |
+| `chain` | CUDA C++ | occupancy | occupancy | 0.105 (0.101 to 0.704) |
+| `blur` | Numba | transfer | transfer | 0.190 (0.060 to 0.689) |
+| `swarm` | Warp | overhead | overhead | 0.081 (0.055 to 0.687) |
+| `mix` | Triton | transfer | transfer | 0.564 (0.422 to 0.823) |
+| `remote` | PyTorch | network | network | 0.303 (0.184 to 0.735) |
+| `poll` | PyTorch | waiting | waiting | 0.278 (0.018 to 0.673) |
+| `beacon` | PyTorch | transfer | transfer | 0.177 (0.155 to 0.724) |
+| `waves` | CuPy | transfer | transfer | 0.174 (0.328 to 0.788): won by more than predicted |
+| `sample` | JAX | overhead | overhead | 1.021 (0.171 to 0.730): the planted fix is no faster, so the label isn't confirmed |
+| `keep` | PyTorch | storage | **overhead** | 0.772 (0.820 to 0.970): the disk was quick, so storage was not the largest part of a short run |
+| `shapes` | torch.compile | overhead | **no answer** | stopped after 300 seconds |
+
+`shapes` hung because PyTorch's own compiler helpers sometimes never end in Modal's sandbox: 2 of 4 plain runs, with nothing of this tool loaded. After the grade the helpers
+were switched off and it was run once more: the cause was right, all but 0.03% was explained, and the planted fix took 0.95 of the time, outside the predicted range. That is not in the
+table above.
+
+This is the third grade of whole programs, and the held-out set has changed on the way, so read it as less than a first look:
+
+- **First run: 3 of 7 right**, 4 of 7 explained, 3 of 7 proven. CuPy and Numba had failed because the container lacked libraries, and `shapes` was stopped.
+- **Second run: 5 of 7 right**, 6 of 7 explained, 2 of 7 proven, after the libraries were added.
+- Then the time began to count from the program's start, imports and compiling included. Six of the seven older programs were made longer (4 to 60 times the steps) so that starting
+  up wouldn't outweigh the planted fault, before any of them ran under the new account. `shapes` had been cut from 32 lengths to 8 after its first run was stopped. `remote`, `keep`, `poll` and `beacon` were written then, and first run in this grade.
 
 | Line in [FORMAT.md](../perf/FORMAT.md) | State |
 | --- | --- |
-| Right main cause | not proven: 7 of 10 kernels. No false alarm, but one healthy kernel got no answer |
-| Time explained | not proven: 8 of 10 kernels |
+| Right main cause | not proven: 7 of 10 kernels, 9 of 11 programs. No false alarm, but one healthy kernel got no answer |
+| Time explained | not proven: 8 of 10 kernels, 9 of 11 programs |
 | Unmodified code | proven on the L4, for the kernels the timing tools accept |
-| First answer under 10 seconds | not possible here: a rented card, a build and three captures took 20 to 199 seconds |
-| Proof | not proven: 6 of 8 |
+| First answer under 10 seconds | not possible here: a rented card, a build and three captures took 20 to 199 seconds for a kernel, and 50 to 150 for a program |
+| Proof | not proven: 6 of 8 kernels, 7 of 11 programs |
 | Agents | the shared command line and MCP both read this backend; an answer through MCP was not tried on a card |
 
 ## Where the numbers come from
@@ -100,15 +132,25 @@ in every process it starts. The answer covers the whole run, from start to end. 
   300 seconds is stopped.
 - Only the files the command, its scripts and its imports name are sent, and the record lists them. Data files the program opens by itself aren't found.
 
-Not seen: page faults and threads that are ready but get no core (both count as `overhead`; the evidence gives the operating system's part of the processor time), locks
-taken with `pthread_mutex_lock`, files read through `mmap`, `io_uring`, programs that make system calls without the C library (Go, static binaries), and lines of waits in C++.
+Not seen, because Modal's sandbox (gVisor) counts none of them: page faults, context switches, waiting for a free core, interrupts, swapping, clock and heat limits.
+This was checked on 2026-12-23 by touching 102,400 new pages, sleeping 200 times and crowding the cores: every counter stayed at 0, and `perf_event_open` isn't there. They
+count as `overhead`, and every record says so.
+
+Not named yet: memory allocation, garbage collection, the interpreter's lock, locks taken with `pthread_mutex_lock`, files read through `mmap`, `io_uring`, programs that make system calls without the C library (Go, static binaries), and lines of waits in C++.
 NCCL is **untested**: its kernels are counted as `transfer`, but that needs two GPUs, and one L4 can't show it. Network between machines is untested too; the planted
 servers run in the same container and answer after a set 50 ms.
 
 NVIDIA's stall sampling (CUPTI) was tried on Modal: it lists its 38 stall reasons and then refuses to start, and the same missing driver file is the only library that
 doesn't load.
 
-LANGUAGES_GO_HERE
+| Language | State | |
+| --- | --- | --- |
+| CUDA C++, PyTorch, CuPy, Numba, Warp, Triton | proven on the L4 | the cause was right and the fix won |
+| torch.compile, JAX | untested | they run and the cause was named, but the planted fixes saved little or nothing |
+| Julia, Rust, Fortran and others that use CUDA | untested | the recorder doesn't depend on the language, but the container has only the ones above |
+| Several GPUs (NCCL) | untested | needs two cards |
+
+Every torch program here runs with `TORCHINDUCTOR_COMPILE_THREADS=1`, for the reason under the grade.
 
 ## What it changes and makes up
 

@@ -44,6 +44,12 @@ SAYS = {
 }
 
 
+# Checked on Modal, 2026-12-23: after touching 102,400 new pages and sleeping 200 times, its sandbox still counted none of these, and perf_event_open isn't there
+UNSEEN = ("Unseen, and counted as the program's own work: page faults, context switches, waiting for a free core, moves between cores, interrupts, swapping, clock and heat "
+          "limits, and the time inside system calls that didn't wait. Modal's sandbox (gVisor) reports none of them. Memory allocation, garbage collection and the "
+          "interpreter's lock aren't named either.")
+
+
 def imports(path, root, seen) -> set:
     """The names a Python file imports, following those that are files of the person's own under `root`, which are added to `seen`."""
     seen.add(path)
@@ -170,7 +176,7 @@ def record(got, command, main, root, gpu, sent) -> dict:
     named = [o for o in s["waits"] if o["blocking"] > 0]
     evidence = {
         "overhead": f"no kernel, copy or wait: the program was running code. {before.get('overhead', 0.0):.0%} of the run was this before it first used CUDA. All its processes together "
-                    f"used {got['user']:.1f} s of processor time and {got['system']:.1f} s more inside the operating system",
+                    f"used {got['user'] + got['system']:.1f} s of processor time",
         "launch": "no kernel or copy ran while the program was in CUDA's calls, most of it in " + ", ".join(list(s["calls"])[:3]),
         "transfer": f"copies ran with no kernel beside them: {sum(o['bytes'] for o in s['ops'] if o['kind'] == 'copy') / 1e6:,.1f} MB in {s['copies']:,} copies",
         "occupancy": f"kernels with fewer blocks than the card's {waits.CARDS[gpu]['sms']} SMs, counted by the SMs they could not reach"}
@@ -207,8 +213,11 @@ def record(got, command, main, root, gpu, sent) -> dict:
                f"The recorded one took {slower:.2f} times as long" + ("; what the recording slowed is scaled back to the plain run." if whole > plain else ", so the shares are of that run as it was."),
                "Why a kernel is slow inside can't be read for a whole program, because NVIDIA's stall sampling doesn't start on Modal. Time in kernels is under unexplained.",
                "It is the time on Modal: its disk, network and processors are not yours, so waits for files and servers can differ on your machine.",
-               "A page fault, or a thread that is ready but gets no core, counts as the program's own work: they can't be told apart here.",
+               UNSEEN,
                f"Sent to your Modal workspace: {', '.join(sent)}.", *s["notes"]]
+    if got.get("settings"):
+        caveats.append("Every run had " + ", ".join(f"{k}={v}" for k, v in got["settings"].items()) + ": without it torch.compile's helper processes sometimes never end in Modal's "
+                       "sandbox. Compiling can take longer than on your machine.")
     if got.get("processes", 1) > 1:
         caveats.append(f"{got['processes']} processes used the GPU. This is about the one that used it most.")
     if not s["kernels"] and not s["copies"]:

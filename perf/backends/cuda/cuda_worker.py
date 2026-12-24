@@ -30,6 +30,8 @@ IMAGES = {
     "jax": ("jax[cuda13]", "numpy", CUDA[4]),
     "native": CUDA}
 
+# PyTorch's compiler helpers sometimes never end in Modal's sandbox: 2 of 4 plain runs hung at exit with nothing of ours loaded (2.12.1, 2026-12-23)
+SETTINGS = {"torch": {"TORCHINDUCTOR_COMPILE_THREADS": "1"}}
 
 
 def image(kind):
@@ -42,7 +44,8 @@ def image(kind):
             .add_local_file(HERE / "cuda_python.h", f"{WATCH}/cuda_python.h", copy=True)
             .add_local_file(HERE / "cuda_watch.sh", f"{WATCH}/cuda_watch.sh", copy=True).run_commands(f"bash {WATCH}/cuda_watch.sh")
             .add_local_file(HERE / "cuda_timeline.py", f"{WATCH}/cuda_timeline.py", copy=True)
-            .env({"PATH": "/opt/cuda/bin:/usr/local/bin:/usr/bin:/bin", "PYTHONUNBUFFERED": "1", "CUDA_HOME": "/opt/cuda"}))
+            .env({"PATH": "/opt/cuda/bin:/usr/local/bin:/usr/bin:/bin", "PYTHONUNBUFFERED": "1", "CUDA_HOME": "/opt/cuda", "PERF_IMAGE": kind,
+                  **SETTINGS.get(kind, {})}))
 
 
 app = modal.App("perf-program")
@@ -120,7 +123,7 @@ def run(files, commands, sms, rounds, limit):
     seen.sort(key=lambda s: -sum(k[1] - k[0] for k in s["kernels"]))
     processes = [p for p in (timeline.read_calls(f.read_text(errors="replace"), got["end"]) for f in Path("/tmp").glob("calls.*")) if p]
     top = seen[0] if seen else {**timeline.read(""), "pid": min(processes, key=lambda p: p["start"])["pid"] if processes else None}
-    return {**got, "cold": cold, "times": times, "processes": sum(bool(s["kernels"] or s["copies"]) for s in seen),
+    return {**got, "settings": SETTINGS.get(KIND, {}), "cold": cold, "times": times, "processes": sum(bool(s["kernels"] or s["copies"]) for s in seen),
             "summary": timeline.summary(top, sms, native_line, processes, got["begin"], got["end"])}
 
 
