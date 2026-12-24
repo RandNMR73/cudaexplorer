@@ -1,0 +1,31 @@
+"""CPU: where a whole program's time goes on this Mac, whatever it is written in. See docs/PERF_WHOLE.md."""
+from __future__ import annotations
+
+import platform
+import sys
+from pathlib import Path
+
+from backends import Ready, Request
+
+TITLE = "CPU (this Mac)"
+SUFFIXES = ()                       # no single files: they are for perf/backends/cpu
+PROGRAMS = True
+
+
+def ready() -> Ready:
+    if sys.platform != "darwin" or platform.machine() != "arm64":
+        return Ready(False, "Whole programs can be explained on a Mac with an Apple chip.")
+    if not Path("/usr/bin/clang").exists():
+        return Ready(False, "It builds a small library with clang.", "xcode-select --install")
+    return Ready(True)
+
+
+def targets() -> list[dict]:
+    return [{"id": "this", "name": "this Mac", "source": "measured"}]
+
+
+def why(request: Request) -> dict:
+    if not request.command:
+        raise ValueError("Only whole programs can be explained on this processor yet: python3 explorer.py why --on cpu --run COMMAND")
+    from whole import explain
+    return explain.why(request)

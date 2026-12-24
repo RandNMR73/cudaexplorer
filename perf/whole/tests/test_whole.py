@@ -1,0 +1,120 @@
+"""The parts of whole-program profiling that can be right or wrong without a quiet machine: python3 perf/whole/tests/test_whole.py
+
+Needs a Mac with an Apple chip and clang; skipped elsewhere. It uses no network and takes a few seconds.
+"""
+import dis
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1]))
+import backends  # noqa: E402
+import record  # noqa: E402
+
+READY = backends.load("cpu").ready().ok
+if READY:
+    os.environ["PERF_WHOLE_RECORDER"] = "0"
+    from whole import explain, names
+    from whole import path as P
+    from whole import records as R
+
+C = r"""
+#include <pthread.h>
+#include <unistd.h>
+static pthread_mutex_t m = PTHREAD_MUTEX_INITIALIZER;
+static void *work(void *p) {
+    pthread_mutex_lock(&m);
+    usleep(150000);
+    pthread_mutex_unlock(&m);
+    return p;
+}
+int main(int argc, char **argv) {
+    pthread_t t;
+    pthread_create(&t, 0, work, 0);
+    usleep(20000);
+    pthread_mutex_lock(&m);
+    pthread_mutex_unlock(&m);
+    pthread_join(t, 0);
+    return argc > 1 ? 3 : 0;
+}
+"""
+
+
+@unittest.skipUnless(READY, "needs a Mac with an Apple chip and clang")
+class Whole(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.exe = Path(cls.tmp.name) / "lock"
+        (Path(cls.tmp.name) / "lock.c").write_text(C)
+        subprocess.run(["/usr/bin/clang", "-g", "-O1", str(Path(cls.tmp.name) / "lock.c"), "-o", str(cls.exe)], check=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def why(self, *command):
+        return backends.why(backends.Request(path=None, command=tuple(map(str, command))), "cpu")
+
+    def test_a_lock_is_followed_to_what_its_holder_waited_for(self):
+        rec = self.why(self.exe)
+        self.assertEqual(record.main_cause(rec), "waiting")
+        self.assertLess({c["id"]: c["share"] for c in rec["causes"]}.get("sync", 0), 0.05)
+        lock = next(o for o in rec["operations"] if o["name"] == "waiting for a lock")
+        self.assertGreater(lock["seconds"]["longest"], 0.08)
+        self.assertLess(lock["blocking"], 0.05)
+        self.assertEqual((Path(lock["file"]).name, lock["line"]), ("lock.c", 15))
+
+    def test_every_overhead_says_whether_it_was_seen(self):
+        rec = self.why(self.exe)
+        for o in rec["overheads"]:
+            self.assertIn(o["seen"], ("seen", "estimated", "unseen"))
+            self.assertTrue(o["seen"] != "unseen" or o["why"], o["name"])
+        self.assertIn("this profiler", [o["name"] for o in rec["overheads"]])
+
+    def test_the_path_covers_the_whole_run_once(self):
+        starter, library = explain.build()
+        logs = Path(self.tmp.name) / "logs"
+        logs.mkdir()
+        subprocess.run([str(starter), "watched", str(logs / "start"), str(library), str(self.exe)], env=dict(os.environ, PERF_WHOLE_DIR=str(logs)), check=True)
+        begun = next(int(x.split()[1]) for x in (logs / "start").read_text().splitlines() if x.startswith("exec")) * R.TICK
+        run = P.Run(R.folder(logs), begun)
+        steps = run.walk()
+        self.assertAlmostEqual(sum(s.b - s.a for s in steps), run.end - run.start, 6)
+        for a, b in zip(steps, steps[1:]):
+            self.assertAlmostEqual(a.b, b.a, 6)
+
+    def test_a_program_that_fails_is_an_error(self):
+        with self.assertRaisesRegex(Exception, "code 3"):
+            self.why(self.exe, "fail")
+
+    def test_a_program_of_apples_own_says_what_it_cannot_show(self):
+        rec = self.why("/bin/sleep", "0.2")
+        self.assertGreater(rec["unexplained"], 0.5)
+        self.assertTrue(any(o["seen"] == "unseen" for o in rec["overheads"]))
+
+    def test_python_lines_agree_with_python(self):
+        def some(x):
+            y = [
+                x,
+                x + 1]
+            for z in y:
+
+                x += z
+            return x
+        code = some.__code__
+        table = code.co_linetable if sys.version_info >= (3, 11) else code.co_lnotab if sys.version_info < (3, 10) else None
+        if table is None:
+            self.skipTest("Python 3.10 has a table of its own kind")
+        mine = (code.co_filename, "some", code.co_firstlineno, table, sys.version_info[1])
+        for offset, line in dis.findlinestarts(code):
+            if line is not None:
+                self.assertEqual(names.python_line(mine, offset), line, offset)
+
+
+if __name__ == "__main__":
+    unittest.main()

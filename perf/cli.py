@@ -597,7 +597,7 @@ def main(argv=None):
         for x in [] if args.json else rows:
             print("\n".join(wrap(f"{x['name']}: {x['title']}. {'Ready' if x['ready'] else 'Not ready'}{'.' if x['ready'] and not x['cost'] else ''}"
                                  + (f", but it costs money: {x['cost']}." if x["ready"] and x["cost"] else "") + (f" {x['why']} {x['setup']}" if not x["ready"] else ""), "", "  ")))
-            print("\n".join(columns([["takes", " ".join(x["suffixes"]) + (", or any program with --run" if x["programs"] else "")]]
+            print("\n".join(columns([["takes", ", or ".join([" ".join(x["suffixes"])] * bool(x["suffixes"]) + ["any program with --run"] * x["programs"])]]
                                     + [[s, ", ".join(y["name"] for y in x["languages"] if y["state"] == s)] for s in backends.STATES if any(y["state"] == s for y in x["languages"])] + [["target", f"{t['id']}  {t['name']} ({t['source']})"] for t in x["targets"]])))
         return 0
     except Refused as err:

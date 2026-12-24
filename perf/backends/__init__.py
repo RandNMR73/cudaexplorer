@@ -11,6 +11,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+# Whole programs on this computer's processor are one thing for every language, so they have a folder of their own. The cpu backend, which explains
+# single functions, gets them from there: `load` adds them, and stands in for it where that folder has no backend.py yet.
+WHOLE = {"cpu": HERE.parent / "whole" / "backend.py"}
 NEEDS = {"TITLE": str, "SUFFIXES": tuple, "ready": "()", "targets": "()", "why": "(request)"}
 
 
@@ -58,7 +61,7 @@ def planted(folder, case) -> Request:
 
 
 def names() -> list[str]:
-    return sorted(p.parent.name for p in HERE.glob("*/backend.py"))
+    return sorted({p.parent.name for p in HERE.glob("*/backend.py")} | {n for n, f in WHOLE.items() if f.exists()})
 
 
 def load(name: str):
@@ -67,7 +70,11 @@ def load(name: str):
         raise LookupError(f"There is no backend called {name}. There are: {', '.join(names()) or 'none'}.")
     key = f"perf_backend_{name}"
     if key not in sys.modules:
-        spec = importlib.util.spec_from_file_location(key, HERE / name / "backend.py", submodule_search_locations=[str(HERE / name)])
+        file = HERE / name / "backend.py"
+        whole = WHOLE.get(name)
+        if not file.exists():
+            file, whole = whole, None
+        spec = importlib.util.spec_from_file_location(key, file, submodule_search_locations=[str(file.parent)])
         mod = importlib.util.module_from_spec(spec)
         sys.modules[key] = mod
         try:
@@ -75,7 +82,21 @@ def load(name: str):
         except BaseException:
             del sys.modules[key]
             raise
+        if whole and whole.exists():
+            _add_whole(mod, whole)
     return sys.modules[key]
+
+
+def _add_whole(mod, file) -> None:
+    """Give a backend that explains functions the whole programs of another file, unless it explains them itself."""
+    if getattr(mod, "PROGRAMS", False):
+        return
+    spec = importlib.util.spec_from_file_location(f"{mod.__name__}_whole", file)
+    more = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(more)
+    one = mod.why
+    mod.why = lambda request: more.why(request) if request.command else one(request)
+    mod.PROGRAMS = True
 
 
 def for_file(path) -> list[str]:
