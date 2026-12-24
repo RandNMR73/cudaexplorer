@@ -5,5 +5,6 @@
   "top": "abacus",
   "clock": "clk",
   "reset": "rst",
-  "program": "kernels/square.matmul"
+  "program": "kernels/square.matmul",
+  "stages": {"gates": {"top": "chip"}}
 }

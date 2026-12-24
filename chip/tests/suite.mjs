@@ -63,6 +63,7 @@ await until("the failing test fails, with where and when", said, /10 was served 
 await press(".msgs button");
 await until("one click goes to the check that failed", "$('#file').textContent + ':' + monaco.editor.getEditors()[0].getPosition().lineNumber", "test_arbiter.sv:19");
 await picture("suite-simulate-dark");
+for (const w of [700, 1440]) { await size(w, 900); await until(`nor is a result with numbers, at ${w}`, "document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('#out *')].every(e => e.closest('pre, .wrap .wrap') || e.getBoundingClientRect().right <= $('#out').getBoundingClientRect().right)", true); }
 const to = await js("$('#out .acts a').getAttribute('href')");
 await send("Page.navigate", { url: base + to });
 await until("the RTL view opens the run at the failure", "$('#listing')?.textContent", /19.*was served again/); await picture("suite-rtl-dark");

@@ -192,7 +192,7 @@
     if (r.messages.length) out.push(h("div", { class: "msgs" }, r.messages.slice(0, 300).map(message)));
     if (r.messages.length > 300) out.push(h("p", { class: "muted" }, `And ${r.messages.length - 300} more, in python3 explorer.py chip result ${s.id}.`));
     if (s.view) { const host = h("div", {}); out.push(host); drawing(s, r, host); }
-    if (r.numbers.length) out.push(h("table", { class: "t" }, h("tbody", {}, r.numbers.map((n) => h("tr", {}, h("td", {}, n.name), h("td", { class: "n" }, h("b", {}, cell(n.value)), n.unit ? " " + n.unit : ""), h("td", { class: "muted" }, SOURCE[n.source] + (n.basis ? `: ${n.basis}` : "")))))));
+    if (r.numbers.length) out.push(h("div", { class: "wrap" }, h("table", { class: "t" }, h("tbody", {}, r.numbers.map((n) => h("tr", {}, h("td", {}, n.name), h("td", { class: "n" }, h("b", {}, cell(n.value)), n.unit ? " " + n.unit : ""), h("td", { class: "muted" }, SOURCE[n.source] + (n.basis ? `: ${n.basis}` : ""))))))));
     for (const t of r.tables) out.push(h("div", { class: "wrap" }, h("h3", {}, t.title), h("table", { class: "t" }, h("thead", {}, h("tr", {}, t.columns.map((c) => h("th", {}, c)))), h("tbody", {}, t.rows.slice(0, 200).map((x) => h("tr", {}, x.map((c) => h("td", {}, cell(c))))))),
       h("p", { class: "muted" }, SOURCE[t.source] + (t.basis ? `: ${t.basis}.` : ".") + (t.rows.length > 200 ? ` The first 200 of ${t.rows.length} rows.` : ""))));
     if (r.printed) out.push(h("div", {}, h("h3", {}, "Printed"), h("pre", { class: "printed" }, r.printed.slice(0, 40000))));

@@ -130,7 +130,9 @@ def read(said) -> tuple:
             now = int(m[1])
         elif m := re.match(r"\x1f!(\d+) (.*):(\d+)$", line):
             last = out[-1] if out else {}
-            if (last.get("time"), last.get("file"), last.get("line")) != (int(m[1]), m[2], int(m[3])):
+            if (last.get("time"), Path(last.get("file", "")).name, last.get("line")) == (int(m[1]), Path(m[2]).name, int(m[3])):
+                last["file"] = m[2]                                     # the message has only the file's name, and this has its path
+            else:
                 out.append({"level": "error", "file": m[2], "line": int(m[3]), "text": "$stop", "time": int(m[1])})
         elif m := REPORT.match(line):
             text = re.sub(r"^Assertion failed in [\w.$\[\]]+(: )?", "", m["text"]) or "the assertion failed"
