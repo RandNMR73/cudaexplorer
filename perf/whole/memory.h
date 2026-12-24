@@ -229,7 +229,7 @@ static void memory_look(T *t, int last) {
     }
     // a walk at each new height, as long as walks take under a twentieth of the time
     if (!held.begun) held.begun = n;
-    int higher = f > held.high + held.high / 20 + 262144 || (f > held.high + held.high / 500 && n - held.ended > 480000);
+    int higher = f > held.high + held.high / 20 + 262144 || (f > held.high + held.high / 500 && n - held.ended > 96000);
     if (last || (higher && held.cost * 20 <= n - held.begun + 2400000)) {
         uint64_t used = cpu();
         regions(t, f, last, !held.high);
