@@ -25,7 +25,10 @@
    "predicted": 20.0,
    "faster": [
     "Float unit: how many there are isn't known. One is taken here, and instructions waited for it, so the real time may be shorter."
-   ]
+   ],
+   "published": 16,
+   "said": "With a standard deviation of 4.1: the time depends on the numbers.",
+   "other_reason": true
   },
   {
    "name": "Random numbers with the same exponent",
@@ -44,7 +47,10 @@
    "predicted": 20.0,
    "faster": [
     "Float unit: how many there are isn't known. One is taken here, and instructions waited for it, so the real time may be shorter."
-   ]
+   ],
+   "published": 10,
+   "said": "Always 10, so 1 cycle each when the exponents are the same.",
+   "other_reason": true
   },
   {
    "name": "Random numbers from two ranges of exponents",
@@ -63,7 +69,10 @@
    "predicted": 20.0,
    "faster": [
     "Float unit: how many there are isn't known. One is taken here, and instructions waited for it, so the real time may be shorter."
-   ]
+   ],
+   "published": 19,
+   "said": "Always 19, so about 2 cycles each when the exponents differ.",
+   "other_reason": true
   }
  ]
 }

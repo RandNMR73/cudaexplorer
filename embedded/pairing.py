@@ -234,5 +234,5 @@ def shortcuts(b):
     """Results that come sooner or later than their kind's latency: [{"from", "to": [names], "as", "latency", "usual"}], and sums that may come late: [{"to", "late"}]."""
     _, _, work = core_of(b)
     name = lambda k: work[k]["name"] if k in work else "Everything"    # noqa: E731
-    return {"feeds": [{"from": w["name"], "to": [name(k) for k in f["to"]], "as": f.get("as"), "latency": f["latency"], "usual": (w.get("latency") or {}).get("value")} for w in work.values() for f in w.get("feeds", [])],
+    return {"feeds": [{"from": w["name"], "to": [name(k) for k in f["to"]], "as": f.get("as"), "latency": f["latency"], "later": f.get("later"), "usual": (w.get("latency") or {}).get("value")} for w in work.values() for f in w.get("feeds", [])],
             "late": [{"to": w["name"], "late": w["late"]} for w in work.values() if w.get("late")]}

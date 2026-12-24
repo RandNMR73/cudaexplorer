@@ -26,7 +26,9 @@
    "predicted": 10.0,
    "faster": [
     "Float unit: how many there are isn't known. One is taken here, and instructions waited for it, so the real time may be shorter."
-   ]
+   ],
+   "published": 10,
+   "said": "503 cycles for 500, which the author gives as 1 each."
   },
   {
    "name": "Multiplies and adds in turn",
@@ -45,7 +47,9 @@
    "predicted": 10.0,
    "faster": [
     "Float unit: how many there are isn't known. One is taken here, and instructions waited for it, so the real time may be shorter."
-   ]
+   ],
+   "published": 10,
+   "said": "503 cycles for 500, which the author gives as 1 each."
   },
   {
    "name": "One sum",
@@ -61,7 +65,9 @@
     "vfma.f32 s31, s25, s24",
     "vfma.f32 s31, s28, s27"
    ],
-   "predicted": 30.0
+   "predicted": 30.0,
+   "published": 30,
+   "said": "1501 cycles for 500, which the author gives as 3 each."
   },
   {
    "name": "Moves",
@@ -84,7 +90,8 @@
     "vmov s31, s30"
    ],
    "predicted": null,
-   "why": "vmov isn't one of the instructions there are facts for on this core. Its kinds: int, intshift, shift, flags, move, bits, simd, nop, it, mul, div, branch, jump, load, store, atomic, fp, fadd64, fma, fmla, fdiv, fsqrt, fp64, fma64, fmla64, fdiv64, fsqrt64."
+   "why": "vmov isn't one of the instructions there are facts for on this core. Its kinds: int, intshift, shift, flags, move, bits, simd, nop, it, mul, div, branch, jump, load, store, atomic, fp, fadd64, fma, fmla, fdiv, fsqrt, fp64, fma64, fmla64, fdiv64, fsqrt64.",
+   "said": "257 cycles for 512, so 2 a cycle."
   },
   {
    "name": "Moves and multiplies in turn",
@@ -101,7 +108,8 @@
     "vmul.f32 s29,s28,s27"
    ],
    "predicted": null,
-   "why": "vmov.32 isn't one of the instructions there are facts for on this core. Its kinds: int, intshift, shift, flags, move, bits, simd, nop, it, mul, div, branch, jump, load, store, atomic, fp, fadd64, fma, fmla, fdiv, fsqrt, fp64, fma64, fmla64, fdiv64, fsqrt64."
+   "why": "vmov.32 isn't one of the instructions there are facts for on this core. Its kinds: int, intshift, shift, flags, move, bits, simd, nop, it, mul, div, branch, jump, load, store, atomic, fp, fadd64, fma, fmla, fdiv, fsqrt, fp64, fma64, fmla64, fdiv64, fsqrt64.",
+   "said": "253 cycles for 500, so 2 a cycle."
   }
  ]
 }

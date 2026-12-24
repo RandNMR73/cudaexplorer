@@ -23,7 +23,9 @@
     "subs r9, r9, #1",
     "bne 1f"
    ],
-   "predicted": 5.0
+   "predicted": 5.0,
+   "published": 5.52,
+   "said": "0.69 cycles an add, by the author and by another user. How the loop was compiled isn't shown."
   },
   {
    "name": "Eight ors",
@@ -39,7 +41,9 @@
     "subs r9, r9, #1",
     "bne 1f"
    ],
-   "predicted": 5.0
+   "predicted": 5.0,
+   "published": 6,
+   "said": "0.75 cycles an or, by another user. The author had 2.25 at first, and never learned why."
   }
  ]
 }

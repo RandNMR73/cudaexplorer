@@ -55,7 +55,9 @@ def verdict(s):
     want, said = s.get("published"), s.get("predicted")
     if want is None or said is None:
         return None
-    return "hit" if abs(want - said) <= NEAR else "limit" if s.get("slower" if want > said else "faster") else "miss"
+    if abs(want - said) <= NEAR:
+        return "hit"
+    return "limit" if s.get("slower" if want > said else "faster") and not s.get("other_reason") else "miss"        # other_reason: it is off to that side, but not for the reason given
 
 
 WORDS = {"hit": "same", "limit": "off, as allowed", "miss": "wrong"}

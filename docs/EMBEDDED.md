@@ -85,11 +85,21 @@ together with the code they timed. Each prediction was committed before the publ
 | loads | 12 | 7 | 2 | 3 |
 | single precision | 19 | 14 | 2 | 3 |
 | double precision | 19 | 4 | 1 | 14 |
+| After the corrections below: Arm's forum, Cortex-M7 floats (weak source) | 3 | 3 | 0 | 0 |
+| Howe and Westerbaan, Cortex-M7 double adds | 3 | 0 | 0 | 3 |
+| ST's forum, Cortex-M7 adds and ors in a loop that isn't shown (weak source) | 2 | 0 | 0 | 2 |
 | Daniel Estévez, Cortex-A53: one loop | 1 | 1 | 0 | 0 |
 
-One loop says little about the A53, and it is partly luck: by the author's count its pair load takes 4 cycles and the wait before the store 2, and the model has 3 and 3. Nothing with both code and timings was found for the M33.
-These are the predictions as they were made; a later fix doesn't change them. What the misses show about the M7: the model doesn't keep the float unit busy long enough in double precision, two chained simple calculations don't start
-together there although the data says so, an address made by an add comes a cycle later than the model has it, and dividing by or into the last quotient takes 2 cycles more.
+These are the predictions as they were made; a later fix doesn't change them. One loop says little about the A53, and it is partly luck: by the author's count its pair load takes 4 cycles and the wait before the store 2,
+and the model has 3 and 3. Nothing with both code and timings was found for the M33.
+
+**The corrections.** From Quinapalus' page the M7 got its own times for 64-bit adds, multiplies, divides and roots, and the rule that an add which takes a result in the same cycle gives its own a cycle later. The page and the command show
+what the model says now beside each old prediction: 75 of the 84 rows agree. That is no test, as it was made to agree. The nine others are two big constants side by side, loads that both need the same half of the memory, a multiply-add
+after a load that moves its pointer, a load into the register that an add writes, and a 64-bit add beside a load of 64 bits or two registers.
+
+**The test after it** used timings nobody here had read. The float rules held. The double add didn't: Howe and Westerbaan timed ten in a row at 10 cycles when both numbers have the same exponent, 19 when the exponents differ, and 16 on average
+with random numbers. **So a double add takes 1 cycle or 2, depending on your data**, and no fixed number is right. The model says 2. No unused timing of chained integer adds was found, so that rule hasn't been tested.
+The model also lacks one thing Arm's forum shows: a float multiply-add slows down the float instructions around it, to 2 or 2.5 cycles each.
 
 Nothing here simulates your program through these parts yet: the time in Cost is LLVM's or the manual's.
 

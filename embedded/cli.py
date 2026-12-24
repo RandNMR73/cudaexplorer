@@ -282,11 +282,13 @@ def show_published(name, as_json):
         c = d["counts"]
         print(f"\n{d['title']}, by {d['author']}{' (weak source)' if d['weak'] else ''}\n  {d['source']}\n  {d['core']}: {d['measured_on']}. {d['method']}\n  {d['blind']}")
         print(f"  {c['hit']} the same, {c['limit']} off to the side the prediction allowed for, {c['miss']} wrong, {d['without']} without a number to compare")
-        print(f"  {'predicted':>9} {'published':>9}  cycles")
+        if d["used"]:
+            print(f"  {d['used']} So \"now\" is no test: it was made to agree.")
+        print(f"  {'predicted':>9} {'published':>9}{'now':>7}  cycles" if d["used"] else f"  {'predicted':>9} {'published':>9}  cycles")
         for r in d["rows"]:
             show = lambda x: "-" if x is None else f"{x:g}"    # noqa: E731
             text = " ; ".join(r["code"])
-            print(f"  {show(r['predicted']):>9} {show(r['published']):>9}  {published.WORDS.get(r['verdict'], ''):<16}{r['name'] + ': ' if r['name'] else ''}{text if len(text) < 100 else text[:97] + '...'}" + (f"  ({r['why'] or r['said']})" if r["why"] or r["said"] else ""))
+            print(f"  {show(r['predicted']):>9} {show(r['published']):>9}{format(show(r['now']), '>7') if d['used'] else ''}  {published.WORDS.get(r['verdict'], ''):<16}{r['name'] + ': ' if r['name'] else ''}{text if len(text) < 100 else text[:97] + '...'}" + (f"  ({r['why'] or r['said']})" if r["why"] or r["said"] else ""))
     return 0
 
 
