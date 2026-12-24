@@ -4,7 +4,7 @@ from __future__ import annotations
 from backends import Ready, Request
 
 TITLE = "RTL simulation"
-SUFFIXES = (".tva",)            # a design that runs .c or .cpp files is named with --target, so ordinary C still goes to the CPU without asking
+SUFFIXES = (".tva", ".matmul")            # a design that runs .c or .cpp files is named with --target, so ordinary C still goes to the CPU without asking
 
 
 def ready() -> Ready:

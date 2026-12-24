@@ -66,7 +66,7 @@ def run(path, function=None, target=None, inputs=None, threads=None, window=(0, 
         answer = d.module.answer(loaded, dumps) if got["done"] and hasattr(d.module, "answer") else None
         note = {"id": ident, "design": d.name, "target": target, "file": str(path), "name": path.name, "digest": hashlib.sha256(source).hexdigest(),
                 "function": loaded["function"], "inputs": loaded["inputs"], "asked": dict(inputs or {}), "generated": bool(loaded.get("generated")), "threads": threads,
-                "rows": loaded["rows"], "used": loaded.get("used", {}), "window": [window[0], min(window[1], got["cycles"])], "wrong": wrong,
+                "rows": loaded["rows"], "used": loaded.get("used", {}), "counted": d.module.counted(loaded, dumps) if got["done"] and hasattr(d.module, "counted") else [], "window": [window[0], min(window[1], got["cycles"])], "wrong": wrong,
                 "source": source.decode("utf-8", "replace"), "answer": hashlib.sha256(json.dumps(answer).encode()).hexdigest() if answer is not None else None, **got}
         (into / "run.json").write_text(json.dumps(note))
         final = runs / ident
@@ -163,6 +163,8 @@ def why(request) -> dict:
     if request.threads is not None and request.threads < 1:
         raise ValueError("threads must be 1 or more.")
     note = run(path, request.function, request.target, request.inputs, request.threads, most=request.options.get("max_cycles"))
+    if note["wrong"]:                                                   # a wrong answer has no speed; the recording stays, to look into
+        raise build.Failed(f"{note['name']}: {note['wrong']} It is recording {note['id']}: python3 explorer.py rtl open {note['id']}")
     return record_of(note, str(request.path))
 
 
@@ -208,11 +210,11 @@ def record_of(note, file=None) -> dict:
             own[(0, r, 0)] += 1
         units.append({"id": u["unit"], "kind": u["kind"], "parent": u["parent"], "busy": round(min(1, len(u["issues"]) / cycles), 6), "share": round(len(u["issues"]) / issued, 6),
                       "causes": by_cause(s, own, cycles), "source": "simulated"})
-    alike = defaultdict(float)
-    for p in a.parts:
+    alike, parts = defaultdict(float), [*a.parts, *({**p, "busy": p["cycles"] / (cycles or 1)} for p in note.get("counted", ()))]
+    for p in parts:
         alike[p["kind"]] += p["busy"]
     todo = [{"id": p["unit"], "kind": p["kind"], "parent": p["parent"], "busy": round(min(1, p["busy"]), 6),
-             "share": round(p["busy"] / alike[p["kind"]], 6) if alike[p["kind"]] else 0, "causes": [], "source": "simulated"} for p in a.parts]
+             "share": round(p["busy"] / alike[p["kind"]], 6) if alike[p["kind"]] else 0, "causes": waits_of(p), "source": "simulated"} for p in parts]
     left = {u["id"] for u in todo}
 
     def under(parent):                                                  # each unit after its parent, and beside it
@@ -272,6 +274,16 @@ def record_of(note, file=None) -> dict:
             "metric": {"name": "run time", "unit": "cycles", "value": cycles, "low": cycles, "high": cycles, "samples": 1, "source": "simulated"},
             "limit": limit(a, got["slots"]), "causes": causes, "unexplained": unexplained, "units": units, "moves": moves, "spans": spans, "lines": lines, "advice": advice,
             "caveats": caveats, "answer": answer, "recording": note["id"]}
+
+
+def waits_of(part) -> list:
+    """A part's waits by cause, the longest first, each with the words of its largest reason."""
+    out = {}
+    for w in sorted(part.get("waits", ()), key=lambda w: -w["share"]):
+        if w["share"]:
+            c = out.setdefault(w["cause"], {"id": w["cause"], "share": 0, "detail": w["detail"]})
+            c["share"] = round(min(1, c["share"] + w["share"]), 6)
+    return sorted(out.values(), key=lambda c: -c["share"])
 
 
 def by_cause(s, took, cycles) -> list:

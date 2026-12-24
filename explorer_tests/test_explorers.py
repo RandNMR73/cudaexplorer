@@ -3,11 +3,19 @@
 Compiles and runs real kernels on this Mac. The Tenstorrent tests need `python3 explorer.py tt-setup` once and are skipped without it.
 """
 import array
+import contextlib
+import io
 import json
+import os
 import re
+import shutil
+import socket
+import subprocess
 import sys
+import tempfile
 import threading
 import unittest
+import unittest.mock
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -264,6 +272,101 @@ class Tenstorrent(unittest.TestCase):
         self.assertEqual([op for op, rows in good.items() if any(r["differ"] for r in rows)], [])
 
 
+def oldest():
+    """A Python 3.9 on this computer, such as the one Apple's tools bring: other programs start the explorer with it."""
+    for p in ("/usr/bin/python3", shutil.which("python3.9")):
+        if p and Path(p).exists() and subprocess.run([p, "-c", "import sys; print(sys.version_info[:2])"], capture_output=True, text=True).stdout.strip() == "(3, 9)":
+            return p
+    return None
+
+
+class OldPython(unittest.TestCase):
+    """Bolt runs explorer.py on the Mac's own Python, 3.9. Newer syntax in one file once took its whole page down."""
+    PARTS = ("amd", "chip", "cpu", "isa", "lower", "perf", "rtl", "tt", "studio/recorded")
+
+    def test_starting_needs_no_explorer(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "cpu").mkdir()
+            for f in ("explorer.py", "cpu/control.py"):         # nothing else is there to import
+                shutil.copy(ROOT / f, Path(d) / f)
+            got = subprocess.run([oldest() or sys.executable, str(Path(d) / "explorer.py"), "status", "--json"], env=os.environ | {"KERNEL_EXPLORER_HOME": d}, capture_output=True, text=True, timeout=60)
+            self.assertEqual((got.returncode, got.stderr, json.loads(got.stdout)["running"]), (0, "", False))
+
+    @unittest.skipUnless(oldest(), "there is no Python 3.9 here")
+    def test_every_file_compiles(self):
+        files = [ROOT / "explorer.py", *(f for d in self.PARTS for f in (ROOT / d).rglob("*.py") if not {"tests", "examples", "planted"} & set(f.relative_to(ROOT).parts))]
+        self.assertGreater(len(files), 40)
+        code = "import sys\nfor f in sys.argv[1:]:\n    try: compile(open(f, encoding='utf-8').read(), f, 'exec')\n    except SyntaxError as e: print(f'{f}:{e.lineno}: {e.msg}')"
+        self.assertEqual(subprocess.run([oldest(), "-c", code, *map(str, files)], capture_output=True, text=True, timeout=60).stdout, "")
+
+    @unittest.skipUnless(oldest(), "there is no Python 3.9 here")
+    def test_every_page_opens(self):
+        with tempfile.TemporaryDirectory() as home, socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = str(s.getsockname()[1])
+            s.close()
+            go = lambda *a: subprocess.run([oldest(), str(ROOT / "explorer.py"), "--port", port, *a], env=os.environ | {"KERNEL_EXPLORER_HOME": home}, capture_output=True, text=True, timeout=60)  # noqa: E731
+            try:
+                self.assertEqual(go("start").stdout.strip(), f"http://127.0.0.1:{port}/cpu/")
+                key = json.loads((Path(home) / "state.json").read_text())["key"]
+                for page in json.loads(go("status", "--json").stdout)["pages"].values():
+                    with urllib.request.urlopen(f"http://127.0.0.1:{port}{page.split('#')[0]}", timeout=60) as r:
+                        self.assertEqual(r.status, 200, page)
+                for page in ("cpu", "tt", "amd", "rtl", "chip", "atlas"):
+                    call = {"atlas": "find"}.get(page, "state")
+                    req = urllib.request.Request(f"http://127.0.0.1:{port}/{page}/api/{call}", b'{"q": "add"}', {"Content-Type": "application/json", "X-Explorer-Key": key})
+                    with urllib.request.urlopen(req, timeout=60) as r:
+                        self.assertTrue(json.loads(r.read()), page)
+            finally:
+                go("stop")
+
+    def test_a_broken_page_is_alone(self):
+        def fault():
+            raise SyntaxError("unmatched")
+        with unittest.mock.patch.dict(server.BROKEN, clear=True), contextlib.redirect_stderr(io.StringIO()):
+            self.assertIsNone(server.part("tt", fault))
+            self.assertIn("SyntaxError: unmatched", server.BROKEN["tt"])
+            httpd, _ = server.make(0)
+            threading.Thread(target=httpd.serve_forever, daemon=True).start()
+            try:
+                with self.assertRaises(urllib.error.HTTPError) as got:
+                    urllib.request.urlopen(f"http://127.0.0.1:{httpd.server_port}/tt/", timeout=60)
+                with got.exception as err:
+                    self.assertEqual((err.code, b"unmatched" in err.read()), (500, True))
+                with urllib.request.urlopen(f"http://127.0.0.1:{httpd.server_port}/cpu/", timeout=60) as r:
+                    self.assertEqual(r.status, 200)
+            finally:
+                httpd.shutdown()
+                httpd.server_close()
+
+
+class Background(unittest.TestCase):
+    def test_it_says_when_it_is_older_than_the_code(self):
+        """On a port and a state folder of its own, so the explorer someone is using is left alone."""
+        with tempfile.TemporaryDirectory() as home, socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = str(s.getsockname()[1])
+            s.close()
+            go = lambda *a: subprocess.run([sys.executable, str(ROOT / "explorer.py"), "--port", port, *a], env=os.environ | {"KERNEL_EXPLORER_HOME": home}, capture_output=True, text=True, timeout=60)  # noqa: E731
+            state = Path(home) / "state.json"
+            try:
+                first = go("start")
+                self.assertEqual((first.stdout.strip(), first.stderr), (f"http://127.0.0.1:{port}/cpu/", ""))
+                pid = json.loads(state.read_text())["pid"]
+                os.utime(state, (1, 1))                      # as if the code had changed since
+                again = go("start")
+                self.assertIn("explorer.py restart", again.stderr)
+                self.assertEqual(json.loads(state.read_text())["pid"], pid)
+                self.assertTrue(json.loads(go("status", "--json").stdout)["outdated"])
+                self.assertEqual(go("restart").stdout.strip(), f"http://127.0.0.1:{port}/cpu/")
+                self.assertNotEqual(json.loads(state.read_text())["pid"], pid)
+                self.assertFalse(json.loads(go("status", "--json").stdout)["outdated"])
+            finally:
+                pid = json.loads(state.read_text())["pid"]
+                self.assertEqual(go("stop").stdout.strip(), "Stopped.")
+                self.assertRaises(ProcessLookupError, os.kill, pid, 0)
+
+
 class Server(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -286,7 +389,7 @@ class Server(unittest.TestCase):
                 return err.code, err.read()
 
     def test_pages(self):
-        for page in ("/cpu/", "/tt/", "/amd/"):
+        for page in ("/cpu/", "/tt/", "/amd/", "/rtl/", "/chip/"):
             code, got = self.ask(page)
             self.assertEqual(code, 200)
             self.assertIn(self.key.encode(), got)
