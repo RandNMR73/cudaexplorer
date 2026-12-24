@@ -145,7 +145,7 @@ def explain_replies(job, got, gpu):
             account["causes"] = {k: v for k, v in (("compute", issue * ran["lanes"]), ("divergence", issue * (1 - ran["lanes"]))) if v > 0}
             account["unexplained"] = 1 - issue
     marks, refused = got.get("stages") or (None, None)
-    stages = []
+    stages, line = [], None
     if marks:
         line = cuda_stages.timeline(job.function, marks["ticks"], marks["warps"], marks["waits"], mhz, job.blocks)
         stages = cuda_stages.explain(line)
@@ -162,7 +162,7 @@ def explain_replies(job, got, gpu):
             account["facts"] = {**account["facts"], "late": idle}
     elif refused:
         caveats.append(f"The stages could not be timed. The studio said: {refused[:220]}")
-    return {"stages": stages, "bench": b, "launch": launch, "account": account, "ran": ran, "rows": listing, "sms": sms, "caveats": caveats}
+    return {"stages": stages, "line": line, "bench": b, "launch": launch, "account": account, "ran": ran, "rows": listing, "sms": sms, "caveats": caveats}
 
 
 def limit(p, gpu):
@@ -226,6 +226,10 @@ def record(job, p, gpu, workload):
     caveats = ["NVIDIA's hardware counters were not read, so cache hit rates and how busy device memory was are not available; the split of idle time is modelled from the warps' timed waits.", *p["caveats"]]
     if spans:
         caveats.append("SM times come from the timed run and are scaled to the plain run's length.")
+    if p["line"]:
+        marked, more = cuda_stages.shown(p["line"], {u["id"] for u in units})
+        units, spans = units + marked["units"], marked["spans"]
+        caveats += more
     top = causes[0] if causes and causes[0][1] > unexplained else None
     where = next((n for n, by in ranked if top and top[0] in by and by[top[0]] == max(x.get(top[0], 0) for _, x in ranked)), None)
     if not top:
@@ -247,7 +251,7 @@ def record(job, p, gpu, workload):
         "limit": bound,
         "causes": [{"id": k, "share": round(v, 5), "source": source(k), "evidence": evidence(k, p, gpu), "detail": SAYS.get(k, (k,))[0]} for k, v in causes],
         "unexplained": round(max(0.0, 1 - sum(round(v, 5) for _, v in causes)), 5),
-        "units": units, "moves": [], "spans": spans,
+        "units": units, "moves": [], "spans": spans, **({"timeline": {"aligned": p["line"].aligned, "complete": p["line"].complete}} if p["line"] else {}),
         "lines": [{"file": job.path.name, "line": n, "share": round(min(1.0, sum(by.values())), 5), "source": "modelled",
                    "causes": [{"id": k, "share": round(v / sum(by.values()), 4)} for k, v in sorted(by.items(), key=lambda kv: -kv[1])]} for n, by in ranked],
         "advice": advice, "caveats": caveats, "answer": answer}
