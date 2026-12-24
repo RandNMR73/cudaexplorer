@@ -13,6 +13,7 @@ KINDS = ("width", "queue", "unit", "predictor", "table", "rule")
 SAYS = ("measured", "documented", "modelled", "unknown")
 MOMENTS = ("fetched", "decoded", "renamed", "issued", "done", "retired", "written")
 VALUES = ("count", "shared_by", "size", "width", "packs", "latency", "rate")
+WAYS = (None, "data", "address")
 PLAIN = ("id", "core", "stage", "name", "kind_of", "takes", "next", "within", "about", "held", "order", "per", "file", "cases", "saves", "whole", "note")
 INSIDE = ("value", "unit", "kind", "source", "spread", "when", "on", "note", "by", "least", "most", "weak", "others", "curve")
 RULED = ("joined", "removed", "kept", "unknown")
@@ -48,6 +49,7 @@ def problems(chip):
     ids, cores, curves = [p.get("id") for p in parts], {c["id"] for c in chip["cores"]}, {c.get("name") for c in chip["curves"]}
     out += [f"{chip['id']}: two parts are called {i}" for i in chip.get("twice", [])]
     out += [f"{chip['id']}, core {c['id']}: order is \"in\" or left out" for c in chip["cores"] if c.get("order") not in (None, "in")]
+    out += [f"{chip['id']}, core {c['id']}: rewrite is \"waits\" or left out" for c in chip["cores"] if c.get("rewrite") not in (None, "waits")]
     known = {w["id"] for w in chip["work"]} | {"all"}
     for p in parts:
         at = f"{chip['id']}, {p.get('id', 'a part without an id')}"
@@ -84,6 +86,10 @@ def problems(chip):
         for k in ("latency", "rate", "late"):
             if k in w:
                 out += value(f"{at}: {k}", w[k], curves)
+        for i, f in enumerate(w.get("feeds", [])):
+            if not isinstance(f.get("to"), list) or not f["to"] or f.get("as") not in WAYS or [k for k in f if k not in ("to", "as", "latency")]:
+                out.append(f"{at}: feeds {i + 1} is {{\"to\": [classes], \"as\": \"data\" or \"address\" or left out, \"latency\"}}")
+            out += value(f"{at}: feeds {i + 1}, latency", f.get("latency"), curves)
     for c in chip["curves"]:
         at = f"{chip['id']}, curve {c.get('name')!r}"
         if c.get("part") not in ids:

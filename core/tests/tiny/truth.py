@@ -29,7 +29,7 @@ def v(x, unit=""):
 
 # read from core.sv and tiny.sv, line by line: nothing here was fitted
 CHIP = {
-    "id": "tiny", "name": "Tiny vector accelerator", "cores": [{"id": None, "name": "Core", "order": "in"}],
+    "id": "tiny", "name": "Tiny vector accelerator", "cores": [{"id": None, "name": "Core", "order": "in", "rewrite": "waits"}],
     "pipeline": [
         {"id": "issue", "stage": "middle", "name": "Start", "kind_of": "width", "width": v(1, "instructions")},
         {"id": "lq", "stage": "back", "name": "Load and store queue", "kind_of": "queue", "order": "in", "size": v(4, "instructions"), "width": v(1, "instructions"), "held": ["renamed", "issued"], "takes": ["near", "far", "put"], "next": ["port", "out"]},

@@ -64,7 +64,7 @@ def load(chip):
 
 
 def every():
-    return [{"id": x["id"], "name": x["name"], "kind": x["kind"]} for x in (put_together(f) for f in _files().values() if any(y.get("pipeline") for y in f))]
+    return [{"id": x["id"], "name": x["name"], "kind": x["kind"], "cores": [{"id": c["id"], "name": c["name"]} for c in x["cores"]], "programs": any(w["id"] == "int" for w in x["work"])} for x in (put_together(f) for f in _files().values() if any(y.get("pipeline") for y in f))]
 
 
 def value(part, key, default=None):

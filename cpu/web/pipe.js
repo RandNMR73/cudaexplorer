@@ -49,9 +49,9 @@ window.KXCore = (() => {
       if (id === "back") {                                 // a queue stands above the units it feeds
         for (const q of parts.filter((p) => p.kind_of === "queue" && (p.next || []).some((x) => at.get(x)?.kind_of === "unit"))) {
           const units = q.next.map((x) => at.get(x)).filter((u) => u && u.kind_of === "unit" && !inside.has(u.id));
-          const some = parts.filter((p) => p.within === q.id);         // limits on what some of its places can hold
+          const some = parts.filter((p) => p.within === q.id), show = picked === q.id || some.some((p) => p.id === picked);         // limits on what some of its places can hold: only once it is chosen
           [q, ...units, ...some].forEach((x) => inside.add(x.id));
-          lane.append(h("div", { class: "pc-group" }, box(q, got, picked, open), some.length > 0 && h("div", { class: "pc-units" }, some.map((p) => box(p, got, picked, open))), h("div", { class: "pc-units" }, units.map((u) => box(u, got, picked, open, work)))));
+          lane.append(h("div", { class: "pc-group" }, box(q, got, picked, open), show && some.length > 0 && h("div", { class: "pc-units" }, some.map((p) => box(p, got, picked, open))), h("div", { class: "pc-units" }, units.map((u) => box(u, got, picked, open, work)))));
         }
       }
       for (const p of parts.filter((x) => !inside.has(x.id))) lane.append(box(p, got, picked, open, work));
@@ -153,48 +153,54 @@ window.KXCore = (() => {
   const least = (g) => { const top = Math.max(g.cycles, ...g.least.map((b) => b.cycles)); return h("div", {}, h("p", { class: "dp-h" }, "The least a turn could take ", h("span", { class: "muted" }, "by each limit alone, in cycles")), h("div", { class: "bars dp-bounds" }, g.least.slice(0, 6).flatMap((b, i) => [h("span", {}, up(b.text)), h("span", { class: "n" }, num(b.cycles)), h("div", { class: "bar" + (i ? " no" : ""), style: `width:${Math.max(1, (b.cycles / top) * 100)}%` })]))); };
 
   /* ---------------- the tab */
-  const T = Object.assign({ chip: null, core: null, with: true, turns: 3, first: 0, real: false, wrong: 0 }, store.get("pipe", {}));
-  const keep = () => store.set("pipe", { chip: T.chip, core: T.core, with: T.with, turns: T.turns });
-  function tab(app) {
+  const T = Object.assign({ chip: null, core: null, with: true, turns: 3, first: 0, real: false, wrong: 0, behind: false }, store.get("pipe", {}));
+  const keep = () => store.set("pipe", { with: T.with, turns: T.turns });
+  /* The view of a loop in a core known part by part. `at()`: which chip and core are wanted, null for this Mac's own. `tools(s)`: the choices that stand before these. */
+  function tab(app, at, tools) {
     const pick = (label, options, value, set) => h("select", { class: "field", "aria-label": label, onchange: (e) => { set(e.target.value); keep(); app.draw(); } }, options.map(([v, t]) => h("option", { value: v, selected: String(v) === String(value) }, t)));
     const open = (id) => { T.part = T.part === id ? null : id; app.draw(); if (T.part) document.querySelector(".pc-part")?.scrollIntoView({ block: "nearest" }); };
     async function load() {
       if (T.loading) return;
       T.loading = true;
-      try { T.got = await call("pipeline", { chip: T.chip }); T.why = null; } catch (e) { T.why = e.message; if (T.chip) { T.chip = null; } }
+      try { T.got = await call("pipeline", { chip: T.chip }); T.why = null; } catch (e) { T.why = e.message; }
       T.loading = false;
-      app.draw();
     }
     const loopOf = (s) => s.built && s.built.loops[s.loop];
-    const keyOf = (s, w) => JSON.stringify([app.key(s), loopOf(s) && loopOf(s).start, T.chip, w, T.turns, T.first, T.real, T.wrong]);
+    const keyOf = (s, w) => JSON.stringify([app.key(s), loopOf(s) && loopOf(s).start, T.chip, w, T.turns, T.first, T.real, T.wrong, T.behind]);
     async function ask(s, w, run) {
       const of = keyOf(s, w), loop = loopOf(s);
       if (T.asked === of && !run) return;
       T.asked = of;
       if (run) { T.measuring = true; app.draw(); }
-      try { T.view = { ...(await call("pipe", { ...app.args(s), start: loop.start, end: loop.end, chip: T.chip, core: w, turns: T.turns, first: T.first, real: T.real, wrong: T.wrong || null, run: !!run })), of }; T.error = null; } catch (e) { T.error = { of, text: e.message }; }
+      try { T.view = { ...(await call("pipe", { ...app.args(s), start: loop.start, end: loop.end, chip: T.chip, core: w, turns: T.turns, first: T.first, real: T.real, wrong: T.wrong || null, behind: T.behind, run: !!run })), of };
+        const c = T.view.check;
+        if (c && c.state != null && c.state !== +T.behind) { T.behind = !T.behind; const seen = await call("pipe", { ...app.args(s), start: loop.start, end: loop.end, chip: T.chip, core: w, turns: T.turns, first: T.first, real: T.real, wrong: T.wrong || null, behind: T.behind }), over = c.cycles - seen.cycles; T.asked = keyOf(s, w); T.view = { ...seen, check: { ...c, unexplained: Math.max(0, over), says: `The run was in this one of the two states. ${Math.abs(over) < .03 * c.cycles ? "The model and the run agree within 3%." : `The model is ${num(Math.abs(over))} cycles a turn ${over > 0 ? "quicker" : "slower"}.`}` }, of: T.asked }; } T.error = null; } catch (e) { T.error = { of, text: e.message }; }
       if (run) T.measuring = false;
       T.pin = null;
-      if (app.tab() === "core") app.draw();
+      if (app.tab() === "cycles") app.draw();
     }
     return function draw() {
+      const [wanted, whichCore] = at();
+      if (T.chip !== wanted) { T.chip = wanted; T.got = null; T.part = null; T.why = null; }
+      if (T.core !== whichCore) { T.core = whichCore; T.part = null; }
       if (T.why) return { body: h("div", { class: "error" }, T.why) };
-      if (!T.got) { load(); return { body: h("div", { class: "empty" }, "Loading the core…") }; }
+      if (!T.got) { load().then(app.draw); return { body: h("div", { class: "empty" }, "Loading the core…") }; }
       const chip = T.got, s = app.sides.arm, w = chip.cores.some((c) => c.id === T.core) ? T.core : chip.cores[0].id, loop = loopOf(s), can = !app.py() && loop && chip.work.some((x) => x.id === "int");
       const on = T.with && can, of = keyOf(s, w), g = on && T.view && T.view.of === of ? T.view : null, error = on && T.error && T.error.of === of ? T.error.text : null;
       if (on && !g && !error && !s.busy && !s.stale) ask(s, w);
       const seg = (label, all, value, set) => h("span", { class: "lw-seg", role: "group", "aria-label": label }, all.map(([v, t]) => h("button", { "aria-pressed": String(v === value), onclick: () => { set(v); keep(); app.draw(); } }, t)));
-      const head = h("div", { class: "strip dp-top" }, chip.chips.length > 1 ? pick("Chip", chip.chips.map((c) => [c.id, c.name]), chip.id, (v) => { T.chip = v; T.got = null; T.part = null; }) : h("b", {}, chip.name),
-        chip.cores.length > 1 && seg("Kind of core", chip.cores.map((c) => [c.id, c.name]), w, (v) => { T.core = v; T.part = null; }), can && seg("What to show", [[true, "With this loop"], [false, "The core alone"]], T.with, (v) => { T.with = v; }),
+      const head = h("div", { class: "strip dp-top" }, ...tools(s), can && seg("What to show", [[true, "With this loop"], [false, "The core alone"]], T.with, (v) => { T.with = v; }),
         on && h("label", {}, "Turns", pick("Turns shown", [1, 2, 3, 6, 12].map((x) => [x, x]), T.turns, (v) => { T.turns = +v; })), on && h("label", { title: "The core settles after some turns. The first ones show how it gets there" }, "From turn", pick("First turn", [[0, "1"], [8, "9"], [64, "65"]], T.first, (v) => { T.first = +v; })),
         on && h("label", { title: "Records one call here and uses the addresses it really touched, and how long since each line was last used" }, h("input", { type: "checkbox", checked: T.real, onchange: (e) => { T.real = e.target.checked; app.draw(); } }), "Real addresses"),
         on && h("label", { title: "What if: a branch of the loop is guessed wrong this often" }, "Wrong guess", pick("Wrong guesses", [[0, "Never"], [100, "1 in 100"], [20, "1 in 20"], [10, "1 in 10"], [2, "1 in 2"]], T.wrong, (v) => { T.wrong = +v; })),
-        g && h("button", { class: "btn", disabled: T.measuring, title: "Runs the kernel here and divides its cycles by the turns this loop took", onclick: () => ask(s, w, true) }, T.measuring ? "Measuring…" : "Measure it too"));
+        g && !g.unchecked && h("button", { class: "btn", disabled: T.measuring, title: "Runs the kernel here and divides its cycles by the turns this loop took", onclick: () => ask(s, w, true) }, T.measuring ? "Measuring…" : "Measure it too"));
       const body = [head], p = chip.pipeline.find((x) => x.id === T.part), c = g && g.check;
       if (error) body.push(h("div", { class: "error" }, error));
       if (on && !g && !error) body.push(h("div", { class: "empty" }, s.stale ? "Fix the build first." : "Following the loop through the core…"));
       if (g) {
-        body.push(h("div", { class: "dp-say" }, h("span", { class: "big" }, `${num(g.cycles)} cycles a turn`, kind("modelled")), c && c.cycles != null && h("span", { class: "big" }, `${num(c.cycles)} cycles a turn`, kind("measured")), h("p", {}, g.headline)));
+        body.push(h("div", { class: "dp-say" }, h("span", { class: "big" }, `${g.states ? g.states.cycles.map((v) => num(v)).join(" or ") : num(g.cycles)} cycles a turn`, kind("modelled")), c && c.cycles != null && h("span", { class: "big" }, `${num(c.cycles)} cycles a turn`, kind("measured")), h("p", {}, g.headline)));
+        if (g.states) body.push(h("div", { class: "strip" }, seg("Which state to show", [[false, `Keeps up, ${num(g.states.cycles[0])}`], [true, `Fallen behind, ${num(g.states.cycles[1])}`]], g.behind, (v) => { T.behind = v; })), h("p", { class: "note", style: "padding-top:0" }, g.states.text));
+        body.push(h("p", { class: "note", style: "padding-top:0" }, `Model: ${chip.name}, part by part (core/model.py). ${g.unchecked || ""}`));
         for (const t of [...(c ? [c.error || c.says, ...(c.notes || [])] : []), ...g.doubts]) body.push(h("p", { class: "note", style: "padding-top:0" }, t));
         body.push(h("div", { class: "dp-cols" }, slots(g, open), least(g)));
       }
@@ -209,5 +215,7 @@ window.KXCore = (() => {
     };
   }
   const key = () => h("div", { class: "dp-key pc-key" }, [["measured", "Measured here"], ["documented", "Published by somebody"], ["unknown", "Not known"]].map(([k, t]) => h("span", { class: "cv-f k-" + k }, t)));
-  return { tab, core, part };
+  /* The chips a program can be followed through part by part, and whether this Mac is one: [value, label] for a menu. */
+  const choices = (chips) => chips.filter((c) => c.kind === "cpu" && c.programs).flatMap((c) => c.cores.map((k) => [`${c.id}:${k.id}`, c.cores.length > 1 ? `${c.name}, ${k.name.toLowerCase()}` : c.name]));
+  return { tab, core, part, choices };
 })();

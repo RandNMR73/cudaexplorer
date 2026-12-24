@@ -146,6 +146,24 @@ class Rules(unittest.TestCase):
         loads = model.run(big, "a", [dict(SLOW, latency=200, rate=1)] + [op("load", "x9") for _ in range(100)], 6)
         self.assertLess(abs(loads["first"]["cycle"] - 32 / 4), 4)
 
+    def test_in_order(self):
+        """An in-order core: a rewritten register holds nothing up unless the chip says so, and a result may reach some users sooner."""
+        def core(more, feeds):
+            work = [{"id": k, "core": "a", "name": k, "latency": v(n), **({"feeds": feeds} if k == "int" else {})} for k, n in (("int", 1), ("load", 3), ("store", 1))]
+            return {"id": "toy", "name": "Toy", "cores": [{"id": "a", "name": "Core", "order": "in", **more}], "work": work, "curves": [],
+                    "pipeline": [part("start", "width", "middle", width=2), part("alu", "unit", count=2, takes=["int"]), part("ls", "unit", takes=["load", "store"])]}
+        def cycles(ops, more={}, feeds=[]):
+            return model.run(core(more, feeds), "a", ops, 200)["cycles"]
+        load = [{"class": "load", "uses": ["x1"], "defs": ["x0"]}]
+        self.assertAlmostEqual(cycles(load), 1, 1)
+        self.assertAlmostEqual(cycles(load, {"rewrite": "waits"}), 3, 1)
+        pair = [{"class": "int", "uses": ["x1"], "defs": ["x0"]}, {"class": "store", "uses": ["x0", "x2"], "defs": [], "data": "x0"}]
+        self.assertAlmostEqual(cycles(pair), 2, 1)                                     # the store waits a cycle for the add
+        same = [{"to": ["store"], "as": "data", "latency": v(0)}]
+        self.assertAlmostEqual(cycles(pair, {}, same), 1, 1)
+        at = [{**pair[0]}, {**pair[1], "data": "x2"}]
+        self.assertAlmostEqual(cycles(at, {}, same), 2, 1)                             # as an address it doesn't come sooner
+
     def test_life(self):
         got = go([op("int", "x9", "x1"), op("mul", "x1", "x2"), op("int", "x2", "x3")], 30, keep=(0, 1))
         a, b, c = got["life"]

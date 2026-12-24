@@ -111,10 +111,9 @@ def api(build_args):
         built = listing(**args, syntax="att" if body.get("syntax") == "att" else "intel")
         top = len(built["rows"])
         start, end = _whole(body, "start", 0, 0, top), _whole(body, "end", 0, 0, top)
-        cpu = body.get("cpu") or cycles.OWN
-        got = cycles.look(built, start, end, cpu, _whole(body, "first", 0, 0, 100000), _whole(body, "turns", 3, 1, 24), "att" if body.get("syntax") == "att" else "intel")
+        got = cycles.view(built, start, end, _name(body, "cpu"), _whole(body, "first", 0, 0, 100000), _whole(body, "turns", 3, 1, 24), "att" if body.get("syntax") == "att" else "intel")
         if body.get("run"):
-            got["check"] = cycles.compare(args, built, start, end, got)
+            got["check"] = cycles.beside(args, built, start, end, got)
         return got
 
     def memory_(body):
@@ -139,7 +138,7 @@ def api(build_args):
         args = settings(body)
         built = listing(**args, syntax="att" if body.get("syntax") == "att" else "intel")
         start, end = _whole(body, "start", 0, 0, len(built["rows"])), _whole(body, "end", 0, 0, len(built["rows"]))
-        got = pipe.look(built, start, end, _name(body, "chip"), _name(body, "core"), _whole(body, "first", 0, 0, 100000), _whole(body, "turns", 3, 1, 24), args, bool(body.get("real")), _whole(body, "wrong", None, 2, 10000))
+        got = pipe.look(built, start, end, _name(body, "chip"), _name(body, "core"), _whole(body, "first", 0, 0, 100000), _whole(body, "turns", 3, 1, 24), args, bool(body.get("real")), _whole(body, "wrong", None, 2, 10000), bool(body.get("behind")))
         if body.get("run"):
             got["check"] = pipe.compare(args, built, start, end, got)
         return got

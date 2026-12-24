@@ -128,6 +128,7 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360, stall=0
         raise Refused("There is nothing to run.")
     m, count, even = parts(chip, core), len(program), _Even()
     inorder = next((c.get("order") == "in" for c in chip.get("cores", []) if c.get("id") == core), False)      # nothing starts before all that came earlier has
+    rewrite = next((c.get("rewrite") == "waits" for c in chip.get("cores", []) if c.get("id") == core), False)     # writing a register waits for the one who wrote it before
     pairs, mates = _pairs(chip, core, m["left"]) if inorder else None, []      # those that started in this cycle
     W, queues, units = m["width"], m["queues"], m["units"]
     for op in program:
@@ -260,14 +261,19 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360, stall=0
     def held_up(op):
         """In order: the reason why this one can't start in this cycle, or None."""
         late = op.get("late") or {}
-        for r in (*op.get("uses", ()), *op.get("defs", ())):
+        for r in (*op.get("uses", ()), *(op.get("defs", ()) if rewrite else ())):
             p = made.get(r)
             if p is None:
                 continue
             when = S[p]["ready_out"].get(r, S[p]["done"])
+            if when is not None and p < total and not S[p].get("removed"):
+                sooner = [_value(f, "latency") for f in m["work"].get(S[p]["op"]["class"], {}).get("feeds", []) if op["class"] in f["to"] or f["to"] == ["all"]
+                          if f.get("as") in (None, "data" if op["class"] not in ("load", "store") or r == op.get("data") else "address")]
+                if sooner and sooner[0] is not None and S[p]["issued"] is not None:
+                    when = S[p]["issued"] + sooner[0]
             if when is None or when - late.get(r, 0) > cycle:
                 at = root(p)
-                return "wait:result", at["kind"], S[p]["i"], at.get("level") or S[p]["op"]["class"]
+                return "wait:result", "result" if at["kind"] == "order" else at["kind"], S[p]["i"], at.get("level") or S[p]["op"]["class"]
         if not any(q.need(op) for q in behind.values()) and not any(op["class"] in u.takes and u.free < cycle + 1 - 1e-9 for u in units):
             return "wait:unit", "unit", program_at(op), op["class"]
         if pairs and mates and not pairs(mates, op):
@@ -647,7 +653,7 @@ def _result(m, S, program, count, turns, lost, queues, units, cycle, first, keep
                 waits.append({"moment": "renamed", "cycles": s["renamed"] - s["decoded"] - 1, "kind": c[0], "op": c[2]})
         if s["issued"] is not None and not s.get("joined"):
             if s["last"] is not None and s["ready"] and s["ready"] > s["renamed"] + 1:
-                p = S[s["last"]]
+                p = S[s["last"] % len(S)]                  # a pointer that moves on stands in the second half: the same instruction
                 waits.append({"moment": "ready", "cycles": s["ready"] - s["renamed"] - 1, "kind": "store" if s["store"] == s["last"] else "result", "op": p["i"], "turn": p["turn"], "reg": next((r for r, q in s["from"].items() if q == s["last"]), None)})
             if s["issued"] > (s["ready"] or 0):
                 waits.append({"moment": "issued", "cycles": s["issued"] - s["ready"], "kind": "unit", "class": s["op"]["class"]})

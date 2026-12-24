@@ -201,8 +201,11 @@ def _real(args, built, index, ops, costs, chip_, which):
 NOTE = "Every load hits the first cache and every branch is guessed right, unless you ask for the real places or for wrong guesses. A branch inside the loop is taken as not jumping, so every instruction shown runs once a turn."
 
 
-def look(built, start, end, chip_=None, which=None, first=0, turns=3, args=None, real=False, wrong=None):
-    """One loop through a core: the model's result, with rows and words to show it."""
+BEHIND = 60                             # cycles in which nothing enters: enough for what is fetched to pile up
+
+
+def look(built, start, end, chip_=None, which=None, first=0, turns=3, args=None, real=False, wrong=None, behind=False):
+    """One loop through a core: the model's result, with rows and words to show it. `behind`: once it has fallen behind, for a loop that then stays so."""
     m, got = _module("model"), chip(chip_)
     if built["arch"] != "arm64":
         raise core.Refused("Only ARM code can be followed through a core so far. Choose the ARM build.")
@@ -231,9 +234,14 @@ def look(built, start, end, chip_=None, which=None, first=0, turns=3, args=None,
     prog = program(ops, many, rules(got, which), seen, wrong)
     first = max(0, min(first, many - turns))
     try:
-        r = m.run(got, which, prog, many, keep=(first, turns))
+        r = m.run(got, which, prog, many, keep=(first, turns), stall=BEHIND if behind else 0)
+        both = None
+        if any(op.get("hand") == "steady" for op in prog):  # whether a hand-over is free depends on how the loop falls into groups, and that on how it began
+            short = min(many, 400)
+            each = [r["cycles"] if on == behind else m.run(got, which, prog, short, stall=BEHIND if on else 0)["cycles"] for on in (False, True)]
+            both = each if abs(each[1] - each[0]) > .05 * max(each) else None
         least = m.least(got, which, prog)
-        free = m.run(_endless(got), which, [{**op, "hand": "named"} if op.get("hand") == "steady" else op for op in prog], min(many, 400), keep=(0, 1))
+        free = m.run(_endless(got), which, [{**op, "hand": "named"} if op.get("hand") == "steady" else op for op in prog], min(many, 400), keep=(min(many, 400) // 2, 3))
     except m.Refused as e:
         raise core.Refused(str(e))
     least.append({"id": "chain", "cycles": free["cycles"]})
@@ -259,6 +267,10 @@ def look(built, start, end, chip_=None, which=None, first=0, turns=3, args=None,
     out = {**{k: r[k] for k in ("kind", "width", "narrow", "turns", "instructions", "cycles", "slots", "slot_total", "queues", "first", "life", "units", "left_out", "total_cycles", "settled")},
            "chip": {"id": got["id"], "name": got["name"]}, "core": which, "start": start, "end": end, "from": first, "because": said, "rows": info, "names": names,
            "least": [{**x, "text": limit(x, names, got, which)} for x in least], "work": {w["id"]: w["name"] for w in got["work"] if w.get("core") == which}}
+    out["states"] = both and {"cycles": both, "shown": int(behind), "text": STATES.format(*both)}
+    out["behind"] = bool(behind)
+    out["unchecked"] = unchecked(got, which)
+    out["chain"] = {"cycles": free["cycles"], "rows": [index[i] for i in _links(free["life"])] if free["cycles"] > .02 else []}
     out["ipc"] = round(len(ops) / r["cycles"], 2) if r["cycles"] else None
     out["headline"] = headline(out)
     out["note"] = NOTE
@@ -279,6 +291,32 @@ def look(built, start, end, chip_=None, which=None, first=0, turns=3, args=None,
 
 HANDOVER = ("A load here takes what a store of the loop has just written. On a performance core that costs about 6 cycles if both are renamed in one cycle, and else nothing (4, 8 or 16 bytes, always the same place). "
             "Which it is can differ from run to run in a loop shorter than the core is wide: docs/CORE.md.")
+
+
+STATES = ("This loop has two steady states, and a run can be in either: {:.2f} cycles a turn while the core keeps up, {:.2f} once it has fallen behind, because then a store and the load of its value come in together. "
+          "Which one a run gets isn't predicted.")
+
+
+def unchecked(got, which):
+    """Why a modelled time of this core has no measurement to stand beside, or None."""
+    if _module("chips").same(core.machine()["cpu"]) != _module("chips").same(got["id"]):
+        return f"No run on {got['name']} has been compared with this model."
+    if which != got["cores"][0]["id"]:
+        return "Not compared with a measurement yet: macOS runs what is measured here on a performance core. The sizes and rates of this core are measured, the time of a program on it is only modelled."
+    return None
+
+
+def _links(life):
+    """The instructions of the longest chain: back from the last result, through what each waited for, until one comes again."""
+    at, seen = {(s["turn"], s["i"]): s for s in life if s["done"] is not None}, []
+    s = max(at.values(), key=lambda s: s["done"], default=None)
+    while s:
+        if s["i"] in seen:
+            return sorted(seen[seen.index(s["i"]):])
+        seen.append(s["i"])
+        w = next((w for w in s["waits"] if w["moment"] == "ready"), None)
+        s = at.get((w["turn"], w["op"])) if w else None
+    return []
 
 
 def _endless(got):
@@ -359,16 +397,28 @@ def headline(g):
     return say
 
 
+def weigh(c, got):
+    """What a measured time says about this modelled one."""
+    over = c["cycles"] - got["cycles"]
+    unexplained = round(max(0.0, over), 3)
+    says = (f"{over:.2f} of the {c['cycles']:.2f} measured cycles a turn aren't explained by the model." if over > .03 * c["cycles"] else
+                 f"The model is {-over:.2f} cycles a turn slower than the real core, so something it holds back really goes faster." if over < -.03 * c["cycles"] else "The model and the run agree within 3%.")
+    return {"unexplained": unexplained, "says": says}
+
+
 def compare(args, built, start, end, got):
     """The whole call measured here, over the turns the loop took. What the model has no cycles for becomes `unexplained`."""
     c = cycles.compare(args, built, start, end, {"cycles": got["cycles"]})
     if c.get("cycles") is None:
         return c
-    over = c["cycles"] - got["cycles"]
-    c["unexplained"] = round(max(0.0, over), 3)
-    c["says"] = (f"{over:.2f} of the {c['cycles']:.2f} measured cycles a turn aren't explained by the model." if over > .03 * c["cycles"] else
-                 f"The model is {-over:.2f} cycles a turn slower than the real core, so something it holds back really goes faster." if over < -.03 * c["cycles"] else "The model and the run agree within 3%.")
-    return c
+    if got.get("states"):
+        near = min((0, 1), key=lambda i: abs(got["states"]["cycles"][i] - c["cycles"]))
+        c["state"] = near
+        if near != got["states"]["shown"]:                  # the other state is what ran: no gap to explain here
+            c["says"] = f"This run is nearer the loop's other steady state, {got['states']['cycles'][near]:.2f} cycles a turn."
+            c["unexplained"] = 0
+            return c
+    return {**c, **weigh(c, got)}
 
 
 def whole_chip(name=None):

@@ -102,7 +102,10 @@ def do(args):
     for which in ([c["id"] for c in got["cores"]] if args.core == "all" else [args.core]):
         g = pipe.look(built, pick["start"], pick["end"], got["id"], which, max(0, args.first), max(1, min(24, args.turns)), call, args.real, args.wrong)
         if args.run:
-            g["check"] = pipe.compare(call, built, pick["start"], pick["end"], g) if g["core"] == got["cores"][0]["id"] else {"error": "macOS runs what it measures on a performance core, so this core's time isn't compared."}
+            g["check"] = pipe.compare(call, built, pick["start"], pick["end"], g) if not g["unchecked"] else {"error": g["unchecked"]}
+            if g["check"].get("state", int(g["behind"])) != int(g["behind"]):                          # show the state the run was in
+                g = {**pipe.look(built, pick["start"], pick["end"], got["id"], which, max(0, args.first), max(1, min(24, args.turns)), call, args.real, args.wrong, True), "check": g["check"]}
+                g["check"].update(pipe.weigh(g["check"], g))
         results.append(g)
     if args.json:
         print(json.dumps(results[0] if len(results) == 1 else results))
@@ -120,15 +123,24 @@ def cause(c, names):
     return "used" if c == "used" else "unexplained" if c == "unexplained" else "wrong guesses" if c == "guess" else {"result": "waits for a result", "unit": "waits for a unit", "pair": "can't start together"}[c[5:]] if c.startswith("wait:") else "after a jump" if c == "front:jump" else "front end empty" if c.startswith("front") else pipe_full(names[c[5:]])
 
 
+def times(g):
+    return " or ".join(f"{x:.2f}" for x in g["states"]["cycles"]) if g["states"] else f"{g['cycles']:.2f}"
+
+
 def text(got, g, title):
     names = g["names"]
     print(f"{title}, on the {next(c['name'] for c in got['cores'] if c['id'] == g['core']).lower()} of {got['name']}")
-    print(f"modelled   {g['cycles']:.2f} cycles a turn, {g['instructions']} instructions, {g['ipc']} a cycle")
+    print(f"modelled   {times(g)} cycles a turn, {g['instructions']} instructions, {g['ipc']} a cycle")
     c = g.get("check")
     if c:
         print(f"measured   {c['cycles']:.2f} cycles a turn. {c['says']}" if "cycles" in c else f"           {c['error']}")
         for n in c.get("notes", []):
             print(f"           {n}")
+    elif g["unchecked"]:
+        print(f"           {g['unchecked']}")
+    if g["states"]:
+        print(f"           {g['states']['text']}")
+        print(f"           Shown below: {'once it has fallen behind' if g['behind'] else 'while it keeps up'}.")
     print(f"           {g['headline']}")
     for d in g["doubts"]:
         print(f"           {d}")

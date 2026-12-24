@@ -37,7 +37,7 @@ def add(sub):
         p.add_argument("--json", action="store_true")
     c.add_argument("--loop", type=int, help="which loop, by the number this prints; 1 is the busiest guess")
     c.add_argument("--line", type=int, help="the loop with this source line in it")
-    c.add_argument("--cpu", help="a chip LLVM has a table for, such as neoverse-v2 or znver4. Without it: this Mac's measured costs")
+    c.add_argument("--cpu", help="apple_m3 or apple_m3:e for a core known part by part, a chip LLVM has a table for, such as neoverse-v2 or znver4, or measured-costs for the simpler model of this Mac. Without it: the best there is for this Mac")
     c.add_argument("--first", type=int, default=0, help="the first turn to show, counted from 0")
     c.add_argument("--turns", type=int, default=3)
     c.add_argument("--run", action="store_true", help="measure the call too, and put its cycles a turn beside the model's")
@@ -91,23 +91,26 @@ def cycles_(args, source, function, how):
         if not 1 <= args.loop <= len(loops):
             raise core.Refused(f"{function} has {len(loops)} loops. Choose from 1.")
         pick = loops[args.loop - 1]
-    cpu = args.cpu or (cycles.OWN if core.on_this_mac(built["target"]) else core.TARGETS[built["target"]].get("cpu") or "sapphirerapids")
-    got = cycles.look(built, pick["start"], pick["end"], cpu, max(0, args.first), max(1, min(args.turns, 24)))
+    cpu = args.cpu or (None if core.on_this_mac(built["target"]) else core.TARGETS[built["target"]].get("cpu") or "sapphirerapids")
+    got = cycles.view(built, pick["start"], pick["end"], cpu, max(0, args.first), max(1, min(args.turns, 24)))
     got["loops"] = [{"loop": i + 1, "start": x["start"], "lines": x["lines"], "instructions": x["instructions"]} for i, x in enumerate(loops)]
     if args.run:
-        got["check"] = cycles.compare({"source": source, **how}, built, pick["start"], pick["end"], got)
+        got["check"] = cycles.beside({"source": source, **how}, built, pick["start"], pick["end"], got)
     if args.json:
         print(json.dumps(got, indent=1))
         return 0
     at = {r["row"]: r for r in got["rows"]}
     print(f"{function}, the loop at line {pick['lines'][0] if pick['lines'] else '?'} ({loops.index(pick) + 1} of {len(loops)}), {built['command']}")
-    each = "{:.2g} to {:.2g}".format(*got["range"]) if got.get("range") else f"{got['cycles']:.2f}"
+    each = "{:.2g} to {:.2g}".format(*got["range"]) if got.get("range") else " or ".join(f"{x:.2f}" for x in got["states"]["cycles"]) if got["states"] else f"{got['cycles']:.2f}"
     print(f"{tag('modelled')}{each} cycles a turn on {got['cpu']['label']}, {got['instructions']} instructions")
-    for text in [got["limit"]["text"], *got.get("doubts", [])]:
+    print(f"{'':<11}Model: {got['model']}.")
+    for text in [got["unchecked"], got["states"] and got["states"]["text"], got["limit"]["text"], *got.get("doubts", [])]:
+        if not text:
+            continue
         print(f"{'':<11}{text}")
     if "check" in got:
         c = got["check"]
-        print(f"{tag('measured')}{c['cycles']:.2f} cycles a turn. {c['text']}" if "cycles" in c else f"{'':<11}{c['error']}")
+        print(f"{tag('measured')}{c['cycles']:.2f} cycles a turn. {c.get('says') or c['text']}" if "cycles" in c else f"{'':<11}{c['error']}")
         for note in c.get("notes", []):
             print(f"{'':<11}{note}")
     print("\nThe least a turn could take, by each limit alone")

@@ -34,6 +34,7 @@ A CPU, a GPU and a Tensix core all fit. Say what your chip has, and leave out wh
 | `takes` | classes of work that go through it, or `["all"]` |
 | `held` | for a queue: `[from, until]`, when a place is taken and when it is free again. The moments are `fetched`, `decoded`, `renamed`, `issued`, `done`, `retired`, `written` (a store has reached the cache) |
 | `order` | on a queue: `"in"` when only its oldest may leave. On a core, in `cores`: `"in"` when no instruction starts before all earlier ones have. Left out: out of order |
+| `rewrite` | on an in-order core, in `cores`: `"waits"` when an instruction that writes a register waits until the last one to write it is done. Left out: it doesn't wait |
 | `whole` | on a `width`: true when a cycle's group enters whole or not at all, so one instruction without a place holds up all of them |
 | `per` | what one of it belongs to when that isn't the core: `thread`, `warp`, `wave`, `subcore` |
 | `saves` | for a rule that joins two: `"place"` when the pair takes one place at decode, `"unit"` when it takes two and only the work is one. A case whose text ends in `, when it jumps` takes one place, for a branch that jumps. A joined branch still holds a place in a queue that takes only branches |
@@ -60,6 +61,8 @@ A `predictor` or `rule` that takes `["jump"]` and has a `width` says how many ta
 
 `work` says what each class costs: `[{"id": "mul", "core": "p", "name": "Multiply", "latency": {…}, "rate": {…}, "example": "mul x0, x1, x2"}]`, with `rate` for the whole core.
 `late` is how many cycles later than the rest the number added may come, for a multiply-and-add.
+`feeds`, for an in-order core: users that get this class's result at another time than `latency` says: `[{"to": ["store"], "as": "data", "latency": {…}}, …]`, counted from its start, so 0 is the same cycle.
+`as` is `data` or `address`, the two inputs of a load or store; every input of another class is `data`. Left out: both. The first line that fits counts, and `latency` for everybody else. An out-of-order core doesn't read it yet.
 Use these ids where they fit, and add your own where they don't: `int` `shift` `flags` `mul` `div` `bits` `branch` `jump` `load` `store` `fp` `fdiv` `simd` `crypto` `move` `zero` `nop` `atomic`,
 and for a GPU or a matrix engine `math` `matrix` `memory` `texture` `sync` `pack` `unpack`.
 
