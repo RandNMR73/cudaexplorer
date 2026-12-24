@@ -44,7 +44,7 @@
     "kind": "measured",
     "source": "python3 cache/measure.py ways",
     "spread": null,
-    "when": "2026-12-23",
+    "when": "2026-12-24",
     "on": "Apple M3",
     "note": "8 lines 16 KB apart fit, 9 don't."
    },
@@ -54,7 +54,7 @@
     "kind": "measured",
     "source": "python3 cache/measure.py ways",
     "spread": null,
-    "when": "2026-12-23",
+    "when": "2026-12-24",
     "on": "Apple M3",
     "note": "From the size, the line and the ways."
    },
@@ -67,7 +67,7 @@
      4.0,
      4.0
     ],
-    "when": "2026-12-23",
+    "when": "2026-12-24",
     "on": "Apple M3",
     "note": "The lowest of the samples; the spread goes up to the middle one."
    },
@@ -80,7 +80,7 @@
      46.1,
      47.6
     ],
-    "when": "2026-12-23",
+    "when": "2026-12-24",
     "on": "Apple M3",
     "note": "Read by one core, the best of the samples; 27.5 written."
    },
@@ -128,17 +128,30 @@
     "source": "Looked for with python3 cache/measure.py group-p, but no search found a set of lines that push another one out and still did when asked again."
    },
    "latency": {
-    "value": 17.5,
+    "value": 18.2,
     "unit": "cycles",
     "kind": "measured",
-    "source": "python3 cache/measure.py latency-p",
+    "source": "python3 cache/measure.py cores-p",
     "spread": [
-     17.5,
-     19.3
+     18.2,
+     25.0
     ],
-    "when": "2026-12-23",
+    "when": "2026-12-24",
     "on": "Apple M3",
-    "note": "From first asking to having it, a page at a time, 512 KB to 2 MB. The lowest of the samples; the spread goes up to the middle one."
+    "note": "From lines asked for a page at a time to lines in any order, each the middle of its samples; the spread is from the 10th to the 90th of a hundred. Finding the page isn't in it.",
+    "to": 25.0,
+    "cases": [
+     {
+      "on": "cores 4 and 5",
+      "value": 18.2,
+      "to": 20.3
+     },
+     {
+      "on": "cores 6 and 7",
+      "value": 22.4,
+      "to": 25.0
+     }
+    ]
    },
    "bandwidth": {
     "value": 29.1,
@@ -149,7 +162,7 @@
      28.9,
      29.1
     ],
-    "when": "2026-12-23",
+    "when": "2026-12-24",
     "on": "Apple M3",
     "note": "Read by one core, the best of the samples; 18.6 written."
    }
@@ -213,7 +226,7 @@
      160,
      175
     ],
-    "when": "2026-12-23",
+    "when": "2026-12-24",
     "on": "Apple M3",
     "note": "160 pages show no extra cost and 176 do."
    },
@@ -227,7 +240,7 @@
      6.0,
      6.0
     ],
-    "when": "2026-12-23",
+    "when": "2026-12-24",
     "on": "Apple M3"
    }
   },
@@ -304,7 +317,7 @@
     "kind": "measured",
     "source": "python3 cache/measure.py ways",
     "spread": null,
-    "when": "2026-12-23",
+    "when": "2026-12-24",
     "on": "Apple M3",
     "note": "8 lines 8 KB apart fit, 9 don't."
    },
@@ -314,7 +327,7 @@
     "kind": "measured",
     "source": "python3 cache/measure.py ways",
     "spread": null,
-    "when": "2026-12-23",
+    "when": "2026-12-24",
     "on": "Apple M3",
     "note": "From the size, the line and the ways."
    },
@@ -327,7 +340,7 @@
      4.0,
      4.3
     ],
-    "when": "2026-12-23",
+    "when": "2026-12-24",
     "on": "Apple M3",
     "note": "The lowest of the samples; the spread goes up to the middle one."
    },
@@ -340,7 +353,7 @@
      30.4,
      30.8
     ],
-    "when": "2026-12-23",
+    "when": "2026-12-24",
     "on": "Apple M3",
     "note": "Read by one core, the best of the samples; 15.6 written."
    },
@@ -388,17 +401,18 @@
     "source": "Looked for with python3 cache/measure.py group-e, but no search found a set of lines that push another one out and still did when asked again."
    },
    "latency": {
-    "value": 13.3,
+    "value": 14.5,
     "unit": "cycles",
     "kind": "measured",
-    "source": "python3 cache/measure.py latency-e",
+    "source": "python3 cache/measure.py order-e",
     "spread": [
-     13.3,
-     15.2
+     14.3,
+     16.8
     ],
-    "when": "2026-12-23",
+    "when": "2026-12-24",
     "on": "Apple M3",
-    "note": "From first asking to having it, a page at a time, 512 KB to 2 MB. The lowest of the samples; the spread goes up to the middle one."
+    "note": "From lines asked for a page at a time to lines in any order, each the middle of its samples; the spread is from the 10th to the 90th of a hundred. Finding the page isn't in it.",
+    "to": 16.0
    },
    "bandwidth": {
     "value": 14.8,
@@ -409,7 +423,7 @@
      14.7,
      14.8
     ],
-    "when": "2026-12-23",
+    "when": "2026-12-24",
     "on": "Apple M3",
     "note": "Read by one core, the best of the samples; 12.9 written."
    }
@@ -473,7 +487,7 @@
      192,
      223
     ],
-    "when": "2026-12-23",
+    "when": "2026-12-24",
     "on": "Apple M3",
     "note": "192 pages show no extra cost and 224 do."
    },
@@ -487,7 +501,7 @@
      7.1,
      7.1
     ],
-    "when": "2026-12-23",
+    "when": "2026-12-24",
     "on": "Apple M3"
    }
   },
@@ -577,17 +591,18 @@
    },
    "about": "The chip's own LPDDR5.",
    "latency": {
-    "value": 363.8,
+    "value": 115.9,
     "unit": "cycles",
     "kind": "measured",
-    "source": "python3 cache/measure.py latency-p-big",
+    "source": "python3 cache/measure.py memory-p",
     "spread": [
-     363.8,
-     370.5
+     104.2,
+     367.4
     ],
-    "when": "2026-12-23",
+    "when": "2026-12-24",
     "on": "Apple M3",
-    "note": "From a performance core, in any order, so finding the page is in it. A page at a time: 115.0. From an efficiency core: 278.4."
+    "note": "From 48 MB a page at a time, where neighbours are fetched ahead, to 48 MB in any order, each the middle of its samples (12 and 4) from the performance cores. Finding the page is in it.",
+    "to": 368.2
    },
    "bandwidth": {
     "value": 74.3,
@@ -595,13 +610,245 @@
     "kind": "measured",
     "source": "python3 cache/measure.py stream",
     "spread": null,
-    "when": "2026-12-23",
+    "when": "2026-12-24",
     "on": "Apple M3",
     "note": "Read by all four performance cores together, the best of three. Apple states 100 for the whole chip."
    }
   }
  ],
  "curves": [
+  {
+   "unit": "p_core",
+   "name": "Load latency by how much of L2 is in use, performance core, middle sample",
+   "series": "a page at a time, cores 4 and 5",
+   "levels": [
+    "p_l1d",
+    "p_l2"
+   ],
+   "x": "bytes",
+   "y": "cycles",
+   "points": [
+    [
+     262144,
+     16.0
+    ],
+    [
+     524288,
+     17.7
+    ],
+    [
+     1048576,
+     18.2
+    ],
+    [
+     2097152,
+     18.2
+    ],
+    [
+     3145728,
+     18.4
+    ],
+    [
+     4194304,
+     18.3
+    ],
+    [
+     6291456,
+     18.4
+    ],
+    [
+     8388608,
+     18.6
+    ],
+    [
+     10485760,
+     18.7
+    ],
+    [
+     12582912,
+     18.7
+    ],
+    [
+     14680064,
+     20.7
+    ],
+    [
+     16777216,
+     27.1
+    ]
+   ],
+   "source": "python3 cache/measure.py fill-p",
+   "kind": "measured",
+   "when": "2026-12-24",
+   "on": "Apple M3"
+  },
+  {
+   "unit": "p_core",
+   "name": "Load latency by how much of L2 is in use, performance core, middle sample",
+   "series": "any order within 128 pages, cores 4 and 5",
+   "levels": [
+    "p_l1d",
+    "p_l2"
+   ],
+   "x": "bytes",
+   "y": "cycles",
+   "points": [
+    [
+     262144,
+     19.3
+    ],
+    [
+     524288,
+     19.7
+    ],
+    [
+     1048576,
+     19.9
+    ],
+    [
+     2097152,
+     20.3
+    ],
+    [
+     3145728,
+     20.1
+    ],
+    [
+     4194304,
+     20.7
+    ],
+    [
+     6291456,
+     20.8
+    ],
+    [
+     8388608,
+     21.1
+    ],
+    [
+     10485760,
+     24.5
+    ],
+    [
+     12582912,
+     21.8
+    ],
+    [
+     14680064,
+     31.1
+    ],
+    [
+     16777216,
+     58.6
+    ]
+   ],
+   "source": "python3 cache/measure.py fill-p",
+   "kind": "measured",
+   "when": "2026-12-24",
+   "on": "Apple M3"
+  },
+  {
+   "unit": "p_core",
+   "name": "Load latency by how much of L2 is in use, performance core, middle sample",
+   "series": "a page at a time, cores 6 and 7",
+   "levels": [
+    "p_l1d",
+    "p_l2"
+   ],
+   "x": "bytes",
+   "y": "cycles",
+   "points": [
+    [
+     262144,
+     21.8
+    ],
+    [
+     524288,
+     22.3
+    ],
+    [
+     1048576,
+     22.4
+    ],
+    [
+     3145728,
+     22.5
+    ],
+    [
+     4194304,
+     22.4
+    ],
+    [
+     6291456,
+     22.7
+    ],
+    [
+     10485760,
+     45.9
+    ],
+    [
+     12582912,
+     23.4
+    ],
+    [
+     14680064,
+     43.7
+    ]
+   ],
+   "source": "python3 cache/measure.py fill-p",
+   "kind": "measured",
+   "when": "2026-12-24",
+   "on": "Apple M3"
+  },
+  {
+   "unit": "p_core",
+   "name": "Load latency by how much of L2 is in use, performance core, middle sample",
+   "series": "any order within 128 pages, cores 6 and 7",
+   "levels": [
+    "p_l1d",
+    "p_l2"
+   ],
+   "x": "bytes",
+   "y": "cycles",
+   "points": [
+    [
+     262144,
+     23.7
+    ],
+    [
+     524288,
+     25.1
+    ],
+    [
+     1048576,
+     24.6
+    ],
+    [
+     2097152,
+     25.0
+    ],
+    [
+     4194304,
+     25.3
+    ],
+    [
+     6291456,
+     26.3
+    ],
+    [
+     10485760,
+     26.4
+    ],
+    [
+     16777216,
+     87.5
+    ]
+   ],
+   "source": "python3 cache/measure.py fill-p",
+   "kind": "measured",
+   "when": "2026-12-24",
+   "on": "Apple M3"
+  },
   {
    "unit": "p_core",
    "name": "Load latency by size, performance core",
@@ -720,7 +967,7 @@
    ],
    "source": "python3 cache/measure.py latency-p",
    "kind": "measured",
-   "when": "2026-12-23",
+   "when": "2026-12-24",
    "on": "Apple M3"
   },
   {
@@ -849,7 +1096,7 @@
    ],
    "source": "python3 cache/measure.py latency-p",
    "kind": "measured",
-   "when": "2026-12-23",
+   "when": "2026-12-24",
    "on": "Apple M3"
   },
   {
@@ -954,7 +1201,7 @@
    ],
    "source": "python3 cache/measure.py stride-p",
    "kind": "measured",
-   "when": "2026-12-23",
+   "when": "2026-12-24",
    "on": "Apple M3"
   },
   {
@@ -1003,7 +1250,109 @@
    ],
    "source": "python3 cache/measure.py stride-p",
    "kind": "measured",
-   "when": "2026-12-23",
+   "when": "2026-12-24",
+   "on": "Apple M3"
+  },
+  {
+   "unit": "e_core",
+   "name": "Load latency by how much of L2 is in use, efficiency core, middle sample",
+   "series": "a page at a time",
+   "levels": [
+    "e_l1d",
+    "e_l2"
+   ],
+   "x": "bytes",
+   "y": "cycles",
+   "points": [
+    [
+     131072,
+     13.6
+    ],
+    [
+     262144,
+     14.4
+    ],
+    [
+     524288,
+     14.5
+    ],
+    [
+     786432,
+     14.6
+    ],
+    [
+     1048576,
+     14.7
+    ],
+    [
+     1572864,
+     15.5
+    ],
+    [
+     2097152,
+     15.1
+    ],
+    [
+     4194304,
+     64.5
+    ]
+   ],
+   "source": "python3 cache/measure.py fill-e",
+   "kind": "measured",
+   "when": "2026-12-24",
+   "on": "Apple M3"
+  },
+  {
+   "unit": "e_core",
+   "name": "Load latency by how much of L2 is in use, efficiency core, middle sample",
+   "series": "any order within 128 pages",
+   "levels": [
+    "e_l1d",
+    "e_l2"
+   ],
+   "x": "bytes",
+   "y": "cycles",
+   "points": [
+    [
+     131072,
+     15.2
+    ],
+    [
+     262144,
+     15.9
+    ],
+    [
+     524288,
+     16.0
+    ],
+    [
+     786432,
+     16.2
+    ],
+    [
+     1048576,
+     16.1
+    ],
+    [
+     1572864,
+     16.4
+    ],
+    [
+     2097152,
+     25.0
+    ],
+    [
+     3145728,
+     17.6
+    ],
+    [
+     4194304,
+     202.9
+    ]
+   ],
+   "source": "python3 cache/measure.py fill-e",
+   "kind": "measured",
+   "when": "2026-12-24",
    "on": "Apple M3"
   },
   {
@@ -1104,7 +1453,7 @@
    ],
    "source": "python3 cache/measure.py latency-e",
    "kind": "measured",
-   "when": "2026-12-23",
+   "when": "2026-12-24",
    "on": "Apple M3"
   },
   {
@@ -1205,7 +1554,7 @@
    ],
    "source": "python3 cache/measure.py latency-e",
    "kind": "measured",
-   "when": "2026-12-23",
+   "when": "2026-12-24",
    "on": "Apple M3"
   },
   {
@@ -1310,7 +1659,7 @@
    ],
    "source": "python3 cache/measure.py stride-e",
    "kind": "measured",
-   "when": "2026-12-23",
+   "when": "2026-12-24",
    "on": "Apple M3"
   },
   {
@@ -1359,7 +1708,7 @@
    ],
    "source": "python3 cache/measure.py stride-e",
    "kind": "measured",
-   "when": "2026-12-23",
+   "when": "2026-12-24",
    "on": "Apple M3"
   }
  ],

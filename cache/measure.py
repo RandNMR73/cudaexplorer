@@ -122,6 +122,8 @@ class Order:
             if x["window"] == 1 and x["x"] == (1 << 20 if core == "P" else 1 << 19):
                 at.setdefault(x["on_core"], []).append(x["cycles"])
         self.groups = groups(at)
+        if len(self.groups) < 2:    # no difference seen between cores: every sample counts, also those of cores with few
+            self.groups = [sorted({x["on_core"] for x in self.all})] if self.all else []
 
     def of(self, size, window, pages=None, group=None):
         """The samples of one case, lowest first. window None: all lines in one."""
@@ -132,7 +134,7 @@ class Order:
         """From the middle sample of one case to that of the other, for each group of cores and over all: (value, to, [10th, 90th of 100], cases). None if a group lacks one."""
         cases, every = [], []
         for g in self.groups:
-            a, b = self.of(*low, group=g), self.of(*high, group=g)
+            a, b = (self.of(size, window, size >> 14, g) for size, window in (low, high))    # as many pages as the lines fill, or the TLB's cost would be in it
             if len(a) < 8 or len(b) < 8:
                 return None
             cases.append({"on": named(g), "value": round(statistics.median(a), 1), "to": round(statistics.median(b), 1)})
@@ -220,9 +222,8 @@ def write():
         got = o.span((1 << 20, 1), (2 << 20, 128)) if core == "P" else o.span((1 << 19, 1), (1 << 19, None))
         if got:
             l2_["latency"] = {**measured(got[0], "cycles", f"cores-{k}" if core == "P" else "order-e", got[2], "From lines asked for a page at a time to lines in any order, each the middle of its samples; the spread is from the 10th to the 90th of a hundred. Finding the page isn't in it."), "to": got[1], **({"cases": got[3]} if got[3] else {})}
-        ns_mem = o.span((48 << 20, 1), (48 << 20, None)) if core == "P" else None
-        if ns_mem:
-            ns["mem"] = ns_mem
+        if core == "P":    # a sample of 48 MB lasts so long that most change core on the way, so here all count that kept to the performance cores
+            ns["mem"] = [sorted(x["cycles"] for x in s.all if x["what"] == "order" and x["core"] == "P" and x["x"] == 48 << 20 and (x["window"] == 1) == near) for near in (True, False)]
         for g in o.groups or [None]:
             for what, w in (("a page at a time", 1), ("any order within 128 pages", 128)):
                 pts = [[b, round(statistics.median(v), 1)] for b in sorted({x["x"] for x in o.all if x["window"] == min(w, x["pages"]) and x["x"] % 131072 == 0 and x["pages"] == x["x"] // 16384 and x["x"] <= l2}) for v in [o.of(b, min(w, b // 16384), b // 16384, g)] if len(v) >= 3]
@@ -260,9 +261,11 @@ def write():
     mem = {"id": "mem", "name": "Memory", "kind": "main", "next": None, "count": documented(1, "", "sysctl hw.memsize"), "size": documented(int(sysctl("hw.memsize")) >> 30, "GB", "sysctl hw.memsize"), "about": "The chip's own LPDDR5."}
     if v:
         mem["latency"] = measured(low(v)[0], "cycles", "latency-p-big", low(v)[1], f"From a performance core, in any order, so finding the page is in it. A page at a time: {low(w)[0]}. From an efficiency core: {low(ns['e']['far'])[0]}." if w and ns["e"]["far"] else LOW)
-    if ns.get("mem"):
-        value, to, ends, cases = ns["mem"]
-        mem["latency"] = {**measured(value, "cycles", "memory-p", ends, "From lines asked for a page at a time, where neighbours are fetched ahead, to lines in any order, each the middle of its samples from a performance core. Finding the page is in it."), "to": to, **({"cases": cases} if cases else {})}
+    if min(map(len, ns["mem"])) >= 4:
+        near, any_ = ns["mem"]
+        every = sorted(near + any_)
+        mem["latency"] = {**measured(round(statistics.median(near), 1), "cycles", "memory-p", [round(every[int(q * (len(every) - 1))], 1) for q in (.1, .9)],
+                                     f"From 48 MB a page at a time, where neighbours are fetched ahead, to 48 MB in any order, each the middle of its samples ({len(near)} and {len(any_)}) from the performance cores. Finding the page is in it."), "to": round(statistics.median(any_), 1)}
     if four:
         mem["bandwidth"] = measured(round(four, 1), "GB/s", "stream", None, "Read by all four performance cores together, the best of three. Apple states 100 for the whole chip.")
     memory.append(mem)
