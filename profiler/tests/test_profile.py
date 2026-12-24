@@ -243,6 +243,41 @@ class Server(unittest.TestCase):
             callers.by_this_user = real
         self.assertFalse(mark.exists())
 
+    @unittest.skipUnless(sys.platform == "darwin", "lsof is used on a Mac")
+    def test_a_slow_or_broken_check_refuses_with_a_sentence_and_does_not_hang(self):
+        real, wait = callers.subprocess.run, callers.WAIT
+        body, mark = self.body("")
+
+        def slow(cmd, **more):
+            if "lsof" in str(cmd[0]):
+                return real([sys.executable, "-c", "import time; time.sleep(60)"], **more)
+            return real(cmd, **more)
+
+        def broken(cmd, **more):
+            if "lsof" in str(cmd[0]):
+                raise OSError("no more processes")
+            return real(cmd, **more)
+        try:
+            callers.WAIT = .5
+            for way in (slow, broken):
+                callers.subprocess.run = way
+                began = time.time()
+                c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
+                c.request("GET", "/profile/")
+                r = c.getresponse()
+                said = r.read().decode()
+                c.close()
+                self.assertEqual(r.status, 503)
+                self.assertIn("Reload the page", said)
+                self.assertNotIn(self.key, said)
+                code, got = self.ask("run", body)
+                self.assertEqual(code, 403)
+                self.assertIn("in a moment", got["error"])
+                self.assertLess(time.time() - began, 20)
+        finally:
+            callers.subprocess.run, callers.WAIT = real, wait
+        self.assertFalse(mark.exists())
+
     def test_the_other_end_of_a_connection_is_told_by_its_user(self):
         import socket
         with socket.create_server(("127.0.0.1", 0)) as s, socket.create_connection(s.getsockname()) as c:

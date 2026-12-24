@@ -307,8 +307,13 @@ class Handler(recorded.Handler):
             data = file.read_bytes()
             if file.suffix == ".html":
                 # Any user of this computer can reach the port, and with the key read what is saved here. So the key goes only to the one who started the explorer
-                if b"%KEY%" in data and not callers.by_this_user(self.client_address[1], self.server.server_port):
-                    return self.reply(403, b'{"error":"Only the user who started the explorer can open its pages."}')
+                if b"%KEY%" in data and (why := callers.refusal(self.client_address[1], self.server.server_port)):
+                    self.send_response(503 if "Reload" in why else 403)
+                    self.send_header("Content-Type", "text/plain; charset=utf-8")
+                    self.send_header("Content-Length", str(len(why.encode())))
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    return self.wfile.write(why.encode()) if self.command != "HEAD" else None
                 data = data.replace(b"%KEY%", self.key.encode())
             return self.send_page(data, mimetypes.guess_type(file.name)[0] or "application/octet-stream")
         return super().answer()
@@ -320,9 +325,10 @@ class Handler(recorded.Handler):
         if not same or not hmac.compare_digest((self.headers.get("X-Explorer-Key") or "").encode(), self.key.encode()):
             return self.reply(403, b'{"error":"This page lost its key. Reload it."}')
         # A call that starts or stops a program of the person's: from a page of ours, never without an Origin, and by this user, not another one of this computer
-        if getattr(call, "guarded", False) and (origin is None or self.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin"
-                                                or not callers.by_this_user(self.client_address[1], self.server.server_port)):
+        if getattr(call, "guarded", False) and (origin is None or self.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin"):
             return self.reply(403, b'{"error":"Only this page, opened by you on this computer, can start or stop a program."}')
+        if getattr(call, "guarded", False) and (why := callers.refusal(self.client_address[1], self.server.server_port)):
+            return self.reply(403, json.dumps({"error": why}).encode())
         if self.command != "POST" or not call:
             return self.reply(404, b'{"error":"Unknown call."}')
         try:
