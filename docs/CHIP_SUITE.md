@@ -19,7 +19,7 @@ Your own Verilog, from the first line to a layout, one stage at a time. Each sta
 | Check | every error and warning, at its line | Verilator 5 | yes |
 | Simulate | whether the testbench passes, each failure at its line and cycle, every signal | Verilator 5 and a C++ compiler | yes |
 | Prove | a property holds in every run, or the shortest run that breaks it | Yosys, SBY, Z3 | not yet |
-| Gates | the cells, their count and area | Yosys and a process's cell files | not yet |
+| Gates | the cells, their count and area | Yosys and a process's cell files | yes |
 | Timing and power | the fastest clock, slack, power | OpenSTA | not yet |
 | Layout | floorplan, placement, clock tree, wires | OpenROAD | not yet |
 | Layout checks | design rules, layout against circuit | KLayout | not yet |
