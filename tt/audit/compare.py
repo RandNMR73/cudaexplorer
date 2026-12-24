@@ -11,6 +11,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
+import drawn  # noqa: E402
 import ttcore  # noqa: E402
 
 ALIAS = {"SFPSTOCHRND": "SFP_STOCH_RND"}                    # page name -> ttsim's name
@@ -77,8 +78,7 @@ def split(code):
 
 
 def model(docs, chip):
-    sys.path.insert(0, str(docs / "Diagrams/Src"))
-    import Bits32
+    drawings = drawn.diagrams(docs)
     pages = docs / "TensixTile/TensixCoprocessor"
 
     def code_of(name):
@@ -112,7 +112,7 @@ def model(docs, chip):
         if "BF16ToFP32" in body:                             # SFPADDI and SFPMULI use the definition on SFPLOADI's page
             funcs.append("uint32_t BF16ToFP32(uint32_t x) { return x << 16; }")
         base = "SFPSTOCHRNDi" if name == "SFPSTOCHRND" else name
-        found = Bits32.DIAGRAMS.get(base + "_BH" if chip == "bh" and base + "_BH" in Bits32.DIAGRAMS else base)[0]
+        found = drawings.get(base + "_BH" if chip == "bh" and base + "_BH" in drawings else base)[0]
         fields = [(f[2].split()[0], f[0], f[1], "signed" in f[2]) for f in found if f[0] < 24 and not f[2][0].isdigit()]
         have = [f[0] for f in fields]
         if name == "SFPSHFT2":                               # two syntaxes: VB and Imm12 name the same bits
@@ -177,4 +177,7 @@ def compare(chip, trials=600, planted=False):
 
 
 if __name__ == "__main__":
-    print(json.dumps(compare(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 600, "planted" in sys.argv), indent=1))
+    try:
+        print(json.dumps(compare(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 600, "planted" in sys.argv), indent=1))
+    except drawn.NoDiagrams as err:
+        sys.exit(str(err))

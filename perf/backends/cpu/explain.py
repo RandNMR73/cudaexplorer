@@ -89,6 +89,7 @@ class Group:
     evidence: dict = field(default_factory=dict)
     ideal: float = 0            # part of its time that a perfect version would still need
     instead: float = 0          # part of its time that doing without its whole-number divisions would add
+    unchecked: float = 0        # part of its samples that don't fit the thread's exact counts, so nothing is said about it
 
 
 def _threads(out):
@@ -146,17 +147,20 @@ class Program:
 
 
 def _steps(rec, micros, threads, prog, slide):
-    """Counted steps by thread, without those another program shared. The exact counts of each thread say when that happened."""
+    """Counted steps by thread, without those another program shared. The exact counts of each thread say when that happened. Where the steps
+    still don't fit them, or can't be compared, that part of the time is `unchecked`."""
     by = defaultdict(list)
     for a, b, d in rec.steps(micros):
         if a.tid in threads and a.pcore and d["FIXED_INSTRUCTIONS"] > 0 and d["FIXED_CYCLES"] > 0:
             by[a.tid].append((a, b, d))
-    dropped = total = 0
+    dropped, total, doubt = 0, 0, {}
     for tid, steps in by.items():
         t = threads[tid]
-        if t.cyc_e > 0.1 * t.cyc or not t.ins:
+        fast = t.ins - t.ins_e                      # the steps are from performance cores, and the system counts those apart
+        if fast < 0.1 * t.ins or not t.ins:
+            doubt[tid] = 1.0                        # hardly any of it ran where the steps are from
             continue
-        want = t.cyc / t.ins
+        want = (t.cyc - t.cyc_e) / fast
         cyc, ins = (sum(d[k] for _, _, d in steps) for k in ("FIXED_CYCLES", "FIXED_INSTRUCTIONS"))
         keep = sorted(steps, key=lambda s: s[2]["FIXED_CYCLES"] / s[2]["FIXED_INSTRUCTIONS"])
         total += len(keep)
@@ -164,7 +168,9 @@ def _steps(rec, micros, threads, prog, slide):
         while len(keep) > least and abs(cyc / ins / want - 1) > 0.03:
             d = keep.pop(0 if cyc / ins < want else -1)[2]
             cyc, ins, dropped = cyc - d["FIXED_CYCLES"], ins - d["FIXED_INSTRUCTIONS"], dropped + 1
-        if keep and ins:                            # what still differs is other programs' cycles: the exact count decides
+        if keep and ins:                            # what still differs is other programs' cycles: the exact count decides how long it took,
+            odd = 1 - min(cyc / ins / want, want * ins / cyc)       # but the other counts of those steps can't be put right
+            doubt[tid] = odd if odd > 0.03 else 0.0
             for _, _, d in keep:
                 d["FIXED_CYCLES"] *= want * ins / cyc
         by[tid] = keep
@@ -178,11 +184,14 @@ def _steps(rec, micros, threads, prog, slide):
                 g.regions[id(here[0])] = (here[0], g.regions.get(id(here[0]), (0, 0))[1] + 1)
             g.counts.update(d)
             g.cycles += d["FIXED_CYCLES"]
+            g.unchecked += d["FIXED_CYCLES"] * doubt[tid]
             mix[g.key] += d["FIXED_CYCLES"]
         n = sum(mix.values())
         threads[tid].shares = {k: v / n for k, v in mix.items()}
     if outside.cycles:
         groups[outside.key] = outside
+    for g in groups.values():
+        g.unchecked /= g.cycles
     return groups, dropped / total if total else 0
 
 
@@ -306,7 +315,7 @@ def _explain(g, prog, places, costs, locks, missed=()):
     if left > 0 and sum(more.values()):
         for cause, w in more.items():
             split[cause] += w * min(1, left / sum(more.values()))
-    g.split = {k: v / c for k, v in split.items() if v / c > 0.0005}
+    g.split = {k: v / c * (1 - g.unchecked) for k, v in split.items() if v / c * (1 - g.unchecked) > 0.0005}
     g.ideal, g.instead = ideal / c, instead / c
 
 
@@ -647,6 +656,8 @@ def _per_thread(t, groups, costs, locks):
         for cause, x in groups[k].split.items():
             got[cause] += on * v / whole * x
             left -= on * v / whole * x
+        got["unexplained"] += on * v / whole * groups[k].unchecked
+        left -= on * v / whole * groups[k].unchecked
     # what is left was in no code of the program's own. The system says exactly how much of it was its own time
     got["system"] = max(0.0, min(left, t.kernel - t.lock_cpu))
     got["unexplained"] += max(0.0, left - got["system"])
@@ -809,9 +820,12 @@ def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveat
     if s.instead:
         caveats.insert(0, f"The inputs are made up because the real ones couldn't be used: {s.instead}")
     if alone and s.sized and s.bytes <= chip["l1_kb"] << 10:         # not when it reaches more by itself, such as a large table
-        caveats.append("The sizes were chosen to fit in the first cache, so this doesn't show what larger data costs.")
+        caveats.append("The lengths made up here fit in the first cache, so this doesn't show what longer inputs cost.")
     if dropped > 0.1:
         caveats.append(f"{dropped:.0%} of the counter samples were left out because another program had used the core in between.")
+    unchecked = sum(g.unchecked * g.cycles for g in groups.values()) / cycles
+    if unchecked > 0.005:
+        caveats.append(f"The samples don't fit the program's exact counts for {unchecked:.0%} of the time: other programs' work is mixed in. That part is counted as unexplained.")
     load, cores_here = max(before, os.getloadavg()[0]), chip["p"] + chip["e"]
     if load > cores_here:
         caveats.append(f"The Mac was busy (load {load:.0f} on {cores_here} cores).")
@@ -821,6 +835,9 @@ def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveat
         unsure = f"other programs were mixed into {dropped:.0%} of the samples"
     if not unsure and not alone and sum(t.cyc_e for t in order) > 0.5 * sum(t.cyc for t in order):
         unsure = "most of it ran on efficiency cores, and the causes come from the performance cores"
+    lead = causes[0]["share"] - (causes[1]["share"] if len(causes) > 1 else 0) if causes else 0
+    if not unsure and unchecked > lead:
+        unsure = f"{unchecked:.0%} of the time couldn't be checked against the exact counts, which is more than the first cause leads by"
     if unexplained > 0.05:
         away = sum(g.cycles for k, g in groups.items() if k == ("outside",)) / cycles
         caveats.append(f"{unexplained:.0%} of the time isn't explained" + (f"; {away:.0%} was in system libraries or the kernel." if away > 0.03 else "."))

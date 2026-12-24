@@ -1,0 +1,109 @@
+[
+ {
+  "file": "gain.c",
+  "function": "kernel",
+  "cause": "overhead",
+  "fixed": "gain_fixed.c",
+  "held_out": false,
+  "board": "pico",
+  "what": "software floating point on a core without a float unit"
+ },
+ {
+  "file": "normalize.c",
+  "function": "kernel",
+  "cause": "divide",
+  "fixed": "normalize_fixed.c",
+  "held_out": false,
+  "board": "pico",
+  "what": "software divide on the M0+"
+ },
+ {
+  "file": "energy.c",
+  "function": "kernel",
+  "cause": "overhead",
+  "fixed": "energy_fixed.c",
+  "held_out": false,
+  "board": "pico",
+  "what": "64-bit maths"
+ },
+ {
+  "file": "packet.c",
+  "function": "kernel",
+  "cause": "overhead",
+  "fixed": "packet_fixed.c",
+  "held_out": true,
+  "board": "pico",
+  "what": "unaligned access on a core that traps on it"
+ },
+ {
+  "file": "mixer.c",
+  "function": "kernel",
+  "cause": "frontend",
+  "fixed": "mixer_fixed.c",
+  "held_out": false,
+  "board": "stm32f407",
+  "what": "flash wait states"
+ },
+ {
+  "file": "volume.c",
+  "function": "kernel",
+  "cause": "overhead",
+  "fixed": "volume_fixed.c",
+  "held_out": true,
+  "board": "stm32f407",
+  "what": "double constants on a core with a 32-bit float unit"
+ },
+ {
+  "file": "ring.c",
+  "function": "kernel",
+  "cause": "divide",
+  "fixed": "ring_fixed.c",
+  "held_out": true,
+  "board": "stm32f407",
+  "what": "a hardware divide in every step"
+ },
+ {
+  "file": "checksum.c",
+  "function": "kernel",
+  "cause": "compute",
+  "held_out": true,
+  "board": "pico",
+  "what": "nothing: this one is healthy"
+ },
+ {
+  "file": "columns.c",
+  "function": "kernel",
+  "cause": "memory",
+  "fixed": "columns_fixed.c",
+  "held_out": false,
+  "board": "pi4",
+  "what": "cache misses on the Pi"
+ },
+ {
+  "file": "hops.c",
+  "function": "kernel",
+  "cause": "memory",
+  "fixed": "hops_fixed.c",
+  "held_out": true,
+  "board": "pi3",
+  "what": "loads that wait for the one before, in main memory"
+ },
+ {
+  "file": "total.c",
+  "function": "kernel",
+  "cause": "dependency",
+  "fixed": "total_fixed.c",
+  "held_out": true,
+  "board": "pi3",
+  "what": "a chain of additions"
+ },
+ {
+  "file": "filter.c",
+  "function": "kernel",
+  "cause": "branch",
+  "fixed": "filter_fixed.c",
+  "held_out": true,
+  "board": "pi5",
+  "what": "a branch that can't be guessed"
+ }
+]

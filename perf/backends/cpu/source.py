@@ -11,11 +11,13 @@ import os
 import re
 import signal
 import subprocess
+import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
+from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
 CPP = (".cc", ".cpp", ".cxx", ".mm")
@@ -511,3 +513,17 @@ def subject(request, alone=False) -> Subject:
     elif s.function:
         s.params, s.returns, _ = signature(path, s.function, s.compiler, flags)
     return s
+
+
+def called_with(path, function) -> str:
+    """What `why` would call this function with when no sizes are given: "real" data, in the program's own run; "nothing", as it takes no arguments;
+    made-up "lengths", which are picked to fit in the first cache; or other made-up "values"."""
+    s = subject(SimpleNamespace(path=path, function=function, inputs={}, options={}))
+    return "real" if s.function is None or s.within else "nothing" if not s.params else "lengths" if any(p.role == "length" for p in s.params) else "values"
+
+
+if __name__ == "__main__":                          # for a page that wants to say it before anything is run
+    try:
+        print(called_with(*sys.argv[1:3]))
+    except Refused as err:
+        sys.exit(str(err))

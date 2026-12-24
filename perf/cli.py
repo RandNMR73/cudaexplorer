@@ -2,10 +2,13 @@
 
     python3 explorer.py why FILE[:FUNCTION]     run it, and say what limits it and what to try
     python3 explorer.py why --on HARDWARE --run COMMAND...   run a whole program, in any language, and say the same
+                                                  This can run your program twice (`hardware` says where). Put --once before --run when it sends,
+                                                  writes, deletes or charges for anything
     python3 explorer.py why --last              the newest answer again, without running anything
     python3 explorer.py history [FILE]          saved answers, the newest first
     python3 explorer.py compare [A B]           two answers for the same work, by default the last two
     python3 explorer.py hardware                what this can explain here, and what the rest needs
+    python3 explorer.py next | optimize | try | attempts | goals | finish     from an answer to a faster program (docs/OPTIMIZE.md)
 
 Every record is kept in ~/.cache/kernel-explorer/records (or $KERNEL_EXPLORER_HOME/records). Agents use perf/mcp.py.
 """
@@ -18,6 +21,7 @@ import json
 import os
 import re
 import secrets
+import shlex
 import shutil
 import signal
 import sys
@@ -31,7 +35,6 @@ import record  # noqa: E402
 
 PROG = "python3 explorer.py"
 WIDTH = 100
-VERBS = ("why", "history", "compare", "hardware")
 OURS = (TypeError, KeyError, IndexError, AttributeError, NameError, NotImplementedError, AssertionError, ZeroDivisionError, ImportError)
 
 
@@ -45,10 +48,10 @@ def hardware(only=None, suffix=None) -> list[dict]:
     """Every backend and whether it can run here. One that is broken is a row with an error. With a suffix, only those that take it are asked."""
     rows = []
     for name in [only] if only else backends.names():
-        row = {"name": name, "title": name, "suffixes": [], "ready": False, "why": "", "setup": "", "cost": "", "targets": [], "programs": False, "languages": []}
+        row = {"name": name, "title": name, "suffixes": [], "ready": False, "why": "", "setup": "", "cost": "", "targets": [], "programs": False, "once": False, "runs": 1, "languages": []}
         try:
             mod = backends.load(name)
-            row.update(title=mod.TITLE, suffixes=list(mod.SUFFIXES), programs=bool(getattr(mod, "PROGRAMS", False)), languages=backends.languages(mod))
+            row.update(title=mod.TITLE, suffixes=list(mod.SUFFIXES), programs=bool(getattr(mod, "PROGRAMS", False)), once=bool(getattr(mod, "ONCE", False)), runs=getattr(mod, "RUNS", 1), languages=backends.languages(mod))
             if suffix is not None and suffix not in mod.SUFFIXES:
                 rows.append(row)
                 continue
@@ -117,7 +120,7 @@ def quiet():
         os.close(keep)
 
 
-def explain(row, path, function=None, target=None, threads=None, inputs=None, may_spend=False, command=()) -> dict:
+def explain(row, path, function=None, target=None, threads=None, inputs=None, may_spend=False, command=(), once=False, keep=True) -> dict:
     """Run a backend and save what it says. `may_spend` is only ever a person's answer to the question in `ask_person`."""
     title = row["title"]
     if row["cost"] and not may_spend:
@@ -129,7 +132,7 @@ def explain(row, path, function=None, target=None, threads=None, inputs=None, ma
         raise Refused("--threads needs a number from 1.")
     path = Path(path).resolve() if path else None
     before = sha(path) if path else None
-    ask = backends.Request(path=path, function=function, target=target, inputs=dict(inputs or {}), threads=threads, may_spend=may_spend, command=tuple(command))
+    ask = backends.Request(path=path, function=function, target=target, inputs=dict(inputs or {}), threads=threads, may_spend=may_spend, command=tuple(command), options={"once": True} if once else {})
     try:
         rec = backends.why(ask, row["name"])
     except (Exception, SystemExit) as err:  # noqa: BLE001 - whatever a backend raises, say it in words
@@ -137,7 +140,8 @@ def explain(row, path, function=None, target=None, threads=None, inputs=None, ma
         if isinstance(err, OURS):
             said = f"it failed with {type(err).__name__}: {said}. That is a fault in the tool, not in your file: python3 perf/check.py {row['name']}"
         raise Refused(said if said.startswith(title) else f"{title}: {said}") from err
-    return save(rec, {"file": str(path) if path else None, "command": list(command), "folder": str(Path.cwd()) if command else None, "function": function, "target": target, "threads": threads, "inputs": ask.inputs}, before)
+    request = {"file": str(path) if path else None, "command": list(command), "folder": str(Path.cwd()) if command else None, "function": function, "target": target, "threads": threads, "inputs": ask.inputs, **({"once": True} if once else {})}
+    return save(rec, request, before) if keep else {"id": None, "when": time.time(), "request": request, "file_sha256": before, "record": rec}
 
 
 # --- history ---
@@ -214,7 +218,8 @@ def find(name) -> dict:
 
 def subject(k):
     s = k["record"]["subject"]
-    return k["record"]["backend"], Path(str(k["request"].get("file") or s["file"])).name, s["function"]
+    file = s["file"] if k["request"].get("command") else k["request"].get("file") or s["file"]      # a command's file is what starts it, such as python3
+    return k["record"]["backend"], Path(str(file)).name, s["function"]
 
 
 def last_two() -> tuple[dict, dict]:
@@ -224,6 +229,17 @@ def last_two() -> tuple[dict, dict]:
     if not old:
         raise Refused(f"There is only one record of {where(new)}. Change the code, run {PROG} why again, then compare.")
     return old, new
+
+
+def shares_of(rec) -> dict:
+    """Each cause's share of the cost. The profiler's own work has a row of its own, `profiler`: in a cause's row it would look like the program's."""
+    out, ours = {}, 0.0
+    for c in rec["causes"]:
+        mine = min(c["share"], sum(p["share"] for p in c.get("parts") or [] if p["name"] == record.OURS))
+        ours += mine
+        if c["share"] - mine > 1e-9 or not mine:
+            out[c["id"]] = c["share"] - mine
+    return {**out, **({"profiler": ours} if ours else {}), "unexplained": rec["unexplained"] if rec["unexplained"] > 1e-9 else 0.0}          # less is only rounding
 
 
 def compare(a, b) -> dict:
@@ -244,19 +260,23 @@ def compare(a, b) -> dict:
     same("different metrics", [ra["metric"]["name"], ra["metric"]["unit"]], [rb["metric"]["name"], rb["metric"]["unit"]])
     same("numbers from different sources", ra["metric"]["source"], rb["metric"]["source"])
     if wrong:
-        raise Refused(f"These two can't be compared: {'; '.join(wrong)}. Run both the same way: {PROG} why FILE:FUNCTION")
+        how = "--on HARDWARE --run COMMAND, both with --once or both without" if a["request"].get("command") else "FILE:FUNCTION"
+        raise Refused(f"These two can't be compared: {'; '.join(wrong)}. Run both the same way: {PROG} why {how}")
     ma, mb = ra["metric"], rb["metric"]
     ratio = {"value": mb["value"] / ma["value"] if ma["value"] else None, "low": mb["low"] / ma["high"] if ma["high"] else None,
              "high": mb["high"] / ma["low"] if ma["low"] else None}
     count = ma["unit"] == "instructions"                         # an emulator's cost: fewer of them can still take longer
-    if count or None in ratio.values() or ratio["low"] <= 1 <= ratio["high"]:
+    lone = ma["source"] == "measured" and min(ma["samples"], mb["samples"]) == 1        # nothing says how much two runs of the same code differ
+    if count or lone or None in ratio.values() or ratio["low"] <= 1 <= ratio["high"]:
         verdict = "unclear"
     else:
         verdict = "faster" if ratio["high"] < 1 else "slower"
-    shares = [{c["id"]: c["share"] for c in r["causes"]} | {"unexplained": r["unexplained"]} for r in (ra, rb)]
+    shares = [shares_of(r) for r in (ra, rb)]
     causes = [{"id": i, "before": shares[0].get(i, 0) * ma["value"], "after": shares[1].get(i, 0) * mb["value"]} for i in shares[0] | shares[1]]
     causes.sort(key=lambda c: -abs(c["after"] - c["before"]))
     notes = ["The cost is a count of instructions, not a time, so it can't say which is faster."] if count else []
+    if lone:
+        notes.append(f"One of them ran only one time, so the noise isn't known. {PROG} optimize times both versions side by side.")
     if ra["target"]["detail"] != rb["target"]["detail"]:
         notes.append(f"The build or machine details differ: {text(ra['target']['detail'])}; then {text(rb['target']['detail'])}.")
     if a["request"].get("file") != b["request"].get("file"):
@@ -297,6 +317,10 @@ def names_of(causes) -> list[str]:
 
 
 def where(k) -> str:
+    """What was explained, as it was asked for: FILE:FUNCTION, or the command."""
+    if k["request"].get("command"):
+        said = text(shlex.join(map(str, k["request"]["command"])))
+        return said if len(said) <= 60 else said[:57] + "..."
     _, file, function = subject(k)
     return text(f"{file}:{function}" if function else file)
 
@@ -342,7 +366,7 @@ def unit_lines(units) -> list[str]:
         deep, rows = {}, []
         for u in units:
             deep[u["id"]] = deep.get(u["parent"], -1) + 1
-            rows.append(["  " * deep[u["id"]] + text(u["id"]), text(u["kind"]), f"busy {part(u['busy'])}", f"work {part(u['share'])}", u["source"],
+            rows.append(["  " * deep[u["id"]] + text(u["id"]), text(u["kind"]), f"busy {part(u['busy'])}" + states_of(u), f"work {part(u['share'])}", u["source"],
                          ", ".join(names_of(u["causes"])[:3])])
         return columns(rows)
     rows, kinds = [], {}
@@ -354,6 +378,12 @@ def unit_lines(units) -> list[str]:
         rows.append([f"{len(us)} x {kind}", f"busy {part(us[0]['busy'])} to {part(us[-1]['busy'])}", f"middle {part(us[len(us) // 2]['busy'])}",
                      ", ".join(sorted({u["source"] for u in us})), ends])
     return columns(rows)
+
+
+def states_of(unit) -> str:
+    """For a thread: the rest of its life, in line for a core or stopped."""
+    s = unit.get("states")
+    return f", ready {part(s['ready'])}, blocked {part(s['blocked'])}" if s else ""
 
 
 def seconds(t) -> str:
@@ -371,7 +401,8 @@ def operation_lines(ops, most=8) -> list[str]:
     rows = [["", "held up", "calls", "usual", "worst", ""]]
     for o in top:
         at = f"{Path(str(o['file'])).name}:{o['line']}" if o["file"] and o["line"] else ""
-        rows.append([text(o["name"]) + (f" {text(o['with'])}" if o["with"] else ""), part(o["blocking"]) if o["blocking"] is not None else "-",
+        other = text(o["with"] or "")
+        rows.append([text(o["name"]) + (f" {other if len(other) <= 40 else '...' + other[-37:]}" if other else ""), part(o["blocking"]) if o["blocking"] is not None else "-",
                      f"{o['count']:,}" + (f" ({o['failed']:,} failed)" if o["failed"] else ""), seconds(o["seconds"]["median"]), seconds(o["seconds"]["longest"]),
                      ", ".join(x for x in (o["cause"], text(at), o["source"]) if x)])
     return columns(rows, right=(1, 2, 3, 4)) + ([f"  and {len(ops) - most} more: add --json."] if len(ops) > most else [])
@@ -389,6 +420,23 @@ def stage_lines(stages, most=12) -> list[str]:
     return columns(rows, right=(1,)) + ([f"  and {len(stages) - most} more: add --json."] if len(stages) > most else [])
 
 
+def overhead_lines(rows, most=10) -> list[str]:
+    """The kinds of overhead that cost most, and then every kind that can't be seen, with the reason."""
+    known = sorted((o for o in rows if o["seen"] != "unseen"), key=lambda o: (-(o["blocking"] or 0), -(o["seconds"] or 0), -(o["count"] or 0)))
+    out = [["", "held up", "times", "in all", ""]]
+    for o in known[:most]:
+        at = f"{Path(str(o['file'])).name}:{o['line']}" if o["file"] and o["line"] else ""
+        out.append([text(o["name"]), part(o["blocking"]) if o["blocking"] is not None else "-", f"{o['count']:,}" if o["count"] is not None else "-", seconds(o["seconds"]),
+                    ", ".join(x for x in (text(at), "estimated" if o["seen"] == "estimated" else o["source"]) if x)])
+    out = columns(out, right=(1, 2, 3)) + ([f"  and {len(known) - most} more that cost less: add --json."] if len(known) > most else [])
+    out += wrap("held up: the part of the run that waited for it. in all: its time over every thread, also while others did the work.", "  ", "  ")
+    unseen = {}
+    for o in rows:
+        if o["seen"] == "unseen":
+            unseen.setdefault(text(o["why"]), []).append(text(o["name"]))
+    return out + [x for why, names in unseen.items() for x in wrap(f"Not seen: {', '.join(names)}. Why: {why}", "  ", "    ")]
+
+
 def limit_text(rec) -> str:
     m, l = rec["metric"], rec["limit"]
     if not l:
@@ -398,6 +446,15 @@ def limit_text(rec) -> str:
         return said
     far = m["value"] / l["value"]
     return (f"{times(far)} the least possible: " if far >= 1.1 else "at the limit: " if far > 0.9 else f"{times(far)} the limit, so the limit is wrong: ") + said
+
+
+def closer(k) -> list[dict]:
+    """What shows the same work more closely, as its backend says: [{text, command, page}]. A fault there costs the hint, not the answer."""
+    try:
+        f = getattr(backends.load(k["record"]["backend"]), "closer", None)
+        return f(k) if f else []
+    except Exception:           # noqa: BLE001  whatever it is
+        return []
 
 
 def answer_text(k, bold=lambda s: s) -> str:
@@ -423,6 +480,12 @@ def answer_text(k, bold=lambda s: s) -> str:
                         for l in sorted(rec["lines"], key=lambda l: -l["share"])[:5]], right=(1,))
     if rec.get("operations"):
         out += ["", bold("What it waited for and called")] + operation_lines(rec["operations"])
+    if rec.get("energy"):
+        e = rec["energy"]
+        fast = f", {e['fast'] / e['joules']:.0%} of it on the fast cores" if e["fast"] is not None and e["joules"] else ""
+        out += ["", bold("Energy")] + wrap(f"{e['joules']:.3g} J{fast}; {e['wakeups']:,} wake-ups by interrupts. {e['covers']}.", "  ")
+    if rec.get("overheads"):
+        out += ["", bold("Overhead, one by one")] + overhead_lines(rec["overheads"])
     if rec.get("stages"):
         out += ["", bold("Stages")] + stage_lines(rec["stages"])
     if len(rec["units"]) > 1:
@@ -432,12 +495,16 @@ def answer_text(k, bold=lambda s: s) -> str:
         for i, a in enumerate(rec["advice"], 1):
             p = a["predicted"]
             out += wrap(f"{a['try']} [{a['cause']}]", f"  {i}. ")
-            out += wrap(f"Predicted: {times(p['low'])} to {times(p['high'])} the cost now, not yet tried." if p else "No prediction of the gain.", "     ")
+            most = f"Saves at most {a['at_most']:.0%} of the time." if a.get("at_most") is not None else ""
+            out += wrap(f"Predicted: {times(p['low'])} to {times(p['high'])} the cost now, not yet tried." if p else most or "No prediction of the gain.", "     ")
             out += wrap(a["why"], "     ") if a["why"] else []
     if rec["caveats"]:
         out += ["", bold("Keep in mind")] + [x for c in rec["caveats"] for x in wrap(c, "  - ")]
     if k.get("file_sha256") and sha(k["request"].get("file") or "") != k["file_sha256"]:
         out += ["", "The file has changed since this ran, or is gone."]
+    look = closer(k)
+    if look:
+        out += ["", bold("Look closer")] + [x for c in look for x in wrap(f"{text(c['text'])}:", "  ") + [f"    {text(c['command'])}"]]
     more = [f"{len(rec[n])} {n if len(rec[n]) > 1 else n[:-1]}" for n in ("moves", "spans") if rec[n]]
     out += ["", (f"Saved as {k['id']}." if k["id"] else "Not saved.") + (f" It also holds {' and '.join(more)}: add --json." if more else "")]
     return "\n".join(out)
@@ -448,25 +515,26 @@ def compare_text(d, a, b, bold=lambda s: s) -> str:
     if ma["unit"] == "instructions":
         said = f"Whether {where(b)} is faster isn't known. It ran {times(r['value'])} the instructions." if r["value"] else f"Whether {where(b)} is faster isn't known."
     elif d["verdict"] == "unclear":
-        said = f"No clear difference for {where(b)}: the two runs' spreads overlap."
+        said = f"No clear difference for {where(b)}: " + ("the two runs' spreads overlap." if min(ma["samples"], mb["samples"]) > 1 else f"{times(r['value'])} the cost, from too few runs to know the noise." if r["value"] else "the cost is too small.")
     else:
         said = f"{where(b)} is {d['verdict']}: {times(r['value'])} the cost, between {times(r['low'])} and {times(r['high'])}."
     unit = text(ma["unit"])
     rows = [["", "before", "after", "change", ""], ["cost", num(ma["value"]), num(mb["value"]), f"{mb['value'] - ma['value']:+.3g}", f"{unit}, {d['source']}"]]
-    rows += [["  " + c["id"], num(c["before"]), num(c["after"]), f"{c['after'] - c['before']:+.3g}", ""] for c in d["causes"]]
+    rows += [["  " + ("this profiler" if c["id"] == "profiler" else c["id"]), num(c["before"]), num(c["after"]), f"{c['after'] - c['before']:+.3g}", ""] for c in d["causes"]]
     return "\n".join([bold(x) for x in wrap(said)] + [""] + columns(rows, right=(1, 2, 3)) + [""] + [x for n in d["notes"] for x in wrap(n, "  - ")]
                      + [f"Compared {a['id']} with {b['id']}."])
 
 
 def history_rows(path=None, limit=20) -> list[dict]:
+    import attempts
     out = []
     for k in saved(path):
         if len(out) >= limit:
             break
         r = k["record"]
         out.append({"id": k["id"], "when": time.strftime("%Y-%m-%d %H:%M", time.localtime(k["when"])), "file": k["request"].get("file"),
-                    "function": r["subject"]["function"], "backend": r["backend"], "target": r["target"]["name"], "cost": r["metric"]["value"],
-                    "unit": r["metric"]["unit"], "source": r["metric"]["source"], "main_cause": record.main_cause(r), "answer": r["answer"]})
+                    "command": k["request"].get("command"), "title": where(k), "function": r["subject"]["function"], "backend": r["backend"], "target": r["target"]["name"], "cost": r["metric"]["value"],
+                    "unit": r["metric"]["unit"], "source": r["metric"]["source"], "main_cause": max(attempts.fixable(r)["causes"], key=lambda c: c["share"], default={"id": None})["id"], "answer": r["answer"]})
     return out
 
 
@@ -511,9 +579,13 @@ def why(args, bold):
             raise Refused(f"There is no program {args.run[0]} here. Check the name, or start it with ./ when it is in this folder.")
         with quiet():
             row = choose_for_program(args.on)
+        if args.once and not row["once"]:
+            raise Refused(f"{row['title']} doesn't promise to start a program only once, so --once is refused. Nothing was run.")
         yes = bool(row["cost"]) and not args.json and not args.kept and ask_person(row)
         with quiet():
-            k = explain(row, found, None, args.target, args.threads, None, yes, args.run)
+            k = explain(row, found, None, args.target, args.threads, None, yes, args.run, args.once)
+    elif args.once:
+        raise Refused(f"--once goes with a whole program, before --run: {PROG} why --on HARDWARE --once --run ./program its arguments")
     elif args.last or args.id:
         if args.last and args.what:
             path, _ = split(args.what)
@@ -547,7 +619,9 @@ def main(argv=None):
     w.add_argument("--json", action="store_true", help="the whole record (perf/FORMAT.md)")
     w.add_argument("--last", action="store_true", help="the newest saved answer, for FILE if one is named; runs nothing")
     w.add_argument("--id", help="a saved answer from `history`; runs nothing")
-    w.add_argument("--run", nargs=argparse.REMAINDER, metavar="COMMAND", help="a whole program and its arguments, run as it is; must come last")
+    w.add_argument("--run", nargs=argparse.REMAINDER, metavar="COMMAND", help="a whole program and its arguments, run as it is. Some hardware runs your program twice: see --once. Must come last")
+    w.add_argument("--once", action="store_true", help="with --run: start the program one time only. Without it, it can be started twice: use this for anything that sends, writes, "
+                   "deletes or charges. The time without the profiler is then not known")
     w.add_argument("--kept", action="store_true", help=argparse.SUPPRESS)       # the record with its id, for mcp.py
     h = sub.add_parser("history", help="saved answers, the newest first")
     h.add_argument("file", nargs="?")
@@ -558,6 +632,8 @@ def main(argv=None):
     c.add_argument("--json", action="store_true")
     r = sub.add_parser("hardware", help="what can be explained here")
     r.add_argument("--json", action="store_true")
+    import attempts
+    attempts.add(sub)
     args = ap.parse_args(argv)
     colour = sys.stdout.isatty() and not os.environ.get("NO_COLOR") and os.environ.get("TERM") != "dumb"
 
@@ -578,7 +654,7 @@ def main(argv=None):
             elif not rows:
                 print(f"Nothing is saved{f' for {args.file}' if args.file else ' yet'}. Start with: {PROG} why FILE:FUNCTION")
             else:
-                print("\n".join(columns([[x["id"], text(f"{Path(str(x['file'])).name}:{x['function']}"), text(x["backend"]), f"{num(x['cost'])} {text(x['unit'])}",
+                print("\n".join(columns([[x["id"], x["title"], text(x["backend"]), f"{num(x['cost'])} {text(x['unit'])}",
                                           x["source"], x["main_cause"] or "unexplained"] for x in rows], right=(3,))))
             return 0
         if args.verb == "compare":
@@ -588,6 +664,8 @@ def main(argv=None):
             d = compare(a, b)
             print(json.dumps(d, indent=1) if args.json else compare_text(d, a, b, bold))
             return 0
+        if args.verb in attempts.VERBS:
+            return attempts.main(args, bold)
         with quiet():
             rows = hardware()
         if args.json:
@@ -597,7 +675,7 @@ def main(argv=None):
         for x in [] if args.json else rows:
             print("\n".join(wrap(f"{x['name']}: {x['title']}. {'Ready' if x['ready'] else 'Not ready'}{'.' if x['ready'] and not x['cost'] else ''}"
                                  + (f", but it costs money: {x['cost']}." if x["ready"] and x["cost"] else "") + (f" {x['why']} {x['setup']}" if not x["ready"] else ""), "", "  ")))
-            print("\n".join(columns([["takes", " ".join(x["suffixes"]) + (", or any program with --run" if x["programs"] else "")]]
+            print("\n".join(columns([["takes", ", or ".join([" ".join(x["suffixes"])] * bool(x["suffixes"]) + ["any program with --run" + (" (runs it twice, or one time with --once)" if x["runs"] == 2 else "")] * x["programs"])]]
                                     + [[s, ", ".join(y["name"] for y in x["languages"] if y["state"] == s)] for s in backends.STATES if any(y["state"] == s for y in x["languages"])] + [["target", f"{t['id']}  {t['name']} ({t['source']})"] for t in x["targets"]])))
         return 0
     except Refused as err:
@@ -609,4 +687,5 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    import cli      # by its name, so that attempts.py and this are one module and not two
+    raise SystemExit(cli.main())

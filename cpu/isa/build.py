@@ -1,6 +1,7 @@
 """Builds cpu/isa/data/arm64.json.gz and x86_64.json.gz from the LLVM installed here. Run it after LLVM is updated:
 
     python3 cpu/isa/build.py                  one to four minutes, most of it compiling every intrinsic
+    python3 cpu/isa/riscv.py                  RISC-V's, ten seconds: data/riscv64.json.gz
     python3 cpu/isa/build.py --work DIR       keep each part's result in DIR, so that joining them again takes seconds
 
 Three parts: walk.cpp asks LLVM for every form, its bits and other chips' timing tables; learn.py compiles C and intrinsics; names.py

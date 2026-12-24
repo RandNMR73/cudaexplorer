@@ -16,7 +16,11 @@ FIELDS = {"format": int, "backend": str, "target": dict, "subject": dict, "workl
           "causes": list, "unexplained": (int, float), "units": list, "lines": list, "advice": list, "moves": list, "spans": list, "caveats": list, "answer": str}
 
 
-OPTIONAL = {"stages": list, "operations": list}
+OPTIONAL = {"timeline": dict, "stages": list, "operations": list, "overheads": list, "energy": dict}
+OURS = "this profiler"                          # in a cause's `parts`, the profiler's own time: never something a fix can save
+NO_CORE = "ready, but no core was free"         # and time in which others had the cores
+WATCHED = "while watched"                       # how a metric's name ends when the profiler's own time is in it
+SEEN = ("seen", "estimated", "unseen")
 
 
 def problems(rec) -> list[str]:
@@ -115,6 +119,8 @@ def problems(rec) -> list[str]:
                 bad.append(f"{w} ends before it starts")
             if v["unit"] not in ids:
                 bad.append(f"{w}.unit must be an id in units")
+            if v.get("by") is not None and v["by"] not in ids:
+                bad.append(f"{w}.by must be an id in units")
             if v["cause"] is not None and v["cause"] not in CAUSES:
                 bad.append(f"{w}.cause {v['cause']!r} is unknown")
     names, top = set(), 0.0
@@ -159,16 +165,45 @@ def problems(rec) -> list[str]:
                 known = [num(f"{w}.seconds.{k}", t[k]) for k in ("median", "p99", "longest") if t[k] is not None]
                 if known != sorted(known):
                     bad.append(f"{w}.seconds needs median <= p99 <= longest")
+    e = rec.get("energy")
+    if isinstance(e, dict) and need("energy", e, "joules", "fast", "wakeups", "source", "covers"):
+        joules = num("energy.joules", e["joules"])
+        if e["fast"] is not None:
+            num("energy.fast", e["fast"], 0, joules * 1.001)
+        num("energy.wakeups", e["wakeups"])
+        source("energy", e)
+    for i, o in enumerate(rec.get("overheads", [])):
+        w = f"overheads[{i}]"
+        if need(w, o, "name", "seen", "count", "seconds", "blocking", "file", "line", "source", "why"):
+            if o["seen"] not in SEEN:
+                bad.append(f"{w}.seen must be one of {', '.join(SEEN)}")
+            elif o["seen"] == "unseen":
+                if not o["why"] or any(o[k] is not None for k in ("count", "seconds", "blocking")):
+                    bad.append(f"{w} is unseen: it needs a reason in why, and no numbers")
+            else:
+                source(w, o)
+            for k, top in (("count", math.inf), ("seconds", math.inf), ("blocking", 1)):
+                if o[k] is not None:
+                    num(f"{w}.{k}", o[k], 0, top)
+    for i, u in enumerate(rec["units"]):
+        if isinstance(u, dict) and "states" in u and need(f"units[{i}].states", u["states"], "running", "ready", "blocked", "source"):
+            source(f"units[{i}].states", u["states"])
+            for k in ("running", "ready", "blocked"):
+                num(f"units[{i}].states.{k}", u["states"][k], 0, 1)
     for i, l in enumerate(rec["lines"]):
         if need(f"lines[{i}]", l, "file", "line", "share", "causes", "source"):
             num(f"lines[{i}].share", l["share"], 0, 1)
             parts(f"lines[{i}]", l)
             source(f"lines[{i}]", l)
+            if "function" in l and (not isinstance(l["function"], str) or not l["function"]):
+                bad.append(f"lines[{i}].function must be a name, or left out")
     for i, a in enumerate(rec["advice"]):
         if need(f"advice[{i}]", a, "cause", "try", "predicted", "why") and a["predicted"] is not None:
             if need(f"advice[{i}].predicted", a["predicted"], "low", "high"):
                 num(f"advice[{i}].predicted.low", a["predicted"]["low"])
                 num(f"advice[{i}].predicted.high", a["predicted"]["high"])
+        if isinstance(a, dict) and a.get("at_most") is not None:
+            num(f"advice[{i}].at_most", a["at_most"], 0, 1)
     if not rec["answer"].strip():
         bad.append("answer is empty")
     return bad

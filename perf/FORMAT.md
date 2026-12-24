@@ -16,7 +16,7 @@ to try. It is JSON:
 | --- | --- |
 | `format` | `1` |
 | `backend` | the name of its folder in `perf/backends` |
-| `target` | `{name, detail}`: the exact machine (`name` is what tells two machines apart when records are compared) and how the code was built for it |
+| `target` | `{name, detail}`: the exact machine (`name` is what tells two machines apart when records are compared) and how the code was built for it. Optional `load`: the machine's load before and after, and `cores`, how many it has, so that a page can say when others kept it busy. `reliable: false`: don't act on this answer |
 | `subject` | `{file, function, digest}`: what was measured, with a digest of the source |
 | `workload` | `{inputs, generated}`: the sizes and values used, and whether the tool made them up |
 | `metric` | `{name, unit, value, low, high, samples, source}`: the headline cost, with its spread |
@@ -26,9 +26,10 @@ to try. It is JSON:
 | `units` | list of `{id, kind, parent, busy, share, causes, source}`: the parts that ran in parallel, such as threads and cores, GPCs and SMs, or tiles. `parent` is another unit's id or `null`; `busy` is the part of the run it was working; `share` is its part of the work |
 | `moves` | list of `{from, to, bytes, busy, limit, source}`: data moved between two units (a memory is a unit too); `limit` is the link's most bytes a second, or `null`, and `busy` the part of the run it was in use, or `null` |
 | `spans` | list of `{unit, name, start, end, cause, source}`: what a unit did when, in seconds from the start of the run. `cause` is `null` while it worked. A span inside another on the same unit is nested in it, and the outer one is listed first; things that overlap without nesting belong to child units |
+| `timeline` | optional `{aligned, complete}` for `spans`: whether times in two units can be compared, and whether every unit of the run is there. The timeline page needs both to say what the run waited for. `path: true` says that `spans` are the critical path itself: one after another, whichever unit they are on, from the start of the run to its end. A span there may have `by`, the unit that ended the wait and handed over to this one, and `with`, the other side of the wait, as in `operations`; `null` is not known |
 | `stages` | optional list of `{name, parent, share, causes, limit, bytes, saves, source}`: the named parts of one run, summed over its units. See below |
-| `lines` | list of `{file, line, share, causes, source}`, the costliest first |
-| `advice` | list of `{cause, try, predicted, why}`; `predicted` is `{low, high}`, the new cost over the old, or `null` |
+| `lines` | list of `{file, line, share, causes, source}`, the costliest first. Optional `function`: the name of the function the line is in, so that a whole program's hot line can be looked into on its own |
+| `advice` | list of `{cause, try, predicted, why}`; `predicted` is `{low, high}`, the new cost over the old, or `null`. Optional `at_most`: the part of the run it could save if all of that time went away. That is arithmetic and not a prediction, so `predicted` is then `null` |
 | `caveats` | plain sentences: a busy machine, a counter that was not available, a model that stands in for the real chip |
 | `answer` | one sentence for a person who reads nothing else |
 
@@ -54,6 +55,21 @@ So a record covers the whole time from start to end, not only the time on a core
 for something that has a name. For the network, split a request where the evidence allows: finding the name, connecting, securing, sending,
 waiting for the first byte, receiving. The time until the first byte includes both the trip and the other machine's work, and one side alone
 can't tell them apart, so say that instead of guessing.
+
+`energy` is an optional `{joules, fast, wakeups, source, covers}`, for a system that keeps count of it: what the program used, how much of that on the fast cores (`null` when the
+system doesn't say), how often an interrupt woke a core for it, and in `covers` a sentence on what the number includes and who worked it out. Leave `energy` out when it isn't known.
+
+`overheads` is an optional list of what a system costs a program besides the program's own work, one entry for each kind and never one lump:
+`{name, seen, count, seconds, blocking, file, line, source, why}`. `seen` is `seen`, `estimated` or `unseen`. An `unseen` one has no numbers, and
+`why` says what stops this tool from seeing it: a kind that can't be seen is listed, not left out. `seconds` is over all units and `blocking` as
+in `operations`; either is `null` when only the count is known. The entries overlap with `causes` and `operations` and are never added up. It is a
+list of its own because an operation has a time, and these include counts without a time and kinds with neither.
+
+A unit may have `states`, `{running, ready, blocked, source}`, three shares of its life that add up to 1. `ready` is able to run, with no core free.
+
+A cause may have `parts`, a list of `{name, share, source, file, line}`: what it is made of, the largest first, each a share of the whole run.
+Two names mean the same everywhere: `this profiler` is the profiler's own time, and `ready, but no core was free` is time in which others had the cores. `next` takes
+both out of what a fix can save. A metric whose name ends in `while watched` has the profiler's time in it.
 
 `source` is one of `measured` (counted on that hardware), `sampled` (estimated from samples on it), `translated` (another machine
 running translated code), `modelled` (computed, nothing ran), `simulated`, `recorded` (measured earlier or elsewhere).

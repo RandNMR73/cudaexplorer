@@ -1,7 +1,7 @@
 # CPU instruction atlas
 
-Every ARM (A64) and x86-64 instruction LLVM knows: its forms, its bits, what it reads and writes, how long it takes and where that number comes
-from. It is two sets, `arm64` and `x86_64`, in the [instruction atlas](../isa/FORMAT.md) that any hardware can join.
+Every ARM (A64), x86-64 and standard RISC-V instruction LLVM knows: its forms, its bits, what it reads and writes, how long it takes and where that number comes
+from. It is three sets, `arm64`, `x86_64` and `riscv64`, in the [instruction atlas](../isa/FORMAT.md) that any hardware can join.
 
     python3 explorer.py                                   # http://127.0.0.1:8770/atlas/, or Instructions on the CPU page
     python3 explorer.py isa 'fmla v0.4s, v1.4s, v2.4s'    # the same in the terminal
@@ -32,6 +32,12 @@ names the owner.
 
 A form is one entry of LLVM's tables. That is finer than a manual's in some places (each vector width is one) and coarser in others: `add x0, x1, x2`
 and `add x0, x1, x2, lsl #4` are one form with different costs. Where that matters the atlas times both and gives each a name: `ADDXrs:plain` and `ADDXrs`.
+
+**RISC-V** has its 1,311 standard 64-bit forms, vectors included, and times for the chips with vectors that LLVM has a table for. All of them are modelled:
+nothing here runs RISC-V but an emulator, which has no cycles. A vector instruction's time hangs on how many registers it works on at once, so it is asked for twice,
+at LMUL 1 and LMUL 8. SiFive's X280 starts one `vadd.vv` every 2 cycles at LMUL 1 and one every 16 at LMUL 8. The bits agree with
+Tenstorrent's documentation of its own RISC-V cores for the instructions both have. Left out: instructions only one maker has, drafts, and extensions that give the
+same bits a second meaning (Zfinx, Zcmp, Zcmt, Zilsd).
 
 ## How the times are made
 
@@ -67,7 +73,7 @@ shell, and prints a sentence on stderr with a nonzero exit when it can't. [isa/F
 
 ## Building the data again
 
-After Homebrew's `llvm` changes: `python3 cpu/isa/build.py`. It writes the two files in `cpu/isa/data` and stops if a field's bits don't read back.
+After Homebrew's `llvm` changes: `python3 cpu/isa/build.py`, then `python3 cpu/isa/riscv.py`. They write the three files in `cpu/isa/data` and stop if a field's bits don't read back.
 
 ### What Arm and Intel say
 
@@ -109,7 +115,8 @@ keys above are taken. An added file can't remove a form or change a time.
 
 | File | What it does |
 | --- | --- |
-| `cpu/isa/book.py` | the two sets as the shared atlas asks for them, what a C file's lines become, and `--measure` |
+| `cpu/isa/riscv.py`, `rvsay.py` | RISC-V: makes its data, and answers from it |
+| `cpu/isa/book.py` | the three sets as the shared atlas asks for them, what a C file's lines become, and `--measure` |
 | `cpu/isa/atlas.py` | loads the data, puts the two kinds of time side by side, and reads and writes lines through LLVM |
 | `cpu/isa/build.py`, `walk.cpp`, `learn.py`, `names.py`, `describe.py`, `x86.py` | make the data |
 | `cpu/isa/official.py` | Arm's and Intel's own data, into `cpu/isa/data/more/` |

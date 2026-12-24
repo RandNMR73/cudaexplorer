@@ -1,0 +1,2183 @@
+{
+ "id": "pi3",
+ "name": "Raspberry Pi 3",
+ "maker": "Raspberry Pi",
+ "kind": "cpu",
+ "page": "/embedded/#board=pi3",
+ "units": [
+  {
+   "id": "core",
+   "name": "Cortex-A53",
+   "parent": null,
+   "count": 4,
+   "about": "Runs one program at a time under Linux."
+  },
+  {
+   "id": "l1i",
+   "name": "L1 instruction cache",
+   "parent": "core",
+   "count": 1,
+   "about": "Holds the code that ran last."
+  },
+  {
+   "id": "l1d",
+   "name": "L1 data cache",
+   "parent": "core",
+   "count": 1,
+   "about": "Holds the data used last."
+  },
+  {
+   "id": "l2",
+   "name": "L2 cache",
+   "parent": null,
+   "count": 1,
+   "about": "Behind the L1 caches."
+  },
+  {
+   "id": "ram",
+   "name": "Memory",
+   "parent": null,
+   "count": 1,
+   "about": "The board's own DRAM; its size depends on the model."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "core",
+   "name": "chip",
+   "value": "BCM2837 (3B), BCM2837B0 (3A+, 3B+)",
+   "unit_of": "",
+   "kind": "documented",
+   "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+   "note": ""
+  },
+  {
+   "unit": "core",
+   "name": "clock",
+   "value": 1200000000,
+   "unit_of": "Hz",
+   "kind": "documented",
+   "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+   "note": "The 3B's. Up to 1.4 GHz on the 3A+ and 3B+."
+  },
+  {
+   "unit": "l1i",
+   "name": "size",
+   "value": 32768,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://magazine.raspberrypi.com/articles/raspberry-pi-3-specs-benchmarks",
+   "note": "Raspberry Pi's magazine: 32 kB first-level cache. Linux's description (bcm2837.dtsi) has 32 KB each for code and data."
+  },
+  {
+   "unit": "l1d",
+   "name": "size",
+   "value": 32768,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://magazine.raspberrypi.com/articles/raspberry-pi-3-specs-benchmarks",
+   "note": "Raspberry Pi's magazine: 32 kB first-level cache. Linux's description (bcm2837.dtsi) has 32 KB each for code and data."
+  },
+  {
+   "unit": "l2",
+   "name": "size",
+   "value": 524288,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://pip-assets.raspberrypi.com/categories/617-raspberry-pi-compute-module-1/documents/RP-008161-DS-3-cm1-and-cm3-datasheet.pdf",
+   "note": "Compute Module 3 datasheet, section 1: the BCM2837 has its own 512 Kbyte for the four cores. Raspberry Pi's magazine and Linux's description agree."
+  }
+ ],
+ "curves": [],
+ "memory": [
+  {
+   "id": "l1i",
+   "name": "First instruction cache",
+   "kind": "cache",
+   "next": "l2",
+   "holds": "instructions",
+   "shared_by": {
+    "value": 1,
+    "unit": "cores",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 6.1: each core has its own."
+   },
+   "size": {
+    "value": 32,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://magazine.raspberrypi.com/articles/raspberry-pi-3-specs-benchmarks",
+    "note": "Raspberry Pi's magazine: 32 kB first-level cache. Linux's description (bcm2837.dtsi) has 32 KB each for code and data."
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 6.1."
+   },
+   "ways": {
+    "value": 2,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 6.1."
+   },
+   "replacement": {
+    "value": "random",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 2.1.1 says pseudo-random."
+   },
+   "bandwidth": {
+    "value": 16,
+    "unit": "bytes per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 6.1: 128-bit path from the second cache."
+   },
+   "about": "Holds code, with part of the decoding already done.",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A53 cores, by Raspberry Pi's processor page."
+   }
+  },
+  {
+   "id": "l1d",
+   "name": "First data cache",
+   "kind": "cache",
+   "next": "l2",
+   "shared_by": {
+    "value": 1,
+    "unit": "cores",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 6.1: each core has its own."
+   },
+   "size": {
+    "value": 32,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://magazine.raspberrypi.com/articles/raspberry-pi-3-specs-benchmarks",
+    "note": "Raspberry Pi's magazine: 32 kB first-level cache. Linux's description (bcm2837.dtsi) has 32 KB each for code and data."
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 6.1."
+   },
+   "ways": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 6.1."
+   },
+   "write": {
+    "value": "back",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 6.2.5, under read allocate mode: the only policy."
+   },
+   "allocate": {
+    "value": true,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 6.2.5. It stops doing so when it sees whole lines being written, as in clearing memory."
+   },
+   "replacement": {
+    "value": "random",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 2.1.6 says pseudo-random."
+   },
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
+    "note": "By Chips and Cheese. Measured by the author on the Cortex-A53 cores of an Amlogic S922X, not on a Raspberry Pi. 7-cpu.com measured 3 on an Amlogic S905."
+   },
+   "bandwidth": {
+    "value": 8,
+    "unit": "bytes per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 6.1: 64-bit path for reading. Writes have 128 bits."
+   },
+   "misses_in_flight": {
+    "value": 3,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 6.1."
+   },
+   "about": "Holds data. A prefetcher watches for misses at a steady distance and fetches ahead, 2 streams and 5 lines at most unless software changes it (section 6.6.2 and register CPUACTLR_EL1).",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A53 cores, by Raspberry Pi's processor page."
+   }
+  },
+  {
+   "id": "l2",
+   "name": "Second cache",
+   "kind": "cache",
+   "next": "ram",
+   "size": {
+    "value": 512,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://pip-assets.raspberrypi.com/categories/617-raspberry-pi-compute-module-1/documents/RP-008161-DS-3-cm1-and-cm3-datasheet.pdf",
+    "note": "Compute Module 3 datasheet, section 1: the BCM2837 has its own 512 Kbyte for the four cores. Raspberry Pi's magazine and Linux's description agree."
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 7.1."
+   },
+   "ways": {
+    "value": 16,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 7.6."
+   },
+   "shared_by": {
+    "value": 4,
+    "unit": "cores",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/torvalds/linux/master/arch/arm/boot/dts/broadcom/bcm2837.dtsi",
+    "note": "One for all four cores in Linux's description of the chip."
+   },
+   "inclusive": {
+    "value": "exclusive",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 7.6, for data. Code is kept here as well as in the first cache. Whether a line leaves when a core takes it back isn't said."
+   },
+   "write": {
+    "value": "back",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 7.6.1 counts writes of dropped lines from this cache among those sent to memory."
+   },
+   "replacement": {
+    "value": null,
+    "unit": "",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 7.6 names no policy. A helper memory for choosing what to drop is mentioned in section 2.4."
+   },
+   "bandwidth": {
+    "value": 64,
+    "unit": "bytes per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 2.1.7: 512-bit path out of the cache. Each first cache takes in 16 a cycle (section 6.1)."
+   },
+   "latency": {
+    "value": 14.6,
+    "unit": "cycles",
+    "kind": "modelled",
+    "source": "https://raw.githubusercontent.com/ThomasKaiser/sbc-bench/master/results/1isD.txt",
+    "note": "From a Pi 3B+ at 1.4 GHz in the sbc-bench results: 8.3 ns more than the first cache for random reads in 256 KB. 8.3 x 1.4 + 3 = 14.6. It is an average over random places, so waits for the small address tables are in it."
+   },
+   "about": "Shared by the cores. Data comes here only when a first cache drops it; code comes here when it is first fetched (section 7.6).",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/torvalds/linux/master/arch/arm/boot/dts/broadcom/bcm2837.dtsi",
+    "note": "One for all four cores in Linux's description of the chip."
+   }
+  },
+  {
+   "id": "itlb",
+   "name": "Small address table for code",
+   "kind": "tlb",
+   "next": "tlb",
+   "holds": "instructions",
+   "shared_by": {
+    "value": 1,
+    "unit": "cores",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 5.1."
+   },
+   "size": {
+    "value": 10,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 5.1."
+   },
+   "line": {
+    "value": 4096,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "The page size Linux usually uses. The table takes larger pages too."
+   },
+   "ways": {
+    "value": "full",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 5.1: fully associative."
+   },
+   "replacement": {
+    "value": null,
+    "unit": "",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 5.2.1 names no policy."
+   },
+   "about": "Remembers the last pages that code came from.",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A53 cores, by Raspberry Pi's processor page. Each has its own."
+   }
+  },
+  {
+   "id": "dtlb",
+   "name": "Small address table for data",
+   "kind": "tlb",
+   "next": "tlb",
+   "for": "l1d",
+   "shared_by": {
+    "value": 1,
+    "unit": "cores",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 5.1."
+   },
+   "size": {
+    "value": 10,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 5.1. 7-cpu.com measured 10 too."
+   },
+   "line": {
+    "value": 4096,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "The page size Linux usually uses. The table takes larger pages too."
+   },
+   "ways": {
+    "value": "full",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 5.1: fully associative."
+   },
+   "replacement": {
+    "value": null,
+    "unit": "",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 5.2.1 names no policy."
+   },
+   "about": "Remembers the last pages that data came from.",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A53 cores, by Raspberry Pi's processor page. Each has its own."
+   }
+  },
+  {
+   "id": "tlb",
+   "name": "Main address table",
+   "kind": "tlb",
+   "next": "walk",
+   "shared_by": {
+    "value": 1,
+    "unit": "cores",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 5.1: in each core."
+   },
+   "size": {
+    "value": 512,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 5.2.2."
+   },
+   "line": {
+    "value": 4096,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "The page size Linux usually uses."
+   },
+   "ways": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 5.2.2."
+   },
+   "replacement": {
+    "value": null,
+    "unit": "",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 5.2.2 names no policy."
+   },
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
+    "note": "Added to the access, by Chips and Cheese on an Amlogic S922X; 7-cpu.com has 2 as well. Arm only says it varies (section 5.2.2)."
+   },
+   "about": "Asked when a small table misses, for code and data alike. Holds all page sizes but 1 GB, which it splits.",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A53 cores, by Raspberry Pi's processor page. Each has its own."
+   }
+  },
+  {
+   "id": "walk",
+   "name": "Page walk cache",
+   "kind": "tlb",
+   "next": null,
+   "shared_by": {
+    "value": 1,
+    "unit": "cores",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 5.1."
+   },
+   "size": {
+    "value": 64,
+    "unit": "entries",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Sections 5.1 and 5.2.4."
+   },
+   "ways": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 5.1."
+   },
+   "about": "Keeps the upper steps of page table lookups, so a miss in the main table needs to read less. It holds steps of a lookup, not whole pages, so the simulator passes it over.",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A53 cores, by Raspberry Pi's processor page. Each has its own."
+   }
+  },
+  {
+   "id": "ipa",
+   "name": "Virtual machine address cache",
+   "kind": "tlb",
+   "next": null,
+   "shared_by": {
+    "value": 1,
+    "unit": "cores",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 5.1."
+   },
+   "size": {
+    "value": 64,
+    "unit": "entries",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Sections 5.1 and 5.2.3."
+   },
+   "ways": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 5.1."
+   },
+   "about": "Used only under a virtual machine, for its second translation of each address.",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A53 cores, by Raspberry Pi's processor page. Each has its own."
+   }
+  },
+  {
+   "id": "ram",
+   "name": "Main memory",
+   "kind": "main",
+   "next": null,
+   "about": "One LPDDR2 chip on the back of the board.",
+   "size": {
+    "value": 1,
+    "unit": "GB",
+    "kind": "documented",
+    "source": "https://magazine.raspberrypi.com/articles/raspberry-pi-3-specs-benchmarks",
+    "note": "Raspberry Pi's magazine: 1 GB of LPDDR2 at 900 MHz, for the 3B."
+   },
+   "latency": {
+    "value": 182,
+    "unit": "ns",
+    "kind": "modelled",
+    "source": "https://raw.githubusercontent.com/ThomasKaiser/sbc-bench/master/results/1isD.txt",
+    "note": "From a Pi 3B+ at 1.4 GHz in the sbc-bench results: 179.5 ns more than the first cache for random reads in 64 MB, plus its 3 cycles. 179.5 + 3 / 1.4 = 182. It is an average over random places, so waits for the small address tables are in it."
+   },
+   "bandwidth": {
+    "value": null,
+    "unit": "GB/s",
+    "kind": "unknown",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Raspberry Pi gives no figure. The sbc-bench list has 1110 MB/s for copying and 1700 MB/s for filling memory on a 3B at 1.2 GHz."
+   }
+  }
+ ],
+ "cores": [
+  {
+   "id": "core",
+   "name": "Cortex-A53",
+   "about": "In order, two instructions wide, eight steps from fetch to finish for integer work."
+  }
+ ],
+ "pipeline": [
+  {
+   "id": "fetch",
+   "core": "core",
+   "stage": "front",
+   "name": "Fetch",
+   "kind_of": "width",
+   "next": [
+    "iq"
+   ],
+   "takes": [
+    "all"
+   ],
+   "width": {
+    "value": 2,
+    "unit": "instructions",
+    "kind": "modelled",
+    "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
+    "note": "Arm says the branch target instruction cache keeps up to two fetches (manual DDI 0500E, section 2.1.1). Chips and Cheese found it covers about 16 bytes, so one fetch is 16 / 2 = 8 bytes, two instructions."
+   },
+   "about": "Reads the next instructions from the instruction cache and guesses which way branches go."
+  },
+  {
+   "id": "direction",
+   "core": "core",
+   "stage": "front",
+   "name": "Branch direction guess",
+   "kind_of": "predictor",
+   "next": [
+    "fetch"
+   ],
+   "takes": [
+    "branch"
+   ],
+   "size": {
+    "value": 3072,
+    "unit": "entries",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 2.1.1, Branch predictor: pattern history table."
+   },
+   "about": "Guesses from the recent branches whether the next one jumps."
+  },
+  {
+   "id": "btic",
+   "core": "core",
+   "stage": "front",
+   "name": "Branch target instruction cache",
+   "kind_of": "predictor",
+   "next": [
+    "fetch"
+   ],
+   "takes": [
+    "branch"
+   ],
+   "size": {
+    "value": 1,
+    "unit": "entry",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 2.1.1: one entry, holding up to two fetches."
+   },
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
+    "by": "Chips and Cheese",
+    "note": "Time per taken branch when it hits. Measured by the author on the Cortex-A53 cores of an Amlogic S922X, not on a Raspberry Pi."
+   },
+   "about": "Keeps the first instructions at the target of one branch, so a small loop loses less time when it jumps."
+  },
+  {
+   "id": "taken",
+   "core": "core",
+   "stage": "front",
+   "name": "Taken branch without a kept target",
+   "kind_of": "rule",
+   "next": [
+    "fetch"
+   ],
+   "takes": [
+    "branch"
+   ],
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
+    "by": "Chips and Cheese",
+    "note": "About 3 cycles to fetch, decode and work out the target. Measured by the author on the Cortex-A53 cores of an Amlogic S922X, not on a Raspberry Pi."
+   },
+   "cases": [
+    {
+     "text": "b.eq, not taken and guessed so",
+     "says": "unknown",
+     "kind": "unknown",
+     "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
+     "note": "No source read gives a cost for a branch that is guessed right and doesn't jump."
+    }
+   ],
+   "about": "The core has no table of targets for ordinary branches, so it works the target out after decoding the branch."
+  },
+  {
+   "id": "btac",
+   "core": "core",
+   "stage": "front",
+   "name": "Indirect branch targets",
+   "kind_of": "predictor",
+   "next": [
+    "fetch"
+   ],
+   "takes": [
+    "jump"
+   ],
+   "size": {
+    "value": 256,
+    "unit": "entries",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 2.1.1, Branch Target Address Cache."
+   },
+   "about": "Remembers where jumps through a register went."
+  },
+  {
+   "id": "ras",
+   "core": "core",
+   "stage": "front",
+   "name": "Return stack",
+   "kind_of": "predictor",
+   "next": [
+    "fetch"
+   ],
+   "takes": [
+    "jump"
+   ],
+   "size": {
+    "value": 8,
+    "unit": "entries",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 2.1.1, Return stack."
+   },
+   "about": "Remembers where each call came from, so a return can be followed at once."
+  },
+  {
+   "id": "guess",
+   "core": "core",
+   "stage": "front",
+   "name": "Wrong branch guess",
+   "kind_of": "rule",
+   "next": [
+    "fetch"
+   ],
+   "takes": [
+    "branch",
+    "jump"
+   ],
+   "latency": {
+    "value": 7,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://7-cpu.com/cpu/Cortex-A53.html",
+    "by": "7-cpu.com",
+    "note": "Arm's manual gives no number. Measured by the author on an Amlogic S905 at 1536 MHz, not on a Raspberry Pi.",
+    "others": [
+     {
+      "value": 9,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64SchedA53.td",
+      "by": "LLVM",
+      "note": "MispredictPenalty of the scheduling table."
+     }
+    ]
+   },
+   "about": "The instructions fetched on the wrong path are thrown away and fetching starts again."
+  },
+  {
+   "id": "iq",
+   "core": "core",
+   "stage": "front",
+   "name": "Instruction queue",
+   "kind_of": "queue",
+   "next": [
+    "decode"
+   ],
+   "takes": [
+    "all"
+   ],
+   "held": [
+    "fetched",
+    "decoded"
+   ],
+   "size": {
+    "value": null,
+    "unit": "instructions",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "The performance counter list in section 12.9 (events 0xE0 to 0xE3) names this queue, but the manual gives no size."
+   },
+   "about": "Holds fetched instructions until they can be decoded and issued."
+  },
+  {
+   "id": "decode",
+   "core": "core",
+   "stage": "front",
+   "name": "Decode",
+   "kind_of": "width",
+   "next": [
+    "issue"
+   ],
+   "takes": [
+    "all"
+   ],
+   "width": {
+    "value": 2,
+    "unit": "instructions",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
+    "by": "Chips and Cheese",
+    "note": "The article gives a decode width of two a cycle; Arm's manual has no width."
+   },
+   "about": "Works out what each instruction is. Some of that was already done when the line came into the instruction cache."
+  },
+  {
+   "id": "issue",
+   "core": "core",
+   "stage": "middle",
+   "name": "Issue, in program order",
+   "kind_of": "width",
+   "next": [
+    "pairs",
+    "alu",
+    "mac",
+    "div",
+    "ls",
+    "b",
+    "fpalu",
+    "fpmul",
+    "fpdiv"
+   ],
+   "takes": [
+    "all"
+   ],
+   "width": {
+    "value": 2,
+    "unit": "instructions",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 1.3: in order, and most instructions can go two at a time.",
+    "others": [
+     {
+      "value": 2,
+      "unit": "instructions",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64SchedA53.td",
+      "by": "LLVM",
+      "note": "IssueWidth of the scheduling table."
+     },
+     {
+      "value": 2,
+      "unit": "instructions",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "The table has two issue slots, 0 and 1."
+     }
+    ]
+   },
+   "about": "Starts up to two instructions a cycle, always in the order they were written. If one has to wait, all later ones wait too."
+  },
+  {
+   "id": "pairs",
+   "core": "core",
+   "stage": "middle",
+   "name": "Which two start together",
+   "kind_of": "rule",
+   "next": [
+    "issue"
+   ],
+   "takes": [
+    "all"
+   ],
+   "cases": [
+    {
+     "text": "add x0, x1, x2 + add x3, x4, x5",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
+     "note": "Chips and Cheese: plain integer work pairs. GCC's table agrees."
+    },
+    {
+     "text": "add x0, x1, x2 + add x3, x0, x4",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+     "note": "The second needs the first one's result, which is there one cycle later: GCC's bypass from ALU to ALU is 1."
+    },
+    {
+     "text": "lsl x0, x1, #3 + add x2, x0, x3",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+     "note": "GCC gives a plain shift a bypass of 0 cycles to a plain add, so the pair can start together although the second needs the first."
+    },
+    {
+     "text": "cmp x0, x1 + b.eq",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+     "note": "GCC lets a branch go in either slot, and flags reach it with a bypass of 0 cycles."
+    },
+    {
+     "text": "add x0, x1, x2 + str x0, [x3]",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+     "note": "GCC's bypass from ALU to stored data is 0 cycles. This doesn't hold when the result is the address."
+    },
+    {
+     "text": "ldr x0, [x1] + add x2, x3, x4",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+     "note": "GCC lets a single load use either slot, and the add the other."
+    },
+    {
+     "text": "ldr x0, [x1] + ldr x2, [x3]",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+     "note": "There is one address unit, so two loads, two stores or one of each never start together. Chips and Cheese measured the same."
+    },
+    {
+     "text": "ldp x0, x1, [x2] + add x3, x4, x5",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+     "note": "GCC gives a pair load both slots in its first cycle."
+    },
+    {
+     "text": "ldr q0, [x1] + add x3, x4, x5",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+     "note": "GCC gives a 128-bit load both slots in its first cycle."
+    },
+    {
+     "text": "mul x0, x1, x2 + mul x3, x4, x5",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+     "note": "There is one integer multiplier."
+    },
+    {
+     "text": "mul x0, x1, x2 + b label",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
+     "note": "Measured by Chips and Cheese, about 0.7 instructions a cycle when mixed. GCC's table would let the two pair."
+    },
+    {
+     "text": "b.eq label + cbz x0, label",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+     "note": "There is one branch unit."
+    },
+    {
+     "text": "fadd d0, d1, d2 + fmul d3, d4, d5",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
+     "note": "Chips and Cheese: scalar floating-point adds and multiplies pair. GCC has two 64-bit halves for this."
+    },
+    {
+     "text": "fadd v0.4s, v1.4s, v2.4s + fadd v3.4s, v4.4s, v5.4s",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
+     "note": "A 128-bit instruction uses both 64-bit halves. GCC says the same."
+    },
+    {
+     "text": "fadd v0.4s, v1.4s, v2.4s + fadd d3, d4, d5",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
+     "note": "Chips and Cheese: a 128-bit instruction doesn't start beside a scalar floating-point one."
+    },
+    {
+     "text": "fadd v0.4s, v1.4s, v2.4s + add x0, x1, x2",
+     "says": "unknown",
+     "kind": "unknown",
+     "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
+     "note": "The sources disagree: Chips and Cheese says 128-bit instructions don't pair, GCC only asks that they go first of the two."
+    },
+    {
+     "text": "add x0, x1, x2 + add x0, x3, x4",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
+     "note": "Writing the same register twice doesn't keep two instructions apart."
+    },
+    {
+     "text": "udiv x0, x1, x2 + udiv x3, x4, x5",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+     "note": "There is one divider, and GCC lets a divide start only as the first of a pair."
+    }
+   ],
+   "about": "Two neighbours start in the same cycle when the second doesn't need the first one's result and both find a free unit."
+  },
+  {
+   "id": "load_use",
+   "core": "core",
+   "stage": "middle",
+   "name": "Wait after a load",
+   "kind_of": "rule",
+   "next": [
+    "issue"
+   ],
+   "takes": [
+    "load"
+   ],
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+    "by": "GCC",
+    "note": "From a single load to a plain add: the bypass is 2 cycles. LLVM agrees: 4 cycles less 2 passed on early."
+   },
+   "cases": [
+    {
+     "text": "ldr x0, [x1] then add x2, x0, x3",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+     "note": "2 cycles later."
+    },
+    {
+     "text": "ldr x0, [x1] then add x2, x3, x0, lsl #2",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+     "note": "3 cycles later, as the shift needs the value one step earlier."
+    },
+    {
+     "text": "ldp x0, x1, [x2] then add x3, x1, x4",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+     "note": "3 cycles later."
+    },
+    {
+     "text": "ldr x0, [x0] then ldr x1, [x0]",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+     "note": "3 cycles later, as an address is needed earliest of all."
+    },
+    {
+     "text": "ldr x0, [x1] then str x0, [x2]",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+     "note": "1 cycle later, as stored data is needed late."
+    }
+   ],
+   "about": "An instruction that needs loaded data waits, and so does everything behind it."
+  },
+  {
+   "id": "address_use",
+   "core": "core",
+   "stage": "middle",
+   "name": "Wait for an address",
+   "kind_of": "rule",
+   "next": [
+    "issue"
+   ],
+   "takes": [
+    "load",
+    "store"
+   ],
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+    "by": "GCC",
+    "note": "The table's ordinary ALU latency of 3, as it has no shortcut from the ALU to an address. LLVM agrees: 3, with nothing passed on early."
+   },
+   "cases": [
+    {
+     "text": "add x0, x0, #8 then ldr x1, [x0]",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+     "note": "3 cycles later. Chips and Cheese counted about 6% of cycles lost to such waits in a video decoder."
+    }
+   ],
+   "about": "An address is needed earlier in the pipeline than numbers to add, so working one out just before using it costs time."
+  },
+  {
+   "id": "shift_use",
+   "core": "core",
+   "stage": "middle",
+   "name": "Wait before a shifted operand",
+   "kind_of": "rule",
+   "next": [
+    "issue"
+   ],
+   "takes": [
+    "shifted"
+   ],
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+    "by": "GCC",
+    "note": "From a plain add to an operand that is shifted first: the bypass is 2 cycles, not 1."
+   },
+   "cases": [
+    {
+     "text": "add x0, x1, x2 then add x3, x4, x0, lsl #2",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+     "note": "2 cycles later."
+    },
+    {
+     "text": "lsl x0, x1, #2 then add x3, x4, x0, lsl #2",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+     "note": "1 cycle later."
+    }
+   ],
+   "about": "An operand that is shifted on the way in is needed one step before a plain one."
+  },
+  {
+   "id": "mac_use",
+   "core": "core",
+   "stage": "middle",
+   "name": "Adding products up",
+   "kind_of": "rule",
+   "next": [
+    "issue"
+   ],
+   "takes": [
+    "mul"
+   ],
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+    "by": "GCC",
+    "note": "Bypass from a multiply to the added operand of the next multiply-add."
+   },
+   "cases": [
+    {
+     "text": "madd x0, x1, x2, x0 then madd x0, x3, x4, x0",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+     "note": "One can start each cycle."
+    },
+    {
+     "text": "mul x0, x1, x2 then add x3, x0, x4",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+     "note": "2 cycles later."
+    },
+    {
+     "text": "fmadd d0, d1, d2, d0 then fmadd d0, d3, d4, d0",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+     "note": "4 cycles later, not the full 8."
+    }
+   ],
+   "about": "A multiply-add takes the sum it adds to late, so a chain of them runs without waiting."
+  },
+  {
+   "id": "miss_window",
+   "core": "core",
+   "stage": "middle",
+   "name": "Going on past a cache miss",
+   "kind_of": "rule",
+   "next": [
+    "issue"
+   ],
+   "takes": [
+    "load"
+   ],
+   "size": {
+    "value": 8,
+    "unit": "instructions",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
+    "by": "Chips and Cheese",
+    "note": "In flight at most, the missing load included. Measured by the author on the Cortex-A53 cores of an Amlogic S922X, not on a Raspberry Pi."
+   },
+   "cases": [
+    {
+     "text": "an instruction that needs the missing data",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
+     "note": "The core stops there."
+    },
+    {
+     "text": "another load or store",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
+     "note": "The core stops there, by Chips and Cheese. Arm's manual allows three data misses at once (section 6.1), so prefetches and pair loads may use the others."
+    },
+    {
+     "text": "a fourth floating-point instruction",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
+     "note": "The core stops, even if it is independent."
+    },
+    {
+     "text": "any 128-bit vector instruction",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
+     "note": "The core stops there."
+    },
+    {
+     "text": "more than three branches",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
+     "note": "The core stops, jumping or not."
+    }
+   ],
+   "about": "After a load misses, the core keeps going for a little while, until one of these things happens."
+  },
+  {
+   "id": "alu",
+   "core": "core",
+   "stage": "back",
+   "name": "Integer units",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "takes": [
+    "int",
+    "shift",
+    "shifted",
+    "flags",
+    "bits",
+    "move"
+   ],
+   "count": {
+    "value": 2,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64SchedA53.td",
+    "by": "LLVM",
+    "note": "A53UnitALU."
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+    "by": "GCC",
+    "note": "Bypass from ALU to ALU. The table's 3 is the time to the register file."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64SchedA53.td",
+    "note": "Two units and an llvm-mca rate of 2 adds a cycle: 2 / 2 = 1 each."
+   },
+   "about": "Add, compare, logic, shifts and bit work."
+  },
+  {
+   "id": "mac",
+   "core": "core",
+   "stage": "back",
+   "name": "Integer multiplier",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "takes": [
+    "mul"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64SchedA53.td",
+    "by": "LLVM",
+    "note": "A53UnitMAC."
+   },
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+    "by": "GCC",
+    "note": "Bypass to a plain add. The table's 4 is the time to the register file."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64SchedA53.td",
+    "by": "LLVM",
+    "note": "As llvm-mca 23.1.8 reports it. The table doesn't separate 64-bit multiplies."
+   },
+   "about": "Multiplies, and multiplies and adds."
+  },
+  {
+   "id": "div",
+   "core": "core",
+   "stage": "back",
+   "name": "Integer divider",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "takes": [
+    "div"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64SchedA53.td",
+    "by": "LLVM",
+    "note": "A53UnitDiv."
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+    "note": "GCC and LLVM both write 4 cycles, but GCC's comments say it makes divides look short on purpose, to schedule better. Arm's manual gives no number."
+   },
+   "rate": {
+    "value": null,
+    "unit": "per cycle",
+    "kind": "unknown",
+    "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+    "note": "GCC keeps the divider busy for 2 cycles, and its comments say divides are made to look short on purpose."
+   },
+   "about": "Divides, one at a time."
+  },
+  {
+   "id": "ls",
+   "core": "core",
+   "stage": "back",
+   "name": "Load and store unit",
+   "kind_of": "unit",
+   "next": [
+    "stb",
+    "finish"
+   ],
+   "takes": [
+    "load",
+    "store",
+    "atomic"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64SchedA53.td",
+    "by": "LLVM",
+    "note": "A53UnitLdSt. Chips and Cheese measured one memory access a cycle too."
+   },
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
+    "by": "Chips and Cheese",
+    "note": "From load to a load that uses it as address. 4 with a scaled register in the address. Measured by the author on the Cortex-A53 cores of an Amlogic S922X, not on a Raspberry Pi.",
+    "others": [
+     {
+      "value": 3,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://7-cpu.com/cpu/Cortex-A53.html",
+      "by": "7-cpu.com",
+      "note": "Measured by the author on an Amlogic S905 at 1536 MHz, not on a Raspberry Pi."
+     }
+    ]
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
+    "by": "Chips and Cheese",
+    "note": "A 128-bit load takes 2 cycles, as the read path is 64 bits wide (manual, section 6.1). Measured by the author on the Cortex-A53 cores of an Amlogic S922X, not on a Raspberry Pi."
+   },
+   "about": "Works out one address a cycle and reads or writes the data cache."
+  },
+  {
+   "id": "b",
+   "core": "core",
+   "stage": "back",
+   "name": "Branch unit",
+   "kind_of": "unit",
+   "next": [
+    "guess",
+    "finish"
+   ],
+   "takes": [
+    "branch",
+    "jump"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64SchedA53.td",
+    "by": "LLVM",
+    "note": "A53UnitB."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64SchedA53.td",
+    "by": "LLVM",
+    "note": "As llvm-mca 23.1.8 reports it."
+   },
+   "about": "Finds out whether a branch was guessed right."
+  },
+  {
+   "id": "fpalu",
+   "core": "core",
+   "stage": "back",
+   "name": "Floating-point and vector adders",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "takes": [
+    "fp",
+    "simd",
+    "crypto"
+   ],
+   "count": {
+    "value": 2,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+    "by": "GCC",
+    "note": "fp_alu_lo and fp_alu_hi."
+   },
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
+    "by": "Chips and Cheese",
+    "note": "Measured by the author on the Cortex-A53 cores of an Amlogic S922X, not on a Raspberry Pi.",
+    "others": [
+     {
+      "value": 4,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "The table's latency for adds."
+     },
+     {
+      "value": 6,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64SchedA53.td",
+      "by": "LLVM",
+      "note": "WriteF."
+     }
+    ]
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+    "by": "GCC",
+    "note": "Each half can take one 64-bit instruction a cycle."
+   },
+   "about": "Two halves of 64 bits. A 128-bit instruction takes both."
+  },
+  {
+   "id": "fpmul",
+   "core": "core",
+   "stage": "back",
+   "name": "Floating-point and vector multipliers",
+   "kind_of": "unit",
+   "next": [
+    "fpalu",
+    "finish"
+   ],
+   "takes": [
+    "fmul",
+    "fmadd",
+    "vmul"
+   ],
+   "count": {
+    "value": 2,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+    "by": "GCC",
+    "note": "fp_mul_lo and fp_mul_hi."
+   },
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
+    "by": "Chips and Cheese",
+    "note": "Measured by the author on the Cortex-A53 cores of an Amlogic S922X, not on a Raspberry Pi.",
+    "others": [
+     {
+      "value": 4,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "The table's latency for multiplies."
+     },
+     {
+      "value": 6,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64SchedA53.td",
+      "by": "LLVM",
+      "note": "WriteFMul."
+     }
+    ]
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+    "by": "GCC",
+    "note": "Each half can take one 64-bit instruction a cycle."
+   },
+   "about": "Two halves of 64 bits, like the adders."
+  },
+  {
+   "id": "fpdiv",
+   "core": "core",
+   "stage": "back",
+   "name": "Floating-point divider",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "takes": [
+    "fdiv"
+   ],
+   "count": {
+    "value": 2,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+    "by": "GCC",
+    "note": "fp_div_lo and fp_div_hi. LLVM has a single unit."
+   },
+   "latency": {
+    "value": 29,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+    "by": "GCC",
+    "note": "64-bit. A 32-bit divide takes 14.",
+    "others": [
+     {
+      "value": 33,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64SchedA53.td",
+      "by": "LLVM",
+      "note": "64-bit; 18 for 32-bit."
+     }
+    ]
+   },
+   "rate": {
+    "value": 0.034,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64SchedA53.td",
+    "note": "LLVM keeps the unit busy for 29 cycles in a 64-bit divide: 1 / 29. GCC blocks its divide pipe for 3 cycles only, which its comments call simulated cycles."
+   },
+   "about": "Divides and square roots, which block the divider until they are nearly done."
+  },
+  {
+   "id": "finish",
+   "core": "core",
+   "stage": "end",
+   "name": "Finish",
+   "kind_of": "width",
+   "next": [],
+   "takes": [
+    "all"
+   ],
+   "width": {
+    "value": 2,
+    "unit": "instructions",
+    "kind": "modelled",
+    "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64SchedA53.td",
+    "note": "Two at most start in a cycle and none are reordered, so no more than two finish on average."
+   },
+   "about": "Results are written in program order, as nothing ever overtook. There is no reorder buffer."
+  },
+  {
+   "id": "stb",
+   "core": "core",
+   "stage": "end",
+   "name": "Store buffer",
+   "kind_of": "queue",
+   "next": [],
+   "takes": [
+    "store"
+   ],
+   "held": [
+    "retired",
+    "written"
+   ],
+   "size": {
+    "value": null,
+    "unit": "stores",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "Section 2.1.6 describes the buffer without a size, and no measurement of it was found."
+   },
+   "cases": [
+    {
+     "text": "str w0, [x1] + str w2, [x1, #4]",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+     "note": "Section 2.1.6: stores to the same 128-bit aligned address can be merged in the buffer."
+    }
+   ],
+   "about": "Stores wait here after they have left the pipeline, until the data cache takes them. Writes to the same 16 bytes are joined into one."
+  },
+  {
+   "id": "forward",
+   "core": "core",
+   "stage": "back",
+   "name": "Reading back a store",
+   "kind_of": "rule",
+   "next": [
+    "ls"
+   ],
+   "takes": [
+    "load"
+   ],
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
+    "by": "Chips and Cheese",
+    "note": "Added to the load. Up to 6 when the load overlaps the store only partly and starts later. Measured by the author on the Cortex-A53 cores of an Amlogic S922X, not on a Raspberry Pi."
+   },
+   "cases": [
+    {
+     "text": "ldr x0, [x1] across an 8-byte boundary",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
+     "note": "1 cycle more, as the cache is read in aligned pieces of 8 bytes."
+    },
+    {
+     "text": "ldr q0, [x1] not on a 16-byte boundary",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
+     "note": "1 cycle more."
+    },
+    {
+     "text": "ldr x0, [x1] across a 4 KB page boundary",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
+     "note": "No extra cost."
+    }
+   ],
+   "about": "A load can take its data from a store that isn't in the cache yet."
+  }
+ ],
+ "work": [
+  {
+   "id": "int",
+   "core": "core",
+   "name": "Add, subtract, logic",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+    "by": "GCC",
+    "note": "Bypass from ALU to ALU. The table's full latency is 3."
+   },
+   "rate": {
+    "value": 2,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64SchedA53.td",
+    "by": "LLVM",
+    "note": "As llvm-mca 23.1.8 reports it."
+   },
+   "example": "add x0, x1, x2"
+  },
+  {
+   "id": "shift",
+   "core": "core",
+   "name": "Shift",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+    "by": "GCC",
+    "note": "Bypass to another shift. A plain add can take the result in the same cycle, 0."
+   },
+   "rate": {
+    "value": 2,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64SchedA53.td",
+    "by": "LLVM",
+    "note": "As llvm-mca 23.1.8 reports it. GCC lets shifts by a register start only one a cycle."
+   },
+   "example": "lsl x0, x1, #3"
+  },
+  {
+   "id": "shifted",
+   "core": "core",
+   "name": "Add with a shifted operand",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+    "by": "GCC",
+    "note": "Bypass to a plain add."
+   },
+   "rate": {
+    "value": 2,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64SchedA53.td",
+    "by": "LLVM",
+    "note": "As llvm-mca 23.1.8 reports it."
+   },
+   "example": "add x0, x1, x2, lsl #3"
+  },
+  {
+   "id": "flags",
+   "core": "core",
+   "name": "Compare",
+   "latency": {
+    "value": 0,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+    "by": "GCC",
+    "note": "To a conditional branch, which can start in the same cycle."
+   },
+   "rate": {
+    "value": 2,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64SchedA53.td",
+    "by": "LLVM",
+    "note": "A plain integer instruction in the table."
+   },
+   "example": "cmp x0, x1"
+  },
+  {
+   "id": "move",
+   "core": "core",
+   "name": "Copy a register",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+    "by": "GCC",
+    "note": "In the table's plain ALU class, bypass to another ALU instruction."
+   },
+   "rate": {
+    "value": 2,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
+    "by": "Chips and Cheese",
+    "note": "Chips and Cheese lists register copies among the instructions that pair."
+   },
+   "example": "mov x0, x1"
+  },
+  {
+   "id": "bits",
+   "core": "core",
+   "name": "Count or reverse bits",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+    "by": "GCC",
+    "note": "In the table's plain ALU class."
+   },
+   "rate": {
+    "value": 2,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64SchedA53.td",
+    "by": "LLVM",
+    "note": "As llvm-mca 23.1.8 reports it."
+   },
+   "example": "clz x0, x1"
+  },
+  {
+   "id": "mul",
+   "core": "core",
+   "name": "Multiply",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+    "by": "GCC",
+    "note": "To a plain add. 1 to the sum of a multiply-add.",
+    "others": [
+     {
+      "value": 3,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64SchedA53.td",
+      "by": "LLVM",
+      "note": "To another multiply: 4 less the 1 passed on early."
+     }
+    ]
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64SchedA53.td",
+    "by": "LLVM",
+    "note": "As llvm-mca 23.1.8 reports it."
+   },
+   "example": "mul x0, x1, x2"
+  },
+  {
+   "id": "div",
+   "core": "core",
+   "name": "Divide",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+    "note": "The compilers' 4 cycles is a placeholder, and Arm's manual gives none."
+   },
+   "rate": {
+    "value": null,
+    "unit": "per cycle",
+    "kind": "unknown",
+    "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+    "note": "No source read gives a real one."
+   },
+   "example": "udiv x0, x1, x2"
+  },
+  {
+   "id": "branch",
+   "core": "core",
+   "name": "Branch",
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64SchedA53.td",
+    "by": "LLVM",
+    "note": "One branch unit."
+   },
+   "example": "b.eq label"
+  },
+  {
+   "id": "jump",
+   "core": "core",
+   "name": "Jump through a register",
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64SchedA53.td",
+    "by": "LLVM",
+    "note": "One branch unit."
+   },
+   "example": "br x0"
+  },
+  {
+   "id": "load",
+   "core": "core",
+   "name": "Load",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
+    "by": "Chips and Cheese",
+    "note": "To the next address. A plain add can use the data after 2, by GCC. Measured by the author on the Cortex-A53 cores of an Amlogic S922X, not on a Raspberry Pi.",
+    "others": [
+     {
+      "value": 3,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://7-cpu.com/cpu/Cortex-A53.html",
+      "by": "7-cpu.com",
+      "note": "Measured by the author on an Amlogic S905 at 1536 MHz, not on a Raspberry Pi."
+     }
+    ]
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
+    "by": "Chips and Cheese",
+    "note": "Measured by the author on the Cortex-A53 cores of an Amlogic S922X, not on a Raspberry Pi."
+   },
+   "example": "ldr x0, [x1]"
+  },
+  {
+   "id": "store",
+   "core": "core",
+   "name": "Store",
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
+    "by": "Chips and Cheese",
+    "note": "Also for 128 bits, as the write path is 128 bits wide (manual, section 6.1). Measured by the author on the Cortex-A53 cores of an Amlogic S922X, not on a Raspberry Pi."
+   },
+   "example": "str x0, [x1]"
+  },
+  {
+   "id": "fp",
+   "core": "core",
+   "name": "Floating-point add",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
+    "by": "Chips and Cheese",
+    "note": "Measured by the author on the Cortex-A53 cores of an Amlogic S922X, not on a Raspberry Pi.",
+    "others": [
+     {
+      "value": 6,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64SchedA53.td",
+      "by": "LLVM",
+      "note": "WriteF."
+     }
+    ]
+   },
+   "rate": {
+    "value": 2,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+    "by": "GCC",
+    "note": "One in each half. Chips and Cheese saw two start together too.",
+    "others": [
+     {
+      "value": 1,
+      "unit": "per cycle",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64SchedA53.td",
+      "by": "LLVM",
+      "note": "One adder unit in the table."
+     }
+    ]
+   },
+   "example": "fadd d0, d1, d2"
+  },
+  {
+   "id": "fmul",
+   "core": "core",
+   "name": "Floating-point multiply",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
+    "by": "Chips and Cheese",
+    "note": "Measured by the author on the Cortex-A53 cores of an Amlogic S922X, not on a Raspberry Pi.",
+    "others": [
+     {
+      "value": 6,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64SchedA53.td",
+      "by": "LLVM",
+      "note": "WriteFMul."
+     }
+    ]
+   },
+   "rate": {
+    "value": 2,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+    "by": "GCC",
+    "note": "One in each half.",
+    "others": [
+     {
+      "value": 1,
+      "unit": "per cycle",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64SchedA53.td",
+      "by": "LLVM",
+      "note": "One multiplier unit in the table."
+     }
+    ]
+   },
+   "example": "fmul d0, d1, d2"
+  },
+  {
+   "id": "fmadd",
+   "core": "core",
+   "name": "Floating-point multiply-add",
+   "latency": {
+    "value": 8,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+    "by": "GCC",
+    "note": "4 from one multiply-add to the sum of the next.",
+    "others": [
+     {
+      "value": 10,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64SchedA53.td",
+      "by": "LLVM",
+      "note": "A53WriteFMAC."
+     }
+    ]
+   },
+   "rate": {
+    "value": 2,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+    "by": "GCC",
+    "note": "One in each half."
+   },
+   "example": "fmadd d0, d1, d2, d3"
+  },
+  {
+   "id": "fdiv",
+   "core": "core",
+   "name": "Floating-point divide",
+   "latency": {
+    "value": 29,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+    "by": "GCC",
+    "note": "64-bit. 14 for 32-bit.",
+    "others": [
+     {
+      "value": 33,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64SchedA53.td",
+      "by": "LLVM",
+      "note": "64-bit; 18 for 32-bit."
+     }
+    ]
+   },
+   "rate": {
+    "value": 0.034,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64SchedA53.td",
+    "note": "The table blocks the unit for 29 cycles: 1 / 29. For 32-bit it is 14."
+   },
+   "example": "fdiv d0, d1, d2"
+  },
+  {
+   "id": "simd",
+   "core": "core",
+   "name": "128-bit vector add",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+    "by": "GCC",
+    "note": "cortex_a53_advsimd_alu_q.",
+    "others": [
+     {
+      "value": 6,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64SchedA53.td",
+      "by": "LLVM",
+      "note": "WriteVq."
+     }
+    ]
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+    "by": "GCC",
+    "note": "It takes both halves. 64-bit vectors go two a cycle."
+   },
+   "example": "add v0.4s, v1.4s, v2.4s"
+  },
+  {
+   "id": "vmul",
+   "core": "core",
+   "name": "128-bit vector multiply",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+    "by": "GCC",
+    "note": "128-bit multiplies in the table."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+    "by": "GCC",
+    "note": "It takes both halves."
+   },
+   "example": "mul v0.4s, v1.4s, v2.4s"
+  },
+  {
+   "id": "crypto",
+   "core": "core",
+   "name": "AES step",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+    "by": "GCC",
+    "note": "Only on chips built with the encryption option, which Arm sells separately (manual, section 2.1.4)."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+    "by": "GCC",
+    "note": "It has to go first of a pair."
+   },
+   "example": "aese v0.16b, v1.16b"
+  },
+  {
+   "id": "atomic",
+   "core": "core",
+   "name": "Exclusive load",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/5e9075f9c8052b1608761519",
+    "note": "The manual describes these accesses in section 6.5 without a time."
+   },
+   "example": "ldxr x0, [x1]"
+  }
+ ],
+ "notes": [
+  "Arm gives its optimization guide for this core only to chip makers. Pairing and latencies here come from GCC's and LLVM's tables and from measurements by Chips and Cheese and 7-cpu.com.",
+  "Latencies count from one instruction's start to the start of one that uses its result, with the shortcut between units taken. The compilers' own tables show the longer time to the register file.",
+  "The core runs in order. The model in core/model.py lets the oldest ready instruction go first, so without a rule for order its answer for this core is a lower limit.",
+  "The eight steps are given by Chips and Cheese, https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important.",
+  "Sizes are for the BCM2837 of the 3B. The 3A+ and 3B+ have the BCM2837B0, which Raspberry Pi's processor page describes as having the same cores."
+ ]
+}

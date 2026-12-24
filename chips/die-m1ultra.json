@@ -1,0 +1,197 @@
+{
+ "id": "die-m1ultra",
+ "name": "Apple M1 Ultra (the die)",
+ "maker": "Apple",
+ "kind": "cpu",
+ "page": "/forensics/#die=m1ultra",
+ "units": [
+  {
+   "id": "p_core",
+   "name": "performance core",
+   "parent": null,
+   "count": 16,
+   "about": "A fast CPU core."
+  },
+  {
+   "id": "e_core",
+   "name": "efficiency core",
+   "parent": null,
+   "count": 4,
+   "about": "A small CPU core."
+  },
+  {
+   "id": "gpu_core",
+   "name": "GPU core",
+   "parent": "gpu_cluster",
+   "count": 64,
+   "about": "A shader core."
+  },
+  {
+   "id": "gpu_cluster",
+   "name": "GPU cluster",
+   "parent": null,
+   "count": 8,
+   "about": "A group of GPU cores with its own bit mask."
+  },
+  {
+   "id": "ane_core",
+   "name": "Neural Engine core",
+   "parent": null,
+   "count": 32,
+   "about": "A core of the matrix accelerator."
+  },
+  {
+   "id": "pl2_mb",
+   "name": "MB of performance L2",
+   "parent": null,
+   "count": 1,
+   "about": "L2 of the performance cores, all clusters together."
+  },
+  {
+   "id": "el2_mb",
+   "name": "MB of efficiency L2",
+   "parent": null,
+   "count": 1,
+   "about": "L2 of the efficiency cores."
+  },
+  {
+   "id": "slc_mb",
+   "name": "MB of system cache",
+   "parent": null,
+   "count": 1,
+   "about": "The last cache before memory, shared by CPU and GPU."
+  },
+  {
+   "id": "mem_bits",
+   "name": "bit of memory bus",
+   "parent": null,
+   "count": 1,
+   "about": "How wide the path to memory is."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "p_core",
+   "name": "In the full design, one die",
+   "value": 16,
+   "unit_of": "performance cores",
+   "kind": "documented",
+   "source": "https://www.apple.com/newsroom/2022/03/apple-unveils-m1-ultra-the-worlds-most-powerful-chip-for-a-personal-computer/"
+  },
+  {
+   "unit": "e_core",
+   "name": "In the full design, one die",
+   "value": 4,
+   "unit_of": "efficiency cores",
+   "kind": "documented",
+   "source": "https://www.apple.com/newsroom/2022/03/apple-unveils-m1-ultra-the-worlds-most-powerful-chip-for-a-personal-computer/"
+  },
+  {
+   "unit": "gpu_core",
+   "name": "In the full design, one die",
+   "value": 64,
+   "unit_of": "GPU cores",
+   "kind": "modelled",
+   "source": "two M1 Max dies",
+   "note": "Inferred: two M1 Max dies"
+  },
+  {
+   "unit": "gpu_cluster",
+   "name": "In the full design, one die",
+   "value": 8,
+   "unit_of": "GPU clusters",
+   "kind": "modelled",
+   "source": "two M1 Max dies",
+   "note": "Inferred: two M1 Max dies"
+  },
+  {
+   "unit": "ane_core",
+   "name": "In the full design, one die",
+   "value": 32,
+   "unit_of": "Neural Engine cores",
+   "kind": "documented",
+   "source": "https://www.apple.com/newsroom/2022/03/apple-unveils-m1-ultra-the-worlds-most-powerful-chip-for-a-personal-computer/"
+  },
+  {
+   "unit": "pl2_mb",
+   "name": "In the full design, one die",
+   "value": 48,
+   "unit_of": "MB of performance L2",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "el2_mb",
+   "name": "In the full design, one die",
+   "value": 8,
+   "unit_of": "MB of efficiency L2",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "slc_mb",
+   "name": "In the full design, one die",
+   "value": 96,
+   "unit_of": "MB of system cache",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "mem_bits",
+   "name": "In the full design, one die",
+   "value": 1024,
+   "unit_of": "bits of memory bus",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "p_core",
+   "name": "On in M1 Ultra, 64 GPU cores",
+   "value": 16,
+   "unit_of": "performance cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "e_core",
+   "name": "On in M1 Ultra, 64 GPU cores",
+   "value": 4,
+   "unit_of": "efficiency cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "gpu_core",
+   "name": "On in M1 Ultra, 64 GPU cores",
+   "value": 64,
+   "unit_of": "GPU cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "p_core",
+   "name": "On in M1 Ultra, 48 GPU cores",
+   "value": 16,
+   "unit_of": "performance cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "e_core",
+   "name": "On in M1 Ultra, 48 GPU cores",
+   "value": 4,
+   "unit_of": "efficiency cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "gpu_core",
+   "name": "On in M1 Ultra, 48 GPU cores",
+   "value": 48,
+   "unit_of": "GPU cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  }
+ ],
+ "curves": []
+}

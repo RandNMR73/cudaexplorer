@@ -20,7 +20,7 @@ from pathlib import Path
 
 PORT = 8770
 STATE = Path(os.environ.get("KERNEL_EXPLORER_HOME", Path.home() / ".cache/kernel-explorer")) / "state.json"
-PAGES = {"cpu": "/cpu/", "isa": "/atlas/", "gpu": "/ide/#p=scratch&t=guest_kernel", "amd": "/amd/", "tt": "/tt/", "rtl": "/rtl/", "chip": "/chip/"}
+PAGES = {"profile": "/profile/", "cpu": "/cpu/", "isa": "/atlas/", "chips": "/chips/", "gpu": "/ide/#p=scratch&t=guest_kernel", "amd": "/amd/", "tt": "/tt/", "rtl": "/rtl/", "chip": "/chip/", "embedded": "/embedded/", "forensics": "/forensics/", "timeline": "/timeline/", "launch": "/launch/"}
 VERBS = ("open", "start", "status", "stop", "restart")
 
 
@@ -34,11 +34,11 @@ def verb(argv) -> str:
     return ""
 
 
-def ask(name, body=None, timeout=60):
+def ask(name, body=None, timeout=60, page="cpu"):
     """One call to the running explorer, or None when there is none. A busy Mac can take a while to answer."""
     try:
         state = json.loads(STATE.read_text())
-        req = urllib.request.Request(f"http://127.0.0.1:{state['port']}/cpu/api/{name}", json.dumps(body or {}).encode(),
+        req = urllib.request.Request(f"http://127.0.0.1:{state['port']}/{page}/api/{name}", json.dumps(body or {}).encode(),
                                      {"Content-Type": "application/json", "X-Explorer-Key": state["key"]})
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return state, json.loads(r.read())
@@ -77,12 +77,19 @@ def running():
         return None
 
 
+NOT_OURS = {"agent-wiki", "cudaparsers", "docs", "examples", "explorer_tests", "extra-tests", "licenses", "measured", "sass-isa", "scheduler", "scripts", "studio", "testing", "tests", "torchgraph", "uarch-wiki"}
+
+
+def code(root=Path(__file__).resolve().parents[1]):
+    """The files of code the explorer may load: those of every folder but the studio's own, so a new page's folder counts by itself."""
+    folders = [d for d in root.iterdir() if d.is_dir() and d.name[0] not in "._" and d.name not in NOT_OURS] + [root / "studio/recorded"]
+    return [root / "explorer.py", *(f for d in folders for f in d.rglob("*.py") if "tests" not in f.relative_to(root).parts)]
+
+
 def outdated() -> bool:
     """Whether the explorer that is running started before its code last changed here, by an update or an edit."""
-    root = Path(__file__).resolve().parents[1]
-    files = [root / "explorer.py", *(f for d in ("amd", "chip", "cpu", "isa", "lower", "perf", "rtl", "tt") for f in (root / d).rglob("*.py") if "tests" not in f.parts)]
     try:
-        return max(f.stat().st_mtime for f in files) > STATE.stat().st_mtime
+        return max(f.stat().st_mtime for f in code()) > STATE.stat().st_mtime
     except OSError:
         return False
 

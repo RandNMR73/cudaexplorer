@@ -1,0 +1,305 @@
+{
+ "id": "pi5",
+ "name": "Raspberry Pi 5",
+ "maker": "Raspberry Pi",
+ "kind": "cpu",
+ "page": "/embedded/#board=pi5",
+ "units": [
+  {
+   "id": "core",
+   "name": "Cortex-A76",
+   "parent": null,
+   "count": 4,
+   "about": "Runs one program at a time under Linux."
+  },
+  {
+   "id": "l1i",
+   "name": "L1 instruction cache",
+   "parent": "core",
+   "count": 1,
+   "about": "Holds the code that ran last."
+  },
+  {
+   "id": "l1d",
+   "name": "L1 data cache",
+   "parent": "core",
+   "count": 1,
+   "about": "Holds the data used last."
+  },
+  {
+   "id": "l2",
+   "name": "L2 cache",
+   "parent": null,
+   "count": 4,
+   "about": "Behind the L1 caches."
+  },
+  {
+   "id": "l3",
+   "name": "L3 cache",
+   "parent": null,
+   "count": 1,
+   "about": "Shared by the four cores."
+  },
+  {
+   "id": "ram",
+   "name": "Memory",
+   "parent": null,
+   "count": 1,
+   "about": "The board's own DRAM; its size depends on the model."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "core",
+   "name": "chip",
+   "value": "BCM2712",
+   "unit_of": "",
+   "kind": "documented",
+   "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+   "note": ""
+  },
+  {
+   "unit": "core",
+   "name": "clock",
+   "value": 2400000000,
+   "unit_of": "Hz",
+   "kind": "documented",
+   "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+   "note": ""
+  },
+  {
+   "unit": "l1i",
+   "name": "size",
+   "value": 65536,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+   "note": "Each core's."
+  },
+  {
+   "unit": "l1d",
+   "name": "size",
+   "value": 65536,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+   "note": "Each core's."
+  },
+  {
+   "unit": "l2",
+   "name": "size",
+   "value": 524288,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+   "note": "Each core's."
+  },
+  {
+   "unit": "l3",
+   "name": "size",
+   "value": 2097152,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+   "note": "Shared."
+  }
+ ],
+ "curves": [],
+ "core": "cortex-a76",
+ "fpu": "double",
+ "simd": true,
+ "build": {
+  "arch": "arm64",
+  "triple": "aarch64-none-elf",
+  "flags": [
+   "-mcpu=cortex-a76"
+  ],
+  "opt": "-O3"
+ },
+ "timing": {
+  "by": "llvm-mca",
+  "cpu": "cortex-a76",
+  "table": "Neoverse N1",
+  "own": false,
+  "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64Processors.td",
+  "warn": "LLVM has no table of its own for this core. It uses the Neoverse N1's."
+ },
+ "emulator": {
+  "program": "qemu-system-aarch64",
+  "machine": "virt",
+  "cpu": "cortex-a76",
+  "exact": false,
+  "says": "QEMU's general ARM machine with a Cortex-A76. QEMU has no Raspberry Pi 5",
+  "source": "https://www.qemu.org/docs/master/system/arm/virt.html",
+  "rom": 1075838976,
+  "rom_size": 100663296,
+  "ram": null,
+  "room": 67108864
+ },
+ "code": {
+  "runs": "memory",
+  "through": "l1i"
+ },
+ "recording": {
+  "how": "linux-perf",
+  "part": "0xd0b",
+  "events": "https://github.com/torvalds/linux/tree/master/tools/perf/pmu-events/arch/arm64/arm/cortex-a76",
+  "width": 4
+ },
+ "memory": [
+  {
+   "id": "l1i",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A76 cores, by Raspberry Pi's processor page."
+   },
+   "size": {
+    "value": 64,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "BCM2712: 64 kB for code in each core."
+   }
+  },
+  {
+   "id": "l1d",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A76 cores, by Raspberry Pi's processor page."
+   },
+   "size": {
+    "value": 64,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "BCM2712: 64 kB for data in each core."
+   },
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "modelled",
+    "source": "https://raw.githubusercontent.com/ThomasKaiser/sbc-bench/master/results/8-NK.txt",
+    "note": "From a Pi 5 at 2.4 GHz in the sbc-bench results, 9 January 2025: 1.667 ns, and 1.667 x 2.4 = 4.0."
+   }
+  },
+  {
+   "id": "l2",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "BCM2712: one for each core."
+   },
+   "size": {
+    "value": 512,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "BCM2712: 512 kB for each core."
+   },
+   "latency": {
+    "value": 12.1,
+    "unit": "cycles",
+    "kind": "modelled",
+    "source": "https://raw.githubusercontent.com/ThomasKaiser/sbc-bench/master/results/8-NK.txt",
+    "note": "From a Pi 5 at 2.4 GHz in the sbc-bench results, 9 January 2025: 5.05 ns in 256 KB, and 5.05 x 2.4 = 12.1. Arm's own figure for the core is 9."
+   }
+  },
+  {
+   "id": "l3",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "BCM2712: one for all cores."
+   },
+   "shared_by": {
+    "value": 4,
+    "unit": "cores",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "BCM2712: shared by the four cores."
+   },
+   "size": {
+    "value": 2,
+    "unit": "MB",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "BCM2712: 2 MB. Linux's description agrees, with 2048 sets of 16 ways."
+   },
+   "latency": {
+    "value": 41.3,
+    "unit": "cycles",
+    "kind": "modelled",
+    "source": "https://raw.githubusercontent.com/ThomasKaiser/sbc-bench/master/results/8-NK.txt",
+    "note": "From a Pi 5 at 2.4 GHz in the sbc-bench results, 9 January 2025: 17.2 ns in 1 MB, and 17.2 x 2.4 = 41.3. Waits for the first address table are in it, and some reads still hit the second cache."
+   }
+  },
+  {
+   "id": "itlb",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A76 cores, by Raspberry Pi's processor page. Each has its own."
+   }
+  },
+  {
+   "id": "dtlb",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A76 cores, by Raspberry Pi's processor page. Each has its own."
+   }
+  },
+  {
+   "id": "tlb",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A76 cores, by Raspberry Pi's processor page. Each has its own."
+   }
+  },
+  {
+   "id": "ram",
+   "about": "LPDDR4X-4267 on the board, on a path 32 bits wide.",
+   "size": {
+    "value": 16,
+    "unit": "GB",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/products/raspberry-pi-5/",
+    "note": "The largest. Also sold with 1, 2, 4 or 8 GB."
+   },
+   "bandwidth": {
+    "value": 17,
+    "unit": "GB/s",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "BCM2712: up to this much."
+   },
+   "latency": {
+    "value": 118,
+    "unit": "ns",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/ThomasKaiser/sbc-bench/master/results/8-NK.txt",
+    "note": "117.9 ns for a chain of reads through 128 MB on a Pi 5 at 2.4 GHz, in the sbc-bench results, 9 January 2025. Waits for the address tables are in it."
+   }
+  }
+ ],
+ "notes": [
+  "The third cache runs on the shared block's clock, which Raspberry Pi doesn't publish."
+ ]
+}

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en" data-key="%KEY%" data-api="/timeline/api/" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Timeline</title>
+<link rel="stylesheet" href="studio_tokens.css">
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="timeline.css">
+</head>
+<body>
+<header class="top">
+  <h1>Timeline</h1>
+  <nav class="kinds" aria-label="Hardware"><a href="/profile/">Profiler</a><a href="/cpu/">CPU</a><a href="/ide/#p=scratch&amp;t=guest_kernel">GPU</a><a href="/amd/">AMD</a><a href="/tt/">Tenstorrent</a><a href="/rtl/">RTL</a><a href="/chip/">Chip</a><a href="/embedded/">Embedded</a><a href="/timeline/" aria-current="page">Timeline</a><a href="/launch/">Launch</a></nav>
+  <span class="grow"></span>
+  <select class="field" id="pick" aria-label="Timeline shown"></select>
+  <button class="btn main" id="open">Open a file…</button><input type="file" id="file" accept=".mkprof,.json,.txt,.gz" multiple hidden>
+  <button class="btn quiet" id="commands" title="Commands">⌘K</button>
+  <button class="btn quiet" id="help" aria-label="Help">?</button>
+</header>
+<main id="main">
+  <section class="pane" id="left" aria-label="Timeline">
+    <div class="busy" id="busy" hidden></div>
+    <div class="say" id="say"><p class="empty">Opening…</p></div>
+    <div class="head tools" id="tools" hidden>
+      <button class="btn" id="fit" title="Show the whole run (0)">Whole run</button>
+      <button class="btn" id="less" aria-label="Zoom out" title="Zoom out (S)">−</button><button class="btn" id="more" aria-label="Zoom in" title="Zoom in (W)">+</button>
+      <button class="btn" id="chain" aria-pressed="false" title="Outline the chain of work that set the run's length (C)">What set the length</button>
+      <label class="muted" for="order">Order</label><select class="field" id="order"><option value="name">By number</option><option value="last">Last to finish</option><option value="wait">Most waiting</option><option value="work">Most work</option></select>
+      <span class="grow"></span><span class="muted" id="range"></span>
+    </div>
+    <canvas id="map" height="34" aria-hidden="true"></canvas>
+    <div class="body" id="scroll" tabindex="0" role="application" aria-label="Timeline. W and S zoom, A and D move, square brackets step through the pieces of a lane."><div id="tall"><canvas id="plot"></canvas></div></div>
+    <div class="legend" id="legend"></div>
+  </section>
+  <div class="split col" id="divide" aria-label="Width of the details"></div>
+  <section class="pane" id="right" aria-label="Details">
+    <div class="picked" id="picked" aria-live="polite"></div>
+    <div class="head"><div class="tabs" id="tabs"></div></div>
+    <div class="body" id="out"></div>
+  </section>
+</main>
+<dialog id="about" aria-label="Help"></dialog>
+<script src="shell.js"></script>
+<script src="timeline.js"></script>
+</body>
+</html>

@@ -1,8 +1,9 @@
-"""The CPU explorer's engine: compile a kernel for ARM and x86, map its assembly to the source, model its loops, run it.
+"""The CPU explorer's engine: compile a kernel for ARM, x86 and RISC-V, map its assembly to the source, model its loops, run it.
 
 Every number says where it came from (`kind`):
   measured    counted by this Mac's own core while the kernel ran natively
   translated  counted while Rosetta 2 ran the x86 build: ARM cycles of the translated code, never an x86 chip's speed
+  simulated   an emulator ran the build (emulate.py): its results and what ran, never a time
   modelled    llvm-mca's static estimate for a named CPU's scheduling table; nothing ran
 Standard library only. The compilers and llvm-mca are the ones installed on the computer.
 """
@@ -23,6 +24,8 @@ import tempfile
 import threading
 from pathlib import Path
 
+import catalog
+
 HERE = Path(__file__).resolve().parent
 LLVM = Path("/opt/homebrew/opt/llvm/bin")
 MEASURE = threading.Lock()                      # one run at a time: two would measure each other
@@ -33,17 +36,28 @@ TYPES = {"float": ("f", 4), "double": ("d", 8), "int8_t": ("b", 1), "uint8_t": (
          "uint64_t": ("Q", 8)}
 
 # What a build can target. `runs` is what this Mac can execute; the rest compile and are modelled.
+# `runs_in` names places in processors/runners.json: then emulate.py runs it. The chips by name come from the files in processors/.
 TARGETS = {
     "arm-native": {"arch": "arm64", "label": "This Mac", "flags": ["-mcpu=native"], "runs": True},
     "arm-v8": {"arch": "arm64", "label": "ARMv8.2, NEON", "flags": ["-march=armv8.2-a"], "runs": True},
-    "arm-v2": {"arch": "arm64", "label": "Neoverse V2, SVE2", "flags": ["-mcpu=neoverse-v2"], "runs": False,
-               "why": "Apple's cores have no SVE outside streaming mode, so this build can't run here."},
+    "arm-v2": {"arch": "arm64", "label": "Neoverse V2, SVE2", "flags": ["-mcpu=neoverse-v2"], "runs": False, "runs_in": ["qemu-arm-max-128"], "bits": 128,
+               "why": "Apple's cores have no SVE outside streaming mode. With QEMU this build can be simulated: brew install qemu."},
     "x86-v1": {"arch": "x86_64", "label": "x86-64, SSE2", "flags": ["-march=x86-64"], "runs": True},
     "x86-v2": {"arch": "x86_64", "label": "x86-64-v2, SSE4.2", "flags": ["-march=x86-64-v2"], "runs": True},
     "x86-v3": {"arch": "x86_64", "label": "x86-64-v3, AVX2 + FMA", "flags": ["-march=x86-64-v3"], "runs": True},
-    "x86-v4": {"arch": "x86_64", "label": "x86-64-v4, AVX-512", "flags": ["-march=x86-64-v4"], "runs": False,
-               "why": "Rosetta 2 doesn't run AVX-512, so this build is compiled and modelled only."},
+    "x86-v4": {"arch": "x86_64", "label": "x86-64-v4, AVX-512", "flags": ["-march=x86-64-v4"], "runs": False, "runs_in": ["bochs-sapphire-rapids"],
+               "why": "Rosetta 2 doesn't run AVX-512. With Bochs this build can be simulated: brew install bochs."},
 }
+for _t in TARGETS.values():
+    if "runs_in" in _t:
+        _t["runs_in"] = [r for r in _t["runs_in"] if catalog.runner_path(r) is not None]
+        _t["runs"], _t["places"] = bool(_t["runs_in"]), [catalog.RUNNERS[r]["label"] for r in _t["runs_in"]]
+TARGETS.update(catalog.targets())
+
+
+def on_this_mac(target):
+    """Whether this Mac's own processor runs the build itself, not an emulator or Rosetta 2: only then can it be measured or recorded."""
+    return TARGETS[target]["runs"] and TARGETS[target]["arch"] == "arm64" and not TARGETS[target].get("runs_in")
 # llvm-mca's CPUs. `table` is the scheduling table LLVM really uses for it (llvmorg-23.1.8, AArch64Processors.td, X86.td).
 MODELS = {
     "arm64": [
@@ -66,6 +80,9 @@ MODELS = {
         {"id": "znver5", "label": "AMD Zen 5", "table": "Zen 4", "warn": "LLVM 23 models Zen 5 with its Zen 4 table."},
     ],
 }
+catalog.models(MODELS)
+NAMES = {"arm64": "ARM", "x86_64": "x86", "riscv64": "RISC-V"}
+TRIPLES = {"arm64": "arm64-apple-macos13", "x86_64": "x86_64-apple-macos13", "riscv64": "riscv64-unknown-elf"}
 
 
 class Refused(Exception):
@@ -93,7 +110,7 @@ def tools():
     found = {}
     brew = LLVM / "clang"
     if brew.exists():
-        found["clang"] = {"path": str(brew), "label": "Clang", "archs": ["arm64", "x86_64"], "kind": "clang"}
+        found["clang"] = {"path": str(brew), "label": "Clang", "archs": ["arm64", "x86_64", "riscv64"], "kind": "clang"}
     apple = shutil.which("clang", path="/usr/bin")
     if apple:
         found["apple-clang"] = {"path": apple, "label": "Apple Clang", "archs": ["arm64", "x86_64"], "kind": "clang"}
@@ -157,8 +174,22 @@ def blank_comments(source):
     return keep.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), source)
 
 
-def plan(source):
-    """The call: the kernel's parameters from its own signature, and what the //@ lines say about them."""
+def plan(source, lang="c", function=None, target="arm-native"):
+    """The call. A function called `kernel` that takes n, numbers and pointers to numbers is read from its own signature and the //@ lines. Any other
+    goes through anyfn.py, which gives the same shape with `call` in it."""
+    import anyfn
+    if function in (None, "kernel"):
+        try:
+            return kernel_plan(source)
+        except Refused as err:
+            plain = err
+        if not re.search(r"\)[^;{}()]*\{", blank_comments(source)):           # nothing that looks like a function: say what one is
+            raise plain
+    return anyfn.plan(source, target, lang, function)
+
+
+def kernel_plan(source):
+    """The call of a `kernel`: its parameters from its own signature, and what the //@ lines say about them."""
     if len(source) > MAX_SOURCE:
         raise Refused("The source is over 200 KB.")
     said = {}
@@ -167,7 +198,7 @@ def plan(source):
     code = blank_comments(source)
     m = re.search(r"\bvoid\s+kernel\s*\(([^)]*)\)\s*\{", code)
     if not m:
-        raise Refused("Write a function called kernel that returns void, such as void kernel(size_t n, const float *x, float *y).")
+        raise Refused("There is no function here to call. Write one, such as void kernel(size_t n, const float *x, float *y) { … }. Any name and arguments will do.")
     params = []
     for piece in filter(None, (p.strip() for p in m.group(1).split(","))):
         words = re.sub(r"\b(restrict|__restrict__|__restrict|volatile|struct)\b", " ", piece)
@@ -213,11 +244,18 @@ def plan(source):
 
 def _given(p, n):
     """What the harness is told about one size: the buffers' lengths, then the numbers, which may depend on n too."""
+    if p.get("call"):
+        import anyfn
+        return anyfn.words(p, n)
     return [*counts(p, n)[0], *(repr(float(evaluate(x["value"], n))) for x in p["params"] if x["role"] == "scalar")]
 
 
 def counts(p, n):
     """Each buffer's length for one n, and their bytes."""
+    if p.get("call"):
+        import anyfn
+        now = anyfn.sized(p, n)
+        return now["counts"], now["bytes"]
     got, total = [], 0
     for b in (x for x in p["params"] if x["role"] == "buffer"):
         c = int(evaluate(b["count"], n))
@@ -271,12 +309,14 @@ def _base(compiler, target, lang):
     if not goal:
         raise Refused("Unknown target.")
     if goal["arch"] not in tool["archs"]:
-        raise Refused(f"{tool['label']} on this Mac only builds for ARM. Choose Clang for x86.")
+        raise Refused(f"{tool['label']} on this Mac doesn't build for {NAMES[goal['arch']]}. Choose Clang.")
     flags = list(goal["flags"])
     cmd = [tool["path"]]
     if tool["kind"] == "clang":
-        cmd += ["--target=" + ("arm64-apple-macos13" if goal["arch"] == "arm64" else "x86_64-apple-macos13")]
-    if t["sdk"] and tool["kind"] == "clang":            # GCC's fixed headers only fit the SDK it was built with
+        cmd += ["--target=" + TRIPLES[goal["arch"]]]
+    if goal["arch"] == "riscv64":           # no operating system there, so only the few headers in bare/include
+        cmd += [*(["-isystem", str(HERE / "bare/cxx")] if lang == "c++" else []), "-idirafter", str(HERE / "bare/include"), "-mabi=lp64d", "-mcmodel=medany", "-fno-math-errno"]
+    elif t["sdk"] and tool["kind"] == "clang":            # GCC's fixed headers only fit the SDK it was built with
         cmd += ["-isysroot", t["sdk"]]
     if lang == "c++":
         cmd += ["-x", "c++", "-Drestrict=__restrict"]       # C's word, which C++ lacks: the C examples build as C++ too
@@ -311,10 +351,16 @@ def _remarks(text, kind):
     return out[:80]
 
 
-def compile_kernel(source, compiler="clang", target="arm-native", flags="-O3", lang="c", syntax="intel"):
+def compile_kernel(source, compiler="clang", target="arm-native", flags="-O3", lang="c", syntax="intel", function=None):
     """One build: its assembly mapped to the source, the compiler's own remarks and what went wrong."""
-    p = plan(source)
     cmd, tflags, tool, goal = _base(compiler, target, lang)
+    try:
+        p = plan(source, lang, function, target)
+    except Refused as err:
+        if not getattr(err, "problems", None):
+            raise
+        return {"ok": False, "command": " ".join([Path(tool["path"]).name, *tflags, *check_flags(flags)]), "arch": goal["arch"], "target": target, "compiler": compiler, "plan": None, "problems": err.problems, "remarks": []}
+    source = p.get("source", source)
     mine = check_flags(flags)
     remarks = (["-Rpass=loop-vectorize|slp-vectorizer|loop-unroll", "-Rpass-missed=loop-vectorize|slp-vectorizer",
                 "-Rpass-analysis=loop-vectorize"] if tool["kind"] == "clang" else ["-fopt-info-vec-optimized-missed"])
@@ -329,22 +375,24 @@ def compile_kernel(source, compiler="clang", target="arm-native", flags="-O3", l
             raise Refused("The compiler took over 30 seconds, so it was stopped.")
         asm = Path(tmp, "kernel.s").read_text() if code == 0 else ""
     shown = " ".join([Path(tool["path"]).name, *tflags, *mine, *style])
-    out = {"ok": code == 0, "command": shown, "arch": goal["arch"], "target": target, "compiler": compiler, "plan": p,
+    out = {"ok": code == 0, "command": shown, "arch": goal["arch"], "target": target, "compiler": compiler, "plan": {k: v for k, v in p.items() if k not in ("call", "unit", "source")},
            "problems": _problems(err), "remarks": _remarks(err, tool["kind"]) if code == 0 else []}
     if code != 0 and not out["problems"]:
         out["problems"] = [{"line": 1, "col": 1, "level": "error", "text": (err.strip().splitlines() or ["The build failed."])[-1][:300]}]
     if code == 0:
-        out.update(parse_asm(asm, goal["arch"]))
+        out.update(parse_asm(asm, goal["arch"], p.get("symbol")))
+        if p.get("call") and not any(f["name"] == symbol_name(p["symbol"]) for f in out["functions"]):
+            raise Refused(f"The build has no function {p['function']}: an #if may leave it out for this target.")
     return out
 
 
 # ---------------------------------------------------------------- the listing
 
-_BRANCH = {"arm64": re.compile(r"^(b|b\.\w+|b(?:eq|ne|cs|hs|cc|lo|mi|pl|vs|vc|hi|ls|ge|lt|gt|le|any|none|first|nfrst|last|nlast|pmore|plast)|cbz|cbnz|tbz|tbnz)$"), "x86_64": re.compile(r"^j\w+$")}
+_BRANCH = {"arm64": re.compile(r"^(b|b\.\w+|b(?:eq|ne|cs|hs|cc|lo|mi|pl|vs|vc|hi|ls|ge|lt|gt|le|any|none|first|nfrst|last|nlast|pmore|plast)|cbz|cbnz|tbz|tbnz)$"), "x86_64": re.compile(r"^j\w+$"), "riscv64": re.compile(r"^(j|b(eq|ne|lt|ge|gt|le)u?z?)$")}
 
 
 def vector_kind(arch, text):
-    """Whether an instruction works on vectors, and how wide: 'v512', 'v256', 'v128', 'sve', or None."""
+    """Whether an instruction works on vectors, and how wide: 'v512', 'v256', 'v128', 'sve', 'rvv', or None."""
     op, _, rest = text.partition("\t")
     if arch == "x86_64":
         if re.search(r"\bzmm\d+", text):
@@ -355,6 +403,8 @@ def vector_kind(arch, text):
             # the last letters say it: ss and sd work on one number, ps, pd and p… on the whole register
             return None if re.search(r"(ss|sd)$", op) or re.match(r"v?(mov[dq]|cvts|ucomis|comis)", op) else "v128"
         return None
+    if arch == "riscv64":
+        return "rvv" if op.startswith("v") and not op.startswith("vset") else None
     if re.search(r"\bz\d+(\.[bhsd])?\b", rest):
         return "sve"
     if re.search(r"\.(\d*[bhsd]|\d+[bhsd])$", op) and re.search(r"\bv\d+", rest) or re.search(r"\bv\d+\.\d+[bhsd]\b", rest) \
@@ -363,12 +413,12 @@ def vector_kind(arch, text):
     return None
 
 
-def parse_asm(text, arch):
+def parse_asm(text, arch, symbol=None):
     """Rows of the listing, by function, with each instruction's source line, and the loops the branches make."""
     rows, functions, line, fn, files = [], [], None, None, {}
     for raw in text.splitlines():
         cut = raw.split("\t;", 1)[0] if arch == "arm64" else raw.split("##", 1)[0]
-        s = re.split(r"\s+;\s|\s+//\s", cut, maxsplit=1)[0].rstrip() if arch == "arm64" else cut.rstrip()
+        s = re.split(r"\s+;\s|\s+//\s", cut, maxsplit=1)[0].rstrip() if arch == "arm64" else cut.split("#", 1)[0].rstrip() if arch == "riscv64" else cut.rstrip()
         bare = s.strip()
         if not bare or bare.startswith((";", "##", "//", "#")):
             continue
@@ -381,7 +431,7 @@ def parse_asm(text, arch):
             mine = re.search(r"(^|/)kernel\.\w+$", files.get(m.group(1), "kernel.c"))
             line = int(m.group(2)) if mine and m.group(2) != "0" else None
             continue
-        if re.match(r"\.section|\.subsections|\.data|\.const|\.literal", bare) and "__text" not in bare:
+        if re.match(r"\.section|\.subsections|\.data|\.const|\.literal", bare) and "__text" not in bare and not re.match(r"\.section\s+\.text", bare):
             fn = None
             continue
         m = re.match(r'^"?([\w.$]+)"?:', s)
@@ -389,10 +439,14 @@ def parse_asm(text, arch):
             name = m.group(1)
             if re.match(r"(Lfunc|Ltmp|LBE|LFB|LFE|LVL|LCFI|LBI|LBB\d+_\d+E|Lloh|LM\d|LEH|LCOLD|LHOT|LFSB)", name):
                 continue
+            if arch == "riscv64":           # an ELF file: names have no underscore, and a compiler's own labels start with .L
+                if re.match(r"\.L(func|tmp|pcrel)", name):
+                    continue
+                name = name if name.startswith(".L") else "_" + name
             if name.startswith("_") and not name.startswith("__cfi"):
                 fn = re.sub(r"^_", "", name)
                 nice = re.match(r"_Z\d+(\w+?)(?:[mjiyxhstlabdfPKR]\w*)?$", fn)
-                short = "kernel" if re.match(r"_Z6kernel", fn) else "reference" if re.match(r"_Z9reference", fn) else fn
+                short = symbol_name(symbol) if symbol and fn == symbol else "kernel" if re.match(r"_Z6kernel", fn) else "reference" if re.match(r"_Z9reference", fn) else fn
                 functions.append({"name": short if nice or short != fn else fn, "start": len(rows)})
                 line = None
                 continue
@@ -407,11 +461,27 @@ def parse_asm(text, arch):
     for i, f in enumerate(functions):
         f["end"] = functions[i + 1]["start"] if i + 1 < len(functions) else len(rows)
     functions = [f for f in functions if f["end"] > f["start"]]
-    functions.sort(key=lambda f: f["name"] != "kernel")
-    return {"rows": rows, "functions": functions, "loops": find_loops(rows, functions, arch)}
+    first = symbol_name(symbol) if symbol else "kernel"
+    functions.sort(key=lambda f: f["name"] != first)
+    return {"rows": rows, "functions": functions, "loops": find_loops(rows, functions, arch, first)}
 
 
-def find_loops(rows, functions, arch):
+def symbol_name(symbol):
+    """A function's own name, from the one a C++ compiler gives it: _ZN4math3rmsEPKfm is rms."""
+    m, last = re.match(r"_ZN?K?(?=\d)", symbol), symbol
+    at = m.end() if m else 0
+    while m:
+        d = re.match(r"\d+", symbol[at:])
+        if not d:
+            break
+        at += len(d[0])
+        last, at = symbol[at:at + int(d[0])], at + int(d[0])
+        if not symbol.startswith("_ZN"):
+            break
+    return last
+
+
+def find_loops(rows, functions, arch, first="kernel"):
     """Loops: a branch back to a label above it. An inner loop holds no other. The first one is the busiest guess."""
     loops = []
     for f in functions:
@@ -433,7 +503,7 @@ def find_loops(rows, functions, arch):
             a["lines"] = sorted({r["line"] for r in body if r["line"]})
         loops += got
     # the main loop: inner, in the kernel, with the most vector work, then the longest
-    loops.sort(key=lambda x: (x["function"] != "kernel", not x["inner"], -x["vector"], -x["instructions"]))
+    loops.sort(key=lambda x: (x["function"] != first, not x["inner"], -x["vector"], -x["instructions"]))
     return loops
 
 
@@ -453,6 +523,16 @@ def _split_writeback(text):
     return [text]
 
 
+def _grouping(rows, start, end):
+    """How RISC-V vector registers are grouped and how wide an element is when a loop starts, as the comments llvm-mca wants: it can't see
+    a vsetvli that ran before the loop."""
+    for r in reversed(rows[:start]):
+        m = re.match(r"vseti?vli?\t.*\be(\d+), *(mf?\d)", r.get("text", ""))
+        if m:
+            return [f"# LLVM-MCA-RISCV-LMUL {m.group(2).upper()}", f"# LLVM-MCA-RISCV-SEW E{m.group(1)}"]
+    return []
+
+
 def model(rows, start, end, arch, cpu, syntax="intel", iterations=100):
     """llvm-mca on one loop: cycles an iteration, what limits it, pressure by port and a timeline."""
     mca = tools()["mca"]
@@ -461,6 +541,8 @@ def model(rows, start, end, arch, cpu, syntax="intel", iterations=100):
     known = next((m for m in MODELS[arch] if m["id"] == cpu), None)
     if not known:
         raise Refused("Unknown CPU model.")
+    if not known["table"]:
+        raise Refused(known["warn"])
     if not 0 <= start <= end < len(rows):
         raise Refused("Choose a loop in the listing.")
     part = rows[start:end + 1]
@@ -471,7 +553,7 @@ def model(rows, start, end, arch, cpu, syntax="intel", iterations=100):
         raise Refused("This loop calls a function, and the model can't see inside a call.")
     inside = {r["label"] for r in part if "label" in r}
     needed = {r["text"].split("\t")[-1].split(",")[-1].strip() for r in part if "text" in r and _BRANCH[arch].match(r["op"])}
-    lines = [".intel_syntax noprefix"] if arch == "x86_64" and syntax == "intel" else []
+    lines = [".intel_syntax noprefix"] if arch == "x86_64" and syntax == "intel" else _grouping(rows, start, end) if arch == "riscv64" else []
     index, split = [], 0
     for i, r in enumerate(part):
         if "label" in r:
@@ -482,7 +564,7 @@ def model(rows, start, end, arch, cpu, syntax="intel", iterations=100):
             index.append(start + i)
         split += index[-2:] == [start + i] * 2
     lines += [f"{name}:" for name in sorted(needed - inside)]
-    triple = "arm64-apple-macos" if arch == "arm64" else "x86_64-apple-macos"
+    triple = {"arm64": "arm64-apple-macos", "x86_64": "x86_64-apple-macos"}.get(arch, TRIPLES[arch])
     with tempfile.TemporaryDirectory(prefix="cpux-") as tmp:
         Path(tmp, "loop.s").write_text("\n".join(lines) + "\n")
         code, out, err = _call([mca, f"-mtriple={triple}", f"-mcpu={cpu}", f"-iterations={iterations}", "-timeline",
@@ -559,6 +641,9 @@ SIGNALS = {4: "It stopped on an instruction this processor doesn't have (SIGILL)
 
 
 def _main(p, function):
+    if p.get("call"):
+        import anyfn
+        return anyfn.main(function)
     decl, args, table, k, scalars = [], [], [], 0, 0
     for x in p["params"]:
         if x["role"] == "n":
@@ -580,20 +665,24 @@ def _main(p, function):
 def _build(tmp, source, p, compiler, target, flags, lang, function="kernel"):
     cmd, tflags, _, _ = _base(compiler, target, lang)
     ext = "cpp" if lang == "c++" else "c"
-    Path(tmp, f"kernel.{ext}").write_text(source)
-    Path(tmp, f"main_{function}.{ext}").write_text(_main(p, function))
+    Path(tmp, f"kernel.{ext}").write_text(p.get("unit", source))
+    own = "c" if p.get("call") else lang
+    main = f"main_{function}.{'cpp' if own == 'c++' else 'c'}"
+    Path(tmp, main).write_text(_main(p, function))
     shutil.copy(HERE / "harness.h", tmp)
+    if p.get("call"):
+        shutil.copy(HERE.parent / "calls/shared.h", tmp)
     # the kernel is its own file, so the harness's call can't be inlined into it or folded away. Clang builds the
     # harness and links for every compiler, so only the kernel differs.
     clang = next((k for k in (compiler, "clang", "apple-clang") if tools()["compilers"].get(k, {}).get("kind") == "clang"), None)
     if not clang:
         raise Refused("Running needs Clang. Install Apple's command line tools: xcode-select --install.")
-    host = _base(clang, target, lang)[0]
+    host = _base(clang, target, own)[0]
     libs = []
     if lang == "c++":                                   # each compiler's own library, as its own driver would link it
         libs = [_call([cmd[0], "-print-file-name=libstdc++.dylib"], tmp, 10)[1].strip()] if tools()["compilers"][compiler]["kind"] != "clang" else ["-lc++"]
     for args in ([*cmd, *tflags, *check_flags(flags), "-fno-exceptions", "-c", f"kernel.{ext}", "-o", "kernel.o"],
-                 [*host, "-O2", "-w", "-c", f"main_{function}.{ext}", "-o", f"main_{function}.o"],
+                 [*host, "-O2", "-w", "-c", main, "-o", f"main_{function}.o"],
                  [*[c for c in host if c not in ("-x", "c++")], "kernel.o", f"main_{function}.o", *libs, "-o", f"bench_{function}"]):
         code, _, err = _call(args, tmp, 30)
         if code != 0:
@@ -652,6 +741,9 @@ def _with_rates(got, p, n):
 
 def _compare(a, b, p, n):
     """Two results, number by number: the same bits, or the largest relative difference and where it is."""
+    if p.get("call"):
+        import anyfn
+        return anyfn.compare(p, a, b)
     lengths = counts(p, n)[0]
     size = sum(c * TYPES[x["type"]][1] for x, c in zip([x for x in p["params"] if x["role"] == "buffer"], lengths) if x["out"])
     if len(a) != size or len(b) != size:
@@ -676,20 +768,29 @@ def _compare(a, b, p, n):
     return {"same": False, "max": worst if math.isfinite(worst) else None, "buffer": where, "index": at}
 
 
-def run(source, target, compiler="clang", flags="-O3", lang="c", n=None, sweep=False):
+def run(source, target, compiler="clang", flags="-O3", lang="c", n=None, sweep=False, function=None):
     """Run one build here. Native ARM is measured; x86 goes through Rosetta 2 and is labelled so."""
-    p = plan(source)
     goal = TARGETS.get(target)
     if not goal:
         raise Refused("Unknown target.")
+    p = plan(source, lang, function, target)
     if not goal["runs"]:
         raise Refused(goal["why"])
+    if "runs_in" in goal:                   # a chip by name: an emulator, unless Rosetta 2 has everything the build uses
+        import emulate
+        place = emulate.choose(source, p, compiler, target, flags, lang)
+        if place != "rosetta":
+            if sweep:
+                raise Refused("A sweep measures time, and an emulator has none to give.")
+            return emulate.run(source, target, compiler, flags, lang, n, place, function)
     x86 = goal["arch"] == "x86_64"
     if x86 and not tools()["rosetta"]:
         raise Refused("Rosetta 2 isn't installed, so x86 builds can't run on this Mac.")
-    n = int(n or p["n"])
+    n = int(n or p["n"]) if p.get("scaled", True) else 1
     if not 1 <= n <= 999_999_999:
         raise Refused("n must be from 1 to 999999999.")
+    if sweep and not p.get("scaled", True):
+        raise Refused(f"{p['function']} has no size to sweep: nothing it is given says how much data there is.")
     kind = "translated" if x86 else "measured"
     sizes, total = _given(p, n), counts(p, n)[1]
     with MEASURE, tempfile.TemporaryDirectory(prefix="cpux-") as tmp:
@@ -711,12 +812,52 @@ def run(source, target, compiler="clang", flags="-O3", lang="c", n=None, sweep=F
             got["reference"] = check
             got["reference_run"] = _summary(_execute(tmp, "reference", ["time", n, 9, 300, "-", *sizes], 25), n, kind)
     got["target"] = target
+    if p.get("call"):
+        got.update(function=p["function"], says=_sized(p, n)["says"], scaled=p["scaled"])
+        got["notes"].append("Each sample starts from the same data, and the calls inside one go on from what the last call left.")
+        if p["scaled"] and _several(p) > 1:
+            got["notes"].append(f"{_several(p)} of its numbers were given n, so the work grows faster than n, and the numbers an element are for one n.")
+        if not p["scaled"]:
+            got["notes"].append("Nothing here says how much data there is, so the numbers are for one whole call.")
     return got
+
+
+def _several(p):
+    import anyfn
+    return anyfn.sizes(p)
+
+
+def _sized(p, n):
+    import anyfn
+    return anyfn.sized(p, n)
+
+
+def _doubling(p):
+    """The sizes to sweep for any function: (n, bytes). Each needs a watched run of its own to find the buffers' lengths, so nothing is searched for."""
+    n, out = 4, []
+    while n <= 1 << 24:
+        try:
+            now = _sized(p, n)
+        except Refused:
+            break
+        if now["bytes"] > 64 << 20 or not now["checked"]:
+            break
+        if now["bytes"] >= 4096 and (not out or now["bytes"] > out[-1][1]):
+            out.append((n, now["bytes"]))
+        n *= 2
+    if not out:
+        raise Refused(f"{p['function']} takes no buffers that grow with a size, so there is nothing to sweep.")
+    return out
 
 
 def _sweep(tmp, p, kind):
     """The same kernel over working sets from 4 KB to 64 MB: where each cache ends shows as a step."""
     points, last, goal = [], 0, 4096
+    if p.get("call"):
+        for n, total in _doubling(p):
+            s = _with_rates(_summary(_execute(tmp, "kernel", ["time", n, 7, 120, "-", *_given(p, n)], 25), n, kind), p, n)
+            points.append({k: s[k] for k in ("n", "bytes", "cycles", "ns", "ipc", "pcore", "spread", "share") if k in s} | {"bytes_per_cycle": total / s["cycles"] if s["cycles"] else 0})
+        return points
     while goal <= 64 << 20:
         low, high = 1, 1 << 26                  # the largest n whose buffers fit the goal
         while low < high:

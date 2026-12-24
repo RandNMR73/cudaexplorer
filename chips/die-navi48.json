@@ -1,0 +1,137 @@
+{
+ "id": "die-navi48",
+ "name": "Navi 48 (the die)",
+ "maker": "AMD",
+ "kind": "gpu",
+ "page": "/forensics/#die=navi48",
+ "units": [
+  {
+   "id": "se",
+   "name": "shader engine",
+   "parent": null,
+   "count": 4,
+   "about": "A block of compute units with its own front end."
+  },
+  {
+   "id": "cu",
+   "name": "compute unit",
+   "parent": "wgp",
+   "count": 64,
+   "about": "AMD's counterpart of an SM."
+  },
+  {
+   "id": "wgp",
+   "name": "WGP",
+   "parent": "se",
+   "count": 32,
+   "about": "Two compute units that share instruction and scalar caches."
+  },
+  {
+   "id": "mall_mb",
+   "name": "MB of Infinity Cache",
+   "parent": null,
+   "count": 1,
+   "about": "The last cache before memory."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "se",
+   "name": "In the full design, one die",
+   "value": 4,
+   "unit_of": "shader engines",
+   "kind": "documented",
+   "source": "https://techpowerup.com/review/amd-radeon-rx-9070-series-technical-deep-dive/3.html"
+  },
+  {
+   "unit": "cu",
+   "name": "In the full design, one die",
+   "value": 64,
+   "unit_of": "compute units",
+   "kind": "documented",
+   "source": "https://techpowerup.com/review/amd-radeon-rx-9070-series-technical-deep-dive/3.html"
+  },
+  {
+   "unit": "wgp",
+   "name": "In the full design, one die",
+   "value": 32,
+   "unit_of": "WGPs",
+   "kind": "modelled",
+   "source": "two CUs a WGP",
+   "note": "Inferred: two CUs a WGP"
+  },
+  {
+   "unit": "mall_mb",
+   "name": "In the full design, one die",
+   "value": 64,
+   "unit_of": "MB of Infinity Cache",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  },
+  {
+   "unit": "cu",
+   "name": "On in Radeon RX 9070 XT",
+   "value": 64,
+   "unit_of": "compute units",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  },
+  {
+   "unit": "mall_mb",
+   "name": "On in Radeon RX 9070 XT",
+   "value": 64,
+   "unit_of": "MB of Infinity Cache",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  },
+  {
+   "unit": "cu",
+   "name": "On in Radeon AI PRO R9700",
+   "value": 64,
+   "unit_of": "compute units",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  },
+  {
+   "unit": "mall_mb",
+   "name": "On in Radeon AI PRO R9700",
+   "value": 64,
+   "unit_of": "MB of Infinity Cache",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  },
+  {
+   "unit": "cu",
+   "name": "On in Radeon RX 9070",
+   "value": 56,
+   "unit_of": "compute units",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  },
+  {
+   "unit": "mall_mb",
+   "name": "On in Radeon RX 9070",
+   "value": 64,
+   "unit_of": "MB of Infinity Cache",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  },
+  {
+   "unit": "cu",
+   "name": "On in Radeon RX 9070 GRE",
+   "value": 48,
+   "unit_of": "compute units",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  },
+  {
+   "unit": "mall_mb",
+   "name": "On in Radeon RX 9070 GRE",
+   "value": 48,
+   "unit_of": "MB of Infinity Cache",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  }
+ ],
+ "curves": []
+}

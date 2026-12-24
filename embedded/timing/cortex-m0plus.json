@@ -1,0 +1,63 @@
+{
+ "name": "Cortex-M0+",
+ "source": "https://developer.arm.com/documentation/ddi0484/c",
+ "where": "Cortex-M0+ Technical Reference Manual, ARM DDI 0484C, table 3-1",
+ "assumes": "No wait states, and nothing else on the bus. Loads and stores that reach the chip's single-cycle I/O take 1 cycle instead of 2.",
+ "rules": [
+  {
+   "op": "muls",
+   "cycles": 1,
+   "why": "with the single-cycle multiplier; 32 with the small one"
+  },
+  {
+   "op": "(mov|add)",
+   "args": "^pc,",
+   "cycles": 2
+  },
+  {
+   "op": "(ldr|str)(b|h|sb|sh)?",
+   "cycles": 2
+  },
+  {
+   "op": "(ldm|stm|push)(ia)?",
+   "cycles": 1,
+   "each": 1
+  },
+  {
+   "op": "pop",
+   "args": "pc",
+   "cycles": 3,
+   "each": 1
+  },
+  {
+   "op": "pop",
+   "cycles": 1,
+   "each": 1
+  },
+  {
+   "op": "b(eq|ne|cs|hs|cc|lo|mi|pl|vs|vc|hi|ls|ge|lt|gt|le)",
+   "cycles": 1,
+   "taken": 2
+  },
+  {
+   "op": "b",
+   "cycles": 2
+  },
+  {
+   "op": "bl",
+   "cycles": 3
+  },
+  {
+   "op": "bl?x",
+   "cycles": 2
+  },
+  {
+   "op": "mrs|msr|isb|dmb|dsb",
+   "cycles": 3
+  },
+  {
+   "op": "movs?|adds?|adcs|adr|subs?|sbcs|rsbs|negs|cmp|cmn|ands|eors|orrs|bics|mvns|tst|lsls|lsrs|asrs|rors|sxth|sxtb|uxth|uxtb|rev|rev16|revsh|nop|sev|yield|cpsi[de]",
+   "cycles": 1
+  }
+ ]
+}

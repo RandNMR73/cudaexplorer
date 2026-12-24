@@ -1,0 +1,132 @@
+{
+ "id": "die-gb100",
+ "name": "GB100 (the die)",
+ "maker": "NVIDIA",
+ "kind": "gpu",
+ "page": "/forensics/#die=gb100",
+ "units": [
+  {
+   "id": "die_part",
+   "name": "compute die",
+   "parent": null,
+   "count": 2,
+   "about": "One piece of silicon in a package that holds several."
+  },
+  {
+   "id": "tpc",
+   "name": "TPC",
+   "parent": "die_part",
+   "count": 80,
+   "about": "Two SMs that share a geometry engine."
+  },
+  {
+   "id": "sm",
+   "name": "SM",
+   "parent": "tpc",
+   "count": 160,
+   "about": "A streaming multiprocessor: 128 CUDA cores with their registers and first cache."
+  },
+  {
+   "id": "mem_bits",
+   "name": "bit of memory bus",
+   "parent": null,
+   "count": 1,
+   "about": "How wide the path to memory is."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "die_part",
+   "name": "In the full design, one package",
+   "value": 2,
+   "unit_of": "compute dies",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Blackwell_(microarchitecture)"
+  },
+  {
+   "unit": "tpc",
+   "name": "In the full design, one package",
+   "value": 80,
+   "unit_of": "TPCs",
+   "kind": "modelled",
+   "source": "two SMs a TPC",
+   "note": "Inferred: two SMs a TPC"
+  },
+  {
+   "unit": "sm",
+   "name": "In the full design, one package",
+   "value": 160,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut"
+  },
+  {
+   "unit": "mem_bits",
+   "name": "In the full design, one package",
+   "value": 8192,
+   "unit_of": "bits of memory bus",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/List_of_Nvidia_graphics_processing_units"
+  },
+  {
+   "unit": "die_part",
+   "name": "On in B200",
+   "value": 2,
+   "unit_of": "compute dies",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Blackwell_(microarchitecture)"
+  },
+  {
+   "unit": "tpc",
+   "name": "On in B200",
+   "value": 74,
+   "unit_of": "TPCs",
+   "kind": "modelled",
+   "source": "two SMs a TPC",
+   "note": "Inferred: two SMs a TPC"
+  },
+  {
+   "unit": "sm",
+   "name": "On in B200",
+   "value": 148,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut"
+  },
+  {
+   "unit": null,
+   "name": "On in B200",
+   "value": 126,
+   "unit_of": "MB of L2",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut"
+  },
+  {
+   "unit": "mem_bits",
+   "name": "On in B200",
+   "value": 8192,
+   "unit_of": "bits of memory bus",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/List_of_Nvidia_graphics_processing_units"
+  },
+  {
+   "unit": null,
+   "name": "Sources disagree: SMs in the full design",
+   "value": 160,
+   "unit_of": "",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut",
+   "note": "B200 has 148 on, more than 144, so 144 can't be the full count of the package. 160 is used here."
+  },
+  {
+   "unit": null,
+   "name": "Sources disagree: SMs in the full design",
+   "value": 144,
+   "unit_of": "",
+   "kind": "modelled",
+   "source": "18,432 cores in Wikipedia's Blackwell table, 128 to an SM",
+   "note": "B200 has 148 on, more than 144, so 144 can't be the full count of the package. 160 is used here."
+  }
+ ],
+ "curves": []
+}

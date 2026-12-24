@@ -1,0 +1,195 @@
+{
+ "id": "die-m3ultra",
+ "name": "Apple M3 Ultra (the die)",
+ "maker": "Apple",
+ "kind": "cpu",
+ "page": "/forensics/#die=m3ultra",
+ "units": [
+  {
+   "id": "p_core",
+   "name": "performance core",
+   "parent": null,
+   "count": 24,
+   "about": "A fast CPU core."
+  },
+  {
+   "id": "e_core",
+   "name": "efficiency core",
+   "parent": null,
+   "count": 8,
+   "about": "A small CPU core."
+  },
+  {
+   "id": "gpu_core",
+   "name": "GPU core",
+   "parent": "gpu_cluster",
+   "count": 80,
+   "about": "A shader core."
+  },
+  {
+   "id": "gpu_cluster",
+   "name": "GPU cluster",
+   "parent": null,
+   "count": 8,
+   "about": "A group of GPU cores with its own bit mask."
+  },
+  {
+   "id": "ane_core",
+   "name": "Neural Engine core",
+   "parent": null,
+   "count": 32,
+   "about": "A core of the matrix accelerator."
+  },
+  {
+   "id": "pl2_mb",
+   "name": "MB of performance L2",
+   "parent": null,
+   "count": 1,
+   "about": "L2 of the performance cores, all clusters together."
+  },
+  {
+   "id": "el2_mb",
+   "name": "MB of efficiency L2",
+   "parent": null,
+   "count": 1,
+   "about": "L2 of the efficiency cores."
+  },
+  {
+   "id": "slc_mb",
+   "name": "MB of system cache",
+   "parent": null,
+   "count": 1,
+   "about": "The last cache before memory, shared by CPU and GPU."
+  },
+  {
+   "id": "mem_bits",
+   "name": "bit of memory bus",
+   "parent": null,
+   "count": 1,
+   "about": "How wide the path to memory is."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "p_core",
+   "name": "In the full design, one die",
+   "value": 24,
+   "unit_of": "performance cores",
+   "kind": "documented",
+   "source": "https://www.apple.com/newsroom/2025/03/apple-reveals-m3-ultra-taking-apple-silicon-to-a-new-extreme/"
+  },
+  {
+   "unit": "e_core",
+   "name": "In the full design, one die",
+   "value": 8,
+   "unit_of": "efficiency cores",
+   "kind": "documented",
+   "source": "https://www.apple.com/newsroom/2025/03/apple-reveals-m3-ultra-taking-apple-silicon-to-a-new-extreme/"
+  },
+  {
+   "unit": "gpu_core",
+   "name": "In the full design, one die",
+   "value": 80,
+   "unit_of": "GPU cores",
+   "kind": "documented",
+   "source": "https://github.com/Loctree/rust-memex"
+  },
+  {
+   "unit": "gpu_cluster",
+   "name": "In the full design, one die",
+   "value": 8,
+   "unit_of": "GPU clusters",
+   "kind": "documented",
+   "source": "https://github.com/Loctree/rust-memex"
+  },
+  {
+   "unit": "ane_core",
+   "name": "In the full design, one die",
+   "value": 32,
+   "unit_of": "Neural Engine cores",
+   "kind": "documented",
+   "source": "https://www.apple.com/newsroom/2025/03/apple-reveals-m3-ultra-taking-apple-silicon-to-a-new-extreme/"
+  },
+  {
+   "unit": "pl2_mb",
+   "name": "In the full design, one die",
+   "value": 64,
+   "unit_of": "MB of performance L2",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "el2_mb",
+   "name": "In the full design, one die",
+   "value": 8,
+   "unit_of": "MB of efficiency L2",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "slc_mb",
+   "name": "In the full design, one die",
+   "value": 96,
+   "unit_of": "MB of system cache",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "mem_bits",
+   "name": "In the full design, one die",
+   "value": 1024,
+   "unit_of": "bits of memory bus",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "p_core",
+   "name": "On in M3 Ultra, 32 CPU and 80 GPU cores",
+   "value": 24,
+   "unit_of": "performance cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "e_core",
+   "name": "On in M3 Ultra, 32 CPU and 80 GPU cores",
+   "value": 8,
+   "unit_of": "efficiency cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "gpu_core",
+   "name": "On in M3 Ultra, 32 CPU and 80 GPU cores",
+   "value": 80,
+   "unit_of": "GPU cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "p_core",
+   "name": "On in M3 Ultra, 28 CPU and 60 GPU cores",
+   "value": 20,
+   "unit_of": "performance cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "e_core",
+   "name": "On in M3 Ultra, 28 CPU and 60 GPU cores",
+   "value": 8,
+   "unit_of": "efficiency cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "gpu_core",
+   "name": "On in M3 Ultra, 28 CPU and 60 GPU cores",
+   "value": 60,
+   "unit_of": "GPU cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  }
+ ],
+ "curves": []
+}

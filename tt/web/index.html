@@ -11,12 +11,13 @@
 <body>
 <header class="top">
   <h1>Kernel explorer</h1>
-  <nav class="kinds" aria-label="Hardware"><a href="/cpu/">CPU</a><a href="/ide/#p=scratch&amp;t=guest_kernel">GPU</a><a href="/amd/">AMD</a><a href="/tt/" aria-current="page">Tenstorrent</a><a href="/rtl/">RTL</a><a href="/chip/">Chip</a></nav>
+  <nav class="kinds" aria-label="Hardware"><a href="/profile/">Profiler</a><a href="/cpu/">CPU</a><a href="/ide/#p=scratch&amp;t=guest_kernel">GPU</a><a href="/amd/">AMD</a><a href="/tt/" aria-current="page">Tenstorrent</a><a href="/rtl/">RTL</a><a href="/chip/">Chip</a><a href="/embedded/">Embedded</a><a href="/timeline/">Timeline</a><a href="/launch/">Launch</a></nav>
   <select class="field" id="example" aria-label="Example"></select>
   <select class="field" id="lang" aria-label="Language"><option value="c">C</option><option value="c++">C++</option></select>
   <select class="field" id="chip" aria-label="Chip"></select>
   <input class="field flags" id="flags" aria-label="Compiler flags" spellcheck="false">
   <span class="grow"></span>
+  <a class="btn quiet" href="chip.html">Reports</a>
   <button class="btn" id="build" disabled>Build <kbd>⌘↵</kbd></button>
   <button class="btn main" id="run" disabled>Simulate <kbd>⇧⌘↵</kbd></button>
   <button class="btn quiet" id="commands" title="Commands">⌘K</button>

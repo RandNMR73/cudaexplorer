@@ -14,6 +14,7 @@ import contextlib
 import json
 import os
 import queue
+import shlex
 import signal
 import subprocess
 import sys
@@ -21,7 +22,9 @@ import threading
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import attempts  # noqa: E402
 import cli  # noqa: E402
+import closeups  # noqa: E402
 import record  # noqa: E402
 
 MODERN = ("2026-07-28",)
@@ -30,12 +33,14 @@ META = "io.modelcontextprotocol/"
 SERVER = {"name": "perf-explorer", "version": "1.0.0"}
 RUN = [sys.executable, str(Path(__file__).resolve().parent / "cli.py")]
 ATLAS = [sys.executable, str(Path(__file__).resolve().parents[1] / "isa/cli.py")]          # finds every instruction set itself
+CHIPS = [sys.executable, str(Path(__file__).resolve().parents[1] / "chips/cli.py")]       # finds every chip itself
 FORMS = [sys.executable, str(Path(__file__).resolve().parents[1] / "lower/cli.py")]
 HELP = ("Says why a function is slow on the hardware here, from evidence. Call explain with an absolute path, then read_record for the parts "
         "you need. Every number has a source: measured, sampled, translated, modelled, simulated or recorded; never report a modelled "
-        "number as a measurement, and always pass on `unexplained` and the caveats. After changing the code, explain it again and compare the two ids. "
-        "To read what a compiler made of a file at any step, call forms.")
-PARTS = ("summary", "target", "subject", "workload", "metric", "limit", "causes", "units", "moves", "spans", "stages", "operations", "lines", "advice", "caveats")
+        "number as a measurement, and always pass on `unexplained` and the caveats. "
+        "To make a program faster: start_goal once, read `next` in its answer, change the code yourself, call try_change, and repeat until `stop` says so; then finish_goal gives the gain to report. "
+        "To read what a compiler made of a file at any step, call forms. For what a chip is made of call chip, and to time a few instructions here call ask_chip.")
+PARTS = ("summary", "target", "subject", "workload", "metric", "limit", "causes", "units", "moves", "spans", "stages", "operations", "overheads", "lines", "advice", "caveats")
 
 
 def tool(name, title, about, props, required=(), runs=False):
@@ -49,9 +54,12 @@ TOOLS = [
     tool("hardware", "List hardware", "The kinds of hardware this can explain, whether each can run here, what it needs if not, what it costs, "
          "the files it takes and its targets.", {}),
     tool("explain", "Explain a function", "Builds and runs the function on this computer, or as the chosen hardware does, and says what limits it: a short "
-         "summary with the record's id. Takes seconds. Hardware that costs money is refused; tell the person the cost and leave running it to them.",
+         "summary with the record's id. Takes seconds. A command can be run twice: always give once=true for one with side effects. "
+         "Hardware that costs money is refused; tell the person the cost and leave running it to them.",
          {"file": {**STR, "description": "absolute path of the source file; leave out with command"},
-          "command": {"type": "array", "items": STR, "minItems": 1, "description": "instead of file: a whole program in any language and its arguments, run as it is. Needs on"},
+          "command": {"type": "array", "items": STR, "minItems": 1, "description": "instead of file: a whole program in any language and its arguments, run as it is. Needs on. Where hardware says runs: 2, this runs the program twice unless once is true"},
+          "once": {"type": "boolean", "description": "with command: start it one time only. Set it for anything with side effects: a program that sends, writes, deletes, installs, "
+                                                     "deploys or charges, or when you don't know. The answer then has no time without the profiler, and all the rest"},
           "folder": {**STR, "description": "with command: the absolute path of the folder to run it in"},
           "function": {**STR, "description": "the function to explain; the hardware chooses when left out"},
           "on": {**STR, "description": "a name from hardware, needed when more than one takes the file"},
@@ -72,9 +80,55 @@ TOOLS = [
           "line": {"type": "integer", "minimum": 1, "description": "for longest: only this source line"},
           "cause": {**STR, "description": "for longest: only this cause"}}, ["id", "what"]),
     tool("compare", "Compare two records", "What changed between two saved records of the same work on the same machine; anything else is refused. "
-         "cost_ratio is B over A, so below 1 is faster.", {"a": {**ID, "description": "the earlier record's id"}, "b": {**ID, "description": "the later record's id"}}, ["a", "b"]),
+         "cost_ratio is B over A, so below 1 is faster. In causes, `profiler` is this profiler's own work, not the program's.", {"a": {**ID, "description": "the earlier record's id"}, "b": {**ID, "description": "the later record's id"}}, ["a", "b"]),
     tool("history", "List saved records", "Saved answers, the newest first.",
          {"file": {**STR, "description": "only this file, as an absolute path"}, "limit": {"type": "integer", "minimum": 1, "maximum": 200, "description": "20 when left out"}}),
+    tool("next_steps", "What to fix next", "For a saved record, without running anything: the bottlenecks in order, each with its share of the time, where it is, the evidence, what to try, and `at_most`, the most that fixing it "
+         "could save. at_most is arithmetic, not a prediction: a cause with 40% of the time can't save more than 40%. `aside` is time that no change to the program can save: this profiler's own, and other programs'. `lines` is the same for the costliest lines, all their causes together. `limits` is how near the hardware's least possible time it is, or \"not known\".",
+         {"id": ID}, ["id"]),
+    tool("start_goal", "Begin making a program faster", "Begins a record of attempts for one program or function: runs it as it is, checks that its results are right, times it several times and explains it. "
+         "The answer has `next` (bottlenecks in order) and the goal's id. Then edit the code yourself and call try_change. Nothing here edits your files. "
+         "Give file with function, or command with on, folder and safe_to_repeat. Always give one check: check, same_output or expected_file. Takes from seconds to minutes: a command runs about 14 times.",
+         {"file": {**STR, "description": "absolute path of a source file whose function to improve; leave out with command"},
+          "function": {**STR, "description": "with file: the function"},
+          "command": {"type": "array", "items": STR, "minItems": 1, "description": "a whole program and its arguments, such as [\"python3\", \"report.py\"]. It stays the same for every attempt. No shell, so no pipes"},
+          "folder": {**STR, "description": "absolute path of the folder the program is in, needed with command. It is copied (up to 200 MB), so that later versions can be timed beside this one"},
+          "safe_to_repeat": {"type": "boolean", "description": "needed with command, and with file when there is no function. true: running it many times does no harm. false: it sends, writes elsewhere, deletes, installs or charges, or you don't know; it then starts "
+                                                               "one time for each attempt, and no gain can be told from noise"},
+          "check": {"type": "array", "items": STR, "minItems": 1, "description": "a command that exits with 0 only when the results are right, such as [\"python3\", \"test.py\"]. Run in the folder, one time for each attempt"},
+          "same_output": {"type": "boolean", "description": "true: what the command prints must stay exactly the same. Good for a program that prints its results"},
+          "expected_file": {**STR, "description": "absolute path of a file that holds what the command must print"},
+          "build": {"type": "array", "items": STR, "minItems": 1, "description": "a command that builds the program, such as [\"make\"]. Run before every attempt"},
+          "on": {**STR, "description": "a name from hardware; needed with command"}, "target": {**STR, "description": "a target id from hardware"},
+          "threads": {"type": "integer", "minimum": 1, "description": "with file: how many run in parallel"},
+          "inputs": {"type": "object", "additionalProperties": {"type": ["number", "string", "boolean"]}, "description": "with file: argument name to its value, or to an array's length"},
+          "runs": {"type": "integer", "minimum": 1, "maximum": 100, "description": "timings of each version; 5 for a command. 15 or more make a small gain clearer"},
+          "note": {**STR, "description": "what the goal is, in your words"}}, runs=True),
+    tool("try_change", "Measure a change", "Call it after you edited the code, with one change at a time. It builds, checks the results, times the new code beside the best version so far, in turns, explains it, and keeps the attempt "
+         "whatever came of it. verdict: faster; slower; unclear (the difference is inside the noise, so it is not a gain); wrong (it broke: never a gain, however fast). Only a faster one becomes the new best; after any other, "
+         "put the files back from best_files before the next idea, unless you want to keep building on it. Code that was already tried is refused. The answer lists every attempt, what to do next, and `stop`.",
+         {"note": {**STR, "description": "what you changed and why, in a few words. Kept, so that nobody tries it twice"},
+          "cause": {**STR, "description": "the id of the bottleneck in next that this is meant to fix"},
+          "goal": {**STR, "description": "the goal's id; needed when several are open"},
+          "again": {"type": "boolean", "description": "measure it even if this same code was tried before, for example when the change is outside the folder"}}, ["note"], runs=True),
+    tool("goal", "Read a goal", "A goal and every attempt at it, also the failed ones: look here before trying an idea. Runs nothing. `stop` says whether to go on, and if not, why: near_limit (little is left to gain on this "
+         "hardware) or stuck (several attempts in a row gained nothing). With list, every goal.",
+         {"goal": {**STR, "description": "the goal's id; the open one when left out"}, "attempt": {"type": "integer", "minimum": 1, "description": "one attempt in full, with the text of its change"},
+          "list": {"type": "boolean", "description": "true: all goals, one line each"}}),
+    tool("finish_goal", "End a goal", "Times the first version and the best one side by side, checks the results again, and ends the goal. `final` is the gain to report, with its range. The folder must hold the best version. "
+         "Takes as long as start_goal.",
+         {"goal": {**STR, "description": "the goal's id; the open one when left out"}, "drop": {"type": "boolean", "description": "true: end it without running anything, and with no final gain"}}, runs=True),
+    tool("close_up", "Look closer at one bottleneck", "Shows what the hardware does with one file, closer than explain: next_steps names the view that says more about a bottleneck, in `closer`, "
+         "with the arguments to use here. The answer is a page of text and `source`, which says whether it is measured, recorded, simulated or modelled: say so when you repeat a number. "
+         "For more, go on at next_offset, or give part for the data behind it. Costs nothing and changes no file. Some views build the function and run one call of it here with made-up inputs, never the whole program. The views: " + closeups.menu(),
+         {"view": {**STR, "enum": list(closeups.views())},
+          "file": {**STR, "description": "absolute path of a source file or a saved report"},
+          "name": {**STR, "description": "instead of file: an id or a recorded example, for a view that takes one"},
+          "record": {**STR, "description": "instead of file: a saved answer's id, for a view that takes one"},
+          "function": {**STR, "description": "which function, when the file has several"},
+          "options": {"type": "object", "description": "the view's own options. " + closeups.options()},
+          "part": {**STR, "description": "instead of text: one place in the view's data, such as levels/0/lines. Empty for an outline of it all"},
+          "offset": {"type": "integer", "minimum": 0}, "limit": {"type": "integer", "minimum": 1, "maximum": 400}}, ["view"], runs=True),
     tool("forms", "Read what the compiler made", "Every form a source file takes on its way to the hardware (syntax tree, intermediate representations, assembly and so on) "
          "and what each compiler pass changed. Call it with the file alone for the names, then with a form, and a pass if you want the form as it stood then. "
          "Text comes in pages of lines; next_offset says where to go on.",
@@ -98,7 +152,22 @@ if Path(ATLAS[1]).exists():
         tool("find_instructions", "Search instructions", "Instructions by what they do or by a property: rotate right; reads flags; latency>4; needs <extension>; width 256; kind:divide. Words can be combined.",
              {"query": STR, "isa": ISA, "limit": {"type": "integer", "minimum": 1, "maximum": 200, "description": "30 when left out"}}, ["query"]),
     ]
-KINDS = {"string": str, "integer": int, "object": dict, "array": list}
+if Path(CHIPS[1]).exists():
+    TOOLS += [
+        tool("chip", "Read what a chip is made of", "Every unit of a chip with its sizes, latencies, rates and limits. Each fact has its kind (`measured`, `documented`, `modelled`, or `unknown` with the "
+             "reason) and its source. Without id: the list of chips. A whole chip is long, so ask for a unit, a kind or words when you can.",
+             {"id": {**STR, "description": "a chip's id from the list"}, "unit": {**STR, "description": "only this unit and what is in it"},
+              "kind": {"type": "string", "enum": ["measured", "documented", "modelled", "unknown"]}, "find": {**STR, "description": "only facts with these words"}}),
+        tool("ask_chip", "Measure instructions on this chip", "How long a few instructions take on this Mac's own processor, measured now several times, with the spread: cycles for one copy, on performance and "
+             "efficiency cores. Sweep a memory size, or any number written {n} in the text. x1 is the memory, x2 its size less 1, x3 its size, and x0 an offset into it; the memory is a ring in random order, so "
+             "`ldr x0, [x1, x0]` measures a load's latency. x4-x15 and v0-v31 hold ones; x16, x18, x29 and sp are taken. It refuses when the Mac is too busy to trust the answer: say so, don't guess. Takes seconds.",
+             {"code": {**STR, "description": "ARM instructions, one a line or with ; between them"}, "setup": {**STR, "description": "instructions to run once before the loop"},
+              "sweep": {**STR, "description": "n=1,2,4 or n=100..800:50 (steps of 50) or n=1..64 (doubling)"}, "size": {**STR, "description": "memory x1 points to: 64K, or a range such as 16K..64M"},
+              "step": {**STR, "description": "bytes between the ring's places, or a range"}, "copies": {"type": "integer", "minimum": 1, "description": "copies in one pass; enough for 96 instructions when left out"},
+              "cores": {"type": "string", "enum": ["P", "E", "PE"]},
+              "anyway": {"type": "boolean", "description": "answer even on a busy Mac; the answer then says it can't be trusted"}}, ["code"], runs=True),
+    ]
+KINDS = {"boolean": bool, "string": str, "integer": int, "object": dict, "array": list}
 
 
 class Bad(Exception):
@@ -116,7 +185,7 @@ def check(schema, args):
             raise cli.Refused(f"The argument {k} is needed.")
     for k, v in args.items():
         p = props[k]
-        if not isinstance(v, KINDS[p["type"]]) or isinstance(v, bool):
+        if not isinstance(v, KINDS[p["type"]]) or isinstance(v, bool) != (p["type"] == "boolean"):
             raise cli.Refused(f"{k} must be of type {p['type']}.")
         if "enum" in p and v not in p["enum"]:
             raise cli.Refused(f"{k} must be one of: {', '.join(p['enum'])}.")
@@ -130,7 +199,7 @@ def summary(k) -> dict:
     return {"id": k["id"], "answer": r["answer"], "main_cause": record.main_cause(r), "backend": r["backend"], "target": r["target"], "subject": r["subject"],
             "workload": r["workload"], "metric": r["metric"], "limit": r["limit"], "causes": r["causes"], "unexplained": r["unexplained"],
             "lines": sorted(r["lines"], key=lambda l: -l["share"])[:5], "advice": r["advice"], "caveats": r["caveats"],
-            "in_record": {n: len(r.get(n, [])) for n in ("lines", "units", "moves", "spans", "stages", "operations")}}
+            "in_record": {n: len(r.get(n, [])) for n in ("lines", "units", "moves", "spans", "stages", "operations", "overheads")}}
 
 
 def read_part(args) -> dict:
@@ -252,7 +321,7 @@ class Server:
             if mid in self.open:
                 raise Bad(-32600, "That id is still in use.")
             self.open[mid] = True
-        if name in ("explain", "hardware", "forms", "instruction", "find_instructions"):
+        if name in ("start_goal", "try_change", "finish_goal", "explain", "hardware", "forms", "close_up", "instruction", "find_instructions", "chip", "ask_chip"):
             self.jobs.put((mid, modern, spec, args))
         else:
             self.call(mid, modern, spec, args)
@@ -300,7 +369,7 @@ class Server:
                 with contextlib.suppress(subprocess.TimeoutExpired):
                     proc.wait(wait)
 
-    def run(self, argv, *, folder=None, program=None):
+    def run(self, argv, *, folder=None, program=None, data=True):
         with self.lock:
             if self.closing or self.open.get(self.running) is False:
                 raise cli.Refused("Stopped.")
@@ -309,29 +378,37 @@ class Server:
         out, err = self.proc.communicate()
         code, self.proc = self.proc.returncode, None
         if code:
-            raise cli.Refused(" ".join(err[-4000:].split()) or f"It ended with code {code} and said nothing.")
-        return json.loads(out)
+            raise cli.Refused(" ".join((err[-4000:] or out[-1000:]).split()) or f"It ended with code {code} and said nothing.")
+        return json.loads(out) if data else out
 
     def do_hardware(self, _):
         return {"hardware": self.run(["hardware", "--json"])}
+
+    @staticmethod
+    def settings(args) -> list:
+        out = []
+        for k, v in args.get("inputs", {}).items():
+            if not isinstance(v, (int, float, str)) or "=" in k:
+                raise cli.Refused(f"inputs: {k} must be a number, a word, true or false.")
+            out.append(f"--set={k}={str(v).lower() if isinstance(v, bool) else v}")
+        return out
 
     def do_explain(self, args):
         argv = ["why", "--kept"]
         for k in ("on", "target", "threads"):
             if k in args:
                 argv.append(f"--{k}={args[k]}")
-        for k, v in args.get("inputs", {}).items():
-            if not isinstance(v, (int, float, str)) or "=" in k:
-                raise cli.Refused(f"inputs: {k} must be a number, a word, true or false.")
-            argv.append(f"--set={k}={str(v).lower() if isinstance(v, bool) else v}")
+        argv += self.settings(args)
         if ("file" in args) == ("command" in args):
             raise cli.Refused("Give either file or command.")
+        if args.get("once") and "command" not in args:
+            raise cli.Refused("once goes with command.")
         if "command" in args:
             if not all(isinstance(x, str) for x in args["command"]) or "on" not in args or "inputs" in args or "function" in args:
                 raise cli.Refused("With command, give on as well, words only in command, and no inputs or function.")
             if not Path(args.get("folder", "")).is_absolute() or not Path(args["folder"]).is_dir():
                 raise cli.Refused("With command, give folder: the absolute path of the folder to run it in.")
-            return summary(self.run(argv + ["--run", *args["command"]], folder=args["folder"]))
+            return summary(self.run(argv + ["--once"] * bool(args.get("once")) + ["--run", *args["command"]], folder=args["folder"]))
         if not Path(args["file"]).is_file():
             raise cli.Refused(f"There is no file {Path(args['file']).absolute()}. Give its absolute path.")
         return summary(self.run(argv + ["--", args["file"] + (f":{args['function']}" if args.get("function") else "")]))
@@ -346,6 +423,62 @@ class Server:
 
     def do_find_instructions(self, args):
         return self.atlas(["--find", f"--limit={args.get('limit', 30)}", "--", args["query"]], args)
+
+    def do_chip(self, args):
+        if "id" not in args:
+            if args:
+                raise cli.Refused("Give an id with unit, kind or find.")
+            return self.run(["chips", "--json"], program=CHIPS)
+        return self.run(["chips", "--json", *(f"--{k}={args[k]}" for k in ("unit", "kind", "find") if k in args), "--", args["id"]], program=CHIPS)
+
+    def do_ask_chip(self, args):
+        return self.run(["ask", "--json", *(f"--{k}={args[k]}" for k in ("setup", "sweep", "size", "step", "copies", "cores") if k in args), *(["--anyway"] if args.get("anyway") else []), "--", args["code"]], program=CHIPS)
+
+    def do_next_steps(self, args):
+        k = cli.find(args["id"])
+        r = k["record"]
+        todo = attempts.plan(k)
+        return {"id": k["id"], "command": k["request"].get("command"), **todo, "limits": todo["limits"] or "not known", "caveats": r["caveats"]}
+
+    def do_start_goal(self, args):
+        if ("file" in args) == ("command" in args):
+            raise cli.Refused("Give either file, with function, or command.")
+        argv = ["optimize", "--brief", *(f"--{k}={args[k]}" for k in ("on", "target", "threads", "runs", "note") if k in args)]
+        argv += [f"--{k}={shlex.join(self.words(args, k))}" for k in ("check", "build") if k in args]
+        argv += ["--same-output"] * bool(args.get("same_output")) + ([f"--expect={args['expected_file']}"] if "expected_file" in args else [])
+        folder = args.get("folder")
+        if folder is not None and not (Path(folder).is_absolute() and Path(folder).is_dir()):
+            raise cli.Refused("folder must be the absolute path of a folder that exists.")
+        argv += [f"--folder={folder}"] if folder else []
+        if "command" in args:
+            if not {"on", "folder", "safe_to_repeat"} <= set(args) or {"function", "inputs", "threads"} & set(args):
+                raise cli.Refused("With command, give on, folder and safe_to_repeat as well, and no function, inputs or threads.")
+            return self.run([*argv, "--repeat" if args["safe_to_repeat"] else "--once", "--run", *self.words(args, "command")], folder=folder)
+        if not Path(args["file"]).is_file():
+            raise cli.Refused(f"There is no file {Path(args['file']).absolute()}. Give its absolute path.")
+        return self.run([*argv, *["--repeat"] * bool(args.get("safe_to_repeat")), *self.settings(args), "--", args["file"] + (f":{args['function']}" if args.get("function") else "")])
+
+    @staticmethod
+    def words(args, name):
+        if not args[name] or not all(isinstance(x, str) for x in args[name]):
+            raise cli.Refused(f"{name} must be a list of words, such as [\"make\", \"test\"].")
+        return args[name]
+
+    def do_try_change(self, args):
+        return self.run(["try", "--brief", *(f"--{k}={args[k]}" for k in ("goal", "cause") if k in args), *["--again"] * bool(args.get("again")), "--", args["note"]])
+
+    def do_goal(self, args):
+        if args.get("list"):
+            return {"goals": [{"id": g["id"], "status": g["status"], "program": attempts.title(g), "note": g["note"], "attempts": len(g["attempts"]), "best": g["best"]} for g in attempts.goals()[:50]]}
+        g = attempts.find(args.get("goal"))
+        if "attempt" in args:
+            if args["attempt"] > len(g["attempts"]):
+                raise cli.Refused(f"There is no attempt {args['attempt']}. The goal has {len(g['attempts'])}.")
+            return g["attempts"][args["attempt"] - 1]
+        return attempts.brief(attempts.view(g))
+
+    def do_finish_goal(self, args):
+        return self.run(["finish", "--brief", *["--drop"] * bool(args.get("drop")), *(["--", args["goal"]] if "goal" in args else [])])
 
     def do_forms(self, args):
         if not Path(args["file"]).is_file():
@@ -364,6 +497,16 @@ class Server:
         argv += [f"--{k}={args[k]}" for k in ("form", "pass") if k in args] + ["--diff"] * (show == "diff") + [f"--lines={at + 1}:{at + n}"]
         got = self.run([*argv, "--", args["file"]], program=FORMS)
         return got | ({"next_offset": at + n} if at + n < got["total_lines"] else {})
+
+    def do_close_up(self, args):
+        try:
+            words = closeups.argv(args["view"], args, "part" in args)
+            got = self.run(words[1:], program=[sys.executable, words[0]], data="part" in args)
+            at = args.get("offset", 0)
+            shown = closeups.part(got, args["part"], at, args.get("limit", 50)) if "part" in args else closeups.page(got, at, args.get("limit", 80))
+        except ValueError as err:
+            raise cli.Refused(str(err)) from err
+        return {"view": args["view"], "source": closeups.views()[args["view"]]["source"], **shown}
 
     def do_read_record(self, args):
         return read_part(args)

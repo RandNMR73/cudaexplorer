@@ -1,7 +1,7 @@
 /* app.css: the RTL explorer: source and instructions beside a pipeline and its signals, which share one axis of cycles. */
 :root { --k0: #3987e5; --k1: #d95926; --k2: #199e70; --k3: #c98500; --k4: #d55181; --k5: #008300; --k6: #9085e9; --k7: #e66767; --stall: #3a3d42; }
 :root[data-theme="light"] { --k0: #2a78d6; --k1: #eb6834; --k2: #1baf7a; --k3: #eda100; --k4: #e87ba4; --k5: #008300; --k6: #4a3aa7; --k7: #e34948; --stall: #dcdde0; }
-header.top .kinds { flex: none; } #target { max-width: 320px; }
+#target { max-width: 320px; }
 #main { grid-template-rows: auto minmax(0, 1fr); }
 #sum { background: var(--panel); border-bottom: 1px solid var(--border); padding: 8px 12px; min-height: 58px; display: grid; gap: 6px; }
 #sum .answer { font-weight: 600; } #sum .row { display: flex; gap: 6px 8px; flex-wrap: wrap; align-items: center; }
