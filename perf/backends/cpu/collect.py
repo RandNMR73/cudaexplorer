@@ -227,7 +227,7 @@ def record(cmd, names=(), micros=1000, every=None, limit=20, cwd=None, ran=lambd
         data = export("--xpath", f'/trace-toc/run/data/table[@schema="{schema}"]')
         if b"<schema" not in data:
             raise Unavailable("The recording couldn't be read: " + text.strip()[-300:])
-        took = {"record": round(t1 - t0, 2), "export": round(time.time() - t1, 2)}
+        took = {"recorder, with the run": round(t1 - t0, 2), "read the recording": round(time.time() - t1, 2)}
         code = re.search(rb'return-exit-status="(\d+)"', toc)
         lines = [x for x in text.splitlines() if not re.match(r"(Starting recording|Ctrl-C|Target app exited|Recording completed|Output file saved|Recording was stopped)", x)]
         return Recording(names, parse(data), "\n".join(lines), int(code[1]) if code else None, t0, took)

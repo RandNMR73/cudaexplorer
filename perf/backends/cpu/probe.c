@@ -19,11 +19,12 @@ typedef uint64_t u64; typedef uint32_t u32; typedef uint8_t u8;
 #define L2W 16
 #define L2S (L2_KB * 1024 / 128 / L2W)
 #define PCS 4096
+typedef unsigned __int128 Bits;
 typedef struct { u64 pc, n, l1, l2, false_, true_, forward, writes, atomics, bytes, seq; int64_t last; } Place;
 typedef struct Th { u64 l1[L1S][L1W]; Place p[PCS]; struct { u64 a, at; } recent[256]; u64 clock; int id; } Th;
 static u64 l2[L2S][L2W];
 #define LINES (1 << 18)
-static struct { u64 line; u32 valid, used[8], held; int writer, contested; } own[LINES];
+static struct { Bits used[8]; u64 line; u32 valid, held; int writer, contested; } own[LINES];      /* used: which of the line's 128 bytes each thread has touched */
 static __thread Th *me;
 static Th *all[64];
 static atomic_int count, over;
@@ -77,8 +78,8 @@ static __attribute__((noinline)) void seen(u64 a, int size, int write, int atomi
   if (!write && t->recent[r].a == a >> 3 && t->clock - t->recent[r].at < 64) p->forward++;
   if (write) t->recent[r].a = a >> 3, t->recent[r].at = t->clock;
   int id = t->id & 31;
-  u32 o = (u32)line * 2654435761u >> 14, bits = 0;
-  for (int b = (a & 127) >> 2; b <= (int)((a & 127) + size - 1) >> 2 && b < 32; b++) bits |= 1u << b;
+  u32 o = (u32)line * 2654435761u >> 14;
+  Bits bits = (((Bits)1 << size) - 1) << (a & 127);
   if (own[o].line != line) { own[o].line = line; own[o].valid = 1u << id; memset(own[o].used, 0, sizeof own[o].used); own[o].writer = write ? id : -1; own[o].held = 1u << id; own[o].contested = 0; }
   else {
     int lost = !(own[o].valid >> id & 1), w = own[o].writer;
@@ -87,7 +88,7 @@ static __attribute__((noinline)) void seen(u64 a, int size, int write, int atomi
        makes and others then read never comes back, so it isn't. */
     if (lost && w >= 0 && own[o].held >> id & 1) own[o].contested = 1;
     if (own[o].contested) {
-      u32 others = 0;
+      Bits others = 0;
       for (int k = 0; k < 8; k++) if (k != (id & 7)) others |= own[o].used[k];
       if (others & bits) p->true_++; else p->false_++;
       in1 = 1;

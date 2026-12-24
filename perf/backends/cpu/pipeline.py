@@ -201,6 +201,10 @@ def simulate(ops, costs, carried=True, without=(), turns=48) -> float:
                         need -= take
                         k += 1
                     c = k - 1 if op.slots > cap else c
+                elif cap > 0.9:                         # one unit that takes one each cycle
+                    while u[c]:
+                        c += 1
+                    u[c] = 1
                 else:                                   # a unit that is busy for several cycles
                     c = max(t, u[-1])
                     u[-1] = c + op.slots / cap
@@ -305,13 +309,39 @@ def one_at_a_time(region) -> int:
     return 16 // max(sizes) if sizes and max(sizes) <= 8 else 1
 
 
+def least(r, costs) -> float:
+    """The fewest cycles a turn's work could take here, in vectors, unrolled, with nothing waiting: its operations over the width of the units
+    that do them. A multiply and the add after it count as one. What only serves working one at a time, such as taking a vector apart, is left out."""
+    if not r.loop or not r.inner or chases(r) or any(o.kind == "atomic" or o.name in ("bl", "blr") for o in r.ops):
+        return r.ideal
+    lanes = max(r.lanes, width_free(r))
+    addresses = {x for o in r.ops if o.mem for x in _regs(o.mem)}      # stepping an index isn't work: unrolling shares one step among many
+    work = [o for o in r.ops if o.data == "i" and "flags" not in o.defs and not set(o.defs) & addresses]
+    ports, fp, times, adds, whole, wholes = costs["ports"], 0.0, 0.0, 0.0, 0.0, 0.0
+    for o in r.ops:
+        if o.name in ("mov", "dup", "ins", "umov", "smov", "fmov", "movi") or o.kind in ("load", "store", "branch", "none") or not o.data or "flags" in o.defs:
+            continue
+        if o.data == "i":
+            whole += lanes > 1 and o in work
+            continue
+        n = 1 if "x" in o.data else SIZES[o.data[-1]] / 16
+        fp += n
+        times += n * (o.name in ("fmul", "fnmul"))
+        adds += n * (o.name in ("fadd", "fsub"))
+    fp += whole / lanes - min(times, adds)
+    wholes = len(work) if lanes == 1 else 0
+    loads, stores = (sum(moved(o) for o in r.ops if o.kind == k and "sp" not in o.mem and not fixed_place(o, r)) / 16 for k in ("load", "store"))
+    got = max(fp / ports["fp"], loads / ports["load"], stores / ports["store"], wholes / ports["int"], (fp + loads + stores) / ports["width"])
+    return min(got, r.ideal) if got else r.ideal
+
+
 def width_free(r) -> int:
     """How many elements a vector would hold if the chain between them were broken: for the best this loop could do, not for its causes."""
     data = {o.data for o in r.ops if o.data and o.data != "i"}
-    if not r.loop or not r.inner or any("x" in d for d in data) or chases(r):
+    if not r.loop or not r.inner or chases(r) or data and all("x" in d for d in data):
         return 1
     if data:
-        return 16 // max(SIZES[d[-1]] for d in data)
+        return 16 // max(SIZES[d[-1]] for d in data if "x" not in d)
     # whole numbers: the width of the registers it works in, leaving out those that only make addresses
     addresses = {x for o in r.ops if o.mem for x in _regs(o.mem)}
     sizes = [SIZES[o.text[0]] for o in r.ops if o.data == "i" and o.text[:1] in ("w", "x") and not set(o.defs) & addresses and "flags" not in o.defs]
@@ -369,5 +399,11 @@ def fixed_place(o, r) -> bool:
 
 def chases(r) -> bool:
     """Does an address come from what was just loaded? Then the next one can't be fetched early."""
-    from_load = {d for o in r.ops if o.kind == "load" and not fixed_place(o, r) for d in o.defs}
-    return any(set(_regs(o.mem)) & from_load for o in r.ops if o.kind == "load")
+    loaded = set()
+    for _ in range(2):                              # twice, for what one turn hands to the next
+        for o in r.ops:
+            if o.kind == "load" and set(_regs(o.mem)) & loaded:
+                return True
+            mine = o.kind == "load" and not fixed_place(o, r) or bool(set(o.uses) & loaded)
+            loaded = loaded | set(o.defs) if mine else loaded - set(o.defs)
+    return False

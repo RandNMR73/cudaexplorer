@@ -83,7 +83,7 @@ class Program:
         self.lines = source.Lines(built.tmp / "run.dSYM")
         self.regions = []
         for f, o in ops.items():
-            if o and not f.startswith(("perf_", "__", "0x")) and f not in ("main_", "run", "fill", "restore"):
+            if o and not f.startswith(("perf_", "__", "0x")):
                 self.regions += pipeline.regions(f, o)
         self.costs, self.remarks = costs, built.remarks
         self.done = {}
@@ -164,11 +164,9 @@ def _places(text, probe_lines):
             at = probe_lines.find(v[1] - 4 - int(m[1]))
             if at:
                 got[at].update(dict(zip(("n", "l1", "l2", "false", "true", "forward", "writes", "atomics", "bytes", "seq"), v[2:])))
+                if 2 * v[8] < v[2]:
+                    got[at]["read1"] += v[3]
     return got
-
-
-def places_in(text):
-    return "@perf place" in text
 
 
 def _explain(g, prog, places, costs, locks):
@@ -188,7 +186,7 @@ def _explain(g, prog, places, costs, locks):
         k = w / whole / len(r.ops)
         for cause, v in r.parts.items():
             core[cause] += k * v
-        ideal += k * (r.ideal if r.lanes > 1 else r.ideal / pipeline.width_free(r))
+        ideal += k * pipeline.least(r, costs)
         instead += k * pipeline.remainder_cost(r, costs)
         volume += k * sum(pipeline.moved(o) for o in r.ops if "sp" not in o.mem)
         mine |= {x for o in r.ops if (x := prog.lines.find(o.addr))}
@@ -211,6 +209,11 @@ def _explain(g, prog, places, costs, locks):
         k = volume / seen["bytes"]                  # the replay ran the loop another number of times: compare by bytes
         l2, far = max(0, seen["l1"] - seen["l2"]) * k, seen["l2"] * k
         false, true = seen["false"] * k, seen["true"] * k
+        # the replay has no prefetcher. The counter says how many loads really found their line missing; the others never waited
+        reads = seen["read1"] * k
+        if reads > per["L1D_CACHE_MISS_LD_NONSPEC"]:
+            late = (l2 + far - reads + per["L1D_CACHE_MISS_LD_NONSPEC"]) / (l2 + far)
+            l2, far = l2 * late, far * late
         waits["l1_miss"] = l2 * costs["l2"]
         waits["memory"] = far * costs["memory"]
         fight = 4 * max(costs["atomic_shared"], 40)         # a line another core holds: up to every core's turn with it
@@ -258,8 +261,9 @@ def _advice(causes, ideal, detail, instead=0.0):
             continue
         _, do, because = SAY[c["id"]]
         s = c["share"]
-        # at best nothing but the ideal work is left; at worst under half of this cause goes
-        low, high = max(0.01, min(0.6 * ideal, 0.9 * (1 - s))), 1 - 0.4 * s
+        # low: the fewest cycles the same operations could take on this chip's units (known to 10%), and never more than what the other causes
+        # leave, which is as uncertain as this cause's price. high: an assumption, that a fair try removes at least 40% of this cause
+        low, high = max(0.01, min(0.9 * ideal, (1 - chipcosts.SPREAD.get(c["id"], 0.1)) * (1 - s))), 1 - 0.4 * s
         if c["id"] == "divide" and instead:         # a remainder has no cheap reciprocal: the general replacement costs this much
             high = min(1.0, max(high, 1 - s + 1.2 * instead))
             do = "Avoid the division: a power of two and a mask, a multiply and a shift when the numbers are small, or one reciprocal in floating point."
@@ -267,27 +271,131 @@ def _advice(causes, ideal, detail, instead=0.0):
     return out[:3]
 
 
-def _sure(s, b, prog, replay, rows):
-    """The first sentence, when a function is one loop and the loop's own instructions account for its exact cycles; otherwise None."""
-    prog = prog.result()
-    at = _places(replay, source.Lines(b.tmp / "probe.dSYM"))
-    whole = sum(v["n"] for v in at.values())
+def _closed(s, prog, places, exact):
+    """The function's one loop, when its own instructions account for its exact cycles to within 5%: then no wait is left for a counter
+    to explain. None when there are other loops that matter, or time over."""
+    whole = sum(v["n"] for v in places.values())
     for r in prog.regions:
         if r.loop and r.inner and r.function == s.function:
             mine = {x for o in r.ops if (x := prog.lines.find(o.addr))}
-            if whole and sum(at[k]["n"] for k in mine if k in at) > 0.98 * whole:
+            if whole and sum(places[k]["n"] for k in mine if k in places) > 0.98 * whole:
                 r = prog.analyse(r)
-                best = min(rows, key=lambda x: x[3] + x[5])
-                exact = (best[3] + best[5]) / (best[2] + best[4])
-                cause, part = max(r.parts.items(), key=lambda x: x[1])
-                if abs(exact / (r.core / len(r.ops)) - 1) < 0.05 and part > 0.6 * r.core:
-                    return f"{s.function} spends most of its time on {SAY[cause][0]}."
+                if r.core and abs(exact / (r.core / len(r.ops)) - 1) <= 0.05:
+                    return r
     return None
+
+
+@dataclass
+class Run:
+    """What the measuring half needs to know, whatever language it came from and whoever built it: a command, the machine code it runs,
+    and how to read its exact counts. `_function` and `_program` make one from a C or C++ file."""
+    cmd: list                       # started as it is
+    cwd: Path
+    prog: "Program"                 # its machine code and line table
+    micros: int                     # how often to sample
+    metric: dict
+    threads: object                 # (recording) -> {tid: Thread}, slide, metric
+    exact: float = 0                # cycles an instruction, timed without the recorder. 0: not known
+    alone: object = None            # the one loop that explains `exact` by itself, if there is one: then nothing is recorded
+    replay: object = None           # () -> text of the address replay, to run once the program has ended
+    places: dict = field(default_factory=dict)
+    lines: object = None            # the replay's own line table
+
+
+def _function(s, b, costs, chip, request, lap) -> Run:
+    """A function on its own, called with data made up here."""
+    if b.probe is None:
+        raise Refused("It can't be watched while it runs. Give a file with a main.")
+    replay = source.choose_inputs(s, b, request.inputs, chip)
+    lap("choose inputs")
+    rows = [list(map(int, x.split()[2:])) for x in source.run(b, b.run, s.args("time", 0, 9), 15).splitlines() if x.startswith("@perf sample")]
+    use = [r for r in rows if r[3] > 9 * r[5]] or rows
+    cyc = sorted((r[3] + r[5]) / r[0] for r in use)
+    metric = {"name": "one call", "unit": "cycles", "value": statistics.median(cyc), "low": cyc[0], "high": cyc[-1], "samples": len(cyc), "source": "measured"}
+    exact = statistics.median((r[3] + r[5]) / (r[2] + r[4]) for r in use)
+    lap("timed run")
+    prog = Program(b, costs)
+    lines = source.Lines(b.tmp / "probe.dSYM")
+    places = _places(replay, lines)
+
+    def threads(rec):
+        m = re.search(r"^@perf phase (.*)$", rec.out, re.M)
+        if not m:
+            raise Refused("The recorded run printed no counts.")
+        v = list(map(int, m[1].split()))
+        mine = [x for x in rec.samples if x.tid == v[0]]
+        span = (mine[0].t, mine[-1].t) if mine else (0, 1)
+        # rates of events come from the recording; the time to divide is the clean timing's, which is what the answer reports
+        ins = v[2] + v[4]
+        slide = int(re.search(r"^@perf image (\d+)", rec.out, re.M)[1])
+        return {v[0]: Thread(v[0], *span, span[1] - span[0], ins, int(ins * exact), 0)}, slide, metric
+    alone = None if request.options.get("record") else _closed(s, prog, places, exact)
+    lap("read the code")
+    return Run(source.sandboxed(b.tmp, b.run, *s.args("count", 450)), b.tmp, prog, 500, metric, threads, exact, alone, None, places, lines)
+
+
+def _program(s, b, costs, chip, request, lap) -> Run:
+    """A program with a main, run as it is."""
+    def length(ts):
+        return (max(t.end for t in ts.values()) - min(t.start for t in ts.values())) / 1e9
+    first, _ = _threads(source.run(b, b.run, (), 20))
+    if not first:
+        raise Refused("The program ended without returning from main, so its threads weren't counted.")
+    wall = length(first)
+    lap("timed run")
+
+    def threads(rec):
+        ts, slide = _threads(rec.out)
+        if not ts:
+            raise Refused("The recorded run ended without returning from main.")
+        both = sorted((wall, length(ts)))
+        return ts, slide, {"name": "the whole run", "unit": "seconds", "value": sum(both) / 2, "low": both[0], "high": both[1], "samples": 2, "source": "measured"}
+    r = Run(source.sandboxed(b.tmp, b.run), b.tmp, Program(b, costs), 1000 if wall > 0.25 else 250, {}, threads)
+    if b.probe:
+        r.replay, r.lines = lambda: source.run(b, b.probe, (), 25), source.Lines(b.tmp / "probe.dSYM")
+    lap("read the code")
+    return r
+
+
+def _record_run(run, took, caveats):
+    """Record it, and again if the recorder lost most of it. The replay takes its turn while the recording is saved and read: nothing is
+    timed then. Returns the recording, the sampling step and why it can't be relied on, if so."""
+    with ThreadPoolExecutor(1) as ex:
+        probing, unsure, micros = [], "", run.micros
+
+        def go(micros):
+            then = (lambda: probing or probing.append(ex.submit(run.replay))) if run.replay else (lambda: None)
+            return collect.record(run.cmd, EVENTS, micros=micros, limit=20, cwd=run.cwd, ran=then)
+
+        def poor(rec, micros):
+            """Did a busy Mac's recorder lose most of the samples, or was the run too short for this rate?"""
+            ts = _threads(rec.out)[0]
+            cpu = sum(t.cpu for t in ts.values()) if ts else 4e8
+            mine = {*ts} or {int(x.split()[2]) for x in rec.out.splitlines() if x.startswith("@perf phase")}
+            return bool(mine) and sum(x.tid in mine for x in rec.samples) < max(60, 0.15 * cpu / 1000 / micros)
+        rec = go(micros)
+        took.update(rec.took)
+        if poor(rec, micros):
+            if probing:
+                probing[0].exception()              # let it end, so that it doesn't share the cores with the next run
+            micros = 250
+            rec = go(micros)
+            took["record again"] = sum(rec.took.values())
+            if poor(rec, micros):
+                unsure = "the recorder caught few samples, twice"
+        if run.replay:
+            try:
+                run.places = _places(probing[0].result() if probing else "", run.lines)
+            except Refused:
+                pass
+    if not run.places:
+        caveats.append("Its addresses couldn't be replayed, so cache misses aren't split by level.")
+    return rec, micros, unsure
 
 
 def why(request) -> dict:
     s = source.subject(request)
-    chip = chipcosts.chip()
+    chip, before = chipcosts.chip(), os.getloadavg()[0]
     took, t0 = {}, time.perf_counter()
 
     def lap(k):
@@ -299,72 +407,20 @@ def why(request) -> dict:
         costs = chipcosts.costs()
         b = source.build(s, Path(tmp), chip)
         lap("build")
-        caveats = []
-        if s.function:
-            if b.probe is None:
-                raise Refused("It can't be watched while it runs. Give a file with a main.")
-            replay = source.choose_inputs(s, b, request.inputs, chip)
-            first = source.run(b, b.run, s.args("time", 0, 9), 15)
-            rows = [list(map(int, x.split()[2:])) for x in first.splitlines() if x.startswith("@perf sample")]
-            cyc = sorted((r[3] + r[5]) / r[0] for r in rows if r[3] > 9 * r[5]) or sorted((r[3] + r[5]) / r[0] for r in rows)
-            metric = {"name": "one call", "unit": "cycles", "value": statistics.median(cyc), "low": cyc[0], "high": cyc[-1], "samples": len(cyc), "source": "measured"}
-            args, micros = s.args("count", 450), 500
+        run = (_function if s.function else _program)(s, b, costs, chip, request, lap)
+        prog, one, caveats, unsure = run.prog, run.alone, [], ""
+        if one:
+            # nothing was sampled: one group whose counts are the exact ones, and no event has any time left to have cost
+            rec, slide, metric, dropped = collect.Recording((), [], "", 0), 0, run.metric, 0
+            threads = {1: Thread(1, 0, 10**9, 1e9, 10**9, int(run.exact * 1e9), 0)}
+            g = Group((one.function, one.lo, one.hi), {id(one): (one, 1)}, Counter({**dict.fromkeys(EVENTS, 0), "FIXED_INSTRUCTIONS": 10**9, "FIXED_CYCLES": run.exact * 1e9}), run.exact * 1e9)
+            groups, threads[1].shares = {g.key: g}, {g.key: 1.0}
+            caveats.append("Counters weren't recorded: the loop's own instructions already account for its exact cycles to within 5%.")
         else:
-            first, args, micros = "", (), 1000
-        lap("first run")
-        with ThreadPoolExecutor(3) as ex:
-            # the recorder needs over a second and a half to start the program; the replay is stopped after 0.7 s, so they don't meet
-            probing = ex.submit(source.run, b, b.probe, (), 25) if not s.function and b.probe else None
-            prog = ex.submit(Program, b, costs)
-            plain = []                              # a program's run without the recorder fits in while the recording is read
-            again = (lambda: plain.append(ex.submit(source.run, b, b.run, (), 20))) if not s.function else (lambda: None)
-
-            def go(micros, then=lambda: None):
-                return collect.record(source.sandboxed(b.tmp, b.run, *args), EVENTS, micros=micros, limit=20, cwd=b.tmp, ran=then)
-
-            def poor(rec, micros):
-                """Did a busy Mac's recorder lose most of the samples, or was the run too short for this rate?"""
-                ts = _threads(rec.out)[0]
-                cpu = sum(t.cpu for t in ts.values()) if ts else 4e8
-                mine = {*ts} or {int(x.split()[2]) for x in rec.out.splitlines() if x.startswith("@perf phase")}
-                return bool(mine) and sum(x.tid in mine for x in rec.samples) < max(60, 0.15 * cpu / 1000 / micros)
-            sure = ex.submit(_sure, s, b, prog, replay, rows) if s.function else None
-            if sure:
-                sure.add_done_callback(lambda f: f.exception() or f.result() and request.early(f.result()))
-            rec = go(micros, again)
-            if not s.function and not _threads(rec.out)[0]:
-                source.run(b, b.run, (), 20)        # says why, when it crashed
-                raise Refused("The program ended without returning from main, so its threads weren't counted.")
-            if poor(rec, micros):
-                micros = 250
-                rec = go(micros)
-                if poor(rec, micros):
-                    caveats.append("The recorder caught few samples, twice: the program is very short or the Mac is too busy. Run it again before relying on this.")
-            lap("record")
-            prog = prog.result()
-            try:
-                replay = probing.result() if probing else (replay if s.function else "")
-            except Refused:
-                replay = ""
-            if not places_in(replay):
-                caveats.append("Its addresses couldn't be replayed, so cache misses aren't split by level.")
-        lap("replay")
-        places = _places(replay, source.Lines(b.tmp / "probe.dSYM")) if replay else {}
-        if s.function:
-            m = re.search(r"^@perf phase (.*)$", rec.out, re.M)
-            if not m:
-                raise Refused("The recorded run printed no counts.")
-            v = list(map(int, m[1].split()))
-            slide = int(re.search(r"^@perf image (\d+)", rec.out, re.M)[1])
-            mine = [x for x in rec.samples if x.tid == v[0]]
-            span = (mine[0].t, mine[-1].t) if mine else (0, 1)
-            threads = {v[0]: Thread(v[0], *span, span[1] - span[0], v[2] + v[4], v[3] + v[5], v[5], v[4])}
-        else:
-            threads, slide = _threads(rec.out)
-            ts, _ = _threads(plain[0].result())
-            both = sorted((max(t.end for t in x.values()) - min(t.start for t in x.values())) / 1e9 for x in (threads, ts) if x)
-            metric = {"name": "the whole run", "unit": "seconds", "value": sum(both) / 2, "low": both[0], "high": both[-1], "samples": len(both), "source": "measured"}
-        groups, dropped = _steps(rec, micros, threads, prog, slide)
+            rec, micros, unsure = _record_run(run, took, caveats)
+            t0 = time.perf_counter()
+            threads, slide, metric = run.threads(rec)
+            groups, dropped = _steps(rec, micros, threads, prog, slide)
         last = {}
         for x in rec.samples:
             if x.tid in threads:
@@ -374,8 +430,8 @@ def why(request) -> dict:
                 last[x.tid] = x.core
         locks = sum(t.locks for t in threads.values()) > 100
         for g in groups.values():
-            _explain(g, prog, places, costs, locks)
-        out = _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveats, dropped, locks, request.threads is not None)
+            _explain(g, prog, run.places, costs, locks)
+        out = _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveats, dropped, locks, request.threads is not None, one, unsure, before)
         lap("work out")
         out["target"]["took"] = took
         return out
@@ -405,7 +461,7 @@ def _per_thread(t, groups, costs, locks):
     return got
 
 
-def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveats, dropped, locks, threads_asked=False):
+def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveats, dropped, locks, threads_asked=False, one=None, unsure="", before=0.0):
     start, end = min(t.start for t in threads.values()), max(t.end for t in threads.values())
     order = sorted(threads.values(), key=lambda t: t.start)
     main, workers = order[0], order[1:]
@@ -490,6 +546,13 @@ def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveat
                 lines[at] += 1
                 owner.setdefault(at, here[1])
     n = sum(1 for x in rec.samples if x.tid in threads) or 1
+    if one:                                         # no samples: a line's part is its part of the loop's instructions
+        for o in one.ops:
+            at = prog.lines.find(o.addr)
+            if at and at[0] == s.path.name:
+                lines[at] += 1
+                owner.setdefault(at, (one.function, one.lo, one.hi))
+        n = len(one.ops)
 
     def small(split):
         full = sum(split.values()) or 1
@@ -497,7 +560,7 @@ def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveat
 
     def own(split):
         return [{"id": k, "share": round(min(1.0, v), 3)} for k, v in sorted(split.items(), key=lambda x: -x[1]) if v >= 0.01]
-    shown = [{"file": at[0], "line": at[1], "share": round(c / n, 4), "causes": own(groups[owner[at]].split) if owner[at] in groups else [], "source": "sampled"} for at, c in lines.most_common(12) if c / n >= 0.01]
+    shown = [{"file": at[0], "line": at[1], "share": round(c / n, 4), "causes": own(groups[owner[at]].split) if owner[at] in groups else [], "source": "modelled" if one else "sampled"} for at, c in lines.most_common(12) if c / n >= 0.01]
     run = max(1, end - start)
     if s.function is None:
         cores = Counter()
@@ -544,9 +607,15 @@ def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveat
         caveats.append("The sizes were chosen to fit in the first cache, so this doesn't show what larger data costs.")
     if dropped > 0.1:
         caveats.append(f"{dropped:.0%} of the counter samples were left out because another program had used the core in between.")
-    load = os.getloadavg()[0]
-    if load > chip["p"] + chip["e"]:
-        caveats.append(f"The Mac was busy (load {load:.0f} on {chip['p'] + chip['e']} cores).")
+    load, cores_here = max(before, os.getloadavg()[0]), chip["p"] + chip["e"]
+    if load > cores_here:
+        caveats.append(f"The Mac was busy (load {load:.0f} on {cores_here} cores).")
+    if not unsure and workers and lost > 0.25 * sum(t.end - t.start for t in workers):
+        unsure = f"the threads were kept off the cores for {lost / sum(t.end - t.start for t in workers):.0%} of their time, so they rarely ran together"
+    if not unsure and dropped > 0.35:
+        unsure = f"other programs were mixed into {dropped:.0%} of the samples"
+    if not unsure and not s.function and sum(t.cyc_e for t in order) > 0.5 * sum(t.cyc for t in order):
+        unsure = "most of it ran on efficiency cores, and the causes come from the performance cores"
     if unexplained > 0.05:
         away = sum(g.cycles for k, g in groups.items() if k == ("outside",)) / cycles
         caveats.append(f"{unexplained:.0%} of the time isn't explained" + (f"; {away:.0%} was in system libraries or the kernel." if away > 0.03 else "."))
@@ -559,8 +628,18 @@ def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveat
         answer = f"{name} is mostly doing useful work{where}: {causes[0]['share']:.0%} of the time is at the core's own width."
     else:
         answer = f"{name} spends {causes[0]['share']:.0%} of its time on {SAY[main_id][0]}{where}."
+    if len(causes) > 1 and causes[0]["share"] > unexplained:
+        a, c = causes[:2]
+        # each share is as uncertain as the price its count was multiplied by
+        err = sum(x["share"] * chipcosts.SPREAD.get(x["id"], 0.05) for x in (a, c))
+        if a["share"] - c["share"] < err:
+            answer = f"{name} spends its time on {SAY[a['id']][0]} ({a['share']:.0%}) and {SAY[c['id']][0]} ({c['share']:.0%}){where}: too close to say which is more."
+            caveats.append(f"The first two causes are {a['share'] - c['share']:.0%} apart, and what these events cost is known to about {err:.0%} of the time.")
+    if unsure:
+        answer = f"Not reliable: {unsure}. What was seen: {answer}"
+        caveats.insert(0, f"Don't act on this one: {unsure}. Run it again when the Mac is quieter (load {load:.0f} on {cores_here} cores).")
     limit = {"value": metric["value"] * ideal, "unit": metric["unit"], "reason": "the same work with full vectors, no waiting, and data in the first cache", "source": "modelled"} if ideal > 0 else None
-    return {"format": 1, "backend": "cpu", "target": {"name": chip["name"], "detail": f"macOS {chip['os']}, {s.compiler} {' '.join(s.flags)}"},
+    return {"format": 1, "backend": "cpu", "target": {"name": chip["name"], "detail": f"macOS {chip['os']}, {s.compiler} {' '.join(s.flags)}", "load": [round(before, 1), round(os.getloadavg()[0], 1)], "reliable": not unsure},
             "subject": {"file": str(s.path), "function": s.function or "main", "digest": s.digest},
             "workload": {"inputs": {p.name: p.value if p.role == "scalar" and p.kind in "fd" else int(p.value) for p in s.params}, "generated": bool(s.made_up)},
             "metric": metric, "limit": limit, "causes": causes, "unexplained": unexplained, "units": units, "lines": shown, "advice": _advice(causes, ideal, detail, sum(g.instead * g.cycles / cycles for g in groups.values())), "moves": moves, "spans": spans,
@@ -587,14 +666,24 @@ def prove(slow, fixed, case, pairs=7) -> dict:
         def cost(s, b):
             if s.function:
                 rows = [list(map(int, x.split()[2:])) for x in source.run(b, b.run, s0.args("time", 0, 5)).splitlines() if x.startswith("@perf sample")]
-                return min((r[3] + r[5]) / r[0] for r in rows)
+                return min((r[3] + r[5]) / r[0] for r in rows), 0.0
             ts, _ = _threads(source.run(b, b.run, (), 20))
-            return next(iter(ts.values())).cyc if len(ts) == 1 else max(t.end for t in ts.values()) - min(t.start for t in ts.values())
-        ratios = []
-        for i in range(pairs):
+            if len(ts) == 1:
+                return undisturbed(next(iter(ts.values()))), 0.0
+            work = [t for t in ts.values() if t.cpu > 0.02 * max(x.cpu for x in ts.values())]
+            life = sum(t.end - t.start - t.join for t in work)
+            return max(t.end for t in ts.values()) - min(t.start for t in ts.values()), max(0.0, 1 - sum(t.cpu + t.lock_wall - t.lock_cpu for t in work) / life)
+        tries = []
+        for i in range(pairs if s0.function else 3 * pairs):
             got = [0, 0]
             for k in (0, 1) if i % 2 == 0 else (1, 0):
                 got[k] = cost(*built[k])
-            ratios.append(got[1] / got[0])
+            tries.append((max(got[0][1], got[1][1]), got[1][0] / got[0][0]))
+            if sum(held < 0.05 for held, _ in tries) >= pairs:
+                break
+        # the pairs that other programs disturbed least, chosen by how long the threads were kept waiting for a core and not by the result
+        tries.sort(key=lambda x: x[0])
+        ratios = [x for _, x in tries[:pairs]]
+        held = tries[min(pairs, len(tries)) - 1][0]
     ratios.sort()
-    return {"ratio": statistics.median(ratios), "low": ratios[1], "high": ratios[-2], "pairs": pairs}
+    return {"ratio": statistics.median(ratios), "low": ratios[1], "high": ratios[-2], "pairs": len(ratios), "held_back": round(held, 3)}

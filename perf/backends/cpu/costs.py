@@ -62,6 +62,10 @@ def measure(ms=25, rounds=3) -> dict:
     }
 
 
+# How far a price moved between calibrations of one chip, as a part of it. Page walks depend on what else is using the caches.
+SPREAD = {"branch": 0.05, "tlb": 0.35, "l1_miss": 0.15, "memory": 0.15, "sharing": 0.3, "sync": 0.3}
+
+
 @lru_cache(1)
 def costs() -> dict:
     """This chip's costs: kept from an earlier calibration, shipped with the tool for a chip it was calibrated on, or measured now."""

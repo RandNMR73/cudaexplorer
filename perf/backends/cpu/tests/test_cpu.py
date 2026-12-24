@@ -50,6 +50,27 @@ class Pipeline(unittest.TestCase):
         self.assertGreater(pipeline.simulate(ops, COSTS), 5)
 
 
+    def test_whether_an_address_was_loaded_depends_on_the_order(self):
+        table = [pipeline.decode(0, "ldr", "x9, [x0, x1, lsl #3]"), pipeline.decode(4, "add", "x1, x1, #0x1"), pipeline.decode(8, "b.ne", "0x0")]
+        self.assertFalse(pipeline.chases(pipeline.Region("f", table, 0, 8, True)))
+        chain = [pipeline.decode(0, "ldr", "x9, [x9]"), pipeline.decode(4, "subs", "x1, x1, #0x1"), pipeline.decode(8, "b.ne", "0x0")]
+        self.assertTrue(pipeline.chases(pipeline.Region("f", chain, 0, 8, True)))
+
+    def test_the_least_is_never_more_than_the_work(self):
+        for name in ("average", "blend", "scale"):
+            r = hot(name)
+            self.assertLessEqual(pipeline.least(r, COSTS), r.ideal)
+            self.assertGreater(pipeline.least(r, COSTS), 0)
+
+
+class Advice(unittest.TestCase):
+    def test_the_range_follows_the_price(self):
+        a = explain._advice([{"id": "sync", "share": 0.9}, {"id": "branch", "share": 0.06}, {"id": "compute", "share": 0.04}], 1.0, {})
+        self.assertEqual([x["cause"] for x in a], ["sync", "branch"])
+        self.assertAlmostEqual(a[0]["predicted"]["low"], 0.07)
+        self.assertAlmostEqual(a[0]["predicted"]["high"], 0.64)
+
+
 class Samples(unittest.TestCase):
     def test_only_neighbours_on_one_core_count(self):
         rows = collect.parse((HERE / "saved/samples.xml").read_bytes())
