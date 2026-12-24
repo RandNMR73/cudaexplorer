@@ -85,7 +85,11 @@ def opened(body):
     k = kept(body.get("id"))
     others = of_the_same(k)
     before = view.before(k, others)
-    return {**view.page(k, ATTEMPTS.plan(k), ATTEMPTS.closeups.command), "since": view.change(CLI, before, k, others) if before else None, "goals": ATTEMPTS.for_record(k)}
+    try:
+        by_energy = ATTEMPTS.plan(k, by="energy")
+    except CLI.Refused:
+        by_energy = None
+    return {**view.page(k, ATTEMPTS.plan(k), ATTEMPTS.closeups.command, by_energy), "since": view.change(CLI, before, k, others) if before else None, "goals": ATTEMPTS.for_record(k)}
 
 
 def compared(body):
