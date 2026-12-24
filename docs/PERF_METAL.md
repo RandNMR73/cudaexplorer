@@ -26,7 +26,8 @@ Tried on an Apple M3 with macOS 15.8.1 and Xcode 16.1, on 24 December 2026.
 
 `xctrace` has the instruments Metal System Trace and Metal GPU Counters. A recording of a small MLX program with the template Metal System Trace, made and
 exported from the command line, held as data: when each encoder ran on the GPU, each command buffer's hand-over and end, the clock's states, and the names of the shaders. The tables for counter values
-(`gpu-counter-value`, `metal-gpu-counter-intervals`) and for the shader profiler (`gpu-shader-profiler-sample`, `metal-shader-profiler-intervals`) are there and were **empty**. So the profiler
+(`gpu-counter-value`, `metal-gpu-counter-intervals`) and for the shader profiler (`gpu-shader-profiler-sample`, `metal-shader-profiler-intervals`) are there and were **empty**. A second recording,
+with the instrument Metal GPU Counters itself, had them empty too. Why wasn't looked into: other settings, made in Instruments' window, may fill them. So the profiler
 doesn't use `xctrace`: what it exported, Metal gives a program directly.
 
 ## Where the numbers come from
