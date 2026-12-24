@@ -136,6 +136,11 @@ class Steps(unittest.TestCase):
 
 @unittest.skipUnless(BREW, "needs Homebrew's LLVM")
 class CloseUp(unittest.TestCase):
+    def test_the_command_uses_the_chip_it_built_for(self):
+        for target, label in (("sifive-p670", "SiFive P670"), ("zen4", "AMD Zen 4"), ("neoverse-v2", "Neoverse V2")):
+            r = subprocess.run([sys.executable, "explorer.py", "cycles", "cpu/examples/saxpy.c", "--target", target], cwd=ROOT, capture_output=True, text=True)
+            self.assertIn(label, r.stdout, r.stderr)
+
     """Cycle by cycle and the memory map, on builds for chips this Mac isn't."""
 
     def test_a_riscv_loop_says_what_it_waited_for(self):

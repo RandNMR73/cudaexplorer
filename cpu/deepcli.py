@@ -65,7 +65,7 @@ def cycles_(args, source, function, how):
         if not 1 <= args.loop <= len(loops):
             raise core.Refused(f"{function} has {len(loops)} loops. Choose from 1.")
         pick = loops[args.loop - 1]
-    cpu = args.cpu or (cycles.OWN if built["arch"] == "arm64" else "sapphirerapids")
+    cpu = args.cpu or (cycles.OWN if core.on_this_mac(built["target"]) else core.TARGETS[built["target"]].get("cpu") or "sapphirerapids")
     got = cycles.look(built, pick["start"], pick["end"], cpu, max(0, args.first), max(1, min(args.turns, 24)))
     got["loops"] = [{"loop": i + 1, "start": x["start"], "lines": x["lines"], "instructions": x["instructions"]} for i, x in enumerate(loops)]
     if args.run:
