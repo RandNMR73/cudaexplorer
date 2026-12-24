@@ -4,6 +4,7 @@
 (async () => {
   const { $, h, call, store, tip, kind } = KX;
   const COLOUR = { compute: 0, system: 1, network: 2, storage: 3, sync: 4, timers: 5, launch: 6, overhead: 7, ours: 8, waiting: 9 };
+  const TIMER = /^(a timer(?! that)|sleeping|waiting until a time)/;
   let S = null, A = null, picked = null, step = -1, view = [0, 1], shown = null, tab = "cause", wanted = 0, colours = {};
   const name = (f) => String(f).split("/").pop();
   const at = (x) => `${name(x.file)}:${x.line}`;
@@ -14,6 +15,8 @@
   const share = (x) => (A.metric.unit === "s" || A.metric.unit === "seconds" ? time(x * A.metric.value) : cost(x * A.metric.value, A.metric.unit));
   const when = (t) => new Date(t * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
   const range = (p) => { const s = (v) => pct(Math.abs(1 - v)); return p.high > 1 ? `between ${s(p.low)} faster and ${s(p.high)} slower` : p.low === p.high ? s(p.low) + " less time" : `${s(p.high)} to ${s(p.low)} less time`; };
+  const capped = (a) => a.at_most ?? (a.predicted && a.predicted.high >= 1 && a.predicted.low < 1 ? 1 - a.predicted.low : null);      // a range from nothing at all is a limit, not a prediction
+  const gain = (a) => (capped(a) != null ? `Saves at most ${pct(capped(a))} of the time.` : a.predicted ? `Predicted: ${range(a.predicted)}. Not tried.` : "Its gain isn't predicted.");
   const place = (x, label) => (x && x.file && x.line ? h("button", { class: "link", title: x.file, onclick: (e) => { e.stopPropagation(); source(x.file, x.line); } }, label || at(x)) : null);
   const section = (title, more, ...rest) => h("section", { "aria-label": title }, h("h2", {}, title, more && h("span", { class: "muted" }, "  " + more)), ...rest);
   const table = (heads, rows, left = [0], cls = "") => h("div", { style: "overflow-x:auto" }, h("table", { class: "t " + cls }, h("thead", {}, h("tr", {}, heads.map((x, i) => h("th", { class: left.includes(i) && "l" }, x)))),
@@ -24,7 +27,7 @@
   const group = (id) => A.groups.find((g) => g.id === id);
   const paint = (id) => (id === "unexplained" ? null : `var(--c${colours[id] ?? 8})`);
   const swatch = (id) => h("i", { class: "sw" + (id === "unexplained" ? " none" : ""), style: paint(id) && `background:${paint(id)}` });
-  const groupOf = (s) => (s.cause == null ? "running" : s.cause === "waiting" && s.name.startsWith("a timer") ? "timers" : s.cause === "overhead" && s.name === "this profiler" ? "ours" : s.cause);
+  const groupOf = (s) => (s.cause == null ? "running" : s.cause === "waiting" && TIMER.test(s.name) ? "timers" : s.cause === "overhead" && s.name === "this profiler" ? "ours" : s.cause);
 
   /* ---------------- the answer, from the top down */
   function first() {
@@ -34,7 +37,7 @@
     if (f) {
       facts.push(["Biggest", h("span", {}, h("b", {}, f.name), `, ${pct(f.share)} of the time `, kind(f.source))], ["Where", f.file ? place(f) : "Not known: no line stands out in this answer."], ["Why", f.why],
         ["Fixing it could save", h("span", {}, h("b", {}, `at most ${pct(f.most)}`), ` of the run, ${share(f.most)}. That is all the time it takes; a real fix saves less.`)],
-        ["What to try", f.try ? h("span", {}, f.try, f.predicted ? h("span", { class: "muted" }, ` Predicted: ${range(f.predicted)}. Not tried.`) : h("span", { class: "muted" }, " Its gain isn't predicted.")) : "Not known: this answer has no advice for it."]);
+        ["What to try", f.try ? h("span", {}, f.try, f.predicted && capped(f) == null ? h("span", { class: "muted" }, ` Predicted: ${range(f.predicted)}. Not tried.${1 - f.predicted.low > f.most + .01 ? " That is more than this cause's own time, so it counts on others going with it." : ""}`) : h("span", { class: "muted" }, " How much of it that saves isn't predicted.")) : "Not known: this answer has no advice for it."]);
     }
     else facts.push(["Biggest", "Not known: more is unexplained than any one cause explains."]);
     facts.push(["Total", h("span", {}, h("b", {}, cost(m.value, m.unit)), ` ${m.name}${spread}, ${m.samples} ${m.samples === 1 ? "run" : "samples"} `, kind(m.source))],
@@ -44,6 +47,7 @@
     return h("section", { "aria-label": "The biggest bottleneck" }, A.flags.map((x) => h("p", { class: "warnline" }, x)),
       h("p", { class: "what" }, `${A.title} on ${A.target.name}, ${when(A.when)}`),
       h("p", { class: "lead" }, A.answer),
+      A.busy ? h("p", { class: "warnline", style: "margin:8px 0 0" }, A.busy) : null,
       h("dl", { class: "facts" }, facts.flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, b)])),
       A.caveats.length ? h("ul", { class: "notes", "aria-label": "Keep in mind" }, A.caveats.map((c) => h("li", {}, c))) : null);
   }
@@ -76,11 +80,11 @@
       h("table", { class: "t" }, h("thead", {}, h("tr", {}, h("th", { class: "l" }, "Cause"), h("th", {}, "Share"), h("th", {}, "Time"), h("th", { class: "l why" }, "What was seen"), h("th", { class: "l" }, "Kind"))),
         h("tbody", {}, A.groups.map((g) => h("tr", { class: (g.id === picked ? "on" : "") + (g.share || g.id === "unexplained" ? "" : " zero"), ...rowkeys(go(g)) }, h("td", { class: "l" }, swatch(g.id), g.label), h("td", {}, g.known ? pct(g.share) : "Not known"),
           h("td", {}, g.known ? share(g.share) : "–"), h("td", { class: "l why" }, g.evidence), h("td", { class: "l" }, g.source ? kind(g.source) : "–"))))),
-      A.absent.length ? h("p", { class: "muted", style: "margin-top:8px" }, `Not known here: ${A.absent.join(", ").toLowerCase()}. This answer is about one function, so it doesn't look at what a whole program waits for.`) : null);
+      A.absent.length ? h("p", { class: "muted", style: "margin-top:8px" }, `Not known here: ${A.absent.join(", ").toLowerCase()}. This answer isn't about a whole program, so it doesn't look at what one waits for.`) : null);
   }
 
   /* ---------------- the path over time */
-  const LABEL = 150, ROW = 24;
+  const LABEL = 215, ROW = 24;
   function path() {
     const p = A.path;
     if (!p.steps.length) return section("The path through the run", "", unknown(p.why));
@@ -98,12 +102,14 @@
         h("button", { class: "btn", onclick: () => go(step - 1) }, "Piece before"), h("button", { class: "btn", onclick: () => go(step + 1) }, "Piece after"), longest >= 0 && h("button", { class: "btn", onclick: () => go(longest) }, "Longest wait")),
       host, said, p.known && p.others ? h("p", { class: "muted", style: "margin-top:8px" }, `${p.others} other ${p.others === 1 ? "part" : "threads and processes"} never held the run up. `, h("button", { class: "link", onclick: () => tabs("units") }, "See them all")) : null);
   }
+  /* What tells two rows apart comes first: "main thread, Python 52014", and the end is cut, not the start. The whole name is its tooltip. */
+  const short = (l, room) => { const s = l.parent && l.unit.startsWith(l.parent + " ") ? `${l.unit.slice(l.parent.length + 1)}, ${l.parent}` : l.unit; return s.length > room ? s.slice(0, Math.floor(room) - 1) + "…" : s; };
   function lanes(host) {
     const p = A.path, w = Math.max(320, host.clientWidth || 700), left = Math.min(LABEL, w * .3), wide = w - left - 6, most = p.lanes.slice(0, 40);
     const x = (t) => left + ((t / p.length - view[0]) / (view[1] - view[0])) * wide, y = new Map(most.map((l, i) => [l.unit, 20 + i * ROW]));
     const kids = [];
     for (let i = 0; i <= 4; i++) { const t = (view[0] + (view[1] - view[0]) * i / 4) * p.length, a = x(t); kids.push(h("line", { x1: a, x2: a, y1: 16, y2: 20 + most.length * ROW }), h("text", { class: "m", x: a, y: 11, "text-anchor": i === 4 ? "end" : i ? "middle" : "start" }, time(t))); }
-    most.forEach((l) => { const t = h("text", { x: 0, y: y.get(l.unit) + 15 }, l.unit.length > left / 6.2 ? "…" + l.unit.slice(-Math.floor(left / 6.2)) : l.unit); t.append(h("title", {}, `${l.unit}, ${l.kind}`)); kids.push(t); });
+    most.forEach((l) => { const t = h("text", { x: 0, y: y.get(l.unit) + 15 }, short(l, left / 6)); t.append(h("title", {}, `${l.unit}, ${l.kind}`)); kids.push(t); });
     let last = null;
     p.steps.forEach((s, i) => {
       if (s.end / p.length < view[0] || s.start / p.length > view[1] || !y.has(s.unit)) { last = null; return; }
@@ -130,7 +136,7 @@
       n.where && n.where.length ? h("div", {}, n.where.slice(0, 3).flatMap((w) => [place(w), "  "])) : null, (n.advice || []).map((a) => tipRow(a)), (n.tried || []).map((t) => h("div", { class: "muted" }, `Tried: ${t.note} (${t.verdict})`)))));
     return section("What to try", "", A.advice && A.advice.length ? A.advice.map((a) => h("div", { class: "tip-row" }, tipRow(a))) : unknown("Not known: this answer has no advice."));
   }
-  const tipRow = (a) => h("div", {}, a.try, h("div", { class: "muted" }, a.predicted ? `Predicted: ${range(a.predicted)}. Not tried. ` : "Its gain isn't predicted. ", a.why));
+  const tipRow = (a) => h("div", {}, a.try, h("div", { class: "muted" }, gain(a) + " ", capped(a) != null && a.at_most == null ? "" : a.why));
 
   function attempts() {
     if (A.goals == null || !A.goals.length) return section("What was tried", "", unknown("Nothing is recorded for this one. Attempts, with whether the results were still right, will be listed here, the failed ones too."));
@@ -142,7 +148,7 @@
   function cause() {
     const g = group(picked);
     if (!g) return unknown("Choose a cause on the left.");
-    const calls = (A.operations || []).filter((o) => o.cause === g.cause && (g.id === "timers") === (o.cause === "waiting" && o.name.startsWith("a timer")));
+    const calls = (A.operations || []).filter((o) => o.cause === g.cause && (g.id === "timers") === (o.cause === "waiting" && TIMER.test(o.name)));
     const lines = g.id === "timers" || g.id === "ours" ? null : A.lines.map((l) => ({ ...l, part: l.share * l.causes.filter((c) => c.id === g.cause).reduce((a, c) => a + c.share, 0) })).filter((l) => l.part > 0).sort((a, b) => b.part - a.part);
     const why = A.program ? "" : "This answer doesn't split it further.";
     return [h("h3", {}, swatch(g.id), `${g.label}, ${g.known ? pct(g.share) : "not known"}`), h("p", {}, g.evidence),
@@ -198,7 +204,7 @@
     const deep = new Map(), us = A.units;
     us.forEach((u) => deep.set(u.id, (deep.get(u.parent) ?? -1) + 1));
     const states = us.some((u) => u.states), rows = us.slice(0, 400);
-    return [h("p", {}, `${A.target.name}${A.target.detail ? ", " + A.target.detail : ""}.`), A.program ? null : h("p", { class: "muted" }, `Inputs: ${Object.entries(A.inputs || {}).map(([k, v]) => `${k} = ${v}`).join(", ") || "not known"}${A.generated ? " (made up by the profiler)" : ""}.`),
+    return [h("p", {}, `${A.target.name}${A.target.detail ? ", " + A.target.detail : ""}.`), A.program ? null : h("p", { class: "muted" }, `Inputs: ${typeof A.inputs === "string" ? A.inputs : Object.entries(A.inputs || {}).map(([k, v]) => `${k} = ${v}`).join(", ") || "not known"}${A.generated ? " (made up by the profiler)" : ""}.`),
       h("h3", {}, "Parts that ran"), us.length ? table(["Part", "Busy", ...(states ? ["Ready", "Blocked"] : []), "Of the work", "Waited for", "Kind"], rows.map((u) => [h("span", { style: `padding-left:${deep.get(u.id) * 14}px` }, u.id), pct(u.busy), ...(states ? [u.states ? pct(u.states.ready) : "–", u.states ? pct(u.states.blocked) : "–"] : []),
         pct(u.share), u.causes.slice(0, 3).map((c) => `${(S.labels[c.id] || c.id).toLowerCase()} ${pct(c.share)}`).join(", ") || "–", kind(u.source)]), [0, states ? 5 : 3, states ? 6 : 4], "words") : unknown("Not known: this answer doesn't split the work over threads, cores or other units."),
       us.length > rows.length ? unknown(`The first ${rows.length} of ${us.length} are listed.`) : null,
@@ -210,8 +216,8 @@
   function earlier() {
     const rows = S.answers;
     return [against ? [h("h3", {}, "Compared"), against, h("h3", {}, "Earlier answers")] : null, h("p", { class: "muted" }, `${count(S.many)} saved on this Mac${S.many > rows.length ? `, the newest ${rows.length} of them here` : ""}. Opening one runs nothing.`),
-      table(["Answer", "Total", "Largest cause", "When", ""], rows.map((r) => [h("span", {}, h("button", { class: "link", "aria-current": r.id === A?.id ? "true" : null, onclick: () => open(r.id) }, r.title), h("div", { class: "muted" }, r.target + (r.unsure ? ", not reliable" : ""))), h("span", { style: "white-space:nowrap" }, cost(r.metric.value, r.metric.unit)), r.main || "Not known",
-        h("span", { style: "white-space:nowrap" }, when(r.when)), r.id === A?.id ? "Shown" : h("button", { class: "btn", onclick: () => compare(r.id) }, "Compare")]), [0, 2, 3])];
+      table(["Answer", "Total", "Largest cause", ""], rows.map((r) => [h("span", {}, h("button", { class: "link", "aria-current": r.id === A?.id ? "true" : null, onclick: () => open(r.id) }, r.title), h("div", { class: "muted" }, `${r.target}, ${when(r.when)}${r.unsure ? ", may be off" : ""}`)), h("span", { style: "white-space:nowrap" }, cost(r.metric.value, r.metric.unit)), r.main || "Not known",
+        !A ? "" : r.id === A.id ? "Shown" : h("button", { class: "btn", onclick: () => compare(r.id) }, "Compare")]), [0, 2])];
   }
   async function compare(id) {
     try { against = changed(await call("compare", { a: id, b: A.id }), false); } catch (e) { against = h("p", {}, e.message); }
@@ -220,7 +226,7 @@
 
   const TABS = [["cause", "Cause"], ["source", "Source"], ["overheads", "Overheads"], ["units", "Hardware"], ["earlier", "Earlier"]];
   function side() {
-    if (!A && tab !== "earlier") return $("out").replaceChildren(h("div", { class: "in" }));
+    if (!S || (!A && tab !== "earlier")) return $("out").replaceChildren(h("div", { class: "in" }));
     const body = { cause, source: code, overheads, units, earlier }[tab]();
     $("out").replaceChildren(tab === "source" ? body : h("div", { class: "in" }, [body].flat(3).filter(Boolean)));
   }
@@ -342,7 +348,7 @@
   const asked = () => new URLSearchParams(location.hash.slice(1)).get("id");
   addEventListener("hashchange", () => { if (asked() && asked() !== A?.id) open(asked(), true); });
   try {
-    await refresh();
+    await refresh(); side();
     if (S.job && ["running", "stopping"].includes(S.job.state)) { $("new").textContent = "Running…"; }
     const id = asked() || S.answers[0]?.id;
     if (id) await open(id, !!asked());

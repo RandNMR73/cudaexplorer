@@ -1,0 +1,307 @@
+"""The program profiler page: what it says of an answer, and who may start a program with it. Every answer and program here is made up."""
+import copy
+import http.client
+import json
+import os
+import re
+import shlex
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+HOME = tempfile.TemporaryDirectory()
+os.environ["KERNEL_EXPLORER_HOME"] = HOME.name             # before anything reads it: never the person's own answers
+sys.path[:0] = [str(ROOT / "cpu"), str(ROOT / "profiler"), str(ROOT / "perf")]
+import callers  # noqa: E402
+import profile_api as api  # noqa: E402
+import profile_run as run  # noqa: E402
+import profile_view as view  # noqa: E402
+import record  # noqa: E402
+import server  # noqa: E402
+
+HERE = Path(HOME.name) / "work"
+HERE.mkdir()
+SCRIPT = HERE / "job.py"
+SCRIPT.write_text("import time\ntime.sleep(1)\n")
+
+
+def program(ident="20260101-000001-aaaa", when=None, value=2.0, digest="d1", **more):
+    """A made-up answer about a whole program."""
+    rec = {"format": 1, "backend": "cpu", "target": {"name": "Chip", "detail": "as it is"}, "subject": {"file": str(SCRIPT), "function": "", "digest": digest},
+           "workload": {"inputs": {"command": "python3 job.py"}, "generated": False},
+           "metric": {"name": "wall time", "unit": "s", "value": value, "low": value, "high": value, "samples": 1, "source": "measured"}, "limit": None,
+           "causes": [{"id": "waiting", "share": .5, "source": "measured", "evidence": "a timer: sleep 1 s",
+                       "parts": [{"name": "a timer: sleep", "share": .4, "source": "measured", "file": str(SCRIPT), "line": 2}, {"name": "another program", "share": .1, "source": "measured", "file": None, "line": None}]},
+                      {"id": "overhead", "share": .2, "source": "sampled", "evidence": "memory", "parts": [{"name": "this profiler", "share": .05, "source": "sampled", "file": None, "line": None},
+                                                                                                         {"name": "memory allocation", "share": .1, "source": "sampled", "file": None, "line": None}]},
+                      {"id": "compute", "share": .2, "source": "sampled", "evidence": "own", "parts": []}], "unexplained": .1,
+           "units": [{"id": "p 1", "kind": "process", "parent": None, "busy": .5, "share": 1, "causes": [], "source": "measured"},
+                     {"id": "p 1 main thread", "kind": "thread", "parent": "p 1", "busy": .5, "share": .9, "causes": [], "source": "measured"},
+                     {"id": "p 1 thread 7", "kind": "thread", "parent": "p 1", "busy": .5, "share": .1, "causes": [], "source": "measured"}],
+           "moves": [], "timeline": {"aligned": True, "complete": False, "path": True},
+           "spans": [{"unit": "p 1 main thread", "name": "running", "start": 0, "end": 1, "cause": None, "source": "measured", "by": None, "with": None},
+                     {"unit": "p 1 main thread", "name": "a timer: sleep", "start": 1, "end": 2, "cause": "waiting", "source": "measured", "by": None, "with": None}],
+           "operations": [], "overheads": [], "lines": [{"file": str(SCRIPT), "line": 2, "share": .5, "source": "measured", "causes": [{"id": "waiting", "share": 1}]}],
+           "advice": [{"cause": "waiting", "try": "Wait for the thing itself", "predicted": None, "at_most": .4, "why": "arithmetic"}], "caveats": [], "answer": "Sleeping takes 40% of the time."}
+    rec.update(more)
+    return {"id": ident, "when": when or time.time(), "request": {"file": None, "command": ["python3", "job.py"], "folder": str(HERE), "function": None, "target": None, "threads": None, "inputs": {}, "once": True},
+            "file_sha256": None, "record": rec}
+
+
+def save(k):
+    folder = Path(HOME.name) / "records"
+    folder.mkdir(exist_ok=True)
+    (folder / f"{k['id']}.json").write_text(json.dumps(k))
+    return k
+
+
+class View(unittest.TestCase):
+    def test_the_made_up_answer_is_a_valid_record(self):
+        self.assertEqual(record.problems(program()["record"]), [])
+
+    def test_every_level_adds_up_to_the_one_above(self):
+        p = view.page(program())
+        self.assertAlmostEqual(sum(g["share"] for g in p["groups"]), 1)
+        for g in p["groups"]:
+            if g["parts"]:
+                self.assertAlmostEqual(sum(x["share"] for x in g["parts"]) + g["rest"], g["share"])
+        self.assertEqual(p["groups"][-1]["id"], "unexplained")
+        self.assertAlmostEqual(p["path"]["covered"], 1)
+
+    def test_every_kind_of_wait_has_its_own_line(self):
+        groups = {g["id"]: g for g in view.page(program())["groups"]}
+        self.assertLessEqual({"system", "network", "storage", "sync", "timers", "launch", "ours", "unexplained"}, set(groups))
+        self.assertAlmostEqual(groups["timers"]["share"], .4)
+        self.assertAlmostEqual(groups["ours"]["share"], .05)
+        self.assertTrue(groups["network"]["known"])                       # it looked, and nothing waited for it
+        blind = {g["id"]: g for g in view.page(program(units=[], spans=[], operations=[]))["groups"]}
+        self.assertFalse(blind["network"]["known"])
+
+    def test_a_function_says_what_it_did_not_look_at(self):
+        k = program()
+        k["request"].update(command=None, file=str(SCRIPT))
+        p = view.page(k)
+        self.assertIn("Network", p["absent"])
+        self.assertNotIn("network", {g["id"] for g in p["groups"]})
+
+    def test_the_first_screen_names_the_bottleneck(self):
+        f = view.page(program())["first"]
+        self.assertEqual((f["name"], f["line"], f["most"], f["try"]), ("sleeping", 2, .4, "Wait for the thing itself"))
+        self.assertIsNone(view.page(program(causes=[], unexplained=1))["first"])
+
+    def test_a_busy_machine_and_an_unsure_answer_stand_first(self):
+        self.assertIn("load 52 on 8", view.page(program(target={"name": "Chip", "detail": "", "load": [52, 30], "cores": 8}))["busy"])
+        self.assertIn("load 38 on 8", view.page(program(caveats=["The Mac's load was 38 on 8 cores when it began."]))["busy"])
+        self.assertEqual(view.page(program(target={"name": "Chip", "detail": "", "load": [2, 3], "cores": 8}))["busy"], "")
+        self.assertTrue(view.page(program(target={"name": "Chip", "detail": "", "reliable": False}))["flags"])
+        self.assertTrue(view.page(program(answer="A (40%) and B (39%): too close to say which is more."))["flags"])
+
+    def test_the_path_says_who_ended_a_wait_or_that_it_is_not_known(self):
+        self.assertEqual(view.page(program())["path"]["steps"][1]["ended"], "the clock")
+        spans = copy.deepcopy(program()["record"]["spans"])
+        spans[1].update(name="waiting for a lock", cause="sync")
+        self.assertEqual(view.page(program(spans=spans))["path"]["steps"][1]["ended"], "not known")
+        p = view.page(program(timeline={"aligned": True, "complete": True}))["path"]
+        self.assertFalse(p["known"])
+        self.assertIn("not which", p["why"])
+        self.assertIn("Not known", view.page(program(spans=[]))["path"]["why"])
+
+
+class Change(unittest.TestCase):
+    def verdict(self, before, after, digest="d2"):
+        a = [program(f"a{i}", when=100 + i, value=v) for i, v in enumerate(before)]
+        b = [program(f"b{i}", when=200 + i, value=v, digest=digest) for i, v in enumerate(after)]
+        return view.change(api.history(), a[-1], b[-1], a + b)
+
+    def test_two_single_runs_cannot_tell_a_change_from_noise(self):
+        self.assertEqual(self.verdict([2], [1])["verdict"], "unknown")
+
+    def test_runs_that_do_not_overlap_do(self):
+        self.assertEqual(self.verdict([2, 2.1], [1, 1.2])["verdict"], "faster")
+        self.assertEqual(self.verdict([1, 1.2], [2, 2.1])["verdict"], "slower")
+        self.assertEqual(self.verdict([1, 2], [1.5, 1.6])["verdict"], "unclear")
+
+    def test_the_same_code_is_never_faster(self):
+        self.assertEqual(self.verdict([2, 2], [1, 1], digest="d1")["verdict"], "same")
+
+
+ROWS = [{"name": "cpu", "title": "This computer", "ready": True, "why": "", "setup": "", "cost": "", "once": True, "runs": 2, "programs": True, "targets": [{"id": "recorded"}]},
+        {"name": "cuda", "title": "NVIDIA", "ready": True, "why": "", "setup": "", "cost": "about $1", "once": False, "runs": 3, "programs": True, "targets": []}]
+
+
+class Plan(unittest.TestCase):
+    def plan(self, command, **more):
+        return run.plan({"command": command, "folder": str(HERE), "on": "cpu", **more}, ROWS)
+
+    def test_no_shell_reads_the_command(self):
+        got = self.plan(f"{shlex.quote(sys.executable)} job.py '$(touch gone)' '*' 'a b;c'")
+        self.assertEqual(got["argv"][-4:], ["job.py", "$(touch gone)", "*", "a b;c"])
+        for bad in (f"{sys.executable} a | b", f"{sys.executable} a && b", f"{sys.executable} > x", "'open", "", "a\nb"):
+            with self.assertRaises(run.Refused, msg=bad):
+                self.plan(bad)
+
+    def test_once_is_the_default_and_the_count_is_said(self):
+        got = self.plan(f"{sys.executable} job.py")
+        self.assertEqual(got["times"], "once")
+        self.assertIn("--once", got["argv"])
+        self.assertEqual(self.plan(f"{sys.executable} job.py", how="twice")["times"], "twice")
+
+    def test_what_costs_money_is_only_shown(self):
+        got = self.plan(f"{sys.executable} job.py", on="cuda")
+        self.assertFalse(got["free"])
+        self.assertIn("explorer.py why --on cuda", got["terminal"])
+        with self.assertRaises(run.Refused):
+            run.start(got)
+
+    def test_a_missing_program_or_folder_is_said(self):
+        for body in ({"command": "no-such-program-here"}, {"command": sys.executable, "folder": "/no/such"}, {"command": sys.executable, "folder": "work"}):
+            with self.assertRaises(run.Refused):
+                run.plan({"folder": str(HERE), "on": "cpu", **body}, ROWS)
+
+
+class Server(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        api.HARDWARE.update(when=time.time() + 1e6, rows=ROWS)
+        save(program())
+        cls.httpd, cls.key = server.make(0)
+        cls.port = cls.httpd.server_port
+        cls.httpd.RequestHandlerClass.log_message = lambda *a: None
+        threading.Thread(target=cls.httpd.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        run.leave()
+        cls.httpd.shutdown()
+        cls.httpd.server_close()
+
+    def ask(self, call, body, method="POST", drop=(), **headers):
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=60)
+        sent = {"Host": f"127.0.0.1:{self.port}", "Origin": f"http://127.0.0.1:{self.port}", "X-Explorer-Key": self.key, "Content-Type": "application/json", **{k.replace("_", "-"): v for k, v in headers.items()}}
+        c.request(method, f"/profile/api/{call}", json.dumps(body), {k: v for k, v in sent.items() if k not in drop})
+        r = c.getresponse()
+        got = r.status, json.loads(r.read() or b"{}")
+        c.close()
+        return got
+
+    def body(self, code, how="once"):
+        """A run of a small program that leaves a line in a file each time it starts."""
+        file = HERE / f"p{time.time_ns()}.py"
+        mark = file.with_suffix(".started")
+        file.write_text(f"open({str(mark)!r}, 'a').write('x\\n')\n{code}\n")
+        body = {"command": shlex.join([sys.executable, str(file)]), "folder": str(HERE), "on": "cpu", "how": how}
+        code, p = self.ask("plan", body)
+        self.assertEqual(code, 200, p)
+        return {**body, "program": p["program"], "times": p["times"]}, mark
+
+    def wait(self, ident, most=90):
+        until = time.time() + most
+        while time.time() < until:
+            _, j = self.ask("job", {"id": ident})
+            if j["state"] not in ("running", "stopping"):
+                return j
+            time.sleep(.2)
+        self.fail("it didn't end")
+
+    def test_who_may_start_a_program(self):
+        body, mark = self.body("")
+        for name, change in {"a foreign Origin": {"Origin": "http://evil.example"}, "a null Origin": {"Origin": "null"}, "another port": {"Origin": f"http://127.0.0.1:{self.port + 1}"},
+                             "a foreign Host": {"Host": "evil.example", "Origin": "http://evil.example"}, "a wrong key": {"X_Explorer_Key": "x" * 32}, "an empty key": {"X_Explorer_Key": ""},
+                             "no key": {"drop": ("X-Explorer-Key",)}, "no Origin": {"drop": ("Origin",)}, "a request another site caused": {"Sec_Fetch_Site": "cross-site"}}.items():
+            with self.subTest(name):
+                self.assertEqual(self.ask("run", body, **change)[0], 403)
+        self.assertEqual(self.ask("run", body, method="GET")[0], 404)
+        self.assertEqual(self.ask("run", {**body, "times": "twice"})[0], 422)               # not what the page showed
+        self.assertEqual(self.ask("run", {**body, "program": "/bin/other"})[0], 422)
+        time.sleep(.5)
+        self.assertFalse(mark.exists())
+
+    def test_another_user_gets_no_key_and_starts_nothing(self):
+        body, mark = self.body("")
+        real, callers.by_this_user = callers.by_this_user, lambda *a: False
+        try:
+            self.assertEqual(self.ask("run", body)[0], 403)
+            self.assertEqual(self.ask("stop", {"id": "x"})[0], 403)
+            for page in ("profile", "timeline", "cpu"):
+                c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=60)
+                c.request("GET", f"/{page}/")
+                r = c.getresponse()
+                self.assertEqual(r.status, 403)
+                self.assertNotIn(self.key.encode(), r.read())
+        finally:
+            callers.by_this_user = real
+        self.assertFalse(mark.exists())
+
+    def test_the_other_end_of_a_connection_is_told_by_its_user(self):
+        import socket
+        with socket.create_server(("127.0.0.1", 0)) as s, socket.create_connection(s.getsockname()) as c:
+            self.assertTrue(callers.by_this_user(c.getsockname()[1], s.getsockname()[1]))
+            self.assertFalse(callers.by_this_user(c.getsockname()[1], 1))
+
+    def test_opening_an_answer_starts_nothing(self):
+        before = list(run.NOW)
+        code, got = self.ask("open", {"id": "20260101-000001-aaaa"})
+        self.assertEqual((code, got["title"]), (200, "python3 job.py"))
+        self.assertEqual(run.NOW, before)
+
+    def test_only_files_the_answer_names_can_be_read(self):
+        ident = "20260101-000001-aaaa"
+        self.assertEqual(self.ask("source", {"id": ident, "file": str(SCRIPT)})[1]["name"], "job.py")
+        for file in ("/etc/hosts", str(SCRIPT) + "/../job.py", "", None, ["a"]):
+            self.assertEqual(self.ask("source", {"id": ident, "file": file})[0], 422)
+        self.assertEqual(self.ask("open", {"id": "../../state"})[0], 422)
+
+    def test_a_changed_file_is_said(self):
+        k = save(program("20260101-000000-bbbb", when=1))
+        self.assertTrue(self.ask("source", {"id": k["id"], "file": str(SCRIPT)})[1]["changed"])
+
+    @unittest.skipUnless(sys.platform == "darwin", "whole programs are explained on a Mac")
+    def test_a_run_starts_it_once_and_opens_its_answer(self):
+        body, mark = self.body("import time\nprint('hello there', flush=True)\ntime.sleep(.3)")
+        code, j = self.ask("run", body)
+        self.assertEqual(code, 200, j)
+        self.assertEqual(self.ask("run", body)[0], 422)                                     # one at a time
+        j = self.wait(j["id"])
+        self.assertEqual(j["state"], "done", j)
+        self.assertIn("hello there", j["lines"])
+        self.assertEqual(mark.read_text().count("x"), 1)
+        self.assertTrue(self.ask("open", {"id": j["record"]})[1]["program"])
+
+    @unittest.skipUnless(sys.platform == "darwin", "whole programs are explained on a Mac")
+    def test_stop_ends_the_program_and_its_children(self):
+        child = "import time; time.sleep(300)"
+        body, mark = self.body(f"import subprocess, sys, time\np = subprocess.Popen([sys.executable, '-c', {child!r}], start_new_session=True)\nprint('child', p.pid, flush=True)\ntime.sleep(300)")
+        j = self.ask("run", body)[1]
+        until, pid = time.time() + 60, None
+        while time.time() < until and not pid:
+            pid = next((int(x.split()[1]) for x in self.ask("job", {"id": j["id"]})[1]["lines"] if x.startswith("child ")), None)
+            time.sleep(.2)
+        self.assertTrue(pid)
+        self.assertEqual(self.ask("stop", {"id": j["id"]})[1]["state"], "stopped")
+        self.assertNotIn(pid, run.processes())
+        self.assertEqual(self.ask("stop", {"id": "another"})[0], 422)
+
+
+class Page(unittest.TestCase):
+    JS = (ROOT / "profiler/web/profile.js").read_text()
+
+    def test_only_a_click_can_start_a_program(self):
+        self.assertEqual(len(re.findall(r'call\("run"', self.JS)), 1)
+        click = self.JS[self.JS.index("go.onclick"):self.JS.index('call("run"')]
+        self.assertIn("!e.isTrusted", click)
+        self.assertNotIn("go.click", self.JS)
+        self.assertNotRegex(self.JS, r"typed\.\w+ = (asked|new URL|A\.|store)")              # nothing fills the form in but the person
+
+    def test_the_command_stays_out_of_the_browsers_storage(self):
+        self.assertEqual(set(re.findall(r'store\.set\("([\w.]+)"', self.JS)), {"profile.w"})
+
+    def test_every_cause_has_a_name(self):
+        self.assertEqual(set(view.LABELS), set(record.CAUSES))
+
+
+if __name__ == "__main__":
+    unittest.main()

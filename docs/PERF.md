@@ -60,6 +60,12 @@ No argument approves a cost. An agent is told the cost and that a person has to 
 against one that has a terminal of its own. Explanations run one at a time, each in its own process, and can be cancelled.
 The server answers revision 2026-07-28 of the protocol, which has no handshake, and 2025-11-25, 2025-06-18 and 2024-11-05, which begin with `initialize`.
 
+## On a page
+
+**Profiler**, first in every explorer's bar (`/profile/`), opens every saved answer: the biggest bottleneck, where it is, why, the most that fixing it could save and what to
+try; what changed since the run before; all the time by cause, with what is unexplained; the run over time; and the calls and lines behind each cause. What a backend doesn't
+give is shown as "Not known". It can also run a whole program: see [PERF_WHOLE.md](PERF_WHOLE.md#the-page). `/profile/#id=ID` opens one answer and runs nothing.
+
 ## In Neovim
 
 Needs Neovim 0.10 or later. Add the folder `perf/nvim` to your configuration, by one of these:

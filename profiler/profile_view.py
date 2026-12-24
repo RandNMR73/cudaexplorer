@@ -18,6 +18,8 @@ TIMERS, OURS = "Timers", "This profiler"
 ALWAYS = (("system", LABELS["system"]), ("network", LABELS["network"]), ("storage", LABELS["storage"]), ("sync", LABELS["sync"]), ("timers", TIMERS), ("launch", LABELS["launch"]), ("ours", OURS))
 SURE = ("measured", "simulated", "translated", "recorded", "sampled", "modelled")             # from the most to the least
 MOST_SPANS = 3000
+SAID = {"a timer: sleep": "sleeping", "a timer: nothing came before the time was up": "waiting until a time ran out"}         # what a person calls it
+BUSY = re.compile(r"\bload (?:was |of )?(\d+)(?: when it began)? on (\d+) cores")
 UNSURE = re.compile(r"\s*(not reliable|don't act on|too close to say)", re.I)
 
 
@@ -46,7 +48,7 @@ def groups(k) -> list[dict]:
             if off and not parts and c["share"] - size < 0.0005:
                 size = c["share"]                          # rounding, not another cause
             if off:
-                out.append(group(ident, name, c["id"], size, max((p["source"] for p in off), key=SURE.index), "; ".join(p["name"] for p in off[:4]), off))
+                out.append(group(ident, name, c["id"], size, max((p["source"] for p in off), key=SURE.index), "; ".join(SAID.get(p["name"], p["name"]) for p in off[:4]), off))
         if c["share"] - size > 1e-9 or not size:
             seen = "; ".join(p["name"] for p in parts[:4]) if size and parts else c["evidence"]              # its sentence also names what was taken out
             out.append(group(c["id"], label, c["id"], c["share"] - size, c["source"], seen, parts))
@@ -82,7 +84,7 @@ def bottleneck(k, found) -> dict | None:
     return {"group": top["id"], "label": top["label"], "name": part["name"] if part else top["label"], "share": size, "of": top["share"], "source": part["source"] if part else top["source"],
             "why": top["evidence"], "file": line and line["file"], "line": line and line["line"],
             "most": size,                                   # arithmetic, not a prediction: what takes 40% of the time can't give back more than 40%
-            "try": tip and tip["try"], "try_why": tip and tip["why"], "predicted": tip and tip["predicted"]}
+            "try": tip and tip["try"], "at_most": tip and tip.get("at_most"), "predicted": tip and tip["predicted"]}
 
 
 def limit_gap(rec) -> dict | None:
@@ -194,6 +196,8 @@ def again(k) -> str:
 def flags(rec) -> list[str]:
     """What stands before everything else: that the answer isn't to be relied on, or that its causes are too close."""
     said = [c for c in rec["caveats"] if UNSURE.match(c)]
+    if "too close to say" in rec["answer"] and not said:
+        said.append("The two largest causes are too close to say which is more, so don't start with one because it stands first.")
     if rec["target"].get("reliable") is False and not said:
         said = ["Not reliable: the profiler marked this answer so. The notes say what it saw."]
     return said
@@ -206,14 +210,35 @@ def title(k) -> str:
     return Path(str(r.get("file") or s["file"])).name + (f": {s['function']}" if s["function"] else "")
 
 
+def busy(rec) -> str:
+    """That others kept the machine busy, when they did: the answer may then be about them. Empty when the load was no more than the cores, or isn't known."""
+    t, load, cores = rec["target"], None, None
+    if t.get("load") and t.get("cores"):
+        load, cores = max(t["load"]), t["cores"]
+    else:
+        said = next(filter(None, map(BUSY.search, rec["caveats"])), None)
+        if said:
+            load, cores = map(int, said.groups())
+    if not load or load <= cores or any("load" in f for f in flags(rec)):            # the profiler itself has said it already
+        return ""
+    return f"The machine was busy: load {load:.0f} on {cores} cores. Part of this answer may be about the other programs. Run it again when it is quieter before you act on it."
+
+
+def named(x):
+    """The same record with the names a person knows, wherever a wait is named."""
+    if isinstance(x, dict):
+        return {k: SAID.get(v, v) if k == "name" and isinstance(v, str) else named(v) for k, v in x.items()}
+    return [named(v) for v in x] if isinstance(x, list) else x
+
+
 def page(k) -> dict:
     rec, r = k["record"], k["request"]
     way, found = path(k), groups(k)
-    return {"id": k["id"], "when": k["when"], "title": title(k), "program": is_program(k), "folder": r.get("folder"), "function": rec["subject"]["function"], "again": again(k),
+    return named({"id": k["id"], "when": k["when"], "title": title(k), "busy": busy(rec), "program": is_program(k), "folder": r.get("folder"), "function": rec["subject"]["function"], "again": again(k),
             "backend": rec["backend"], "target": rec["target"], "inputs": rec["workload"]["inputs"], "generated": rec["workload"]["generated"], "answer": rec["answer"], "metric": rec["metric"],
             "limit": rec["limit"], "gap": limit_gap(rec), "flags": flags(rec), "caveats": [c for c in rec["caveats"] if not UNSURE.match(c)], "groups": found, "absent": not_looked_at(k),
             "first": bottleneck(k, found), "path": way, "lines": sorted(rec["lines"], key=lambda x: -x["share"]), "links": links(k, way["known"]),
-            **{n: rec.get(n) for n in ("operations", "overheads", "stages", "energy", "units", "moves", "advice")}}
+            **{n: rec.get(n) for n in ("operations", "overheads", "stages", "energy", "units", "moves", "advice")}})
 
 
 # --- two answers ---

@@ -1,6 +1,6 @@
 """Starts a program for the profiler page, and stops it. This is the one place where a click in a browser starts something of the person's, so:
 
-- it is reached only through a call that cpu/server.py guards: from this page, with its key, by a program of the same user on this computer (`by_this_user`);
+- it is reached only through a call that cpu/server.py guards: from this page, with its key, by a program of the same user on this computer (cpu/callers.py);
 - the command arrives as the line the person typed, is split once and passed on as a list. No shell reads it;
 - one at a time, and Stop ends the processes started here and their children, nothing else;
 - what the program prints is kept in memory, the last lines only, until the next run or the explorer's end.
@@ -32,19 +32,6 @@ KEPT, WIDE = 200, 2000                      # lines of output, and the most of o
 
 class Refused(Exception):
     """Something the person can act on. The text says how."""
-
-
-def by_this_user(client, server) -> bool:
-    """Whether the caller's end of a connection on 127.0.0.1 belongs to this user. The page has its key in it, and any user of the computer can fetch the page."""
-    if sys.platform.startswith("linux"):
-        with open("/proc/net/tcp") as f:
-            rows = [x.split() for x in f.readlines()[1:]]
-        return any(r[1] == f"0100007F:{client:04X}" and r[2] == f"0100007F:{server:04X}" and int(r[7]) == os.getuid() for r in rows)
-    lsof = shutil.which("lsof", path="/usr/sbin:/usr/bin")
-    if not lsof:
-        return False
-    got = subprocess.run([lsof, "-nP", "-a", "-u", str(os.getuid()), f"-iTCP@127.0.0.1:{client}", "-Fn"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30).stdout
-    return f"n127.0.0.1:{client}->127.0.0.1:{server}" in got.splitlines()
 
 
 def environment() -> dict:

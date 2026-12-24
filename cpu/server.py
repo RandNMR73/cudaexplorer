@@ -23,6 +23,7 @@ from pathlib import Path
 
 import across
 import anyfn
+import callers
 import control
 import core
 import pycore
@@ -305,6 +306,9 @@ class Handler(recorded.Handler):
                 return self.reply(404, b'{"error":"No such file."}')
             data = file.read_bytes()
             if file.suffix == ".html":
+                # Any user of this computer can reach the port, and with the key read what is saved here. So the key goes only to the one who started the explorer
+                if b"%KEY%" in data and not callers.by_this_user(self.client_address[1], self.server.server_port):
+                    return self.reply(403, b'{"error":"Only the user who started the explorer can open its pages."}')
                 data = data.replace(b"%KEY%", self.key.encode())
             return self.send_page(data, mimetypes.guess_type(file.name)[0] or "application/octet-stream")
         return super().answer()
@@ -317,7 +321,7 @@ class Handler(recorded.Handler):
             return self.reply(403, b'{"error":"This page lost its key. Reload it."}')
         # A call that starts or stops a program of the person's: from a page of ours, never without an Origin, and by this user, not another one of this computer
         if getattr(call, "guarded", False) and (origin is None or self.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin"
-                                                or not profile.run.by_this_user(self.client_address[1], self.server.server_port)):
+                                                or not callers.by_this_user(self.client_address[1], self.server.server_port)):
             return self.reply(403, b'{"error":"Only this page, opened by you on this computer, can start or stop a program."}')
         if self.command != "POST" or not call:
             return self.reply(404, b'{"error":"Unknown call."}')

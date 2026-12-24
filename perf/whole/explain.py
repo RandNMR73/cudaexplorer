@@ -426,11 +426,11 @@ def outside(request, command, base, load, runs) -> dict:
     causes = [("compute", user, "code that ran outside the kernel; what it did can't be seen"), ("system", ran - user + line, f"{seconds((ran - user) * wall)} in the kernel and "
               f"{seconds(line * wall)} ready without a core")]
     name = Path(command[0]).name
-    return {"format": 1, "backend": "cpu", "target": {"name": f"{chip()} (macOS {platform.mac_ver()[0]})", "detail": "run as it is"}, "subject": subject(request, command),
+    return {"format": 1, "backend": "cpu", "target": {"name": f"{chip()} (macOS {platform.mac_ver()[0]})", "detail": "run as it is", "load": [round(load, 1), round(os.getloadavg()[0], 1)], "cores": os.cpu_count()}, "subject": subject(request, command),
             "workload": {"inputs": {"command": " ".join(command)}, "generated": False},
             "metric": {"name": "wall time", "unit": "s", "value": wall, "low": wall, "high": wall, "samples": 1, "source": "measured"}, "limit": None,
             "causes": [{"id": i, "share": s, "source": "measured", "evidence": e} for i, s, e in causes if s > 0], "unexplained": max(0.0, 1 - ran - line),
-            "units": [], "moves": [], "spans": [], "lines": [], "advice": [], "operations": [], "overheads": A.unseen_all(base),
+            "units": [], "moves": [], "spans": [], "lines": [], "advice": [], "operations": [], "overheads": A.unseen_all(base), **A.energy(base, False, None),
             "caveats": ["macOS doesn't let anything look inside this program: Apple's own programs and hardened ones refuse the library, and so does everything they start. "
                         "For a script run by /bin/sh or /usr/bin/python3, name another shell or Python, such as one from Homebrew.",
                         "It ran once, as --once asks." if runs == 1 else "It ran twice.", *failed(base), f"The Mac's load was {load:.0f} when it began."],
@@ -461,7 +461,7 @@ def inside(request, command, base, trivially, added, load, processes, begun, sta
     at = functools_line(names)
 
     by_cause, by_item, by_line, sources = defaultdict(float), defaultdict(float), defaultdict(Counter), defaultdict(Counter)
-    item_line, item_source = defaultdict(Counter), defaultdict(Counter)
+    item_line, item_source, item_function = defaultdict(Counter), defaultdict(Counter), defaultdict(Counter)
     for t, cause, item, source, p, tid, stack, other in parts:
         by_cause[cause] += t
         by_item[cause, item] += t
@@ -472,6 +472,7 @@ def inside(request, command, base, trivially, added, load, processes, begun, sta
         if line:
             by_line[line[:2]][cause or "unexplained"] += t
             item_line[cause, item][line[:2]] += t
+            item_function[cause, item][line[0], line[2]] += t
 
     causes = []
     for cause, t in sorted(by_cause.items(), key=lambda x: -x[1]):
@@ -523,12 +524,12 @@ def inside(request, command, base, trivially, added, load, processes, begun, sta
     if abs(missing) > 0.01 * wall:
         caveats.append(f"{seconds(abs(missing))} of the path is {'missing from' if missing > 0 else 'counted twice in'} the parts below. That is a fault in the tool.")
     return {"format": 1, "backend": "cpu",
-            "target": {"name": f"{chip()} (macOS {platform.mac_ver()[0]})", "detail": "run as it is, with a library that times its calls"},
+            "target": {"name": f"{chip()} (macOS {platform.mac_ver()[0]})", "detail": "run as it is, with a library that times its calls", "load": [round(load, 1), round(os.getloadavg()[0], 1)], "cores": os.cpu_count()},
             "subject": subject(request, command), "workload": {"inputs": {"command": " ".join(command)}, "generated": False},
             "metric": {"name": "wall time while watched" if once else "wall time", "unit": "s", "value": base["seconds"], "low": base["seconds"], "high": base["seconds"], "samples": 1,
                        "source": "measured"}, "limit": None, "causes": causes, "unexplained": unexplained, "units": units, "moves": [], "spans": spans,
-            "timeline": {"aligned": True, "complete": False, "path": True}, "operations": operations, "overheads": overheads,
-            "lines": lines, "advice": A.advise(ranked, item_line, wall), "caveats": caveats, "answer": answer}
+            "timeline": {"aligned": True, "complete": False, "path": True}, **A.energy(base, once, len(run_.by_pid) > 1), "operations": operations, "overheads": overheads,
+            "lines": lines, "advice": A.advise(ranked, item_line, wall, item_function), "caveats": caveats, "answer": answer}
 
 
 def functools_line(names):

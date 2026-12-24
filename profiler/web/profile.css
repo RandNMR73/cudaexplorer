@@ -26,6 +26,7 @@
 .t td, .t th { padding: 5px 10px; }
 .t .link { white-space: nowrap; }
 .t td:first-child, .t th:first-child { padding-left: 4px; overflow-wrap: anywhere; }
+.t td:first-child { min-width: 118px; } #answer .t td:first-child { min-width: 150px; }
 .t td:not(.l) { white-space: nowrap; }
 .t.words td { overflow-wrap: anywhere; }
 .t tr[tabindex] { cursor: pointer; }

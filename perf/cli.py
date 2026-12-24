@@ -451,6 +451,10 @@ def answer_text(k, bold=lambda s: s) -> str:
                         for l in sorted(rec["lines"], key=lambda l: -l["share"])[:5]], right=(1,))
     if rec.get("operations"):
         out += ["", bold("What it waited for and called")] + operation_lines(rec["operations"])
+    if rec.get("energy"):
+        e = rec["energy"]
+        fast = f", {e['fast'] / e['joules']:.0%} of it on the fast cores" if e["fast"] is not None and e["joules"] else ""
+        out += ["", bold("Energy")] + wrap(f"{e['joules']:.3g} J{fast}; {e['wakeups']:,} wake-ups by interrupts. {e['covers']}.", "  ")
     if rec.get("overheads"):
         out += ["", bold("Overhead, one by one")] + overhead_lines(rec["overheads"])
     if rec.get("stages"):
@@ -462,7 +466,8 @@ def answer_text(k, bold=lambda s: s) -> str:
         for i, a in enumerate(rec["advice"], 1):
             p = a["predicted"]
             out += wrap(f"{a['try']} [{a['cause']}]", f"  {i}. ")
-            out += wrap(f"Predicted: {times(p['low'])} to {times(p['high'])} the cost now, not yet tried." if p else "No prediction of the gain.", "     ")
+            most = f"Saves at most {a['at_most']:.0%} of the time." if a.get("at_most") is not None else ""
+            out += wrap(f"Predicted: {times(p['low'])} to {times(p['high'])} the cost now, not yet tried." if p else most or "No prediction of the gain.", "     ")
             out += wrap(a["why"], "     ") if a["why"] else []
     if rec["caveats"]:
         out += ["", bold("Keep in mind")] + [x for c in rec["caveats"] for x in wrap(c, "  - ")]

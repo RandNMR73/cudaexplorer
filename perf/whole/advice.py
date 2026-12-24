@@ -41,7 +41,6 @@ TRY = {
     "memory allocation": "Use one buffer again, or allocate in larger pieces",
     "garbage collection": "Make fewer objects that hold other objects",
     "running Python code in the interpreter": "Move the inner loop into a library written in C, such as NumPy, or into a compiled function",
-    "the program's own code": "This is the program's own work. For why a line of it is slow, run `python3 explorer.py why FILE:FUNCTION` on that function",
     "waiting for a lock": "Hold the lock for less time",
     "waiting for the interpreter's lock": "Threads can't run Python code at the same time: use processes, or a library that lets go of the lock",
     "logging": "Log less inside the loop",
@@ -49,7 +48,7 @@ TRY = {
 }
 
 
-def advise(ranked, item_line, wall) -> list:
+def advise(ranked, item_line, wall, item_function=None) -> list:
     out = []
     for t, cause, item in ranked:
         share = min(1.0, t / wall)
@@ -58,26 +57,39 @@ def advise(ranked, item_line, wall) -> list:
         if item == "this profiler":
             continue
         own = item == "the program's own code"
-        if own and not FUNCTIONS.exists():
-            said = "This is the program's own work, not overhead: a faster way to do it, or less of it, is what would help"
+        if own:
+            said = own_work(item_line[cause, item], (item_function or {}).get((cause, item)) or Counter())
         else:
             said = TRY.get(item.split(":")[0] if item.startswith("page faults") else item) or ("Make fewer and larger calls, for example through a buffer" if item.startswith("system call") else None)
         if not said:
             continue
         line = item_line[cause, item].most_common(1)
         at = f" (at {Path(line[0][0][0]).name}:{line[0][0][1]})" if line else ""
-        out.append({"cause": cause, "try": said + ("" if own else at), "predicted": None if own else {"low": round(1 - share, 3), "high": 1.0},
-                    "why": "" if own else f"It is {share:.0%} of the time from start to end. The low end is if all of it went away and nothing else took its place."})
+        out.append({"cause": cause, "try": said + ("" if own else at), "predicted": None, "at_most": round(share, 3),
+                    "why": "That is all the time it takes from start to end: arithmetic, not a prediction."})
     return out
+
+
+def own_work(lines, functions) -> str:
+    """Where the program's own work is: the function most of it is in, and the line."""
+    total = sum(functions.values()) or sum(lines.values())
+    if not total or not lines:
+        return "This is the program's own work, and no line of it is known: build it with -g to see where it is"
+    (file, line), t = lines.most_common(1)[0]
+    (home, name), spent = functions.most_common(1)[0] if functions else ((file, ""), 0)
+    here = f"Start with {name}: {min(1.0, spent / total):.0%} of the program's own work is in it, most at" if name and home == file else "Start at"
+    said = f"{here} {Path(file).name}:{line}"
+    return said + (f". Why that line is slow: python3 explorer.py why {file}:{name}" if name and home == file and FUNCTIONS.exists() and Path(file).suffix in (".c", ".cc", ".cpp", ".cxx")
+                   else ". This answer doesn't say why the line is slow")
 
 
 def sentence(cause, item, t, wall, where, unexplained, by_cause) -> str:
     share = t / wall if wall else 0
     if cause is None or unexplained > max(by_cause.values(), default=0) / wall:
         return f"Most of the time can't be explained here ({unexplained:.0%}); the largest part that has a name is {item or 'nothing'} ({share:.0%})."
-    start = {"the program's own code": "The program's own calculation takes", "running Python code in the interpreter": "Running Python code, step by step, takes"}.get(item)
+    start = {"a timer: sleep": "Sleeping takes", "the program's own code": "The program's own calculation takes", "running Python code in the interpreter": "Running Python code, step by step, takes"}.get(item)
     if start:
-        return f"{start} {share:.0%} of the time{where}. No wait and no overhead costs more."
+        return f"{start} {share:.0%} of the time{where}." + ("" if item.startswith("a timer") else " No wait and no overhead costs more.")
     return f"{item[0].upper()}{item[1:]} takes {share:.0%} of the time{where}."
 
 
@@ -265,7 +277,7 @@ def overheads(run, work, steps, by_item, item_line, base, wall, recorded, once) 
     spent = sum(m.spent for p in run.all for rows in p.many.values() for m in rows if p.kinds[m.kind] in ("malloc", "free"))
     out.append(row("memory allocation", "estimated", "every call is counted and one in 61 is timed", allocations, spent, path("memory allocation"), line("memory allocation"), "sampled"))
     # the scheduler
-    out.append(row("waiting for a free core", "seen", "all threads together, by the kernel's count in the run with nothing added", None, base["runnable"] * R.TICK,
+    out.append(row("waiting for a free core", "seen", "all threads of the first process together, by the kernel's count in the run with nothing added", None, base["runnable"] * R.TICK,
                    path("ready, but no core was free"), line("ready, but no core was free"), "measured"))
     out.append(row("context switches it chose", "seen", "it stopped to wait; the time of a switch itself is in the kernel's part", base["chosen_switches"], None, None, None, "measured"))
     out.append(row("context switches forced on it", "seen", "its turn ended or something more urgent came", base["forced_switches"], None, None, None, "measured"))
@@ -317,8 +329,17 @@ def overheads(run, work, steps, by_item, item_line, base, wall, recorded, once) 
     return out + [row(n, "unseen", w) for n, w in ALWAYS_UNSEEN if not (exact and "page fault" in n)]
 
 
+def energy(base, once, more) -> dict:
+    """What macOS says the program's cores used, as the record's `energy`; nothing when macOS gives nothing. `more`: it started others; None when that can't be seen."""
+    if not base.get("energy_nj"):
+        return {}
+    return {"energy": {"joules": base["energy_nj"] / 1e9, "fast": base["p_energy_nj"] / 1e9, "wakeups": base["interrupt_wakeups"], "source": "modelled",
+            "covers": "macOS's own estimate for the processor cores this program ran on, not the memory, the graphics chip, the screen or the disk"
+            + (", and only for the first process, not those it started" if more else ", and only for the first process, not any it may have started" if more is None else "") + (". This profiler's own work is in it" if once else "")}}
+
+
 def unseen_all(base) -> list:
-    out = [row("waiting for a free core", "seen", "all threads together", None, base["runnable"] * R.TICK, None, None, "measured"),
+    out = [row("waiting for a free core", "seen", "all threads of the first process together", None, base["runnable"] * R.TICK, None, None, "measured"),
            row("context switches it chose", "seen", "", base["chosen_switches"], None, None, None, "measured"),
            row("context switches forced on it", "seen", "", base["forced_switches"], None, None, None, "measured"),
            row("page faults", "seen", f"{base['major_faults']:,} of them read from the disk; the time isn't known", base["minor_faults"] + base["major_faults"], None, None, None, "measured")]

@@ -58,7 +58,7 @@ def rows() -> tuple[list, int]:
             k = cli.read(f)
             ROWS[str(f)] = k and {"id": k["id"], "when": k["when"], "title": view.title(k), "program": view.is_program(k), "backend": k["record"]["backend"],
                                   "target": k["record"]["target"]["name"], "metric": k["record"]["metric"], "main": view.LABELS.get(cli.record.main_cause(k["record"])),
-                                  "unsure": bool(view.flags(k["record"])), "same": json.dumps([cli.subject(k), k["request"].get("command"), k["request"].get("folder")])}
+                                  "unsure": k["record"]["target"].get("reliable") is False or bool(view.busy(k["record"])), "same": json.dumps([cli.subject(k), k["request"].get("command"), k["request"].get("folder")])}
         if ROWS[str(f)]:
             out.append(ROWS[str(f)])
     return sorted(out, key=lambda r: -r["when"]), len(files)
