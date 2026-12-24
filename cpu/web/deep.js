@@ -49,7 +49,7 @@ window.KXDeep = (app) => {
     const g = C.got, c = g.check;
     const say = h("div", { class: "dp-say" }, h("span", { class: "big" }, `${num(g.cycles)} cycles a turn`, kind("modelled")),
       c && c.cycles != null && h("span", { class: "big" }, `${num(c.cycles)} cycles a turn`, kind("measured")), h("p", {}, g.limit.text));
-    const body = [head, say];
+    const body = [head, say, ...(g.doubts || []).map((t) => h("p", { class: "note", style: "padding-top:0" }, t))];
     if (c) body.push(h("p", { class: "note", style: "padding-top:0" }, c.error || [c.text, ...c.notes].join(" ")));
     body.push(h("div", { class: "dp-cols" }, schedule(g, s), h("div", {}, bounds(g), waits(g))));
     body.push(sources(g, [g.note]));
@@ -61,11 +61,11 @@ window.KXDeep = (app) => {
     const stop = (t) => Math.max(t.end, t.start + 1);
     const begin = Math.floor(Math.min(...steps.map((t) => (g.first ? t.start : t.in)))), end = Math.ceil(Math.max(...steps.map(stop))) + 1, cycles = end - begin;
     const room = Math.max(300, document.getElementById("out").clientWidth - (innerWidth > 1100 ? 320 : 0) - 262 - 190);
-    const w = C.zoom || Math.max(6, Math.min(20, Math.floor(room / cycles))), x = (t) => (Math.max(t, begin) - begin) * w;
+    const w = C.zoom || Math.max(2, Math.min(20, Math.floor((room / cycles) * 4) / 4)), x = (t) => (Math.max(t, begin) - begin) * w;
     const bar = (cls, a, b, title) => (b > a && b > begin ? h("b", { class: "dp-bar " + cls, style: `left:${x(a)}px;width:${Math.max(2, x(b) - x(a) - (cls === "done" ? 0 : 1))}px`, title }) : null);
     const every = [1, 2, 5, 10, 20, 50].find((v) => v * w >= 34) || 100, ticks = [];
-    for (let t = Math.ceil(begin / every) * every; t < end; t += every) ticks.push(h("span", { style: `left:${x(t)}px` }, t));
-    const box = h("div", { class: "dp-sched", style: `--cw:${w}px`, role: "table", "aria-label": "Schedule of the loop, one row an instruction and one column a cycle" });
+    for (let t = Math.ceil(begin / every) * every; (end - t) * w >= 22; t += every) ticks.push(h("span", { style: `left:${x(t)}px` }, t));
+    const box = h("div", { class: "dp-sched", style: `--cw:${w * (w < 5 ? every : 1)}px`, role: "table", "aria-label": "Schedule of the loop, one row an instruction and one column a cycle" });
     box.append(h("div", { class: "dp-row dp-ruler", role: "row" }, h("span", { class: "w" }, h("span", {}, "Line"), h("span"), h("span", {}, "Instruction")), h("span", { class: "c", style: `width:${cycles * w}px` }, ticks), h("span", { class: "why" }, "Waited for")));
     const cells = [], place = new Map(steps.map((t, i) => [t.row + " " + t.turn, i]));
     const from = (t) => t.waits.filter((q) => q.row != null).map((q) => place.get(q.row + " " + q.turn)).filter((i) => i != null);
@@ -102,7 +102,7 @@ window.KXDeep = (app) => {
     const NAME = { result: "waiting for a result", store: "waiting for a store", unit: "waiting for a unit", "front end": "coming in", "taken branch": "jumping back", window: "the window being full" };
     const list = Object.entries(held).filter(([, v]) => v > .02).sort((a, b) => b[1] - a[1]);
     return h("div", {}, list.length && h("p", { class: "dp-h" }, "Where a settled turn goes ", h("span", { class: "muted" }, "walking back from the last result")), list.length && h("table", { class: "t" }, h("tbody", {}, list.map(([k, v]) => h("tr", {}, h("td", {}, NAME[k][0].toUpperCase() + NAME[k].slice(1)), h("td", {}, num(v)))))),
-      worst.length && h("p", { class: "dp-h" }, "Kept from a unit longest ", h("span", { class: "muted" }, "cycles, settled")), worst.length && h("table", { class: "t dp-t" }, h("tbody", {}, worst.map((r) => h("tr", { onclick: () => r.line && app.go(r.line) }, h("td", { class: "code" }, words(r)), h("td", {}, num(r.waits_for_unit)))))));
+      worst.length && h("p", { class: "dp-h" }, "Queued longest for a unit ", h("span", { class: "muted" }, "cycles, settled, once the window has filled")), worst.length && h("table", { class: "t dp-t" }, h("tbody", {}, worst.map((r) => h("tr", { onclick: () => r.line && app.go(r.line) }, h("td", { class: "code" }, words(r)), h("td", {}, num(r.waits_for_unit)))))));
   }
   const sources = (g, more) => h("details", { class: "dp-more" }, h("summary", {}, "Where these numbers come from"), Object.values(g.sources).map((x) => h("p", {}, kind(x.kind), x.source)), more.filter(Boolean).map((t) => h("p", {}, t)));
 
@@ -144,21 +144,21 @@ window.KXDeep = (app) => {
   }
 
   const css = (v) => { const e = h("i", { style: `color:${v}` }); document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; };
-  /* Each array is a band, low addresses at the top; time goes right. A cell takes the colour of the farthest cache anything in it needed. */
+  /* Each array is a band, low addresses at the top; time goes right. A cell takes the colour of the farthest cache anything in it needed; first touches show where nothing was fetched again. */
   function picture(g) {
     const ts = g.threads, t = ts[M.thread] || ts[0], T = g.picture.time, R = g.picture.rows, cells = new Map(), last = Math.max(1, Math.ceil(t.accesses / t.step));
     for (const c of t.grid) cells.set(c[0] * R * T + c[1] * T + c[2], c);
-    const box = h("div", { class: "dp-pic" }), color = [css("color-mix(in srgb, var(--s1) 40%, var(--bg))"), css("var(--s1)"), css("var(--s2)")];
+    const box = h("div", { class: "dp-pic" }), color = [COLOR.l1, COLOR.l2, COLOR.beyond, COLOR.first].map(css);
     const bands = g.names.map((name, r) => ({ r, name, a: g.arrays.find((a) => a.name === name), rows: R })).filter((b) => t.grid.some((c) => c[0] === b.r));
     if (t.grid.some((c) => c[0] === 16)) bands.push({ r: 16, name: "The rest", a: null, rows: 1 });
     const tall = bands.filter((b) => b.rows > 1).length;
     for (const b of bands) {
       const canvas = h("canvas", { width: last, height: b.rows, style: `height:${b.rows > 1 ? Math.max(58, Math.min(130, 260 / tall)) : 12}px`, role: "img", "aria-label": `Where ${b.name} is touched over time. The tables below have the numbers.` }), p = canvas.getContext("2d");
-      for (let y = 0; y < b.rows; y++) for (let x = 0; x < last; x++) { const c = cells.get(b.r * R * T + y * T + x); if (c) { p.fillStyle = color[c[6] ? 2 : c[5] ? 1 : 0]; p.fillRect(x, y, 1, 1); } }
+      for (let y = 0; y < b.rows; y++) for (let x = 0; x < last; x++) { const c = cells.get(b.r * R * T + y * T + x); if (c) { p.fillStyle = color[c[6] ? 2 : c[5] ? 1 : c[7] ? 3 : 0]; p.fillRect(x, y, 1, 1); } }
       const spot = (e) => { const q = canvas.getBoundingClientRect(); return [Math.min(last - 1, Math.max(0, Math.floor(((e.clientX - q.left) / q.width) * last))), Math.min(b.rows - 1, Math.max(0, Math.floor(((e.clientY - q.top) / q.height) * b.rows)))]; };
       canvas.addEventListener("mousemove", (e) => {
         const [x, y] = spot(e), c = cells.get(b.r * R * T + y * T + x), each = b.a ? b.a.bytes / R : 0;
-        tip(e, `${b.name}${b.a ? `, bytes ${big(Math.round(y * each))} to ${big(Math.round((y + 1) * each) - 1)}` : ""}, accesses ${big(x * t.step)} to ${big(Math.min(t.accesses, (x + 1) * t.step) - 1)}: ${c ? `${many(c[3], "read")}, ${many(c[4], "write")}${c[5] + c[6] ? `, ${big(c[5] + c[6])} past the first cache` : ""}. Click to list them` : "nothing here"}`);
+        tip(e, `${b.name}${b.a ? `, bytes ${big(Math.round(y * each))} to ${big(Math.round((y + 1) * each) - 1)}` : ""}, accesses ${big(x * t.step)} to ${big(Math.min(t.accesses, (x + 1) * t.step) - 1)}: ${c ? `${many(c[3], "read")}, ${many(c[4], "write")}${c[5] + c[6] ? `, ${big(c[5] + c[6])} past the first cache` : ""}${c[7] ? `, ${big(c[7])} for the first time` : ""}. Click to list them` : "nothing here"}`);
       });
       canvas.addEventListener("mouseleave", () => tip());
       canvas.addEventListener("click", (e) => record(spot(e)[0] * t.step));
@@ -166,7 +166,7 @@ window.KXDeep = (app) => {
     }
     box.append(h("div", { class: "dp-axis" }, h("span", {}, "Access 0"), h("span", {}, big(t.accesses))));
     return h("div", {}, h("p", { class: "dp-h" }, "Where, and when ", h("span", { class: "muted" }, "low addresses at the top"), ts.length > 1 && h("label", { class: "muted", style: "float:right" }, "Thread ", h("select", { class: "field", style: "height:24px;padding:0 4px", "aria-label": "Thread", onchange: (e) => { M.thread = +e.target.value; app.draw(); } }, ts.map((x, i) => h("option", { value: i, selected: x === t }, x.id ? x.id : "0, the first"))))),
-      h("div", { class: "dp-key", style: "padding-top:2px" }, [[0, "in the first cache"], [1, "some need the second"], [2, "some go beyond, or are first touches"]].map(([i, text]) => h("span", {}, h("span", { class: "dp-sw", style: `background:${["color-mix(in srgb, var(--s1) 40%, var(--bg))", "var(--s1)", "var(--s2)"][i]}` }), text))), box);
+      h("div", { class: "dp-key", style: "padding-top:2px" }, [["l1", "All in the first cache"], ["first", "Some for the first time"], ["l2", "Some need the second"], ["beyond", "Some go beyond"]].map(([k, text]) => h("span", {}, h("span", { class: "dp-sw", style: `background:${COLOR[k]}` }), text))), box);
   }
 
   function reuse(g) {

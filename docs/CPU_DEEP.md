@@ -26,7 +26,7 @@ One row an instruction, one column a cycle, for a few turns of the chosen loop.
 | --- | --- |
 | outlined | it has come in and waits for data: the row says which register, from which instruction, of which turn |
 | striped | its data is there, but every unit of its kind is busy |
-| solid | it runs. Dark on the longest chain, pale elsewhere |
+| solid | it runs. Strong on the longest chain, faint elsewhere |
 | a thin line | it is done and waits to leave in order |
 
 **The least a turn could take** gives each limit alone: the front end, each kind of unit, and the longest chain from one turn to the next. The
@@ -50,6 +50,28 @@ A load waits for an earlier store when the two addresses must be the same place,
 **Measure it too** (`--run`) runs the whole call here and divides its cycles by the turns the loop took, which are counted. Everything
 outside the loop is in that number, so trust it for a loop that is most of the call.
 
+### How far to trust it
+
+Whole calls measured on an Apple M3 with `--run`, the steadiest of three, against the model:
+
+| Loop | Modelled | Measured | |
+| --- | --- | --- | --- |
+| four `fmul` in a chain | 16.00 | 15.89 | |
+| eight `fdiv` | 8.00 | 8.02 | |
+| 36 instructions with nothing to wait for | 4.00 | 4.01 | |
+| a load beside the last store | 1.00 | 1.01 | |
+| `cpu/examples/dot.c` | 42.50 | 42.87 | sixteen `fadd` in a chain |
+| `cpu/examples/int8_dot.c` | 3.00 | 2.83 | |
+| `cpu/examples/saxpy.c` | 2.67 | 3.11 | the model is too fast |
+| `cpu/examples/gemm.c` | 2.67 | 4.27 | four turns at a time, so the loops around it are in the measured number |
+| a counter in memory, always the same place | 6.25 | **3.95** | the cost of a hand-over was measured with eight such steps a turn, and isn't one number |
+| each element from the one before it in memory | 6.25 | 6.97 | |
+| a lone `casal` | 7.00 | **4.58** | its cost comes from a run with four threads |
+| `ldr`, `lsr`, `add`, `casal` of one place | 15.25 | **9.04** | |
+
+The view says so on every loop with a hand-over or a locked operation. Zeroing or copying a whole vector register takes no unit: sixteen a turn
+took 2.0 cycles where sixteen `fadd` took 4.0. The CPU profiler's own model still gives them one.
+
 ## The memory map: measured
 
 The compiler's own assembly gets one call added before each load and store, with the address that instruction is about to use. So these are the
@@ -68,7 +90,8 @@ without it, which a test checks.
 So "beyond the first cache" means the data can't still be there by its size alone. A real cache can lose a line earlier, when too many share a set, and
 a prefetcher can bring the next one early: a steady step through a big array is often quick although every line is new.
 
-In the picture each array is a band, with low addresses at the top and time to the right. Click it to list the accesses from that point one by one.
+In the picture each array is a band, with low addresses at the top and time to the right. A cell has the colour of
+the farthest cache anything in it needed; grey is data touched for the first time. Click it to list the accesses from that point one by one.
 
 - One call from empty caches is recorded. **Second call** (`--warm`) lets a first call fill them.
 - Two threads clash only while both run. What the first thread does before it starts others, or after it has joined them all, isn't counted.

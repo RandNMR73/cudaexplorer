@@ -67,6 +67,7 @@ class Cycles(unittest.TestCase):
             built, got = look(name)
             self.assertAlmostEqual(got["cycles"], 6, 2, name)                               # 5 through the store and 1 to add
             self.assertEqual(got["limit"]["id"], "chain", name)
+            self.assertEqual(got["doubts"], [cycles.FORWARD], name)                         # the M3 disagrees with itself here, and the view says so
             load = [s for s in got["steps"] if built["rows"][s["row"]]["op"].startswith("ld")][1]
             self.assertEqual([w["kind"] for w in load["waits"]], ["store"], name)
             self.assertEqual(built["rows"][load["waits"][0]["row"]]["op"], "str", name)
@@ -78,6 +79,11 @@ class Cycles(unittest.TestCase):
         _, got = look("front")
         self.assertAlmostEqual(got["cycles"], 4, 2)
         self.assertEqual(got["limit"]["id"], "front end")
+
+    def test_what_takes_a_floating_point_unit(self):
+        """Measured on an M3, sixteen a turn: fadd and fmov of a constant 4.0 cycles, zeroing and copying 2.0."""
+        kinds = [arm64.decode(t).kind for t in ("fadd.4s\tv0, v16, v16", "fmov.4s\tv0, #0.25", "movi.4s\tv0, #10", "movi.2d\tv0, #0000000000000000", "mov.16b\tv0, v16")]
+        self.assertEqual(kinds, ["fp", "fp", "fp", "none", "none"])
 
     def test_every_cycle_of_a_turn_has_a_cause(self):
         for name in ("chain", "divider", "forward", "prefix", "apart", "front"):
@@ -179,6 +185,16 @@ class Memory(unittest.TestCase):
         self.assertEqual(self.trace("counters", {"gap = 1": "gap = 16"})["shared"]["written_by_two"], 0)
         got = self.trace("counters", {"gap = 1": "gap = 0"})["shared"]                       # one counter for both
         self.assertEqual((got["other_bytes"], got["same_bytes"]), (0, 1))
+
+    def test_the_picture_says_what_was_new(self):
+        """A stride never comes back: one new line for every second read, and nothing past a cache."""
+        t = self.trace("stride")["threads"][0]
+        self.assertEqual(sum(c[5] + c[6] for c in t["grid"]), 0)
+        self.assertGreaterEqual(sum(c[7] for c in t["grid"]), 512)
+
+    def test_a_loop_without_memory_has_its_turns_counted(self):
+        got = self.trace("chain")
+        self.assertEqual((got["accesses"], [x["turns"] for x in got["loops"]]), (0, [4096]))
 
     def test_every_form_of_address(self):
         got = self.trace("every_form", count=200)

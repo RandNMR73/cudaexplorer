@@ -298,6 +298,11 @@ def _limit(cycles, found, chain_rows, ops, names, spent):
     return {"id": top["id"], "text": f"A full unit: {top['text']} a turn."}
 
 
+# Where a run here disagreed with the model, said on the view of a loop it matters to (docs/CPU_DEEP.md has the runs).
+FORWARD = "A value handed from a store to a load doesn't have one cost on an M3: loops modelled at 6.25 cycles a turn for it were measured from 3.95 to 6.97. Measure this one."
+ATOMIC = "Locked operations are modelled too slow: a lone casal took 4.6 cycles where its cost here is 7, and one with a load of the same place took 9.0 where the model says 15.3. Measure this one."
+
+
 def look(built, start, end, cpu=OWN, first=0, turns=3, syntax="intel"):
     """The view of one loop: rows, the steps of `turns` turns from `first`, the chain and the limits."""
     rows = built["rows"]
@@ -371,7 +376,8 @@ def look(built, start, end, cpu=OWN, first=0, turns=3, syntax="intel"):
             "sources": {"schedule": {"kind": "modelled", "source": "cpu/cycles.py: an out-of-order core with the costs below. Nothing watched the real one."},
                         "costs": {"kind": "measured", "source": f"{c['file']}, by calibrate.c on {c['chip']}"},
                         "assumed": {"kind": "assumed", "source": "; ".join(f"{v} {w}" for v, w in ASSUMED.values()) + ". One taken branch a cycle. Shifted and converted operands cost the profiler's own guesses."}},
-            "note": "Every load hits the first cache and every branch is predicted. A load waits for an earlier store only when their addresses are written so that they must be the same place."}
+            "note": "Every load hits the first cache and every branch is predicted. A load waits for an earlier store only when their addresses are written so that they must be the same place.",
+            "doubts": [text for on, text in ((any(r["from_store"] for r in info), FORWARD), (any(op.kind == "atomic" for op in ops), ATOMIC)) if on]}
 
 
 def _chain(free, n):

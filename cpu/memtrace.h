@@ -21,7 +21,7 @@ typedef struct { int64_t by; u64 times; } Stride;
 typedef struct { u64 count, reads, writes, bytes, first, last, lo, hi, other, split, level[4], region[REGIONS]; Stride s[STRIDES]; int ns; } Stat;
 typedef struct { u64 line; uint32_t when; uint32_t pad; u64 r[2], w[2], reads, writes; } Line;
 typedef struct { u64 line; u64 r[2], w[2], reads, writes; uint32_t phase; int row[4]; } Shared;
-typedef struct { uint32_t reads, writes, l1, l2; } Cell;
+typedef struct { uint32_t reads, writes, l1, l2, first; } Cell;   /* l1: past the first cache; l2: past the second; first: never touched before */
 typedef struct { u64 at, addr; int64_t far; int site; } Seen;
 typedef struct Thread {
   struct Thread *next;
@@ -188,7 +188,7 @@ static void mt_touch(Thread *t, int site, u64 addr, u64 size, int rw) {
   while (at / t->width >= TB) {
     for (int r = 0; r <= MOST; r++) for (int y = 0; y < AB; y++) {
       Cell *c = t->grid[r][y];
-      for (int x = 0; x < TB / 2; x++) c[x] = (Cell){c[2 * x].reads + c[2 * x + 1].reads, c[2 * x].writes + c[2 * x + 1].writes, c[2 * x].l1 + c[2 * x + 1].l1, c[2 * x].l2 + c[2 * x + 1].l2};
+      for (int x = 0; x < TB / 2; x++) c[x] = (Cell){c[2 * x].reads + c[2 * x + 1].reads, c[2 * x].writes + c[2 * x + 1].writes, c[2 * x].l1 + c[2 * x + 1].l1, c[2 * x].l2 + c[2 * x + 1].l2, c[2 * x].first + c[2 * x + 1].first};
       memset(c + TB / 2, 0, sizeof(Cell) * TB / 2);
     }
     t->width *= 2;
@@ -197,7 +197,8 @@ static void mt_touch(Thread *t, int site, u64 addr, u64 size, int rw) {
   if (rw & 1) c->reads++;
   if (rw & 2) c->writes++;
   if (worst == 1) c->l1++;
-  if (worst >= 2) c->l2++;
+  if (worst == 2) c->l2++;
+  if (worst == 3) c->first++;
   if (at >= mt_from && at < mt_from + mt_count && t->nseen < WINDOW) t->seen[t->nseen++] = (Seen){at, addr, far, site};
 }
 
@@ -299,7 +300,7 @@ static void mt_print(const char *path) {
   FILE *f = fopen(path, "wb");
   if (!f) { fprintf(stderr, "memory map: cannot write the result\n"); exit(66); }
   const Thread *ts[256]; int nt = 0;
-  for (Thread *t = mt_threads; t && nt < 256; t = t->next) if (t->accesses) ts[nt++] = t;
+  for (Thread *t = mt_threads; t && nt < 256; t = t->next) if (t->accesses || t->main) ts[nt++] = t;     /* the first thread even with none: its loops' turns are counted too */
   for (int i = 0; i < nt; i++) for (int j = i + 1; j < nt; j++) if (ts[j]->id < ts[i]->id) { const Thread *x = ts[i]; ts[i] = ts[j]; ts[j] = x; }
   P("{\"cut\":%s,\"buffers\":[", mt_cut ? "true" : "false");
   for (int i = 0; i < mt_np; i++) P("%s[%llu,%llu]", i ? "," : "", LL(mt_lo[i]), LL(mt_hi[i]));
@@ -339,7 +340,7 @@ static void mt_print(const char *path) {
     int first = 1;
     for (int r = 0; r <= MOST; r++) for (int y = 0; y < AB; y++) for (int x = 0; x < TB; x++) {
       const Cell *c = &t->grid[r][y][x];
-      if (c->reads | c->writes) { P("%s[%d,%d,%d,%u,%u,%u,%u]", first ? "" : ",", r, y, x, c->reads, c->writes, c->l1, c->l2); first = 0; }
+      if (c->reads | c->writes) { P("%s[%d,%d,%d,%u,%u,%u,%u,%u]", first ? "" : ",", r, y, x, c->reads, c->writes, c->l1, c->l2, c->first); first = 0; }
     }
     P("],\"seen\":[");
     for (uint32_t j = 0; j < t->nseen; j++) P("%s[%llu,%d,%llu,%lld]", j ? "," : "", LL(t->seen[j].at), mt_sites[t->seen[j].site].row, LL(t->seen[j].addr), (long long)t->seen[j].far);

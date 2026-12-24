@@ -46,6 +46,12 @@ def tag(kind):
 
 def cycles_(args, source, function, how):
     import cycles
+    if function != "kernel":
+        try:                                                # built inside the caller the harness needs: a static function then stays a function
+            source = deep.as_kernel(source, function)
+        except core.Refused:
+            if args.run:
+                raise
     built = deep.listing(source, function, **how)
     loops = deep.loops_of(built)
     if not loops:
@@ -63,15 +69,15 @@ def cycles_(args, source, function, how):
     got = cycles.look(built, pick["start"], pick["end"], cpu, max(0, args.first), max(1, min(args.turns, 24)))
     got["loops"] = [{"loop": i + 1, "start": x["start"], "lines": x["lines"], "instructions": x["instructions"]} for i, x in enumerate(loops)]
     if args.run:
-        whole = deep.as_kernel(source, function)
-        got["check"] = cycles.compare({"source": whole, **how}, {**deep.listing(whole, function, **how)}, pick["start"], pick["end"], got)
+        got["check"] = cycles.compare({"source": source, **how}, built, pick["start"], pick["end"], got)
     if args.json:
         print(json.dumps(got, indent=1))
         return 0
     at = {r["row"]: r for r in got["rows"]}
     print(f"{function}, the loop at line {pick['lines'][0] if pick['lines'] else '?'} ({loops.index(pick) + 1} of {len(loops)}), {built['command']}")
     print(f"{tag('modelled')}{got['cycles']:.2f} cycles a turn on {got['cpu']['label']}, {got['instructions']} instructions")
-    print(f"{'':<11}{got['limit']['text']}")
+    for text in [got["limit"]["text"], *got.get("doubts", [])]:
+        print(f"{'':<11}{text}")
     if "check" in got:
         c = got["check"]
         print(f"{tag('measured')}{c['cycles']:.2f} cycles a turn. {c['text']}" if "cycles" in c else f"{'':<11}{c['error']}")

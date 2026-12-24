@@ -190,7 +190,9 @@ def decode(text):
         elif base in ("fmov", "umov", "smov", "mov", "dup", "ins") and any(map(whole, args_)):
             op.lat = "mul"
         elif base in ("fmov", "movi", "mvni") and not others or base == "mov" and len(args_) == 2 and "[" not in rest:
-            op.lat = "zero"                                 # a constant or a copy: the profiler gives it a unit and no time
+            op.lat = "zero"                                 # a constant: a unit, and no wait for it
+            if base == "mov" or base == "movi" and re.search(r"#(0x)?0+$", rest):
+                op.kind = "none"                            # a whole copy or a zero never reaches a unit: sixteen a turn take 2.0 cycles on an M3, sixteen fadd 4.0
     elif base in ("sdiv", "udiv"):
         op.kind = op.lat = "sdiv"
     elif re.fullmatch(r"mul|madd|msub|mneg|[su]mull|[su]mulh|[su]m(add|sub|neg)l", base):
