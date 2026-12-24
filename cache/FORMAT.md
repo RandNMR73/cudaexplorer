@@ -29,6 +29,10 @@ A chip's levels, from the closest to the program out to main memory, as a list n
 Beside `memory`, a file may have `start`: what to call each way in and the level it leads to, such as `{"Performance core": "p_l1d", "Efficiency core": "e_l1d"}`. Without it,
 every level that no other one asks is a way in, by its own name.
 
+A value that depends on something has `to`, its other end: `"value": 18.5, "to": 25.2` is from 18.5 to 25.2, and the note says on what it depends. `spread` is another thing: how far
+the samples of one and the same case lie apart. `cases` tells apart what the program can't choose, such as cores nearer to a cache and farther from it: a list of `{"on", "value", "to"}`.
+The sum of waits is then given from end to end, and for each case.
+
 Every value is `{"value", "unit", "kind", "source"}` with `kind` one of `measured`, `documented`, `modelled`, `unknown`. Measured ones add `spread`, `when`
 and `on`. A field left out means nobody looked; `unknown` says in `source` or `note` why. A chip with no caches lists its scratchpads and main memory, and that
 is what is drawn.

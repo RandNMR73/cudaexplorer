@@ -108,6 +108,32 @@ class Programs(unittest.TestCase):
                 self.look("stride", changes=bad)
 
 
+class Waits(unittest.TestCase):
+    """The sum of waits where a latency is a span and depends on the core."""
+    SPECS = {"l1": {"latency": {"value": 4}}, "l2": {"latency": {"value": 18, "to": 25, "unit": "cycles", "cases": [{"on": "cores 4 and 5", "value": 18, "to": 20}, {"on": "cores 6 and 7", "value": 23, "to": 25}]}},
+             "tlb": {"latency": {"value": 6, "unit": "cycles more when it misses"}}}
+
+    @staticmethod
+    def level(id, hits, near=0):
+        return {"id": id, "kind": "tlb" if id == "tlb" else "cache", "hits": hits, "near": near}
+
+    def test_from_end_to_end_and_for_each_core(self):
+        strict = [self.level("l1", 0), self.level("l2", 100), self.level("tlb", 90, near=10)]
+        drawn = [self.level("l1", 50), self.level("l2", 50), self.level("tlb", 90, near=10)]
+        got = caches._waits(strict, drawn, self.SPECS)
+        self.assertEqual(got["range"], [50 * 4 + 50 * 18 + 60, 100 * 25 + 60])
+        self.assertEqual({c["on"]: c["range"] for c in got["cases"]}, {"cores 4 and 5": [1160, 2060], "cores 6 and 7": [50 * 4 + 50 * 23 + 60, 2560]})
+        self.assertEqual((got["cycles"], got["random"]), (1860, 1160))
+
+    def test_what_never_answered_adds_no_case(self):
+        got = caches._waits([self.level("l1", 9), self.level("l2", 0)], None, self.SPECS)
+        self.assertEqual((got["range"], got["cases"], got["random"]), ([36, 36], [], None))
+
+    def test_a_latency_nobody_knows(self):
+        self.assertIsNone(caches._waits([self.level("l1", 1)], None, {"l1": {"latency": {"value": None, "kind": "unknown"}}}))
+        self.assertIsNone(caches._waits([self.level("l1", 1)], None, {"l1": {}}))
+
+
 class Chips(unittest.TestCase):
     def test_a_modelled_value_is_not_marked_measured(self):
         import deepcli

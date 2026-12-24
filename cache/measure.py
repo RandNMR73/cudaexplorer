@@ -28,6 +28,14 @@ PARTS = {
     "pages": ["P pages 3 32 64 96 128 144 160 176 192 256 512 1024 2048 2560 3072 3584 4096 8192", "E pages 3 32 64 96 128 160 192 224 256 512 1024 1536 2048 2560 3072 4096 8192"],
     "group-p": ["P group 8 48 200"],
     "group-e": ["E group 8 16 24"],
+    # L2 alone: the same lines in another order, spread over more pages, and more and more of them. "BUSY=3 " keeps three other cores awake
+    "order-p": ["P order 25 " + " ".join(f"1024:{w}:0" for w in (1, 2, 4, 8, 16, 32, 64)) + " " + " ".join(f"1024:0:{p}" for p in (128, 160, 192, 256, 384, 512, 768, 1024, 1536, 2048, 4096))],
+    "fill-p": ["P order 12 " + " ".join(f"{k}:{w}:0" for k in (256, 512, 1024, 2048, 3072, 4096, 6144, 8192, 10240, 12288, 14336, 16384) for w in (1, 128, 0))],
+    "cores-p": [f"{b}P order 25 1024:1:0 1024:0:0 2048:128:0" for b in ("", "BUSY=1 ", "BUSY=3 ")],
+    "memory-p": ["P order 12 49152:1:0 49152:0:0 98304:0:0"],
+    "memory-e": ["E order 6 24576:1:0 24576:0:0"],
+    "order-e": ["E order 20 " + " ".join(f"512:{w}:0" for w in (1, 2, 4, 8, 32)) + " " + " ".join(f"512:0:{p}" for p in (128, 192, 256, 384, 512, 1024))],
+    "fill-e": ["E order 12 " + " ".join(f"{k}:{w}:0" for k in (128, 256, 512, 768, 1024, 1536, 2048, 3072, 4096) for w in (1, 128))],
     "stride-p": ["P stride 4 " + STRIDES],
     "stride-e": ["E stride 3 " + STRIDES],
     "across": ["P across 4", "E across 3"],
@@ -54,7 +62,9 @@ def run(parts):
             for line in PARTS[part]:
                 load = round(os.getloadavg()[0], 1)
                 try:
-                    out = subprocess.run([f"{tmp}/measure", *line.split()], capture_output=True, text=True, timeout=58).stdout
+                    busy, _, does = line.rpartition("BUSY=")
+                    busy, does = does.split(" ", 1) if _ else ("0", line)
+                    out = subprocess.run([f"{tmp}/measure", *does.split()], env={**os.environ, "BUSY": busy}, capture_output=True, text=True, timeout=58).stdout
                 except subprocess.TimeoutExpired as e:
                     out = (e.stdout or b"").decode()
                     print(f"{part}: stopped after 58 seconds; what it had by then is kept")
@@ -66,7 +76,7 @@ def keep(store, line, out, load):
     with store.open("a") as f:
         for x in out.splitlines():
             if x.startswith("{") and x.endswith("}"):
-                f.write(json.dumps({"run": line, "core": line[0], "when": when, "load": load, **json.loads(x)}) + "\n")
+                f.write(json.dumps({"run": line, "core": line.split(" ", 1)[1][0] if line.startswith("BUSY=") else line[0], "when": when, "at": datetime.datetime.now().strftime("%H:%M:%S"), "load": load, **json.loads(x)}) + "\n")
 
 
 # ---------------------------------------------------------------- what the samples say
@@ -83,6 +93,55 @@ class Samples:
             if s["core"] == core and s["what"] == what and (part is None or part in s["run"]) and s.get(of):
                 out.setdefault(int(s["x"]), []).append(s[of])
         return {k: sorted(out[k]) for k in sorted(out)}
+
+
+def groups(cores):
+    """[[4, 5], [6, 7]] from {core: samples}: cores whose middle samples lie within 8% of the next belong together. Too few samples of a core say nothing."""
+    middle = sorted((statistics.median(v), c) for c, v in cores.items() if c >= 0 and len(v) >= 8)
+    out, last = [], 0.0
+    for at, c in middle:
+        if out and at <= last * 1.08:
+            out[-1].append(c)
+        else:
+            out.append([c])
+        last = at
+    return [sorted(g) for g in out]
+
+
+def named(g):
+    return ("core " if len(g) == 1 else "cores ") + ", ".join(map(str, g[:-1])) + (" and " if len(g) > 1 else "") + str(g[-1])
+
+
+class Order:
+    """The samples of `order`: the same loads in another order, over more pages, of more data. Only those that say which core they ran on, and stayed there."""
+
+    def __init__(self, samples, core):
+        self.all = [x for x in samples.all if x["what"] == "order" and x["core"] == core and x.get("on_core", -1) >= 0]
+        at = {}
+        for x in self.all:
+            if x["window"] == 1 and x["x"] == (1 << 20 if core == "P" else 1 << 19):
+                at.setdefault(x["on_core"], []).append(x["cycles"])
+        self.groups = groups(at)
+
+    def of(self, size, window, pages=None, group=None):
+        """The samples of one case, lowest first. window None: all lines in one."""
+        return sorted(x["cycles"] for x in self.all if abs(x["x"] - size) < size // 10 and (pages is None or x["pages"] == pages)
+                      and (x["window"] == window if window else x["window"] == x["pages"]) and (group is None or x["on_core"] in group))
+
+    def span(self, low, high):
+        """From the middle sample of one case to that of the other, for each group of cores and over all: (value, to, [10th, 90th of 100], cases). None if a group lacks one."""
+        cases, every = [], []
+        for g in self.groups:
+            a, b = self.of(*low, group=g), self.of(*high, group=g)
+            if len(a) < 8 or len(b) < 8:
+                return None
+            cases.append({"on": named(g), "value": round(statistics.median(a), 1), "to": round(statistics.median(b), 1)})
+            every += a + b
+        if not cases:
+            return None
+        every.sort()
+        ends = [round(every[int(q * (len(every) - 1))], 1) for q in (.1, .9)]
+        return min(c["value"] for c in cases), max(c["to"] for c in cases), ends, cases if len(cases) > 1 else []
 
 
 def low(v):
@@ -157,6 +216,19 @@ def write():
             l2_["ways"] = unknown(f"Looked for with {cmd('group-' + k)}, but no search found a set of lines that push another one out and still did when asked again.")
         if mid:
             l2_["latency"] = measured(low(sorted(mid))[0], "cycles", f"latency-{k}", low(sorted(mid))[1], "From first asking to having it, a page at a time, 512 KB to 2 MB. " + LOW)
+        o = Order(s, core)
+        got = o.span((1 << 20, 1), (2 << 20, 128)) if core == "P" else o.span((1 << 19, 1), (1 << 19, None))
+        if got:
+            l2_["latency"] = {**measured(got[0], "cycles", f"cores-{k}" if core == "P" else "order-e", got[2], "From lines asked for a page at a time to lines in any order, each the middle of its samples; the spread is from the 10th to the 90th of a hundred. Finding the page isn't in it."), "to": got[1], **({"cases": got[3]} if got[3] else {})}
+        ns_mem = o.span((48 << 20, 1), (48 << 20, None)) if core == "P" else None
+        if ns_mem:
+            ns["mem"] = ns_mem
+        for g in o.groups or [None]:
+            for what, w in (("a page at a time", 1), ("any order within 128 pages", 128)):
+                pts = [[b, round(statistics.median(v), 1)] for b in sorted({x["x"] for x in o.all if x["window"] == min(w, x["pages"]) and x["x"] % 131072 == 0 and x["pages"] == x["x"] // 16384 and x["x"] <= l2}) for v in [o.of(b, min(w, b // 16384), b // 16384, g)] if len(v) >= 3]
+                if len(pts) > 3:
+                    curves.append({"unit": f"{k}_core", "name": f"Load latency by how much of L2 is in use, {word.lower()} core, middle sample", "series": what + (f", {named(g)}" if len(o.groups) > 1 else ""), "levels": [f"{k}_l1d", f"{k}_l2"], "x": "bytes", "y": "cycles", "points": pts,
+                                   "source": cmd(f"fill-{k}"), "kind": "measured", "when": s.when, "on": name})
         l2_["bandwidth"] = band("read", 1, 2.0)
         memory.append(l2_)
         memory.append({"id": f"{k}_l1i", "name": "L1 instructions", "kind": "cache", "holds": "instructions", "next": f"{k}_l2", "count": doc("physicalcpu", ""), "size": doc("l1icachesize"), "line": line, "about": "Holds the program's code; its data never goes in."})
@@ -188,6 +260,9 @@ def write():
     mem = {"id": "mem", "name": "Memory", "kind": "main", "next": None, "count": documented(1, "", "sysctl hw.memsize"), "size": documented(int(sysctl("hw.memsize")) >> 30, "GB", "sysctl hw.memsize"), "about": "The chip's own LPDDR5."}
     if v:
         mem["latency"] = measured(low(v)[0], "cycles", "latency-p-big", low(v)[1], f"From a performance core, in any order, so finding the page is in it. A page at a time: {low(w)[0]}. From an efficiency core: {low(ns['e']['far'])[0]}." if w and ns["e"]["far"] else LOW)
+    if ns.get("mem"):
+        value, to, ends, cases = ns["mem"]
+        mem["latency"] = {**measured(value, "cycles", "memory-p", ends, "From lines asked for a page at a time, where neighbours are fetched ahead, to lines in any order, each the middle of its samples from a performance core. Finding the page is in it."), "to": to, **({"cases": cases} if cases else {})}
     if four:
         mem["bandwidth"] = measured(round(four, 1), "GB/s", "stream", None, "Read by all four performance cores together, the best of three. Apple states 100 for the whole chip.")
     memory.append(mem)

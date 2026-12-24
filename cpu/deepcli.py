@@ -183,8 +183,8 @@ def said(level, key, default="?"):
         return default
     if f.get("value") is None:
         return "not known"
-    v = f["value"]
-    return f"{f'{v:,.1f}'.rstrip('0').rstrip('.') if isinstance(v, float) else f'{v:,}' if isinstance(v, int) and not isinstance(v, bool) else v}{' ' + f['unit'] if f.get('unit') else ''} ({MARKS.get(f['kind'], f['kind'])})"
+    show = lambda v: f"{v:,.1f}".rstrip("0").rstrip(".") if isinstance(v, float) else f"{v:,}" if isinstance(v, int) and not isinstance(v, bool) else v  # noqa: E731
+    return f"{show(f['value'])}{' to ' + show(f['to']) if 'to' in f else ''}{' ' + f['unit'] if f.get('unit') else ''} ({MARKS.get(f['kind'], f['kind'])})"
 
 
 def levels_(chip):
@@ -264,7 +264,8 @@ def cache_(args, source, function, how):
             crowd = ", ".join(f"set {i * s['each']} with {s['conflict'][i]:,}" for i in top if s["conflict"][i])
             print(f"{x['id']} has {s['count']:,} sets, {sum(1 for a in s['accesses'] if a) * s['each']:,} of them used" + (f". Most crowded: {crowd}" if s["conflict"][top[0]] else ". None is crowded"))
     if got["wait"]:
-        print(f"\n{tag('modelled')}{both({'cycles': got['wait']['cycles'], 'random': {'cycles': got['wait'].get('random', got['wait']['cycles'])}}, 'cycles', lambda v: f'{v:,.0f}')} cycles if every access waited for the one before. {got['wait']['says']}")
+        span = lambda r: f"{r[0]:,.0f}" if r[1] - r[0] <= .01 * r[1] else f"{r[0]:,.0f} to {r[1]:,.0f}"  # noqa: E731
+        print(f"\n{tag('modelled')}{span(got['wait']['range'])} cycles if every access waited for the one before{': ' + ', '.join(span(c['range']) + ' on ' + c['on'] for c in got['wait']['cases']) if got['wait']['cases'] else ''}. {got['wait']['says']}")
     if got["sharing"]:
         print("False sharing: " + got["sharing"])
     if got["rules"]:

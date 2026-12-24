@@ -96,24 +96,42 @@ def _group(values, by):
     return [sum(values[i:i + by]) for i in range(0, len(values), by)]
 
 
-def _wait(levels, specs, value):
-    """Cycles the accesses would take one after another: each answered by the first level that has it, at that level's measured latency. None if one isn't known.
-    Where the chip's file gives what a miss of the first TLB costs, that is added for accesses a cache answered: memory's latency was measured with it already in."""
-    total, parts = 0, []
+def _ends(field, where=None):
+    """The lowest and highest a latency gets: `value` to `to`, or those of one of its `cases`. None if it isn't known."""
+    if not isinstance(field, dict):
+        return (field, field) if isinstance(field, (int, float)) else None
+    f = next((c for c in field.get("cases") or () if c["on"] == where), field)
+    return (f["value"], f.get("to", f["value"])) if isinstance(f.get("value"), (int, float)) else None
+
+
+def _wait(levels, specs, where=None):
+    """Cycles the accesses would take one after another, as (lowest, highest, parts): each answered by the first level that has it, at that level's measured latency. None if one
+    isn't known. Where the chip's file gives what a miss of the first TLB costs, that is added for accesses a cache answered: memory's latency was measured with it already in."""
+    lo = hi = 0
+    parts = []
     for x in levels:
-        lat = value(specs[x["id"]], "latency")
-        if x["kind"] == "tlb":
-            if isinstance(lat, (int, float)) and "miss" in str(specs[x["id"]]["latency"].get("unit")) and x.get("near"):
-                parts.append({"id": x["id"], "answers": x["near"], "latency": lat, "cycles": round(x["near"] * lat, 1), "pages": True})
-                total += x["near"] * lat
+        ends, pages = _ends(specs[x["id"]].get("latency"), where), x["kind"] == "tlb"
+        n = x.get("near") if pages else x["hits"]
+        if pages and not (ends and "miss" in str((specs[x["id"]]["latency"]).get("unit"))) or not n:
             continue
-        if not x["hits"]:
-            continue
-        if not isinstance(lat, (int, float)):
+        if not ends:
             return None
-        parts.append({"id": x["id"], "answers": x["hits"], "latency": lat, "cycles": round(x["hits"] * lat, 1)})
-        total += x["hits"] * lat
-    return {"kind": "modelled", "cycles": round(total, 1), "parts": parts, "says": WAIT}
+        parts.append({"id": x["id"], "answers": n, "latency": ends[0], "to": ends[1], "cycles": round(n * ends[0], 1), **({"pages": True} if pages else {})})
+        lo, hi = lo + n * ends[0], hi + n * ends[1]
+    return round(lo, 1), round(hi, 1), parts
+
+
+def _waits(levels, other, specs):
+    """The same under both rules for the line to drop, from the lowest to the highest, and for each case the file tells apart, such as two kinds of place on the chip."""
+    first = _wait(levels, specs)
+    if not first:
+        return None
+    ends = lambda where=None: [min(w[0] for w in (_wait(x, specs, where) for x in (levels, other) if x)), max(w[1] for w in (_wait(x, specs, where) for x in (levels, other) if x))]  # noqa: E731
+    names = []
+    for x in levels:
+        f = specs[x["id"]].get("latency")
+        names += [c["on"] for c in (f.get("cases") or () if isinstance(f, dict) else ()) if c["on"] not in names and x["hits"]]
+    return {"kind": "modelled", "cycles": first[0], "random": _wait(other, specs)[0] if other else None, "range": ends(), "cases": [{"on": k, "range": ends(k)} for k in names], "parts": first[2], "says": WAIT}
 
 
 WAIT = ("This is not a run time. Lines read in order are fetched ahead, and loads that don't wait for each other overlap: 32 MB read in order took an Apple M3 1.6 cycles an access "
@@ -192,15 +210,13 @@ def look(chip_name=None, start=None, changes=None, most=MOST, **program):
     levels = _shaped(got["levels"], row, rows_of, m.REASONS)
     onpath = lambda list_: sorted((x for x in list_ if x["id"] in path), key=lambda x: path.index(x["id"])) + [x for x in list_ if x["id"] not in path]  # noqa: E731
     levels = onpath(levels)
-    wait, rules, left_out = _wait(levels, specs, m.value), None, got["left_out"]
+    other, rules, left_out = None, None, got["left_out"]
     # where nobody knows which line a level drops, the call runs a second time with a line drawn at random. Nothing dropped, nothing to tell apart
     loose = [x["id"] for x in levels if "sets" in x and not x["rule_known"]]
     if any(x["ever_dropped"] for x in levels if x["id"] in loose):
         drawn = [dict(x, replacement={"value": "random", "unit": "", "kind": "modelled", "source": "to see how much the rule matters"}) if x["id"] in loose else x for x in c["memory"]]
         other = onpath(_shaped(m.run(drawn, accesses, {u: (start, u) for u in range(cores)}, regions, skip=fill)["levels"], row, rows_of, m.REASONS))
         _beside(levels, other)
-        if wait:
-            wait["random"] = _wait(other, specs, m.value)["cycles"]
         who = [x["id"] for x in levels if x["id"] in loose and x["ever_dropped"]]
         names = " and ".join(specs[k]["name"] for k in who)
         rules = {"levels": who, "why": f"Which line {names} {'drop' if len(who) > 1 else 'drops'} when there is no room isn't known. So the call ran under two rules: the line unused longest goes, or one drawn at random. "
@@ -215,6 +231,6 @@ def look(chip_name=None, start=None, changes=None, most=MOST, **program):
         notes.append(f"The addresses are those of the ARM build that ran on this Mac, not of a build for {c['name']}.")
     return {"kind": "modelled", "chip": {k: c[k] for k in ("id", "name", "kind", "about", "memory", "starts", "notes")}, "curves": c["curves"], "start": start, "path": path, "changes": changes or {},
             "n": shaped["n"], "warm": shaped["warm"], "command": shaped["command"], "accesses": got["accesses"], "of": shaped["accesses"], "bytes": got["bytes"], "names": got["names"],
-            "levels": levels, "wait": wait, "rules": rules, "sharing": SHARING if any(x["false_sharing"] for x in levels) else None, "left_out": left_out, "notes": notes,
+            "levels": levels, "wait": _waits(levels, other, specs), "rules": rules, "sharing": SHARING if any(x["false_sharing"] for x in levels) else None, "left_out": left_out, "notes": notes,
             "sources": {"addresses": {"kind": "measured", "source": "one call added before each load and store of the build's own assembly (cpu/memtrace.h)"},
                         "caches": {"kind": "modelled", "source": f"cache/model.py, with the levels of {c['name']} as its file gives them"}}}

@@ -1,6 +1,10 @@
 /* measure.c: what one load costs on this Mac, over memory laid out so that the answer shows one thing about its caches. measure.py builds and runs it.
 
      measure P|E latency ROUNDS KB...          each size: one place a line, in random order; and a page at a time in random order, which leaves the TLB out
+     measure P|E order ROUNDS KB:WINDOW:PAGES...
+                                               KB of lines spread evenly over PAGES pages (0: as few as hold them). All lines of WINDOW pages in random order, then the next
+                                               WINDOW (0: all in one). The same lines and another window is another order; the same lines over more pages is the TLB alone
+                                               BUSY=N in the environment keeps N other cores awake meanwhile
      measure P|E pages ROUNDS N...             one line in each of N pages, in random order: what the TLB costs
      measure P|E ways ROUNDS STRIDE MOST       1 to MOST lines STRIDE bytes apart: where they stop fitting is the number of ways
      measure P|E group TRIES MB START           the ways of the second cache: the fewest lines that push another one out, found by trying
@@ -47,11 +51,12 @@ static u64 walk(char *m, u64 at, u64 loads) {
     __asm__ volatile("ldr %0,[%1,%0]\nldr %0,[%1,%0]\nldr %0,[%1,%0]\nldr %0,[%1,%0]\nldr %0,[%1,%0]\nldr %0,[%1,%0]\nldr %0,[%1,%0]\nldr %0,[%1,%0]\n" : "+r"(at) : "r"(m) : "memory");
   return at;
 }
-typedef struct { double cycles, ns; } Cost;
+typedef struct { double cycles, ns; int core; } Cost;                          /* core: which one it ran on, or -1 if it moved */
+static int core(void) { size_t n = 99; pthread_cpu_number_np(&n); return (int)n; }
 #define COUNT(body, loads, out) do { \
-  u64 a_[4], b_[4], t_ = cpu(); thread_selfcounts(2, a_, sizeof a_); body; thread_selfcounts(2, b_, sizeof b_); u64 u_ = cpu(); \
+  int c_ = core(); u64 a_[4], b_[4], t_ = cpu(); thread_selfcounts(2, a_, sizeof a_); body; thread_selfcounts(2, b_, sizeof b_); u64 u_ = cpu(); \
   int m_ = slow ? 2 : 0, o_ = 2 - m_; \
-  (out).cycles = b_[o_ + 1] != a_[o_ + 1] ? 0 : (double)(b_[m_ + 1] - a_[m_ + 1]) / (loads); (out).ns = (double)(u_ - t_) / (loads); } while (0)
+  (out).cycles = b_[o_ + 1] != a_[o_ + 1] ? 0 : (double)(b_[m_ + 1] - a_[m_ + 1]) / (loads); (out).ns = (double)(u_ - t_) / (loads); (out).core = core() == c_ ? c_ : -1; } while (0)
 static Cost chase(char *m, u64 at, u64 lines) {
   Cost c = {0};
   u64 loads = lines < 60000 ? 120000 : lines * 2 < 400000 ? lines * 2 : 400000;
@@ -78,6 +83,42 @@ static void latency(int rounds, int n, char **v) {
     shuffle(p, pages);
     for (u64 k = 0; k < pages; k++) { for (int j = 0; j < PAGE / LINE; j++) o[k * (PAGE / LINE) + j] = p[k] * (PAGE / LINE) + j; shuffle(o + k * (PAGE / LINE), PAGE / LINE); }
     say("page at a time", bytes, chase(m, link_up(m, o, pages * (PAGE / LINE)), pages * (PAGE / LINE)));
+  }
+}
+/* BUSY=N in the environment: N other threads of the same kind that only count, and touch no memory. */
+static int busy;
+static void *spin(void *v) { kind(slow); for (;;) __asm__ volatile("add x9,x9,#1\nadd x9,x9,#1\nadd x9,x9,#1\nadd x9,x9,#1\n" ::: "x9"); return v; }
+static void company(void) { const char *n = getenv("BUSY"); busy = n ? atoi(n) : 0; for (int i = 0; i < busy; i++) { pthread_t t; pthread_create(&t, 0, spin, 0); } }
+
+/* Every round has fresh memory, as other physical pages may crowd L2 differently, and asks in another order, so that a slow moment doesn't fall on one case. */
+static void order(int rounds, int n, char **v) {
+  typedef struct { u64 lines, window, pages, per; } Case;
+  Case *k = malloc(n * sizeof *k); uint32_t *turn = malloc(n * 4); u64 most = 0, many = 0;
+  for (int i = 0; i < n; i++) {
+    char *p; Case c = {0}; c.lines = strtoull(v[i], &p, 10) * 1024 / LINE; c.window = strtoull(p + 1, &p, 10); c.pages = strtoull(p + 1, 0, 10);
+    if (!c.pages) c.pages = (c.lines + PAGE / LINE - 1) / (PAGE / LINE);
+    c.per = c.lines / c.pages; c.lines = c.per * c.pages;
+    if (!c.window || c.window > c.pages) c.window = c.pages;
+    if (c.pages > most) most = c.pages;
+    if (c.lines > many) many = c.lines;
+    k[i] = c; turn[i] = (uint32_t)i;
+  }
+  uint32_t *o = malloc(many * 4), *p = malloc(most * 4);
+  for (int r = 0; r < rounds; r++) {
+    char *m = memory(most * PAGE);
+    shuffle(turn, n);
+    for (int i = 0; i < n; i++) {
+      Case c = k[turn[i]]; u64 at = 0;
+      for (u64 j = 0; j < c.pages; j++) p[j] = (uint32_t)j;
+      shuffle(p, c.pages);
+      for (u64 j = 0; j < c.pages; j++) {
+        for (u64 l = 0; l < c.per; l++) o[at++] = p[j] * (PAGE / LINE) + (uint32_t)((l * (PAGE / LINE / c.per) + p[j] * 37) % (PAGE / LINE));
+        if ((j + 1) % c.window == 0 || j + 1 == c.pages) { u64 from = j / c.window * c.window * c.per; shuffle(o + from, at - from); }
+      }
+      Cost q = chase(m, link_up(m, o, c.lines), c.lines);
+      if (q.cycles) printf("{\"what\":\"order\",\"x\":%llu,\"window\":%llu,\"pages\":%llu,\"round\":%d,\"on_core\":%d,\"busy\":%d,\"cycles\":%.3f,\"ns\":%.3f}\n", c.lines * LINE, c.window, c.pages, r, q.core, busy, q.cycles, q.ns);
+    }
+    munmap(m, most * PAGE + PAGE);
   }
 }
 static void pages(int rounds, int n, char **v) {
@@ -240,7 +281,7 @@ static void pass(void) {
     }
     u64 t1 = now(); thread_selfcounts(2, b, sizeof b);
     pthread_join(th, 0);
-    Cost c = {(double)(b[slow ? 3 : 1] - a[slow ? 3 : 1]) / 300000, (double)(t1 - t0) / 300000};
+    Cost c = {(double)(b[slow ? 3 : 1] - a[slow ? 3 : 1]) / 300000, (double)(t1 - t0) / 300000, core()};
     if (b[slow ? 1 : 3] != a[slow ? 1 : 3]) continue;
     say(other ? "to E" : "to P", 1, c);
   }
@@ -252,6 +293,7 @@ int main(int c, char **v) {
   slow = v[1][0] == 'E'; kind(slow);
   const char *w = v[2]; int k = atoi(v[3]);
   if (!strcmp(w, "latency")) latency(k, c - 4, v + 4);
+  else if (!strcmp(w, "order")) company(), order(k, c - 4, v + 4);
   else if (!strcmp(w, "pages")) pages(k, c - 4, v + 4);
   else if (!strcmp(w, "ways")) ways(k, strtoull(v[4], 0, 10), strtoull(v[5], 0, 10));
   else if (!strcmp(w, "group")) group(k, strtoull(v[4], 0, 10), strtoull(v[5], 0, 10));

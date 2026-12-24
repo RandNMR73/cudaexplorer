@@ -21,7 +21,7 @@ window.KXCache = (() => {
   const fact = (m, k, show) => {
     const f = m[k];
     if (f == null) return null;
-    const v = f.value == null ? "not known" : show ? show(f.value, f) : `${typeof f.value === "number" ? num(f.value, f.value < 100 && !/^(cores|pages|ways)$/.test(f.unit) ? 1 : 0) : f.value}${f.unit ? " " + f.unit : ""}`;
+    const v = f.value == null ? "not known" : show ? show(f.value, f) : `${typeof f.value === "number" ? num(f.value, f.value < 100 && !/^(cores|pages|ways)$/.test(f.unit) ? 1 : 0) : f.value}${f.to == null ? "" : ` to ${num(f.to, 1)}`}${f.unit ? " " + f.unit : ""}`;
     const spread = Array.isArray(f.spread) && f.spread[0] !== f.spread[1] ? `, ${f.spread.map((x) => num(x, 1)).join(" to ")}` : "";
     return h("span", { class: "cv-f k-" + f.kind, title: `${f.kind[0].toUpperCase() + f.kind.slice(1)}${spread}. ${f.source || ""}${f.note ? ". " + f.note : ""}` }, v);
   };
@@ -71,6 +71,7 @@ window.KXCache = (() => {
   }
   /* A count under both rules for the line to drop: one number when they agree within 1%, else both ends. */
   const both = (x, key, show = big) => { const a = key(x), b = x.random ? key(x.random) : a, lo = Math.min(a, b), hi = Math.max(a, b); return hi - lo <= .01 * Math.abs(hi) ? show(a) : `${show(lo).replace(/%$/, show(hi).endsWith("%") ? "" : "%")} to ${show(hi)}`; };
+  const span = ([a, b]) => (b - a <= .01 * b ? big(a) : `${big(a)} to ${big(b)}`);
   const found = (x) => both(x, (t) => (t.accesses ? t.hits / t.accesses : 0), (v) => pct(v, 1)), missed = (x) => both(x, (t) => (t.accesses ? t.misses / t.accesses : 0), (v) => pct(v, 1)), misses = (x) => both(x, (t) => t.misses);
   const cause = (x, k) => both(x, (t) => t.reasons[k]), has = (x, k) => x.reasons[k] || (x.random && x.random.reasons[k]);
   const whyBar = (x, wide) => (x.misses ? h("div", { class: "cv-why" + (wide ? " wide" : ""), title: WHY.filter(([k]) => x.reasons[k]).map(([k, n]) => `${n}: ${big(x.reasons[k])}`).join(", ") }, WHY.filter(([k]) => x.reasons[k]).map(([k, , c]) => h("i", { style: `flex:${x.reasons[k] / x.misses};background:${c}` }))) : null);
@@ -108,8 +109,8 @@ window.KXCache = (() => {
   /* Everything known of one level, with where it comes from. */
   const NAMES = { size: "Size", line: "Line", sector: "Sector", ways: "Ways", sets: "Sets", banks: "Banks", count: "How many", shared_by: "Shared by", latency: "Latency", bandwidth: "Bandwidth", misses_in_flight: "Misses in flight", write: "Writing", allocate: "Keeps what is written", inclusive: "Holds all that is above", replacement: "Which line it drops", coherent: "Sees other cores' writes" };
   function facts(m) {
-    const show = (f) => (f.value == null ? "Not known" : f.value === true ? "Yes" : f.value === false ? "No" : `${typeof f.value === "number" ? num(f.value, 1) : f.value}${f.unit ? " " + f.unit : ""}`);
-    return h("div", {}, h("p", { class: "dp-h" }, m.name, " ", h("span", { class: "muted" }, m.about || "")), h("div", { class: "wrap" }, h("table", { class: "t dp-t cv-facts" }, h("tbody", {}, Object.keys(NAMES).filter((k) => m[k]).map((k) => h("tr", {}, h("td", {}, NAMES[k]), h("td", { class: "l" }, show(m[k])), h("td", { class: "l" }, kind(m[k].kind)), h("td", { class: "l" }, (m[k].spread && m[k].spread[0] !== m[k].spread[1] ? `${m[k].spread.map((x) => num(x, 1)).join(" to ")}. ` : "") + [m[k].source, m[k].note].filter(Boolean).join(". "))))))));
+    const show = (f) => (f.value == null ? "Not known" : f.value === true ? "Yes" : f.value === false ? "No" : `${typeof f.value === "number" ? num(f.value, 1) : f.value}${f.to == null ? "" : ` to ${num(f.to, 1)}`}${f.unit ? " " + f.unit : ""}`);
+    return h("div", {}, h("p", { class: "dp-h" }, m.name, " ", h("span", { class: "muted" }, m.about || "")), h("div", { class: "wrap" }, h("table", { class: "t dp-t cv-facts" }, h("tbody", {}, Object.keys(NAMES).filter((k) => m[k]).map((k) => h("tr", {}, h("td", {}, NAMES[k]), h("td", { class: "l" }, show(m[k])), h("td", { class: "l" }, kind(m[k].kind)), h("td", { class: "l" }, (m[k].spread && m[k].spread[0] !== m[k].spread[1] ? `${m[k].spread.map((x) => num(x, 1)).join(" to ")}. ` : "") + [m[k].source, m[k].note, ...(m[k].cases || []).map((c) => `${num(c.value, 1)}${c.to == null ? "" : ` to ${num(c.to, 1)}`} on ${c.on}`)].filter(Boolean).join(". "))))))));
   }
   const caches = (chip) => chip.memory.some((m) => m.kind === "cache");
   function chipOnly(chip, open, picked) {
@@ -153,7 +154,7 @@ window.KXCache = (() => {
       h("p", { class: "dp-h" }, "By array"), table([["Array", 1], ["Accesses"], ["Misses"], ["Missed"], ...heads], x.arrays.map((r) => h("tr", {}, h("td", {}, r.name), h("td", {}, big(r.accesses)), h("td", {}, misses(r)), h("td", {}, missed(r)), why(r)))));
     const w = got.wait;
     return [got.sharing && h("p", { class: "note" }, h("b", {}, "False sharing. "), got.sharing), ...got.notes.map((t) => h("p", { class: "note" }, t)), got.rules && h("p", { class: "note" }, got.rules.why), legend(seen), hierarchy(got.chip, got, (id) => pick(id)),
-      w && h("p", { class: "note", title: w.parts.map((p) => `${name(p.id)}: ${big(p.answers)} ${p.pages ? "pages looked up" : "answers"} × ${num(p.latency, 1)}`).join(", ") }, h("b", {}, `${both({ c: w.cycles, random: { c: w.random == null ? w.cycles : w.random } }, (t) => t.c)} cycles if every access waited for the one before.`), " " + w.says), one,
+      w && h("p", { class: "note", title: w.parts.map((p) => `${name(p.id)}: ${big(p.answers)} ${p.pages ? "pages looked up" : "answers"} × ${num(p.latency, 1)}${p.to > p.latency ? ` to ${num(p.to, 1)}` : ""}`).join(", ") }, h("b", {}, `${span(w.range)} cycles if every access waited for the one before`, w.cases.length ? `: ${w.cases.map((c) => `${span(c.range)} on ${c.on}`).join(", ")}.` : "."), " " + w.says), one,
       h("details", { class: "dp-more" }, h("summary", {}, "What this leaves out, and where it comes from"), h("ul", {}, got.left_out.map((t) => h("li", {}, t))), Object.values(got.sources).map((s) => h("p", {}, KX.kind(s.kind), s.source)))];
   }
 
