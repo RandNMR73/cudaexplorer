@@ -602,6 +602,22 @@ extern int select_1050(int, fd_set *, fd_set *, fd_set *, struct timeval *) __as
         out(t, n ? K_select : K_sleep, t0, f, ask, 0, r < 0, r == 0 ? W_TIMEOUT : W_READY, r > 0 && talks(first), FRAME); return r; }
 SELECT(select_ext)
 SELECT(select_1050)
+extern int pselect_ext(int, fd_set *, fd_set *, fd_set *, const struct timespec *, const sigset_t *) __asm("_pselect$DARWIN_EXTSN");
+extern int pselect_ext_nc(int, fd_set *, fd_set *, fd_set *, const struct timespec *, const sigset_t *) __asm("_pselect$DARWIN_EXTSN$NOCANCEL");
+extern int pselect_1050(int, fd_set *, fd_set *, fd_set *, const struct timespec *, const sigset_t *) __asm("_pselect");
+extern int pselect_nc(int, fd_set *, fd_set *, fd_set *, const struct timespec *, const sigset_t *) __asm("_pselect$NOCANCEL");
+#define PSELECT(name) \
+    static int w_##name(int n, fd_set *a, fd_set *b, fd_set *c, const struct timespec *v, const sigset_t *s) { \
+        T *t = in(); if (!t) return name(n, a, b, c, v, s); \
+        uint64_t ask = v ? v->tv_sec * 1000000000ull + v->tv_nsec : 0, t0 = now(); \
+        int first = n ? any_fd(n, a, b) : -1, r = name(n, a, b, c, v, s), e = errno; \
+        if (r > 0) first = any_fd(n, a, b); \
+        uint32_t f = first >= 0 ? what_fd(t, first) : 0; errno = e; \
+        out(t, n ? K_select : K_sleep, t0, f, ask, 0, r < 0, r == 0 ? W_TIMEOUT : W_READY, r > 0 && talks(first), FRAME); return r; }
+PSELECT(pselect_ext)
+PSELECT(pselect_ext_nc)
+PSELECT(pselect_1050)
+PSELECT(pselect_nc)
 
 static uint64_t event_out(T *t, int kq, const struct kevent *e, int *why, int *each) {
     switch (e->filter) {
@@ -1131,7 +1147,8 @@ __attribute__((constructor)) static void first(void) {
 S(read) S(__read_nocancel) S(write) S(__write_nocancel) S(pread) S(__pread_nocancel) S(pwrite) S(readv) S(writev) S(recv) S(recvfrom) S(recvmsg)
 S(send) S(sendto) S(sendmsg) S(lseek) S(fsync) S(ftruncate) S(flock) S(fstat) S(sendfile) S(connect) S(accept) S(close) S(__close_nocancel) S(dup2)
 S(socket) S(open) S(__open_nocancel) S(openat) S(fcntl) S(ioctl) S(stat) S(lstat) S(fstatat) S(access) S(unlink) S(rmdir) S(rename) S(mkdir)
-S(mmap) S(munmap) S(madvise) S(mprotect) S(msync) S(sched_yield) S(sigwait) S(getaddrinfo) S(poll) S(select_ext) S(select_1050) S(kevent)
+S(mmap) S(munmap) S(madvise) S(mprotect) S(msync) S(sched_yield) S(sigwait) S(getaddrinfo) S(poll) S(select_ext) S(select_1050) S(pselect_ext) S(pselect_ext_nc)
+S(pselect_1050) S(pselect_nc) S(kevent)
 S(nanosleep) S(usleep) S(sleep) S(mach_wait_until) S(pthread_mutex_lock) S(pthread_mutex_unlock) S(pthread_cond_wait) S(pthread_cond_timedwait)
 S(pthread_cond_timedwait_relative_np) S(pthread_cond_signal) S(pthread_cond_broadcast) S(pthread_rwlock_rdlock) S(pthread_rwlock_wrlock)
 S(pthread_rwlock_unlock) S(pthread_join) S(sem_wait) S(sem_post) S(dispatch_semaphore_wait) S(dispatch_semaphore_signal) S(dispatch_group_wait)

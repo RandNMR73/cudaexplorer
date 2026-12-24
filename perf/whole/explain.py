@@ -261,7 +261,8 @@ class Work:
             if s.state != R.RUNNING and inside(s.t, s.t + 1e-6) > 0:
                 seen[s.stack] += 1
         s = seen.most_common(1)[0][0] if seen else None
-        self.unknown["stopped, and nothing says for what"] += seconds
+        names, st = self.names[p], p.stacks.get(s)
+        self.unknown[names.leaf(st)[1] if st else ""] += seconds
         self.parts.append((seconds, None, "stopped, and nothing says for what", "sampled", p, tid, s, None))
 
     def in_call(self, p, stack):
@@ -468,6 +469,9 @@ def inside(request, command, base, trivially, added, load, processes, begun, sta
         caveats.append(f"The kernel's own list of what each thread did wasn't recorded ({why_not}), so waiting for a core is worked out from totals and samples.")
     if run_.dead_end:
         caveats.append("Part of the work was handed to threads that macOS keeps for a program. Who handed it over isn't seen, so the path there is a guess at the main thread.")
+    name, t = work.unknown.most_common(1)[0] if work.unknown else ("", 0)
+    if name and t > 0.03 * wall:
+        caveats.append(f"{t / wall:.0%} of the time a thread was stopped, most often seen in {name}, which this tool doesn't time: that part is under unexplained.")
     if sum(p.dropped for p in seen):
         caveats.append("The record was full before the end: the last part is missing.")
     if abs(missing) > 0.01 * wall:
