@@ -61,6 +61,8 @@ A `predictor` or `rule` that takes `["jump"]` and has a `width` says how many ta
 ## Classes of work
 
 `work` says what each class costs: `[{"id": "mul", "core": "p", "name": "Multiply", "latency": {…}, "rate": {…}, "example": "mul x0, x1, x2"}]`, with `rate` for the whole core.
+`holds` is how many cycles one of this class keeps its unit, when that isn't what the unit's own `rate` says: a double-precision multiply on a unit that starts a single-precision one every cycle.
+The model doesn't work it out from `rate` here, because a class can also be slow for another reason than its unit.
 `late` is how many cycles later than the rest the number added may come, for a multiply-and-add.
 `feeds`, for an in-order core: users that get this class's result at another time than `latency` says: `[{"to": ["store"], "as": "data", "latency": {…}}, …]`, counted from its start, so 0 is the same cycle.
 `as` is `data` or `address`, the two inputs of a load or store; every input of another class is `data`. Left out: both. The first line that fits counts, and `latency` for everybody else. An out-of-order core doesn't read it yet.
@@ -87,7 +89,8 @@ own model from whoever knows how they work.
 got = model.run(chip, "p", program, turns)      # core/model.py, Python 3.9, nothing to install
 ```
 
-`program` is a list of `{"class", "uses", "defs", "latency"?, "place"?, "text"?}` in program order, for one turn. The result:
+`program` is a list of `{"class", "uses", "defs", "latency"?, "holds"?, "place"?, "text"?}` in program order, for one turn. `holds` there counts for that instruction alone, such as a load of
+eight registers. A unit whose `count` isn't known is taken as one, and `left_out` says so when instructions waited for it. The result:
 
 | Field | What it holds |
 | --- | --- |

@@ -85,9 +85,11 @@ def problems(chip):
         at = f"{chip['id']}, work {w.get('id')}"
         if w.get("core") not in cores:
             out.append(f"{at}: core {w.get('core')!r} isn't in cores")
-        for k in ("latency", "rate", "late"):
+        for k in ("latency", "rate", "late", "holds"):
             if k in w:
                 out += value(f"{at}: {k}", w[k], curves)
+        if isinstance(w.get("holds"), dict) and isinstance(w["holds"].get("value"), (int, float)) and w["holds"]["value"] <= 0:
+            out.append(f"{at}: holds is a number of cycles above 0")
         for i, f in enumerate(w.get("feeds", [])):
             if not isinstance(f.get("to"), list) or not f["to"] or f.get("as") not in WAYS or [k for k in f if k not in ("to", "as", "latency")]:
                 out.append(f"{at}: feeds {i + 1} is {{\"to\": [classes], \"as\": \"data\" or \"address\" or left out, \"latency\"}}")
