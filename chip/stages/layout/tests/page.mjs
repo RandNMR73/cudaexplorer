@@ -24,7 +24,6 @@ await until("the cells are drawn", drawn + " > 700", true); await show(); await 
 await until("the largest blocks have a colour each and a name", "$('.lay .key').textContent", /u_left.*u_right.*u_add.*the top/);
 await js("(window.dispatchEvent(new Event('focus')), 1)"); await wait(4000);      // the page reads the design again when it gets the focus, and draws the stage anew: not in the middle of a click
 const cell = `${L}.view.names.findIndex((n, i) => n.startsWith('u_left/') && ${L}.view.line[i] >= 0)`;
-console.log("  at", await spot(cell), await js(L+".state.pick"));
 await press(...await spot(cell)); await until("a click on a cell says its block and line", foot, /in u_left, from .*parts\.sv:\d+.*Reads .*Drives /); await wait(400); await picture("layout-cell-dark");
 await named(".lay .foot button", "parts.sv:"); await until("one click goes to the line", at, /^parts\.sv:\d+$/);
 await find("turns[3]"); await until("a register is found by its name in the source", foot, /in the top, from core\.sv:\d+ \(turns\[3\]\)/);
@@ -49,4 +48,11 @@ await until("a drag moves it and chooses nothing", foot, /^Click a cell or a wir
 await js("($('.lay canvas').focus(), 1)"); await send("Input.dispatchKeyEvent", { type: "keyDown", key: "0" }); await wait(200); await picture("layout-blocks-light");
 await size(700, 1000); await wait(300); await show(); await until("the drawing fits a page of 700", "$('.lay').getBoundingClientRect().right <= innerWidth && document.documentElement.scrollWidth <= innerWidth", true); await picture("layout-700-light");
 await size(390, 800); await wait(300); await show(); await until("and one of 390", "$('.lay').getBoundingClientRect().right <= innerWidth", true); await picture("layout-390-light");
+// Layout checks, on the same layout without the router's patches
+await size(1500, 1100); await named("#row button", "Layout checks"); await until("the checks show the drawing with each fault in it", "$('.lay') && document.querySelectorAll('#out .msgs button').length === 3 && $('.lay').dataset.drawn > 700", true);
+await theme("dark"); await until("a fault is said in plain words", "$('#out .msgs').textContent", /A piece of met3 is too small: its area is less than 0\.24 µm²/);
+await js("([...document.querySelectorAll('#out .msgs button')].find(e => /m3\\.6/.test(e.textContent)).click(), 1)"); await until("a click goes to its place", foot, /▲ m3\.6 .*met3.* At [\d.]+, [\d.]+ µm/);
+await show(); await wait(500); await picture("checks-fault-dark");
+await named(".lay .bar .btn", "All of it"); await theme("light"); await wait(300); await picture("checks-all-light");
+await size(390, 800); await wait(300); await show(); await until("and it fits a page of 390", "$('.lay').getBoundingClientRect().right <= innerWidth", true); await picture("checks-390-light");
 await end();

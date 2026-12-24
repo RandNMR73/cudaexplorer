@@ -289,7 +289,7 @@ export async function layout(host, { result, design, output, goTo, KX, marks = [
   }
   function see(p) {
     const pts = p.mark ? [p.mark.box.slice(0, 2), p.mark.box.slice(2)].map((q) => q.map((x) => x * v.unit)) : p.cell != null ? [middle(p.cell)] : v.ends[p.net].map((e) => middle(e));
-    const got = pts.filter(Boolean), room = (p.mark ? 1.5 : 6) * v.unit;
+    const got = pts.filter(Boolean), room = (p.mark ? 4 : 6) * v.unit;
     if (!got.length) return;
     const xs = got.map((q) => q[0]), ys = got.map((q) => q[1]);
     fit([Math.min(...xs) - room, Math.min(...ys) - room, Math.max(...xs) + room, Math.max(...ys) + room]);
@@ -306,7 +306,7 @@ export async function layout(host, { result, design, output, goTo, KX, marks = [
     const p = state.pick;
     if (!p) return foot.replaceChildren(...(here.lost?.length ? [`Too many wires to draw: ${here.lost.join(", ")}. nets.csv has them all. `] : []), "Click a cell or a wire to see where it comes from. Drag to move. After a click in the drawing, scroll to zoom.");
     const free = [" ", h("button", { onclick: () => choose(null) }, "Let go")];
-    if (p.mark) return foot.replaceChildren(h("span", { class: "bad" }, "▲ " + p.mark.rule), " ", h("b", {}, p.mark.text), ` At ${p.mark.box[0].toFixed(3)}, ${p.mark.box[1].toFixed(3)} µm.`, ...free);
+    if (p.mark) return foot.replaceChildren(h("span", { class: "bad" }, "▲ " + p.mark.rule), " ", h("b", {}, p.mark.text), ` At ${p.mark.box[0].toFixed(3)}, ${p.mark.box[1].toFixed(3)} µm. `, ...(p.mark.nets || []).slice(0, 4).filter((n) => v.nets.includes(n)).flatMap((n, k) => [k ? ", " : "The wires there: ", netButton(v.nets.indexOf(n))]), ...free);
     if (p.cell != null) {
       const i = here.cells.where.get(p.cell), b = [0, 0, 0, 0], all = joined(p.cell);
       if (i == null) return foot.replaceChildren(h("b", {}, v.names[p.cell]), " isn't there yet at this step.", ...free);
@@ -421,7 +421,7 @@ export async function layout(host, { result, design, output, goTo, KX, marks = [
   first = biggest();
   controls(); say(); measure(); await load();
   box.observe(sheet); dark.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-  const api = { state, choose, change, see: (m) => { choose({ mark: m }, true); root.scrollIntoView({ block: "nearest" }); }, at: (e) => { const q = middle(e); return q && [X(q[0]), Y(q[1])]; }, view: v, fit, zoom, paint, cost: () => cost };
+  const api = { state, choose, change, see: async (m) => { await change({ step: last, show: m.rule === "CELL" ? state.show : "wires" }); choose({ mark: m }, true); root.scrollIntoView({ block: "nearest" }); }, at: (e) => { const q = middle(e); return q && [X(q[0]), Y(q[1])]; }, view: v, fit, zoom, paint, cost: () => cost };
   root.layout = api;                                                    // for the tests of this page
   return api;
 }

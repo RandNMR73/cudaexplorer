@@ -35,6 +35,7 @@ step read {
   read_verilog $S(netlist)
   link_design $S(top)
   foreach c $S(dont) { catch {set_dont_use $c} }
+  source $S(rc)                                    ;# in the library's own units, so before the next line
   set_cmd_units -time ns -capacitance pF -resistance kOhm -voltage V -current mA -power mW -distance um
   source constraints.sdc
 }
@@ -58,7 +59,6 @@ step floorplan {
   global_connect
   source $S(power)
   pdngen
-  source $S(rc)
   write_def floorplan.def
 }
 

@@ -21,7 +21,7 @@ def lef(*files) -> Lef:
     out = Lef()
     for file in files:
         at = kind = layer = None
-        for line in open(file, errors="replace"):
+        for line in lines(file):
             w = line.split("#")[0].split()
             if not w:
                 continue
@@ -65,6 +65,11 @@ class Def:
     length: dict = field(default_factory=lambda: defaultdict(int))      # (net, layer): along its middle
 
 
+def lines(file):
+    with open(file, errors="replace") as f:
+        yield from f
+
+
 def plain(name) -> str:
     return name.replace("\\", "")
 
@@ -72,7 +77,7 @@ def plain(name) -> str:
 def statements(file, wanted):
     """(section, statement) of the sections in `wanted`, and ("", statement) of those outside any. Each statement without its semicolon."""
     section, parts = "", []
-    for line in open(file, errors="replace"):
+    for line in lines(file):
         s = line.strip()
         if not s or s[0] == "#":
             continue
