@@ -157,7 +157,7 @@ class HardwareTest(unittest.TestCase):
             f = bad / "grid.sv"
             text = f.read_text()
             self.assertIn("logic signed [7:0] x;", (bad / "types.sv").read_text())
-            f.write_text(text.replace("a_in.x * b_in.x", "$unsigned(a_in.x) * $unsigned(b_in.x)"))
+            f.write_text(text.replace("a_in[r][c].x * b_in[r][c].x", "32'($unsigned(a_in[r][c].x)) * 32'($unsigned(b_in[r][c].x))"))
             self.assertNotEqual(text, f.read_text())
             work = Path(tmp) / "w.matmul"
             work.write_text("matmul 8 8 8\n")

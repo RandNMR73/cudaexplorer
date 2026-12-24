@@ -97,11 +97,11 @@ module chip import types::*; #(parameter int GRID = 8, PAD_KB = 16, BANKS = 4) (
       if (g_last) g_busy <= 0;
     end
   end
-  logic [GRID-1:0][GRID-1:0][31:0] sum, out;
-  logic [GRID-1:0][GRID-1:0] work;
+  logic signed [31:0] sum[GRID][GRID], out[GRID][GRID];
+  logic work[GRID][GRID];
   grid #(GRID) grid (.clk, .rst, .step, .first(g_first && k == 0), .rows(g_rows), .cols(g_cols), .a(a_now), .b(b_now), .sum, .work, .moving, .ends(sums_in));
 
   // ---- finished sums: a store takes them all at once, so that the grid is free while they go out row by row
   always_ff @(posedge clk) if (ask && ask_store) out <= sum;
-  assign row_out = out[m_row[$clog2(GRID)-1:0]];
+  always_comb for (int i = 0; i < GRID; i++) row_out[i] = out[m_row[$clog2(GRID)-1:0]][i];
 endmodule

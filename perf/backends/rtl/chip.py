@@ -79,7 +79,7 @@ def made_of(s) -> list:
     """What a version consists of, counted from its parameters: [{what, n, unit, how}]. Counts, not an area."""
     g = s["GRID"]
     return [{"what": "Multipliers", "n": g * g, "unit": "", "how": f"{g} x {g}, 8 x 8 bits each"},
-            {"what": "Scratchpad", "n": s["PAD_KB"] * 8192, "unit": "bits", "how": f"{s['BANKS']} banks of {s['PAD_KB'] * 1024 // g // s['BANKS']:,} rows of {g} bytes, one port each"},
+            {"what": "Scratchpad", "n": s["PAD_KB"] * 8192, "unit": "bits", "how": f"{s['BANKS']} bank{'s' if s['BANKS'] > 1 else ''} of {s['PAD_KB'] * 1024 // g // s['BANKS']:,} rows of {g} bytes, one port each"},
             {"what": "Sum registers", "n": 2 * 32 * g * g, "unit": "bits", "how": "a 32-bit sum in each unit, and one more to hold it while it goes out"},
             {"what": "Registers for numbers on their way", "n": 20 * g * g + 10 * g * (g + 1) + 8 * g, "unit": "bits", "how": "in each unit and in the delay lines at the edges. Control registers aren't counted"}]
 
@@ -245,7 +245,7 @@ def stops(points) -> dict | None:
     at = max((i for i in range(1, len(good)) if good[i]["cycles"] <= good[i - 1]["cycles"] * (1 - HELPS)), default=0)
     best = min(good, key=lambda p: p["cycles"])
     return {"value": good[at]["value"], "last": at == len(good) - 1, "cycles": good[at]["cycles"], "times": round(good[0]["cycles"] / good[at]["cycles"], 3), "from": good[0]["value"], "best": best["value"],
-            "best_cycles": best["cycles"], "loss": good[at]["loss"]}
+            "best_cycles": best["cycles"], "step": {"from": good[-2]["value"], "to": good[-1]["value"], "times": round(good[-2]["cycles"] / good[-1]["cycles"], 3)}, "loss": good[at]["loss"]}
 
 
 # --- the terminal ---
@@ -299,14 +299,16 @@ def show_point(p, name) -> str:
 
 def show_stops(got) -> str:
     x, name = got["stops"], got["param"]
+    way = "down to" if name in LESS_IS_MORE else "up to"
     if not x:
         return "Too few of the values ran to say where it stops helping."
     if x["value"] == x["from"]:
-        out = f"More of it doesn't help here: no step from {name}={x['from']} on saves {HELPS:.0%} of the cycles."
+        out = f"{name} doesn't matter here: no step from {x['from']} on saves {HELPS:.0%} of the cycles."
     elif x["last"]:
-        out = f"It helps up to the last value, {name}={x['value']}: {x['times']:.1f}x faster than {x['from']}."
+        out = f"{name} helps {way} the last value, {x['value']}: {x['times']:.2f}x faster than {x['from']}. The last step, {x['step']['from']} to {x['step']['to']}, gave {x['step']['times']:.2f}x"
+        out += f" for {(x['step']['to'] / x['step']['from']) ** 2:.0f}x the multipliers." if name == "GRID" else "."
     else:
-        out = f"It stops helping at {name}={x['value']}, {x['times']:.1f}x faster than {x['from']}: no later step saves {HELPS:.0%} of the cycles."
+        out = f"{name} helps {way} {x['value']}, {x['times']:.2f}x faster than {x['from']}. After that no step saves {HELPS:.0%} of the cycles."
     return out + (f" There the largest loss is {x['loss']['share']:.0%}: {x['loss']['detail']}." if x["loss"] else "")
 
 
@@ -351,6 +353,8 @@ def go(a) -> int:
     if a.do == "sweep":
         given = [int(x) for x in a.values.split(",")] if a.values else None
         tell = (lambda pt: None) if a.json else lambda pt: print(show_point(pt, a.param.upper()), flush=True)
+        values_of(a.param.upper(), given)
+        planned(a.work, {})
         if not a.json:
             print(f"{a.param.upper()} on {a.work}, simulated")
         got = sweep(a.work, a.param, settings(a.settings), given, tell)

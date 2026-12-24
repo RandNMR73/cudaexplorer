@@ -55,8 +55,8 @@ def configure(s):
     if not 1 <= s["MEM_LATENCY"] <= 1000:
         raise ValueError(f"MEM_LATENCY can't be {s['MEM_LATENCY']}: main memory can't answer in the cycle it is asked, and this follows at most 1000 cycles.")
     # what holds a row up: the memory's width, or the mover's own one row a cycle
-    load = ("memory", "main memory: bytes arriving as fast as its bandwidth allows") if bw < grid else ("transfer", "data mover: a load at its most, one row a cycle")
-    store = ("memory", "main memory: earlier sums going out as fast as its bandwidth allows") if bw < 4 * grid else ("transfer", "data mover: earlier sums going out at its most, one row a cycle")
+    load = ("memory", "main memory: loading, limited by its bandwidth") if bw < grid else ("transfer", "data mover: loading, limited to one row a cycle")
+    store = ("memory", "main memory: storing earlier sums, limited by its bandwidth") if bw < 4 * grid else ("transfer", "data mover: storing earlier sums, limited to one row a cycle")
     load_cycles, store_cycles = max(1, grid // bw), max(1, 4 * grid // bw)
     mover = ["m_busy", "m_store", "m_at", "m_left", "row"]
     return {
@@ -68,7 +68,7 @@ def configure(s):
                 {"when": "w_mover_bank", "cause": "sharing", "detail": "bank conflict: the data mover writes to a bank the grid reads", "by": "m_at", "signals": ["w_mover_bank", "m_write", "a_ok", "b_ok", "m_bank", "a_bank", "b_bank"]},
                 {"when": "w_same_bank", "cause": "sharing", "detail": "bank conflict: A and B are in one bank", "signals": ["w_same_bank", "read_a", "have_a", "a_bank", "b_bank"]},
                 {"when": "w_command", "cause": "frontend", "detail": "command order: one command starts in a cycle", "signals": ["w_command", "start", "at", "op"]},
-                {"when": "w_late", "cause": "memory", "detail": "main memory: the first bytes haven't come yet (latency)", "by": "m_at", "signals": ["w_late", "late", "need_load", *mover]},
+                {"when": "w_late", "cause": "memory", "detail": "main memory: latency, no bytes have come yet", "by": "m_at", "signals": ["w_late", "late", "need_load", *mover]},
                 {"when": "w_bytes", "cause": load[0], "detail": load[1], "by": "m_at", "signals": ["w_bytes", "need_load", *mover]},
                 {"when": "w_storing", "cause": store[0], "detail": store[1], "by": "m_at", "signals": ["w_storing", *mover]},
                 {"when": "w_order", "cause": "frontend", "detail": "command order: a multiply that has its numbers is behind a command that waits for the mover", "by": "m_at", "signals": ["w_order", "op", "need_load", *mover]},
