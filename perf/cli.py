@@ -503,6 +503,11 @@ def answer_text(k, bold=lambda s: s) -> str:
                         for l in sorted(rec["lines"], key=lambda l: -l["share"])[:5]], right=(1,))
     if rec.get("operations"):
         out += ["", bold("What it waited for and called")] + operation_lines(rec["operations"])
+    if rec.get("memory"):
+        import flames
+        got = flames.memory(k)
+        if got:
+            out += ["", *flames.lines_text(got, bold)]
     if rec.get("energy"):
         e = rec["energy"]
         fast = f", {e['fast'] / e['joules']:.0%} of it on the fast cores" if e["fast"] is not None and e["joules"] else ""
@@ -528,6 +533,8 @@ def answer_text(k, bold=lambda s: s) -> str:
     look = closer(k)
     if look:
         out += ["", bold("Look closer")] + [x for c in look for x in wrap(f"{text(c['text'])}:", "  ") + [f"    {text(c['command'])}"]]
+    if k["id"] and flame_file(k["id"]).is_file():
+        out += ["", bold("By path of calls"), f"    {PROG} flame {k['id']} --width peak | end | bytes | count | time | cpu"]
     more = [f"{len(rec[n])} {n if len(rec[n]) > 1 else n[:-1]}" for n in ("moves", "spans") if rec[n]]
     out += ["", (f"Saved as {k['id']}." if k["id"] else "Not saved.") + (f" It also holds {' and '.join(more)}: add --json." if more else "")]
     return "\n".join(out)
@@ -656,7 +663,9 @@ def main(argv=None):
     r = sub.add_parser("hardware", help="what can be explained here")
     r.add_argument("--json", action="store_true")
     import attempts
+    import flames
     attempts.add(sub)
+    flames.add(sub)
     args = ap.parse_args(argv)
     colour = sys.stdout.isatty() and not os.environ.get("NO_COLOR") and os.environ.get("TERM") != "dumb"
 
@@ -687,6 +696,8 @@ def main(argv=None):
             d = compare(a, b)
             print(json.dumps(d, indent=1) if args.json else compare_text(d, a, b, bold))
             return 0
+        if args.verb == "flame":
+            return flames.main(args, bold)
         if args.verb in attempts.VERBS:
             return attempts.main(args, bold)
         with quiet():
