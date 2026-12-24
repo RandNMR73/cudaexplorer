@@ -1,0 +1,186 @@
+{
+ "id": "pico",
+ "name": "Raspberry Pi Pico",
+ "maker": "Raspberry Pi",
+ "kind": "microcontroller",
+ "page": "/embedded/#board=pico",
+ "units": [
+  {
+   "id": "core",
+   "name": "Cortex-M0+",
+   "parent": null,
+   "count": 2,
+   "about": "Runs the program, with no operating system unless you add one."
+  },
+  {
+   "id": "ram",
+   "name": "SRAM",
+   "parent": null,
+   "count": 6,
+   "about": "Six banks, seen as one."
+  },
+  {
+   "id": "flash",
+   "name": "QSPI flash",
+   "parent": null,
+   "count": 1,
+   "about": "A separate chip that code runs from, through the XIP cache."
+  },
+  {
+   "id": "xip",
+   "name": "XIP cache",
+   "parent": null,
+   "count": 1,
+   "about": "Holds the flash contents used last, code and data."
+  },
+  {
+   "id": "div",
+   "name": "Divider",
+   "parent": "core",
+   "count": 1,
+   "about": "A whole-number divider beside each core, which programs reach through registers. The Pico SDK uses it for / and %."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "core",
+   "name": "chip",
+   "value": "RP2040",
+   "unit_of": "",
+   "kind": "documented",
+   "source": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+   "note": ""
+  },
+  {
+   "unit": "core",
+   "name": "clock",
+   "value": 125000000,
+   "unit_of": "Hz",
+   "kind": "documented",
+   "source": "https://github.com/raspberrypi/pico-sdk/blob/master/src/rp2_common/hardware_clocks/include/hardware/clocks.h",
+   "note": "The Pico SDK's default. The datasheet allows 133 MHz, or 200 MHz at 1.15 V."
+  },
+  {
+   "unit": "core",
+   "name": "multiply",
+   "value": 1,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+   "note": "The single-cycle multiplier, 32 bits by 32 to the low 32."
+  },
+  {
+   "unit": "ram",
+   "name": "size",
+   "value": 270336,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+   "note": ""
+  },
+  {
+   "unit": "ram",
+   "name": "wait",
+   "value": 0,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+   "note": "When nothing else uses the same bank."
+  },
+  {
+   "unit": "flash",
+   "name": "size",
+   "value": 2097152,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://github.com/raspberrypi/pico-sdk/blob/master/src/boards/include/boards/pico.h",
+   "note": ""
+  },
+  {
+   "unit": "flash",
+   "name": "least wait",
+   "value": 40,
+   "unit_of": "cycles",
+   "kind": "modelled",
+   "source": "https://github.com/raspberrypi/pico-sdk/blob/master/src/rp2040/boot_stage2/boot2_w25q080.S",
+   "note": "The least a cache miss can take for one 32-bit word: 8 clocks of address and mode, 4 of waiting and 8 of data at the flash's clock, which the board's file sets to half the processor's. Chip select and the bus come on top, so the real cost is higher."
+  },
+  {
+   "unit": "xip",
+   "name": "size",
+   "value": 16384,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+   "note": "Two ways, 8 bytes a line."
+  },
+  {
+   "unit": "xip",
+   "name": "hit",
+   "value": 1,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+   "note": ""
+  },
+  {
+   "unit": "div",
+   "name": "latency",
+   "value": 8,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+   "note": ""
+  }
+ ],
+ "curves": [],
+ "core": "cortex-m0plus",
+ "simd": false,
+ "fpu": "none",
+ "build": {
+  "arch": "thumb",
+  "triple": "thumbv6m-none-eabi",
+  "flags": [
+   "-mcpu=cortex-m0plus"
+  ],
+  "opt": "-O2"
+ },
+ "timing": {
+  "by": "documented",
+  "table": "cortex-m0plus",
+  "source": "https://developer.arm.com/documentation/ddi0484/c",
+  "warn": "LLVM has no timing table for the Cortex-M0+, so this adds up the cycles in Arm's manual."
+ },
+ "emulator": {
+  "program": "qemu-system-arm",
+  "machine": "microbit",
+  "cpu": null,
+  "exact": false,
+  "says": "QEMU's micro:bit, which has a Cortex-M0: the same instructions as the M0+. QEMU has no Pico, and this machine has 16 KB of SRAM",
+  "source": "https://www.qemu.org/docs/master/system/arm/nrf.html",
+  "rom": 0,
+  "rom_size": 262144,
+  "ram": 536870912,
+  "room": 16384
+ },
+ "code": {
+  "runs": "flash",
+  "ram_sections": [
+   ".time_critical",
+   ".data",
+   ".scratch_x",
+   ".scratch_y"
+  ],
+  "how": "__not_in_flash_func(name) from the Pico SDK",
+  "source": "https://github.com/raspberrypi/pico-sdk/blob/master/src/rp2_common/pico_platform_sections/include/pico/platform/sections.h",
+  "fetch": {
+   "bytes": 4,
+   "cycles": "least wait",
+   "cache": "xip"
+  }
+ },
+ "recording": {
+  "how": "cycles.h",
+  "timer": "SysTick"
+ }
+}
