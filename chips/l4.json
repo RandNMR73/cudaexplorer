@@ -25,7 +25,7 @@
    "name": "TPC",
    "parent": "chip",
    "count": 29,
-   "about": "Two SMs. 29 of the full chip's 30 are switched on; how they fall over the five GPCs isn't documented for the L4."
+   "about": "Two SMs. 29 of the full chip's 30 are switched on; the one card that was read has 6 in four GPCs and 5 in one."
   },
   {
    "id": "sm",
@@ -255,11 +255,14 @@
   {
    "unit": "gpc",
    "name": "TPCs in each GPC",
-   "value": null,
+   "value": "6, 6, 6, 6 and 5",
    "unit_of": "TPCs",
-   "kind": "unknown",
-   "source": "NVIDIA's driver, asked on Modal, 2026-12-23",
-   "note": "Which parts are off isn't documented. The driver can say, but in Modal's containers it refuses the call (\"not permitted\"), on each of three cards asked on 2026-12-23."
+   "kind": "measured",
+   "source": "NVIDIA's driver on one L4, asked by forensics/nvidia_probe.py",
+   "note": "Of 6 in each by design. One card was read; on another the missing one may be elsewhere.",
+   "spread": null,
+   "when": "2026-12-23",
+   "on": "NVIDIA L4"
   },
   {
    "unit": "sm",
@@ -470,11 +473,14 @@
   {
    "unit": "l2",
    "name": "Slices",
-   "value": null,
-   "unit_of": null,
-   "kind": "unknown",
-   "source": "NVIDIA's driver, asked on Modal, 2026-12-23",
-   "note": "Which parts are off isn't documented. The driver can say, but in Modal's containers it refuses the call (\"not permitted\"), on each of three cards asked on 2026-12-23."
+   "value": 24,
+   "unit_of": "slices",
+   "kind": "measured",
+   "source": "NVIDIA's driver on one L4, asked by forensics/nvidia_probe.py",
+   "note": "Six blocks of four, all that the driver lists as on. One reading. That makes 2 MB a slice.",
+   "spread": null,
+   "when": "2026-12-23",
+   "on": "NVIDIA L4"
   },
   {
    "unit": "memory",
@@ -3989,10 +3995,12 @@
     "source": "As for the ways."
    },
    "banks": {
-    "value": null,
-    "unit": null,
-    "kind": "unknown",
-    "source": "Its slices: the driver knows how many are on, and refuses the call in Modal's containers."
+    "value": 24,
+    "unit": "slices",
+    "kind": "measured",
+    "source": "NVIDIA's driver on one L4, asked by forensics/nvidia_probe.py",
+    "when": "2026-12-23",
+    "on": "NVIDIA L4"
    },
    "write": {
     "value": null,

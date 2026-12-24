@@ -227,7 +227,7 @@ The `memory` part of the same file describes each level. These were measured by 
 | Constants | 34 cycles up to 2 KB, then 121 up to all 64 KB |
 | Instructions | loops up to 96 KB run at full speed, 192 KB doesn't. The L0 cache didn't show |
 
-Not known: the ways of L2, its slices, whether it keeps what L1 holds, and which line either drops. The latency of L2 came out between 270 and 284 cycles on three runs.
+L2 has 24 slices, as the driver says. Not known: its ways, whether it keeps what L1 holds, and which line either drops. The latency of L2 came out between 270 and 284 cycles on three runs.
 `python3 gpu/measure.py run -o caches.txt --caches` measures them again for 1 to 3 cents, after asking.
 
 ## Every form a kernel takes
