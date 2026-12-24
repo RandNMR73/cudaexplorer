@@ -1006,6 +1006,18 @@
       "by": "jnk0le",
       "note": "A simple add, done early, feeds a late one in the same cycle. A longer chain may not go on like that, so a chain's time is a lower limit. Measured by jnk0le on an STM32H743."
      }
+    },
+    {
+     "to": [
+      "branch"
+     ],
+     "latency": {
+      "value": 0,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+      "note": "ARM DDI 0489D, table 3-3, DISISSCH1: a switch stops direct branches from being the second of a pair, so they are normally. Read from that: a direct branch can be the second of a pair, so it doesn't wait for flags set beside it. It goes by its guess."
+     }
     }
    ]
   },
@@ -1051,7 +1063,21 @@
     "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
     "by": "LLVM"
    },
-   "example": "lsls r0, r1, #3"
+   "example": "lsls r0, r1, #3",
+   "feeds": [
+    {
+     "to": [
+      "branch"
+     ],
+     "latency": {
+      "value": 0,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+      "note": "ARM DDI 0489D, table 3-3, DISISSCH1: a switch stops direct branches from being the second of a pair, so they are normally. Read from that: a direct branch can be the second of a pair, so it doesn't wait for flags set beside it. It goes by its guess."
+     }
+    }
+   ]
   },
   {
    "id": "flags",
@@ -1073,7 +1099,21 @@
     "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
     "by": "LLVM"
    },
-   "example": "cmp r0, r1"
+   "example": "cmp r0, r1",
+   "feeds": [
+    {
+     "to": [
+      "branch"
+     ],
+     "latency": {
+      "value": 0,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+      "note": "ARM DDI 0489D, table 3-3, DISISSCH1: a switch stops direct branches from being the second of a pair, so they are normally. Read from that: a direct branch can be the second of a pair, so it doesn't wait for flags set beside it. It goes by its guess."
+     }
+    }
+   ]
   },
   {
    "id": "move",
@@ -1095,7 +1135,21 @@
     "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
     "by": "LLVM"
    },
-   "example": "mov r0, r1"
+   "example": "mov r0, r1",
+   "feeds": [
+    {
+     "to": [
+      "branch"
+     ],
+     "latency": {
+      "value": 0,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+      "note": "ARM DDI 0489D, table 3-3, DISISSCH1: a switch stops direct branches from being the second of a pair, so they are normally. Read from that: a direct branch can be the second of a pair, so it doesn't wait for flags set beside it. It goes by its guess."
+     }
+    }
+   ]
   },
   {
    "id": "bits",
@@ -1117,7 +1171,21 @@
     "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
     "by": "LLVM"
    },
-   "example": "ubfx r0, r1, #2, #5"
+   "example": "ubfx r0, r1, #2, #5",
+   "feeds": [
+    {
+     "to": [
+      "branch"
+     ],
+     "latency": {
+      "value": 0,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+      "note": "ARM DDI 0489D, table 3-3, DISISSCH1: a switch stops direct branches from being the second of a pair, so they are normally. Read from that: a direct branch can be the second of a pair, so it doesn't wait for flags set beside it. It goes by its guess."
+     }
+    }
+   ]
   },
   {
    "id": "simd",

@@ -640,7 +640,22 @@
     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
     "note": "One a cycle: two calculations never start together."
    },
-   "example": "adds r0, r1, r2"
+   "example": "adds r0, r1, r2",
+   "feeds": [
+    {
+     "to": [
+      "branch"
+     ],
+     "latency": {
+      "value": 0,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+      "by": "jnk0le",
+      "note": "The branch starts beside the instruction that sets its flags. Measured by jnk0le on an RP2350."
+     }
+    }
+   ]
   },
   {
    "id": "intshift",
@@ -682,7 +697,22 @@
     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
     "note": "One a cycle: two calculations never start together."
    },
-   "example": "lsls r0, r1, #3"
+   "example": "lsls r0, r1, #3",
+   "feeds": [
+    {
+     "to": [
+      "branch"
+     ],
+     "latency": {
+      "value": 0,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+      "by": "jnk0le",
+      "note": "The branch starts beside the instruction that sets its flags. Measured by jnk0le on an RP2350."
+     }
+    }
+   ]
   },
   {
    "id": "flags",
@@ -703,7 +733,22 @@
     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
     "note": "One a cycle: two calculations never start together."
    },
-   "example": "cmp r0, r1"
+   "example": "cmp r0, r1",
+   "feeds": [
+    {
+     "to": [
+      "branch"
+     ],
+     "latency": {
+      "value": 0,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+      "by": "jnk0le",
+      "note": "The branch starts beside the instruction that sets its flags. Measured by jnk0le on an RP2350."
+     }
+    }
+   ]
   },
   {
    "id": "move",
@@ -724,7 +769,22 @@
     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
     "note": "One a cycle: two calculations never start together."
    },
-   "example": "movw r0, #4660"
+   "example": "movw r0, #4660",
+   "feeds": [
+    {
+     "to": [
+      "branch"
+     ],
+     "latency": {
+      "value": 0,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+      "by": "jnk0le",
+      "note": "The branch starts beside the instruction that sets its flags. Measured by jnk0le on an RP2350."
+     }
+    }
+   ]
   },
   {
    "id": "bits",
@@ -745,7 +805,22 @@
     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
     "note": "One a cycle: two calculations never start together."
    },
-   "example": "bfi r0, r1, #2, #5"
+   "example": "bfi r0, r1, #2, #5",
+   "feeds": [
+    {
+     "to": [
+      "branch"
+     ],
+     "latency": {
+      "value": 0,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+      "by": "jnk0le",
+      "note": "The branch starts beside the instruction that sets its flags. Measured by jnk0le on an RP2350."
+     }
+    }
+   ]
   },
   {
    "id": "simd",

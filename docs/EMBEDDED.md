@@ -10,6 +10,7 @@ in QEMU. You don't need the board. To learn why code is slow on one you have, re
     python3 explorer.py embedded boards pico                                   # the facts about one board, with sources
     python3 explorer.py embedded memory pi5                                    # its caches, memories and address tables
     python3 explorer.py embedded core pico2                                    # inside its core, from fetch to finish
+    python3 explorer.py embedded pair pi3 'ldr x0, [x1]' 'add x2, x0, x3'      # can these two start in the same cycle, and why not
     python3 explorer.py lower embedded/examples/divide.c --on embedded --target pico    # every form the compiler makes
     python3 explorer.py perf why run.boardlog                                  # explain a recording from a real board
 
@@ -67,6 +68,10 @@ The Memory tab draws each way into memory: the caches and address tables of a Pi
 Inside the core shows each part from fetch to finish: how many instructions go at once, which pairs can, each unit, what makes one wait, and what a branch costs. Choose a part for its numbers,
 each with its source and, where sources disagree, the others' numbers too. **What nobody has published says "Not known".** Some of it was measured by people outside the makers, on another board with the same core; the note then says which. A number from a forum or the press has "weak source" beside it.
 
+Below the parts you can ask about two instructions: whether they can start in the same cycle, and what stops them: a result that isn't ready, the one unit both need, or a rule of the core. A grid shows every kind of work
+after every other. "Not known for sure" means that no source says, that the sources disagree, or that it depends on something the text of an instruction doesn't show. On the Pi 4 and Pi 5, instructions start in any order, so there are no such
+rules. A table lists the results that reach some instructions sooner or later than others. It is all what the sources say about one pair, not a time.
+
 Nothing here simulates your program through these parts yet: the time in Cost is LLVM's or the manual's.
 
 ## Why is it slow on my board?
@@ -96,5 +101,6 @@ What a recording can tell depends on the core:
 ## Tests
 
     python3 calls/tests/test_calls.py                            # calling any function
+    python3 embedded/tests/test_pairing.py                       # which two instructions start together
     python3 embedded/tests/test_boards.py                        # the Emulator class starts QEMU many times
     python3 perf/backends/embedded/tests/test_embedded.py        # the readers, on made-up recordings
