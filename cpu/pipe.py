@@ -201,7 +201,7 @@ def _real(args, built, index, ops, costs, chip_, which):
 NOTE = "Every load hits the first cache and every branch is guessed right, unless you ask for the real places or for wrong guesses. A branch inside the loop is taken as not jumping, so every instruction shown runs once a turn."
 
 
-BEHIND = 60                             # cycles in which nothing enters: enough for what is fetched to pile up
+BEHIND = 600                            # cycles the first load takes: enough for the whole core to fill up behind it
 
 
 def look(built, start, end, chip_=None, which=None, first=0, turns=3, args=None, real=False, wrong=None, behind=False):
@@ -234,12 +234,12 @@ def look(built, start, end, chip_=None, which=None, first=0, turns=3, args=None,
     prog = program(ops, many, rules(got, which), seen, wrong)
     first = max(0, min(first, many - turns))
     try:
-        r = m.run(got, which, prog, many, keep=(first, turns), stall=BEHIND if behind else 0)
+        r = m.run(got, which, prog, many, keep=(first, turns), held=BEHIND if behind else 0)
         both = None
         if any(op.get("hand") == "steady" for op in prog):  # whether a hand-over is free depends on how the loop falls into groups, and that on how it began
             short = min(many, 400)
-            each = [r["cycles"] if on == behind else m.run(got, which, prog, short, stall=BEHIND if on else 0)["cycles"] for on in (False, True)]
-            both = each if abs(each[1] - each[0]) > .05 * max(each) else None
+            each = [r["cycles"] if on == behind else m.run(got, which, prog, short, held=BEHIND if on else 0)["cycles"] for on in (False, True)]
+            both = each if each[1] > 1.05 * each[0] else None
         least = m.least(got, which, prog)
         free = m.run(_endless(got), which, [{**op, "hand": "named"} if op.get("hand") == "steady" else op for op in prog], min(many, 400), keep=(min(many, 400) // 2, 3))
     except m.Refused as e:
@@ -356,6 +356,8 @@ def says(b, names, prog, index, rows):
     full = f"{names.get(part, part)} {'all taken' if 'registers' in names.get(part, part) else 'full'}"
     if b["kind"] == "memory":
         return f"{full}, behind {who}, which waits for {b['what']}."
+    if b["kind"] == "place":
+        return f"{full}: {who} waits for a place in the {b['what'][0].lower() + b['what'][1:]}."
     if b["kind"] == "unit":
         return f"{full}: {who} waits for a free unit."
     if b["kind"] == "result":
@@ -368,6 +370,8 @@ def wait_says(w, names, prog):
     c = f"{n} cycle{'' if n == 1 else 's'}"
     if w["kind"] == "unit":
         return f"{c} until a unit was free"
+    if w["kind"] == "place":
+        return f"{c} until the {w['class'][0].lower() + w['class'][1:]} had a place"
     if w["kind"] == "order":
         return f"{c} until all before it had left"
     if w["kind"] in ("result", "store"):

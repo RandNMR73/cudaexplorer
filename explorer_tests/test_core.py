@@ -156,7 +156,7 @@ class Shown(unittest.TestCase):
     def test_a_wrong_guess_costs(self):
         built = deep.listing((ROOT / "cpu/examples/dot.c").read_text(), compiler=CC, flags="-O1")
         loop = deep.loops_of(built)[0]
-        a, b = (pipe.look(built, loop["start"], loop["end"], "apple_m3", wrong=w) for w in (None, 4))
+        a, b = (pipe.look(built, loop["start"], loop["end"], "apple_m3", wrong=w) for w in (None, 2))
         self.assertIn("guess", b["slots"])
         self.assertGreater(b["cycles"], a["cycles"])
 

@@ -52,7 +52,7 @@ Sizes are how many of one kind fit behind something unfinished. In brackets, wha
 | | Performance core | Efficiency core |
 | --- | --- | --- |
 | Fetch, instructions a cycle | 16 (16) | 8 (8) |
-| Decode, instructions a cycle | 9 (A17 Pro: 9) | 5 |
+| Decode, instructions a cycle | 9 (A17 Pro: 9), across at most 2 taken jumps | 5 |
 | Taken jumps a cycle | 1, over 4 KB of code; every 2 cycles to about 12 KB, then 3 | 1, over 4 KB; then 3 |
 | Return stack | 50 calls (50) | 32 (32) |
 | Instruction TLB | 192 pages (192) | about 192 (128) |
@@ -64,7 +64,8 @@ Sizes are how many of one kind fit behind something unfinished. In brackets, wha
 | Vector registers free | 386 (382) | at least 123 (74) |
 | Flag registers free | 118 (123) | 43 (38) |
 | Branches in flight | 135 (144) | 55 |
-| Loads, stores in flight | 213, 133; behind a miss 142, 122 (130, 60) | 59, 43 (30, 18) |
+| Load queue | 144, and 70 more wait in front of it (130) | 36, and 24 more (30) |
+| Store queue | 133; behind a miss 122 (60) | 43; behind a miss 38 (18) |
 | Integer scheduler | 189 (A17 Pro: 163 + 24) | 46 (36) |
 | Load and store scheduler | 70 (A17 Pro: 60 + 10) | 24 (24) |
 | Vector scheduler | 174 (A17 Pro: 160 + 14) | 38 (36) |
@@ -83,7 +84,14 @@ The published numbers are by Dougall Johnson ([M1 performance core](https://doug
 
 - An A17 Pro takes 3 untaken branches a cycle (Dougall Johnson). This M3 took 1.99, however far they would have jumped.
 - An A17 Pro takes 6 `adr` a cycle (the same). This M3 took 2.56, less than its adds.
-- This Mac's chip page found 4.0 vector multiply-and-adds a cycle, and `rates` here 3.24. Which loop is at fault isn't known.
+
+**Three values two of this project's own tools disagreed on**, and what new loops showed. In all three the chip page holds up, so nothing there was changed.
+
+| | Here, before | Chip page | Now |
+| --- | --- | --- | --- |
+| Multiply-and-adds a cycle | 3.24 | 4.0 | **4.0**. With 16 sums side by side it is 3.98, with 28 it falls to 3.5: the order of the work gets in the way, not the units (`show fmla_rate`) |
+| Loads in flight | 213 | 142 | **Both right, of different things.** The queue holds 144. Behind it 70 more loads wait in the load and store scheduler, and arithmetic still gets past those; another load doesn't always (`show loads_then_load`). The efficiency core adds up the same way: 36 and 24 are the 59 it had |
+| A wrong guess | 14.1 | 15.7 | GUESS |
 
 ### How a size is found
 
@@ -122,8 +130,20 @@ a group of nine enters whole or not at all: when a full window may split a group
 | --- | --- |
 | quick | 4, 8 or 16 bytes, integer or vector, always at the same place: also over a 64-byte line, with an index, by another base register, on the stack |
 | never quick | 1 byte; a pair (`ldp` after `stp`); another size than was stored; **a place that moves each turn**, as in `a[i] = a[i-1] + …` |
-| two answers | a loop shorter than 9. If each turn enters in a cycle of its own it is quick and stays so; once it has fallen behind, groups of nine cut across the turns and it is slow. The same loop took 1.02 cycles in one run and 3.01 in another |
+| two answers | a loop shorter than 9. If each turn enters in a cycle of its own it is quick and stays so; once it has fallen behind, groups of nine cut across the turns and it is slow. **Both times are shown** |
 | not explained | the two of 74: one that took 27, and one of 17 instructions that took 3.99 instead of 1.89 |
+
+**The two steady states can be chosen.** The same loop, started on an empty core and started behind a long chain that lets the core fill up (`show hand_short`), cycles a turn:
+
+| Places in the loop | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| started clean, measured | 1.02 | 1.02 | 1.02 | 1.02 | 1.02 | 1.02 | 1.68 |
+| modelled | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.66 |
+| started behind, measured | 4.09 | 3.09 | 3.09 | 3.79 | 3.09 | **6.23** | 1.77 |
+| modelled | 4.01 | 3.01 | 3.01 | 3.41 | 3.00 | **1.00** | 1.66 |
+
+The start itself is about 0.08 of each measured number. For the loops of 4 and 5 the model needs one more rule: a group of nine runs across at most two taken jumps. It was read off these two loops, so only the
+others test it. The loop of 9 is not right: it always falls into groups the same way, and which way isn't predicted.
 
 So a counter or a running sum in memory is as good as in a register, once 9 instructions lie between its store and its next load. A sum along an array never is: keep it in a register.
 
@@ -168,8 +188,8 @@ No loop fills the load or the store queue in the model, because a load there is 
 | `deep/front.c` | 4.00 | 4.09 | 37 instructions, the last two as one |
 | `deep/prefix.c` | 7.02 | 6.96 | a sum along an array |
 | `deep/random.c` | 3.01 | 3.01 |  |
-| `deep/forward.c` | 1.00 | 3.95 | a counter in memory, in a loop of 5: the other of its two answers |
-| `planted/handover.c:near` | 1.00 | 1.02 | the same, and here the quick one |
+| `deep/forward.c` | 1.00 or 4.01 | 3.95 | a counter in memory, in a loop of 5 |
+| `planted/handover.c:near` | 1.00 or 4.01 | 1.02 | the same, and here the quick one |
 | `planted/handover.c:far` | 1.33 | 1.34 | 13 instructions, the last two as one |
 | `deep/collide.c` | 1.00 | 1.87 | loads that push each other out of the cache; 3.16 in another run. With `--real` 1.26, since only the reuse is modelled and not the sets |
 | `deep/twice.c` | 1.00 | 2.20 | half of its loads miss the first cache |
@@ -179,6 +199,7 @@ What it leaves out:
 - Every load hits the first cache and every branch is guessed right, unless you ask for **Real addresses** or **Wrong guess**. A load that steps evenly is taken as fetched ahead.
 - Every branch inside the loop is taken as not jumping.
 - The load and store queues are only filled by loads that miss, so without real addresses they never stop the model.
+- A wrong guess behind 16 or more dependent instructions: the model is off by GUESSOFF cycles a turn there.
 - The load value predictor, wrong guesses about whether a load may pass a store, and everything outside the loop.
 - The oldest instruction that is ready goes first, to the unit that can do the least else. How the real core chooses isn't known.
 - How long a floating-point compare takes to set the flags wasn't measured. The model uses one cycle, which is too short.

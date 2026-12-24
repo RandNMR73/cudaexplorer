@@ -8,7 +8,7 @@ import core
 import deep
 
 STAGES = (("front", "Front end"), ("middle", "Middle"), ("back", "Back end"), ("end", "End"))
-VALUES = (("count", "how many"), ("size", "holds"), ("width", "a cycle"), ("packs", "each packs"), ("latency", "cycles"), ("rate", "each starts"), ("shared_by", "shared by"))
+VALUES = (("count", "how many"), ("size", "holds"), ("width", "a cycle"), ("packs", "each packs"), ("latency", "cycles"), ("rate", "each starts"), ("jumps", "taken jumps among them"), ("shared_by", "shared by"))
 
 
 def said(f):

@@ -550,21 +550,27 @@ def _(x):
 
 
 GUESS = [f"{w}, {k} adds" for w in ("random", "steady") for k in (0, 2, 4, 8, 16, 32)]
+DICE = "mov x10, #0x4c95; movk x10, #0xf42d, lsl #16; movk x10, #0x4c95, lsl #32; movk x10, #0x5851, lsl #48; mov x12, #0; ldr x9, [x1]"      # Knuth's generator; it goes on where the last call ended, so that nothing repeats
 
 
-@experiment("guess_late", "A branch on random data and on steady data, by how many adds the data goes through first", xs=GUESS, find="table", x="data, and adds before the branch", y="cycles a turn", cycles=3_000_000)
-def _(x):
+def guessed(x, more=""):
+    """A branch on the top bit of a random number that is worked out on the spot, or on a bit that is always 0. In between it goes through so many adds."""
     w, k = x.split(", ")
-    return straight([(16, "; ".join(["ldrb w5, [x1, x8]; add x8, x8, #1; and x8, x8, x26", *["add w5, w5, #0"] * int(k.split()[0]), "cbnz w5, 1f; add x9, x9, #1; 1:"]))], memory=1 << 20, kind=2 if w == "random" else 0, arg=1 << 19, each=16)
+    turn = "; ".join(["madd x9, x9, x10, x11", f"lsr x5, {'x9' if w == 'random' else 'x12'}, #63", *["add x5, x5, #0"] * int(k.split()[0]), *([more] if more else []), "cbnz x5, 1f; add x13, x13, #1; 1:"])
+    return straight([(64, turn), (1, "str x9, [x1]")], setup=DICE, each=64)
+
+
+@experiment("guess_late", "A branch on a random bit and on a steady one, by how many adds the bit goes through first", xs=GUESS, find="table", x="the bit, and adds before the branch", y="cycles a turn", cycles=1_000_000, rounds=9)
+def _(x):
+    return guessed(x)
 
 
 GUESS_CHAIN = [f"{w}, {k} adds" for w in ("random", "steady") for k in (0, 8)]
 
 
-@experiment("guess_chain", "The same where each turn waits for the last, so nothing runs ahead", xs=GUESS_CHAIN, find="table", x="data, and adds before the branch", y="cycles a turn", cycles=3_000_000)
+@experiment("guess_chain", "The same where each turn's number waits for the last turn's bit, so nothing runs ahead", xs=GUESS_CHAIN, find="table", x="the bit, and adds before the branch", y="cycles a turn", cycles=1_000_000, rounds=9)
 def _(x):
-    w, k = x.split(", ")
-    return straight([(16, "; ".join(["ldrb w5, [x1, x8]; add x8, x8, #1; and x8, x8, x26", *["add w5, w5, #0"] * int(k.split()[0]), "add x8, x8, x5; sub x8, x8, x5; cbnz w5, 1f; add x9, x9, #1; 1:"]))], memory=1 << 20, kind=2 if w == "random" else 0, arg=1 << 19, each=16)
+    return guessed(x, "add x9, x9, x5; sub x9, x9, x5")
 
 
 def main(args):

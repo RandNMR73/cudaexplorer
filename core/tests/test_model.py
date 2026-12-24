@@ -146,6 +146,24 @@ class Rules(unittest.TestCase):
         loads = model.run(big, "a", [dict(SLOW, latency=200, rate=1)] + [op("load", "x9") for _ in range(100)], 6)
         self.assertLess(abs(loads["first"]["cycle"] - 32 / 4), 4)
 
+    def test_a_queue_on_the_way_to_a_unit(self):
+        """Behind a load of 100 cycles, others go in and wait in their scheduler once the load queue is full: the core takes in the queue and the scheduler together."""
+        toy = {**TOY, "pipeline": [{**p, "held": ["issued", "retired"]} if p["id"] == "loads" else {**p, "size": v(200)} if p["id"] in ("rob", "regs") else p for p in TOY["pipeline"]]}
+        prog = [op("load", "x1", "x2", level=("memory", 100)), *[op("load", "x1", "x3")] * 40]
+        got = model.run(toy, "a", [dict(x) for x in prog], 20)
+        q = {x["id"]: x for x in got["queues"]}
+        self.assertEqual((q["loads"]["most"], q["lsq"]["most"]), (8, 8))
+        self.assertGreater(got["slots"]["back:lsq"], got["slot_total"] / 2)
+        self.assertGreater(got["cycles"], 100)
+
+    def test_jumps_in_a_group(self):
+        """A group that may run across one jump only: a loop of 2 on a core of 4 takes a cycle each turn, and less without the limit."""
+        def cycles(limit):
+            chip = {**TOY, "pipeline": [{**p, **({"jumps": v(limit)} if limit else {})} if p["id"] == "decode" else p for p in TOY["pipeline"] if p["id"] != "jump"]}
+            return model.run(chip, "a", [op("nop", removed=True), dict(JUMP)], 200)["cycles"]
+        self.assertAlmostEqual(cycles(1), 1, 1)
+        self.assertLessEqual(cycles(None), 1)
+
     def test_in_order(self):
         """An in-order core: a rewritten register holds nothing up unless the chip says so, and a result may reach some users sooner."""
         def core(more, feeds):

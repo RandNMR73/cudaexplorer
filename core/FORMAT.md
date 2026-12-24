@@ -29,10 +29,11 @@ A CPU, a GPU and a Tensix core all fit. Say what your chip has, and leave out wh
 | `size` | places in a queue, entries of a predictor or table |
 | `width` | how many a cycle. On a queue: how many may leave it in one cycle |
 | `packs` | how many instructions one place can hold, when that is more than one |
+| `jumps` | on a `width`: how many taken jumps one cycle's group can run across. Left out: no limit |
 | `latency` | cycles: through a unit, of a miss in a table, of a wrong guess |
 | `rate` | how many one unit starts a cycle; 0.5 is one every second cycle |
 | `takes` | classes of work that go through it, or `["all"]` |
-| `held` | for a queue: `[from, until]`, when a place is taken and when it is free again. The moments are `fetched`, `decoded`, `renamed`, `issued`, `done`, `retired`, `written` (a store has reached the cache) |
+| `held` | for a queue: `[from, until]`, when a place is taken and when it is free again. The moments are `fetched`, `decoded`, `renamed`, `issued`, `done`, `retired`, `written` (a store has reached the cache). `["issued", …]` is a queue an instruction needs a place in before it starts: until then it waits in its scheduler |
 | `order` | on a queue: `"in"` when only its oldest may leave. On a core, in `cores`: `"in"` when no instruction starts before all earlier ones have. Left out: out of order |
 | `rewrite` | on an in-order core, in `cores`: `"waits"` when an instruction that writes a register waits until the last one to write it is done. Left out: it doesn't wait |
 | `whole` | on a `width`: true when a cycle's group enters whole or not at all, so one instruction without a place holds up all of them |

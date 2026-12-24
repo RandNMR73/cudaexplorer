@@ -23,8 +23,12 @@ def front(c, big):
     guess = c.points("pattern")
     cost = (guess[524288][1] - guess[4][1]) / .5
     c.part("guess", "front", "Branch predictor", "predictor", "Says which way each branch will go, long before it is worked out.",
-           latency=c.m(round(cost, 1), "cycles lost by a wrong guess", "pattern", (round(cost - 1, 1), round(cost + 1.7, 1)), "From a branch that follows random data too long to learn, taking half of the guesses as wrong.",
-                       [c.atlas(15.7, "cycles lost", (15.7, 15.7), "Another loop, for the CPU profiler.")] if big else [], curve=c.curve("pattern")),
+           latency={"value": 10 if big else 12, "unit": "cycles from a wrongly guessed branch to the right instructions", "kind": "modelled", "source": "python3 core/measure.py show guess_late", "when": c.got("guess_late")["when"], "on": c.on,
+                    "note": ("The value with which core/model.py comes nearest to six loops whose branch follows random data, 0.6 cycles a turn off on average. It is counted from where the branch is worked out. What a whole wrong guess costs is more, as the branch waits for its data first. "
+                             "With 16 or 32 adds before the branch the model is 2 to 5 cycles too slow, and why isn't known." if big else
+                             "The value with which core/model.py comes nearest to six loops whose branch follows random data, 0.7 cycles a turn off on average. It is counted from where the branch is worked out. With 16 or 32 adds before the branch the model is 2 to 3 cycles too quick, and why isn't known."),
+                    "others": [c.m(round(cost, 1), "cycles lost in all", "pattern", (round(cost - 1, 1), round(cost + 1.7, 1)), "The whole loss, with the load the branch waits for: a branch that follows random data too long to learn, taking half of the guesses as wrong.", curve=c.curve("pattern")),
+                               *([c.atlas(15.7, "cycles lost in all", (15.7, 15.7), "The whole loss in another loop, for the CPU profiler. Both can be right: it depends on what the branch waits for.")] if big else [])]},
            size=c.m(65536 if big else 4096, "random outcomes learned", "pattern", (65536, 131072) if big else (4096, 65536), "The longest random pattern that repeats and is still guessed right, by 16 copies of one branch." + ("" if big else " Between the two it varies from run to run."), least=True))
     c.part("jump", "front", "Taken jumps", "rule", "How often the front end can go somewhere else.", takes=["jump"], width=c.m(1, "a cycle", "jumps_4", (.98, 1.0), "", [says(FIRESTORM if big else ICESTORM, 1, "a cycle")]),
            note="Decoding goes on across the jump: a loop of 9 takes one cycle and one of 11 takes 11/9 on a performance core." if big else "Decoding goes on across the jump.")
@@ -44,7 +48,9 @@ def front(c, big):
     c.part("decode", "front", "Decode", "width", "Finds out what each instruction is and where its places are. The narrowest part of the core, so its places are what is counted.", next=["join", "remove", "rob"],
            width=c.m(9 if big else 5, "instructions", "rates", (round(s[0], 2), 9.0 if big else 5.0), f"{n:.2f} no-ops a cycle in a long loop. It must be a whole number.", [says(A17, 9, "instructions")] if big else []))
     if big:
-        c.parts[-1].update(whole=True, note="The nine enter the next stage together or not at all: with the window full, a store and its load still meet in one cycle as often as they do in groups of nine (python3 core/measure.py show hand_rule). "
+        c.parts[-1].update(whole=True, jumps={"value": 2, "unit": "taken jumps", "kind": "modelled", "source": "python3 core/measure.py show hand_short", "when": c.got("hand_short")["when"], "on": c.on,
+                                              "note": "How many jumps one group of nine can run across. A counter in memory that has fallen behind takes 4.0 and 3.0 cycles a turn in loops of 4 and 5: the model gives that with two, and 5.7 and 5.0 without a limit."},
+                           note="The nine enter the next stage together or not at all: with the window full, a store and its load still meet in one cycle as often as they do in groups of nine (python3 core/measure.py show hand_rule). "
                                             "So a queue may be up to eight places bigger than its curve shows.")
 
 
@@ -83,9 +89,10 @@ def performance(c):
            note="Those free for work in flight, not how many there are.")
     c.part("flags", "middle", "Flag registers", "queue", "One for each compare, or other setting of the flags, still in flight.", held=["renamed", "retired"], takes=["flags", "fcmp"], file="flags", size=c.fits("compares", "registers", 0, 2, NEAR, [says(M1, 123, "registers"), says(FIRESTORM, 128, "registers")]), extra=["adds_flags"])
     c.part("branches", "middle", "Branches in flight", "queue", "What it takes to come back if a guess was wrong.", held=["renamed", "retired"], takes=["branch"], size=c.fits("untaken", "branches", 0, 2, NEAR, [says(FIRESTORM, 144, "branches")]), extra=["groups"])
-    c.part("loads", "middle", "Load queue", "queue", "Loads, until nothing can prove them wrong any more.", held=["renamed", "done"], takes=["load"],
-           size=c.fits("load_queue", "loads", 1, 2, "Behind a load whose own address isn't known. Without one 311 fit: a load that can't be wrong any more leaves the queue before it leaves the core. It may be 142 in the queue and 70 waiting before it.",
-                       [c.atlas(142, "loads", (140, 145), "Behind a load that misses."), says(FIRESTORM, 130, "loads")]))
+    c.part("loads", "middle", "Load queue", "queue", "Loads, until nothing can prove them wrong any more.", held=["issued", "done"], takes=["load"], extra=["load_queue"],
+           size=queued(c, [c.atlas(142, "loads", (140, 145), "Between two loads that miss, which are in the queue too."),
+                    c.fits("load_queue", "loads", 1, 2, "Where what comes after is only arithmetic. It is the 144 in the queue and the 70 that wait in front of it, in the load and store scheduler. Without a load that has no address 311 fit: one that can't be wrong any more leaves the queue before it leaves the core."),
+                     says(FIRESTORM, 130, "loads")]))
     c.part("stores", "middle", "Store queue", "queue", "Stores, until they are in the cache.", held=["renamed", "done"], takes=["store"],
            size=c.fits("store_queue", "stores", 0, 2, "Behind a load whose own address isn't known. Without one 311 fit.", [c.atlas(122, "stores", (120, 125), "Behind a load that misses."), says(FIRESTORM, 60, "stores")]))
     queue = "Instructions that wait for data or a unit."
@@ -115,7 +122,7 @@ def performance(c):
     ch, src = c.points("chains"), "chains"
     lat = lambda k, note="", less=0: c.m(round(ch[k][1] - less, 2), "cycles", src, (round(ch[k][2] - less, 2), round(ch[k][3] - less, 2)), note)  # noqa: E731
     rate = lambda k, others=(): c.m(round(c.rate(k)[0], 2), "a cycle", "rates", tuple(round(x, 2) for x in c.rate(k)[1]), "", others)  # noqa: E731
-    costs(c, lat, rate, ch, others={"fma": [c.atlas(4.0, "a cycle", (3.996, 4.0), "Another loop. Which is right isn't settled.")]}, load=c.atlas(4.0, "cycles", (4.0, 4.0), "From the first cache, one load after another."),
+    costs(c, lat, rate, ch, others={}, load=c.atlas(4.0, "cycles", (4.0, 4.0), "From the first cache, one load after another."),
           hand=c.m(5.02, "cycles", "hands", (5.0, 5.2), "A counter in memory whose load and store are renamed together takes 7.02 cycles: one for the add and one for the store, which leaves this."), later=True)
 
 
@@ -138,7 +145,8 @@ def efficiency(c):
     c.part("fp", "middle", "Vector registers", "queue", "One for each floating-point or vector result still in flight.", held=["renamed", "retired"], takes=VECTORS, file="fp", size=c.fits("vectors", "registers", 0, 5, "So close to the 128 renames that either may be what stops it.", [says(M1, 74, "registers"), says(ICESTORM, 87, "registers")], least=True))
     c.part("flags", "middle", "Flag registers", "queue", "One for each compare, or other setting of the flags, still in flight.", held=["renamed", "retired"], takes=["flags", "fcmp"], file="flags", size=c.fits("compares", "registers", 0, 1, NEAR, [says(M1, 38, "registers")]), extra=["adds_flags"])
     c.part("branches", "middle", "Branches in flight", "queue", "What it takes to come back if a guess was wrong.", held=["renamed", "retired"], takes=["branch"], size=c.fits("untaken", "branches", 0, 2, NEAR), extra=["groups"])
-    c.part("loads", "middle", "Load queue", "queue", "Loads, until nothing can prove them wrong any more.", held=["renamed", "done"], takes=["load"], size=c.fits("load_queue", "loads", 1, 2, "Behind a load whose own address isn't known. Without one 105 fit.", [says(ICESTORM, 30, "loads")]))
+    c.part("loads", "middle", "Load queue", "queue", "Loads, until nothing can prove them wrong any more.", held=["issued", "done"], takes=["load"], extra=["load_queue"],
+           size=queued(c, [c.fits("load_queue", "loads", 1, 2, "Where what comes after is only arithmetic. It is the 36 in the queue and the 24 that wait in front of it, in the load and store scheduler."), says(ICESTORM, 30, "loads")]))
     c.part("stores", "middle", "Store queue", "queue", "Stores, until they are in the cache.", held=["renamed", "done"], takes=["store"], size=c.fits("store_queue", "stores", 0, 2, "Behind a load whose own address isn't known. Without one 105 fit.", [c.atlas(38, "stores", (35, 40), "Behind a load that misses."), says(ICESTORM, 18, "stores")]))
     queue = "Instructions that wait for data or a unit."
     c.part("wait_int", "back", "Integer scheduler", "queue", queue, held=["renamed", "issued"], takes=["int", "shift", "flags", "select", "mul", "madd", "div", "bits", "crc", "branch", "jump"], next=["branch", "flag", "odd"], size=c.fits("wait_add", "instructions", 0, 2, "Adds that all wait for one value.", [says(M1, 36, "instructions")]))
@@ -169,6 +177,19 @@ def efficiency(c):
           [c.m(40, "cycles", "hands", (36, 52), "Now and then a whole run takes 36 to 52 cycles a turn. It comes and goes between runs, and why isn't known.")]), later=False)
 
 
+def queued(c, others):
+    """The load queue: N loads behind one without an address, and one more that a chain waits for. All N + 2 have to be in it."""
+    n = c.last("loads_then_load", 100)
+    return c.m(n + 2, "loads", "loads_then_load", (n, n + 3), f"Behind a load whose address isn't known yet, {n} loads leave room for one more, which a chain waits for: with the first and the last that is {n + 2}. A few more and now and then it still fits.", others, curve=c.curve("loads_then_load"))
+
+
+def fmla(c):
+    """Its rate. The loop of `rates` gives each of 28 registers a sum of its own, and there the core falls short of what it can do."""
+    p, old = c.points("fmla_rate")["its own sum, 16 registers"], c.rate("fmla")
+    return c.m(round(1 / p[1], 2), "a cycle", "fmla_rate", (round(1 / p[3], 2), round(1 / p[2], 2)), "With 16 sums side by side, and with a new sum each time." if c.id == "p" else "With 16 sums side by side.",
+               [c.m(round(old[0], 2), "a cycle", "rates", tuple(round(x, 2) for x in old[1]), "With 28 sums side by side: too low, the order of the work gets in the way.")] if old[0] < .97 / p[1] else [])
+
+
 def costs(c, lat, rate, ch, others, load, hand, later):
     big = c.id == "p"
     out = ch["fmov x, d; fmov d, x"][1]
@@ -181,7 +202,7 @@ def costs(c, lat, rate, ch, others, load, hand, later):
                 ("jump", "Jump", "b", c.m(1, "cycles", "rates", None, "It gives no result. Counted as one."), rate("b, to the next")), ("load", "Load", "ldr x0, [x1]", load, rate("ldr x")), ("store", "Store", "str x0, [x1]", c.m(1, "cycles", "rates", None, "It gives no result. Counted as done one cycle after its data and address are there."), rate("str x")),
                 ("atomic", "Atomic", "ldadd x0, x1, [x2]", c.atlas(6.8, "cycles", (6.8, 6.8), "Alone, on a performance core."), None),
                 ("fadd", "Floating-point add", "fadd v0.4s, v1.4s, v2.4s", lat("fadd", "From one add to the next, on average. To another kind of instruction it is 3." if big else ""), rate("fadd")), ("fmul", "Floating-point multiply", "fmul v0.4s, v1.4s, v2.4s", c.m(round(ch["fmla, factor"][1] if big else 4.0, 2), "cycles", "chains", (4.0, 4.1), "As the factors of a multiply-and-add."), rate("fmul")),
-                ("fma", "Floating-point multiply and add", "fmla v0.4s, v1.4s, v2.4s", c.m(4.0, "cycles", "chains", (4.0, 4.1), "From its factors."), rate("fmla", others.get("fma", ()))),
+                ("fma", "Floating-point multiply and add", "fmla v0.4s, v1.4s, v2.4s", c.m(4.0, "cycles", "chains", (4.0, 4.1), "From its factors."), fmla(c)),
                 ("simd", "Vector whole numbers", "add v0.4s, v1.4s, v2.4s", c.atlas(2.0, "cycles", (2.0, 2.0), "A chain of vector adds."), rate("add v")),
                 ("fcvt", "Vector multiply of whole numbers, conversion", "mul v0.4s, v1.4s, v2.4s", c.m(3, "cycles", "rates", None, "Taken from the CPU profiler's costs."), rate("mul v")), ("fcmp", "Floating-point compare", "fcmp d0, d1", c.m(1, "cycles", "rates", None, "How soon the flags are there wasn't measured. Counted as one, which is too few."), rate("fcmp")),
                 ("fdiv", "Floating-point divide", "fdiv d0, d1, d2", lat("fdiv d"), rate("fdiv d")), ("fsqrt", "Square root", "fsqrt d0, d1", lat("fsqrt d"), rate("fsqrt d")), ("to_fp", "Integer to vector register", "fmov d0, x0", half, rate("fmov d, x")), ("from_fp", "Vector to integer register", "fmov x0, d0", half, rate("fmov x, d")),

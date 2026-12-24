@@ -55,6 +55,11 @@ class Core:
         a, b = self.got(name)["at"]
         return self.m(a + add, unit, name, (a + add - slack, b + add + slack), note, others, curve=self.curve(name), **more)
 
+    def last(self, name, jump):
+        """The most that fits every time: the last number before the first one that takes `jump` cycles more than the shortest."""
+        pts = sorted((p[0], p[1]) for p in self.got(name)["points"])
+        return max(x for x, _ in pts if all(y < pts[0][1] + jump for x_, y in pts if x_ <= x))
+
     def rate(self, op, name="rates"):
         p = self.points(name)[op]
         return 1 / p[1], (1 / max(p[3], p[1]), 1 / p[2])

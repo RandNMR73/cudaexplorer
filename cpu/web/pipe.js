@@ -62,7 +62,7 @@ window.KXCore = (() => {
   }
 
   /* ---------------- one part: every value, who says so, and the curve behind it */
-  const NAMES = { size: "Holds", width: "A cycle", packs: "Instructions in one place", count: "How many", latency: "Cycles", rate: "Each starts a cycle", shared_by: "Shared by" };
+  const NAMES = { size: "Holds", width: "A cycle", packs: "Instructions in one place", jumps: "Taken jumps among them", count: "How many", latency: "Cycles", rate: "Each starts a cycle", shared_by: "Shared by" };
   const source = (f) => (/^https?:/.test(f.source || "") ? h("a", { href: f.source, target: "_blank", rel: "noreferrer" }, f.by || new URL(f.source).host) : h("span", {}, f.source));
   function part(p, chip) {
     const rows = Object.keys(NAMES).filter((k) => p[k] && typeof p[k] === "object").flatMap((k) => [p[k], ...(p[k].others || [])].map((f, i) => h("tr", {}, h("td", {}, i ? "" : NAMES[k]), h("td", { class: "l" }, h("b", {}, amount(f)), Array.isArray(f.spread) && f.spread[0] !== f.spread[1] ? h("span", { class: "muted" }, ` ${f.spread.map((x) => num(x, 2)).join(" to ")}`) : ""), h("td", { class: "l" }, kind(f.kind)), h("td", { class: "l" }, source(f), f.note ? h("span", { class: "muted" }, " " + f.note) : ""))));

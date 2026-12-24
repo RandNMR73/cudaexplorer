@@ -57,16 +57,18 @@ def parts(chip, core):
     if not widths:
         raise Refused("Nobody knows how many instructions a cycle this core takes in, so no slot can be counted.")
     narrow = min(widths, key=lambda p: _value(p, "width"))
-    queues = []
+    queues, gates = [], []                                  # gates: a place is taken on the way to a unit, not on the way in
     for p in mine:
         if p["kind_of"] != "queue" or "held" not in p:
             continue
         if isinstance(p.get("size"), dict) and p["size"].get("weak"):
             left.append(f"{p['name']}: the only size there is comes from a weak source, so it never stops the core here.")
             continue
-        if _value(p, "size") is None and p["held"][0] == "renamed":
+        if _value(p, "size") is None and p["held"][0] in ("renamed", "issued"):
             left.append(f"{p['name']}: its size isn't known, so it never stops the core here.")
-        if _value(p, "size") is not None and p["held"][0] == "renamed":
+        if _value(p, "size") is not None and p["held"][0] == "issued":
+            gates.append(_Queue(p))
+        elif _value(p, "size") is not None and p["held"][0] == "renamed":
             queues.append(_Queue(p))
             if isinstance(p["size"], dict) and p["size"].get("least"):
                 left.append(f"{p['name']} holds at least {_value(p, 'size'):,}. The model takes it as exactly that.")
@@ -91,7 +93,7 @@ def parts(chip, core):
             if isinstance(w.get(k), dict) and w[k].get("weak"):
                 left.append(f"{w.get('name', w['id'])}: its {k} is from a weak source.")
     end = next((_value(p, "width") for p in mine if p["kind_of"] == "width" and p["stage"] == "end" and _value(p, "width") and not p["width"].get("least")), None)
-    return {"width": int(_value(narrow, "width")), "narrow": narrow["id"], "whole": bool(narrow.get("whole")), "jumps": _value(narrow, "jumps"), "queues": queues, "units": units, "work": work, "left": left, "jump": jump, "wrong": _value(wrong, "latency") if wrong else None, "end": end,
+    return {"width": int(_value(narrow, "width")), "narrow": narrow["id"], "whole": bool(narrow.get("whole")), "jumps": _value(narrow, "jumps"), "queues": queues, "gates": gates, "units": units, "work": work, "left": left, "jump": jump, "wrong": _value(wrong, "latency") if wrong else None, "end": end,
             "fetch": fetch, "line": _value(line, "size", 4 * int(fetch)) if fetch else None}
 
 
@@ -111,7 +113,7 @@ class _Even:
         return whole + (1 if up else 0)
 
 
-def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360, stall=0):
+def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360, held=0):
     """`program`: one turn, in program order, each {"class", "uses", "defs"} and, where it matters:
        "latency"  instead of the class's own.             "late"     {register: cycles}: wanted only that much later than the rest
        "late_ones" [registers] that may come as much later as the class's own `late` says
@@ -121,7 +123,7 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360, stall=0
        "each"     [{…}, …] any of these again for turn 0, 1, …, repeated
        "data"     the register a store writes to memory.  "hand"     "steady": a load of one unmoving place, which this core may hand over by name; "named": it always does
        "quick"    [registers] it writes that are ready after one cycle, whatever the rest takes: a pointer that moves on
-    `stall`: nothing enters before this cycle, so what is fetched piles up: how a loop goes on once it has fallen behind.
+    `held`: the first load of the first turn takes this many cycles, so the core fills up behind it: how a loop goes on once it has fallen behind.
     `points`: how finely each queue's filling is told: at most so many numbers, each the highest of some cycles.
     `keep`: turns whose instructions are listed one by one, first and count. The slots are those of the settled part, the last `settle` of the turns."""
     if not program:
@@ -130,7 +132,7 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360, stall=0
     inorder = next((c.get("order") == "in" for c in chip.get("cores", []) if c.get("id") == core), False)      # nothing starts before all that came earlier has
     rewrite = next((c.get("rewrite") == "waits" for c in chip.get("cores", []) if c.get("id") == core), False)     # writing a register waits for the one who wrote it before
     pairs, mates = _pairs(chip, core, m["left"]) if inorder else None, []      # those that started in this cycle
-    W, queues, units = m["width"], m["queues"], m["units"]
+    W, queues, units, gates = m["width"], m["queues"], m["units"], m["gates"]
     for op in program:
         op.setdefault("writes", {})
         for r in op.get("defs", ()):
@@ -179,7 +181,8 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360, stall=0
             return root(p, deep + 1)
         if s["ready"] is not None and s["ready"] > cycle:
             return root(s["last"], deep + 1) if s["last"] is not None and s["last"] != n else {"kind": "result", "op": s["i"], "level": None}
-        return {"kind": "unit", "op": s["i"], "class": s["op"]["class"]}
+        shut = next((q for q in gates if q.need(s["op"]) and q.used >= q.size), None)
+        return {"kind": "place", "op": s["i"], "class": shut.name} if shut else {"kind": "unit", "op": s["i"], "class": s["op"]["class"]}
 
     def is_ready(n, at):
         s = S[n]
@@ -325,6 +328,10 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360, stall=0
             pick = None
             for (sched, k), heap in ready.items():
                 if heap and (pick is None or heap[0] < pick[0]):
+                    shut = next((q for q in gates if ("all" in q.takes or k in q.takes) and q.used >= q.size), None)
+                    if shut:
+                        S[heap[0]]["shut"] = shut.name
+                        continue
                     if sched is not None and behind[sched].width and behind[sched].went >= behind[sched].width:
                         continue
                     if sched is not None and behind[sched].inorder:
@@ -344,6 +351,11 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360, stall=0
                 del ready[key]
             s, op = S[n], S[n]["op"]
             s["issued"], s["unit"] = cycle, u.name
+            for q in gates:
+                if q.need(op):
+                    q.used += 1
+                    q.most = max(q.most, q.used)
+                    s["holds"].setdefault(q.until, []).append((q, 1))
             if key[0] is not None:
                 behind[key[0]].went += 1
             each = op.get("rate") or u.rate or 1
@@ -360,7 +372,7 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360, stall=0
         mates.clear()
         used, why = 0, all_or_none() if m["whole"] else None
         passed = 0
-        while used < W and buffer and why is None and cycle >= stall and not (m["jumps"] and passed >= m["jumps"]):
+        while buffer and why is None and (used < W and not (m["jumps"] and passed >= m["jumps"]) or buffer[0] and program[buffer[0] % count].get("joined")):     # one that is joined comes with the one before it
             n = buffer[0]
             op = _at(program[n % count], n // count)
             if op.get("joined") and n:
@@ -481,6 +493,8 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360, stall=0
                 elif op.get("level"):
                     s["level"], lat = op["level"][0], op["level"][1]
                 s["latency"] = max(1 if op.get("defs") else 0, even((n % count, "l"), lat))
+                if held and op["class"] == "load":
+                    s["latency"], held = held, 0
             if op.get("removed"):
                 src = [made[r] for r in op.get("uses", ()) if r in made]
                 s["issued"] = None
@@ -547,7 +561,7 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360, stall=0
             else:
                 cause = ("front:" + front_why, "front", None, None)
         lost.append((used, cause))
-        for q in queues:
+        for q in (*queues, *gates):
             q.over.append(q.used)
         # the front end fills what is empty, until a taken jump
         if waits_for is not None and S[waits_for] and S[waits_for]["done"] is not None:
@@ -582,7 +596,7 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360, stall=0
         cycle += 1
     if head < total:
         m["left"].append(f"Cut after {MOST:,} cycles.")
-    return _result(m, S[:total], program, count, turns, lost, queues, units, cycle, first, keep, settled_at, points)
+    return _result(m, S[:total], program, count, turns, lost, [*queues, *gates], units, cycle, first, keep, settled_at, points)
 
 
 def _pairs(chip, core, left):
@@ -656,7 +670,7 @@ def _result(m, S, program, count, turns, lost, queues, units, cycle, first, keep
                 p = S[s["last"] % len(S)]                  # a pointer that moves on stands in the second half: the same instruction
                 waits.append({"moment": "ready", "cycles": s["ready"] - s["renamed"] - 1, "kind": "store" if s["store"] == s["last"] else "result", "op": p["i"], "turn": p["turn"], "reg": next((r for r, q in s["from"].items() if q == s["last"]), None)})
             if s["issued"] > (s["ready"] or 0):
-                waits.append({"moment": "issued", "cycles": s["issued"] - s["ready"], "kind": "unit", "class": s["op"]["class"]})
+                waits.append({"moment": "issued", "cycles": s["issued"] - s["ready"], "kind": "place" if s.get("shut") else "unit", "class": s.get("shut") or s["op"]["class"]})
         if s["retired"] is not None and s["done"] is not None and s["retired"] > s["done"] + 1:
             waits.append({"moment": "retired", "cycles": s["retired"] - max(s["done"], s["renamed"] + 1), "kind": "order"})
         life.append({**{k: s[k] for k in ("i", "turn", "decoded", "renamed", "ready", "issued", "done", "retired", "unit", "level")}, "queue": s["sched"], "waits": waits, "handed": s.get("handed"),
