@@ -4,7 +4,7 @@
     python3 explorer.py embedded published [NAME]  every one of them, hits and misses
 
 The prediction is written and committed before the published number is read, so it can't be bent to fit. That is weaker than timing a board of our own: nobody here saw the board.
-A prediction is never changed afterwards. When the model or a chip's data changes, embedded/tests/test_pairing.py says which predictions it would now make differently.
+A prediction is never changed afterwards. Once a source has been used to correct a core's file, its own file says so in `used`, and what the model says now stands beside each row as `now`. That is no test: it was made to agree.
 """
 from __future__ import annotations
 
@@ -46,10 +46,7 @@ def predict(core, arch, code):
         got = model.run(chip, x["cores"][0]["id"], turn, 200)
     except (e.Refused, model.Refused) as err:
         return {"cycles": None, "why": str(err)}
-    slower, faster = [s for s in got["left_out"] if s.startswith("Whether ")], []
-    for p in x["pipeline"]:
-        if got["slots"].get("wait:unit") and p["kind_of"] == "unit" and (p.get("count") or {}).get("value") is None and sum(op["class"] in p.get("takes", ()) for op in turn * 2) > 1:
-            faster.append(f"{p['name']}: how many there are isn't known. The model takes one.")
+    slower, faster = ([s for s in got["left_out"] if test(s)] for test in (lambda s: s.startswith("Whether "), lambda s: "how many there are isn't known" in s))
     return {"cycles": round(got["cycles"], 2), "slower": slower, "faster": faster}
 
 
@@ -70,8 +67,8 @@ def compared(core=None):
     for ident, d in every().items():
         if core and d["core"] != core:
             continue
-        rows = [dict({k: s.get(k) for k in ("name", "code", "predicted", "published", "slower", "faster", "why", "said")}, verdict=verdict(s)) for s in d["sequences"]]
-        out.append(dict({k: d.get(k) for k in ("title", "author", "source", "weak", "core", "measured_on", "method", "blind")}, id=ident, rows=rows, counts={k: sum(r["verdict"] == k for r in rows) for k in WORDS}, without=sum(r["verdict"] is None for r in rows)))
+        rows = [dict({k: s.get(k) for k in ("name", "code", "predicted", "published", "slower", "faster", "why", "said")}, verdict=verdict(s), **({"now": predict(d["core"], d["arch"], s["code"])["cycles"]} if d.get("used") else {})) for s in d["sequences"]]
+        out.append(dict({k: d.get(k) for k in ("title", "author", "source", "weak", "core", "measured_on", "method", "blind", "used")}, id=ident, rows=rows, counts={k: sum(r["verdict"] == k for r in rows) for k in WORDS}, without=sum(r["verdict"] is None for r in rows)))
     return out
 
 

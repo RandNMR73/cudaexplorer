@@ -1,0 +1,107 @@
+{
+ "title": "Cortex-M7 VFMA usage",
+ "author": "a user of Arm's community forum",
+ "source": "https://community.arm.com/support-forums/f/architectures-and-processors-forum/9930/cortex-m7-vfma-usage",
+ "weak": true,
+ "core": "cortex-m7",
+ "arch": "thumb",
+ "measured_on": "STM32H7, code in the ITCM and data in the DTCM",
+ "method": "The ten instructions repeated 50 times without a loop, between two reads of the cycle counter, with the cost of the reads taken off. Given here for ten.",
+ "blind": "The code was read first, with the results held back. The predictions were committed before anybody here read a result. Six more sequences of the thread are left out, because a search had already given away how they went.",
+ "sequences": [
+  {
+   "name": "Adds",
+   "code": [
+    "vadd.f32 s2, s1, s0",
+    "vadd.f32 s5, s4, s3",
+    "vadd.f32 s8, s7, s6",
+    "vadd.f32 s11, s10, s9",
+    "vadd.f32 s14, s13, s12",
+    "vadd.f32 s17, s16, s15",
+    "vadd.f32 s20, s19, s18",
+    "vadd.f32 s23, s22, s21",
+    "vadd.f32 s26, s25, s24",
+    "vadd.f32 s29, s28, s27"
+   ],
+   "predicted": 10.0,
+   "faster": [
+    "Float unit: how many there are isn't known. One is taken here, and instructions waited for it, so the real time may be shorter."
+   ]
+  },
+  {
+   "name": "Multiplies and adds in turn",
+   "code": [
+    "vmul.f32 s2, s1, s0",
+    "vadd.f32 s5, s4, s3",
+    "vmul.f32 s8, s7, s6",
+    "vadd.f32 s11, s10, s9",
+    "vmul.f32 s14, s13, s12",
+    "vadd.f32 s17, s16, s15",
+    "vmul.f32 s20, s19, s18",
+    "vadd.f32 s23, s22, s21",
+    "vmul.f32 s26, s25, s24",
+    "vadd.f32 s29, s28, s27"
+   ],
+   "predicted": 10.0,
+   "faster": [
+    "Float unit: how many there are isn't known. One is taken here, and instructions waited for it, so the real time may be shorter."
+   ]
+  },
+  {
+   "name": "One sum",
+   "code": [
+    "vfma.f32 s31, s1, s0",
+    "vfma.f32 s31, s4, s3",
+    "vfma.f32 s31, s7, s6",
+    "vfma.f32 s31, s10, s9",
+    "vfma.f32 s31, s13, s12",
+    "vfma.f32 s31, s16, s15",
+    "vfma.f32 s31, s19, s18",
+    "vfma.f32 s31, s22, s21",
+    "vfma.f32 s31, s25, s24",
+    "vfma.f32 s31, s28, s27"
+   ],
+   "predicted": 30.0
+  },
+  {
+   "name": "Moves",
+   "code": [
+    "vmov s1, s0",
+    "vmov s17, s16",
+    "vmov s3, s2",
+    "vmov s19, s18",
+    "vmov s5, s4",
+    "vmov s21, s20",
+    "vmov s7, s6",
+    "vmov s23, s22",
+    "vmov s9, s8",
+    "vmov s25, s24",
+    "vmov s11, s10",
+    "vmov s27, s26",
+    "vmov s13, s12",
+    "vmov s29, s28",
+    "vmov s15, s14",
+    "vmov s31, s30"
+   ],
+   "predicted": null,
+   "why": "vmov isn't one of the instructions there are facts for on this core. Its kinds: int, intshift, shift, flags, move, bits, simd, nop, it, mul, div, branch, jump, load, store, atomic, fp, fadd64, fma, fmla, fdiv, fsqrt, fp64, fma64, fmla64, fdiv64, fsqrt64."
+  },
+  {
+   "name": "Moves and multiplies in turn",
+   "code": [
+    "vmov.32 s1,s0",
+    "vmul.f32 s5,s4,s3",
+    "vmov.32 s7,s6",
+    "vmul.f32 s11,s10,s9",
+    "vmov.32 s13,s12",
+    "vmul.f32 s17,s16,s15",
+    "vmov.32 s19,s18",
+    "vmul.f32 s23,s22,s21",
+    "vmov.32 s25,s24",
+    "vmul.f32 s29,s28,s27"
+   ],
+   "predicted": null,
+   "why": "vmov.32 isn't one of the instructions there are facts for on this core. Its kinds: int, intshift, shift, flags, move, bits, simd, nop, it, mul, div, branch, jump, load, store, atomic, fp, fadd64, fma, fmla, fdiv, fsqrt, fp64, fma64, fmla64, fdiv64, fsqrt64."
+  }
+ ]
+}

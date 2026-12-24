@@ -1,0 +1,69 @@
+{
+ "title": "Benchmarking and analysing the NIST PQC lattice-based signature schemes on the Cortex-M7, slide 17",
+ "author": "James Howe and Bas Westerbaan",
+ "source": "https://csrc.nist.gov/csrc/media/Presentations/2022/benchmarking-and-analysing-nist-pqc-lattice-based/images-media/session4-howe-benchmarking-analysing-pqc2022.pdf",
+ "core": "cortex-m7",
+ "arch": "thumb",
+ "measured_on": "four STM32 boards with a Cortex-M7",
+ "method": "Ten of the instruction in a row, between two reads of the cycle counter. The number is for all ten and includes reading the counter, which the model leaves out, so a few cycles more are expected. The slides show the code for vmul.f64 and say that it was repeated for each instruction.",
+ "blind": "The slides were first read with every digit hidden, and the predictions were committed before anybody here read a number. That the time depends on the exponents was in the words, so it was known; the model has no such rule and says the same for all three.",
+ "sequences": [
+  {
+   "name": "Random numbers, on average",
+   "code": [
+    "vadd.f64 d4, d5, d6",
+    "vadd.f64 d4, d5, d6",
+    "vadd.f64 d4, d5, d6",
+    "vadd.f64 d4, d5, d6",
+    "vadd.f64 d4, d5, d6",
+    "vadd.f64 d4, d5, d6",
+    "vadd.f64 d4, d5, d6",
+    "vadd.f64 d4, d5, d6",
+    "vadd.f64 d4, d5, d6",
+    "vadd.f64 d4, d5, d6"
+   ],
+   "predicted": 20.0,
+   "faster": [
+    "Float unit: how many there are isn't known. One is taken here, and instructions waited for it, so the real time may be shorter."
+   ]
+  },
+  {
+   "name": "Random numbers with the same exponent",
+   "code": [
+    "vadd.f64 d4, d5, d6",
+    "vadd.f64 d4, d5, d6",
+    "vadd.f64 d4, d5, d6",
+    "vadd.f64 d4, d5, d6",
+    "vadd.f64 d4, d5, d6",
+    "vadd.f64 d4, d5, d6",
+    "vadd.f64 d4, d5, d6",
+    "vadd.f64 d4, d5, d6",
+    "vadd.f64 d4, d5, d6",
+    "vadd.f64 d4, d5, d6"
+   ],
+   "predicted": 20.0,
+   "faster": [
+    "Float unit: how many there are isn't known. One is taken here, and instructions waited for it, so the real time may be shorter."
+   ]
+  },
+  {
+   "name": "Random numbers from two ranges of exponents",
+   "code": [
+    "vadd.f64 d4, d5, d6",
+    "vadd.f64 d4, d5, d6",
+    "vadd.f64 d4, d5, d6",
+    "vadd.f64 d4, d5, d6",
+    "vadd.f64 d4, d5, d6",
+    "vadd.f64 d4, d5, d6",
+    "vadd.f64 d4, d5, d6",
+    "vadd.f64 d4, d5, d6",
+    "vadd.f64 d4, d5, d6",
+    "vadd.f64 d4, d5, d6"
+   ],
+   "predicted": 20.0,
+   "faster": [
+    "Float unit: how many there are isn't known. One is taken here, and instructions waited for it, so the real time may be shorter."
+   ]
+  }
+ ]
+}
