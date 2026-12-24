@@ -21,11 +21,11 @@ import modal
 
 HERE = Path(__file__).resolve().parent
 WATCH = "/opt/cuda_watch"
-CUDA = ("nvidia-cuda-nvcc", "nvidia-cuda-crt", "nvidia-nvvm", "nvidia-cuda-runtime", "nvidia-cuda-cupti")
+CUDA = ("nvidia-cuda-nvcc", "nvidia-cuda-crt", "nvidia-nvvm", "nvidia-cuda-runtime", "nvidia-cuda-cupti", "nvidia-cuda-nvrtc", "nvidia-nvjitlink")
 # one image for each set of packages that can live together
 IMAGES = {
     "torch": ("torch==2.12.1", "numpy", *CUDA[:3]),
-    "arrays": ("cupy-cuda13x", "numba", "warp-lang", "numpy", *CUDA),
+    "arrays": ("cupy-cuda13x", "numba-cuda[cu13]", "warp-lang", "numpy<2.4", *CUDA),
     "jax": ("jax[cuda13]", "numpy", CUDA[4]),
     "native": CUDA}
 
@@ -36,9 +36,10 @@ def image(kind):
         return None
     return (modal.Image.debian_slim(python_version="3.12").apt_install("build-essential", "binutils").uv_pip_install(*IMAGES[kind])
             .add_local_file(HERE / "cuda_watch.cpp", f"{WATCH}/cuda_watch.cpp", copy=True)
+            .add_local_file(HERE / "cuda_watch_start.cpp", f"{WATCH}/cuda_watch_start.cpp", copy=True)
             .add_local_file(HERE / "cuda_watch.sh", f"{WATCH}/cuda_watch.sh", copy=True).run_commands(f"bash {WATCH}/cuda_watch.sh")
             .add_local_file(HERE / "cuda_timeline.py", f"{WATCH}/cuda_timeline.py", copy=True)
-            .env({"PATH": "/opt/cuda/bin:/usr/local/bin:/usr/bin:/bin", "PYTHONUNBUFFERED": "1"}))
+            .env({"PATH": "/opt/cuda/bin:/usr/local/bin:/usr/bin:/bin", "PYTHONUNBUFFERED": "1", "CUDA_HOME": "/opt/cuda"}))
 
 
 app = modal.App("perf-program")
@@ -69,7 +70,7 @@ def native_line(addresses, kernel, known={}):  # noqa: B006 - a cache
 def once(command, light, limit):
     for f in Path("/tmp").glob("watch.*"):
         f.unlink()
-    env = {**os.environ, "CUDA_INJECTION64_PATH": f"{WATCH}/cuda_watch.so", "CUDA_WATCH_OUT": "/tmp/watch", **({"CUDA_WATCH_LIGHT": "1"} if light else {})}
+    env = {**os.environ, "CUDA_INJECTION64_PATH": f"{WATCH}/cuda_watch_start.so", "CUDA_WATCH_OUT": "/tmp/watch", **({"CUDA_WATCH_LIGHT": "1"} if light else {})}
     t0 = time.perf_counter()
     p = subprocess.Popen(command, cwd="/work", env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace", start_new_session=True)
     try:
@@ -85,7 +86,7 @@ def once(command, light, limit):
     return {"wall": wall, "said": said[-600:]}, sorted(Path("/tmp").glob("watch.*"), key=lambda f: -f.stat().st_size)
 
 
-@app.function(image=image(KIND), gpu=GPU, cpu=2, memory=8192, timeout=600, max_containers=1)
+@app.function(image=image(KIND), gpu=GPU, cpu=2, memory=8192, timeout=1500, max_containers=1)
 def run(files, commands, sms, rounds, limit):
     sys.path.insert(0, WATCH)
     import cuda_timeline as timeline

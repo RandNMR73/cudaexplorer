@@ -24,7 +24,7 @@ import cuda_waits as waits
 
 HERE = Path(__file__).resolve().parent
 USES = (("jax", ("jax", "flax")), ("arrays", ("cupy", "numba", "warp")), ("torch", ("torch", "triton")))
-LIMIT = 120         # seconds for one run of the program. A stuck one is stopped, so it can't go on billing
+LIMIT = 300         # seconds for one run of the program. A stuck one is stopped, so it can't go on billing
 SAYS = {
     "launch": ("starting work", "Do more in each launch: batch the small operations, or let a compiler fuse them (torch.compile, jax.jit, one kernel in place of many).",
                "The GPU stood idle while the program was inside CUDA's calls: starting work, or waiting for it to begin or to report back."),

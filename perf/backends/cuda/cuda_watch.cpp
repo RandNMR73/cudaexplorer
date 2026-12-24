@@ -1,4 +1,5 @@
-// Watches what a process does on an NVIDIA GPU, whatever language it is written in. CUDA loads this library by itself when CUDA_INJECTION64_PATH names it.
+// Watches what a process does on an NVIDIA GPU, whatever language it is written in. CUDA loads cuda_watch_start.so by itself when
+// CUDA_INJECTION64_PATH names it, and that loads this.
 // It writes $CUDA_WATCH_OUT.PID as lines of tab-separated fields when the process ends:
 //   K start end correlation grid block name      a kernel ran on the GPU
 //   C start end correlation kind bytes           a copy or a fill ran on the GPU; kind is CUPTI's
@@ -24,6 +25,7 @@ namespace {
 FILE* out;
 std::mutex lock;
 bool recording;
+pid_t owner;
 const char* called_by[2][2000];       // the calls' names, read once at the start: CUPTI's delivery thread must not call back into it
 
 template <class F> F find(const char* name) { return reinterpret_cast<F>(dlsym(RTLD_DEFAULT, name)); }
@@ -179,6 +181,7 @@ void stamp(char what) {
 }
 
 void finish() {
+  if (getpid() != owner) return;      // a forked helper of the program: CUPTI doesn't work in it
   stamp('E');
   if (recording) cuptiActivityFlushAll(1);
   std::lock_guard<std::mutex> hold(lock);
@@ -187,7 +190,7 @@ void finish() {
 }
 }  // namespace
 
-extern "C" int InitializeInjection() {
+extern "C" int cuda_watch_begin() {
   static bool once = false;
   if (once) return 1;
   once = true;
@@ -195,6 +198,7 @@ extern "C" int InitializeInjection() {
   if (!to) return 1;
   out = fopen((std::string(to) + "." + std::to_string(getpid())).c_str(), "w");
   if (!out) return 1;
+  owner = getpid();
   stamp('I');
   atexit(finish);
   if (getenv("CUDA_WATCH_LIGHT")) return 1;      // only the two times, for a run that is not slowed down

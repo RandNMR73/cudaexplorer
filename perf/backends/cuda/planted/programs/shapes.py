@@ -5,7 +5,7 @@ model = torch.compile(torch.nn.Sequential(torch.nn.Linear(256, 256), torch.nn.GE
 torch._dynamo.config.cache_size_limit = 100
 total = 0.0
 with torch.no_grad():
-    for length in range(8, 40):
+    for length in range(8, 16):
         words = torch.rand(length, 256, device="cuda")
         total += model(words).sum()
 print(float(total))
