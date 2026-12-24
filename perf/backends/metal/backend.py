@@ -12,6 +12,15 @@ from backends import Ready, Request  # noqa: E402
 
 TITLE = "Apple GPU (this Mac)"
 SUFFIXES = (".metal",)
+PROGRAMS = True
+ONCE = True                 # with --once the program is started only one time
+RUNS = 2
+LANGUAGES = [
+    {"name": "Metal (compute kernels)", "state": "untested", "note": "The grade hasn't been run yet."},
+    {"name": "MLX (Python)", "state": "untested", "note": "The grade hasn't been run yet."},
+    {"name": "PyTorch (MPS)", "state": "untested", "note": "It isn't installed here, so nobody has tried it."},
+    {"name": "Swift, Objective-C and anything else that uses Metal", "state": "untested", "note": "The program must not be signed with a hardened runtime, or macOS keeps the watching library out."},
+]
 
 
 def ready() -> Ready:
@@ -35,10 +44,16 @@ def targets() -> list[dict]:
 
 
 def why(request: Request) -> dict:
+    if request.command:
+        import metal_program
+        return metal_program.why(request)
     import metal_explain
     return metal_explain.why(request)
 
 
 def prove(slow, fixed, case) -> dict:
+    if case.get("run"):
+        import metal_program
+        return metal_program.prove(slow, fixed, case)
     import metal_explain
     return metal_explain.prove(slow, fixed, case)
