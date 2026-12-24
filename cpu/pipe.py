@@ -1,7 +1,7 @@
 """Inside the core: a chip's pipeline (core/chips), and one loop of a program through it (core/model.py), with every slot of every cycle accounted for.
 
-The pipeline is what somebody measured or published. What a program does in it is MODELLED: this Mac shows its counters only to an administrator. `compare` puts the measured
-time beside it, and the cycles the model can't explain are shown as that and not spread over the rest.
+The pipeline is what somebody measured or published. What a program does in it is MODELLED: the counts macOS gives without sudo (cycles and instructions of a thread, and samples of
+some events through Xcode) say how often something happened, not what each place did in each cycle. `compare` puts the measured time beside it, and the cycles the model can't explain are shown as that and not spread over the rest.
 """
 from __future__ import annotations
 
@@ -365,13 +365,14 @@ def look(built, start, end, chip_=None, which=None, first=0, turns=3, args=None,
     out["ipc"] = round(len(prog) / whole / r["cycles"], 2) if r["cycles"] else None
     out["headline"] = headline(out)
     out["note"] = NOTE
-    out["doubts"] = [t for on, t in ((any(s["handed"] for s in r["life"]), HANDOVER),
+    out["doubts"] = [t for on, t in ((path and wrong, "The share of wrong guesses you asked for isn't used: with the real branches the model works out which ones are wrong."),
+                                     (any(s["handed"] for s in r["life"]), HANDOVER),
                                      (r["cycles"] > least[0]["cycles"] * 1.1 if least else False, "No single limit explains the time: the parts get in each other's way."), (how, how and how["text"]),
                                      (not path and any(op.kind == "branch" for op in ops[:-1]), INSIDE)) if on]
     out["sources"] = {"program": {"kind": "modelled", "source": "core/model.py, one cycle at a time. Nothing watched the real core."},
                       "core": {"kind": "measured", "source": f"core/chips/{got['id']}.json: each size and width there has its own kind and source"}}
     if how:
-        out["sources"]["places"] = {"kind": "measured", "source": "the addresses of one recorded call (cpu/memory.py)"}
+        out["sources"]["places"] = {"kind": "measured", "source": "one recorded call (cpu/memory.py): its addresses" + (", and which way its branches went" if path else "")}
     for s in out["life"]:
         s["row"] = index[s.pop("i")]
         for w in s["waits"]:

@@ -7,7 +7,7 @@ What a processor core is made of, from the front end to retirement, and what one
     python3 explorer.py core FILE[:FUNCTION]              # a loop through it: where every slot went, how full each queue was
     python3 explorer.py core FILE --run                   # with the measured time, and the part of it the model can't explain
     python3 explorer.py core FILE --core e --turns 3      # on an efficiency core, three turns instruction by instruction
-    python3 explorer.py core FILE --real                  # with the addresses one call really touches
+    python3 explorer.py core FILE --real                  # with the addresses one call really touches, and the way its branches really go
     python3 explorer.py core FILE --wrong 20              # what if a branch in it is guessed wrong once in 20 turns
     … --json                                              # everything the view knows
 
@@ -30,7 +30,7 @@ A loop with two steady states, and one instruction's life:
 | sizes, widths, latencies of the M3's cores | measured on this Mac by timing, without admin rights, unless marked otherwise |
 | values for an M1 or an A17 Pro beside them | published by the person named |
 | what Apple has published | almost nothing. What nobody has measured says **not known** |
-| what your loop does in the core | **modelled**, one cycle at a time. Nothing watched the core: macOS shows its counters only to an administrator |
+| what your loop does in the core | **modelled**, one cycle at a time. Nothing watched the core cycle by cycle. macOS does give some counts without `sudo`: a thread's exact cycles and instructions, apart for the two kinds of core (that is how every time here is measured), and, with the full Xcode, samples of events such as wrong guesses and cache misses. They say how often something happened in a run, not what each place did in each cycle. Tried from an account that is an administrator; a standard one wasn't |
 
 **Every slot is accounted for.** The narrowest part of a performance core takes 9 instructions a cycle, so a cycle has 9 slots. Each is used, or lost to one cause:
 
@@ -196,9 +196,9 @@ No loop fills the load or the store queue in the model, because a load there is 
 
 What it leaves out:
 
-- Every load hits the first cache and every branch is guessed right, unless you ask for **Real addresses** or **Wrong guess**. A load that steps evenly is taken as fetched ahead.
-- Every branch inside the loop is taken as not jumping.
-- The load and store queues are only filled by loads that miss, so without real addresses they never stop the model.
+- Every load hits the first cache and every branch is guessed right, unless you ask for **Real places and branches** or **Wrong guess**. A load that steps evenly is taken as fetched ahead.
+- Every branch inside the loop is taken as not jumping, unless you ask for **Real places and branches**. Then one call is recorded and each turn runs what it really ran. Which of those branches the core guesses wrong isn't recorded; that is modelled (`cpu/paths.py`).
+- The load and store queues are only filled by loads that miss, so without real places they never stop the model.
 - On an efficiency core, a wrong guess behind 16 or more dependent instructions costs 1 to 2 cycles a turn more than the model says.
 - The load value predictor, wrong guesses about whether a load may pass a store, and everything outside the loop.
 - The oldest instruction that is ready goes first, to the unit that can do the least else. How the real core chooses isn't known.
