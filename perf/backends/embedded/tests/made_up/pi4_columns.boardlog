@@ -1,0 +1,14 @@
+boardlog 1
+made_up yes
+kind pi
+board pi4
+part 0xd08
+command ./columns
+stat
+1000000000,,cycles:u,400000000,100.00,,
+300000000,,instructions:u,400000000,100.00,0.30,insn per cycle
+1000,,r01:u,400000000,100.00,,
+50000000,,r03:u,400000000,100.00,,
+48000000,,r17:u,400000000,100.00,,
+2000,,r10:u,400000000,100.00,,
+end

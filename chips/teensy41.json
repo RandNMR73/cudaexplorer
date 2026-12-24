@@ -1,0 +1,1775 @@
+{
+ "id": "teensy41",
+ "name": "Teensy 4.1",
+ "maker": "PJRC",
+ "kind": "microcontroller",
+ "page": "/embedded/#board=teensy41",
+ "units": [
+  {
+   "id": "core",
+   "name": "Cortex-M7",
+   "parent": null,
+   "count": 1,
+   "about": "Runs the program, with no operating system unless you add one."
+  },
+  {
+   "id": "ram",
+   "name": "RAM1, tightly coupled",
+   "parent": null,
+   "count": 1,
+   "about": "Holds code and data the core reaches without waiting."
+  },
+  {
+   "id": "ram2",
+   "name": "RAM2",
+   "parent": null,
+   "count": 1,
+   "about": "Slower, behind the data cache; good for DMA."
+  },
+  {
+   "id": "flash",
+   "name": "Flash",
+   "parent": null,
+   "count": 1,
+   "about": "A separate chip. Code is copied from it to RAM1 at the start, unless marked FLASHMEM."
+  },
+  {
+   "id": "l1i",
+   "name": "Instruction cache",
+   "parent": "core",
+   "count": 1,
+   "about": "For code that isn't in tightly coupled memory."
+  },
+  {
+   "id": "l1d",
+   "name": "Data cache",
+   "parent": "core",
+   "count": 1,
+   "about": "For data that isn't in tightly coupled memory."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "core",
+   "name": "clock",
+   "value": 600000000,
+   "unit_of": "Hz",
+   "kind": "documented",
+   "source": "https://www.pjrc.com/store/teensy41.html",
+   "note": ""
+  },
+  {
+   "unit": "core",
+   "name": "issue width",
+   "value": 2,
+   "unit_of": "instructions/cycle",
+   "kind": "documented",
+   "source": "https://www.pjrc.com/store/teensy41.html",
+   "note": ""
+  },
+  {
+   "unit": "ram",
+   "name": "size",
+   "value": 524288,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://www.pjrc.com/store/teensy41.html",
+   "note": "Code and data share it."
+  },
+  {
+   "unit": "ram2",
+   "name": "size",
+   "value": 524288,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://www.pjrc.com/store/teensy41.html",
+   "note": ""
+  },
+  {
+   "unit": "flash",
+   "name": "size",
+   "value": 8126464,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://www.pjrc.com/store/teensy41.html",
+   "note": "What programs may use of the 8 MB chip."
+  },
+  {
+   "unit": "l1i",
+   "name": "size",
+   "value": 32768,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://www.pjrc.com/store/teensy41.html",
+   "note": ""
+  },
+  {
+   "unit": "l1d",
+   "name": "size",
+   "value": 32768,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://www.pjrc.com/store/teensy41.html",
+   "note": ""
+  },
+  {
+   "unit": "flash",
+   "name": "wait",
+   "value": null,
+   "unit_of": "cycles",
+   "kind": "unknown",
+   "source": "https://www.pjrc.com/store/teensy41.html",
+   "note": "PJRC only says that there is a delay when the cache doesn't hold the code."
+  }
+ ],
+ "curves": [],
+ "start": {
+  "Data in RAM2 or flash": "l1d",
+  "Code in flash": "l1i",
+  "Data in RAM1": "dtcm",
+  "Code in RAM1": "itcm"
+ },
+ "memory": [
+  {
+   "id": "l1i",
+   "name": "Instruction cache",
+   "kind": "cache",
+   "next": "ram",
+   "holds": "instructions",
+   "about": "Holds code from memory that isn't tightly coupled.",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+    "note": "ARM DDI 0489D, section 5.8."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "cores",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+    "note": "ARM DDI 0489D, section 5.8."
+   },
+   "size": {
+    "value": 32,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://www.pjrc.com/teensy/IMXRT1060CEC_rev4.pdf",
+    "note": "NXP IMXRT1060CEC rev 4, section 1.1."
+   },
+   "line": {
+    "value": 32,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://www.nxp.com/docs/en/application-note/AN12042.pdf",
+    "note": "NXP AN12042 rev 1, section 2.1."
+   },
+   "ways": {
+    "value": 2,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.nxp.com/docs/en/application-note/AN12042.pdf",
+    "note": "NXP AN12042 rev 1, section 2.1."
+   },
+   "replacement": {
+    "value": null,
+    "unit": "",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+    "note": "The manual doesn't say how a line to drop is picked."
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+    "note": "Not stated."
+   },
+   "misses_in_flight": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+    "note": "ARM DDI 0489D, table 5-3: 1 instruction fetch or fill."
+   },
+   "sets": {
+    "value": 512,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+    "note": "ARM DDI 0489D, table 3-7: the 32 KB row, 0x1FF + 1."
+   }
+  },
+  {
+   "id": "l1d",
+   "name": "Data cache",
+   "kind": "cache",
+   "next": "ram",
+   "about": "Holds data from memory that isn't tightly coupled. A miss hands over the wanted word first and fills the rest behind it.",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+    "note": "ARM DDI 0489D, section 5.8."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "cores",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+    "note": "ARM DDI 0489D, section 5.8."
+   },
+   "size": {
+    "value": 32,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://www.pjrc.com/teensy/IMXRT1060CEC_rev4.pdf",
+    "note": "NXP IMXRT1060CEC rev 4, section 1.1."
+   },
+   "line": {
+    "value": 32,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://www.nxp.com/docs/en/application-note/AN12042.pdf",
+    "note": "NXP AN12042 rev 1, section 2.1."
+   },
+   "ways": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.nxp.com/docs/en/application-note/AN12042.pdf",
+    "note": "NXP AN12042 rev 1, section 2.1."
+   },
+   "replacement": {
+    "value": null,
+    "unit": "",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+    "note": "The manual doesn't say how a line to drop is picked."
+   },
+   "write": {
+    "value": "back",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/PaulStoffregen/cores/blob/master/teensy4/startup.c",
+    "note": "PJRC's startup.c, configure_cache: RAM2, flash and added memory are set to write back."
+   },
+   "allocate": {
+    "value": true,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/PaulStoffregen/cores/blob/master/teensy4/startup.c",
+    "note": "PJRC's startup.c, configure_cache: write-allocate for the same regions."
+   },
+   "coherent": {
+    "value": false,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+    "note": "Section 5.8 describes no watching of other writers. DMA into cached memory needs the program to clean or drop lines."
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+    "note": "Not stated. jnk0le gives 1 cycle from a word load to its use, without saying whether it was the cache or tightly coupled memory."
+   },
+   "misses_in_flight": {
+    "value": 2,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+    "note": "ARM DDI 0489D, section 5.8.2 and table 5-3: two line-fill buffers."
+   },
+   "sets": {
+    "value": 256,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+    "note": "ARM DDI 0489D, table 3-7: the 32 KB row, 0xFF + 1."
+   }
+  },
+  {
+   "id": "itcm",
+   "name": "RAM1, the part for code",
+   "kind": "scratchpad",
+   "next": null,
+   "about": "Code is copied here from flash at the start, unless it is marked FLASHMEM.",
+   "size": {
+    "value": null,
+    "unit": "KB",
+    "kind": "unknown",
+    "source": "https://github.com/PaulStoffregen/cores/blob/master/teensy4/imxrt1062_t41.ld",
+    "note": "Code and data share 512 KB (16 banks of 32 KB). The linker gives code as many whole banks as it needs and data the rest (imxrt1062_t41.ld, _flexram_bank_config), so each program has its own split."
+   },
+   "bandwidth": {
+    "value": 64,
+    "unit": "bits/cycle",
+    "kind": "documented",
+    "source": "https://www.nxp.com/docs/en/application-note/AN12077.pdf",
+    "note": "NXP AN12077 rev 3, section 2.1.1: the width of the way to it."
+   },
+   "holds": "instructions",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.nxp.com/docs/en/application-note/AN12077.pdf",
+    "note": "NXP AN12077 rev 3, section 2.2.1: fast mode, the default."
+   }
+  },
+  {
+   "id": "dtcm",
+   "name": "RAM1, the part for data",
+   "kind": "scratchpad",
+   "next": null,
+   "about": "Ordinary variables and the stack.",
+   "size": {
+    "value": null,
+    "unit": "KB",
+    "kind": "unknown",
+    "source": "https://github.com/PaulStoffregen/cores/blob/master/teensy4/imxrt1062_t41.ld",
+    "note": "Code and data share 512 KB (16 banks of 32 KB). The linker gives code as many whole banks as it needs and data the rest (imxrt1062_t41.ld, _flexram_bank_config), so each program has its own split."
+   },
+   "banks": {
+    "value": 2,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+    "note": "ARM DDI 0489D, section 1.3.6."
+   },
+   "bandwidth": {
+    "value": 64,
+    "unit": "bits/cycle",
+    "kind": "modelled",
+    "source": "https://www.nxp.com/docs/en/application-note/AN12077.pdf",
+    "note": "Two ways of 32 bits, section 2.1.1."
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.nxp.com/docs/en/application-note/AN12077.pdf",
+    "note": "NXP AN12077 rev 3, section 2.2.1: fast mode, the default."
+   }
+  },
+  {
+   "id": "ram",
+   "name": "RAM2",
+   "kind": "main",
+   "next": null,
+   "about": "On the chip but farther away, reached through the caches. DMA buffers usually go here.",
+   "size": {
+    "value": 512,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://www.pjrc.com/teensy/IMXRT1060CEC_rev4.pdf",
+    "note": "NXP IMXRT1060CEC rev 4, section 1.1: the 512 KB that can't be made tightly coupled."
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "https://www.nxp.com/docs/en/application-note/AN12077.pdf",
+    "note": "Not stated. AN12077 rev 3, section 2.3, says only that its bus runs at a quarter of the core's clock."
+   },
+   "bandwidth": {
+    "value": 1.2,
+    "unit": "GB/s",
+    "kind": "modelled",
+    "source": "https://www.nxp.com/docs/en/application-note/AN12077.pdf",
+    "note": "64 bits x 150 MHz, a quarter of 600 MHz: AN12077 rev 3, sections 2.2.2 and 2.3. In steps of 1000. AN12077 describes the memory made from the flexible banks, so that the fixed half runs the same is assumed."
+   }
+  },
+  {
+   "id": "flash",
+   "name": "Flash",
+   "kind": "main",
+   "next": null,
+   "about": "A chip of its own, read over four wires and through the same two caches.",
+   "size": {
+    "value": 8,
+    "unit": "MB",
+    "kind": "documented",
+    "source": "https://www.pjrc.com/store/teensy41.html",
+    "note": "PJRC's page. Programs may use 7936 KB of it, by its linker file."
+   },
+   "latency": {
+    "value": 400,
+    "unit": "ns",
+    "kind": "documented",
+    "source": "https://forum.pjrc.com/threads/73428-Faster-way-to-read-a-single-byte-from-Flash-(or-ext-PSRAM)",
+    "note": "About 400, for one byte that isn't in the cache. Measured by TravisSmith on PJRC's forum in August 2023, clock not stated. At 600 MHz that would be 240 cycles.",
+    "by": "TravisSmith on PJRC's forum",
+    "weak": true
+   }
+  }
+ ],
+ "cores": [
+  {
+   "id": "core",
+   "name": "Cortex-M7",
+   "about": "An in-order core that can start two instructions a cycle."
+  }
+ ],
+ "pipeline": [
+  {
+   "id": "fetch",
+   "core": "core",
+   "stage": "front",
+   "name": "Fetch",
+   "kind_of": "width",
+   "next": [
+    "queue"
+   ],
+   "about": "Reads 64 bits of code a cycle: two long instructions or four short ones.",
+   "takes": [
+    "all"
+   ],
+   "width": {
+    "value": 64,
+    "unit": "bits",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+    "note": "ARM DDI 0489D, section 1.2.2."
+   }
+  },
+  {
+   "id": "guess",
+   "core": "core",
+   "stage": "front",
+   "name": "Branch predictor",
+   "kind_of": "predictor",
+   "next": [
+    "fetch"
+   ],
+   "about": "Remembers where recent branches went, so that a guessed jump costs no gap.",
+   "takes": [
+    "branch"
+   ],
+   "size": {
+    "value": 64,
+    "unit": "entries",
+    "kind": "documented",
+    "source": "https://www.semiaccurate.com/2015/04/30/arm-goes-great-detail-m7-core/",
+    "note": "SemiAccurate's report of an Arm talk calls it a 64-entry, 16-way branch target buffer. Arm's manual names the table (BTAC) and no size.",
+    "by": "Charlie Demerjian, SemiAccurate",
+    "weak": true
+   },
+   "latency": {
+    "value": 8,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+    "note": "A wrong guess costs 8 cycles, or 6 when the flags were set at least 3 cycles before. Measured by jnk0le on an STM32H743.",
+    "by": "jnk0le",
+    "others": [
+     {
+      "value": 4,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+      "note": "LLVM's table, MispredictPenalty.",
+      "by": "LLVM"
+     }
+    ]
+   },
+   "cases": [
+    {
+     "text": "bne, guessed not taken + the next instruction",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+     "note": "Documented by jnk0le, measured on an STM32H743. They start in the same cycle."
+    },
+    {
+     "text": "bne, guessed taken + the first instruction of the loop",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+     "note": "Documented by jnk0le, measured on an STM32H743. It depends on how both are aligned."
+    },
+    {
+     "text": "the predictor switched off",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+     "note": "ARM DDI 0489D, table 3-3, DISBTACREAD: then only fixed guesses are made."
+    }
+   ]
+  },
+  {
+   "id": "queue",
+   "core": "core",
+   "stage": "front",
+   "name": "Fetch queue",
+   "kind_of": "queue",
+   "next": [
+    "decode"
+   ],
+   "about": "Keeps fetched code, so that a wait on either side doesn't stop the other.",
+   "takes": [
+    "all"
+   ],
+   "held": [
+    "fetched",
+    "decoded"
+   ],
+   "size": {
+    "value": 4,
+    "unit": "64-bit words",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+    "note": "ARM DDI 0489D, section 1.2.2: 4 x 64 bits, so 8 to 16 instructions."
+   }
+  },
+  {
+   "id": "decode",
+   "core": "core",
+   "stage": "front",
+   "name": "Decode",
+   "kind_of": "width",
+   "next": [
+    "issue"
+   ],
+   "about": "Decodes up to two instructions a cycle.",
+   "takes": [
+    "all"
+   ],
+   "width": {
+    "value": 2,
+    "unit": "instructions",
+    "kind": "modelled",
+    "source": "https://www.arm.com/-/media/Arm%20Developer%20Community/PDF/Processor%20Datasheets/Arm-Cortex-M7-Processor-Datasheet.pdf",
+    "note": "Datasheet, figure 3: a decode stage, then a second decode with issue. Two a cycle follows from the dual issue after it."
+   }
+  },
+  {
+   "id": "issue",
+   "core": "core",
+   "stage": "middle",
+   "name": "Issue",
+   "kind_of": "width",
+   "next": [
+    "pairs",
+    "agu",
+    "alu1",
+    "alu2",
+    "shift",
+    "simd",
+    "mac",
+    "div",
+    "load_unit",
+    "store_unit",
+    "branch_unit",
+    "fpu",
+    "fdiv"
+   ],
+   "about": "Starts up to two instructions a cycle, always in order.",
+   "takes": [
+    "all"
+   ],
+   "width": {
+    "value": 2,
+    "unit": "instructions",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+    "note": "ARM DDI 0489D, section 1.1: super-scalar, many instructions can start in pairs. Section 1.2.1: six registers read and four written a cycle."
+   }
+  },
+  {
+   "id": "pairs",
+   "core": "core",
+   "stage": "middle",
+   "name": "Which pairs start together",
+   "kind_of": "rule",
+   "next": [],
+   "about": "Two instructions pair when they need different units, or a unit there are two of.",
+   "takes": [
+    "all"
+   ],
+   "cases": [
+    {
+     "text": "ldr r0, [r2] + ldr r1, [r3]",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+     "note": "ARM DDI 0489D, section 1.1 names pairs of two loads."
+    },
+    {
+     "text": "two loads of odd or of even words",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+     "note": "Documented by jnk0le, measured on an STM32H743. The two must go to different halves of the memory, one to an odd word and one to an even word."
+    },
+    {
+     "text": "ldr r0, [r2] + str r1, [r3]",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+     "note": "ARM DDI 0489D, section 1.1 names pairs of a load and a store."
+    },
+    {
+     "text": "str r0, [r2] + str r1, [r3]",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+     "note": "Documented by jnk0le, measured on an STM32H743. There is one way out for stores."
+    },
+    {
+     "text": "adds r0, r1, r2 + adds r3, r4, r5",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://www.arm.com/-/media/Arm%20Developer%20Community/PDF/Processor%20Datasheets/Arm-Cortex-M7-Processor-Datasheet.pdf",
+     "note": "Datasheet, pages 3 and 7: two adders and two shifters."
+    },
+    {
+     "text": "mul r0, r1, r2 + adds r3, r4, r5",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+     "note": "ARM DDI 0489D, table 3-3, DISDI: a switch stops pairs whose first instruction is a multiply, so they pair normally."
+    },
+    {
+     "text": "mul r0, r1, r2 + mul r3, r4, r5",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+     "note": "Documented by jnk0le, measured on an STM32H743. There is one multiplier."
+    },
+    {
+     "text": "mul r0, r1, r2 + str r3, [r4]",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+     "note": "Documented by jnk0le, measured on an STM32H743. They don't pair."
+    },
+    {
+     "text": "uxtb r0, r1 + ubfx r2, r3, #1, #4",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+     "note": "Documented by jnk0le, measured on an STM32H743. Bit-field, small-number and byte-swap instructions don't pair with each other."
+    },
+    {
+     "text": "add r0, r1, r2, lsl #3 + add r3, r4, r5, lsl #3",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+     "note": "Documented by jnk0le, measured on an STM32H743. Only one of the two may shift its input."
+    },
+    {
+     "text": "vadd.f32 s0, s1, s2 + adds r0, r1, r2",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://www.arm.com/-/media/Arm%20Developer%20Community/PDF/Processor%20Datasheets/Arm-Cortex-M7-Processor-Datasheet.pdf",
+     "note": "Datasheet, page 7: float and whole-number instructions pair."
+    },
+    {
+     "text": "vadd.f32 s0, s1, s2 + vmul.f32 s3, s4, s5",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+     "note": "Documented by jnk0le, measured on an STM32H743. Two float calculations don't pair."
+    },
+    {
+     "text": "vfma.f32 s0, s1, s2 + vldr s3, [r0]",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+     "note": "Documented by jnk0le, measured on an STM32H743. Except for the first multiply-add of a row."
+    },
+    {
+     "text": "vldr d0, [r0] + anything",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+     "note": "Documented by jnk0le, measured on an STM32H743. 64-bit float loads and stores start alone."
+    },
+    {
+     "text": "ldm, stm, push, pop + anything",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+     "note": "Documented by jnk0le, measured on an STM32H743. They start alone, and take one cycle for two registers."
+    },
+    {
+     "text": "subs r0, r0, #1 + bne",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+     "note": "ARM DDI 0489D, table 3-3, DISISSCH1: a switch stops direct branches from being the second of a pair, so they are normally."
+    }
+   ]
+  },
+  {
+   "id": "agu",
+   "core": "core",
+   "stage": "middle",
+   "name": "Addresses",
+   "kind_of": "unit",
+   "next": [
+    "load_unit",
+    "store_unit"
+   ],
+   "about": "Works out addresses for loads and stores, a stage before the calculations.",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+    "note": "Not stated in the manual or datasheet, only that the pipeline has three load and store stages."
+   }
+  },
+  {
+   "id": "alu1",
+   "core": "core",
+   "stage": "back",
+   "name": "First adder",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "about": "Can work a stage early for simple adds, so that a second one that needs the result can start in the same cycle.",
+   "takes": [
+    "int",
+    "flags",
+    "move",
+    "bits",
+    "nop",
+    "it"
+   ],
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+    "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
+    "by": "LLVM"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://www.arm.com/-/media/Arm%20Developer%20Community/PDF/Processor%20Datasheets/Arm-Cortex-M7-Processor-Datasheet.pdf",
+    "note": "One of the two adders."
+   }
+  },
+  {
+   "id": "alu2",
+   "core": "core",
+   "stage": "back",
+   "name": "Second adder",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "about": "The second adder, one stage later.",
+   "takes": [
+    "int",
+    "flags",
+    "move",
+    "nop"
+   ],
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+    "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
+    "by": "LLVM"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://www.arm.com/-/media/Arm%20Developer%20Community/PDF/Processor%20Datasheets/Arm-Cortex-M7-Processor-Datasheet.pdf",
+    "note": "One of the two adders."
+   }
+  },
+  {
+   "id": "shift",
+   "core": "core",
+   "stage": "back",
+   "name": "Shifters",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "about": "There are two, one with each adder.",
+   "takes": [
+    "shift",
+    "intshift"
+   ],
+   "count": {
+    "value": 2,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.arm.com/-/media/Arm%20Developer%20Community/PDF/Processor%20Datasheets/Arm-Cortex-M7-Processor-Datasheet.pdf",
+    "note": "Datasheet, page 7: dual shifters."
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+    "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time. 2 when the shift is part of an add.",
+    "by": "LLVM"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://www.arm.com/-/media/Arm%20Developer%20Community/PDF/Processor%20Datasheets/Arm-Cortex-M7-Processor-Datasheet.pdf",
+    "note": "Each of the two."
+   }
+  },
+  {
+   "id": "simd",
+   "core": "core",
+   "stage": "back",
+   "name": "Small-number unit",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "about": "Only one of the two adders can work on two or four small numbers at once.",
+   "takes": [
+    "simd"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+    "note": "ARM DDI 0489D, section 1.2.1."
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+    "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
+    "by": "LLVM"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+    "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
+    "by": "LLVM"
+   }
+  },
+  {
+   "id": "mac",
+   "core": "core",
+   "stage": "back",
+   "name": "Multiplier",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "about": "Multiplies 32 by 32 bits and adds to 64 bits.",
+   "takes": [
+    "mul"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+    "note": "ARM DDI 0489D, section 1.2.1."
+   },
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+    "note": "ARM DDI 0489D, section 1.2.1."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+    "note": "ARM DDI 0489D, section 1.2.1."
+   }
+  },
+  {
+   "id": "div",
+   "core": "core",
+   "stage": "back",
+   "name": "Divider",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "about": "Stops early when the numbers allow it.",
+   "takes": [
+    "div"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+    "note": "ARM DDI 0489D, section 1.2.1."
+   },
+   "latency": {
+    "value": 7,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+    "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time. One fixed number, though Arm says that the time depends on the numbers. No measured range was found.",
+    "by": "LLVM"
+   },
+   "rate": {
+    "value": 0.14285714285714285,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+    "note": "1 / 7: LLVM's file says that a divide stops the core for as long as it takes."
+   }
+  },
+  {
+   "id": "load_unit",
+   "core": "core",
+   "stage": "back",
+   "name": "Load ways",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "about": "Two loads of 32 bits a cycle, or one of 64.",
+   "takes": [
+    "load",
+    "atomic"
+   ],
+   "count": {
+    "value": 2,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+    "note": "ARM DDI 0489D, section 1.2.3."
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+    "note": "The late adder can use a word in the next cycle. Bytes and halfwords take 1 more. Measured by jnk0le on an STM32H743.",
+    "by": "jnk0le",
+    "others": [
+     {
+      "value": 2,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+      "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
+      "by": "LLVM"
+     }
+    ]
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+    "note": "Each of the two."
+   }
+  },
+  {
+   "id": "store_unit",
+   "core": "core",
+   "stage": "back",
+   "name": "Store way",
+   "kind_of": "unit",
+   "next": [
+    "store_buffer"
+   ],
+   "about": "One store of up to 64 bits a cycle.",
+   "takes": [
+    "store"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+    "note": "ARM DDI 0489D, section 1.2.3."
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+    "note": "jnk0le says only that a store can take a value made in the same cycle."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+    "note": "One way out."
+   }
+  },
+  {
+   "id": "hazards",
+   "core": "core",
+   "stage": "back",
+   "name": "Waiting for a result",
+   "kind_of": "rule",
+   "next": [],
+   "about": "Work happens in an early and a late stage, so what matters is where a value is made and where it is wanted.",
+   "cases": [
+    {
+     "text": "adds r0, r1, r2 + adds r3, r0, r4",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+     "note": "Documented by jnk0le, measured on an STM32H743. A simple add, done early, feeds a late one in the same cycle."
+    },
+    {
+     "text": "ldr r0, [r1] + adds r2, r0, r3 a cycle later",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+     "note": "Documented by jnk0le, measured on an STM32H743. No wait."
+    },
+    {
+     "text": "ldr r0, [r1] + add r2, r3, r0, lsl #3",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+     "note": "Documented by jnk0le, measured on an STM32H743. 1 cycle lost: a value to be shifted is wanted a stage earlier."
+    },
+    {
+     "text": "ldr r0, [r1] + mul r2, r0, r3",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+     "note": "Documented by jnk0le, measured on an STM32H743. A multiply can't take a value loaded in the cycle before."
+    },
+    {
+     "text": "mla r0, r1, r2, r0 + mla r0, r3, r4, r0",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+     "note": "Documented by jnk0le, measured on an STM32H743. Sums run one a cycle."
+    },
+    {
+     "text": "ldr r0, [r1] + str r0, [r2]",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+     "note": "Documented by jnk0le, measured on an STM32H743. A store takes the value in the same cycle."
+    },
+    {
+     "text": "ldr r0, [r1] + ldr r2, [r0]",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://www.semiaccurate.com/2015/04/30/arm-goes-great-detail-m7-core/",
+     "note": "SemiAccurate's report of an Arm talk: 1 cycle lost when a loaded value is an address.",
+     "by": "Charlie Demerjian, SemiAccurate",
+     "weak": true
+    },
+    {
+     "text": "ldr r0, [r1], r1 not a multiple of 4",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+     "note": "Documented by jnk0le, measured on an STM32H743. 3 or 4 cycles more."
+    },
+    {
+     "text": "vfma.f32 s0, s1, s2 + vadd.f32 s3, s4, s5",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+     "note": "Documented by jnk0le, measured on an STM32H743. No float add for 3 cycles after a multiply-add."
+    }
+   ]
+  },
+  {
+   "id": "store_buffer",
+   "core": "core",
+   "stage": "back",
+   "name": "Store buffer",
+   "kind_of": "queue",
+   "next": [
+    "finish"
+   ],
+   "about": "Holds stores on their way to the cache or memory, and joins those to the same line.",
+   "takes": [
+    "store"
+   ],
+   "held": [
+    "done",
+    "written"
+   ],
+   "size": {
+    "value": 4,
+    "unit": "stores",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+    "note": "ARM DDI 0489D, section 5.8.2: four places of 64 bits, for everything but tightly coupled memory and the peripheral bus, which have their own.",
+    "others": [
+     {
+      "value": 5,
+      "unit": "stores",
+      "kind": "documented",
+      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+      "note": "Stores that aren't aligned run freely until 5 in a row. Measured by jnk0le on an STM32H743.",
+      "by": "jnk0le"
+     }
+    ]
+   }
+  },
+  {
+   "id": "branch_unit",
+   "core": "core",
+   "stage": "back",
+   "name": "Branches",
+   "kind_of": "unit",
+   "next": [
+    "finish",
+    "fetch"
+   ],
+   "about": "Decides a branch, early when the flags are known.",
+   "takes": [
+    "branch",
+    "jump"
+   ],
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "modelled",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+    "note": "A rightly guessed branch takes one place and no gap."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+    "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
+    "by": "LLVM"
+   }
+  },
+  {
+   "id": "fpu",
+   "core": "core",
+   "stage": "back",
+   "name": "Float unit",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "about": "Adds, multiplies and does both at once, for 32-bit floats and, on some chips, 64-bit ones.",
+   "takes": [
+    "fp",
+    "fma",
+    "fp64",
+    "fma64"
+   ],
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+    "note": "Add and multiply of 32-bit floats. Measured by jnk0le on an STM32H743.",
+    "by": "jnk0le"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+    "note": "One a cycle for 32-bit floats. Measured by jnk0le on an STM32H743.",
+    "by": "jnk0le"
+   }
+  },
+  {
+   "id": "fdiv",
+   "core": "core",
+   "stage": "back",
+   "name": "Float divide and root",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "about": "Holds the core until it is done, apart from one whole-number instruction beside it.",
+   "takes": [
+    "fdiv",
+    "fdiv64"
+   ],
+   "latency": {
+    "value": 16,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+    "note": "32-bit divide. A root takes 14. Measured by jnk0le on an STM32H743.",
+    "by": "jnk0le",
+    "others": [
+     {
+      "value": 16,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+      "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
+      "by": "LLVM"
+     }
+    ]
+   },
+   "rate": {
+    "value": 0.0625,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+    "note": "1 / 16 cycles."
+   }
+  },
+  {
+   "id": "finish",
+   "core": "core",
+   "stage": "end",
+   "name": "Finish",
+   "kind_of": "rule",
+   "next": [],
+   "about": "Instructions finish in order, up to two together.",
+   "takes": [
+    "all"
+   ],
+   "cases": [
+    {
+     "text": "vfma.f32 s0, s1, s2 + adds r0, r1, r2",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://www.semiaccurate.com/2015/04/30/arm-goes-great-detail-m7-core/",
+     "note": "SemiAccurate's report of an Arm talk: only multiply-adds may finish after later instructions.",
+     "by": "Charlie Demerjian, SemiAccurate",
+     "weak": true
+    }
+   ]
+  }
+ ],
+ "work": [
+  {
+   "id": "int",
+   "core": "core",
+   "name": "Add, subtract, and, or",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+    "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time. 0 to a second add in the same cycle, by jnk0le.",
+    "by": "LLVM"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+    "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
+    "by": "LLVM"
+   },
+   "example": "adds r0, r1, r2"
+  },
+  {
+   "id": "intshift",
+   "core": "core",
+   "name": "Add with a shifted input",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+    "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
+    "by": "LLVM"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+    "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
+    "by": "LLVM"
+   },
+   "example": "add r0, r1, r2, lsl #3"
+  },
+  {
+   "id": "shift",
+   "core": "core",
+   "name": "Shift",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+    "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
+    "by": "LLVM"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+    "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
+    "by": "LLVM"
+   },
+   "example": "lsls r0, r1, #3"
+  },
+  {
+   "id": "flags",
+   "core": "core",
+   "name": "Compare",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+    "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
+    "by": "LLVM"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+    "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
+    "by": "LLVM"
+   },
+   "example": "cmp r0, r1"
+  },
+  {
+   "id": "move",
+   "core": "core",
+   "name": "Move",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+    "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
+    "by": "LLVM"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+    "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
+    "by": "LLVM"
+   },
+   "example": "mov r0, r1"
+  },
+  {
+   "id": "bits",
+   "core": "core",
+   "name": "Bit fields, count zeros",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+    "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time. 1 for CLZ.",
+    "by": "LLVM"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+    "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
+    "by": "LLVM"
+   },
+   "example": "ubfx r0, r1, #2, #5"
+  },
+  {
+   "id": "simd",
+   "core": "core",
+   "name": "Two or four small numbers at once",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+    "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
+    "by": "LLVM"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+    "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
+    "by": "LLVM"
+   },
+   "example": "uadd8 r0, r1, r2"
+  },
+  {
+   "id": "nop",
+   "core": "core",
+   "name": "Nothing",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "modelled",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+    "note": "jnk0le: a NOP isn't removed, it takes a place like any other."
+   },
+   "rate": {
+    "value": 2,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+    "note": "Two places a cycle."
+   },
+   "example": "nop"
+  },
+  {
+   "id": "it",
+   "core": "core",
+   "name": "If-then",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "modelled",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+    "note": "jnk0le: an IT is never a third instruction in a cycle, so it takes a place."
+   },
+   "example": "it eq"
+  },
+  {
+   "id": "mul",
+   "core": "core",
+   "name": "Multiply, multiply-add",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+    "note": "ARM DDI 0489D, section 1.2.1."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+    "note": "ARM DDI 0489D, section 1.2.1."
+   },
+   "example": "mla r0, r1, r2, r3"
+  },
+  {
+   "id": "div",
+   "core": "core",
+   "name": "Divide",
+   "latency": {
+    "value": 7,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+    "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time. One fixed number. Arm says only that it depends on the numbers.",
+    "by": "LLVM"
+   },
+   "rate": {
+    "value": 0.14285714285714285,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+    "note": "1 / 7 cycles."
+   },
+   "example": "sdiv r0, r1, r2"
+  },
+  {
+   "id": "branch",
+   "core": "core",
+   "name": "Branch with a condition",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "modelled",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+    "note": "Guessed right. 8 more, or 6, when guessed wrong."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+    "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
+    "by": "LLVM"
+   },
+   "example": "bne loop"
+  },
+  {
+   "id": "jump",
+   "core": "core",
+   "name": "Jump",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "modelled",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+    "note": "Guessed right."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+    "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
+    "by": "LLVM"
+   },
+   "example": "b loop"
+  },
+  {
+   "id": "load",
+   "core": "core",
+   "name": "Load",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+    "note": "To the late adder. 2 to a shift, a multiply or an address, and for bytes and halfwords. Measured by jnk0le on an STM32H743.",
+    "by": "jnk0le",
+    "others": [
+     {
+      "value": 2,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+      "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
+      "by": "LLVM"
+     }
+    ]
+   },
+   "rate": {
+    "value": 2,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+    "note": "ARM DDI 0489D, section 1.2.3."
+   },
+   "example": "ldr r0, [r1]"
+  },
+  {
+   "id": "store",
+   "core": "core",
+   "name": "Store",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "modelled",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+    "note": "One a cycle, into the store buffer."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+    "note": "One store way, section 1.2.3."
+   },
+   "example": "str r0, [r1]"
+  },
+  {
+   "id": "atomic",
+   "core": "core",
+   "name": "Exclusive load and store",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+    "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
+    "by": "LLVM"
+   },
+   "example": "ldrex r0, [r1]"
+  },
+  {
+   "id": "fp",
+   "core": "core",
+   "name": "Float add, multiply",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+    "note": "1 to a store. Measured by jnk0le on an STM32H743.",
+    "by": "jnk0le",
+    "others": [
+     {
+      "value": 3,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+      "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
+      "by": "LLVM"
+     }
+    ]
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+    "note": " Measured by jnk0le on an STM32H743.",
+    "by": "jnk0le"
+   },
+   "example": "vadd.f32 s0, s1, s2"
+  },
+  {
+   "id": "fma",
+   "core": "core",
+   "name": "Float multiply-add",
+   "latency": {
+    "value": 5,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+    "note": "As a number to multiply. 3 as the number the next one adds to, so three sums side by side run one a cycle. Measured by jnk0le on an STM32H743.",
+    "by": "jnk0le",
+    "others": [
+     {
+      "value": 6,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+      "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
+      "by": "LLVM"
+     }
+    ]
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+    "note": "With three sums side by side. Measured by jnk0le on an STM32H743.",
+    "by": "jnk0le"
+   },
+   "example": "vfma.f32 s0, s1, s2"
+  },
+  {
+   "id": "fdiv",
+   "core": "core",
+   "name": "Float divide, root",
+   "latency": {
+    "value": 16,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+    "note": "32-bit divide. A root takes 14. Measured by jnk0le on an STM32H743.",
+    "by": "jnk0le",
+    "others": [
+     {
+      "value": 16,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+      "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time. Root too.",
+      "by": "LLVM"
+     }
+    ]
+   },
+   "rate": {
+    "value": 0.0625,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+    "note": "1 / 16 cycles."
+   },
+   "example": "vdiv.f32 s0, s1, s2"
+  },
+  {
+   "id": "fp64",
+   "core": "core",
+   "name": "64-bit float multiply",
+   "latency": {
+    "value": 7,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+    "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time. An add takes 4. jnk0le gives 3 for the wait after either, on top of the cycles they take.",
+    "by": "LLVM"
+   },
+   "rate": {
+    "value": 0.2,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+    "note": "Multiply: one every 5 cycles. An add takes 1 or 2. Measured by jnk0le on an STM32H743.",
+    "by": "jnk0le"
+   },
+   "example": "vmul.f64 d0, d1, d2"
+  },
+  {
+   "id": "fma64",
+   "core": "core",
+   "name": "64-bit float multiply-add",
+   "latency": {
+    "value": 11,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+    "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
+    "by": "LLVM"
+   },
+   "rate": {
+    "value": 0.14285714285714285,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+    "note": "1 / 7 cycles for the first, 6 to 7 for the next ones, by jnk0le."
+   },
+   "example": "vfma.f64 d0, d1, d2"
+  },
+  {
+   "id": "fdiv64",
+   "core": "core",
+   "name": "64-bit float divide",
+   "latency": {
+    "value": 30,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+    "note": " Measured by jnk0le on an STM32H743.",
+    "by": "jnk0le",
+    "others": [
+     {
+      "value": 30,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+      "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
+      "by": "LLVM"
+     }
+    ]
+   },
+   "rate": {
+    "value": 0.03333333333333333,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+    "note": "1 / 30 cycles."
+   },
+   "example": "vdiv.f64 d0, d1, d2"
+  }
+ ],
+ "notes": [
+  "Arm publishes no cycle table for this core. What it does say comes first here, then jnk0le's measurements on an STM32H743, then LLVM's table.",
+  "The core has no address translation, so it has no table for it.",
+  "How the caches pick the line to drop isn't published, so misses from the placement alone can't be told apart exactly.",
+  "RAM1 never goes through the caches. RAM2, flash and added memory do. The drawing leads the caches to RAM2, but flash is behind them as well.",
+  "RAM1 is 512 KB in all, split between code and data in steps of 32 KB when the program is linked.",
+  "The flash's clock and what a miss costs aren't published by PJRC. The start block in bootdata.c asks for four wires and 4 clocks of waiting, and its clock setting is a code (6) whose meaning wasn't found in a document that could be read.",
+  "NXP's reference manual for the i.MX RT1060 was too large to be read here, so its chapters on this memory weren't checked."
+ ]
+}

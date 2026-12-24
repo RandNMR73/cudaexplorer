@@ -1,0 +1,55 @@
+{
+ "name": "Hazard3",
+ "source": "https://github.com/Wren6991/Hazard3/blob/stable/doc/sections/instruction_timings.adoc",
+ "where": "Hazard3's documentation, Instruction Cycle Counts",
+ "assumes": "A bus that never waits, MUL_FAST = 1 and MULDIV_UNROLL = 2. A branch back that was taken last time is predicted. A taken branch to an address that isn't a multiple of 4 takes one more cycle, which isn't counted here.",
+ "load_use": 1,
+ "rules": [
+  {
+   "op": "l[bhw]u?",
+   "cycles": 1,
+   "load": true
+  },
+  {
+   "op": "s[bhw]",
+   "cycles": 1
+  },
+  {
+   "op": "mul(h|hsu|hu)?",
+   "cycles": 1
+  },
+  {
+   "op": "(div|rem)",
+   "cycles": 18,
+   "most": 19
+  },
+  {
+   "op": "(div|rem)u",
+   "cycles": 18
+  },
+  {
+   "op": "b(eq|ne|lt|ge|gt|le)(u|z)?",
+   "cycles": 1,
+   "taken": 1,
+   "most": 2,
+   "why": "1 when predicted, 2 when not"
+  },
+  {
+   "op": "j|jr|jal|jalr|ret|call|tail",
+   "cycles": 2
+  },
+  {
+   "op": "lr\\.w|sc\\.w",
+   "cycles": 1,
+   "most": 2
+  },
+  {
+   "op": "amo\\w+\\.w.*",
+   "cycles": 4
+  },
+  {
+   "op": "(add|sub|xor|or|and|sll|srl|sra|slt|sltu|andn|orn|xnor|min|max|minu|maxu|bset|bclr|binv|bext|rol|ror|sh[123]add|pack|packh)i?u?|li|lui|auipc|mv|not|neg|nop|seqz|snez|sltz|sgtz|zext\\.[bh]|sext\\.[bh]|clz|ctz|cpop|rev8|brev8|orc\\.b|sltiu",
+   "cycles": 1
+  }
+ ]
+}

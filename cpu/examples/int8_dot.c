@@ -1,6 +1,6 @@
 // int8 dot product, the core of quantized inference.
 // On ARM look for sdot; on x86 AVX2 the compiler widens and uses
-// vpmaddwd. x86-64-v4 with -mavx512vnni gives vpdpbusd: compiled and
+// vpmaddwd. x86-64-v4 with -mavx512vnni gives vpdpbusd: simulated and
 // modelled only, because Rosetta 2 doesn't run AVX-512.
 //@ n = 4096
 //@ out = 1

@@ -1,6 +1,6 @@
-"""ARM and x86-64 for the instruction atlas (isa/FORMAT.md). There are 28,000 forms, so their documents are made as they are asked for.
+"""ARM, x86-64 and RISC-V for the instruction atlas (isa/FORMAT.md). There are 28,000 forms, so their documents are made as they are asked for.
 
-    sets()      the two instruction sets
+    sets()      the three instruction sets; RISC-V's are made in riscv.py
     listing()   what lines of a C file become here
     measure()   this Mac's own instructions, timed again
     differs()   where LLVM's table for this Mac's chip is far from what was measured
@@ -14,7 +14,7 @@ from pathlib import Path
 
 from isa_engine import Refused, Set
 
-from . import atlas, describe
+from . import atlas, describe, riscv
 
 M = atlas.measure
 HERE = Path(__file__).resolve().parent
@@ -284,7 +284,7 @@ class Cpu(Set):
 
 
 def sets():
-    return [Cpu("arm64"), Cpu("x86_64")]
+    return [Cpu("arm64"), Cpu("x86_64"), riscv.make(Set, Refused, atlas.mc)]
 
 
 # ---------------------------------------------------------------- what a file's lines become
@@ -301,12 +301,13 @@ def source_lines(path, flags, arch):
     cmd = [str(clang)] if clang.exists() else ["xcrun", "clang++" if cxx else "clang"]
     with tempfile.TemporaryDirectory(prefix="isa-") as tmp:
         out = Path(tmp, "out.s")
-        how = ["-mcpu=native"] if arch == "arm64" else ["-masm=intel", "-march=x86-64-v3"]
+        how = {"arm64": ["-mcpu=native"], "riscv64": ["-march=rva22u64_v", "-ffreestanding"]}.get(arch) or ["-masm=intel", "-march=x86-64-v3"]
+        goal = "riscv64-unknown-linux-gnu" if arch == "riscv64" else f"{arch}-apple-macosx13"
         try:
             given = core.check_flags(flags)
         except core.Refused as err:
             raise Refused(str(err)) from None
-        r = subprocess.run([*cmd, f"--target={'arm64' if arch == 'arm64' else 'x86_64'}-apple-macosx13", *how, *given, "-g1", "-S", str(path), "-o", str(out)], cwd=path.parent, capture_output=True, text=True, timeout=60)
+        r = subprocess.run([*cmd, f"--target={goal}", *how, *given, "-g1", "-S", str(path), "-o", str(out)], cwd=path.parent, capture_output=True, text=True, timeout=60)
         if r.returncode:
             raise Refused("It doesn't build: " + next((x for x in r.stderr.splitlines() if "error:" in x), r.stderr[-300:]))
         mine = re.sub(rf'^(\s*\.file\s+\d+\s.*"){re.escape(path.name)}(")', r"\1kernel.c\2", out.read_text(), flags=re.M)     # the name parse_asm keeps lines of
@@ -332,7 +333,7 @@ def listing(path, wanted, options):
         for t in got.get(n, []):
             seen[t] = seen.get(t, 0) + 1
         out.append({"line": n, "source": text[n - 1].strip() if n <= len(text) else "", "share": share, "rows": [{"times": k, **row_of(s, t)} for t, k in seen.items()]})
-    return {"set": s.id, "file": str(path), "how": f"Built for {s.title} with {flags}.", "note": "Cycles are for the instruction alone on this Mac's performance cores, with loads from the first cache." if s.arch == "arm64" else "Cycles are from LLVM's table, for one chip.", "lines": out}
+    return {"set": s.id, "file": str(path), "how": f"Built for {s.title} with {flags}.", "note": "Cycles are for the instruction alone on this Mac's performance cores, with loads from the first cache." if s.arch == "arm64" else "Cycles are from LLVM's table, for one chip." + (" A vector instruction's are for one register: with m2, m4 or m8 in vsetvli it takes longer." if s.arch == "riscv64" else ""), "lines": out}
 
 
 def row_of(s, text):

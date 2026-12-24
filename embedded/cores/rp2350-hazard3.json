@@ -1,0 +1,765 @@
+{
+ "id": "rp2350-hazard3",
+ "name": "Hazard3, as in the RP2350",
+ "about": "An open RISC-V core by Luke Wren with three stages, one instruction a cycle, and a memory for a single branch. All of it can be read, so little here is unknown.",
+ "cores": [
+  {
+   "id": "core",
+   "name": "Hazard3",
+   "about": "An in-order core with three stages: fetch, execute, memory."
+  }
+ ],
+ "pipeline": [
+  {
+   "id": "fetch",
+   "core": "core",
+   "stage": "front",
+   "name": "Fetch",
+   "kind_of": "width",
+   "next": [
+    "queue"
+   ],
+   "about": "Reads one aligned 32-bit word of code at a time: one long instruction or two short ones.",
+   "takes": [
+    "all"
+   ],
+   "width": {
+    "value": 32,
+    "unit": "bits",
+    "kind": "documented",
+    "source": "https://github.com/Wren6991/Hazard3/blob/stable/hdl/hazard3_frontend.v",
+    "note": "hazard3_frontend.v: 32 bits a cycle at most.",
+    "by": "Luke Wren"
+   }
+  },
+  {
+   "id": "guess",
+   "core": "core",
+   "stage": "front",
+   "name": "Branch memory",
+   "kind_of": "predictor",
+   "next": [
+    "fetch"
+   ],
+   "about": "Remembers the one branch back that was taken last, and guesses that it is taken again. All others are guessed not taken.",
+   "takes": [
+    "branch"
+   ],
+   "size": {
+    "value": 1,
+    "unit": "entries",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 3.8.7.10, and BRANCH_PREDICTOR = 1 in 3.8.8."
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 3.8.7.10: 1 cycle for a wrong guess."
+   },
+   "cases": [
+    {
+     "text": "a loop's branch, from its second turn",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+     "note": "RP2350 datasheet (build of 8 August 2024), section 3.8.7.10: 1 cycle, no gap."
+    },
+    {
+     "text": "a taken branch forward",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+     "note": "RP2350 datasheet (build of 8 August 2024), section 3.8.7.1: 2 cycles."
+    },
+    {
+     "text": "a branch to a long instruction that isn't on a multiple of 4",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+     "note": "RP2350 datasheet (build of 8 August 2024), section 3.8.7.9, note 1: 1 more cycle."
+    },
+    {
+     "text": "a loop of one short instruction and its branch, aligned",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+     "note": "RP2350 datasheet (build of 8 August 2024), section 3.8.7.10.1: the memory doesn't help, so 3 cycles a turn instead of 2."
+    }
+   ]
+  },
+  {
+   "id": "queue",
+   "core": "core",
+   "stage": "front",
+   "name": "Fetch queue",
+   "kind_of": "queue",
+   "next": [
+    "window"
+   ],
+   "about": "Two words read ahead, the least that keeps one word a cycle coming.",
+   "takes": [
+    "all"
+   ],
+   "held": [
+    "fetched",
+    "decoded"
+   ],
+   "size": {
+    "value": 2,
+    "unit": "words",
+    "kind": "documented",
+    "source": "https://github.com/Wren6991/Hazard3/blob/stable/hdl/hazard3_frontend.v",
+    "note": "hazard3_frontend.v, FIFO_DEPTH.",
+    "by": "Luke Wren"
+   }
+  },
+  {
+   "id": "window",
+   "core": "core",
+   "stage": "front",
+   "name": "Instruction window",
+   "kind_of": "queue",
+   "next": [
+    "issue"
+   ],
+   "about": "Three places of 16 bits that line up long and short instructions for decoding.",
+   "takes": [
+    "all"
+   ],
+   "held": [
+    "fetched",
+    "decoded"
+   ],
+   "size": {
+    "value": 3,
+    "unit": "halfwords",
+    "kind": "documented",
+    "source": "https://github.com/Wren6991/Hazard3/blob/stable/hdl/hazard3_frontend.v",
+    "note": "hazard3_frontend.v, the instruction buffer.",
+    "by": "Luke Wren"
+   }
+  },
+  {
+   "id": "issue",
+   "core": "core",
+   "stage": "middle",
+   "name": "Decode and start",
+   "kind_of": "width",
+   "next": [
+    "alu",
+    "mul",
+    "div",
+    "lsu",
+    "branch_unit",
+    "amo",
+    "system"
+   ],
+   "about": "Decodes and runs one instruction in the same stage.",
+   "takes": [
+    "all"
+   ],
+   "width": {
+    "value": 1,
+    "unit": "instructions",
+    "kind": "modelled",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "Section 3.8 describes a 3-stage in-order pipeline, and no entry of 3.8.7 is below 1 cycle."
+   }
+  },
+  {
+   "id": "pairs",
+   "core": "core",
+   "stage": "middle",
+   "name": "Two at once",
+   "kind_of": "rule",
+   "next": [],
+   "about": "Never happens on this core.",
+   "takes": [
+    "all"
+   ],
+   "cases": [
+    {
+     "text": "add a0, a1, a2 + add a3, a4, a5",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+     "note": "RP2350 datasheet (build of 8 August 2024), section 3.8.7.1: 1 cycle each."
+    }
+   ]
+  },
+  {
+   "id": "alu",
+   "core": "core",
+   "stage": "back",
+   "name": "Adder, shifter and bits",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "about": "Everything simple, the added bit instructions included.",
+   "takes": [
+    "int",
+    "shift",
+    "move",
+    "bits",
+    "nop"
+   ],
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 3.8.7.1 and 3.8.7.6."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "One instruction at a time, each taking 1 cycle."
+   }
+  },
+  {
+   "id": "mul",
+   "core": "core",
+   "stage": "back",
+   "name": "Multiplier",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "about": "Gives the low or the high half of a 32 by 32 bit product in one cycle.",
+   "takes": [
+    "mul"
+   ],
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 3.8.7.2. Section 3.8.8 has MUL_FAST, MUL_FASTER and MULH_FAST all 1."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "One instruction at a time, each taking 1 cycle."
+   }
+  },
+  {
+   "id": "div",
+   "core": "core",
+   "stage": "back",
+   "name": "Divider",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "about": "Works out two bits a cycle, and everything waits for it.",
+   "takes": [
+    "div"
+   ],
+   "latency": {
+    "value": 19,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 3.8.7.2: 18 without a sign, 18 or 19 with one. MULDIV_UNROLL is 2 in 3.8.8.",
+    "most": true
+   },
+   "rate": {
+    "value": 0.05555555555555555,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "1 / 18 cycles: it blocks the execute stage, by Hazard3's introduction."
+   }
+  },
+  {
+   "id": "lsu",
+   "core": "core",
+   "stage": "back",
+   "name": "Loads and stores",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "about": "Sends the address in the second stage and moves the data in the third.",
+   "takes": [
+    "load",
+    "store"
+   ],
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 3.8.7.1: 1 when the next instruction doesn't use the value, 2 when it does."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "One instruction at a time, each taking 1 cycle."
+   }
+  },
+  {
+   "id": "hazards",
+   "core": "core",
+   "stage": "back",
+   "name": "Waiting for a result",
+   "kind_of": "rule",
+   "next": [],
+   "about": "Only values that arrive in the third stage come late.",
+   "cases": [
+    {
+     "text": "lw a0, 0(a1) + add a2, a0, a3",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+     "note": "RP2350 datasheet (build of 8 August 2024), section 3.8.7.9, note 2: 1 cycle lost."
+    },
+    {
+     "text": "lw a0, 0(a1) + sw a0, 0(a2)",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+     "note": "RP2350 datasheet (build of 8 August 2024), section 3.8.7.9, note 2: no wait, as both happen in the third stage."
+    },
+    {
+     "text": "lw a0, 0(a1) + lw a2, 0(a0)",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+     "note": "RP2350 datasheet (build of 8 August 2024), section 3.8.7.9, note 2: a loaded address does wait."
+    },
+    {
+     "text": "mul a0, a1, a2 + add a3, a0, a4",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://github.com/Wren6991/Hazard3/blob/stable/doc/sections/configuration_and_integration.adoc",
+     "note": "MUL_FASTER gives the product a stage earlier, so nothing is lost. The RP2350 has it on."
+    },
+    {
+     "text": "lr.w + sc.w",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+     "note": "RP2350 datasheet (build of 8 August 2024), section 3.8.7.9, note 4: 1 cycle lost."
+    },
+    {
+     "text": "lui a0, 1 + addi a0, a0, 4",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+     "note": "RP2350 datasheet (build of 8 August 2024), section 3.8.7.1: 1 cycle each, nothing is joined."
+    }
+   ]
+  },
+  {
+   "id": "branch_unit",
+   "core": "core",
+   "stage": "back",
+   "name": "Branches",
+   "kind_of": "unit",
+   "next": [
+    "finish",
+    "fetch"
+   ],
+   "about": "Compares with a circuit of its own, and sends fetch to the new address.",
+   "takes": [
+    "branch",
+    "jump"
+   ],
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 3.8.7.1. 2 when guessed wrong. FAST_BRANCHCMP is 1 in 3.8.8."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "One instruction at a time, each taking 1 cycle."
+   }
+  },
+  {
+   "id": "amo",
+   "core": "core",
+   "stage": "back",
+   "name": "Atomic read and write",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "about": "A read and a write that nobody can come between, tried again until it works.",
+   "takes": [
+    "atomic"
+   ],
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 3.8.7.3: 4 for each try.",
+    "least": true
+   },
+   "rate": {
+    "value": 0.25,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "1 / 4 cycles."
+   }
+  },
+  {
+   "id": "system",
+   "core": "core",
+   "stage": "back",
+   "name": "System registers",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "about": "Reads and writes the core's own settings.",
+   "takes": [
+    "system"
+   ],
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 3.8.7.5. Changing mode takes 2 or 3."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "One instruction at a time, each taking 1 cycle."
+   }
+  },
+  {
+   "id": "store_buffer",
+   "core": "core",
+   "stage": "back",
+   "name": "Store buffer",
+   "kind_of": "rule",
+   "next": [],
+   "about": "There is none: the third stage holds a store until the memory takes it.",
+   "takes": [
+    "store"
+   ],
+   "cases": [
+    {
+     "text": "sw a0, 0(a1) to slow memory",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://github.com/Wren6991/Hazard3/blob/stable/doc/sections/introduction.adoc",
+     "note": "The third stage holds the data of a store. No buffer is described in the introduction or among the settings."
+    }
+   ]
+  },
+  {
+   "id": "finish",
+   "core": "core",
+   "stage": "end",
+   "name": "Finish",
+   "kind_of": "rule",
+   "next": [],
+   "about": "Results are written at the end of the third stage, in order.",
+   "takes": [
+    "all"
+   ]
+  }
+ ],
+ "work": [
+  {
+   "id": "int",
+   "core": "core",
+   "name": "Add, subtract, compare, and, or",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 3.8.7.1."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "One instruction at a time, each taking 1 cycle."
+   },
+   "example": "add a0, a1, a2"
+  },
+  {
+   "id": "shift",
+   "core": "core",
+   "name": "Shift",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 3.8.7.1."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "One instruction at a time, each taking 1 cycle."
+   },
+   "example": "slli a0, a1, 3"
+  },
+  {
+   "id": "move",
+   "core": "core",
+   "name": "Load a constant",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 3.8.7.1."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "One instruction at a time, each taking 1 cycle."
+   },
+   "example": "lui a0, 1"
+  },
+  {
+   "id": "bits",
+   "core": "core",
+   "name": "Count zeros, shift and add, swap bytes",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 3.8.7.6."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "One instruction at a time, each taking 1 cycle."
+   },
+   "example": "sh2add a0, a1, a2"
+  },
+  {
+   "id": "nop",
+   "core": "core",
+   "name": "Nothing",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 3.8.7.1."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "One instruction at a time, each taking 1 cycle."
+   },
+   "example": "nop"
+  },
+  {
+   "id": "mul",
+   "core": "core",
+   "name": "Multiply",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 3.8.7.2."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "One instruction at a time, each taking 1 cycle."
+   },
+   "example": "mul a0, a1, a2"
+  },
+  {
+   "id": "div",
+   "core": "core",
+   "name": "Divide, remainder",
+   "latency": {
+    "value": 19,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 3.8.7.2: 18, or 19 with a sign.",
+    "most": true
+   },
+   "rate": {
+    "value": 0.05555555555555555,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "1 / 18 cycles."
+   },
+   "example": "div a0, a1, a2"
+  },
+  {
+   "id": "branch",
+   "core": "core",
+   "name": "Branch with a condition",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 3.8.7.1. 2 when guessed wrong."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "One instruction at a time, each taking 1 cycle."
+   },
+   "example": "bnez a0, loop"
+  },
+  {
+   "id": "jump",
+   "core": "core",
+   "name": "Jump",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 3.8.7.1."
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "1 / 2 cycles."
+   },
+   "example": "jal ra, f"
+  },
+  {
+   "id": "load",
+   "core": "core",
+   "name": "Load",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 3.8.7.1: 1 when the next instruction doesn't use the value."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "One instruction at a time, each taking 1 cycle."
+   },
+   "example": "lw a0, 0(a1)"
+  },
+  {
+   "id": "store",
+   "core": "core",
+   "name": "Store",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 3.8.7.1."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "One instruction at a time, each taking 1 cycle."
+   },
+   "example": "sw a0, 0(a1)"
+  },
+  {
+   "id": "atomic",
+   "core": "core",
+   "name": "Atomic read and write",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 3.8.7.3: 4 for each try.",
+    "least": true
+   },
+   "rate": {
+    "value": 0.25,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "1 / 4 cycles."
+   },
+   "example": "amoadd.w a0, a1, (a2)"
+  },
+  {
+   "id": "system",
+   "core": "core",
+   "name": "System register",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 3.8.7.5."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "One instruction at a time, each taking 1 cycle."
+   },
+   "example": "csrr a0, mcycle"
+  }
+ ],
+ "memory": [
+  {
+   "id": "ram",
+   "name": "Main memory",
+   "kind": "main",
+   "next": null,
+   "about": "Whatever memory the chip's maker put behind the core. The board's file says what it is."
+  }
+ ],
+ "next": "ram",
+ "notes": [
+  "The core has no cache, no store buffer and no tightly coupled memory. The RP2350 puts a cache in front of its flash.",
+  "All times are for a bus that never waits.",
+  "The RP2350's settings of this core are in its datasheet, section 3.8.8, and match those that the times assume.",
+  "There is no floating-point unit."
+ ]
+}

@@ -1,0 +1,167 @@
+{
+ "id": "die-m4pro",
+ "name": "Apple M4 Pro (the die)",
+ "maker": "Apple",
+ "kind": "cpu",
+ "page": "/forensics/#die=m4pro",
+ "units": [
+  {
+   "id": "p_core",
+   "name": "performance core",
+   "parent": null,
+   "count": 10,
+   "about": "A fast CPU core."
+  },
+  {
+   "id": "e_core",
+   "name": "efficiency core",
+   "parent": null,
+   "count": 4,
+   "about": "A small CPU core."
+  },
+  {
+   "id": "gpu_core",
+   "name": "GPU core",
+   "parent": "gpu_cluster",
+   "count": 20,
+   "about": "A shader core."
+  },
+  {
+   "id": "gpu_cluster",
+   "name": "GPU cluster",
+   "parent": null,
+   "count": 2,
+   "about": "A group of GPU cores with its own bit mask."
+  },
+  {
+   "id": "pl2_mb",
+   "name": "MB of performance L2",
+   "parent": null,
+   "count": 1,
+   "about": "L2 of the performance cores, all clusters together."
+  },
+  {
+   "id": "el2_mb",
+   "name": "MB of efficiency L2",
+   "parent": null,
+   "count": 1,
+   "about": "L2 of the efficiency cores."
+  },
+  {
+   "id": "mem_bits",
+   "name": "bit of memory bus",
+   "parent": null,
+   "count": 1,
+   "about": "How wide the path to memory is."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "p_core",
+   "name": "In the full design, one die",
+   "value": 10,
+   "unit_of": "performance cores",
+   "kind": "documented",
+   "source": "https://www.apple.com/newsroom/2024/10/apple-introduces-m4-pro-and-m4-max/"
+  },
+  {
+   "unit": "e_core",
+   "name": "In the full design, one die",
+   "value": 4,
+   "unit_of": "efficiency cores",
+   "kind": "documented",
+   "source": "https://www.apple.com/newsroom/2024/10/apple-introduces-m4-pro-and-m4-max/"
+  },
+  {
+   "unit": "gpu_core",
+   "name": "In the full design, one die",
+   "value": 20,
+   "unit_of": "GPU cores",
+   "kind": "modelled",
+   "source": "the most sold; no public reading of the design's own count found",
+   "note": "Inferred: the most sold; no public reading of the design's own count found"
+  },
+  {
+   "unit": "gpu_cluster",
+   "name": "In the full design, one die",
+   "value": 2,
+   "unit_of": "GPU clusters",
+   "kind": "modelled",
+   "source": "as on M2 Pro",
+   "note": "Inferred: as on M2 Pro"
+  },
+  {
+   "unit": "pl2_mb",
+   "name": "In the full design, one die",
+   "value": 32,
+   "unit_of": "MB of performance L2",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "el2_mb",
+   "name": "In the full design, one die",
+   "value": 4,
+   "unit_of": "MB of efficiency L2",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "mem_bits",
+   "name": "In the full design, one die",
+   "value": 256,
+   "unit_of": "bits of memory bus",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "p_core",
+   "name": "On in M4 Pro, 14 CPU and 20 GPU cores",
+   "value": 10,
+   "unit_of": "performance cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "e_core",
+   "name": "On in M4 Pro, 14 CPU and 20 GPU cores",
+   "value": 4,
+   "unit_of": "efficiency cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "gpu_core",
+   "name": "On in M4 Pro, 14 CPU and 20 GPU cores",
+   "value": 20,
+   "unit_of": "GPU cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "p_core",
+   "name": "On in M4 Pro, 12 CPU and 16 GPU cores",
+   "value": 8,
+   "unit_of": "performance cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "e_core",
+   "name": "On in M4 Pro, 12 CPU and 16 GPU cores",
+   "value": 4,
+   "unit_of": "efficiency cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "gpu_core",
+   "name": "On in M4 Pro, 12 CPU and 16 GPU cores",
+   "value": 16,
+   "unit_of": "GPU cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  }
+ ],
+ "curves": []
+}

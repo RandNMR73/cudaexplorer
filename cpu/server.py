@@ -1,4 +1,4 @@
-"""The explorers' local server: the CPU explorer at /cpu/, AMD's at /amd/, Tenstorrent's at /tt/, hardware designs at /rtl/, the chip designer at /chip/, the instruction atlas at /atlas/, the recorded GPU one at /ide/ and /isa/.
+"""The explorers' local server: the CPU explorer at /cpu/, AMD's at /amd/, Tenstorrent's at /tt/, hardware designs at /rtl/, the chip designer at /chip/, Raspberry Pi and microcontrollers at /embedded/, the instruction atlas at /atlas/, what each chip is made of at /chips/, chip forensics at /forensics/, the recorded GPU one at /ide/ and /isa/.
 
 It compiles and runs code, so it only listens on 127.0.0.1, answers only to that name (no DNS rebinding) and takes an
 API call only with the key in its own page, which another site can't read. The key is also in state.json (mode 0600)
@@ -21,6 +21,8 @@ import threading
 import urllib.parse
 from pathlib import Path
 
+import across
+import anyfn
 import control
 import core
 import pycore
@@ -31,6 +33,7 @@ WEBUI = ROOT / "studio/kernelscope/webui"
 STATE = control.STATE
 SHARED = {"studio_tokens.css": WEBUI, "shell.css": WEB, "shell.js": WEB, "lower.css": ROOT / "lower/web", "lower.js": ROOT / "lower/web"}     # files every page loads, and where each is kept
 MAX_BODY = 1_000_000
+BIG = {"timeline": 300_000_000}          # a page that takes files of measurements, not source
 DRAFTS: collections.OrderedDict = collections.OrderedDict()
 OUTPUTS: collections.OrderedDict = collections.OrderedDict()   # the last runs' results, to compare ARM with x86
 LOWERED: collections.OrderedDict = collections.OrderedDict()   # the last documents of forms
@@ -53,8 +56,8 @@ def part(page, load):
         return None
 
 
-def load_isa():
-    spec = importlib.util.spec_from_file_location("isa_cli", ROOT / "isa/cli.py")          # by its file: this folder has a cli.py too
+def load_cli(folder):
+    spec = importlib.util.spec_from_file_location(folder + "_cli", ROOT / folder / "cli.py")          # by its file: this folder has a cli.py too
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -63,7 +66,14 @@ def load_isa():
 ttapi = part("tt", lambda: importlib.import_module("ttapi"))
 sys.path.append(str(ROOT / "amd"))
 amdapi = part("amd", lambda: importlib.import_module("amdapi"))
-isa = part("atlas", load_isa)
+isa = part("atlas", lambda: load_cli("isa"))
+chips = part("chips", lambda: load_cli("chips"))
+sys.path.append(str(ROOT / "embedded"))
+emapi = part("embedded", lambda: importlib.import_module("emapi"))
+sys.path.append(str(ROOT / "forensics"))
+sys.path.append(str(ROOT / "timeline"))
+timeline = part("timeline", lambda: importlib.import_module("timeline_api"))
+forensics = part("forensics", lambda: importlib.import_module("forensic_api"))
 sys.path.append(str(ROOT / "lower"))
 import providers  # noqa: E402
 
@@ -88,7 +98,7 @@ def build_args(body):
     if lang not in ("c", "c++"):
         raise core.Refused("The language must be c, c++ or python.")
     return {"source": text(body, "source"), "compiler": text(body, "compiler", "clang"),
-            "target": text(body, "target", "arm-native"), "flags": text(body, "flags", "-O3"), "lang": lang}
+            "target": text(body, "target", "arm-native"), "flags": text(body, "flags", "-O3"), "lang": lang, "function": text(body, "function", "") or None}
 
 
 def api_state(_):
@@ -106,7 +116,13 @@ def api_compile(body):
     args = build_args(body)
     if args.pop("lang") == "python":
         return pycore.compile_kernel(**args)
-    return core.compile_kernel(**build_args(body), syntax="att" if body.get("syntax") == "att" else "intel")
+    names = anyfn.names(text(body, "source"))
+    try:
+        return {**core.compile_kernel(**build_args(body), syntax="att" if body.get("syntax") == "att" else "intel"), "functions_here": names}
+    except core.Refused as err:
+        if not getattr(err, "names", None):             # it can mean several functions: the page offers them
+            raise
+        return {"ok": False, "choose": str(err), "problems": [], "remarks": [], "plan": None, "functions_here": names}
 
 
 def api_model(body):
@@ -130,14 +146,14 @@ def api_run(body):
     python = args["lang"] == "python"
     got = pycore.run(args["source"], args["compiler"], args["target"], n) if python else core.run(**args, n=n)
     made = got.pop("output")
-    name = hashlib.sha256(f"{args['lang']}\0{args['source']}\0{got['n']}".encode()).hexdigest()
+    name = hashlib.sha256(f"{args['lang']}\0{args['source']}\0{args.get('function') or ''}\0{got['n']}".encode()).hexdigest()
     with LOCK:
         others = OUTPUTS.setdefault(name, {})
         others[args["target"]] = made
         OUTPUTS.move_to_end(name)
         while len(OUTPUTS) > 4:
             OUTPUTS.popitem(last=False)
-        p = (pycore if python else core).plan(args["source"])
+        p = pycore.plan(args["source"]) if python else core.plan(args["source"], args["lang"], args["function"], args["target"])
         got["agrees"] = {t: core.agree(p, made, o) for t, o in others.items() if t != args["target"]}
     return got
 
@@ -197,17 +213,22 @@ def api_drafted(body):
     return got
 
 
-def isa_api(call):
+def api_of(mod):
+    return {name: own_refusal(mod, call) for name, call in (mod.API if mod else {}).items()}
+
+
+def own_refusal(mod, call):
     def go(body):
         try:
             return call(body)
-        except isa.Refused as err:
+        except mod.Refused as err:
             raise core.Refused(str(err)) from None
     return go
 
 
 API = {"state": api_state, "compile": api_compile, "model": api_model, "run": api_run, "steps": api_steps, "sweep": api_sweep, "lower": api_lower,
-       "draft": api_draft, "drafted": api_drafted}
+       "draft": api_draft, "drafted": api_drafted, **across.API}
+API.update(part("cycles and memory", lambda: importlib.import_module("deep").api(build_args)) or {})      # the two close-up views
 def rtl(name):
     """A call of the RTL page. Its backend is loaded on the first one, so that a fault in it can't stop the other pages."""
     def call(body):
@@ -225,9 +246,12 @@ def rtl(name):
 
 PAGES = {"cpu": (WEB, API), "tt": (ROOT / "tt/web", {**(ttapi.API if ttapi else {}), "draft": api_draft, "drafted": api_drafted}),
          "amd": (ROOT / "amd/web", {**(amdapi.API if amdapi else {}), "draft": api_draft, "drafted": api_drafted}),
+         "embedded": (ROOT / "embedded/web", {**(emapi.API if emapi else {}), "draft": api_draft, "drafted": api_drafted}),
          "rtl": (ROOT / "rtl/web", {n: rtl(n) for n in ("state", "run", "open", "rows", "signals", "longest")}),
          "chip": (ROOT / "chip/web", {n: rtl("chip_" + n) for n in ("state", "run", "stops")}),
-         "atlas": (ROOT / "isa/web", {name: isa_api(call) for name, call in (isa.API if isa else {}).items()})}
+         "forensics": (ROOT / "forensics/web", {name: own_refusal(forensics.forensic, call) for name, call in (forensics.API if forensics else {}).items()}),
+         "timeline": (ROOT / "timeline/web", api_of(timeline)),
+         "atlas": (ROOT / "isa/web", api_of(isa)), "chips": (ROOT / "chips/web", api_of(chips))}
 
 
 class Handler(recorded.Handler):
@@ -268,9 +292,9 @@ class Handler(recorded.Handler):
         if page in BROKEN:
             return self.reply(500, json.dumps({"error": BROKEN[page]}).encode())
         if page in PAGES and rel.startswith("api/"):
-            return self.api(PAGES[page][1].get(rel.removeprefix("api/")), rel)
+            return self.api(PAGES[page][1].get(rel.removeprefix("api/")), rel, BIG.get(page, MAX_BODY))
         if page in PAGES and self.command in ("GET", "HEAD"):
-            rel = "index.html" if not rel or page == "atlas" and "/" in rel else rel        # /atlas/SET/ID is a place on the page
+            rel = "index.html" if not rel or page == "atlas" and "/" in rel or page == "chips" and "." not in rel else rel        # /atlas/SET/ID and /chips/ID are places on the page
             base = SHARED.get(rel, PAGES[page][0])
             file = (base / rel).resolve()
             if not file.is_relative_to(base) or not file.is_file():
@@ -281,7 +305,7 @@ class Handler(recorded.Handler):
             return self.send_page(data, mimetypes.guess_type(file.name)[0] or "application/octet-stream")
         return super().answer()
 
-    def api(self, call, name):
+    def api(self, call, name, most=MAX_BODY):
         origin = self.headers.get("Origin")
         same = origin in (None, f"http://{self.headers.get('Host')}")
         self.close_connection = True                    # until the body is read: what is left of it would be taken for the next request
@@ -291,7 +315,7 @@ class Handler(recorded.Handler):
             return self.reply(404, b'{"error":"Unknown call."}')
         try:
             size = int(self.headers.get("Content-Length") or 0)
-            if not 0 <= size <= MAX_BODY:
+            if not 0 <= size <= most:
                 raise core.Refused("The request is too large.")
             raw = self.rfile.read(size)
             self.close_connection = False

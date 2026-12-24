@@ -77,11 +77,17 @@ def planned(work, settings) -> dict:
 
 def made_of(s) -> list:
     """What a version consists of, counted from its parameters: [{what, n, unit, how}]. Counts, not an area."""
-    g = s["GRID"]
+    g, ends = s["GRID"], s["OVERLAP"] * (s["GRID"] ** 2 + s["GRID"] * (s["GRID"] + 1) // 2)
     return [{"what": "Multipliers", "n": g * g, "unit": "", "how": f"{g} x {g}, 8 x 8 bits each"},
             {"what": "Scratchpad", "n": s["PAD_KB"] * 8192, "unit": "bits", "how": f"{s['BANKS']} bank{'s' if s['BANKS'] > 1 else ''} of {s['PAD_KB'] * 1024 // g // s['BANKS']:,} rows of {g} bytes, one port each"},
             {"what": "Sum registers", "n": 2 * 32 * g * g, "unit": "bits", "how": "a 32-bit sum in each unit, and one more to hold it while it goes out"},
-            {"what": "Registers for numbers on their way", "n": 20 * g * g + 10 * g * (g + 1) + 8 * g, "unit": "bits", "how": "in each unit and in the delay lines at the edges. Control registers aren't counted"}]
+            {"what": "Registers for numbers on their way", "n": 20 * g * g + 10 * g * (g + 1) + 8 * g + ends, "unit": "bits",
+             "how": "in each unit and in the delay lines at the edges" + (f"; {ends:,} of the bits are OVERLAP's, to mark a tile's last step" if ends else "") + ". Control registers aren't counted"}]
+
+
+def registers(r) -> int:
+    """Bits of the registers that made_of counts."""
+    return sum(x["n"] for x in r["made_of"] if x["what"].startswith(("Sum registers", "Registers")))
 
 
 def state() -> dict:
@@ -182,6 +188,10 @@ def tries(r) -> list:
             continue
         if x["cause"] in ("memory", "transfer") and "sums" not in d and again and next_to("PAD_KB"):
             change, why = next_to("PAD_KB"), f"panels are loaded {r['fetched']['loaded'] / r['fetched']['once']:.1f} times over; a larger scratchpad keeps more of them"
+        elif "aren't ready to go" in d:
+            why = f"a tile's sums take {s['GRID']} cycles until their first row is whole, and the next tile has fewer steps than that: a larger K hides it, or a smaller GRID"
+        elif "still going out" in d and x["cause"] == "transfer":
+            why = "each tile's sums need a cycle for each row in the one data mover, and the tile has few steps: a larger K hides it"
         elif "latency" in d:
             change, why = {"MEM_LATENCY": max(1, s["MEM_LATENCY"] // 2)} if s["MEM_LATENCY"] > 1 else None, "each load waits this long once, however large it is"
         elif "bandwidth" in d:
@@ -189,9 +199,10 @@ def tries(r) -> list:
         elif x["cause"] == "transfer":
             why = "the mover takes one row a cycle, whatever the memory gives: this would need a second mover or a wider row"
         elif x["cause"] == "sharing":
-            change, why = next_to("BANKS") if s["BANKS"] < 4 else None, "with 4 banks A, B and the panel being loaded each have their own port"
+            change, why = {"BANKS": 4} if s["BANKS"] < 4 else None, "with 4 banks A, B and the panel being loaded each have their own port"
         elif x["cause"] == "dependency":
-            why = f"a tile's last step takes {2 * s['GRID'] - 1} cycles to cross the grid, however long the tile is: a larger K hides it, or a grid that starts the next tile behind the last"
+            change = None if s["OVERLAP"] else {"OVERLAP": 1}
+            why = f"a tile's last step takes {2 * s['GRID'] - 1} cycles to cross the grid, however long the tile is" + ("" if s["OVERLAP"] else "; with OVERLAP the next tile starts right behind it")
         elif x["cause"] == "divergence":
             why = f"M or N isn't a multiple of {s['GRID']}, so tiles at the edge leave units without numbers"
         elif x["cause"] == "frontend":
@@ -286,7 +297,7 @@ def show_compare(got) -> str:
     causes = list(dict.fromkeys(x["cause"] for r in got for x in r["reasons"]))
     total = lambda r, c: sum(x["cycles"] for x in r["reasons"] if x["cause"] == c)              # noqa: E731
     rows = [("cycles, simulated", [f"{r['cycles']:,}" for r in got]), ("against the first", [f"{first['cycles'] / r['cycles']:.2f}x" for r in got]), ("multipliers", [f"{r['settings']['GRID'] ** 2:,}" for r in got]),
-            ("working", [f"{r['used']:.0%}" for r in got]), ("bytes loaded", [f"{r['fetched']['loaded']:,}" for r in got]), ("cycles by reason", [""] * len(got)),
+            ("register bits", [f"{registers(r):,}" for r in got]), ("working", [f"{r['used']:.0%}" for r in got]), ("bytes loaded", [f"{r['fetched']['loaded']:,}" for r in got]), ("cycles by reason", [""] * len(got)),
             *((f"  {c}", [f"{total(r, c):,.0f}" for r in got]) for c in causes), ("  unexplained", [f"{r['unexplained'] * r['cycles']:,.0f}" for r in got])]
     return "\n".join([" " * 20 + "".join(f"{n:>{w}}" for n, w in zip(names, wide)), *(f"{k:<20}" + "".join(f"{v:>{w}}" for v, w in zip(vs, wide)) for k, vs in rows), "", SAME])
 
@@ -304,9 +315,11 @@ def show_stops(got) -> str:
         return "Too few of the values ran to say where it stops helping."
     if x["value"] == x["from"]:
         out = f"{name} doesn't matter here: no step from {x['from']} on saves {HELPS:.0%} of the cycles."
-    elif x["last"]:
-        out = f"{name} helps {way} the last value, {x['value']}: {x['times']:.2f}x faster than {x['from']}. The last step, {x['step']['from']} to {x['step']['to']}, gave {x['step']['times']:.2f}x"
-        out += f" for {(x['step']['to'] / x['step']['from']) ** 2:.0f}x the multipliers." if name == "GRID" else "."
+    elif x["last"]:                                                      # what the last step gave comes first: it may not have been worth it
+        step = x["step"]
+        out = f"The last step, {name} {step['from']} to {step['to']}, gave {step['times']:.2f}x" if step["from"] != x["from"] else f"{name}={x['value']} is {x['times']:.2f}x faster than {x['from']}"
+        out += f" for {(step['to'] / step['from']) ** 2:.0f}x the multipliers" if name == "GRID" else ""
+        out += f". {x['value']} is {x['times']:.2f}x faster than {x['from']}." if step["from"] != x["from"] else "."
     else:
         out = f"{name} helps {way} {x['value']}, {x['times']:.2f}x faster than {x['from']}. After that no step saves {HELPS:.0%} of the cycles."
     return out + (f" There the largest loss is {x['loss']['share']:.0%}: {x['loss']['detail']}." if x["loss"] else "")

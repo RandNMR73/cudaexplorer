@@ -30,12 +30,13 @@ META = "io.modelcontextprotocol/"
 SERVER = {"name": "perf-explorer", "version": "1.0.0"}
 RUN = [sys.executable, str(Path(__file__).resolve().parent / "cli.py")]
 ATLAS = [sys.executable, str(Path(__file__).resolve().parents[1] / "isa/cli.py")]          # finds every instruction set itself
+CHIPS = [sys.executable, str(Path(__file__).resolve().parents[1] / "chips/cli.py")]       # finds every chip itself
 FORMS = [sys.executable, str(Path(__file__).resolve().parents[1] / "lower/cli.py")]
 HELP = ("Says why a function is slow on the hardware here, from evidence. Call explain with an absolute path, then read_record for the parts "
         "you need. Every number has a source: measured, sampled, translated, modelled, simulated or recorded; never report a modelled "
         "number as a measurement, and always pass on `unexplained` and the caveats. After changing the code, explain it again and compare the two ids. "
-        "To read what a compiler made of a file at any step, call forms.")
-PARTS = ("summary", "target", "subject", "workload", "metric", "limit", "causes", "units", "moves", "spans", "stages", "operations", "lines", "advice", "caveats")
+        "To read what a compiler made of a file at any step, call forms. For what a chip is made of call chip, and to time a few instructions here call ask_chip.")
+PARTS = ("summary", "target", "subject", "workload", "metric", "limit", "causes", "units", "moves", "spans", "stages", "operations", "overheads", "lines", "advice", "caveats")
 
 
 def tool(name, title, about, props, required=(), runs=False):
@@ -49,9 +50,12 @@ TOOLS = [
     tool("hardware", "List hardware", "The kinds of hardware this can explain, whether each can run here, what it needs if not, what it costs, "
          "the files it takes and its targets.", {}),
     tool("explain", "Explain a function", "Builds and runs the function on this computer, or as the chosen hardware does, and says what limits it: a short "
-         "summary with the record's id. Takes seconds. Hardware that costs money is refused; tell the person the cost and leave running it to them.",
+         "summary with the record's id. Takes seconds. A command can be run twice: always give once=true for one with side effects. "
+         "Hardware that costs money is refused; tell the person the cost and leave running it to them.",
          {"file": {**STR, "description": "absolute path of the source file; leave out with command"},
-          "command": {"type": "array", "items": STR, "minItems": 1, "description": "instead of file: a whole program in any language and its arguments, run as it is. Needs on"},
+          "command": {"type": "array", "items": STR, "minItems": 1, "description": "instead of file: a whole program in any language and its arguments, run as it is. Needs on. Where hardware says runs: 2, this runs the program twice unless once is true"},
+          "once": {"type": "boolean", "description": "with command: start it one time only. Set it for anything with side effects: a program that sends, writes, deletes, installs, "
+                                                     "deploys or charges, or when you don't know. The answer then has no time without the profiler, and all the rest"},
           "folder": {**STR, "description": "with command: the absolute path of the folder to run it in"},
           "function": {**STR, "description": "the function to explain; the hardware chooses when left out"},
           "on": {**STR, "description": "a name from hardware, needed when more than one takes the file"},
@@ -98,7 +102,22 @@ if Path(ATLAS[1]).exists():
         tool("find_instructions", "Search instructions", "Instructions by what they do or by a property: rotate right; reads flags; latency>4; needs <extension>; width 256; kind:divide. Words can be combined.",
              {"query": STR, "isa": ISA, "limit": {"type": "integer", "minimum": 1, "maximum": 200, "description": "30 when left out"}}, ["query"]),
     ]
-KINDS = {"string": str, "integer": int, "object": dict, "array": list}
+if Path(CHIPS[1]).exists():
+    TOOLS += [
+        tool("chip", "Read what a chip is made of", "Every unit of a chip with its sizes, latencies, rates and limits. Each fact has its kind (`measured`, `documented`, `modelled`, or `unknown` with the "
+             "reason) and its source. Without id: the list of chips. A whole chip is long, so ask for a unit, a kind or words when you can.",
+             {"id": {**STR, "description": "a chip's id from the list"}, "unit": {**STR, "description": "only this unit and what is in it"},
+              "kind": {"type": "string", "enum": ["measured", "documented", "modelled", "unknown"]}, "find": {**STR, "description": "only facts with these words"}}),
+        tool("ask_chip", "Measure instructions on this chip", "How long a few instructions take on this Mac's own processor, measured now several times, with the spread: cycles for one copy, on performance and "
+             "efficiency cores. Sweep a memory size, or any number written {n} in the text. x1 is the memory, x2 its size less 1, x3 its size, and x0 an offset into it; the memory is a ring in random order, so "
+             "`ldr x0, [x1, x0]` measures a load's latency. x4-x15 and v0-v31 hold ones; x16, x18, x29 and sp are taken. It refuses when the Mac is too busy to trust the answer: say so, don't guess. Takes seconds.",
+             {"code": {**STR, "description": "ARM instructions, one a line or with ; between them"}, "setup": {**STR, "description": "instructions to run once before the loop"},
+              "sweep": {**STR, "description": "n=1,2,4 or n=100..800:50 (steps of 50) or n=1..64 (doubling)"}, "size": {**STR, "description": "memory x1 points to: 64K, or a range such as 16K..64M"},
+              "step": {**STR, "description": "bytes between the ring's places, or a range"}, "copies": {"type": "integer", "minimum": 1, "description": "copies in one pass; enough for 96 instructions when left out"},
+              "cores": {"type": "string", "enum": ["P", "E", "PE"]},
+              "anyway": {"type": "boolean", "description": "answer even on a busy Mac; the answer then says it can't be trusted"}}, ["code"], runs=True),
+    ]
+KINDS = {"boolean": bool, "string": str, "integer": int, "object": dict, "array": list}
 
 
 class Bad(Exception):
@@ -116,7 +135,7 @@ def check(schema, args):
             raise cli.Refused(f"The argument {k} is needed.")
     for k, v in args.items():
         p = props[k]
-        if not isinstance(v, KINDS[p["type"]]) or isinstance(v, bool):
+        if not isinstance(v, KINDS[p["type"]]) or isinstance(v, bool) != (p["type"] == "boolean"):
             raise cli.Refused(f"{k} must be of type {p['type']}.")
         if "enum" in p and v not in p["enum"]:
             raise cli.Refused(f"{k} must be one of: {', '.join(p['enum'])}.")
@@ -130,7 +149,7 @@ def summary(k) -> dict:
     return {"id": k["id"], "answer": r["answer"], "main_cause": record.main_cause(r), "backend": r["backend"], "target": r["target"], "subject": r["subject"],
             "workload": r["workload"], "metric": r["metric"], "limit": r["limit"], "causes": r["causes"], "unexplained": r["unexplained"],
             "lines": sorted(r["lines"], key=lambda l: -l["share"])[:5], "advice": r["advice"], "caveats": r["caveats"],
-            "in_record": {n: len(r.get(n, [])) for n in ("lines", "units", "moves", "spans", "stages", "operations")}}
+            "in_record": {n: len(r.get(n, [])) for n in ("lines", "units", "moves", "spans", "stages", "operations", "overheads")}}
 
 
 def read_part(args) -> dict:
@@ -252,7 +271,7 @@ class Server:
             if mid in self.open:
                 raise Bad(-32600, "That id is still in use.")
             self.open[mid] = True
-        if name in ("explain", "hardware", "forms", "instruction", "find_instructions"):
+        if name in ("explain", "hardware", "forms", "instruction", "find_instructions", "chip", "ask_chip"):
             self.jobs.put((mid, modern, spec, args))
         else:
             self.call(mid, modern, spec, args)
@@ -326,12 +345,14 @@ class Server:
             argv.append(f"--set={k}={str(v).lower() if isinstance(v, bool) else v}")
         if ("file" in args) == ("command" in args):
             raise cli.Refused("Give either file or command.")
+        if args.get("once") and "command" not in args:
+            raise cli.Refused("once goes with command.")
         if "command" in args:
             if not all(isinstance(x, str) for x in args["command"]) or "on" not in args or "inputs" in args or "function" in args:
                 raise cli.Refused("With command, give on as well, words only in command, and no inputs or function.")
             if not Path(args.get("folder", "")).is_absolute() or not Path(args["folder"]).is_dir():
                 raise cli.Refused("With command, give folder: the absolute path of the folder to run it in.")
-            return summary(self.run(argv + ["--run", *args["command"]], folder=args["folder"]))
+            return summary(self.run(argv + ["--once"] * bool(args.get("once")) + ["--run", *args["command"]], folder=args["folder"]))
         if not Path(args["file"]).is_file():
             raise cli.Refused(f"There is no file {Path(args['file']).absolute()}. Give its absolute path.")
         return summary(self.run(argv + ["--", args["file"] + (f":{args['function']}" if args.get("function") else "")]))
@@ -346,6 +367,16 @@ class Server:
 
     def do_find_instructions(self, args):
         return self.atlas(["--find", f"--limit={args.get('limit', 30)}", "--", args["query"]], args)
+
+    def do_chip(self, args):
+        if "id" not in args:
+            if args:
+                raise cli.Refused("Give an id with unit, kind or find.")
+            return self.run(["chips", "--json"], program=CHIPS)
+        return self.run(["chips", "--json", *(f"--{k}={args[k]}" for k in ("unit", "kind", "find") if k in args), "--", args["id"]], program=CHIPS)
+
+    def do_ask_chip(self, args):
+        return self.run(["ask", "--json", *(f"--{k}={args[k]}" for k in ("setup", "sweep", "size", "step", "copies", "cores") if k in args), *(["--anyway"] if args.get("anyway") else []), "--", args["code"]], program=CHIPS)
 
     def do_forms(self, args):
         if not Path(args["file"]).is_file():

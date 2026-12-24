@@ -6,6 +6,7 @@
 #editor { overflow: hidden; }
 #problems { flex: none; max-height: 34%; overflow: auto; border-top: 1px solid var(--border); }
 #problems:empty { display: none; }
+#problems .note { margin: 0; padding: 6px 12px; } #function { max-width: 11em; }
 #problems button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 5px 12px; cursor: pointer; }
 #problems button:hover { background: var(--chip); }
 #problems .lv { font-weight: 600; margin-right: 6px; } #problems .lv.error { color: var(--bad); } #problems .lv.warning { color: var(--warn); }
@@ -16,3 +17,13 @@
   body { overflow: auto; } #main { display: block; } #cols { display: block; } .split { display: none; }
   .pane { height: 62vh; border-bottom: 1px solid var(--border); } header.top { overflow-x: auto; }
 }
+/* eight tabs: a tab's own tools go on a second line when there is no room beside them */
+.head:has(> #tabs) { flex-wrap: wrap; } #tabs { flex: none; min-height: 28px; max-width: 100%; overflow-x: auto; } #tabtools { margin-left: auto; white-space: nowrap; } #tabtools:empty { display: none; }
+/* the Across chips tab (across.js) */
+.ax td { vertical-align: middle; } .ax th .ax-chip { font-weight: inherit; } .ax th > div + div { margin-top: 1px; }
+.ax-chip { border: 0; background: none; padding: 0; font: inherit; font-weight: 500; color: inherit; cursor: pointer; text-align: left; } .ax-chip:hover { text-decoration: underline; text-underline-offset: 2px; }
+.ax-each { display: grid; grid-template-columns: 1fr 48px; gap: 8px; align-items: center; min-width: 130px; }
+.ax-each i { height: 8px; border-radius: 0 3px 3px 0; background: var(--s1); border: 1px solid var(--s1); } .ax-each i.ax-hollow { background: none; }
+.ax-each span { text-align: right; } .ax-bad { color: var(--bad); }
+.ax-tag { margin-left: 7px; font-size: 11.5px; font-weight: 600; color: var(--warn); white-space: nowrap; }
+.ax-one { white-space: nowrap; } .ax-run .kind { margin: 0 4px; }

@@ -1,0 +1,8 @@
+[
+  {"file": "kiln.cu", "function": "kiln", "stage": "bake", "why": "one slow stage", "fixed": "kiln_fixed.cu", "held_out": false},
+  {"file": "anchor.cu", "function": "anchor", "cause": "imbalance", "stage": "second", "why": "one block has ten times the work", "fixed": "anchor_fixed.cu", "held_out": false},
+  {"file": "toll.cu", "function": "toll", "cause": "sync", "stage": "meet", "why": "a barrier every few steps", "fixed": "toll_fixed.cu", "held_out": false},
+  {"file": "press.cu", "function": "press", "cause": "memory", "stage": "gather", "why": "one slow stage, waiting for device memory", "fixed": "press_fixed.cu", "held_out": true},
+  {"file": "relay.cu", "function": "relay", "cause": "sync", "stage": "run", "why": "a different block is late on every lap, and the rest wait", "fixed": "relay_fixed.cu", "held_out": true},
+  {"file": "choir.cu", "function": "choir", "cause": "compute", "stage": "sing", "why": "healthy", "held_out": true}
+]

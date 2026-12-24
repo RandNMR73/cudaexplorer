@@ -1,0 +1,210 @@
+{
+ "id": "die-gh100",
+ "name": "GH100 (the die)",
+ "maker": "NVIDIA",
+ "kind": "gpu",
+ "page": "/forensics/#die=gh100",
+ "units": [
+  {
+   "id": "gpc",
+   "name": "GPC",
+   "parent": null,
+   "count": 8,
+   "about": "A graphics processing cluster: a block of TPCs with its own raster engine."
+  },
+  {
+   "id": "tpc",
+   "name": "TPC",
+   "parent": "gpc",
+   "count": 72,
+   "about": "Two SMs that share a geometry engine."
+  },
+  {
+   "id": "sm",
+   "name": "SM",
+   "parent": "tpc",
+   "count": 144,
+   "about": "A streaming multiprocessor: 128 CUDA cores with their registers and first cache."
+  },
+  {
+   "id": "hbm",
+   "name": "HBM stack",
+   "parent": null,
+   "count": 6,
+   "about": "A stack of memory beside the die."
+  },
+  {
+   "id": "l2_mb",
+   "name": "MB of L2",
+   "parent": null,
+   "count": 1,
+   "about": "The cache all SMs share."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "gpc",
+   "name": "In the full design, one die",
+   "value": 8,
+   "unit_of": "GPCs",
+   "kind": "documented",
+   "source": "https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/"
+  },
+  {
+   "unit": "tpc",
+   "name": "In the full design, one die",
+   "value": 72,
+   "unit_of": "TPCs",
+   "kind": "documented",
+   "source": "https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/"
+  },
+  {
+   "unit": "sm",
+   "name": "In the full design, one die",
+   "value": 144,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/"
+  },
+  {
+   "unit": "hbm",
+   "name": "In the full design, one die",
+   "value": 6,
+   "unit_of": "HBM stacks",
+   "kind": "documented",
+   "source": "https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/"
+  },
+  {
+   "unit": "l2_mb",
+   "name": "In the full design, one die",
+   "value": 60,
+   "unit_of": "MB of L2",
+   "kind": "documented",
+   "source": "https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/"
+  },
+  {
+   "unit": "gpc",
+   "name": "On in H100 SXM5",
+   "value": 8,
+   "unit_of": "GPCs",
+   "kind": "documented",
+   "source": "https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/"
+  },
+  {
+   "unit": "tpc",
+   "name": "On in H100 SXM5",
+   "value": 66,
+   "unit_of": "TPCs",
+   "kind": "documented",
+   "source": "https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/"
+  },
+  {
+   "unit": "sm",
+   "name": "On in H100 SXM5",
+   "value": 132,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/"
+  },
+  {
+   "unit": "hbm",
+   "name": "On in H100 SXM5",
+   "value": 5,
+   "unit_of": "HBM stacks",
+   "kind": "documented",
+   "source": "https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/"
+  },
+  {
+   "unit": null,
+   "name": "On in H100 SXM5",
+   "value": 5120,
+   "unit_of": "bits of memory bus",
+   "kind": "documented",
+   "source": "https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/"
+  },
+  {
+   "unit": "l2_mb",
+   "name": "On in H100 SXM5",
+   "value": 50,
+   "unit_of": "MB of L2",
+   "kind": "documented",
+   "source": "https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/"
+  },
+  {
+   "unit": "tpc",
+   "name": "On in H100 PCIe",
+   "value": 57,
+   "unit_of": "TPCs",
+   "kind": "documented",
+   "source": "https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/"
+  },
+  {
+   "unit": "sm",
+   "name": "On in H100 PCIe",
+   "value": 114,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/"
+  },
+  {
+   "unit": "hbm",
+   "name": "On in H100 PCIe",
+   "value": 5,
+   "unit_of": "HBM stacks",
+   "kind": "documented",
+   "source": "https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/"
+  },
+  {
+   "unit": null,
+   "name": "On in H100 PCIe",
+   "value": 5120,
+   "unit_of": "bits of memory bus",
+   "kind": "documented",
+   "source": "https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/"
+  },
+  {
+   "unit": "l2_mb",
+   "name": "On in H100 PCIe",
+   "value": 50,
+   "unit_of": "MB of L2",
+   "kind": "documented",
+   "source": "https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/"
+  },
+  {
+   "unit": "sm",
+   "name": "On in H200 SXM5",
+   "value": 132,
+   "unit_of": "SMs",
+   "kind": "modelled",
+   "source": "66.91 TFLOPS at 1980 MHz is 132 SMs of 128 cores",
+   "note": "Inferred: 66.91 TFLOPS at 1980 MHz is 132 SMs of 128 cores"
+  },
+  {
+   "unit": null,
+   "name": "On in H200 SXM5",
+   "value": 5120,
+   "unit_of": "bits of memory bus",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/List_of_Nvidia_graphics_processing_units"
+  },
+  {
+   "unit": null,
+   "name": "Sources disagree: GPCs on in H100 PCIe",
+   "value": 7,
+   "unit_of": "",
+   "kind": "documented",
+   "source": "https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/",
+   "note": "Not a mistake: NVIDIA's own page gives both."
+  },
+  {
+   "unit": null,
+   "name": "Sources disagree: GPCs on in H100 PCIe",
+   "value": 8,
+   "unit_of": "",
+   "kind": "documented",
+   "source": "https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/",
+   "note": "Not a mistake: NVIDIA's own page gives both."
+  }
+ ],
+ "curves": []
+}

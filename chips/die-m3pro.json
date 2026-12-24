@@ -1,0 +1,166 @@
+{
+ "id": "die-m3pro",
+ "name": "Apple M3 Pro (the die)",
+ "maker": "Apple",
+ "kind": "cpu",
+ "page": "/forensics/#die=m3pro",
+ "units": [
+  {
+   "id": "p_core",
+   "name": "performance core",
+   "parent": null,
+   "count": 6,
+   "about": "A fast CPU core."
+  },
+  {
+   "id": "e_core",
+   "name": "efficiency core",
+   "parent": null,
+   "count": 6,
+   "about": "A small CPU core."
+  },
+  {
+   "id": "gpu_core",
+   "name": "GPU core",
+   "parent": null,
+   "count": 18,
+   "about": "A shader core."
+  },
+  {
+   "id": "pl2_mb",
+   "name": "MB of performance L2",
+   "parent": null,
+   "count": 1,
+   "about": "L2 of the performance cores, all clusters together."
+  },
+  {
+   "id": "el2_mb",
+   "name": "MB of efficiency L2",
+   "parent": null,
+   "count": 1,
+   "about": "L2 of the efficiency cores."
+  },
+  {
+   "id": "slc_mb",
+   "name": "MB of system cache",
+   "parent": null,
+   "count": 1,
+   "about": "The last cache before memory, shared by CPU and GPU."
+  },
+  {
+   "id": "mem_bits",
+   "name": "bit of memory bus",
+   "parent": null,
+   "count": 1,
+   "about": "How wide the path to memory is."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "p_core",
+   "name": "In the full design, one die",
+   "value": 6,
+   "unit_of": "performance cores",
+   "kind": "documented",
+   "source": "https://www.apple.com/newsroom/2023/10/apple-unveils-m3-m3-pro-and-m3-max-the-most-advanced-chips-for-a-personal-computer/"
+  },
+  {
+   "unit": "e_core",
+   "name": "In the full design, one die",
+   "value": 6,
+   "unit_of": "efficiency cores",
+   "kind": "documented",
+   "source": "https://www.apple.com/newsroom/2023/10/apple-unveils-m3-m3-pro-and-m3-max-the-most-advanced-chips-for-a-personal-computer/"
+  },
+  {
+   "unit": "gpu_core",
+   "name": "In the full design, one die",
+   "value": 18,
+   "unit_of": "GPU cores",
+   "kind": "modelled",
+   "source": "the most sold; no public reading of the design's own count found",
+   "note": "Inferred: the most sold; no public reading of the design's own count found"
+  },
+  {
+   "unit": "pl2_mb",
+   "name": "In the full design, one die",
+   "value": 16,
+   "unit_of": "MB of performance L2",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_M3"
+  },
+  {
+   "unit": "el2_mb",
+   "name": "In the full design, one die",
+   "value": 4,
+   "unit_of": "MB of efficiency L2",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_M3"
+  },
+  {
+   "unit": "slc_mb",
+   "name": "In the full design, one die",
+   "value": 12,
+   "unit_of": "MB of system cache",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "mem_bits",
+   "name": "In the full design, one die",
+   "value": 192,
+   "unit_of": "bits of memory bus",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "p_core",
+   "name": "On in M3 Pro, 12 CPU and 18 GPU cores",
+   "value": 6,
+   "unit_of": "performance cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "e_core",
+   "name": "On in M3 Pro, 12 CPU and 18 GPU cores",
+   "value": 6,
+   "unit_of": "efficiency cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "gpu_core",
+   "name": "On in M3 Pro, 12 CPU and 18 GPU cores",
+   "value": 18,
+   "unit_of": "GPU cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "p_core",
+   "name": "On in M3 Pro, 11 CPU and 14 GPU cores",
+   "value": 5,
+   "unit_of": "performance cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "e_core",
+   "name": "On in M3 Pro, 11 CPU and 14 GPU cores",
+   "value": 6,
+   "unit_of": "efficiency cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "gpu_core",
+   "name": "On in M3 Pro, 11 CPU and 14 GPU cores",
+   "value": 14,
+   "unit_of": "GPU cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  }
+ ],
+ "curves": []
+}

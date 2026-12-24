@@ -1,0 +1,1283 @@
+{
+ "id": "stm32f407",
+ "name": "STM32F407VG",
+ "maker": "STMicroelectronics",
+ "kind": "microcontroller",
+ "page": "/embedded/#board=stm32f407",
+ "units": [
+  {
+   "id": "core",
+   "name": "Cortex-M4",
+   "parent": null,
+   "count": 1,
+   "about": "Runs the program, with no operating system unless you add one."
+  },
+  {
+   "id": "ram",
+   "name": "SRAM",
+   "parent": null,
+   "count": 1,
+   "about": "Main memory for data, and code if you put it there."
+  },
+  {
+   "id": "ccm",
+   "name": "Core-coupled memory",
+   "parent": null,
+   "count": 1,
+   "about": "Only the core reaches it, for data only."
+  },
+  {
+   "id": "flash",
+   "name": "Flash",
+   "parent": null,
+   "count": 1,
+   "about": "On the chip. Code runs from it, 16 bytes a read."
+  },
+  {
+   "id": "art",
+   "name": "ART accelerator",
+   "parent": "flash",
+   "count": 1,
+   "about": "Fetches ahead and keeps recent branches' targets, to hide the flash's wait states."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "core",
+   "name": "clock",
+   "value": 168000000,
+   "unit_of": "Hz",
+   "kind": "documented",
+   "source": "https://www.st.com/resource/en/datasheet/stm32f407vg.pdf",
+   "note": "The most, from 2.1 V."
+  },
+  {
+   "unit": "ram",
+   "name": "size",
+   "value": 131072,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://www.st.com/resource/en/datasheet/stm32f407vg.pdf",
+   "note": "192 KB of SRAM less the 64 KB that is core-coupled."
+  },
+  {
+   "unit": "ram",
+   "name": "wait",
+   "value": 0,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://www.st.com/resource/en/datasheet/stm32f407vg.pdf",
+   "note": ""
+  },
+  {
+   "unit": "ccm",
+   "name": "size",
+   "value": 65536,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://www.st.com/resource/en/datasheet/stm32f407vg.pdf",
+   "note": ""
+  },
+  {
+   "unit": "flash",
+   "name": "size",
+   "value": 1048576,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://www.st.com/resource/en/datasheet/stm32f407vg.pdf",
+   "note": ""
+  },
+  {
+   "unit": "flash",
+   "name": "read width",
+   "value": 16,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://www.st.com/resource/en/datasheet/stm32f407vg.pdf",
+   "note": ""
+  },
+  {
+   "unit": "flash",
+   "name": "wait",
+   "value": 5,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://www.st.com/resource/en/datasheet/stm32f407vg.pdf",
+   "note": "At 168 MHz and 2.7 to 3.6 V. 6 below 2.7 V and 7 below 2.4 V."
+  },
+  {
+   "unit": "art",
+   "name": "effect",
+   "value": "as fast as no wait states on CoreMark",
+   "unit_of": "",
+   "kind": "documented",
+   "source": "https://www.st.com/resource/en/datasheet/stm32f407vg.pdf",
+   "note": "ST's own claim, for that one benchmark."
+  }
+ ],
+ "curves": [],
+ "start": {
+  "SRAM": "ram",
+  "Core-coupled memory": "ccm",
+  "Code in flash": "art_i",
+  "Constants in flash": "art_d"
+ },
+ "memory": [
+  {
+   "id": "ram",
+   "name": "SRAM",
+   "kind": "main",
+   "next": null,
+   "about": "Two blocks that the core and DMA can use at the same time.",
+   "size": {
+    "value": 128,
+    "unit": "KB",
+    "kind": "modelled",
+    "source": "https://www.st.com/resource/en/datasheet/stm32f407vg.pdf",
+    "note": "DS8626 rev 12, figure 6: 112 KB + 16 KB."
+   },
+   "banks": {
+    "value": 2,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.st.com/resource/en/datasheet/stm32f407vg.pdf",
+    "note": "DS8626 rev 12, figure 6: SRAM1 and SRAM2."
+   },
+   "latency": {
+    "value": 0,
+    "unit": "wait states",
+    "kind": "documented",
+    "source": "https://www.st.com/resource/en/datasheet/stm32f407vg.pdf",
+    "note": "DS8626 rev 12, section 3.6: at the core's clock."
+   }
+  },
+  {
+   "id": "ccm",
+   "name": "Core-coupled memory",
+   "kind": "scratchpad",
+   "next": null,
+   "about": "Only the core's data bus reaches it: no code runs from it and DMA can't use it.",
+   "size": {
+    "value": 64,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://www.st.com/resource/en/datasheet/stm32f407vg.pdf",
+    "note": "DS8626 rev 12, section 3.6."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "cores",
+    "kind": "documented",
+    "source": "https://www.st.com/resource/en/datasheet/stm32f407vg.pdf",
+    "note": "DS8626 rev 12, figure 6: joined to the core's D-bus alone, which code and DMA don't use."
+   },
+   "latency": {
+    "value": 0,
+    "unit": "wait states",
+    "kind": "documented",
+    "source": "https://www.st.com/resource/en/datasheet/stm32f407vg.pdf",
+    "note": "DS8626 rev 12, section 3.6."
+   }
+  },
+  {
+   "id": "art_i",
+   "name": "Flash cache for code",
+   "kind": "cache",
+   "next": "art_next",
+   "about": "Keeps lines of code from flash that a jump had to wait for, so that loops don't wait again.",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "ST PM0081 rev 1, section 1.2."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "cores",
+    "kind": "modelled",
+    "source": "https://www.st.com/resource/en/datasheet/stm32f407vg.pdf",
+    "note": "The chip has one core."
+   },
+   "size": {
+    "value": 1024,
+    "unit": "bytes",
+    "kind": "modelled",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "64 lines x 128 bits, section 1.2."
+   },
+   "line": {
+    "value": 16,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "ST PM0081 rev 1, section 1.2: 128 bits."
+   },
+   "ways": {
+    "value": null,
+    "unit": "",
+    "kind": "unknown",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "Section 1.4.2 says that the line unused longest of all is dropped once every line is full, which fits a cache where a line may go anywhere, but it doesn't say so."
+   },
+   "replacement": {
+    "value": "lru",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "ST PM0081 rev 1, section 1.4.2."
+   },
+   "latency": {
+    "value": 0,
+    "unit": "wait states",
+    "kind": "documented",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "ST PM0081 rev 1, section 1.4.2: a hit adds no delay."
+   },
+   "allocate": {
+    "value": false,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "ST PM0081 rev 1, section 1.5: a write to flash is a programming step. It changes the cached copy if there is one."
+   },
+   "holds": "instructions"
+  },
+  {
+   "id": "art_next",
+   "name": "Line read ahead",
+   "kind": "buffer",
+   "next": "flash",
+   "holds": "instructions",
+   "about": "While one line of code runs, the next one is read from flash. The program has to switch this on.",
+   "size": {
+    "value": 16,
+    "unit": "bytes",
+    "kind": "modelled",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "One line of 128 bits, section 1.4.2: the next line in order."
+   },
+   "line": {
+    "value": 16,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "ST PM0081 rev 1, section 1.4.2."
+   },
+   "latency": {
+    "value": 0,
+    "unit": "wait states",
+    "kind": "documented",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "ST PM0081 rev 1, section 1.4.2: figure 2, once the line has arrived."
+   }
+  },
+  {
+   "id": "art_d",
+   "name": "Flash cache for constants",
+   "kind": "cache",
+   "next": "flash",
+   "about": "The same for data that code reads from flash, such as large constants.",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "ST PM0081 rev 1, section 1.2."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "cores",
+    "kind": "modelled",
+    "source": "https://www.st.com/resource/en/datasheet/stm32f407vg.pdf",
+    "note": "The chip has one core."
+   },
+   "size": {
+    "value": 128,
+    "unit": "bytes",
+    "kind": "modelled",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "8 lines x 128 bits, section 1.2."
+   },
+   "line": {
+    "value": 16,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "ST PM0081 rev 1, section 1.2: 128 bits."
+   },
+   "ways": {
+    "value": null,
+    "unit": "",
+    "kind": "unknown",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "Section 1.4.2 says that the line unused longest of all is dropped once every line is full, which fits a cache where a line may go anywhere, but it doesn't say so."
+   },
+   "replacement": {
+    "value": "lru",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "ST PM0081 rev 1, section 1.4.2: it works like the one for code."
+   },
+   "latency": {
+    "value": 0,
+    "unit": "wait states",
+    "kind": "documented",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "ST PM0081 rev 1, section 1.4.2: a hit adds no delay."
+   },
+   "allocate": {
+    "value": false,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "ST PM0081 rev 1, section 1.5: a write to flash is a programming step. It changes the cached copy if there is one."
+   }
+  },
+  {
+   "id": "flash",
+   "name": "Flash",
+   "kind": "main",
+   "next": null,
+   "about": "On the chip, read 16 bytes at a time, which is 4 to 8 instructions.",
+   "size": {
+    "value": 1,
+    "unit": "MB",
+    "kind": "documented",
+    "source": "https://www.st.com/resource/en/datasheet/stm32f407vg.pdf",
+    "note": "DS8626 rev 12, section 3.4, for the VG part."
+   },
+   "line": {
+    "value": 16,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "ST PM0081 rev 1, section 1.3: reads are 128 bits wide."
+   },
+   "latency": {
+    "value": 5,
+    "unit": "wait states",
+    "kind": "documented",
+    "source": "https://www.bdtic.com/download/ST/PM0081.pdf",
+    "note": "ST PM0081 rev 1, table 2: 5 waits, so 6 cycles, from 150 to 168 MHz at 2.7 to 3.6 V. One wait less for each 30 MHz less. At 2.4 to 2.7 V one more for each 24 MHz, so 6 at 168 MHz."
+   }
+  }
+ ],
+ "cores": [
+  {
+   "id": "core",
+   "name": "Cortex-M4",
+   "about": "An in-order core with three stages: fetch, decode, execute."
+  }
+ ],
+ "pipeline": [
+  {
+   "id": "fetch",
+   "core": "core",
+   "stage": "front",
+   "name": "Fetch",
+   "kind_of": "width",
+   "next": [
+    "queue"
+   ],
+   "about": "Reads one 32-bit word of code at a time: one long instruction or two short ones.",
+   "takes": [
+    "all"
+   ],
+   "width": {
+    "value": 32,
+    "unit": "bits",
+    "kind": "documented",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "Arm 100166_0001, section 2.3.1: every fetch is a whole word."
+   }
+  },
+  {
+   "id": "queue",
+   "core": "core",
+   "stage": "front",
+   "name": "Instruction buffer",
+   "kind_of": "queue",
+   "next": [
+    "issue"
+   ],
+   "about": "Holds code that was read ahead, which hides short waits of the memory.",
+   "takes": [
+    "all"
+   ],
+   "held": [
+    "fetched",
+    "decoded"
+   ],
+   "size": {
+    "value": 3,
+    "unit": "words",
+    "kind": "documented",
+    "source": "https://community.arm.com/cfs-file/__key/telligent-evolution-components-attachments/01-1989-00-00-00-00-52-92/Multi_2D00_core-microcontroller-design-with-Cortex_2D00_M-processors-and-Cor.pdf",
+    "note": "Section on sharing program memory, by Joseph Yiu and Ian Johnson of Arm: three words, so 3 to 6 instructions. The manual gives no size."
+   }
+  },
+  {
+   "id": "guess",
+   "core": "core",
+   "stage": "front",
+   "name": "Taken branch",
+   "kind_of": "rule",
+   "next": [
+    "fetch"
+   ],
+   "about": "The core has no table of past branches. It can only start on the target early, so a taken branch costs 1 to 3 cycles for refilling.",
+   "takes": [
+    "branch"
+   ],
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "Arm 100166_0001, section 3.3.1, the letter P: 1 to 3, by the target's alignment and length and whether its address was worked out early.",
+    "most": true
+   },
+   "cases": [
+    {
+     "text": "bne, not taken",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+     "note": "Arm 100166_0001, table 3-1: 1 cycle."
+    },
+    {
+     "text": "bne, taken",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+     "note": "Arm 100166_0001, table 3-1: 1 + P, so 2 to 4 cycles."
+    },
+    {
+     "text": "ldr pc, [r0]",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+     "note": "Arm 100166_0001, section 3.3.3: at least 5 cycles."
+    },
+    {
+     "text": "tbb [pc, r0]",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+     "note": "Arm 100166_0001, section 3.3.3: at least 6 cycles."
+    }
+   ]
+  },
+  {
+   "id": "issue",
+   "core": "core",
+   "stage": "middle",
+   "name": "Decode and start",
+   "kind_of": "width",
+   "next": [
+    "fold",
+    "alu",
+    "mul",
+    "div",
+    "lsu",
+    "branch_unit",
+    "fpu",
+    "fdiv"
+   ],
+   "about": "Decodes one instruction and reads its registers.",
+   "takes": [
+    "all"
+   ],
+   "width": {
+    "value": 1,
+    "unit": "instructions",
+    "kind": "modelled",
+    "source": "https://documentation-service.arm.com/static/62053f0a0ca305732a3a5c17",
+    "note": "The datasheet's figure 3 has one decoder and one execute stage, and the manual's tables have nothing below 1 cycle except a folded IT."
+   }
+  },
+  {
+   "id": "fold",
+   "core": "core",
+   "stage": "middle",
+   "name": "Folded instructions",
+   "kind_of": "rule",
+   "next": [],
+   "about": "An IT can be carried along by the short instruction before it, and then costs nothing.",
+   "takes": [
+    "it"
+   ],
+   "cases": [
+    {
+     "text": "adds r0, r1, r2 + it eq",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+     "note": "Arm 100166_0001, table 3-1: an IT can be folded onto a 16-bit instruction before it, and takes zero cycles."
+    },
+    {
+     "text": "adds.w r0, r1, r2 + it eq",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+     "note": "Arm 100166_0001, table 3-1: folding needs a 16-bit instruction before it. That a long one never does it is read from that."
+    },
+    {
+     "text": "ldr r0, [r1] + nop",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m3m4.md",
+     "note": "Documented by jnk0le, measured on an STM32F407: a load can take in the NOP after it. Arm's table gives NOP 1 cycle."
+    },
+    {
+     "text": "adds r0, r1, r2 + adds r3, r4, r5",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+     "note": "Arm 100166_0001, table 3-1: 1 cycle each, no pairing."
+    }
+   ]
+  },
+  {
+   "id": "alu",
+   "core": "core",
+   "stage": "back",
+   "name": "Adder and shifter",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "about": "Adds, compares, moves, and shifts one input on the way in at no cost.",
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "move",
+    "bits",
+    "simd",
+    "nop",
+    "it"
+   ],
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "Arm 100166_0001, table 3-1."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "One instruction at a time, each taking the 1 cycle of the table."
+   }
+  },
+  {
+   "id": "mul",
+   "core": "core",
+   "stage": "back",
+   "name": "Multiplier",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "about": "Multiplies and adds in one cycle, also to 64 bits.",
+   "takes": [
+    "mul"
+   ],
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "Arm 100166_0001, table 3-1: MUL, MLA, SMULL and UMLAL all take 1."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "One instruction at a time, each taking the 1 cycle of the table."
+   }
+  },
+  {
+   "id": "div",
+   "core": "core",
+   "stage": "back",
+   "name": "Divider",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "about": "Stops early when the numbers are small, and nothing else runs while it works. An interrupt can cut it short.",
+   "takes": [
+    "div"
+   ],
+   "latency": {
+    "value": 12,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "Arm 100166_0001, table 3-1: 2 to 12, by the numbers.",
+    "most": true
+   },
+   "rate": {
+    "value": 0.08333333333333333,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "1 / 12 cycles at the slowest."
+   }
+  },
+  {
+   "id": "lsu",
+   "core": "core",
+   "stage": "back",
+   "name": "Loads and stores",
+   "kind_of": "unit",
+   "next": [
+    "write_buffer",
+    "finish"
+   ],
+   "about": "One load or store at a time, but a second can send its address while the first gets its data.",
+   "takes": [
+    "load",
+    "store",
+    "atomic"
+   ],
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "Arm 100166_0001, table 3-1. Each load straight after another adds only 1 cycle."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "Arm 100166_0001, section 3.3.3: three loads in a row take 4 cycles, so one a cycle after the first."
+   }
+  },
+  {
+   "id": "pipelined",
+   "core": "core",
+   "stage": "back",
+   "name": "Loads in a row",
+   "kind_of": "rule",
+   "next": [],
+   "about": "Which loads and stores overlap, and which wait.",
+   "takes": [
+    "load",
+    "store"
+   ],
+   "cases": [
+    {
+     "text": "ldr r0, [r1] + ldr r2, [r3]",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+     "note": "Arm 100166_0001, section 3.3.3: 3 cycles together instead of 4."
+    },
+    {
+     "text": "ldr r0, [r1, r2] + str r0, [r3, #20]",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+     "note": "Arm 100166_0001, section 3.3.3: 3 cycles. The store can write what the load just read."
+    },
+    {
+     "text": "ldr r0, [r1] + ldr r2, [r0]",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+     "note": "Arm 100166_0001, section 3.3.3: no overlap when the first load gives the second one's address."
+    },
+    {
+     "text": "str r0, [r1, #4]",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+     "note": "Arm 100166_0001, section 3.3.3: always 1 cycle, as the data goes out while the next instruction runs."
+    },
+    {
+     "text": "str r0, [r1, r2] + ldr r3, [r4]",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+     "note": "Arm 100166_0001, section 3.3.3: nothing overlaps a store with a register offset."
+    },
+    {
+     "text": "ldrd r0, r1, [r2]",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+     "note": "Arm 100166_0001, section 3.3.3: 3 cycles, and it overlaps nothing."
+    },
+    {
+     "text": "ldmia r0, {r1-r4}",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+     "note": "Arm 100166_0001, table 3-1: 1 cycle and one more for each register, so 5 here."
+    },
+    {
+     "text": "ldr r0, [SRAM1] + ldr r1, [CCM]",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m3m4.md",
+     "note": "Documented by jnk0le on an STM32F407: loads overlap only when they go to the same memory block."
+    },
+    {
+     "text": "ldr r0, [r1], r1 not a multiple of 4",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+     "note": "Arm 100166_0001, section 3.3.3: 1 more cycle on a multiple of 2, 2 more on an odd address."
+    }
+   ]
+  },
+  {
+   "id": "hazards",
+   "core": "core",
+   "stage": "back",
+   "name": "Waiting for a result",
+   "kind_of": "rule",
+   "next": [],
+   "about": "Results go straight to the next instruction, with these exceptions.",
+   "cases": [
+    {
+     "text": "adds r1, r1, #4 + ldr r0, [r1]",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+     "note": "Arm 100166_0001, section 3.3.3: 1 cycle lost when an address comes from the calculation just before."
+    },
+    {
+     "text": "ldr r0, [pc, #8]",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+     "note": "Arm 100166_0001, section 3.3.3: may lose 1 cycle, as it competes with fetching code."
+    },
+    {
+     "text": "vmul.f32 s0, s1, s2 + vadd.f32 s3, s0, s4",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+     "note": "Arm 100166_0001, table 7-1 and the note under it: one more cycle when the very next instruction uses the result."
+    },
+    {
+     "text": "vmul.f32 s0, s1, s2 + vfma.f32 s0, s3, s4",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+     "note": "Arm 100166_0001, table 7-1, notes: a multiply-add wants the number it adds to 1 cycle later, which hides that wait."
+    }
+   ]
+  },
+  {
+   "id": "write_buffer",
+   "core": "core",
+   "stage": "back",
+   "name": "Write buffer",
+   "kind_of": "queue",
+   "next": [
+    "finish"
+   ],
+   "about": "Holds one store so that slow memory doesn't stop the core.",
+   "takes": [
+    "store"
+   ],
+   "held": [
+    "done",
+    "written"
+   ],
+   "size": {
+    "value": 1,
+    "unit": "stores",
+    "kind": "documented",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "Arm 100166_0001, section 3.5. It is used only when the bus has to wait. A second store stops the core until it is empty."
+   }
+  },
+  {
+   "id": "branch_unit",
+   "core": "core",
+   "stage": "back",
+   "name": "Branches",
+   "kind_of": "unit",
+   "next": [
+    "finish",
+    "fetch"
+   ],
+   "about": "Decides a branch in the last stage, or sooner when the address is already known.",
+   "takes": [
+    "branch",
+    "jump"
+   ],
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "Arm 100166_0001, table 3-1: 1 when not taken, 1 + P when taken."
+   }
+  },
+  {
+   "id": "fpu",
+   "core": "core",
+   "stage": "back",
+   "name": "Float unit",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "about": "Adds and multiplies 32-bit floats. It is an option of the core.",
+   "takes": [
+    "fp",
+    "fma"
+   ],
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "Arm 100166_0001, table 7-1 and the note under it: one more cycle when the very next instruction uses the result. A multiply-add takes 3."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "One instruction at a time, each taking the 1 cycle of the table."
+   }
+  },
+  {
+   "id": "fdiv",
+   "core": "core",
+   "stage": "back",
+   "name": "Float divide and root",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "about": "Works beside the whole-number instructions, but holds up any other float instruction.",
+   "takes": [
+    "fdiv"
+   ],
+   "latency": {
+    "value": 14,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "Arm 100166_0001, table 7-1, notes: it counts as 1 cycle when no more float instructions follow."
+   },
+   "rate": {
+    "value": 0.07142857142857142,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "1 / 14 cycles."
+   }
+  },
+  {
+   "id": "finish",
+   "core": "core",
+   "stage": "end",
+   "name": "Finish",
+   "kind_of": "rule",
+   "next": [],
+   "about": "Instructions finish in order. Only whole-number instructions after a float divide or root may finish before it.",
+   "takes": [
+    "all"
+   ],
+   "cases": [
+    {
+     "text": "vdiv.f32 s0, s1, s2 + adds r0, r1, r2",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+     "note": "Arm 100166_0001, table 7-1, notes: the add finishes first."
+    }
+   ]
+  }
+ ],
+ "work": [
+  {
+   "id": "int",
+   "core": "core",
+   "name": "Add, subtract, and, or",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "Arm 100166_0001, table 3-1. A shift of one input is included."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "One instruction at a time, each taking the 1 cycle of the table."
+   },
+   "example": "add r0, r1, r2, lsl #3"
+  },
+  {
+   "id": "shift",
+   "core": "core",
+   "name": "Shift",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "Arm 100166_0001, table 3-1."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "One instruction at a time, each taking the 1 cycle of the table."
+   },
+   "example": "lsls r0, r1, #3"
+  },
+  {
+   "id": "flags",
+   "core": "core",
+   "name": "Compare",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "Arm 100166_0001, table 3-1."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "One instruction at a time, each taking the 1 cycle of the table."
+   },
+   "example": "cmp r0, r1"
+  },
+  {
+   "id": "move",
+   "core": "core",
+   "name": "Move",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "Arm 100166_0001, table 3-1."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "One instruction at a time, each taking the 1 cycle of the table."
+   },
+   "example": "movw r0, #4660"
+  },
+  {
+   "id": "bits",
+   "core": "core",
+   "name": "Count zeros, bit fields, swap bytes",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "Arm 100166_0001, table 3-1."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "One instruction at a time, each taking the 1 cycle of the table."
+   },
+   "example": "clz r0, r1"
+  },
+  {
+   "id": "simd",
+   "core": "core",
+   "name": "Two or four small numbers at once",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "Arm 100166_0001, table 3-2."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "One instruction at a time, each taking the 1 cycle of the table."
+   },
+   "example": "uadd8 r0, r1, r2"
+  },
+  {
+   "id": "nop",
+   "core": "core",
+   "name": "Nothing",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "Arm 100166_0001, table 3-1."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "One instruction at a time, each taking the 1 cycle of the table."
+   },
+   "example": "nop"
+  },
+  {
+   "id": "it",
+   "core": "core",
+   "name": "If-then",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "Arm 100166_0001, table 3-1. 0 when it is folded onto the instruction before."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "One instruction at a time, each taking the 1 cycle of the table."
+   },
+   "example": "it eq"
+  },
+  {
+   "id": "mul",
+   "core": "core",
+   "name": "Multiply, multiply-add",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "Arm 100166_0001, table 3-1."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "One instruction at a time, each taking the 1 cycle of the table."
+   },
+   "example": "mla r0, r1, r2, r3"
+  },
+  {
+   "id": "div",
+   "core": "core",
+   "name": "Divide",
+   "latency": {
+    "value": 12,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "Arm 100166_0001, table 3-1: 2 to 12, by the numbers.",
+    "most": true
+   },
+   "rate": {
+    "value": 0.08333333333333333,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "1 / 12 cycles at the slowest."
+   },
+   "example": "sdiv r0, r1, r2"
+  },
+  {
+   "id": "branch",
+   "core": "core",
+   "name": "Branch with a condition",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "Arm 100166_0001, table 3-1: 1 when not taken, 2 to 4 when taken."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "One instruction at a time, each taking the 1 cycle of the table."
+   },
+   "example": "bne loop"
+  },
+  {
+   "id": "jump",
+   "core": "core",
+   "name": "Jump",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "modelled",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "Arm 100166_0001, table 3-1: 1 + P with P from 1 to 3, so 2 to 4.",
+    "most": true
+   },
+   "rate": {
+    "value": 0.25,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "1 / 4 cycles at the slowest."
+   },
+   "example": "b loop"
+  },
+  {
+   "id": "load",
+   "core": "core",
+   "name": "Load",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "Arm 100166_0001, table 3-1, without waits."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "Arm 100166_0001, section 3.3.3: loads in a row."
+   },
+   "example": "ldr r0, [r1]"
+  },
+  {
+   "id": "store",
+   "core": "core",
+   "name": "Store",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "Arm 100166_0001, section 3.3.3: 1 with a fixed offset. Table 3-1 gives 2, which holds for a register offset."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "Arm 100166_0001, section 3.3.3"
+   },
+   "example": "str r0, [r1, #4]"
+  },
+  {
+   "id": "atomic",
+   "core": "core",
+   "name": "Exclusive load and store",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "Arm 100166_0001, table 3-1: LDREX and STREX."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "Section 3.3.3: they overlap like plain loads."
+   },
+   "example": "ldrex r0, [r1]"
+  },
+  {
+   "id": "fp",
+   "core": "core",
+   "name": "Float add, multiply",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "modelled",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "Arm 100166_0001, table 7-1: 1 cycle, and 1 more when the next instruction uses the result. 1 + 1."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "Arm 100166_0001, table 7-1"
+   },
+   "example": "vadd.f32 s0, s1, s2"
+  },
+  {
+   "id": "fma",
+   "core": "core",
+   "name": "Float multiply-add",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "modelled",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "Arm 100166_0001, table 7-1: 3 cycles, and 1 more when the next instruction uses the result. 3 + 1. A next multiply-add that only adds to it doesn't wait."
+   },
+   "rate": {
+    "value": 0.3333333333333333,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "1 / 3 cycles."
+   },
+   "example": "vfma.f32 s0, s1, s2"
+  },
+  {
+   "id": "fdiv",
+   "core": "core",
+   "name": "Float divide, root",
+   "latency": {
+    "value": 14,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "Arm 100166_0001, table 7-1: VDIV and VSQRT."
+   },
+   "rate": {
+    "value": 0.07142857142857142,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "1 / 14 cycles."
+   },
+   "example": "vdiv.f32 s0, s1, s2"
+  }
+ ],
+ "notes": [
+  "The core has no cache and no tightly coupled memory: Arm's manual describes neither. A chip may add its own in front of its flash.",
+  "Code in the lowest 512 MB of addresses is read over a bus of its own, data there over another, and everything else over a third.",
+  "Every time here is for memory that never waits.",
+  "The chip has no cache for its SRAM and none in the core. The only caches are the two small ones of ST's ART accelerator, in front of the flash.",
+  "A jump to code that is in neither the cache nor the line read ahead waits at least the flash's wait states.",
+  "Loads of constants from flash go before fetching code when both want it.",
+  "Below 2.4 V ST's documents differ: the flash manual (PM0081 rev 1, table 2) stops at 138 MHz with 7 waits, and the later datasheet (DS8626 rev 12, table 15) allows 168 MHz with 7."
+ ]
+}

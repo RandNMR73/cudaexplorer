@@ -8,6 +8,7 @@ from . import chips
 TITLE = "Tenstorrent (Wormhole, Blackhole)"
 SUFFIXES = (".csv",)        # a saved report. Programs and bare-metal kernels are asked for with `--on tt`, so nobody else's files are taken
 
+ONCE = True                 # `why` starts a command one time, always
 PROGRAMS = True             # `--run COMMAND`: the logs come from tt-metal, which every language below goes through
 _SEEN = "Read from saved reports of real cards; no cause has been confirmed on a card."
 LANGUAGES = [

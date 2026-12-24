@@ -1,0 +1,81 @@
+/* chips.css: what a chip is made of, and questions to the one in this Mac. */
+#main { grid-template-columns: 230px minmax(0, 1fr); }
+#main.asks { grid-template-columns: 230px minmax(0, 1fr) minmax(320px, 400px); }
+#main.list { grid-template-columns: minmax(0, 1fr); }
+#main > .pane + .pane { border-left: 1px solid var(--border); }
+h1 a { color: inherit; text-decoration: none; }
+a.btn { text-decoration: none; }
+#q { flex: 0 1 340px; }
+
+/* units */
+#tree ul { list-style: none; padding: 6px 0 20px; }
+#tree button { display: flex; width: 100%; gap: 8px; align-items: baseline; padding: 4px 12px 4px calc(12px + var(--deep) * 14px); border: 0; border-left: 2px solid transparent; background: none; text-align: left; cursor: pointer; }
+#tree button:hover { background: var(--chip); }
+#tree button[aria-current="true"] { background: var(--chip); border-left-color: var(--accent); }
+#tree button span { margin-left: auto; color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+#tree button.none { color: var(--muted); }
+
+/* facts */
+.about { padding: 14px 18px 12px; border-bottom: 1px solid var(--border); }
+.about h2 { font: 600 17px/1.3 var(--sans); }
+.about p { max-width: 74ch; margin-top: 4px; }
+.unit { padding: 14px 18px 16px; border-bottom: 1px solid var(--border); }
+.unit h3 { font: 600 13.5px/1.35 var(--sans); }
+.unit h3 span { color: var(--muted); font-weight: 400; font-size: 12px; margin-left: 6px; }
+.unit > p { color: var(--muted); max-width: 74ch; margin-top: 2px; }
+.unit table.t { margin: 8px -8px 0; width: calc(100% + 16px); table-layout: fixed; }
+.unit table.t :is(td, th) { padding: 5px 8px; text-align: left; vertical-align: top; white-space: normal; position: static; font-weight: 400; overflow-wrap: anywhere; }
+.unit th:nth-child(1) { width: 38%; } .unit th:nth-child(2) { width: 24%; } .unit th:nth-child(3) { width: 14%; }
+.unit td b { font-weight: 600; }
+.unit td small { display: block; color: var(--muted); font-size: 11.5px; line-height: 1.4; margin-top: 1px; }
+.unit td details summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+.unit td code { font-size: 11.5px; }
+.k::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; background: var(--muted); }
+.k.measured::before { background: var(--ok); } .k.documented::before { background: var(--accent); } .k.modelled::before { background: var(--warn); }
+.k.unknown::before { background: none; box-shadow: inset 0 0 0 1.5px var(--muted); }
+.k.unknown, .v.unknown { color: var(--muted); }
+.link { border: 0; background: none; padding: 0; color: var(--info); cursor: pointer; font: inherit; text-align: left; }
+.link:hover { text-decoration: underline; }
+.links { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 3px; font-size: 12px; }
+
+#tree li.first { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
+.about details { margin-top: 6px; color: var(--muted); } .about summary { cursor: pointer; }
+.unit table.wide > * > tr > :is(td, th):nth-child(n) { width: auto; } .unit table.wide > * > tr > :first-child:nth-child(n) { width: 34%; }
+.parts > p .k { margin-left: 10px; white-space: nowrap; }
+.unit .stage th { padding-top: 14px; color: var(--muted); font-size: 12px; }
+.unit .more > td { padding: 0 8px 12px 20px; } .unit .more table.t { margin: 0; width: 100%; }
+.unit .link::before { content: "▸"; display: inline-block; width: 14px; color: var(--muted); } .unit .link[aria-expanded="true"]::before { content: "▾"; }
+
+/* curves */
+.curve { margin-top: 12px; max-width: 680px; }
+.curve h4 { font: 600 12.5px/1.3 var(--sans); margin: 0; }
+.curve .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: 12px; margin: 2px 0 4px; }
+.curve .legend i { display: inline-block; width: 14px; height: 0; vertical-align: middle; margin-right: 5px; }
+.curve svg { display: block; width: 100%; height: auto; overflow: visible; }
+.curve text { fill: var(--muted); font: 11px var(--sans); }
+.curve text.k2 { fill: var(--fg); }
+.curve details { margin-top: 4px; font-size: 12px; color: var(--muted); }
+.curve summary { cursor: pointer; }
+.curve table.t { width: auto; margin-top: 4px; } .curve table.t :is(td, th) { padding: 2px 14px 2px 0; text-align: right; position: static; background: none; }
+
+/* the list of chips */
+.chips { padding: 18px 20px; max-width: 1000px; }
+.chips table.t :is(td, th) { text-align: left; white-space: normal; padding: 7px 14px 7px 0; vertical-align: top; }
+
+/* ask */
+#ask form, #ask .answer { padding: 12px 14px; }
+#ask form { display: grid; gap: 10px; border-bottom: 1px solid var(--border); }
+#ask label { display: grid; gap: 3px; color: var(--muted); font-size: 12px; }
+#ask textarea { font: 12.5px/1.5 var(--code); color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r1); padding: 7px 9px; resize: vertical; min-height: 64px; width: 100%; }
+#ask input { color: var(--fg); font-family: var(--code); font-size: 12px; width: 100%; }
+#ask select { color: var(--fg); width: 100%; }
+#ask .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#ask form details { font-size: 12px; } #ask form summary { cursor: pointer; color: var(--muted); }
+#ask form details > * + * { margin-top: 8px; }
+#ask form p { color: var(--muted); font-size: 12px; }
+#ask .go { display: flex; gap: 10px; align-items: center; }
+.big { display: flex; gap: 26px; margin: 2px 0 8px; }
+.big div { color: var(--muted); font-size: 12px; } .big b { display: block; color: var(--fg); font: 600 22px/1.25 var(--sans); }
+.warn { margin: 8px 0; padding: 7px 10px; border-left: 3px solid var(--warn); background: var(--panel); }
+#ask .answer p + p, #ask .answer p.code { margin-top: 6px; } #ask .answer p.code { font-size: 11.5px; overflow-wrap: anywhere; color: var(--muted); }
+@media (max-width: 1100px) { #main.asks { grid-template-columns: 180px minmax(0, 1fr) 320px; } }

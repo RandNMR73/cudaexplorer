@@ -1,0 +1,19 @@
+garbage a serial port brought first
+boardlog 1
+made_up yes
+kind mcu
+board stm32f407
+file mixer.c
+function kernel
+n 64
+clock 168000000
+timer dwt
+run flash cold 21000
+run flash warm 20000
+run flash warm 20010
+run flash warm 20000
+some other message
+run ram cold 12100
+run ram warm 12000
+run ram warm 12000
+end
