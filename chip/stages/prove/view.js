@@ -35,6 +35,6 @@ export default function draw(host, { result, run, goTo, KX }) {
   const path = h("input", { class: "field", value: other || "", placeholder: "faster.sv, or a folder", "aria-label": "The other version", spellcheck: "false" }), block = h("input", { class: "field", value: result.options.block || "", placeholder: "the top module", "aria-label": "Block", spellcheck: "false" });
   out.push(h("form", { onsubmit: (e) => { e.preventDefault(); if (path.value.trim()) run({ against: path.value.trim(), block: block.value.trim(), rules: mine.filter((r) => r.startsWith("assume")).join("; ") }); } },
     title("Compare with another version"), h("p", { class: "muted" }, "Are its outputs the same for every input? If not, you get the shortest run in which they differ."), h("div", { class: "acts" }, path, block, h("button", { class: "btn" }, "Compare"), other && h("button", { class: "btn", type: "button", onclick: () => run({ against: "" }) }, "Back to the properties"))));
-  host.style.display = "grid"; host.style.gap = "14px";
+  Object.assign(host.style, { display: "grid", gap: "14px", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 });
   host.replaceChildren(...out.filter(Boolean));
 }
