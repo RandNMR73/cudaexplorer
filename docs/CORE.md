@@ -57,6 +57,9 @@ Sizes are how many of one kind fit behind something unfinished. In brackets, wha
 | Return stack | 50 calls (50) | 32 (32) |
 | Instruction TLB | 192 pages (192) | about 192 (128) |
 | Instruction cache | 192 KB, from macOS | 128 KB, from macOS |
+| Random outcomes the predictor learns | about 98,000 by 16 branches, 33,000 by one | about 12,000 by 16 branches, 2,000 by one |
+| Jumps it looks back over | 112, not 116 (100) | 56, not 60 (60) |
+| A learned branch that lately went the other way | 1 cycle later, for about 10 turns | not worked out |
 | From a wrongly guessed branch to the right instructions | 10 cycles, fitted; 15 to 22 lost in all | 12, fitted; 13 to 24 in all |
 | Retire queue | 315 groups of up to 7 (A17 Pro: 320) | 107 groups of up to 7 (59, 60) |
 | Renames in flight | 654 (623) | 128 (111) |
@@ -198,6 +201,7 @@ What it leaves out:
 
 - Every load hits the first cache and every branch is guessed right, unless you ask for **Real places and branches** or **Wrong guess**. A load that steps evenly is taken as fetched ahead.
 - Every branch inside the loop is taken as not jumping, unless you ask for **Real places and branches**. Then one call is recorded and each turn runs what it really ran. Which of those branches the core guesses wrong isn't recorded; that is modelled (`cpu/paths.py`).
+- A learned branch that changes its way every 4 to 6 turns costs up to half a cycle a turn more than the model says, and one with a long pattern up to 0.8.
 - The load and store queues are only filled by loads that miss, so without real places they never stop the model.
 - On an efficiency core, a wrong guess behind 16 or more dependent instructions costs 1 to 2 cycles a turn more than the model says.
 - The load value predictor, wrong guesses about whether a load may pass a store, and everything outside the loop.
