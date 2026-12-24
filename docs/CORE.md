@@ -57,7 +57,7 @@ Sizes are how many of one kind fit behind something unfinished. In brackets, wha
 | Return stack | 50 calls (50) | 32 (32) |
 | Instruction TLB | 192 pages (192) | about 192 (128) |
 | Instruction cache | 192 KB, from macOS | 128 KB, from macOS |
-| A wrong guess costs | 14.1 cycles; another loop gave 15.7 | 14.5 |
+| From a wrongly guessed branch to the right instructions | 10 cycles, fitted; 15 to 22 lost in all | 12, fitted; 13 to 24 in all |
 | Retire queue | 315 groups of up to 7 (A17 Pro: 320) | 107 groups of up to 7 (59, 60) |
 | Renames in flight | 654 (623) | 128 (111) |
 | Integer registers free | 343 (362) | at least 122 (77) |
@@ -91,7 +91,7 @@ The published numbers are by Dougall Johnson ([M1 performance core](https://doug
 | --- | --- | --- | --- |
 | Multiply-and-adds a cycle | 3.24 | 4.0 | **4.0**. With 16 sums side by side it is 3.98, with 28 it falls to 3.5: the order of the work gets in the way, not the units (`show fmla_rate`) |
 | Loads in flight | 213 | 142 | **Both right, of different things.** The queue holds 144. Behind it 70 more loads wait in the load and store scheduler, and arithmetic still gets past those; another load doesn't always (`show loads_then_load`). The efficiency core adds up the same way: 36 and 24 are the 59 it had |
-| A wrong guess | 14.1 | 15.7 | GUESS |
+| A wrong guess, cycles in all | 14.1 | 15.7 | **15.7 holds**. The loop here was at fault: the core learned part of its 524,288 random outcomes. With a random number that never repeats it is 14.8 with nothing but a shift before the branch, 15.9 with two more instructions, 21.7 with eight (`show guess_late`). The model counts from where the branch is worked out, and there 10 fits all eight loops within 0.7 cycles a turn (`core/guess_fit.py`) |
 
 ### How a size is found
 
@@ -199,7 +199,7 @@ What it leaves out:
 - Every load hits the first cache and every branch is guessed right, unless you ask for **Real addresses** or **Wrong guess**. A load that steps evenly is taken as fetched ahead.
 - Every branch inside the loop is taken as not jumping.
 - The load and store queues are only filled by loads that miss, so without real addresses they never stop the model.
-- A wrong guess behind 16 or more dependent instructions: the model is off by GUESSOFF cycles a turn there.
+- On an efficiency core, a wrong guess behind 16 or more dependent instructions costs 1 to 2 cycles a turn more than the model says.
 - The load value predictor, wrong guesses about whether a load may pass a store, and everything outside the loop.
 - The oldest instruction that is ready goes first, to the unit that can do the least else. How the real core chooses isn't known.
 - How long a floating-point compare takes to set the flags wasn't measured. The model uses one cycle, which is too short.

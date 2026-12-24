@@ -38,7 +38,7 @@ class Core:
     def m(self, value, unit, name, spread=None, note="", others=(), **more):
         """A measured value: the experiment that shows it, and the widest it could be."""
         when = self.got(name)["when"]
-        out = {"value": value, "unit": unit, "kind": "measured", "source": f"python3 core/measure.py show {name}", "when": when, "on": self.on, **more}
+        out = {"value": value, "unit": unit, "kind": "measured", "source": f"python3 core/measure.py show {name}", "when": when, "on": self.on, **{k: v for k, v in more.items() if v is not None}}
         if spread:
             out["spread"] = list(spread)
         if note or not spread:

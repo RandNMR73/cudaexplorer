@@ -15,14 +15,14 @@ def said(f):
     if f.get("value") is None:
         return "not known"
     v = f["value"]
-    return f"{'weak source: ' if f.get('weak') else ''}{'at least ' if f.get('least') else 'at most ' if f.get('most') else ''}{f'{v:,.2f}'.rstrip('0').rstrip('.') if isinstance(v, float) else f'{v:,}' if isinstance(v, int) else v}{' ' + f['unit'] if f.get('unit') else ''} ({f['kind'][0]})"
+    return f"{'weak source: ' if f.get('weak') else ''}{'at least ' if f.get('least') else 'at most ' if f.get('most') else ''}{f'{v:,.2f}'.rstrip('0').rstrip('.') if isinstance(v, float) else f'{v:,}' if isinstance(v, int) else v}{' ' + f['unit'] if f.get('unit') else ''} ({'model' if f['kind'] == 'modelled' else f['kind'][0]})"
 
 
 def chip_(got, which):
     for c in got["cores"]:
         if which and c["id"] != which:
             continue
-        print(f"\n{got['name']}, {c['name'].lower()}   (m) measured here, (d) published, (u) not known")
+        print(f"\n{got['name']}, {c['name'].lower()}   (m) measured here, (model) fitted with the model, (d) published, (u) not known")
         for stage, name in STAGES:
             parts = [p for p in got["pipeline"] if p.get("core") == c["id"] and p["stage"] == stage]
             if parts:

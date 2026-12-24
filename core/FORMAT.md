@@ -45,7 +45,7 @@ Registers that can be renamed are a `queue` that `takes` the classes that write 
 What counts is how many are free for work in flight, not how many exist: say which in `note`.
 
 A core whose fetching runs ahead of its decoding has a queue between them, `"held": ["fetched", "decoded"]`, and the `width` before it. Without one, a taken jump ends the cycle's group.
-A `predictor` or `rule` that takes `["jump"]` and has a `width` says how many taken jumps a cycle; one with `guess` in its id and a `latency`, what a wrong guess costs.
+A `predictor` or `rule` that takes `["jump"]` and has a `width` says how many taken jumps a cycle; one with `guess` in its id and a `latency`, what a wrong guess costs, counted from where the branch is worked out: the model adds what the branch waits for itself.
 
 ## Values
 

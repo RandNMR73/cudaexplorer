@@ -75,7 +75,10 @@ window.KXCore = (() => {
   }
   function curve(c) {
     const W = 520, H = 220, L = 46, R = 14, T = 14, B = 36, pts = c.points.filter((p) => typeof p[0] === "number"), xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
-    if (pts.length < 2) return h("div");
+    if (pts.length < 2) {                                    // named cases, not a sweep: a bar each
+      const top = Math.max(...c.points.map((p) => p[1]));
+      return h("div", { class: "cv-curve" }, h("p", { class: "dp-h" }, c.name, " ", h("span", { class: "muted" }, c.y), kind(c.kind)), h("div", { class: "bars dp-bounds" }, c.points.flatMap((p) => [h("span", {}, String(p[0])), h("span", { class: "n" }, num(p[1], 2)), h("div", { class: "bar", style: `width:${(p[1] / top) * 100}%` })])), c.note && h("p", { class: "note", style: "padding-top:0" }, c.note));
+    }
     const log = Math.min(...xs) > 0 && Math.max(...xs) / Math.min(...xs) > 60, f = log ? Math.log2 : (v) => v, x0 = f(Math.min(...xs)), x1 = f(Math.max(...xs)), y1 = Math.max(...ys) * 1.08;
     const x = (v) => L + ((f(v) - x0) / (x1 - x0 || 1)) * (W - L - R), y = (v) => H - B - (v / y1) * (H - T - B);
     const svg = h("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${c.name}: ${c.y} by ${c.x}${c.at ? `. The step is at ${c.at}` : ""}` }), s = [.1, .2, .5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].find((v) => y1 / v <= 5) || 2000;
@@ -214,7 +217,7 @@ window.KXCore = (() => {
       return { body: body.filter(Boolean) };
     };
   }
-  const key = () => h("div", { class: "dp-key pc-key" }, [["measured", "Measured here"], ["documented", "Published by somebody"], ["unknown", "Not known"]].map(([k, t]) => h("span", { class: "cv-f k-" + k }, t)));
+  const key = () => h("div", { class: "dp-key pc-key" }, [["measured", "Measured here"], ["modelled", "Fitted with the model"], ["documented", "Published by somebody"], ["unknown", "Not known"]].map(([k, t]) => h("span", { class: "cv-f k-" + k }, t)));
   /* The chips a program can be followed through part by part, and whether this Mac is one: [value, label] for a menu. */
   const choices = (chips) => chips.filter((c) => c.kind === "cpu" && c.programs).flatMap((c) => c.cores.map((k) => [`${c.id}:${k.id}`, c.cores.length > 1 ? `${c.name}, ${k.name.toLowerCase()}` : c.name]));
   return { tab, core, part, choices };
