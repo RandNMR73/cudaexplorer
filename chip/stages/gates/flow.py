@@ -116,9 +116,10 @@ class Unreadable(Exception):
 
 def coarse(job, name, read, out, flat):
     # A chip's registers hold anything when it is switched on, so a first value given in the source must not be relied on. Only a memory that nothing writes keeps its own
+    # -nofsm: a state machine keeps the states it was written with. Yosys would number them anew, and its register would no longer be one the source has
     code, said = yosys(job, name, [
         *read, "proc", f"delete {OPERATORS}", f"write_json {quoted(out / 'source.json')}", "setattr -unset init w:*", f"write_rtlil {quoted(out / 'source.il')}",
-        "synth -run coarse:fine -nordff" + (" -flatten" if flat else ""), f"write_json {quoted(out / 'words.json')}", f"write_rtlil -readable {quoted(out / 'words.il')}",
+        "synth -run coarse:fine -nordff -nofsm" + (" -flatten" if flat else ""), f"write_json {quoted(out / 'words.json')}", f"write_rtlil -readable {quoted(out / 'words.il')}",
         "memory_dff", f"write_json {quoted(out / 'clocked.json')}"], 600)
     return code, said
 

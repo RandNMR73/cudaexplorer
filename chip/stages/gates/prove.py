@@ -32,7 +32,7 @@ def run(job, v) -> dict:
     for m in todo:
         job.say(f"Proving {v.title(m)}…")
         part = index[m]
-        side = lambda name, more=(): [f"read_rtlil {quoted(out / (name + '.named.il'))}", *([f"read_verilog -lib {quoted(out / 'boxes.v')}"] if v.kept else []), "delete */t:$scopeinfo", f"expose -evert {part}",       # noqa: E731
+        side = lambda name, more=(): [f"read_rtlil {quoted(out / (name + '.named.il'))}", *([f"read_verilog -lib {quoted(out / 'boxes.v')}"] if v.kept else []), "delete */t:$scopeinfo", f"expose -evert {part}/c:*",       # noqa: E731
                                       *(f"delete {p}" for p in index.values() if p != part), *([f"delete {flow.box_name(x)}" for x in v.kept]), *more, f"rename {part} {name}"]
         lines = [*side("gold", [f"opt_clean {part}"]), "design -stash gold", *side("gates", [*models, f"hierarchy -top {part}", "flatten", "opt_clean"]), "design -stash gates",
                  "design -copy-from gold gold", "design -copy-from gates gates", "async2sync", "equiv_make gold gates both", "hierarchy -top both", "opt_clean", "equiv_simple -undef -short", "equiv_simple -undef",

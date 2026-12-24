@@ -160,7 +160,9 @@ def run(job, flat, lib, out):
         (out / "constr").write_text(f"set_driving_cell {p.driver}\nset_load {p.load_ff}\n")
     read = [f"read_lib {'-m ' if i else ''}-w cells{i}.lib" for i in range(len(p.libs))]
     abc = str(job.tool("yosys")) + "-abc"
-    code, said = job.call([abc, "-c", "; ".join([*read, "read_constr constr", "read_blif whole.blif", "stime -p", "stime -a"])], 600, cwd=out)
+    ask = "; ".join([*read, "read_constr constr", "read_blif whole.blif", "stime -p", "stime -a"])
+    code, _ = job.call(["/bin/sh", "-c", 'exec "$0" -c "$1" > times.txt 2>&1', abc, ask], 600, cwd=out)      # a line for each gate: too much for what a job keeps of a program's output
+    said = (out / "times.txt").read_text(errors="replace")
     at, path = {}, []
     for line in said.splitlines():
         m = SAID.search(line)

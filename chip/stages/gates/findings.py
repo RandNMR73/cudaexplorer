@@ -44,7 +44,7 @@ def every(v) -> list[dict]:
                 add("warning", at, "LATCH", f"{name} becomes {count(len(bits), 'latch')}: in some cases it is given no value, so it must keep its last one.",
                     "If that isn't meant, give it a value in every case, for instance at the top of the block. A latch that is meant is written with always_latch.")
         for name, n in m["netnames"].items():
-            if re.search("[01]", n.get("attributes", {}).get("init", "")) and not n.get("hide_name"):
+            if re.search("[01]", n.get("attributes", {}).get("init", "")) and not n.get("hide_name") and not name.startswith("__V"):
                 add("warning", declared(mod, name), "INIT", f"{name} is given a value for when the chip is switched on. A chip's registers start with anything, so this is left out.", "Give it that value with a reset.")
     said, seen = v.read.said + "\n" + v.said, set()
     for m in re.finditer(r"Warning: multiple conflicting drivers for (\S+?)\.\\(\S+)(?: \[\d+\])?:\n((?:    .*\n)+)", said):
@@ -84,9 +84,9 @@ def every(v) -> list[dict]:
         add("info", None, "GONE", f"And {len(gone) - 60} more registers that aren't needed.")
     quiet = v.quiet_lines()
     for at in quiet[:40]:
-        add("info", at, "NOGATES", "This line's logic left no gate of its own: it was constant, unused, or the same as other logic.")
+        add("info", at, "NOGATES", "No cell is counted for this line: its logic was constant, unused, the same as other logic, or went into the cells of other lines.")
     if len(quiet) > 40:
-        add("info", None, "NOGATES", f"And {len(quiet) - 40} more lines that left no gate of their own.")
+        add("info", None, "NOGATES", f"And {len(quiet) - 40} more lines that no cell is counted for.")
     for text in dict.fromkeys(m["text"] for m in flow.SAID.finditer(said) if m["level"] == "Warning" and not KNOWN.search(m["text"])):
         src = re.search(r"\$?([^\s$']+\.s?v):(\d+)", text)
         add("warning", next(iter(v.places(f"{src[1]}:{src[2]}.1-{src[2]}.9999")), None) if src else None, "YOSYS", text[:600])

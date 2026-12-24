@@ -104,7 +104,7 @@ class Version:
         """{bit: (name, its place in it)} by the names the source gave."""
         out = {}
         for name, n in sorted(mod["netnames"].items(), key=lambda x: (x[0].count("."), len(x[0]))):
-            if not n.get("hide_name"):
+            if not n.get("hide_name") and not name.startswith("__V"):    # Verilator's own go by those
                 for k, b in enumerate(n["bits"]):
                     if isinstance(b, int):
                         out.setdefault(b, (name, k))
@@ -395,12 +395,12 @@ class Version:
         return 1 if (g.type, pin) == (hi, hp) else 0
 
     def quiet_lines(self) -> list[tuple]:
-        """Lines with logic in the source that left no gate behind."""
+        """Lines with logic in the source that left no gate behind. A line that only chooses, such as an if, doesn't count: its choice is made in the lines below it."""
         had, has = set(), set()
         for m, mod in self.read.source.items():
             if m in self.nets or self.top in self.nets:
                 for c in mod["cells"].values():
-                    if c["type"].startswith("$") and not STATE.fullmatch(c["type"]) and not c["type"].startswith("$mem") and c["type"] != "$scopeinfo":
+                    if c["type"].startswith("$") and not STATE.fullmatch(c["type"]) and not c["type"].startswith(("$mem", "$mux", "$pmux", "$scopeinfo")):
                         had |= {(p.file, p.line) for p in self.of_gate(c["attributes"].get("src", ""))}
         for m, net in self.nets.items():
             has |= {(p.file, p.line) for g in net.gates for p in g.places}
