@@ -79,6 +79,8 @@
 .cv-facts td:last-child { overflow-wrap: anywhere; white-space: normal; color: var(--muted); min-width: 260px; }
 .dp-more ul { padding-left: 18px; max-width: 90ch; } .dp-more li { padding: 2px 0; }
 
+@media (max-width: 760px) { .t.cv-facts td { white-space: normal; padding: 4px 8px; } .t.cv-facts td:last-child { min-width: 150px; } .t.cv-facts .kind { white-space: nowrap; } }
+
 /* inside the core (pipe.js) */
 .pc-top { border-top: 1px solid var(--border); margin-top: 8px; }
 .pc-key { padding: 0 12px 6px; } .pc-key .cv-f { display: inline; }
