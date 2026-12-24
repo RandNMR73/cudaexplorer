@@ -2,7 +2,7 @@
 
 Your own Verilog, from the first line to a layout, one stage at a time. Each stage says what it found, what that shows and what it doesn't.
 
-![The design's files, the stages in a row, and a check that failed at its line](chip-suite-dark.jpg)
+![The stages in a row, the files of a design, and a testbench that failed, at its line and cycle](chip-suite-dark.jpg)
 
     python3 explorer.py chip new ~/designs/counter          a folder with a small working design to change
     python3 explorer.py chip check ~/designs/counter        errors and warnings at their lines

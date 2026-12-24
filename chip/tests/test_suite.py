@@ -315,9 +315,9 @@ class Simulate(Case):
         errors = [m for m in r["messages"] if m["level"] == "error"]
         # worked out by hand: edges at 5, 15, 25 ns and so on; side 1 is served at 35 and again at 45, which the check at 50 sees, before edge number 5
         self.assertEqual((r["status"], len(errors), errors[0]["file"], errors[0]["line"], errors[0]["cycle"]), ("fail", 4, "test_arbiter.sv", 19, 5))
-        self.assertIn("10 was served again while both asked", r["answer"])
-        self.assertIn("in cycle 5, at test_arbiter.sv:19", r["answer"])
-        self.assertEqual(r["printed"], "done")
+        self.assertEqual(r["answer"], "Failed in cycle 5, at test_arbiter.sv:19: 10 was served again while both asked (4 failures in all)")
+        self.assertEqual([m["cycle"] for m in errors], [5, 6, 7, 8])                          # the last one after the last edge
+        self.assertEqual((r["printed"], r["caveats"], {n["name"]: n["value"] for n in r["numbers"]}), ("done", [], {"Cycles recorded": 9, "Checks written": 2, "Failures": 4}))
         explain, view = verilator.rtl("explain"), verilator.rtl("view")
         note = explain.kept(r["data"]["recording"])
         seen = view.overview(note)
@@ -359,13 +359,13 @@ class Reports(unittest.TestCase):
 class Waves(Case):
     def test_values_are_those_before_the_edge(self):
         (self.tmp / "tb.v").write_text("one\ntwo\n")
-        (self.tmp / "x.vcd").write_text("$timescale 1ns $end\n$scope module tb $end\n$var wire 1 ! clk $end\n$var wire 40 # n [39:0] $end\n$var wire 1 # same $end\n$var real 64 % r $end\n$upscope $end\n$enddefinitions $end\n"
+        (self.tmp / "x.vcd").write_text("$timescale 1ns $end\n$scope module tb $end\n$var wire 1 ! clk $end\n$var wire 1 ! clk_again $end\n$var wire 40 # n [39:0] $end\n$var wire 1 # same $end\n$var real 64 % r $end\n$upscope $end\n$enddefinitions $end\n"
                                         "#0\n0!\nb0 #\n#5\n1!\nb1 #\n#10\n0!\n#15\n1!\nb" + f"{2 ** 37 + 2:b}" + " #\n#20\n0!\n#25\n1!\n")
-        reports = [{"level": "info", "time": 0, "file": str(self.tmp / "tb.v"), "line": 1, "text": "a"}, {"level": "error", "time": 15, "file": str(self.tmp / "tb.v"), "line": 2, "text": "b"}]
+        reports = [{"level": "info", "time": 0, "file": str(self.tmp / "tb.v"), "line": 1, "text": "a"}, {"level": "error", "time": 15, "file": str(self.tmp / "tb.v"), "line": 2, "text": "b"}, {"level": "info", "time": 27, "file": str(self.tmp / "tb.v"), "line": 2, "text": "c"}]
         note = verilator.rtl("waves").keep(self.tmp / "x.vcd", self.tmp / "tb.v", "T", reports, lambda: f"cycle {reports[1]['cycle']}", ["tb.clk"], ["tb.n"], "tb.")
         got = verilator.rtl("view").signals(note, ["n", "same"], 0, note["cycles"])["signals"]
         self.assertEqual(got["n"]["changes"], [[0, 0], [1, 1], [2, 2 ** 37 + 2]])
-        self.assertEqual((got["same"]["changes"], note["says"], note["cycles"], note["show"]), (got["n"]["changes"], "cycle 1", 3, ["n"]))
+        self.assertEqual((got["same"]["changes"], note["says"], note["cycles"], note["show"], reports[2]["cycle"], note["left_out"]), (got["n"]["changes"], "cycle 1", 4, ["n"], 3, 0))
 
 
 if __name__ == "__main__":
