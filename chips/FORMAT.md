@@ -15,6 +15,7 @@ One file a chip: `chips/ID.json`. The page at `/chips/`, `python3 explorer.py ch
 | `kind` of a chip | `cpu`, `gpu`, `accelerator`, `microcontroller` or `design` |
 | `page` | The explorer's page for this hardware, such as `/tt/`, or null |
 | `parent`, `count` | Another unit's id, or null for the chip itself, and how many there are in that parent. `count` is null when it isn't known |
+| `unit` of a fact or curve | A unit's id, or null for what is true of the whole chip |
 | `value` | A number, text, or null when it isn't known. A number needs `unit_of`, unless it is a plain count |
 | `kind` of a fact | `measured`, `documented`, `modelled` or `unknown` |
 | `source` | A link, a file in this repository, or the command that measured it |

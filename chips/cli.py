@@ -110,24 +110,29 @@ def size(n):
 
 def amount(f):
     v, u = f["value"], f.get("unit_of")
-    return n2(v) if v is None or isinstance(v, str) or not u else size(v) if u == "bytes" and isinstance(v, int) else f"{n2(v)} {u}"
+    return n2(v) if v is None or isinstance(v, str) or not u else size(v) if u == "bytes" and isinstance(v, int) else f"{n2(v)} {'cycle' if u == 'cycles' and v == 1 else u}"
 
 
 def say_chip(doc, out):
     out += [f"{doc['name']} ({doc['maker']})" + (f"\n{doc['about']}" if doc.get("about") else ""), ""]
     kids = {}
+
+    def say(unit, pad):
+        for f in [f for f in doc["facts"] if f["unit"] == unit]:
+            out.append(f"{pad}{f['name']}: {amount(f)}" + (f" ({n2(f['spread'][0])} to {n2(f['spread'][1])})" if f.get("spread") else "") + f"  [{f['kind']}]" + (f"  {f['note']}" if f["value"] is None and f.get("note") else ""))
+        for c in [c for c in doc.get("curves", []) if c["unit"] == unit]:
+            out.append(f"{pad}{c['name']}" + (f", {c['series']}" if c.get("series") else "") + f": {len(c['points'])} points, {c['x']} to {c['y']}  [{c['kind']}]  (--json has them)")
+
     for u in doc["units"]:
         kids.setdefault(u["parent"] if any(x["id"] == u["parent"] for x in doc["units"]) else None, []).append(u)
 
     def one(u, deep):
         pad = "  " * deep
         out.append(f"{pad}{u['name']} [{u['id']}]" + (f", {n2(u['count'])} of them" if u["count"] not in (None, 1) else ""))
-        for f in [f for f in doc["facts"] if f["unit"] == u["id"]]:
-            out.append(f"{pad}  {f['name']}: {amount(f)}" + (f" ({n2(f['spread'][0])} to {n2(f['spread'][1])})" if f.get("spread") else "") + f"  [{f['kind']}]" + (f"  {f['note']}" if f["value"] is None and f.get("note") else ""))
-        for c in [c for c in doc.get("curves", []) if c["unit"] == u["id"]]:
-            out.append(f"{pad}  {c['name']}" + (f", {c['series']}" if c.get("series") else "") + f": {len(c['points'])} points, {c['x']} to {c['y']}  [{c['kind']}]  (--json has them)")
+        say(u["id"], pad + "  ")
         for k in kids.get(u["id"], []):
             one(k, deep + 1)
+    say(None, "")
     for u in kids.get(None, []):
         one(u, 0)
     out += ["", "--json has every source, date and note."]

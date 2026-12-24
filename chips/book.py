@@ -82,14 +82,14 @@ def part(doc, unit=None, kind=None, words=None):
             raise Refused(f"There is no unit {unit}. There are: {', '.join(u['id'] for u in doc['units'])}.")
         keep = inside(doc, named[0])
     else:
-        keep = [u["id"] for u in doc["units"]]
+        keep = [None, *(u["id"] for u in doc["units"])]            # None: what is said of the whole chip
     if kind and kind not in KINDS:
         raise Refused(f"kind must be one of: {', '.join(KINDS)}.")
     names = {u["id"]: u["name"] for u in doc["units"]}
     ask = str(words or "").lower().split()
 
     def fits(f):
-        text = " ".join(str(f.get(k) or "") for k in ("name", "value", "unit_of", "note", "series")).lower() + " " + names.get(f["unit"], "").lower()
+        text = " ".join(str(f.get(k) or "") for k in ("name", "value", "unit_of", "note", "series")).lower() + " " + names.get(f["unit"], "whole chip").lower()
         return f["unit"] in keep and (not kind or f["kind"] == kind) and all(w in text for w in ask)
     facts, curves = [f for f in doc["facts"] if fits(f)], [c for c in doc.get("curves", []) if fits(c)]
     if kind or ask:

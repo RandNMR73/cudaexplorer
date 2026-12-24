@@ -24,6 +24,9 @@ def load(name, path):
 cli = load("chips_cli", ROOT / "chips/cli.py")
 check = load("chips_check", ROOT / "chips/check.py")
 ask, book = cli.ask, cli.book
+sys.modules["cli"] = cli                     # measure_mac.py asks for it by this name
+mac = load("chips_measure_mac", ROOT / "chips/measure_mac.py")
+del sys.modules["cli"]
 TOY = json.loads((Path(__file__).parent / "toy_one.json").read_text())
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
@@ -85,6 +88,22 @@ class Facts(unittest.TestCase):
                 book.HERE = was
 
 
+class Steps(unittest.TestCase):
+    """Where a curve steps up, on curves made here with the step in a known place."""
+    def curve(self, f):
+        return [{"x": x, "cycles": f(x), "steady": True} for x in range(20, 400, 10)]
+
+    def test_a_step_is_found_where_it_was_put(self):
+        self.assertEqual(mac.step(self.curve(lambda x: (400 if x <= 200 else 800) + x / 4 + x % 30)), (205, 200, 210))
+        self.assertIsNone(mac.step(self.curve(lambda x: 400 + x)))
+        self.assertIsNone(mac.step(self.curve(lambda x: 400 if x <= 100 else 700 if x <= 250 else 1200)))       # two steps: neither is the answer
+
+    def test_leaving_the_floor(self):
+        self.assertEqual(mac.leaves(self.curve(lambda x: 4 if x <= 160 else min(26, 4 + (x - 160) / 5))), (165, 160, 170))
+        self.assertEqual(mac.leaves(self.curve(lambda x: 9 if x == 50 else 4 if x <= 160 else 20))[1:], (160, 170))
+        self.assertIsNone(mac.leaves(self.curve(lambda x: 4)))
+
+
 class Questions(unittest.TestCase):
     def test_ranges(self):
         self.assertEqual(ask.values("1,2,4"), [1, 2, 4])
@@ -104,14 +123,17 @@ class Questions(unittest.TestCase):
         mac = {"cores": {"P": {"l1d": 1 << 17}}}
         q = {"points": [{"memory": True, "size": 1 << 26}]}
         good = {"P": {"points": [{"steady": True}] * 4}}
-        self.assertEqual(ask.judge(q, good, 0.1, {"P": 1.0}, mac), ([], []))
-        self.assertTrue(ask.judge(q, good, 0.9, {"P": 1.0}, mac)[0])
-        self.assertTrue(ask.judge(q, good, 0.4, {"P": 1.0}, mac)[1])
-        self.assertEqual(ask.judge({"points": [{"memory": True, "size": 16384}]}, good, 0.9, {"P": 1.0}, mac), ([], []))
-        self.assertTrue(ask.judge(q, good, 0.1, {"P": 1.4}, mac)[0])
-        self.assertTrue(ask.judge(q, {"P": {"points": [{"steady": False}] * 3 + [{"steady": True}]}}, 0.1, {"P": 1.0}, mac)[0])
-        self.assertFalse(ask.steady([[1, 1, 1, 1], [2, 2, 2, 2]]))
-        self.assertTrue(ask.steady([[1, 1, 1, 1.01], [1, 1, 1, 5]]))
+        self.assertEqual(ask.judge(q, good, {"P": 0.1}, {"P": 1.0}, mac), ([], []))
+        self.assertTrue(ask.judge(q, good, {"P": 0.9}, {"P": 1.0}, mac)[0])
+        self.assertTrue(ask.judge(q, good, {"P": 0.4}, {"P": 1.0}, mac)[1])
+        self.assertEqual(ask.judge({"points": [{"memory": True, "size": 16384}]}, good, {"P": 0.9}, {"P": 1.0}, mac), ([], []))
+        self.assertTrue(ask.judge(q, good, {"P": 0.1}, {"P": 1.4}, mac)[0])
+        self.assertTrue(ask.judge(q, {"P": {"points": [{"steady": False}] * 3 + [{"steady": True}]}}, {"P": 0.1}, {"P": 1.0}, mac)[0])
+
+    def test_the_lowest_answer_two_rounds_agree_on_counts(self):
+        self.assertFalse(ask.settle([[1, 1, 1, 1], [2, 2, 2, 2]])[1])
+        self.assertEqual(ask.settle([[2] * 7, [1] * 7, [1] * 6 + [5], [1.5, 3, 4, 9]]), ([1] * 13 + [5], True))
+        self.assertFalse(ask.settle([[1, 2, 3, 4], [1, 2, 3, 4]])[1])
 
     @unittest.skipUnless(ask.here(), "needs an Apple silicon Mac")
     def test_what_is_refused_says_why(self):

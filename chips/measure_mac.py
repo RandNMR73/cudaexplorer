@@ -1,14 +1,16 @@
 """Writes chips/ID.json for the Apple chip in this Mac: what macOS says about it, what ask.py measures on it, and the instruction times the atlas kept.
 
-    python3 chips/measure_mac.py            measure what isn't measured yet, then write the file. 5 to 15 minutes; best while the Mac is idle
+    python3 chips/measure_mac.py            measure what isn't measured yet, then write the file. 10 to 30 minutes; best while the Mac is idle
     python3 chips/measure_mac.py --again    measure everything afresh
     python3 chips/measure_mac.py --write    only write the file, from what was measured before
 
-Every answer is kept beside the explorer's other files. A question this Mac was too busy for becomes a fact that isn't known, with that as its reason.
+Every answer is kept beside the explorer's other files. What this Mac was too busy for
+isn't known until the next run asks it again.
 """
 from __future__ import annotations
 
 import json
+import math
 import os
 import sys
 from pathlib import Path
@@ -17,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cli  # noqa: E402
 
 ask, ROOT = cli.ask, Path(__file__).resolve().parents[1]
+PIECE = 6              # points asked at once
 HOME = Path(os.environ.get("KERNEL_EXPLORER_HOME", Path.home() / ".cache/kernel-explorer"))
 CORES = {"P": "Performance", "E": "Efficiency"}
 CHASE = "ldr x0, [x1, x0]"
@@ -33,29 +36,42 @@ READ = "add x9, x1, x0\nldp q0, q1, [x9]\nldp q2, q3, [x9, #32]\nldp q4, q5, [x9
 QUESTIONS = {
     "load": {"code": CHASE, "size": "8K..128M"},
     "pages": {"code": CHASE, "size": "1M..256M", "step": "16K"},
+    "guess": {"code": CHASE, "size": "12K", "copies": 96},
+    "tlb1": {"code": CHASE, "size": "2M..4M:128K", "step": "16K"},
+    "tlb2": {"code": CHASE, "size": "24M..64M:2M", "step": "16K"},
     "read": {"code": READ, "size": POWERS},
     "write": {"code": READ.replace("ldp", "stp"), "size": POWERS},
     "forward": {"code": "str x4, [x1]\nldr x4, [x1]"},
     "nops": between("nop", "n=100..3000:100"),
-    "adds": between("add x5, x6, x7", "n=60..780:20"),
-    "vectors": between("fadd v5.4s, v6.4s, v7.4s", "n=60..780:20"),
-    "loads": between("ldr x5, [x1]", "n=20..400:10"),
+    "adds": between("add x5, x6, x7", "n=20..780:20"),
+    "vectors": between("fadd v5.4s, v6.4s, v7.4s", "n=20..780:20"),
+    "loads": between("ldr x5, [x1]", "n=10..200:5"),
     "stores": between("str x5, [x1, #8]", "n=10..200:5"),
 }
 
 
 def step(points):
-    """Where a curve climbs from its low end to its high one: (the middle, the last clearly low point, the first clearly high one), or None when there is no such step."""
-    ys = [p["cycles"] for p in points]
-    low, high = min(ys[:3]), sorted(ys)[-3]
-    if high < 1.4 * low:
+    """Where a curve climbs most, as (the middle, the last point before, the first after), or None when no climb stands out. In ratios, as every curve here goes on rising."""
+    ys, xs = [math.log(p["cycles"]) for p in points], [p["x"] for p in points]
+    climbs = sorted(((ys[i + n] - ys[i], -n, i) for n in (1, 2) for i in range(len(ys) - n)), reverse=True)
+    if len(ys) < 6 or climbs[0][0] < math.log(1.25):
         return None
-    a = [p["x"] for p in points if p["cycles"] <= low + .3 * (high - low)]
-    b = [p["x"] for p in points if p["cycles"] >= low + .7 * (high - low)]
-    if not a or not b or max(a) >= min(b) and max(a) - min(b) > .15 * max(a):
+    up, n, i = climbs[0]
+    one = max((c for c in climbs if c[1] == -1 and i <= c[2] < i - n), default=None)
+    if one and one[0] >= .7 * up:                       # nearly all of it lies between two neighbours
+        up, n, i = one
+    if any(c[0] > .6 * up for c in climbs if c[2] >= i - n or c[2] - c[1] <= i):
         return None
-    lo, hi = min(max(a), min(b)), max(max(a), min(b))
-    return round((lo + hi) / 2), lo, hi
+    return (xs[i] + xs[i - n]) / 2, xs[i], xs[i - n]
+
+
+def leaves(points):
+    """Where a curve first leaves its floor for good, in the same form."""
+    low = min((p["cycles"] for p in points[:3]), default=0)
+    for i in range(1, len(points) - 1):
+        if all(p["cycles"] > 1.15 * low for p in points[i:]):
+            return ((points[i - 1]["x"] + points[i]["x"]) / 2, points[i - 1]["x"], points[i]["x"]) if i > 1 else None
+    return None
 
 
 class Chip:
@@ -75,40 +91,45 @@ class Chip:
         self.fact(unit, name, None, None, "unknown", source, note=why)
 
     def got(self, key, core):
-        d = self.asked.get(key, {})
-        return d.get("cores", {}).get(core), d
+        g = self.asked.get(key, {}).get("cores", {}).get(core)
+        return g, g or self.asked.get(key, {})
 
     def mark(self, d):
         return {"when": d["when"], "on": d["chip"]}
+
+    def noise(self, key, g):
+        """How busy other programs were, when that can matter: the question goes beyond L1."""
+        far = key not in ("forward", "guess")
+        return f"Other programs kept {g['busy']:.0%} of the cores busy meanwhile; an idle Mac may be a little quicker." if far and g.get("busy", 0) > .25 else ""
 
     def point(self, unit, name, key, core, x=None, per=None, unit_of="cycles", note=None, **more):
         """One point of an answer as a fact. per(cycles) turns cycles into something else, such as bytes a cycle."""
         g, d = self.got(key, core)
         if not g:
-            return self.unknown(unit, name, d.get("refused") or "Not measured yet.", "python3 chips/measure_mac.py")
-        p = next(p for p in g["points"] if p["x"] == x)
-        if not p["steady"]:
+            return self.unknown(unit, name, d.get("refused", {}).get(core) or "Not measured yet.", "python3 chips/measure_mac.py")
+        p = next((p for p in g["points"] if p["x"] == x), None)
+        if not p or not p["steady"]:
             return self.unknown(unit, name, "It didn't hold still while it was measured.", d["again"])
         f = per or (lambda c: c)
         low, high = sorted((f(p["low"]), f(p["high"])))
-        return self.fact(unit, name, round(f(p["cycles"]), 3), unit_of, "measured", d["again"], spread=[round(low, 3), round(high, 3)], note=note, **self.mark(d), **more)
+        return self.fact(unit, name, round(f(p["cycles"]), 3), unit_of, "measured", d["again"], spread=[round(low, 3), round(high, 3)], note=" ".join(x for x in (note, x and x > self.mac["cores"][core]["l1d"] and self.noise(key, g)) if x), **self.mark(d), **more)
 
     def curve(self, unit, name, key, core, y="cycles", per=None, x="bytes", note=None):
         g, d = self.got(key, core)
         pts = [[p["x"], round((per or (lambda c: c))(p["cycles"]), 3)] for p in g["points"] if p["steady"]] if g else []
         if len(pts) > 1:
             left = len(g["points"]) - len(pts)
-            note = " ".join(x for x in (note, f"{left} points that didn't hold still are left out." if left else "") if x)
+            note = " ".join(x for x in (note, self.noise(key, g), f"{left} points that didn't hold still are left out." if left else "") if x)
             self.curves.append({"unit": unit, "name": name, "series": CORES[core] + " core", "x": x, "y": y, "points": pts, "kind": "measured", "source": d["again"], **self.mark(d), **({"note": note} if note else {})})
 
-    def window(self, unit, name, key, core, what, note):
+    def window(self, unit, name, key, core, what, note, each=1, find=step):
         g, d = self.got(key, core)
         if not g:
-            return self.unknown(unit, name, d.get("refused") or "Not measured yet.", "python3 chips/measure_mac.py")
-        at = step([p for p in g["points"] if p["steady"]] or g["points"])
+            return self.unknown(unit, name, d.get("refused", {}).get(core) or "Not measured yet.", "python3 chips/measure_mac.py")
+        at = find([p for p in g["points"] if p["steady"]])
         if not at:
-            return self.unknown(unit, name, f"No clear step up to {g['points'][-1]['x']} {what}.", d["again"])
-        return self.fact(unit, name, at[0], what, "measured", d["again"], spread=[at[1], at[2]], note=note, **self.mark(d))
+            return self.unknown(unit, name, f"No clear step up to {g['points'][-1]['x'] // each:,} {what}.", d["again"])
+        return self.fact(unit, name, round(at[0] / each), what, "measured", d["again"], spread=[at[1] // each, at[2] // each], note=note, **self.mark(d))
 
 
 def instructions(c, unit, core, rows, timing, engine, set_):
@@ -150,7 +171,7 @@ def make(asked):
 
         clocks = [d["cores"][core]["ghz"] for d in asked.values() if core in d.get("cores", {})]
         if clocks:
-            d = next(d for d in asked.values() if core in d.get("cores", {}))
+            d = next(d["cores"][core] for d in asked.values() if core in d.get("cores", {}))
             c.fact(f"{k}_core", "Clock while measuring", max(clocks), "GHz", "measured", "python3 chips/measure_mac.py", spread=[min(clocks), max(clocks)], note="The highest seen over all questions here; the spread is every question. macOS lowers it when the Mac is warm or busy.", **c.mark(d))
         c.unknown(f"{k}_core", "Highest clock", "Apple doesn't state it, and macOS doesn't report it.")
         if timing:
@@ -174,6 +195,7 @@ def make(asked):
             instructions(c, f"{k}_int", core, [("Add", "ADDXrs:plain"), ("Add with a shift", "ADDXrs"), ("Multiply", "MADDXrrr"), ("Divide", "SDIVXr")], timing, engine, "arm64")
             instructions(c, f"{k}_fp", core, [("Vector whole-number add", "ADDv4i32"), ("Add", "FADDv4f32"), ("Multiply", "FMULv4f32"), ("Multiply and add", "FMLAv4f32"), ("Divide, 64-bit", "FDIVDrr"), ("Square root, 64-bit", "FSQRTDr"), ("AES round", "AESErr")], timing, engine, "arm64")
             instructions(c, f"{k}_ls", core, [("Load", "LDRXui"), ("Vector load", "LDRQui"), ("Store", "STRXui")], timing, engine, "arm64")
+        c.point(f"{k}_ls", "Load that always gives the same value", "guess", core, note="96 loads in a chain, each always finding what it found before. Below the L1 latency, the core guessed the value and went on without waiting.")
         c.point(f"{k}_ls", "A store read back by the next load", "forward", core, note="Both together, when the load waits for a store to the same place.")
         if core == "P" and old:
             for name_, field, note_ in (("Atomic add, alone", "atomic", "No other core uses the line."), ("Atomic add, shared by four cores", "atomic_shared", "Four cores add to one line at once."), ("Lock and unlock, alone", "lock", "A pthread mutex nobody else wants.")):
@@ -195,7 +217,8 @@ def make(asked):
         c.point(f"{k}_tlb", "Load latency over 64 pages", "pages", core, 1 << 20)
         c.point(f"{k}_tlb", "Load latency over 1,024 pages", "pages", core, 1 << 24)
         c.point(f"{k}_tlb", "Load latency over 8,192 pages", "pages", core, 1 << 27, note="Page tables and caches both miss by now.")
-        c.unknown(f"{k}_tlb", "Pages each level holds", "The steps of the curve say about how many, but not how many exactly.")
+        c.window(f"{k}_tlb", "Pages the first level holds", "tlb1", core, "pages", "Where one load in each page first gets slower. The spread is the last size before the step and the first after.", 16384, leaves)
+        c.window(f"{k}_tlb", "Pages the second level holds", "tlb2", core, "pages", "The next step, found the same way.", 16384, leaves)
         c.curve(f"{k}_tlb", "Load latency, one place in each 16 KB page", "pages", core)
     c.unit("memory", "Memory", None, 1, "Main memory in the same package, shared by the processor, the GPU and the Neural Engine.")
     c.unit("slc", "System cache", "memory", 1, "A last cache before memory, shared by every part of the chip.")
@@ -203,7 +226,7 @@ def make(asked):
     documented(c, mac["id"])
     for core in mac["cores"]:
         name = CORES[core].lower()
-        c.point("memory", f"Load latency from a {name} core", "load", core, 1 << 27, note="In random order over 128 MB. It includes looking up the page.")
+        c.point("memory", f"Load latency from an {name} core" if name[0] == "e" else f"Load latency from a {name} core", "load", core, 1 << 27, note="In random order over 128 MB. It includes looking up the page.")
         c.point("memory", f"Read by one {name} core", "read", core, 1 << 27, lambda v: 128 / v, "bytes/cycle", note="In order over 128 MB. Cycles are that core's own.")
         c.point("memory", f"Written by one {name} core", "write", core, 1 << 27, lambda v: 128 / v, "bytes/cycle", note="In order over 128 MB. Cycles are that core's own.")
         c.curve("memory", "Load latency by size, in random order", "load", core)
@@ -235,33 +258,62 @@ def documented(c, id):
     c.unknown("ane", "Latencies and rates", "Apple gives no way to time single steps of it.")
 
 
+def pieces(q, core):
+    """A question cut into parts of a few points each, so that one busy minute loses little: (the whole, [the parts])."""
+    q = {**q, "sweep": cli.swept(q.get("sweep")), "cores": core}
+    whole = ask.question(**q)
+    if not whole["sweep"]:
+        return whole, [q]
+    name, xs = whole["sweep"]["name"], whole["sweep"]["values"]
+    cut = [xs[i:i + PIECE] for i in range(0, len(xs), PIECE)]
+    return whole, [{**q, name: part} if name in ("size", "step") else {**q, "sweep": {"name": name, "values": part}} for part in cut]
+
+
+def measure(mac, asked, keep):
+    """Ask what has no answer yet. Returns how many parts this Mac was too busy for."""
+    left = 0
+    for key, q in QUESTIONS.items():
+        for core in mac["cores"]:                                           # each kind of core apart: one that is too busy doesn't lose the other
+            d = asked.setdefault(key, {"cores": {}, "parts": {}})
+            whole, parts = pieces(q, core)
+            if core in d["cores"] and len(d["cores"][core]["points"]) >= len(whole["points"]):
+                continue
+            got = d.setdefault("parts", {}).setdefault(core, {})
+            for i, part in enumerate(parts):
+                if str(i) in got:
+                    continue
+                try:
+                    x = ask.ask(**part, patience=60)
+                    got[str(i)] = {**x["cores"][core], **{k: x[k] for k in ("when", "chip", "busy")}}
+                    said = f"others kept {x['busy']:.0%} of the cores busy"
+                except ask.Refused as err:
+                    said, left = str(err), left + 1
+                    d.setdefault("refused", {})[core] = "This Mac was too busy to trust an answer." if "too busy" in said or "over four minutes" in said else said
+                print(f"{key} on {core}, part {i + 1} of {len(parts)}: {said}", flush=True)
+                keep()
+            if len(got) * 2 > len(parts):                                    # most of it is enough: what is missing is left out
+                have = [got[k] for k in sorted(got, key=int)]
+                d["cores"][core] = {"points": [p for x in have for p in x["points"]], "ghz": max(x["ghz"] for x in have), "busy": max(x["busy"] for x in have), "when": max(x["when"] for x in have),
+                                    "chip": have[0]["chip"], "again": ask.again(whole)}
+                keep()
+    return left
+
+
 def main():
     mac = ask.here() or sys.exit("This writes the file for a Mac with Apple silicon, and this isn't one.")
     kept = HOME / f"asked-{mac['id']}.json"
     asked = json.loads(kept.read_text()) if kept.exists() and "--again" not in sys.argv else {}
-    if "--write" not in sys.argv:
-        for key, q in QUESTIONS.items():
-            for core in mac["cores"]:                                       # each kind of core apart: one that is too busy doesn't lose the other
-                if core in asked.get(key, {}).get("cores", {}):
-                    continue
-                d = asked.setdefault(key, {})
-                try:
-                    got = ask.ask(**{**q, "sweep": cli.swept(q.get("sweep")), "cores": core, "wait": 150})
-                    d.update({k: v for k, v in got.items() if k in ("when", "chip", "again")}, cores={**d.get("cores", {}), **got["cores"]})
-                    d.pop("refused", None)
-                    said = f"busy {got['busy']:.0%}" + "".join("; " + w for w in got["warnings"])
-                except ask.Refused as err:
-                    d["refused"] = said = "This Mac was too busy to trust an answer." if "too busy" in str(err) else str(err)
-                    said = str(err)
-                print(f"{key} on {core}: {said}", flush=True)
-                HOME.mkdir(parents=True, exist_ok=True)
-                kept.write_text(json.dumps(asked))
+
+    def keep():
+        HOME.mkdir(parents=True, exist_ok=True)
+        kept.write_text(json.dumps(asked))
+    left = 0 if "--write" in sys.argv else measure(mac, asked, keep)
     doc = make(asked)
     out = ROOT / f"chips/{mac['id']}.json"
     one = lambda rows: "[\n" + ",\n".join("  " + json.dumps(r, ensure_ascii=False) for r in rows) + "\n ]"  # noqa: E731
     head = {k: v for k, v in doc.items() if k not in ("units", "facts", "curves")}
     out.write_text(json.dumps(head, ensure_ascii=False, indent=1)[:-2] + "".join(f',\n "{k}": {one(doc[k])}' for k in ("units", "facts", "curves")) + "\n}\n", encoding="utf-8")      # a line a fact, so that a diff can be read
-    print(f"Wrote {out.relative_to(ROOT)}")
+    print(f"Wrote {out.relative_to(ROOT)}." + (f" This Mac was too busy for {left} parts; run it again for those." if left else ""))
 
 
 if __name__ == "__main__":

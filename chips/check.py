@@ -15,8 +15,8 @@ CHIPS = ("cpu", "gpu", "accelerator", "microcontroller", "design")
 # what each thing may hold: name -> types; a name with ! must be there
 CHIP = {"id!": TEXT, "name!": TEXT, "maker!": TEXT, "kind!": TEXT, "page!": (TEXT, NONE), "units!": list, "facts!": list, "curves": list, "about": TEXT, "isa": TEXT}
 UNIT = {"id!": TEXT, "name!": TEXT, "parent!": (TEXT, NONE), "count!": (*NUM, NONE), "about!": TEXT, "find": TEXT}
-FACT = {"unit!": TEXT, "name!": TEXT, "value!": (*NUM, TEXT, NONE), "unit_of": (TEXT, NONE), "kind!": TEXT, "source!": TEXT, "spread": (list, NONE), "when": (TEXT, NONE), "on": (TEXT, NONE), "note": (TEXT, NONE), "instructions": list}
-CURVE = {"unit!": TEXT, "name!": TEXT, "x!": TEXT, "y!": TEXT, "points!": list, "kind!": TEXT, "source!": TEXT, "series": TEXT, "when": (TEXT, NONE), "on": (TEXT, NONE), "note": (TEXT, NONE)}
+FACT = {"unit!": (TEXT, NONE), "name!": TEXT, "value!": (*NUM, TEXT, NONE), "unit_of": (TEXT, NONE), "kind!": TEXT, "source!": TEXT, "spread": (list, NONE), "when": (TEXT, NONE), "on": (TEXT, NONE), "note": (TEXT, NONE), "instructions": list}
+CURVE = {"unit!": (TEXT, NONE), "name!": TEXT, "x!": TEXT, "y!": TEXT, "points!": list, "kind!": TEXT, "source!": TEXT, "series": TEXT, "when": (TEXT, NONE), "on": (TEXT, NONE), "note": (TEXT, NONE)}
 
 
 def number(x):
@@ -87,8 +87,8 @@ def check(doc, stem=None):
         at = f"fact {i + 1} ({f.get('name')})" if isinstance(f, dict) else f"fact {i + 1}"
         if not shape(f, FACT, at, out):
             continue
-        same[f["unit"], f["name"], f["source"], f["kind"]] += 1
-        if f["unit"] not in units:
+        same[f["unit"], f["name"], f["source"], f["kind"], str(f["value"])] += 1
+        if f["unit"] not in (None, *units):
             out.append(f"{at}: there is no unit {f['unit']}")
         if f["kind"] not in book.KINDS:
             out.append(f"{at}: kind must be one of: {', '.join(book.KINDS)}")
@@ -112,12 +112,12 @@ def check(doc, stem=None):
         for x in f.get("instructions", []):
             if not isinstance(x, str) or x.count("/") < 1:
                 out.append(f"{at}: an instruction is written SET/ID, not {x}")
-    out += [f"the fact {k[1]} of {k[0]} is there {n} times with one source" for k, n in same.items() if n > 1]
+    out += [f"the fact {k[1]} of {k[0] or 'the whole chip'} is there {n} times with one source and value" for k, n in same.items() if n > 1]
     for i, c in enumerate(doc.get("curves", [])):
         at = f"curve {i + 1} ({c.get('name')})" if isinstance(c, dict) else f"curve {i + 1}"
         if not shape(c, CURVE, at, out):
             continue
-        if c["unit"] not in units:
+        if c["unit"] not in (None, *units):
             out.append(f"{at}: there is no unit {c['unit']}")
         if c["kind"] not in book.KINDS[:3]:
             out.append(f"{at}: kind must be one of: {', '.join(book.KINDS[:3])}")

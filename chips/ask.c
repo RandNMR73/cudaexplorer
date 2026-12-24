@@ -1,6 +1,6 @@
 /* ask.c: runs the loops ask.py writes and prints what each cost. Linked with one generated .s file.
 
-     ask P|E SAMPLES CYCLES       every loop SAMPLES times, about CYCLES cycles each time, on performance or efficiency cores
+     ask P|E SAMPLES CYCLES INDEX...       each of these loops SAMPLES times, about CYCLES cycles each time, on performance or efficiency cores
 
    Prints "INDEX passes cycles instructions nanoseconds" for each sample, "INDEX signal N" when the loop crashed, and
    "busy X" at the end: how much of all cores' time other programs took meanwhile. macOS counts each thread's own cycles, the two
@@ -80,7 +80,9 @@ int main(int c, char **v) {
   u64 mine = cpu();
   struct timespec t0, t1;
   clock_gettime(CLOCK_MONOTONIC, &t0);
-  for (u64 i = 0; i < count; i++) {
+  for (int a = 4; a < c; a++) {
+    u64 i = strtoull(v[a], 0, 10);
+    if (i >= count) return 2;
     const Case *k = &cases[i]; State *s = &st[i];
     pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
     s->memory = mmap(0, k->bytes + 32768, PROT_READ | PROT_WRITE, MAP_ANON | MAP_PRIVATE, -1, 0);

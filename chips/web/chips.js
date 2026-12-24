@@ -11,7 +11,7 @@
 
   const size = (n) => { for (const [k, u] of [[2 ** 30, "GB"], [2 ** 20, "MB"], [2 ** 10, "KB"]]) if (n >= k && (n * 4) % k === 0) return `${n / k} ${u}`; return `${n.toLocaleString("en")} bytes`; };
   const num = (x) => (typeof x !== "number" ? String(x) : Number.isInteger(x) ? x.toLocaleString("en") : Math.abs(x) >= 1000 ? Math.round(x).toLocaleString("en") : String(+x.toPrecision(4)));
-  const amount = (f) => (f.value == null ? "Not known" : typeof f.value === "number" && f.unit_of === "bytes" && Number.isInteger(f.value) ? size(f.value) : num(f.value) + (f.unit_of && typeof f.value === "number" ? " " + f.unit_of : ""));
+  const amount = (f) => (f.value == null ? "Not known" : typeof f.value === "number" && f.unit_of === "bytes" && Number.isInteger(f.value) ? size(f.value) : num(f.value) + (f.unit_of && typeof f.value === "number" ? " " + (f.unit_of === "cycles" && f.value === 1 ? "cycle" : f.unit_of) : ""));
 
   function where() { return { ...Object.fromEntries(new URLSearchParams(location.hash.slice(1))), id: decodeURIComponent(location.pathname.slice(ROOT.length)) }; }
   function to(change, replace) {
@@ -71,22 +71,25 @@
 
   function draw() {
     const w = where(), words = (w.q || "").toLowerCase().split(/\s+/).filter(Boolean), name = Object.fromEntries(doc.units.map((u) => [u.id, u.name]));
-    const text = (f) => [f.name, amount(f), f.note, f.series, KIND[f.kind], name[f.unit]].join(" ").toLowerCase();
+    const text = (f) => [f.name, amount(f), f.note, f.series, KIND[f.kind], name[f.unit] || "whole chip"].join(" ").toLowerCase();
     const fits = (f) => (!w.k || f.kind === w.k) && words.every((x) => text(f).includes(x));
     const all = order(), inside = new Set(); (function add(id) { inside.add(id); kids(id).forEach((u) => add(u.id)); })(w.u || null);
     const got = doc.facts.filter(fits), lines = (doc.curves || []).filter(fits), filtered = !!(w.k || words.length);
     tree.replaceChildren(h("ul", {}, h("li", {}, h("button", { style: "--deep:0", "aria-current": String(!w.u), onclick: () => to({ u: "" }) }, "Whole chip", h("span", {}, got.length))),
       all.map(({ u, deep }) => { const n = got.filter((f) => f.unit === u.id).length; return h("li", {}, h("button", { style: `--deep:${deep}`, class: filtered && !n ? "none" : "", "aria-current": String(w.u === u.id), title: u.about, onclick: () => to({ u: u.id }) }, u.name, u.count > 1 && h("small", { class: "muted" }, `× ${u.count}`), h("span", {}, n || ""))); })));
     const kinds = Object.keys(KIND).map((k) => [k, doc.facts.filter((f) => f.kind === k).length]).filter(([, n]) => n);
-    const units = all.map(({ u }) => u).filter((u) => inside.has(u.id)).map((u) => {
+    const section = (u) => {
       const mine = got.filter((f) => f.unit === u.id), curves = lines.filter((c) => c.unit === u.id);
-      if (filtered && !mine.length && !curves.length) return null;
+      if ((filtered || u.id === null) && !mine.length && !curves.length) return null;
       const groups = Object.values(curves.reduce((o, c) => { (o[c.name] ??= []).push(c); return o; }, {}));
-      return h("section", { class: "unit", id: "unit-" + u.id }, h("h3", {}, u.name, u.count > 1 && h("span", {}, `${num(u.count)}${u.parent ? ` in each ${name[u.parent].toLowerCase()}` : ""}`), u.count == null && h("span", {}, "How many isn't known")), h("p", {}, u.about),
+      return h("section", { class: "unit", id: "unit-" + u.id }, h("h3", {}, u.name, u.count > 1 && h("span", {}, `${num(u.count)}${u.parent ? ` in each ${name[u.parent].toLowerCase()}` : ""}`), u.count == null && h("span", {}, "How many isn't known")), u.about && h("p", {}, u.about),
         u.find && h("div", { class: "links" }, h("a", { href: `/atlas/#q=${encodeURIComponent(u.find)}`, target: "isa" }, "Its instructions")),
         mine.length > 0 && h("table", { class: "t" }, h("thead", {}, h("tr", {}, h("th", {}, "Fact"), h("th", {}, "Value"), h("th", {}, "Kind"), h("th", {}, "Source"))), h("tbody", {}, mine.map(row))),
         groups.map((g) => chart({ title: g[0].name, x: g[0].x, y: g[0].y, series: g.map((c) => ({ name: c.series, points: c.points })), note: [KIND[g[0].kind], g[0].on, g[0].when, ...new Set(g.map((c) => c.note).filter(Boolean))].filter(Boolean).join(". ") + "." })));
-    }).filter(Boolean);
+    };
+    const units = all.map(({ u }) => u).filter((u) => inside.has(u.id)).map(section).filter(Boolean);
+    const whole = w.u ? null : section({ id: null, name: "Whole chip", count: 1 });
+    if (whole) units.unshift(whole);
     facts.replaceChildren(h("div", { class: "about" }, h("h2", {}, doc.name), h("p", {}, `${doc.maker}. ${kinds.map(([k, n]) => `${n} ${KIND[k].toLowerCase()}`).join(", ")}.`), doc.about && h("p", {}, doc.about)),
       ...(units.length ? units : [h("div", { class: "empty" }, h("b", {}, "Nothing matches"), "Try fewer words or all kinds of facts. ", h("button", { class: "link", onclick: () => to({ q: "", k: "", u: "" }) }, "Show everything"))]));
   }

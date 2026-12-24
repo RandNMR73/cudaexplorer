@@ -16,7 +16,7 @@ Each fact is **measured**, **documented**, **modelled** or **not known**, and sa
 
 To add a chip, write `chips/ID.json` as [chips/FORMAT.md](../chips/FORMAT.md) says and run `python3 chips/check.py ID`. The page needs no change.
 
-`python3 chips/measure_mac.py` writes the file for the Apple chip in your Mac. It takes 5 to 15 minutes, best while the Mac is idle.
+`python3 chips/measure_mac.py` writes the file for the Apple chip in your Mac. It takes 10 to 30 minutes, best while the Mac is idle. What the Mac was too busy for is asked again when you run it again.
 
 ## Ask the chip
 
@@ -39,16 +39,16 @@ python3 explorer.py ask '.rept {n}; add x4, x4, x5; .endr' --sweep n=8..64:8 --c
 
 `{n}` in the text is replaced by the number swept. `1,2,4` is a list, `100..800:50` goes in steps of 50, and `16K..64M` doubles, with a point halfway. `--setup` runs once before the loop. `--cores P` or `E` asks one kind of core.
 
-The answer is in cycles for one copy of the instructions. Copies are added until a pass has 96 instructions, so that the loop's own two hardly count; `--copies` sets the number.
+The answer is in cycles for one copy of the instructions. Copies are added until a pass has about 96 instructions, so that the loop's own two hardly count; `--copies` sets the number.
 
 ### When it won't answer
 
-macOS counts each thread's own cycles, so time that other programs take is never in the answer. What they do to shared caches and memory is. So every point is measured in at least two separate rounds of seven samples, up to five when they disagree, beside an add whose cost is known. Then:
+macOS counts each thread's own cycles, so time that other programs take is never in the answer. What they do to shared caches and memory is, and it only ever adds. So every point is measured in separate rounds of seven samples, beside an add whose cost is known. The answer is the lowest one that two rounds agree on within 8%, and points without one are measured again for up to 45 seconds. Then:
 
 | What it saw | What it does |
 |---|---|
 | The add with a known cost came out wrong, or most points gave a different answer each time | Refuses |
-| Sizes beyond L1, and other programs kept more than 60% of the cores busy | Refuses. Above 25% it waits up to 20 seconds for a quieter moment, then warns |
+| Sizes beyond L1, and other programs kept more than 60% of the cores busy | Refuses. Above 25% it warns. Rounds from busier moments don't count |
 | Some points didn't hold still | Marks them |
 
 A refusal names the busiest programs. `--anyway` shows the numbers all the same, marked as not to be trusted.

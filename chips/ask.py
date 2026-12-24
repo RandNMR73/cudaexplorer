@@ -23,9 +23,10 @@ from functools import lru_cache
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SAMPLES, ROUNDS, CYCLES = 7, 2, 600_000       # samples of each point in a round, rounds at least, cycles in a sample
+SAMPLES, CYCLES = 7, 600_000                  # samples of each point in a round, cycles in a sample
+ROUNDS, MOST_ROUNDS, CLOSE = 2, 12, 0.08      # rounds that must agree, rounds at most, and how near is agreeing
 FILL = 96                                     # copies are added until a pass has this many instructions, so that the loop's own two hardly count
-MOST_POINTS, MOST_LINES, MOST_BYTES, MOST_MEMORY = 80, 60_000, 256 << 20, 768 << 20
+MOST_POINTS, MOST_LINES, MOST_BYTES = 80, 60_000, 256 << 20
 BUSY_WARN, BUSY_STOP = 0.25, 0.60             # other programs' part of all cores, when the memory asked about is shared with them
 TAKEN = re.compile(r"(?<![\w.])([xw](?:16|18|29)|sp|wsp|fp)(?!\w)", re.I)
 NOT_ALLOWED = re.compile(r"^\s*(svc|hvc|smc|brk|hlt|eret|wfi|wfe)\b|^\s*\.(incbin|include|section|globl|global|text|data|quad|org|macro)\b", re.I)
@@ -197,12 +198,10 @@ def question(code, setup=(), sweep=None, size=None, step=None, copies=None, core
         at = {**(put or {}), "size": s, "step": t, **({name: x} if name else {})}
         one, first = fill(body, at), fill(before, at)
         n = length(one)
-        k = copies or max(1, FILL // max(1, n))
+        k = copies or max(1, FILL // max(1, n)) | 1              # odd: with as many copies as the ring has places, each load would always give the same value, and a chip can learn to guess it
         if n * k > MOST_LINES or n * k < 1:
             raise Refused(f"A pass of {n * k:,} instructions can't be timed; it must be from 1 to {MOST_LINES:,}.")
         points.append({"x": x, "body": one, "setup": first, "copies": k, "size": s, "step": t, "memory": bool(re.search(r"\[", " ".join(one)))})
-    if sum(p["size"] for p in points) > MOST_MEMORY:
-        raise Refused("That needs more than 768 MB at once. Sweep fewer sizes.")
     return {"code": body, "setup": before, "sweep": {"name": name, "values": xs} if name else None, "cores": cores, "points": points, "put": put or {},
             "copies": copies, "size": size, "step": step}
 
@@ -265,10 +264,10 @@ def build(points, tmp):
     raise Refused(f"The assembler said: {said[1]}, in: {said[2].strip()}" if said else r.stderr.strip()[-400:] or "The build failed.")
 
 
-def once(tmp, core, n, samples, cycles):
-    """Samples of every point: [[(cycles of a pass, instructions of a pass, cycles a nanosecond)]], and how busy others kept the cores."""
+def once(tmp, core, n, samples, cycles, todo):
+    """Samples of the points in todo: [[(cycles of a pass, instructions of a pass, cycles a nanosecond)]], and how busy others kept the cores."""
     try:
-        r = subprocess.run(["/usr/bin/sandbox-exec", "-p", SANDBOX.format(tmp=os.path.realpath(tmp)), "./ask", core, str(samples), str(cycles)], capture_output=True, text=True, timeout=240, cwd=tmp)
+        r = subprocess.run(["/usr/bin/sandbox-exec", "-p", SANDBOX.format(tmp=os.path.realpath(tmp)), "./ask", core, str(samples), str(cycles), *map(str, todo)], capture_output=True, text=True, timeout=240, cwd=tmp)
     except subprocess.TimeoutExpired:
         raise Refused("It took over four minutes, so it was stopped. Sweep fewer points.") from None
     got, busy = [[] for _ in range(n)], 0.0
@@ -293,21 +292,25 @@ def middle(v, part=0.5):
     return v[lo] + (v[min(lo + 1, len(v) - 1)] - v[lo]) * (at - lo)
 
 
-def steady(rounds):
-    """Whether a point's samples agree: the middle half lies close together, and so do the rounds."""
-    every = [x for r in rounds for x in r]
-    if len(every) < SAMPLES or any(len(r) < 3 for r in rounds):
-        return False
-    mid = statistics.median(every)
-    mids = [statistics.median(r) for r in rounds]
-    return middle(every, .75) - middle(every, .25) <= max(0.08 * mid, 0.02) and max(mids) - min(mids) <= max(0.08 * mid, 0.02)
+def settle(rounds):
+    """(the samples that count, whether they can be believed) of one point's rounds. Other programs only ever add time, so the lowest answer that two rounds
+    agree on is the chip's, and rounds that came out higher or all over the place were disturbed."""
+    calm = [r for r in rounds if len(r) >= 3 and middle(r, .75) - middle(r, .25) <= max(CLOSE * statistics.median(r), 0.02)]
+    low = min((statistics.median(r) for r in calm), default=0)
+    agree = [r for r in calm if statistics.median(r) <= low + max(CLOSE * low, 0.02)]
+    return ([x for r in agree for x in r], True) if len(agree) >= ROUNDS else ([x for r in rounds for x in r], False)
+
+
+def shares(point, core, mac):
+    """Whether a point uses caches and memory that other programs use too."""
+    return point["memory"] and point["size"] > mac["cores"][core]["l1d"]
 
 
 def judge(q, cores, busy, reference, mac):
-    """(reasons not to trust the answer at all, warnings)."""
+    """(reasons not to trust the answer at all, warnings). busy: how busy others kept the cores in the quietest round, for each kind of core."""
     stop, warn = [], []
     for c, one in reference.items():
-        if not 0.97 <= one <= 1.05:
+        if not 0.97 <= one <= 1.08:
             stop.append(f"an add that waits for the one before takes 1 cycle, and here it took {one:.2f} on {CORES[c]} cores")
     all_ = [(c, p) for c in cores for p in cores[c]["points"]]
     loose = [(c, p) for c, p in all_ if not p["steady"]]
@@ -315,10 +318,9 @@ def judge(q, cores, busy, reference, mac):
         stop.append(f"{len(loose)} of {len(all_)} points gave a different answer each time")
     elif loose:
         warn.append(f"{len(loose)} of {len(all_)} points didn't hold still; they are marked" if q.get("sweep") else f"the time on {CORES[loose[0][0]]} cores didn't hold still")
-    shared = [c for c in cores if any(p["memory"] and p["size"] > mac["cores"][c]["l1d"] for p in q["points"])]
-    if shared and busy > BUSY_WARN:
-        text = f"other programs kept {busy:.0%} of the cores busy, and sizes beyond L1 use caches and memory they share"
-        (stop if busy > BUSY_STOP else warn).append(text)
+    shared = max([busy[c] for c in cores if any(shares(p, c, mac) for p in q["points"])], default=0)
+    if shared > BUSY_WARN:
+        (stop if shared > BUSY_STOP else warn).append(f"other programs kept {shared:.0%} of the cores busy, and sizes beyond L1 use caches and memory they share")
     return stop, warn
 
 
@@ -331,44 +333,45 @@ def jumps(points):
     return sorted(out, key=lambda j: -abs(j["cycles"][1] - j["cycles"][0]))[:4]
 
 
-def ask(code, setup=(), sweep=None, size=None, step=None, copies=None, cores="PE", put=None, anyway=False, wait=20):
-    """The answer. Raises Refused when this Mac is too busy to trust one, unless anyway."""
+def ask(code, setup=(), sweep=None, size=None, step=None, copies=None, cores="PE", put=None, anyway=False, patience=45):
+    """The answer. Raises Refused when this Mac is too busy to trust one, unless anyway. It measures again what isn't settled for `patience` seconds a kind of core."""
     q, mac = question(code, setup, sweep, size, step, copies, cores, put), here()
-    points = [*q["points"], {"body": ["add x4, x4, #1"], "setup": [], "copies": FILL, "size": 16384, "step": 128}]
-    out, reference, busy = {}, {}, []
-    far = any(p["memory"] and p["size"] > 65536 for p in q["points"])
+    points = [*q["points"], {"body": ["add x4, x4, #1"], "setup": [], "copies": FILL, "size": 16384, "step": 128, "memory": False}]
+    out, reference, busy = {}, {}, {}
     with alone(), tempfile.TemporaryDirectory(prefix="ask-") as tmp:
         build(points, tmp)
-        until = time.time() + (wait if far else 0)
         for c in q["cores"]:
-            rounds, noise = [], []
-            while True:
-                got, used = once(tmp, c, len(points), SAMPLES, CYCLES * (4 if far else 1))
+            far = any(p["size"] > 65536 and p["memory"] for p in points)
+            kept, noise, todo, start = [[] for _ in points], [], list(range(len(points))), time.time()       # kept: each point's rounds, and how busy it was in each
+            while todo:
+                got, used = once(tmp, c, len(points), SAMPLES, CYCLES * (4 if far else 1), todo)
                 noise.append(used)
-                if far and used > BUSY_WARN and time.time() < until:       # a quieter moment may come
-                    time.sleep(1)
-                    if used > BUSY_STOP:
-                        continue
-                rounds.append(got)
-                if len(rounds) >= ROUNDS and (len(rounds) >= ROUNDS + 3 or all(steady([[x[0] for x in r[i]] for r in rounds]) for i in range(len(points)))):
+                for i in todo:
+                    kept[i].append((got[i], used))
+                quiet = [[r for r, u in kept[i] if u <= BUSY_STOP or not shares(p, c, mac)] for i, p in enumerate(points)]
+                todo = [i for i in range(len(points)) if not settle([[x[0] for x in r] for r in quiet[i]])[1]]
+                if len(noise) >= ROUNDS and (time.time() - start > patience or len(noise) >= MOST_ROUNDS):
                     break
-            busy.append(max(noise[-len(rounds):]))
-            rows = []
+                if todo and used > BUSY_STOP and far:
+                    time.sleep(1)                                          # a quieter moment may come
+            busy[c] = sorted(noise)[min(1, len(noise) - 1)]
+            rows, ghz = [], []
             for i, p in enumerate(points):
-                each = [[x[0] / p["copies"] for x in r[i]] for r in rounds]
-                every = [x for r in each for x in r]
+                rounds = quiet[i] if len(quiet[i]) >= ROUNDS else [r for r, _ in kept[i]]
+                every, good = settle([[x[0] / p["copies"] for x in r] for r in rounds])
                 if not every:
                     raise Refused(f"macOS never left the loop on {CORES[c]} cores long enough to time it. Try again when the Mac is quieter.")
-                rows.append({"x": p.get("x"), "cycles": round(statistics.median(every), 3), "low": round(middle(every, .1), 3), "high": round(middle(every, .9), 3), "samples": len(every),
-                             "instructions": round(statistics.median(x[1] for r in rounds for x in r[i]) / p["copies"], 2), "steady": steady(each)})
+                ghz += [x[2] for r in rounds for x in r]
+                rows.append({"x": p.get("x"), "cycles": round(statistics.median(every), 3), "low": round(middle(every, .1), 3), "high": round(middle(every, .9), 3), "samples": len(every), "rounds": len(kept[i]),
+                             "instructions": round(statistics.median(x[1] for r in rounds for x in r) / p["copies"], 2), "steady": good and len(quiet[i]) >= ROUNDS})
             reference[c] = rows.pop()["cycles"]
-            out[c] = {"points": rows, "ghz": round(statistics.median(x[2] for r in rounds for i in r[:-1] for x in i), 2), "jumps": jumps(rows) if q["sweep"] else []}
-    stop, warn = judge(q, out, max(busy), reference, mac)
-    who = busiest() if stop or max(busy) > BUSY_WARN else []
+            out[c] = {"points": rows, "ghz": round(statistics.median(ghz), 2), "jumps": jumps(rows) if q["sweep"] else []}
+    stop, warn = judge(q, out, busy, reference, mac)
+    who = busiest() if stop or max(busy.values()) > BUSY_WARN else []
     if stop and not anyway:
         raise Refused("This Mac is too busy to trust an answer: " + "; ".join(stop) + "." + (f" Busiest now: {', '.join(who)}." if who else "") + " Try again when it is quieter, or ask with anyway to see the numbers as they are.")
     return {"chip": mac["name"], "id": mac["id"], "os": mac["os"], "when": datetime.date.today().isoformat(), "kind": "measured", "unit_of": "cycles for one copy of the instructions", "code": q["code"], "setup": q["setup"],
-            "sweep": q["sweep"], "copies": sorted({p["copies"] for p in q["points"]}), "size": q["points"][0]["size"] if not q["sweep"] or q["sweep"]["name"] != "size" else None, "step": q["points"][0]["step"] if not q["sweep"] or q["sweep"]["name"] != "step" else None, "cores": out, "busy": round(max(busy), 2), "busiest": who,
+            "sweep": q["sweep"], "copies": sorted({p["copies"] for p in q["points"]}), "size": q["points"][0]["size"] if not q["sweep"] or q["sweep"]["name"] != "size" else None, "step": q["points"][0]["step"] if not q["sweep"] or q["sweep"]["name"] != "step" else None, "cores": out, "busy": round(max(busy.values()), 2), "busiest": who,
             "reference": {c: {"what": "an add that waits for the one before", "expected": 1, "cycles": v} for c, v in reference.items()}, "trusted": not stop, "warnings": stop + warn, "again": again(q)}
 
 

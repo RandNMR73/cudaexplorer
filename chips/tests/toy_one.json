@@ -4,6 +4,7 @@
   {"id": "l1", "name": "L1 cache", "parent": "core", "count": 1, "about": "The data used last."},
   {"id": "dram", "name": "Memory", "parent": null, "count": null, "about": "Outside the chip."}],
  "facts": [
+  {"unit": null, "name": "Transistors", "value": 1000000, "kind": "documented", "source": "https://example.com/toy"},
   {"unit": "core", "name": "Add, latency", "value": 1, "unit_of": "cycles", "kind": "modelled", "source": "https://example.com/model", "instructions": ["arm64/add"]},
   {"unit": "l1", "name": "Size", "value": 65536, "unit_of": "bytes", "kind": "documented", "source": "https://example.com/toy"},
   {"unit": "l1", "name": "Load latency", "value": 4.02, "unit_of": "cycles", "kind": "measured", "source": "python3 explorer.py ask 'ldr x0, [x1, x0]' --size 32K", "spread": [4, 4.1], "when": "2026-12-23", "on": "Toy One"},
