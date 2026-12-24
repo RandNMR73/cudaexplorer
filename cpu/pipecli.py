@@ -117,7 +117,7 @@ def pipe_full(name):
 
 
 def cause(c, names):
-    return "used" if c == "used" else "unexplained" if c == "unexplained" else "wrong guesses" if c == "guess" else {"result": "waits for a result", "unit": "waits for a unit", "pair": "can't start together"}[c[5:]] if c.startswith("wait:") else "after a jump" if c == "front:jump" else "front end empty" if c.startswith("front") else pipe_full(names[c[5:]])
+    return "used" if c == "used" else "unexplained" if c == "unexplained" else "wrong guesses" if c == "guess" else {"result": "waits for a result", "unit": "waits for a unit", "pair": "can't start together"}[c[5:]] if c.startswith("wait:") else "after a jump" if c == "front:jump" else "a branch changed its way" if c == "front:change" else "front end empty" if c.startswith("front") else pipe_full(names[c[5:]])
 
 
 def times(g):

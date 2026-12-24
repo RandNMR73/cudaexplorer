@@ -91,6 +91,19 @@ def wrong(ops, turns, room=None):
                               "as this core can't remember them all from one call to the next.")
 
 
+def turned(ops, turns, within):
+    """{(turn, place in the turn)} of the branches that went the other way `within` turns ago or less, or do now."""
+    last, since, out = {}, {}, set()
+    for t, turn in enumerate(turns):
+        for p, (i, jumped) in enumerate(turn):
+            if conditional(ops[i]):
+                since[i] = 0 if last.get(i, jumped) != jumped else since.get(i, within) + 1
+                last[i] = jumped
+                if since[i] < within:
+                    out.add((t, p))
+    return out
+
+
 def windows(turns, most):
     """Which turns to model: all of them when they fit into `most` instructions, else four stretches from all over the call."""
     if sum(map(len, turns)) <= most:

@@ -23,7 +23,7 @@ window.KXCore = (() => {
     if (cause.startsWith("front")) return "var(--warn)";
     return `color-mix(in srgb, var(--s2) ${[100, 68, 44, 28][Math.min(3, Math.max(0, order))]}%, var(--bg))`;
   }
-  const causeName = (c, names) => (c === "used" ? "Used" : c === "unexplained" ? "Unexplained" : c === "guess" ? "Wrong guesses" : c.startsWith("wait:") ? { result: "Waits for a result", unit: "Waits for a unit", pair: "Can't start together" }[c.slice(5)] : c === "front:jump" ? "After a jump" : c.startsWith("front") ? "Front end empty" : ((n) => n + (n.includes("registers") ? " all taken" : " full"))(names[c.slice(5)] || c.slice(5)));
+  const causeName = (c, names) => (c === "used" ? "Used" : c === "unexplained" ? "Unexplained" : c === "guess" ? "Wrong guesses" : c.startsWith("wait:") ? { result: "Waits for a result", unit: "Waits for a unit", pair: "Can't start together" }[c.slice(5)] : c === "front:jump" ? "After a jump" : c === "front:change" ? "A branch changed its way" : c.startsWith("front") ? "Front end empty" : ((n) => n + (n.includes("registers") ? " all taken" : " full"))(names[c.slice(5)] || c.slice(5)));
 
   /* ---------------- the core, stage by stage */
   function box(p, got, picked, open, inside) {

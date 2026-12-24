@@ -14,6 +14,8 @@ FIRESTORM = ("Dougall Johnson", "https://dougallj.github.io/applecpu/firestorm.h
 ICESTORM = ("Dougall Johnson", "https://dougallj.github.io/applecpu/icestorm.html", "On an M1's efficiency core.")
 A17 = ("Dougall Johnson", "https://mastodon.social/@dougall/111107168146061508", "On an A17 Pro, whose cores are of the same generation.")
 M1 = ("Jiajie Chen", "https://jia.je/hardware/2024/12/26/apple-m1/", "On an M1.")
+M1_HISTORY = ("Jiajie Chen, Peng Qu and Youhui Zhang", "https://arxiv.org/abs/2411.13900", "On an M1's performance core.")
+M1_SMALL = ("Adam Tuby and Adam Morrison", "https://arxiv.org/abs/2502.10719", "On an M1's efficiency core.")
 FLOP = ("Jason Kim and others", "http://yuval.yarom.org/pdfs/KimCGY25.pdf", "On an M3's performance core.")
 ATLAS = "python3 chips/measure_mac.py, for the chip page"
 

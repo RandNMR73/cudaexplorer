@@ -47,6 +47,8 @@ What counts is how many are free for work in flight, not how many exist: say whi
 A core whose fetching runs ahead of its decoding has a queue between them, `"held": ["fetched", "decoded"]`, and the `width` before it. Without one, a taken jump ends the cycle's group.
 A `predictor` or `rule` that takes `["jump"]` and has a `width` says how many taken jumps a cycle; one with `guess` in its id and a `latency`, what a wrong guess costs, counted from where the branch is worked out: the model adds what the branch waits for itself.
 
+A `rule` whose id ends in `_change` says what a rightly guessed branch costs that has lately gone the other way: `latency`, how much later what follows it comes, and `size`, for how many turns.
+
 ## Values
 
 `count`, `shared_by`, `size`, `width`, `packs`, `latency` and `rate` are `{"value", "unit", "kind", "source"}`, with `kind` one of `measured`, `documented`, `modelled`, `unknown`.

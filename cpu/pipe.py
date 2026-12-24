@@ -169,8 +169,8 @@ def program(ops, turns, rule, seen=None, wrong=None):
     return out
 
 
-def walked(ops, turns, chosen, wrong, rule, seen=None):
-    """The turns `chosen` as one long program, each with the instructions it really ran: ([entry], [(number in the loop, place among the chosen)]). `seen`: what each load and store touched, turn by turn."""
+def walked(ops, turns, chosen, wrong, rule, seen=None, late=()):
+    """The turns `chosen` as one long program, each with the instructions it really ran: ([entry], [(number in the loop, place among the chosen)]). `seen`: what each load and store touched, turn by turn. `late`: branches that lately went the other way."""
     values, places, which = cycles._Values(), {}, []
     for at, t in enumerate(chosen):
         for p, (i, jumped) in enumerate(turns[t]):
@@ -189,6 +189,8 @@ def walked(ops, turns, chosen, wrong, rule, seen=None):
             x.update((seen or {}).get(at, {}))
         if at in wrong:
             x["wrong_now"] = True
+        elif at in late:
+            x["turned"] = True
         out.append(x)
     return out, [(i, at) for i, at, _, _ in which]
 
@@ -206,7 +208,15 @@ def _said(turns, loads, away, more=""):
 
 
 def _steady(got):
-    return {r["row"] for r in got["rows"] if r["strides"] and r["strides"][0]["share"] >= .9 and abs(r["strides"][0]["bytes"]) <= 4096}
+    """The rows whose loads walk evenly, or in small steps one way: one inside a branch skips some."""
+    out, last, ways = {r["row"] for r in got["rows"] if r["strides"] and r["strides"][0]["share"] >= .9 and abs(r["strides"][0]["bytes"]) <= 4096}, {}, {}
+    for _, row, addr, _ in got["threads"][0]["seen"]:
+        if row in last:
+            by = addr - last[row]
+            n = ways.setdefault(row, [0, 0, 0])             # forward, backward, all
+            n[0], n[1], n[2] = n[0] + (0 < by <= 4096), n[1] + (-4096 <= by < 0), n[2] + 1
+        last[row] = addr
+    return out | {row for row, (up, down, all_) in ways.items() if all_ >= 8 and max(up, down) >= .9 * all_}
 
 
 def _real(args, index, ops, costs):
@@ -261,7 +271,9 @@ def _path(args, built, index, ops, got_chip, which, costs):
         else:
             seen = {}
     chosen = paths.windows(turns[:last], PATH)
-    prog, where = walked(ops, turns, chosen, bad, rules(got_chip, which), seen)
+    change = next((p for p in got_chip["pipeline"] if p.get("core") == which and p["kind_of"] == "rule" and p["id"].endswith("_change")), None)
+    late = paths.turned(ops, turns, _module("model")._value(change, "size")) if change else ()
+    prog, where = walked(ops, turns, chosen, bad, rules(got_chip, which), seen, late)
     text = (f"Each turn runs what it really ran: the branches of {len(chosen):,} of the call's {len(turns):,}{'+' if got['path_cut'] else ''} turns, recorded. {how} In the turns shown {sum(bool(x.get('wrong_now')) for x in prog):,} guesses are wrong. "
             "Which ones the core gets wrong isn't recorded: that is modelled.")
     if seen:
@@ -465,6 +477,8 @@ def says(b, names, prog, index, rows):
     """Why slots were lost, in a sentence."""
     kind, _, part = b["cause"].partition(":")
     who = f"{_op(prog, b['op'])}{_line(rows, index, b['op'])}"
+    if part == "change":
+        return "A branch that has lately gone the other way is followed a cycle later, even when it is guessed right."
     if kind == "front":
         return "The core follows one jump a cycle, and this loop is shorter than a cycle's places: the rest stay empty." if part == "jump" else "Nothing had come from the front end."
     if kind == "wait":
