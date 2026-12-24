@@ -4,9 +4,14 @@ from __future__ import annotations
 import json
 import re
 
-from .run_tcl import TCL
+from .run_tcl import FASTEST, TCL
 
 NS = 1e9
+
+
+def fastest(s) -> float | None:
+    """The shortest clock period between registers, in ns. None when no path limits it."""
+    return float(re.search(r"@fastest (\S+)", s.run("fastest", 100.0, f"set routed {int(bool(s.layout))}\n" + FASTEST))[1]) or None
 
 
 def find(job, s, period, given, flat, most) -> dict:
@@ -36,12 +41,9 @@ def find(job, s, period, given, flat, most) -> dict:
     loads = {f"{n}/{p}": len(readers.get(b, ())) + (b in outward) for b, (n, p, _) in driver.items()}
     for way in ("max", "min"):
         found = []
-        for i in range(2 * most):
-            file = job.out / f"path.{way}.{i}.json"
-            if file.is_file():
-                checks = json.loads(file.read_text() or '{"checks": []}').get("checks", [])
-                found += [one(names, c, period, loads, bool(s.layout)) for c in checks[:1]]
-                file.unlink()
+        for file in sorted(job.out.glob(f"path.{way}.*.json")):
+            found += [one(names, c, period, loads, bool(s.layout)) for c in json.loads(file.read_text() or "{}").get("checks", [])]
+            file.unlink()
         out["paths"][way] = sorted((p for p in found if p), key=lambda p: (p["from"]["port"] or p["to"]["port"], p["slack"]))        # those that limit the clock first
     for p in out["paths"]["max"]:
         if p["half"]:                                                   # its two edges are half a period apart, so it needs twice what it takes
@@ -55,8 +57,7 @@ def find(job, s, period, given, flat, most) -> dict:
         e["delay"] = round(e["needs"] - into * e["from"]["port"] - after * e["to"]["port"], 5)
         if not given or not s.clock:
             e["needs"] = e["delay"]
-    facts = dict(line.split("\t") for line in read(job, "facts.tsv"))
-    out["fastest"] = float(facts.get("fastest", 0)) * NS or None
+    out["fastest"] = fastest(s) if s.clock else None
     out["pulse"] = 0.0
     m = re.search(r"@pulse\n(.*?)@", said, re.S)
     spare = [float(x) for x in re.findall(r"\((?:high|low)\)\s+[\d.]+\s+-?[\d.]+\s+(-?[\d.]+)", m[1])] if m else []
@@ -79,7 +80,7 @@ def find(job, s, period, given, flat, most) -> dict:
     if not s.clock:
         out["unclocked"] = [c for c in names.states.values() if c.kind != "macro"]
     out["tree"] = tree(names, read(job, "clock.tsv")) if s.layout and s.clock else None
-    for f in ("groups.tsv", "ends.max.tsv", "ends.min.tsv", "facts.tsv", "clock.tsv"):
+    for f in ("groups.tsv", "ends.max.tsv", "ends.min.tsv", "clock.tsv"):
         (job.out / f).unlink(missing_ok=True)
     return out
 

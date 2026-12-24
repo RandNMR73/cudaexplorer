@@ -62,7 +62,13 @@ Tested against:
 | Two registers in a row, worked out from the library's tables (`tests/byhand.py`) | 0.4008 ns | 0.4005 ns |
 | Of it, clock to output | 0.2836 ns | 0.2836 ns |
 
-OpenSTA's own command for the shortest period leaves out a register when the latest of all paths to it begins at a port, which made one design look 15% faster than it is. Here ports are kept apart, so that doesn't happen.
+OpenSTA's own command for the shortest period isn't used. It leaves out paths that have half a cycle (between the clock's two edges), and a register when the latest of all paths to it begins at a port, which
+made one design look 15% faster than it is. Here the period is moved until the worst slack is nothing, with ports kept apart. A test runs at 2% more, which must pass, and at 2% less, which must fail.
+
+Against Gates' own estimate, without wires, on Abacus's slowest multiplier path (29 cells, sky130hd): Gates says 8.02 ns, OpenSTA 7.75 ns on the same cells. Most cells agree to 1 ps. The difference is
+in the exclusive-ors, in the first cell, which Gates gives a slower input edge, and in the last, which Gates gives a load. OpenSTA's own slowest path without wires is a twin of it in another multiplier,
+7.93 ns. With guessed wires the limit moves to chip.sv:113 (10.76 ns, from edge to edge): there one small gate drives 80 loads and takes 4.57 ns by itself. A layout puts buffers at such a gate, so don't
+rewrite that line before a layout says the same.
 
 `tests/test_timing.py` also has a multiplier planted among easy registers, which must be named; a design with no clock; one with a second clock nobody named; and copies of a block inside another.
 

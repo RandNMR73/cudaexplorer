@@ -80,9 +80,8 @@ def run(job):
 
 
 def fastest(s) -> float:
-    text = s.run("fastest", 100.0, part("timing", "run_tcl").APART + 'puts "@fastest [sta::find_clk_min_period [lindex [get_clocks] 0] 0]"')
-    ns = float(re.search(r"@fastest (\S+)", text)[1]) * 1e9
-    if not ns > 0:
+    ns = part("timing", "paths").fastest(s)
+    if not ns:
         raise Refused("Watts need a clock's period, nobody said one, and no path in the design limits it. Give period_ns in chip.json, or period_ns= for one run.")
     return round(ns, 4)
 

@@ -153,6 +153,25 @@ class Real(Case):
         self.assertNotIn("pulse", got["answer"])
         self.assertLess(self.number(got, "… its period"), 0.8)
 
+    def test_the_shortest_period_is_the_shortest(self):
+        """A little longer passes and a little shorter fails. Also where a value is taken at the clock's other edge and has half a cycle: the period is then twice what the path needs."""
+        for name, edge in (("whole", "posedge"), ("half", "negedge")):
+            with self.subTest(name):
+                text = f"""module {name}(input logic clk, input logic [7:0] x, output logic [7:0] out);
+  logic [7:0] first;
+  always_ff @(posedge clk) first <= x;
+  always_ff @({edge} clk) out <= first * first + 8'd3;
+endmodule
+"""
+                d = self.design(name, {f"{name}.sv": text}, clock="clk")
+                self.go(d, "gates")
+                data = self.go(d, "timing")["data"]
+                found, path = data["fastest"], data["paths"]["max"][0]
+                self.assertEqual(name == "half", path["half"])
+                self.assertAlmostEqual(found, path["needs"], delta=0.001)
+                self.assertEqual("pass", self.go(d, "timing", period_ns=round(found * 1.02, 3))["status"])
+                self.assertEqual("fail", self.go(d, "timing", period_ns=round(found * 0.98, 3))["status"])
+
     def test_without_a_clock_nothing_passes(self):
         d = self.design("sum", {"sum.sv": NO_CLOCK})
         self.go(d, "gates")
