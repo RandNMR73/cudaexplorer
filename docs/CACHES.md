@@ -45,15 +45,44 @@ load waits for the one before, the addresses come from a table of random numbers
 | its latency | 4.0 cycles | 4.0 cycles | measured |
 | read by one core | 47.6 bytes a cycle | 30.8 | measured |
 | L2, shared by four cores | 16 MB | 4 MB | documented: `sysctl` |
-| its latency | 17.5 cycles | 13.3 cycles | measured, a page at a time |
+| its latency | 18.2 to 20.3 cycles on cores 4 and 5, 22.4 to 25.0 on cores 6 and 7 | 14.5 to 16.0 cycles | measured, from a page at a time to any order; see below |
 | read by one core | 29.1 bytes a cycle | 14.8 | measured |
 | its ways | not known | not known | two ways of looking gave answers that didn't repeat |
 | first TLB | 160 pages | 192 pages | measured |
 | second TLB | 3,136 pages | 2,112 pages | measured by the instruction atlas; it agrees with what is seen here |
 | system cache | not known | not known | neither documented nor visible: past L2 the latency climbs, without a step |
-| memory, any order | 364 cycles | 278 cycles | measured, finding the page included |
+| memory | 116 cycles a page at a time, 368 in any order | 278 in any order | measured, 48 MB, finding the page included. Efficiency core: the lowest of an older round |
 
-Two things worth knowing when you write a loop:
+### L2 has no one latency
+
+Every figure here is the middle of its samples, on a Mac whose load was under 8 when each part began. Every sample is kept in `cache/samples/apple_m3.jsonl` with the core it ran on. The first figure of a pair is
+for cores 4 and 5, the second for cores 6 and 7.
+
+**It depends on the core.** Cores 4 and 5 get a line from L2 about 4 cycles sooner than cores 6 and 7, whatever the order. Three rounds, at 00:20, 00:50 and 03:20 on 2026-12-24, gave the same answer, with none,
+one or three other cores kept busy. macOS chose the core each time; nothing was pinned. One Mac was measured, and why two of its cores are nearer isn't known. The efficiency cores show no such
+difference, on 17 samples.
+
+**It depends on the order.** 1 MB, all of it within reach of the first TLB, the lines shuffled within so many pages before the next pages come:
+
+| Pages | 1 | 2 | 4 | 8 | 16 | 32 | 64 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| cycles | 18.2 / 22.4 | 18.7 / 22.9 | 18.8 / 23.2 | 19.2 / 23.5 | 19.4 / 24.3 | 20.3 / 23.9 | 19.9 / 24.6 |
+
+**Finding the page comes on top.** The same 1 MB of lines, in any order, spread thinner over more pages. The first TLB holds 160:
+
+| Pages | 128 | 160 | 192 | 256 | 384 | 512 | 768 | 1,024 | 1,536 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| cycles | 19.9 / 24.6 | 20.2 / 24.2 | 21.2 / 25.7 | 22.1 / 27.3 | 24.0 / 28.5 | 24.9 / 29.3 | 25.5 / 30.0 | 26.2 / 30.8 | 26.5 / 30.9 |
+
+That is 6 to 7.4 cycles for each page the first TLB lacks. The model counts 6.0, measured on its own.
+
+**It hardly depends on how full L2 is, up to 12 of its 16 MB**: a page at a time, 18.2 cycles at 1 MB and 18.7 at 12 MB on cores 4 and 5. From 14 MB on the samples spread out, up to memory's own latency.
+The curves are on the page and in the chip's file.
+
+**Not explained:** why a page at a time is 2 cycles quicker; the 1 cycle or so a missing page costs beyond 6; and what happens from 2,048 pages on, where single samples lie anywhere from 25 to 200 cycles
+although the second TLB should still hold them. Nothing was fitted to close these gaps.
+
+### Two things worth knowing when you write a loop
 
 - **Steps that are powers of two are fetched ahead, others aren't.** A performance core that goes through memory in steps of 1, 2, 4, 8, 16, 32 or 64 lines waits 50 to 200 cycles
   a load; in steps of 3, 5, 6, 7, 10, 12, 20, 24, 48 or 80 lines it waits 320 to 470, as for an address nobody could guess. Every sample agrees but for 3, which lies between.

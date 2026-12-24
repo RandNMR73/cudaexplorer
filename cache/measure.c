@@ -5,6 +5,8 @@
                                                KB of lines spread evenly over PAGES pages (0: as few as hold them). All lines of WINDOW pages in random order, then the next
                                                WINDOW (0: all in one). The same lines and another window is another order; the same lines over more pages is the TLB alone
                                                BUSY=N in the environment keeps N other cores awake meanwhile
+     measure P|E half ROUNDS KB:GAP:OFFSET...  KB of lines in random order, two words of each, OFFSET bytes apart, the second after GAP lines have had their first. GAP 0: one word a line,
+                                               in the first half of the line (OFFSET 0) or in the first on one page and the second on the next (OFFSET 64)
      measure P|E pages ROUNDS N...             one line in each of N pages, in random order: what the TLB costs
      measure P|E ways ROUNDS STRIDE MOST       1 to MOST lines STRIDE bytes apart: where they stop fitting is the number of ways
      measure P|E group TRIES MB START           the ways of the second cache: the fewest lines that push another one out, found by trying
@@ -287,6 +289,26 @@ static void pass(void) {
   }
 }
 
+/* What one place in a line brings with it. If a second word costs as much as the first however long one waits, the first cache didn't get it with the first. */
+static void half(int rounds, int n, char **v) {
+  int turn[64]; if (n > 64) n = 64;
+  for (int r = 0; r < rounds; r++) {
+    for (int i = 0; i < n; i++) turn[i] = i;
+    for (int i = n; i > 1; i--) { int j = (int)(rnd() % (u64)i), t = turn[i - 1]; turn[i - 1] = turn[j]; turn[j] = t; }
+    for (int i = 0; i < n; i++) {
+      char *p; u64 lines = strtoull(v[turn[i]], &p, 10) * 1024 / LINE, gap = strtoull(p + 1, &p, 10), off = strtoull(p + 1, 0, 10), at = 0;
+      char *m = memory(lines * LINE); uint32_t *o = malloc(lines * 4); u64 *place = malloc(lines * 16);
+      for (u64 j = 0; j < lines; j++) o[j] = (uint32_t)j;
+      shuffle(o, lines);
+      if (!gap) for (u64 j = 0; j < lines; j++) place[at++] = (u64)o[j] * LINE + (off && o[j] / (PAGE / LINE) % 2 ? off : 0);
+      else for (u64 j = 0; j < lines; j += gap) for (int second = 0; second < 2; second++) for (u64 k = j; k < j + gap && k < lines; k++) place[at++] = (u64)o[k] * LINE + (second ? off : 0);
+      for (u64 j = 0; j < at; j++) *(u64 *)(m + place[j]) = place[(j + 1) % at];
+      Cost q = chase(m, place[0], at);
+      if (q.cycles) printf("{\"what\":\"half\",\"x\":%llu,\"gap\":%llu,\"offset\":%llu,\"round\":%d,\"on_core\":%d,\"cycles\":%.3f,\"ns\":%.3f}\n", lines * LINE, gap, off, r, q.core, q.cycles, q.ns);
+      free(place); free(o); munmap(m, lines * LINE + PAGE);
+    }
+  }
+}
 int main(int c, char **v) {
   if (c < 4) return 2;
   setvbuf(stdout, 0, _IOLBF, 0);
@@ -294,6 +316,7 @@ int main(int c, char **v) {
   const char *w = v[2]; int k = atoi(v[3]);
   if (!strcmp(w, "latency")) latency(k, c - 4, v + 4);
   else if (!strcmp(w, "order")) company(), order(k, c - 4, v + 4);
+  else if (!strcmp(w, "half")) half(k, c - 4, v + 4);
   else if (!strcmp(w, "pages")) pages(k, c - 4, v + 4);
   else if (!strcmp(w, "ways")) ways(k, strtoull(v[4], 0, 10), strtoull(v[5], 0, 10));
   else if (!strcmp(w, "group")) group(k, strtoull(v[4], 0, 10), strtoull(v[5], 0, 10));
