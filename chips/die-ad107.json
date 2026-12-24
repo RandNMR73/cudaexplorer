@@ -231,7 +231,7 @@
    "value": 32,
    "unit_of": "",
    "kind": "modelled",
-   "source": "the pixel rate on the same page, and AD107's own table (wiki-ada)",
+   "source": "the pixel rate on the same page, and AD107's own table",
    "note": "AD107 has 32 in the full design, so 48 can't be right for it."
   }
  ],

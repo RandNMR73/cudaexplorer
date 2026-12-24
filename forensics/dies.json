@@ -262,7 +262,7 @@
   "design": {"gpc": [2, "wiki-ada"], "tpc": [12, "inferred: two SMs a TPC"], "sm": [24, "wiki-ada"], "rop": [32, "wiki-ada"]},
   "layout": {"levels": ["gpc", "tpc", "sm"], "each": [2, 6, 2]},
   "notes": [],
-  "disputes": [{"what": "ROPs on in the RTX 4060", "values": [[48, "wiki-40"], [32, "inferred: the pixel rate on the same page, and AD107's own table (wiki-ada)"]], "note": "AD107 has 32 in the full design, so 48 can't be right for it."}],
+  "disputes": [{"what": "ROPs on in the RTX 4060", "values": [[48, "wiki-40"], [32, "inferred: the pixel rate on the same page, and AD107's own table"]], "note": "AD107 has 32 in the full design, so 48 can't be right for it."}],
   "products": [
     {"name": "GeForce RTX 4060", "on": {"tpc": [12, "inferred: two SMs a TPC"], "sm": [24, "wiki-40"], "l2_mb": [24, "wiki-40"], "mem_bits": [128, "wiki-40"]}},
     {"name": "GeForce RTX 4060 Laptop GPU", "on": {"tpc": [12, "inferred: two SMs a TPC"], "sm": [24, "wiki-40"], "mem_bits": [128, "wiki-40"], "l2_mb": [32, "wiki-40"], "rop": [32, "wiki-40"]}},
