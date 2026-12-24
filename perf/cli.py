@@ -24,6 +24,7 @@ import secrets
 import shlex
 import shutil
 import signal
+import subprocess
 import sys
 import textwrap
 import time
@@ -49,10 +50,10 @@ def hardware(only=None, suffix=None) -> list[dict]:
     """Every backend and whether it can run here. One that is broken is a row with an error. With a suffix, only those that take it are asked."""
     rows = []
     for name in [only] if only else backends.names():
-        row = {"name": name, "title": name, "suffixes": [], "ready": False, "why": "", "setup": "", "cost": "", "targets": [], "programs": False, "once": False, "runs": 1, "languages": []}
+        row = {"name": name, "title": name, "suffixes": [], "ready": False, "why": "", "setup": "", "cost": "", "targets": [], "programs": False, "once": False, "runs": 1, "window": False, "languages": []}
         try:
             mod = backends.load(name)
-            row.update(title=mod.TITLE, suffixes=list(mod.SUFFIXES), programs=bool(getattr(mod, "PROGRAMS", False)), once=bool(getattr(mod, "ONCE", False)), runs=getattr(mod, "RUNS", 1), languages=backends.languages(mod))
+            row.update(title=mod.TITLE, suffixes=list(mod.SUFFIXES), programs=bool(getattr(mod, "PROGRAMS", False)), once=bool(getattr(mod, "ONCE", False)), runs=getattr(mod, "RUNS", 1), window=bool(getattr(mod, "WINDOW", False)), languages=backends.languages(mod))
             if suffix is not None and suffix not in mod.SUFFIXES:
                 rows.append(row)
                 continue
@@ -121,7 +122,7 @@ def quiet():
         os.close(keep)
 
 
-def explain(row, path, function=None, target=None, threads=None, inputs=None, may_spend=False, command=(), once=False, keep=True) -> dict:
+def explain(row, path, function=None, target=None, threads=None, inputs=None, may_spend=False, command=(), once=False, keep=True, window=None, running=None) -> dict:
     """Run a backend and save what it says. `may_spend` is only ever a person's answer to the question in `ask_person`."""
     title = row["title"]
     if row["cost"] and not may_spend:
@@ -131,9 +132,11 @@ def explain(row, path, function=None, target=None, threads=None, inputs=None, ma
         raise Refused(f"{title} has no target {target}. Use --target with one of: {', '.join(map(str, ids)) or 'none'}.")
     if threads is not None and threads < 1:
         raise Refused("--threads needs a number from 1.")
+    if window and not row.get("window"):
+        raise Refused(f"{title} can't record a window of a run yet. Nothing was run.")
     path = Path(path).resolve() if path else None
     before = sha(path) if path else None
-    ask = backends.Request(path=path, function=function, target=target, inputs=dict(inputs or {}), threads=threads, may_spend=may_spend, command=tuple(command), options={"once": True} if once else {})
+    ask = backends.Request(path=path, function=function, target=target, inputs=dict(inputs or {}), threads=threads, may_spend=may_spend, command=tuple(command), options={**({"once": True} if once else {}), **({"window": tuple(window)} if window else {})})
     try:
         rec = backends.why(ask, row["name"])
         drawn = rec.pop("flame", None)            # kept beside the record: it is large, and few who read an answer need it
@@ -142,7 +145,9 @@ def explain(row, path, function=None, target=None, threads=None, inputs=None, ma
         if isinstance(err, OURS):
             said = f"it failed with {type(err).__name__}: {said}. That is a fault in the tool, not in your file: python3 perf/check.py {row['name']}"
         raise Refused(said if said.startswith(title) else f"{title}: {said}") from err
-    request = {"file": str(path) if path else None, "command": list(command), "folder": str(Path.cwd()) if command else None, "function": function, "target": target, "threads": threads, "inputs": ask.inputs, **({"once": True} if once else {})}
+    request = {"file": str(path) if path else None, "command": list(command), "folder": str(Path.cwd()) if command else None, "function": function, "target": target, "threads": threads, "inputs": ask.inputs, **({"once": True} if once else {}), **({"window": list(window)} if window else {})}
+    if running is not None and ask.options.get("running"):
+        running.append(ask.options["running"])
     return save(rec, request, before, drawn) if keep else {"id": None, "when": time.time(), "request": request, "file_sha256": before, "record": rec}
 
 
@@ -611,9 +616,17 @@ def why(args, bold):
             row = choose_for_program(args.on)
         if args.once and not row["once"]:
             raise Refused(f"{row['title']} doesn't promise to start a program only once, so --once is refused. Nothing was run.")
+        if args.stop_after and not args.window:
+            raise Refused("--stop-after goes with --window A:B. Nothing was run.")
         yes = bool(row["cost"]) and not args.json and not args.kept and ask_person(row)
+        running = []
         with quiet():
-            k = explain(row, found, None, args.target, args.threads, None, yes, args.run, args.once)
+            k = explain(row, found, None, args.target, args.threads, None, yes, args.run, args.once, window=args.window, running=running)
+        if running:
+            show(args, k, bold)
+            return wait_for(running[0], args.stop_after)
+    elif args.window or args.stop_after:
+        raise Refused(f"--window goes with a whole program, before --run: {PROG} why --on HARDWARE --window 60:90 --run ./program its arguments")
     elif args.once:
         raise Refused(f"--once goes with a whole program, before --run: {PROG} why --on HARDWARE --once --run ./program its arguments")
     elif args.last or args.id:
@@ -633,8 +646,38 @@ def why(args, bold):
         yes = bool(row["cost"]) and not args.json and not args.kept and ask_person(row)
         with quiet():
             k = explain(row, path, function, args.target, args.threads, dict(args.set or []), yes)
-    print(json.dumps(k) if args.kept else json.dumps(k["record"], indent=1) if args.json else answer_text(k, bold))
+    show(args, k, bold)
     return 0
+
+
+def show(args, k, bold):
+    print(json.dumps(k) if args.kept else json.dumps(k["record"], indent=1) if args.json else answer_text(k, bold), flush=True)
+
+
+def wait_for(proc, stop) -> int:
+    """The program goes on after its window. It is the person's: stay with it until it ends, or end it when they asked for that."""
+    if stop:
+        proc.terminate()
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            proc.wait(10)
+        if proc.poll() is None:
+            print("The program was asked to stop and is still running. Press Ctrl-C to leave it to end by itself.", file=sys.stderr, flush=True)
+    else:
+        print("\nThe program is still running, with nothing being recorded. This waits for its end; Ctrl-C stops it.", file=sys.stderr, flush=True)
+    try:
+        code = proc.wait()
+    except KeyboardInterrupt:
+        proc.terminate()
+        raise
+    return 0 if stop else code
+
+
+def a_window(s) -> tuple:
+    """A:B, in seconds from the start of the program."""
+    m = re.fullmatch(r"(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)", s)
+    if not m or not 0.1 <= float(m[2]) - float(m[1]) <= 300:
+        raise argparse.ArgumentTypeError(f"{s!r} should be two times in seconds after the start, at most 300 apart, such as 60:90")
+    return float(m[1]), float(m[2])
 
 
 def main(argv=None):
@@ -652,6 +695,9 @@ def main(argv=None):
     w.add_argument("--run", nargs=argparse.REMAINDER, metavar="COMMAND", help="a whole program and its arguments, run as it is. Some hardware runs your program twice: see --once. Must come last")
     w.add_argument("--once", action="store_true", help="with --run: start the program one time only. Without it, it can be started twice: use this for anything that sends, writes, "
                    "deletes or charges. The time without the profiler is then not known")
+    w.add_argument("--window", type=a_window, metavar="A:B", help="with --run: record only from A to B seconds after the start, such as 60:90, of a run of any length. It starts one time, and "
+                   "goes on after the window until it ends by itself")
+    w.add_argument("--stop-after", action="store_true", help="with --window: stop the program when the window has been recorded")
     w.add_argument("--kept", action="store_true", help=argparse.SUPPRESS)       # the record with its id, for mcp.py
     h = sub.add_parser("history", help="saved answers, the newest first")
     h.add_argument("file", nargs="?")

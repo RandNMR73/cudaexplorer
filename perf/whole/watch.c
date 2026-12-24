@@ -106,6 +106,8 @@ static char folder[1024];
 static _Atomic uint32_t waiting_on[4096];       // how many threads wait at an address, so that a wake is written only when it matters
 static _Atomic uint32_t fds[8192];              // our number for what a descriptor is now; 0 is not known yet
 static uint8_t fd_kind[8192];
+static uint64_t from, until, main_tid;          // with a window: nothing is recorded before `from` or after `until`. 0 is no window
+static volatile int waiting;                    // the window hasn't opened yet
 static uint64_t born, looks;                    // when we were loaded; the thread that looks at the others
 
 static inline uint64_t now(void) { return mach_absolute_time(); }
@@ -390,6 +392,7 @@ static inline T *in(void) {
 static void out(T *t, int kind, uint64_t t0, uint64_t a, uint64_t b, uint64_t bytes, int failed, int why, int each, void *frame) {
     int e = errno;
     uint64_t t1 = now();
+    if (!on) { t->busy = 0; return; }               // the window ended while it was in the call
     t->named++;
     if (t1 - t0 < LONG && !each) small(t, kind, t0, t1, a, bytes, failed, frame, 1);
     else {
@@ -1067,6 +1070,16 @@ static void look_at(T *t, int k) {
     uint64_t h = stack_out(t, w, native, python);
     PUT(t, R_SAMPLE, at, known[k].tid, x.pth_user_time, x.pth_system_time, x.pth_run_state | (uint64_t)(uint32_t)x.pth_curpri << 32, h);
 }
+static void window_end(T *t) {
+    for (int k = count - 1; k >= 0; k--) { known[k].used = ~0ull; look_at(t, k); }          // where every thread is, also one that has waited all along
+    task_out(t);
+    uint64_t at = now(), a = 0, f = 0, n = 0;
+    on = 0;
+    mach_wait_until(at + 48000);                    // whoever was writing has finished
+    for (uint32_t i = 0; i < made && i < THREADS; i++)
+        if (all[i].used && all[i].generation == generation) { a += all[i].allocs; f += all[i].frees; n += all[i].named; if (&all[i] != t) flush(&all[i]); }
+    PUT(t, R_THREAD, at, 4, dropped, at, cpu(), a, f, n);
+}
 static void *look(void *arg) {
     (void)arg;
     pthread_setname_np("perf-whole");
@@ -1084,6 +1097,7 @@ static void *look(void *arg) {
         for (int k = count - 1; k >= 0; k--) look_at(t, k);
         if (i % 4 == 0) task_out(t);
         memory_look(t, 0);
+        if (until && now() >= until) { window_end(t); break; }
         next += 48000;              // 2 ms
         uint64_t n = now();
         if (next < n) next = n + 24000;
@@ -1127,7 +1141,7 @@ static void hello(int how) {
     proc_pid_rusage(getpid(), RUSAGE_INFO_V6, (rusage_info_t *)&r);
     char name[1200] = "";
     proc_pidpath(getpid(), name, sizeof name);
-    PUTS(t, R_INFO, name, strlen(name), born, r.ri_proc_start_abstime, getpid(), getppid(), how, t->tid, cpu(), now());
+    PUTS(t, R_INFO, name, strlen(name), born, r.ri_proc_start_abstime, getpid(), getppid(), how, main_tid, cpu(), now());
     snprintf(name, sizeof name, "%llx", (unsigned long long)base);
     PUTS(t, R_NAME, name, strlen(name), LOG_AT);
     if (how != 2) for (int i = 1; i < K_last; i++) PUTS(t, R_NAME, kind_name[i], strlen(kind_name[i]), i);
@@ -1142,7 +1156,16 @@ static void loader(void) {                       // it isn't in its own list of 
         PUTS(me(), R_IMAGE, "/usr/lib/dyld", 13, now(), at, 0);
     }
 }
-static void start_looking(void) {
+static void begin(void);
+// Until the window opens there is one thread that sleeps, and every wrapped call goes straight through.
+static void *wait_for_window(void *arg) {
+    pthread_setname_np("perf-whole");
+    while (now() < from) mach_wait_until(from);
+    waiting = 0;
+    begin();
+    return on ? look(arg) : 0;
+}
+static void start_thread(void *(*f)(void *)) {
     sigset_t most, had;
     sigfillset(&most);
     pthread_sigmask(SIG_SETMASK, &most, &had);
@@ -1150,14 +1173,17 @@ static void start_looking(void) {
     pthread_attr_t a;
     pthread_attr_init(&a);
     pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
-    pthread_create(&p, &a, look, 0);
+    pthread_create(&p, &a, f, 0);
     pthread_attr_destroy(&a);
     pthread_sigmask(SIG_SETMASK, &had, 0);
 }
+static void start_looking(void) { start_thread(look); }
 // Until after_fork the child's log is still the parent's, in the same place: what it wrote would land on the parent's records.
 static void before_fork(void) { T *t = on ? me() : 0; if (t) t->forking = 1; }
 static void fork_done(void) { T *t = on ? me() : 0; if (t) t->forking = 0; }
 static void after_fork(void) {
+    pthread_threadid_np(0, &main_tid);
+    if (waiting) { start_thread(wait_for_window); return; }
     if (!on) return;
     on = 0;
     born = now();
@@ -1199,19 +1225,30 @@ __attribute__((constructor)) static void first(void) {
     const char *f = getenv("PERF_WHOLE_DIR");
     if (!f || strlen(f) > 1000) return;
     strlcpy(folder, f, sizeof folder);
+    pthread_threadid_np(0, &main_tid);
+    const char *w = getenv("PERF_WHOLE_WINDOW");    // two times by the Mac's own clock
+    if (w && sscanf(w, "%llu %llu", &from, &until) != 2) from = until = 0;
+    if (until && now() >= until) return;
     all = ours(sizeof(T) * THREADS, 0);
-    if (!all || pthread_key_create(&key, thread_gone) || !open_file()) return;
+    if (!all || pthread_key_create(&key, thread_gone)) return;
     generation = 1;
-    memory_start(0);
+    if (from <= now()) begin();
+    else waiting = 1;
+    pthread_atfork(before_fork, fork_done, after_fork);
+    if (waiting) start_thread(wait_for_window);
+    else if (on) start_looking();
+}
+static void begin(void) {
+    born = now();
+    if (!open_file()) return;
+    if (!until) memory_start(0);                    // what a program held before the window isn't known, so its memory isn't followed there
     on = 1;
     hello(1);
     loader();
     _dyld_register_func_for_add_image(image);
     python_look();
     python_memory();
-    memory_on();
-    pthread_atfork(before_fork, fork_done, after_fork);
-    start_looking();
+    if (!until) memory_on();
 }
 
 #define SWAP(a, b) __attribute__((used, section("__DATA,__interpose"))) static const struct { const void *n, *o; } s_##a = {(const void *)&a, (const void *)&b};

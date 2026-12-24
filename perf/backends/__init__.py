@@ -100,7 +100,7 @@ def _add_whole(mod, file) -> None:
     mod.why = lambda request: more.why(request) if request.command else one(request)
     targets = mod.targets
     mod.targets = lambda: targets() + more.PROGRAM_TARGETS
-    mod.PROGRAMS, mod.ONCE, mod.RUNS = True, more.ONCE, more.RUNS
+    mod.PROGRAMS, mod.ONCE, mod.RUNS, mod.WINDOW = True, more.ONCE, more.RUNS, getattr(more, "WINDOW", False)
 
 
 def for_file(path) -> list[str]:
