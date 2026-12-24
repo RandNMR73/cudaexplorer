@@ -338,6 +338,7 @@
       } catch (e) { if (mine === seq) exact.replaceChildren(h("p", { class: "muted" }, e.message)); }
     };
     sizes.oninput = () => { P = null; go.disabled = true; seq++; clearTimeout(timer); timer = setTimeout(check, 250); };
+    starts(go, exact, asks);
     P = null; exact.replaceChildren(unknown("Looking at what can run here…"));
     D.replaceChildren(h("form", { onsubmit: (e) => e.preventDefault() }, h("h2", {}, `Why is ${at(x)} slow?`), exact, d.function === "main" ? null : h("label", {}, `Sizes for ${d.function}, if you know them`, sizes),
       h("div", { class: "row" }, go, h("button", { class: "btn", type: "button", onclick: () => D.close() }, "Close"))));

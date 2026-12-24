@@ -75,21 +75,38 @@ class Names:
             offsets = sorted(offsets)
             got = golines.lines(path, offsets)
             if not got and os.path.exists(path):
-                for i in range(0, len(offsets), 1500):
-                    some = offsets[i:i + 1500]
-                    try:
-                        out = subprocess.run(["/usr/bin/atos", "-i", "-d", "\x1f", "-fullPath", "-o", path, "-l", hex(BASE), *(hex(BASE + x) for x in some)], capture_output=True,
-                                             text=True, timeout=60).stdout
-                    except (OSError, subprocess.TimeoutExpired):
-                        break
-                    for x, frames in zip(some, out.split("\x1f")):      # with -i: a line for each inlined frame, and the mark after each address
-                        got[x] = [Names._one(f) for f in frames.splitlines() if f]
+                got = Names._atos(path, offsets)
+                Names._no_line(path, got)
             for n in all_names:
                 for (base, p), pcs in n.want.items():
                     if p == path:
                         n.known.update((pc, got.get(pc - base) or [("", "", 0)]) for pc in pcs)
         for n in all_names:
             n.want = {}
+
+    @staticmethod
+    def _atos(path, offsets) -> dict:
+        got = {}
+        for i in range(0, len(offsets), 1500):
+            some = offsets[i:i + 1500]
+            try:
+                out = subprocess.run(["/usr/bin/atos", "-i", "-d", "\x1f", "-fullPath", "-o", path, "-l", hex(BASE), *(hex(BASE + x) for x in some)], capture_output=True,
+                                     text=True, timeout=60).stdout
+            except (OSError, subprocess.TimeoutExpired):
+                break
+            for x, frames in zip(some, out.split("\x1f")):      # with -i: a line for each inlined frame, and the mark after each address
+                got[x] = [Names._one(f) for f in frames.splitlines() if f]
+        return got
+
+    @staticmethod
+    def _no_line(path, got):
+        """An instruction the compiler made up itself, such as one that loads a constant, has a file and line 0. It counts for the nearest line of
+        its function, the one before it first: without a line its time would go to the caller's."""
+        none = [x for x, frames in got.items() if frames and frames[0][1] and not frames[0][2]]
+        near = [4 * k for k in range(-1, -9, -1)] + [4 * k for k in range(1, 9)]
+        beside = Names._atos(path, sorted({x + d for x in none for d in near if x + d >= 0})) if none else {}
+        for x in none:
+            got[x] = next((f for d in near if (f := beside.get(x + d)) and f[0][2] and f[-1][0] == got[x][-1][0]), got[x])
 
     @staticmethod
     def _one(text):

@@ -413,6 +413,9 @@ class Page(unittest.TestCase):
         click = self.JS[self.JS.index("go.onclick"):self.JS.index('call("run"')]
         self.assertIn("!e.isTrusted", click)
         self.assertNotIn("go.click", self.JS)
+        forms = re.findall(r'id: "go"', self.JS)
+        self.assertEqual(len(re.findall(r"^    starts\(go, exact, asks\);", self.JS, re.M)), len(forms))      # a form that forgets this has a dead Run button
+        self.assertEqual(len(forms), 2)
         self.assertNotRegex(self.JS, r"typed\.\w+ = (asked|new URL|A\.|store)")              # nothing fills the form in but the person
 
     def test_the_command_stays_out_of_the_browsers_storage(self):
