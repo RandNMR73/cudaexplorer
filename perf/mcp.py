@@ -92,7 +92,7 @@ TOOLS = [
           "function": {**STR, "description": "with file: the function"},
           "command": {"type": "array", "items": STR, "minItems": 1, "description": "a whole program and its arguments, such as [\"python3\", \"report.py\"]. It stays the same for every attempt. No shell, so no pipes"},
           "folder": {**STR, "description": "absolute path of the folder the program is in, needed with command. It is copied (up to 200 MB), so that later versions can be timed beside this one"},
-          "safe_to_repeat": {"type": "boolean", "description": "needed with command. true: running it many times does no harm. false: it sends, writes elsewhere, deletes, installs or charges, or you don't know; it then starts "
+          "safe_to_repeat": {"type": "boolean", "description": "needed with command, and with file when there is no function. true: running it many times does no harm. false: it sends, writes elsewhere, deletes, installs or charges, or you don't know; it then starts "
                                                                "one time for each attempt, and no gain can be told from noise"},
           "check": {"type": "array", "items": STR, "minItems": 1, "description": "a command that exits with 0 only when the results are right, such as [\"python3\", \"test.py\"]. Run in the folder, one time for each attempt"},
           "same_output": {"type": "boolean", "description": "true: what the command prints must stay exactly the same. Good for a program that prints its results"},
@@ -443,7 +443,7 @@ class Server:
             return self.run([*argv, "--repeat" if args["safe_to_repeat"] else "--once", "--run", *self.words(args, "command")], folder=folder)
         if not Path(args["file"]).is_file():
             raise cli.Refused(f"There is no file {Path(args['file']).absolute()}. Give its absolute path.")
-        return self.run([*argv, *self.settings(args), "--", args["file"] + (f":{args['function']}" if args.get("function") else "")])
+        return self.run([*argv, *["--repeat"] * bool(args.get("safe_to_repeat")), *self.settings(args), "--", args["file"] + (f":{args['function']}" if args.get("function") else "")])
 
     @staticmethod
     def words(args, name):

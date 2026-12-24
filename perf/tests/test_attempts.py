@@ -162,6 +162,13 @@ class GoalTest(Loop):
         self.assertEqual((g["attempts"][0]["verdict"], g["best"]), ("unclear", 0))
         self.assertIn("check itself was changed", g["attempts"][0]["why"])
 
+    def test_an_answer_that_calls_itself_unreliable(self):
+        self.begin()
+        self.toy(text=(front.TOY % {"ok": True, "cost": ""}).replace('"detail": "built with -O2"', '"detail": "built with -O2", "reliable": False'))
+        self.file.write_text(front.SOURCE.replace("slow", "quick"))
+        g = self.go("try", "quick")
+        self.assertEqual((g["attempts"][0]["verdict"], g["best"]), ("unclear", 0))
+
     def test_what_is_refused(self):
         what = f"{self.file}:sum"
         for args, want in ((["optimize"], "Name a function or a whole program"), (["optimize", what], "Say how to tell that the results are right"),
@@ -170,7 +177,7 @@ class GoalTest(Loop):
                            (["optimize", what, "--check", "true", "--build", "false"], "didn't build"),
                            (["optimize", "--same-output", "--run", "true"], "whether the program may run many times"),
                            (["optimize", "--once", "--same-output", "--run", "true"], "the output isn't compared"),
-                           (["try", "x"], "There is no goal yet"), (["attempts"], "There is no goal yet"), (["attempts", "zz"], "No goal matches")):
+                           (["optimize", self.file, "--check", "true"], "Name the function"), (["try", "x"], "There is no goal yet"), (["attempts"], "There is no goal yet"), (["attempts", "zz"], "No goal matches")):
             self.assertIn(want, self.refused(*args))
         self.assertEqual(attempts.goals(), [])
         self.assertEqual(list(attempts.home().glob("*")), [])       # nothing half made is left

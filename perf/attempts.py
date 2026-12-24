@@ -44,6 +44,7 @@ COPY_BYTES, COPY_FILES = 200 << 20, 20_000      # a folder larger than this isn'
 DIFF_BYTES = 200_000
 OLD = 14 * 86400                # copies of a goal nobody touched for this long are removed; what was tried is kept
 SKIP = {".git", ".hg", ".svn", "__pycache__", ".DS_Store"}
+UNSURE = "The hardware's own answer says it isn't reliable this time, usually because the machine is busy. Try again with --again when it is calmer."
 EXACT = ("modelled", "simulated")               # the same code gives the same number
 
 
@@ -448,7 +449,7 @@ class Timing:
     def __init__(self, goal, row, ref=None):
         self.goal, self.row, self.ref = goal, row, ref
         self.dir = home() / goal["id"]
-        self.new, self.old, self.kept, self.notes, self.processor, self.wrong = None, None, None, [], None, None
+        self.new, self.old, self.kept, self.notes, self.processor, self.wrong, self.unsure = None, None, None, [], None, None, False
 
     def program(self):
         """Time the command. Each version runs once more at first, untimed: a new program's first start is slower."""
@@ -498,9 +499,12 @@ class Timing:
                 raise Failed(str(err)) from err
             self.kept = self.kept or k
             new.append(k["record"]["metric"])
+            self.unsure |= k["record"]["target"].get("reliable") is False
             if copy:
                 try:
-                    old.append(explain(g, self.row, copy, keep=False)["record"]["metric"])
+                    k = explain(g, self.row, copy, keep=False)
+                    old.append(k["record"]["metric"])
+                    self.unsure |= k["record"]["target"].get("reliable") is False
                 except Refused as err:
                     self.notes.append(f"The copy of the other version can't be run, so the two weren't timed side by side. {err}")
                     copy, old = None, []
@@ -592,12 +596,16 @@ def start(what=None, command=None, folder=None, on=None, target=None, threads=No
                       "A change that breaks the program is never a gain.")
     if what and not check:
         raise Refused("A function has no output to compare, so give --check 'COMMAND': a test that exits with 0 when its results are right.")
+    file, function = cli.split(what) if what else (None, None)
     if command and one == repeat:
         raise Refused("Say whether the program may run many times. --repeat: yes, it has no side effects that matter, and it is timed well. "
                       "--once: no, it sends, writes, deletes or charges; each attempt then starts it one time, and no gain can be told from noise.")
+    if file and not function and not repeat:
+        raise Refused(f"Name the function: {cli.PROG} optimize {what}:FUNCTION. Without one the whole file may be run as a program, many times: say --repeat if that does no harm.")
+    if file and one:
+        raise Refused("--once goes with --run and a command.")
     if one and not check:
         raise Refused("With --once the output isn't compared. Give --check 'COMMAND' that looks at what the program did.")
-    file, function = cli.split(what) if what else (None, None)
     root = Path(folder or (Path(file).resolve().parent if file else Path.cwd())).resolve()
     if not root.is_dir():
         raise Refused(f"There is no folder {root}.")
@@ -700,6 +708,8 @@ def attempt(goal, note, cause=None, again=False) -> dict:
             a.update(metric=t.new, against={"n": goal["best"], "metric": old, "side_by_side": bool(t.old)}, shares=t.shares(), processor=t.processor, record=t.kept["id"] if t.kept else None,
                      unexplained=t.kept["record"]["unexplained"] if t.kept else None)
             a["verdict"], a["why"], a["ratio"] = judge(old, t.new, bool(t.old))
+            if t.unsure:
+                a.update(verdict="unclear", why=UNSURE)
             a["causes"] = shifts(best.get("shares") or best["causes"], old["value"], a["shares"], t.new["value"])
             if t.old and not 0.5 <= t.old["value"] / best["metric"]["value"] <= 2:
                 t.notes.append(f"The other version took {cli.num(t.old['value'])} {t.old['unit']} now and {cli.num(best['metric']['value'])} before: the machine is in another state, or the copy uses files from outside it.")
@@ -755,6 +765,8 @@ def finish(goal, drop=False) -> dict:
             seen = verify(goal, t)
             old = t.old or goal["baseline"]["metric"]
             verdict, why, ratio = judge(old, t.new, bool(t.old))
+            if t.unsure:
+                verdict, why = "unclear", UNSURE
             if not seen["passed"]:
                 verdict, why = "wrong", seen["said"]
             elif check_files(goal) != goal["check"]["files"]:
@@ -920,7 +932,7 @@ def add(sub):
     o.add_argument("--same-output", action="store_true", help="with --run: what the program prints must stay the same")
     o.add_argument("--expect", metavar="FILE", help="with --run: what the program prints must be this")
     o.add_argument("--build", type=words, metavar="COMMAND", help="run before each attempt, in the folder, without a shell")
-    o.add_argument("--repeat", action="store_true", help="with --run: the program may run many times")
+    o.add_argument("--repeat", action="store_true", help="with --run, or a FILE without a function: the program may run many times")
     o.add_argument("--once", action="store_true", help="with --run: start the program one time for each attempt, because it has side effects. A gain can't then be told from noise")
     o.add_argument("--runs", type=int, metavar="N", help=f"timings of each version: {RUNS} for a program, {RUNS_FUNCTION} for a function. More make a small gain clearer")
     o.add_argument("--folder", help="what belongs to the program; the file's own folder, or the current one with --run")
