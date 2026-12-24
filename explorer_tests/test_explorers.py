@@ -458,6 +458,14 @@ class Background(unittest.TestCase):
 
 
 class Server(unittest.TestCase):
+    def test_every_page_lists_the_same_hardware(self):
+        root = Path(__file__).resolve().parents[1]
+        bars = {str(p.relative_to(root)): re.findall(r'href="(/[a-z]+/)', nav[1])
+                for p in sorted(root.glob("*/web/*.html")) if (nav := re.search(r'<nav class="kinds"[^>]*>(.*?)</nav>', p.read_text(), re.S))}
+        self.assertGreater(len(bars), 7)
+        for page, links in bars.items():
+            self.assertEqual(links, bars["cpu/web/index.html"], page)
+
     @classmethod
     def setUpClass(cls):
         cls.httpd, cls.key = server.make(0)
