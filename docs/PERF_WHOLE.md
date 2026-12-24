@@ -94,8 +94,8 @@ So the worst case is about 10 ns for each block, and Python, which makes many sm
 
 **How well it does.** Nine C programs with a known peak, leak, churn, mapping, two threads, a free in another thread, `realloc`, a fork and memory never touched, and one or more in Python, NumPy, C++, Rust, Swift, Go and
 Node (`perf/whole/tests/test_memory.py`), their answers written first. On the first run 7 checks failed, in 5 of the 15 tests. **Faults of the profiler:** a forked child wrote into its parent's log, so the parent's end was lost;
-the pages a child shares were counted for both; Rust's newer coded names were not read. **Faults of the tests:** the compiler had left out `malloc` where the block wasn't used, or jumped to the last call, so its function wasn't there;
-one Python program held two blocks at the peak and the answer said one; and `realloc` moves its block in some runs and not in others, so one program's peak is 34 or 51 MB without any profiler. After that all pass.
+the pages a child shares were counted for both; Rust's newer coded names were not read. A later run found one more: pages that `malloc` gives back were taken off twice, which left up to 7 MB unexplained at exit. **Faults of the tests:** the compiler had left out `malloc` where the block wasn't used, or jumped to the last call, so its function wasn't there;
+one Python program held two blocks at the peak and the answer said one; and `realloc` moves its block in some runs and not in others, so one program's peak is 34 or 51 MB without any profiler. After that all pass, three times in a row.
 The sampling is right on average and its error is honest: over 24 runs, 10 MB in small blocks came out as 1.002 of the truth (give or take 0.009), and the misses spread 1.07 times as wide as the stated error says.
 Apple's own tools say the same of the program that holds 60 MB, maps 30 MB and has 200,000 small blocks: `footprint` 60, 30 and 22 MB of 114, `heap` 200,000 blocks of 112 bytes (100 were asked for; the rest is `malloc`'s own here).
 

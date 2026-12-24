@@ -177,7 +177,7 @@ static void go_heap(T *t, uint64_t at) {        // the runtime's list of places 
 // --- what the kernel counts ---
 
 #define ROWS 200
-// Every region with memory of its own in it. The footprint is what is dirty or compressed, less what was given back for reuse.
+// Every region with memory of its own in it. The footprint is what is dirty or compressed.
 static void regions(T *t, uint64_t foot, int last, int all_of_it) {
     for (int no = 0, i = 0; !atomic_compare_exchange_strong(&walking, &no, 1); no = 0) {
         if (!last || ++i > 50) return;
@@ -198,7 +198,7 @@ static void regions(T *t, uint64_t foot, int last, int all_of_it) {
         vm_region_submap_info_data_64_t i;
         mach_msg_type_number_t c = VM_REGION_SUBMAP_INFO_COUNT_64;
         if (mach_vm_region_recurse(mach_task_self(), &a, &size, &depth, (vm_region_recurse_info_t)&i, &c)) break;
-        uint64_t own = (uint64_t)i.pages_dirtied + i.pages_swapped_out - (i.pages_reusable < i.pages_dirtied ? i.pages_reusable : i.pages_dirtied);
+        uint64_t own = (uint64_t)i.pages_dirtied + i.pages_swapped_out;            // pages given back for reuse aren't in pages_dirtied
         // After a fork both sides show the pages they share. They are the parent's; the child's own are what it wrote since.
         if (forked && i.share_mode == SM_COW) own = i.shadow_depth && own > i.pages_shared_now_private ? own - i.pages_shared_now_private : 0;
         uint64_t seen = i.pages_resident;
