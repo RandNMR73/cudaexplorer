@@ -4,6 +4,7 @@ Needs a Mac with an Apple chip and clang; skipped elsewhere. It uses no network 
 """
 import dis
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -56,8 +57,41 @@ class Whole(unittest.TestCase):
     def tearDownClass(cls):
         cls.tmp.cleanup()
 
-    def why(self, *command):
-        return backends.why(backends.Request(path=None, command=tuple(map(str, command))), "cpu")
+    def why(self, *command, **more):
+        return backends.why(backends.Request(path=None, command=tuple(map(str, command)), **more), "cpu")
+
+    def test_once_starts_it_one_time(self):
+        for options, target, times in (({"once": True}, None, 1), ({}, None, 2), ({"once": True}, "recorded", 0)):
+            f = Path(self.tmp.name) / f"count{times}"
+            command = [sys.executable, "-c", f"open({str(f)!r}, 'a').write('x')"]
+            if times:
+                rec = self.why(*command, options=options)
+                self.assertEqual("once" in rec["caveats"][0], times == 1)
+                self.assertEqual(rec["metric"]["name"] == "wall time while watched", times == 1 and bool(rec["causes"]) and bool(rec["units"]))
+            else:
+                with self.assertRaisesRegex(Exception, "Nothing was run"):
+                    self.why(*command, options=options, target=target)
+            self.assertEqual(f.read_text() if f.exists() else "", "x" * times)
+
+    def test_once_explains_a_program_that_fails(self):
+        self.assertIn("code 3", " ".join(self.why(self.exe, "fail", options={"once": True})["caveats"]))
+
+    @unittest.skipUnless(shutil.which("node"), "needs Node")
+    def test_a_wait_in_javascript_has_the_line_that_asked(self):
+        f = Path(self.tmp.name) / "wait.js"
+        f.write_text("function rest(ms) {\n  return new Promise(r =>\n    setTimeout(r, ms));\n}\n(async () => {\n  await rest(200);\n})();\n")
+        o = max(self.why("node", f)["operations"], key=lambda o: o["blocking"] or 0)
+        self.assertEqual((o["cause"], Path(o["file"] or "").name, o["line"]), ("waiting", "wait.js", 3))
+
+    @unittest.skipUnless(shutil.which("go"), "needs Go")
+    def test_a_wait_in_go_has_the_line_that_asked(self):
+        f, exe = Path(self.tmp.name) / "wait.go", Path(self.tmp.name) / "waitgo"
+        f.write_text('package main\n\nimport "time"\n\nfunc rest() {\n\ttime.Sleep(200 * time.Millisecond)\n}\n\nfunc main() {\n\trest()\n}\n')
+        subprocess.run(["go", "build", "-o", str(exe), str(f)], check=True, env=dict(os.environ, GO111MODULE="off"))
+        o = max(self.why(exe)["operations"], key=lambda o: o["blocking"] or 0)
+        self.assertEqual((o["cause"], Path(o["file"] or "").name, o["line"]), ("waiting", "wait.go", 6))
+        subprocess.run(["go", "build", "-ldflags=-s -w", "-o", str(exe), str(f)], check=True, env=dict(os.environ, GO111MODULE="off"))
+        self.assertGreater(self.why(exe)["causes"][0]["share"], 0.8)        # stripped: no lines, and still an answer
 
     def test_a_lock_is_followed_to_what_its_holder_waited_for(self):
         rec = self.why(self.exe)

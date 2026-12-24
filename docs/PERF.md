@@ -7,7 +7,7 @@ folder there ([how to add one](../perf/ADDING_HARDWARE.md)) appears in all three
 
     python3 explorer.py hardware                  what can be explained here, and what the rest needs
     python3 explorer.py why FILE:FUNCTION         run it and say what limits it
-    python3 explorer.py why --on cpu --run COMMAND...   a whole program in any language
+    python3 explorer.py why --on cpu --run COMMAND...   a whole program in any language; it can run it twice: see --once
     python3 explorer.py why --last                the newest answer again; nothing runs
     python3 explorer.py history [FILE]            saved answers, with their ids
     python3 explorer.py compare                   the last two answers for one function, or name two ids
@@ -23,6 +23,7 @@ unexplained, the costliest lines, the units when there is more than one, what to
 | `--target ID` | a chip or build that `hardware` lists |
 | `--threads N` | how many run in parallel |
 | `--set name=value` | an argument's value, or an array's length; repeatable |
+| `--once` | with `--run`: start the program one time only. For anything that sends, writes, deletes or charges ([why](PERF_WHOLE.md)) |
 | `--json` | the whole record ([its format](../perf/FORMAT.md)), alone on stdout |
 
 Every number says where it comes from: `measured`, `sampled`, `translated`, `modelled`, `simulated` or `recorded`. A modelled one is not a measurement.

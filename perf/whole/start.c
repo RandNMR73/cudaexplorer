@@ -1,5 +1,5 @@
 // Starts the person's program for perf/whole.
-//   start plain OUT COMMAND...        run it with nothing added, wait for it, write what the kernel counted to OUT as "name value" lines
+//   start plain OUT COMMAND...        run it with nothing added (or with $PERF_WHOLE_ADD, for --once and to measure what our library costs), wait for it, write what the kernel counted to OUT as "name value" lines
 //   start nothing                     end at once, to measure what a start costs
 //   start watched OUT LIBRARY COMMAND...  become it, with LIBRARY loaded. First five short sleeps, written to OUT, that line up our clock with the recorder's
 #include <errno.h>
@@ -20,6 +20,13 @@ extern char **environ;
 static volatile pid_t child;
 static void pass_on(int s) { if (child > 0) kill(child, s); }
 
+static void insert(const char *library) {
+    const char *had = getenv("DYLD_INSERT_LIBRARIES");
+    char *both;
+    asprintf(&both, "%s%s%s", library, had && *had ? ":" : "", had ? had : "");
+    setenv("DYLD_INSERT_LIBRARIES", both, 1);
+}
+
 static int plain(const char *out, char **cmd) {
     pid_t pid;
     signal(SIGINT, pass_on);
@@ -32,8 +39,8 @@ static int plain(const char *out, char **cmd) {
     sigaddset(&dfl, SIGTERM);
     posix_spawnattr_setsigdefault(&a, &dfl);
     posix_spawnattr_setflags(&a, POSIX_SPAWN_SETSIGDEF);
-    const char *add = getenv("PERF_WHOLE_ADD");         // only for measuring what our library adds
-    if (add) setenv("DYLD_INSERT_LIBRARIES", add, 1);
+    const char *add = getenv("PERF_WHOLE_ADD");
+    if (add) insert(add);
     uint64_t t0 = mach_absolute_time();
     int bad = posix_spawnp(&pid, cmd[0], 0, &a, cmd, environ);
     if (bad) return fprintf(stderr, "%s: %s\n", cmd[0], strerror(bad)), 126;
@@ -49,7 +56,7 @@ static int plain(const char *out, char **cmd) {
     FILE *f = fopen(out, "w");
     if (!f) return perror(out), 1;
 #define V(n, v) fprintf(f, "%s %llu\n", n, (unsigned long long)(v))
-    V("start", t0); V("end", t1);
+    V("pid", pid); V("start", t0); V("end", t1);
     V("status", WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st));
     V("user_us", u.ru_utime.tv_sec * 1000000ull + u.ru_utime.tv_usec);
     V("system_us", u.ru_stime.tv_sec * 1000000ull + u.ru_stime.tv_usec);
@@ -81,12 +88,7 @@ int main(int argc, char **argv) {
         mach_wait_until(t + 3000000ull * tb.denom / tb.numer);
         fprintf(f, "sleep %llu %llu\n", t, mach_absolute_time());
     }
-    if (*argv[3]) {
-        const char *had = getenv("DYLD_INSERT_LIBRARIES");
-        char *both;
-        asprintf(&both, "%s%s%s", argv[3], had && *had ? ":" : "", had ? had : "");
-        setenv("DYLD_INSERT_LIBRARIES", both, 1);
-    }
+    if (*argv[3]) insert(argv[3]);
     fprintf(f, "exec %llu\n", mach_absolute_time());
     fclose(f);
     execvp(argv[4], argv + 4);

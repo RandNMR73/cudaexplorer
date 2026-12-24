@@ -4,14 +4,18 @@
 the program's own work, the operating system, the network, the disk, locks, timers and start-up. Nothing in the program is changed. It needs a Mac with
 an Apple chip and clang, and no admin rights. `--json` gives an agent the whole record ([format](../perf/FORMAT.md)).
 
+**It runs your program twice.** Anything the program sends, writes, deletes or charges for happens twice. Put `--once` before `--run` for such a program, and an agent
+should do so whenever it doesn't know.
+
 | Command | |
 | --- | --- |
 | `... why --on cpu --run python3 train.py` | the answer from the watching library. About three times the program's own time, and a few seconds |
-| `... why --on cpu --target recorded --run ./server --once` | adds the kernel's own recording: every switch, interrupt, move between cores and page fault, each with its time. Needs the full Xcode, takes much longer, and only one recording can run on a Mac at a time. If it can't be made the answer comes without it and says so |
+| `... why --on cpu --target recorded --run ./server` | adds the kernel's own recording: every switch, interrupt, move between cores and page fault, each with its time. Needs the full Xcode, takes much longer, and only one recording can run on a Mac at a time. If it can't be made the answer comes without it and says so. If it fails halfway the program is run a third time |
+| `... why --on cpu --once --run ./deploy` | starts the program one time, watched. How long it takes with nothing added is then unknown, so the time given includes this profiler's own cost. The rest of the answer is the same, but `compare` won't set it against an answer from two runs. Not with `--target recorded` |
 
 ## How the time is accounted for
 
-The program runs twice: once with nothing added, which gives the time, and once with a small library in it ([watch.c](../perf/whole/watch.c)), which gives the shares.
+The program runs twice: once with nothing added, which gives the time, and once with a small library in it ([watch.c](../perf/whole/watch.c)), which gives the shares. With `--once` the second run gives both.
 
 1. The library times every call that can wait, notes who woke whom, sums the small calls, and looks every 2 ms at each running thread's stack and processor time.
    It follows the program into every process it starts.
@@ -22,9 +26,14 @@ The program runs twice: once with nothing added, which gives the time, and once 
 So a lock held during a request is `network`, not `sync`; a queue whose worker sleeps is `waiting`; and a slow request behind useful work is in the table of
 calls with its time, but holds nothing up.
 
+**In Node** a small script is loaded before the program ([watch.cjs](../perf/whole/watch.cjs), through `NODE_OPTIONS`, which the program can see). V8's own profiler says which line ran, every
+2 ms, and the script notes which line asked for the timer or the answer that ended each wait. **In Go** one thread waits for all goroutines. When it is woken for a connection, the
+library reads the waiting goroutine's stack from the program's memory; for a request through `net/http`, which reads in a goroutine of its own, it takes the one that was waiting for a
+reply, and gives no line when that could be several. Functions and lines come from the table Go keeps for its own stack traces ([golines.py](../perf/whole/golines.py)).
+
 | On the path | Cause |
 | --- | --- |
-| running its own machine code | `compute`. Why a line of it is slow is for `why FILE:FUNCTION` |
+| running its own machine code | `compute`. Why a line of it is slow isn't said here |
 | running the Python interpreter or V8, importing, allocating memory, collecting garbage, logging, this profiler | `overhead` |
 | in the kernel: system calls that don't wait, page faults, interrupts; ready without a core; woken late; a timer that came late | `system` |
 | a process or thread being started, libraries being loaded, the interpreter's own start | `launch` |
@@ -77,13 +86,17 @@ The same list, with this run's counts and times, is in every answer under "Overh
 | Code signing checks | unseen: in the kernel and another process, inside the start of a process | the same |
 | Single requests to the disk | unseen: the instruments for them never finish without admin rights | the same |
 | Calls that enter the kernel without the C library | unseen, only in the total | the same |
-| This profiler | seen: the run with nothing added against the watched one | the same |
+| A network trip apart from the other machine's time | unseen. The one round-trip time macOS gives without admin rights runs until the other side confirms, which often travels with its answer: here it read 33 and 111 ms for a server on this Mac that took 30 and 100 ms. Opening a connection is timed on its own, and is about one trip | the same |
+| This profiler | estimated: its part of the watched run, from samples and from what loading it costs a program that does nothing. The two whole times are given beside it | the same |
 
 ## What it doesn't do yet
 
-- JavaScript has no line numbers and no names of functions made while running. A Go program's own work has lines, its waits often don't. Python lines work for 3.9, 3.11 and 3.13 to 3.15.
-- An optimised loop can be given to the first line of its function, when the compiler says so of its constants. `why FILE:FUNCTION` looks inside the loop.
-- A network wait is one number: the trip, the other machine and its queue can't be told apart from this side.
+- JavaScript: worker threads have no lines, a caller further out is given the first line of its function, and packages in `node_modules` are passed over for the line that used them. A program
+  that ends by a signal leaves no lines. Tried with Node 26.
+- Go: waits need the layout of Go 1.27, the only one tried; stripped programs have no lines. Waiting on a channel or a lock between goroutines isn't named by itself.
+- Python lines work for 3.9, 3.11 and 3.13 to 3.15.
+- An optimised loop can be given to the first line of its function, when the compiler says so of its constants.
+- A network wait is one number: the trip, the other machine and its queue can't be told apart from this side without admin rights.
 - Apple's own and hardened programs give only totals.
 - Every share comes from one watched run. On a busy Mac run it again before you act on a small one.
 

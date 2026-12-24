@@ -13,6 +13,8 @@
 {"file": "spawn.py", "run": ["python3", "{src}"], "cause": "launch", "item": "start|process", "lines": [6], "held_out": false, "why": "120 processes that do nothing"},
 {"file": "turns.c", "run": ["{exe}"], "cause": "system", "item": "wake", "lines": [12], "held_out": false, "why": "200,000 hand-overs between two threads"},
 {"file": "two_threads.py", "run": ["python3", "{src}"], "cause": "overhead", "item": "interpreter", "lines": [10], "held_out": false, "why": "pure Python; the interpreter's lock must be listed"},
+{"file": "asks.js", "run": ["node", "{src}", "{http}"], "cause": "compute", "item": null, "lines": [12, 13, 14, 15], "held_out": false, "why": "a calculation behind three answers of 70 ms; each wait must have its own line"},
+{"file": "asks.go", "run": ["{exe}", "{http}"], "cause": "network", "item": "answer", "lines": [14], "held_out": false, "why": "answers of 150, 50 and 300 ms, asked for by goroutines"},
 {"file": "held/tail.rs", "run": ["{exe}", "{http}"], "cause": "network", "item": "answer", "lines": [12], "held_out": true, "why": "one answer in 100 takes a second"},
 {"file": "held/reconnect.c", "run": ["{exe}", "{slow}"], "cause": "network", "item": "answer", "lines": [16], "held_out": true, "why": "15 ms before the server talks to each new connection"},
 {"file": "held/lookup.c", "run": ["{exe}", "{dns}"], "cause": "network", "item": "name", "lines": [19], "held_out": true, "why": "8 name look-ups of 120 ms"},

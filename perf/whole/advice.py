@@ -14,6 +14,7 @@ FAULTS = {"Zero Fill": "first touch of fresh memory", "Copy On Write": "a shared
           "Decompress Memory": "a page unpacked"}
 FROM_DISK = {"File Backed Page In"}
 OURS = "this profiler"              # a page of our own record
+FUNCTIONS = Path(__file__).resolve().parent.parent / "backends" / "cpu" / "backend.py"      # explains single functions, once it is here
 TRY = {
     "waiting for the answer": "Ask for several things at once, or for all of them in one request, instead of one after the other. If it is one slow answer, look at the other side",
     "connecting": "Keep the connection open and use it again",
@@ -56,12 +57,15 @@ def advise(ranked, item_line, wall) -> list:
             break
         if item == "this profiler":
             continue
-        said = TRY.get(item.split(":")[0] if item.startswith("page faults") else item) or ("Make fewer and larger calls, for example through a buffer" if item.startswith("system call") else None)
+        own = item == "the program's own code"
+        if own and not FUNCTIONS.exists():
+            said = "This is the program's own work, not overhead: a faster way to do it, or less of it, is what would help"
+        else:
+            said = TRY.get(item.split(":")[0] if item.startswith("page faults") else item) or ("Make fewer and larger calls, for example through a buffer" if item.startswith("system call") else None)
         if not said:
             continue
         line = item_line[cause, item].most_common(1)
         at = f" (at {Path(line[0][0][0]).name}:{line[0][0][1]})" if line else ""
-        own = item == "the program's own code"
         out.append({"cause": cause, "try": said + ("" if own else at), "predicted": None if own else {"low": round(1 - share, 3), "high": 1.0},
                     "why": "" if own else f"It is {share:.0%} of the time from start to end. The low end is if all of it went away and nothing else took its place."})
     return out
@@ -202,12 +206,14 @@ def row(name, seen, why="", count=None, seconds=None, blocking=None, line=None, 
 ALWAYS_UNSEEN = [
     ("code signing checks", "they happen in the kernel and in another process when a program or library is first loaded: part of starting a process, and not to be told apart"),
     ("time a page fault waited for the disk", "only the kernel's recording times single faults, and there is none for them in this run; page-ins are counted"),
+    ("the network's trip apart from the other machine's time", "the only round trip macOS shows without admin rights counts until the other side's confirmation, which often travels "
+     "with its answer: it read 111 ms on this Mac for a server that took 100 ms and no trip at all. Opening a connection is timed on its own and is about one trip"),
     ("single requests to the disk", "Xcode's Disk I/O Latency and Filesystem Activity instruments hang without admin rights; a call that waits for the disk is timed as a whole"),
     ("system calls made without the C library", "a program that enters the kernel by itself passes the library by; only the count of all calls has them"),
 ]
 
 
-def overheads(run, work, steps, by_item, item_line, base, wall, recorded) -> list:
+def overheads(run, work, steps, by_item, item_line, base, wall, recorded, once) -> list:
     out = []
     on_path = defaultdict(float)
     for (cause, item), t in by_item.items():
@@ -302,8 +308,10 @@ def overheads(run, work, steps, by_item, item_line, base, wall, recorded) -> lis
                        path("waiting for the interpreter's lock"), None, "measured"))
     logs = count["os_log"]
     out.append(row("logging", "seen", "through macOS's log; what a program prints is under write", logs, calls.get("os_log", 0.0), path("logging"), line("logging"), "measured"))
-    out.append(row("this profiler", "seen", f"the watched run took {wall:.3f} s and the one before it, with nothing added, {base['seconds']:.3f} s. One pair on a busy Mac: noise is in it too",
-                   None, max(0.0, wall - base["seconds"]), path("this profiler"), None, "measured"))
+    mine = on_path["this profiler"]
+    out.append(row("this profiler", "estimated", "its own part of the watched run, from samples and from what loading it into a program that does nothing costs. " + (
+        "With --once there is no run without it to compare with" if once else f"The run with nothing added took {base['seconds']:.3f} s and the watched one {wall:.3f} s; that difference has "
+        "the noise of two runs in it"), None, mine, path("this profiler"), None, "sampled"))
     return out + [row(n, "unseen", w) for n, w in ALWAYS_UNSEEN if not (exact and "page fault" in n)]
 
 

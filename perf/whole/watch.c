@@ -2,6 +2,9 @@
 // looks every 2 ms at what each running thread is doing, and writes to one file for each process. perf/whole/records.py reads it.
 //
 // Rules: never call malloc, never take a lock the program could hold, keep errno, and pass straight through when anything is unsure.
+#include <mach-o/getsect.h>
+#include <mach-o/loader.h>
+#include <mach-o/nlist.h>
 #include <arpa/inet.h>
 #include <dirent.h>
 #include <dispatch/dispatch.h>
@@ -53,7 +56,7 @@ enum kind { K_none, KINDS(X) K_last };
 static const char *kind_name[] = {"none", KINDS(X)};
 #undef X
 
-enum rec { R_CALL = 1, R_MANY, R_STACK, R_CODE, R_FD, R_SAMPLE, R_TASK, R_THREAD, R_NAME, R_WAKE, R_IMAGE, R_INFO, R_CHILD };
+enum rec { R_CALL = 1, R_MANY, R_STACK, R_CODE, R_FD, R_SAMPLE, R_TASK, R_THREAD, R_NAME, R_WAKE, R_IMAGE, R_INFO, R_CHILD, R_GO };
 enum why { W_READY, W_TIMEOUT, W_TIMER, W_USER, W_CHILD, W_PORT, W_OTHER };
 
 #define LONG 480            // ticks of 41.67 ns: calls of 20 us and more are written one by one
@@ -79,6 +82,7 @@ typedef struct {
     uint32_t left;              // allocations until the next timed one
     uint64_t allocs, frees, locks, named;
     uint64_t last_key, last_stack;
+    uint64_t instead;           // the stack of whoever a call waited for, when that isn't this thread
     uint32_t live;
     Many many[16];
     uint32_t seen[SEEN], code[256];
@@ -309,6 +313,90 @@ static uint64_t stack_of(T *t, void *frame) {
     return t->last_stack;
 }
 
+// --- Go. Its threads wait for all goroutines together, so the thread's own stack says nothing about who waited ---
+
+static uintptr_t go_all, go_count, go_sleep, go_sleep_end;      // runtime.allgptr, runtime.allglen, time.Sleep
+
+static void go_look(const struct mach_header *h, intptr_t slide) {
+    if (go_all || h->magic != MH_MAGIC_64 || h->filetype != MH_EXECUTE) return;
+    unsigned long n;
+    if (!getsectiondata((const struct mach_header_64 *)h, "__TEXT", "__gopclntab", &n) && !getsectiondata((const struct mach_header_64 *)h, "__DATA_CONST", "__gopclntab", &n)) return;
+    const struct segment_command_64 *link = 0;
+    const struct symtab_command *tab = 0;
+    const struct load_command *c = (void *)((const struct mach_header_64 *)h + 1);
+    for (uint32_t i = 0; i < h->ncmds; i++, c = (void *)((const char *)c + c->cmdsize)) {
+        if (c->cmd == LC_SEGMENT_64 && !strcmp(((const struct segment_command_64 *)c)->segname, "__LINKEDIT")) link = (void *)c;
+        if (c->cmd == LC_SYMTAB) tab = (void *)c;
+    }
+    if (!link || !tab) return;
+    const char *at = (const char *)(link->vmaddr + slide - link->fileoff), *names = at + tab->stroff;
+    const struct nlist_64 *s = (const void *)(at + tab->symoff);
+    uintptr_t all_ = 0, count_ = 0, sleep_ = 0, end = ~0ull;
+    for (uint32_t i = 0; i < tab->nsyms; i++) {
+        const char *x = names + s[i].n_un.n_strx;
+        if (s[i].n_type & N_STAB) continue;
+        x += *x == '_';
+        if (!strcmp(x, "runtime.allgptr")) all_ = s[i].n_value + slide;
+        else if (!strcmp(x, "runtime.allglen")) count_ = s[i].n_value + slide;
+        else if (!strcmp(x, "time.Sleep")) sleep_ = s[i].n_value + slide;
+    }
+    for (uint32_t i = 0; i < tab->nsyms && sleep_; i++) if (!(s[i].n_type & N_STAB) && s[i].n_value + slide > sleep_ && s[i].n_value + slide < end) end = s[i].n_value + slide;
+    go_sleep = sleep_; go_sleep_end = end; go_count = count_;
+    __sync_synchronize();
+    go_all = all_;
+}
+// The stack of a goroutine that is parked. The start of runtime.g has kept its layout: stack.lo, stack.hi, ..., sched.sp at 56, sched.pc at 64. The place
+// of sched.bp has moved, so it is looked for, and everything is checked against the stack's own limits.
+static int go_frames(uintptr_t g, uint64_t *w) {
+    uintptr_t f[15], bp = 0;
+    int n = 0;
+    if (g & 7 || !peek(g, f, sizeof f) || f[1] <= f[0] || f[1] - f[0] > 1ull << 31 || f[7] <= f[0] || f[7] >= f[1] || !f[8]) return 0;
+    for (int i = 10; i < 15 && !bp; i++) if (f[i] + 16 >= f[7] && f[i] + 16 < f[1] && !(f[i] & 7)) bp = f[i];
+    w[n++] = f[8] - 4;
+    while (bp && n < NATIVE) {
+        uintptr_t two[2];
+        if (!peek(bp, two, 16) || !two[1]) break;
+        w[n++] = two[1] - 4;
+        if (two[0] <= bp || two[0] >= f[1]) break;
+        bp = two[0];
+    }
+    return n;
+}
+#define GOROUTINES 256
+static uint64_t go_waited(T *t, const struct kevent *e, int r, uint64_t t0) {
+    uint64_t w[NATIVE], pairs[GOROUTINES * 2];
+    uintptr_t list = 0, many = 0, g;
+    int slow = now() - t0 > WINDOW && peek(go_count, &many, 8) && many <= GOROUTINES && peek(go_all, &list, 8), found = 0;
+    if (r > 0) {                        // the event holds a runtime.pollDesc, packed in ways that changed: the right one names this descriptor
+        uint64_t u = (uint64_t)e->udata, as[4] = {u >> 24 << 9, u >> 19 << 3, u >> 25 << 9, u};
+        for (int i = 0; i < 4; i++) {
+            uintptr_t d[6];
+            if (!u || as[i] & 7 || !peek(as[i], d, sizeof d) || d[1] != e->ident) continue;
+            // A library may read for the goroutine that asked. So keep what every parked one was doing before this answer is handed out
+            for (uintptr_t k = 0; slow && k < many && peek(list + k * 8, &g, 8); k++) {
+                int m = go_frames(g, w);
+                if (m > 1) { pairs[found++] = g; pairs[found++] = stack_out(t, w, m, 0); }
+            }
+            if (found) PUTS(t, R_GO, pairs, found * 8, t0);
+            int n = go_frames(d[e->filter == EVFILT_WRITE ? 5 : 4], w);
+            return n > 1 ? stack_out(t, w, n, 0) : 0;
+        }
+        return 0;
+    }
+    if (!go_sleep || !slow) return 0;   // a timer: named only when every goroutine that sleeps does so at the same place
+    uint64_t one = 0;
+    for (uintptr_t i = 0; i < many; i++) {
+        if (!peek(list + i * 8, &g, 8)) return 0;
+        int n = go_frames(g, w), sleeps = 0;
+        for (int k = 0; k < n && k < 4; k++) sleeps |= w[k] >= go_sleep && w[k] < go_sleep_end;
+        if (!sleeps) continue;
+        uint64_t s = stack_out(t, w, n, 0);
+        if (one && one != s) return 0;
+        one = s;
+    }
+    return one;
+}
+
 // --- calls ---
 
 static void flush_one(T *t, Many *m) {
@@ -348,8 +436,9 @@ static void out(T *t, int kind, uint64_t t0, uint64_t a, uint64_t b, uint64_t by
     t->named++;
     if (t1 - t0 < LONG && !each) small(t, kind, t0, t1, a, bytes, failed, frame, 1);
     else {
-        uint64_t s = stack_of(t, frame);
+        uint64_t s = t->instead ? t->instead : stack_of(t, frame);
         flush(t);
+        t->instead = 0;
         PUT(t, R_CALL, t0, t1, kind | (uint64_t)why << 16 | (uint64_t)(failed ? (e ? e : 255) : 0) << 32, a, b, bytes, cpu(), s);
     }
     t->busy = 0;
@@ -636,6 +725,7 @@ static int w_kevent(int kq, const struct kevent *c, int nc, struct kevent *e, in
     for (int i = 0; i < nc; i++) if (c[i].filter == EVFILT_USER && c[i].fflags & NOTE_TRIGGER) PUT(t, R_WAKE, t0, (uint64_t)kq << 32 | (uint32_t)c[i].ident, 1);
     int r = kevent(kq, c, nc, e, ne, v), er = errno, why = W_TIMEOUT, each = 0;
     uint64_t a = r > 0 && ne > 0 ? event_out(t, kq, e, &why, &each) : 0;
+    if (go_all && r >= 0 && now() - t0 > LONG) t->instead = go_waited(t, e, r, t0);
     errno = er;
     out(t, K_kevent, t0, a, v ? v->tv_sec * 1000000000ull + v->tv_nsec : 0, 0, r < 0, why, each && now() - t0 > 100, FRAME);
     return r;
@@ -1049,6 +1139,7 @@ static void image(const struct mach_header *h, intptr_t slide) {
     int b = t->busy;
     t->busy = 1;
     PUTS(t, R_IMAGE, d.dli_fname, strlen(d.dli_fname), now(), (uint64_t)h, slide);
+    go_look(h, slide);
     if (!py && strstr(d.dli_fname, "ython")) python_look();
     t->busy = b;
 }

@@ -12,7 +12,7 @@ TICK = 125 / 3 * 1e-9               # Apple silicon's clock runs at 24 MHz. back
 CHUNK = 64 << 10
 MAGIC = 0x4B4E554843
 LOG_AT, LOG_SIZE, PAGE = 60000, 1 << 30, 16384
-CALL, MANY, STACK, CODE, FD, SAMPLE, TASK, THREAD, NAME, WAKE, IMAGE, INFO, CHILD = range(1, 14)
+CALL, MANY, STACK, CODE, FD, SAMPLE, TASK, THREAD, NAME, WAKE, IMAGE, INFO, CHILD, GO = range(1, 15)
 READY, TIMEOUT, TIMER, USER, PROC, PORT, OTHER = range(7)
 RUNNING = 1                         # TH_STATE_RUNNING
 
@@ -44,6 +44,11 @@ class Process:
         self.stacks, self.codes, self.fds, self.images, self.tasks, self.children = {}, {}, {}, [], [], []
         self.starts, self.stops, self.handles, self.creates, self.wakes = {}, {}, {}, {}, defaultdict(list)
         self.kinds, self.looker, self.allocs, self.frees, self.named, self.dropped, self.bytes, self.log = {}, None, 0, 0, 0, 0, 0, 0
+        self.ender, self.parked, self.ours = 0, [], []         # what goroutines waited in; stretches that were our own work
+
+    def last_thread(self):
+        """The one that ended the process: any of them can."""
+        return self.ender if self.ender and self.ender in self.threads() else self.main
 
     def threads(self):
         return sorted((set(self.calls) | set(self.many) | set(self.samples) | set(self.starts) | {self.main}) - {self.looker, 0})
@@ -74,12 +79,27 @@ def read(path) -> Process | None:
             r.sort(key=lambda x: getattr(x, "t0", None) or x.t)
     for r in p.wakes.values():
         r.sort()
+    for tid, rows in p.calls.items():
+        p.calls[tid] = whole_waits(p, rows)
     p.tasks.sort()
+    p.parked.sort()
     if p.begun is None:
         return None
     times = [c[-1].t1 for c in p.calls.values()] + [m[-1].t1 for m in p.many.values()] + [s[-1].t for s in p.samples.values()] + [t[0] for t in p.tasks]
     p.last = max(times, default=p.loaded)
     return p
+
+
+def whole_waits(p, calls):
+    """A signal, such as a profiler's own, ends a wait early and the program waits on: one wait, not many."""
+    out = []
+    for c in calls:
+        last = out[-1] if out else None
+        if last and last.errno == 4 and last.kind == c.kind and p.kinds.get(c.kind) in ("kevent", "poll", "select") and c.t0 - last.t1 < 0.0005:
+            c.t0 = last.t0
+            out.pop()
+        out.append(c)
+    return out
 
 
 def _chunk(p, data, tid):
@@ -133,7 +153,7 @@ def _chunk(p, data, tid):
             elif what == 3:
                 p.looker = tid
             elif what == 4:
-                p.ended, p.dropped = t, w[j + 2]
+                p.ended, p.dropped, p.ender = t, w[j + 2], tid
                 p.allocs, p.frees, p.named = p.allocs + w[j + 5], p.frees + w[j + 6], p.named + w[j + 7]
         elif kind == NAME:
             said = bytes(w[j + 1:i + words])[:extra].decode()
@@ -147,6 +167,9 @@ def _chunk(p, data, tid):
             p.loaded, p.begun, p.pid, p.parent, p.how, p.main = w[j] * TICK, w[j + 1] * TICK, w[j + 2], w[j + 3], w[j + 4], w[j + 5]
             p.ready = w[j + 7] * TICK
             p.program = bytes(w[j + 8:i + words])[:extra].decode("utf-8", "replace")
+        elif kind == GO:
+            pairs = w[j + 1:i + words].tolist()
+            p.parked.append((w[j] * TICK, list(zip(pairs[::2], pairs[1::2]))))
         elif kind == CHILD:
             p.children.append((w[j] * TICK, w[j + 1] * TICK, w[j + 2], w[j + 3], bytes(w[j + 4:i + words])[:extra].decode("utf-8", "replace"), tid))
         i += words

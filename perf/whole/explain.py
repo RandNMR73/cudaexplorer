@@ -15,6 +15,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from . import advice as A
+from . import others
 from . import path as P
 from . import recorder
 from . import records as R
@@ -71,13 +72,19 @@ def run(args, env=None):
         raise
 
 
-def plain(starter, command, tmp) -> dict:
-    code = run([starter, "plain", f"{tmp}/plain", *command])
+def watching(logs) -> dict:
+    """The environment of the watched run. Node programs load a file of ours that notes their lines."""
+    return dict(os.environ, PERF_WHOLE_DIR=str(logs), NODE_OPTIONS=" ".join([os.environ.get("NODE_OPTIONS", ""), f'--require "{HERE / "watch.cjs"}"']).strip())
+
+
+def plain(starter, command, tmp, env=None) -> dict:
+    """Run it and wait, with nothing added unless `env` says so."""
+    code = run([starter, "plain", f"{tmp}/plain", *command], env)
     if not Path(f"{tmp}/plain").exists():
         raise Failed(f"It couldn't be started (code {code}).")
     c = counted(f"{tmp}/plain")
     c["seconds"] = (c["end"] - c["start"]) * R.TICK
-    if c["status"]:
+    if c["status"] and env is None:              # with --once there is no second try, so what it did is explained all the same
         raise Failed(f"The program ended with an error, code {c['status']}, before anything was added to it. Its own messages are above.")
     return c
 
@@ -318,35 +325,50 @@ def why(request) -> dict:
     command = list(request.command)
     load = os.getloadavg()[0]
     starter, library = build()
+    once = bool(request.options.get("once"))
+    if once and request.target == RECORDED:
+        raise Failed("--once can't be used with --target recorded: a recording that fails can cost the program its run. Leave one of them out. Nothing was run.")
     if request.threads or request.inputs:
         raise Failed("A program run by command takes its own arguments: put them in the command.")
     with tempfile.TemporaryDirectory(prefix="perf-whole-") as tmp:
-        base = plain(starter, command, tmp)
-        cost, added = trivial(starter, library, tmp)
         logs = Path(tmp) / "logs"
         logs.mkdir()
+        if once:
+            cost, added = trivial(starter, library, tmp)
+            base = plain(starter, command, tmp, dict(watching(logs), PERF_WHOLE_ADD=str(library)))
+            return answer(request, command, base, cost, added, load, logs, base["start"] * R.TICK, base["pid"], None, "--once leaves it out", 1)
+        print(f"This runs your program twice{', or three times if the recording fails' if request.target == RECORDED else ''}. If it sends, writes, deletes or charges "
+              "for anything, stop it now and use --once.", file=sys.stderr, flush=True)
+        base = plain(starter, command, tmp)
+        cost, added = trivial(starter, library, tmp)
         with_faults = base["minor_faults"] < 60_000        # each is a row to read
-        states, why_not = recorder.record(starter, library, command, logs, Path(tmp), LIMIT, with_faults) if request.target == RECORDED else (None, "ask for it with --target recorded")
+        states, why_not = recorder.record(starter, library, command, logs, Path(tmp), LIMIT, with_faults, watching(logs)) if request.target == RECORDED else (None, "ask for it with --target recorded")
         runs = 2
         if states is None and not any(p.ended for p in R.folder(logs)):
             runs += any(logs.glob("*"))
             for f in logs.glob("*"):
                 f.unlink()
-            env = dict(os.environ, PERF_WHOLE_DIR=str(logs))
+            env = watching(logs)
             code = run([starter, "watched", f"{tmp}/watched", library, *command], env)
             if code:
                 raise Failed(f"The program worked alone, but ended with code {code} while it was watched. It may refuse a library being loaded into it.")
-        processes = R.folder(logs)
-        for p in processes:                         # the pages our own record touches are not the program's
-            if states and p.pid == states.pid and p.log:
-                for tid, rows in states.faults.items():
-                    states.faults[tid] = [(a, b, A.OURS if p.log <= at < p.log + R.LOG_SIZE else name, at) for a, b, name, at in rows]
-        begun = next((int(x.split()[1]) * R.TICK for x in Path(f"{tmp}/watched").read_text().splitlines() if x.startswith("exec ")), None)
-        pid = next((int(x.split()[1]) for x in Path(f"{tmp}/watched").read_text().splitlines() if x.startswith("pid ")), None)
-        processes = [p for p in processes if p.loaded >= (begun or 0)]
-        if not processes or processes[0].pid != pid:
-            return outside(request, command, base, load)
-        return inside(request, command, base, cost, added, load, processes, begun, states, why_not, runs)
+        said = [x.split() for x in Path(f"{tmp}/watched").read_text().splitlines()]
+        begun = next((int(x[1]) * R.TICK for x in said if x[0] == "exec"), None)
+        pid = next((int(x[1]) for x in said if x[0] == "pid"), None)
+        return answer(request, command, base, cost, added, load, logs, begun, pid, states, why_not, runs)
+
+
+def answer(request, command, base, cost, added, load, logs, begun, pid, states, why_not, runs) -> dict:
+    processes = R.folder(logs)
+    for p in processes:                         # the pages our own record touches are not the program's
+        if states and p.pid == states.pid and p.log:
+            for tid, rows in states.faults.items():
+                states.faults[tid] = [(a, b, A.OURS if p.log <= at < p.log + R.LOG_SIZE else name, at) for a, b, name, at in rows]
+    processes = [p for p in processes if p.loaded >= (begun or 0)]
+    if not processes or processes[0].pid != pid:
+        return outside(request, command, base, load, runs)
+    others.node(processes, logs)
+    return inside(request, command, base, cost, added, load, processes, begun, states, why_not, runs)
 
 
 def own_start(steps, run_, added):
@@ -363,7 +385,22 @@ def own_start(steps, run_, added):
         p = s.process
         if s.running and s.a == p.loaded and p.ready and s.a < p.ready < s.b:
             out[i:i + 1] = [P.Step(s.a, p.ready, p, s.tid, "overhead", "this profiler"), P.Step(p.ready, s.b, p, s.tid, None, "", running=True)]
-    return out
+    cut = []
+    for s in out:                                   # and what our file does in a Node program
+        for a, b in s.process.ours:
+            a, b = max(a, s.a), min(b, s.b)
+            if a < b and s.item != "this profiler":
+                if s.a < a:
+                    cut.append(piece(s, s.a, a))
+                cut.append(P.Step(a, b, s.process, s.tid, "overhead", "this profiler"))
+                s = piece(s, b, s.b)
+        if s.a < s.b:
+            cut.append(s)
+    return cut
+
+
+def piece(s, a, b):
+    return P.Step(a, b, s.process, s.tid, s.cause, s.item, s.call, s.other, s.source, s.running)
 
 
 def subject(request, command):
@@ -377,7 +414,11 @@ def subject(request, command):
     return {"file": str(file or command[0]), "function": "", "digest": digest}
 
 
-def outside(request, command, base, load) -> dict:
+def failed(base) -> list:
+    return [f"The program ended with an error, code {base['status']}. This explains what it did until then."] if base["status"] else []
+
+
+def outside(request, command, base, load, runs) -> dict:
     """A program that refuses the library: only the kernel's totals for the whole process."""
     wall, cpu, line = base["seconds"], (base["cpu_user"] + base["cpu_system"]) * R.TICK, base["runnable"] * R.TICK
     ran, line = min(1.0, cpu / wall), min(line / wall, max(0.0, 1 - cpu / wall))
@@ -392,16 +433,19 @@ def outside(request, command, base, load) -> dict:
             "units": [], "moves": [], "spans": [], "lines": [], "advice": [], "operations": [], "overheads": A.unseen_all(base),
             "caveats": ["macOS doesn't let anything look inside this program: Apple's own programs and hardened ones refuse the library, and so does everything they start. "
                         "For a script run by /bin/sh or /usr/bin/python3, name another shell or Python, such as one from Homebrew.",
-                        f"The Mac's load was {load:.0f} when it began."],
+                        "It ran once, as --once asks." if runs == 1 else "It ran twice.", *failed(base), f"The Mac's load was {load:.0f} when it began."],
             "answer": f"{name} ran for {seconds(wall)} and was on a core for {ran:.0%} of it, but macOS lets nobody see what it waited for."}
 
 
 def inside(request, command, base, trivially, added, load, processes, begun, states, why_not, runs) -> dict:
+    once = runs == 1
     names = {p: Names(p) for p in processes}
     for p in processes:
         for stack in p.stacks.values():
             names[p].add(stack)
     Names.resolve(list(names.values()))
+    for p in processes:
+        others.go(p, names[p])
     run_ = P.Run(processes, begun, states, trivially, names)
     steps = own_start(run_.walk(), run_, added)
     wall = run_.end - run_.start
@@ -450,7 +494,7 @@ def inside(request, command, base, trivially, added, load, processes, begun, sta
     lines = [{"file": f, "line": n, "share": min(1.0, sum(c.values()) / wall), "source": "sampled" if set(c) & {"compute", "overhead", "unexplained"} else "measured",
               "causes": [{"id": i, "share": min(1.0, v / sum(c.values()))} for i, v in c.most_common(4) if i in A.CAUSES]}
              for (f, n), c in sorted(by_line.items(), key=lambda x: -sum(x[1].values()))[:20] if sum(c.values()) > 0]
-    overheads = A.overheads(run_, work, steps, by_item, item_line, base, wall, states is not None)
+    overheads = A.overheads(run_, work, steps, by_item, item_line, base, wall, states is not None, once)
     units, called = A.units(run_)
     spans = A.spans(steps, called, wall, begun)
     ranked = sorted(((v, c, i) for (c, i), v in by_item.items() if c), reverse=True)
@@ -460,9 +504,11 @@ def inside(request, command, base, trivially, added, load, processes, begun, sta
     answer = A.sentence(top_cause, top_item, top_t, wall, where, unexplained, by_cause)
     seen = [p for p in processes]
     often = "twice" if runs == 2 else "three times, because a recording failed"
-    caveats = [f"It ran {often}: with nothing added ({seconds(base['seconds'])}, the cost above) and watched ({seconds(wall)}), which gives the shares.",
+    caveats = [f"It ran once, watched, as --once asks: {seconds(wall)}. How long it takes with nothing added isn't known; it can be shorter." if once else
+               f"It ran {often}: with nothing added ({seconds(base['seconds'])}, the cost above) and watched ({seconds(wall)}), which gives the shares.",
                f"The Mac's load was {load:.0f} on {os.cpu_count()} cores when it began. Other programs' work shows here as waiting for a core, and as slower code."]
-    if wall > 1.25 * base["seconds"]:
+    caveats += failed(base)
+    if not once and wall > 1.25 * base["seconds"]:
         caveats.append(f"Watching made it {wall / base['seconds']:.1f} times as long. That time is where it switches, waits or calls most often, so the shares of those are too "
                        "large. Compare them with each other, not with the cost.")
     if states is None:
@@ -479,8 +525,8 @@ def inside(request, command, base, trivially, added, load, processes, begun, sta
     return {"format": 1, "backend": "cpu",
             "target": {"name": f"{chip()} (macOS {platform.mac_ver()[0]})", "detail": "run as it is, with a library that times its calls"},
             "subject": subject(request, command), "workload": {"inputs": {"command": " ".join(command)}, "generated": False},
-            "metric": {"name": "wall time", "unit": "s", "value": base["seconds"], "low": base["seconds"], "high": base["seconds"], "samples": 1, "source": "measured"},
-            "limit": None, "causes": causes, "unexplained": unexplained, "units": units, "moves": [], "spans": spans, "operations": operations, "overheads": overheads,
+            "metric": {"name": "wall time while watched" if once else "wall time", "unit": "s", "value": base["seconds"], "low": base["seconds"], "high": base["seconds"], "samples": 1,
+                       "source": "measured"}, "limit": None, "causes": causes, "unexplained": unexplained, "units": units, "moves": [], "spans": spans, "operations": operations, "overheads": overheads,
             "lines": lines, "advice": A.advise(ranked, item_line, wall), "caveats": caveats, "answer": answer}
 
 

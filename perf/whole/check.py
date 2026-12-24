@@ -58,7 +58,7 @@ def judge(case, rec) -> dict:
 def cost(command, tmp) -> dict:
     """Wall time with our library over the time without it, in pairs whose order alternates."""
     starter, library = explain.build()
-    watched = dict(os.environ, PERF_WHOLE_ADD=str(library), PERF_WHOLE_DIR=str(tmp / "cost"))
+    watched = dict(explain.watching(tmp / "cost"), PERF_WHOLE_ADD=str(library))
     ratios, plain = [], []
     for i in range(6):
         got = {}
@@ -113,8 +113,7 @@ def main(argv=None):
                         raise ValueError("; ".join(bad))
                     row = judge(c, rec)
                     row["load"] = round(load, 1)
-                    own = next(o for o in rec["overheads"] if o["name"] == "this profiler")
-                    row["watched"] = row["wall"] + (own["seconds"] or 0)
+                    row["watched"] = max((s["end"] for s in rec["spans"]), default=None)
                 except Exception as err:  # noqa: BLE001 - a failure is a miss, not a crash
                     row = {"file": c["file"], "held_out": c["held_out"], "want": c["cause"], "got": None, "error": f"{type(err).__name__}: {err}"[:400], "cause_ok": False, "part_ok": False,
                            "line_ok": False}

@@ -198,7 +198,7 @@ class Run:
             done = [(q.ended, q) for q in self.all if q is not p and q.ended and c.t0 <= q.ended <= c.t1]
             if done:
                 t, q = max(done, key=lambda x: x[0])
-                return t, q, q.main
+                return t, q, q.last_thread()
         return None
 
     def holder(self, p, tid, a, b):
@@ -216,7 +216,7 @@ class Run:
 
     def walk(self):
         """The steps, from the first to the last."""
-        out, p, tid, t = [], self.last_image, self.last_image.main, self.end
+        out, p, tid, t = [], self.last_image, self.last_image.last_thread(), self.end
         for _ in range(5_000_000):
             if t <= self.start + 1e-9:
                 break
@@ -319,7 +319,7 @@ class Run:
                 return q, q.main, since
             end = min(q.ended or q.last, t)
             out.append(Step(end, t, p, tid, "launch", "ending a process", c))
-            return q, q.main, end
+            return q, q.last_thread(), end
         if began:
             since = min(began[-1][1], t)
             self.unseen(out, p, tid, max(since, self.start), t, c, name)

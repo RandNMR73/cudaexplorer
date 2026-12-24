@@ -84,7 +84,7 @@ def busy() -> bool:
     return bool(got.strip())
 
 
-def record(starter, library, command, logs, tmp, limit, with_faults):
+def record(starter, library, command, logs, tmp, limit, with_faults, env):
     """(States, '') or (None, why not). `logs` holds what the program wrote if it was started at all."""
     try:
         if busy():
@@ -92,7 +92,7 @@ def record(starter, library, command, logs, tmp, limit, with_faults):
         inst = package()
         trace = tmp / "r.trace"
         proc = subprocess.Popen(["/usr/bin/xctrace", "record", "--package", str(inst), "--instrument", NAME, "--no-prompt", "--output", str(trace), "--time-limit", f"{limit}s",
-                                 "--target-stdout", "-", "--env", f"PERF_WHOLE_DIR={logs}", "--launch", "--", str(starter), "watched", str(tmp / "watched"), str(library),
+                                 "--target-stdout", "-", *(x for k in ("PERF_WHOLE_DIR", "NODE_OPTIONS") for x in ("--env", f"{k}={env[k]}")), "--launch", "--", str(starter), "watched", str(tmp / "watched"), str(library),
                                  *map(str, command)], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
         try:
             said, _ = proc.communicate(timeout=limit + 60)
