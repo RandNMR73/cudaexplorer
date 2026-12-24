@@ -9,7 +9,7 @@ import tempfile
 import time
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import collect
@@ -43,6 +43,33 @@ class Thread:
     shares: dict = field(default_factory=dict)      # region -> part of its time on a core
     seen: Counter = field(default_factory=Counter)  # core -> samples
     moved: int = 0
+    name: str = ""
+
+
+class Small(Refused):
+    """The program ran, but the function took too little of it to be explained there."""
+    seconds = 0.0
+
+
+def _only(s, prog, threads, groups, rec, slide):
+    """What belongs to one function of a whole program's run: its own code and what the compiler merged into it, in every thread, from every
+    caller. Returns the threads with that part of their time, its groups and samples, and its part of the run's time on a core."""
+    own = {k: g for k, g in groups.items() if k[0] == s.symbol or k[0].startswith(s.symbol + ".")}
+    samples = [x for x in rec.samples if x.tid in threads and x.pc and (at := prog.find(x.pc - slide)) and at[1] in own]
+    whole, kept = sum(t.cpu for t in threads.values()) or 1, {}
+    for tid, t in threads.items():
+        p = sum(v for k, v in t.shares.items() if k in own)
+        if p:
+            n = replace(t, shares={k: v / p for k, v in t.shares.items() if k in own}, lock_wall=0, lock_cpu=0, locks=0, waits=0, join=0, kernel=0, spans=[], seen=Counter(), moved=0,
+                        **{k: getattr(t, k) * p for k in ("cpu", "ins", "cyc", "cyc_e", "ins_e")})
+            n.seen.update((x.core, x.pcore) for x in samples if x.tid == tid)
+            kept[tid] = n
+    part = sum(t.cpu for t in kept.values()) / whole
+    if len(samples) < 40:
+        err = Small("the program's own run never got to it" if not samples else f"it takes only {part:.1%} of the program's own run")
+        err.seconds = sum(t.cpu for t in kept.values()) / 1e9
+        raise err
+    return kept, own, replace(rec, samples=samples), part
 
 
 def undisturbed(t) -> float:
@@ -86,7 +113,7 @@ class Program:
     def __init__(self, built, costs):
         ops = pipeline.disassemble(built.run)
         self.lines = source.Lines(built.tmp / "run.dSYM")
-        self.regions = []
+        self.ops, self.regions = ops, []
         for f, o in ops.items():
             if o and not f.startswith(("perf_", "__", "0x")):
                 self.regions += pipeline.regions(f, o)
@@ -186,22 +213,19 @@ def _explain(g, prog, places, costs, locks):
         return
     work = [(r, n * len(r.ops) / r.core) for r, n in rs]
     whole = sum(w for _, w in work)
-    core, ideal, volume, mine, instead = Counter(), 0.0, 0.0, set(), 0.0
+    core, ideal, volume, mine, instead, soft = Counter(), 0.0, 0.0, set(), 0.0, 0.0
     for r, w in work:
         k = w / whole / len(r.ops)
         for cause, v in r.parts.items():
             core[cause] += k * v
         ideal += k * pipeline.least(r, costs)
+        soft += k * r.soft
         instead += k * pipeline.remainder_cost(r, costs)
         volume += k * sum(pipeline.moved(o) for o in r.ops if "sp" not in o.mem)
         mine |= {x for o in r.ops if (x := prog.lines.find(o.addr))}
     base = sum(core.values())
     per = {k: v / ins for k, v in g.counts.items()}
-    excess = c - base
-    if excess < 0:                                  # the model is too slow here: keep its proportions, not its size
-        core = Counter({k: v * c / base for k, v in core.items()})
-        ideal, excess = ideal * c / base, 0.0
-    split, ev = {k: v for k, v in core.items() if v > 0}, g.evidence
+    ev = g.evidence
     # what each kind of wait could cost at most, from its count and its measured price. Waits overlap in this core, so when they come to
     # more than the time there is, each gets its part of it; when they come to less, the rest is unexplained.
     late = sum(w for r, w in work if pipeline.guesses_from_memory(r)) / whole
@@ -236,6 +260,17 @@ def _explain(g, prog, places, costs, locks):
     if not seen["bytes"]:                          # misses were counted, but nothing says which level served them
         waits["unknown"] = per["L1D_CACHE_MISS_LD_NONSPEC"] * costs["memory"]
     could = sum(waits.values())
+    # loading what was just stored costs anything from nothing to its full price. So that price competes with the counted waits for the time
+    # there is, instead of coming first
+    if soft and c < base + could:
+        kept = max(0.0, c - base + soft) * soft / (soft + could)
+        core["store_order"] -= soft - kept
+        base -= soft - kept
+    excess = c - base
+    if excess < 0:                                  # the model is too slow here: keep its proportions, not its size
+        core = Counter({k: v * c / base for k, v in core.items()})
+        ideal, excess = ideal * c / base, 0.0
+    split = {k: v for k, v in core.items() if v > 0}
     for cause, w in waits.items():
         if w and cause != "unknown":
             split[cause] = split.get(cause, 0) + w * min(1, excess / could)
@@ -300,7 +335,8 @@ def _closed(s, prog, places, exact):
             mine = {x for o in r.ops if (x := prog.lines.find(o.addr))}
             if whole and sum(places[k]["n"] for k in mine if k in places) > 0.98 * whole:
                 r = prog.analyse(r)
-                if r.core and abs(exact / (r.core / len(r.ops)) - 1) <= 0.05:
+                # with a stored value handed over at full price, or for nothing: in between, a counter has to tell it from other waits
+                if r.core and any(abs(exact * len(r.ops) / x - 1) <= 0.05 for x in (r.core, r.core - r.soft) if x > 0):
                     return r
     return None
 
@@ -386,6 +422,8 @@ def _program(s, b, costs, chip, request, lap) -> Run:
         both = sorted((wall, length(ts)))
         return ts, slide, {"name": "the whole run", "unit": "seconds", "value": sum(both) / 2, "low": both[0], "high": both[1], "samples": 2, "source": "measured"}
     r = Run(source.sandboxed(b.tmp, b.run), b.tmp, Program(b, costs), 1000 if wall > 0.25 else 250, {}, threads)
+    if s.within:
+        r.micros = min(500, r.micros)
     if b.probe:
         r.replay, r.lines = lambda: source.run(b, b.probe, (), 25), source.Lines(b.tmp / "probe.dSYM")
     lap("read the code")
@@ -435,6 +473,24 @@ def _record_run(run, took, caveats):
 
 def why(request) -> dict:
     s = source.subject(request)
+    if not s.within:
+        return _why(s, request)
+    t0 = time.perf_counter()
+    try:
+        return _why(s, request)
+    except Refused as err:                          # made-up inputs are the second choice, and the answer says so
+        reason = str(err)
+    try:
+        s = source.subject(request, alone=True)
+        s.instead = reason
+        rec = _why(s, request)
+    except Refused as err:
+        raise Refused(f"{s.function} couldn't be explained in the program's own run: {reason.rstrip('.')}. With made-up inputs: {err}") from None
+    rec["target"]["took"] = {"whole program first": round(time.perf_counter() - t0 - sum(rec["target"]["took"].values()), 2), **rec["target"]["took"]}
+    return rec
+
+
+def _why(s, request) -> dict:
     chip, before = chipcosts.chip(), os.getloadavg()[0]
     took, t0 = {}, time.perf_counter()
 
@@ -447,7 +503,7 @@ def why(request) -> dict:
         costs = chipcosts.costs()
         b = source.build(s, Path(tmp), chip)
         lap("build")
-        run = (_function if s.function else _program)(s, b, costs, chip, request, lap)
+        run = (_function if s.function and not s.within else _program)(s, b, costs, chip, request, lap)
         prog, one, caveats, unsure = run.prog, run.alone, [], ""
         if one:
             # nothing was sampled: one group whose counts are the exact ones, and no event has any time left to have cost
@@ -472,10 +528,49 @@ def why(request) -> dict:
         locks = sum(t.locks for t in threads.values()) > 100
         for g in groups.values():
             _explain(g, prog, run.places, costs, locks)
+        part = 1.0
+        for i, t in enumerate(sorted(threads.values(), key=lambda t: t.start)):
+            t.name = f"thread {i}" if i else "main"
+        if s.within:
+            span = max(t.end for t in threads.values()) - min(t.start for t in threads.values())
+            caveats += _around(s, prog, threads, groups)
+            threads, groups, rec, part = _only(s, prog, threads, groups, rec, slide)
+            cost, rough = sum(t.cpu for t in threads.values()) / 1e9, min(1.0, 2 / len(rec.samples) ** 0.5)
+            metric = {"name": f"{s.function}'s time on a core in the whole run", "unit": "seconds", "value": cost, "low": cost * (1 - rough), "high": cost * (1 + rough), "samples": len(rec.samples), "source": "sampled"}
+            caveats.insert(0, f"Explained in the program's own run, with its real arguments and data: {s.function} took {part:.0%} of the {span / 1e9:.2f} s run's time on a core. "
+                              "To see it with other sizes, give one of its arguments a value.")
         out = _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveats, dropped, locks, request.threads is not None, one, unsure, before)
+        if s.within:
+            out["workload"]["part"] = round(part, 4)
         lap("work out")
         out["target"]["took"] = took
         return out
+
+
+def _around(s, prog, threads, groups):
+    """What the reader has to know about a function that was explained inside its program."""
+    at = {r.ops[0].addr for r in prog.regions if not r.loop and r.function == s.symbol and r.ops}
+    calls = Counter()
+    for f, ops in prog.ops.items():
+        for o in ops:
+            if o.name in ("bl", "b") and (m := re.search(r"0x([0-9a-f]+)", o.text)):
+                if int(m[1], 16) in at and f != s.symbol:
+                    calls["in"] += 1
+                elif f == s.symbol and o.name == "bl":
+                    calls["out"] += 1
+    out = []
+    if calls["in"] > 1:
+        out.append(f"It is called from {calls['in']} places. Their time is counted together.")
+    if calls["out"]:
+        out.append("It calls other functions that weren't merged into it. Their time isn't in this answer.")
+    if s.kept_out:
+        out.append("The compiler would have merged it into its callers. It was kept apart here, so that its time can be told from theirs.")
+    away = sum(t.cpu * t.shares.get(("outside",), 0) for t in threads.values()) / (sum(t.cpu for t in threads.values()) or 1)
+    if away > 0.1:
+        out.append(f"{away:.0%} of the run was in system libraries or the kernel. How much of that was for this function can't be told.")
+    if any(t.locks for t in threads.values()):
+        out.append("Waiting for locks isn't in this answer, because it can't be told which function waited. Explain the whole program for that.")
+    return out
 
 
 def _per_thread(t, groups, costs, locks):
@@ -507,7 +602,7 @@ def _per_thread(t, groups, costs, locks):
 def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveats, dropped, locks, threads_asked=False, one=None, unsure="", before=0.0):
     start, end = min(t.start for t in threads.values()), max(t.end for t in threads.values())
     order = sorted(threads.values(), key=lambda t: t.start)
-    main, workers = order[0], order[1:]
+    main, workers = order[0], [] if s.within else order[1:]
     per = {t.tid: _per_thread(t, groups, costs, locks) for t in order}
     waits, total, evidence = Counter(), Counter(), {}
     lost = 0.0
@@ -540,6 +635,9 @@ def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveat
         evidence["occupancy"] = f"{serial / max(1, peak - 1) / 1e6:.0f} ms ran on one thread"
         if lost > 0.05 * parallel:
             caveats.append(f"Other programs or the system held the threads back for {lost / parallel:.0%} of their time. That time is left out.")
+    elif s.within:
+        for t in order:
+            total.update(per[t.tid])
     else:
         total.update(per[main.tid])
         lost = max(0.0, (end - start) - main.cpu)
@@ -558,6 +656,7 @@ def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveat
                             f"{sum(t.lock_wall for t in order) / 1e6:.0f} ms spent waiting")
     else:
         evidence["sync"] = "atomic updates of a line that other cores were updating too"
+    alone = s.function and not s.within
     evidence["system"] = f"{sum(t.kernel for t in order) / 1e6:.0f} ms inside the system; the program was given {main.faults:,} pages on first use"
     for g in sorted(groups.values(), key=lambda g: -g.cycles):
         for k, v in g.evidence.items():
@@ -610,7 +709,7 @@ def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveat
         return [{"id": k, "share": round(min(1.0, v), 3)} for k, v in sorted(split.items(), key=lambda x: -x[1]) if v >= 0.01]
     shown = [{"file": at[0], "line": at[1], "share": round(c / n, 4), "causes": own(groups[owner[at]].split) if owner[at] in groups else [], "source": "modelled" if one else "sampled"} for at, c in lines.most_common(12) if c / n >= 0.01]
     run = max(1, end - start)
-    if s.function is None:
+    if not alone:
         cores = Counter()
         for t in order:
             cores.update(t.seen)
@@ -618,10 +717,12 @@ def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveat
             units.append({"id": f"core {c}", "kind": "performance core" if p else "efficiency core", "parent": None, "busy": round(min(1.0, k / max(1, sum(cores.values())) * sum(t.cpu for t in order) / run), 4),
                           "share": round(k / sum(cores.values()), 4), "causes": [], "source": "sampled"})
         allcpu = sum(t.cpu for t in order) or 1
-        for i, t in enumerate(order):
-            ident = "main" if t is main else f"thread {i}"
+        for t in order:
+            ident = t.name
             units.append({"id": ident, "kind": "thread", "parent": None, "busy": round(min(1.0, t.cpu / run), 4), "share": round(t.cpu / allcpu, 4), "causes": small(per[t.tid]), "source": "sampled",
                           "cores": [{"core": f"core {c}", "share": round(k / sum(t.seen.values()), 3)} for (c, p), k in t.seen.most_common()], "moved": t.moved})
+            if s.within:                            # when it ran within the run was only sampled
+                continue
             edge = t.start
             for kind, a, z in sorted(t.spans, key=lambda x: x[2] - x[1])[-60:]:
                 if z - a > run / 2000:
@@ -651,7 +752,9 @@ def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveat
         caveats.append("The number of threads can't be set here: the program decides it, and a function runs on one.")
     if s.made_up:
         caveats.insert(0, "Made up here: " + "; ".join(s.made_up) + ". Other sizes or values can have another cause.")
-    if s.function and not s.given:
+    if s.instead:
+        caveats.insert(0, f"The inputs are made up because the real ones couldn't be used: {s.instead}")
+    if alone and not s.given:
         caveats.append("The sizes were chosen to fit in the first cache, so this doesn't show what larger data costs.")
     if dropped > 0.1:
         caveats.append(f"{dropped:.0%} of the counter samples were left out because another program had used the core in between.")
@@ -662,7 +765,7 @@ def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveat
         unsure = f"the threads were kept off the cores for {lost / sum(t.end - t.start for t in workers):.0%} of their time, so they rarely ran together"
     if not unsure and dropped > 0.35:
         unsure = f"other programs were mixed into {dropped:.0%} of the samples"
-    if not unsure and not s.function and sum(t.cyc_e for t in order) > 0.5 * sum(t.cyc for t in order):
+    if not unsure and not alone and sum(t.cyc_e for t in order) > 0.5 * sum(t.cyc for t in order):
         unsure = "most of it ran on efficiency cores, and the causes come from the performance cores"
     if unexplained > 0.05:
         away = sum(g.cycles for k, g in groups.items() if k == ("outside",)) / cycles
@@ -683,15 +786,24 @@ def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveat
         if a["share"] - c["share"] < err:
             answer = f"{name} spends its time on {SAY[a['id']][0]} ({a['share']:.0%}) and {SAY[c['id']][0]} ({c['share']:.0%}){where}: too close to say which is more."
             caveats.append(f"The first two causes are {a['share'] - c['share']:.0%} apart, and what these events cost is known to about {err:.0%} of the time.")
+    if s.made_up:                                   # whoever reads one sentence must know that it isn't about their own data
+        answer = f"On made-up inputs ({', '.join(s.made_up)}; {_size(s.bytes)} of data), {answer}"
     if unsure:
         answer = f"Not reliable: {unsure}. What was seen: {answer}"
         caveats.insert(0, f"Don't act on this one: {unsure}. Run it again when the Mac is quieter (load {load:.0f} on {cores_here} cores).")
     limit = {"value": metric["value"] * ideal * clock, "unit": metric["unit"], "reason": "the same work with full vectors, no waiting, and data in the first cache", "source": "modelled"} if ideal > 0 else None
     return {"format": 1, "backend": "cpu", "target": {"name": chip["name"], "detail": f"macOS {chip['os']}, {s.compiler} {' '.join(s.flags)}", "load": [round(before, 1), round(os.getloadavg()[0], 1)], "reliable": not unsure},
             "subject": {"file": str(s.path), "function": s.function or "main", "digest": s.digest},
-            "workload": {"inputs": {p.name: p.value if p.role == "scalar" and p.kind in "fd" else int(p.value) for p in s.params}, "generated": bool(s.made_up)},
+            "workload": {"inputs": {p.name: p.value if p.role == "scalar" and p.kind in "fd" else int(p.value) for p in s.params}, "generated": bool(s.made_up), "made_up": s.made_up, "bytes": s.bytes if alone else None},
             "metric": metric, "limit": limit, "causes": causes, "unexplained": unexplained, "units": units, "lines": shown, "advice": _advice(causes, ideal, detail, sum(g.instead * g.cycles / cycles for g in groups.values()), clock if workers else 1.0, 0 if one else n), "moves": moves, "spans": spans,
             "caveats": caveats, "answer": answer}
+
+
+def _size(n):
+    for unit in ("bytes", "KB", "MB"):
+        if n < 1024 or unit == "MB":
+            return f"{n:.0f} {unit}"
+        n /= 1024
 
 
 def prove(slow, fixed, case, pairs=7) -> dict:
@@ -704,8 +816,23 @@ def prove(slow, fixed, case, pairs=7) -> dict:
             d = Path(tmp) / str(i)
             d.mkdir()
             s = source.subject(Request(path=Path(f), function=case.get("function")))
-            built.append((s, source.build(s, d, chip, probe=i == 0 and bool(s.function))))
+            built.append((s, source.build(s, d, chip, probe=i == 0 and bool(s.function) and not s.within)))
         s0, b0 = built[0]
+        if s0.within:                               # a function inside its program: its own time in each, not the whole run's
+            def spent(f):
+                q = Request(path=Path(f), function=s0.function)
+                try:
+                    return _why(source.subject(q), q)["metric"]["value"]
+                except Small as err:                # hardly any time left is a good result, not a failure
+                    if not err.seconds:
+                        raise
+                    return err.seconds
+            got = [[0.0, 0.0] for _ in range(3)]
+            for i, g in enumerate(got):
+                for k in (0, 1) if i % 2 == 0 else (1, 0):
+                    g[k] = spent((slow, fixed)[k])
+            ratios = sorted(b / a for a, b in got)
+            return {"ratio": ratios[1], "low": ratios[0], "high": ratios[2], "pairs": 3, "held_back": 0.0}
         if s0.function:
             source.choose_inputs(s0, b0, case.get("inputs") or {}, chip)
             if [(p.name, p.type) for p in s0.params] != [(p.name, p.type) for p in built[1][0].params]:

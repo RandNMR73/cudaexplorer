@@ -1,7 +1,8 @@
 /* probe.c: what an instrumented build calls at every load and store (the hooks Clang's -fsanitize=thread inserts, given our own bodies).
    It plays the addresses through simulated caches of this chip's sizes and notes, for each place in the code, which level served it,
    how often another thread had just written the line, and whether the two threads used the same bytes of it.
-   It stops the program once it has seen enough. Built with PROBE_MS, L1_KB, L2_KB. */
+   A long program is watched whole for a while, then in stretches with gaps between them, so that what it does after a long preparation is seen
+   too. It stops the program once it has seen enough. Built with PROBE_MS, L1_KB, L2_KB. */
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdint.h>
@@ -21,20 +22,25 @@ typedef uint64_t u64; typedef uint32_t u32; typedef uint8_t u8;
 #define PCS 4096
 typedef unsigned __int128 Bits;
 typedef struct { u64 pc, n, l1, l2, false_, true_, forward, writes, atomics, bytes, seq; int64_t last; } Place;
-typedef struct Th { u64 l1[L1S][L1W]; Place p[PCS]; struct { u64 a, at; } recent[256]; u64 clock; int id; } Th;
+typedef struct Th { u64 l1[L1S][L1W]; Place p[PCS]; struct { u64 a, at; } recent[256]; u64 clock, gap, stretch; Place unseen; int id; } Th;
+#define WHOLE_MS 500            /* its own time for which a thread is watched without gaps */
+#define GAP (4 << 20)           /* accesses that go by unwatched */
+#define STRETCH (1 << 20)       /* and that are watched then, */
+#define WARM (300 << 10)        /* the first of them only to bring the caches up to date */
 static u64 l2[L2S][L2W];
 #define LINES (1 << 18)
 static struct { Bits used[8]; u64 line; u32 valid, held; int writer, contested; } own[LINES];      /* used: which of the line's 128 bytes each thread has touched */
 static __thread Th *me;
 static Th *all[64];
 static atomic_int count, over;
+static _Atomic u64 touched;             /* lines used for the first time */
 u8 *probe_lo[32], *probe_hi[32]; u64 probe_reach[32], probe_under[32], probe_accesses; int probe_n;      /* a function's buffers, set by call.c */
 static u64 now(void) { return clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID); }     /* its own time, so a busy Mac doesn't cut it short */
 void probe_report(void) {
   if (atomic_exchange(&over, 1)) for (;;) pause();        /* another thread is printing, and ends the program when it has */
   int n = atomic_load(&count);
   if (n > 64) n = 64;
-  printf("\n@perf image %llu\n", (u64)_dyld_get_image_vmaddr_slide(0));
+  printf("\n@perf touched %llu\n@perf image %llu\n", (u64)touched << LINE, (u64)_dyld_get_image_vmaddr_slide(0));
   for (int i = 0; i < n; i++) for (int k = 0; all[i] && k < PCS; k++) {
     Place *p = &all[i]->p[k];
     if (p->pc) printf("@perf place %d %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu\n", i, p->pc, p->n, p->l1, p->l2, p->false_, p->true_, p->forward, p->writes, p->atomics, p->bytes, p->seq);
@@ -59,7 +65,14 @@ static __attribute__((noinline)) void seen(u64 a, int size, int write, int atomi
     if (me->id < 64) all[me->id] = me;
   }
   Th *t = me;
-  if ((++t->clock & 65535) == 0 && !probe_n && now() > PROBE_MS * 1000000ull) { probe_report(); _exit(0); }
+  t->clock++;
+  if (t->gap) { t->gap--; return; }
+  if ((t->clock & 65535) == 0 && !probe_n && !t->stretch) {
+    u64 used = now();
+    if (used > PROBE_MS * 1000000ull) { probe_report(); _exit(0); }
+    if (used > WHOLE_MS * 1000000ull) { t->gap = GAP; t->stretch = STRETCH; return; }
+  }
+  if (t->stretch) t->stretch--;
   probe_accesses++;
   for (int i = 0; i < probe_n; i++) if (a >= (u64)probe_lo[i] - (32 << 20) && a < (u64)probe_hi[i]) {
     if (a >= (u64)probe_lo[i]) { u64 e = a + size - (u64)probe_lo[i]; if (e > probe_reach[i]) probe_reach[i] = e; }
@@ -67,7 +80,7 @@ static __attribute__((noinline)) void seen(u64 a, int size, int write, int atomi
   }
   u32 h = (u32)(pc >> 2) * 2654435761u >> 20;
   while (t->p[h].pc && t->p[h].pc != pc) h = (h + 1) & (PCS - 1);
-  Place *p = &t->p[h];
+  Place *p = t->stretch > STRETCH - WARM ? &t->unseen : &t->p[h];
   p->pc = pc; p->n++; p->writes += write; p->atomics += atomic; p->bytes += size;
   int64_t step = (int64_t)a - p->last;
   if (step > -1024 && step < 1024) p->seq++;
@@ -80,7 +93,7 @@ static __attribute__((noinline)) void seen(u64 a, int size, int write, int atomi
   int id = t->id & 31;
   u32 o = (u32)line * 2654435761u >> 14;
   Bits bits = (((Bits)1 << size) - 1) << (a & 127);
-  if (own[o].line != line) { own[o].line = line; own[o].valid = 1u << id; memset(own[o].used, 0, sizeof own[o].used); own[o].writer = write ? id : -1; own[o].held = 1u << id; own[o].contested = 0; }
+  if (own[o].line != line) { touched++; own[o].line = line; own[o].valid = 1u << id; memset(own[o].used, 0, sizeof own[o].used); own[o].writer = write ? id : -1; own[o].held = 1u << id; own[o].contested = 0; }
   else {
     int lost = !(own[o].valid >> id & 1), w = own[o].writer;
     /* A line that a thread had, lost to another's write and wants back is contested. From then on each use of it may have to fetch it from

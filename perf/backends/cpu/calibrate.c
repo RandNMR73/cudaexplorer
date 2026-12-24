@@ -29,6 +29,10 @@ static u64 lat_fdiv(void *a) { double x = 1.5, y = 1.0000001; LOOP(__asm__ volat
 static u64 lat_fdivs(void *a) { float x = 1.5, y = 1.00001f; LOOP(__asm__ volatile(R8("fdiv %s0, %s0, %s1\n") : "+w"(x) : "w"(y));) }
 static u64 lat_fsqrt(void *a) { double x = 1.5; LOOP(__asm__ volatile(R8("fsqrt %d0, %d0\n") : "+w"(x));) }
 static u64 lat_sdiv(void *a) { u64 x = 1ull << 60, y = 1; LOOP(__asm__ volatile(R8("sdiv %0, %0, %1\n") : "+r"(x) : "r"(y));) }
+/* one value a turn that goes through memory: at times the core hands it over without any wait */
+static u64 lat_forward_one(void *a) { static u64 m; LOOP(__asm__ volatile("ldr x9, [%0]\nadd x9, x9, #1\nstr x9, [%0]\n" :: "r"(&m) : "x9", "memory");) }
+/* four locked additions to four lines: how soon the next can start */
+static u64 thr_atomic(void *a) { static u64 m[64] __attribute__((aligned(128))); LOOP(for (int k = 0; k < 4; k++) atomic_fetch_add_explicit((_Atomic u64 *)&m[k * 16], 1, memory_order_relaxed);) }
 static u64 lat_forward(void *a) { static u64 m; LOOP(__asm__ volatile(R8("ldr x9, [%0]\nadd x9, x9, #1\nstr x9, [%0]\n") :: "r"(&m) : "x9", "memory");) }
 /* throughput: eight independent operations an iteration */
 static u64 thr_add(void *a) { LOOP(A("add x9,x1,#1\nadd x10,x1,#1\nadd x11,x1,#1\nadd x12,x1,#1\nadd x13,x1,#1\nadd x14,x1,#1\nadd x15,x1,#1\nadd x16,x1,#1\n") __asm__ volatile("" ::: "x9", "x10", "x11", "x12", "x13", "x14", "x15", "x16");) }
@@ -120,7 +124,7 @@ int main(int c, char **v) {
   static char small[4096] __attribute__((aligned(16384)));
   SET("core") {
     ONE(lat_add, 0) ONE(lat_mul, 0) ONE(lat_fadd, 0) ONE(lat_fmul, 0) ONE(lat_fmadd, 0) ONE(lat_vfadd, 0) ONE(lat_vfmla, 0) ONE(lat_vadd, 0)
-    ONE(lat_fdiv, 0) ONE(lat_fdivs, 0) ONE(lat_fsqrt, 0) ONE(lat_sdiv, 0) ONE(lat_forward, 0)
+    ONE(lat_fdiv, 0) ONE(lat_fdivs, 0) ONE(lat_fsqrt, 0) ONE(lat_sdiv, 0) ONE(lat_forward, 0) ONE(lat_forward_one, 0) ONE(thr_atomic, 0)
     ONE(thr_add, 0) ONE(thr_vfadd, 0) ONE(thr_vfdiv, 0) ONE(thr_load, small) ONE(thr_store, small) ONE(thr_nop, 0) ONE(thr_sdiv, 0)
     ONE(br_random, 0) ONE(br_steady, 0) ONE(lock_alone, small)
   }

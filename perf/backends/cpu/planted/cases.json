@@ -53,6 +53,8 @@
  {"file": "tree.c", "cause": "memory", "fixed": "tree_fixed.c", "held_out": false},
  {"file": "rounds.c", "cause": "memory", "fixed": "rounds_fixed.c", "held_out": false},
  {"file": "trend.c", "function": "trend", "cause": "dependency", "fixed": "trend_fixed.c", "held_out": false},
+ {"file": "chase.c", "function": "walk", "cause": "memory", "fixed": "chase_fixed.c", "held_out": false},
+ {"file": "routes.c", "function": "follow", "cause": "memory", "fixed": "routes_fixed.c", "held_out": false},
  {"file": "shapes.c", "cause": "branch", "fixed": "shapes_fixed.c", "held_out": true},
  {"file": "arrange.c", "cause": "branch", "fixed": "arrange_fixed.c", "held_out": true},
  {"file": "inventory.c", "cause": "memory", "fixed": "inventory_fixed.c", "held_out": true},

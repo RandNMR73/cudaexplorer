@@ -129,6 +129,8 @@ def decode(addr, name, text) -> Op:
             op.lat = "mul"
         elif name in ("fmov", "movi", "mvni") and not rest or name == "mov" and len(parts) == 2 and not re.search(r"\[", op.text):
             op.lat = "zero"
+            if name == "mov" or name == "movi" and re.fullmatch(r"#(0x)?0+", parts[-1]):
+                op.kind = "none"                # clearing or copying a whole register is done while renaming; other constants take a unit
         if op.lat != "zero" and name not in ("fmov", "umov", "smov", "mov", "dup", "ins"):
             op.data = ("f" if name[0] == "f" or "cvtf" in name else "i") + letter + (("x" + lanes) if vector and lanes else "")
         if fp is False or name in ("fcmp", "fccmp", "fcmpe"):
@@ -149,11 +151,12 @@ def decode(addr, name, text) -> Op:
     return op
 
 
-def simulate(ops, costs, carried=True, without=(), turns=48) -> float:
-    """Cycles an iteration once it has settled. `carried=False` lets every turn start fresh, which leaves only the widths."""
+def simulate(ops, costs, carried=True, without=(), turns=48, handed="forward") -> float:
+    """Cycles an iteration once it has settled. `carried=False` lets every turn start fresh, which leaves only the widths. `handed` is the
+    price of loading what was just stored: this has no single cost, so `forward_low` gives the other end of its range."""
     lat = dict(costs["lat"], zero=0, atomic=costs["atomic"])
     ports = {"int": costs["ports"]["int"], "fp": costs["ports"]["fp"], "load": costs["ports"]["load"], "store": costs["ports"]["store"], "imul": 2,
-             "branch": 2, "fdiv": costs["ports"]["fdiv"], "sdiv": costs["ports"]["sdiv"], "atomic": 1 / costs["atomic"]}
+             "branch": 2, "fdiv": costs["ports"]["fdiv"], "sdiv": costs["ports"]["sdiv"], "atomic": 1 / costs.get("atomic_next", costs["atomic"])}
     if "atomic" in without:
         lat["atomic"], ports["atomic"] = lat["int"], ports["store"]
     if "divide" in without:
@@ -185,9 +188,12 @@ def simulate(ops, costs, carried=True, without=(), turns=48) -> float:
                 t = max(t, need)
             cost = lat[op.lat] + op.extra
             place = (op.mem, tuple(version[r] for r in _regs(op.mem))) if op.mem else None      # the same words mean the same place until a register changes
-            if op.kind == "load" and place in stored and "forward" not in without:
+            if op.kind == "load" and place in stored:
+                # without a hand-over the value would stay in a register: it is still waited for, but costs nothing more
                 t = max(t, stored[place] - 1)
-                cost = lat["forward"]
+                cost = 0 if "forward" in without else lat.get(handed, lat["forward"])
+            if op.kind == "atomic" and place in stored and "atomic" not in without:
+                t = max(t, stored[place] - 1)       # two locked operations on one place take turns; on two places they overlap
             if op.kind in ports and not fused:
                 cap, need, c = ports[op.kind], op.slots, int(t)
                 u = used[op.kind]
@@ -217,7 +223,7 @@ def simulate(ops, costs, carried=True, without=(), turns=48) -> float:
                 if k == "int":
                     ready[r] = max(clock, ready.get(r, 0)) + lat["int"]        # the address moves on without waiting for the data
                     version[r] += 1
-            if op.kind == "store" and place:
+            if op.kind in ("store", "atomic") and place:
                 stored[place] = end + 1
             last = max(last, end)
             retire.append(last)
@@ -277,6 +283,7 @@ class Region:
     inner: bool = True
     core: float = 0             # cycles a turn with all data at hand and every branch predicted
     parts: dict = field(default_factory=dict)       # that, by cause
+    soft: float = 0             # the part of it that may not be there: a stored value is at times handed over without a wait
     ideal: float = 0            # cycles a turn if it were vector and nothing waited
     lanes: int = 1              # how many times wider it could be, when it is one at a time
     reason: str = ""
@@ -369,6 +376,7 @@ def analyse(r, costs, remarks=()) -> Region:
         p[cause] = min(left, max(0.0, core - simulate(ops, costs, without=(cause,)))) if there else 0.0
         left -= p[cause]
     r.core, r.ideal = core, width
+    r.soft = min(p["forward"], max(0.0, core - simulate(ops, costs, handed="forward_low"))) if p["forward"] else 0.0
     r.parts = {"divide": p["divide"], "sync": p["atomic"], "store_order": p["forward"], "dependency": max(0.0, left)}
     words = " ".join(remarks)
     lanes = one_at_a_time(r)

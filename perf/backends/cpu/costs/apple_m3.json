@@ -47,7 +47,9 @@
   "bump_together": 4.601,
   "atomic_apart": 6.839,
   "atomic_together": 24.4,
-  "atomic_same": 56.873
+  "atomic_same": 56.873,
+  "lat_forward_one": 1.0,
+  "thr_atomic": 9.93
  },
  "lat": {
   "int": 0.9983458562494784,
@@ -61,7 +63,8 @@
   "fsqrt": 13.002568562825521,
   "sdiv": 7.001434658400564,
   "load": 4.470579779077692,
-  "forward": 5.251264719658985
+  "forward": 5.251264719658985,
+  "forward_low": 0.0
  },
  "ports": {
   "int": 6.749078801304452,
@@ -93,5 +96,6 @@
   "memory": 6.807054793492616,
   "memory4": 16.119724848825914
  },
- "refill": 9.8
+ "refill": 9.8,
+ "atomic_next": 2.48
 }
