@@ -26,12 +26,13 @@ A CPU, a GPU and a Tensix core all fit. Say what your chip has, and leave out wh
 | `count` | how many of this part one core has |
 | `shared_by` | how many cores, or threads, share one |
 | `size` | places in a queue, entries of a predictor or table |
-| `width` | how many a cycle |
+| `width` | how many a cycle. On a queue: how many may leave it in one cycle |
 | `packs` | how many instructions one place can hold, when that is more than one |
 | `latency` | cycles: through a unit, of a miss in a table, of a wrong guess |
 | `rate` | how many one unit starts a cycle; 0.5 is one every second cycle |
 | `takes` | classes of work that go through it, or `["all"]` |
 | `held` | for a queue: `[from, until]`, when a place is taken and when it is free again. The moments are `fetched`, `decoded`, `renamed`, `issued`, `done`, `retired`, `written` (a store has reached the cache) |
+| `order` | on a queue: `"in"` when only its oldest may leave. On a core, in `cores`: `"in"` when no instruction starts before all earlier ones have. Left out: out of order |
 | `per` | what one of it belongs to when that isn't the core: `thread`, `warp`, `wave`, `subcore` |
 | `cases` | for a rule: `[{"text": "cmp + b.eq", "says": "joined", "kind", "source", "note"}]`, with `says` one of `joined`, `removed`, `kept`, `unknown` |
 
@@ -83,4 +84,5 @@ got = model.run(chip, "p", program, turns)      # core/model.py, Python 3.9, not
 | `front:ID` | nothing came from the front end, held up by this part (`front:jump`: the rest of the group after a taken branch) |
 | `guess` | the front end was on a wrong path, or getting back from it |
 | `back:ID` | this queue was full. `because` says what its oldest instruction was waiting for: a unit, a result, or a level of memory |
+| `wait:result`, `wait:unit` | on an in-order core: the next instruction needs a result that isn't there, or a unit that is taken |
 | `unexplained` | the measured time that the model has no cycles for. Only there when the loop was measured too |

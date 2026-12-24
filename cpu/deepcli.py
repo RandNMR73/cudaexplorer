@@ -7,13 +7,28 @@ from pathlib import Path
 import core
 import deep
 
-VERBS = ("cycles", "memory", "cache")
+VERBS = ("cycles", "memory", "cache", "core")
 
 
 def add(sub):
     c = sub.add_parser("cycles", help="a loop cycle by cycle: what each instruction waited for, the longest chain, what limits it (modelled)")
     m = sub.add_parser("memory", help="every load and store of one call: strides, lines, pages, reuse, lines two threads both write (measured)")
     k = sub.add_parser("cache", help="a chip's cache levels, and one call of a program through them: what each level found, and why the rest missed (modelled)")
+    r = sub.add_parser("core", help="what is inside a processor core, front end to retirement; and one loop in it: where every slot of every cycle went (modelled)")
+    r.add_argument("where", metavar="[CHIP] [FILE[:FUNCTION]]", nargs="*", help="a chip by its id, a file, or both. Without a file: the core alone. Without a chip: this Mac's")
+    r.add_argument("--core", help="which kind of core, by id, such as e; the first when left out. --core all shows each")
+    r.add_argument("--part", help="everything known of one part, by id, with the curve behind it")
+    r.add_argument("--target", default="arm-native", choices=list(core.TARGETS))
+    r.add_argument("--compiler", default="clang" if (core.LLVM / "clang").exists() else "apple-clang")
+    r.add_argument("--flags", default="-O3", help="written --flags=-O2")
+    r.add_argument("--loop", type=int, help="which loop, by its number; 1 is the busiest guess")
+    r.add_argument("--line", type=int, help="the loop with this source line in it")
+    r.add_argument("--first", type=int, default=0, help="the first turn whose instructions are listed, counted from 0")
+    r.add_argument("--turns", type=int, default=1)
+    r.add_argument("--real", action="store_true", help="use the addresses one call really touches, recorded here")
+    r.add_argument("--wrong", type=int, metavar="N", help="what if a branch of the loop is guessed wrong once in N turns")
+    r.add_argument("--run", action="store_true", help="measure the call too, and say how much of its time the model can't explain")
+    r.add_argument("--json", action="store_true")
     for p in (c, m, k):
         p.add_argument("where", metavar="FILE[:FUNCTION]", nargs="?" if p is k else None, help="kernel, unless you name another function" + (". Left out: the chip alone" if p is k else ""))
         p.add_argument("--target", default="arm-native", choices=list(core.TARGETS))
@@ -38,6 +53,9 @@ def add(sub):
 
 
 def do(args):
+    if args.verb == "core":
+        import pipecli
+        return pipecli.do(args)
     if args.verb == "cache" and (args.chip == "list" or not args.where):
         return chip_(args)
     file, function = deep.parts(args.where)

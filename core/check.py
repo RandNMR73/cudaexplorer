@@ -13,7 +13,7 @@ KINDS = ("width", "queue", "unit", "predictor", "table", "rule")
 SAYS = ("measured", "documented", "modelled", "unknown")
 MOMENTS = ("fetched", "decoded", "renamed", "issued", "done", "retired", "written")
 VALUES = ("count", "shared_by", "size", "width", "packs", "latency", "rate")
-PLAIN = ("id", "core", "stage", "name", "kind_of", "takes", "next", "about", "held", "per", "file", "cases", "note")
+PLAIN = ("id", "core", "stage", "name", "kind_of", "takes", "next", "about", "held", "order", "per", "file", "cases", "note")
 INSIDE = ("value", "unit", "kind", "source", "spread", "when", "on", "note", "by", "least", "most", "others", "curve")
 RULED = ("joined", "removed", "kept", "unknown")
 
@@ -46,7 +46,8 @@ def value(at, v, curves):
 def problems(chip):
     out, parts = [], chip["pipeline"]
     ids, cores, curves = [p.get("id") for p in parts], {c["id"] for c in chip["cores"]}, {c.get("name") for c in chip["curves"]}
-    out += [f"{chip['id']}: two parts are called {i}" for i in sorted({str(i) for i in ids if ids.count(i) > 1})]
+    out += [f"{chip['id']}: two parts are called {i}" for i in chip.get("twice", [])]
+    out += [f"{chip['id']}, core {c['id']}: order is \"in\" or left out" for c in chip["cores"] if c.get("order") not in (None, "in")]
     known = {w["id"] for w in chip["work"]} | {"all"}
     for p in parts:
         at = f"{chip['id']}, {p.get('id', 'a part without an id')}"
@@ -60,6 +61,8 @@ def problems(chip):
         out += [f"{at}: next, {n!r}, isn't a part" for n in p.get("next", []) if n not in ids]
         if "held" in p and not (isinstance(p["held"], list) and len(p["held"]) == 2 and all(m in MOMENTS for m in p["held"]) and MOMENTS.index(p["held"][0]) < MOMENTS.index(p["held"][1])):
             out.append(f"{at}: held is [from, until], two of {', '.join(MOMENTS)}, in that order")
+        if p.get("order") not in (None, "in"):
+            out.append(f"{at}: order is \"in\" or left out")
         if chip["work"]:
             out += [f"{at}: takes {t!r}, which work doesn't have" for t in p.get("takes", []) if t not in known]
         for c in p.get("cases", []):

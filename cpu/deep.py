@@ -133,4 +133,18 @@ def api(build_args):
         except core.Refused as e:
             one, why = None, str(e)
         return {"chips": caches.chips(), "chip": one, "why": why}
-    return {"cycles": cycles_, "memory": memory_, "cache": cache_, "caches": caches_}
+
+    def pipe_(body):
+        import pipe
+        args = settings(body)
+        built = listing(**args, syntax="att" if body.get("syntax") == "att" else "intel")
+        start, end = _whole(body, "start", 0, 0, len(built["rows"])), _whole(body, "end", 0, 0, len(built["rows"]))
+        got = pipe.look(built, start, end, _name(body, "chip"), _name(body, "core"), _whole(body, "first", 0, 0, 100000), _whole(body, "turns", 3, 1, 24), args, bool(body.get("real")), _whole(body, "wrong", None, 2, 10000))
+        if body.get("run"):
+            got["check"] = pipe.compare(args, built, start, end, got)
+        return got
+
+    def pipeline_(body):
+        import pipe
+        return pipe.whole_chip(_name(body, "chip"))
+    return {"cycles": cycles_, "memory": memory_, "cache": cache_, "caches": caches_, "pipe": pipe_, "pipeline": pipeline_}

@@ -41,12 +41,14 @@ def _join(into, rows, key):
 
 
 def put_together(files, name=""):
-    out = {"id": files[0]["id"], "name": files[0].get("name", name), "kind": None, "about": "", "cores": [], "pipeline": [], "work": [], "curves": [], "notes": []}
+    out = {"id": files[0]["id"], "name": files[0].get("name", name), "kind": None, "about": "", "cores": [], "pipeline": [], "work": [], "curves": [], "notes": [], "twice": []}
     for x in files:
         for k in ("name", "kind", "about"):
             out[k] = x.get(k) or out[k]
         out["notes"] += [n for n in x.get("notes", []) if isinstance(n, str) and x.get("pipeline")]
         out["curves"] += [c for c in x.get("curves", []) if c.get("part")]
+        ids = [p.get("id") for p in x.get("pipeline") or ()]
+        out["twice"] += sorted({str(i) for i in ids if ids.count(i) > 1})
         _join(out["cores"], x.get("cores"), lambda c: c["id"])
         _join(out["pipeline"], x.get("pipeline"), lambda p: p["id"])
         _join(out["work"], x.get("work"), lambda w: (w.get("core"), w["id"]))

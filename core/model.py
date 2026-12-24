@@ -28,7 +28,8 @@ class _Queue:
         self.id, self.name, self.size, self.file = p["id"], p["name"], _value(p, "size"), p.get("file")
         self.takes, (self.frm, self.until) = set(p.get("takes", ["all"])), p["held"]
         self.packs = _value(p, "packs", 1)
-        self.next = p.get("next", [])
+        self.next, self.inorder, self.was = p.get("next", []), p.get("order") == "in", 0
+        self.width, self.went = _value(p, "width"), 0       # how many may leave in one cycle
         self.used, self.full_cycles, self.lost, self.most, self.over = 0, 0, 0, 0, []
         self.holders = []                                   # numbers of the instructions in it, the oldest first; those that left are dropped when seen
 
@@ -92,7 +93,7 @@ class _Even:
         return whole + (1 if up else 0)
 
 
-def run(chip, core, program, turns, keep=(0, 3), settle=0.5):
+def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360):
     """`program`: one turn, in program order, each {"class", "uses", "defs"} and, where it matters:
        "latency"  instead of the class's own.             "late"     {register: cycles}: wanted only that much later than the rest
        "removed"  takes a slot and never a unit.          "joined"   goes with the one before and takes nothing of its own
@@ -100,10 +101,12 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5):
        "taken"    a branch that jumps.                    "wrong"    guessed wrong every so many turns, such as 10
        "each"     [{…}, …] any of these again for turn 0, 1, …, repeated
        "quick"    [registers] it writes that are ready after one cycle, whatever the rest takes: a pointer that moves on
+    `points`: how finely each queue's filling is told: at most so many numbers, each the highest of some cycles.
     `keep`: turns whose instructions are listed one by one, first and count. The slots are those of the settled part, the last `settle` of the turns."""
     if not program:
         raise Refused("There is nothing to run.")
     m, count, even = parts(chip, core), len(program), _Even()
+    inorder = next((c.get("order") == "in" for c in chip.get("cores", []) if c.get("id") == core), False)      # nothing starts before all that came earlier has
     W, queues, units = m["width"], m["queues"], m["units"]
     for op in program:
         op.setdefault("writes", {})
@@ -207,6 +210,24 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5):
         for q, need in s["holds"].get(moment, ()):
             q.used -= need
 
+    def held_up(op):
+        """In order: the reason why this one can't start in this cycle, or None."""
+        late = op.get("late") or {}
+        for r in (*op.get("uses", ()), *op.get("defs", ())):
+            p = made.get(r)
+            if p is None:
+                continue
+            when = S[p]["ready_out"].get(r, S[p]["done"])
+            if when is None or when - late.get(r, 0) > cycle:
+                at = root(p)
+                return "wait:result", at["kind"], S[p]["i"], at.get("level") or S[p]["op"]["class"]
+        if not any(q.need(op) for q in behind.values()) and not any(op["class"] in u.takes and u.free < cycle + 1 - 1e-9 for u in units):
+            return "wait:unit", "unit", program_at(op), op["class"]
+        return None
+
+    def program_at(op):
+        return buffer[0] % count if buffer else None
+
     while head < total and cycle < MOST:
         # done, and leaving in order
         while ends and ends[0][0] <= cycle:
@@ -237,6 +258,9 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5):
                 release(head, "written")
                 head += 1
             gone += 1
+        for q in queues:
+            q.went = 0
+            q.was = q.used                                  # an in-order core sees a place that is left this cycle in the next one
         # to the units, the oldest that is ready first
         while later and later[0][0] <= cycle:
             _, n = heapq.heappop(later)
@@ -246,6 +270,14 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5):
             pick = None
             for (sched, k), heap in ready.items():
                 if heap and (pick is None or heap[0] < pick[0]):
+                    if sched is not None and behind[sched].width and behind[sched].went >= behind[sched].width:
+                        continue
+                    if sched is not None and behind[sched].inorder:
+                        line = behind[sched].holders
+                        while line and S[line[0]]["issued"] is not None:
+                            line.pop(0)
+                        if line and line[0] != heap[0]:
+                            continue                        # it isn't at the head of its queue
                     may = [u for u in free if k in u.takes and (sched is None or u.part in behind[sched].next)]
                     if may:
                         pick = (heap[0], (sched, k), min(may, key=lambda u: len(u.takes)))
@@ -257,6 +289,8 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5):
                 del ready[key]
             s, op = S[n], S[n]["op"]
             s["issued"], s["unit"] = cycle, u.name
+            if key[0] is not None:
+                behind[key[0]].went += 1
             each = op.get("rate") or u.rate or 1
             u.free = max(u.free, cycle) + op.get("slots", 1) / each
             u.busy += 1
@@ -298,10 +332,12 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5):
                 need = 0 if op.get("removed") and q.until == "issued" else q.need(op)
                 if need and q.until == "issued" and len([1 for x in behind.values() if x.need(op)]) > 1:
                     continue                                # one of several schedulers: chosen below
-                if need and q.used + need > q.size:
+                if need and (q.was if inorder and not used else q.used) + need > q.size:
                     block = q
                     break
             sched = None
+            if inorder and not block and not op.get("removed"):
+                block = held_up(op)                         # what it needs isn't there, or its unit is taken
             if not block and not op.get("removed"):
                 able = [q for q in behind.values() if q.need(op)]
                 if able:
@@ -374,6 +410,15 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5):
                     s["done"] = max([cycle] + [S[p]["done"] for p in src])
             else:
                 supplied(n)
+                if inorder and not sched:                   # it starts now: there is no queue to wait in
+                    later[:] = [x for x in later if x[1] != n]
+                    heapq.heapify(later)
+                    u = min((u for u in units if op["class"] in u.takes and u.free < cycle + 1 - 1e-9), key=lambda u: len(u.takes))
+                    s["ready"] = s["issued"] = cycle
+                    s["unit"], u.busy = u.name, u.busy + 1
+                    u.free = max(u.free, cycle) + op.get("slots", 1) / (op.get("rate") or u.rate or 1)
+                    finish(n, cycle + s["latency"])
+                    heapq.heappush(ends, (s["done"], n))
             for r in op.get("defs", ()):
                 made[r] = n
             if op.get("wrong_now"):
@@ -385,7 +430,9 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5):
         # account for the slots
         cause = None
         if used < W:
-            if why is not None:
+            if isinstance(why, tuple):                      # an in-order core: the next one can't start yet
+                cause = why
+            elif why is not None:
                 while why.holders and (S[why.holders[0]]["gone"] or why.until in ("issued", "done") and S[why.holders[0]][why.until] is not None and S[why.holders[0]][why.until] <= cycle):
                     why.holders.pop(0)
                 oldest = why.holders[0] if why.holders else head
@@ -435,7 +482,7 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5):
         cycle += 1
     if head < total:
         m["left"].append(f"Cut after {MOST:,} cycles.")
-    return _result(m, S, program, count, turns, lost, queues, units, cycle, first, keep, settled_at)
+    return _result(m, S, program, count, turns, lost, queues, units, cycle, first, keep, settled_at, points)
 
 
 def _at(op, turn):
@@ -472,7 +519,7 @@ def _thin(values, most=360):
     return each, [max(values[i:i + each]) for i in range(0, len(values), each)]
 
 
-def _result(m, S, program, count, turns, lost, queues, units, cycle, first, keep, settled_at):
+def _result(m, S, program, count, turns, lost, queues, units, cycle, first, keep, settled_at, points):
     W = m["width"]
     end = max((s["retired"] for s in S if s and s["retired"] is not None), default=cycle)
     came = [s["renamed"] for s in S if s]                   # the settled part, from in to in: the end, when nothing more comes, isn't in it
@@ -525,7 +572,7 @@ def _result(m, S, program, count, turns, lost, queues, units, cycle, first, keep
     cycles = ((S[-1]["retired"] if S[-1] and S[-1]["retired"] is not None else cycle) - last_before) / max(1, b - a)
     qs = []
     for q in queues:
-        each, over = _thin(q.over)
+        each, over = _thin(q.over, points)
         now = q.over[begin:stop] or q.over
         qs.append({"id": q.id, "name": q.name, "size": q.size, "most": max(q.over, default=0), "usual": round(sum(now) / max(1, len(now)), 1), "stopped": sum(1 for _, c in body if c and c[0] == "back:" + q.id), "lost": slots.get("back:" + q.id, 0), "each": each, "over": over})
     return {"kind": "modelled", "width": W, "narrow": m["narrow"], "turns": turns, "instructions": count, "cycles": round(cycles, 3), "total_cycles": end, "settled": [begin, stop], "slots": slots, "slot_total": len(body) * W,

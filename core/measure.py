@@ -172,13 +172,16 @@ def steps(a, b, by):
 ROOT, DIVIDE = "fsqrt d0, d0", "sdiv x20, x20, x21"
 
 
-def window(filler, k=24, before="", chain="fp", unit=1, setup="", after=""):
-    """Chain A, `before`, N fillers, chain B; both chains start from where both ended a pass ago."""
-    a, b, join = (ROOT, "fsqrt d1, d1", "fmax d0, d0, d1; fmov d1, d0") if chain == "fp" else (DIVIDE, "sdiv x22, x22, x21", "and x20, x20, x22; mov x22, x20")
+def window(filler, k=24, before="", chain="fp", unit=1, ke=12):
+    """Chain A, `before`, N fillers, chain B; both chains start from where both ended a pass ago. A is short enough not to fill a scheduler itself: `ke` links on an efficiency core.
+    The integer chains are divisions and then multiplications, as an efficiency core has one divider, busy for all 7 cycles."""
+    a, b, join = (ROOT, "fsqrt d1, d1", "fmax d0, d0, d1; fmov d1, d0") if chain == "fp" else (DIVIDE, "mul x22, x22, x21", "and x20, x20, x22; mov x22, x20")
 
-    def make(n):
-        body = [(k, a), *([(1, before)] if before else []), (n // unit, filler), *([(1, "; ".join(lines(filler)[:n % unit]))] if n % unit else []), (k, b), (1, join)]
-        return straight(body, setup=setup or "mov x21, #1; mov x20, #1; mov x22, #1")
+    def make(n, core="P"):
+        m = k if core == "P" else ke
+        body = [(m, a), *([(1, before)] if before else []), (n // unit, filler), *([(1, "; ".join(lines(filler)[:n % unit]))] if n % unit else []), (m if chain == "fp" else m * 7 // 3, b), (1, join)]
+        return straight(body, setup="mov x21, #1; mov x20, #1; mov x22, #1")
+    make.jump = lambda core: (13 if chain == "fp" else 7) * (k if core == "P" else ke)
     return make
 
 
@@ -188,20 +191,23 @@ def fits(name, title, filler, xs, **how):
 
 
 W = "One chain, N of these, a second chain"
-fits("nops", "No-ops in flight", "nop", {"P": steps(200, 3400, 100), "E": steps(50, 1500, 50)}, k=44, fine=8)
+fits("nops", "No-ops in flight", "nop", {"P": steps(200, 3400, 100), "E": steps(50, 1100, 25)}, k=44, ke=14, fine=8)
 fits("adds", "Integer results in flight", "add x5, x6, x7", {"P": steps(40, 760, 20), "E": steps(10, 300, 10)})
 fits("compares", "Flag results in flight", "cmp x6, x7", {"P": steps(20, 400, 10), "E": steps(5, 200, 5)})
 fits("adds_flags", "Results that write a register and the flags", "adds x5, x6, x7", {"P": steps(20, 400, 10), "E": steps(5, 200, 5)})
 fits("vectors", "Vector results in flight", "fadd v5.4s, v6.4s, v7.4s", {"P": steps(40, 760, 20), "E": steps(10, 300, 10)}, chain="int", k=40)
 fits("both", "Integer and vector results, one of each in turn", "add x5, x6, x7; fadd v5.4s, v6.4s, v7.4s", {"P": steps(40, 1000, 24), "E": steps(10, 400, 10)}, unit=2, fine=2)
-fits("moves", "Copies of a register in flight", "mov x5, x6", {"P": steps(100, 2600, 100), "E": steps(20, 800, 20)}, k=36, fine=8)
+fits("moves", "Copies of a register in flight", "mov x5, x6", {"P": steps(100, 2600, 100), "E": steps(20, 800, 20)}, k=36, ke=13, fine=8)
 fits("constants", "Constants in flight", "mov x5, #7", {"P": steps(40, 1000, 24), "E": steps(10, 400, 10)}, fine=2)
 fits("loads", "Loads in flight", "ldr x5, [x1]", {"P": steps(20, 420, 10), "E": steps(5, 200, 5)})
 fits("stores", "Stores in flight", "str x5, [x1, #8]", {"P": steps(20, 400, 10), "E": steps(4, 160, 4)})
+OLDER = "fmov x9, d0; and x9, x9, #1; ldr x10, [x1, x9]"         # an older load whose address isn't known: nothing after it may be let go
+fits("load_queue", "Loads behind a load without an address", "ldr x5, [x1]", {"P": steps(20, 420, 10), "E": steps(5, 200, 5)}, before=OLDER)
+fits("store_queue", "Stores behind a load without an address", "str x5, [x1, #8]", {"P": steps(10, 400, 10), "E": steps(4, 160, 4)}, before=OLDER)
 fits("untaken", "Branches in flight, none taken", "tbnz x6, #5, 1f; 1:", {"P": steps(20, 500, 12), "E": steps(5, 200, 5)})
 fits("groups", "Loads, stores and branches in turn", "ldr x5, [x1]; str x5, [x1, #8]; tbnz x6, #5, 1f; 1:; tbnz x6, #5, 1f; 1:", {"P": steps(40, 720, 20), "E": steps(8, 240, 8)}, unit=4, fine=4)
 fits("groups_ls", "Loads and stores in turn", "ldr x5, [x1]; str x5, [x1, #8]", {"P": steps(20, 420, 10), "E": steps(4, 160, 4)}, unit=2, fine=2)
-fits("load_nops", "A load and six no-ops in turn", "ldr x5, [x1]" + "; nop" * 6, {"P": steps(140, 2660, 70), "E": steps(28, 700, 14)}, unit=7, k=36, fine=7)
+fits("load_nops", "A load and six no-ops in turn", "ldr x5, [x1]" + "; nop" * 6, {"P": steps(140, 2660, 70), "E": steps(28, 700, 14)}, unit=7, k=44, ke=14, fine=7)
 
 WAIT = "fmov x5, d0"                    # an integer that isn't there before chain A is through
 ZERO = "fmov x5, d0; and x5, x5, #1"    # the same, and always 0: an address
@@ -216,7 +222,7 @@ fits("wait_fp", "Vector adds that wait", "fadd v6.4s, v5.4s, v5.4s", {"P": steps
 fits("wait_fdiv", "Vector divisions that wait", "fdiv s6, s5, s5", {"P": steps(8, 400, 8), "E": steps(2, 128, 3)}, chain="int", k=40, before="fmov d5, x20")
 
 
-def rate(ops, copies=96):
+def rate(ops, copies=480):
     """Copies of some instructions that don't wait for each other: each gets results registers in turn."""
     out = []
     for i in range(copies):
@@ -228,11 +234,11 @@ def rate(ops, copies=96):
 RATES = {
     "nop": "nop", "mov x, x": "mov x{d}, x9", "mov w, w": "mov w{d}, w9", "mov x, #0": "mov x{d}, #0", "mov x, #7": "mov x{d}, #7", "movk": "movk x{d}, #7, lsl #16", "mov x, xzr": "mov x{d}, xzr",
     "eor x, x, x": "eor x{d}, x9, x9", "movi v, #0": "movi v{v}.2d, #0", "movi v, #1": "movi v{v}.4s, #1", "fmov v, #1.0": "fmov v{v}.4s, #1.0", "mov v, v": "mov v{v}.16b, v1.16b", "fmov d, d": "fmov d{v}, d1", "eor v, v, v": "eor v{v}.16b, v1.16b, v1.16b",
-    "adr": "adr x{d}, #0", "adrp": "adrp x{d}, #0",
+    "adr": "adr x{d}, #64", "adrp": "adrp x{d}, #0", "eor x, x, y": "eor x{d}, x9, x10", "and x, x, y": "and x{d}, x9, x10", "sub x, x, y": "sub x{d}, x9, x10",
     "add": "add x{d}, x9, x10", "add #": "add x{d}, x9, #1", "add, lsl #3": "add x{d}, x9, x10, lsl #3", "add, lsl #7": "add x{d}, x9, x10, lsl #7", "add, sxtw": "add x{d}, x9, w10, sxtw", "adds": "adds x{d}, x9, x10", "cmp": "cmp x9, x10", "adc": "adc x{d}, x9, x10",
     "csel": "csel x{d}, x9, x10, eq", "ccmp": "ccmp x9, x10, #0, eq", "lsl #": "lsl x{d}, x9, #3", "lsl x": "lsl x{d}, x9, x10", "ubfx": "ubfx x{d}, x9, #3, #5", "bfi": "bfi x{d}, x9, #3, #5", "extr": "extr x{d}, x9, x10, #5", "clz": "clz x{d}, x9", "rbit": "rbit x{d}, x9", "rev": "rev x{d}, x9",
     "mul": "mul x{d}, x9, x10", "madd": "madd x{d}, x9, x10, x11", "umulh": "umulh x{d}, x9, x10", "smull": "smull x{d}, w9, w10", "crc32x": "crc32x w{d}, w9, x10", "sdiv": "sdiv x{d}, x9, x10",
-    "b.ne, not taken": "b.ne 1f; 1:", "tbnz, not taken": "tbnz x9, #5, 1f; 1:", "cbz, not taken": "cbz x9, 1f; 1:", "b, to the next": "b 1f; 1:", "tbz, taken": "tbz x9, #5, 1f; 1:",
+    "b.ne, not taken": "b.ne .+64", "tbnz, not taken": "tbnz x9, #5, .+64", "cbz, not taken": "cbz x9, .+64", "tbnz, to the next": "tbnz x9, #5, 1f; 1:", "b, to the next": "b 1f; 1:", "tbz, taken": "tbz x9, #5, 1f; 1:",
     "ldr x": "ldr x{d}, [x1, #16]", "ldr q": "ldr q{v}, [x1, #16]", "ldp x": "ldp x3, x4, [x1, #16]", "ldp q": "ldp q16, q17, [x1, #32]", "ldr x, index": "ldr x{d}, [x1, x8, lsl #3]", "ldr x, post": "ldr x{d}, [x1], #0", "str x": "str x9, [x1, #16]", "str q": "str q1, [x1, #16]", "stp x": "stp x9, x10, [x1, #16]", "stp q": "stp q1, q2, [x1, #32]",
     "fmov x, d": "fmov x{d}, d1", "fmov d, x": "fmov d{v}, x9", "fadd": "fadd v{v}.4s, v1.4s, v2.4s", "fmul": "fmul v{v}.4s, v1.4s, v2.4s", "fmla": "fmla v{v}.4s, v1.4s, v2.4s", "fcmp": "fcmp d1, d2", "fcsel": "fcsel d{v}, d1, d2, eq", "fmax": "fmax v{v}.4s, v1.4s, v2.4s",
     "fdiv s": "fdiv s{v}, s1, s2", "fdiv d": "fdiv d{v}, d1, d2", "fdiv 4s": "fdiv v{v}.4s, v1.4s, v2.4s", "fsqrt d": "fsqrt d{v}, d1", "frecpe": "frecpe v{v}.4s, v1.4s", "scvtf v": "scvtf v{v}.4s, v1.4s", "fcvtzs v": "fcvtzs v{v}.4s, v1.4s", "scvtf d, x": "scvtf d{v}, x9", "fcvtzs x, d": "fcvtzs x{d}, d1",
@@ -289,6 +295,60 @@ def _(x):
     return straight([(24, "; ".join([a, b, *["nop"] * pad] if how == "beside" else [a, *["nop"] * 5, b, *["nop"] * (pad - 5)]))], each=24)
 
 
+# ---------------------------------------------------------------- a store, then a load of the same place
+
+COUNT = "ldr x3, [x1]; add x3, x3, #1; str x3, [x1]"            # a chain through memory: 1 cycle for the add, and what the hand-over costs
+GAPS = [*range(0, 25), 28, 32, 36, 40, 48, 56, 64, 80, 96, 128, 192, 256]
+
+
+@experiment("hand_gap", "A counter in memory, by how many no-ops follow its store", xs=GAPS, find="table", x="no-ops between the store and the next load", y="cycles a turn", samples=9, rounds=9)
+def _(n):
+    return straight([(1, COUNT), (n, "nop")])
+
+
+@experiment("hand_adds", "The same with adds that have nothing to do with it", xs=GAPS, find="table", x="adds between the store and the next load", y="cycles a turn", samples=9, rounds=9)
+def _(n):
+    return straight([(1, COUNT), (n, "add x5, x6, x7")])
+
+
+@experiment("hand_wait", "The same with a chain of adds between the load and the store", xs=[*range(0, 21), 24, 32, 48], find="table", x="adds in a chain before the store", y="cycles a turn", samples=9, rounds=9)
+def _(n):
+    return straight([(1, "ldr x3, [x1]; add x3, x3, #1"), (n, "add x3, x3, #1"), (1, "str x3, [x1]")])
+
+
+@experiment("hand_copies", "Several such counters' steps in a turn, all of one place", xs=[1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256], find="table", x="steps in a turn", y="cycles a step", samples=9, rounds=9)
+def _(n):
+    return straight([(n, COUNT)], each=n)
+
+
+@experiment("hand_spread", "The same steps, each with 12 no-ops after it", xs=[1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256], find="table", x="steps in a turn", y="cycles a step", samples=9, rounds=9)
+def _(n):
+    return straight([(n, COUNT + "; nop" * 12)], each=n)
+
+
+HANDS = {
+    "8 bytes": COUNT, "4 bytes": COUNT.replace("x3", "w3"), "1 byte": "ldrb w3, [x1]; add w3, w3, #1; strb w3, [x1]", "a double": "ldr d3, [x1]; fadd d3, d3, d1; str d3, [x1]", "16 bytes": "ldr q3, [x1]; add v3.4s, v3.4s, v1.4s; str q3, [x1]",
+    "a pair": "ldp x3, x4, [x1]; add x3, x3, #1; add x4, x4, #1; stp x3, x4, [x1]", "store 8, load 4": "ldr w3, [x1]; add x3, x3, #1; str x3, [x1]", "store 8, load its upper 4": "ldr w3, [x1, #4]; add x3, x3, #1; str x3, [x1]",
+    "store 4, load 8": "ldr x3, [x1]; add x3, x3, #1; str w3, [x1]", "over a 64-byte line": "ldr x3, [x1, #60]; add x3, x3, #1; str x3, [x1, #60]", "over a 16 KB page": "ldr x3, [x9]; add x3, x3, #1; str x3, [x9]",
+    "another base register": "ldr x3, [x9]; add x3, x3, #1; str x3, [x1]", "an index": "ldr x3, [x1, x8, lsl #3]; add x3, x3, #1; str x3, [x1, x8, lsl #3]", "the address is computed anew each time": "add x9, x1, x8; ldr x3, [x9]; add x3, x3, #1; add x10, x1, x8; str x3, [x10]",
+    "a new place each turn": "ldr x3, [x9]; add x3, x3, #1; str x3, [x9, #8]!; and x9, x9, x10; orr x9, x9, x1", "a store of something else between": "ldr x3, [x1]; add x3, x3, #1; str x3, [x1]; str x5, [x1, #256]",
+    "a load of something else between": "ldr x3, [x1]; add x3, x3, #1; str x3, [x1]; ldr x5, [x1, #256]", "the stack": "ldr x3, [sp]; add x3, x3, #1; str x3, [sp]", "two places in turn": COUNT + "; " + COUNT.replace("x3", "x4").replace("[x1]", "[x1, #512]"),
+    "the value doesn't change": "ldr x3, [x1]; add x3, x3, #0; str x3, [x1]", "a barrier between": COUNT + "; dmb ish",
+}
+MASK = {"over a 16 KB page": "add x9, x1, #4, lsl #12; sub x9, x9, #4", "another base register": "mov x9, x1", "a new place each turn": "mov x9, x1; mov x10, #0x7f8; orr x10, x10, x1"}
+
+
+@experiment("hands", "Which hand-overs are quick", xs=[f"{k}, {w}" for k in HANDS for w in ("tight", "with 12 no-ops")], find="table", x="what is handed over", y="cycles a turn", samples=9, rounds=9)
+def _(x):
+    k, how = x.rsplit(", ", 1)
+    return straight([(1, HANDS[k]), (0 if how == "tight" else 12, "nop")], setup=MASK.get(k, ""), memory=65536)
+
+
+@experiment("hand_once", "A hand-over that nothing before it holds up: a store, no-ops, its load, and a chain that needs the load", xs=[0, 1, 2, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128, 200], find="table", x="no-ops between the store and the load", y="cycles a turn", samples=9, rounds=9)
+def _(n):
+    return straight([(1, "str x3, [x1]"), (n, "nop"), (1, "ldr x4, [x1]; and x3, x4, x3"), (12, "mul x3, x3, x21")], setup="mov x21, #1")
+
+
 # ---------------------------------------------------------------- the front end
 
 def ring(n, gap, scatter=0):
@@ -338,18 +398,14 @@ def _(taken):
 
 # ---------------------------------------------------------------- reading a number off a curve
 
-def leaves(points, need=8.0):
-    """(last that fits, first that doesn't) of [(x, cycles)]: where the curve leaves the line of its beginning by `need` cycles for good."""
+def leaps(points, jump):
+    """(last that fits, first that doesn't): where B stops overlapping A, half of A's length above the start."""
     p = sorted(points)
-    if len(p) < 6:
-        return None
-    head = max(4, len(p) // 5)
-    slopes = [(b[1] - a[1]) / (b[0] - a[0]) for i, a in enumerate(p[:head]) for b in p[i + 1:head]]
-    rise = max(0.0, statistics.median(slopes))
-    base = statistics.median(y - rise * x for x, y in p[:head])
-    for i in range(len(p)):
-        if all(y - rise * x > base + need for x, y in p[i:]):
-            return (p[i - 1][0], p[i][0]) if 0 < i < len(p) - 1 else None
+    low = statistics.median(y for _, y in p[:5])
+    over = [y > low + jump / 2 + x / 30 for x, y in p]
+    for i in range(1, len(p)):
+        if all(over[i:]) and not over[i - 1]:
+            return p[i - 1][0], p[i][0]
     return None
 
 
@@ -358,20 +414,21 @@ def measure(name, core, more=None):
     xs = e["xs"].get(core) if isinstance(e["xs"], dict) else e["xs"]
     how = {k: e[k] for k in ("cycles", "rounds", "samples") if k in e}
     key = {f"p{i}": x for i, x in enumerate(xs)}
-    got = run({k: e["make"](x) for k, x in key.items()}, core, **how)
+    given = (lambda x: e["make"](x, core)) if e["find"] == "fits" else e["make"]
+    got = run({k: given(x) for k, x in key.items()}, core, **how)
     pts = {x: got[k] for k, x in key.items() if k in got}
     out = {"name": name, "when": datetime.date.today().isoformat(), "at": None}
     if e["find"] == "fits" and pts:
-        near = leaves([(x, v["cycles"]) for x, v in pts.items()])
+        near = leaps([(x, v["cycles"]) for x, v in pts.items()], e["make"].jump(core))
         for _ in range(2):                                  # then every step between the two, so that the edge is exact
             if not near or near[1] - near[0] <= e["fine"]:
                 break
             a, b = near
             by = e["fine"]
             extra = [x for x in range(max(by, a - (b - a)), b + (b - a) + 1, by) if x not in pts]
-            got = run({f"p{x}": e["make"](x) for x in extra}, core, **how)
+            got = run({f"p{x}": given(x) for x in extra}, core, **how)
             pts.update({x: got[f"p{x}"] for x in extra if f"p{x}" in got})
-            near = leaves([(x, v["cycles"]) for x, v in pts.items()])
+            near = leaps([(x, v["cycles"]) for x, v in pts.items()], e["make"].jump(core))
         out["at"] = near
     out["points"] = [[x, round(v["cycles"], 4), round(v["low"], 4), round(v["high"], 4), v["agree"], v["of"]] for x, v in (sorted(pts.items()) if e["find"] == "fits" else pts.items())]
     return out

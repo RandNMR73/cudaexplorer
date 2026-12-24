@@ -213,7 +213,7 @@
   }
 
   /* ---------------- results */
-  const TABS = [["overview", "Overview"], ["sweep", "Cache sweep"], ["model", "Pipeline model"], ["vec", "Vectorization"], ["check", "Output check"], ["cycles", "Cycle by cycle"], ["memory", "Memory map"], ["cache", "Cache levels"]];
+  const TABS = [["overview", "Overview"], ["sweep", "Cache sweep"], ["model", "Pipeline model"], ["vec", "Vectorization"], ["check", "Output check"], ["cycles", "Cycle by cycle"], ["memory", "Memory map"], ["cache", "Cache levels"], ["core", "Inside the core"]];
   const deep = KXDeep({ both, sides: SIDES, args, key, py, tab: () => S.tab, state: () => S.state, draw: () => draw(), row: (s, i) => s.list?.row(i)?.scrollIntoView({ block: "center" }),
     go: (l) => { S.ed.revealLineInCenterIfOutsideViewport(l); S.ed.setPosition({ lineNumber: l, column: 1 }); point(l); } });
   function draw() {
@@ -431,7 +431,7 @@
       h("h3", {}, "Close up"), h("p", {}, "Cycle by cycle shows what each instruction of a loop waited for, and what limits the loop. Memory map records every load and store of one call: its steps, the lines it shares and how soon it comes back to them. Cache levels draws a chip's caches and sends that call through them: what each level found, and why the rest missed."),
       h("h3", {}, "The //@ lines"), h("p", {}, "Set the size with //@ n = 4096, a buffer's length with //@ A = n*n, and the work with //@ flops = 2*n. Add void reference(…) to check the output. In Python they are #@ lines, and they also give each buffer its type: #@ x: f32[n], and #@ out y: f32[n] for a result."),
       h("h3", {}, "Instructions"), h("p", {}, "Click an instruction's name in a listing to look it up in the ", h("a", { href: "/atlas/", target: "isa" }, "instruction atlas"), ": its forms, its bits, and how long it takes. From the keyboard, ⌘K lists the ones on the current source line."),
-      h("h3", {}, "Keys"), h("dl", {}, [["⌘↵", "Build"], ["Esc", "Leave the compiler steps"], ["⇧⌘↵", "Run both"], ["⌘K", "Commands"], ["1 to 8", "Results tabs"], ["?", "This help"]].flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
+      h("h3", {}, "Keys"), h("dl", {}, [["⌘↵", "Build"], ["Esc", "Leave the compiler steps"], ["⇧⌘↵", "Run both"], ["⌘K", "Commands"], ["1 to 9", "Results tabs"], ["?", "This help"]].flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
       h("form", { method: "dialog", style: "margin-top:16px;text-align:right" }, h("button", { class: "btn" }, "Close"))));
     $("about").showModal();
   };

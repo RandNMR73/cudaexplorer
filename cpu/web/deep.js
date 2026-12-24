@@ -224,5 +224,5 @@ window.KXDeep = (app) => {
     return first;
   }
   new MutationObserver(() => { if (app.tab() === "memory" && M.got) app.draw(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-  return { cycles, memory, cache: KXCache.tab(app), mark };
+  return { cycles, memory, cache: KXCache.tab(app), core: KXCore.tab(app), mark };
 };
