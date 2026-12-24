@@ -94,7 +94,8 @@ def performance(c):
                     c.fits("load_queue", "loads", 1, 2, "Where what comes after is only arithmetic. It is the 144 in the queue and the 70 that wait in front of it, in the load and store scheduler. Without a load that has no address 311 fit: one that can't be wrong any more leaves the queue before it leaves the core."),
                      says(FIRESTORM, 130, "loads")]))
     c.part("stores", "middle", "Store queue", "queue", "Stores, until they are in the cache.", held=["renamed", "done"], takes=["store"],
-           size=c.fits("store_queue", "stores", 0, 2, "Behind a load whose own address isn't known. Without one 311 fit.", [c.atlas(122, "stores", (120, 125), "Behind a load that misses."), says(FIRESTORM, 60, "stores")]))
+           extra=["store_queue"],
+           size=stored(c, [c.atlas(122, "stores", (120, 125), "Behind a load that misses."), c.fits("store_queue", "stores", 0, 2, "Where what comes after is only arithmetic. Where the other 11 wait isn't known. Without a load that has no address 311 fit."), says(FIRESTORM, 60, "stores")]))
     queue = "Instructions that wait for data or a unit."
     c.part("wait_int", "back", "Integer scheduler", "queue", queue, held=["renamed", "issued"], takes=["int", "shift", "flags", "select", "mul", "madd", "div", "bits", "crc", "branch", "jump"], next=["branch", "flag", "plain", "mul", "odd"],
            size=c.fits("wait_add", "instructions", 0, 2, "Adds that all wait for one value.", [says(A17, 187, "instructions", "163, and two queues of 12 before it.")]))
@@ -147,7 +148,8 @@ def efficiency(c):
     c.part("branches", "middle", "Branches in flight", "queue", "What it takes to come back if a guess was wrong.", held=["renamed", "retired"], takes=["branch"], size=c.fits("untaken", "branches", 0, 2, NEAR), extra=["groups"])
     c.part("loads", "middle", "Load queue", "queue", "Loads, until nothing can prove them wrong any more.", held=["issued", "done"], takes=["load"], extra=["load_queue"],
            size=queued(c, [c.fits("load_queue", "loads", 1, 2, "Where what comes after is only arithmetic. It is the 36 in the queue and the 24 that wait in front of it, in the load and store scheduler."), says(ICESTORM, 30, "loads")]))
-    c.part("stores", "middle", "Store queue", "queue", "Stores, until they are in the cache.", held=["renamed", "done"], takes=["store"], size=c.fits("store_queue", "stores", 0, 2, "Behind a load whose own address isn't known. Without one 105 fit.", [c.atlas(38, "stores", (35, 40), "Behind a load that misses."), says(ICESTORM, 18, "stores")]))
+    c.part("stores", "middle", "Store queue", "queue", "Stores, until they are in the cache.", held=["renamed", "done"], takes=["store"], extra=["store_queue"],
+           size=stored(c, [c.atlas(38, "stores", (35, 40), "Behind a load that misses."), c.fits("store_queue", "stores", 0, 2, "Where what comes after is only arithmetic. Without a load that has no address 105 fit."), says(ICESTORM, 18, "stores")]))
     queue = "Instructions that wait for data or a unit."
     c.part("wait_int", "back", "Integer scheduler", "queue", queue, held=["renamed", "issued"], takes=["int", "shift", "flags", "select", "mul", "madd", "div", "bits", "crc", "branch", "jump"], next=["branch", "flag", "odd"], size=c.fits("wait_add", "instructions", 0, 2, "Adds that all wait for one value.", [says(M1, 36, "instructions")]))
     c.part("some_branch", "back", "Of those, branches", "queue", "Not every place of the scheduler can hold every kind.", within="wait_int", held=["renamed", "issued"], takes=["branch"], size=c.fits("wait_branch", "instructions", 0, 1, "They all wait for one value."))
@@ -181,6 +183,11 @@ def queued(c, others):
     """The load queue: N loads behind one without an address, and one more that a chain waits for. All N + 2 have to be in it."""
     n = c.last("loads_then_load", 100)
     return c.m(n + 2, "loads", "loads_then_load", (n, n + 3), f"Behind a load whose address isn't known yet, {n} loads leave room for one more, which a chain waits for: with the first and the last that is {n + 2}. A few more and now and then it still fits.", others, curve=c.curve("loads_then_load"))
+
+
+def stored(c, others):
+    n = c.last("stores_then_load", 100)
+    return c.m(n, "stores", "stores_then_load", (n - 1, n + 1), "Behind a load whose address isn't known yet, and followed by a load that a chain waits for.", others, curve=c.curve("stores_then_load"))
 
 
 def fmla(c):

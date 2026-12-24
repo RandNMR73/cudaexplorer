@@ -65,7 +65,7 @@ Sizes are how many of one kind fit behind something unfinished. In brackets, wha
 | Flag registers free | 118 (123) | 43 (38) |
 | Branches in flight | 135 (144) | 55 |
 | Load queue | 144, and 70 more wait in front of it (130) | 36, and 24 more (30) |
-| Store queue | 133; behind a miss 122 (60) | 43; behind a miss 38 (18) |
+| Store queue | 122; 133 fit if only arithmetic follows (60) | 36; 43 if only arithmetic follows (18) |
 | Integer scheduler | 189 (A17 Pro: 163 + 24) | 46 (36) |
 | Load and store scheduler | 70 (A17 Pro: 60 + 10) | 24 (24) |
 | Vector scheduler | 174 (A17 Pro: 160 + 14) | 38 (36) |
@@ -139,10 +139,10 @@ a group of nine enters whole or not at all: when a full window may split a group
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | started clean, measured | 1.02 | 1.02 | 1.02 | 1.02 | 1.02 | 1.02 | 1.68 |
 | modelled | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.66 |
-| started behind, measured | 4.09 | 3.09 | 3.09 | 3.79 | 3.09 | **6.23** | 1.77 |
+| started behind, measured three times | 3.7 to 4.1 | 3.09 | 2.9 to 3.1 | 3.7 to 3.8 | 3.09 | **4.0 to 6.2** | 1.77 |
 | modelled | 4.01 | 3.01 | 3.01 | 3.41 | 3.00 | **1.00** | 1.66 |
 
-The start itself is about 0.08 of each measured number. For the loops of 4 and 5 the model needs one more rule: a group of nine runs across at most two taken jumps. It was read off these two loops, so only the
+The start itself is about 0.08 of each measured number, and the Mac was busy in all three runs. For the loops of 4 and 5 the model needs one more rule: a group of nine runs across at most two taken jumps. It was read off these two loops, so only the
 others test it. The loop of 9 is not right: it always falls into groups the same way, and which way isn't predicted.
 
 So a counter or a running sum in memory is as good as in a register, once 9 instructions lie between its store and its next load. A sum along an array never is: keep it in a register.
