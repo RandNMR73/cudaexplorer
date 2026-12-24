@@ -19,6 +19,31 @@ ZERO = re.compile(r"\s*(?:'?0|'0|\d+'s?[bhd]0+|\{[^{}]*\{?0\}?\})\s*[;,]")
 STATE = re.compile(r"\$(a|ad|al|s)?(dff|dffe|dffsr|dffsre|dlatch|dlatchsr|sr|ff|dffce)")
 
 
+def zeros(mod):
+    """Whether a bit of a module as it was read can only ever be 0, as far as its registers and choices alone show: 0 goes in at every way in."""
+    by = {}
+    for c in mod["cells"].values():
+        at, wide = c["connections"], len(c["connections"].get("Y", c["connections"].get("Q", [])))
+        if c["type"] in ("$mux", "$pmux"):
+            for k, b in enumerate(at["Y"]):
+                by[b] = [at["A"][k], *at["B"][k::wide]]
+        elif c["type"] in ("$dff", "$dffe"):
+            for k, b in enumerate(at["Q"]):
+                by[b] = [at["D"][k]]
+
+    def zero(b):
+        seen, todo = set(), [b]
+        while todo:
+            b = todo.pop()
+            if b not in seen and b not in ("0", "x"):
+                if b not in by:
+                    return False
+                seen.add(b)
+                todo += by[b]
+        return True
+    return zero
+
+
 class Version:
     def __init__(self, job, out, top, parameters, lib, options):
         self.job, self.d, self.out, self.top, self.parameters, self.lib = job, job.design, out, top, parameters, lib
@@ -364,6 +389,7 @@ class Version:
     def lost_in(self, mod) -> list[dict]:
         out, net = [], self.nets[mod]
         kept = {m["name"] for m in self.read.memories if m["module"] == mod}
+        zero = zeros(self.read.source[mod]) if mod in self.read.source else None
         for name, (place, bits, _) in sorted(self.registers.get(mod, {}).items()):
             base = re.sub(r"\[\d+\]$", "", name)
             if base in kept or name in kept:
@@ -372,7 +398,10 @@ class Version:
             why = defaultdict(list)
             for k in sorted(bits):
                 b = there[k] if k < len(there) else None
-                if b in ("0", "1"):
+                if there and k >= len(there):
+                    was = self.read.source[mod]["netnames"][name]["bits"]  # Yosys made it narrower, and doesn't say why
+                    why["always 0" if zero(was[k]) else "a copy of the bit below, or not used"].append(k)
+                elif b in ("0", "1"):
                     why[f"always {b}"].append(k)
                 elif b == "x" or b is None or b not in net.driver:
                     why["nothing uses it"].append(k)

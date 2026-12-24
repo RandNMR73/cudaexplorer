@@ -156,23 +156,35 @@ class Proof(Case):
         got = self.gates(folder.Folder(ROOT / "chip/designs/fifo"), {"prove": True})
         self.assertIn("proven to do what the source says", got["answer"])
 
-    def test_a_wrong_gate_is_not_proven(self):
+    def test_beside_a_whole_memory(self):
+        got = self.gates(designs.POINTED, {"prove": True})
+        self.assertEqual({b["status"] for b in got["data"]["proof"]}, {"proven"}, got["data"]["proof"])
+        self.assertTrue(any("addresses past the end" in c for c in got["caveats"]))
+        self.assertTrue(any("bits of count: it is always 0" in m["text"] for m in self.said(got, "GONE")), got["messages"])
+        got = self.wrong(designs.POINTED, r"__(nand|nor)2_1", lambda m: "__" + {"nand": "nor", "nor": "nand"}[m[1]] + "2_1")
+        self.assertNotEqual({b["status"] for b in got["data"]["proof"]}, {"proven"})
+
+    def wrong(self, text, cell, change):
+        """The proof of a design in whose finished gates one cell was swapped for another."""
         flow = sys.modules["chip_stage_gates.flow"]
         real, changed = flow.second, []
 
         def second(job, *more, **named):
             got = real(job, *more, **named)
-            f = job.out / "gates.il"
-            text = f.read_text()
-            wrong = re.sub(r"sky130_fd_sc_hd__xnor2_(\d)", r"sky130_fd_sc_hd__xor2_\1", text, count=1)
-            changed.append(wrong != text)
-            f.write_text(wrong)
+            f = job.out / "gates.json"
+            was = f.read_text()
+            f.write_text(re.sub(cell, change, was, count=1))
+            changed.append(f.read_text() != was)
             return got
         with mock.patch.object(flow, "second", second):
-            got = self.gates(designs.ADDER, {"prove": True})
+            got = self.gates(text, {"prove": True})
         self.assertEqual(changed, [True])
-        self.assertNotIn("proven", {b["status"] for b in got["data"]["proof"]})
         self.assertTrue(self.said(got, "UNPROVEN"))
+        return got
+
+    def test_a_wrong_gate_is_not_proven(self):
+        got = self.wrong(designs.ADDER, r"sky130_fd_sc_hd__xnor2_(\d)", r"sky130_fd_sc_hd__xor2_\1")
+        self.assertNotIn("proven", {b["status"] for b in got["data"]["proof"]})
 
 
 class Table:
