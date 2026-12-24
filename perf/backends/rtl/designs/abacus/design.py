@@ -19,18 +19,20 @@ PARAMS = {
     "PAD_KB": {"default": 16, "values": [1, 2, 4, 8, 16, 32, 64, 128, 256], "about": "scratchpad, in KB"},
     "BANKS": {"default": 4, "values": [1, 2, 4, 8, 16, 32, 64], "about": "banks of the scratchpad, each with one port"},
     "MEM_BW": {"default": 16, "values": [1, 2, 4, 8, 16, 32, 64, 128], "about": "main memory's most bytes in a cycle"},
-    "MEM_LATENCY": {"default": 40, "about": "cycles from asking main memory to its first bytes, 1 to 1000"}}
+    "MEM_LATENCY": {"default": 40, "about": "cycles from asking main memory to its first bytes, 1 to 1000"},
+    "OVERLAP": {"default": 1, "values": [0, 1], "about": "1: a tile starts right behind the last one. 0: it waits until those sums have crossed the grid"}}
 SET = {}
 INDEX = {}
 
-CHIP = ("running start start_mul g_busy g_at g_last step moving m_busy m_store m_at m_left ask ask_store read_a have_a m_write a_ok b_ok").split()
-AROUND = "at op row late who active need_load need_sums w_mover_bank w_same_bank w_command w_late w_bytes w_storing w_order w_sums sums_last done".split()
+CHIP = ("running start start_mul g_busy g_at g_last step moving m_busy m_store m_hold m_at m_left ask ask_store room read_a have_a m_write a_ok b_ok").split()
+AROUND = "at op row late who active need_load need_sums w_mover_bank w_same_bank w_command w_late w_bytes w_storing w_order w_sums w_row w_out sums_last done".split()
 SIGNALS = {**{n: "abacus." + n for n in AROUND}, **{n: "abacus.chip." + n for n in CHIP}}
 WINDOW = {n: "abacus.chip." + n for n in "k a_row b_row a_bank b_bank m_bank m_pad a_now b_now row_in row_out sums_in".split()} | {"ends": "abacus.ends"}       # they change every cycle: only in the window
 
 STAGES = [{"name": "Queue", "at": "running", "tag": "at", "pc": "at"},
+          {"name": "Held", "at": "m_hold", "tag": "m_at"},
           {"name": "Latency", "at": "ask and !ask_store", "tag": "at", "after": 1},
-          {"name": "Move", "at": "m_busy and !late", "tag": "m_at"},
+          {"name": "Move", "at": "m_busy and !late and !m_hold", "tag": "m_at"},
           {"name": "Multiply", "at": "start_mul", "tag": "at", "after": 1},
           {"name": "Done", "at": "row and m_left == 1", "tag": "m_at", "end": True, "after": 1},
           {"name": "Done", "at": "g_last", "tag": "g_at", "end": True, "after": 1},
@@ -40,7 +42,7 @@ ADVICE = {
     "memory": {"try": "Raise MEM_BW for bytes that arrive too slowly, lower MEM_LATENCY for first bytes that come late, or raise PAD_KB if panels are fetched again."},
     "transfer": {"try": "The data mover takes one scratchpad row a cycle. A larger GRID makes the row wider; more PAD_KB saves loads that are repeated."},
     "sharing": {"try": "Use 4 BANKS or more, so that A, B and the panel being loaded each have their own port."},
-    "dependency": {"try": "Give each tile more steps (a larger K), or use a smaller GRID: the last step of a tile takes 2 x GRID cycles to cross it."},
+    "dependency": {"try": "Set OVERLAP to 1, so that a tile starts right behind the last one. If it is, give each tile more steps (a larger K), or use a smaller GRID: the last step of a tile takes 2 x GRID cycles to cross it."},
     "divergence": {"try": "Use a GRID that divides M and N, or sizes that are a multiple of it."},
     "frontend": {"try": "Give each command more work: more steps for a multiply (a larger K, or more PAD_KB when K is split)."}}
 
@@ -58,6 +60,7 @@ def configure(s):
     load = ("memory", "main memory: loading, limited by its bandwidth") if bw < grid else ("transfer", "data mover: loading, limited to one row a cycle")
     store = ("memory", "main memory: storing earlier sums, limited by its bandwidth") if bw < 4 * grid else ("transfer", "data mover: storing earlier sums, limited to one row a cycle")
     load_cycles, store_cycles = max(1, grid // bw), max(1, 4 * grid // bw)
+    out = (store[0], store[1].replace("storing earlier sums", "the last tile's sums are still going out"))
     mover = ["m_busy", "m_store", "m_at", "m_left", "row"]
     return {
         "ISSUE": {
@@ -65,6 +68,8 @@ def configure(s):
             "lanes": grid * grid, "active": "active", "lanes_word": "units at the grid's edge with no numbers",
             "work": [{"when": "step", "cause": "compute", "detail": "a step of a multiply"}],
             "waits": [
+                {"when": "w_row", "cause": "dependency", "detail": "this tile is so short that the last one's sums aren't ready to go", "by": "m_at", "signals": ["w_row", "room", "m_hold", "moving", "step"]},
+                {"when": "w_out", "cause": out[0], "detail": out[1], "by": "m_at", "signals": ["w_out", "room", *mover]},
                 {"when": "w_mover_bank", "cause": "sharing", "detail": "bank conflict: the data mover writes to a bank the grid reads", "by": "m_at", "signals": ["w_mover_bank", "m_write", "a_ok", "b_ok", "m_bank", "a_bank", "b_bank"]},
                 {"when": "w_same_bank", "cause": "sharing", "detail": "bank conflict: A and B are in one bank", "signals": ["w_same_bank", "read_a", "have_a", "a_bank", "b_bank"]},
                 {"when": "w_command", "cause": "frontend", "detail": "command order: one command starts in a cycle", "signals": ["w_command", "start", "at", "op"]},
@@ -75,17 +80,17 @@ def configure(s):
                 {"when": "w_sums", "cause": "dependency", "detail": "the last steps are still crossing the grid", "signals": ["w_sums", "moving", "op", "need_sums", "sums_last", "ends"]}],
             "idle": [{"when": "!running", "cause": "launch", "detail": "starting and stopping", "signals": ["running", "done"]}]},
         "PARTS": [
-            {"unit": "main memory", "kind": "memory", "parent": "chip", "busy": "m_busy and !late", "waits": [
+            {"unit": "main memory", "kind": "memory", "parent": "chip", "busy": "m_busy and !late and !m_hold", "waits": [
                 {"when": "late", "cause": "memory", "detail": "asked, and the first bytes are on their way", "signals": ["late"]},
                 {"when": "running", "cause": "frontend", "detail": "nothing is asked of it", "signals": ["m_busy"]}]},
-            {"unit": "data mover", "kind": "data mover", "parent": "chip", "busy": "m_busy and !late", "waits": [
+            {"unit": "data mover", "kind": "data mover", "parent": "chip", "busy": "m_busy and !late and !m_hold", "waits": [
                 {"when": "late", "cause": "memory", "detail": "waiting for main memory's first bytes", "signals": ["late"]},
-                {"when": "op == 2 and (g_busy or moving)", "cause": "dependency", "detail": "the sums it is to store aren't finished", "signals": ["op", "moving"]},
+                {"when": "m_hold or op == 2 and !start and (g_busy or moving)", "cause": "dependency", "detail": "the sums it is to store aren't finished", "signals": ["m_hold", "op", "moving"]},
                 {"when": "op == 1 and g_busy", "cause": "frontend", "detail": "its next command is behind a multiply", "signals": ["op", "g_busy"]},
                 {"when": "running", "cause": "frontend", "detail": "commands starting", "signals": ["start"]}]},
             {"unit": "commands", "kind": "command list", "parent": "chip", "busy": "start", "waits": [
                 {"when": "op == 1", "cause": "compute", "detail": "a multiply waits for the grid", "signals": ["op", "g_busy"]},
-                {"when": "op == 2 and (g_busy or moving)", "cause": "dependency", "detail": "a store waits for its sums", "signals": ["op", "moving"]},
+                {"when": f"op == 2 and {int(not s['OVERLAP'])} and (g_busy or moving)", "cause": "dependency", "detail": "a store waits for its sums", "signals": ["op", "moving"]},
                 {"when": "m_busy", "cause": "transfer", "detail": "the next command waits for the data mover", "signals": ["op", "m_busy"]},
                 {"when": "running", "cause": "launch", "detail": "the end waits for the grid", "signals": ["op"]}]},
             {"unit": "scratchpad", "kind": "scratchpad", "parent": "chip", "busy": "m_write or read_a or step"}],

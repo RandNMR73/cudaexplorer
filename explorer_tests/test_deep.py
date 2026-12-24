@@ -67,7 +67,8 @@ class Cycles(unittest.TestCase):
             built, got = look(name)
             self.assertAlmostEqual(got["cycles"], 6, 2, name)                               # 5 through the store and 1 to add
             self.assertEqual(got["limit"]["id"], "chain", name)
-            self.assertEqual(got["doubts"], [cycles.FORWARD], name)                         # the M3 disagrees with itself here, and the view says so
+            self.assertEqual(got["doubts"], [cycles.FORWARD], name)
+            self.assertEqual([round(x, 1) for x in got["range"]], [1, 6.7], name)           # an M3 doesn't always wait, so the view gives both ends
             load = [s for s in got["steps"] if built["rows"][s["row"]]["op"].startswith("ld")][1]
             self.assertEqual([w["kind"] for w in load["waits"]], ["store"], name)
             self.assertEqual(built["rows"][load["waits"][0]["row"]]["op"], "str", name)

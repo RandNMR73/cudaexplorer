@@ -1,0 +1,107 @@
+{
+ "id": "die-wormhole",
+ "name": "Wormhole B0 (the die)",
+ "maker": "Tenstorrent",
+ "kind": "accelerator",
+ "page": "/forensics/#die=wormhole",
+ "units": [
+  {
+   "id": "tensix_line",
+   "name": "line of Tensix",
+   "parent": null,
+   "count": 10,
+   "about": "The row (Wormhole) or column (Blackhole) that is switched off as one."
+  },
+  {
+   "id": "tensix",
+   "name": "Tensix core",
+   "parent": "tensix_line",
+   "count": 80,
+   "about": "Five small RISC-V cores with a matrix engine and their own memory."
+  },
+  {
+   "id": "dram_tile",
+   "name": "DRAM tile",
+   "parent": null,
+   "count": 18,
+   "about": "A stop on the network that leads to memory."
+  },
+  {
+   "id": "eth_tile",
+   "name": "Ethernet tile",
+   "parent": null,
+   "count": 16,
+   "about": "A stop on the network that leads to another chip."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "tensix_line",
+   "name": "In the full design, one die",
+   "value": 10,
+   "unit_of": "lines of Tensix",
+   "kind": "modelled",
+   "source": "80 Tensix, switched off a row of 8 at a time",
+   "note": "Inferred: 80 Tensix, switched off a row of 8 at a time"
+  },
+  {
+   "unit": "tensix",
+   "name": "In the full design, one die",
+   "value": 80,
+   "unit_of": "Tensix cores",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/main/WormholeB0/README.md"
+  },
+  {
+   "unit": "dram_tile",
+   "name": "In the full design, one die",
+   "value": 18,
+   "unit_of": "DRAM tiles",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/main/WormholeB0/README.md"
+  },
+  {
+   "unit": "eth_tile",
+   "name": "In the full design, one die",
+   "value": 16,
+   "unit_of": "Ethernet tiles",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/main/WormholeB0/README.md"
+  },
+  {
+   "unit": "tensix_line",
+   "name": "On in Wormhole n150",
+   "value": 9,
+   "unit_of": "lines of Tensix",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/main/WormholeB0/NoC/Coordinates.md"
+  },
+  {
+   "unit": "tensix",
+   "name": "On in Wormhole n150",
+   "value": 72,
+   "unit_of": "Tensix cores",
+   "kind": "modelled",
+   "source": "nine rows of 8",
+   "note": "Inferred: nine rows of 8"
+  },
+  {
+   "unit": "tensix_line",
+   "name": "On in Wormhole n300 (each of two dies)",
+   "value": 8,
+   "unit_of": "lines of Tensix",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/main/WormholeB0/NoC/Coordinates.md"
+  },
+  {
+   "unit": "tensix",
+   "name": "On in Wormhole n300 (each of two dies)",
+   "value": 64,
+   "unit_of": "Tensix cores",
+   "kind": "modelled",
+   "source": "eight rows of 8",
+   "note": "Inferred: eight rows of 8"
+  }
+ ],
+ "curves": []
+}

@@ -41,7 +41,7 @@ def fits(m, k, n, s):
 
 
 def plan(m, k, n, s) -> dict:
-    """The commands, as [(op, x, y, count, rows, cols, first)], and what the next multiply still needs at each place in the list."""
+    """The commands, as [(op, x, y, count, rows, cols, ends)], ends being 1 for a tile's first multiply and 2 for its last, and what the next multiply still needs at each place in the list."""
     fits(m, k, n, s)
     grid, quarter = s["GRID"], s["PAD_KB"] * 1024 // s["GRID"] // 4
     depth = min(k, quarter)                                             # the scratchpad is A | A | B | B, so that with 4 banks nothing shares one
@@ -86,7 +86,7 @@ def plan(m, k, n, s) -> dict:
             out.append((WAIT, 0, 0, 0, 0, 0, 0))
             moved.clear()
         rows, cols = min(grid, m - i * grid), min(grid, n - j * grid)
-        out.append((MUL, row_of("A", place["A"].index(a)), row_of("B", place["B"].index(b)), min(depth, k - c * depth), rows, cols, c == 0))
+        out.append((MUL, row_of("A", place["A"].index(a)), row_of("B", place["B"].index(b)), min(depth, k - c * depth), rows, cols, (c == 0) | (c == parts - 1) << 1))
         for v in (uses[a], uses[b]):
             while v and v[-1] <= t:
                 v.pop()
@@ -123,12 +123,12 @@ def ahead(commands) -> list:
 
 def pack(commands) -> bytes:
     """As types.sv has them: 96 bits, the lowest first."""
-    return b"".join(struct.pack("<III", cols | rows << 6 | first << 12 | op << 13 | count << 16, y, x) for op, x, y, count, rows, cols, first in commands)
+    return b"".join(struct.pack("<III", cols | rows << 6 | (ends & 1) << 12 | op << 13 | count << 16 | (ends >> 1) << 31, y, x) for op, x, y, count, rows, cols, ends in commands)
 
 
 def text(c) -> str:
-    op, x, y, count, rows, cols, first = c
-    return {LOAD: f"load pad {x}, mem {y}, {count} rows", MUL: f"mul A {x}, B {y}, {count} steps, {rows}x{cols}{', new sums' if first else ''}",
+    op, x, y, count, rows, cols, ends = c
+    return {LOAD: f"load pad {x}, mem {y}, {count} rows", MUL: f"mul A {x}, B {y}, {count} steps, {rows}x{cols}{('', ', new sums', ', last part', ', a whole tile')[ends]}",
             STORE: f"store mem {y}, {count} rows"}.get(op, NAMES[op])
 
 

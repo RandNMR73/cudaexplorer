@@ -49,7 +49,7 @@ window.KXDeep = (app) => {
     if (C.error && C.error.of === of) return { body: [head, h("div", { class: "error" }, C.error.text)] };
     if (!C.got || C.got.of !== of) { if (!s.busy && !s.stale) ask(s); return { body: [head, h("div", { class: "empty" }, s.stale ? "Fix the build first." : "Working out the schedule…")] }; }
     const g = C.got, c = g.check;
-    const say = h("div", { class: "dp-say" }, h("span", { class: "big" }, `${num(g.cycles)} cycles a turn`, kind("modelled")),
+    const say = h("div", { class: "dp-say" }, h("span", { class: "big" }, `${g.range ? g.range.map((v) => num(v, v < 9.5 && v % 1 > .05 && v % 1 < .95 ? 1 : 0)).join(" to ") : num(g.cycles)} cycles a turn`, kind("modelled")),
       c && c.cycles != null && h("span", { class: "big" }, `${num(c.cycles)} cycles a turn`, kind("measured")), h("p", {}, g.limit.text));
     const body = [head, say, ...(g.doubts || []).map((t) => h("p", { class: "note", style: "padding-top:0" }, t))];
     if (c) body.push(h("p", { class: "note", style: "padding-top:0" }, c.error || [c.text, ...c.notes].join(" ")));
@@ -228,5 +228,5 @@ window.KXDeep = (app) => {
   new MutationObserver(() => { if (app.tab() === "memory" && M.got) app.draw(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   /* Another target for a side: its loop is modelled as that chip, or on this Mac's own costs when the target isn't a chip by name. */
   const aim = (s, cpu) => { if (cpu || s.id === "arm") C.cpu[s.id] = cpu || OWN; keep(); };
-  return { cycles, memory, mark, aim };
+  return { cycles, memory, cache: KXCache.tab(app), mark, aim };
 };

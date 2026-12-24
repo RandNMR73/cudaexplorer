@@ -83,6 +83,35 @@ keep, how far ttsim follows them, and the compute API calls that lead to them. A
 [shared format](../isa/FORMAT.md). **No time in it was measured:** they are the documentation's. Where the documentation, ttsim and tt-metal
 split a word differently, each has a form of its own. Not there yet: Blackhole's floating point, half precision and vector instructions.
 
+## Which unit, what it waits for, what runs beside it
+
+    python3 explorer.py tt tt/examples/units.c --units          # --json for programs, --chip wh or bh
+
+![The Pipeline tab: a column for each unit, and what each instruction waits for](../docs/tt-pipeline.jpg)
+
+Or the page's **Pipeline** tab. For every Tensix instruction with fixed operands it gives:
+
+- the unit that takes it, or the front-end stage that uses it up (`MOP`, `REPLAY`)
+- the earliest cycle it could leave its thread's wait gate, counted from the last label or call
+- what it has to wait for, with the instruction that causes it and the page of the rule. A `STALLWAIT` or `SEMWAIT` is taken apart: what it holds, and until when
+- which other units may still be working on this thread's earlier instructions at that moment
+
+**All of it is modelled** by [pipeline.py](pipeline.py) from Tenstorrent's documents. Nothing was measured, and ttsim, which keeps no time, isn't asked.
+A chip can only be later than the earliest cycle. These have no place in a listing, so they are named without cycles, or left out:
+
+- how fast the RISC-V core pushes, and a unit held by another thread
+- when an unpacker hands over a bank, when a semaphore changes, how long L1 takes
+- whether two instructions touch the same block of `Dst`
+- what a `MOP` expands into, and instructions built while running (`TT_…`). The count starts again after them
+
+**Every stage** in the same tab lists the hardware itself, from a RISC-V core's branch predictor to the packers: sizes, rates and delays, each with its page. The data is `pipeline` in
+[chips/](../chips/), written by [pipeline_facts.py](pipeline_facts.py). The FIFO sizes are in Tenstorrent's diagrams only.
+
+## A saved report, closely
+
+The page's **Reports** link opens tt-metal profiler reports: the core grid, one Tensix over time, the networks, and memory. It works without ttsim and
+starts with recorded examples. As text: `python3 explorer.py tt grid`, `tt core`, `tt noc` and `tt memory`. See [PERF_TT.md](../docs/PERF_TT.md#closer-views-of-a-report).
+
 ## The kernel
 
 Write `brisc`, `unpack`, `math` or `pack`: each runs on that RISC-V core, with nothing of TT-Metal in between.

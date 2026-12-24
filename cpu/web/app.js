@@ -224,7 +224,7 @@
   }
 
   /* ---------------- results */
-  const TABS = [["overview", "Overview"], ["sweep", "Cache sweep"], ["model", "Pipeline model"], ["vec", "Vectorization"], ["check", "Output check"], ["across", "Across chips"], ["cycles", "Cycle by cycle"], ["memory", "Memory map"]];
+  const TABS = [["overview", "Overview"], ["sweep", "Cache sweep"], ["model", "Pipeline model"], ["vec", "Vectorization"], ["check", "Output check"], ["across", "Across chips"], ["cycles", "Cycle by cycle"], ["memory", "Memory map"], ["cache", "Cache levels"]];
   const deep = KXDeep({ both, sides: SIDES, args, key, py, tab: () => S.tab, state: () => S.state, draw: () => draw(), row: (s, i) => s.list?.row(i)?.scrollIntoView({ block: "center" }),
     go: (l) => { S.ed.revealLineInCenterIfOutsideViewport(l); S.ed.setPosition({ lineNumber: l, column: 1 }); point(l); } });
   function draw() {
@@ -447,10 +447,10 @@
     $("about").replaceChildren(h("div", { class: "help" }, h("h2", {}, "CPU explorer"), h("p", {}, "Paste any C or C++ function. If the file has several, choose one above the source. Numbers and buffers it needs are made up and listed under the source; a //@ line sets one yourself. It is built for ARM and x86, and its assembly sits beside the source. Point at a line to see its instructions on both."),
       h("h3", {}, "Compiler steps"), h("p", {}, "Above each listing, Compiler steps shows every form the source takes on the way to the processor, such as LLVM IR, and what each pass changed."),
       h("h3", {}, "Where the numbers come from"), h("dl", {}, h("dt", {}, kind("measured")), h("dd", {}, `Counted by this ${m.cpu} while the ARM build ran on it.`), h("dt", {}, kind("translated")), h("dd", {}, "Counted while Rosetta 2 ran the x86 build. These are ARM cycles of translated code. They aren't an x86 chip's speed."), h("dt", {}, kind("modelled")), h("dd", {}, "Estimated by llvm-mca for a named CPU. Nothing ran."), h("dt", {}, kind("simulated")), h("dd", {}, "Run by Bochs or QEMU, for chips this Mac can't run code for. It shows that the result is right and how many instructions ran, never how fast.")),
-      h("h3", {}, "Close up"), h("p", {}, "Cycle by cycle shows what each instruction of a loop waited for, and what limits the loop. Memory map records every load and store of one call: its steps, the lines it shares and how soon it comes back to them."),
+      h("h3", {}, "Close up"), h("p", {}, "Cycle by cycle shows what each instruction of a loop waited for, and what limits the loop. Memory map records every load and store of one call: its steps, the lines it shares and how soon it comes back to them. Cache levels draws a chip's caches and sends that call through them: what each level found, and why the rest missed."),
       h("h3", {}, "The //@ lines"), h("p", {}, "Set the size with //@ n = 4096, a buffer's length with //@ A = n*n, and the work with //@ flops = 2*n. Add void reference(…) to check the output. In Python they are #@ lines, and they also give each buffer its type: #@ x: f32[n], and #@ out y: f32[n] for a result."),
       h("h3", {}, "Instructions"), h("p", {}, "Click an instruction's name in a listing to look it up in the ", h("a", { href: "/atlas/", target: "isa" }, "instruction atlas"), ": its forms, its bits, and how long it takes. From the keyboard, ⌘K lists the ones on the current source line."),
-      h("h3", {}, "Keys"), h("dl", {}, [["⌘↵", "Build"], ["Esc", "Leave the compiler steps"], ["⇧⌘↵", "Run both"], ["⌘K", "Commands"], ["1 to 8", "Results tabs"], ["?", "This help"]].flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
+      h("h3", {}, "Keys"), h("dl", {}, [["⌘↵", "Build"], ["Esc", "Leave the compiler steps"], ["⇧⌘↵", "Run both"], ["⌘K", "Commands"], ["1 to 9", "Results tabs"], ["?", "This help"]].flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
       h("form", { method: "dialog", style: "margin-top:16px;text-align:right" }, h("button", { class: "btn" }, "Close"))));
     $("about").showModal();
   };

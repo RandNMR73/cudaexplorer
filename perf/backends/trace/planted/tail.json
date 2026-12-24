@@ -1,0 +1,154 @@
+{
+"traceEvents": [
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 0,
+"args": {
+"name": "core 0"
+}
+},
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 1,
+"args": {
+"name": "core 1"
+}
+},
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 2,
+"args": {
+"name": "core 2"
+}
+},
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 3,
+"args": {
+"name": "core 3"
+}
+},
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 4,
+"args": {
+"name": "core 4"
+}
+},
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 5,
+"args": {
+"name": "core 5"
+}
+},
+{
+"ph": "X",
+"name": "load",
+"pid": 0,
+"tid": 0,
+"ts": 0.0,
+"dur": 3.019
+},
+{
+"ph": "X",
+"name": "mix",
+"pid": 0,
+"tid": 0,
+"ts": 3.019,
+"dur": 4.026
+},
+{
+"ph": "X",
+"name": "load",
+"pid": 0,
+"tid": 1,
+"ts": 0.0,
+"dur": 3.009
+},
+{
+"ph": "X",
+"name": "mix",
+"pid": 0,
+"tid": 1,
+"ts": 3.009,
+"dur": 4.012
+},
+{
+"ph": "X",
+"name": "load",
+"pid": 0,
+"tid": 2,
+"ts": 0.0,
+"dur": 3.039
+},
+{
+"ph": "X",
+"name": "mix",
+"pid": 0,
+"tid": 2,
+"ts": 3.039,
+"dur": 4.052
+},
+{
+"ph": "X",
+"name": "load",
+"pid": 0,
+"tid": 3,
+"ts": 0.0,
+"dur": 3.004
+},
+{
+"ph": "X",
+"name": "mix",
+"pid": 0,
+"tid": 3,
+"ts": 3.004,
+"dur": 4.006
+},
+{
+"ph": "X",
+"name": "load",
+"pid": 0,
+"tid": 4,
+"ts": 0.0,
+"dur": 3.032
+},
+{
+"ph": "X",
+"name": "mix",
+"pid": 0,
+"tid": 4,
+"ts": 3.032,
+"dur": 40.0
+},
+{
+"ph": "X",
+"name": "load",
+"pid": 0,
+"tid": 5,
+"ts": 0.0,
+"dur": 3.022
+},
+{
+"ph": "X",
+"name": "mix",
+"pid": 0,
+"tid": 5,
+"ts": 3.022,
+"dur": 4.029
+}
+]
+}

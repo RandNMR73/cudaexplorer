@@ -23,6 +23,11 @@ typedef struct { u64 line; uint32_t when; uint32_t pad; u64 r[2], w[2], reads, w
 typedef struct { u64 line; u64 r[2], w[2], reads, writes; uint32_t phase; int row[4]; } Shared;
 typedef struct { uint32_t reads, writes, l1, l2, first; } Cell;   /* l1: past the first cache; l2: past the second; first: never touched before */
 typedef struct { u64 at, addr; int64_t far; int site; } Seen;
+/* every access in full, for the cache simulator: only when built with MT_RAW, the most there may be. `group` orders the stretches where one thread is alone and where several run */
+typedef struct { u64 at, addr; uint32_t size, site, group, how; } Raw;                       /* how: 1 reads, 2 writes, 3 both; 4 more in the call that only fills the caches; the thread from bit 8 */
+#ifndef MT_RAW
+#define MT_RAW 0
+#endif
 typedef struct Thread {
   struct Thread *next;
   int id, main;
@@ -34,11 +39,14 @@ typedef struct Thread {
   u64 hist[40], cold;
   Cell (*grid)[AB][TB];
   Seen *seen; uint32_t nseen;
+  Raw *raw; u64 nraw;
 } Thread;
 
 static _Atomic(Thread *) mt_threads;
 static _Atomic int mt_ids, mt_live, mt_on;
 static _Atomic uint32_t mt_phase;
+static _Atomic uint64_t mt_raws;
+static int mt_filling;
 static __thread Thread *mt_me;
 static u64 mt_line_bits = 7, mt_l1, mt_l2, mt_from, mt_count, mt_deadline, mt_lo[MOST], mt_hi[MOST], mt_past[MOST], mt_image_lo, mt_image_hi;
 static int mt_np, mt_cut;
@@ -65,6 +73,7 @@ static Thread *mt_start(void) {
   t->sroom = 256; t->shared = mt_new(sizeof(Shared) * t->sroom); t->smask = 1023; t->sslot = mt_new(4 * (t->smask + 1));
   t->grid = mt_new(sizeof(Cell) * AB * TB * (MOST + 1));
   t->seen = mt_new(sizeof(Seen) * WINDOW);
+  if (MT_RAW) t->raw = mt_new(sizeof(Raw) * MT_RAW);
   t->next = atomic_load(&mt_threads);
   while (!atomic_compare_exchange_weak(&mt_threads, &t->next, t)) {}
   return mt_me = t;
@@ -132,6 +141,11 @@ static void mt_touch(Thread *t, int site, u64 addr, u64 size, int rw) {
   Stat *s = &t->stat[site];
   u64 at = t->accesses++;
   if (!(at & 0xfffff) && at && clock_gettime_nsec_np(CLOCK_UPTIME_RAW) > mt_deadline) { mt_cut = 1; atomic_store(&mt_on, 0); }
+  if (MT_RAW && atomic_fetch_add_explicit(&mt_raws, 1, memory_order_relaxed) < MT_RAW) {
+    const uint32_t alone = t->main && atomic_load_explicit(&mt_live, memory_order_relaxed) <= 0;
+    t->raw[t->nraw] = (Raw){t->nraw, addr, (uint32_t)size, (uint32_t)site, atomic_load_explicit(&mt_phase, memory_order_relaxed) * 2 + !alone, (uint32_t)rw | (uint32_t)mt_filling << 2 | (uint32_t)t->id << 8};
+    t->nraw++;
+  }
   int region = R_OTHER, cell = 0;
   for (int i = 0; i < mt_np; i++) if (addr >= mt_lo[i] - 256 * i - 4096 && addr < mt_past[i]) {
     region = addr >= mt_lo[i] && addr + size <= mt_hi[i] ? i : R_PAST;
@@ -398,6 +412,7 @@ static int mt_run(const Param *ps, int np, int ns, void (*call)(size_t), int arg
   mt_deadline = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) + strtoull(argv[8], 0, 10) * 1000000000ull;
   atomic_store(&mt_phase, 1);
   atomic_store(&mt_on, 1);
+  mt_filling = warm;
   if (warm) {                                            /* one call to fill the caches, then start counting but remember what was touched when */
     call(n);
     atomic_store(&mt_on, 0);
@@ -410,8 +425,15 @@ static int mt_run(const Param *ps, int np, int ns, void (*call)(size_t), int arg
     }
     atomic_store(&mt_on, 1);
   }
+  mt_filling = 0;
   call(n);
   atomic_store(&mt_on, 0);
   mt_print(argv[9]);
+  if (MT_RAW) {
+    FILE *f = fopen("raw.bin", "wb");
+    if (!f) { fprintf(stderr, "memory map: can't write the accesses\n"); return 65; }
+    for (Thread *t = mt_threads; t; t = t->next) fwrite(t->raw, sizeof(Raw), t->nraw, f);
+    fclose(f);
+  }
   return 0;
 }

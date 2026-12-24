@@ -394,12 +394,27 @@ class Server(unittest.TestCase):
                 return err.code, err.read()
 
     def test_pages(self):
-        for page in ("/cpu/", "/tt/", "/amd/", "/rtl/", "/chip/", "/embedded/"):
+        for page in ("/cpu/", "/tt/", "/amd/", "/rtl/", "/chip/", "/embedded/", "/forensics/"):
             code, got = self.ask(page)
             self.assertEqual(code, 200)
             self.assertIn(self.key.encode(), got)
             for asset in re.findall(rb'(?:src|href)="([\w.]+)"', got):
                 self.assertEqual(self.ask(page + asset.decode())[0], 200, asset)
+
+    def test_tenstorrent_reports_need_no_simulator(self):
+        good, call = {"X-Explorer-Key": self.key}, "/tt/api/"
+        code, page = self.ask("/tt/chip.html")
+        self.assertEqual(code, 200)
+        for asset in re.findall(rb'(?:src|href)="([\w.]+)"', page):
+            self.assertEqual(self.ask("/tt/" + asset.decode())[0], 200, asset)
+        for r in json.loads(self.ask(call + "reports", {}, **good)[1])["reports"]:
+            for run in json.loads(self.ask(call + "programs", {"report": r["report"]}, **good)[1])["programs"]:
+                for view in ("grid", "core", "noc", "memory"):
+                    code, got = self.ask(call + view, {"report": r["report"], "run": f"@{run['at']}"}, **good)
+                    self.assertEqual((code, json.loads(got)["source"]), (200, "recorded"))
+        self.assertTrue(json.loads(self.ask(call + "noc", {"report": "noc-allgather"}, **good)[1])["links"])
+        for body in ({}, {"report": "nowhere"}, {"report": "blackhole-matmul", "x": "1", "y": 2}, {"report": "blackhole-matmul", "x": 0, "y": 0}):
+            self.assertEqual(self.ask(call + "core", body, **good)[0], 422, body)
 
     def test_compiler_steps(self):
         good = {"X-Explorer-Key": self.key}
