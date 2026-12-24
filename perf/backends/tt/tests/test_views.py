@@ -116,7 +116,7 @@ class Views(unittest.TestCase):
         got = views.noc("noc-allgather")
         self.assertEqual((got["source"], got["arch"]), ("recorded", "wormhole_b0"))
         chip = chips.CHIPS["wormhole_b0"]
-        want, state = 0, {}
+        want = 0
         for e in logs.noc_trace(views.SAVED / "noc_allgather.json"):
             if e["bytes"] and e["dst"] and not e["type"].startswith(("FABRIC", "SEMAPHORE")):
                 a, b = (e["dst"], e["src"]) if e["type"].startswith("READ") else (e["src"], e["dst"])
