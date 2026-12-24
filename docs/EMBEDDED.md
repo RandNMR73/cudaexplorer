@@ -72,6 +72,25 @@ Below the parts you can ask about two instructions: whether they can start in th
 after every other. "Not known for sure" means that no source says, that the sources disagree, or that it depends on something the text of an instruction doesn't show. On the Pi 4 and Pi 5, instructions start in any order, so there are no such
 rules. A table lists the results that reach some instructions sooner or later than others. It is all what the sources say about one pair, not a time.
 
+### How far the in-order model can be trusted
+
+`core/model.py` can follow a loop through the A53, M33 and M7. It has not been compared with a board of ours, so no page or command shows its time for your code. It was compared with timings that others published
+together with the code they timed. Each prediction was committed before the published number was read:
+
+    python3 explorer.py embedded published
+
+| Source | Compared | The same | Off to the side the prediction allowed for | Wrong |
+| --- | --- | --- | --- | --- |
+| Quinapalus, Cortex-M7: integer | 34 | 28 | 1 | 5 |
+| loads | 12 | 7 | 2 | 3 |
+| single precision | 19 | 14 | 2 | 3 |
+| double precision | 19 | 4 | 1 | 14 |
+| Daniel Estévez, Cortex-A53: one loop | 1 | 1 | 0 | 0 |
+
+One loop says little about the A53, and it is partly luck: by the author's count its pair load takes 4 cycles and the wait before the store 2, and the model has 3 and 3. Nothing with both code and timings was found for the M33.
+These are the predictions as they were made; a later fix doesn't change them. What the misses show about the M7: the model doesn't keep the float unit busy long enough in double precision, two chained simple calculations don't start
+together there although the data says so, an address made by an add comes a cycle later than the model has it, and dividing by or into the last quotient takes 2 cycles more.
+
 Nothing here simulates your program through these parts yet: the time in Cost is LLVM's or the manual's.
 
 ## Why is it slow on my board?

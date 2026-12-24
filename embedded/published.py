@@ -4,7 +4,7 @@
     python3 explorer.py embedded published [NAME]  every one of them, hits and misses
 
 The prediction is written and committed before the published number is read, so it can't be bent to fit. That is weaker than timing a board of our own: nobody here saw the board.
-A prediction is never changed afterwards. What the model says today is worked out again each time and shown beside it when it differs.
+A prediction is never changed afterwards. When the model or a chip's data changes, embedded/tests/test_pairing.py says which predictions it would now make differently.
 """
 from __future__ import annotations
 
@@ -59,6 +59,20 @@ def verdict(s):
     if want is None or said is None:
         return None
     return "hit" if abs(want - said) <= NEAR else "limit" if s.get("slower" if want > said else "faster") else "miss"
+
+
+WORDS = {"hit": "same", "limit": "off, as allowed", "miss": "wrong"}
+
+
+def compared(core=None):
+    """For the page and the command: each source with its rows, and how many were the same, off to the side the prediction allowed for, or wrong. Only sequences somebody timed: never a program of the reader's."""
+    out = []
+    for ident, d in every().items():
+        if core and d["core"] != core:
+            continue
+        rows = [dict({k: s.get(k) for k in ("name", "code", "predicted", "published", "slower", "faster", "why", "said")}, verdict=verdict(s)) for s in d["sequences"]]
+        out.append(dict({k: d.get(k) for k in ("title", "author", "source", "weak", "core", "measured_on", "method", "blind")}, id=ident, rows=rows, counts={k: sum(r["verdict"] == k for r in rows) for k in WORDS}, without=sum(r["verdict"] is None for r in rows)))
+    return out
 
 
 def write(name):

@@ -11,6 +11,7 @@ sys.path.insert(0, str(HERE.parent))
 import emapi  # noqa: E402
 import emcore as e  # noqa: E402
 import pairing  # noqa: E402
+import published  # noqa: E402
 
 ASKED = [  # board, first, second, the answer, and words of the reason that decides
     ("pi3", "ldr x0, [x1]", "add x2, x0, x3", "apart", "ready 2 cycles after"),
@@ -82,6 +83,24 @@ class Pairing(unittest.TestCase):
         self.assertIn("so no two start together", run("pico").stdout)
         self.assertEqual(run("pi3", "x").returncode, 1)
         self.assertTrue(re.search(r"^int +[#.?] ", run("teensy41").stdout, re.M))
+
+    def test_verdicts(self):
+        for predicted, said, more, want in ((2, 2, {}, "hit"), (2, 3, {}, "miss"), (2, 3, {"slower": ["x"]}, "limit"), (2, 1, {"slower": ["x"]}, "miss"), (2, 1, {"faster": ["x"]}, "limit"), (None, 1, {}, None), (2, None, {}, None)):
+            self.assertEqual(published.verdict({"predicted": predicted, "published": said, **more}), want, (predicted, said, more))
+
+    def test_what_others_published(self):
+        """Every row counts, the misses too. If a change to the model or the data moves a prediction, this names it: note it in the docs, and leave the file as it is."""
+        for d in published.compared():
+            self.assertTrue(d["source"].startswith("http") and d["author"] and d["method"] and d["blind"], d["id"])
+            self.assertEqual(sum(d["counts"].values()) + d["without"], len(d["rows"]))
+            for r in d["rows"]:
+                self.assertTrue(r["verdict"] or r["why"] or r["said"], r)
+                self.assertEqual(published.predict(d["core"], "arm64" if d["core"] == "cortex-a53" else "thumb", r["code"])["cycles"], r["predicted"], (d["id"], r["code"]))
+
+    def test_no_time_for_a_program_of_yours(self):
+        """The in-order cores are drawn only: no board's chip file asks for programs to be followed through it."""
+        for ident in e.boards():
+            self.assertNotIn("programs", json.loads((HERE.parents[1] / f"chips/{ident}.json").read_text(encoding="utf-8")), ident)
 
 
 if __name__ == "__main__":

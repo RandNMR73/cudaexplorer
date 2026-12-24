@@ -5,7 +5,7 @@
  "source": "https://destevez.net/?p=19940",
  "core": "cortex-a53",
  "arch": "arm64",
- "measured_on": "a Cortex-A53 board",
+ "measured_on": "Kria KV260, four Cortex-A53 at 1.33 GHz",
  "method": "The author's own benchmark of each kernel, over buffers in the cache.",
  "blind": "The code was read first, with the results held back. The predictions were committed before anybody here read a result.",
  "sequences": [
@@ -63,7 +63,9 @@
     "Whether fadd v5.2s, v5.2s, v30.2s and ldr d1, [x0, #16] start together isn't sure: no source says. Here they do.",
     "Whether fadd v6.2s, v6.2s, v30.2s and ldr d2, [x0, #24] start together isn't sure: no source says. Here they do.",
     "Whether fadd v7.2s, v7.2s, v30.2s and ldr d3, [x0, #32]! start together isn't sure: no source says. Here they do."
-   ]
+   ],
+   "published": null,
+   "said": "The author counts 16 cycles by hand and gives no measured number for this loop."
   },
   {
    "code": [
@@ -82,7 +84,9 @@
    "predicted": 16.0,
    "slower": [
     "Whether stp q0, q1, [x2] and b.ne 0b start together isn't sure: no source says. Here they do."
-   ]
+   ],
+   "published": 16,
+   "said": "The total agrees, not every part: by the author's count the pair load takes 4 cycles and the wait before the store 2, and the model has 3 and 3."
   }
  ]
 }

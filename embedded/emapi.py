@@ -11,6 +11,7 @@ if str(HERE) not in sys.path:
 import emcore as e  # noqa: E402
 import emrun  # noqa: E402
 import pairing  # noqa: E402
+import published  # noqa: E402
 
 LOWERED = collections.OrderedDict()     # the last documents of forms, so going back to one is quick
 SHARES = collections.OrderedDict()
@@ -121,7 +122,7 @@ def lower(body):
 def inside(body):
     """The board's memory levels and the inside of its core."""
     b = e.board(body.get("board"))
-    return dict(e.inside(b), pairs=pairing.matrix(b), **pairing.shortcuts(b))
+    return dict(e.inside(b), pairs=pairing.matrix(b), **pairing.shortcuts(b), published=published.compared(b["core"]))
 
 
 def pair(body):

@@ -19,7 +19,9 @@
    "predicted": 8.0,
    "slower": [
     "Whether fmla v0.4s, v0.4s, v20.s[0] and ldr q30, [x1] start together isn't sure: no source says. Here they do."
-   ]
+   ],
+   "published": null,
+   "said": "The thread says only that the loop got slower, without a number."
   },
   {
    "code": [
@@ -27,7 +29,9 @@
     "add v22.4s, v22.4s, v23.4s",
     "fmla v1.4s, v1.4s, v20.s[1]"
    ],
-   "predicted": 8.0
+   "predicted": 8.0,
+   "published": null,
+   "said": "The thread says only that the loop got slower, without a number."
   },
   {
    "code": [
@@ -38,7 +42,9 @@
    "predicted": 8.0,
    "slower": [
     "Whether fmla v0.4s, v0.4s, v20.s[0] and str q30, [x1] start together isn't sure: no source says. Here they do."
-   ]
+   ],
+   "published": null,
+   "said": "The thread says only that the loop got slower, without a number."
   }
  ]
 }

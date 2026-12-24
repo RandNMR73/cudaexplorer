@@ -7,6 +7,7 @@
     python3 explorer.py embedded memory ID            its caches, memories and address tables, and where there is no cache
     python3 explorer.py embedded core ID              the inside of its core: widths, pairs, units, hazards, branches
     python3 explorer.py embedded pair ID "ldr x0, [x1]" "add x2, x0, x3"    can these two start in the same cycle, and why not; without them, every kind after every other
+    python3 explorer.py embedded published [NAME]     the model of the in-order cores against timings others published: every hit and every miss
     python3 explorer.py embedded check                look for mistakes in the board files
     python3 explorer.py embedded chips                write chips/*.json, the shared format for facts about chips
 """
@@ -21,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import emcore as e  # noqa: E402
 import emrun  # noqa: E402
 import pairing  # noqa: E402
+import published  # noqa: E402
 
 SHARED = ("id", "name", "maker", "kind", "page", "units", "facts", "curves")
 INSIDE = ("start", "memory", "cores", "pipeline", "work", "notes")
@@ -268,6 +270,26 @@ def show_pair(ident, two, as_json):
     return 0
 
 
+def show_published(name, as_json):
+    got = [d for d in published.compared() if name in (None, d["id"], d["core"])]
+    if not got:
+        raise e.Refused(f"There is nothing called {name}. There is {', '.join(published.every())}.")
+    if as_json:
+        print(json.dumps(got, indent=1, ensure_ascii=False))
+        return 0
+    print("Predictions of core/model.py for code that others timed on real boards. No board of ours was timed, and this says nothing about your code.")
+    for d in got:
+        c = d["counts"]
+        print(f"\n{d['title']}, by {d['author']}{' (weak source)' if d['weak'] else ''}\n  {d['source']}\n  {d['core']}: {d['measured_on']}. {d['method']}\n  {d['blind']}")
+        print(f"  {c['hit']} the same, {c['limit']} off to the side the prediction allowed for, {c['miss']} wrong, {d['without']} without a number to compare")
+        print(f"  {'predicted':>9} {'published':>9}  cycles")
+        for r in d["rows"]:
+            show = lambda x: "-" if x is None else f"{x:g}"    # noqa: E731
+            text = " ; ".join(r["code"])
+            print(f"  {show(r['predicted']):>9} {show(r['published']):>9}  {published.WORDS.get(r['verdict'], ''):<16}{r['name'] + ': ' if r['name'] else ''}{text if len(text) < 100 else text[:97] + '...'}" + (f"  ({r['why'] or r['said']})" if r["why"] or r["said"] else ""))
+    return 0
+
+
 CASES = {"joined": "together", "removed": "removed", "kept": "apart", "unknown": "not known"}
 
 
@@ -304,7 +326,7 @@ def main(argv=None):
     if argv[:1] == ["embedded"]:
         argv = argv[1:]
     ap = argparse.ArgumentParser(prog="explorer.py embedded", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("file", help="a .c or .cpp file, FILE:FUNCTION, or boards, memory, core, pair, check or chips")
+    ap.add_argument("file", help="a .c or .cpp file, FILE:FUNCTION, or boards, memory, core, pair, published, check or chips")
     ap.add_argument("ident", nargs="?", help="with boards, memory, core or pair: one of them")
     ap.add_argument("two", nargs="*", help="with pair: two instructions, or two kinds of work")
     ap.add_argument("--board", default="pico", help="which one (boards lists them); pico unless you say")
@@ -321,6 +343,8 @@ def main(argv=None):
             return show_inside(args.ident or args.board, args.file, args.json)
         if args.file == "pair":
             return show_pair(args.ident or args.board, args.two, args.json)
+        if args.file == "published":
+            return show_published(args.ident, args.json)
         if args.two:
             raise e.Refused("Only `pair` takes more than one word after it.")
         if args.file == "check":

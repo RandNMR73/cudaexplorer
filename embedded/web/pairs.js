@@ -31,6 +31,13 @@ const KXPairs = (() => {
     if (d.feeds.length || d.late.length) out.push(h("div", { class: "about" }, h("h3", {}, "Results that come sooner or later than that"), h("p", {}, "Counted from the start of the instruction that makes the result.")),
       table(["From", "To", "Ready after", "Usually", ""], [...d.feeds.map((f) => row([f.from, f.to.join(", ") + (f.as ? `, as the ${f.as}` : ""), f.latency.value === 0 ? "The same cycle" : amount(f.latency), f.usual == null ? "Not known" : f.usual + (f.usual === 1 ? " cycle" : " cycles")], f.latency)),
         ...d.late.map((f) => row(["Anything", `The sum of ${f.to}`, `May come ${amount(f.late)} later`, ""], f.late))]));
+    for (const s of d.published || []) {
+      const num = (x) => (x == null ? "–" : String(x)), sign = { hit: ["", "Same"], limit: ["muted", "Off, as allowed"], miss: ["bad", "Wrong"] };
+      out.push(h("div", { class: "about" }, h("h3", {}, "Compared with published timings"),
+        h("p", {}, `${s.title}, by ${s.author}: ${s.measured_on}. `, h("a", { href: s.source, target: "_blank", rel: "noreferrer" }, "Source"), s.weak && h("span", { class: "weak" }, "weak source")),
+        h("p", {}, `${s.counts.hit} the same, ${s.counts.limit} off to the side the prediction allowed for, ${s.counts.miss} wrong, ${s.without} without a number to compare. ${s.blind} No board of ours was timed, and this says nothing about your code.`)),
+      table(["Code that was timed", "Predicted cycles", "Published cycles", ""], s.rows.map((r) => h("tr", {}, h("td", { class: "code wide" }, r.name ? r.name + ": " : "", r.code.join(" ; ")), h("td", {}, num(r.predicted)), h("td", {}, num(r.published)), h("td", { class: "wide " + (r.verdict ? sign[r.verdict][0] : "muted") }, r.verdict && sign[r.verdict][1] + (r.said ? ". " : ""), r.why || r.said || "")))));
+    }
     function row(cells, v) { return h("tr", { title: v.note || "" }, cells.map((x) => h("td", {}, x)), h("td", {}, kind(v.kind), " ", h("a", { href: v.source, target: "_blank", rel: "noreferrer" }, v.by || "source"), v.weak && h("span", { class: "weak" }, "weak source"))); }
     return out;
   }
