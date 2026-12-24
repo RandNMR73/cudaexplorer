@@ -19,6 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cli  # noqa: E402
+import elsewhere  # noqa: E402
 
 ask, ROOT = cli.ask, Path(__file__).resolve().parents[1]
 PIECE = 6              # points asked at once
@@ -319,7 +320,7 @@ def main():
         sys.exit(f"--again forgets every answer, so each turn would start over. To begin afresh in turns, move {kept} away first.")
     first = sys.argv[sys.argv.index("--first") + 1].split(",") if "--first" in sys.argv else []
     left, any_ = (0, True) if "--write" in sys.argv else measure(mac, asked, keep, "--turn" in sys.argv, first)
-    doc = make(asked)
+    doc = elsewhere.several(elsewhere.fill(make(asked)))
     out = ROOT / f"chips/{mac['id']}.json"
     one = lambda rows: "[\n" + ",\n".join("  " + json.dumps(r, ensure_ascii=False) for r in rows) + "\n ]"  # noqa: E731
     head = {k: v for k, v in doc.items() if k not in ("units", "facts", "curves")}

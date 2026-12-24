@@ -35,6 +35,18 @@ class Facts(unittest.TestCase):
     def test_every_file_here_keeps_to_the_format(self):
         self.assertEqual({f.name: check.check(json.loads(f.read_text()), f.stem) for f in book.files()}, {f.name: [] for f in book.files()})
 
+    def test_no_page_calls_unknown_what_another_file_here_knows(self):
+        self.assertEqual({f.stem: mac.elsewhere.contradictions(json.loads(f.read_text())) for f in book.files()}, {f.stem: [] for f in book.files()})
+
+    def test_such_a_contradiction_is_found_and_filled(self):
+        doc = json.loads((ROOT / "chips/apple_m3.json").read_text())
+        fact = next(f for f in doc["facts"] if (f["unit"], f["name"]) == ("e_window", "Adds that fit"))
+        was = dict(fact)
+        fact.update(value=None, kind="unknown", note="Too busy.")
+        self.assertEqual(len(mac.elsewhere.contradictions(doc)), 1)
+        mac.elsewhere.fill(doc)
+        self.assertEqual(fact, was)
+
     def test_the_toy_is_good_and_each_planted_fault_is_found(self):
         self.assertEqual(check.check(TOY, "toy_one"), [])
 
