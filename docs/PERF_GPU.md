@@ -178,7 +178,7 @@ Three of the tuning programs were redesigned after A/B runs showed that their la
 
 ## Look inside one launch
 
-One paid run is saved to a file, and four free views read it. Each takes `--json`.
+One paid run is saved to a file, and five free views read it. Each takes `--json`.
 
 | Command | What it shows |
 | --- | --- |
@@ -186,13 +186,16 @@ One paid run is saved to a file, and four free views read it. Each takes `--json
 | `python3 gpu/look.py warps look.json` | Warps alive on every SM over time, and each warp of the SMs looked at closely: start, end, and each timed wait with the instruction it waited for |
 | `python3 gpu/look.py lanes look.json` | How many of the 32 lanes were on, for each instruction, and which lines lose the most |
 | `python3 gpu/look.py memory look.json` | For each load, store and atomic: the step between lanes and from one time to the next, sectors and lines touched against the fewest that would do, and lines that warps share |
+| `python3 gpu/look.py caches look.json` | Modelled: which loads and stores L1, L2 or device memory would answer, by line, and why the rest missed |
 | `python3 gpu/look.py registers look.json` | Registers used against the warps that fit an SM |
 
 - Times are measured. The SMs' clocks agree to about a microsecond on an L4, so smaller differences between SMs mean nothing. In a loop only the last pass's waits are kept.
 - Lanes and addresses come from up to 16 warps of one block in the middle, and from the first 1,024 records of each.
 - How many warps fit is modelled from the size of the register file. It was compared with two SMs in each of three captures: with 8, 10 and 148 registers, 48, 48 and 8 warps were alive at
   once, and the model says 48, 48 and 8.
-- Cache hits aren't known. That needs hardware counters.
+- Cache hits can't be measured on Modal, because that needs hardware counters. `caches` gives the traced addresses to the simulator all chips share (`cache/model.py`), with the
+  sizes measured on the L4. It was compared with timed loads: the same while the data fits L1. Just past that the model misses everything, where the card misses about a third,
+  because the card doesn't drop the line unused longest. Only the traced warps run in it, on empty caches.
 - A kernel the timing tools refuse has only the registers view, and the file keeps the tool's reason.
 
 ## Facts about the L4
@@ -210,6 +213,24 @@ modelled or unknown. The measured part comes from [gpu/measure.cu](../gpu/measur
 | 32-bit float multiply-adds | 25.5 TFLOP/s | 25.4 to 25.7; NVIDIA's peak is 30.3 |
 
 `python3 gpu/measure.py run -o l4.txt` measures again, asks first and costs 2 to 5 cents. `python3 gpu/measure.py write l4.txt chips/l4.json` puts the result in the file.
+
+### Its caches
+
+The `memory` part of the same file describes each level. These were measured by [gpu/caches.cu](../gpu/caches.cu) with one lane that follows a ring, on 2026-12-23:
+
+| | |
+| --- | --- |
+| L1, no shared memory | 712 lines of 128 bytes stay, 89 KB, whether they are 128 bytes or 1 MB apart. So an address doesn't decide where its line goes |
+| L1, with shared memory | 57 KB stay with 1 KB a block, 21 KB with 4 KB or more. This was with blocks of one lane, where the driver sets aside for many blocks |
+| What a miss brings | 32 bytes, from L2 and from device memory |
+| Stores | go through to L2. They don't bring a line into L1, and one that was there stays usable |
+| L2 | 48 MB in lines of 128 bytes. Places 4,096 bytes apart start to miss at three quarters of that |
+| TLB | loads spread over more than 32 MB take about 10 cycles longer. Nothing more is added up to 16 GB |
+| Constants | 34 cycles up to 2 KB, then 121 up to all 64 KB |
+| Instructions | loops up to 96 KB run at full speed, 192 KB doesn't. The L0 cache didn't show |
+
+L2 has 24 slices, as the driver says. Not known: its ways, whether it keeps what L1 holds, and which line either drops. The latency of L2 came out between 270 and 284 cycles on three runs.
+`python3 gpu/measure.py run -o caches.txt --caches` measures them again for 1 to 3 cents, after asking.
 
 ## Every form a kernel takes
 

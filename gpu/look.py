@@ -4,9 +4,10 @@
   python3 gpu/look.py warps look.json [--sm N]          each SM over time, and each warp of the SMs looked at closely, with what it waited for
   python3 gpu/look.py lanes look.json                   for each instruction, how many of the 32 lanes were on
   python3 gpu/look.py memory look.json                  for each load, store and atomic: stride between lanes, cache lines touched against needed, lines warps share
+  python3 gpu/look.py caches look.json                  modelled: where each load and store is answered, L1, L2 or device memory, and why it missed
   python3 gpu/look.py registers look.json               registers used against the warps that fit an SM
 
-The last four read the saved file: they run nothing and cost nothing. Add --json for the same as data. docs/PERF_GPU.md says what each number rests on.
+The last five read the saved file: they run nothing and cost nothing. Add --json for the same as data. docs/PERF_GPU.md says what each number rests on.
 """
 from __future__ import annotations
 
@@ -27,6 +28,7 @@ LINE, SECTOR = 128, 32          # bytes of a cache line, and of the part of one 
 WARPS = 16                      # at most this many warps of the middle block have every instruction traced
 PAGE, MOST = 2000, 40_000       # rows of one studio answer, and of one table
 FILE, WARP, PARTITIONS = 65536, 32, 4       # 4-byte registers an SM holds, lanes of a warp, and the SM's four parts, each with a quarter of both
+MODEL = HERE.parent / "cache" / "model.py"            # the simulator all chips share
 KINDS = "'sb_wait','bar','mbar_wait'"
 
 
@@ -264,6 +266,64 @@ def memory(run) -> dict:
                               "don't give.", "Regions are addresses less than 1 MiB apart, so two arrays that touch are one."]}
 
 
+def levels(run) -> tuple:
+    """The card's caches, with L1 as large as this launch leaves it, and a sentence about that."""
+    chip = json.loads((HERE.parent / "chips" / f"{run['gpu'].lower()}.json").read_text(encoding="utf-8"))
+    aside = (run["registers"]["shared_bytes"] or 0) * max(1, fit(run["registers"]["used"] or 8) // run["warps_a_block"])
+    size = 91136 if not aside else 58368 if aside <= 32 << 10 else 21504           # chips/l4.json, First cache, bytes that all stay by shared memory
+    out = [dict(m) for m in chip["memory"]]
+    next(m for m in out if m["id"] == "l1")["size"] = {"value": size, "unit": "bytes", "kind": "measured", "source": "gpu/caches.cu"}
+    return out, f"L1 is taken as {size / 1024:.0f} KB" + (f", what was left when about as much shared memory was set aside ({aside:,} bytes an SM)." if aside else ", what a launch without shared memory has.")
+
+
+def requests(run):
+    """(time, warp, address, bytes, how, row) for the simulator: one request for each stretch of touched sectors in a line. Warps take turns, an instruction each: their real order isn't known."""
+    for at in range(max(len(w["steps"]) for w in run["trace"])):
+        for n, w in enumerate(run["trace"]):
+            s = w["steps"][at] if at < len(w["steps"]) else ()
+            if len(s) < 3 or s[2][0] not in ("global", "generic"):
+                continue
+            _, how, size, lanes_ = s[2]
+            first, last = None, None
+            for a in sorted(set(lanes_)):
+                if first is not None and a // LINE == first // LINE and a // SECTOR <= (last - 1) // SECTOR + 1:
+                    last = max(last, a + size)
+                else:
+                    if first is not None:
+                        yield at, n, first, last - first, how, s[0]
+                    first, last = a, a + size
+            if first is not None:
+                yield at, n, first, last - first, how, s[0]
+
+
+def caches(run) -> dict:
+    notes = traced(run)
+    if not MODEL.is_file():
+        raise Missing("This view needs the cache simulator, cache/model.py, and this copy of the explorer doesn't have it yet.")
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("cache_model", str(MODEL))
+    model = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(model)
+    memory_, about = levels(run)
+    asked = list(requests(run))
+    if not asked:
+        raise Missing("The traced warps never touched global memory, so no cache was asked.")
+    got = model.run([m for m in memory_ if m["id"] in ("l1", "l2", "dram", "tlb1", "tlb2")], [r for r in asked if r[4] != "a"], enter="l1", coherent=False) if any(r[4] != "a" for r in asked) else {"levels": [], "left_out": []}
+    out = []
+    for x in got["levels"]:
+        if not x["accesses"]:
+            continue
+        rows = [{"row": r, "line": line_of(run, r)[0], "text": line_of(run, r)[1], **{k: t[k] for k in ("accesses", "hits", "misses", "passed", "reasons")}} for r, t in sorted(x["sites"].items())]
+        out.append({"id": x["id"], "kind": x["kind"], **{k: x[k] for k in ("accesses", "hits", "misses", "passed", "reasons")}, "bytes_in": x.get("bytes_in"), "bytes_out": x.get("bytes_out"),
+                    "fetched": x.get("fetched"), "used": x.get("used"), "instructions": rows})
+    atomics = sum(r[4] == "a" for r in asked)
+    return {"source": "modelled", "requests": len(asked), "atomics": atomics, "levels": out,
+            "notes": ["The addresses are measured. Where they are answered is modelled from the L4's measured caches; no hardware counter was read.", about, *notes,
+                      "Only these warps run here, on empty caches. In the real launch 48 warps share an L1 and 58 SMs the L2, so there is less room, and lines may be there because another block asked for them.",
+                      "Checked against timed loads on an L4: the same while the data fits L1. Just past that the model misses everything and the card about a third, so capacity misses are too many here.",
+                      *([f"{atomics:,} requests are atomics. L2 does those, so they aren't in the counts."] if atomics else []), *got["left_out"]]}
+
+
 def fit(registers):
     """Warps an SM can hold when each uses this many registers, by its register file alone. They are given out in eights."""
     return PARTITIONS * min(12, FILE // PARTITIONS // WARP // max(8, -(-registers // 8) * 8))
@@ -337,13 +397,24 @@ def say_memory(v):
         print(f"  {p['name']}: {p['lines']:,} lines over {p['span']:,} bytes; {p['shared']:,} touched by more than one of these warps, {p['written_and_shared']:,} of them written")
 
 
+def say_caches(v):
+    for x in v["levels"]:
+        asked = x["accesses"] or 1
+        why = ", ".join(f"{n:,} {k}" for k, n in x["reasons"].items() if n)
+        print(f"  {x['id']:<6}{x['accesses']:>8,} asked, {x['hits'] / asked:>4.0%} answered" + (f"; missed: {why}" if why else "") + (f"; {x['passed']:,} writes passed by" if x["passed"] else "")
+              + (f"; {x['used'] / x['fetched']:.0%} of the bytes fetched were used" if x.get("fetched") and x.get("used") is not None else ""))
+        if x["kind"] == "cache":
+            for r in sorted(x["instructions"], key=lambda r: -r["misses"])[:6]:
+                print(f"        {'line ' + str(r['line']) if r['line'] else 'no line':<9}{r['misses']:>7,} of {r['accesses']:,} missed  #{r['row']} {r['text']}")
+
+
 def say_registers(v):
     print(f"{v['used']} registers used, {v['live_peak']} needed at once at the busiest place")
     print(f"{v['warps_fit']} warps fit an SM, {v['warps_in_whole_blocks']} in whole blocks" + (f"; {v['most_alive_seen']} were seen alive at once" if v["most_alive_seen"] else ""))
     print("  " + ", ".join(f"up to {t['registers']}: {t['warps']}" for t in v["table"]))
 
 
-VIEWS = {"warps": (warps, say_warps), "lanes": (lanes, say_lanes), "memory": (memory, say_memory), "registers": (registers, say_registers)}
+VIEWS = {"warps": (warps, say_warps), "lanes": (lanes, say_lanes), "memory": (memory, say_memory), "caches": (caches, say_caches), "registers": (registers, say_registers)}
 
 
 def main(argv=None) -> int:
