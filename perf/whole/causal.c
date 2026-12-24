@@ -41,7 +41,7 @@
 #define FRAMES 28
 #define SLOTS 16384
 #define KNOWN 2048
-#define POINTS 64
+#define POINTS 128
 #define IMAGES 64
 #define LINES 65536
 #define LEAST 480               // 20 us, in ticks of 41.67 ns: less than this isn't worth holding a thread for, and stays owed
@@ -88,7 +88,7 @@ static uint64_t line_ticks[LINES], all_ticks;       // written by our thread onl
 
 typedef struct { size_t count, backoff; } Counter;
 static Counter points[POINTS] __attribute__((aligned(128)));
-static struct { _Atomic int used; int type; char name[96]; } point[POINTS];
+static struct { _Atomic int used; int type, other; char name[96]; } point[POINTS];       // `other`: for a begin, the end of the same name, once it is known
 
 static inline uint64_t now(void) { return mach_absolute_time(); }
 static inline uint32_t bucket(const void *p) { return (uint32_t)(((uintptr_t)p >> 3) * 2654435761u >> 20) & 4095; }
@@ -363,6 +363,11 @@ EXPORT void *_coz_get_counter(int type, const char *name) {
         if (atomic_compare_exchange_strong(&point[i].used, &none, 1)) {
             strlcpy(point[i].name, name, sizeof point[i].name);
             point[i].type = type;
+            point[i].other = -1;
+            for (int j = 0; j < i; j++) {
+                if (type == 3 && point[j].type == 2 && !strcmp(point[j].name, point[i].name)) point[j].other = i;
+                if (type == 2 && point[j].type == 3 && !strcmp(point[j].name, point[i].name)) point[i].other = j;
+            }
             PUT(R_POINT, point[i].name, strlen(point[i].name), (uint64_t)i, (uint64_t)type);
             point[i].used = 2;
             return &points[i];
@@ -372,6 +377,49 @@ EXPORT void *_coz_get_counter(int type, const char *name) {
     }
     return 0;
 }
+// The labels of perf/labels: perf_label.h finds this one function and calls through the table it gives. An event, a frame and the end of a region are progress.
+static struct { _Atomic int used; char name[96]; _Atomic(Counter *) counter[4]; } label[POINTS];
+static uint32_t l_name(const char *name, const char *file, int line) {
+    (void)file; (void)line;
+    for (int i = 0; i < POINTS; i++) {
+        int none = 0;
+        if (atomic_compare_exchange_strong(&label[i].used, &none, 1)) {
+            strlcpy(label[i].name, name ? name : "?", sizeof label[i].name);
+            label[i].used = 2;
+            return (uint32_t)i + 1;
+        }
+        while (label[i].used == 1) sched_yield();
+        if (name && !strncmp(label[i].name, name, sizeof label[i].name - 1)) return (uint32_t)i + 1;
+    }
+    return POINTS + 1;                          // one too many: it isn't counted
+}
+static void l_count(uint32_t id, int type) {
+    if (!on || !id || id > POINTS) return;
+    int e = errno;
+    Counter *c = label[id - 1].counter[type];
+    if (!c && (c = _coz_get_counter(type, label[id - 1].name))) label[id - 1].counter[type] = c;
+    if (c) __atomic_add_fetch(&c->count, 1, __ATOMIC_RELAXED);
+    pay(me());
+    errno = e;
+}
+static void l_begin(uint32_t id, int64_t n) { (void)n; l_count(id, 2); }
+static void l_end(uint32_t id) { l_count(id, 3); }
+static void l_event(uint32_t id, int64_t n) { (void)n; l_count(id, 1); }
+static void l_value(uint32_t id, double v) { (void)id; (void)v; }
+static void l_begin_key(uint32_t id, uint64_t k, int64_t n) { (void)k; (void)n; l_count(id, 2); }
+static void l_end_key(uint32_t id, uint64_t k) { (void)k; l_count(id, 3); }
+static void l_lock(const void *p, const char *name) { (void)p; (void)name; }
+struct perf_hooks {
+    uint32_t version;
+    uint32_t (*name)(const char *, const char *, int);
+    void (*begin)(uint32_t, int64_t), (*end)(uint32_t), (*frame)(uint32_t, int64_t), (*event)(uint32_t, int64_t), (*value)(uint32_t, double);
+    void (*begin_key)(uint32_t, uint64_t, int64_t), (*end_key)(uint32_t, uint64_t), (*lock_name)(const void *, const char *);
+};
+EXPORT const struct perf_hooks *perf_label_hooks(void) {
+    static const struct perf_hooks table = {1, l_name, l_begin, l_end, l_event, l_event, l_value, l_begin_key, l_end_key, l_lock};
+    return on ? &table : 0;
+}
+
 EXPORT void _coz_add_delays(void) { int e = errno; pay(me()); errno = e; }
 static char own_wait;
 EXPORT void _coz_pre_block(void) { before(&own_wait); }
@@ -418,7 +466,7 @@ static void find_waits(void) {
     static const struct { const char *name; int cls; } calls[] = {{"__psynch_mutexwait", C_LOCK}, {"__psynch_rw_rdlock", C_LOCK}, {"__psynch_rw_wrlock", C_LOCK}, {"__psynch_cvwait", C_THREAD},
         {"__ulock_wait", C_THREAD}, {"__ulock_wait2", C_THREAD}, {"semaphore_wait_trap", C_THREAD}, {"semaphore_timedwait_trap", C_THREAD}, {"__workq_kernreturn", C_THREAD}, {"semaphore_wait_signal_trap", C_THREAD}};
     for (int i = 0; i < (int)(sizeof calls / sizeof *calls); i++) {
-        void *p = dlsym(RTLD_DEFAULT, calls[i].name);
+        void *p = strcmp(calls[i].name, "__ulock_wait") ? dlsym(RTLD_DEFAULT, calls[i].name) : (void *)__ulock_wait;       // for a call we replace, dlsym gives ours
         if (!p) continue;
         wait_in[waits].at = (uint64_t)p & 0x7fffffffffull;
         wait_in[waits].cls = calls[i].cls;
@@ -586,9 +634,7 @@ static void experiment(uint64_t at, uint64_t dt, int64_t dg) {
     for (int i = 0; i < POINTS && point[i].used == 2; i++) {
         size_t n = visits(i) - ex.counts[i];
         if (n < least) least = n;
-        if (point[i].type == 2)
-            for (int j = 0; j < POINTS && point[j].used == 2; j++)
-                if (point[j].type == 3 && !strcmp(point[i].name, point[j].name)) ex.inside[i] += ((int64_t)visits(i) - (int64_t)visits(j)) * ((int64_t)dt - dg);
+        if (point[i].type == 2 && point[i].other >= 0) ex.inside[i] += ((int64_t)visits(i) - (int64_t)visits(point[i].other)) * ((int64_t)dt - dg);
     }
     if (at < ex.until) return;
     uint64_t w[6 + POINTS * 2];
