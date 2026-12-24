@@ -14,6 +14,26 @@ await until("the listing shows the loop", "(() => { const l = $('#listing').getB
 await until("nothing is wider than the window", "document.documentElement.scrollWidth", 691);
 await picture("embedded-691");
 
+/* The pair sections, narrow and wide. */
+await js("(() => { const e = $('#board'); e.value = 'teensy41'; e.dispatchEvent(new Event('change', { bubbles: true })); })()");
+await js("[...document.querySelectorAll('#tabs button')].find((b) => b.textContent === 'Inside the core').click()");
+await until("every section is drawn", "[...document.querySelectorAll('.about h3')].slice(-4).map((x) => x.textContent).join()", "Can these two start together?,Every kind of work after every other,Results that come sooner or later than that,Compared with published timings");
+await until("and none of it as a bare object", "$('#out').innerText.includes('[object')", false);
+await until("the comparison says what it isn't", "$('#out').innerText", /53 the same[^]*No board of ours was timed/);
+for (const width of [691, 1440]) {
+  await wide(width);
+  await settle();
+  await js("(() => { const e = $('#pair-17-3'); e.scrollIntoView({ block: 'center' }); e.focus({ preventScroll: true }); e.click(); })()");
+  await until(`at ${width} a cell low in the grid brings its answer into view`, "(() => { const a = $('.answer')?.getBoundingClientRect(), o = $('#out').getBoundingClientRect(); return !!a && a.top >= o.top && a.top < o.bottom; })()", true);
+  await until("and keeps the keyboard's place", "document.activeElement.id", "pair-17-3");
+  await js("(() => { const set = (k, v) => { const e = $('#pair-' + k); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }; set('first', 'ldr r0, [r1]'); set('second', 'str r0, [r2]'); $('.pairs form').requestSubmit(); })()");
+  await until("two instructions can be asked", "$('.answer b').textContent", "They can start together.");
+  await js("(() => { const e = $('#pair-0-0'); e.click(); })()");
+  await until("and a cell again", "$('#pair-first').value", "int");
+  await picture("pairs-" + width);
+}
+await wide(691);
+
 await go("/cpu/");
 await until("the CPU page has loops", "document.querySelectorAll('[aria-label=\"ARM loop\"] option').length > 1", true);
 await settle();

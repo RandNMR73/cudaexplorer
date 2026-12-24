@@ -12,8 +12,12 @@ const KXPairs = (() => {
         Object.assign(own, { first, second, error: "", busy: true });
         try { own.got = await call("pair", { board: board.id, first, second }); } catch (e) { own.got = null; own.error = e.message; }
         own.busy = false; redraw();
+        /* a cell low in the grid would leave its answer above the part in view */
+        const box = document.querySelector(".pairs"); let host = box;
+        while (host && !(host.scrollHeight > host.clientHeight && getComputedStyle(host).overflowY === "auto")) host = host.parentElement;
+        if (host) { const gone = box.getBoundingClientRect().top - host.getBoundingClientRect().top; if (gone < 0) host.scrollTop += gone; }
       };
-      const field = (k, label) => h("input", { class: "field", id: "pair-" + k, "aria-label": label, placeholder: label, value: own[k], spellcheck: "false", oninput: (e) => { own[k] = e.target.value; }, onkeydown: (e) => { if (e.key === "Enter") go(); } });
+      const field = (k, label) => h("input", { class: "field", id: "pair-" + k, "aria-label": label, placeholder: label, value: own[k], spellcheck: "false", oninput: (e) => { own[k] = e.target.value; } });
       const go = () => { if (own.first.trim() && own.second.trim()) ask(own.first, own.second); else { own.error = "Write two instructions first."; own.got = null; redraw(); } };
       const got = own.got;
       out.push(h("div", { class: "about pairs" }, h("h3", {}, "Can these two start together?"),
@@ -25,7 +29,7 @@ const KXPairs = (() => {
       if (m) out.push(h("div", { class: "about" }, h("h3", {}, "Every kind of work after every other"), h("p", {}, "The row starts first, the column beside it. Their registers are taken as unrelated. Choose a cell for the reason.")),
         h("div", { class: "wrap" }, h("table", { class: "grid", "aria-label": "Which kinds of work start together" }, h("thead", {}, h("tr", {}, h("th", {}), m.kinds.map((k) => h("th", { scope: "col", title: k.name }, h("span", {}, k.id))))),
           h("tbody", {}, m.kinds.map((a, i) => h("tr", {}, h("th", { scope: "row", title: a.example }, a.name), m.kinds.map((b, j) => { const c = m.cells[i][j], says = `${a.name}, then ${b.name}: ${WORD[c]}`;
-            return h("td", {}, h("button", { class: c, title: says, "aria-label": says, onclick: () => ask(a.id, b.id) }, SIGN[c])); })))))),
+            return h("td", {}, h("button", { id: `pair-${i}-${j}`, class: c, title: says, "aria-label": says, onclick: () => ask(a.id, b.id) }, SIGN[c])); })))))),
         h("p", { class: "note" }, Object.keys(WORD).map((k) => h("span", { class: "key " + k }, SIGN[k] + " " + WORD[k]))));
     }
     if (d.feeds.length || d.late.length) out.push(h("div", { class: "about" }, h("h3", {}, "Results that come sooner or later than that"), h("p", {}, "Counted from the start of the instruction that makes the result.")),
@@ -35,7 +39,7 @@ const KXPairs = (() => {
       const num = (x) => (x == null ? "–" : String(x)), sign = { hit: ["", "Same"], limit: ["muted", "Off, as allowed"], miss: ["bad", "Wrong"] };
       out.push(h("div", { class: "about" }, h("h3", {}, "Compared with published timings"),
         h("p", {}, `${s.title}, by ${s.author}: ${s.measured_on}. `, h("a", { href: s.source, target: "_blank", rel: "noreferrer" }, "Source"), s.weak && h("span", { class: "weak" }, "weak source")),
-        h("p", {}, `${s.counts.hit} the same, ${s.counts.limit} off to the side the prediction allowed for, ${s.counts.miss} wrong, ${s.without} without a number to compare. ${s.blind} No board of ours was timed, and this says nothing about your code.`)),
+        h("p", {}, `${[[s.counts.hit, "the same"], [s.counts.limit, "off to the side the prediction allowed for"], [s.counts.miss, "wrong"], [s.without, "without a number to compare"]].filter(([n]) => n).map((x) => x.join(" ")).join(", ")}. ${s.blind} No board of ours was timed, and this says nothing about your code.`)),
       table(["Code that was timed", "Predicted cycles", "Published cycles", ""], s.rows.map((r) => h("tr", {}, h("td", { class: "code wide" }, r.name ? r.name + ": " : "", r.code.join(" ; ")), h("td", {}, num(r.predicted)), h("td", {}, num(r.published)), h("td", { class: "wide " + (r.verdict ? sign[r.verdict][0] : "muted") }, r.verdict && sign[r.verdict][1] + (r.said ? ". " : ""), r.why || r.said || "")))));
     }
     function row(cells, v) { return h("tr", { title: v.note || "" }, cells.map((x) => h("td", {}, x)), h("td", {}, kind(v.kind), " ", h("a", { href: v.source, target: "_blank", rel: "noreferrer" }, v.by || "source"), v.weak && h("span", { class: "weak" }, "weak source"))); }
