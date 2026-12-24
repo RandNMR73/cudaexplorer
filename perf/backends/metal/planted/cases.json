@@ -17,5 +17,9 @@
  {"file": "rays.metal", "function": "march", "cause": "divergence", "fixed": "rays_fixed.metal", "held_out": true},
  {"file": "tail.metal", "function": "settle", "cause": "imbalance", "fixed": "tail_fixed.metal", "held_out": true},
  {"file": "strips.metal", "function": "row_peaks", "cause": "occupancy", "fixed": "strips_fixed.metal", "threads": 1024, "held_out": true},
- {"file": "digits.metal", "function": "digit_sum", "cause": "divide", "fixed": "digits_fixed.metal", "held_out": true}
+ {"file": "digits.metal", "function": "digit_sum", "cause": "divide", "fixed": "digits_fixed.metal", "held_out": true},
+ {"file": "drip.py", "run": ["python3", "./drip.py"], "cause": "launch", "fixed": "drip_fixed.py", "held_out": false},
+ {"file": "feeder.py", "run": ["python3", "./feeder.py"], "cause": "overhead", "fixed": "feeder_fixed.py", "held_out": false},
+ {"file": "ping.py", "run": ["python3", "./ping.py"], "cause": "launch", "fixed": "ping_fixed.py", "held_out": true},
+ {"file": "settings.py", "run": ["python3", "./settings.py"], "cause": "overhead", "fixed": "settings_fixed.py", "held_out": true}
 ]
