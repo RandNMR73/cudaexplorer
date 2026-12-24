@@ -147,6 +147,26 @@ class Rules(unittest.TestCase):
         self.assertEqual({q["id"]: q["most"] for q in fits["queues"] if q["id"] in ("s1", "s2")}, {"s1": 6, "s2": 6})
         self.assertGreater(full["cycles"], fits["cycles"])
 
+    def test_a_class_that_keeps_its_unit(self):
+        """`holds` in the class or in the entry, and the unit's own rate without it, on an out-of-order core and on one that starts in order."""
+        slow = {**TOY, "work": [{**w, "holds": v(5)} if w["id"] == "mul" else w for w in TOY["work"]]}
+        for order in (None, "in"):
+            ways = [({**c, "cores": [{"id": "a", "order": order}]}, ops, want) for c, ops, want in (
+                (TOY, [op("mul", defs="x1")], 1), (slow, [op("mul", defs="x1")], 5), (slow, [op("mul", defs="x1", holds=2)], 2), (TOY, [op("fp", defs="v1", holds=4), op("fp", defs="v2")], 5))]
+            for chip, ops, want in ways:
+                self.assertAlmostEqual(model.run(chip, "a", [dict(x) for x in ops], 60)["cycles"], want, delta=.1)
+                self.assertEqual(max(x["cycles"] for x in model.least(chip, "a", ops)), want)
+
+    def test_an_unknown_number_of_units_is_said(self):
+        says = lambda got: [t for t in got["left_out"] if "how many there are isn't known" in t]  # noqa: E731
+        self.assertEqual(len(says(go([op("mul", defs=f"x{i}") for i in range(3)]))), 1)
+        self.assertTrue(says(go([op("mul", defs=f"x{i}") for i in range(3)]))[0].startswith("mulu:"))
+        self.assertEqual(says(go([op("mul", "x1", "x1")])), [])                 # a chain: nothing waits for the unit
+        known = {**TOY, "pipeline": [{**p, "count": v(1)} if p["id"] == "mulu" else p for p in TOY["pipeline"]]}
+        self.assertEqual(says(model.run(known, "a", [op("mul", defs=f"x{i}") for i in range(3)], 60)), [])
+        inorder = {**TOY, "cores": [{"id": "a", "order": "in"}]}
+        self.assertEqual(len(says(model.run(inorder, "a", [op("mul", defs=f"x{i}") for i in range(3)], 60))), 1)
+
     def test_removed_and_joined(self):
         """A copy takes a slot and no unit, and its reader waits for the copied. A joined branch takes neither."""
         got = go([op("int", "x1", "x1"), op("move", "x1", "x2", removed=True), op("int", "x2", "x1"), op("branch", taken=True, joined=True)], 100)

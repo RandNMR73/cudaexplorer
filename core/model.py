@@ -48,6 +48,12 @@ class _Unit:
         self.work = work
 
 
+def _keeps(op, unit, work):
+    """How many cycles one instruction keeps its unit: what the entry says, then what its class says, then the unit's own rate."""
+    held = op.get("holds") or _value(work.get(op["class"], {}), "holds")
+    return held or op.get("slots", 1) / (op.get("rate") or unit.rate or 1)
+
+
 def parts(chip, core):
     """The core's parts the model can use, and in words what it had to leave out."""
     mine = [p for p in chip["pipeline"] if p.get("core") == core]
@@ -129,6 +135,7 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360, held=0)
     if not program:
         raise Refused("There is nothing to run.")
     m, count, even = parts(chip, core), len(program), _Even()
+    alone = [p for p in chip["pipeline"] if p.get("core") == core and p["kind_of"] == "unit" and _value(p, "count") is None]
     inorder = next((c.get("order") == "in" for c in chip.get("cores", []) if c.get("id") == core), False)      # nothing starts before all that came earlier has
     rewrite = next((c.get("rewrite") == "waits" for c in chip.get("cores", []) if c.get("id") == core), False)     # writing a register waits for the one who wrote it before
     pairs, mates = _pairs(chip, core, m["left"]) if inorder else None, []      # those that started in this cycle
@@ -358,8 +365,7 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360, held=0)
                     s["holds"].setdefault(q.until, []).append((q, 1))
             if key[0] is not None:
                 behind[key[0]].went += 1
-            each = op.get("rate") or u.rate or 1
-            u.free = max(u.free, cycle) + op.get("slots", 1) / each
+            u.free = max(u.free, cycle) + _keeps(op, u, m["work"])
             u.busy += 1
             free = [x for x in free if x.free < cycle + 1 - 1e-9]
             lat = s["latency"]
@@ -517,7 +523,7 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360, held=0)
                     u = min((u for u in units if op["class"] in u.takes and u.free < cycle + 1 - 1e-9), key=lambda u: len(u.takes))
                     s["ready"] = s["issued"] = cycle
                     s["unit"], u.busy = u.name, u.busy + 1
-                    u.free = max(u.free, cycle) + op.get("slots", 1) / (op.get("rate") or u.rate or 1)
+                    u.free = max(u.free, cycle) + _keeps(op, u, m["work"])
                     finish(n, cycle + s["latency"])
                     heapq.heappush(ends, (s["done"], n))
             for r in op.get("defs", ()):
@@ -596,6 +602,10 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360, held=0)
         cycle += 1
     if head < total:
         m["left"].append(f"Cut after {MOST:,} cycles.")
+    held_up_by = {c[3] for _, c in lost if c and c[0] == "wait:unit"} | {s["op"]["class"] for s in S[:total] if s and s["unit"] and not s.get("joined") and s["issued"] > s["ready"] and not s.get("shut")}
+    for p in alone:
+        if held_up_by & set(p.get("takes", [])):
+            m["left"].append(f"{p['name']}: how many there are isn't known. One is taken here, and instructions waited for it, so the real time may be shorter.")
     return _result(m, S[:total], program, count, turns, lost, [*queues, *gates], units, cycle, first, keep, settled_at, points)
 
 
@@ -714,7 +724,9 @@ def least(chip, core, program):
     for op in program:
         if op.get("removed") or op.get("joined"):
             continue
-        need[op["class"]] = need.get(op["class"], 0) + op.get("slots", 1)
+        rates = [u.rate or 1 for u in m["units"] if op["class"] in u.takes]
+        held = op.get("holds") or _value(m["work"].get(op["class"], {}), "holds")       # in the starts of the slowest unit that takes it, so this stays a lower limit
+        need[op["class"]] = need.get(op["class"], 0) + (held * min(rates) if held and rates else op.get("slots", 1))
     kinds = list(need)
     for i in range(1, 1 << min(len(kinds), 10)):            # some classes together against all units that take any of them
         some = [k for j, k in enumerate(kinds[:10]) if i >> j & 1]
