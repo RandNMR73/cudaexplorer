@@ -1,9 +1,11 @@
 """What OpenSTA is asked for once it has the design. It writes tables, one line a row, and paths.py reads them."""
 
-TCL = r"""
-proc full {object} { return [get_full_name $object] }
-group_path -name ports_in -from [all_inputs -no_clocks]
+# Paths at the ports get groups of their own. Without them, OpenSTA's shortest period leaves out a register altogether when the latest of all paths to it begins at a port.
+APART = """group_path -name ports_in -from [all_inputs -no_clocks]
 group_path -name ports_out -to [all_outputs]
+"""
+TCL = APART + r"""
+proc full {object} { return [get_full_name $object] }
 array set group {}
 set f [open groups.tsv]; while {[gets $f line] >= 0} { if {$line ne ""} { lassign [split $line "\t"] name id; set group($name) $id } }; close $f
 proc group_of {pin} {

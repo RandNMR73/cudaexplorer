@@ -35,7 +35,18 @@ class Flat:
 
 def from_gates(modules, top, spelled) -> Flat:
     """`spelled` has each cell's name as gates.v writes it: Names.spelled."""
-    flat = Flat()
+    flat, same = Flat(), {}
+
+    def first(n):
+        while n in same:
+            n = same[n]
+        return n
+
+    def join(a, b):
+        """Two names of one wire. A constant stands for both."""
+        a, b = first(a), first(b)
+        if a != b:
+            same[a if isinstance(a, int) else b] = b if isinstance(a, int) else a
 
     def fresh():
         flat.count += 1
@@ -45,8 +56,11 @@ def from_gates(modules, top, spelled) -> Flat:
         m, nets = modules[module], {}
         for name, p in m["ports"].items():
             for b, n in zip(p["bits"], given.get(name, [])):
-                if isinstance(b, int) and nets.setdefault(b, n) != n and isinstance(n, int):
-                    raise Refused(f"In {module} two ports are one wire, which this can't follow. Run Gates with flat=true.")
+                if not isinstance(b, int):                              # an output that is always the same
+                    if isinstance(n, int) and b in "01":
+                        join(n, b)
+                elif nets.setdefault(b, n) != n:
+                    join(nets[b], n)
 
         def net(b):
             if not isinstance(b, int):
@@ -65,7 +79,9 @@ def from_gates(modules, top, spelled) -> Flat:
         return net
     net = walk(top, "", {})
     for name, p in modules[top]["ports"].items():
-        flat.ports[name] = (p["direction"], [net(b) for b in p["bits"]], p.get("offset", 0))
+        flat.ports[name] = (p["direction"], [first(net(b)) for b in p["bits"]], p.get("offset", 0))
+    if same:
+        flat.cells = {n: (kind, {p: [first(b) for b in bits] for p, bits in pins.items()}) for n, (kind, pins) in flat.cells.items()}
     return flat
 
 

@@ -17,6 +17,7 @@ import re
 import subprocess
 import sys
 from collections import defaultdict, deque
+from pathlib import Path
 
 from chipsuite import Refused, verilator
 from chipsuite.verilog import bare, closed
@@ -125,7 +126,7 @@ def of_program(job, names) -> tuple:
     whole = copy.copy(described)
     whole.other = {**described.other, "READABLE": mods}
     want, sites = {}, []
-    size = sizes(names)
+    size = sizes(names, (Path(job.earlier("gates")[1]) / "plain.v").read_text())
     for c in names.states.values():
         name, _, full = signal_of(c.label)
         want.setdefault(name, full)
@@ -211,16 +212,24 @@ def signal_of(label) -> tuple:
     return (m[1], int(m[2]), label) if m else (label, 0, label)
 
 
-def sizes(names) -> dict:
-    """{array: the size of each of its dimensions}, as far as the registers' names show them."""
-    out = {}
+def sizes(names, text) -> dict:
+    """{array: the size of each of its dimensions}. The registers' names show the least each can be, since some may be gone. `text` is the design in plain Verilog, where the array is one long
+    register: that gives the number of elements, and so the last dimension of two. A wrong size would point at wrong elements, which the check against the gates finds."""
+    out, bits = {}, {}
     for c in names.states.values():
-        name = signal_of(c.label)[0]
+        name, bit, _ = signal_of(c.label)
         base, index = name.split("[")[0], [int(x) for x in re.findall(r"\[(\d+)\]", name)]
         if index:
             was = out.setdefault(base, [0] * len(index))
+            bits[base] = max(bits.get(base, 0), bit + 1)
             for i, k in enumerate(index[:len(was)]):
                 was[i] = max(was[i], k + 1)
+    for base, least in out.items():
+        whole = {int(x) + 1 for x in re.findall(rf"\[(\d+):0\] \\?{re.escape(base.split('.')[-1])} ;", text)}
+        if len(least) == 2 and len(whole) == 1:
+            elements, over = divmod(whole.pop(), bits[base])
+            if not over and elements % least[0] == 0 and elements // least[0] >= least[1]:
+                least[1] = elements // least[0]
     return out
 
 

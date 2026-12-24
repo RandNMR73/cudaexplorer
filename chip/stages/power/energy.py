@@ -3,19 +3,16 @@
 It is asked several times: for the whole stretch of the run; for a run in which only the clock moves, which tells the clock's share of each register; and for each moment of the run."""
 from __future__ import annotations
 
+import json
 import re
 
 from .activity import ones
 
 SCRIPT = r"""
-proc total {} { set sum 0.0; foreach i $::insts { set sum [expr {$sum + [lindex [sta::instance_power $i $::scene] 3]}] }; return $sum }
 set scene [sta::cmd_scene]
 set insts [sta::network_leaf_instances]
-proc cells {file} {
-  set f [open $file w]
-  foreach i $::insts { lassign [sta::instance_power $i $::scene] a b c d; puts $f "[get_full_name $i]\t$a\t$b\t$c\t$d" }
-  close $f
-}
+proc cells {file} { report_power -instances $::insts -format json -digits 7 > $file }
+proc total {} { return [lindex [sta::design_power $::scene] 3] }
 """
 
 
@@ -98,18 +95,18 @@ def ask(job, s, period, flat, wires, first, last, assumed, windows, most) -> dic
         for i, (a, b) in enumerate(spans):
             saif(job.out / f"at{i}.saif", root, s.top, ps(b - a), of(a, b))
         q = f"-scope {s.top}"
-        then += f"read_saif {q} run.saif\ncells run.tsv\nreport_activity_annotation\nputs \"@design [lindex [sta::design_power $scene] 3]\"\nread_saif {q} still.saif\ncells still.tsv\n"
+        then += f"read_saif {q} run.saif\ncells run.json\nreport_activity_annotation\nputs \"@design [total]\"\nread_saif {q} still.saif\ncells still.json\n"
         then += f'for {{set i 0}} {{$i < {len(spans)}}} {{incr i}} {{ read_saif {q} at$i.saif; puts "@at $i [total]" }}\n'
     else:
-        then += (f"set_power_activity -input -activity {assumed:g} -duty 0.5\ncells run.tsv\nputs \"@design [lindex [sta::design_power $scene] 3]\"\n"
-                 "set_power_activity -input -activity 0 -duty 0.5\nset_power_activity -global -activity 0 -duty 0.5\ncells still.tsv\n")
+        then += (f"set_power_activity -input -activity {assumed:g} -duty 0.5\ncells run.json\nputs \"@design [total]\"\n"
+                 "set_power_activity -input -activity 0 -duty 0.5\nset_power_activity -global -activity 0 -duty 0.5\ncells still.json\n")
     said = s.run("power", period, then)
-    now, still = table(job.out / "run.tsv"), table(job.out / "still.tsv")
+    now, still = table(job.out / "run.json"), table(job.out / "still.json")
     cells = {}
     for n, (internal, switching, leak) in now.items():
-        clock = min(internal + switching, sum(still[n][:2]))
+        clock = max(0.0, min(internal + switching, sum(still[n][:2])))
         cells[n] = (clock, internal + switching - clock, leak)
-    for f in (*(p.name for p in job.out.glob("*.saif")), "run.tsv", "still.tsv"):
+    for f in (*(p.name for p in job.out.glob("*.saif")), "run.json", "still.json"):
         (job.out / f).unlink(missing_ok=True)
     at = {int(i): float(w) for i, w in re.findall(r"^@at (\d+) (\S+)$", said, re.M)}
     m = re.search(r"^unannotated\s+(\d+)", said, re.M)
@@ -118,8 +115,5 @@ def ask(job, s, period, flat, wires, first, last, assumed, windows, most) -> dic
 
 
 def table(file) -> dict:
-    out = {}
-    for line in file.read_text().splitlines():
-        name, a, b, c, _ = line.split("\t")
-        out[name.replace("\\", "")] = (float(a), float(b), float(c))
-    return out
+    """{cell: (inside it, its wire, leakage)} in watts. All cells are asked for at once: one at a time, OpenSTA goes through the whole design for each."""
+    return {c["name"].replace("\\", ""): (float(c["internal"]), float(c["switching"]), float(c["leakage"])) for c in json.loads(file.read_text())}

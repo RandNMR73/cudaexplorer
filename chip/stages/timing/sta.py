@@ -120,6 +120,8 @@ class Setup:
     def constraints(self, period) -> str:
         q, kit = part("layout", "run").quoted, self.process.kit
         text = part("layout", "run").constraints(self.clock, period, kit)
+        if not self.layout:                                             # one small buffer can't drive every register: until its tree is built, the clock's edge is a perfect one
+            text = re.sub(r"(set_driving_cell .*)\[all_inputs\]", r"\1[all_inputs -no_clocks]", text)
         if self.clock:
             c = q(self.clock)
             into, out = self.io_delay("input_delay_ns", period)[0], self.io_delay("output_delay_ns", period)[0]

@@ -109,6 +109,24 @@ class Real(Case):
         self.assertAlmostEqual(1.0 - want["period"], self.number(got, "Setup slack, the worst"), delta=0.002)
         self.assertAlmostEqual(want["period"], self.number(got, "… its period"), delta=0.002)
 
+    def test_with_the_wires_of_a_layout(self):
+        """The same two registers, placed and routed: real wires, a clock's tree, and each answer says so. The guess goes on being there for the asking."""
+        if any(not t.path for t in stages.find("layout").tools()):
+            self.skipTest("Needs Layout's tools.")
+        d = self.design("shift", {"shift.sv": byhand.SHIFT}, clock="clk")
+        self.go(d, "gates")
+        before = self.go(d, "timing", period_ns=2.0)
+        self.assertIn("before any layout", before["answer"])
+        self.assertIsNone(before["data"]["tree"])
+        self.go(d, "layout", period_ns=2.0)
+        got = self.go(d, "timing")
+        self.assertIn("extracted from the routed layout", got["answer"])
+        self.assertEqual(2, got["data"]["tree"]["registers"])
+        self.assertGreater(got["data"]["tree"]["first"], 0.05)
+        self.assertLess(self.number(got, "Clock skew"), 0.05)
+        self.assertEqual({"shift.sv:3"}, {p["from"]["group"] for p in got["data"]["paths"]["max"] if not p["from"]["port"] and not p["to"]["port"]})
+        self.assertIn("before any layout", self.go(d, "timing", wires="guessed", period_ns=2.0)["answer"])
+
     def test_the_slow_line_is_named(self):
         d = self.design("slow", {"slow_one.sv": SLOW}, clock="clk")
         self.go(d, "gates")
@@ -126,6 +144,14 @@ class Real(Case):
         self.assertTrue(all(x["cell_ns"] >= 0 and x["wire_ns"] >= 0 for x in path["steps"]))
         slow = self.go(d, "timing", period_ns=round(fastest * 1.5, 3))
         self.assertNotIn("SETUP", self.codes(slow))
+
+    def test_many_registers_dont_slow_the_clock_before_its_tree_is_built(self):
+        d = self.design("wide", {"wide.sv": "module wide(input logic clk, input logic [399:0] d, output logic [399:0] q);\n  logic [399:0] p;\n  always_ff @(posedge clk) p <= d;\n"
+                                 "  always_ff @(posedge clk) q <= p;\nendmodule\n"}, clock="clk")
+        self.go(d, "gates")
+        got = self.go(d, "timing")
+        self.assertNotIn("pulse", got["answer"])
+        self.assertLess(self.number(got, "… its period"), 0.8)
 
     def test_without_a_clock_nothing_passes(self):
         d = self.design("sum", {"sum.sv": NO_CLOCK})
