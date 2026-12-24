@@ -1,0 +1,4 @@
+{"for": [],
+ "views": [
+  {"id": "die", "about": "Which die this computer's chip is, and which of its units are switched off.", "source": "recorded, read from the system and the driver; full counts are documented", "run": ["explorer.py", "forensics"], "takes": {"file": ""}, "optional": true, "options": {"time": {"type": "boolean", "about": "also measure core to core times and cache sizes; about a minute"}}, "causes": []}
+ ]}
