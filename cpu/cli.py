@@ -12,6 +12,7 @@ from pathlib import Path
 
 import control
 import core
+import deepcli
 import pycore
 
 
@@ -252,6 +253,7 @@ def main(argv=None):
     a.add_argument("-n", type=int, help="the size, 32 at most")
     a.add_argument("--brief", action="store_true", help="only how many instructions each took")
     a.add_argument("--json", action="store_true")
+    deepcli.add(sub)
     args = parser.parse_args(argv)
     if args.verb in control.VERBS:
         return control.do(args)
@@ -260,6 +262,8 @@ def main(argv=None):
             return bench(args)
         if args.verb == "asm":
             return asm(args)
+        if args.verb in deepcli.VERBS:
+            return deepcli.do(args)
         if args.verb in ("tt", "tt-setup"):
             sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tt"))
             return tenstorrent(args)

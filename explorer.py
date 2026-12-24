@@ -5,6 +5,8 @@ and GPU (the recorded example, or your own studio).
     python3 explorer.py                       start them all and open the CPU one
     python3 explorer.py open FILE             open a .c, .cpp or .py file, starting the explorer if needed (--tt for Tenstorrent)
     python3 explorer.py bench FILE            compile, model and run it here, as text (--json, --metric)
+    python3 explorer.py cycles FILE[:FUNCTION]    a loop cycle by cycle: what each instruction waited for, and what limits it (docs/CPU_DEEP.md)
+    python3 explorer.py memory FILE[:FUNCTION]    every load and store: steps, lines, reuse, lines two threads both write
     python3 explorer.py lower FILE            every form it takes on the way to the hardware: --list, --form ID, --pass N, --diff
     python3 explorer.py tt FILE.c             build, check and simulate a Tenstorrent kernel, as text
     python3 explorer.py tt-setup              fetch and build ttsim, once
