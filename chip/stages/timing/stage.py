@@ -240,5 +240,5 @@ def workload(job, period, limit):
     if not got or got["stale"] or got["status"] == "fail" or not got["data"].get("recording"):
         return None
     cycles = next((n["value"] for n in got["numbers"] if n["name"] in ("Cycles", "Cycles recorded")), None)
-    times = [{"at": f"{p:.4g} ns" + (", the fastest clock" if x else ""), "ns": cycles * p} for p, x in ((period, False), (limit, True)) if p] if cycles else []
+    times = [{"at": "the fastest clock" if x else "the clock asked for", "ns": cycles * p} for p, x in ((period, False), (limit, True)) if p] if cycles else []
     return {"cycles": cycles, "times": times} if times else None

@@ -14,6 +14,7 @@ from . import activity, energy
 TITLE = "Power"
 ORDER = 90
 TOOL = "OpenSTA, which comes with OpenROAD"
+RUNS_CODE = True                                                        # a design with a program is run again with every register recorded; a testbench is not: its recording is used
 SHOWS = ("The power and energy of a simulated run, by line, block, kind and moment, from how often each wire really changed. "
          "It runs straight after Gates and Simulate, with the wires guessed. Once Layout has run it uses the real ones, and each answer says which.")
 PROVES = "With these inputs, these cells and these wires use this much by the process's own tables, in one corner."
@@ -141,7 +142,7 @@ def told(job, s, period, said, flat, wires, what, first, last, f):
         numbers += [est("Energy of the run", *scaled(joules, "J")), est("Energy each cycle", *scaled(joules / (last - first), "J"))]
         if f["windows"]:
             peak = max(f["windows"], key=lambda w: w["watts"])
-            numbers.append(est(f"Most power, over cycles {peak['first']:,} to {peak['last']:,}", *scaled(peak["watts"], "W")))
+            numbers.append(est("Most power, in one part of the run", *scaled(peak["watts"], "W")))
         numbers.append({"name": "Cycles counted", "value": last - first, "source": "simulated"})
     numbers += [est(f"… {name}", *scaled(kinds[k], "W")) for k, name in KINDS.items() if kinds[k]]
     top = sorted(((k, v) for k, v in lines.items() if isinstance(k, tuple)), key=lambda x: -x[1][0])

@@ -14,7 +14,6 @@ import array
 import copy
 import json
 import re
-import subprocess
 import sys
 from collections import defaultdict, deque
 from pathlib import Path
@@ -169,11 +168,11 @@ def missing(job, build, d, target, loaded) -> set:
         return set()
     plan = job.out / "plan"
     plan.write_text("".join(f"watch {i} {s['path']}\n" for i, s in enumerate(d.sites)))
-    got = subprocess.run([str(sim), str(plan), str(job.out / "nothing.bin")], capture_output=True, text=True, timeout=120)
+    _, said = job.call([sim, plan, job.out / "nothing.bin"], 120)
     plan.unlink()
     (job.out / "nothing.bin").unlink(missing_ok=True)
     try:
-        return set(json.loads(got.stdout.strip().splitlines()[-1]).get("missing", []))
+        return set(json.loads([x for x in said.splitlines() if x.startswith("{")][-1]).get("missing", []))
     except (ValueError, IndexError):
         return set()
 
