@@ -33,7 +33,7 @@ WEBUI = ROOT / "studio/kernelscope/webui"
 STATE = control.STATE
 SHARED = {"studio_tokens.css": WEBUI, "shell.css": WEB, "shell.js": WEB, "lower.css": ROOT / "lower/web", "lower.js": ROOT / "lower/web"}     # files every page loads, and where each is kept
 MAX_BODY = 1_000_000
-BIG = {"timeline": 300_000_000}          # a page that takes files of measurements, not source
+BIG = {"timeline": 300_000_000, "launch": 100_000_000}          # a page that takes files of measurements, not source
 DRAFTS: collections.OrderedDict = collections.OrderedDict()
 OUTPUTS: collections.OrderedDict = collections.OrderedDict()   # the last runs' results, to compare ARM with x86
 LOWERED: collections.OrderedDict = collections.OrderedDict()   # the last documents of forms
@@ -73,6 +73,8 @@ emapi = part("embedded", lambda: importlib.import_module("emapi"))
 sys.path.append(str(ROOT / "forensics"))
 sys.path.append(str(ROOT / "timeline"))
 timeline = part("timeline", lambda: importlib.import_module("timeline_api"))
+sys.path.append(str(ROOT / "launch"))
+launch = part("launch", lambda: importlib.import_module("launch_api"))
 forensics = part("forensics", lambda: importlib.import_module("forensic_api"))
 sys.path.append(str(ROOT / "lower"))
 import providers  # noqa: E402
@@ -250,7 +252,7 @@ PAGES = {"cpu": (WEB, API), "tt": (ROOT / "tt/web", {**(ttapi.API if ttapi else 
          "rtl": (ROOT / "rtl/web", {n: rtl(n) for n in ("state", "run", "open", "rows", "signals", "longest")}),
          "chip": (ROOT / "chip/web", {n: rtl("chip_" + n) for n in ("state", "run", "stops")}),
          "forensics": (ROOT / "forensics/web", {name: own_refusal(forensics.forensic, call) for name, call in (forensics.API if forensics else {}).items()}),
-         "timeline": (ROOT / "timeline/web", api_of(timeline)),
+         "timeline": (ROOT / "timeline/web", api_of(timeline)), "launch": (ROOT / "launch/web", api_of(launch)),
          "atlas": (ROOT / "isa/web", api_of(isa)), "chips": (ROOT / "chips/web", api_of(chips))}
 
 

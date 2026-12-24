@@ -432,6 +432,15 @@ def limit_text(rec) -> str:
     return (f"{times(far)} the least possible: " if far >= 1.1 else "at the limit: " if far > 0.9 else f"{times(far)} the limit, so the limit is wrong: ") + said
 
 
+def closer(k) -> list[dict]:
+    """What shows the same work more closely, as its backend says: [{text, command, page}]. A fault there costs the hint, not the answer."""
+    try:
+        f = getattr(backends.load(k["record"]["backend"]), "closer", None)
+        return f(k) if f else []
+    except Exception:           # noqa: BLE001  whatever it is
+        return []
+
+
 def answer_text(k, bold=lambda s: s) -> str:
     """A saved record for a person: the sentence first, then what it rests on."""
     rec, m = k["record"], k["record"]["metric"]
@@ -472,6 +481,9 @@ def answer_text(k, bold=lambda s: s) -> str:
         out += ["", bold("Keep in mind")] + [x for c in rec["caveats"] for x in wrap(c, "  - ")]
     if k.get("file_sha256") and sha(k["request"].get("file") or "") != k["file_sha256"]:
         out += ["", "The file has changed since this ran, or is gone."]
+    look = closer(k)
+    if look:
+        out += ["", bold("Look closer")] + [x for c in look for x in wrap(f"{text(c['text'])}:", "  ") + [f"    {text(c['command'])}"]]
     more = [f"{len(rec[n])} {n if len(rec[n]) > 1 else n[:-1]}" for n in ("moves", "spans") if rec[n]]
     out += ["", (f"Saved as {k['id']}." if k["id"] else "Not saved.") + (f" It also holds {' and '.join(more)}: add --json." if more else "")]
     return "\n".join(out)

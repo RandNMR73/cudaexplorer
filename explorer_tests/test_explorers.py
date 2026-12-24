@@ -353,7 +353,7 @@ def oldest():
 
 class OldPython(unittest.TestCase):
     """Bolt runs explorer.py on the Mac's own Python, 3.9. Newer syntax in one file once took its whole page down."""
-    PARTS = ("amd", "calls", "chip", "cpu", "embedded", "isa", "lower", "perf", "rtl", "tt", "studio/recorded")
+    PARTS = ("amd", "calls", "chip", "cpu", "embedded", "gpu", "isa", "launch", "lower", "perf", "rtl", "tt", "studio/recorded")
 
     def test_starting_needs_no_explorer(self):
         with tempfile.TemporaryDirectory() as d:
@@ -383,7 +383,7 @@ class OldPython(unittest.TestCase):
                 for page in json.loads(go("status", "--json").stdout)["pages"].values():
                     with urllib.request.urlopen(f"http://127.0.0.1:{port}{page.split('#')[0]}", timeout=60) as r:
                         self.assertEqual(r.status, 200, page)
-                for page in ("cpu", "tt", "amd", "rtl", "chip", "atlas", "embedded"):
+                for page in ("cpu", "tt", "amd", "rtl", "chip", "atlas", "embedded", "launch"):
                     call = {"atlas": "find"}.get(page, "state")
                     req = urllib.request.Request(f"http://127.0.0.1:{port}/{page}/api/{call}", b'{"q": "add"}', {"Content-Type": "application/json", "X-Explorer-Key": key})
                     with urllib.request.urlopen(req, timeout=60) as r:
@@ -489,7 +489,7 @@ class Server(unittest.TestCase):
                 return err.code, err.read()
 
     def test_pages(self):
-        for page in ("/cpu/", "/tt/", "/amd/", "/rtl/", "/chip/", "/embedded/", "/forensics/"):
+        for page in ("/cpu/", "/tt/", "/amd/", "/rtl/", "/chip/", "/embedded/", "/forensics/", "/launch/"):
             code, got = self.ask(page)
             self.assertEqual(code, 200)
             self.assertIn(self.key.encode(), got)

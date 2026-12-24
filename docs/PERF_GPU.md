@@ -178,7 +178,8 @@ Three of the tuning programs were redesigned after A/B runs showed that their la
 
 ## Look inside one launch
 
-One paid run is saved to a file, and seven free views read it. Each takes `--json`.
+One paid run is saved to a file, and seven free views read it. Each takes `--json`. `python3 explorer.py launch` shows them on a page and as text, with the source of every
+number: see [LAUNCH.md](LAUNCH.md). The commands below are the same views without that.
 
 | Command | What it shows |
 | --- | --- |
@@ -271,6 +272,7 @@ Not available: the NVVM IR inside nvcc, which has no documented option to write 
 ## Stages inside a megakernel
 
 The saved answer keeps the stages over time, so `python3 explorer.py timeline last` draws them ([TIMELINE.md](TIMELINE.md)). That path is tested on made-up replies; no card has run since it was added.
+When a launch of the same kernel has been recorded, the answer and its timeline both link to it ([LAUNCH.md](LAUNCH.md)).
 
 Put `__mark__("name");` before each stage. The record then has a `stages` table: each stage's share of the time, what it waited for, and what the whole launch would save if
 that stage took no time. Run on the L4, 2026-12-23:
