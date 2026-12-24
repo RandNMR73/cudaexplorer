@@ -88,7 +88,9 @@ class Layout(unittest.TestCase):
             gates = json.loads((kept(name, "gates") / "gates.json").read_text())["modules"]
             count = lambda m: sum(count(c["type"]) if c["type"] in gates else 1 for c in gates[m]["cells"].values())             # noqa: E731,B023
             cells = self.cells(name)
-            self.assertEqual(sum(not c["added_because"] for c in cells), count(name))
+            gone = json.loads((kept(name) / "added.json").read_text())["removed"]                                                       # buffers that placement could do without
+            self.assertTrue(all("buf" in cell for cell, _ in gone.values()), gone)
+            self.assertEqual(sum(not c["added_because"] for c in cells) + len(gone), count(name))
             self.assertTrue(all(c["line"] or c["added_because"] or c["register_or_lines"] for c in cells), "a cell without a line or a reason")
 
     def test_cells_are_followed_to_their_block_and_line(self):
@@ -124,7 +126,7 @@ class Layout(unittest.TestCase):
         self.assertAlmostEqual(got / want, 1, delta=0.02)
 
     def test_the_same_again_is_not_run_again(self):
-        before = self.counter["data"]["run"]
+        before = stages.run("layout", self.at["counter"])["data"]["run"]          # the tests run in any order, and one of them asks for another clock
         again = stages.run("layout", self.at["counter"])
         self.assertTrue(again["data"]["run"]["reused"])
         self.assertEqual(again["data"]["run"]["identity"], before["identity"])

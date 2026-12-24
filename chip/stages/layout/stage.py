@@ -91,7 +91,7 @@ def told(job, record, g, drawn):
     added = g.added["added"]
     length = g.um(sum(d.length.values()))
     placed = sum(not g.is_idle(c[0]) for c in d.cells.values())
-    numbers = [counted("Cells placed", placed), counted("… added by the layout", len(added)), est("Outline", f"{rounded(w)} × {rounded(h)}", "µm"), est("Area of the cells", rounded(area), "µm²"),
+    numbers = [counted("Cells placed", placed), counted("… added by the layout", len(added)), counted("Cells of the gates it took out", len(g.added["removed"])), est("Outline", f"{rounded(w)} × {rounded(h)}", "µm"), est("Area of the cells", rounded(area), "µm²"),
                est("… of the rows they stand in", round(100 * area / room, 1), "%"), est("Length of all wires", rounded(length), "µm"), counted("Vias", len(d.vias))]
     messages, caveats = [], []
     clock = record["clock"]
