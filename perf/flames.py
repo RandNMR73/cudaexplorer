@@ -54,14 +54,14 @@ def changed(k, f, before, ident, most=10) -> dict:
     a, b = before["request"], k["request"]
     if before["id"] == k["id"]:
         raise Refused("These two are the same answer.")
-    if (a.get("command") or []) != (b.get("command") or []) or before["record"]["backend"] != k["record"]["backend"]:
-        raise Refused("These two aren't the same command on the same hardware, so their paths can't be compared.")
+    if any((a.get(n) or None) != (b.get(n) or None) for n in ("command", "file", "function")) or before["record"]["backend"] != k["record"]["backend"]:
+        raise Refused("These two aren't the same program on the same hardware, so their paths can't be compared.")
     old = cli.flame_of(before)
     w = chosen(f, ident)
     chosen(old, w["id"])
     d = F.difference(old, f, w["id"])
     return {"a": before["id"], "b": k["id"], **{n: d[n] for n in ("id", "name", "unit", "source", "before", "after")}, "rows": F.moved(d, most), "difference": d,
-            "notes": ["These are two separate runs. `sure` is false where the change is inside the sampling error."]}
+            "notes": ["These are two separate runs. `sure` is false where the change is inside the sampling error."] + (["They ran in different folders, so they may not be the same program."] if a.get("folder") != b.get("folder") else [])}
 
 
 # --- what to do about memory ---

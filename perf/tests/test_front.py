@@ -362,7 +362,7 @@ class AgentTest(Front):
         c = Client(self)
         self.assertEqual(c.greet()["protocolVersion"], "2025-11-25")
         tools = c.ask("tools/list")["result"]["tools"]
-        self.assertEqual([t["name"] for t in tools], ["hardware", "explain", "read_record", "look", "compare", "history", "next_steps", "start_goal", "try_change", "goal", "finish_goal", "close_up", "forms", "instruction", "find_instructions", "chip", "ask_chip"])
+        self.assertEqual([t["name"] for t in tools], ["hardware", "explain", "read_record", "look", "compare", "flame", "history", "next_steps", "start_goal", "try_change", "goal", "finish_goal", "close_up", "forms", "instruction", "find_instructions", "chip", "ask_chip"])
         self.assertEqual(c.ask("ping")["result"], {})
         self.assertEqual(c.tool("hardware")["hardware"][0]["title"], "Toy chip")
         a = c.tool("explain", file=str(self.file), function="sum", threads=3, inputs={"n": 64, "fast": True})
@@ -378,6 +378,32 @@ class AgentTest(Front):
         b = c.tool("explain", file=str(self.file), function="sum", inputs={"n": 64})
         self.assertEqual(c.tool("compare", a=a["id"], b=b["id"])["verdict"], "faster")
         self.assertEqual(len(c.tool("history", file=str(self.file))["records"]), 2)
+
+    def test_paths_of_calls(self):
+        """The command and the tool give the same rows, from a file beside the record, and a difference only for the same command."""
+        FLAME = """import flame as F
+def paths(big):
+    m = F.Maker()
+    a, b = m.stack([("main", "/x/a.toy", 9, "own"), ("load", "/x/a.toy", 3, "own")]), m.stack([("main", "/x/a.toy", 9, "own"), ("save", "/x/a.toy", 7, "own")])
+    m.width("peak", "Held at the peak", "B", "simulated", {a: (big, 1e6), b: (2e6, 0.0)})
+    m.width("time", "Time", "s", "simulated", {a: (1.0, 0.0), b: (3.0, 0.0)})
+    return m.done()
+"""
+        self.toy(text=(FLAME + TOY % {"ok": True, "cost": ""}).replace('return {"format": 1,', 'return {"flame": paths(4e6 if "quick" in source else 9e6), "format": 1,'))
+        c = Client(self)
+        c.greet()
+        a = c.tool("explain", file=str(self.file), function="sum")
+        self.assertNotIn("flame", json.loads(self.run_cli("why", "--id", a["id"], "--json")[1]))
+        got = c.tool("flame", id=a["id"], width="peak", by="line")
+        self.assertEqual([(r["line"], r["amount"], r["error"]) for r in got["rows"]], [(3, 9e6, 1960), (7, 2e6, 0)])
+        self.assertEqual(c.tool("flame", id=a["id"], width="time", by="line", limit=1)["rows"][0]["line"], 7)
+        self.assertIn("load", self.run_cli("flame", a["id"], "--width", "peak")[1])
+        self.assertIn("This answer has no cpu. It has: peak", c.tool("flame", id=a["id"], width="cpu"))
+        self.file.write_text(SOURCE.replace("slow", "quick"))
+        b = c.tool("explain", file=str(self.file), function="sum")
+        told = json.dumps(c.tool("flame", id=b["id"], width="peak", against=a["id"]))
+        self.assertIn("load", told)
+        self.assertNotIn("save", told)                                      # it didn't change
 
     def test_each_tool_runs_its_own_program(self):
         """run() takes the program by name only: once it was passed by place, and became the folder to run in."""
