@@ -11,7 +11,7 @@ export default function draw(host, { result, run, goTo, KX }) {
   const table = (head, rows) => h("table", { class: "t" }, h("thead", {}, h("tr", {}, head.map((x) => h("th", {}, x)))), h("tbody", {}, rows.map((r) => h("tr", {}, r.map((x) => h("td", {}, x))))));
 
   for (const p of (data.properties || data.outputs || []).filter((x) => x.values?.length).slice(0, 6))
-    out.push(h("div", { class: "wrap" }, title(`${p.title || p.name} breaks in cycle ${p.cycle}`), table(["Signal", "The cycle before", `Cycle ${p.cycle}`], p.values.map((v) => [h("span", { class: "code" }, v.name), v.was ?? "", v.was !== v.value ? h("b", {}, v.value) : v.value]))));
+    out.push(h("div", { class: "wrap" }, title(`${p.title || p.name} ${data.outputs ? "differs" : "breaks"} in cycle ${p.cycle}`), table(["Signal", "The cycle before", `Cycle ${p.cycle}`], p.values.map((v) => [h("span", { class: "code" }, v.name), v.was ?? "", v.was !== v.value ? h("b", {}, v.value) : v.value]))));
   for (const p of (data.properties || []).filter((x) => x.answer === "held" && x.state && Object.keys(x.state).length).slice(0, 4))
     out.push(h("div", { class: "wrap" }, title(`Where the proof of ${p.title} got stuck`), table(["Register", "Value it began with"], Object.entries(p.state).map(([k, v]) => [h("span", { class: "code" }, k), v])), p.hint && h("p", {}, p.hint)));
 
