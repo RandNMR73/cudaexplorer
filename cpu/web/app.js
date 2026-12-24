@@ -428,8 +428,8 @@
     monaco.editor.setModelLanguage(S.ed.getModel(), { "c++": "kx-cpp", python: "kx-py" }[$("lang").value] || "kx-c");
     $("tab-vec").textContent = py() ? "Interpreter" : "Vectorization";
   }
-  function load(text, lang, example, name) {
-    S.name = name || example || ""; S.fn = ""; S.names = [];
+  function load(text, lang, example, name, fn = "") {
+    S.name = name || example || ""; S.fn = fn; S.names = [];
     $("example").value = example || ""; $("lang").value = lang || "c";
     speak();
     for (const s of both) Object.assign(s, { built: null, run: null, runError: null, steps: null, stepsError: null, opened: null, model: null, picked: false, loop: 0 });
@@ -477,7 +477,11 @@
       s.controls = null;
     }
     const there = () => { if (s) { L.side = L.side || s; enter(s, KXLower.place(q)); } };
-    if (id) try { const d = await call("drafted", { id }); L.from = { d: id, text: d.source }; const done = S.ed.getValue() === d.source ? build() : load(d.source, d.lang, "", d.name); there(); return done; } catch (e) { fatal(e); }
+    if (id) try {
+      const d = await call("drafted", { id }), fn = q.get("fn") || ""; L.from = { d: id, text: d.source };
+      if (TABS.some(([t]) => t === q.get("tab"))) pickTab(q.get("tab"));
+      const done = S.ed.getValue() === d.source && (S.fn || "") === fn ? build() : load(d.source, d.lang, "", d.name, fn); there(); return done;
+    } catch (e) { fatal(e); }
     if (example) { const done = S.ed.getValue() === example.source ? build() : load(example.source, q.get("lang") || example.lang, example.name); there(); return done; }
     if (S.name != null && !s) return null;       // back from the steps: the source is still here
     if (saved && saved.text) { const done = load(saved.text, saved.lang, saved.example); there(); return done; }

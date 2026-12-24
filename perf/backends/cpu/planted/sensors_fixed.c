@@ -1,21 +1,23 @@
-/* Follows a trail through many logs: the first entry of each says which log comes next. */
+/* Follows a trail through many logs: the first entry of each points to the next one. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
-enum { LOGS = 20000, SIZE = 128 };
-static long trail(char *const *logs, long at) {
+enum { LOGS = 8000, SIZE = 128 };
+typedef struct Log { struct Log *next; long reading; } Log;
+static long trail(const Log *log) {
   long sum = 0;
-  for (int i = 0; i < LOGS; i++) { at = *(const long *)logs[at]; sum += at; }
+  for (int i = 0; i < LOGS; i++) { sum += log->reading; log = log->next; }
   return sum;
 }
 int main(void) {
-  char **logs = malloc(LOGS * sizeof *logs), *room = aligned_alloc(16384, ((size_t)LOGS * SIZE + 16383) & ~16383ul);
+  char *room = aligned_alloc(16384, ((size_t)LOGS * SIZE + 16383) & ~16383ul);
   int *mix = malloc(LOGS * sizeof *mix);
   uint32_t s = 2463534242u;
-  for (int i = 0; i < LOGS; i++) { logs[i] = room + (size_t)i * SIZE + (SIZE > 128 ? i % 127 * 128 : 0); mix[i] = i; }
+#define LOG(i) ((Log *)(room + (size_t)(i) * SIZE + (SIZE > 128 ? (i) % 127 * 128 : 0)))
+  for (int i = 0; i < LOGS; i++) mix[i] = i;
   for (int i = LOGS - 1; i > 0; i--) { s ^= s << 13; s ^= s >> 17; s ^= s << 5; int j = s % (i + 1), t = mix[i]; mix[i] = mix[j]; mix[j] = t; }
-  for (int i = 0; i < LOGS; i++) *(long *)logs[mix[i]] = mix[(i + 1) % LOGS];
+  for (int i = 0; i < LOGS; i++) { LOG(mix[i])->next = LOG(mix[(i + 1) % LOGS]); LOG(mix[i])->reading = i; }
   long sum = 0;
-  for (int k = 0; k < 1500; k++) sum += trail(logs, k);
+  for (int k = 0; k < 5000; k++) sum += trail(LOG(k));
   printf("%ld\n", sum);
 }

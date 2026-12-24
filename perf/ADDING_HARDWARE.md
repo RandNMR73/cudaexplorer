@@ -23,6 +23,7 @@ and you change no file outside it.
 | `RUNS` | `2` when `why` normally starts a command twice, so that `hardware` can say so |
 | `LANGUAGES` | what you know of each source language: `[{"name": "Rust", "state": "proven", "note": ""}]`. `state` is `proven` (a planted program in it passes the grade), `untested` or `no`, with a note that says why not |
 | `prove(slow, fixed, case)` | optional, needed for the grade: an interleaved A/B of two files, as `{ratio, low, high}`, new cost over old |
+| `closer(kept)` | optional: where a saved answer's work can be seen more closely, as `[{text, command, page}]`, `page` being an address in the explorer or `None`. It prints and runs nothing; `cuda` has one |
 | `look(record, ask)` | optional: single cycles of a run that the backend kept, for the agent tool `look`; `rtl` has one |
 
 `perf/backends/NAME/planted/`: ordinary programs with one known main cause each, and `cases.json`:

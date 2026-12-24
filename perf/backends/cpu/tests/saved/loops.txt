@@ -1,0 +1,145 @@
+
+
+Disassembly of section __TEXT,__text:
+
+0000000000003ec4 <_average>:
+    3ec4:      	cbz	x1, 0x3edc <_average+0x18>
+    3ec8:      	cmp	x1, #0x10
+    3ecc:      	b.hs	0x3eec <_average+0x28>
+    3ed0:      	mov	x8, #0x0                ; =0
+    3ed4:      	movi	d0, #0000000000000000
+    3ed8:      	b	0x3f84 <_average+0xc0>
+    3edc:      	movi	d0, #0000000000000000
+    3ee0:      	ucvtf	s1, x1
+    3ee4:      	fdiv	s0, s0, s1
+    3ee8:      	ret
+    3eec:      	and	x8, x1, #0xfffffffffffffff0
+    3ef0:      	add	x9, x0, #0x20
+    3ef4:      	movi	d0, #0000000000000000
+    3ef8:      	mov	x10, x8
+    3efc:      	ldp	q1, q2, [x9, #-0x20]
+    3f00:      	mov	s3, v1[3]
+    3f04:      	mov	s4, v1[2]
+    3f08:      	mov	s5, v1[1]
+    3f0c:      	mov	s6, v2[3]
+    3f10:      	mov	s7, v2[2]
+    3f14:      	mov	s16, v2[1]
+    3f18:      	ldp	q17, q18, [x9], #0x40
+    3f1c:      	mov	s19, v17[3]
+    3f20:      	mov	s20, v17[2]
+    3f24:      	mov	s21, v17[1]
+    3f28:      	mov	s22, v18[3]
+    3f2c:      	mov	s23, v18[2]
+    3f30:      	mov	s24, v18[1]
+    3f34:      	fadd	s0, s0, s1
+    3f38:      	fadd	s0, s0, s5
+    3f3c:      	fadd	s0, s0, s4
+    3f40:      	fadd	s0, s0, s3
+    3f44:      	fadd	s0, s0, s2
+    3f48:      	fadd	s0, s0, s16
+    3f4c:      	fadd	s0, s0, s7
+    3f50:      	fadd	s0, s0, s6
+    3f54:      	fadd	s0, s0, s17
+    3f58:      	fadd	s0, s0, s21
+    3f5c:      	fadd	s0, s0, s20
+    3f60:      	fadd	s0, s0, s19
+    3f64:      	fadd	s0, s0, s18
+    3f68:      	fadd	s0, s0, s24
+    3f6c:      	fadd	s0, s0, s23
+    3f70:      	fadd	s0, s0, s22
+    3f74:      	subs	x10, x10, #0x10
+    3f78:      	b.ne	0x3efc <_average+0x38>
+    3f7c:      	cmp	x8, x1
+    3f80:      	b.eq	0x3f9c <_average+0xd8>
+    3f84:      	sub	x9, x1, x8
+    3f88:      	add	x8, x0, x8, lsl #2
+    3f8c:      	ldr	s1, [x8], #0x4
+    3f90:      	fadd	s0, s0, s1
+    3f94:      	subs	x9, x9, #0x1
+    3f98:      	b.ne	0x3f8c <_average+0xc8>
+    3f9c:      	ucvtf	s1, x1
+    3fa0:      	fdiv	s0, s0, s1
+    3fa4:      	ret
+
+
+Disassembly of section __TEXT,__text:
+
+0000000000003f1c <_blend>:
+    3f1c:      	cbz	x2, 0x3fa4 <_blend+0x88>
+    3f20:      	cmp	x2, #0x10
+    3f24:      	b.hs	0x3f30 <_blend+0x14>
+    3f28:      	mov	x8, #0x0                ; =0
+    3f2c:      	b	0x3f7c <_blend+0x60>
+    3f30:      	and	x8, x2, #0xfffffffffffffff0
+    3f34:      	dup.4s	v1, v0[0]
+    3f38:      	add	x9, x1, #0x20
+    3f3c:      	add	x10, x0, #0x20
+    3f40:      	mov	x11, x8
+    3f44:      	ldp	q2, q3, [x9, #-0x20]
+    3f48:      	ldp	q4, q5, [x9], #0x40
+    3f4c:      	ldp	q6, q7, [x10, #-0x20]
+    3f50:      	ldp	q16, q17, [x10]
+    3f54:      	fmla.4s	v6, v2, v1
+    3f58:      	fmla.4s	v7, v3, v1
+    3f5c:      	fmla.4s	v16, v4, v1
+    3f60:      	fmla.4s	v17, v5, v1
+    3f64:      	stp	q6, q7, [x10, #-0x20]
+    3f68:      	stp	q16, q17, [x10], #0x40
+    3f6c:      	subs	x11, x11, #0x10
+    3f70:      	b.ne	0x3f44 <_blend+0x28>
+    3f74:      	cmp	x8, x2
+    3f78:      	b.eq	0x3fa4 <_blend+0x88>
+    3f7c:      	sub	x9, x2, x8
+    3f80:      	lsl	x10, x8, #2
+    3f84:      	add	x8, x0, x10
+    3f88:      	add	x10, x1, x10
+    3f8c:      	ldr	s1, [x10], #0x4
+    3f90:      	ldr	s2, [x8]
+    3f94:      	fmadd	s1, s0, s1, s2
+    3f98:      	str	s1, [x8], #0x4
+    3f9c:      	subs	x9, x9, #0x1
+    3fa0:      	b.ne	0x3f8c <_blend+0x70>
+    3fa4:      	ret
+
+
+Disassembly of section __TEXT,__text:
+
+0000000000003f10 <_scale>:
+    3f10:      	cbz	x2, 0x3fa4 <_scale+0x94>
+    3f14:      	cmp	x2, #0x8
+    3f18:      	b.hs	0x3f24 <_scale+0x14>
+    3f1c:      	mov	x8, #0x0                ; =0
+    3f20:      	b	0x3f7c <_scale+0x6c>
+    3f24:      	dup.2d	v2, v0[0]
+    3f28:      	and	x8, x2, #0xfffffffffffffff8
+    3f2c:      	dup.2d	v3, v1[0]
+    3f30:      	add	x9, x1, #0x20
+    3f34:      	add	x10, x0, #0x20
+    3f38:      	mov	x11, x8
+    3f3c:      	ldp	q4, q5, [x9, #-0x20]
+    3f40:      	ldp	q6, q7, [x9], #0x40
+    3f44:      	fdiv.2d	v4, v4, v2
+    3f48:      	fdiv.2d	v5, v5, v2
+    3f4c:      	fdiv.2d	v6, v6, v2
+    3f50:      	fdiv.2d	v7, v7, v2
+    3f54:      	fdiv.2d	v4, v4, v3
+    3f58:      	fdiv.2d	v5, v5, v3
+    3f5c:      	fdiv.2d	v6, v6, v3
+    3f60:      	fdiv.2d	v7, v7, v3
+    3f64:      	stp	q4, q5, [x10, #-0x20]
+    3f68:      	stp	q6, q7, [x10], #0x40
+    3f6c:      	subs	x11, x11, #0x8
+    3f70:      	b.ne	0x3f3c <_scale+0x2c>
+    3f74:      	cmp	x8, x2
+    3f78:      	b.eq	0x3fa4 <_scale+0x94>
+    3f7c:      	sub	x9, x2, x8
+    3f80:      	lsl	x10, x8, #3
+    3f84:      	add	x8, x0, x10
+    3f88:      	add	x10, x1, x10
+    3f8c:      	ldr	d2, [x10], #0x8
+    3f90:      	fdiv	d2, d2, d0
+    3f94:      	fdiv	d2, d2, d1
+    3f98:      	str	d2, [x8], #0x8
+    3f9c:      	subs	x9, x9, #0x1
+    3fa0:      	b.ne	0x3f8c <_scale+0x7c>
+    3fa4:      	ret
