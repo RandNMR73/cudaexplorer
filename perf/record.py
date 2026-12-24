@@ -16,7 +16,8 @@ FIELDS = {"format": int, "backend": str, "target": dict, "subject": dict, "workl
           "causes": list, "unexplained": (int, float), "units": list, "lines": list, "advice": list, "moves": list, "spans": list, "caveats": list, "answer": str}
 
 
-OPTIONAL = {"stages": list, "operations": list}
+OPTIONAL = {"stages": list, "operations": list, "overheads": list}
+SEEN = ("seen", "estimated", "unseen")
 
 
 def problems(rec) -> list[str]:
@@ -159,6 +160,19 @@ def problems(rec) -> list[str]:
                 known = [num(f"{w}.seconds.{k}", t[k]) for k in ("median", "p99", "longest") if t[k] is not None]
                 if known != sorted(known):
                     bad.append(f"{w}.seconds needs median <= p99 <= longest")
+    for i, o in enumerate(rec.get("overheads", [])):
+        w = f"overheads[{i}]"
+        if need(w, o, "name", "seen", "count", "seconds", "blocking", "file", "line", "source", "why"):
+            if o["seen"] not in SEEN:
+                bad.append(f"{w}.seen must be one of {', '.join(SEEN)}")
+            elif o["seen"] == "unseen":
+                if not o["why"] or any(o[k] is not None for k in ("count", "seconds", "blocking")):
+                    bad.append(f"{w} is unseen: it needs a reason in why, and no numbers")
+            else:
+                source(w, o)
+            for k, top in (("count", math.inf), ("seconds", math.inf), ("blocking", 1)):
+                if o[k] is not None:
+                    num(f"{w}.{k}", o[k], 0, top)
     for i, l in enumerate(rec["lines"]):
         if need(f"lines[{i}]", l, "file", "line", "share", "causes", "source"):
             num(f"lines[{i}].share", l["share"], 0, 1)

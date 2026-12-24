@@ -10,6 +10,7 @@ from backends import Ready, Request
 TITLE = "CPU (this Mac)"
 SUFFIXES = ()                       # no single files: they are for perf/backends/cpu
 PROGRAMS = True
+PROGRAM_TARGETS = [{"id": "recorded", "name": "this Mac, for --run: adds the kernel's own recording of every thread and page fault. Slower, and one at a time", "source": "measured"}]
 
 
 def ready() -> Ready:
@@ -21,7 +22,7 @@ def ready() -> Ready:
 
 
 def targets() -> list[dict]:
-    return [{"id": "this", "name": "this Mac", "source": "measured"}]
+    return [{"id": "this", "name": "this Mac", "source": "measured"}, *PROGRAM_TARGETS]
 
 
 def why(request: Request) -> dict:

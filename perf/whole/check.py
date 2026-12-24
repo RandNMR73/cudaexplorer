@@ -3,6 +3,7 @@
     python3 perf/whole/check.py               the ones for tuning
     python3 perf/whole/check.py --held-out    the others
     python3 perf/whole/check.py --only sum.c  one (repeatable)
+    python3 perf/whole/check.py --cost        how much longer each one takes while it is watched: five pairs, in turn, without the kernel's recording
     --json FILE   also write every row, as it came out
 
 It is not the grade of perf/check.py. The server is 127.0.0.1 and is started and stopped here, outside the watched program.
@@ -54,10 +55,32 @@ def judge(case, rec) -> dict:
     return row
 
 
+def cost(command, tmp) -> dict:
+    """Wall time with our library over the time without it, in pairs whose order alternates."""
+    starter, library = explain.build()
+    watched = dict(os.environ, PERF_WHOLE_ADD=str(library), PERF_WHOLE_DIR=str(tmp / "cost"))
+    ratios, plain = [], []
+    for i in range(6):
+        got = {}
+        for add in (i % 2 == 0, i % 2 == 1):
+            (tmp / "cost").mkdir(exist_ok=True)
+            subprocess.run([str(starter), "plain", str(tmp / "counts"), *command], env=watched if add else None, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, check=True)
+            c = explain.counted(tmp / "counts")
+            got[add] = (c["end"] - c["start"]) * explain.R.TICK
+            shutil.rmtree(tmp / "cost")
+        if i:                               # the first pair warms up
+            ratios.append(got[True] / got[False])
+            plain.append(got[False])
+    ratios.sort()
+    return {"plain": sorted(plain)[2], "ratio": ratios[2], "low": ratios[0], "high": ratios[-1]}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--held-out", action="store_true")
     ap.add_argument("--only", action="append")
+    ap.add_argument("--recorded", action="store_true", help="with the kernel's own recording")
+    ap.add_argument("--cost", action="store_true")
     ap.add_argument("--json", metavar="FILE")
     a = ap.parse_args(argv)
     cases = [c for c in json.loads((PLANTED / "cases.json").read_text()) if (c["file"] in a.only if a.only else c["held_out"] == a.held_out)]
@@ -79,7 +102,12 @@ def main(argv=None):
                         raise RuntimeError(f"{c['run'][0]} isn't installed")
                     command = tuple(words.get(x, x) for x in c["run"])
                     load = os.getloadavg()[0]
-                    rec = explain.why(backends.Request(path=PLANTED / c["file"], command=command))
+                    if a.cost:
+                        row = {"file": c["file"], "load": round(load, 1), **cost(command, tmp)}
+                        rows.append(row)
+                        print(f"{row['file']:<20} {row['plain']:.3f} s alone, watched {row['ratio']:.3f} times as long ({row['low']:.3f} to {row['high']:.3f})  load {row['load']}", flush=True)
+                        continue
+                    rec = explain.why(backends.Request(path=PLANTED / c["file"], command=command, target=explain.RECORDED if a.recorded else None))
                     bad = record.problems(rec)
                     if bad:
                         raise ValueError("; ".join(bad))
@@ -99,7 +127,8 @@ def main(argv=None):
             server.terminate()
             server.wait()
     n = len(rows)
-    print(f"{'held out' if a.held_out else 'tuning'}: cause {sum(r['cause_ok'] for r in rows)} of {n}, named part {sum(r['part_ok'] for r in rows)} of {n}, line {sum(r['line_ok'] for r in rows)} of {n}")
+    if not a.cost:
+        print(f"{'held out' if a.held_out else 'tuning'}: cause {sum(r['cause_ok'] for r in rows)} of {n}, named part {sum(r['part_ok'] for r in rows)} of {n}, line {sum(r['line_ok'] for r in rows)} of {n}")
     if a.json:
         Path(a.json).write_text(json.dumps(rows, indent=1))
     return 0

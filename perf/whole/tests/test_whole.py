@@ -17,7 +17,6 @@ import record  # noqa: E402
 
 READY = backends.load("cpu").ready().ok
 if READY:
-    os.environ["PERF_WHOLE_RECORDER"] = "0"
     from whole import explain, names
     from whole import path as P
     from whole import records as R

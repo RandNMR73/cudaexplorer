@@ -214,7 +214,8 @@ def find(name) -> dict:
 
 def subject(k):
     s = k["record"]["subject"]
-    return k["record"]["backend"], Path(str(k["request"].get("file") or s["file"])).name, s["function"]
+    file = s["file"] if k["request"].get("command") else k["request"].get("file") or s["file"]      # a command's file is what starts it, such as python3
+    return k["record"]["backend"], Path(str(file)).name, s["function"]
 
 
 def last_two() -> tuple[dict, dict]:
@@ -371,7 +372,8 @@ def operation_lines(ops, most=8) -> list[str]:
     rows = [["", "held up", "calls", "usual", "worst", ""]]
     for o in top:
         at = f"{Path(str(o['file'])).name}:{o['line']}" if o["file"] and o["line"] else ""
-        rows.append([text(o["name"]) + (f" {text(o['with'])}" if o["with"] else ""), part(o["blocking"]) if o["blocking"] is not None else "-",
+        other = text(o["with"] or "")
+        rows.append([text(o["name"]) + (f" {other if len(other) <= 40 else '...' + other[-37:]}" if other else ""), part(o["blocking"]) if o["blocking"] is not None else "-",
                      f"{o['count']:,}" + (f" ({o['failed']:,} failed)" if o["failed"] else ""), seconds(o["seconds"]["median"]), seconds(o["seconds"]["longest"]),
                      ", ".join(x for x in (o["cause"], text(at), o["source"]) if x)])
     return columns(rows, right=(1, 2, 3, 4)) + ([f"  and {len(ops) - most} more: add --json."] if len(ops) > most else [])
@@ -387,6 +389,18 @@ def stage_lines(stages, most=12) -> list[str]:
         rows.append([text(s["name"]) + (f" (in {text(s['parent'])})" if s["parent"] is not None else ""), part(s["share"]), saved, s["source"],
                      ", ".join(names_of(s["causes"])[:2])])
     return columns(rows, right=(1,)) + ([f"  and {len(stages) - most} more: add --json."] if len(stages) > most else [])
+
+
+def overhead_lines(rows, most=10) -> list[str]:
+    """The kinds of overhead that cost most, and then every kind that can't be seen, with the reason."""
+    known = sorted((o for o in rows if o["seen"] != "unseen"), key=lambda o: (-(o["blocking"] or 0), -(o["seconds"] or 0), -(o["count"] or 0)))
+    out = [["", "held up", "times", "in all", ""]]
+    for o in known[:most]:
+        at = f"{Path(str(o['file'])).name}:{o['line']}" if o["file"] and o["line"] else ""
+        out.append([text(o["name"]), part(o["blocking"]) if o["blocking"] is not None else "-", f"{o['count']:,}" if o["count"] is not None else "-", seconds(o["seconds"]),
+                    ", ".join(x for x in (text(at), "estimated" if o["seen"] == "estimated" else o["source"]) if x)])
+    out = columns(out, right=(1, 2, 3)) + ([f"  and {len(known) - most} more that cost less: add --json."] if len(known) > most else [])
+    return out + [x for o in rows if o["seen"] == "unseen" for x in wrap(f"Not seen: {text(o['name'])}. {text(o['why'])}", "  ", "    ")]
 
 
 def limit_text(rec) -> str:
@@ -423,6 +437,8 @@ def answer_text(k, bold=lambda s: s) -> str:
                         for l in sorted(rec["lines"], key=lambda l: -l["share"])[:5]], right=(1,))
     if rec.get("operations"):
         out += ["", bold("What it waited for and called")] + operation_lines(rec["operations"])
+    if rec.get("overheads"):
+        out += ["", bold("Overhead, one by one")] + overhead_lines(rec["overheads"])
     if rec.get("stages"):
         out += ["", bold("Stages")] + stage_lines(rec["stages"])
     if len(rec["units"]) > 1:

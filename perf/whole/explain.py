@@ -22,6 +22,7 @@ from .names import Names
 
 HERE = Path(__file__).resolve().parent
 CACHE = Path(os.environ.get("KERNEL_EXPLORER_HOME", Path.home() / ".cache/kernel-explorer")) / "whole"
+RECORDED = "recorded"               # the target that adds the kernel's own recording
 LIMIT = 300                         # seconds, like the other whole-program backends
 FAULT = 4e-6                        # the most a page fault that needs no disk is believed to take: 1 us to clear 16 KB, 2 to 4 to copy it
 
@@ -314,7 +315,7 @@ def why(request) -> dict:
         logs = Path(tmp) / "logs"
         logs.mkdir()
         with_faults = base["minor_faults"] < 60_000        # each is a row to read
-        states, why_not = recorder.record(starter, library, command, logs, Path(tmp), LIMIT, with_faults) if recorder.wanted() else (None, "switched off")
+        states, why_not = recorder.record(starter, library, command, logs, Path(tmp), LIMIT, with_faults) if request.target == RECORDED else (None, "ask for it with --target recorded")
         runs = 2
         if states is None and not any(p.ended for p in R.folder(logs)):
             runs += any(logs.glob("*"))
@@ -385,7 +386,7 @@ def inside(request, command, base, trivially, added, load, processes, begun, sta
     for p in processes:
         for stack in p.stacks.values():
             names[p].add(stack)
-        names[p].resolve()
+    Names.resolve(list(names.values()))
     run_ = P.Run(processes, begun, states, trivially, names)
     steps = own_start(run_.walk(), run_, added)
     wall = run_.end - run_.start

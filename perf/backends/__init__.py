@@ -98,6 +98,8 @@ def _add_whole(mod, file) -> None:
     spec.loader.exec_module(more)
     one = mod.why
     mod.why = lambda request: more.why(request) if request.command else one(request)
+    targets = mod.targets
+    mod.targets = lambda: targets() + more.PROGRAM_TARGETS
     mod.PROGRAMS = True
 
 

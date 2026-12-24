@@ -39,10 +39,6 @@ class No(Exception):
     """Why there is no recording, in a few words."""
 
 
-def wanted() -> bool:
-    return os.environ.get("PERF_WHOLE_RECORDER", "1") != "0"
-
-
 def package() -> Path:
     try:
         dev = Path(subprocess.run(["/usr/bin/xcode-select", "-p"], capture_output=True, text=True, timeout=10).stdout.strip())

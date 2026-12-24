@@ -12,6 +12,9 @@ SYSTEM = ("/usr/lib/", "/System/", "/Library/Apple/")
 LIBRARY_CODE = re.compile(r"/rustc/|/\.cargo/|/rustlib/|/lib/python3|/Python3?\.framework/|/site-packages/|^<|/node_modules/|/Xcode\.app/|/go/src/|^/usr/|/Cellar/")
 
 
+BASE = 0x100000000
+
+
 class DlInfo(ctypes.Structure):
     _fields_ = [("file", ctypes.c_char_p), ("base", ctypes.c_void_p), ("name", ctypes.c_char_p), ("at", ctypes.c_void_p)]
 
@@ -29,7 +32,7 @@ def _load(path):
 
 
 class Names:
-    """For one process image. `add` everything first, then `resolve` once: atos is slow to start."""
+    """For one process image. `add` everything first, then `resolve` them all at once: atos is slow to start."""
 
     def __init__(self, process):
         self.images = sorted(process.images)
@@ -59,19 +62,31 @@ class Names:
             return d.name.decode("utf-8", "replace").lstrip("_")
         return ""
 
-    def resolve(self):
-        for (base, path), pcs in self.want.items():
-            if not os.path.exists(path):
-                continue
-            for i in range(0, len(pcs), 1500):
-                some = pcs[i:i + 1500]
-                try:
-                    out = subprocess.run(["/usr/bin/atos", "-i", "-d", "\x1f", "-fullPath", "-o", path, "-l", hex(base), *map(hex, some)], capture_output=True, text=True, timeout=60).stdout
-                except (OSError, subprocess.TimeoutExpired):
-                    break
-                for pc, frames in zip(some, out.split("\x1f")):     # with -i: a line for each inlined frame, and the mark after each address
-                    self.known[pc] = [self._one(x) for x in frames.splitlines() if x] or [("", "", 0)]
-        self.want = {}
+    @staticmethod
+    def resolve(all_names):
+        """Ask atos once for each file, whichever processes it was loaded in."""
+        want = {}
+        for n in all_names:
+            for (base, path), pcs in n.want.items():
+                want.setdefault(path, set()).update(pc - base for pc in pcs)
+        for path, offsets in want.items():
+            got, offsets = {}, sorted(offsets)
+            if os.path.exists(path):
+                for i in range(0, len(offsets), 1500):
+                    some = offsets[i:i + 1500]
+                    try:
+                        out = subprocess.run(["/usr/bin/atos", "-i", "-d", "\x1f", "-fullPath", "-o", path, "-l", hex(BASE), *(hex(BASE + x) for x in some)], capture_output=True,
+                                             text=True, timeout=60).stdout
+                    except (OSError, subprocess.TimeoutExpired):
+                        break
+                    for x, frames in zip(some, out.split("\x1f")):      # with -i: a line for each inlined frame, and the mark after each address
+                        got[x] = [Names._one(f) for f in frames.splitlines() if f]
+            for n in all_names:
+                for (base, p), pcs in n.want.items():
+                    if p == path:
+                        n.known.update((pc, got.get(pc - base) or [("", "", 0)]) for pc in pcs)
+        for n in all_names:
+            n.want = {}
 
     @staticmethod
     def _one(text):
@@ -95,7 +110,7 @@ class Names:
             c = self.codes.get(code)
             if c and not LIBRARY_CODE.search(c[0]):
                 file = os.path.abspath(c[0])
-                if os.path.isfile(file):        # a function made by Python itself names no file
+                if c[0].startswith("/") or os.path.isfile(file):        # a function made by Python itself names no file
                     return file, python_line(c, offset), c[1]
         if stack[1]:
             return None
