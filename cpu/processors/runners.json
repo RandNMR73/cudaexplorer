@@ -1,0 +1,19 @@
+{
+ "about": "Where a build can run on this Mac, and what each place has. An x86 build goes to the first of its chip's `runs_in` that has every instruction set the build uses. `cpu` is what the emulator is asked for.",
+ "runners": {
+  "rosetta": {"label": "Rosetta 2", "kind": "translated", "arch": "x86_64"},
+  "bochs-sapphire-rapids": {"label": "Bochs, as Sapphire Rapids", "kind": "simulated", "arch": "x86_64", "tool": "bochs", "cpu": "sapphire_rapids"},
+  "bochs-arrow-lake": {"label": "Bochs, as Arrow Lake", "kind": "simulated", "arch": "x86_64", "tool": "bochs", "cpu": "arrow_lake"},
+  "qemu-neoverse-n1": {"label": "QEMU, as Neoverse N1", "kind": "simulated", "arch": "arm64", "tool": "qemu-system-aarch64", "cpu": "neoverse-n1"},
+  "qemu-neoverse-n2": {"label": "QEMU, as Neoverse N2", "kind": "simulated", "arch": "arm64", "tool": "qemu-system-aarch64", "cpu": "neoverse-n2"},
+  "qemu-neoverse-v1": {"label": "QEMU, as Neoverse V1", "kind": "simulated", "arch": "arm64", "tool": "qemu-system-aarch64", "cpu": "neoverse-v1"},
+  "qemu-a64fx": {"label": "QEMU, as A64FX", "kind": "simulated", "arch": "arm64", "tool": "qemu-system-aarch64", "cpu": "a64fx"},
+  "qemu-arm-max-128": {"label": "QEMU, everything it has of ARM", "kind": "simulated", "arch": "arm64", "tool": "qemu-system-aarch64", "cpu": "max,sve-max-vq=1", "note": "QEMU has no model of this chip, so the build runs on its processor with every ARM extension, held to 128-bit vectors. An instruction the real chip lacks would go unnoticed there."},
+  "qemu-sifive-p670": {"label": "QEMU, set up as P670", "kind": "simulated", "arch": "riscv64", "tool": "qemu-system-riscv64", "cpu": "rv64,v=on,vlen=128,elen=64,zba=on,zbb=on,zbs=on,zfhmin=on,zvbb=on,zvbc=on"},
+  "qemu-riscv-server": {"label": "QEMU, RVA23 with 128-bit vectors", "kind": "simulated", "arch": "riscv64", "tool": "qemu-system-riscv64", "cpu": "rva23s64,vlen=128,zfh=on,zvfh=on"},
+  "qemu-sifive-x280": {"label": "QEMU, set up as X280", "kind": "simulated", "arch": "riscv64", "tool": "qemu-system-riscv64", "cpu": "rv64,v=on,vlen=512,elen=64,zba=on,zbb=on,zfh=on,zvfh=on"},
+  "qemu-spacemit-x60": {"label": "QEMU, set up as X60", "kind": "simulated", "arch": "riscv64", "tool": "qemu-system-riscv64", "cpu": "rv64,v=on,vlen=256,elen=64,zba=on,zbb=on,zbc=on,zbs=on,zfh=on,zvfh=on,zicond=on"},
+  "qemu-tt-ascalon": {"label": "QEMU, as Ascalon", "kind": "simulated", "arch": "riscv64", "tool": "qemu-system-riscv64", "cpu": "tt-ascalon"},
+  "qemu-veyron-v1": {"label": "QEMU, as Veyron V1", "kind": "simulated", "arch": "riscv64", "tool": "qemu-system-riscv64", "cpu": "veyron-v1"}
+ }
+}

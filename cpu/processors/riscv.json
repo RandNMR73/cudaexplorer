@@ -1,0 +1,11 @@
+{
+ "about": "RISC-V cores with vectors, and one LLVM knows by name but has no timing table for.",
+ "chips": [
+  {"id": "sifive-p670", "name": "SiFive P670", "maker": "SiFive", "arch": "riscv64", "cpu": "sifive-p670", "flags": ["-mcpu=sifive-p670"], "vector": "RVV 1.0", "bits": 128, "runs_in": ["qemu-sifive-p670"]},
+  {"id": "sifive-p870", "name": "SiFive P870-D", "maker": "SiFive", "arch": "riscv64", "cpu": "sifive-p870-d", "flags": ["-mcpu=sifive-p870-d"], "vector": "RVV 1.0", "bits": 128, "runs_in": ["qemu-riscv-server"]},
+  {"id": "sifive-x280", "name": "SiFive X280", "maker": "SiFive", "arch": "riscv64", "cpu": "sifive-x280", "flags": ["-mcpu=sifive-x280"], "vector": "RVV 1.0", "bits": 512, "runs_in": ["qemu-sifive-x280"]},
+  {"id": "spacemit-x60", "name": "SpacemiT X60", "maker": "SpacemiT", "arch": "riscv64", "cpu": "spacemit-x60", "flags": ["-mcpu=spacemit-x60"], "vector": "RVV 1.0", "bits": 256, "runs_in": ["qemu-spacemit-x60"], "sold_as": "SpacemiT K1, Banana Pi BPI-F3"},
+  {"id": "ascalon-x", "name": "Tenstorrent Ascalon-X", "maker": "Tenstorrent", "arch": "riscv64", "cpu": "tt-ascalon-x", "flags": ["-mcpu=tt-ascalon-x"], "vector": "RVV 1.0", "bits": 256, "runs_in": ["qemu-tt-ascalon"]},
+  {"id": "veyron-v1", "name": "Ventana Veyron V1", "maker": "Ventana", "arch": "riscv64", "cpu": "veyron-v1", "flags": ["-mcpu=veyron-v1"], "vector": "none", "bits": 0, "runs_in": ["qemu-veyron-v1"]}
+ ]
+}

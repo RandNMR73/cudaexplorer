@@ -1,8 +1,9 @@
-"""The CPU explorer's engine: compile a kernel for ARM and x86, map its assembly to the source, model its loops, run it.
+"""The CPU explorer's engine: compile a kernel for ARM, x86 and RISC-V, map its assembly to the source, model its loops, run it.
 
 Every number says where it came from (`kind`):
   measured    counted by this Mac's own core while the kernel ran natively
   translated  counted while Rosetta 2 ran the x86 build: ARM cycles of the translated code, never an x86 chip's speed
+  simulated   an emulator ran the build (emulate.py): its results and what ran, never a time
   modelled    llvm-mca's static estimate for a named CPU's scheduling table; nothing ran
 Standard library only. The compilers and llvm-mca are the ones installed on the computer.
 """
@@ -23,6 +24,8 @@ import tempfile
 import threading
 from pathlib import Path
 
+import catalog
+
 HERE = Path(__file__).resolve().parent
 LLVM = Path("/opt/homebrew/opt/llvm/bin")
 MEASURE = threading.Lock()                      # one run at a time: two would measure each other
@@ -33,17 +36,23 @@ TYPES = {"float": ("f", 4), "double": ("d", 8), "int8_t": ("b", 1), "uint8_t": (
          "uint64_t": ("Q", 8)}
 
 # What a build can target. `runs` is what this Mac can execute; the rest compile and are modelled.
+# `runs_in` names places in processors/runners.json: then emulate.py runs it. The chips by name come from the files in processors/.
 TARGETS = {
     "arm-native": {"arch": "arm64", "label": "This Mac", "flags": ["-mcpu=native"], "runs": True},
     "arm-v8": {"arch": "arm64", "label": "ARMv8.2, NEON", "flags": ["-march=armv8.2-a"], "runs": True},
-    "arm-v2": {"arch": "arm64", "label": "Neoverse V2, SVE2", "flags": ["-mcpu=neoverse-v2"], "runs": False,
-               "why": "Apple's cores have no SVE outside streaming mode, so this build can't run here."},
+    "arm-v2": {"arch": "arm64", "label": "Neoverse V2, SVE2", "flags": ["-mcpu=neoverse-v2"], "runs": False, "runs_in": ["qemu-arm-max-128"], "bits": 128,
+               "why": "Apple's cores have no SVE outside streaming mode. With QEMU this build can be simulated: brew install qemu."},
     "x86-v1": {"arch": "x86_64", "label": "x86-64, SSE2", "flags": ["-march=x86-64"], "runs": True},
     "x86-v2": {"arch": "x86_64", "label": "x86-64-v2, SSE4.2", "flags": ["-march=x86-64-v2"], "runs": True},
     "x86-v3": {"arch": "x86_64", "label": "x86-64-v3, AVX2 + FMA", "flags": ["-march=x86-64-v3"], "runs": True},
-    "x86-v4": {"arch": "x86_64", "label": "x86-64-v4, AVX-512", "flags": ["-march=x86-64-v4"], "runs": False,
-               "why": "Rosetta 2 doesn't run AVX-512, so this build is compiled and modelled only."},
+    "x86-v4": {"arch": "x86_64", "label": "x86-64-v4, AVX-512", "flags": ["-march=x86-64-v4"], "runs": False, "runs_in": ["bochs-sapphire-rapids"],
+               "why": "Rosetta 2 doesn't run AVX-512. With Bochs this build can be simulated: brew install bochs."},
 }
+for _t in TARGETS.values():
+    if "runs_in" in _t:
+        _t["runs_in"] = [r for r in _t["runs_in"] if catalog.runner_path(r) is not None]
+        _t["runs"], _t["places"] = bool(_t["runs_in"]), [catalog.RUNNERS[r]["label"] for r in _t["runs_in"]]
+TARGETS.update(catalog.targets())
 # llvm-mca's CPUs. `table` is the scheduling table LLVM really uses for it (llvmorg-23.1.8, AArch64Processors.td, X86.td).
 MODELS = {
     "arm64": [
@@ -66,6 +75,9 @@ MODELS = {
         {"id": "znver5", "label": "AMD Zen 5", "table": "Zen 4", "warn": "LLVM 23 models Zen 5 with its Zen 4 table."},
     ],
 }
+catalog.models(MODELS)
+NAMES = {"arm64": "ARM", "x86_64": "x86", "riscv64": "RISC-V"}
+TRIPLES = {"arm64": "arm64-apple-macos13", "x86_64": "x86_64-apple-macos13", "riscv64": "riscv64-unknown-elf"}
 
 
 class Refused(Exception):
@@ -93,7 +105,7 @@ def tools():
     found = {}
     brew = LLVM / "clang"
     if brew.exists():
-        found["clang"] = {"path": str(brew), "label": "Clang", "archs": ["arm64", "x86_64"], "kind": "clang"}
+        found["clang"] = {"path": str(brew), "label": "Clang", "archs": ["arm64", "x86_64", "riscv64"], "kind": "clang"}
     apple = shutil.which("clang", path="/usr/bin")
     if apple:
         found["apple-clang"] = {"path": apple, "label": "Apple Clang", "archs": ["arm64", "x86_64"], "kind": "clang"}
@@ -271,12 +283,14 @@ def _base(compiler, target, lang):
     if not goal:
         raise Refused("Unknown target.")
     if goal["arch"] not in tool["archs"]:
-        raise Refused(f"{tool['label']} on this Mac only builds for ARM. Choose Clang for x86.")
+        raise Refused(f"{tool['label']} on this Mac doesn't build for {NAMES[goal['arch']]}. Choose Clang.")
     flags = list(goal["flags"])
     cmd = [tool["path"]]
     if tool["kind"] == "clang":
-        cmd += ["--target=" + ("arm64-apple-macos13" if goal["arch"] == "arm64" else "x86_64-apple-macos13")]
-    if t["sdk"] and tool["kind"] == "clang":            # GCC's fixed headers only fit the SDK it was built with
+        cmd += ["--target=" + TRIPLES[goal["arch"]]]
+    if goal["arch"] == "riscv64":           # no operating system there, so only the few headers in bare/include
+        cmd += ["-isystem", str(HERE / "bare/include"), "-mabi=lp64d", "-mcmodel=medany", "-fno-math-errno"]
+    elif t["sdk"] and tool["kind"] == "clang":            # GCC's fixed headers only fit the SDK it was built with
         cmd += ["-isysroot", t["sdk"]]
     if lang == "c++":
         cmd += ["-x", "c++", "-Drestrict=__restrict"]       # C's word, which C++ lacks: the C examples build as C++ too
@@ -340,11 +354,11 @@ def compile_kernel(source, compiler="clang", target="arm-native", flags="-O3", l
 
 # ---------------------------------------------------------------- the listing
 
-_BRANCH = {"arm64": re.compile(r"^(b|b\.\w+|b(?:eq|ne|cs|hs|cc|lo|mi|pl|vs|vc|hi|ls|ge|lt|gt|le|any|none|first|nfrst|last|nlast|pmore|plast)|cbz|cbnz|tbz|tbnz)$"), "x86_64": re.compile(r"^j\w+$")}
+_BRANCH = {"arm64": re.compile(r"^(b|b\.\w+|b(?:eq|ne|cs|hs|cc|lo|mi|pl|vs|vc|hi|ls|ge|lt|gt|le|any|none|first|nfrst|last|nlast|pmore|plast)|cbz|cbnz|tbz|tbnz)$"), "x86_64": re.compile(r"^j\w+$"), "riscv64": re.compile(r"^(j|b(eq|ne|lt|ge|gt|le)u?z?)$")}
 
 
 def vector_kind(arch, text):
-    """Whether an instruction works on vectors, and how wide: 'v512', 'v256', 'v128', 'sve', or None."""
+    """Whether an instruction works on vectors, and how wide: 'v512', 'v256', 'v128', 'sve', 'rvv', or None."""
     op, _, rest = text.partition("\t")
     if arch == "x86_64":
         if re.search(r"\bzmm\d+", text):
@@ -355,6 +369,8 @@ def vector_kind(arch, text):
             # the last letters say it: ss and sd work on one number, ps, pd and p… on the whole register
             return None if re.search(r"(ss|sd)$", op) or re.match(r"v?(mov[dq]|cvts|ucomis|comis)", op) else "v128"
         return None
+    if arch == "riscv64":
+        return "rvv" if op.startswith("v") and not op.startswith("vset") else None
     if re.search(r"\bz\d+(\.[bhsd])?\b", rest):
         return "sve"
     if re.search(r"\.(\d*[bhsd]|\d+[bhsd])$", op) and re.search(r"\bv\d+", rest) or re.search(r"\bv\d+\.\d+[bhsd]\b", rest) \
@@ -368,7 +384,7 @@ def parse_asm(text, arch):
     rows, functions, line, fn, files = [], [], None, None, {}
     for raw in text.splitlines():
         cut = raw.split("\t;", 1)[0] if arch == "arm64" else raw.split("##", 1)[0]
-        s = re.split(r"\s+;\s|\s+//\s", cut, maxsplit=1)[0].rstrip() if arch == "arm64" else cut.rstrip()
+        s = re.split(r"\s+;\s|\s+//\s", cut, maxsplit=1)[0].rstrip() if arch == "arm64" else cut.split("#", 1)[0].rstrip() if arch == "riscv64" else cut.rstrip()
         bare = s.strip()
         if not bare or bare.startswith((";", "##", "//", "#")):
             continue
@@ -381,7 +397,7 @@ def parse_asm(text, arch):
             mine = re.search(r"(^|/)kernel\.\w+$", files.get(m.group(1), "kernel.c"))
             line = int(m.group(2)) if mine and m.group(2) != "0" else None
             continue
-        if re.match(r"\.section|\.subsections|\.data|\.const|\.literal", bare) and "__text" not in bare:
+        if re.match(r"\.section|\.subsections|\.data|\.const|\.literal", bare) and "__text" not in bare and not re.match(r"\.section\s+\.text", bare):
             fn = None
             continue
         m = re.match(r'^"?([\w.$]+)"?:', s)
@@ -389,6 +405,10 @@ def parse_asm(text, arch):
             name = m.group(1)
             if re.match(r"(Lfunc|Ltmp|LBE|LFB|LFE|LVL|LCFI|LBI|LBB\d+_\d+E|Lloh|LM\d|LEH|LCOLD|LHOT|LFSB)", name):
                 continue
+            if arch == "riscv64":           # an ELF file: names have no underscore, and a compiler's own labels start with .L
+                if re.match(r"\.L(func|tmp|pcrel)", name):
+                    continue
+                name = name if name.startswith(".L") else "_" + name
             if name.startswith("_") and not name.startswith("__cfi"):
                 fn = re.sub(r"^_", "", name)
                 nice = re.match(r"_Z\d+(\w+?)(?:[mjiyxhstlabdfPKR]\w*)?$", fn)
@@ -453,6 +473,16 @@ def _split_writeback(text):
     return [text]
 
 
+def _grouping(rows, start, end):
+    """How RISC-V vector registers are grouped and how wide an element is when a loop starts, as the comments llvm-mca wants: it can't see
+    a vsetvli that ran before the loop."""
+    for r in reversed(rows[:start]):
+        m = re.match(r"vseti?vli?\t.*\be(\d+), *(mf?\d)", r.get("text", ""))
+        if m:
+            return [f"# LLVM-MCA-RISCV-LMUL {m.group(2).upper()}", f"# LLVM-MCA-RISCV-SEW E{m.group(1)}"]
+    return []
+
+
 def model(rows, start, end, arch, cpu, syntax="intel", iterations=100):
     """llvm-mca on one loop: cycles an iteration, what limits it, pressure by port and a timeline."""
     mca = tools()["mca"]
@@ -461,6 +491,8 @@ def model(rows, start, end, arch, cpu, syntax="intel", iterations=100):
     known = next((m for m in MODELS[arch] if m["id"] == cpu), None)
     if not known:
         raise Refused("Unknown CPU model.")
+    if not known["table"]:
+        raise Refused(known["warn"])
     if not 0 <= start <= end < len(rows):
         raise Refused("Choose a loop in the listing.")
     part = rows[start:end + 1]
@@ -471,7 +503,7 @@ def model(rows, start, end, arch, cpu, syntax="intel", iterations=100):
         raise Refused("This loop calls a function, and the model can't see inside a call.")
     inside = {r["label"] for r in part if "label" in r}
     needed = {r["text"].split("\t")[-1].split(",")[-1].strip() for r in part if "text" in r and _BRANCH[arch].match(r["op"])}
-    lines = [".intel_syntax noprefix"] if arch == "x86_64" and syntax == "intel" else []
+    lines = [".intel_syntax noprefix"] if arch == "x86_64" and syntax == "intel" else _grouping(rows, start, end) if arch == "riscv64" else []
     index, split = [], 0
     for i, r in enumerate(part):
         if "label" in r:
@@ -482,7 +514,7 @@ def model(rows, start, end, arch, cpu, syntax="intel", iterations=100):
             index.append(start + i)
         split += index[-2:] == [start + i] * 2
     lines += [f"{name}:" for name in sorted(needed - inside)]
-    triple = "arm64-apple-macos" if arch == "arm64" else "x86_64-apple-macos"
+    triple = {"arm64": "arm64-apple-macos", "x86_64": "x86_64-apple-macos"}.get(arch, TRIPLES[arch])
     with tempfile.TemporaryDirectory(prefix="cpux-") as tmp:
         Path(tmp, "loop.s").write_text("\n".join(lines) + "\n")
         code, out, err = _call([mca, f"-mtriple={triple}", f"-mcpu={cpu}", f"-iterations={iterations}", "-timeline",
@@ -684,6 +716,13 @@ def run(source, target, compiler="clang", flags="-O3", lang="c", n=None, sweep=F
         raise Refused("Unknown target.")
     if not goal["runs"]:
         raise Refused(goal["why"])
+    if "runs_in" in goal:                   # a chip by name: an emulator, unless Rosetta 2 has everything the build uses
+        import emulate
+        place = emulate.choose(source, p, compiler, target, flags, lang)
+        if place != "rosetta":
+            if sweep:
+                raise Refused("A sweep measures time, and an emulator has none to give.")
+            return emulate.run(source, target, compiler, flags, lang, n, place)
     x86 = goal["arch"] == "x86_64"
     if x86 and not tools()["rosetta"]:
         raise Refused("Rosetta 2 isn't installed, so x86 builds can't run on this Mac.")

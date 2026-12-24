@@ -1,0 +1,269 @@
+{
+ "about": "Made by tables.py from the installed LLVM, Bochs and Rosetta 2. Don't edit it.",
+ "chips": {
+  "arm64": {
+   "a64fx": {
+    "has": ["CONTEXTIDREL2", "a64fx", "aes", "aggressive-fma", "arith-bcc-fusion", "ccpp", "complxnum", "crc", "disable-unpredicated-ld-st-lower", "el2vmsa", "el3", "fp-armv8", "fullfp16", "lor", "lse", "max-interleave-factor-4", "neon", "pan", "pan-rwv", "perfmon", "predictable-select-expensive", "ras", "rdm", "sha2", "store-pair-suppress", "sve", "uaops", "use-postra-scheduler", "v8.1a", "v8.2a", "v8a", "vh"],
+    "of": "a64fx",
+    "ports": ["A64FXAny", "A64FXGI0", "A64FXGI1"],
+    "same": ["fujitsu-monaka"],
+    "table": "Fujitsu A64FX"
+   },
+   "ampere1": {
+    "has": ["CONTEXTIDREL2", "aes", "aggressive-fma", "altnzcv", "alu-lsl-fast", "am", "ampere1", "amvs", "arith-bcc-fusion", "bf16", "bti", "ccdp", "ccidx", "ccpp", "cmp-bcc-fusion", "complxnum", "crc", "dit", "dotprod", "ecv", "el2vmsa", "el3", "fgt", "flagm", "fp-armv8", "fptoint", "fullfp16", "fuse-address", "fuse-adrp-add", "fuse-aes", "fuse-literals", "i8mm", "jsconv", "ldp-aligned-only", "lor", "lse", "lse2", "max-interleave-factor-4", "mpam", "neon", "nv", "pan", "pan-rwv", "pauth", "perfmon", "predres", "rand", "ras", "rcpc", "rcpc-immo", "rdm", "sb", "sel2", "sha2", "sha3", "specrestrict", "ssbs", "store-pair-suppress", "stp-aligned-only", "tlb-rmi", "tracev8.4", "uaops", "use-postra-scheduler", "v8.1a", "v8.2a", "v8.3a", "v8.4a", "v8.5a", "v8.6a", "v8a", "vh"],
+    "of": "ampere1",
+    "ports": ["Ampere1UnitA", "Ampere1UnitAB", "Ampere1UnitB"],
+    "same": ["ampere1a"],
+    "table": "Ampere ampere1"
+   },
+   "ampere1a": {
+    "has": ["CONTEXTIDREL2", "aes", "aggressive-fma", "altnzcv", "alu-lsl-fast", "am", "ampere1a", "amvs", "arith-bcc-fusion", "bf16", "bti", "ccdp", "ccidx", "ccpp", "cmp-bcc-fusion", "complxnum", "crc", "dit", "dotprod", "ecv", "el2vmsa", "el3", "fgt", "flagm", "fp-armv8", "fptoint", "fullfp16", "fuse-address", "fuse-addsub-2reg-const1", "fuse-adrp-add", "fuse-aes", "fuse-literals", "i8mm", "jsconv", "ldp-aligned-only", "lor", "lse", "lse2", "max-interleave-factor-4", "mpam", "mte", "neon", "nv", "pan", "pan-rwv", "pauth", "perfmon", "predres", "rand", "ras", "rcpc", "rcpc-immo", "rdm", "sb", "sel2", "sha2", "sha3", "sm4", "specrestrict", "ssbs", "store-pair-suppress", "stp-aligned-only", "tlb-rmi", "tracev8.4", "uaops", "use-postra-scheduler", "v8.1a", "v8.2a", "v8.3a", "v8.4a", "v8.5a", "v8.6a", "v8a", "vh"],
+    "of": "ampere1",
+    "ports": ["Ampere1UnitA", "Ampere1UnitAB", "Ampere1UnitB"],
+    "same": ["ampere1"],
+    "table": "Ampere ampere1"
+   },
+   "ampere1b": {
+    "has": ["CONTEXTIDREL2", "aes", "aggressive-fma", "altnzcv", "alu-lsl-fast", "am", "ampere1b", "amvs", "arith-bcc-fusion", "bf16", "bti", "ccdp", "ccidx", "ccpp", "cmp-bcc-fusion", "complxnum", "crc", "cssc", "dit", "dotprod", "ecv", "el2vmsa", "el3", "enable-select-opt", "fgt", "flagm", "fp-armv8", "fptoint", "fullfp16", "fuse-address", "fuse-adrp-add", "fuse-aes", "fuse-literals", "i8mm", "jsconv", "ldp-aligned-only", "lor", "lse", "lse2", "max-interleave-factor-4", "mpam", "mte", "neon", "nv", "pan", "pan-rwv", "pauth", "perfmon", "predictable-select-expensive", "predres", "rand", "ras", "rcpc", "rcpc-immo", "rdm", "sb", "sel2", "sha2", "sha3", "sm4", "specrestrict", "ssbs", "store-pair-suppress", "stp-aligned-only", "tlb-rmi", "tracev8.4", "uaops", "use-postra-scheduler", "v8.1a", "v8.2a", "v8.3a", "v8.4a", "v8.5a", "v8.6a", "v8.7a", "v8a", "vh", "wfxt", "xs"],
+    "of": "ampere1b",
+    "ports": ["Ampere1BUnitA", "Ampere1BUnitAB", "Ampere1BUnitB"],
+    "same": [],
+    "table": "Ampere ampere1b"
+   },
+   "apple-m3": {
+    "has": ["CONTEXTIDREL2", "aes", "align-cmp-csel-pairs", "alternate-sextload-cvt-f32-pattern", "altnzcv", "am", "amvs", "apple-a16", "arith-bcc-fusion", "arith-cbz-fusion", "bf16", "bti", "ccdp", "ccpp", "complxnum", "crc", "disable-latency-sched-heuristic", "dit", "dotprod", "ecv", "el2vmsa", "el3", "fast-ld1-single", "fgt", "flagm", "fp-armv8", "fp16fml", "fpac", "fptoint", "fullfp16", "fuse-address", "fuse-adrp-add", "fuse-aes", "fuse-arith-logic", "fuse-crypto-eor", "fuse-csel", "fuse-fcsel", "fuse-literals", "i8mm", "jsconv", "lor", "lse", "lse2", "max-interleave-factor-4", "mpam", "neon", "no-zcz-fpr64", "nv", "pan", "pan-rwv", "pauth", "perfmon", "predres", "ras", "rcpc", "rcpc-immo", "rdm", "sb", "sel2", "sha2", "sha3", "specrestrict", "ssbs", "store-pair-suppress", "tlb-rmi", "tracev8.4", "uaops", "v8.1a", "v8.2a", "v8.3a", "v8.4a", "v8.5a", "v8.6a", "v8a", "vh", "zcm-fpr128", "zcm-gpr64", "zcz-fpr128", "zcz-gpr32", "zcz-gpr64"],
+    "of": null,
+    "ports": [],
+    "same": [],
+    "table": null
+   },
+   "grace": {
+    "has": ["CONTEXTIDREL2", "aes", "altnzcv", "alu-lsl-fast", "am", "avoid-ldapur", "bf16", "bti", "ccdp", "ccidx", "ccpp", "cmp-bcc-fusion", "complxnum", "crc", "disable-latency-sched-heuristic", "dit", "dotprod", "el2vmsa", "el3", "enable-select-opt", "ete", "flagm", "fp-armv8", "fp16fml", "fpac", "fptoint", "fullfp16", "fuse-adrp-add", "fuse-aes", "fuse-csel", "fuse-cset", "i8mm", "jsconv", "lor", "lse", "lse2", "max-interleave-factor-4", "mpam", "mte", "neon", "neoversev2", "nv", "pan", "pan-rwv", "pauth", "perfmon", "predictable-select-expensive", "predres", "ras", "rcpc", "rcpc-immo", "rdm", "sb", "sel2", "sha2", "sha3", "sm4", "spe", "specrestrict", "ssbs", "sve", "sve-aes", "sve-bitperm", "sve-sha3", "sve-sm4", "sve2", "tlb-rmi", "tracev8.4", "trbe", "uaops", "use-fixed-over-scalable-if-equal-cost", "use-postra-scheduler", "v8.1a", "v8.2a", "v8.3a", "v8.4a", "v8.5a", "v8a", "v9a", "vh"],
+    "of": "neoverse-v2",
+    "ports": ["V2UnitB", "V2UnitD", "V2UnitF"],
+    "same": ["cortex-x2", "cortex-x3", "hip12", "neoverse-v2"],
+    "table": "Neoverse V2"
+   },
+   "neoverse-n1": {
+    "has": ["CONTEXTIDREL2", "addr-lsl-slow-14", "aes", "alu-lsl-fast", "ccpp", "crc", "dotprod", "el2vmsa", "el3", "enable-select-opt", "fp-armv8", "fullfp16", "fuse-adrp-add", "fuse-aes", "lor", "lse", "neon", "neoversen1", "pan", "pan-rwv", "perfmon", "predictable-select-expensive", "ras", "rcpc", "rdm", "sha2", "spe", "ssbs", "uaops", "use-postra-scheduler", "v8.1a", "v8.2a", "v8a", "vh"],
+    "of": "neoverse-n1",
+    "ports": ["N1UnitB", "N1UnitD", "N1UnitI"],
+    "same": ["cortex-a76", "cortex-a76ae"],
+    "table": "Neoverse N1"
+   },
+   "neoverse-n2": {
+    "has": ["CONTEXTIDREL2", "altnzcv", "alu-lsl-fast", "am", "bf16", "bti", "ccdp", "ccidx", "ccpp", "complxnum", "crc", "dit", "dotprod", "el2vmsa", "el3", "enable-select-opt", "ete", "flagm", "fp-armv8", "fp16fml", "fpac", "fptoint", "fullfp16", "fuse-adrp-add", "fuse-aes", "fuse-csel", "fuse-cset", "has-limited-64bit-vector-mul-bandwidth", "i8mm", "jsconv", "lor", "lse", "lse2", "mpam", "mte", "neon", "neoversen2", "nv", "pan", "pan-rwv", "pauth", "perfmon", "predictable-select-expensive", "predres", "ras", "rcpc", "rcpc-immo", "rdm", "sb", "sel2", "specrestrict", "ssbs", "sve", "sve-bitperm", "sve2", "tlb-rmi", "tracev8.4", "trbe", "uaops", "use-fixed-over-scalable-if-equal-cost", "use-postra-scheduler", "v8.1a", "v8.2a", "v8.3a", "v8.4a", "v8.5a", "v8a", "v9a", "vh"],
+    "of": "neoverse-n2",
+    "ports": ["N2UnitB", "N2UnitD", "N2UnitFlg"],
+    "same": ["cortex-a710", "cortex-a715", "cortex-a720", "cortex-a720ae", "cortex-a77", "cortex-a78", "cortex-a78ae", "cortex-a78c"],
+    "table": "Neoverse N2"
+   },
+   "neoverse-n3": {
+    "has": ["CONTEXTIDREL2", "altnzcv", "alu-lsl-fast", "am", "amvs", "bf16", "bti", "ccdp", "ccidx", "ccpp", "complxnum", "crc", "dit", "dotprod", "ecv", "el2vmsa", "el3", "enable-select-opt", "ete", "fgt", "flagm", "fp-armv8", "fp16fml", "fpac", "fptoint", "fullfp16", "fuse-adrp-add", "fuse-aes", "fuse-csel", "fuse-cset", "i8mm", "jsconv", "lor", "lse", "lse2", "mpam", "mte", "neon", "neoversen3", "nv", "pan", "pan-rwv", "pauth", "perfmon", "predictable-select-expensive", "predres", "rand", "ras", "rcpc", "rcpc-immo", "rdm", "sb", "sel2", "spe", "spe-eef", "specrestrict", "ssbs", "sve", "sve-bitperm", "sve2", "tlb-rmi", "tracev8.4", "trbe", "uaops", "use-postra-scheduler", "v8.1a", "v8.2a", "v8.3a", "v8.4a", "v8.5a", "v8.6a", "v8.7a", "v8a", "v9.1a", "v9.2a", "v9a", "vh", "wfxt", "xs"],
+    "of": "neoverse-n3",
+    "ports": ["N3UnitB", "N3UnitD", "N3UnitI"],
+    "same": ["ampere1c", "c1-pro", "cortex-a725"],
+    "table": "Neoverse N3"
+   },
+   "neoverse-v1": {
+    "has": ["CONTEXTIDREL2", "addr-lsl-slow-14", "aes", "alu-lsl-fast", "am", "bf16", "ccdp", "ccidx", "ccpp", "complxnum", "crc", "disable-maximize-scalable-bandwidth", "dit", "dotprod", "el2vmsa", "el3", "enable-select-opt", "flagm", "fp-armv8", "fp16fml", "fullfp16", "fuse-adrp-add", "fuse-aes", "fuse-csel", "fuse-cset", "i8mm", "jsconv", "lor", "lse", "lse2", "mpam", "neon", "neoversev1", "no-sve-fp-ld1r", "nv", "pan", "pan-rwv", "pauth", "perfmon", "predictable-select-expensive", "rand", "ras", "rcpc", "rcpc-immo", "rdm", "sel2", "sha2", "sha3", "sm4", "spe", "ssbs", "sve", "tlb-rmi", "tracev8.4", "uaops", "use-postra-scheduler", "v8.1a", "v8.2a", "v8.3a", "v8.4a", "v8a", "vh"],
+    "of": "neoverse-v1",
+    "ports": ["V1UnitB", "V1UnitD", "V1UnitFlg"],
+    "same": ["cortex-x1", "cortex-x1c", "neoverse-512tvb"],
+    "table": "Neoverse V1"
+   },
+   "neoverse-v2": {
+    "has": ["CONTEXTIDREL2", "altnzcv", "alu-lsl-fast", "am", "avoid-ldapur", "bf16", "bti", "ccdp", "ccidx", "ccpp", "cmp-bcc-fusion", "complxnum", "crc", "disable-latency-sched-heuristic", "dit", "dotprod", "el2vmsa", "el3", "enable-select-opt", "ete", "flagm", "fp-armv8", "fp16fml", "fpac", "fptoint", "fullfp16", "fuse-adrp-add", "fuse-aes", "fuse-csel", "fuse-cset", "i8mm", "jsconv", "lor", "lse", "lse2", "max-interleave-factor-4", "mpam", "mte", "neon", "neoversev2", "nv", "pan", "pan-rwv", "pauth", "perfmon", "predictable-select-expensive", "predres", "rand", "ras", "rcpc", "rcpc-immo", "rdm", "sb", "sel2", "spe", "specrestrict", "ssbs", "sve", "sve-bitperm", "sve2", "tlb-rmi", "tracev8.4", "trbe", "uaops", "use-fixed-over-scalable-if-equal-cost", "use-postra-scheduler", "v8.1a", "v8.2a", "v8.3a", "v8.4a", "v8.5a", "v8a", "v9a", "vh"],
+    "of": "neoverse-v2",
+    "ports": ["V2UnitB", "V2UnitD", "V2UnitF"],
+    "same": ["cortex-x2", "cortex-x3", "grace", "hip12"],
+    "table": "Neoverse V2"
+   },
+   "neoverse-v3": {
+    "has": ["CONTEXTIDREL2", "altnzcv", "alu-lsl-fast", "am", "amvs", "avoid-ldapur", "bf16", "brbe", "bti", "ccdp", "ccidx", "ccpp", "complxnum", "crc", "dit", "dotprod", "ecv", "el2vmsa", "el3", "enable-select-opt", "ete", "fgt", "flagm", "fp-armv8", "fp16fml", "fpac", "fptoint", "fullfp16", "fuse-adrp-add", "fuse-aes", "fuse-csel", "fuse-cset", "i8mm", "jsconv", "lor", "ls64", "lse", "lse2", "max-interleave-factor-4", "mpam", "mte", "neon", "neoversev3", "nv", "pan", "pan-rwv", "pauth", "perfmon", "predictable-select-expensive", "predres", "rand", "ras", "rcpc", "rcpc-immo", "rdm", "rme", "sb", "sel2", "spe", "spe-eef", "specrestrict", "ssbs", "sve", "sve-bitperm", "sve2", "tlb-rmi", "tracev8.4", "trbe", "uaops", "use-fixed-over-scalable-if-equal-cost", "use-postra-scheduler", "v8.1a", "v8.2a", "v8.3a", "v8.4a", "v8.5a", "v8.6a", "v8.7a", "v8a", "v9.1a", "v9.2a", "v9a", "vh", "wfxt", "xs"],
+    "of": "neoverse-v3",
+    "ports": ["V3UnitB", "V3UnitD", "V3UnitFlg"],
+    "same": ["cortex-x4", "cortex-x925", "gb10"],
+    "table": "Neoverse V3"
+   }
+  },
+  "riscv64": {
+   "sifive-p670": {
+    "has": ["64bit", "a", "b", "c", "conditional-cmv-fusion", "d", "f", "fusion-auipc-addi", "fusion-lui-addi", "i", "m", "no-default-unroll", "no-sink-splat-operands", "unaligned-scalar-mem", "unaligned-vector-mem", "use-postra-scheduler", "v", "vxrm-pipeline-flush", "za64rs", "zaamo", "zalrsc", "zba", "zbb", "zbs", "zca", "zcd", "zfhmin", "zic64b", "zicbom", "zicbop", "zicboz", "ziccamoa", "ziccif", "zicclsm", "ziccrse", "zicsr", "zifencei", "zihintntl", "zihintpause", "zihpm", "zkt", "zmmul", "zvbb", "zvbc", "zve32f", "zve32x", "zve64d", "zve64f", "zve64x", "zvkb", "zvkg", "zvkn", "zvknc", "zvkned", "zvkng", "zvknha", "zvknhb", "zvks", "zvksc", "zvksed", "zvksg", "zvksh", "zvkt", "zvl128b", "zvl32b", "zvl64b"],
+    "of": "sifive-p670",
+    "ports": ["SiFiveP600Branch", "SiFiveP600Div", "SiFiveP600FEXQ0"],
+    "same": [],
+    "table": "SiFive P600 series"
+   },
+   "sifive-p870-d": {
+    "has": ["64bit", "a", "b", "c", "conditional-cmv-fusion", "d", "f", "fusion-auipc-addi", "fusion-lui-addi", "i", "m", "no-default-unroll", "no-sink-splat-operands", "supm", "unaligned-scalar-mem", "unaligned-vector-mem", "use-postra-scheduler", "v", "vxrm-pipeline-flush", "za64rs", "zaamo", "zalrsc", "zama16b", "zawrs", "zba", "zbb", "zbs", "zca", "zcb", "zcd", "zcmop", "zfa", "zfbfmin", "zfh", "zfhmin", "zic64b", "zicbom", "zicbop", "zicboz", "ziccamoa", "ziccif", "zicclsm", "ziccrse", "zicntr", "zicond", "zicsr", "zifencei", "zihintntl", "zihintpause", "zihpm", "zimop", "zkr", "zkt", "zmmul", "zvbb", "zvbc", "zve32f", "zve32x", "zve64d", "zve64f", "zve64x", "zvfbfmin", "zvfbfwma", "zvfh", "zvfhmin", "zvkb", "zvkg", "zvkn", "zvknc", "zvkned", "zvkng", "zvknha", "zvknhb", "zvks", "zvksc", "zvksed", "zvksg", "zvksh", "zvkt", "zvl128b", "zvl32b", "zvl64b"],
+    "of": "sifive-p870-d",
+    "ports": ["SiFiveP800Branch", "SiFiveP800Div", "SiFiveP800FEXQ0"],
+    "same": [],
+    "table": "SiFive P800 series"
+   },
+   "sifive-x280": {
+    "has": ["64bit", "a", "c", "d", "dlen-factor-2", "f", "i", "m", "no-default-unroll", "optimized-nf2-segment-load-store", "optimized-zero-stride-load", "short-forward-branch-ialu", "sifive7", "use-postra-scheduler", "v", "vl-dependent-latency", "zaamo", "zalrsc", "zba", "zbb", "zca", "zcd", "zfh", "zfhmin", "zicsr", "zifencei", "zmmul", "zve32f", "zve32x", "zve64d", "zve64f", "zve64x", "zvfh", "zvfhmin", "zvl128b", "zvl256b", "zvl32b", "zvl512b", "zvl64b"],
+    "of": "sifive-x280",
+    "ports": ["VLEN512SiFive7FDiv", "VLEN512SiFive7IDiv", "VLEN512SiFive7PipeA"],
+    "same": ["sifive-7-series", "sifive-e76", "sifive-s76", "sifive-u74"],
+    "table": "SiFive 7 series, 512-bit vectors"
+   },
+   "spacemit-x60": {
+    "has": ["64bit", "a", "b", "c", "d", "dlen-factor-2", "enable-select-opt", "f", "i", "m", "optimized-nf2-segment-load-store", "optimized-nf3-segment-load-store", "optimized-nf4-segment-load-store", "prefer-ascending-load-store", "ssccptr", "sscofpmf", "sscounterenw", "sstc", "sstvala", "sstvecd", "svade", "svbare", "svinval", "svnapot", "svpbmt", "unaligned-scalar-mem", "v", "vxrm-pipeline-flush", "xsmtvdot", "za64rs", "zaamo", "zalrsc", "zba", "zbb", "zbc", "zbkc", "zbs", "zca", "zcd", "zfh", "zfhmin", "zic64b", "zicbom", "zicbop", "zicboz", "ziccamoa", "ziccif", "zicclsm", "ziccrse", "zicntr", "zicond", "zicsr", "zifencei", "zihintpause", "zihpm", "zkt", "zmmul", "zve32f", "zve32x", "zve64d", "zve64f", "zve64x", "zvfh", "zvfhmin", "zvkt", "zvl128b", "zvl256b", "zvl32b", "zvl64b"],
+    "of": "spacemit-x60",
+    "ports": ["SMX60_FP", "SMX60_IEU", "SMX60_IEUA"],
+    "same": ["generic-rv32", "generic-rv64", "spacemit-a100"],
+    "table": "SpacemiT X60"
+   },
+   "tt-ascalon-x": {
+    "has": ["64bit", "a", "b", "c", "d", "f", "h", "i", "log-vrgather", "m", "no-default-unroll", "optimized-nf2-segment-load-store", "optimized-nf3-segment-load-store", "optimized-nf4-segment-load-store", "optimized-nf5-segment-load-store", "optimized-nf6-segment-load-store", "optimized-nf7-segment-load-store", "optimized-nf8-segment-load-store", "optimized-zero-stride-load", "sha", "shcounterenw", "shgatpa", "shtvala", "shvsatpa", "shvstvala", "shvstvecd", "smaia", "smmpm", "smnpm", "smrnmi", "smstateen", "ssaia", "ssccptr", "sscofpmf", "sscounterenw", "ssnpm", "ssstateen", "ssstrict", "sstc", "sstvala", "sstvecd", "ssu64xl", "supm", "svade", "svbare", "svinval", "svnapot", "svpbmt", "unaligned-scalar-mem", "unaligned-vector-mem", "use-postra-scheduler", "v", "za64rs", "zaamo", "zalrsc", "zawrs", "zba", "zbb", "zbs", "zca", "zcb", "zcd", "zcmop", "zfa", "zfbfmin", "zfh", "zfhmin", "zic64b", "zicbom", "zicbop", "zicboz", "ziccamoa", "ziccif", "zicclsm", "ziccrse", "zicntr", "zicond", "zicsr", "zifencei", "zihintntl", "zihintpause", "zihpm", "zimop", "zkr", "zkt", "zmmul", "zvbb", "zvbc", "zve32f", "zve32x", "zve64d", "zve64f", "zve64x", "zvfbfmin", "zvfbfwma", "zvfh", "zvfhmin", "zvkb", "zvkg", "zvkn", "zvkned", "zvkng", "zvknha", "zvknhb", "zvkt", "zvl128b", "zvl256b", "zvl32b", "zvl64b"],
+    "of": "tt-ascalon-x",
+    "ports": ["AscalonFP", "AscalonFPA", "AscalonFPB"],
+    "same": [],
+    "table": "Tenstorrent Ascalon-X"
+   },
+   "veyron-v1": {
+    "has": ["64bit", "a", "c", "d", "disable-misched-load-clustering", "disable-postmisched-load-clustering", "disable-postmisched-store-clustering", "f", "fusion-add-load", "fusion-auipc-addi", "fusion-auipc-load", "fusion-lui-addi", "fusion-lui-load", "fusion-shifted-zextw", "fusion-zexth", "fusion-zextw", "i", "m", "ventana-veyron", "xventanacondops", "zaamo", "zalrsc", "zba", "zbb", "zbc", "zbkc", "zbs", "zca", "zcd", "zicbom", "zicbop", "zicboz", "zicntr", "zicsr", "zifencei", "zihintpause", "zihpm", "zmmul"],
+    "of": null,
+    "ports": [],
+    "same": [],
+    "table": null
+   }
+  },
+  "x86_64": {
+   "alderlake": {
+    "has": ["64bit", "64bit-mode", "adx", "aes", "allow-light-256-bit", "avx", "avx2", "avxvnni", "bmi", "bmi2", "clflushopt", "clwb", "cmov", "crc32", "cx16", "cx8", "f16c", "false-deps-perm", "fast-15bytenop", "fast-gather", "fast-scalar-fsqrt", "fast-shld-rotate", "fast-variable-crosslane-shuffle", "fast-variable-perlane-shuffle", "fast-vector-fsqrt", "fma", "fsgsbase", "fxsr", "gfni", "hreset", "idivq-to-divl", "invpcid", "kl", "lzcnt", "macrofusion", "mmx", "movbe", "movdir64b", "movdiri", "no-bypass-delay-blend", "no-bypass-delay-mov", "no-bypass-delay-shuffle", "nopl", "pclmul", "pconfig", "pku", "popcnt", "prefer-movmsk-over-vtest", "prfchw", "ptwrite", "rdpid", "rdrnd", "rdseed", "sahf", "serialize", "sha", "shstk", "slow-3ops-lea", "slow-pmullq", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3", "tuning-fast-imm-vector-shift", "vaes", "vpclmulqdq", "vzeroupper", "waitpkg", "widekl", "x87", "xsave", "xsavec", "xsaveopt", "xsaves"],
+    "of": "alderlake",
+    "ports": ["ADLPPort00", "ADLPPort00_01", "ADLPPort00_01_05"],
+    "same": ["arrowlake", "arrowlake-s", "arrowlake_s", "clearwaterforest", "gracemont", "grandridge", "meteorlake", "novalake", "pantherlake", "raptorlake", "sierraforest", "wildcatlake"],
+    "table": "Intel Alder Lake P"
+   },
+   "arrowlake": {
+    "has": ["64bit", "64bit-mode", "adx", "aes", "allow-light-256-bit", "avx", "avx2", "avxifma", "avxneconvert", "avxvnni", "avxvnniint8", "bmi", "bmi2", "clflushopt", "clwb", "cmov", "cmpccxadd", "crc32", "cx16", "cx8", "enqcmd", "f16c", "false-deps-perm", "fast-15bytenop", "fast-gather", "fast-scalar-fsqrt", "fast-shld-rotate", "fast-variable-crosslane-shuffle", "fast-variable-perlane-shuffle", "fast-vector-fsqrt", "fma", "fsgsbase", "fxsr", "gfni", "hreset", "idivq-to-divl", "invpcid", "kl", "lzcnt", "macrofusion", "mmx", "movbe", "movdir64b", "movdiri", "no-bypass-delay-blend", "no-bypass-delay-mov", "no-bypass-delay-shuffle", "nopl", "pclmul", "pconfig", "pku", "popcnt", "prefer-movmsk-over-vtest", "prfchw", "ptwrite", "rdpid", "rdrnd", "rdseed", "sahf", "serialize", "sha", "shstk", "slow-3ops-lea", "slow-pmullq", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3", "tuning-fast-imm-vector-shift", "uintr", "vaes", "vpclmulqdq", "vzeroupper", "waitpkg", "widekl", "x87", "xsave", "xsavec", "xsaveopt", "xsaves"],
+    "of": "alderlake",
+    "ports": ["ADLPPort00", "ADLPPort00_01", "ADLPPort00_01_05"],
+    "same": ["alderlake", "arrowlake-s", "arrowlake_s", "clearwaterforest", "gracemont", "grandridge", "meteorlake", "novalake", "pantherlake", "raptorlake", "sierraforest", "wildcatlake"],
+    "table": "Intel Alder Lake P"
+   },
+   "arrowlake-s": {
+    "has": ["64bit", "64bit-mode", "adx", "aes", "allow-light-256-bit", "avx", "avx2", "avxifma", "avxneconvert", "avxvnni", "avxvnniint16", "avxvnniint8", "bmi", "bmi2", "clflushopt", "clwb", "cmov", "cmpccxadd", "crc32", "cx16", "cx8", "enqcmd", "f16c", "false-deps-perm", "fast-15bytenop", "fast-gather", "fast-scalar-fsqrt", "fast-shld-rotate", "fast-variable-crosslane-shuffle", "fast-variable-perlane-shuffle", "fast-vector-fsqrt", "fma", "fsgsbase", "fxsr", "gfni", "hreset", "idivq-to-divl", "invpcid", "kl", "lzcnt", "macrofusion", "mmx", "movbe", "movdir64b", "movdiri", "no-bypass-delay-blend", "no-bypass-delay-mov", "no-bypass-delay-shuffle", "nopl", "pclmul", "pconfig", "pku", "popcnt", "prefer-movmsk-over-vtest", "prfchw", "ptwrite", "rdpid", "rdrnd", "rdseed", "sahf", "serialize", "sha", "sha512", "shstk", "slow-3ops-lea", "slow-pmullq", "sm3", "sm4", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3", "tuning-fast-imm-vector-shift", "uintr", "vaes", "vpclmulqdq", "vzeroupper", "waitpkg", "widekl", "x87", "xsave", "xsavec", "xsaveopt", "xsaves"],
+    "of": "alderlake",
+    "ports": ["ADLPPort00", "ADLPPort00_01", "ADLPPort00_01_05"],
+    "same": ["alderlake", "arrowlake", "arrowlake_s", "clearwaterforest", "gracemont", "grandridge", "meteorlake", "novalake", "pantherlake", "raptorlake", "sierraforest", "wildcatlake"],
+    "table": "Intel Alder Lake P"
+   },
+   "clearwaterforest": {
+    "has": ["64bit", "64bit-mode", "adx", "aes", "allow-light-256-bit", "avx", "avx2", "avxifma", "avxneconvert", "avxvnni", "avxvnniint16", "avxvnniint8", "bmi", "bmi2", "cldemote", "clflushopt", "clwb", "cmov", "cmpccxadd", "crc32", "cx16", "cx8", "enqcmd", "f16c", "false-deps-perm", "fast-15bytenop", "fast-gather", "fast-scalar-fsqrt", "fast-shld-rotate", "fast-variable-crosslane-shuffle", "fast-variable-perlane-shuffle", "fast-vector-fsqrt", "fma", "fsgsbase", "fxsr", "gfni", "hreset", "idivq-to-divl", "invpcid", "lzcnt", "macrofusion", "mmx", "movbe", "movdir64b", "movdiri", "no-bypass-delay-blend", "no-bypass-delay-mov", "no-bypass-delay-shuffle", "nopl", "pclmul", "pconfig", "pku", "popcnt", "prefer-movmsk-over-vtest", "prefetchi", "prfchw", "ptwrite", "rdpid", "rdrnd", "rdseed", "sahf", "serialize", "sha", "sha512", "shstk", "slow-3ops-lea", "slow-pmullq", "sm3", "sm4", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3", "tuning-fast-imm-vector-shift", "uintr", "usermsr", "vaes", "vpclmulqdq", "vzeroupper", "waitpkg", "x87", "xsave", "xsavec", "xsaveopt", "xsaves"],
+    "of": "alderlake",
+    "ports": ["ADLPPort00", "ADLPPort00_01", "ADLPPort00_01_05"],
+    "same": ["alderlake", "arrowlake", "arrowlake-s", "arrowlake_s", "gracemont", "grandridge", "meteorlake", "novalake", "pantherlake", "raptorlake", "sierraforest", "wildcatlake"],
+    "table": "Intel Alder Lake P"
+   },
+   "diamondrapids": {
+    "has": ["64bit", "64bit-mode", "adx", "aes", "allow-light-256-bit", "amx-avx512", "amx-bf16", "amx-complex", "amx-fp16", "amx-fp8", "amx-int8", "amx-movrs", "amx-tile", "avx", "avx10.1", "avx10.2", "avx2", "avx512bf16", "avx512bitalg", "avx512bw", "avx512cd", "avx512dq", "avx512f", "avx512fp16", "avx512ifma", "avx512vbmi", "avx512vbmi2", "avx512vl", "avx512vnni", "avx512vpopcntdq", "avxifma", "avxneconvert", "avxvnni", "avxvnniint16", "avxvnniint8", "bmi", "bmi2", "branch-hint", "ccmp", "cldemote", "clflushopt", "clwb", "cmov", "cmpccxadd", "crc32", "cx16", "cx8", "egpr", "enqcmd", "ermsb", "f16c", "false-deps-getmant", "false-deps-mulc", "false-deps-mullq", "false-deps-perm", "false-deps-range", "fast-15bytenop", "fast-gather", "fast-scalar-fsqrt", "fast-shld-rotate", "fast-variable-crosslane-shuffle", "fast-variable-perlane-shuffle", "fast-vector-fsqrt", "fma", "fsgsbase", "fsrm", "fxsr", "gfni", "idivq-to-divl", "invpcid", "jmpabs", "lzcnt", "macrofusion", "mmx", "movbe", "movdir64b", "movdiri", "movrs", "ndd", "nf", "no-bypass-delay-blend", "no-bypass-delay-mov", "no-bypass-delay-shuffle", "nopl", "pclmul", "pconfig", "pku", "popcnt", "ppx", "prefer-256-bit", "prefer-legacy-setcc", "prefetchi", "prfchw", "ptwrite", "push2pop2", "rdpid", "rdrnd", "rdseed", "sahf", "serialize", "sha", "sha512", "shstk", "slow-pmullq", "sm3", "sm4", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3", "tsxldtrk", "tuning-fast-imm-vector-shift", "uintr", "vaes", "vpclmulqdq", "vzeroupper", "waitpkg", "wbnoinvd", "x87", "xsave", "xsavec", "xsaveopt", "xsaves", "zu"],
+    "of": "sapphirerapids",
+    "ports": ["SPRPort00", "SPRPort00_01", "SPRPort00_01_05"],
+    "same": ["emeraldrapids", "graniterapids", "graniterapids-d", "graniterapids_d", "sapphirerapids"],
+    "table": "Intel Sapphire Rapids"
+   },
+   "graniterapids": {
+    "has": ["64bit", "64bit-mode", "adx", "aes", "allow-light-256-bit", "amx-bf16", "amx-fp16", "amx-int8", "amx-tile", "avx", "avx2", "avx512bf16", "avx512bitalg", "avx512bw", "avx512cd", "avx512dq", "avx512f", "avx512fp16", "avx512ifma", "avx512vbmi", "avx512vbmi2", "avx512vl", "avx512vnni", "avx512vpopcntdq", "avxvnni", "bmi", "bmi2", "branch-hint", "cldemote", "clflushopt", "clwb", "cmov", "crc32", "cx16", "cx8", "enqcmd", "ermsb", "f16c", "false-deps-getmant", "false-deps-mulc", "false-deps-mullq", "false-deps-perm", "false-deps-range", "fast-15bytenop", "fast-gather", "fast-scalar-fsqrt", "fast-shld-rotate", "fast-variable-crosslane-shuffle", "fast-variable-perlane-shuffle", "fast-vector-fsqrt", "fma", "fsgsbase", "fsrm", "fxsr", "gfni", "idivq-to-divl", "invpcid", "lzcnt", "macrofusion", "mmx", "movbe", "movdir64b", "movdiri", "no-bypass-delay-blend", "no-bypass-delay-mov", "no-bypass-delay-shuffle", "nopl", "pclmul", "pconfig", "pku", "popcnt", "prefer-256-bit", "prefetchi", "prfchw", "ptwrite", "rdpid", "rdrnd", "rdseed", "sahf", "serialize", "sha", "shstk", "slow-pmullq", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3", "tsxldtrk", "tuning-fast-imm-vector-shift", "uintr", "vaes", "vpclmulqdq", "vzeroupper", "waitpkg", "wbnoinvd", "x87", "xsave", "xsavec", "xsaveopt", "xsaves"],
+    "of": "sapphirerapids",
+    "ports": ["SPRPort00", "SPRPort00_01", "SPRPort00_01_05"],
+    "same": ["diamondrapids", "emeraldrapids", "graniterapids-d", "graniterapids_d", "sapphirerapids"],
+    "table": "Intel Sapphire Rapids"
+   },
+   "haswell": {
+    "has": ["64bit", "64bit-mode", "allow-light-256-bit", "avx", "avx2", "bmi", "bmi2", "cmov", "crc32", "cx16", "cx8", "ermsb", "f16c", "false-deps-lzcnt", "false-deps-popcnt", "false-deps-tzcnt", "fast-15bytenop", "fast-scalar-fsqrt", "fast-shld-rotate", "fast-variable-crosslane-shuffle", "fast-variable-perlane-shuffle", "fma", "fsgsbase", "fxsr", "idivq-to-divl", "invpcid", "lzcnt", "macrofusion", "mmx", "movbe", "no-bypass-delay-mov", "no-bypass-delay-shuffle", "nopl", "pclmul", "popcnt", "rdrnd", "sahf", "slow-3ops-lea", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3", "vzeroupper", "x87", "xsave", "xsaveopt"],
+    "of": "haswell",
+    "ports": ["HWDivider", "HWFPDivider", "HWPort0"],
+    "same": ["core-avx2", "core_4th_gen_avx", "core_4th_gen_avx_tsx", "knl", "knm", "mic_avx512", "x86-64-v3"],
+    "table": "Intel Haswell"
+   },
+   "icelake-server": {
+    "has": ["64bit", "64bit-mode", "adx", "aes", "allow-light-256-bit", "avx", "avx2", "avx512bitalg", "avx512bw", "avx512cd", "avx512dq", "avx512f", "avx512ifma", "avx512vbmi", "avx512vbmi2", "avx512vl", "avx512vnni", "avx512vpopcntdq", "bmi", "bmi2", "clflushopt", "clwb", "cmov", "crc32", "cx16", "cx8", "ermsb", "f16c", "fast-15bytenop", "fast-gather", "fast-scalar-fsqrt", "fast-shld-rotate", "fast-variable-crosslane-shuffle", "fast-variable-perlane-shuffle", "fast-vector-fsqrt", "fma", "fsgsbase", "fsrm", "fxsr", "gfni", "idivq-to-divl", "invpcid", "lzcnt", "macrofusion", "mmx", "movbe", "no-bypass-delay-blend", "no-bypass-delay-mov", "no-bypass-delay-shuffle", "nopl", "pclmul", "pconfig", "pku", "popcnt", "prefer-256-bit", "prfchw", "rdpid", "rdrnd", "rdseed", "sahf", "sha", "slow-pmullq", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3", "tuning-fast-imm-vector-shift", "vaes", "vpclmulqdq", "vzeroupper", "wbnoinvd", "x87", "xsave", "xsavec", "xsaveopt", "xsaves"],
+    "of": "icelake-server",
+    "ports": ["ICXDivider", "ICXFPDivider", "ICXPort0"],
+    "same": ["icelake-client", "icelake_client", "icelake_server", "rocketlake", "tigerlake"],
+    "table": "Intel Ice Lake"
+   },
+   "lunarlake": {
+    "has": ["64bit", "64bit-mode", "adx", "aes", "allow-light-256-bit", "avx", "avx2", "avxifma", "avxneconvert", "avxvnni", "avxvnniint16", "avxvnniint8", "bmi", "bmi2", "clflushopt", "clwb", "cmov", "cmpccxadd", "crc32", "cx16", "cx8", "enqcmd", "f16c", "false-deps-perm", "fast-15bytenop", "fast-gather", "fast-scalar-fsqrt", "fast-shld-rotate", "fast-variable-crosslane-shuffle", "fast-variable-perlane-shuffle", "fast-vector-fsqrt", "fma", "fsgsbase", "fxsr", "gfni", "hreset", "idivq-to-divl", "invpcid", "kl", "lzcnt", "macrofusion", "mmx", "movbe", "movdir64b", "movdiri", "no-bypass-delay-blend", "no-bypass-delay-mov", "no-bypass-delay-shuffle", "nopl", "pclmul", "pconfig", "pku", "popcnt", "prefer-movmsk-over-vtest", "prfchw", "ptwrite", "rdpid", "rdrnd", "rdseed", "sahf", "serialize", "sha", "sha512", "shstk", "slow-3ops-lea", "slow-pmullq", "sm3", "sm4", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3", "tuning-fast-imm-vector-shift", "uintr", "vaes", "vpclmulqdq", "vzeroupper", "waitpkg", "widekl", "x87", "xsave", "xsavec", "xsaveopt", "xsaves"],
+    "of": "lunarlake",
+    "ports": ["LNLPPort00", "LNLPPort00_01_02_03_04_05", "LNLPPort00_02_04"],
+    "same": [],
+    "table": "Intel Lunar Lake P"
+   },
+   "sapphirerapids": {
+    "has": ["64bit", "64bit-mode", "adx", "aes", "allow-light-256-bit", "amx-bf16", "amx-int8", "amx-tile", "avx", "avx2", "avx512bf16", "avx512bitalg", "avx512bw", "avx512cd", "avx512dq", "avx512f", "avx512fp16", "avx512ifma", "avx512vbmi", "avx512vbmi2", "avx512vl", "avx512vnni", "avx512vpopcntdq", "avxvnni", "bmi", "bmi2", "cldemote", "clflushopt", "clwb", "cmov", "crc32", "cx16", "cx8", "enqcmd", "ermsb", "f16c", "false-deps-getmant", "false-deps-mulc", "false-deps-mullq", "false-deps-perm", "false-deps-range", "fast-15bytenop", "fast-gather", "fast-scalar-fsqrt", "fast-shld-rotate", "fast-variable-crosslane-shuffle", "fast-variable-perlane-shuffle", "fast-vector-fsqrt", "fma", "fsgsbase", "fsrm", "fxsr", "gfni", "idivq-to-divl", "invpcid", "lzcnt", "macrofusion", "mmx", "movbe", "movdir64b", "movdiri", "no-bypass-delay-blend", "no-bypass-delay-mov", "no-bypass-delay-shuffle", "nopl", "pclmul", "pconfig", "pku", "popcnt", "prefer-256-bit", "prfchw", "ptwrite", "rdpid", "rdrnd", "rdseed", "sahf", "serialize", "sha", "shstk", "slow-pmullq", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3", "tsxldtrk", "tuning-fast-imm-vector-shift", "uintr", "vaes", "vpclmulqdq", "vzeroupper", "waitpkg", "wbnoinvd", "x87", "xsave", "xsavec", "xsaveopt", "xsaves"],
+    "of": "sapphirerapids",
+    "ports": ["SPRPort00", "SPRPort00_01", "SPRPort00_01_05"],
+    "same": ["diamondrapids", "emeraldrapids", "graniterapids", "graniterapids-d", "graniterapids_d"],
+    "table": "Intel Sapphire Rapids"
+   },
+   "skylake": {
+    "has": ["64bit", "64bit-mode", "adx", "aes", "allow-light-256-bit", "avx", "avx2", "bmi", "bmi2", "clflushopt", "cmov", "crc32", "cx16", "cx8", "ermsb", "f16c", "false-deps-popcnt", "fast-15bytenop", "fast-gather", "fast-scalar-fsqrt", "fast-shld-rotate", "fast-variable-crosslane-shuffle", "fast-variable-perlane-shuffle", "fast-vector-fsqrt", "fma", "fsgsbase", "fxsr", "idivq-to-divl", "invpcid", "lzcnt", "macrofusion", "mmx", "movbe", "no-bypass-delay-blend", "no-bypass-delay-mov", "no-bypass-delay-shuffle", "nopl", "pclmul", "popcnt", "prfchw", "rdrnd", "rdseed", "sahf", "slow-3ops-lea", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3", "vzeroupper", "x87", "xsave", "xsavec", "xsaveopt", "xsaves"],
+    "of": "skylake",
+    "ports": ["SKLDivider", "SKLFPDivider", "SKLPort0"],
+    "same": [],
+    "table": "Intel Skylake client"
+   },
+   "skylake-avx512": {
+    "has": ["64bit", "64bit-mode", "adx", "aes", "allow-light-256-bit", "avx", "avx2", "avx512bw", "avx512cd", "avx512dq", "avx512f", "avx512vl", "bmi", "bmi2", "clflushopt", "clwb", "cmov", "crc32", "cx16", "cx8", "ermsb", "f16c", "false-deps-popcnt", "fast-15bytenop", "fast-gather", "fast-scalar-fsqrt", "fast-shld-rotate", "fast-variable-crosslane-shuffle", "fast-variable-perlane-shuffle", "fast-vector-fsqrt", "faster-shift-than-shuffle", "fma", "fsgsbase", "fxsr", "idivq-to-divl", "invpcid", "lzcnt", "macrofusion", "mmx", "movbe", "no-bypass-delay-blend", "no-bypass-delay-mov", "no-bypass-delay-shuffle", "nopl", "pclmul", "pku", "popcnt", "prefer-256-bit", "prfchw", "rdrnd", "rdseed", "sahf", "slow-3ops-lea", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3", "tuning-fast-imm-vector-shift", "vzeroupper", "x87", "xsave", "xsavec", "xsaveopt", "xsaves"],
+    "of": "skylake-avx512",
+    "ports": ["SKXDivider", "SKXFPDivider", "SKXPort0"],
+    "same": ["cannonlake", "cascadelake", "cooperlake", "skx", "skylake_avx512", "x86-64-v4"],
+    "table": "Intel Skylake server"
+   },
+   "znver1": {
+    "has": ["64bit", "64bit-mode", "adx", "aes", "allow-light-256-bit", "avx", "avx2", "bmi", "bmi2", "branchfusion", "clflushopt", "clzero", "cmov", "crc32", "cx16", "cx8", "f16c", "fast-15bytenop", "fast-bextr", "fast-imm16", "fast-lzcnt", "fast-movbe", "fast-scalar-fsqrt", "fast-scalar-shift-masks", "fast-variable-perlane-shuffle", "fast-vector-fsqrt", "fma", "fsgsbase", "fxsr", "idivq-to-divl", "lzcnt", "mmx", "movbe", "mwaitx", "nopl", "pclmul", "popcnt", "prfchw", "rdrnd", "rdseed", "sahf", "sbb-dep-breaking", "sha", "slow-shld", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "sse4a", "ssse3", "vzeroupper", "x87", "xsave", "xsavec", "xsaveopt", "xsaves"],
+    "of": "znver1",
+    "ports": ["ZnAGU", "ZnAGU0", "ZnAGU1"],
+    "same": ["bdver4"],
+    "table": "AMD Zen 1"
+   },
+   "znver2": {
+    "has": ["64bit", "64bit-mode", "adx", "aes", "allow-light-256-bit", "avx", "avx2", "bmi", "bmi2", "branchfusion", "clflushopt", "clwb", "clzero", "cmov", "crc32", "cx16", "cx8", "f16c", "fast-15bytenop", "fast-bextr", "fast-imm16", "fast-lzcnt", "fast-movbe", "fast-scalar-fsqrt", "fast-scalar-shift-masks", "fast-variable-perlane-shuffle", "fast-vector-fsqrt", "fma", "fsgsbase", "fxsr", "idivq-to-divl", "lzcnt", "mmx", "movbe", "mwaitx", "nopl", "pclmul", "popcnt", "prfchw", "rdpid", "rdpru", "rdrnd", "rdseed", "sahf", "sbb-dep-breaking", "sha", "slow-shld", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "sse4a", "ssse3", "vzeroupper", "wbnoinvd", "x87", "xsave", "xsavec", "xsaveopt", "xsaves"],
+    "of": "znver2",
+    "ports": ["Zn2AGU", "Zn2AGU0", "Zn2AGU1"],
+    "same": [],
+    "table": "AMD Zen 2"
+   },
+   "znver3": {
+    "has": ["64bit", "64bit-mode", "adx", "aes", "allow-light-256-bit", "avx", "avx2", "bmi", "bmi2", "branchfusion", "clflushopt", "clwb", "clzero", "cmov", "crc32", "cx16", "cx8", "f16c", "fast-15bytenop", "fast-bextr", "fast-imm16", "fast-lzcnt", "fast-movbe", "fast-scalar-fsqrt", "fast-scalar-shift-masks", "fast-variable-perlane-shuffle", "fast-vector-fsqrt", "fma", "fsgsbase", "fsrm", "fxsr", "idivq-to-divl", "invpcid", "lzcnt", "macrofusion", "mmx", "movbe", "mwaitx", "nopl", "pclmul", "pku", "popcnt", "prfchw", "rdpid", "rdpru", "rdrnd", "rdseed", "sahf", "sbb-dep-breaking", "sha", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "sse4a", "ssse3", "vaes", "vpclmulqdq", "vzeroupper", "wbnoinvd", "x87", "xsave", "xsavec", "xsaveopt", "xsaves"],
+    "of": "znver3",
+    "ports": ["Zn3AGU0", "Zn3AGU1", "Zn3AGU2"],
+    "same": [],
+    "table": "AMD Zen 3"
+   },
+   "znver4": {
+    "has": ["64bit", "64bit-mode", "adx", "aes", "allow-light-256-bit", "avx", "avx2", "avx512bf16", "avx512bitalg", "avx512bw", "avx512cd", "avx512dq", "avx512f", "avx512ifma", "avx512vbmi", "avx512vbmi2", "avx512vl", "avx512vnni", "avx512vpopcntdq", "bmi", "bmi2", "branchfusion", "clflushopt", "clwb", "clzero", "cmov", "crc32", "cx16", "cx8", "f16c", "false-deps-compress", "false-deps-expand", "fast-15bytenop", "fast-bextr", "fast-dpwssd", "fast-imm16", "fast-lzcnt", "fast-movbe", "fast-scalar-fsqrt", "fast-scalar-shift-masks", "fast-variable-perlane-shuffle", "fast-vector-fsqrt", "fma", "fsgsbase", "fsrm", "fxsr", "gfni", "idivq-to-divl", "invpcid", "lzcnt", "macrofusion", "mmx", "movbe", "mwaitx", "nopl", "pclmul", "pku", "popcnt", "prfchw", "rdpid", "rdpru", "rdrnd", "rdseed", "sahf", "sbb-dep-breaking", "sha", "shstk", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "sse4a", "ssse3", "vaes", "vpclmulqdq", "vzeroupper", "wbnoinvd", "x87", "xsave", "xsavec", "xsaveopt", "xsaves"],
+    "of": "znver4",
+    "ports": ["Zn4AGU0", "Zn4AGU1", "Zn4AGU2"],
+    "same": ["znver5", "znver6"],
+    "table": "AMD Zen 4"
+   },
+   "znver5": {
+    "has": ["64bit", "64bit-mode", "adx", "aes", "allow-light-256-bit", "avx", "avx2", "avx512bf16", "avx512bitalg", "avx512bw", "avx512cd", "avx512dq", "avx512f", "avx512ifma", "avx512vbmi", "avx512vbmi2", "avx512vl", "avx512vnni", "avx512vp2intersect", "avx512vpopcntdq", "avxvnni", "bmi", "bmi2", "branchfusion", "clflushopt", "clwb", "clzero", "cmov", "crc32", "cx16", "cx8", "f16c", "false-deps-bls", "false-deps-compress", "false-deps-expand", "false-deps-tzcnt", "fast-15bytenop", "fast-bextr", "fast-dpwssd", "fast-imm16", "fast-lzcnt", "fast-movbe", "fast-scalar-fsqrt", "fast-scalar-shift-masks", "fast-variable-perlane-shuffle", "fast-vector-fsqrt", "fma", "fsgsbase", "fsrm", "fxsr", "gfni", "idivq-to-divl", "invpcid", "lzcnt", "macrofusion", "mmx", "movbe", "movdir64b", "movdiri", "mwaitx", "nopl", "pclmul", "pku", "popcnt", "prefetchi", "prfchw", "rdpid", "rdpru", "rdrnd", "rdseed", "sahf", "sbb-dep-breaking", "sha", "shstk", "slow-indirect-call", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "sse4a", "ssse3", "vaes", "vpclmulqdq", "vzeroupper", "wbnoinvd", "x87", "xsave", "xsavec", "xsaveopt", "xsaves"],
+    "of": "znver4",
+    "ports": ["Zn4AGU0", "Zn4AGU1", "Zn4AGU2"],
+    "same": ["znver4", "znver6"],
+    "table": "AMD Zen 4"
+   },
+   "znver6": {
+    "has": ["64bit", "64bit-mode", "adx", "aes", "allow-light-256-bit", "avx", "avx2", "avx512bf16", "avx512bitalg", "avx512bmm", "avx512bw", "avx512cd", "avx512dq", "avx512f", "avx512fp16", "avx512ifma", "avx512vbmi", "avx512vbmi2", "avx512vl", "avx512vnni", "avx512vp2intersect", "avx512vpopcntdq", "avxifma", "avxneconvert", "avxvnni", "avxvnniint8", "bmi", "bmi2", "branchfusion", "clflushopt", "clwb", "clzero", "cmov", "crc32", "cx16", "cx8", "f16c", "fast-15bytenop", "fast-bextr", "fast-dpwssd", "fast-imm16", "fast-lzcnt", "fast-movbe", "fast-scalar-fsqrt", "fast-scalar-shift-masks", "fast-variable-perlane-shuffle", "fast-vector-fsqrt", "fma", "fsgsbase", "fsrm", "fxsr", "gfni", "idivq-to-divl", "invpcid", "lzcnt", "macrofusion", "mmx", "movbe", "movdir64b", "movdiri", "mwaitx", "nopl", "pclmul", "pku", "popcnt", "prefetchi", "prfchw", "rdpid", "rdpru", "rdrnd", "rdseed", "sahf", "sbb-dep-breaking", "sha", "shstk", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "sse4a", "ssse3", "vaes", "vpclmulqdq", "vzeroupper", "wbnoinvd", "x87", "xsave", "xsavec", "xsaveopt", "xsaves"],
+    "of": "znver4",
+    "ports": ["Zn4AGU0", "Zn4AGU1", "Zn4AGU2"],
+    "same": ["znver4", "znver5"],
+    "table": "AMD Zen 4"
+   }
+  }
+ },
+ "has": {
+  "bochs-arrow-lake": ["1g_pages", "486ni", "adx", "aes", "aes_pclmulqdq", "avx", "avx2", "avxifma", "avxneconvert", "avxvnni", "avxvnniint16", "avxvnniint8", "bmi", "bmi2", "clflush", "clflushopt", "clwb", "cmov", "cmpccxadd", "crc32", "cx16", "cx8", "debugext", "f16c", "fcs_fds_deprecation", "fdp_deprecation", "fma", "fsgsbase", "fxsr", "gfni", "invpcid", "lass", "longmode", "lzcnt", "mmx", "movbe", "movdir64b", "movdiri", "mtrr", "mwait", "nx", "p6ni", "pae", "pat", "pcid", "pclmul", "pentium_ni", "pge", "popcnt", "pse", "rdpid", "rdrnd", "rdseed", "rdtscp", "sahf", "sca_mitigations", "serialize", "sha", "sha512", "sm3", "sm4", "smap", "smep", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3", "sysenter_sysexit", "tsc_adjust", "tsc_deadline", "umip", "vaes", "vaes_vpclmulqdq", "vme", "vmx", "vpclmulqdq", "waitpkg", "x2apic", "x87", "xapic", "xsave", "xsavec", "xsaveopt", "xsaves"],
+  "bochs-sapphire-rapids": ["1g_pages", "486ni", "adx", "aes", "aes_pclmulqdq", "avx", "avx2", "avx512bf16", "avx512bitalg", "avx512bw", "avx512cd", "avx512dq", "avx512f", "avx512fp16", "avx512ifma", "avx512vbmi", "avx512vbmi2", "avx512vl", "avx512vnni", "avx512vpopcntdq", "avxvnni", "bmi", "bmi2", "clflush", "clflushopt", "clwb", "cmov", "crc32", "cx16", "cx8", "debugext", "f16c", "fcs_fds_deprecation", "fdp_deprecation", "fma", "fsgsbase", "fxsr", "gfni", "invpcid", "la57", "longmode", "lzcnt", "mmx", "movbe", "movdir64b", "movdiri", "mtrr", "mwait", "nx", "p6ni", "pae", "pat", "pcid", "pclmul", "pentium_ni", "pge", "popcnt", "pse", "rdpid", "rdrnd", "rdseed", "rdtscp", "sahf", "sca_mitigations", "serialize", "sha", "smap", "smep", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3", "sysenter_sysexit", "tsc_adjust", "tsc_deadline", "umip", "vaes", "vaes_vpclmulqdq", "vme", "vmx", "vpclmulqdq", "waitpkg", "x2apic", "x87", "xapic", "xsave", "xsavec", "xsaveopt", "xsaves"],
+  "rosetta": ["aes", "avx", "avx2", "bmi", "bmi2", "cmov", "crc32", "cx16", "cx8", "f16c", "fma", "fxsr", "lzcnt", "mmx", "movbe", "pclmul", "popcnt", "rdtscp", "sahf", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3", "x87"]
+ },
+ "llvm": "23.1.8"
+}
