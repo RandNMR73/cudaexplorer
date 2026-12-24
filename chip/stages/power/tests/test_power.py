@@ -129,12 +129,21 @@ class Real(Case):
             self.assertAlmostEqual(idle, clock, delta=0.02 * idle)
 
     def test_the_block_that_works_uses_more(self):
-        d = self.design("twins", {"twins.sv": TWINS, "twins_tb.sv": TWINS_BENCH}, clock="clk")
+        self.twins("sky130hd")
+
+    def test_the_same_where_registers_give_out_the_opposite(self):
+        """asap7's flip-flops have only an inverted output."""
+        self.twins("asap7")
+
+    def twins(self, process):
+        d = self.design("twins", {"twins.sv": TWINS, "twins_tb.sv": TWINS_BENCH}, clock="clk", process=process)
         for stage in ("gates", "simulate"):
             self.go(d, stage)
         got = self.go(d, "power", period_ns=5.0)
         rows = {r[0]: r[2] for r in next(t for t in got["tables"] if t["title"] == "By block")["rows"]}
         self.assertGreater(rows["busy"], 1.5 * rows["idle"])
+        seen = got["data"]["coverage"]
+        self.assertEqual((32, 32, 0), (seen["registers"], seen["found"], seen["differ"]))
         record = got["data"]["energy"]
         self.assertEqual("modelled", record["kind"])
         self.assertAlmostEqual(record["joules"], sum(p["joules"] for p in record["parts"]), delta=1e-6 * record["joules"])
