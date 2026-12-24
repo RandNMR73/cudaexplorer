@@ -1,7 +1,7 @@
 # This fork's shell
 
 This is a fork of [ademeure/cudaexplorer](https://github.com/ademeure/cudaexplorer) with a redesigned interface, and a
-[CPU explorer](CPU_EXPLORER.md) and a [Tenstorrent explorer](../tt/README.md) beside it, and an [RTL explorer](PERF_RTL.md). Everything the tool does is upstream's work, under upstream's licenses.
+[CPU explorer](CPU_EXPLORER.md) and a [Tenstorrent explorer](../tt/README.md) beside it, an [RTL explorer](PERF_RTL.md) and a [chip designer](CHIP.md). Everything the tool does is upstream's work, under upstream's licenses.
 
 ## How it is layered
 
