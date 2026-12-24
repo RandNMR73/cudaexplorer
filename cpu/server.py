@@ -23,6 +23,7 @@ from pathlib import Path
 
 import across
 import anyfn
+import callers
 import control
 import core
 import pycore
@@ -75,6 +76,8 @@ sys.path.append(str(ROOT / "timeline"))
 timeline = part("timeline", lambda: importlib.import_module("timeline_api"))
 sys.path.append(str(ROOT / "launch"))
 launch = part("launch", lambda: importlib.import_module("launch_api"))
+sys.path.append(str(ROOT / "profiler"))
+profile = part("profile", lambda: importlib.import_module("profile_api"))
 forensics = part("forensics", lambda: importlib.import_module("forensic_api"))
 sys.path.append(str(ROOT / "lower"))
 import providers  # noqa: E402
@@ -225,6 +228,7 @@ def own_refusal(mod, call):
             return call(body)
         except mod.Refused as err:
             raise core.Refused(str(err)) from None
+    go.guarded = getattr(call, "guarded", False)
     return go
 
 
@@ -252,6 +256,7 @@ PAGES = {"cpu": (WEB, API), "tt": (ROOT / "tt/web", {**(ttapi.API if ttapi else 
          "rtl": (ROOT / "rtl/web", {n: rtl(n) for n in ("state", "run", "open", "rows", "signals", "longest")}),
          "chip": (ROOT / "chip/web", {n: rtl("chip_" + n) for n in ("state", "run", "stops")}),
          "forensics": (ROOT / "forensics/web", {name: own_refusal(forensics.forensic, call) for name, call in (forensics.API if forensics else {}).items()}),
+         "profile": (ROOT / "profiler/web", {**api_of(profile), "draft": api_draft}),
          "timeline": (ROOT / "timeline/web", api_of(timeline)), "launch": (ROOT / "launch/web", api_of(launch)),
          "atlas": (ROOT / "isa/web", api_of(isa)), "chips": (ROOT / "chips/web", api_of(chips))}
 
@@ -303,6 +308,14 @@ class Handler(recorded.Handler):
                 return self.reply(404, b'{"error":"No such file."}')
             data = file.read_bytes()
             if file.suffix == ".html":
+                # Any user of this computer can reach the port, and with the key read what is saved here. So the key goes only to the one who started the explorer
+                if b"%KEY%" in data and (why := callers.refusal(self.client_address[1], self.server.server_port)):
+                    self.send_response(503 if "Reload" in why else 403)
+                    self.send_header("Content-Type", "text/plain; charset=utf-8")
+                    self.send_header("Content-Length", str(len(why.encode())))
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    return self.wfile.write(why.encode()) if self.command != "HEAD" else None
                 data = data.replace(b"%KEY%", self.key.encode())
             return self.send_page(data, mimetypes.guess_type(file.name)[0] or "application/octet-stream")
         return super().answer()
@@ -313,6 +326,11 @@ class Handler(recorded.Handler):
         self.close_connection = True                    # until the body is read: what is left of it would be taken for the next request
         if not same or not hmac.compare_digest((self.headers.get("X-Explorer-Key") or "").encode(), self.key.encode()):
             return self.reply(403, b'{"error":"This page lost its key. Reload it."}')
+        # A call that starts or stops a program of the person's: from a page of ours, never without an Origin, and by this user, not another one of this computer
+        if getattr(call, "guarded", False) and (origin is None or self.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin"):
+            return self.reply(403, b'{"error":"Only this page, opened by you on this computer, can start or stop a program."}')
+        if getattr(call, "guarded", False) and (why := callers.refusal(self.client_address[1], self.server.server_port)):
+            return self.reply(403, json.dumps({"error": why}).encode())
         if self.command != "POST" or not call:
             return self.reply(404, b'{"error":"Unknown call."}')
         try:

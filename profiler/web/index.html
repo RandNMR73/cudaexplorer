@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en" data-key="%KEY%" data-api="/profile/api/" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Program profiler</title>
+<link rel="stylesheet" href="studio_tokens.css">
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="profile.css">
+</head>
+<body>
+<header class="top">
+  <h1>Program profiler</h1>
+  <nav class="kinds" aria-label="Hardware"><a href="/profile/" aria-current="page">Profiler</a><a href="/cpu/">CPU</a><a href="/ide/#p=scratch&amp;t=guest_kernel">GPU</a><a href="/amd/">AMD</a><a href="/tt/">Tenstorrent</a><a href="/rtl/">RTL</a><a href="/chip/">Chip</a><a href="/embedded/">Embedded</a><a href="/timeline/">Timeline</a><a href="/launch/">Launch</a></nav>
+  <span class="grow"></span>
+  <select class="field" id="pick" aria-label="Answer shown"></select>
+  <button class="btn main" id="new">Run a program…</button>
+  <button class="btn quiet" id="commands" title="Commands">⌘K</button>
+  <button class="btn quiet" id="help" aria-label="Help">?</button>
+</header>
+<main id="main">
+  <section class="pane" id="left" aria-label="The answer">
+    <div class="busy" id="busy" hidden></div>
+    <div class="body" id="answer"><p class="empty">Opening…</p></div>
+  </section>
+  <div class="split col" id="divide" aria-label="Width of the details"></div>
+  <section class="pane" id="right" aria-label="Details">
+    <div class="head"><div class="tabs" id="tabs"></div></div>
+    <div class="body" id="out" role="tabpanel" tabindex="0"></div>
+  </section>
+</main>
+<dialog id="run" aria-label="Run a program"></dialog>
+<dialog id="about" aria-label="Help"></dialog>
+<script src="shell.js"></script>
+<script src="profile.js"></script>
+</body>
+</html>
