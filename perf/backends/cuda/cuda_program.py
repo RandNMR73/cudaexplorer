@@ -26,7 +26,7 @@ import cuda_waits as waits
 HERE = Path(__file__).resolve().parent
 USES = (("jax", ("jax", "flax")), ("arrays", ("cupy", "numba", "warp")), ("torch", ("torch", "triton")))
 LIMIT = 300         # seconds for one run of the program. A stuck one is stopped, so it can't go on billing
-WAITS = ("network", "storage", "waiting", "sync")
+WAITS = ("network", "storage", "waiting", "sync", "system")
 SAYS = {
     "launch": ("starting work", "Do more in each launch: batch the small operations, or let a compiler fuse them (torch.compile, jax.jit, one kernel in place of many).",
                "The GPU stood idle while the program was inside CUDA's calls: starting work, or waiting for it to begin or to report back."),
@@ -40,14 +40,16 @@ SAYS = {
                 "Nothing moved forward until the answer came. One side alone can't tell the trip from the other machine's work."),
     "storage": ("reading or writing files", "Read ahead on another thread while the GPU works, in larger pieces, or keep the data in memory.", "Nothing moved forward until the file did."),
     "waiting": ("a timer or another process", "Wait for the event itself in place of a fixed time, or give the helper more workers.", "Nothing moved forward until the timer or the other process was done."),
+    "system": ("the operating system", "Keep memory and helper processes and use them again, in place of asking for new ones at every step.",
+               "Nothing moved forward while the operating system mapped memory or started a process."),
     "sync": ("waiting for another thread", "Hold the lock for less time, or give each thread its own data.", "The thread that feeds the GPU waited for another one."),
 }
 
 
 # Checked on Modal, 2026-12-23: after touching 102,400 new pages and sleeping 200 times, its sandbox still counted none of these, and perf_event_open isn't there
 UNSEEN = ("Unseen, and counted as the program's own work: page faults, context switches, waiting for a free core, moves between cores, interrupts, swapping, clock and heat "
-          "limits, and the time inside system calls that didn't wait. Modal's sandbox (gVisor) reports none of them. Memory allocation, garbage collection and the "
-          "interpreter's lock aren't named either.")
+          "limits. Modal's sandbox (gVisor) reports none of them. Also unseen: allocation that needs no new memory from the system, loading libraries, and system calls made "
+          "without the C library.")
 
 
 def imports(path, root, seen) -> set:
@@ -158,6 +160,10 @@ def operations(s, plain, root) -> list:
         at = place(o["where"], root)
         out.append({"name": o["name"], "unit": None, "with": o["with"], "cause": o["cause"], "count": o["count"], "failed": o["failed"], "seconds": o["seconds"],
                     "blocking": round(min(1.0, o["blocking"] / plain), 5), "bytes": o["bytes"] or None, "file": at and at[0], "line": at and at[1], "source": "measured"})
+    for name, n, seconds in s["short"]:
+        if seconds >= 0.001 * plain:
+            out.append({"name": f"{name}, short calls", "unit": None, "with": None, "cause": "system", "count": n, "failed": 0, "seconds": {"total": seconds, "median": None, "p99": None, "longest": None},
+                        "blocking": None, "bytes": None, "file": None, "line": None, "source": "measured"})
     return out
 
 
@@ -175,7 +181,8 @@ def record(got, command, main, root, gpu, sent) -> dict:
         says["overhead"] = SAYS["startup"]
     named = [o for o in s["waits"] if o["blocking"] > 0]
     evidence = {
-        "overhead": f"no kernel, copy or wait: the program was running code. {before.get('overhead', 0.0):.0%} of the run was this before it first used CUDA. All its processes together "
+        "overhead": f"no kernel, copy or wait: the program was running code. {before.get('overhead', 0.0):.0%} of the run was this before it first used CUDA, and "
+                    f"{s['tail'].get('overhead', 0.0) * scale('overhead'):.0%} after its last work on the GPU. All its processes together "
                     f"used {got['user'] + got['system']:.1f} s of processor time",
         "launch": "no kernel or copy ran while the program was in CUDA's calls, most of it in " + ", ".join(list(s["calls"])[:3]),
         "transfer": f"copies ran with no kernel beside them: {sum(o['bytes'] for o in s['ops'] if o['kind'] == 'copy') / 1e6:,.1f} MB in {s['copies']:,} copies",
@@ -189,6 +196,9 @@ def record(got, command, main, root, gpu, sent) -> dict:
         evidence["overhead"] = f"for {helper:.0%} of the run the program waited for a helper process, and that was running code; " + evidence["overhead"]
         says["overhead"] = ("the program's own work in a helper process", "Give the helper less to do for each batch, or start more helpers (for a DataLoader, num_workers).",
                             "The GPU stood idle while the program waited for a helper that was busy.")
+    begun = sum(o["blocking"] for o in named if o["cause"] == "system" and o["kind"] == "p") * scale("system")
+    if begun > st.get("system", 0.0) / 2:
+        evidence["system"] = f"for {begun:.0%} of the run the program waited for processes it had started that had not begun to run yet"
     shares = {k: st.get(k, 0.0) for k in ("overhead", "launch", *WAITS)}
     shares.update(transfer=st.get("copy", 0.0) + st.get("collective", 0.0), occupancy=few)
     causes = sorted(({"id": k, "share": round(v, 5), "source": "modelled" if k == "occupancy" else "measured", "evidence": evidence.get(k, says[k][2]), "detail": says[k][0]}

@@ -32,5 +32,7 @@
  {"file": "programs/remote.py", "run": ["python", "./programs/remote.py"], "fixed": "programs/remote_fixed.py", "cause": "network", "why": "the one data loader worker asks a server for each item in turn", "language": "PyTorch", "held_out": true},
  {"file": "programs/keep.py", "run": ["python", "./programs/keep.py"], "fixed": "programs/keep_fixed.py", "cause": "storage", "why": "the state is forced to disk at every step", "language": "PyTorch", "held_out": true},
  {"file": "programs/poll.py", "run": ["python", "./programs/poll.py"], "fixed": "programs/poll_fixed.py", "cause": "waiting", "why": "the loop sleeps 200 ms between looks, for work that is ready after 5", "language": "PyTorch", "held_out": true},
- {"file": "programs/beacon.py", "run": ["python", "./programs/beacon.py"], "fixed": "programs/beacon_fixed.py", "cause": "transfer", "why": "the field crosses to the CPU and back; the slow server is called from a thread nobody waits for", "language": "PyTorch", "held_out": true}
+ {"file": "programs/beacon.py", "run": ["python", "./programs/beacon.py"], "fixed": "programs/beacon_fixed.py", "cause": "transfer", "why": "the field crosses to the CPU and back; the slow server is called from a thread nobody waits for", "language": "PyTorch", "held_out": true},
+ {"file": "programs/stamp.py", "run": ["python", "./programs/stamp.py"], "fixed": "programs/stamp_fixed.py", "cause": "system", "why": "a process is started for every frame", "language": "PyTorch", "held_out": false},
+ {"file": "programs/crowd.py", "run": ["python", "./programs/crowd.py"], "fixed": "programs/crowd_fixed.py", "cause": "sync", "why": "another thread holds Python's lock most of the time", "language": "PyTorch", "held_out": true}
 ]

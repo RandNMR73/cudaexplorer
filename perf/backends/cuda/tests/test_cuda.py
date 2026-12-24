@@ -3,9 +3,13 @@ import gzip
 import json
 import sys
 import tempfile
-import tomllib
 import unittest
 from pathlib import Path
+
+try:
+    import tomllib
+except ImportError:            # before Python 3.11; the tool itself doesn't need it
+    tomllib = None
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parents[2]), str(HERE.parent)]
@@ -23,6 +27,8 @@ import record  # noqa: E402
 def launch(src, given=None, function=None):
     k = plan.pick(src, function)
     got = plan.launch(k, given)
+    if tomllib is None:
+        raise unittest.SkipTest("reading a plan back needs Python 3.11")
     return tomllib.loads(got["toml"]), got
 
 
@@ -307,6 +313,36 @@ class Programs(unittest.TestCase):
         self.assertEqual((o["cause"], o["with"], o["file"], o["line"]), ("network", "10.0.0.1:80", main, 5))
         self.assertAlmostEqual(o["blocking"], 10 / 110, places=4)
         self.assertIn(("network", 5), {(c["id"], r["line"]) for r in rec["lines"] for c in r["causes"]})
+
+    def test_the_systems_own_work_and_pythons_have_names(self):
+        got = self.states(process(7, 1, (0, 8, "m", "map memory", "", 3), (8, 14, "g", "collect garbage, generation 2", "", None), (50, 60, "i", "wait for Python's lock", "", 5)))
+        self.assertEqual((got["system"], got["sync"]), (8, 10))
+        self.assertEqual(got["overhead"], 40 - 8 - 10)          # garbage collection is the program's own work, and in the table by name
+
+    def test_a_process_that_has_not_begun_to_run_is_the_systems_time(self):
+        child = process(8, 7, start=AT + 57_000)
+        got = self.states(process(7, 1, (50, 60, "p", "wait", "", 4)), child)
+        self.assertEqual((got["system"], got["overhead"]), (7, 33))
+
+    def test_a_call_inside_another_is_counted_once(self):
+        p = process(7, 1, (0, 20, "g", "collect garbage, generation 0", "", None), (5, 10, "s", "close", "", None))
+        self.assertEqual([r[2] for rows in p["threads"].values() for r in rows], ["g"])
+
+    def test_the_memory_hooks_look_nothing_up_and_allocate_nothing(self):
+        # an allocator calls them with its lock held: a lookup or a string there hung NVIDIA's compiler for good
+        text = (HERE.parent / "cuda_calls.cpp").read_text(encoding="utf-8")
+        for name in ("mmap", "mmap64", "munmap", "madvise", "mlock", "sched_yield"):
+            body = next(r for r in text.splitlines() if f" {name}(" in r and "__THROW" in r)
+            self.assertNotIn("REAL", body)
+            self.assertIn("memory(", body)
+        body = text[text.index("long memory("):]
+        body = body[:body.index("\n}\n")]
+        for word in ("std::string", "dlsym", "python_line", "static"):
+            self.assertNotIn(word, body)
+
+    def test_calls_too_short_to_note_are_added_up_by_name(self):
+        p = cuda_timeline.read_calls(f"S\t{AT}\t7\t1\nT\tmmap\t30\t9000\nT\tmmap\t10\t1000", AT + 120_000)
+        self.assertEqual(self.summary(p)["short"], [["mmap", 40, 1e-05]])
 
     def test_only_files_the_program_names_or_imports_are_sent(self):
         with tempfile.TemporaryDirectory() as tmp:
