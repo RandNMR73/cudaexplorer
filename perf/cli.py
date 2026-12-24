@@ -239,7 +239,7 @@ def shares_of(rec) -> dict:
         ours += mine
         if c["share"] - mine > 1e-9 or not mine:
             out[c["id"]] = c["share"] - mine
-    return {**out, **({"profiler": ours} if ours else {}), "unexplained": rec["unexplained"]}
+    return {**out, **({"profiler": ours} if ours else {}), "unexplained": rec["unexplained"] if rec["unexplained"] > 1e-9 else 0.0}          # less is only rounding
 
 
 def compare(a, b) -> dict:

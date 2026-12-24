@@ -61,6 +61,7 @@
 #run label { display: grid; gap: 4px; font-weight: 600; } #run label.r { display: flex; gap: 8px; font-weight: 400; align-items: baseline; }
 #run fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 5px; } #run legend { font-weight: 600; margin-bottom: 4px; }
 #run .field { width: 100%; height: 32px; } #command { font-family: var(--code); }
+.btn.small { height: 22px; padding: 0 8px; font-size: 12px; }
 .exact { background: var(--bg); border: 1px solid var(--border); border-radius: var(--r1); padding: 9px 11px; font: 12px/1.5 var(--code); overflow-wrap: anywhere; white-space: pre-wrap; margin: 0; }
 .output { height: 240px; overflow: auto; }
 @media (max-width: 900px) {

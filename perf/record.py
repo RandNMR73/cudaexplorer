@@ -195,6 +195,8 @@ def problems(rec) -> list[str]:
             num(f"lines[{i}].share", l["share"], 0, 1)
             parts(f"lines[{i}]", l)
             source(f"lines[{i}]", l)
+            if "function" in l and (not isinstance(l["function"], str) or not l["function"]):
+                bad.append(f"lines[{i}].function must be a name, or left out")
     for i, a in enumerate(rec["advice"]):
         if need(f"advice[{i}]", a, "cause", "try", "predicted", "why") and a["predicted"] is not None:
             if need(f"advice[{i}].predicted", a["predicted"], "low", "high"):

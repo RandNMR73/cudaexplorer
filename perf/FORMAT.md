@@ -28,7 +28,7 @@ to try. It is JSON:
 | `spans` | list of `{unit, name, start, end, cause, source}`: what a unit did when, in seconds from the start of the run. `cause` is `null` while it worked. A span inside another on the same unit is nested in it, and the outer one is listed first; things that overlap without nesting belong to child units |
 | `timeline` | optional `{aligned, complete}` for `spans`: whether times in two units can be compared, and whether every unit of the run is there. The timeline page needs both to say what the run waited for. `path: true` says that `spans` are the critical path itself: one after another, whichever unit they are on, from the start of the run to its end. A span there may have `by`, the unit that ended the wait and handed over to this one, and `with`, the other side of the wait, as in `operations`; `null` is not known |
 | `stages` | optional list of `{name, parent, share, causes, limit, bytes, saves, source}`: the named parts of one run, summed over its units. See below |
-| `lines` | list of `{file, line, share, causes, source}`, the costliest first |
+| `lines` | list of `{file, line, share, causes, source}`, the costliest first. Optional `function`: the name of the function the line is in, so that a whole program's hot line can be looked into on its own |
 | `advice` | list of `{cause, try, predicted, why}`; `predicted` is `{low, high}`, the new cost over the old, or `null`. Optional `at_most`: the part of the run it could save if all of that time went away. That is arithmetic and not a prediction, so `predicted` is then `null` |
 | `caveats` | plain sentences: a busy machine, a counter that was not available, a model that stands in for the real chip |
 | `answer` | one sentence for a person who reads nothing else |

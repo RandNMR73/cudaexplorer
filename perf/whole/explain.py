@@ -461,7 +461,7 @@ def inside(request, command, base, trivially, added, load, processes, begun, sta
     at = functools_line(names)
 
     by_cause, by_item, by_line, sources = defaultdict(float), defaultdict(float), defaultdict(Counter), defaultdict(Counter)
-    item_line, item_source, item_function = defaultdict(Counter), defaultdict(Counter), defaultdict(Counter)
+    item_line, item_source, item_function, inside_of = defaultdict(Counter), defaultdict(Counter), defaultdict(Counter), defaultdict(Counter)
     for t, cause, item, source, p, tid, stack, other in parts:
         by_cause[cause] += t
         by_item[cause, item] += t
@@ -472,7 +472,9 @@ def inside(request, command, base, trivially, added, load, processes, begun, sta
         if line:
             by_line[line[:2]][cause or "unexplained"] += t
             item_line[cause, item][line[:2]] += t
-            item_function[cause, item][line[0], line[2]] += t
+            name = (line[2] or "").split("(")[0]                # C++ gives the kinds of the arguments too
+            item_function[cause, item][line[0], name] += t
+            inside_of[line[:2]][name] += t
 
     causes = []
     for cause, t in sorted(by_cause.items(), key=lambda x: -x[1]):
@@ -490,10 +492,10 @@ def inside(request, command, base, trivially, added, load, processes, begun, sta
         for c in causes:
             c["share"] /= explained
         explained = 1.0
-    unexplained = max(0.0, 1 - explained)
+    unexplained = 1 - explained if 1 - explained > 1e-9 else 0.0            # less is only rounding
     operations = A.operations(run_, names, at, steps, wall)
     lines = [{"file": f, "line": n, "share": min(1.0, sum(c.values()) / wall), "source": "sampled" if set(c) & {"compute", "overhead", "unexplained"} else "measured",
-              "causes": [{"id": i, "share": min(1.0, v / sum(c.values()))} for i, v in c.most_common(4) if i in A.CAUSES]}
+              "causes": [{"id": i, "share": min(1.0, v / sum(c.values()))} for i, v in c.most_common(4) if i in A.CAUSES], **({"function": name} if (name := inside_of[f, n].most_common(1)[0][0]) else {})}
              for (f, n), c in sorted(by_line.items(), key=lambda x: -sum(x[1].values()))[:20] if sum(c.values()) > 0]
     overheads = A.overheads(run_, work, steps, by_item, item_line, base, wall, states is not None, once)
     units, called = A.units(run_)

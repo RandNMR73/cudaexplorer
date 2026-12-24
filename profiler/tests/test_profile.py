@@ -60,7 +60,7 @@ def save(k):
 
 
 def page(k):
-    return view.page(k, api.ATTEMPTS.plan(k))
+    return view.page(k, api.ATTEMPTS.plan(k), api.ATTEMPTS.closeups.command)
 
 
 class View(unittest.TestCase):
@@ -91,6 +91,27 @@ class View(unittest.TestCase):
         p = page(k)
         self.assertIn("Network", p["absent"])
         self.assertNotIn("network", {g["id"] for g in p["groups"]})
+
+    def test_a_hot_line_of_c_leads_to_its_function(self):
+        def line(file, function):
+            return {"file": file, "line": 2, "share": .5, "source": "sampled", "causes": [{"id": "compute", "share": 1}], **({"function": function} if function else {})}
+        c = str(HERE / "x.c")
+        Path(c).write_text("double sum(void) { return 1; }\n")
+        rows = [line(c, "sum"), line(c, None), line("/a/x.cpp", "A::sum"), line("/a/x.py", "sum"), line("x.c", "sum")]
+        k = program(lines=rows)
+        self.assertEqual(record.problems(k["record"]), [])
+        self.assertEqual(page(k)["deeper"], [{"file": c, "line": 2, "function": "sum"}])
+        views = next(n for n in page(k)["next"] if n["id"] == "compute")["closer"]
+        self.assertEqual(views[0]["opens"], {"page": "cpu", "file": c, "function": "sum", "tab": "cycles"})
+        self.assertIn(f"{c}:sum", views[0]["command"])
+        self.assertEqual([v for n in page(program())["next"] for v in n["closer"]], [])        # Python: no view takes it, and none is made up
+        k["request"].update(command=None, file=c)
+        self.assertEqual(page(k)["deeper"], [])
+
+    def test_what_is_only_rounding_is_nothing(self):
+        got = page(program(unexplained=5e-17))["groups"][-1]
+        self.assertEqual((got["share"], got["evidence"]), (0.0, "Everything has a name."))
+        self.assertEqual(api.CLI.shares_of(program(unexplained=5e-17)["record"])["unexplained"], 0.0)
 
     def test_the_first_screen_names_the_bottleneck(self):
         f = page(program())["first"]
@@ -159,8 +180,8 @@ class Change(unittest.TestCase):
         self.assertEqual(view.before(same, [new, same])["id"] if view.before(same, [new, same]) else None, None)
 
 
-ROWS = [{"name": "cpu", "title": "This computer", "ready": True, "why": "", "setup": "", "cost": "", "once": True, "runs": 2, "programs": True, "targets": [{"id": "recorded"}]},
-        {"name": "cuda", "title": "NVIDIA", "ready": True, "why": "", "setup": "", "cost": "about $1", "once": False, "runs": 3, "programs": True, "targets": []}]
+ROWS = [{"suffixes": [".c"], "name": "cpu", "title": "This computer", "ready": True, "why": "", "setup": "", "cost": "", "once": True, "runs": 2, "programs": True, "targets": [{"id": "recorded"}]},
+        {"suffixes": [".cu"], "name": "cuda", "title": "NVIDIA", "ready": True, "why": "", "setup": "", "cost": "about $1", "once": False, "runs": 3, "programs": True, "targets": []}]
 
 
 class Plan(unittest.TestCase):
@@ -186,6 +207,23 @@ class Plan(unittest.TestCase):
         self.assertIn("explorer.py why --on cuda", got["terminal"])
         with self.assertRaises(run.Refused):
             run.start(got)
+
+    def test_a_function_says_what_is_built_and_called(self):
+        c = HERE / "sum.c"
+        c.write_text("double sum(double *a, int n) { return a[n - 1]; }\nint main(void) { return 0; }\n")
+        got = run.plan_function(str(c), "sum", "n=1000000", ROWS, time.time() + 9)
+        self.assertEqual(got["argv"], ["why", "--on", "cpu", "--set", "n=1000000", f"{c}:sum"])
+        self.assertEqual(got["notes"], [])
+        self.assertIn("calls sum again and again", got["what"])
+        self.assertIn("The file has changed", run.plan_function(str(c), "sum", "", ROWS, 1)["notes"][0])
+        self.assertIn("without the arguments your program had", run.plan_function(str(c), "main", "", ROWS, 1)["what"])
+        for bad in ("--run x", "n=1; ls", "n=$(ls)", "n", "--on=cuda", "n=1 --json"):
+            with self.assertRaises(run.Refused, msg=bad):
+                run.plan_function(str(c), "sum", bad, ROWS, 1)
+        with self.assertRaises(run.Refused):
+            run.plan_function(str(HERE / "gone.c"), "sum", "", ROWS, 1)
+        with self.assertRaises(run.Refused):
+            run.plan_function(str(SCRIPT), "f", "", ROWS, 1)
 
     def test_a_missing_program_or_folder_is_said(self):
         for body in ({"command": "no-such-program-here"}, {"command": sys.executable, "folder": "/no/such"}, {"command": sys.executable, "folder": "work"}):
@@ -249,6 +287,20 @@ class Server(unittest.TestCase):
         self.assertEqual(self.ask("run", {**body, "program": "/bin/other"})[0], 422)
         time.sleep(.5)
         self.assertFalse(mark.exists())
+
+    def test_who_may_look_into_a_line(self):
+        c = HERE / "hot.c"
+        c.write_text("int main(void) { return 0; }\n")
+        k = save(program("20260101-000002-cccc", lines=[{"file": str(c), "line": 1, "share": .5, "source": "sampled", "function": "main", "causes": [{"id": "compute", "share": 1}]}]))
+        ask, before = {"of": k["id"], "file": str(c), "line": 1, "sizes": ""}, list(run.NOW)
+        code, p = self.ask("plan", ask)
+        self.assertEqual((code, p["program"]), (200, f"{c}:main"))
+        go = {**ask, "program": p["program"], "times": p["times"]}
+        for change in ({"X_Explorer_Key": "x" * 32}, {"drop": ("Origin",)}, {"Origin": "http://evil.example"}):
+            self.assertEqual(self.ask("run", go, **change)[0], 403)
+        for bad in ({"line": 2}, {"file": str(SCRIPT)}, {"file": "/etc/hosts"}, {"of": "nothing"}, {"program": "/x.c:main"}, {"sizes": "--run ls"}):
+            self.assertEqual(self.ask("run", {**go, **bad})[0], 422, bad)
+        self.assertEqual(run.NOW, before)
 
     def test_another_user_gets_no_key_and_starts_nothing(self):
         body, mark = self.body("")
@@ -357,9 +409,13 @@ class Page(unittest.TestCase):
 
     def test_only_a_click_can_start_a_program(self):
         self.assertEqual(len(re.findall(r'call\("run"', self.JS)), 1)
+        self.assertEqual(self.JS.count("go.onclick"), 1)
         click = self.JS[self.JS.index("go.onclick"):self.JS.index('call("run"')]
         self.assertIn("!e.isTrusted", click)
         self.assertNotIn("go.click", self.JS)
+        forms = re.findall(r'id: "go"', self.JS)
+        self.assertEqual(len(re.findall(r"^    starts\(go, exact, asks\);", self.JS, re.M)), len(forms))      # a form that forgets this has a dead Run button
+        self.assertEqual(len(forms), 2)
         self.assertNotRegex(self.JS, r"typed\.\w+ = (asked|new URL|A\.|store)")              # nothing fills the form in but the person
 
     def test_the_command_stays_out_of_the_browsers_storage(self):
