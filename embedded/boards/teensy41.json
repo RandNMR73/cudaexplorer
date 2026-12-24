@@ -172,5 +172,207 @@
  "recording": {
   "how": "cycles.h",
   "timer": "DWT"
- }
+ },
+ "memory": [
+  {
+   "id": "l1i",
+   "name": "Instruction cache",
+   "kind": "cache",
+   "next": "ram",
+   "size": {
+    "value": 32,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://www.pjrc.com/teensy/IMXRT1060CEC_rev4.pdf",
+    "note": "NXP IMXRT1060CEC rev 4, section 1.1."
+   },
+   "line": {
+    "value": 32,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://www.nxp.com/docs/en/application-note/AN12042.pdf",
+    "note": "NXP AN12042 rev 1, section 2.1."
+   },
+   "ways": {
+    "value": 2,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.nxp.com/docs/en/application-note/AN12042.pdf",
+    "note": "NXP AN12042 rev 1, section 2.1."
+   },
+   "sets": {
+    "value": 512,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+    "note": "ARM DDI 0489D, table 3-7: the 32 KB row, 0x1FF + 1."
+   }
+  },
+  {
+   "id": "l1d",
+   "name": "Data cache",
+   "kind": "cache",
+   "next": "ram",
+   "size": {
+    "value": 32,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://www.pjrc.com/teensy/IMXRT1060CEC_rev4.pdf",
+    "note": "NXP IMXRT1060CEC rev 4, section 1.1."
+   },
+   "line": {
+    "value": 32,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://www.nxp.com/docs/en/application-note/AN12042.pdf",
+    "note": "NXP AN12042 rev 1, section 2.1."
+   },
+   "ways": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.nxp.com/docs/en/application-note/AN12042.pdf",
+    "note": "NXP AN12042 rev 1, section 2.1."
+   },
+   "sets": {
+    "value": 256,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+    "note": "ARM DDI 0489D, table 3-7: the 32 KB row, 0xFF + 1."
+   },
+   "write": {
+    "value": "back",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/PaulStoffregen/cores/blob/master/teensy4/startup.c",
+    "note": "PJRC's startup.c, configure_cache: RAM2, flash and added memory are set to write back."
+   },
+   "allocate": {
+    "value": true,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/PaulStoffregen/cores/blob/master/teensy4/startup.c",
+    "note": "PJRC's startup.c, configure_cache: write-allocate for the same regions."
+   }
+  },
+  {
+   "id": "itcm",
+   "name": "RAM1, the part for code",
+   "kind": "scratchpad",
+   "next": null,
+   "holds": "instructions",
+   "about": "Code is copied here from flash at the start, unless it is marked FLASHMEM.",
+   "size": {
+    "value": null,
+    "unit": "KB",
+    "kind": "unknown",
+    "source": "https://github.com/PaulStoffregen/cores/blob/master/teensy4/imxrt1062_t41.ld",
+    "note": "Code and data share 512 KB (16 banks of 32 KB). The linker gives code as many whole banks as it needs and data the rest (imxrt1062_t41.ld, _flexram_bank_config), so each program has its own split."
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.nxp.com/docs/en/application-note/AN12077.pdf",
+    "note": "NXP AN12077 rev 3, section 2.2.1: fast mode, the default."
+   },
+   "bandwidth": {
+    "value": 64,
+    "unit": "bits/cycle",
+    "kind": "documented",
+    "source": "https://www.nxp.com/docs/en/application-note/AN12077.pdf",
+    "note": "NXP AN12077 rev 3, section 2.1.1: the width of the way to it."
+   }
+  },
+  {
+   "id": "dtcm",
+   "name": "RAM1, the part for data",
+   "kind": "scratchpad",
+   "next": null,
+   "about": "Ordinary variables and the stack.",
+   "size": {
+    "value": null,
+    "unit": "KB",
+    "kind": "unknown",
+    "source": "https://github.com/PaulStoffregen/cores/blob/master/teensy4/imxrt1062_t41.ld",
+    "note": "Code and data share 512 KB (16 banks of 32 KB). The linker gives code as many whole banks as it needs and data the rest (imxrt1062_t41.ld, _flexram_bank_config), so each program has its own split."
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.nxp.com/docs/en/application-note/AN12077.pdf",
+    "note": "NXP AN12077 rev 3, section 2.2.1: fast mode, the default."
+   },
+   "bandwidth": {
+    "value": 64,
+    "unit": "bits/cycle",
+    "kind": "modelled",
+    "source": "https://www.nxp.com/docs/en/application-note/AN12077.pdf",
+    "note": "Two ways of 32 bits, section 2.1.1."
+   }
+  },
+  {
+   "id": "ram",
+   "name": "RAM2",
+   "kind": "main",
+   "next": null,
+   "about": "On the chip but farther away, reached through the caches. DMA buffers usually go here.",
+   "size": {
+    "value": 512,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://www.pjrc.com/teensy/IMXRT1060CEC_rev4.pdf",
+    "note": "NXP IMXRT1060CEC rev 4, section 1.1: the 512 KB that can't be made tightly coupled."
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "https://www.nxp.com/docs/en/application-note/AN12077.pdf",
+    "note": "Not stated. AN12077 rev 3, section 2.3, says only that its bus runs at a quarter of the core's clock."
+   },
+   "bandwidth": {
+    "value": 1.2,
+    "unit": "GB/s",
+    "kind": "modelled",
+    "source": "https://www.nxp.com/docs/en/application-note/AN12077.pdf",
+    "note": "64 bits x 150 MHz, a quarter of 600 MHz: AN12077 rev 3, sections 2.2.2 and 2.3. In steps of 1000. AN12077 describes the memory made from the flexible banks, so that the fixed half runs the same is assumed."
+   }
+  },
+  {
+   "id": "flash",
+   "name": "Flash",
+   "kind": "main",
+   "next": null,
+   "about": "A chip of its own, read over four wires and through the same two caches.",
+   "size": {
+    "value": 8,
+    "unit": "MB",
+    "kind": "documented",
+    "source": "https://www.pjrc.com/store/teensy41.html",
+    "note": "PJRC's page. Programs may use 7936 KB of it, by its linker file."
+   },
+   "latency": {
+    "value": 400,
+    "unit": "ns",
+    "kind": "documented",
+    "source": "https://forum.pjrc.com/threads/73428-Faster-way-to-read-a-single-byte-from-Flash-(or-ext-PSRAM)",
+    "note": "About 400, for one byte that isn't in the cache. Measured by TravisSmith on PJRC's forum in August 2023, clock not stated. At 600 MHz that would be 240 cycles."
+   }
+  }
+ ],
+ "start": {
+  "Data in RAM2 or flash": "l1d",
+  "Code in flash": "l1i",
+  "Data in RAM1": "dtcm",
+  "Code in RAM1": "itcm"
+ },
+ "notes": [
+  "RAM1 never goes through the caches. RAM2, flash and added memory do. The drawing leads the caches to RAM2, but flash is behind them as well.",
+  "RAM1 is 512 KB in all, split between code and data in steps of 32 KB when the program is linked.",
+  "The flash's clock and what a miss costs aren't published by PJRC. The start block in bootdata.c asks for four wires and 4 clocks of waiting, and its clock setting is a code (6) whose meaning wasn't found in a document that could be read.",
+  "NXP's reference manual for the i.MX RT1060 was too large to be read here, so its chapters on this memory weren't checked."
+ ]
 }

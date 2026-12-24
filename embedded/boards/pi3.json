@@ -63,29 +63,29 @@
   {
    "unit": "l1i",
    "name": "size",
-   "value": null,
+   "value": 32768,
    "unit_of": "bytes",
-   "kind": "unknown",
-   "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
-   "note": "Raspberry Pi's processor page doesn't give it, and no maker's document was found that does. The recording script reads it on the board."
+   "kind": "documented",
+   "source": "https://magazine.raspberrypi.com/articles/raspberry-pi-3-specs-benchmarks",
+   "note": "Raspberry Pi's magazine: 32 kB first-level cache. Linux's description (bcm2837.dtsi) has 32 KB each for code and data."
   },
   {
    "unit": "l1d",
    "name": "size",
-   "value": null,
+   "value": 32768,
    "unit_of": "bytes",
-   "kind": "unknown",
-   "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
-   "note": "Raspberry Pi's processor page doesn't give it, and no maker's document was found that does. The recording script reads it on the board."
+   "kind": "documented",
+   "source": "https://magazine.raspberrypi.com/articles/raspberry-pi-3-specs-benchmarks",
+   "note": "Raspberry Pi's magazine: 32 kB first-level cache. Linux's description (bcm2837.dtsi) has 32 KB each for code and data."
   },
   {
    "unit": "l2",
    "name": "size",
-   "value": null,
+   "value": 524288,
    "unit_of": "bytes",
-   "kind": "unknown",
-   "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
-   "note": "Raspberry Pi's processor page doesn't give it, and no maker's document was found that does. The recording script reads it on the board."
+   "kind": "documented",
+   "source": "https://pip-assets.raspberrypi.com/categories/617-raspberry-pi-compute-module-1/documents/RP-008161-DS-3-cm1-and-cm3-datasheet.pdf",
+   "note": "Compute Module 3 datasheet, section 1: the BCM2837 has its own 512 Kbyte for the four cores. Raspberry Pi's magazine and Linux's description agree."
   }
  ],
  "curves": [],
@@ -129,5 +129,150 @@
   "part": "0xd03",
   "events": "https://github.com/torvalds/linux/tree/master/tools/perf/pmu-events/arch/arm64/arm/cortex-a53",
   "width": 2
- }
+ },
+ "memory": [
+  {
+   "id": "l1i",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A53 cores, by Raspberry Pi's processor page."
+   },
+   "size": {
+    "value": 32,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://magazine.raspberrypi.com/articles/raspberry-pi-3-specs-benchmarks",
+    "note": "Raspberry Pi's magazine: 32 kB first-level cache. Linux's description (bcm2837.dtsi) has 32 KB each for code and data."
+   }
+  },
+  {
+   "id": "l1d",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A53 cores, by Raspberry Pi's processor page."
+   },
+   "size": {
+    "value": 32,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://magazine.raspberrypi.com/articles/raspberry-pi-3-specs-benchmarks",
+    "note": "Raspberry Pi's magazine: 32 kB first-level cache. Linux's description (bcm2837.dtsi) has 32 KB each for code and data."
+   }
+  },
+  {
+   "id": "l2",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/torvalds/linux/master/arch/arm/boot/dts/broadcom/bcm2837.dtsi",
+    "note": "One for all four cores in Linux's description of the chip."
+   },
+   "shared_by": {
+    "value": 4,
+    "unit": "cores",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/torvalds/linux/master/arch/arm/boot/dts/broadcom/bcm2837.dtsi",
+    "note": "One for all four cores in Linux's description of the chip."
+   },
+   "size": {
+    "value": 512,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://pip-assets.raspberrypi.com/categories/617-raspberry-pi-compute-module-1/documents/RP-008161-DS-3-cm1-and-cm3-datasheet.pdf",
+    "note": "Compute Module 3 datasheet, section 1: the BCM2837 has its own 512 Kbyte for the four cores. Raspberry Pi's magazine and Linux's description agree."
+   },
+   "latency": {
+    "value": 14.6,
+    "unit": "cycles",
+    "kind": "modelled",
+    "source": "https://raw.githubusercontent.com/ThomasKaiser/sbc-bench/master/results/1isD.txt",
+    "note": "From a Pi 3B+ at 1.4 GHz in the sbc-bench results: 8.3 ns more than the first cache for random reads in 256 KB. 8.3 x 1.4 + 3 = 14.6. It is an average over random places, so waits for the small address tables are in it."
+   }
+  },
+  {
+   "id": "itlb",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A53 cores, by Raspberry Pi's processor page. Each has its own."
+   }
+  },
+  {
+   "id": "dtlb",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A53 cores, by Raspberry Pi's processor page. Each has its own."
+   }
+  },
+  {
+   "id": "tlb",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A53 cores, by Raspberry Pi's processor page. Each has its own."
+   }
+  },
+  {
+   "id": "walk",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A53 cores, by Raspberry Pi's processor page. Each has its own."
+   }
+  },
+  {
+   "id": "ipa",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A53 cores, by Raspberry Pi's processor page. Each has its own."
+   }
+  },
+  {
+   "id": "ram",
+   "about": "One LPDDR2 chip on the back of the board.",
+   "size": {
+    "value": 1,
+    "unit": "GB",
+    "kind": "documented",
+    "source": "https://magazine.raspberrypi.com/articles/raspberry-pi-3-specs-benchmarks",
+    "note": "Raspberry Pi's magazine: 1 GB of LPDDR2 at 900 MHz, for the 3B."
+   },
+   "latency": {
+    "value": 182,
+    "unit": "ns",
+    "kind": "modelled",
+    "source": "https://raw.githubusercontent.com/ThomasKaiser/sbc-bench/master/results/1isD.txt",
+    "note": "From a Pi 3B+ at 1.4 GHz in the sbc-bench results: 179.5 ns more than the first cache for random reads in 64 MB, plus its 3 cycles. 179.5 + 3 / 1.4 = 182. It is an average over random places, so waits for the small address tables are in it."
+   },
+   "bandwidth": {
+    "value": null,
+    "unit": "GB/s",
+    "kind": "unknown",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Raspberry Pi gives no figure. The sbc-bench list has 1110 MB/s for copying and 1700 MB/s for filling memory on a 3B at 1.2 GHz."
+   }
+  }
+ ],
+ "notes": [
+  "Sizes are for the BCM2837 of the 3B. The 3A+ and 3B+ have the BCM2837B0, which Raspberry Pi's processor page describes as having the same cores."
+ ]
 }

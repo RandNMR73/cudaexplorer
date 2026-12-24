@@ -74,20 +74,20 @@
   {
    "unit": "flash",
    "name": "least wait",
-   "value": 40,
+   "value": 56,
    "unit_of": "cycles",
    "kind": "modelled",
    "source": "https://github.com/raspberrypi/pico-sdk/blob/master/src/rp2350/boot_stage2/boot2_w25q080.S",
-   "note": "The least a cache miss can take for one 32-bit word: 8 clocks of address and mode, 4 of waiting and 8 of data at the flash's clock, which the board's file sets to half the processor's. Chip select and the bus come on top, so the real cost is higher."
+   "note": "The least for a whole line, as the datasheet's section 4.4.2 has misses read 64 bits: (8 clocks for address and mode + 4 of waiting + 16 of data) x 2, as the flash runs at half the core's clock. Starting and stopping come on top. Lines read one after another can skip the address."
   },
   {
    "unit": "xip",
    "name": "size",
-   "value": null,
+   "value": 16384,
    "unit_of": "bytes",
-   "kind": "unknown",
-   "source": "https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf",
-   "note": "The product brief doesn't say, and the datasheet was too large to be read here. It is in the datasheet."
+   "kind": "documented",
+   "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+   "note": "Two ways, 8 bytes a line. RP2350 datasheet (build of 8 August 2024), section 4.4.1."
   }
  ],
  "curves": [],
@@ -104,7 +104,7 @@
   "how": "__not_in_flash_func(name) from the Pico SDK",
   "source": "https://github.com/raspberrypi/pico-sdk/blob/master/src/rp2_common/pico_platform_sections/include/pico/platform/sections.h",
   "fetch": {
-   "bytes": 4,
+   "bytes": 8,
    "cycles": "least wait",
    "cache": "xip"
   }
@@ -132,9 +132,9 @@
     "op": "[us]div(\\.w)?",
     "name": "divide",
     "charged": 1,
-    "cycles": null,
-    "most": null,
-    "source": "Read from llvm-mca 23.1.8. Arm's time for the Cortex-M33 wasn't found, so none is given."
+    "cycles": 2,
+    "most": 11,
+    "source": "Arm Cortex-M33 Processor Devices Generic User Guide (100235), section 3.6.3: https://documentation-service.arm.com/static/5e7cd7b67158f500bd5c4f0c"
    }
   ]
  },
@@ -153,5 +153,171 @@
  "recording": {
   "how": "cycles.h",
   "timer": "DWT"
- }
+ },
+ "memory": [
+  {
+   "id": "ram",
+   "name": "SRAM",
+   "kind": "main",
+   "next": null,
+   "about": "Ten banks seen as one. Words go round four banks in turn in each half, so users rarely meet.",
+   "size": {
+    "value": 520,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 4.2: eight banks of 64 KB and two of 4 KB."
+   },
+   "banks": {
+    "value": 10,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 4.2. Banks 0 to 3 take turns word by word, and so do 4 to 7. The two small ones don't."
+   },
+   "shared_by": {
+    "value": 6,
+    "unit": "bus masters",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 2.1: each core has one way for code and one for data, and DMA one for reads and one for writes."
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 4.2: when nobody else uses the bank. Otherwise users take turns."
+   },
+   "bandwidth": {
+    "value": 24,
+    "unit": "bytes/cycle",
+    "kind": "modelled",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "Section 4.2: up to six accesses of 32 bits a cycle. 6 x 4 bytes."
+   }
+  },
+  {
+   "id": "xip",
+   "name": "Flash cache (XIP)",
+   "kind": "cache",
+   "next": "flash",
+   "about": "Holds code and data from flash or added memory outside the chip. Both cores share it. Even and odd lines sit in two halves that can answer together.",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 4.4: it behaves as one."
+   },
+   "shared_by": {
+    "value": 2,
+    "unit": "cores",
+    "kind": "modelled",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "Section 4.4: one cache behind the bus that both cores and DMA use."
+   },
+   "size": {
+    "value": 16,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 4.4.1."
+   },
+   "line": {
+    "value": 8,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 4.4.1.1."
+   },
+   "ways": {
+    "value": 2,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 4.4.1."
+   },
+   "sets": {
+    "value": 1024,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "16 KB / 8 bytes / 2 ways. Address bits 12 to 3 pick the set, section 4.4.1.1."
+   },
+   "banks": {
+    "value": 2,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 4.4: two of 8 KB, for even and odd lines."
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 4.4.1: a hit."
+   },
+   "write": {
+    "value": "back",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 4.4.1.2: a written line goes out when its place is needed. Only for memory that can be written."
+   },
+   "allocate": {
+    "value": true,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 4.4.1.2."
+   },
+   "replacement": {
+    "value": "random",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 4.4.1.3."
+   }
+  },
+  {
+   "id": "flash",
+   "name": "Flash",
+   "kind": "main",
+   "next": null,
+   "about": "A chip of its own, read over four wires.",
+   "size": {
+    "value": 4,
+    "unit": "MB",
+    "kind": "documented",
+    "source": "https://github.com/raspberrypi/pico-sdk/blob/master/src/boards/include/boards/pico2.h",
+    "note": "PICO_FLASH_SIZE_BYTES."
+   },
+   "latency": {
+    "value": 56,
+    "unit": "cycles",
+    "kind": "modelled",
+    "source": "https://github.com/raspberrypi/pico-sdk/blob/master/src/rp2350/boot_stage2/boot2_w25q080.S",
+    "note": "The least for a whole line, as the datasheet's section 4.4.2 has misses read 64 bits: (8 clocks for address and mode + 4 of waiting + 16 of data) x 2, as the flash runs at half the core's clock. Starting and stopping come on top. Lines read one after another can skip the address."
+   },
+   "bandwidth": {
+    "value": 0.25,
+    "unit": "bytes/cycle",
+    "kind": "modelled",
+    "source": "https://github.com/raspberrypi/pico-sdk/blob/master/src/rp2350/boot_stage2/boot2_w25q080.S",
+    "note": "Four wires, one flash clock every 2 core clocks: 4 bits / 2. Only during the data."
+   }
+  }
+ ],
+ "start": {
+  "SRAM": "ram",
+  "Flash": "xip"
+ },
+ "notes": [
+  "The chip has no data cache for its SRAM and none in the cores: only memory outside the chip is cached, code and data in the same 16 KB.",
+  "Single lines of the cache can be pinned, and then serve as SRAM.",
+  "The flash cache and SRAM figures are the same for both kinds of core in this chip.",
+  "Raspberry Pi changed the Cortex-M33 so that code always comes over one bus and data over the other, whatever the address (datasheet, section 3.7.2.1.1). In Arm's own design the address decides."
+ ]
 }

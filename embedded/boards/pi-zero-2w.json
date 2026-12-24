@@ -63,29 +63,29 @@
   {
    "unit": "l1i",
    "name": "size",
-   "value": null,
+   "value": 32768,
    "unit_of": "bytes",
-   "kind": "unknown",
-   "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
-   "note": "Raspberry Pi's processor page doesn't give it, and no maker's document was found that does. The recording script reads it on the board."
+   "kind": "documented",
+   "source": "https://magazine.raspberrypi.com/articles/raspberry-pi-3-specs-benchmarks",
+   "note": "Raspberry Pi's magazine: 32 kB first-level cache. Linux's description (bcm2837.dtsi) has 32 KB each for code and data. The Zero 2 W holds the same piece of silicon, the BCM2710A1, by Raspberry Pi's processor page."
   },
   {
    "unit": "l1d",
    "name": "size",
-   "value": null,
+   "value": 32768,
    "unit_of": "bytes",
-   "kind": "unknown",
-   "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
-   "note": "Raspberry Pi's processor page doesn't give it, and no maker's document was found that does. The recording script reads it on the board."
+   "kind": "documented",
+   "source": "https://magazine.raspberrypi.com/articles/raspberry-pi-3-specs-benchmarks",
+   "note": "Raspberry Pi's magazine: 32 kB first-level cache. Linux's description (bcm2837.dtsi) has 32 KB each for code and data. The Zero 2 W holds the same piece of silicon, the BCM2710A1, by Raspberry Pi's processor page."
   },
   {
    "unit": "l2",
    "name": "size",
-   "value": null,
+   "value": 524288,
    "unit_of": "bytes",
-   "kind": "unknown",
-   "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
-   "note": "Raspberry Pi's processor page doesn't give it, and no maker's document was found that does. The recording script reads it on the board."
+   "kind": "documented",
+   "source": "https://pip-assets.raspberrypi.com/categories/617-raspberry-pi-compute-module-1/documents/RP-008161-DS-3-cm1-and-cm3-datasheet.pdf",
+   "note": "Compute Module 3 datasheet, section 1: the BCM2837 has its own 512 Kbyte for the four cores. Raspberry Pi's magazine and Linux's description agree. The Zero 2 W holds the same piece of silicon, the BCM2710A1, by Raspberry Pi's processor page."
   },
   {
    "unit": "ram",
@@ -138,5 +138,150 @@
   "part": "0xd03",
   "events": "https://github.com/torvalds/linux/tree/master/tools/perf/pmu-events/arch/arm64/arm/cortex-a53",
   "width": 2
- }
+ },
+ "memory": [
+  {
+   "id": "l1i",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A53 cores, by Raspberry Pi's processor page."
+   },
+   "size": {
+    "value": 32,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://magazine.raspberrypi.com/articles/raspberry-pi-3-specs-benchmarks",
+    "note": "Raspberry Pi's magazine: 32 kB first-level cache. Linux's description (bcm2837.dtsi) has 32 KB each for code and data. The Zero 2 W holds the same piece of silicon, the BCM2710A1, by Raspberry Pi's processor page."
+   }
+  },
+  {
+   "id": "l1d",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A53 cores, by Raspberry Pi's processor page."
+   },
+   "size": {
+    "value": 32,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://magazine.raspberrypi.com/articles/raspberry-pi-3-specs-benchmarks",
+    "note": "Raspberry Pi's magazine: 32 kB first-level cache. Linux's description (bcm2837.dtsi) has 32 KB each for code and data. The Zero 2 W holds the same piece of silicon, the BCM2710A1, by Raspberry Pi's processor page."
+   }
+  },
+  {
+   "id": "l2",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/torvalds/linux/master/arch/arm/boot/dts/broadcom/bcm2837.dtsi",
+    "note": "One for all four cores in Linux's description of the chip."
+   },
+   "shared_by": {
+    "value": 4,
+    "unit": "cores",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/torvalds/linux/master/arch/arm/boot/dts/broadcom/bcm2837.dtsi",
+    "note": "One for all four cores in Linux's description of the chip."
+   },
+   "size": {
+    "value": 512,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://pip-assets.raspberrypi.com/categories/617-raspberry-pi-compute-module-1/documents/RP-008161-DS-3-cm1-and-cm3-datasheet.pdf",
+    "note": "Compute Module 3 datasheet, section 1: the BCM2837 has its own 512 Kbyte for the four cores. Raspberry Pi's magazine and Linux's description agree. The Zero 2 W holds the same piece of silicon, the BCM2710A1, by Raspberry Pi's processor page."
+   },
+   "latency": {
+    "value": 14.6,
+    "unit": "cycles",
+    "kind": "modelled",
+    "source": "https://raw.githubusercontent.com/ThomasKaiser/sbc-bench/master/results/3E85.txt",
+    "note": "From a Zero 2 at 1 GHz in the sbc-bench results: 11.6 ns more than the first cache for random reads in 256 KB. 11.6 x 1.0 + 3 = 14.6. It is an average over random places, so waits for the small address tables are in it."
+   }
+  },
+  {
+   "id": "itlb",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A53 cores, by Raspberry Pi's processor page. Each has its own."
+   }
+  },
+  {
+   "id": "dtlb",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A53 cores, by Raspberry Pi's processor page. Each has its own."
+   }
+  },
+  {
+   "id": "tlb",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A53 cores, by Raspberry Pi's processor page. Each has its own."
+   }
+  },
+  {
+   "id": "walk",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A53 cores, by Raspberry Pi's processor page. Each has its own."
+   }
+  },
+  {
+   "id": "ipa",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A53 cores, by Raspberry Pi's processor page. Each has its own."
+   }
+  },
+  {
+   "id": "ram",
+   "about": "DRAM in the same package as the processor.",
+   "size": {
+    "value": 512,
+    "unit": "MB",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "RP3A0: 512 MB of DRAM in the package."
+   },
+   "latency": {
+    "value": 178,
+    "unit": "ns",
+    "kind": "modelled",
+    "source": "https://raw.githubusercontent.com/ThomasKaiser/sbc-bench/master/results/3E85.txt",
+    "note": "From a Zero 2 at 1 GHz in the sbc-bench results: 175.3 ns more than the first cache for random reads in 64 MB, plus its 3 cycles. 175.3 + 3 / 1.0 = 178. It is an average over random places, so waits for the small address tables are in it."
+   },
+   "bandwidth": {
+    "value": null,
+    "unit": "GB/s",
+    "kind": "unknown",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Raspberry Pi gives no figure. The sbc-bench list has 1300 MB/s for copying and 1570 MB/s for filling memory at 1 GHz."
+   }
+  }
+ ],
+ "notes": [
+  "No document gives the cache sizes for the RP3A0 by name. They are those of the BCM2837, whose silicon it shares."
+ ]
 }

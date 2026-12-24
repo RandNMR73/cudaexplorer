@@ -1,0 +1,1825 @@
+{
+ "id": "cortex-a76",
+ "name": "Cortex-A76",
+ "about": "A large core that takes in four instructions a cycle and runs them as soon as their inputs are there.",
+ "next": "ram",
+ "cores": [
+  {
+   "id": "core",
+   "name": "Cortex-A76",
+   "about": "Out of order, four instructions wide, eight pipelines."
+  }
+ ],
+ "pipeline": [
+  {
+   "id": "predict",
+   "core": "core",
+   "stage": "front",
+   "name": "Branch prediction",
+   "kind_of": "predictor",
+   "next": [
+    "fetch"
+   ],
+   "takes": [
+    "branch",
+    "jump"
+   ],
+   "width": {
+    "value": 8,
+    "unit": "instructions",
+    "kind": "documented",
+    "source": "https://www.androidauthority.com/cortex-a76-deep-dive-870896/",
+    "by": "Android Authority",
+    "note": "32 bytes a cycle: 32 / 4. From Arm's launch presentation of the A76, as the article reports it."
+   },
+   "about": "Runs ahead of fetch, at twice its speed, so guesses are ready before the code arrives."
+  },
+  {
+   "id": "btb",
+   "core": "core",
+   "stage": "front",
+   "name": "Branch target table",
+   "kind_of": "predictor",
+   "next": [
+    "fetch"
+   ],
+   "takes": [
+    "branch"
+   ],
+   "size": {
+    "value": null,
+    "unit": "entries",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A6.3.1 names it without a size. Table A6-4 shows how to read it, 4 ways of 1024 rows, but not how many branches a row holds."
+   },
+   "about": "Remembers where branches went."
+  },
+  {
+   "id": "indirect",
+   "core": "core",
+   "stage": "front",
+   "name": "Indirect branch targets",
+   "kind_of": "predictor",
+   "next": [
+    "fetch"
+   ],
+   "takes": [
+    "jump"
+   ],
+   "size": {
+    "value": null,
+    "unit": "entries",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A6.3.1 names it without a size."
+   },
+   "about": "Remembers where jumps through a register went."
+  },
+  {
+   "id": "ras",
+   "core": "core",
+   "stage": "front",
+   "name": "Return stack",
+   "kind_of": "predictor",
+   "next": [
+    "fetch"
+   ],
+   "takes": [
+    "jump"
+   ],
+   "size": {
+    "value": null,
+    "unit": "entries",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A6.3.1 describes it without a size. Chips and Cheese measured 11 quick places and 31 slower ones on the Neoverse N1, the server version of this core (https://chipsandcheese.com/p/deep-diving-neoverse-n1)."
+   },
+   "about": "Remembers where each call came from."
+  },
+  {
+   "id": "fetch",
+   "core": "core",
+   "stage": "front",
+   "name": "Fetch",
+   "kind_of": "width",
+   "next": [
+    "decode"
+   ],
+   "takes": [
+    "all"
+   ],
+   "width": {
+    "value": 4,
+    "unit": "instructions",
+    "kind": "documented",
+    "source": "https://www.androidauthority.com/cortex-a76-deep-dive-870896/",
+    "by": "Android Authority",
+    "note": "16 bytes a cycle: 16 / 4. From Arm's launch presentation of the A76, as the article reports it."
+   },
+   "about": "Reads code from the first instruction cache."
+  },
+  {
+   "id": "guess",
+   "core": "core",
+   "stage": "front",
+   "name": "Wrong branch guess",
+   "kind_of": "rule",
+   "next": [
+    "fetch"
+   ],
+   "takes": [
+    "branch",
+    "jump"
+   ],
+   "latency": {
+    "value": 14,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://7-cpu.com/cpu/Cortex-A76.html",
+    "by": "7-cpu.com",
+    "note": "Measured on a Cortex-A76 in a Qualcomm Snapdragon 855, not on a Raspberry Pi.",
+    "others": [
+     {
+      "value": 11,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64SchedNeoverseN1.td",
+      "by": "LLVM",
+      "note": "MispredictPenalty in the table for the Neoverse N1, which LLVM also uses for this core."
+     }
+    ]
+   },
+   "about": "The instructions on the wrong path are thrown away and fetching starts again."
+  },
+  {
+   "id": "decode",
+   "core": "core",
+   "stage": "front",
+   "name": "Decode",
+   "kind_of": "width",
+   "next": [
+    "rename"
+   ],
+   "takes": [
+    "all"
+   ],
+   "width": {
+    "value": 4,
+    "unit": "instructions",
+    "kind": "documented",
+    "source": "https://www.androidauthority.com/cortex-a76-deep-dive-870896/",
+    "by": "Android Authority",
+    "note": "Tom's Hardware, in an article paid for by Arm, also says 4, for decode, rename and commit together. From Arm's launch presentation of the A76, as the article reports it."
+   },
+   "about": "Turns instructions into the core's own steps, which may be split in two later."
+  },
+  {
+   "id": "rename",
+   "core": "core",
+   "stage": "middle",
+   "name": "Rename and dispatch",
+   "kind_of": "width",
+   "next": [
+    "rob",
+    "lq",
+    "sq",
+    "iq"
+   ],
+   "takes": [
+    "all"
+   ],
+   "width": {
+    "value": 4,
+    "unit": "instructions",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 4.1: up to 4 a cycle, split into at most 8 smaller steps called µops."
+   },
+   "about": "Gives each result a place of its own, so only true needs keep instructions in order, and hands the work to the queues."
+  },
+  {
+   "id": "limits",
+   "core": "core",
+   "stage": "middle",
+   "name": "What can be handed out together",
+   "kind_of": "rule",
+   "next": [
+    "rename"
+   ],
+   "takes": [
+    "all"
+   ],
+   "cases": [
+    {
+     "text": "a third µop for the branch pipeline",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+     "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 4.1."
+    },
+    {
+     "text": "a fifth for the two single-cycle integer pipelines",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+     "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 4.1."
+    },
+    {
+     "text": "a third for the multi-cycle pipeline",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+     "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 4.1."
+    },
+    {
+     "text": "a third for one of the vector pipelines",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+     "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 4.1."
+    },
+    {
+     "text": "a third for one of the load and store pipelines",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+     "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 4.1."
+    }
+   ],
+   "about": "In one cycle only so many µops of each sort can go to the queues; older ones go first."
+  },
+  {
+   "id": "rob",
+   "core": "core",
+   "stage": "middle",
+   "name": "Instructions in flight",
+   "kind_of": "queue",
+   "next": [
+    "retire"
+   ],
+   "takes": [
+    "all"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "size": {
+    "value": 128,
+    "unit": "instructions",
+    "kind": "documented",
+    "source": "https://www.androidauthority.com/cortex-a76-deep-dive-870896/",
+    "by": "Android Authority",
+    "note": "From Arm's launch presentation of the A76, as the article reports it.",
+    "others": [
+     {
+      "value": 128,
+      "unit": "µops",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64SchedNeoverseN1.td",
+      "by": "LLVM",
+      "note": "MicroOpBufferSize, which LLVM says is copied from the A76."
+     },
+     {
+      "value": 160,
+      "unit": "instructions",
+      "kind": "documented",
+      "source": "https://www.tomshardware.com/us/sponsored/arm-cortex-a76-deep-dive-256",
+      "by": "Tom's Hardware",
+      "note": "The article, paid for by Arm, gives 128 to 160.",
+      "most": true
+     }
+    ]
+   },
+   "about": "Keeps every instruction in program order until it is finished, so results become final in order."
+  },
+  {
+   "id": "intregs",
+   "core": "core",
+   "stage": "middle",
+   "name": "Free integer registers",
+   "kind_of": "queue",
+   "next": [],
+   "takes": [
+    "int",
+    "shift",
+    "shifted",
+    "mul",
+    "mulw",
+    "div",
+    "crc",
+    "bits",
+    "move",
+    "load"
+   ],
+   "file": "int",
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "size": {
+    "value": null,
+    "unit": "registers",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Not in Arm's manual, the Neoverse N1 guide or the articles read."
+   },
+   "about": "Each result in flight needs one."
+  },
+  {
+   "id": "fpregs",
+   "core": "core",
+   "stage": "middle",
+   "name": "Free vector registers",
+   "kind_of": "queue",
+   "next": [],
+   "takes": [
+    "fp",
+    "fmul",
+    "fmadd",
+    "fdiv",
+    "simd",
+    "vmul",
+    "crypto",
+    "fload"
+   ],
+   "file": "fp",
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "size": {
+    "value": null,
+    "unit": "registers",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Not in Arm's manual, the Neoverse N1 guide or the articles read."
+   },
+   "about": "Each result in flight needs one."
+  },
+  {
+   "id": "lq",
+   "core": "core",
+   "stage": "middle",
+   "name": "Load queue",
+   "kind_of": "queue",
+   "next": [],
+   "takes": [
+    "load",
+    "fload"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "size": {
+    "value": 68,
+    "unit": "loads",
+    "kind": "documented",
+    "source": "https://www.androidauthority.com/cortex-a76-deep-dive-870896/",
+    "by": "Android Authority",
+    "note": "From Arm's launch presentation of the A76, as the article reports it.",
+    "others": [
+     {
+      "value": 56,
+      "unit": "loads",
+      "kind": "documented",
+      "source": "https://chipsandcheese.com/p/deep-diving-neoverse-n1",
+      "by": "Chips and Cheese",
+      "note": "Where the author stopped seeing gains on a Neoverse N1, the server version of this core."
+     }
+    ]
+   },
+   "about": "Follows loads until they are final."
+  },
+  {
+   "id": "sq",
+   "core": "core",
+   "stage": "middle",
+   "name": "Store queue",
+   "kind_of": "queue",
+   "next": [],
+   "takes": [
+    "store"
+   ],
+   "held": [
+    "renamed",
+    "written"
+   ],
+   "size": {
+    "value": 72,
+    "unit": "stores",
+    "kind": "documented",
+    "source": "https://www.androidauthority.com/cortex-a76-deep-dive-870896/",
+    "by": "Android Authority",
+    "note": "When a place is free again isn't said. From Arm's launch presentation of the A76, as the article reports it.",
+    "others": [
+     {
+      "value": 44,
+      "unit": "stores",
+      "kind": "documented",
+      "source": "https://chipsandcheese.com/p/deep-diving-neoverse-n1",
+      "by": "Chips and Cheese",
+      "note": "Where the author stopped seeing gains on a Neoverse N1, the server version of this core."
+     }
+    ]
+   },
+   "about": "Follows stores until they are in the cache."
+  },
+  {
+   "id": "iq",
+   "core": "core",
+   "stage": "middle",
+   "name": "Issue queues",
+   "kind_of": "queue",
+   "next": [
+    "b",
+    "s",
+    "m",
+    "l",
+    "v0",
+    "v1"
+   ],
+   "takes": [
+    "all"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 120,
+    "unit": "µops",
+    "kind": "documented",
+    "source": "https://www.tomshardware.com/us/sponsored/arm-cortex-a76-deep-dive-256",
+    "by": "Tom's Hardware",
+    "note": "All eight queues together, in an article paid for by Arm. How the places are divided wasn't found in a page that could be opened, so one queue may fill sooner than this."
+   },
+   "about": "Hold work until its inputs are there. Eight queues, one for each pipeline, with 120 places in all."
+  },
+  {
+   "id": "b",
+   "core": "core",
+   "stage": "back",
+   "name": "Branch unit",
+   "kind_of": "unit",
+   "next": [
+    "guess",
+    "rob"
+   ],
+   "takes": [
+    "branch",
+    "jump"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 2.2."
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.3."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 2.2, each pipeline takes and completes one a cycle."
+   },
+   "about": "Finds out whether a branch was guessed right."
+  },
+  {
+   "id": "s",
+   "core": "core",
+   "stage": "back",
+   "name": "Single-cycle integer units",
+   "kind_of": "unit",
+   "next": [
+    "rob"
+   ],
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "bits",
+    "move"
+   ],
+   "count": {
+    "value": 2,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 2.2. Android Authority says two for the A76 too."
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.4."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 2.2, each pipeline takes and completes one a cycle."
+   },
+   "about": "Adds, compares, logic, shifts. One of them also passes on the data of stores."
+  },
+  {
+   "id": "m",
+   "core": "core",
+   "stage": "back",
+   "name": "Multi-cycle integer unit",
+   "kind_of": "unit",
+   "next": [
+    "rob"
+   ],
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "bits",
+    "move",
+    "shifted",
+    "mul",
+    "mulw",
+    "div",
+    "crc"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 2.2."
+   },
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.4, for an add with a longer shift. Plain work takes 1."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 2.2, each pipeline takes and completes one a cycle."
+   },
+   "about": "All the single-cycle units do, and multiplies, divides and checksums. It also passes on the data of stores."
+  },
+  {
+   "id": "l",
+   "core": "core",
+   "stage": "back",
+   "name": "Load and store units",
+   "kind_of": "unit",
+   "next": [
+    "lq",
+    "sq"
+   ],
+   "takes": [
+    "load",
+    "fload",
+    "store",
+    "atomic"
+   ],
+   "count": {
+    "value": 2,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 2.2."
+   },
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.9, for data in the first cache. 5 to a vector register (section 3.13)."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 2.2, each pipeline takes and completes one a cycle."
+   },
+   "about": "Each takes one load or one store address a cycle."
+  },
+  {
+   "id": "v0",
+   "core": "core",
+   "stage": "back",
+   "name": "Floating-point and vector unit 0",
+   "kind_of": "unit",
+   "next": [
+    "rob"
+   ],
+   "takes": [
+    "fp",
+    "fmul",
+    "fmadd",
+    "fdiv",
+    "simd",
+    "vmul",
+    "crypto"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 2.2."
+   },
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.11, for an add."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 2.2, each pipeline takes and completes one a cycle."
+   },
+   "about": "Adds, multiplies, divides, vector multiplies, encryption."
+  },
+  {
+   "id": "v1",
+   "core": "core",
+   "stage": "back",
+   "name": "Floating-point and vector unit 1",
+   "kind_of": "unit",
+   "next": [
+    "rob"
+   ],
+   "takes": [
+    "fp",
+    "fmul",
+    "fmadd",
+    "simd"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 2.2."
+   },
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.11, for an add."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 2.2, each pipeline takes and completes one a cycle."
+   },
+   "about": "Adds, multiplies, vector shifts."
+  },
+  {
+   "id": "macs",
+   "core": "core",
+   "stage": "back",
+   "name": "Adding products up",
+   "kind_of": "rule",
+   "next": [
+    "m",
+    "v0",
+    "v1"
+   ],
+   "takes": [
+    "mul",
+    "mulw",
+    "fmadd"
+   ],
+   "cases": [
+    {
+     "text": "madd w0, w1, w2, w0, repeated",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+     "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.6, one a cycle, though each takes 2."
+    },
+    {
+     "text": "madd x0, x1, x2, x0, repeated",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+     "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.6, one every 3 cycles, though each takes 4."
+    },
+    {
+     "text": "fmadd d0, d1, d2, d0, repeated",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+     "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.11, one every 2 cycles, though each takes 4."
+    }
+   ],
+   "about": "A multiply-add takes the sum it adds to late, so a chain of them waits less."
+  },
+  {
+   "id": "block",
+   "core": "core",
+   "stage": "back",
+   "name": "What holds up a unit",
+   "kind_of": "rule",
+   "next": [
+    "m",
+    "v0"
+   ],
+   "takes": [
+    "div",
+    "fdiv",
+    "mul"
+   ],
+   "cases": [
+    {
+     "text": "udiv then udiv",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+     "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.6, note 1, the second waits until the first is done."
+    },
+    {
+     "text": "mul x0, x1, x2 then another multiply",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+     "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.6, note 4, held 2 extra cycles."
+    },
+    {
+     "text": "umulh x0, x1, x2 then any work for that unit",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+     "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.6, note 5, held 3 extra cycles."
+    },
+    {
+     "text": "fdiv then fdiv",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+     "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.11, note 1."
+    }
+   ],
+   "about": "Divides and long multiplies keep others of their kind waiting."
+  },
+  {
+   "id": "regions",
+   "core": "core",
+   "stage": "back",
+   "name": "Passing vector results on",
+   "kind_of": "rule",
+   "next": [
+    "v0",
+    "v1"
+   ],
+   "takes": [
+    "fp",
+    "fmul",
+    "fmadd",
+    "simd"
+   ],
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 4.8, added when maker and user of a result are of different sorts."
+   },
+   "cases": [
+    {
+     "text": "fadd v0.4s, v1.4s, v2.4s then fmul v3.4s, v0.4s, v4.4s",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+     "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 4.8, table 40, region 2."
+    },
+    {
+     "text": "add v0.4s, v1.4s, v2.4s then fadd v3.4s, v0.4s, v4.4s",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+     "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 4.8, table 40, regions 1 and 2."
+    }
+   ],
+   "about": "Vector and floating-point units pass results on quickest among their own sort."
+  },
+  {
+   "id": "forward",
+   "core": "core",
+   "stage": "back",
+   "name": "Reading back a store",
+   "kind_of": "rule",
+   "next": [
+    "l"
+   ],
+   "takes": [
+    "load"
+   ],
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "Section 4.6 of the Neoverse N1 guide says when it works, not how long it takes."
+   },
+   "cases": [
+    {
+     "text": "str w0, [x1] then ldrh w2, [x1, #2]",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+     "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 4.6, works from the start or the middle of the stored data."
+    },
+    {
+     "text": "str w0, [x1] then ldrh w2, [x1, #1]",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+     "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 4.6, doesn't work from other places, so the load waits."
+    },
+    {
+     "text": "a load across a 64-byte line",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+     "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 4.5."
+    },
+    {
+     "text": "a store across a 16-byte boundary",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+     "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 4.5."
+    }
+   ],
+   "about": "A load can take its data from a store that isn't in the cache yet."
+  },
+  {
+   "id": "retire",
+   "core": "core",
+   "stage": "end",
+   "name": "Retire",
+   "kind_of": "width",
+   "next": [],
+   "takes": [
+    "all"
+   ],
+   "width": {
+    "value": 4,
+    "unit": "instructions",
+    "kind": "documented",
+    "source": "https://www.tomshardware.com/us/sponsored/arm-cortex-a76-deep-dive-256",
+    "by": "Tom's Hardware",
+    "note": "An article paid for by Arm: decode, rename and commit handle 4 a cycle."
+   },
+   "about": "Makes results final in program order and frees their places."
+  }
+ ],
+ "work": [
+  {
+   "id": "int",
+   "core": "core",
+   "name": "Add, subtract, logic",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.4."
+   },
+   "rate": {
+    "value": 3,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.4."
+   },
+   "example": "add x0, x1, x2"
+  },
+  {
+   "id": "shift",
+   "core": "core",
+   "name": "Shift",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.8, bitfield move, basic."
+   },
+   "rate": {
+    "value": 3,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.8."
+   },
+   "example": "lsl x0, x1, #3"
+  },
+  {
+   "id": "shifted",
+   "core": "core",
+   "name": "Add with a long shift",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.4. A left shift by 4 or less costs nothing extra."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.4. With a left shift by 4 or less, 3."
+   },
+   "example": "add x0, x1, x2, lsl #5"
+  },
+  {
+   "id": "flags",
+   "core": "core",
+   "name": "Compare",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.4."
+   },
+   "rate": {
+    "value": 3,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.4."
+   },
+   "example": "cmp x0, x1"
+  },
+  {
+   "id": "move",
+   "core": "core",
+   "name": "Copy a register or a small number",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.4, as a plain logic instruction, and section 3.8 for numbers."
+   },
+   "rate": {
+    "value": 3,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: sections 3.4 and 3.8."
+   },
+   "example": "mov x0, x1"
+  },
+  {
+   "id": "bits",
+   "core": "core",
+   "name": "Count or reverse bits",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.8."
+   },
+   "rate": {
+    "value": 3,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.8."
+   },
+   "example": "clz x0, x1"
+  },
+  {
+   "id": "mul",
+   "core": "core",
+   "name": "64-bit multiply",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.6. 3 to the sum of a like one."
+   },
+   "rate": {
+    "value": 0.333,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.6 gives 1/3."
+   },
+   "example": "mul x0, x1, x2"
+  },
+  {
+   "id": "mulw",
+   "core": "core",
+   "name": "32-bit multiply",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.6. 1 to the sum of a like one."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.6."
+   },
+   "example": "mul w0, w1, w2"
+  },
+  {
+   "id": "div",
+   "core": "core",
+   "name": "64-bit divide",
+   "latency": {
+    "value": 20,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.6, 5 to 20, by the numbers. 32-bit takes 5 to 12.",
+    "most": true
+   },
+   "rate": {
+    "value": 0.05,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.6, 1/20 to 1/5.",
+    "least": true
+   },
+   "example": "udiv x0, x1, x2"
+  },
+  {
+   "id": "crc",
+   "core": "core",
+   "name": "Checksum step",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.21."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.21."
+   },
+   "example": "crc32x w0, w1, x2"
+  },
+  {
+   "id": "branch",
+   "core": "core",
+   "name": "Branch",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.3."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.3."
+   },
+   "example": "b.eq label"
+  },
+  {
+   "id": "jump",
+   "core": "core",
+   "name": "Jump through a register",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.3."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.3."
+   },
+   "example": "br x0"
+  },
+  {
+   "id": "load",
+   "core": "core",
+   "name": "Load",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.9, for data in the first cache."
+   },
+   "rate": {
+    "value": 2,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.9."
+   },
+   "example": "ldr x0, [x1]"
+  },
+  {
+   "id": "fload",
+   "core": "core",
+   "name": "Load to a vector register",
+   "latency": {
+    "value": 5,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.13."
+   },
+   "rate": {
+    "value": 2,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.13."
+   },
+   "example": "ldr q0, [x1]"
+  },
+  {
+   "id": "store",
+   "core": "core",
+   "name": "Store",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.10."
+   },
+   "rate": {
+    "value": 2,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.10."
+   },
+   "example": "str x0, [x1]"
+  },
+  {
+   "id": "fp",
+   "core": "core",
+   "name": "Floating-point add",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.11.",
+    "others": [
+     {
+      "value": 2,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://www.tomshardware.com/us/sponsored/arm-cortex-a76-deep-dive-256",
+      "by": "Tom's Hardware",
+      "note": "For the A76 itself, in an article paid for by Arm."
+     }
+    ]
+   },
+   "rate": {
+    "value": 2,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.11."
+   },
+   "example": "fadd d0, d1, d2"
+  },
+  {
+   "id": "fmul",
+   "core": "core",
+   "name": "Floating-point multiply",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.11.",
+    "others": [
+     {
+      "value": 3,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://www.tomshardware.com/us/sponsored/arm-cortex-a76-deep-dive-256",
+      "by": "Tom's Hardware",
+      "note": "For the A76 itself, in an article paid for by Arm."
+     }
+    ]
+   },
+   "rate": {
+    "value": 2,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.11."
+   },
+   "example": "fmul d0, d1, d2"
+  },
+  {
+   "id": "fmadd",
+   "core": "core",
+   "name": "Floating-point multiply-add",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.11. 2 to the sum of the next.",
+    "others": [
+     {
+      "value": 4,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://www.tomshardware.com/us/sponsored/arm-cortex-a76-deep-dive-256",
+      "by": "Tom's Hardware",
+      "note": "For the A76 itself, in an article paid for by Arm."
+     }
+    ]
+   },
+   "rate": {
+    "value": 2,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.11."
+   },
+   "example": "fmadd d0, d1, d2, d3"
+  },
+  {
+   "id": "fdiv",
+   "core": "core",
+   "name": "Floating-point divide",
+   "latency": {
+    "value": 15,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.11, 7 to 15, by the numbers. 32-bit takes 7 to 10.",
+    "most": true
+   },
+   "rate": {
+    "value": 0.143,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.11 gives 1/7 to 2/7, and 1 / 7 is the lower end.",
+    "least": true
+   },
+   "example": "fdiv d0, d1, d2"
+  },
+  {
+   "id": "simd",
+   "core": "core",
+   "name": "Vector add",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.15."
+   },
+   "rate": {
+    "value": 2,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.15."
+   },
+   "example": "add v0.4s, v1.4s, v2.4s"
+  },
+  {
+   "id": "vmul",
+   "core": "core",
+   "name": "128-bit vector multiply",
+   "latency": {
+    "value": 5,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.15. 64-bit vectors take 4."
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.15. 64-bit vectors go one a cycle."
+   },
+   "example": "mul v0.4s, v1.4s, v2.4s"
+  },
+  {
+   "id": "crypto",
+   "core": "core",
+   "name": "AES step",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.20. Only on chips built with the encryption option."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
+    "note": "From Arm's guide for the Neoverse N1, the server version of this core: section 3.20."
+   },
+   "example": "aese v0.16b, v1.16b"
+  },
+  {
+   "id": "atomic",
+   "core": "core",
+   "name": "Atomic add",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A6.4.1 says it is done in the first cache or further out, by where the line is, but not how long it takes."
+   },
+   "example": "ldadd x0, x1, [x2]"
+  }
+ ],
+ "memory": [
+  {
+   "id": "l1i",
+   "name": "First instruction cache",
+   "kind": "cache",
+   "next": "l2",
+   "holds": "instructions",
+   "shared_by": {
+    "value": 1,
+    "unit": "cores",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A2.1: in each core."
+   },
+   "size": {
+    "value": 64,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A6.1; the same on every chip."
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A6.1.1."
+   },
+   "ways": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A6.1.1."
+   },
+   "replacement": {
+    "value": "tree-plru",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A6.1 says pseudo-LRU. Arm doesn't say it is a tree; that is this format's nearest word."
+   },
+   "bandwidth": {
+    "value": 32,
+    "unit": "bytes per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A6.1.1: 256-bit path from the second cache."
+   },
+   "about": "Holds code."
+  },
+  {
+   "id": "l1d",
+   "name": "First data cache",
+   "kind": "cache",
+   "next": "l2",
+   "shared_by": {
+    "value": 1,
+    "unit": "cores",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A2.1: in each core."
+   },
+   "size": {
+    "value": 64,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A6.1; the same on every chip."
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A6.1.2."
+   },
+   "ways": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A6.1.2."
+   },
+   "replacement": {
+    "value": "tree-plru",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A6.1 says pseudo-LRU. Arm doesn't say it is a tree; that is this format's nearest word."
+   },
+   "write": {
+    "value": "back",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A7.3: ordinary memory is kept write-back in both private caches."
+   },
+   "allocate": {
+    "value": true,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A6.2.6. It stops doing so when it sees whole lines being written, as in clearing memory."
+   },
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.androidauthority.com/cortex-a76-deep-dive-870896/",
+    "note": "From Arm's launch presentation, by Android Authority. 7-cpu.com measured 4 on a Snapdragon 855, and the Neoverse N1 guide has 4 (section 3.9)."
+   },
+   "bandwidth": {
+    "value": 32,
+    "unit": "bytes per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A6.1.2: two 128-bit paths for reading, and 256 bits for writing."
+   },
+   "misses_in_flight": {
+    "value": 20,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.androidauthority.com/cortex-a76-deep-dive-870896/",
+    "note": "From Arm's launch presentation, by Android Authority. Misses that a program causes itself, without prefetches."
+   },
+   "about": "Holds data. A prefetcher follows patterns in loads and fetches ahead into this cache and the second one; for stores only into the second (section A6.5)."
+  },
+  {
+   "id": "l2",
+   "name": "Second cache",
+   "kind": "cache",
+   "next": "l3",
+   "shared_by": {
+    "value": 1,
+    "unit": "cores",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A2.1: in each core."
+   },
+   "size": {
+    "value": null,
+    "unit": "KB",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "The chip's maker picks 128, 256 or 512 KB (section A7.1). The board's file has the real one."
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A7.1."
+   },
+   "ways": {
+    "value": 8,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A7.1."
+   },
+   "write": {
+    "value": "back",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A7.3: ordinary memory is kept write-back in both private caches."
+   },
+   "inclusive": {
+    "value": true,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A7.1: strictly for the data cache, loosely for the instruction cache."
+   },
+   "replacement": {
+    "value": "tree-plru",
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A7.1 only says dynamic biased. Table A6-29 shows 7 pseudo-LRU bits for a set of 8 ways, as a tree needs 8 - 1 = 7. How it is biased isn't published."
+   },
+   "banks": {
+    "value": 2,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Table A1-1 (implementation options): two equal banks."
+   },
+   "latency": {
+    "value": 9,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.androidauthority.com/cortex-a76-deep-dive-870896/",
+    "note": "From Arm's launch presentation, by Android Authority. 7-cpu.com measured 11 on a Snapdragon 855."
+   },
+   "misses_in_flight": {
+    "value": null,
+    "unit": "",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "22, 34 or 46 reads, as the chip's maker picks a queue of 24, 36 or 48 (section A7.3, table A7-1)."
+   },
+   "about": "Each core's own, for code and data."
+  },
+  {
+   "id": "l3",
+   "name": "Third cache",
+   "kind": "cache",
+   "next": "ram",
+   "size": {
+    "value": null,
+    "unit": "KB",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/5e7e16e0b2608e4d7f0a3030",
+    "note": "The chip's maker picks 512 KB, 1, 2 or 4 MB, or none (DynamIQ Shared Unit manual r0p2). The board's file has the real one."
+   },
+   "shared_by": {
+    "value": null,
+    "unit": "cores",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/5e7e16e0b2608e4d7f0a3030",
+    "note": "All cores of the cluster (section A5.1). The board's file says how many."
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7e16e0b2608e4d7f0a3030",
+    "note": "DynamIQ Shared Unit manual r0p2, chapter A2, L3 cache."
+   },
+   "ways": {
+    "value": 16,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7e16e0b2608e4d7f0a3030",
+    "note": "DynamIQ Shared Unit manual r0p2, chapter A2, L3 cache."
+   },
+   "write": {
+    "value": "back",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7e16e0b2608e4d7f0a3030",
+    "note": "DynamIQ Shared Unit manual r0p2, table of ACE transactions: changed lines are written when they are dropped."
+   },
+   "inclusive": {
+    "value": "exclusive",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7e16e0b2608e4d7f0a3030",
+    "note": "Section A5.2. Not for lines that several cores share."
+   },
+   "replacement": {
+    "value": null,
+    "unit": "",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/5e7e16e0b2608e4d7f0a3030",
+    "note": "Chapter A5 names no policy."
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/5e7e16e0b2608e4d7f0a3030",
+    "note": "It depends on the chip and its clocks. Table A5-1 has 3 to 6 cycles for the memory alone; Android Authority reports Arm's 31 cycles in all."
+   },
+   "about": "Shared by the cores, in the block that joins them. Data comes here when a core drops it and leaves when that core takes it back; data that two cores read stays (section A5.2 of that block's manual)."
+  },
+  {
+   "id": "itlb",
+   "name": "First address table for code",
+   "kind": "tlb",
+   "next": "tlb",
+   "holds": "instructions",
+   "shared_by": {
+    "value": 1,
+    "unit": "cores",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A2.1: in each core."
+   },
+   "size": {
+    "value": 48,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A5.2.1."
+   },
+   "line": {
+    "value": 4096,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "The smallest page. Larger ones fit too (section A5.2)."
+   },
+   "ways": {
+    "value": "full",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A5.2.1."
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A5.2.1."
+   },
+   "replacement": {
+    "value": null,
+    "unit": "",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A5.2 names no policy."
+   },
+   "about": "Remembers the last pages that code came from."
+  },
+  {
+   "id": "dtlb",
+   "name": "First address table for data",
+   "kind": "tlb",
+   "next": "tlb",
+   "for": "l1d",
+   "shared_by": {
+    "value": 1,
+    "unit": "cores",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A2.1: in each core."
+   },
+   "size": {
+    "value": 48,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A5.2.2."
+   },
+   "line": {
+    "value": 4096,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "The smallest page. Larger ones fit too (section A5.2)."
+   },
+   "ways": {
+    "value": "full",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A5.2.2."
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A5.2.2."
+   },
+   "replacement": {
+    "value": null,
+    "unit": "",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A5.2 names no policy."
+   },
+   "about": "Remembers the last pages that data came from."
+  },
+  {
+   "id": "tlb",
+   "name": "Second address table",
+   "kind": "tlb",
+   "next": null,
+   "shared_by": {
+    "value": 1,
+    "unit": "cores",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A2.1: in each core."
+   },
+   "size": {
+    "value": 1280,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A5.2.3, table A5-3."
+   },
+   "line": {
+    "value": 4096,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "The smallest page. Larger ones fit too (section A5.2)."
+   },
+   "ways": {
+    "value": 5,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A5.2.3, table A5-3."
+   },
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A5.2.3: usually, and longer for another page size."
+   },
+   "misses_in_flight": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A5.2.3: four lookups in memory at once."
+   },
+   "replacement": {
+    "value": null,
+    "unit": "",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/602fa9141e2cbd4091013c48",
+    "note": "Section A5.2 names no policy."
+   },
+   "about": "Asked when a first table misses, for code and data alike. It also keeps the steps in between of page table lookups, so there is no separate cache for those, and can fetch the next translation ahead."
+  },
+  {
+   "id": "ram",
+   "name": "Main memory",
+   "kind": "main",
+   "next": null,
+   "about": "The DRAM on the board. The board's own file gives its size and speed."
+  }
+ ],
+ "notes": [
+  "Arm's own guide for the Cortex-A76 (PJDOC-466751330-7215) couldn't be opened: its address gives page not found. Pipelines and latencies are from Arm's guide for the Neoverse N1, issue 4.0, its server version. LLVM uses the N1's table for the A76 too.",
+  "Arm's manual is for revision r3p1 of the core, and the shared cache's for r0p2 of its block. The Raspberry Pi 5 may have later ones."
+ ]
+}
