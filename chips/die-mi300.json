@@ -1,0 +1,129 @@
+{
+ "id": "die-mi300",
+ "name": "MI300 (8 XCD) (the die)",
+ "maker": "AMD",
+ "kind": "gpu",
+ "page": "/forensics/#die=mi300",
+ "units": [
+  {
+   "id": "xcd",
+   "name": "compute die",
+   "parent": null,
+   "count": 8,
+   "about": "XCD or GCD: one piece of silicon with compute units."
+  },
+  {
+   "id": "cu",
+   "name": "compute unit",
+   "parent": "xcd",
+   "count": 320,
+   "about": "AMD's counterpart of an SM."
+  },
+  {
+   "id": "mall_mb",
+   "name": "MB of Infinity Cache",
+   "parent": null,
+   "count": 1,
+   "about": "The last cache before memory."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "xcd",
+   "name": "In the full design, one package",
+   "value": 8,
+   "unit_of": "compute dies",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  },
+  {
+   "unit": "cu",
+   "name": "In the full design, one package",
+   "value": 320,
+   "unit_of": "compute units",
+   "kind": "documented",
+   "source": "https://www.amd.com/content/dam/amd/en/documents/instinct-tech-docs/white-papers/amd-cdna-3-white-paper.pdf"
+  },
+  {
+   "unit": "mall_mb",
+   "name": "In the full design, one package",
+   "value": 256,
+   "unit_of": "MB of Infinity Cache",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  },
+  {
+   "unit": "xcd",
+   "name": "On in Instinct MI300X",
+   "value": 8,
+   "unit_of": "compute dies",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  },
+  {
+   "unit": "cu",
+   "name": "On in Instinct MI300X",
+   "value": 304,
+   "unit_of": "compute units",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  },
+  {
+   "unit": "mall_mb",
+   "name": "On in Instinct MI300X",
+   "value": 256,
+   "unit_of": "MB of Infinity Cache",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  },
+  {
+   "unit": "xcd",
+   "name": "On in Instinct MI325X",
+   "value": 8,
+   "unit_of": "compute dies",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  },
+  {
+   "unit": "cu",
+   "name": "On in Instinct MI325X",
+   "value": 304,
+   "unit_of": "compute units",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  },
+  {
+   "unit": "mall_mb",
+   "name": "On in Instinct MI325X",
+   "value": 256,
+   "unit_of": "MB of Infinity Cache",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  },
+  {
+   "unit": "xcd",
+   "name": "On in Instinct MI300A",
+   "value": 6,
+   "unit_of": "compute dies",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  },
+  {
+   "unit": "cu",
+   "name": "On in Instinct MI300A",
+   "value": 228,
+   "unit_of": "compute units",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  },
+  {
+   "unit": "mall_mb",
+   "name": "On in Instinct MI300A",
+   "value": 256,
+   "unit_of": "MB of Infinity Cache",
+   "kind": "documented",
+   "source": "https://rocm.docs.amd.com/en/docs-10.2.0/reference/gpu-specs.html"
+  }
+ ],
+ "curves": []
+}
