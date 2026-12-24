@@ -302,6 +302,21 @@ def on_chip(m, chip) -> dict:
     return m | {"count": count, "shared_by": shared}
 
 
+def stages(chip) -> list[dict]:
+    import pipeline_facts                       # it uses this file's helpers
+    return pipeline_facts.stages(chip)
+
+
+def work(chip) -> list[dict]:
+    import pipeline_facts
+    return pipeline_facts.work(chip)
+
+
+def clean(row) -> dict:
+    """A row as the chip file has it: links for pages, and no search words."""
+    return {k: {n: x for n, x in v.items() if n != "words" and x is not None or n == "value"} | {"source": link(v["source"])} if isinstance(v, dict) else v for k, v in row.items()}
+
+
 def values(level):
     return [(k, v) for k, v in level.items() if isinstance(v, dict)]
 
@@ -316,6 +331,7 @@ def commit():
 
 
 def build(chip) -> dict:
+    import pipeline_facts
     n = 3 if chip == WH else 4
     units = [{"id": u[0], "name": u[1], "parent": u[2], "count": u[n], "about": u[5]} for u in UNITS if u[n] is not None]
     facts = [{"unit": u, "name": name, "value": value, "unit_of": of, "kind": "documented", "source": link(page), "note": note}
@@ -332,8 +348,8 @@ def build(chip) -> dict:
                    "points": [[p, round(4096 * 1.35e9 / p / 1e12, 3)] for p in (1, 2, 3, 4)], "kind": "modelled", "source": source,
                    "note": "Worked out from one MVMUL a cycle; the page's own figures are for Wormhole only."}]
     return {"id": chip, "name": NAMES[chip], "maker": "Tenstorrent", "kind": "accelerator", "page": "/tt/", "units": units, "facts": facts, "curves": curves,
-            "memory": [{k: {n: x for n, x in v.items() if n != "words" and x is not None or n == "value"} | {"source": link(v["source"])} if isinstance(v, dict) else v
-                        for k, v in on_chip(m, chip).items()} for m in memory(chip)]}
+            "memory": [clean(on_chip(m, chip)) for m in memory(chip)], "cores": pipeline_facts.CORES,
+            "pipeline": [clean(x) for x in stages(chip)], "work": [clean(x) for x in work(chip)]}
 
 
 def path(chip) -> Path:
@@ -352,7 +368,7 @@ def check(docs) -> list[str]:
         elif not re.search(words, file.read_text(encoding="utf-8")):
             bad.append(f"{u}, {name}: {page} doesn't say it")
     for chip in NAMES:
-        for level in memory(chip):
+        for level in memory(chip) + stages(chip) + work(chip):
             for key, v in values(level):
                 file = Path(docs, v["source"])
                 if not v["source"].startswith("http") and not file.is_file():
@@ -367,8 +383,9 @@ def main(argv) -> int:
         import ttcore
         docs = ttcore.docs()
         bad = check(docs)
-        levels = sum("words" in v for chip in NAMES for level in memory(chip) for _, v in values(level))
-        print("\n".join(bad) or f"All {len(BOTH) + len(ONLY[WH]) + len(ONLY[BH])} documented facts and {levels} documented values of the memory levels are on the pages they cite.")
+        levels = sum(bool(v.get("words")) for chip in NAMES for level in memory(chip) for _, v in values(level))
+        steps = sum(bool(v.get("words")) for chip in NAMES for x in stages(chip) + work(chip) for _, v in values(x))
+        print("\n".join(bad) or f"All {len(BOTH) + len(ONLY[WH]) + len(ONLY[BH])} documented facts, {levels} values of the memory levels and {steps} of the pipeline are on the pages they cite.")
         return 1 if bad else 0
     for chip in NAMES:
         path(chip).parent.mkdir(exist_ok=True)

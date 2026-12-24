@@ -8,7 +8,7 @@ run in Tenstorrent's simulator) and NVIDIA GPUs (the recorded example, or your o
     python3 explorer.py cycles FILE[:FUNCTION]    a loop cycle by cycle: what each instruction waited for, and what limits it (docs/CPU_DEEP.md)
     python3 explorer.py memory FILE[:FUNCTION]    every load and store: steps, lines, reuse, lines two threads both write
     python3 explorer.py lower FILE            every form it takes on the way to the hardware: --list, --form ID, --pass N, --diff
-    python3 explorer.py tt FILE.c             build, check and simulate a Tenstorrent kernel, as text
+    python3 explorer.py tt FILE.c             build, check and simulate a Tenstorrent kernel, as text (--units: which unit takes each instruction, and its waits)
     python3 explorer.py tt grid | core | noc | memory  a saved Tenstorrent report closely: every core, one core over time, the network, memory (docs/PERF_TT.md)
     python3 explorer.py amd FILE.cl           build an OpenCL C or HIP kernel for AMD GPUs: registers, waves, assembly (--chip, --asm, --json)
     python3 explorer.py tt-setup              fetch and build ttsim, once

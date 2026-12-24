@@ -54,6 +54,8 @@ def tenstorrent(args):
         raise SystemExit("Name a kernel file, or use --audit.")
     source, lang = Path(args.file).read_text(), "c++" if args.file.endswith((".cc", ".cpp", ".cxx")) else "c"
     out, bad = {}, False
+    if args.units:
+        return tt_units(args, source, lang)
     for chip in args.chip or list(ttcore.CHIPS):
         built = ttcore.compile_kernel(source, chip, args.flags, lang)
         if not built["ok"]:
@@ -84,6 +86,39 @@ def tenstorrent(args):
     if args.json:
         print(json.dumps(out, indent=1))
     return 1 if bad else 0
+
+
+def tt_units(args, source, lang):
+    """`tt FILE --units`: which unit takes each instruction, what it waits for and what may be working beside it."""
+    import ttcore
+    out = {}
+    for chip in args.chip or list(ttcore.CHIPS):
+        built = ttcore.compile_kernel(source, chip, args.flags, lang)
+        if not built["ok"]:
+            raise SystemExit("\n".join(f"{args.file}:{x['line']}:{x['col']}: {x['text']}" for x in built["problems"]))
+        names = built["pipeline"]["units"]
+        out[chip] = {"kind": built["pipeline"]["kind"], "functions": built["pipeline"]["functions"], "rows": [{"row": i, **r} for i, r in enumerate(built["rows"])]}
+        if args.json:
+            continue
+        print(f"{ttcore.CHIPS[chip]['label']}, modelled from Tenstorrent's documents: the earliest cycle each instruction could start, never a measured time")
+        for f in built["functions"]:
+            rows = [(i, r) for i, r in enumerate(built["rows"][f["start"]:f["end"]], f["start"]) if r.get("vec") == "tensix" or r.get("pipe", {}).get("why")]
+            if not rows:
+                continue
+            print(f"  {f['name']}")
+            built_later = sum(r["pipe"]["unit"] is None and r["op"] == "sw" for _, r in rows)
+            if built_later:
+                print(f"    {built_later} instructions are built while running, so their units aren't known here.")
+            for _, r in rows:
+                p = r["pipe"]
+                if p["unit"] is None and r["op"] == "sw":
+                    continue
+                print(f"    {'' if p['at'] is None else p['at']:>4}  {r['op']:<12} {names.get(p['unit'], '?'):<19} {'beside ' + ', '.join(names[u].lower() for u in p['beside']) if p['beside'] else ''}".rstrip())
+                for text in ([p["why"]] if p.get("why") else []) + [f"waits for {w['for']}" + (f": {w['cycles']} cycle{'s' * (w['cycles'] != 1)}" if w["cycles"] else "" if w["sure"] else " (if it isn't there yet)") for w in p["waits"]]:
+                    print(f"          {text}")
+    if args.json:
+        print(json.dumps(out, indent=1))
+    return 0
 
 
 def amd_run(args, source=None, lang=None):
@@ -515,6 +550,7 @@ def main(argv=None):
     t.add_argument("--chip", action="append", choices=["wh", "bh"])
     t.add_argument("--flags", default="-O2")
     t.add_argument("--json", action="store_true")
+    t.add_argument("--units", action="store_true", help="which unit takes each instruction, what it waits for and what may work beside it, without simulating")
     t.add_argument("--audit", action="store_true", help="compare ttsim with the docs again and rewrite tt/audit/audit.json")
     b = sub.add_parser("bench", help="compile, model and run a file, as text")
     b.add_argument("file")
