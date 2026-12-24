@@ -3,8 +3,18 @@
 Says why a C or C++ function, or a whole program, is slow on this Mac. It needs an Apple chip and the full Xcode; no root, and the
 file isn't changed.
 
-    python3 explorer.py why sum.c:average         # one function, with made-up inputs
+    python3 explorer.py why sum.c:average         # one function
     python3 explorer.py why program.c             # a file with a main, as it is, threads included
+
+## One function: its real run first
+
+- **The file has a `main`:** the function is explained inside the program's own run, with its real arguments and data. The shares count its own
+  time only, from all its callers together; what it calls, and its waits for locks, aren't in them.
+- **There is no `main`, the run hardly gets to the function, or you give a size (`--set n=1000000`):** it is called on its own. Inputs you
+  didn't give are made up, and the answer's first sentence says so, with the amount of data. In the record: `workload.made_up`, `workload.bytes`.
+  When a real run was tried first, the answer says why it wasn't used.
+
+A function that the compiler would merge into its callers is kept apart for this, and the answer says that too.
 
 ## Where the numbers come from
 
@@ -75,8 +85,14 @@ lost most samples twice, or more of the time couldn't be checked than the first 
 - A program is run three times in a sandbox (four when samples were lost): recorded, plain, and with its addresses watched. It can't write outside a temporary folder, use the
   network or read your home folder, so a program that needs its data files will fail.
 - A function's arguments must be numbers or pointers to numbers. For others, give a file with a `main` that calls it.
-- Made-up sizes fit in the first cache. Give your own (`n=1000000`) to see what memory costs.
+- Made-up sizes fit in the first cache, though the function may reach more data by itself. Give your own (`n=1000000`) to see what memory costs.
 - Not covered: x86, Python, C++ templates and methods, OpenMP, Grand Central Dispatch, and programs with several source files.
+
+## Changed since the runs below, and not graded
+
+The explanation of a function inside its real run, two new costs (a stored value that is handed over sooner than its full price, and atomic
+updates one after another) and a price for loading a just stored value that competes with the counted waits. The 40 tuned programs were not run again with these.
+`planted/cases.json` has 15 new held-out programs. They have never been run.
 
 ## Known gaps
 
