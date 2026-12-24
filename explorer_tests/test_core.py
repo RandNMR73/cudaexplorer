@@ -289,6 +289,14 @@ class AnyFunction(unittest.TestCase):
         self.assertIn("only 16 turns", pipe.weigh(c, {"cycles": 42.0})["says"])
         self.assertNotIn("only", pipe.weigh({**c, "turns": 4096}, {"cycles": 42.0})["says"])
 
+    def test_calls_that_overlap_are_not_the_models_fault(self):
+        """A sum of 256 floats took 8.72 cycles a turn where its chain needs 10.64. Of 16,384 it took 10.89."""
+        got = {"cycles": 10.64, "instructions": 28, "holds": pipe.holds(pipe.chip("apple_m3"), "p")}
+        self.assertEqual(got["holds"], 315 * 7)
+        self.assertIn("can start while the last one", pipe.weigh({"cycles": 8.72, "turns": 64}, got)["says"])
+        self.assertIn("really goes faster", pipe.weigh({"cycles": 8.72, "turns": 4096}, got)["says"])        # 2% of the call could overlap, and 18% is missing
+        self.assertIn("really goes faster", pipe.weigh({"cycles": 8.72, "turns": 64}, {**got, "holds": None})["says"])
+
 
 if __name__ == "__main__":
     unittest.main()

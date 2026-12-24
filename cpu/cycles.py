@@ -418,7 +418,7 @@ def view(built, start, end, cpu=None, first=0, turns=3, syntax="intel"):
              "waits_for_place": r["wait_place"], "chain": r["row"] in chain} for r in g["rows"]]
     chip = next(c for c in pipe.chips() if c["id"] == at[0])
     return {"kind": "modelled", "model": f"core/model.py, with core/chips/{at[0]}.json: each part of the core and its size", "cpu": {"id": ":".join(at), "label": f"{chip['name']}, {next(c['name'] for c in chip['cores'] if c['id'] == at[1]).lower()}"},
-            "start": start, "end": end, "first": g["from"], "turns": turns, "cycles": g["cycles"], "range": None, "states": g["states"], "unchecked": g["unchecked"], "ipc": g["ipc"], "instructions": n,
+            "start": start, "end": end, "first": g["from"], "turns": turns, "cycles": g["cycles"], "range": None, "states": g["states"], "holds": g["holds"], "unchecked": g["unchecked"], "ipc": g["ipc"], "instructions": n,
             "limit": {"id": g["least"][0]["id"] if g["least"] else None, "text": g["headline"]}, "bounds": [{"id": x["id"], "cycles": round(x["cycles"], 3), "text": x["text"], "kind": "modelled"} for x in g["least"]],
             "chain": g["chain"], "held": [{"kind": b["cause"], "row": b["row"], "unit": None, "cycles": round(b["slots"] / g["slot_total"] * g["cycles"], 3), "text": b["text"]} for b in g["because"]],
             "rows": rows, "steps": steps, "units": {}, "width": g["width"], "sources": g["sources"], "note": g["note"], "doubts": g["doubts"]}
@@ -431,7 +431,7 @@ def beside(args, built, start, end, got):
     if got["unchecked"]:
         return {"error": got["unchecked"]}
     import pipe
-    return pipe.compare(args, built, start, end, {"cycles": got["cycles"], "states": got["states"]})
+    return pipe.compare(args, built, start, end, {k: got[k] for k in ("cycles", "states", "holds", "instructions")})
 
 
 def _chain(free, n):
