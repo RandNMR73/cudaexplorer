@@ -1,0 +1,267 @@
+/* app.js: the embedded explorer. One kernel, built for a Raspberry Pi or a microcontroller, with what its loop should cost,
+   how much of the chip it takes, and what it does in QEMU. Everything it shows comes from embedded/emapi.py. */
+"use strict";
+(async () => {
+  const { $, h, call, store, num, size, kind } = KX;
+  KX.theme();
+  const S = { state: null, ed: null, marks: null, built: null, run: null, seq: 0, busy: false, running: false, tab: "cost", loop: 0, times: {}, all: null, name: "" };
+  const args = () => ({ source: S.ed.getValue(), lang: $("lang").value, board: $("board").value, flags: $("flags").value.trim() });
+  const board = () => S.state.boards[$("board").value];
+  const fact = (unit, name, b = board()) => b.facts.find((x) => x.unit === unit && x.name === name);
+  const plain = (x) => x.toLocaleString("en-US", { maximumFractionDigits: x < 100 ? 2 : 0 });
+  const span = (t) => plain(t.cycles) + (t.most !== t.cycles ? " to " + plain(t.most) : "");
+  const loops = () => S.built?.loops || [];
+
+  /* ---------------- build */
+  async function build() {
+    const seq = ++S.seq, a = args(), of = JSON.stringify(a);
+    store.set("em.source", { text: a.source, lang: a.lang, example: $("example").value });
+    store.set("em.board", a.board); store.set("em.flags." + a.board, a.flags);
+    S.busy = true; S.error = null; frame(); if (!S.built) draw();
+    try {
+      const got = await call("compile", a);
+      if (seq !== S.seq) return;
+      S.problems = got.problems; S.stale = !got.ok && !!S.built;
+      if (got.ok) { S.built = got; S.of = of; S.loop = 0; S.times = { 0: got.timing || { error: got.timing_error } }; }
+    } catch (e) { if (seq !== S.seq) return; S.error = e.message; S.problems = []; S.stale = !!S.built; }
+    if (S.run && S.run.of !== of) S.run = null;
+    if (S.all && S.all.of !== a.source + a.lang) S.all = null;
+    S.runError = null; S.busy = false; frame(); list(); problems(); draw(); forms();
+  }
+  async function run() {
+    if (S.running) return;
+    leave(); S.running = true; S.run = null; $("run").disabled = true; pickTab("run");
+    await build();
+    if (S.error || S.stale || !S.built) S.runError = "Fix the build first.";
+    else {
+      const a = args();
+      try { S.run = { ...(await call("run", a)), of: JSON.stringify(a) }; } catch (e) { S.run = null; S.runError = e.message; }
+    }
+    S.running = false; $("run").disabled = false; draw();
+  }
+  /* The time of a loop other than the main one, asked for when it is chosen. */
+  async function choose(i) {
+    S.loop = i; frame(); mark(true);
+    if (!S.times[i]) {
+      const l = loops()[i], seq = S.seq;
+      let got; try { got = await call("timing", { ...args(), start: l.start, end: l.end }); } catch (e) { got = { error: e.message }; }
+      if (seq !== S.seq) return;
+      S.times[i] = got;
+    }
+    frame(); draw();
+  }
+
+  function frame() {
+    $("flags").classList.toggle("bad", /isn't allowed/.test(S.error || ""));
+    document.querySelector(".busy")?.remove();
+    if (S.busy) $("listing").parentElement.prepend(h("div", { class: "busy", role: "status", "aria-label": "Building" }));
+    const b = S.built;
+    $("listinfo").textContent = b ? (S.stale ? "From the last build that worked. " : "") + size(b.memory.code + b.memory.constants) : "";
+    $("listinfo").title = "Code and constants";
+    $("srcinfo").textContent = b ? `n = ${b.plan.n.toLocaleString("en-US")}` : "";
+    const all = loops(), t = S.times[S.loop];
+    $("loop").replaceChildren(...(!b ? [] : !all.length ? [h("span", { class: "muted" }, "No loop to time")] : [
+      all.length > 1 ? h("select", { class: "field", "aria-label": "Loop", onchange: (e) => choose(+e.target.value) }, all.map((l, i) => h("option", { value: i, selected: i === S.loop }, `Loop at line ${l.lines[0] ?? "?"}${l.function === "kernel" ? "" : " in " + l.function}`)))
+        : h("span", {}, `Loop at line ${all[0].lines[0] ?? "?"}`),
+      ...(!t ? [h("span", { class: "muted" }, "Timing…")] : t.error ? [h("span", { class: "muted" }, "No time for it. See Cost.")] : [h("b", {}, `${span(t)} cycles an iteration`), kind(t.kind), !t.complete && h("span", { class: "muted" }, "without its calls")])].filter(Boolean)));
+  }
+  const mark = (go) => { const l = loops()[S.loop]; if (!S.list || !l) return; S.list.inside((i) => i >= l.start && i <= l.end); if (go) S.list.row(l.start).scrollIntoView({ block: "center" }); };
+  function list() {
+    const host = $("listing"); S.list = null;
+    if (S.error && !S.built) return host.replaceChildren(h("div", { class: "error" }, S.error));
+    if (!S.built) return host.replaceChildren(h("div", { class: "empty" }, h("b", {}, "No listing yet"), "Fix the errors under the source and it appears here."));
+    S.list = KX.listing(host, { rows: S.built.rows, functions: S.built.functions, onLine: (l) => point(l, true), onRow: (i) => { const r = S.built.rows[i]; if (r.line) S.ed.revealLineInCenterIfOutsideViewport(r.line); } });
+    if (S.error) host.prepend(h("div", { class: "error" }, S.error));
+    mark(true); S.list.mark(S.line);
+  }
+  function point(line, fromList) {
+    S.line = line; S.list?.mark(line, !fromList);
+    S.marks.set(line ? [{ range: new monaco.Range(line, 1, line, 1), options: { isWholeLine: true, className: "srcline" } }] : []);
+  }
+  function problems() {
+    const all = (S.problems || []).slice().sort((a, b) => a.level.localeCompare(b.level) || a.line - b.line);
+    $("problems").replaceChildren(...all.map((p) => h("button", { onclick: () => { S.ed.setPosition({ lineNumber: p.line, column: p.col }); S.ed.revealLineInCenter(p.line); S.ed.focus(); } },
+      h("span", { class: "lv " + p.level }, p.level === "error" ? "Error" : "Warning"), `Line ${p.line}: ${p.text}`)));
+    monaco.editor.setModelMarkers(S.ed.getModel(), "build", all.map((p) => ({ startLineNumber: p.line, endLineNumber: p.line, startColumn: p.col, endColumn: p.col + 1, message: p.text, severity: p.level === "error" ? 8 : 4 })));
+  }
+
+  /* ---------------- results */
+  const TABS = [["cost", "Cost"], ["run", "Simulation"], ["all", "Every board"], ["chip", "Board"]];
+  function draw() {
+    if (!S.state) return;
+    const v = { cost, run: ran, all: every, chip }[S.tab]();
+    $("tabtools").replaceChildren(...(v.tools || []));
+    $("out").replaceChildren(...[].concat(v.body).filter(Boolean));
+  }
+  const table = (head, rows) => h("div", { class: "wrap" }, h("table", { class: "t left" }, h("thead", {}, h("tr", {}, head.map((x) => h("th", {}, x)))), h("tbody", {}, rows)));
+  const share = (x, whole) => size(x) + (whole ? `, ${x / whole < .0001 ? "under 0.01" : (100 * x / whole).toFixed(x / whole < .01 ? 2 : 1)}% of ${size(whole)}` : "");
+  const waiting = () => ({ body: h("div", { class: "empty" }, h("b", {}, S.busy ? "Building…" : "No build yet"), S.busy ? "" : "Fix the errors under the source first.") });
+
+  function cost() {
+    const b = S.built, t = S.times[S.loop];
+    if (!b) return waiting();
+    const m = b.memory, k = m.stack.kernel, out = [], add = (name, ...x) => out.push(h("dt", {}, name), h("dd", {}, ...x)), p = (...x) => h("p", {}, ...x);
+    if (!loops().length) add("Time", "This build has no loop to time.");
+    else if (!t) add("Time", "Timing…");
+    else if (t.error) add("Time", t.error);
+    else {
+      add("Time", h("b", {}, `${span(t)} cycles`), ` an iteration, for ${t.instructions} instructions`, kind(t.kind), t.text && p(t.text), t.limit && p(t.limit.text), (t.low || []).map((x) => h("p", { style: "color:var(--warn)" }, x.text)), t.warn && p(t.warn), p(t.assumes));
+      if (t.ports.length) add("Busiest parts", t.ports.slice().sort((x, y) => y.use - x.use).slice(0, 5).map((x) => `${x.name}: ${num(x.use)}`).join(" · "), p("Cycles of work for each part of the core in one iteration."));
+    }
+    for (const n of b.notes) add({ float: "Software floating point", divide: "Software divide", long: "64-bit maths", unaligned: "Unaligned data" }[n.sort] || "Watch", n.text, p(n.try));
+    if (b.flash) add("Flash", b.flash.text, b.flash.wait && kind(b.flash.wait.kind), p("Source: " + (b.flash.wait ? b.flash.wait.source : b.flash.source)));
+    add("Code", share(m.code + m.constants, m.flash_size), m.constants ? p(`${size(m.constants)} of it is constants.`) : "");
+    add("Stack", k ? `${size(k.bytes)} in the kernel itself` + (k.fixed ? "" : ", and more that depends on the input") : "Not reported by the compiler", p("What it calls needs more. Simulate measures how deep it really goes."));
+    add("Data", h("span", { class: m.ram_size && m.buffers + m.variables > m.ram_size ? "bad" : "" }, `${share(m.buffers + m.variables, m.ram_size)} at n = ${m.n.toLocaleString("en-US")}`), m.ram_size && m.buffers + m.variables > m.ram_size ? p("That doesn't fit. Set a smaller //@ n.") : "");
+    return { body: h("dl", { class: "facts" }, out) };
+  }
+
+  const words = (c) => (c.same ? "The same bits" : c.max == null ? "Not finite" : `Largest difference ${c.max.toPrecision(2)}, at ${c.buffer}[${c.index}]`);
+  function ran() {
+    const r = S.run, no = S.state.cannot_run[$("board").value];
+    if (S.runError) return { body: h("div", { class: "error" }, S.runError) };
+    if (!r) return { body: h("div", { class: "empty" }, h("b", {}, S.running ? "Simulating…" : no ? "Can't simulate this one" : "Not run yet"), S.running ? "" : no || `Simulate runs it in ${board().emulator.says}, and checks the results against this Mac.`) };
+    const c = r.ran, total = c.kernel + c.library, line = (n) => S.ed.getModel().getLineContent(Math.min(n, S.ed.getModel().getLineCount())).trim();
+    const head = [];
+    const add = (name, ...x) => head.push(h("dt", {}, name), h("dd", {}, ...x));
+    add("Against this Mac", h("b", { class: r.mac.ok ? "good" : "bad" }, r.mac.ok ? "Right" : "Wrong"), `. ${words(r.mac)}, at n = ${r.n.toLocaleString("en-US")}`);
+    if (r.reference) add("Against reference()", h("b", { class: r.reference.ok ? "good" : "bad" }, r.reference.ok ? "Right" : "Wrong"), `. ${words(r.reference)}`);
+    add("Instructions", `${total.toLocaleString("en-US")} at n = ${c.n}${c.cut ? ", when it was cut off" : ""}: ${c.kernel.toLocaleString("en-US")} in the kernel, ${c.library.toLocaleString("en-US")} in library routines`, c.note && h("p", {}, c.note));
+    add("Stack", `${size(r.stack)} touched`);
+    add("Machine", r.says + ".", h("p", {}, "QEMU shows that code is right and what ran. It doesn't model time, so there is none here."), ...r.notes.map((x) => h("p", {}, x)));
+    const rows = c.lines.map((x) => h("tr", { onmouseenter: () => point(x.line) }, h("td", {}, x.line), h("td", {}, x.times.toLocaleString("en-US")), h("td", {}, (100 * x.times / total).toFixed(1) + "%"), h("td", { class: "code" }, line(x.line))));
+    const lib = c.library_parts.map((x) => h("tr", {}, h("td", {}, "Library"), h("td", {}, x.times.toLocaleString("en-US")), h("td", {}, (100 * x.times / total).toFixed(1) + "%"), h("td", { class: "code" }, x.name)));
+    return { tools: [kind("simulated")], body: [h("dl", { class: "facts" }, head), table(["Line", "Instructions", "Share", "Code"], [...rows, ...lib])] };
+  }
+
+  async function compare() {
+    const a = args(); S.all = { of: a.source + a.lang, busy: true }; draw();
+    try { S.all = { of: S.all.of, ...(await call("compare", { source: a.source, lang: a.lang })) }; } catch (e) { S.all = { of: S.all.of, error: e.message }; }
+    draw();
+  }
+  function every() {
+    const x = S.all, sorts = { float: "floating point", divide: "divide", long: "64-bit maths", unaligned: "unaligned data", copy: "copies" };
+    if (!x) return { body: h("div", { class: "empty" }, h("b", {}, "The same kernel on every board"), h("button", { class: "btn", style: "margin-top:10px", onclick: compare }, "Build for all")) };
+    if (x.busy) return { body: h("div", { class: "empty" }, h("b", {}, "Building for each board…")) };
+    if (x.error) return { body: h("div", { class: "error" }, x.error) };
+    return { body: [table(["Board", "Core", "Main loop, cycles", "", "Code", "Stack", "In software"], x.rows.map((r) => { const t = r.timing, m = r.memory;
+      return h("tr", { class: r.board === $("board").value ? "me" : "", style: "cursor:pointer", onclick: () => { $("board").value = r.board; swap(); } }, h("td", {}, r.name), h("td", {}, r.core), h("td", {}, t ? span(t) + (t.complete ? "" : ", without its calls") : "None", !t && h("p", { class: "note", style: "margin:0;padding:0" }, r.error)),
+        h("td", {}, t && kind(t.kind), t && t.own === false && h("span", { class: "muted" }, ` with ${t.table}'s table`)), h("td", {}, m ? size(m.code + m.constants) : ""), h("td", {}, m?.stack.kernel ? size(m.stack.kernel.bytes) : ""), h("td", {}, (r.notes || []).map((n) => sorts[n]).join(", "))); })),
+      h("p", { class: "note" }, "Each board has its own usual flags. The compiler unrolls and vectorizes differently for each core, so one iteration isn't the same work everywhere. Nothing ran.")] };
+  }
+
+  function chip() {
+    const b = board(), show = (x) => (x.value == null ? "Not known" : x.unit_of === "bytes" ? size(x.value) : x.unit_of === "Hz" ? num(x.value / 1e6, 0) + " MHz" : `${typeof x.value === "number" ? x.value.toLocaleString("en-US") : x.value} ${x.unit_of}`);
+    const web = (t) => { const m = /https?:\/\/[^\s,;)]+/.exec(t); return m ? [t.slice(0, m.index), h("a", { href: m[0].replace(/\.$/, ""), target: "_blank", rel: "noreferrer" }, m[0].replace(/\.$/, "")), t.slice(m.index + m[0].replace(/\.$/, "").length)] : [t]; };
+    const unit = Object.fromEntries(b.units.map((u) => [u.id, u.name]));
+    return { body: [table(["Part", "Fact", "Value", "", "What it means", "Source"], b.facts.map((x) => h("tr", {}, h("td", {}, unit[x.unit]), h("td", {}, x.name), h("td", {}, show(x)), h("td", {}, x.kind === "unknown" ? "" : kind(x.kind)), h("td", { class: "wide" }, x.note), h("td", { class: "src" }, web(x.source))))),
+      h("p", { class: "note" }, `Emulator: ${b.emulator ? b.emulator.says : "none"}. Timing: ${b.timing.by === "documented" ? "added up from the maker's manual" : `LLVM's ${b.timing.table} table`}. Edit embedded/boards/${b.id}.json to change this board, or copy it to add one.`)] };
+  }
+
+  /* ---------------- compiler steps, in place of the listing (lower.js) */
+  const L = { on: false, of: null, seq: 0, place: null, home: "" };
+  function enter(place) {
+    if (!L.on) history.pushState(null, "", location.href);
+    L.on = true; L.of = null; L.place = place || null; $("main").hidden = true; $("lower").hidden = false;
+    return forms();
+  }
+  function leave(stay) {
+    if (!L.on) return;
+    L.on = false; L.seq++; $("lower").hidden = true; $("main").hidden = false;
+    if (!stay) history.pushState(null, "", location.pathname + (L.home ? "#" + L.home : ""));
+  }
+  const view = KXLower.mount($("lower"), { onClose: () => leave(), onPlace: address, controls: h("span", { id: "lowerboard" }) });
+  async function forms() {
+    if (!L.on) return;
+    const a = args(), of = JSON.stringify(a);
+    if (L.of === of) return;
+    const seq = ++L.seq; L.of = of;
+    $("lowerboard").replaceChildren(h("select", { class: "field", "aria-label": "Board", onchange: (e) => { $("board").value = e.target.value; swap(); } }, Object.values(S.state.boards).map((b) => h("option", { value: b.id, selected: b.id === a.board }, b.name))));
+    view.wait("Compiling, and writing down every step…");
+    try {
+      const example = S.state.examples.find((x) => x.source === a.source), name = example ? example.id + ".c" : S.name || (a.lang === "c" ? "kernel.c" : "kernel.cpp");
+      if (example) L.from = { example: example.id };
+      else if (L.from?.text !== a.source) L.from = { d: (await call("draft", { source: a.source, name })).id, text: a.source };
+      const doc = await call("lower", { ...a, name });
+      if (seq === L.seq) view.show(doc, L.place);
+    } catch (e) { if (seq === L.seq) view.fail(e.message); }
+    if (seq === L.seq) L.place = null;
+  }
+  function address(place) {
+    const q = new URLSearchParams(L.from.d ? { d: L.from.d } : { example: L.from.example });
+    q.set("lower", $("board").value); q.set("flags", $("flags").value.trim());
+    history.replaceState(null, "", "#" + q + "&" + KXLower.query(place));
+  }
+
+  /* ---------------- layout, keys, start */
+  const lay = Object.assign({ a: .46, top: .56 }, store.get("em.layout", {}));
+  const apply = () => {
+    $("cols").style.setProperty("--a", lay.a + "fr"); $("cols").style.setProperty("--b", 1 - lay.a + "fr");
+    $("main").style.setProperty("--top", lay.top + "fr"); $("main").style.setProperty("--bottom", 1 - lay.top + "fr"); store.set("em.layout", lay);
+  };
+  KX.splitter($("s1"), { get: () => lay.a, set: (v) => { lay.a = v; apply(); } });
+  KX.splitter($("s2"), { row: true, get: () => lay.top, set: (v) => { lay.top = v; apply(); } });
+  apply();
+  const pickTab = KX.tabs($("tabs"), TABS, (id) => { S.tab = id; draw(); }, "em.tab");
+
+  const fatal = (e) => { $("editor").querySelector(":scope > .empty")?.remove(); $("out").replaceChildren(h("div", { class: "error" }, e.message || "The editor didn't load. Reload the page.")); };
+  try { S.state = await call("state"); } catch (e) { return fatal(e); }
+  if (!S.state.ready) return $("out").replaceChildren(h("div", { class: "empty" }, h("b", {}, "One step left"), "This needs Homebrew's LLVM: brew install llvm. Apple's Clang can't build for these chips. Then reload."));
+  const boards = S.state.boards, examples = S.state.examples;
+  for (const [title, of] of [["Raspberry Pi", (b) => b.kind === "cpu"], ["Microcontrollers", (b) => b.kind !== "cpu"]])
+    $("board").append(h("optgroup", { label: title }, Object.values(boards).filter(of).map((b) => h("option", { value: b.id }, b.name))));
+  const settings = (id, flags) => { $("board").value = id in boards ? id : "pico"; $("flags").value = flags ?? store.get("em.flags." + $("board").value) ?? board().build.opt; };
+  settings(store.get("em.board"));
+  function swap() { settings($("board").value); S.built = null; S.run = null; S.runError = null; S.times = {}; return build(); }
+  let timer;
+  try { S.ed = await KX.editor($("editor"), { onChange: () => { clearTimeout(timer); timer = setTimeout(build, 700); }, onLine: (l) => point(l) }); } catch (e) { return fatal(e); }
+  S.marks = S.ed.createDecorationsCollection();
+  $("build").disabled = $("run").disabled = false;
+  $("example").append(h("option", { value: "" }, "Your source"), ...examples.map((x) => h("option", { value: x.id }, x.id)));
+  const speak = () => monaco.editor.setModelLanguage(S.ed.getModel(), $("lang").value === "c++" ? "kx-cpp" : "kx-c");
+  function load(text, lang, example, name) {
+    $("example").value = example || ""; $("lang").value = lang || "c"; S.name = name || ""; speak();
+    Object.assign(S, { run: null, runError: null, built: null, times: {} });
+    S.ed.setValue(text); clearTimeout(timer);
+    return build();
+  }
+  $("example").onchange = (e) => { L.home = ""; const x = examples.find((y) => y.id === e.target.value); if (x) load(x.source, "c", x.id); };
+  $("lang").onchange = () => { speak(); build(); };
+  $("board").onchange = swap;
+  $("flags").addEventListener("change", build);
+  $("flags").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.metaKey) e.target.blur(); });
+  $("build").onclick = build; $("run").onclick = run; $("steps").onclick = () => enter();
+  const about = () => {
+    $("about").replaceChildren(h("div", { class: "help" }, h("h2", {}, "Embedded explorer"),
+      h("p", {}, "Write a function called kernel and choose a board. You don't need to own it: the code is built for that chip here, and QEMU can run it."),
+      h("h3", {}, "Where the numbers come from"), h("dl", {}, h("dt", {}, kind("modelled")), h("dd", {}, "Estimated from LLVM's timing table for the core. Some cores borrow another core's table, and it says so."), h("dt", {}, kind("documented")), h("dd", {}, "Added up from the maker's manual, for cores LLVM has no table for."), h("dt", {}, kind("simulated")), h("dd", {}, "Run in QEMU: results and instruction counts, never a time.")),
+      h("h3", {}, "On a real board"), h("p", {}, "embedded/record/ has a script for a Pi and a header for a microcontroller. They write a recording, and python3 explorer.py perf why FILE.boardlog explains it."),
+      h("h3", {}, "The //@ lines"), h("p", {}, "Set the size with //@ n = 256 and a buffer's length with //@ x = n + 16. Add void reference(…) to check the output."),
+      h("h3", {}, "Keys"), h("dl", {}, [["⌘↵", "Build"], ["⇧⌘↵", "Simulate"], ["⌘K", "Commands"], ["1 to 4", "Results tabs"], ["Esc", "Leave the compiler steps"], ["?", "This help"]].flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
+      h("form", { method: "dialog", style: "margin-top:16px;text-align:right" }, h("button", { class: "btn" }, "Close"))));
+    $("about").showModal();
+  };
+  $("help").onclick = about;
+  const open = KX.palette(() => [...(L.on ? [...view.commands(), ["Back to the listing", () => leave(), "esc"]] : [["Show the compiler steps", () => enter()]]), ["Build", build, "⌘↵"], ["Simulate", run, "⇧⌘↵"], ["Build for every board", () => { leave(); pickTab("all"); compare(); }],
+    ...TABS.map(([id, l], i) => ["Show " + l.toLowerCase(), () => { leave(); pickTab(id); }, String(i + 1)]), ...Object.values(boards).map((b) => ["Build for " + b.name, () => { $("board").value = b.id; swap(); }]), ...examples.map((x) => ["Open example " + x.id, () => load(x.source, "c", x.id)]),
+    ["Switch light and dark", KX.flip], ["Reset the layout", () => { Object.assign(lay, { a: .46, top: .56 }); apply(); }], ["Open the CPU explorer", () => (location.href = "/cpu/")], ["Help", about, "?"]]);
+  $("commands").onclick = open;
+  KX.keys({ "mod+enter": build, "mod+shift+enter": run, "mod+k": open, "?": about, "shift+?": about, ...Object.fromEntries(TABS.map(([id], i) => [String(i + 1), () => L.on || pickTab(id)])) });
+
+  async function start() {
+    const q = new URLSearchParams(location.hash.slice(1)), id = q.get("d"), saved = store.get("em.source"), example = examples.find((x) => x.id === q.get("example")), steps = q.get("lower");
+    const want = steps || q.get("board");
+    if (want in boards) settings(want, q.get("flags"));
+    if (!steps) { L.home = id ? "d=" + id : ""; leave(true); }
+    const there = () => { if (steps) { L.on = true; enter(KXLower.place(q)); } };
+    if (id) try { const d = await call("drafted", { id }); L.from = { d: id, text: d.source }; const done = S.ed.getValue() === d.source ? build() : load(d.source, d.lang, "", d.name); there(); return done; } catch (e) { fatal(e); }
+    if (example) { const done = S.ed.getValue() === example.source ? build() : load(example.source, "c", example.id); there(); return done; }
+    if (S.built && !steps) return build();
+    if (saved && saved.text) { const done = load(saved.text, saved.lang, saved.example); there(); return done; }
+    return load(examples.find((x) => x.id === "fir_float").source, "c", "fir_float");
+  }
+  window.addEventListener("hashchange", start);
+  window.addEventListener("popstate", () => { if (!location.hash) start(); });
+  window.addEventListener("keydown", (e) => { if (e.key === "Escape" && L.on && !document.querySelector("dialog[open]") && !e.target.closest("select")) leave(); });
+  await start();
+})();

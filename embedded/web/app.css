@@ -1,0 +1,26 @@
+/* app.css: the embedded explorer's own layout: source and listing over the results. */
+#main { grid-template-rows: minmax(0, var(--top, 1fr)) 1px minmax(0, var(--bottom, .7fr)); }
+#main[hidden], #lower[hidden] { display: none; }
+#cols { display: grid; min-height: 0; grid-template-columns: minmax(0, var(--a, 1fr)) 1px minmax(0, var(--b, 1fr)); }
+#cols > .pane { position: relative; }
+#flags { width: 88px; font-family: var(--code); font-size: 12px; } #flags.bad { border-color: var(--bad); }
+#board { max-width: 220px; }
+#editor { overflow: hidden; }
+#listinfo, #srcinfo { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#problems { flex: none; max-height: 34%; overflow: auto; border-top: 1px solid var(--border); }
+#problems:empty { display: none; }
+#problems button { display: block; width: 100%; text-align: left; border: 0; background: none; color: inherit; padding: 6px 12px; cursor: pointer; font: inherit; }
+#problems button:hover { background: var(--chip); }
+.lv { font-weight: 600; margin-right: 6px; } .lv.error { color: var(--bad); } .lv.warning { color: var(--warn); }
+#loop { flex: none; padding: 7px 12px; border-bottom: 1px solid var(--border); display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; } #loop:empty { display: none; }
+#loop b { font-variant-numeric: tabular-nums; }
+.facts { display: grid; grid-template-columns: minmax(104px, max-content) minmax(0, 1fr); gap: 10px 18px; padding: 14px 16px; max-width: 108ch; line-height: 1.5; margin: 0; }
+.facts dt { color: var(--muted); } .facts dd { margin: 0; } .facts dd p { margin: 3px 0 0; color: var(--muted); } .facts dd .kind { margin-left: 8px; }
+.good { color: var(--good, inherit); } .bad { color: var(--bad); }
+.pad { padding: 10px 16px; }
+td.src { color: var(--muted); font-size: 12px; max-width: 52ch; overflow-wrap: anywhere; } td.wide { max-width: 60ch; }
+tr.me td { background: var(--chip); }
+@media (max-width: 900px) {
+  body { overflow: auto; } #main { display: block; } #cols { display: block; } .split { display: none; }
+  .pane { height: 62vh; border-bottom: 1px solid var(--border); } header.top { overflow-x: auto; }
+}

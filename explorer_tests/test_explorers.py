@@ -282,7 +282,7 @@ def oldest():
 
 class OldPython(unittest.TestCase):
     """Bolt runs explorer.py on the Mac's own Python, 3.9. Newer syntax in one file once took its whole page down."""
-    PARTS = ("chip", "cpu", "isa", "lower", "perf", "rtl", "tt", "studio/recorded")
+    PARTS = ("chip", "cpu", "embedded", "isa", "lower", "perf", "rtl", "tt", "studio/recorded")
 
     def test_starting_needs_no_explorer(self):
         with tempfile.TemporaryDirectory() as d:
@@ -312,7 +312,7 @@ class OldPython(unittest.TestCase):
                 for page in json.loads(go("status", "--json").stdout)["pages"].values():
                     with urllib.request.urlopen(f"http://127.0.0.1:{port}{page.split('#')[0]}", timeout=60) as r:
                         self.assertEqual(r.status, 200, page)
-                for page in ("cpu", "tt", "rtl", "chip", "atlas"):
+                for page in ("cpu", "tt", "rtl", "chip", "atlas", "embedded"):
                     call = {"atlas": "find"}.get(page, "state")
                     req = urllib.request.Request(f"http://127.0.0.1:{port}/{page}/api/{call}", b'{"q": "add"}', {"Content-Type": "application/json", "X-Explorer-Key": key})
                     with urllib.request.urlopen(req, timeout=60) as r:
@@ -389,7 +389,7 @@ class Server(unittest.TestCase):
                 return err.code, err.read()
 
     def test_pages(self):
-        for page in ("/cpu/", "/tt/", "/rtl/", "/chip/"):
+        for page in ("/cpu/", "/tt/", "/rtl/", "/chip/", "/embedded/"):
             code, got = self.ask(page)
             self.assertEqual(code, 200)
             self.assertIn(self.key.encode(), got)
