@@ -1,12 +1,13 @@
 """Runs a command and sees to it that nothing it started outlives it: guard.py SECONDS COMMAND...
 
 SBY puts each solver in a process group of its own, so ending SBY from outside would leave Z3 working. All of them stay in this process's session, though. A
-watcher outside of that session waits for this process to end, in whatever way, and then ends the rest. After SECONDS it ends them all."""
+watcher outside of that session waits for this process to end, in whatever way, and then ends the rest. After SECONDS it ends them all, and also when whoever asked for this is gone."""
 import os
 import select
 import signal
 import subprocess
 import sys
+import time
 
 
 def members(session) -> list:
@@ -19,6 +20,16 @@ def members(session) -> list:
         except OSError:
             pass
     return found
+
+
+def there(pid) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:
+        pass
+    return True
 
 
 def sweep(session):
@@ -34,7 +45,7 @@ def sweep(session):
 
 
 def main():
-    seconds, cmd = float(sys.argv[1]), sys.argv[2:]
+    seconds, cmd, asked = float(sys.argv[1]), sys.argv[2:], os.getppid()
     session = os.getsid(0)
     if session != os.getpid():                                          # not started in a session of its own: make one, or the sweep would reach the caller's
         if os.fork():
@@ -48,7 +59,9 @@ def main():
         quiet = os.open(os.devnull, os.O_RDWR)
         for fd in (0, 1, 2):
             os.dup2(quiet, fd)
-        select.select([ends], [], [], seconds)
+        until = time.monotonic() + seconds
+        while time.monotonic() < until and there(asked) and not select.select([ends], [], [], 0.5)[0]:
+            pass
         sweep(session)
         os._exit(0)
     os.close(ends)

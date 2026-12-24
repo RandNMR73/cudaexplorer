@@ -284,11 +284,6 @@ class Leftovers(unittest.TestCase, Made):
   same: assert property (@(posedge clk) disable iff (rst) p == q || p[63:3] * q[61:0] != 64'd12345678910111);
 endmodule"""
 
-    def solvers(self, folder):
-        """Processes whose command or folder is one of this test's."""
-        said = subprocess.run(["/bin/ps", "-axo", "pid=,ppid=,command="], capture_output=True, text=True).stdout.splitlines()
-        return [s for s in said if str(folder) in s or HOME in s]
-
     def mine(self, pid):
         """Every process below this one."""
         rows = [list(map(int, s.split())) for s in subprocess.run(["/bin/ps", "-axo", "pid=,ppid="], capture_output=True, text=True).stdout.splitlines()]
@@ -315,6 +310,18 @@ endmodule"""
             time.sleep(0.1)
         return left
 
+    def test_whoever_asked_is_gone(self):
+        """A command that would go on for a minute ends soon after the program that started its guard was killed, with nobody left to stop it."""
+        guard = str(HERE.parent / "guard.py")
+        code = f"import subprocess, sys, time; subprocess.Popen([sys.executable, {guard!r}, '60', '/bin/sh', '-c', 'sleep 61 & sleep 62'], start_new_session=True); time.sleep(60)"
+        run = subprocess.Popen([sys.executable, "-c", code])
+        time.sleep(2)
+        below = self.mine(run.pid)
+        self.assertGreaterEqual(len(below), 4)
+        run.kill()
+        run.wait()
+        self.assertEqual(self.gone(below), [])
+
     def test_out_of_time(self):
         d = self.design(self.HARD)
         run = subprocess.Popen(command(d, "seconds=6"), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, cwd=ROOT)
@@ -331,16 +338,20 @@ endmodule"""
 
     def test_killed(self):
         for how in (signal.SIGINT, signal.SIGKILL):
-            run = subprocess.Popen(command(self.design(self.HARD), "seconds=60"), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=ROOT)
-            time.sleep(6)
-            below = self.mine(run.pid)
-            names = subprocess.run(["/bin/ps", "-o", "command=", "-p", ",".join(map(str, below))], capture_output=True, text=True).stdout
-            self.assertIn("z3", names)
-            run.send_signal(how)
-            run.wait(20)
-            left = self.gone(below)
-            for p in left:                                              # the test fails, but leaves nothing behind either
-                os.kill(p, signal.SIGKILL)
+            run = subprocess.Popen(command(self.design(self.HARD), "seconds=100"), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=ROOT)
+            below, solving, ends = set(), False, time.monotonic() + 90
+            try:
+                while not solving and run.poll() is None and time.monotonic() < ends:
+                    below = self.mine(run.pid)
+                    solving = bool(below) and "z3 -smt2" in subprocess.run(["/bin/ps", "-o", "command=", "-p", ",".join(map(str, below))], capture_output=True, text=True).stdout
+                    time.sleep(0.05)
+                self.assertTrue(solving, "Z3 never started, so there was nothing to look at")
+            finally:
+                run.send_signal(how)
+                run.wait(20)
+                left = self.gone(below)
+                for p in left:                                          # the test fails, but leaves nothing behind either
+                    os.kill(p, signal.SIGKILL)
             self.assertEqual(left, [], how)
 
 
