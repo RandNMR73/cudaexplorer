@@ -87,12 +87,15 @@ def compare(name, line):
     r = m.run(CHIP, None, [dict(x) for x in prog], turns, keep=(turns // 2, 1), points=10 ** 9)
     q = next(x for x in r["queues"] if x["id"] == "lq")
     start = r["life"][0]["renamed"]
-    mine = [q["over"][c - 1] for c in range(start, start + b - a)] if q["each"] == 1 else None      # the model gives the end of a cycle and the signal its beginning
+    mine = [q["over"][c - 1] for c in range(start, start + b - a)]      # the model gives the end of a cycle and the signal its beginning
     real = line["lq_n"][a:b]
     why = {"wait:result": sum(line["src_busy"][a:b]), "wait:unit": sum(line["w_div"][a:b]), "back:lq": sum(line["w_lq"][a:b]) + sum(line["w_lq_bank"][a:b])}
+    if mine != real:
+        n = next(i for i, (x, y) in enumerate(zip(mine, real)) if x != y)
+        print(f"{name}: first differs {n} cycles in: {real[n]} in the hardware, {mine[n]} in the model")
     share = (b - a) / 20
     got = {k: v_ / r["slot_total"] * r["cycles"] for k, v_ in r["slots"].items()}
-    return {"name": name, "real": share, "model": r["cycles"], "same": None if mine is None else sum(x == y for x, y in zip(mine, real)) / len(real), "most": (max(real), q["most"]), "usual": (sum(real) / len(real), sum(mine or [0]) / len(real)),
+    return {"name": name, "real": share, "model": r["cycles"], "same": sum(x == y for x, y in zip(mine, real)) / len(real), "most": (max(real), q["most"]), "usual": (sum(real) / len(real), sum(mine) / len(real)),
             "waits": {k: (round(x / 20, 3), round(got.get(k, 0), 3)) for k, x in why.items() if x or got.get(k)}}
 
 
@@ -107,7 +110,7 @@ def main():
     print("            hardware  model      hardware  model      so many cycles")
     for n in NAMES:
         c = compare(n, lines[n])
-        print(f"{n:<11}{c['real']:>9.2f}{c['model']:>7.2f}{c['usual'][0]:>14.2f}{c['usual'][1]:>7.2f}{'-' if c['same'] is None else format(c['same'], '.0%'):>12}      {c['waits']}")
+        print(f"{n:<11}{c['real']:>9.2f}{c['model']:>7.2f}{c['usual'][0]:>14.2f}{c['usual'][1]:>7.2f}{c['same']:>12.0%}      {c['waits']}")
 
 
 if __name__ == "__main__":

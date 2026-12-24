@@ -78,7 +78,7 @@ def parts(chip, core):
     if line and _value(line, "size") is None:
         left.append(f"{line['name']}: its size isn't known. The model gives it room for four cycles of fetching.")
     end = next((_value(p, "width") for p in mine if p["kind_of"] == "width" and p["stage"] == "end" and _value(p, "width") and not p["width"].get("least")), None)
-    return {"width": int(_value(narrow, "width")), "narrow": narrow["id"], "queues": queues, "units": units, "work": work, "left": left, "jump": jump, "wrong": _value(wrong, "latency") if wrong else None, "end": end,
+    return {"width": int(_value(narrow, "width")), "narrow": narrow["id"], "whole": bool(narrow.get("whole")), "queues": queues, "units": units, "work": work, "left": left, "jump": jump, "wrong": _value(wrong, "latency") if wrong else None, "end": end,
             "fetch": fetch, "line": _value(line, "size", 4 * int(fetch)) if fetch else None}
 
 
@@ -221,6 +221,27 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360):
         for q, need in s["holds"].get(moment, ()):
             q.used -= need
 
+    def all_or_none():
+        """On a core whose groups enter whole: the queue that hasn't room for all of the next group, or None."""
+        want, left, places = {}, group_left, 0
+        for n in buffer:
+            op = program[n % count]
+            if op.get("joined"):
+                continue
+            places += 1
+            if places > W:
+                break
+            for q in queues:
+                if q is rob and q.packs > 1:
+                    need = 1 if left <= 0 or op["class"] in ("load", "store", "atomic") else 0
+                    left = 0 if op["class"] in ("branch", "jump") else (q.packs if need else left) - 1
+                else:
+                    need = 0 if op.get("removed") and q.until == "issued" or q.id in behind and len([1 for x in behind.values() if x.need(op)]) > 1 else q.need(op)
+                want[q.id] = want.get(q.id, 0) + need
+                if need and q.used + want[q.id] > q.size:
+                    return q
+        return None
+
     def held_up(op):
         """In order: the reason why this one can't start in this cycle, or None."""
         late = op.get("late") or {}
@@ -313,8 +334,8 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360):
             heapq.heappush(ends, (s["done"], n))
             release(n, "issued")
         # in: names, places and registers
-        used, why = 0, None
-        while used < W and buffer:
+        used, why = 0, all_or_none() if m["whole"] else None
+        while used < W and buffer and why is None:
             n = buffer[0]
             op = _at(program[n % count], n // count)
             if op.get("joined") and n:

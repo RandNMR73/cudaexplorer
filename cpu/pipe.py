@@ -16,7 +16,7 @@ import cycles
 import deep
 
 ROOT = Path(__file__).resolve().parents[1]
-MOST = 24_000                           # instructions modelled: a second or two
+MOST = 10_000                           # instructions modelled: under a second for most loops
 
 
 def _module(name):

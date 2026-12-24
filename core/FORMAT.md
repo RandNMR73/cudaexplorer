@@ -33,6 +33,7 @@ A CPU, a GPU and a Tensix core all fit. Say what your chip has, and leave out wh
 | `takes` | classes of work that go through it, or `["all"]` |
 | `held` | for a queue: `[from, until]`, when a place is taken and when it is free again. The moments are `fetched`, `decoded`, `renamed`, `issued`, `done`, `retired`, `written` (a store has reached the cache) |
 | `order` | on a queue: `"in"` when only its oldest may leave. On a core, in `cores`: `"in"` when no instruction starts before all earlier ones have. Left out: out of order |
+| `whole` | on a `width`: true when a cycle's group enters whole or not at all, so one instruction without a place holds up all of them |
 | `per` | what one of it belongs to when that isn't the core: `thread`, `warp`, `wave`, `subcore` |
 | `saves` | for a rule that joins two: `"place"` when the pair takes one place at decode, `"unit"` when it takes two and only the work is one |
 | `cases` | for a rule: `[{"text": "cmp + b.eq", "says": "joined", "kind", "source", "note"}]`, with `says` one of `joined`, `removed`, `kept`, `unknown` |

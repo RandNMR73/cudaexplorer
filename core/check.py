@@ -13,7 +13,7 @@ KINDS = ("width", "queue", "unit", "predictor", "table", "rule")
 SAYS = ("measured", "documented", "modelled", "unknown")
 MOMENTS = ("fetched", "decoded", "renamed", "issued", "done", "retired", "written")
 VALUES = ("count", "shared_by", "size", "width", "packs", "latency", "rate")
-PLAIN = ("id", "core", "stage", "name", "kind_of", "takes", "next", "about", "held", "order", "per", "file", "cases", "saves", "note")
+PLAIN = ("id", "core", "stage", "name", "kind_of", "takes", "next", "about", "held", "order", "per", "file", "cases", "saves", "whole", "note")
 INSIDE = ("value", "unit", "kind", "source", "spread", "when", "on", "note", "by", "least", "most", "others", "curve")
 RULED = ("joined", "removed", "kept", "unknown")
 
