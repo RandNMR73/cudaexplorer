@@ -281,7 +281,7 @@ class Server:
                 with contextlib.suppress(subprocess.TimeoutExpired):
                     proc.wait(wait)
 
-    def run(self, argv, folder=None, program=None):
+    def run(self, argv, *, folder=None, program=None):
         with self.lock:
             if self.closing or self.open.get(self.running) is False:
                 raise cli.Refused("Stopped.")
@@ -312,7 +312,7 @@ class Server:
                 raise cli.Refused("With command, give on as well, words only in command, and no inputs or function.")
             if not Path(args.get("folder", "")).is_absolute() or not Path(args["folder"]).is_dir():
                 raise cli.Refused("With command, give folder: the absolute path of the folder to run it in.")
-            return summary(self.run(argv + ["--run", *args["command"]], args["folder"]))
+            return summary(self.run(argv + ["--run", *args["command"]], folder=args["folder"]))
         if not Path(args["file"]).is_file():
             raise cli.Refused(f"There is no file {Path(args['file']).absolute()}. Give its absolute path.")
         return summary(self.run(argv + ["--", args["file"] + (f":{args['function']}" if args.get("function") else "")]))
@@ -329,10 +329,10 @@ class Server:
                 raise cli.Refused(f"{k} is not one of the hardware's own options.")
             argv.append(f"--{k}={v}")
         if show == "names":
-            return self.run([*argv, "--list", "--", args["file"]], FORMS)
+            return self.run([*argv, "--list", "--", args["file"]], program=FORMS)
         at, n = args.get("offset", 0), args.get("limit", 300)
         argv += [f"--{k}={args[k]}" for k in ("form", "pass") if k in args] + ["--diff"] * (show == "diff") + [f"--lines={at + 1}:{at + n}"]
-        got = self.run([*argv, "--", args["file"]], FORMS)
+        got = self.run([*argv, "--", args["file"]], program=FORMS)
         return got | ({"next_offset": at + n} if at + n < got["total_lines"] else {})
 
     def do_read_record(self, args):

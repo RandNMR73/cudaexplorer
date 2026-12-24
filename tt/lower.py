@@ -1,5 +1,6 @@
 """Every form a Tenstorrent program takes, as the document lower/FORMAT.md describes.
 
+    python3 explorer.py lower FILE --on tt              either kind of file below, with its forms and passes to choose from
     python3 tt/lower.py FILE.c [--chip bh]              the explorer's kernels: C to RISC-V words and the Tensix instructions they push
     python3 tt/lower.py KERNEL.cpp --metal              a tt-metal compute kernel: what the unpack, math and pack cores each get
     python3 tt/lower.py --published matmul              the layers above, from what Tenstorrent has published
@@ -390,6 +391,36 @@ def published(name=None):
     if name not in published():
         raise tt.Refused(f"There is no published example called {name}. There are {', '.join(published())}.")
     return json.loads((SAVED / f"{name}.json").read_text())
+
+
+# ---------------------------------------------------------------- for explorer.py lower (lower/ADDING.md)
+
+TITLE = "Tenstorrent (Wormhole, Blackhole)"
+SUFFIXES = ()                                   # ordinary C goes to the CPU unless --on tt says otherwise
+NAMED = (".c", ".cc", ".cpp")
+OPTIONS = {"flags": "the compiler's flags for a bare-metal kernel, -O2 unless you say"}
+Refused = tt.Refused
+
+
+def ready():
+    if not (core.LLVM / "clang").exists():
+        return False, "LLVM's clang isn't here. Run python3 explorer.py tt-setup, which says what to install."
+    return True, ""
+
+
+def targets(suffix):
+    return {"bh": CHIP["bh"], "wh": CHIP["wh"]}
+
+
+def lower(path, target, options):
+    """A tt-metal compute kernel has kernel_main; anything else is one of the explorer's own bare-metal kernels."""
+    path = Path(path)
+    text = path.read_text(encoding="utf-8", errors="replace")
+    if re.search(r"\bvoid\s+kernel_main\s*\(", text):
+        if options:
+            raise tt.Refused("A tt-metal kernel is shown as tt-metal builds it, so it takes no flags.")
+        return compute(text, target, path.name)
+    return kernel(text, target, options.get("flags", "-O2"), "c" if path.suffix.lower() == ".c" else "c++", path.name)
 
 
 if __name__ == "__main__":

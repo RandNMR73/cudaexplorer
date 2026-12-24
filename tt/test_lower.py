@@ -176,5 +176,30 @@ class Explorer(unittest.TestCase):
         self.assertIn("cosh, linear, matmul, tiles_add, unary_chain", out.stderr)
 
 
+class Shared(unittest.TestCase):
+    """The same forms through `explorer.py lower`, which finds tt/lower.py by looking."""
+
+    def test_c_goes_here_only_when_named(self):
+        import providers
+        self.assertEqual(providers.choose("a.c", "tt"), "tt")
+        self.assertNotEqual(providers.choose("a.c"), "tt")
+        with self.assertRaises(providers.Refused):
+            providers.choose("a.py", "tt")
+
+    def test_a_metal_kernel_is_told_from_a_bare_one(self):
+        seen = []
+        keep = lower.compute, lower.kernel
+        self.addCleanup(lambda: (setattr(lower, "compute", keep[0]), setattr(lower, "kernel", keep[1])))
+        lower.compute = lambda text, chip, file: seen.append(("metal", chip))
+        lower.kernel = lambda text, chip, flags, lang, file: seen.append((lang, chip, flags))
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, text in (("a.cpp", "void kernel_main() {}"), ("b.cpp", "void math() {}"), ("c.c", "void math() {}")):
+                Path(tmp, name).write_text(text)
+                lower.lower(Path(tmp, name), "wh", {})
+            self.assertEqual(seen, [("metal", "wh"), ("c++", "wh", "-O2"), ("c", "wh", "-O2")])
+            with self.assertRaisesRegex(lower.Refused, "no flags"):
+                lower.lower(Path(tmp, "a.cpp"), "wh", {"flags": "-O3"})
+
+
 if __name__ == "__main__":
     unittest.main()
