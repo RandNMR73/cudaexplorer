@@ -23,7 +23,7 @@ def serve(port, browser):
         raise SystemExit(f"Port {port} is taken. Choose another with --port.") from err
     server.write_state(httpd.server_port, key)
     url = f"http://127.0.0.1:{httpd.server_port}"
-    print(f"CPU explorer: {url}/cpu/\nTenstorrent explorer: {url}/tt/\nRTL explorer: {url}/rtl/\nChip designer: {url}/chip/\nRaspberry Pi and microcontrollers: {url}/embedded/\nGPU explorer, recorded example: {url}/ide/#p=scratch&t=guest_kernel", flush=True)
+    print(f"CPU explorer: {url}/cpu/\nAMD GPU explorer: {url}/amd/\nTenstorrent explorer: {url}/tt/\nRTL explorer: {url}/rtl/\nChip designer: {url}/chip/\nRaspberry Pi and microcontrollers: {url}/embedded/\nGPU explorer, recorded example: {url}/ide/#p=scratch&t=guest_kernel", flush=True)
     if browser:
         webbrowser.open(url + "/cpu/")
     signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))
@@ -82,6 +82,127 @@ def tenstorrent(args):
     if args.json:
         print(json.dumps(out, indent=1))
     return 1 if bad else 0
+
+
+def amd_run(args, source=None, lang=None):
+    """`amd FILE --run`: what the kernel did in AMD's emulator. Without a source it is a code object, or a language amdobj builds."""
+    import amdcore
+    import amdemu
+    import amdobj
+    inputs, out = {}, {}
+    for x in args.input or []:
+        name, eq, value = x.partition("=")
+        if not eq:
+            raise SystemExit("Write an input as name=number, such as --input width=128.")
+        inputs[name] = value
+    for chip in args.chip or [None if source is None else "gfx942"]:
+        if source is None:
+            part, kernel = amdobj.pick(amdobj.load(args.file, chip), args.kernel)
+            chip = part["chip"]
+            got = amdemu.run_object(part, kernel, inputs)
+        else:
+            got = amdemu.run(source, chip, args.flags, lang, args.kernel, inputs)
+        got = out[chip] = amdemu.answer(got)
+        if args.json:
+            continue
+        print(f"{got['kernel']} on {amdcore.CHIPS[chip]['label']} ({chip}), simulated by rocjitsu: what it did, not how long it takes")
+        print(f"  {'x'.join(map(str, got['grid']))} work-items in groups of {'x'.join(map(str, got['group']))}: {got['waves']:,} waves of {got['wave_size']} lanes")
+        print("  " + ", ".join(f"{a['name']}={a['count'] if 'count' in a else a['value']}" for a in got["args"]) + (" (made up)" if any(a["generated"] for a in got["args"]) else ""))
+        if got["problem"]:
+            print(f"  stopped     {got['problem']['text']}" + (f" (line {got['problem']['line']})" if got["problem"]["line"] else ""))
+        for s in got["stray"][:3]:
+            print(f"  outside     {s['where'] or 'no line'}: a {'write' if s['write'] else 'read'} of {s['size']} bytes at byte {s['offset']:,} of {s['near']}, which isn't in it")
+        if got["strays"] > 3:
+            print(f"              {got['strays']:,} such accesses in all")
+        print(f"  {got['instructions']:,} instructions, {got['wave_least']:,} to {got['wave_most']:,} a wave: " + ", ".join(f"{amdcore.KINDS[k].lower()} {n / got['instructions']:.0%}" for k, n in sorted(got["kinds"].items(), key=lambda kv: -kv[1])[:6]))
+        if got["lanes_on"] is not None:
+            print(f"  {got['lanes_on']:.0%} of the lanes were on in vector instructions; {got['bytes_touched']:,} bytes of memory touched")
+        named = {x["file"]: Path(x["file"]).name for x in got["by_line"] if x["file"]}
+        for x in got["by_line"][:8]:
+            print(f"  {(named[x['file']] + ':' if len(named) > 1 and x['file'] else 'line ') + str(x['line']) if x['line'] else 'no line':<9}{x['share']:>5.0%}  " + (f"{x['lanes_on']:.0%} of lanes on" if x["lanes_on"] is not None else "scalar only") + (f", {x['bytes']:,} bytes of global memory" if x["bytes"] else "") + (f", {x['local']:,} of local" if x["local"] else ""))
+        for s in got["signs"]:
+            print(f"  {s['cause']:<11} {s['text']}")
+        for a in got["args"]:
+            if a.get("changed"):
+                print(f"  {a['name']:<11} {', '.join(f'{v:.6g}' if isinstance(v, float) else str(v) for v in a['first'])}, …")
+        for n in got["notes"]:
+            print(f"  note        {n}")
+        if got["unchecked"]:
+            print(f"  note        not among the instructions checked against a real processor: {', '.join(got['unchecked'][:8])}" + (f" and {len(got['unchecked']) - 8} more" if len(got["unchecked"]) > 8 else ""))
+    if args.json:
+        print(json.dumps(out, indent=1))
+    return 0 if all(g["ok"] and not g["strays"] for g in out.values()) else 1
+
+
+def amd_object(args):
+    """`amd FILE` for a code object, a program with some inside, or a source in another language: what is in it, from the file itself."""
+    import amdcore
+    import amdobj
+    out = {}
+    for chip in args.chip or [None]:
+        parts = amdobj.load(args.file, chip)
+        out[parts[0]["chip"]] = [{"kernels": [{**p["meta"][k], "short": p["names"][k]} for k in p["meta"]], "rows": p["built"]["rows"], "functions": p["built"]["functions"],
+                                  "missing": p["built"]["missing"], "lines": p["lines"]} for p in parts]
+        if args.json:
+            continue
+        label = amdcore.CHIPS.get(parts[0]["chip"], {}).get("label", "a chip this doesn't know more of")
+        print(f"Built for {label} ({parts[0]['chip']})" + (f"; the file also has {', '.join(c for c in parts[0]['chips'] if c != parts[0]['chip'])}" if len(parts[0]["chips"]) > 1 else "") + ". Read from the file; nothing ran.")
+        for p in parts:
+            rows = p["built"]["rows"]
+            for f in p["built"]["functions"]:
+                m = p["meta"].get(f["name"])
+                if not m or args.kernel and args.kernel not in (f["name"], p["names"][f["name"]]):
+                    continue
+                kinds = {}
+                for r in rows[f["start"]:f["end"]]:
+                    kinds[r["kind"]] = kinds.get(r["kind"], 0) + 1
+                print(f"  {p['names'][f['name']]}({', '.join((a.get('type_name') + ' ' if a.get('type_name') else '') + a.get('name', a.get('value_kind', '')) for a in m['args'] if not a.get('value_kind', '').startswith('hidden_'))})")
+                print(f"    {m.get('vgpr_count')} vector and {m.get('sgpr_count')} scalar registers, {m.get('group_segment_fixed_size', 0):,} bytes of local memory, {m.get('private_segment_fixed_size', 0):,} of scratch, {m.get('wavefront_size')} lanes a wave")
+                print("    in the listing: " + ", ".join(f"{amdcore.KINDS[k].lower()} {n}" for k, n in sorted(kinds.items(), key=lambda kv: -kv[1])))
+                if args.asm:
+                    for r in rows[f["start"]:f["end"]]:
+                        print(f"{Path(r['file']).name + ':' + str(r['line']) if r['line'] else '':>16}  {r['text'].replace(chr(9), ' ')}")
+            if not p["lines"]:
+                print("  No line information. Build with -g to see source lines.")
+            if p["built"]["missing"]:
+                print(f"  can't run: it calls {', '.join(p['built']['missing'][:8])}, which isn't in the file")
+    if args.json:
+        print(json.dumps(out, indent=1))
+    return 0
+
+
+def amd(args):
+    """`amd FILE`: build a kernel for AMD GPUs, and say what the compiler says of its registers and waves."""
+    import amdcore
+    if args.verb == "amd-setup":
+        import amdemu
+        amdemu.setup()
+        return 0
+    if not args.file.endswith((".cl", ".hip")):
+        return amd_run(args) if args.run else amd_object(args)
+    if args.run:
+        return amd_run(args, Path(args.file).read_text(), "hip" if args.file.endswith(".hip") else "cl")
+    source, lang, out = Path(args.file).read_text(), "hip" if args.file.endswith(".hip") else "cl", {}
+    for chip in args.chip or list(amdcore.CHIPS):
+        built = out[chip] = amdcore.compile_kernel(source, chip, args.flags, lang)
+        if not built["ok"]:
+            raise SystemExit("\n".join(f"{args.file}:{x['line']}:{x['col']}: {x['text']}" for x in built["problems"]))
+        if args.json:
+            continue
+        print(f"{amdcore.CHIPS[chip]['label']} ({chip}), {amdcore.CHIPS[chip]['family']}. The compiler's own numbers; nothing ran.")
+        for k in built["kernels"]:
+            waves = "waves not known" if k["waves"] is None or k["dynamic"] else f"{k['waves']} of {k['most']} waves a SIMD"
+            print(f"  {k['name']}: {waves}. {k['limited_by']}")
+            print(f"    {k['vgprs']} vector and {k['sgprs']} scalar registers, {k['lds']:,} bytes of local memory, {k['scratch']:,} of scratch, {k['wave']} lanes a wave")
+            print("    in the listing: " + ", ".join(f"{amdcore.KINDS[x].lower()} {n}" for x, n in sorted(k["kinds"].items(), key=lambda kv: -kv[1])))
+        if built["missing"]:
+            print(f"  can't link: nothing here defines {', '.join(built['missing'])}")
+        if args.asm:
+            for r in built["rows"]:
+                print(f"{r['label']}:" if "label" in r else f"{r['line'] or '':>5}  {r['text'].replace(chr(9), ' '):<58}{('  ; ' + r['flag']['text']) if r['flag'] else ''}".rstrip())
+    if args.json:
+        print(json.dumps(out, indent=1))
+    return 0
 
 
 def bench_python(args, source):
@@ -222,13 +343,28 @@ def place(args):
             **({"pass": args.step} if args.step else {})}
 
 
+def amd_place(args):
+    """The same for the AMD page, where the target is the chip."""
+    return {"chip": args.target or "gfx942", "flags": args.flags, "lower": 1, "form": args.form, **({"pass": args.step} if args.step else {})}
+
+
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="explorer.py", description="Kernel explorers for CPU, GPU and Tenstorrent, on this computer.",
+    parser = argparse.ArgumentParser(prog="explorer.py", description="Kernel explorers for CPU, NVIDIA and AMD GPUs, and Tenstorrent, on this computer.",
                                      epilog="Also: lower FILE, every form it takes on the way to the hardware (lower FILE --help); why FILE[:FUNCTION], history, compare and hardware, which say what limits a function. See docs/PERF.md; rtl, which follows one through a hardware design. See docs/PERF_RTL.md. "
                                             "And isa, which looks up any instruction. See isa/FORMAT.md.")
     control.options(parser)
     sub = parser.add_subparsers(dest="verb")
     control.add(sub)
+    g = sub.add_parser("amd", help="read a kernel for AMD GPUs: registers, waves and assembly, as text")
+    g.add_argument("file", help="OpenCL C, HIP, C, C++, Rust, MLIR or LLVM IR, or a built code object from any language (.hsaco, .o, or a program with one inside)")
+    g.add_argument("--chip", action="append", choices=["gfx90a", "gfx942", "gfx950", "gfx1100", "gfx1201"])
+    g.add_argument("--flags", default="-O3")
+    g.add_argument("--asm", action="store_true", help="the listing too")
+    g.add_argument("--run", action="store_true", help="run it in AMD's emulator: results and counts, no times (needs amd-setup)")
+    g.add_argument("--kernel", help="which kernel, when there are several")
+    g.add_argument("--input", action="append", metavar="NAME=N", help="with --run: an argument's value or a buffer's length (f32:1024 where the file has no types), or grid=1024, group=64")
+    g.add_argument("--json", action="store_true")
+    sub.add_parser("amd-setup", help="fetch AMD's emulator, rocjitsu, from GitHub and build it here (20 minutes or more, half a GB)")
     sub.add_parser("tt-setup", help="fetch ttsim's source from GitHub and build it here")
     t = sub.add_parser("tt", help="build, check and simulate a Tenstorrent kernel, as text")
     t.add_argument("file", nargs="?")
@@ -263,6 +399,9 @@ def main(argv=None):
         if args.verb in ("tt", "tt-setup"):
             sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tt"))
             return tenstorrent(args)
+        if args.verb in ("amd", "amd-setup"):
+            sys.path.append(str(Path(__file__).resolve().parents[1] / "amd"))
+            return amd(args)
         there = control.running() and control.ask("state")
         if there:
             url = f"http://127.0.0.1:{there[0]['port']}/cpu/"
