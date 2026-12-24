@@ -81,13 +81,13 @@
   }
 
   /* ---------------- results */
-  const TABS = [["regs", "Registers and waves"], ["waits", "Waits"], ["mix", "Instruction mix"], ["isa", "All instructions"], ["run", "Run"]];
+  const TABS = [["regs", "Registers and waves"], ["waits", "Waits"], ["mix", "Instruction mix"], ["isa", "All instructions"], ["run", "Run"], ["waves", "Waves"], ["memory", "Memory"]];
   const nothing = () => ({ body: h("div", { class: "empty" }, h("b", {}, S.busy ? "Building…" : "No build yet"), S.busy ? "" : "Fix the errors under the source first.") });
   const shown = () => S.built.kernels.filter((k) => !$("kernel").value || k.name === $("kernel").value);
   const from = () => h("span", { class: "muted" }, "From the compiler. Nothing ran.");
   function draw() {
     if (!S.state) return;
-    const view = S.tab === "isa" ? isa() : S.built ? { regs, waits, mix, run }[S.tab]() : nothing();
+    const view = S.tab === "isa" ? isa() : S.tab === "waves" && T.path ? waves() : S.built ? { regs, waits, mix, run, waves, memory }[S.tab]() : nothing();
     $("tabtools").replaceChildren(...(view.tools || []));
     $("out").replaceChildren(...[].concat(view.body));
   }
@@ -166,6 +166,187 @@
       ...got.notes.map((x) => h("p", { class: "note" }, x)), h("div", { class: "regs" }, left, right),
       got.unchecked.length > 0 && h("p", { class: "note" }, `Not among the instructions whose results were checked against a real processor: ${got.unchecked.join(", ")}.`),
       h("p", { class: "note" }, "Counted by rocjitsu, AMD's emulator. A line with many instructions isn't always the slow one: the emulator doesn't know how long any of them takes.")].filter(Boolean) };
+  }
+
+  /* ---------------- step by step: each wave's instructions in order, and each address */
+  const T = { got: null, mem: null, of: null, ask: null, busy: false, error: null, seq: 0, path: "", wave: 0, step: 0, page: null, from: 0, colour: "kind", buffer: null, row: null, view: {}, mview: {} };
+  const GROUPS = [["Vector maths", "--g1", ["valu", "trans", "matrix"]], ["Global memory", "--g2", ["vmem", "smem", "atomic", "scratch"]], ["Local memory", "--g3", ["lds"]], ["Wait", "--g4", ["wait"]], ["Barrier", "--g5", ["sync"]], ["Scalar maths and branches", "--g0", ["salu", "branch", "other"]]];
+  const ink = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const num = (x) => x.toLocaleString("en-US"), PAGE = 200;
+  const traced = () => { const a = { ...args(), kernel: chosen() }; return { ...a, inputs: Object.fromEntries(Object.entries(R.inputs[a.kernel] || {}).filter(([, v]) => v.trim())) }; };
+  const stale = () => !T.path && T.of !== JSON.stringify(traced());
+  const redraw = () => { if (S.tab === "waves" || S.tab === "memory") draw(); };
+  async function go_trace() {
+    if (T.busy || (!T.path && (!S.built || S.state.needs.length))) return;
+    const ask = T.path ? { recording: T.path } : traced(), seq = ++T.seq;
+    Object.assign(T, { busy: true, error: null, view: {}, mview: {}, row: null }); redraw();
+    try {
+      const got = await call("waves", ask), first = await call("wave", { ...ask, wave: 0, from: 0, count: PAGE });
+      const mem = got.source === "simulated" ? await call("memory", { ...ask, buffer: T.buffer }) : null;
+      if (seq === T.seq) Object.assign(T, { got, ask, mem, of: JSON.stringify(ask), wave: 0, step: 0, page: first, detail: null });
+    } catch (e) { if (seq === T.seq) { T.error = e.message; T.got = T.mem = null; } }
+    T.busy = false; redraw();
+  }
+  const refused = (work) => async (...a) => { try { return await work(...a); } catch (e) { T.error = e.message; redraw(); } };
+  const strip = refused(async (view) => { T.view = view; T.got.strip = (await call("waves", { ...T.ask, ...view })).strip; redraw(); });
+  const map = refused(async (more) => { T.mem = await call("memory", { ...T.ask, buffer: T.buffer, row: T.row, ...more }); redraw(); });
+  /* Go to one step of one wave: load its page if it isn't the one shown, and mark it in the assembly. */
+  const choose = refused(async (wave, step) => {
+    const most = T.got.waves[wave].steps - 1;
+    step = Math.max(0, Math.min(step, most));
+    const p = T.page, here = p && p.wave.id === wave && step >= p.from && step < p.from + p.steps.length;
+    T.wave = wave; T.step = step; T.detail = null;
+    if (!here) { const got = await call("wave", { ...T.ask, wave, from: Math.max(0, Math.min(step - PAGE / 4, most + 1 - PAGE)) | 0, count: PAGE }); if (T.wave !== wave) return; T.page = got; }
+    const s = T.page.steps[step - T.page.from];
+    if (!T.path && !stale() && s?.row != null && !S.stale) go(s.row);
+    redraw();
+    if (s?.access) { const got = await call("step", { ...T.ask, wave, step }); if (T.wave === wave && T.step === step) { T.detail = got; redraw(); } }
+  });
+  /* The tools and notes that both views have, or what to show when there is no trace yet. */
+  function trace_top(what) {
+    const field = h("input", { class: "field path", id: "recording", value: T.path, placeholder: "Or the path of a recorded ui_output_ folder", "aria-label": "Path of a recorded folder", spellcheck: "false", onkeydown: (e) => { if (e.key === "Enter") { T.path = e.target.value.trim(); go_trace(); } } });
+    const tools = [T.got && KX.kind(T.got.source), " ", what === "waves" && field, " ", h("button", { class: "btn main", id: "trace", disabled: T.busy, onclick: () => { T.path = what === "waves" ? $("recording").value.trim() : ""; go_trace(); } }, T.busy ? "Running…" : T.got || T.error ? "Run again" : "Run step by step")].filter(Boolean);
+    const empty = (b, text) => ({ tools, body: h("div", { class: "empty" }, h("b", {}, b), text) });
+    if (T.error) return { tools, body: h("div", { class: "error" }, T.error) };
+    if (T.got) return null;
+    if (!S.built) return nothing();
+    if (S.state.needs.length) return empty("The emulator isn't set up", `This needs ${S.state.needs.join(", and ")}. Then reload. A recorded folder opens without it.`);
+    return empty(T.busy ? "Running in the emulator…" : "Not run yet", what === "waves" ? "AMD's emulator runs the kernel and writes down each instruction of each wave, the lanes that were on, and what each wait waits for. It gives the order, never the time." : "AMD's emulator runs the kernel and writes down every address: how far apart the lanes are, how many cache lines an instruction touches, and which waves share them.");
+  }
+  function trace_notes() {
+    return [T.path && h("p", { class: "note" }, h("b", {}, `The recording is of ${T.got.kernel}. `), "The source and assembly above are not part of it."), stale() && h("p", { class: "note" }, "The source or its settings have changed since this ran. Run it again."), ...T.got.notes.map((x) => h("p", { class: "note" }, x))].filter(Boolean);
+  }
+  /* A canvas as wide as its place, drawn again when the size or the theme changes. paint(ctx, width) draws; at(x, y) says what is there. */
+  const seen = new ResizeObserver((all) => all.forEach((e) => e.target.paint?.()));
+  function canvas(height, label, paint, { say, pick, zoom }) {
+    const c = h("canvas", { class: "plot", role: "img", "aria-label": label, tabindex: 0, style: `height:${height}px` }), box = h("div", { class: "plotbox" }, c), mark = h("div", { class: "zoomed", hidden: true });
+    box.append(mark);
+    c.paint = () => { const w = c.clientWidth, d = devicePixelRatio || 1; if (!w) return; c.width = w * d; c.height = height * d; const x = c.getContext("2d"); x.scale(d, d); paint(x, w); };
+    seen.observe(c);
+    const tip = h("div", { class: "plottip", hidden: true }); box.append(tip);
+    let from = null;
+    c.onpointermove = (e) => {
+      const text = say(e.offsetX, e.offsetY, c.clientWidth);
+      tip.hidden = !text; if (text) { tip.textContent = text; tip.style.left = Math.max(0, Math.min(e.offsetX + 12, c.clientWidth - tip.offsetWidth - 4)) + "px"; tip.style.top = e.offsetY + 16 + "px"; }
+      if (from != null && Math.abs(e.offsetX - from) > 4) { mark.hidden = false; mark.style.left = Math.min(from, e.offsetX) + "px"; mark.style.width = Math.abs(e.offsetX - from) + "px"; }
+    };
+    c.onpointerleave = () => { tip.hidden = true; };
+    c.onpointerdown = (e) => { from = e.offsetX; c.setPointerCapture(e.pointerId); };
+    c.onpointerup = (e) => { const a = from; from = null; mark.hidden = true; if (a == null) return; if (Math.abs(e.offsetX - a) > 4) zoom(Math.min(a, e.offsetX), Math.max(a, e.offsetX), c.clientWidth); else pick(e.offsetX, e.offsetY, c.clientWidth); };
+    return box;
+  }
+  const legend = (all) => h("div", { class: "legend" }, all.map(([text, colour]) => h("span", {}, h("i", { style: `background:var(${colour})` }), text)));
+  const wide = (b, each) => Math.max(1, Math.round((b + 1) * each) - Math.round(b * each) - (each > 6 ? 1 : 0));      // whole pixels, so there are no seams
+  const LEFT = 44;                                    // the room for the waves' numbers
+
+  function waves() {
+    const no = trace_top("waves"); if (no) return no;
+    const g = T.got, s = g.strip, timed = g.order === "cycles", many_waves = g.waves.length, high = Math.max(3, Math.min(14, Math.floor(300 / many_waves))), top = 18, unit = timed ? "cycle" : "step";
+    const colour = g.strip.names.map((k) => GROUPS.find(([, , ks]) => ks.includes(k))[1]), named = g.strip.names.map((k) => S.state.kinds[k]);
+    const x_of = (n, w) => LEFT + (w - LEFT) * (n - s.from) / (s.to - s.from), n_at = (x, w) => s.from + (x - LEFT) / (w - LEFT) * (s.to - s.from), wave_at = (y) => Math.floor((y - top) / high);
+    const paint = (c, w) => {
+      const paints = colour.map(ink), each = (w - LEFT) / s.bins, on = ink("--g1"), gap = high > 5 ? 1 : 0;
+      c.font = "11px " + ink("--sans"); c.fillStyle = ink("--muted"); c.textBaseline = "middle";
+      for (let i = 0; i <= 4; i++) { const n = Math.round(s.from + (s.to - s.from) * i / 4); c.textAlign = i === 0 ? "left" : i === 4 ? "right" : "center"; c.fillText(num(n) + (i === 4 ? ` ${unit}s` : ""), x_of(n, w), 8); }
+      c.textAlign = "right";
+      const every = Math.ceil(14 / high);
+      s.strips.forEach((row, i) => { if (i % every === 0) c.fillText(String(i), LEFT - 8, top + i * high + Math.max(high, 10) / 2); });
+      s.strips.forEach((row, i) => row.kinds.forEach((k, b) => {
+        if (k < 0) return;
+        const lanes = T.colour === "lanes" && row.lanes ? row.lanes[b] : null;
+        c.globalAlpha = lanes == null ? 1 : .12 + .88 * lanes; c.fillStyle = lanes == null ? paints[k] : on;
+        c.fillRect(LEFT + Math.round(b * each), top + i * high, wide(b, each), high - gap);
+      }));
+      c.globalAlpha = 1; c.strokeStyle = ink("--fg"); c.lineWidth = 1.5; c.strokeRect(LEFT - .5, top + T.wave * high - 1, w - LEFT, high + 1);
+      const now = timed ? g.waves[T.wave].start + (T.page.steps[T.step - T.page.from]?.start || 0) : T.step, x = x_of(now, w);
+      if (now >= s.from && now <= s.to) { c.beginPath(); c.moveTo(x, top - 4); c.lineTo(x, top + many_waves * high + 2); c.stroke(); }
+    };
+    const near = (x, y, w) => { const i = wave_at(y), n = Math.floor(n_at(x, w)); return i >= 0 && i < many_waves && x >= LEFT ? [i, n] : null; };
+    const plot = canvas(top + many_waves * high + 6, `${many_waves} waves by ${unit}`, paint, {
+      say: (x, y, w) => { const at = near(x, y, w); if (!at) return ""; const b = Math.min(s.bins - 1, Math.floor((x - LEFT) / (w - LEFT) * s.bins)), r = s.strips[at[0]]; if (r.kinds[b] < 0) return `Wave ${at[0]}`; return `Wave ${at[0]}, ${unit} ${num(at[1])}: ${s.to - s.from > s.bins ? "mostly " : ""}${named[r.kinds[b]].toLowerCase()}${r.lanes ? `, ${as(r.lanes[b])} of lanes on` : ""}`; },
+      pick: async (x, y, w) => { const at = near(x, y, w); if (!at) return; if (!timed) return choose(...at); await choose(at[0], await step_at(...at)); },
+      zoom: (a, b, w) => { const lo = Math.max(0, Math.floor(n_at(Math.max(a, LEFT), w))), hi = Math.ceil(n_at(b, w)); if (hi - lo >= 4) strip({ from: lo, to: hi }); } });
+    const w = g.waves[T.wave], one = g.paths.length === 1;
+    const facts = (timed ? `${many(many_waves, "wave")} on ${new Set(g.waves.map((v) => `${v.se}.${v.simd}`)).size} SIMDs, in shader clock cycles.` : `${many(many_waves, "wave")} of ${g.wave_size} lanes. The order of steps in each, not time.`)
+      + (one ? many_waves > 1 ? " All took the same path." : "" : ` They took ${g.paths.length} paths; the commonest has ${many(g.paths[0].waves.length, "wave")}.`);
+    const bar = h("div", { class: "bar2" }, h("span", {}, facts), h("span", { class: "grow" }), T.view.to && h("button", { class: "btn", onclick: () => strip({}) }, "Show all"),
+      !timed && h("select", { class: "field", "aria-label": "Colour by", onchange: (e) => { T.colour = e.target.value; draw(); } }, h("option", { value: "kind", selected: T.colour === "kind" }, "Colour by kind"), h("option", { value: "lanes", selected: T.colour === "lanes" }, "Colour by lanes on")));
+    const left = h("div", {}, bar, T.colour === "lanes" && !timed ? h("p", { class: "note" }, "Strong blue: every lane on. Faint: few.") : legend(GROUPS.map(([t, c]) => [t, c])), plot,
+      h("p", { class: "note" }, "Drag across to look closer. Click to read that step."), path_table(g));
+    const at = `Wave ${w.id}` + (w.group != null ? `, group ${w.group}` : `: ${w.place}`), p = T.page, move = (n) => choose(T.wave, n);
+    const go_wave = h("select", { class: "field", "aria-label": "Wave", onchange: (e) => choose(+e.target.value, 0) }, g.waves.map((v) => h("option", { value: v.id, selected: v.id === T.wave }, `Wave ${v.id}` + (one ? "" : `, path ${v.path}`))));
+    const right = h("div", { class: "steps", id: "steplist", tabindex: 0, "aria-label": "Steps", onkeydown: (e) => { const by = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (by) { e.preventDefault(); move(T.step + by); } } },
+      h("div", { class: "bar2" }, go_wave, h("span", {}, `${at}. Steps ${num(p.from)} to ${num(p.from + p.steps.length - 1)} of ${num(w.steps)}`), h("span", { class: "grow" }),
+        h("button", { class: "btn", disabled: p.from === 0, onclick: () => move(p.from - 1) }, "Before"), h("button", { class: "btn", disabled: p.from + p.steps.length >= w.steps, onclick: () => move(p.from + p.steps.length + PAGE / 4) }, "After")),
+      h("table", { class: "t left stept" }, h("thead", {}, h("tr", {}, [timed ? "Cycle" : "Step", timed ? "Took" : "Lanes on", "Line", "Instruction", "What it did"].map((t) => h("th", {}, t)))), h("tbody", {}, p.steps.map((x) => step_row(x, timed, move)))));
+    requestAnimationFrame(() => { const row = $("steplist")?.querySelector(".now"); row?.scrollIntoView({ block: "nearest" }); if (T.keep) $("steplist")?.focus({ preventScroll: true }); T.keep = false; });
+    T.keep = document.activeElement?.id === "steplist";
+    return { tools: trace_tools("waves"), body: [...trace_notes(), h("div", { class: "regs wide" }, left, right)] };
+  }
+  async function step_at(wave, cycle) {               // the step that was running at a cycle: halve the wave until it is found
+    let lo = 0, hi = T.got.waves[wave].steps - 1; const at = cycle - T.got.waves[wave].start;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1, got = await call("wave", { ...T.ask, wave, from: mid, count: 1 }); if (got.steps[0].start <= at) lo = mid; else hi = mid - 1; }
+    return lo;
+  }
+  const trace_tools = (what) => { const got = T.got; T.got = null; const e = T.error; T.error = "x"; const { tools } = trace_top(what); T.got = got; T.error = e; tools.unshift(KX.kind(got.source), " "); return tools; };
+  function path_table(g) {
+    if (g.paths.length < 2) return null;
+    return h("table", { class: "t left" }, h("thead", {}, h("tr", {}, ["Path", "Waves", "Steps", "First of them"].map((t) => h("th", {}, t)))), h("tbody", {}, g.paths.slice(0, 40).map((p) => h("tr", { tabindex: 0, onclick: () => choose(p.waves[0], 0), onkeydown: (e) => { if (e.key === "Enter") choose(p.waves[0], 0); } }, h("td", {}, p.path), h("td", {}, num(p.waves.length)), h("td", {}, num(p.steps)), h("td", {}, `Wave ${p.waves[0]}`)))));
+  }
+  const did = (a) => `${{ r: "Reads", w: "Writes", a: "Atomic on" }[a.how]} ${a.place}, byte ${num(a.first)}` + (a.lanes > 1 ? `: ${a.lanes} lanes, ${a.pattern}` : "") + (a.lines != null ? `, ${many(a.lines, "line")}` + (a.lines > a.needed ? ` (${a.needed} would hold it)` : "") : "");
+  function step_row(x, timed, move) {
+    const now = x.step === T.step, chosen_step = T.page.steps[T.step - T.page.from], held = chosen_step?.waits?.some((w) => w.step === x.step), link = (n, text) => h("button", { class: "link", onclick: (e) => { e.stopPropagation(); move(n); } }, text);
+    const says = [];
+    if (x.waits) says.push(x.waits.length ? h("span", {}, "Waits for ", x.waits.slice(0, now ? 64 : 3).flatMap((w, i) => [i ? ", " : "", link(w.step, `step ${num(w.step)}`), now ? ` (${w.text.split("\t")[0]}${w.line ? `, line ${w.line}` : ""})` : ""]), !now && x.waits.length > 3 ? ` and ${x.waits.length - 3} more` : "") : "Nothing was outstanding");
+    if (x.waits && now && x.first_use) says.push(h("div", {}, "Its result is first used at ", link(x.first_use.step, `step ${num(x.first_use.step)}`), `, in ${x.first_use.registers.slice(0, 4).join(", ")}`));
+    if (x.waits && now && !x.sure) says.push(h("div", {}, "Scalar loads and local memory share this counter and can finish in either order, so it may be others of them."));
+    if (x.why && now) says.push(x.why);
+    if (x.meets?.length) says.push(`Meets ${many(x.meets.length, "other wave")} of its group` + (now ? `: ${x.meets.slice(0, 32).join(", ")}` : ""));
+    for (const a of x.access || []) says.push(h("div", {}, did(a)));
+    if (now && x.mask != null) says.push(lanes(x));
+    const size_ = T.got.wave_size;
+    return h("tr", { class: (now ? "now " : "") + (held ? "held" : ""), onclick: () => move(x.step) }, h("td", {}, timed ? num(x.start ?? 0) : num(x.step)),
+      h("td", { class: "lanes" }, timed ? num(x.cycles ?? 0) + (x.stall ? `, ${num(x.stall)} stalled` : "") : [h("i", { style: `width:${32 * x.lanes / size_}px` }), h("span", {}, x.lanes)]), h("td", {}, x.line || ""), h("td", { class: "code" }, x.text.replace("\t", " ")), h("td", {}, says));
+  }
+  /* The chosen step's lanes, one box each, with the address it used when it touched memory. */
+  function lanes(x) {
+    const n = T.got.wave_size, on = BigInt("0x" + x.mask), at = {}, d = T.detail && T.detail.step === x.step && T.detail.wave === T.wave ? T.detail.access : [];
+    d.forEach((a) => a.each.forEach(([lane, place, byte, line]) => { (at[lane] ||= []).push(`${place}, byte ${num(byte)}`); }));
+    const scalar = d.length && "s" === d[0].space;
+    return h("div", { class: "lanebox", style: `grid-template-columns:repeat(${n / 2}, 9px)`, role: "img", "aria-label": `${x.lanes} of ${n} lanes on` }, Array.from({ length: n }, (_, i) => h("i", { class: on >> BigInt(i) & 1n ? "on" : "", title: `Lane ${i}` + (on >> BigInt(i) & 1n ? "" : ", off") + (!scalar && at[i] ? `: ${at[i].join("; ")}` : "") })));
+  }
+
+  function memory() {
+    if (T.path && T.got) return { tools: trace_tools("memory"), body: h("div", { class: "empty" }, h("b", {}, "No addresses in a recording"), "A thread trace has times and no addresses. Run the kernel in the emulator for its memory map.") };
+    const no = trace_top("memory"); if (no) return no;
+    const m = T.mem, p = m.picture, high = p ? Math.max(3, Math.min(14, Math.floor(260 / p.waves.length))) : 0, top = 44;
+    const most = p ? Math.max(1, ...p.sharers) : 1;
+    const byte_at = (x, w) => p.from + (x - LEFT) / (w - LEFT) * p.bins * p.each;
+    const paint = (c, w) => {
+      const each = (w - LEFT) / p.bins, paints = [null, ink("--g1"), ink("--g2"), ink("--g5")];
+      c.font = "11px " + ink("--sans"); c.textBaseline = "middle"; c.fillStyle = ink("--muted");
+      for (let i = 0; i <= 4; i++) { const n = Math.round(p.from + (p.to - p.from) * i / 4); c.textAlign = i === 0 ? "left" : i === 4 ? "right" : "center"; c.fillText((i ? "" : "Byte ") + num(n), LEFT + (w - LEFT) * i / 4, 8); }
+      c.textAlign = "right"; c.fillText(String(most), LEFT - 8, 21); 
+      p.sharers.forEach((n, b) => { if (!n) return; c.fillStyle = ink(n > 1 ? "--fg" : "--muted"); const t = Math.max(1, 20 * n / most); c.fillRect(LEFT + Math.round(b * each), 38 - t, wide(b, each), t); });
+      c.fillStyle = ink("--muted"); const every = Math.ceil(14 / high);
+      p.waves.forEach((_, i) => { if (i % every === 0) c.fillText(String(i), LEFT - 8, top + i * high + Math.max(high, 10) / 2); });
+      p.waves.forEach((row, i) => row.forEach((v, b) => { if (v) { c.fillStyle = paints[v]; c.fillRect(LEFT + Math.round(b * each), top + i * high, wide(b, each), high - (high > 5 ? 1 : 0)); } }));
+    };
+    const plot = p && canvas(top + p.waves.length * high + 6, `${p.buffer} by wave`, paint, {
+      say: (x, y, w) => { const b = Math.floor((x - LEFT) / (w - LEFT) * p.bins); if (b < 0 || b >= p.bins) return ""; const i = Math.floor((y - top) / high), lo = p.from + b * p.each, v = p.waves[i]?.[b]; return `Bytes ${num(lo)} to ${num(Math.min(lo + p.each, p.to) - 1)}: ` + (i >= 0 && i < p.waves.length ? `wave ${i} ${["didn't touch them", "reads", "writes", "reads and writes"][v]}. ` : "") + (p.sharers[b] ? `${p.each > p.line_bytes ? "At most " : ""}${many(p.sharers[b], "wave")} on a line.` : "No wave."); },
+      pick: () => {}, zoom: (a, b, w) => { const lo = Math.max(0, Math.floor(byte_at(Math.max(a, LEFT), w))), hi = Math.ceil(byte_at(b, w)); if (hi - lo >= p.line_bytes) { T.mview = { from: lo, to: hi }; map(T.mview); } } });
+    const bufs = m.buffers.map((b) => h("tr", { tabindex: 0, class: b.name === p?.buffer ? "now" : "", onclick: () => { T.buffer = b.name; T.row = null; T.mview = {}; map({}); }, onkeydown: (e) => { if (e.key === "Enter") e.currentTarget.click(); } }, h("td", {}, b.name), h("td", {}, size(b.bytes)), h("td", {}, num(b.touched)), h("td", {}, num(b.shared)), h("td", {}, num(b.fought)), h("td", {}, num(b.same_bytes))));
+    const row = T.row == null ? null : m.instructions.find((x) => x.row === T.row);
+    const left = h("div", {}, h("div", { class: "bar2" }, h("span", {}, p ? `${p.buffer}: which wave used which bytes` + (row ? `, by ${row.op} on line ${row.line || "?"}` : "") : "This kernel has no buffers."), h("span", { class: "grow" }), row && h("button", { class: "btn", onclick: () => { T.row = null; map(T.mview); } }, "Every instruction"), T.mview.to && h("button", { class: "btn", onclick: () => { T.mview = {}; map({}); } }, "Show all")),
+      p && legend([["Read", "--g1"], ["Written", "--g2"], ["Both", "--g5"]]), plot, p && h("p", { class: "note" }, `The top row is how many waves use each line of ${p.line_bytes} bytes. Drag across to look closer.`),
+      h("div", { class: "wrap" }, h("table", { class: "t" }, h("thead", {}, h("tr", {}, ["Buffer", "Size", "Lines used", "By more than one wave", "One writes, another uses", "Same bytes"].map((t) => h("th", {}, t)))), h("tbody", {}, bufs))));
+    const again = (x) => { const [by, n] = x.again[0] || []; return n > x.runs * .4 ? (by > 0 ? "+" : "") + num(by) : x.again.length ? "Varies" : ""; };
+    const fold = []; m.instructions.forEach((x) => { const k = [x.line, x.op, x.place, x.pattern, x.lines, x.runs, again(x)].join("|"), was = fold.find((y) => y.k === k); if (was) was.n++; else fold.push({ k, x, n: 1 }); });
+    const pick = (x) => { const b = m.buffers.some((y) => y.name === x.place); if (!stale() && !S.stale) go(x.row); if (b) { T.buffer = x.place; T.row = x.row; T.mview = {}; map({}); } };
+    const rows = fold.map(({ x, n }) => h("tr", { tabindex: 0, class: x.row === T.row ? "now" : "", onclick: () => pick(x), onkeydown: (e) => { if (e.key === "Enter") pick(x); } }, h("td", { class: "code" }, x.op, n > 1 && h("span", { class: "muted" }, ` ×${n}`)), h("td", {}, x.line || ""), h("td", {}, x.place), h("td", {}, x.pattern),
+      h("td", {}, x.lines == null ? "" : +x.lines.toFixed(1)), h("td", {}, x.lines == null ? "" : +x.lines_needed.toFixed(1)), h("td", {}, again(x)), h("td", {}, num(x.runs))));
+    const right = h("div", { class: "wrap" }, h("table", { class: "t left memt" }, h("thead", {}, h("tr", {}, [["Instruction"], ["Line"], ["Where"], ["From lane to lane"], ["Lines", "Cache lines it touches each time"], ["Fewest", "The fewest lines that could hold those bytes"], ["Next time", "Bytes the first lane moves on by, the next time the same wave runs it"], ["Times"]].map(([t, title]) => h("th", { title }, t)))), h("tbody", {}, rows)));
+    return { tools: trace_tools("memory"), body: [...trace_notes(), h("div", { class: "regs wide" }, left, right)] };
   }
 
   /* ---------------- every instruction */
@@ -273,20 +454,22 @@
       h("p", {}, "Write a kernel in OpenCL C or HIP. It is built for the GPU you choose by the Clang in Homebrew's LLVM, with nothing of ROCm. gpu.h goes in front of your source: it has the work-item functions, barriers, atomics and the usual maths."),
       h("h3", {}, "How far to trust it"), h("p", {}, "The assembly, bytes, registers and waves are the compiler's own, for a build of this source with these flags. ROCm's compiler is a different version and may choose differently. Nothing runs on a GPU here, so there are no times."),
       h("h3", {}, "Run"), h("p", {}, "AMD's emulator, rocjitsu, runs the kernel on made-up numbers and counts what each instruction did. Set a buffer's length, a value, the grid or the group above the results."),
+      h("h3", {}, "Waves and Memory"), h("p", {}, "The same emulator writes down every instruction of every wave and every address. That is an order, not a time. A folder that rocprofv3 recorded on a card has real cycles; give its path in Waves."),
       h("h3", {}, "Waits"), h("p", {}, "A wave goes on while its loads are on their way, until a wait instruction. Choose a wait in the assembly to mark what it waits for. The marks follow the straight path to it; where a jump also leads there, it says so."),
-      h("h3", {}, "Keys"), h("dl", {}, [["⌘↵", "Build"], ["⌘K", "Commands"], ["1 to 5", "Results tabs"], ["R", "Run"], ["S", "Compiler steps"], ["?", "This help"]].flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
+      h("h3", {}, "Keys"), h("dl", {}, [["⌘↵", "Build"], ["⌘K", "Commands"], ["1 to 7", "Results tabs"], ["R", "Run"], ["T", "Write a run down step by step"], ["↑ ↓", "In Waves: the step before or after"], ["S", "Compiler steps"], ["?", "This help"]].flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
       h("form", { method: "dialog", style: "margin-top:16px;text-align:right" }, h("button", { class: "btn" }, "Close"))));
     $("about").showModal();
   };
   $("help").onclick = about;
+  const retrace = () => { if (L.on || !S.built) return; T.path = ""; if (S.tab !== "memory") pickTab("waves"); go_trace(); };
   const steps = () => $("steps").click();
   const rerun = () => { if (L.on || !S.built) return; pickTab("run"); go_run(); };
-  const open = KX.palette(() => [["Build", build, "⌘↵"], ["Run in the emulator", () => { leave(); rerun(); }, "R"], [L.on ? "Back to the kernel" : "Compiler steps", steps, "S"], ...(L.on ? L.view.commands() : []), ...TABS.map(([id, l], i) => ["Show " + l.toLowerCase(), () => { leave(); pickTab(id); }, String(i + 1)]),
+  const open = KX.palette(() => [["Build", build, "⌘↵"], ["Run in the emulator", () => { leave(); rerun(); }, "R"], ["Write a run down step by step", () => { leave(); retrace(); }, "T"], [L.on ? "Back to the kernel" : "Compiler steps", steps, "S"], ...(L.on ? L.view.commands() : []), ...TABS.map(([id, l], i) => ["Show " + l.toLowerCase(), () => { leave(); pickTab(id); }, String(i + 1)]),
     ...Object.entries(chips).map(([id, c]) => ["Build for " + c.label, () => { $("chip").value = id; build(); }]), ...examples.map((x) => ["Open example " + x.id, () => load(x.source, x.lang, x.id)]),
     ["Switch light and dark", KX.flip], ["Reset the layout", () => { Object.assign(lay, { a: .42, top: .6 }); apply(); }], ["Open the CPU explorer", () => (location.href = "/cpu/")],
     ["Open the GPU explorer", () => (location.href = "/ide/#p=scratch&t=guest_kernel")], ["Open the Tenstorrent explorer", () => (location.href = "/tt/")], ["Help", about, "?"]]);
   $("commands").onclick = open;
-  KX.keys({ "mod+enter": build, "mod+k": open, s: steps, r: rerun, "?": about, "shift+?": about, ...Object.fromEntries(TABS.map(([id], i) => [String(i + 1), () => { if (!L.on) pickTab(id); }])) });
+  KX.keys({ "mod+enter": build, "mod+k": open, s: steps, r: rerun, t: retrace, "?": about, "shift+?": about, ...Object.fromEntries(TABS.map(([id], i) => [String(i + 1), () => { if (!L.on) pickTab(id); }])) });
 
   async function start() {
     const q = new URLSearchParams(location.hash.slice(1)), saved = store.get("amd.source"), x = examples.find((y) => y.id === q.get("example")), id = q.get("d");
