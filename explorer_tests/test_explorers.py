@@ -85,9 +85,14 @@ void kernel(size_t n, float *y) { std::string s(n, 'x'); s += std::to_string(n);
             if tool["kind"] != "clang":
                 self.assertEqual(set(array.array("f", core.run(source, "arm-native", name, lang="c++", n=64)["output"]["bytes"])), {66.0}, name)
 
-    def test_avx512_is_never_run_here(self):
-        with self.assertRaises(core.Refused):
-            core.run((CPU / "saxpy.c").read_text(), "x86-v4", CC)
+    def test_avx512_has_no_time_here(self):
+        """Rosetta 2 doesn't run it. An emulator may, and then only the result and the count come back; without one it is refused."""
+        if not core.TARGETS["x86-v4"]["runs"]:
+            with self.assertRaises(core.Refused):
+                core.run((CPU / "saxpy.c").read_text(), "x86-v4", CC)
+            return
+        got = core.run((CPU / "saxpy.c").read_text(), "x86-v4", CC)
+        self.assertEqual((got["kind"], got["native"]["ok"], "cycles" in got), ("simulated", True, False))
 
     def test_flags_that_reach_outside_are_refused(self):
         for bad in ("-fplugin=x.dylib", "-I/etc", "-o /tmp/x", "@args", "-Xclang -load", "-include /etc/passwd"):
