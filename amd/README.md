@@ -61,6 +61,42 @@ directly, as rocjitsu's own tests do, and [emu/rocjitsu.patch](emu/rocjitsu.patc
 audit, and a run names the ones it used that aren't. The compilers for the card and for the Mac are the same Clang, so a mistake that Clang makes on
 both would go unseen.
 
+### Wave by wave
+
+![Each wave's instructions in order; the chosen wait and the load it waits for](../docs/amd-waves.jpg)
+
+    python3 explorer.py amd kernel.cl --waves                 # every wave, and which took the same path
+    python3 explorer.py amd kernel.cl --wave 3 --from 40      # one wave's instructions in order
+    python3 explorer.py amd ui_output_agent_…/ --waves        # a recording made on a card, with real cycles
+
+The Waves tab draws each wave as a row, coloured by what it was doing or by the lanes that were on. Beside it are the chosen wave's
+instructions in order: its lanes, the addresses it used, and for each wait instruction the earlier steps it holds the wave for and where
+their result is first used. That is followed along the path the wave really took, so in a loop it names this turn's load. A barrier names the
+waves it meets.
+
+From the emulator this is an **order of steps, not time**: the page and `--json` have no cycles, and nothing is said of the order between
+waves. An instruction that a wait names may in truth have been done long before. Times come only from a card. For those, give the
+`ui_output_…` folder that `rocprofv3 --att` writes: its waves have the shader clock cycles of each instruction, and no lanes or addresses.
+AMD publishes no such recording, so that reader has only been tried on one made up from the code that writes them
+(`rocprofiler-sdk/source/lib/att-tool/wave.cpp`).
+
+### Memory map
+
+![Which wave wrote which bytes of a buffer: every line is shared by two waves](../docs/amd-memory.jpg)
+
+    python3 explorer.py amd kernel.cl --memory --buffer C
+
+For each memory instruction: how far apart neighbouring lanes are, how many 128-byte lines it touches each time and the fewest that could hold
+those bytes, and how far it moves on the next time. For each buffer: the lines that more than one wave touched, those that one writes and
+another uses, and whether they are the same bytes or only neighbours on a line. The picture is the buffer against the waves. In the one
+above, each wave writes four pieces of 64 bytes, so every line of `C` is written by two waves.
+
+128 bytes is the line of the level-2 cache; some chips have shorter lines nearer the wave. Whether an access would hit a cache isn't shown,
+because the emulator has no cache.
+
+One run writes down at most a million instructions and two million addresses, and says so when it stops there. An emulator that was built
+before this needs `python3 explorer.py amd-setup` once more, which rebuilds only the part that changed.
+
 ### Other languages
 
 [amdobj.py](amdobj.py) reads a finished code object, so the text commands work for any language; the page takes OpenCL C and HIP only. What it
@@ -85,13 +121,21 @@ linked code object, and anything below the instructions.
 ## Instruction data
 
 [isa/facts.json](isa/facts.json) has every instruction LLVM knows for the five chips: its encodings, an example of each with its bytes, its
-older names, and LLVM's modelled latency. [isa/build.py](isa/build.py) makes it in a few minutes without downloading anything. The names come
+older names, and LLVM's modelled latency: in cycles on RDNA, and in passes of 4 cycles on CDNA, as LLVM's own table has them. [isa/build.py](isa/build.py) makes it in a few minutes without downloading anything. The names come
 from the assembler and, separately, the disassembler, and a test assembles every example again and compares the bytes. Names that no operands
 were found for are listed as `unreached`. There are no descriptions: those are in AMD's ISA documents, which aren't copied here.
+
+## Facts about the chips
+
+`chips/gfx90a.json` and the four others hold what is known of each chip's parts: compute units, registers, caches, wait counters and
+latencies. Every fact has a source and says whether it is documented by AMD, modelled by LLVM or not known. Where two sources disagree, both
+are there. `amd/tests/test_chips.py` checks them against the compiler where it can.
 
 ## Tests
 
     python3 -m unittest amd/tests/test_explorer.py                # under a minute
     python3 -m unittest amd/tests/test_emulator.py                # about a minute; skips the runs when the emulator isn't set up
+    python3 -m unittest amd/tests/test_trace.py                   # step by step and the memory map, half a minute
+    python3 -m unittest amd/tests/test_chips.py                   # the chip facts
     python3 amd/emu/audit.py                                      # the whole audit, half a minute (--save rewrites audit.json)
     python3 -m unittest perf/backends/amd/tests/test_amd.py       # why a kernel is slow: docs/PERF_AMD.md

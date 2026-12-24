@@ -11,7 +11,7 @@
   const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   const n0 = (x) => Math.round(x).toLocaleString("en-US");
   const target = () => $("target").value;
-  const design = () => S.state.designs.find((d) => d.ok && d.targets.some((t) => t.id === target()));
+  const design = () => S.state.designs.find((d) => d.ok && d.targets.some((t) => t.id === target().split("+")[0]));       // a version, such as abacus+GRID=16, is its design's
   const ruleOf = (k) => run().rules[k] || { cause: null, detail: "", signals: [] };
 
   /* ---------------- run */
@@ -31,10 +31,14 @@
     history.replaceState(null, "", "#r=" + got.run.id);
     const r = got.run;
     if (S.ed.getValue() !== r.source) { S.quiet = true; S.ed.setValue(r.source); S.quiet = false; }
-    if ([...$("target").options].some((o) => o.value === r.target)) { $("target").value = r.target; $("example").replaceChildren(...design().examples.map((e) => h("option", {}, e.name))); }
+    const has = (id, v) => [...$(id).options].some((o) => o.value === v);
+    if (!has("target", r.target)) $("target").append(h("option", { value: r.target }, got.record.target.name));            // a version that was run from somewhere else
+    $("target").value = r.target;
+    examples(false);
+    if (!has("example", r.name)) $("example").prepend(h("option", { value: r.name }, r.name));                             // so is its program: name it, not one of the examples
     $("unit").replaceChildren(h("option", { value: "" }, "Every unit"), ...r.units.filter((u) => u.alive).map((u) => h("option", {}, u.name)));
     S.unit = "";
-    if ([...$("example").options].some((o) => o.value === r.name)) $("example").value = r.name;
+    $("example").value = r.name;
     $("names").replaceChildren(...r.signals.map((s) => h("option", { value: s.name }, `${s.bits || "?"} bits`)));
     S.t0 = 0; S.px = Math.max(least(), Math.min(10, plotWidth() / Math.min(r.cycles, 160)));
     summary(); listing(); heat(); legend(); size();
@@ -449,7 +453,7 @@
     if (d && !d.fetched) { S.error = `${d.title}'s source isn't here yet. Get it with: python3 explorer.py rtl setup ${d.name}`; } else S.error = null;
     summary();
   }
-  function example() { const e = design()?.examples.find((q) => q.name === $("example").value); if (e) { S.ed.setValue(e.source); S.ed.setScrollTop(0); } }
+  function example() { const e = design()?.examples.find((q) => q.name === $("example").value) || (run()?.name === $("example").value && run()); if (e) { S.ed.setValue(e.source); S.ed.setScrollTop(0); } }
   const commands = () => [["Simulate", simulate, "⌘↵"], ["Switch between light and dark", KX.flip], ["Help", help, "?"], ...(S.data?.record.causes || []).map((c) => [`Longest wait: ${c.id}`, () => pickCause(c.id)]),
     ...S.state.designs.filter((d) => d.ok).flatMap((d) => d.targets.map((t) => [`Design: ${t.name}`, () => { $("target").value = t.id; examples(true); }]))];
   const palette = KX.palette(commands);

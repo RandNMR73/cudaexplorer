@@ -1,20 +1,32 @@
 {"first": [
- {"work": [128, 128, 128], "set": {}, "cause": "compute", "why": "128 steps against 15 cycles of crossing for each of 256 tiles; 64 loads, most of them beside a multiply"},
- {"work": [64, 8, 64], "set": {}, "cause": "dependency", "why": "8 steps, then 15 cycles until the last one has crossed, for each of 64 tiles"},
- {"work": [96, 64, 96], "set": {"MEM_BW": 1}, "cause": "memory", "why": "256 cycles to store a tile that takes 64 steps, and 512 to load a panel"},
- {"work": [64, 64, 64], "set": {"BANKS": 1}, "cause": "sharing", "why": "A and B through one port: a lost cycle for each step, and more while the mover writes"},
- {"work": [33, 256, 129], "set": {"GRID": 32, "PAD_KB": 64, "MEM_BW": 128}, "cause": "divergence", "why": "one row and one column too many for the grid: 42% of the units have work over all tiles"},
- {"work": [64, 16, 64], "set": {"MEM_LATENCY": 800}, "cause": "memory", "why": "16 loads of 800 cycles against 64 tiles of about 35"},
- {"work": [240, 256, 240], "set": {"GRID": 16, "PAD_KB": 256, "MEM_BW": 64}, "cause": "compute", "why": "whole tiles of 256 steps, and everything stays in the scratchpad"},
- {"work": [64, 64, 64], "set": {"GRID": 32, "PAD_KB": 1, "MEM_BW": 128, "MEM_LATENCY": 1}, "cause": "transfer", "why": "parts of 8 steps, two loads of 8 rows for each, and one row a cycle through the mover"}
+ {"work": [128, 128, 128], "set": {"OVERLAP": 0}, "cause": "compute", "why": "128 steps against 15 cycles of crossing for each of 256 tiles; 64 loads, most of them beside a multiply"},
+ {"work": [64, 8, 64], "set": {"OVERLAP": 0}, "cause": "dependency", "why": "8 steps, then 15 cycles until the last one has crossed, for each of 64 tiles"},
+ {"work": [96, 64, 96], "set": {"MEM_BW": 1, "OVERLAP": 0}, "cause": "memory", "why": "256 cycles to store a tile that takes 64 steps, and 512 to load a panel"},
+ {"work": [64, 64, 64], "set": {"BANKS": 1, "OVERLAP": 0}, "cause": "sharing", "why": "A and B through one port: a lost cycle for each step, and more while the mover writes"},
+ {"work": [33, 256, 129], "set": {"GRID": 32, "PAD_KB": 64, "MEM_BW": 128, "OVERLAP": 0}, "cause": "divergence", "why": "one row and one column too many for the grid: 42% of the units have work over all tiles"},
+ {"work": [64, 16, 64], "set": {"MEM_LATENCY": 800, "OVERLAP": 0}, "cause": "memory", "why": "16 loads of 800 cycles against 64 tiles of about 35"},
+ {"work": [240, 256, 240], "set": {"GRID": 16, "PAD_KB": 256, "MEM_BW": 64, "OVERLAP": 0}, "cause": "compute", "why": "whole tiles of 256 steps, and everything stays in the scratchpad"},
+ {"work": [64, 64, 64], "set": {"GRID": 32, "PAD_KB": 1, "MEM_BW": 128, "MEM_LATENCY": 1, "OVERLAP": 0}, "cause": "transfer", "why": "parts of 8 steps, two loads of 8 rows for each, and one row a cycle through the mover"}
 ],
 "second": [
- {"work": [48, 8, 48], "set": {"GRID": 16, "MEM_BW": 64}, "cause": "memory", "why": "a load takes 48 cycles, a multiply and its crossing 39: the first two loads and four more show"},
- {"work": [96, 8, 96], "set": {"MEM_LATENCY": 1, "MEM_BW": 64}, "cause": "dependency", "why": "15 cycles of crossing for 8 steps; a store takes 8 and a load 9, so both are hidden"},
- {"work": [128, 12, 128], "set": {"MEM_BW": 2}, "cause": "memory", "why": "128 cycles to store a tile of 12 steps"},
- {"work": [17, 128, 17], "set": {"GRID": 16, "PAD_KB": 64, "MEM_BW": 64}, "cause": "divergence", "why": "17 on a grid of 16: 28% of the units have work, 368 of 512 steps' worth is lost, against 256 for the first two loads"},
- {"work": [64, 128, 64], "set": {"PAD_KB": 2}, "cause": "compute", "why": "K in two parts, and B's loaded every time: 104 cycles beside 64 steps, so 40 show"},
- {"work": [64, 64, 64], "set": {"BANKS": 2}, "cause": "compute", "why": "A and B have a bank each; only loads beside a multiply collide"},
- {"work": [1, 256, 1], "set": {}, "cause": "transfer", "why": "two loads of 256 rows, one a cycle, before 256 steps in which 1 unit of 64 works"},
- {"work": [64, 32, 64], "set": {"GRID": 32, "MEM_BW": 128}, "cause": "dependency", "why": "63 cycles of crossing for 32 steps in each of 4 tiles; the first two loads take 144"}
+ {"work": [48, 8, 48], "set": {"GRID": 16, "MEM_BW": 64, "OVERLAP": 0}, "cause": "memory", "why": "a load takes 48 cycles, a multiply and its crossing 39: the first two loads and four more show"},
+ {"work": [96, 8, 96], "set": {"MEM_LATENCY": 1, "MEM_BW": 64, "OVERLAP": 0}, "cause": "dependency", "why": "15 cycles of crossing for 8 steps; a store takes 8 and a load 9, so both are hidden"},
+ {"work": [128, 12, 128], "set": {"MEM_BW": 2, "OVERLAP": 0}, "cause": "memory", "why": "128 cycles to store a tile of 12 steps"},
+ {"work": [17, 128, 17], "set": {"GRID": 16, "PAD_KB": 64, "MEM_BW": 64, "OVERLAP": 0}, "cause": "divergence", "why": "17 on a grid of 16: 28% of the units have work, 368 of 512 steps' worth is lost, against 256 for the first two loads"},
+ {"work": [64, 128, 64], "set": {"PAD_KB": 2, "OVERLAP": 0}, "cause": "compute", "why": "K in two parts, and B's loaded every time: 104 cycles beside 64 steps, so 40 show"},
+ {"work": [64, 64, 64], "set": {"BANKS": 2, "OVERLAP": 0}, "cause": "compute", "why": "A and B have a bank each; only loads beside a multiply collide"},
+ {"work": [1, 256, 1], "set": {"OVERLAP": 0}, "cause": "transfer", "why": "two loads of 256 rows, one a cycle, before 256 steps in which 1 unit of 64 works"},
+ {"work": [64, 32, 64], "set": {"GRID": 32, "MEM_BW": 128, "OVERLAP": 0}, "cause": "dependency", "why": "63 cycles of crossing for 32 steps in each of 4 tiles; the first two loads take 144"}
+],
+"overlap": [
+ {"work": [96, 96, 96], "set": {"OVERLAP": 1}, "cause": "compute", "faster": [1.08, 1.16], "why": "96 steps a tile and 17 cycles saved, except beside the 36 loads, which take longer than a tile either way"},
+ {"work": [128, 16, 128], "set": {"MEM_BW": 64, "OVERLAP": 1}, "cause": "compute", "faster": [1.5, 1.85], "why": "16 steps instead of 33 cycles a tile; a store takes 9, so it isn't in the way"},
+ {"work": [128, 8, 128], "set": {"OVERLAP": 1}, "cause": "memory", "faster": [1.2, 1.42], "why": "a store takes 17 cycles and a tile 8, so tiles go at the store's pace: 17 instead of 25"},
+ {"work": [64, 1, 64], "set": {"MEM_BW": 32, "OVERLAP": 1}, "cause": "memory", "faster": [1.2, 1.5], "why": "K=1: a tile each 9 or 10 cycles instead of 18, but 16 loads of 40 cycles of latency are most of the run"},
+ {"work": [128, 32, 128], "set": {"GRID": 32, "PAD_KB": 64, "MEM_BW": 128, "OVERLAP": 1}, "cause": "compute", "faster": [1.35, 1.8], "why": "33 cycles a tile instead of 97, except where a load of 72 and a store of 32 take longer"},
+ {"work": [72, 40, 56], "set": {"BANKS": 1, "OVERLAP": 1}, "cause": "sharing", "faster": [1.08, 1.2], "why": "two cycles for each step: 80 a tile instead of 97, and loads collide as before"},
+ {"work": [64, 64, 64], "set": {"MEM_LATENCY": 500, "OVERLAP": 1}, "cause": "memory", "faster": [1.03, 1.1], "why": "16 loads of 564 cycles are most of the run"},
+ {"work": [33, 24, 65], "set": {"GRID": 16, "OVERLAP": 1}, "cause": "memory", "faster": [1.0, 1.15], "why": "a store takes 64 cycles, more than a tile with its crossing: nearly nothing to gain"},
+ {"work": [48, 128, 48], "set": {"PAD_KB": 1, "OVERLAP": 1}, "cause": "transfer", "faster": [1.0, 1.05], "why": "a full scratchpad: both panels are loaded for every 32 steps, and that hides the crossing already"},
+ {"work": [200, 200, 24], "set": {"MEM_BW": 128, "PAD_KB": 64, "OVERLAP": 1}, "cause": "compute", "faster": [1.03, 1.09], "why": "200 steps a tile against 17 cycles saved"}
 ]}

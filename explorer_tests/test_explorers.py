@@ -401,6 +401,21 @@ class Server(unittest.TestCase):
             for asset in re.findall(rb'(?:src|href)="([\w.]+)"', got):
                 self.assertEqual(self.ask(page + asset.decode())[0], 200, asset)
 
+    def test_tenstorrent_reports_need_no_simulator(self):
+        good, call = {"X-Explorer-Key": self.key}, "/tt/api/"
+        code, page = self.ask("/tt/chip.html")
+        self.assertEqual(code, 200)
+        for asset in re.findall(rb'(?:src|href)="([\w.]+)"', page):
+            self.assertEqual(self.ask("/tt/" + asset.decode())[0], 200, asset)
+        for r in json.loads(self.ask(call + "reports", {}, **good)[1])["reports"]:
+            for run in json.loads(self.ask(call + "programs", {"report": r["report"]}, **good)[1])["programs"]:
+                for view in ("grid", "core", "noc"):
+                    code, got = self.ask(call + view, {"report": r["report"], "run": f"@{run['at']}"}, **good)
+                    self.assertEqual((code, json.loads(got)["source"]), (200, "recorded"))
+        self.assertTrue(json.loads(self.ask(call + "noc", {"report": "noc-allgather"}, **good)[1])["links"])
+        for body in ({}, {"report": "nowhere"}, {"report": "blackhole-matmul", "x": "1", "y": 2}, {"report": "blackhole-matmul", "x": 0, "y": 0}):
+            self.assertEqual(self.ask(call + "core", body, **good)[0], 422, body)
+
     def test_compiler_steps(self):
         good = {"X-Explorer-Key": self.key}
         body = {"source": (CPU / "saxpy.c").read_text(), "lang": "c", "compiler": CC, "target": "arm-native", "flags": "-O2", "name": "mine.c"}

@@ -10,6 +10,7 @@ run in Tenstorrent's simulator) and NVIDIA GPUs (the recorded example, or your o
     python3 explorer.py memory FILE[:FUNCTION]    every load and store: steps, lines, reuse, lines two threads both write
     python3 explorer.py lower FILE            every form it takes on the way to the hardware: --list, --form ID, --pass N, --diff
     python3 explorer.py tt FILE.c             build, check and simulate a Tenstorrent kernel, as text
+    python3 explorer.py tt grid | core | noc  a saved Tenstorrent report closely: every core, one core over time, the network (docs/PERF_TT.md)
     python3 explorer.py amd FILE.cl           build an OpenCL C or HIP kernel for AMD GPUs: registers, waves, assembly (--chip, --asm, --json)
     python3 explorer.py tt-setup              fetch and build ttsim, once
     python3 explorer.py why FILE[:FUNCTION]   say what limits a function on any hardware in perf/backends (docs/PERF.md)
@@ -31,7 +32,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / FOLDER))       # whose 
 
 if FOLDER == "cpu":
     import control
-if sys.argv[1:2] in (["rtl"], ["chip"]):
+if sys.argv[1:2] == ["tt"] and sys.argv[2:3] in (["grid"], ["core"], ["noc"]):
+    import importlib
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent / "perf"))
+    import backends
+    backends.load("tt")
+
+    def main():
+        return importlib.import_module("perf_backend_tt.views").main(sys.argv[2:])
+elif sys.argv[1:2] in (["rtl"], ["chip"]):
     import importlib
 
     import backends
