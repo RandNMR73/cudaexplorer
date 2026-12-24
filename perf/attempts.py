@@ -32,6 +32,7 @@ from pathlib import Path
 
 import backends
 import cli
+import closeups
 import record
 from cli import Refused
 
@@ -62,10 +63,11 @@ def steps(kept, tried=(), metric=None) -> list[dict]:
         share = c["share"]
         if share <= 0:
             continue
-        rows.append({"id": c["id"], "name": c.get("detail"), "share": share, "source": c["source"], "evidence": c["evidence"], "where": places(kept, c),
+        where = places(kept, c)
+        rows.append({"id": c["id"], "name": c.get("detail"), "share": share, "source": c["source"], "evidence": c["evidence"], "where": where,
                      "unit": unit_of(rec["units"], c["id"]),
                      "advice": [{k: a[k] for k in ("try", "why", "predicted")} for a in rec["advice"] if a["cause"] == c["id"]],
-                     "at_most": at_most(share, metric),
+                     "at_most": at_most(share, metric), "closer": closeups.closer(kept, c["id"], where) if share >= 0.05 else [],
                      "tried": [{"n": a["n"], "note": a["note"], "verdict": a["verdict"]} for a in tried if a["cause"] == c["id"]]})
     return sorted(rows, key=lambda r: -r["share"])
 
@@ -863,6 +865,8 @@ def steps_text(rows, spots, left, caveats=(), bold=lambda s: s) -> list[str]:
                 out += cli.wrap("That prediction is more than this cause holds, so part of it must come from another one.", "     ")
         if not r["advice"]:
             out += cli.wrap("Nothing is suggested for it." if r["id"] != "unexplained" else "Nothing can be suggested for what isn't explained.", "     ")
+        for c in r["closer"][:2]:
+            out += cli.wrap(f"Look closer ({c['source'].split()[0].strip(',;:')}): {closeups.command(c)}" + (f"  {c['ask']}" if "ask" in c else ""), "     ", "       ")
         for t in r["tried"]:
             out += cli.wrap(f"Tried in attempt {t['n']}: {t['note']}. Result: {VERDICT[t['verdict']]}.", "     ")
     if spots:

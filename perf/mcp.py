@@ -24,6 +24,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import attempts  # noqa: E402
 import cli  # noqa: E402
+import closeups  # noqa: E402
 import record  # noqa: E402
 
 MODERN = ("2026-07-28",)
@@ -117,6 +118,17 @@ TOOLS = [
     tool("finish_goal", "End a goal", "Times the first version and the best one side by side, checks the results again, and ends the goal. `final` is the gain to report, with its range. The folder must hold the best version. "
          "Takes as long as start_goal.",
          {"goal": {**STR, "description": "the goal's id; the open one when left out"}, "drop": {"type": "boolean", "description": "true: end it without running anything, and with no final gain"}}, runs=True),
+    tool("close_up", "Look closer at one bottleneck", "Shows what the hardware does with one file, closer than explain: next_steps names the view that says more about a bottleneck, in `closer`, "
+         "with the arguments to use here. The answer is a page of text and `source`, which says whether it is measured, recorded, simulated or modelled: say so when you repeat a number. "
+         "For more, go on at next_offset, or give part for the data behind it. Costs nothing and changes no file. Some views build the function and run one call of it here with made-up inputs, never the whole program. The views: " + closeups.menu(),
+         {"view": {**STR, "enum": list(closeups.views())},
+          "file": {**STR, "description": "absolute path of a source file or a saved report"},
+          "name": {**STR, "description": "instead of file: an id or a recorded example, for a view that takes one"},
+          "record": {**STR, "description": "instead of file: a saved answer's id, for a view that takes one"},
+          "function": {**STR, "description": "which function, when the file has several"},
+          "options": {"type": "object", "description": "the view's own options. " + closeups.options()},
+          "part": {**STR, "description": "instead of text: one place in the view's data, such as levels/0/lines. Empty for an outline of it all"},
+          "offset": {"type": "integer", "minimum": 0}, "limit": {"type": "integer", "minimum": 1, "maximum": 400}}, ["view"], runs=True),
     tool("forms", "Read what the compiler made", "Every form a source file takes on its way to the hardware (syntax tree, intermediate representations, assembly and so on) "
          "and what each compiler pass changed. Call it with the file alone for the names, then with a form, and a pass if you want the form as it stood then. "
          "Text comes in pages of lines; next_offset says where to go on.",
@@ -309,7 +321,7 @@ class Server:
             if mid in self.open:
                 raise Bad(-32600, "That id is still in use.")
             self.open[mid] = True
-        if name in ("start_goal", "try_change", "finish_goal", "explain", "hardware", "forms", "instruction", "find_instructions", "chip", "ask_chip"):
+        if name in ("start_goal", "try_change", "finish_goal", "explain", "hardware", "forms", "close_up", "instruction", "find_instructions", "chip", "ask_chip"):
             self.jobs.put((mid, modern, spec, args))
         else:
             self.call(mid, modern, spec, args)
@@ -357,7 +369,7 @@ class Server:
                 with contextlib.suppress(subprocess.TimeoutExpired):
                     proc.wait(wait)
 
-    def run(self, argv, *, folder=None, program=None):
+    def run(self, argv, *, folder=None, program=None, data=True):
         with self.lock:
             if self.closing or self.open.get(self.running) is False:
                 raise cli.Refused("Stopped.")
@@ -366,8 +378,8 @@ class Server:
         out, err = self.proc.communicate()
         code, self.proc = self.proc.returncode, None
         if code:
-            raise cli.Refused(" ".join(err[-4000:].split()) or f"It ended with code {code} and said nothing.")
-        return json.loads(out)
+            raise cli.Refused(" ".join((err[-4000:] or out[-1000:]).split()) or f"It ended with code {code} and said nothing.")
+        return json.loads(out) if data else out
 
     def do_hardware(self, _):
         return {"hardware": self.run(["hardware", "--json"])}
@@ -484,6 +496,16 @@ class Server:
         argv += [f"--{k}={args[k]}" for k in ("form", "pass") if k in args] + ["--diff"] * (show == "diff") + [f"--lines={at + 1}:{at + n}"]
         got = self.run([*argv, "--", args["file"]], program=FORMS)
         return got | ({"next_offset": at + n} if at + n < got["total_lines"] else {})
+
+    def do_close_up(self, args):
+        try:
+            words = closeups.argv(args["view"], args, "part" in args)
+            got = self.run(words[1:], program=[sys.executable, words[0]], data="part" in args)
+            at = args.get("offset", 0)
+            shown = closeups.part(got, args["part"], at, args.get("limit", 50)) if "part" in args else closeups.page(got, at, args.get("limit", 80))
+        except ValueError as err:
+            raise cli.Refused(str(err)) from err
+        return {"view": args["view"], "source": closeups.views()[args["view"]]["source"], **shown}
 
     def do_read_record(self, args):
         return read_part(args)

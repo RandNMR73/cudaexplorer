@@ -58,7 +58,11 @@ For Claude Code: `claude mcp add perf -- python3 /path/to/perf/mcp.py`.
 | `next_steps` | a record's bottlenecks in order, with the most each could save |
 | `start_goal`, `try_change`, `goal`, `finish_goal` | make it faster and prove it: [OPTIMIZE.md](OPTIMIZE.md) |
 | `instruction`, `find_instructions` | an instruction's forms, bits and times, or a search for one. From every [instruction set](../isa/ADDING_AN_ISA.md) in the project |
+| `close_up` | one bottleneck closely: a loop cycle by cycle, a core, the caches, the network on the chip, waves, warps, a timeline. `next_steps` names the view and its arguments |
 | `forms` | every form the compiler took a file through, one form or pass at a time, in pages ([lower/ADDING.md](../lower/ADDING.md)) |
+
+`close_up` answers with a page of text and its source; `part` gives the data behind it, one place at a time. Its views are found in each hardware folder's
+`closeups.json`; `perf/closeups.py` says how to add one. Only the options named there get through, so nothing that costs money can be reached.
 
 No argument approves a cost. An agent is told the cost and that a person has to run it. This stops an agent that asks; it is not a wall
 against one that has a terminal of its own. Explanations run one at a time, each in its own process, and can be cancelled.
