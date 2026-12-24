@@ -1,13 +1,15 @@
 """What a backend still needs, and its grade.
 
     python3 perf/check.py                 every backend, one line each
-    python3 perf/check.py NAME            is it complete? Runs nothing heavy
+    python3 perf/check.py NAME            is it complete, and does all of it load? Runs nothing heavy
     python3 perf/check.py NAME --grade    run its planted programs and grade it (perf/FORMAT.md)
     python3 perf/check.py --new NAME      start a new one from a template
 """
 from __future__ import annotations
 
 import argparse
+import ast
+import importlib
 import inspect
 import json
 import re
@@ -47,6 +49,53 @@ def cases(name):
     return json.loads(f.read_text(encoding="utf-8")) if f.exists() else []
 
 
+def unusable(mod) -> list[str]:
+    """What backend.py imports from its own folder that doesn't load, and what it uses there that doesn't exist. Those imports are often inside
+    functions, so loading backend.py proves nothing about them. A package that isn't installed is ready()'s to say, not a fault here."""
+    start = Path(mod.__file__)
+    folder, todo, done, out = start.parent, [start], set(), []
+    while todo:
+        file = todo.pop()
+        if file in done:
+            continue
+        done.add(file)
+        try:
+            tree = ast.parse(file.read_text(encoding="utf-8"))
+        except SyntaxError as err:
+            out.append(f"{file.name} doesn't load: SyntaxError: {err}")
+            continue
+        wants, aliases = [], {}                     # (module, the name taken from it or None), and what this file calls each module
+        for x in ast.walk(tree):
+            if isinstance(x, ast.Import):
+                for a in x.names:
+                    wants.append((a.name, None))
+                    aliases[a.asname or a.name] = a.name
+            elif isinstance(x, ast.ImportFrom) and x.level < 2:
+                for a in x.names:
+                    whole = x.level and not x.module
+                    wants.append((a.name, None) if whole else (x.module, a.name))
+                    if whole:
+                        aliases[a.asname or a.name] = a.name
+        own = {n for n, _ in wants if (folder / f"{n}.py").is_file() and folder / f"{n}.py" != start}
+        loaded = {}
+        for n in sorted(own):
+            todo.append(folder / f"{n}.py")
+            try:
+                relative = any(isinstance(x, ast.ImportFrom) and x.level == 1 and (x.module == n or not x.module and n in {a.name for a in x.names}) for x in ast.walk(tree))
+                loaded[n] = importlib.import_module(f".{n}", mod.__name__) if relative else importlib.import_module(n)
+            except ModuleNotFoundError as err:
+                if (folder / f"{(err.name or '').split('.')[-1]}.py").is_file():
+                    out.append(f"{n}.py doesn't load: {type(err).__name__}: {err}")
+            except Exception as err:  # noqa: BLE001 - report it, whatever it is
+                out.append(f"{n}.py doesn't load: {type(err).__name__}: {err}")
+        uses = {(n, a) for n, a in wants if a and a != "*"}
+        taken = {x.id for x in ast.walk(tree) if isinstance(x, ast.Name) and not isinstance(x.ctx, ast.Load)} | {x.arg for x in ast.walk(tree) if isinstance(x, ast.arg)}
+        uses |= {(aliases[x.value.id], x.attr) for x in ast.walk(tree) if isinstance(x, ast.Attribute) and isinstance(x.ctx, ast.Load)
+                 and isinstance(x.value, ast.Name) and x.value.id in aliases and x.value.id not in taken}
+        out += [f"{file.name} uses {n}.{a}, which doesn't exist" for n, a in sorted(uses) if n in loaded and not hasattr(loaded[n], a)]
+    return sorted(set(out))
+
+
 def missing(name) -> list[str]:
     """What stops a backend from being complete, in words."""
     try:
@@ -75,6 +124,7 @@ def missing(name) -> list[str]:
             backends.languages(mod)
         except (KeyError, TypeError, ValueError) as err:
             out.append(str(err))
+    out += unusable(mod)
     rows = cases(name)
     folder = backends.HERE / name / "planted"
     for c in rows:
