@@ -120,6 +120,10 @@ step global_route {
 
 step route {
   detailed_route -output_drc router.rpt -output_maze maze.log -verbose 1 -droute_end_iter 64
+  # The repair above went by the planned wires. The real ones can still collect too much charge: this adds diodes and routes again with the options above, until there is nothing left to add
+  set found [check_antennas]
+  fact antennas_first $found
+  if {$found > 0} { repair_antennas -iterations 5 }
   check_antennas -report_file antennas.rpt
 }
 
