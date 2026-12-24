@@ -70,10 +70,10 @@ def not_looked_at(k) -> list[str]:
 def bottleneck(k, plan) -> dict | None:
     """The first screen: the largest thing a change to the program could save, where, why, the most it could save, and what to try. The order and every ceiling are
     perf/attempts.py's, as in the command: parts of the program's own time, without this profiler's. None when more is unexplained than explained by any one."""
-    top = plan["next"][0] if plan["next"] else None
+    each = [(p or row, p, row) for row in plan["next"] for p in row["parts"] or [None]]         # a cause's parts are bottlenecks of their own: one fix doesn't help both
+    _, part, top = max(each, key=lambda x: x[0]["at_most"]["saves"], default=(None, None, None))
     if not top or top["id"] == "unexplained":
         return None
-    part = max(top["parts"], key=lambda p: p["at_most"]["saves"], default=None)
     raw = next((p for c in k["record"]["causes"] if c["id"] == top["id"] for p in c.get("parts") or [] if part and p["name"] == part["name"]), None)
     line = raw if raw and raw.get("file") else top["where"][0] if top["where"] and not part else None
     tip = next((a for a in top["advice"] if not a["about"] or part and a["about"] == part["name"]), None)
@@ -182,7 +182,7 @@ def again(k) -> str:
 
 def flags(rec) -> list[str]:
     """What stands before everything else: that the answer isn't to be relied on, or that its causes are too close."""
-    said = [c for c in rec["caveats"] if UNSURE.match(c)]
+    said = [c for c in rec["caveats"] if UNSURE.match(c) or c.startswith("The program ended with an error")]
     if "too close to say" in rec["answer"] and not said:
         said.append("The two largest causes are too close to say which is more, so don't start with one because it stands first.")
     if rec["target"].get("reliable") is False and not said:
@@ -230,7 +230,7 @@ def page(k, plan) -> dict:
     way, found = path(k), groups(k)
     return named({"id": k["id"], "when": k["when"], "title": title(k), "busy": busy(rec), "program": is_program(k), "folder": r.get("folder"), "function": rec["subject"]["function"], "again": again(k),
             "backend": rec["backend"], "target": rec["target"], "inputs": rec["workload"]["inputs"], "generated": rec["workload"]["generated"], "answer": rec["answer"], "metric": rec["metric"],
-            "flags": flags(rec), "caveats": [c for c in rec["caveats"] if not UNSURE.match(c)], "groups": found, "absent": not_looked_at(k),
+            "flags": flags(rec), "caveats": [c for c in rec["caveats"] if c not in flags(rec)], "groups": found, "absent": not_looked_at(k),
             "first": bottleneck(k, plan), "path": way, "lines": sorted(rec["lines"], key=lambda x: -x["share"]), "links": links(k, way["known"]),
             "next": ranked(plan["next"]), "aside": plan["aside"], "limits": plan["limits"], "own": plan["metric"],
                   **{n: rec.get(n) for n in ("operations", "overheads", "stages", "energy", "units", "moves")}})
@@ -238,12 +238,23 @@ def page(k, plan) -> dict:
 
 # --- two answers ---
 
+def before(k, others) -> dict | None:
+    """The answer to hold k against: the newest earlier one of another version of the code, asked the same way; else the newest earlier one."""
+    old = [x for x in others if x["when"] < k["when"]]
+    alike = [x for x in old if x["record"]["metric"]["name"] == k["record"]["metric"]["name"]]
+    other = [x for x in alike if x["record"]["subject"]["digest"] != k["record"]["subject"]["digest"]]
+    return next(iter(other or alike or old), None)
+
+
 def change(cli, a, b, runs) -> dict:
     """What changed from the older answer a to the newer b. `runs` are all the saved answers: those of the same code and command as a or b show how much a run
     varies by itself. Two single runs alone can't tell a change from noise, and then it says so."""
     try:
         got = cli.compare(a, b)
     except cli.Refused as err:
+        if a["record"]["metric"]["name"] != b["record"]["metric"]["name"] and is_program(a) and is_program(b):
+            err = "One was started once and only watched, the other also alone, so their times mean different things. Run both the same way."
+            return {"possible": False, "a": a["id"], "b": b["id"], "why": err}
         return {"possible": False, "a": a["id"], "b": b["id"], "why": str(err).split(" Run both the same way:")[0]}
 
     def like(k):
@@ -270,5 +281,5 @@ def change(cli, a, b, runs) -> dict:
     else:
         verdict, said = "unclear", "Too close to say: the runs before and after overlap."
     names = {**LABELS, "unexplained": "Unexplained"}
-    return {"possible": True, "a": a["id"], "b": b["id"], "verdict": verdict, "said": said, "before": got["before"], "after": got["after"], "ratio": got["cost_ratio"]["value"],
+    return {"possible": True, "a": a["id"], "b": b["id"], "verdict": verdict, "said": said, "runs": count, "same": same, "before": got["before"], "after": got["after"], "ratio": got["cost_ratio"]["value"],
             "causes": [{**c, "label": names[c["id"]]} for c in got["causes"]], "notes": got["notes"]}

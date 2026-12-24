@@ -84,7 +84,7 @@ def of_the_same(k) -> list[dict]:
 def opened(body):
     k = kept(body.get("id"))
     others = of_the_same(k)
-    before = next((x for x in others if x["when"] < k["when"]), None)
+    before = view.before(k, others)
     return {**view.page(k, ATTEMPTS.plan(k)), "since": view.change(CLI, before, k, others) if before else None, "goals": ATTEMPTS.for_record(k)}
 
 

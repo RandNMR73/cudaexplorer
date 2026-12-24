@@ -58,10 +58,10 @@
   function since() {
     const c = A.since;
     if (!c) return section("Since the run before", "", unknown("This is the first answer about it here. After a change, run it again and this says what moved."));
-    return section("Since the run before", "", changed(c, true));
+    return section(c.possible && !c.same ? "Since the version before" : "Since the run before", c.possible ? `${c.runs[0]} ${c.runs[0] === 1 ? "run" : "runs"} of it, ${c.runs[1]} of this one` : "", changed(c, true));
   }
   function changed(c, short) {
-    if (!c.possible) return h("p", {}, "Can't be compared: " + c.why);
+    if (!c.possible) return h("p", {}, "Can't be compared. " + c.why);
     const word = { faster: "Faster", slower: "Slower", unclear: "No clear difference", same: "The same code", unknown: "Not known yet" }[c.verdict];
     const moved = c.causes.filter((x) => x.before || x.after).slice(0, short ? 4 : 30);
     return h("div", {}, h("div", { class: "since" }, h("b", { class: c.verdict }, word), h("span", {}, `${cost(c.before.value, c.before.unit)} before, ${cost(c.after.value, c.after.unit)} now${c.ratio ? `, ${+c.ratio.toPrecision(3)} times the cost` : ""}`),

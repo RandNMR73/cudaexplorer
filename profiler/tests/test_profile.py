@@ -99,6 +99,15 @@ class View(unittest.TestCase):
         self.assertEqual([a["id"] for a in page(program())["aside"]], ["profiler"])
         self.assertIsNone(page(program(causes=[], unexplained=1))["first"])
 
+    def test_the_largest_part_is_the_bottleneck_and_not_the_largest_sum(self):
+        causes = copy.deepcopy(program()["record"]["causes"])
+        causes[1].update(share=.45, parts=[{"name": n, "share": .15, "source": "sampled", "file": None, "line": None} for n in ("memory allocation", "logging", "garbage collection")])
+        causes[0].update(share=.35, parts=[{"name": "a timer: sleep", "share": .35, "source": "measured", "file": str(SCRIPT), "line": 2}])
+        self.assertEqual(page(program(causes=causes))["first"]["name"], "sleeping")
+
+    def test_a_program_that_failed_says_so_first(self):
+        self.assertIn("code 2", page(program(caveats=["The program ended with an error, code 2. This explains what it did until then."]))["flags"][0])
+
     def test_a_busy_machine_and_an_unsure_answer_stand_first(self):
         self.assertIn("load 52 on 8", page(program(target={"name": "Chip", "detail": "", "load": [52, 30], "cores": 8}))["busy"])
         self.assertIn("load 38 on 8", page(program(caveats=["The Mac's load was 38 on 8 cores when it began."]))["busy"])
@@ -133,6 +142,11 @@ class Change(unittest.TestCase):
 
     def test_the_same_code_is_never_faster(self):
         self.assertEqual(self.verdict([2, 2], [1, 1], digest="d1")["verdict"], "same")
+
+    def test_the_version_before_is_what_an_answer_is_held_against(self):
+        old, same, new = program("a", when=1), program("b", when=2, digest="d2"), program("c", when=3, digest="d2")
+        self.assertEqual(view.before(new, [new, same, old])["id"], "a")
+        self.assertEqual(view.before(same, [new, same])["id"] if view.before(same, [new, same]) else None, None)
 
 
 ROWS = [{"name": "cpu", "title": "This computer", "ready": True, "why": "", "setup": "", "cost": "", "once": True, "runs": 2, "programs": True, "targets": [{"id": "recorded"}]},
