@@ -94,9 +94,11 @@ Both are optional, and `perf/parts.py` checks them. A record of the whole job is
 
 `parts.here()` fills this in for the running process from what torchrun, mpirun and srun put in its environment.
 
-`steps` is a list of `{step, start, end, from, source}`, in order: one turn of the job's outer loop, such as a training step or a batch, in seconds from the record's
+`steps` is a list of `{step, start, end, from, source}`, with an optional `name`: one turn of the job's outer loop, such as a training step or a batch, in seconds from the record's
 start. `step` is the program's own number when it gives one (`from: "program"`). When the tool counted them it is `from: "counted"`, and counted steps of two parts are
 matched only after a shared event confirms that they are the same step. Time between steps belongs to none.
+`name` is the loop the step belongs to (`train`, `eval`), for a program with more than one. Parts are matched by `(name, step)`, which occurs once in a part. Steps may overlap
+or nest, as when the next batch is fetched during this one, so a reader never assumes that one ends before the next begins.
 
 **Numbers that merge.** What is added up over parts is a tally, `{count, total, min, max, hist}`, of whole numbers: nanoseconds, bytes or counts, never fractions, because the
 sum of fractions depends on their order. `hist` counts values in fixed boxes at most 12.5% wide, the same for everybody. `parts.merge(a, b)` gives the same
