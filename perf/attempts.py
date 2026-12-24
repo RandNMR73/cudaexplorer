@@ -569,29 +569,36 @@ class Timing:
             self.notes.append("The program takes under 30 ms, so much of the time is starting it. Give it more work for a clearer answer.")
 
     def function(self):
+        """Explain both versions in turns. A turn in which an answer calls itself unreliable is run again, a few times at most."""
         g, file = self.goal, Path(self.goal["subject"]["file"])
         copy = self.ref / os.path.relpath(file) if self.ref else None
-        new, old = [], []
-        for i in range(g["runs"]):
-            say(f"Explaining, {i + 1} of up to {g['runs']}")
+        good, bad = [], []
+        for i in range(2 * g["runs"]):
+            say(f"Explaining, {len(good) + 1} of up to {g['runs']}")
             try:
                 k = explain(g, self.row, keep=not self.kept)
             except Refused as err:
                 raise Failed(str(err)) from err
+            sure = k["record"]["target"].get("reliable") is not False
             self.kept = self.kept or k
-            new.append(k["record"]["metric"])
-            self.unsure |= k["record"]["target"].get("reliable") is False
+            new, old = k["record"]["metric"], None
             if copy:
                 try:
                     k = explain(g, self.row, copy, keep=False)
-                    old.append(k["record"]["metric"])
-                    self.unsure |= k["record"]["target"].get("reliable") is False
+                    old = k["record"]["metric"]
+                    sure = sure and k["record"]["target"].get("reliable") is not False
                 except Refused as err:
                     self.notes.append(f"The copy of the other version can't be run, so the two weren't timed side by side. {err}")
-                    copy, old = None, []
-            if new[0]["source"] in EXACT:
+                    copy, good, bad = None, [(n, None) for n, _ in good], [(n, None) for n, _ in bad]
+            (good if sure else bad).append((new, old))
+            if len(good) == g["runs"] or good and new["source"] in EXACT:
                 break
-        self.new, self.old = joined(new), joined(old) if old else None
+        enough = len(good) >= min(2, g["runs"]) or good and good[0][0]["source"] in EXACT
+        self.unsure = not enough
+        if enough and bad:
+            self.notes.append(f"{len(bad)} of {len(good) + len(bad)} turns called themselves unreliable and were left out.")
+        used = good if enough else good + bad
+        self.new, self.old = joined([n for n, _ in used]), joined([o for _, o in used]) if copy else None
 
     def run(self):
         s = self.goal["subject"]
