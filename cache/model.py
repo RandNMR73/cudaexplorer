@@ -17,6 +17,7 @@ from __future__ import annotations
 import random
 import re
 from bisect import bisect_right
+from collections import OrderedDict
 
 REASONS = ("first", "taken", "pushed", "conflict", "capacity")
 SCALE = {"b": 1, "byte": 1, "bytes": 1, "kb": 1 << 10, "kib": 1 << 10, "mb": 1 << 20, "mib": 1 << 20, "gb": 1 << 30, "gib": 1 << 30}
@@ -138,8 +139,9 @@ class _Level:
 class _Instance:
     def __init__(self, level, i):
         self.i = i
-        self.sets = [{} for _ in range(level.sets)]          # line -> [valid sectors, dirty bytes, used bytes, region, way]; the one to drop comes first
-        self.shadow = {}                                     # the same size, any line anywhere: line -> valid sectors
+        self.sets = [OrderedDict() for _ in range(level.sets)]   # ordered: taking the oldest out of a plain dict gets slower with every one taken
+        # line -> [valid sectors, dirty bytes, used bytes, region, way]; the one to drop comes first
+        self.shadow = OrderedDict()                          # the same size, any line anywhere: line -> valid sectors
         self.seen = {}                                       # line -> sectors it ever had
         self.tree = [0] * level.sets if level.policy == "plru" else None
 
@@ -277,8 +279,7 @@ class _Sim:
                 level.lucky += 1
             entry[2] |= bytes_
             if level.policy == "lru":
-                del way[line]
-                way[line] = entry
+                way.move_to_end(line)
             elif level.policy == "plru":
                 self.point(level, box, n, entry[4])
             if level.exclusive and k:                       # it moves up
@@ -333,8 +334,7 @@ class _Sim:
             entry[1] |= dirty
             entry[2] |= bytes_
             if level.policy == "lru":
-                del way[line]
-                way[line] = entry
+                way.move_to_end(line)
         else:
             entry = self.place(path, k, level, box, n, line, lack, dirty, region)
             entry[2] = bytes_
@@ -506,8 +506,7 @@ class _Sim:
             if entry:
                 entry[0] |= sectors
                 if level.policy == "lru":
-                    del box.sets[n][line]
-                    box.sets[n][line] = entry
+                    box.sets[n].move_to_end(line)
             else:
                 entry = self.place(path, k, level, box, n, line, sectors, 0, region)
             self.shade(level, box, line, sectors)
@@ -618,7 +617,7 @@ def run(memory, accesses, enter=None, regions=(), coherent=True, buckets=64, ski
 def _left_out(sim, units):
     out = ["Prefetchers: every line comes because the program asked for it, so a real chip may miss less on steady steps.",
            "Time: each access is finished before the next begins, and two misses in flight for one line count as a miss and a hit."]
-    real = [x for x in sim.levels.values() if x.real]
+    real = [x for x in sim.levels.values() if x.real and x.all.accesses]    # a level nothing asked has nothing to excuse
     for x in sim.levels.values():
         if x.kind in STORES and not x.real:
             out.append(f"{x.id}: its size or its line isn't known, so it isn't simulated. What it would catch goes on to the next level.")

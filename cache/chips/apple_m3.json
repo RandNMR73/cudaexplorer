@@ -1,0 +1,1171 @@
+{
+ "id": "apple_m3",
+ "name": "Apple M3",
+ "kind": "cpu",
+ "about": "Two kinds of core, each with its own first and second caches, and one system cache in front of memory.",
+ "start": {
+  "Performance core": "p_l1d",
+  "Efficiency core": "e_l1d"
+ },
+ "memory": [
+  {
+   "id": "p_l1d",
+   "name": "L1 data",
+   "kind": "cache",
+   "next": "p_l2",
+   "about": "Each performance core's own first cache.",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "sysctl hw.perflevel0.physicalcpu"
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "sysctl hw.cacheconfig"
+   },
+   "size": {
+    "value": 131072,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "sysctl hw.perflevel0.l1dcachesize"
+   },
+   "line": {
+    "value": 128,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "sysctl hw.cachelinesize"
+   },
+   "ways": {
+    "value": 8,
+    "unit": "",
+    "kind": "measured",
+    "source": "python3 cache/measure.py ways",
+    "spread": null,
+    "when": "2026-12-23",
+    "on": "Apple M3",
+    "note": "8 lines 16 KB apart fit, 9 don't."
+   },
+   "sets": {
+    "value": 128,
+    "unit": "",
+    "kind": "measured",
+    "source": "python3 cache/measure.py ways",
+    "spread": null,
+    "when": "2026-12-23",
+    "on": "Apple M3",
+    "note": "From the size, the line and the ways."
+   },
+   "latency": {
+    "value": 4.0,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "python3 cache/measure.py latency-p",
+    "spread": [
+     4.0,
+     4.0
+    ],
+    "when": "2026-12-23",
+    "on": "Apple M3",
+    "note": "The lowest of the samples; the spread goes up to the middle one."
+   },
+   "bandwidth": {
+    "value": 47.6,
+    "unit": "bytes a cycle",
+    "kind": "measured",
+    "source": "python3 cache/measure.py stream",
+    "spread": [
+     46.1,
+     47.6
+    ],
+    "when": "2026-12-23",
+    "on": "Apple M3",
+    "note": "Read by one core, the best of the samples; 27.5 written."
+   },
+   "replacement": {
+    "value": null,
+    "unit": "",
+    "kind": "unknown",
+    "source": "Not found out. Nine lines in a set of eight miss less often than they would if the one unused longest always went."
+   }
+  },
+  {
+   "id": "p_l2",
+   "name": "L2",
+   "kind": "cache",
+   "next": "slc",
+   "about": "Shared by the performance cores.",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "sysctl hw.cacheconfig"
+   },
+   "shared_by": {
+    "value": 4,
+    "unit": "cores",
+    "kind": "documented",
+    "source": "sysctl hw.perflevel0.cpusperl2"
+   },
+   "size": {
+    "value": 16777216,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "sysctl hw.perflevel0.l2cachesize"
+   },
+   "line": {
+    "value": 128,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "sysctl hw.cachelinesize"
+   },
+   "ways": {
+    "value": null,
+    "unit": "",
+    "kind": "unknown",
+    "source": "Looked for with python3 cache/measure.py group-p, but no search found a set of lines that push another one out and still did when asked again."
+   },
+   "latency": {
+    "value": 17.5,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "python3 cache/measure.py latency-p",
+    "spread": [
+     17.5,
+     18.5
+    ],
+    "when": "2026-12-23",
+    "on": "Apple M3",
+    "note": "From first asking to having it, a page at a time, 512 KB to 2 MB. The lowest of the samples; the spread goes up to the middle one."
+   },
+   "bandwidth": {
+    "value": 29.1,
+    "unit": "bytes a cycle",
+    "kind": "measured",
+    "source": "python3 cache/measure.py stream",
+    "spread": [
+     28.9,
+     29.1
+    ],
+    "when": "2026-12-23",
+    "on": "Apple M3",
+    "note": "Read by one core, the best of the samples; 18.6 written."
+   }
+  },
+  {
+   "id": "p_l1i",
+   "name": "L1 instructions",
+   "kind": "cache",
+   "holds": "instructions",
+   "next": "p_l2",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "sysctl hw.perflevel0.physicalcpu"
+   },
+   "size": {
+    "value": 196608,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "sysctl hw.perflevel0.l1icachesize"
+   },
+   "line": {
+    "value": 128,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "sysctl hw.cachelinesize"
+   },
+   "about": "Holds the program's code; its data never goes in."
+  },
+  {
+   "id": "p_tlb1",
+   "name": "First TLB",
+   "kind": "tlb",
+   "next": "p_tlb2",
+   "for": "p_l1d",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "sysctl hw.perflevel0.physicalcpu"
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "each core translates for itself"
+   },
+   "line": {
+    "value": 16384,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "sysctl hw.pagesize"
+   },
+   "size": {
+    "value": 160,
+    "unit": "pages",
+    "kind": "measured",
+    "source": "python3 cache/measure.py pages",
+    "spread": [
+     160,
+     175
+    ],
+    "when": "2026-12-23",
+    "on": "Apple M3",
+    "note": "160 pages show no extra cost and 176 do."
+   },
+   "about": "Where a page is in memory, for the pages used last.",
+   "latency": {
+    "value": 6.0,
+    "unit": "cycles more when it misses",
+    "kind": "measured",
+    "source": "python3 cache/measure.py pages",
+    "spread": [
+     6.0,
+     6.0
+    ],
+    "when": "2026-12-23",
+    "on": "Apple M3"
+   }
+  },
+  {
+   "id": "p_tlb2",
+   "name": "Second TLB",
+   "kind": "tlb",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "sysctl hw.perflevel0.physicalcpu"
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "each core translates for itself"
+   },
+   "line": {
+    "value": 16384,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "sysctl hw.pagesize"
+   },
+   "about": "Asked when the first one doesn't have the page. After it the core has to look in memory.",
+   "size": {
+    "value": 3136,
+    "unit": "pages",
+    "kind": "measured",
+    "source": "python3 explorer.py ask 'ldr x0, [x1, x0]' (the instruction atlas's measurement)",
+    "spread": [
+     3072,
+     3200
+    ],
+    "when": "2026-12-23",
+    "on": "Apple M3",
+    "note": "Seen here too: 3072 pages still fit."
+   }
+  },
+  {
+   "id": "e_l1d",
+   "name": "L1 data",
+   "kind": "cache",
+   "next": "e_l2",
+   "about": "Each efficiency core's own first cache.",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "sysctl hw.perflevel1.physicalcpu"
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "sysctl hw.cacheconfig"
+   },
+   "size": {
+    "value": 65536,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "sysctl hw.perflevel1.l1dcachesize"
+   },
+   "line": {
+    "value": 128,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "sysctl hw.cachelinesize"
+   },
+   "ways": {
+    "value": 8,
+    "unit": "",
+    "kind": "measured",
+    "source": "python3 cache/measure.py ways",
+    "spread": null,
+    "when": "2026-12-23",
+    "on": "Apple M3",
+    "note": "8 lines 8 KB apart fit, 9 don't."
+   },
+   "sets": {
+    "value": 64,
+    "unit": "",
+    "kind": "measured",
+    "source": "python3 cache/measure.py ways",
+    "spread": null,
+    "when": "2026-12-23",
+    "on": "Apple M3",
+    "note": "From the size, the line and the ways."
+   },
+   "latency": {
+    "value": 4.0,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "python3 cache/measure.py latency-e",
+    "spread": [
+     4.0,
+     4.3
+    ],
+    "when": "2026-12-23",
+    "on": "Apple M3",
+    "note": "The lowest of the samples; the spread goes up to the middle one."
+   },
+   "bandwidth": {
+    "value": 30.8,
+    "unit": "bytes a cycle",
+    "kind": "measured",
+    "source": "python3 cache/measure.py stream",
+    "spread": [
+     30.4,
+     30.8
+    ],
+    "when": "2026-12-23",
+    "on": "Apple M3",
+    "note": "Read by one core, the best of the samples; 15.6 written."
+   },
+   "replacement": {
+    "value": null,
+    "unit": "",
+    "kind": "unknown",
+    "source": "Not found out. Nine lines in a set of eight miss less often than they would if the one unused longest always went."
+   }
+  },
+  {
+   "id": "e_l2",
+   "name": "L2",
+   "kind": "cache",
+   "next": "slc",
+   "about": "Shared by the efficiency cores.",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "sysctl hw.cacheconfig"
+   },
+   "shared_by": {
+    "value": 4,
+    "unit": "cores",
+    "kind": "documented",
+    "source": "sysctl hw.perflevel1.cpusperl2"
+   },
+   "size": {
+    "value": 4194304,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "sysctl hw.perflevel1.l2cachesize"
+   },
+   "line": {
+    "value": 128,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "sysctl hw.cachelinesize"
+   },
+   "ways": {
+    "value": null,
+    "unit": "",
+    "kind": "unknown",
+    "source": "Looked for with python3 cache/measure.py group-e, but no search found a set of lines that push another one out and still did when asked again."
+   },
+   "latency": {
+    "value": 13.3,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "python3 cache/measure.py latency-e",
+    "spread": [
+     13.3,
+     15.2
+    ],
+    "when": "2026-12-23",
+    "on": "Apple M3",
+    "note": "From first asking to having it, a page at a time, 512 KB to 2 MB. The lowest of the samples; the spread goes up to the middle one."
+   },
+   "bandwidth": {
+    "value": 14.8,
+    "unit": "bytes a cycle",
+    "kind": "measured",
+    "source": "python3 cache/measure.py stream",
+    "spread": [
+     14.7,
+     14.8
+    ],
+    "when": "2026-12-23",
+    "on": "Apple M3",
+    "note": "Read by one core, the best of the samples; 12.9 written."
+   }
+  },
+  {
+   "id": "e_l1i",
+   "name": "L1 instructions",
+   "kind": "cache",
+   "holds": "instructions",
+   "next": "e_l2",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "sysctl hw.perflevel1.physicalcpu"
+   },
+   "size": {
+    "value": 131072,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "sysctl hw.perflevel1.l1icachesize"
+   },
+   "line": {
+    "value": 128,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "sysctl hw.cachelinesize"
+   },
+   "about": "Holds the program's code; its data never goes in."
+  },
+  {
+   "id": "e_tlb1",
+   "name": "First TLB",
+   "kind": "tlb",
+   "next": "e_tlb2",
+   "for": "e_l1d",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "sysctl hw.perflevel1.physicalcpu"
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "each core translates for itself"
+   },
+   "line": {
+    "value": 16384,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "sysctl hw.pagesize"
+   },
+   "size": {
+    "value": 192,
+    "unit": "pages",
+    "kind": "measured",
+    "source": "python3 cache/measure.py pages",
+    "spread": [
+     192,
+     223
+    ],
+    "when": "2026-12-23",
+    "on": "Apple M3",
+    "note": "192 pages show no extra cost and 224 do."
+   },
+   "about": "Where a page is in memory, for the pages used last.",
+   "latency": {
+    "value": 7.1,
+    "unit": "cycles more when it misses",
+    "kind": "measured",
+    "source": "python3 cache/measure.py pages",
+    "spread": [
+     7.1,
+     7.1
+    ],
+    "when": "2026-12-23",
+    "on": "Apple M3"
+   }
+  },
+  {
+   "id": "e_tlb2",
+   "name": "Second TLB",
+   "kind": "tlb",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "sysctl hw.perflevel1.physicalcpu"
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "each core translates for itself"
+   },
+   "line": {
+    "value": 16384,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "sysctl hw.pagesize"
+   },
+   "about": "Asked when the first one doesn't have the page. After it the core has to look in memory.",
+   "size": {
+    "value": 2112,
+    "unit": "pages",
+    "kind": "measured",
+    "source": "python3 explorer.py ask 'ldr x0, [x1, x0]' (the instruction atlas's measurement)",
+    "spread": [
+     2048,
+     2176
+    ],
+    "when": "2026-12-23",
+    "on": "Apple M3",
+    "note": "Seen here too: 2048 pages still fit."
+   }
+  },
+  {
+   "id": "slc",
+   "name": "System cache",
+   "kind": "cache",
+   "next": "mem",
+   "count": {
+    "value": null,
+    "unit": "",
+    "kind": "unknown",
+    "source": "Apple names one system cache for the chip; macOS doesn't report it."
+   },
+   "line": {
+    "value": null,
+    "unit": "",
+    "kind": "unknown",
+    "source": "Not looked for."
+   },
+   "size": {
+    "value": null,
+    "unit": "",
+    "kind": "unknown",
+    "source": "Apple doesn't state it and macOS doesn't report it. The latency beyond L2 rises slowly from 16 to 40 MB instead of in a step, so a size can't be read off it: L2, this cache and other programs all blur it."
+   },
+   "latency": {
+    "value": null,
+    "unit": "",
+    "kind": "unknown",
+    "source": "It never stands alone in the curve."
+   },
+   "about": "In front of memory, shared by the processor, the graphics and everything else on the chip."
+  },
+  {
+   "id": "mem",
+   "name": "Memory",
+   "kind": "main",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "sysctl hw.memsize"
+   },
+   "size": {
+    "value": 16,
+    "unit": "GB",
+    "kind": "documented",
+    "source": "sysctl hw.memsize"
+   },
+   "about": "The chip's own LPDDR5.",
+   "latency": {
+    "value": 370.5,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "python3 cache/measure.py latency-p-big",
+    "spread": [
+     370.5,
+     370.5
+    ],
+    "when": "2026-12-23",
+    "on": "Apple M3",
+    "note": "From a performance core, in any order, so finding the page is in it. A page at a time: 115.0. From an efficiency core: 278.4."
+   },
+   "bandwidth": {
+    "value": 74.3,
+    "unit": "GB/s",
+    "kind": "measured",
+    "source": "python3 cache/measure.py stream",
+    "spread": null,
+    "when": "2026-12-23",
+    "on": "Apple M3",
+    "note": "Read by all four performance cores together, the best of three. Apple states 100 for the whole chip."
+   }
+  }
+ ],
+ "curves": [
+  {
+   "unit": "p_core",
+   "name": "Load latency by size, performance core",
+   "series": "any order",
+   "levels": [
+    "p_l1d",
+    "p_l2"
+   ],
+   "x": "bytes",
+   "y": "cycles",
+   "points": [
+    [
+     16384,
+     4.01
+    ],
+    [
+     32768,
+     4.01
+    ],
+    [
+     65536,
+     4.0
+    ],
+    [
+     98304,
+     4.01
+    ],
+    [
+     131072,
+     4.04
+    ],
+    [
+     163840,
+     10.09
+    ],
+    [
+     196608,
+     12.68
+    ],
+    [
+     262144,
+     15.53
+    ],
+    [
+     524288,
+     17.9
+    ],
+    [
+     1048576,
+     20.02
+    ],
+    [
+     2097152,
+     20.66
+    ],
+    [
+     4194304,
+     40.27
+    ],
+    [
+     6291456,
+     29.6
+    ],
+    [
+     8388608,
+     64.95
+    ],
+    [
+     41943040,
+     370.55
+    ]
+   ],
+   "source": "python3 cache/measure.py latency-p",
+   "kind": "measured",
+   "when": "2026-12-23",
+   "on": "Apple M3"
+  },
+  {
+   "unit": "p_core",
+   "name": "Load latency by size, performance core",
+   "series": "a page at a time",
+   "levels": [
+    "p_l1d",
+    "p_l2"
+   ],
+   "x": "bytes",
+   "y": "cycles",
+   "points": [
+    [
+     16384,
+     4.01
+    ],
+    [
+     32768,
+     4.0
+    ],
+    [
+     65536,
+     4.0
+    ],
+    [
+     98304,
+     4.01
+    ],
+    [
+     131072,
+     4.04
+    ],
+    [
+     163840,
+     10.15
+    ],
+    [
+     196608,
+     12.21
+    ],
+    [
+     262144,
+     14.6
+    ],
+    [
+     524288,
+     17.48
+    ],
+    [
+     1048576,
+     18.26
+    ],
+    [
+     2097152,
+     18.47
+    ],
+    [
+     4194304,
+     18.97
+    ],
+    [
+     6291456,
+     21.74
+    ],
+    [
+     8388608,
+     19.24
+    ],
+    [
+     41943040,
+     115.0
+    ]
+   ],
+   "source": "python3 cache/measure.py latency-p",
+   "kind": "measured",
+   "when": "2026-12-23",
+   "on": "Apple M3"
+  },
+  {
+   "unit": "p_core",
+   "name": "Load latency by step, out of all caches",
+   "series": "Performance core, forwards",
+   "x": "lines from one load to the next",
+   "y": "cycles",
+   "points": [
+    [
+     1,
+     35.7
+    ],
+    [
+     2,
+     57.7
+    ],
+    [
+     3,
+     259.5
+    ],
+    [
+     4,
+     108.9
+    ],
+    [
+     8,
+     40.7
+    ],
+    [
+     16,
+     82.2
+    ],
+    [
+     32,
+     150.0
+    ],
+    [
+     64,
+     179.1
+    ],
+    [
+     96,
+     389.7
+    ],
+    [
+     127,
+     396.2
+    ],
+    [
+     128,
+     389.6
+    ],
+    [
+     129,
+     378.7
+    ],
+    [
+     256,
+     387.6
+    ]
+   ],
+   "source": "python3 cache/measure.py stride-p",
+   "kind": "measured",
+   "when": "2026-12-23",
+   "on": "Apple M3"
+  },
+  {
+   "unit": "p_core",
+   "name": "Load latency by step, out of all caches",
+   "series": "Performance core, backwards",
+   "x": "lines from one load to the next",
+   "y": "cycles",
+   "points": [
+    [
+     1,
+     35.5
+    ],
+    [
+     2,
+     58.4
+    ],
+    [
+     4,
+     106.7
+    ],
+    [
+     8,
+     37.2
+    ],
+    [
+     32,
+     162.8
+    ],
+    [
+     128,
+     388.5
+    ]
+   ],
+   "source": "python3 cache/measure.py stride-p",
+   "kind": "measured",
+   "when": "2026-12-23",
+   "on": "Apple M3"
+  },
+  {
+   "unit": "e_core",
+   "name": "Load latency by size, efficiency core",
+   "series": "any order",
+   "levels": [
+    "e_l1d",
+    "e_l2"
+   ],
+   "x": "bytes",
+   "y": "cycles",
+   "points": [
+    [
+     16384,
+     4.21
+    ],
+    [
+     32768,
+     4.02
+    ],
+    [
+     49152,
+     4.21
+    ],
+    [
+     65536,
+     4.12
+    ],
+    [
+     98304,
+     15.23
+    ],
+    [
+     131072,
+     15.64
+    ],
+    [
+     262144,
+     16.77
+    ],
+    [
+     524288,
+     16.07
+    ],
+    [
+     1048576,
+     16.55
+    ],
+    [
+     2097152,
+     23.49
+    ],
+    [
+     3145728,
+     379.61
+    ],
+    [
+     4194304,
+     293.51
+    ],
+    [
+     5242880,
+     339.19
+    ],
+    [
+     6291456,
+     347.4
+    ],
+    [
+     8388608,
+     292.18
+    ],
+    [
+     10485760,
+     354.47
+    ],
+    [
+     12582912,
+     278.43
+    ],
+    [
+     16777216,
+     364.61
+    ],
+    [
+     25165824,
+     380.97
+    ],
+    [
+     33554432,
+     348.76
+    ],
+    [
+     67108864,
+     336.98
+    ]
+   ],
+   "source": "python3 cache/measure.py latency-e",
+   "kind": "measured",
+   "when": "2026-12-23",
+   "on": "Apple M3"
+  },
+  {
+   "unit": "e_core",
+   "name": "Load latency by size, efficiency core",
+   "series": "a page at a time",
+   "levels": [
+    "e_l1d",
+    "e_l2"
+   ],
+   "x": "bytes",
+   "y": "cycles",
+   "points": [
+    [
+     16384,
+     4.01
+    ],
+    [
+     32768,
+     4.15
+    ],
+    [
+     49152,
+     4.02
+    ],
+    [
+     65536,
+     4.2
+    ],
+    [
+     98304,
+     14.6
+    ],
+    [
+     131072,
+     13.32
+    ],
+    [
+     262144,
+     13.67
+    ],
+    [
+     524288,
+     14.76
+    ],
+    [
+     1048576,
+     13.26
+    ],
+    [
+     2097152,
+     15.09
+    ],
+    [
+     3145728,
+     31.33
+    ],
+    [
+     4194304,
+     157.68
+    ],
+    [
+     5242880,
+     258.35
+    ],
+    [
+     6291456,
+     199.25
+    ],
+    [
+     8388608,
+     197.33
+    ],
+    [
+     10485760,
+     195.39
+    ],
+    [
+     12582912,
+     138.92
+    ],
+    [
+     16777216,
+     280.46
+    ],
+    [
+     25165824,
+     218.67
+    ],
+    [
+     33554432,
+     200.54
+    ],
+    [
+     67108864,
+     217.36
+    ]
+   ],
+   "source": "python3 cache/measure.py latency-e",
+   "kind": "measured",
+   "when": "2026-12-23",
+   "on": "Apple M3"
+  },
+  {
+   "unit": "e_core",
+   "name": "Load latency by step, out of all caches",
+   "series": "Efficiency core, forwards",
+   "x": "lines from one load to the next",
+   "y": "cycles",
+   "points": [
+    [
+     1,
+     7.0
+    ],
+    [
+     2,
+     18.2
+    ],
+    [
+     3,
+     183.2
+    ],
+    [
+     4,
+     174.5
+    ],
+    [
+     8,
+     52.5
+    ],
+    [
+     16,
+     36.8
+    ],
+    [
+     32,
+     32.4
+    ],
+    [
+     64,
+     51.7
+    ],
+    [
+     96,
+     119.9
+    ],
+    [
+     127,
+     80.7
+    ],
+    [
+     128,
+     85.5
+    ],
+    [
+     129,
+     41.4
+    ],
+    [
+     256,
+     47.8
+    ]
+   ],
+   "source": "python3 cache/measure.py stride-e",
+   "kind": "measured",
+   "when": "2026-12-23",
+   "on": "Apple M3"
+  },
+  {
+   "unit": "e_core",
+   "name": "Load latency by step, out of all caches",
+   "series": "Efficiency core, backwards",
+   "x": "lines from one load to the next",
+   "y": "cycles",
+   "points": [
+    [
+     1,
+     7.3
+    ],
+    [
+     2,
+     25.8
+    ],
+    [
+     4,
+     100.6
+    ],
+    [
+     8,
+     63.2
+    ],
+    [
+     32,
+     34.8
+    ],
+    [
+     128,
+     112.7
+    ]
+   ],
+   "source": "python3 cache/measure.py stride-e",
+   "kind": "measured",
+   "when": "2026-12-23",
+   "on": "Apple M3"
+  }
+ ],
+ "notes": [
+  "Measured, a performance core reading 128 MB where each load waits for the last: 37 cycles a load line after line, 42 with the pages in random order, 118 with the lines of each page shuffled too.",
+  "Measured, an efficiency core reading 128 MB where each load waits for the last: 8 cycles a load line after line, 17 with the pages in random order, 119 with the lines of each page shuffled too.",
+  "Measured, a line handed to another core and back: 110 cycles between two performance cores, 600 between a performance and an efficiency core, 126 between two efficiency cores."
+ ]
+}
