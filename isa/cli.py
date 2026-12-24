@@ -255,7 +255,7 @@ def say_form(d, out, head=True):
         out += lines
     need = engine.needs(d)
     if need:
-        out.append(f"Needs {', '.join(x.replace('+', ' and ') for x in need)}." + {True: " This computer has it.", False: " This computer doesn't have it."}.get(d.get("here"), ""))
+        out.append(f"Needs {', '.join(x.replace('+', ' and ') for x in need)}." + {True: " This computer has it.", False: " This computer can't run it."}.get(d.get("here"), ""))
     x = s.whole(d["of"])
     who = [f"Carried out by {', '.join(x['unit'])}." if x.get("unit") else "", f"Issued by {', '.join(x['issued_by'])}." if x.get("issued_by") else "", f"Not on {', '.join(sorted({*x.get('absent', []), *d.get('absent', [])}))}." if x.get("absent") or d.get("absent") else ""]
     if any(who):

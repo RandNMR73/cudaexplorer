@@ -43,8 +43,9 @@ class Book:
         if not path.exists():
             raise Unknown(f"The {ARCHES[arch]} data isn't built. Run: python3 cpu/isa/build.py")
         d = json.loads(gzip.decompress(path.read_bytes()))
-        for extra in sorted((DATA / "more").glob(f"{arch}*.json")):
-            overlay(d, json.loads(extra.read_text()))
+        d["official"] = []
+        for extra in sorted((DATA / "more").glob(f"{arch}*.json*")):
+            overlay(d, json.loads(gzip.decompress(extra.read_bytes()) if extra.suffix == ".gz" else extra.read_text()))
         self.data, self.pages, self.forms = d, d["pages"], {f["op"]: f for f in d["forms"]}
         self.of = defaultdict(list)
         for f in d["forms"]:
@@ -84,6 +85,13 @@ def overlay(data, more):
     for name, v in more.get("pages", {}).items():
         if name in data["pages"]:
             data["pages"][name].update({k: v[k] for k in ("say", "kind", "detail") if k in v}, source=more["source"])
+    for op, v in more.get("official", {}).items():          # what a maker says about its own: laid beside LLVM's, except for an extension that is wrong
+        if op in by:
+            by[op]["official"] = {**v, "by": more["source"]["id"]}
+            if "ext" in v:
+                by[op]["ext"] = v["ext"]
+    if "official" in more:
+        data["official"].append(more["source"])
     for op, v in more.get("forms", {}).items():
         if op in by:
             by[op].update({k: v[k] for k in ("ext", "fields", "flags", "detail") if k in v}, source=more["source"])
@@ -324,12 +332,13 @@ def disassemble(arch, code):
 
 
 def fields_of(form, word):
-    """An ARM word's fields as the format has them."""
-    out = []
+    """An ARM word's fields as the format has them, by Arm's names where it splits the bits as LLVM does, with those that say which instruction it is."""
+    arm = form.get("official", {})
+    names, out = arm.get("names", {}), [{"name": n, "low": low, "width": w, "value": v, "fixed": v} for n, low, w, v in arm.get("fixed", []) if word >> low & (1 << w) - 1 == v]
     for n, bits, k, *s in form["fields"]:
         v = pull(word, bits)
-        out.append({"name": n, "bits": bits, "value": v, "means": means(form["ops"][k], v, n) or signed(v, bits, s), **({"signed": True} if s and s[0] else {})})
-    return out
+        out.append({"name": names.get(n, n), "bits": bits, "value": v, "means": means(form["ops"][k], v, n) or signed(v, bits, s), **({"signed": True} if s and s[0] else {})})
+    return sorted(out, key=lambda f: -(f["bits"][0] if "bits" in f else f["low"] + f["width"] - 1))
 
 
 def parts_of(code):

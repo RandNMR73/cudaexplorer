@@ -17,9 +17,9 @@ or bookmarked. `/` searches, `J` and `K` go through the forms, the arrow keys mo
 | What | From | Checked against |
 | --- | --- | --- |
 | Forms, encodings, operands, flags | the installed LLVM's own instruction tables, read by `walk.cpp` | its assembler and disassembler, both ways |
-| ARM field names | rules in `names.py`; the bits are found by changing an operand and seeing what moves | each bit set alone, and LLVM's operand read back |
+| ARM field names | Arm's own where it splits the bits as LLVM does, else rules in `names.py`; the bits are found by changing an operand and seeing what moves | each bit set alone, and LLVM's operand read back |
 | x86 parts (prefixes, opcode, ModRM, SIB, displacement, immediate) | `x86.py` | every form's parts add up to its bytes |
-| Extension each x86 form needs | rules in `names.py`, by encoding and name | what clang asks for before it compiles the matching intrinsic, where there is one. The page says which |
+| Extension each x86 form needs | rules in `names.py`, by encoding and name | what clang asks for before it compiles the matching intrinsic, where there is one, and Intel XED's list. The page says when a form is in neither |
 | Times **measured** | this chip, by `measure.py` | `perf/backends/cpu/costs`, made by other code |
 | Times **modelled** | LLVM's tables for named chips. Nothing ran | `llvm-mca` |
 | Source that becomes it, intrinsics | each one compiled with the installed clang; the instruction it became is what is listed | itself |
@@ -69,10 +69,30 @@ shell, and prints a sentence on stderr with a nonzero exit when it can't. [isa/F
 
 After Homebrew's `llvm` changes: `python3 cpu/isa/build.py`. It writes the two files in `cpu/isa/data` and stops if a field's bits don't read back.
 
+### What Arm and Intel say
+
+Both publish their instructions as open data, and the atlas lays it beside LLVM's. `cpu/isa/official.py` finds each LLVM form in it by the bits of its example.
+
+| From | Matched | Kept |
+| --- | --- | --- |
+| Arm's A-profile specification, open-source edition 2026-12 (BSD) | 7,480 of 7,484 forms | Arm's name, the features it needs, and its fields: all of a word's bits by Arm's names, with those that say which instruction it is |
+| Intel XED v2026.11.29 (Apache-2.0) | 20,493 of 20,576 forms | XED's name, the set it is in, what it does to each flag, and whether it needs privilege |
+
+LLVM's forms, their count and the times stay as they are. XED showed that our rule had 81 forms under the wrong extension, or under none, and those now have the right one.
+Arm's fields replace the names of LLVM's only where both split the bits alike. Forms neither has are AMD's 3DNow!, the masked bit-matrix ones and a few prefixes.
+Neither file has descriptions or times.
+
+To make both again (a 7 MB download, then deleted):
+
+```bash
+python3 cpu/isa/official.py --fetch
+```
+
+The addresses, versions and Arm's checksum are at the top of that file. When Arm's file changes it stops, so that its licence is read again. Notices: [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
+
 ### Adding a better source
 
-Arm publishes its instruction set as data (BSD licence), and Intel's XED has x86's (Apache-2.0). Neither is included or used. A script that turns one into
-this shape can put it in `cpu/isa/data/more/arm64-NAME.json` or `x86_64-NAME.json`, and it is laid over LLVM's when the atlas loads:
+A script that turns another source into this shape can put it in `cpu/isa/data/more/arm64-NAME.json` or `x86_64-NAME.json`, and it is laid over LLVM's when the atlas loads:
 
 ```json
 {"arch": "arm64",
@@ -92,6 +112,7 @@ keys above are taken. An added file can't remove a form or change a time.
 | `cpu/isa/book.py` | the two sets as the shared atlas asks for them, what a C file's lines become, and `--measure` |
 | `cpu/isa/atlas.py` | loads the data, puts the two kinds of time side by side, and reads and writes lines through LLVM |
 | `cpu/isa/build.py`, `walk.cpp`, `learn.py`, `names.py`, `describe.py`, `x86.py` | make the data |
+| `cpu/isa/official.py` | Arm's and Intel's own data, into `cpu/isa/data/more/` |
 | `cpu/isa/measure.py`, `bench.c` | make the times |
 | `isa/` | search, the page, the terminal and the checker, for every set |
 | `cpu/isa/tests/` | tests, about a minute: `python3 -m unittest cpu/isa/tests/test_isa.py`. The page's test needs Google Chrome and node, and is skipped without them |
