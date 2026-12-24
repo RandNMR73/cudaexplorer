@@ -45,6 +45,38 @@ class Programs(unittest.TestCase):
         _, at = self.look("collide", changes={"l1.ways": "16"})                             # with sixteen places they fit
         self.assertEqual(at["l1"]["misses"], 16)
 
+    def loose(self, name, **more):
+        """The toy chip, but nobody knows which line its first cache drops."""
+        toy = json.loads(json.dumps(TOY))
+        toy["memory"][0]["replacement"] = {"value": None, "unit": "", "kind": "unknown", "source": "not looked for"}
+        caches.chip = lambda name=None: {**json.loads(json.dumps(toy)), "starts": {"Core": "l1"}}
+        return self.look(name, **more)
+
+    def test_two_rules_where_the_rule_is_not_known(self):
+        """Sixteen lines in a circle for eight places: the strict rule always misses. Drawn at random, a line is still there after 15 others with m of them missing
+        when (7/8)^(15 m) = 1 - m, so m is 79.9%."""
+        import deepcli
+        got, at = self.loose("collide")
+        l1 = at["l1"]
+        self.assertEqual((l1["misses"], got["rules"]["levels"]), (1600, ["l1"]))
+        self.assertAlmostEqual((l1["random"]["misses"] - 16) / 1584, .799, delta=.03)
+        self.assertEqual(l1["random"]["reasons"]["conflict"], l1["random"]["misses"] - 16)
+        self.assertLess(got["wait"]["random"], got["wait"]["cycles"])
+        self.assertEqual(sum(r["random"]["misses"] for r in l1["lines"]), l1["random"]["misses"])
+        self.assertRegex(deepcli.both(l1, "misses"), r"^1,\d\d\d to 1,600$")
+        self.assertEqual(self.loose("collide")[1]["l1"]["random"], l1["random"])                     # the same draw every time
+        self.assertNotIn("dropped here", " ".join(got["left_out"]))
+
+    def test_one_number_where_it_makes_no_difference(self):
+        import deepcli
+        self.assertIsNone(self.look("collide")[0]["rules"])                                         # the rule is given
+        got, at = self.loose("stride", warm=True)                                                  # it fits: nothing is dropped, so there is no second run
+        self.assertEqual((got["rules"], "random" in at["l1"]), (None, False))
+        got, at = self.loose("collide", changes={"l1.replacement": "lru"})                         # asked for by name
+        self.assertIsNone(got["rules"])
+        for a, b, want in ((1000, 991, "1,000"), (1000, 989, "989 to 1,000"), (0, 0, "0")):
+            self.assertEqual(deepcli.both({"misses": a, "random": {"misses": b}}, "misses"), want)
+
     def test_just_inside_and_just_outside(self):
         source = (CASES / "twice.c").read_text()
         n = next(int(x.split("=")[1]) for x in source.splitlines() if x.startswith("//@ n"))

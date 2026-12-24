@@ -91,15 +91,26 @@ UNSEEN = [
 PREDICTED = {"eleven for eight": (10.82, 17.50), "no order at all": (8.74, 8.87), "more pages than fit": (18.52, 18.53)}
 
 
-def one(name, about, source, tries=3):
-    got = caches.look(source=source, most=4_000_000, warm=True)    # the run is repeated too, so its caches are full
-    runs = [core.run(source, "arm-native", compiler="clang") for _ in range(tries)]
-    run = min((r for r in runs if r["pcore"]), key=lambda r: r["cycles"], default=None)
-    each = got["accesses"]
-    first = got["levels"][0]
-    out = {"name": name, "about": about, "accesses": got["of"], "simulated": each, "missed": round(first["misses"] / first["accesses"], 4), "reasons": first["reasons"], "modelled": got["wait"] and round(got["wait"]["cycles"] / each, 2),
-           "levels": {x["id"]: x["accesses"] for x in got["levels"]}, "measured": run and round(run["cycles"] / got["of"], 2), "measured_ns": run and round(run["wall_ns"] / got["of"], 2), "spread": run and round(run["spread"], 4)}
-    out["ratio"] = round(out["measured"] / out["modelled"], 2) if run and out["modelled"] else None
+def modelled(source):
+    """Cycles an access, lowest and highest of the two rules, and the share of accesses the first level lacked, the same way."""
+    got = caches.look(source=source, most=4_000_000, warm=True)    # the timed calls are repeated too, so their caches are full
+    n, l1, wait = got["accesses"], got["levels"][0], got["wait"]
+    other = l1.get("random", l1)
+    return {"accesses": got["of"], "simulated": n, "modelled": sorted(round(v / n, 2) for v in (wait["cycles"], wait.get("random", wait["cycles"]))),
+            "missed": sorted(round(x["misses"] / x["accesses"], 4) for x in (l1, other))}
+
+
+def timed(source, accesses, tries=5):
+    """The quickest of the runs that stayed on a performance core."""
+    run = min((r for r in (core.run(source, "arm-native", compiler="clang") for _ in range(tries)) if r["pcore"]), key=lambda r: r["cycles"], default=None)
+    return run and {"measured": round(run["cycles"] / accesses, 2), "measured_ns": round(run["wall_ns"] / accesses, 2), "spread": round(run["spread"], 4)}
+
+
+def one(name, about, source):
+    out = {"name": name, "about": about, **modelled(source)}
+    out.update(timed(source, out["accesses"]) or {"measured": None})
+    lo, hi = PREDICTED.get(name, out["modelled"])
+    out["inside"] = out["measured"] and lo * .99 <= out["measured"] <= hi * 1.01
     return out
 
 
@@ -112,7 +123,8 @@ def main(args):
         r = one(name, about, source)
         rows.append(r)
         if "--json" not in args:
-            print(f"{name:<18}{about:<52}{r['missed'] * 100:>6.1f}% missed   modelled {r['modelled'] or 0:>7.2f}   measured {r['measured'] or 0:>7.2f} cycles an access   {r['ratio']}", flush=True)
+            ends = lambda v, f: f(v[0]) if v[1] - v[0] <= .01 * v[1] else f"{f(v[0])} to {f(v[1])}"  # noqa: E731
+            print(f"{name:<19}{about:<62}{ends(r['missed'], lambda v: f'{v * 100:.1f}'):>14}% missed   modelled {ends(r['modelled'], lambda v: f'{v:.2f}'):>14}   measured {r['measured'] or 0:>7.2f} cycles an access   {'inside' if r['inside'] else 'outside'}", flush=True)
     if "--json" in args:
         print(json.dumps(rows, indent=1))
 
