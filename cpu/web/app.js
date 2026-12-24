@@ -159,7 +159,7 @@
     const parts = [];
     if (s.built) {
       const rows = s.built.rows.filter((r) => r.text), vec = rows.filter((r) => r.vec).length;
-      parts.push(h("span", {}, h("b", {}, rows.length), py() ? " bytecode instructions" : " instructions"), !py() && h("span", {}, h("b", {}, vec), " vector"), !py() && s.arch === "riscv64" && h("span", { class: "muted" }, "The atlas has no RISC-V yet"));
+      parts.push(h("span", {}, h("b", {}, rows.length), py() ? " bytecode instructions" : " instructions"), !py() && h("span", {}, h("b", {}, vec), " vector"));
       if (loops.length) parts.push(h("label", {}, "Loop ", h("select", { "aria-label": s.name + " loop", class: "field", style: "height:22px;padding:0 2px", onchange: async (e) => { s.loop = +e.target.value; s.picked = true; mark(s); await model(s); draw(); } },
         loops.map((l, i) => h("option", { value: i, selected: i === s.loop }, `${l.function === "kernel" ? "" : l.function + ", "}line ${l.lines[0] || "?"}, ${l.instructions} instructions${l.vector || py() ? "" : ", scalar"}`)))));
       if (py()) {
@@ -184,7 +184,7 @@
   function list(s) {
     if (s.error && !s.built) { s.list = null; return s.body.replaceChildren(h("div", { class: "error" }, s.error)); }
     if (!s.built) { s.list = null; return s.body.replaceChildren(h("div", { class: "empty" }, h("b", {}, "No listing yet"), "Fix the errors under the source and it appears here.")); }
-    s.list = KX.listing(s.body, { under: under(s), wide: py(), link: py() || s.arch === "riscv64" ? null : (r) => atlas(s, r.text), rows: s.built.rows, functions: s.built.functions, inside: inside(s), onLine: (l) => point(l, s), onRow: (i) => { const l = s.built.rows[i].line; if (l) { S.ed.revealLineInCenterIfOutsideViewport(l); S.ed.setPosition({ lineNumber: l, column: 1 }); } } });
+    s.list = KX.listing(s.body, { under: under(s), wide: py(), link: py() ? null : (r) => atlas(s, r.text), rows: s.built.rows, functions: s.built.functions, inside: inside(s), onLine: (l) => point(l, s), onRow: (i) => { const l = s.built.rows[i].line; if (l) { S.ed.revealLineInCenterIfOutsideViewport(l); S.ed.setPosition({ lineNumber: l, column: 1 }); } } });
     if (s.error) s.body.prepend(h("div", { class: "error" }, s.error));
     const got = steps(s);
     if (py() && S.deep && live(s, s.stepsError)) s.body.prepend(h("p", { class: "note" }, live(s, s.stepsError)));
@@ -451,7 +451,7 @@
     : both.flatMap((s) => [[`Show ${s.name}'s compiler steps`, () => enter(s)], ...S.state.forms[kindOf(s)].map(([form, title]) => [`Show ${title} for ${s.name}`, () => enter(s, { form })])])), ["Build", () => build(), "⌘↵"], ["Run both", run, "⇧⌘↵"], ["Sweep the caches", () => { leave(); pickTab("sweep"); sweep(); }], ...TABS.map(([id, l], i) => ["Show " + $("tab-" + id).textContent, () => { leave(); pickTab(id); }, String(i + 1)]),
     ...(py() ? [] : [["Compare all the chips", () => { leave(); pickTab("across"); chips.compare(); }]]), ...(py() ? [["Record processor instructions", () => { S.deep = true; store.set("deep", true); record(); }]] : []),
     ...examples.map((x) => ["Open example " + x.name, () => load(x.source, x.lang, x.name)]), ["Switch light and dark", KX.flip], ["Reset the layout", () => { Object.assign(lay, { a: .34, b: .67, top: .58 }); apply(); }],
-    ["Look up an instruction", () => window.open("/atlas/", "isa")], ...both.filter((s) => s.arch !== "riscv64").flatMap((s) => [...new Set(((!py() && s.built && s.built.rows) || []).filter((r) => r.text && S.line && r.line === S.line).map((r) => r.text))].slice(0, 12).map((t) => [`Look up ${s.name} ${t.replace("\t", " ")}`, () => window.open(atlas(s, t), "isa"), "line " + S.line])),
+    ["Look up an instruction", () => window.open("/atlas/", "isa")], ...both.flatMap((s) => [...new Set(((!py() && s.built && s.built.rows) || []).filter((r) => r.text && S.line && r.line === S.line).map((r) => r.text))].slice(0, 12).map((t) => [`Look up ${s.name} ${t.replace("\t", " ")}`, () => window.open(atlas(s, t), "isa"), "line " + S.line])),
     ["Open the GPU explorer", () => (location.href = "/ide/#p=scratch&t=guest_kernel")], ["Open the AMD GPU explorer", () => (location.href = "/amd/")], ["Open the Tenstorrent explorer", () => (location.href = "/tt/")], ["Help", about, "?"]]);
   $("commands").onclick = open;
   KX.keys({ "mod+enter": () => build(), "mod+shift+enter": run, "mod+k": open, "?": about, "shift+?": about, ...Object.fromEntries(TABS.map(([id], i) => [String(i + 1), () => L.side || pickTab(id)])) });

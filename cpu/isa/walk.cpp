@@ -1,7 +1,7 @@
 /* walk.cpp: every instruction LLVM knows for one architecture, as JSON lines. build.py compiles and runs it; nothing else does.
 
-     walk arm64|x86_64 cpus [NAME...]    the chips LLVM names, each with the number of the timing table it really uses
-     walk arm64|x86_64 forms I/N CPU...  one line a form, with each chip's timing: part I of N, so that several can run at once
+     walk arm64|x86_64|riscv64 cpus [NAME...]    the chips LLVM names, each with the number of the timing table it really uses
+     walk arm64|x86_64|riscv64 forms I/N CPU...  one line a form, with each chip's timing: part I of N, so that several can run at once
 
    A form is one LLVM opcode. For each it tries operands until LLVM's encoder and decoder agree on the bits, so nothing here is
    taken from a manual or from memory. Opcodes with no such bits (LLVM's internal ones) are left out. Fields are found by
@@ -34,7 +34,8 @@
 #include <unistd.h>
 using namespace llvm;
 
-static bool arm;
+static bool arm;                   /* whole words, whose bits can be tried one by one: ARM, and RISC-V, which rv says */
+static bool rv;
 static Triple tt;
 static const Target *target;
 static std::unique_ptr<MCRegisterInfo> mri;
@@ -70,7 +71,14 @@ struct Kit {
     pr.reset(target->createMCInstPrinter(tt, arm ? 0 : 1, *mai, *mii, *mri));
     pr->setPrintImmHex(false);
   }
+  /* RISC-V's standard extensions: LLVM describes each as "'Zba' (...)". Those of one maker, drafts, and those that give another's bits a second meaning stay out. */
+  static bool standard(const SubtargetFeatureKV &f) {
+    StringRef k(f.key());
+    static const std::set<std::string> clash{"e", "zfinx", "zdinx", "zhinx", "zhinxmin", "zcmp", "zcmt", "zce", "zcf", "zclsd", "zilsd"};
+    return StringRef(f.desc()).starts_with("'") && !k.starts_with("x") && !k.starts_with("experimental") && !k.starts_with("zvl") && !clash.count(k.str());
+  }
   void all() {
+    if (rv) { for (auto &f : sti->getAllProcessorFeatures()) if (standard(f) && !sti->checkFeatures(("+" + StringRef(f.key())).str())) sti->ApplyFeatureFlag(("+" + StringRef(f.key())).str()); return; }
     if (arm) { sti->ApplyFeatureFlag("+all"); return; }
     for (auto &f : sti->getAllProcessorFeatures()) {
       StringRef k(f.key());
@@ -125,7 +133,7 @@ static ArrayRef<uint8_t> raw(ArrayRef<char> b) { return {(const uint8_t *)b.data
 
 struct Timed { std::string name; std::unique_ptr<Kit> kit; };
 
-static int regclass(const MCInstrDesc &d, unsigned n) { return arm || !d.operands()[n].isLookupRegClassByHwMode() ? d.operands()[n].RegClass : mii->getOpRegClassID(d.operands()[n], hwmode); }
+static int regclass(const MCInstrDesc &d, unsigned n) { return (arm && !rv) || !d.operands()[n].isLookupRegClassByHwMode() ? d.operands()[n].RegClass : mii->getOpRegClassID(d.operands()[n], hwmode); }
 
 /* AH, BH, CH and DH can't be used beside a REX prefix, and LLVM stops the program rather than say so. */
 static bool high(MCRegister r) { StringRef n(mri->getName(r)); return !arm && n.size() == 2 && n[1] == 'H' && StringRef("ABCD").contains(n[0]); }
@@ -164,6 +172,7 @@ static MCInst guess(const MCInstrDesc &d, unsigned turn, std::mt19937 &rng) {
         continue;
       }
     }
+    if (rv && rc >= 0 && turn % 2 == 0 && StringRef(mri->getRegClassName(&mri->getRegClass(rc))) == "VMV0") { i.addOperand(MCOperand::createReg(0)); continue; }     /* no mask */
     if (rc >= 0) {
       auto &c = mri->getRegClass(rc);
       unsigned k = wild ? pick(c.getNumRegs()) : std::min(regs, c.getNumRegs() - 1);
@@ -178,6 +187,7 @@ static MCInst guess(const MCInstrDesc &d, unsigned turn, std::mt19937 &rng) {
       i.addOperand(MCOperand::createReg(c.getRegister(k)));
       continue;
     }
+    if (rv && !turn && mii->getName(d.getOpcode()).starts_with("F") && !d.mayLoad() && !d.mayStore()) { i.addOperand(MCOperand::createImm(7)); continue; }     /* the rounding that is set, which isn't written */
     unsigned m = std::size(plain), at = n - regs;
     i.addOperand(MCOperand::createImm(turn < m ? plain[turn] : turn < 40 ? plain[(turn * 7 + at * 5) % m] : pick(3) ? plain[pick(m)] : (int64_t)(pick(2) ? pick(65536) : pick(64))));
   }
@@ -200,7 +210,7 @@ static void form(unsigned op, Kit &all, std::vector<Timed> &chips, raw_ostream &
   for (unsigned t = 0; t < 900 && seen.size() < 40; t++) {
     MCInst i = guess(d, t, rng);
     SmallVector<char, 16> b;
-    if (!all.encode(i, b) || b.empty() || (arm && b.size() != 4)) continue;
+    if (!all.encode(i, b) || b.empty() || (arm && b.size() != 4 && !(rv && b.size() == 2))) continue;
     if (!all.decode(raw(b), got) || got.getOpcode() != op) continue;
     std::string key(b.begin(), b.end());
     if (seen.emplace(key, got).second) order.push_back(key);
@@ -228,13 +238,13 @@ static void form(unsigned op, Kit &all, std::vector<Timed> &chips, raw_ostream &
   unsigned bits = best.size() * 8;
   std::vector<std::set<unsigned>> moved(ex.getNumOperands());
   if (arm) {
-    uint32_t keep = 0, value;
-    memcpy(&value, best.data(), 4);
+    uint32_t keep = 0, value = 0;
+    memcpy(&value, best.data(), best.size());
     for (auto &k : order)
-      for (unsigned bit = 0; bit < 32; bit++) {
+      for (unsigned bit = 0; bit < k.size() * 8; bit++) {
         std::string f = k;
         f[bit / 8] ^= 1 << bit % 8;
-        if (!all.decode(raw(ArrayRef<char>(f.data(), 4)), got) || got.getOpcode() != op) continue;
+        if (!all.decode(raw(ArrayRef<char>(f.data(), f.size())), got) || got.getOpcode() != op) continue;
         keep |= 1u << bit;
         const MCInst &from = seen[k];
         for (unsigned n = 0; n < from.getNumOperands() && n < got.getNumOperands(); n++) {
@@ -304,11 +314,21 @@ static void form(unsigned op, Kit &all, std::vector<Timed> &chips, raw_ostream &
     auto head = [](const std::string &s) { return s.substr(0, s.find(' ')); };
     auto look = [&](const std::string &k, const MCInst &i) {
       std::string a = all.text(i), p = all.text(i, false);
-      if (head(a) != head(p)) also.emplace(head(a), std::make_pair(a, hex(ArrayRef<char>(k.data(), 4))));
+      if (head(a) != head(p)) also.emplace(head(a), std::make_pair(a, hex(ArrayRef<char>(k.data(), k.size()))));
     };
     for (auto &k : order) {
       look(k, seen[k]);
-      for (unsigned f = 0; f < 32; f += 5) {     /* each register field in turn as number 31 */
+      if (rv) for (unsigned way = 0; way < 16 && k.size() == 4; way++) {     /* x0 in each place, and an immediate of 0, 1 or -1 */
+        uint32_t w; memcpy(&w, k.data(), 4);
+        if (way & 1) w &= ~(31u << 7);
+        if (way & 2) w &= ~(31u << 15);
+        if (way >> 2 == 1) w &= ~(31u << 20);
+        if (way >> 2 == 2) w = (w & 0xfffff) | 1u << 20;
+        if (way >> 2 == 3) w |= 0xfffu << 20;
+        std::string z((char *)&w, 4);
+        if (all.decode(raw(ArrayRef<char>(z.data(), 4)), got) && got.getOpcode() == op) look(z, got);
+      }
+      else for (unsigned f = 0; f < 32; f += 5) {     /* each register field in turn as number 31 */
         uint32_t w; memcpy(&w, k.data(), 4);
         w |= 31u << f;
         std::string z((char *)&w, 4);
@@ -322,15 +342,16 @@ static void form(unsigned op, Kit &all, std::vector<Timed> &chips, raw_ostream &
 
   /* extensions: what the assembler says with none, and each single one that is enough */
   if (exact) {
-    static std::unique_ptr<MCSubtargetInfo> none(target->createMCSubtargetInfo(tt, arm ? "generic" : "x86-64", ""));
+    static std::unique_ptr<MCSubtargetInfo> none(target->createMCSubtargetInfo(tt, rv ? "generic-rv64" : arm ? "generic" : "x86-64", ""));
     static std::vector<std::pair<std::string, std::unique_ptr<MCSubtargetInfo>>> one;
     if (one.empty()) {
-      if (arm) { none->ApplyFeatureFlag("-neon"); none->ApplyFeatureFlag("-fp-armv8"); }
+      if (rv) {}
+      else if (arm) { none->ApplyFeatureFlag("-neon"); none->ApplyFeatureFlag("-fp-armv8"); }
       else for (const char *f : {"-sse2", "-sse", "-x87", "-mmx", "-cmov", "-fxsr", "-cx8"}) none->ApplyFeatureFlag(f);
       for (auto &f : none->getAllProcessorFeatures()) {
         StringRef k(f.key());
-        if (k.ends_with("bit-mode") || k == "all" || k == "soft-float") continue;
-        std::unique_ptr<MCSubtargetInfo> s(target->createMCSubtargetInfo(tt, arm ? "generic" : "x86-64", ""));
+        if (k.ends_with("bit-mode") || k == "all" || k == "soft-float" || (rv && !Kit::standard(f))) continue;
+        std::unique_ptr<MCSubtargetInfo> s(target->createMCSubtargetInfo(tt, rv ? "generic-rv64" : arm ? "generic" : "x86-64", ""));
         s->setFeatureBits(none->getFeatureBits());
         s->ApplyFeatureFlag(("+" + k).str());
         one.emplace_back(k.str(), std::move(s));
@@ -340,10 +361,15 @@ static void form(unsigned op, Kit &all, std::vector<Timed> &chips, raw_ostream &
     if (!assemble(*none, s, back, &why)) {
       o["needs"] = why;
       static std::map<std::string, std::vector<std::string>> known;       /* the same answer has the same cure */
-      auto [at, fresh] = known.try_emplace(why);
+      auto [at, fresh] = known.try_emplace(rv ? why + std::to_string(best.size()) : why);
       if (fresh) for (auto &[k, sti] : one) if (assemble(*sti, s, back) && back.getOpcode() == op) at->second.push_back(k);
       json::Array a;
-      for (auto &k : at->second) a.push_back(k);
+      for (auto &k : at->second) {        /* RISC-V's extensions contain each other: v isn't worth saying where zve32x is enough */
+        bool more = false;
+        if (rv) for (auto &[n, x] : one) if (n == k) for (auto &j : at->second) for (auto &[m, y] : one)
+          more |= m == j && j != k && x->getFeatureBits() != y->getFeatureBits() && (x->getFeatureBits() & y->getFeatureBits()) == y->getFeatureBits();
+        if (!more) a.push_back(k);
+      }
       o["enough"] = std::move(a);
     }
   }
@@ -353,6 +379,7 @@ static void form(unsigned op, Kit &all, std::vector<Timed> &chips, raw_ostream &
     auto &sti = *c.kit->sti;
     const MCSchedModel &m = sti.getSchedModel();
     if (exact ? !assemble(sti, all.text(ex), back) || back.getOpcode() != op : !c.kit->decode(raw(ArrayRef<char>(best.data(), best.size())), got)) continue;
+    if (!m.hasInstrSchedModel()) { timing[c.name] = nullptr; continue; }        /* it has the instruction, and LLVM no table */
     unsigned sc = d.getSchedClass();
     const MCSchedClassDesc *s = m.getSchedClassDesc(sc);
     for (int hop = 0; hop < 8 && s->isValid() && s->isVariant(); hop++) { sc = sti.resolveVariantSchedClass(sc, &ex, mii.get(), m.getProcessorID()); s = m.getSchedClassDesc(sc); }
@@ -374,9 +401,10 @@ static void form(unsigned op, Kit &all, std::vector<Timed> &chips, raw_ostream &
 
 int main(int argc, char **argv) {
   if (argc < 3) return 2;
-  arm = StringRef(argv[1]) == "arm64";
+  rv = StringRef(argv[1]) == "riscv64";
+  arm = rv || StringRef(argv[1]) == "arm64";
   InitializeAllTargetInfos(); InitializeAllTargetMCs(); InitializeAllAsmParsers(); InitializeAllDisassemblers();
-  tt = Triple(arm ? "arm64-apple-macosx13" : "x86_64-unknown-linux-gnu");
+  tt = Triple(rv ? "riscv64-unknown-linux-gnu" : arm ? "arm64-apple-macosx13" : "x86_64-unknown-linux-gnu");
   std::string err;
   target = TargetRegistry::lookupTarget(tt, err);
   if (!target) { errs() << err << "\n"; return 1; }

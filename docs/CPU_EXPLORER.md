@@ -44,8 +44,8 @@ python3 explorer.py across saxpy.c --json
 python3 explorer.py across --list                   # every chip, its table, and where it runs here
 ```
 
-Under each listing's target menu are the same chips. Choose a RISC-V one on the right side. Compiler steps works for all of them. The instruction atlas has ARM and
-x86 but no RISC-V yet, so RISC-V instructions aren't links.
+Under each listing's target menu are the same chips. Choose a RISC-V one on the right side. Compiler steps works for all of them, and
+instructions of all three architectures lead to the instruction atlas.
 
 ### Whose table
 
