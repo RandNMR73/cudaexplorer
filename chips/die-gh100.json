@@ -176,8 +176,8 @@
    "value": 132,
    "unit_of": "SMs",
    "kind": "modelled",
-   "source": "66.91 TFLOPS at 1980 MHz is 132 SMs of 128 cores (wiki-nv)",
-   "note": "Inferred: 66.91 TFLOPS at 1980 MHz is 132 SMs of 128 cores (wiki-nv)"
+   "source": "66.91 TFLOPS at 1980 MHz is 132 SMs of 128 cores",
+   "note": "Inferred: 66.91 TFLOPS at 1980 MHz is 132 SMs of 128 cores"
   },
   {
    "unit": null,

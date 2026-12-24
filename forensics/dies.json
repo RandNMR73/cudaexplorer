@@ -86,6 +86,8 @@
   "tt-wh-noc": ["Tenstorrent ISA documentation, Wormhole coordinates", "https://github.com/tenstorrent/tt-isa-documentation/blob/main/WormholeB0/NoC/Coordinates.md"],
   "tt-bh": ["Tenstorrent ISA documentation, Blackhole A0", "https://github.com/tenstorrent/tt-isa-documentation/blob/main/BlackholeA0/README.md"],
   "tt-spec": ["Tenstorrent, Blackhole specifications", "https://docs.tenstorrent.com/aibs/blackhole/specifications.html"],
+  "tt-p300": ["Tenstorrent, tt-umd's example report of a p300", "https://github.com/tenstorrent/tt-umd/blob/main/descriptors/cluster_descriptor_examples/blackhole_P300_both_mmio.yaml"],
+  "io-l4": ["An L4 read by nvidia_probe.py on 2026-12-23: CUDA and NVML", ""],
   "toms-bh": ["Tom's Hardware, Blackhole p150 cut from 140 to 120", "https://www.tomshardware.com/tech-industry/semiconductors/jim-kellers-tenstorrent-is-downgrading-blackhole-p150-cards-from-140-to-120-tensor-cores-via-firmware-update-will-ship-cards-with-120-tensor-cores-going-forward-company-claims-existing-users-should-expect-1-2-percent-performance-drop"]
 },
 "dies": [
@@ -95,7 +97,7 @@
   "family": "Blackwell",
   "kind": "gpu",
   "per": "die",
-  "match": {"arch": 432, "impl": 2},
+  "match": {"arch": 432, "impl": 2, "pci": ["10de:2b85", "10de:2bb1"]},
   "design": {"gpc": [12, "nv-bw#page=8"], "tpc": [96, "nv-bw#page=8"], "sm": [192, "nv-bw#page=8"], "mem_ctl": [16, "nv-bw#page=8"], "mem_bits": [512, "nv-bw#page=8"], "l2_mb": [128, "nv-bw#page=8"], "rop": [192, "wiki-bw"]},
   "layout": {"levels": ["gpc", "tpc", "sm"], "each": [12, 8, 2]},
   "notes": ["The full 192 are in no product listed here: RTX PRO 6000 has 188 on."],
@@ -190,7 +192,7 @@
   "family": "Ada",
   "kind": "gpu",
   "per": "die",
-  "match": {"arch": 400, "impl": 2},
+  "match": {"arch": 400, "impl": 2, "pci": ["10de:2684"]},
   "design": {"gpc": [12, "nv-ada#page=7"], "tpc": [72, "nv-ada#page=7"], "sm": [144, "nv-ada#page=7"], "mem_ctl": [12, "nv-ada#page=7"], "mem_bits": [384, "nv-ada#page=7"], "l2_mb": [96, "wiki-ada"], "rop": [192, "wiki-ada"]},
   "layout": {"levels": ["gpc", "tpc", "sm"], "each": [12, 6, 2]},
   "notes": [],
@@ -208,7 +210,7 @@
   "family": "Ada",
   "kind": "gpu",
   "per": "die",
-  "match": {"arch": 400, "impl": 3},
+  "match": {"arch": 400, "impl": 3, "pci": ["10de:2704"]},
   "design": {"gpc": [7, "nv-ada#page=32"], "tpc": [40, "nv-ada#page=32"], "sm": [80, "nv-ada#page=32"], "mem_ctl": [8, "nv-ada#page=32"], "mem_bits": [256, "nv-ada#page=32"], "l2_mb": [64, "wiki-ada"], "rop": [112, "nv-ada#page=32"]},
   "layout": {"levels": ["gpc", "tpc", "sm"], "each": [7, 6, 2], "short": ["tpc", 40]},
   "notes": ["7 GPCs and 40 TPCs: 40 doesn't divide by 7, so not every GPC is the same size in the full design. NVIDIA's paper gives no split, so the picture leaves two places blank without saying where they are."],
@@ -224,14 +226,14 @@
   "family": "Ada",
   "kind": "gpu",
   "per": "die",
-  "match": {"arch": 400, "impl": 4},
-  "design": {"gpc": [5, "inferred: RTX 4070 Ti, the largest sold (nv-ada, nv-bw p. 51)"], "tpc": [30, "inferred: RTX 4070 Ti, the largest sold"], "sm": [60, "wiki-ada"], "mem_bits": [192, "inferred: the widest sold"], "l2_mb": [48, "wiki-ada"], "rop": [80, "wiki-ada"]},
+  "match": {"arch": 400, "impl": 4, "pci": ["10de:2782", "10de:27a0", "10de:27b8"]},
+  "design": {"gpc": [5, "inferred: RTX 4070 Ti, the largest sold"], "tpc": [30, "inferred: RTX 4070 Ti, the largest sold"], "sm": [60, "wiki-ada"], "mem_bits": [192, "inferred: the widest sold"], "l2_mb": [48, "wiki-ada"], "rop": [80, "wiki-ada"]},
   "layout": {"levels": ["gpc", "tpc", "sm"], "each": [5, 6, 2]},
   "notes": [],
-  "disputes": [{"what": "SMs on in the L4", "values": [[58, "nv-ada#page=39"], [60, "aiwiki-l4"]], "note": "NVIDIA's own table says 5 GPCs, 29 TPCs, 58 SMs and 7,424 cores, and 7,424 / 128 = 58. Some specification sites say 60, which is the full die. A reading settles it for one card."}, {"what": "The die in RTX 4500 Ada", "values": [["AD104", "wccf-ada"], ["AD103", "wiki-nv"]], "note": "60 SMs fit either. A reading of the chip's own number would settle it."}],
+  "disputes": [{"what": "SMs on in the L4", "values": [[58, "nv-ada#page=39"], [60, "aiwiki-l4"], [58, "io-l4"]], "note": "NVIDIA's own table says 5 GPCs, 29 TPCs, 58 SMs and 7,424 cores, and 7,424 / 128 = 58. Some specification sites say 60, which is the full die. An L4 read on 2026-12-23 has 58 by CUDA and by NVML, with the full 192-bit bus. So 58 is right for that card, as NVIDIA says."}, {"what": "The die in RTX 4500 Ada", "values": [["AD104", "wccf-ada"], ["AD103", "wiki-nv"]], "note": "60 SMs fit either. A reading of the chip's own number would settle it."}],
   "products": [
     {"name": "GeForce RTX 4070 Ti", "on": {"gpc": [5, "nv-bw#page=51"], "tpc": [30, "nv-bw#page=51"], "sm": [60, "nv-bw#page=51"], "mem_bits": [192, "nv-bw#page=51"], "l2_mb": [48, "nv-bw#page=51"], "rop": [80, "nv-bw#page=51"]}},
-    {"name": "L4", "on": {"gpc": [5, "nv-ada#page=39"], "tpc": [29, "nv-ada#page=39"], "sm": [58, "nv-ada#page=39"], "l2_mb": [48, "nv-ada#page=39"]}},
+    {"name": "L4", "on": {"gpc": [5, "nv-ada#page=39"], "tpc": [29, "nv-ada#page=39"], "sm": [58, "nv-ada#page=39"], "mem_bits": [192, "io-l4"], "l2_mb": [48, "nv-ada#page=39"]}},
     {"name": "GeForce RTX 4070 SUPER", "on": {"tpc": [28, "inferred: two SMs a TPC"], "sm": [56, "wiki-40"], "l2_mb": [48, "wiki-40"], "rop": [80, "wiki-40"]}},
     {"name": "GeForce RTX 4070", "on": {"gpc": [5, "nv-bw#page=54"], "tpc": [23, "nv-bw#page=54"], "sm": [46, "nv-bw#page=54"], "mem_bits": [192, "nv-bw#page=54"], "l2_mb": [36, "nv-bw#page=54"], "rop": [64, "nv-bw#page=54"]}},
     {"name": "GeForce RTX 4080 Laptop GPU", "on": {"tpc": [29, "inferred: two SMs a TPC"], "sm": [58, "wiki-40"], "mem_bits": [192, "wiki-40"], "l2_mb": [48, "wiki-40"], "rop": [80, "wiki-40"]}},
@@ -282,7 +284,7 @@
   "products": [
     {"name": "H100 SXM5", "on": {"gpc": [8, "nv-hopper"], "tpc": [66, "nv-hopper"], "sm": [132, "nv-hopper"], "hbm": [5, "nv-hopper"], "mem_bits": [5120, "nv-hopper"], "l2_mb": [50, "nv-hopper"]}},
     {"name": "H100 PCIe", "on": {"tpc": [57, "nv-hopper"], "sm": [114, "nv-hopper"], "hbm": [5, "nv-hopper"], "mem_bits": [5120, "nv-hopper"], "l2_mb": [50, "nv-hopper"]}},
-    {"name": "H200 SXM5", "on": {"sm": [132, "inferred: 66.91 TFLOPS at 1980 MHz is 132 SMs of 128 cores (wiki-nv)"], "mem_bits": [5120, "wiki-nv"]}}]},
+    {"name": "H200 SXM5", "on": {"sm": [132, "inferred: 66.91 TFLOPS at 1980 MHz is 132 SMs of 128 cores"], "mem_bits": [5120, "wiki-nv"]}}]},
  {"id": "m1",
   "name": "Apple M1",
   "maker": "Apple",
@@ -655,7 +657,7 @@
   "kind": "accelerator",
   "per": "die",
   "match": {"tt": "wormhole"},
-  "design": {"tensix_line": [10, "inferred: 80 Tensix, switched off a row of 8 at a time (tt-wh-noc)"], "tensix": [80, "tt-wh"], "dram_tile": [18, "tt-wh"], "eth_tile": [16, "tt-wh"]},
+  "design": {"tensix_line": [10, "inferred: 80 Tensix, switched off a row of 8 at a time"], "tensix": [80, "tt-wh"], "dram_tile": [18, "tt-wh"], "eth_tile": [16, "tt-wh"]},
   "layout": {"levels": ["tensix_line", "tensix"], "each": [10, 8]},
   "notes": ["Whole rows are switched off, and which rows differs from die to die (Tenstorrent)."],
   "disputes": [],
@@ -675,6 +677,8 @@
   "disputes": [{"what": "Tensix cores on in p150", "values": [[120, "tt-bh"], [140, "tt-spec"], ["140, then 120 after a firmware update", "toms-bh"]], "note": "Both were true: firmware 19.5 took the p150 from 140 to 120, so the same card can read either way."}],
   "products": [
     {"name": "Blackhole p100a", "on": {"tensix_line": [12, "inferred: twelve columns of 10"], "tensix": [120, "tt-bh"], "dram_tile": [21, "tt-bh"], "eth_tile": [0, "tt-bh"]}},
-    {"name": "Blackhole p150", "on": {"tensix_line": [12, "inferred: twelve columns of 10"], "tensix": [120, "tt-bh"], "dram_tile": [24, "tt-bh"], "eth_tile": [12, "tt-bh"]}}]}
+    {"name": "Blackhole p150", "on": {"tensix_line": [12, "inferred: twelve columns of 10"], "tensix": [120, "tt-bh"], "dram_tile": [24, "tt-bh"], "eth_tile": [12, "tt-bh"]}},
+    {"name": "Blackhole p150, firmware before 19.5", "on": {"tensix_line": [14, "inferred: 140 is every column"], "tensix": [140, "toms-bh"]}},
+    {"name": "Blackhole p300 (each of two dies)", "on": {"tensix_line": [12, "tt-p300"], "tensix": [120, "inferred: twelve columns of 10"], "dram_tile": [24, "tt-p300"], "eth_tile": [12, "tt-p300"]}}]}
 ]
 }

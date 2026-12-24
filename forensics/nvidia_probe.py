@@ -4,8 +4,8 @@
     python3 nvidia_probe.py > l4.json                   then, on any computer: python3 explorer.py forensics l4.json
     python3 nvidia_probe.py --no-driver > l4.json       NVML and CUDA only, without talking to the driver directly
 
-One file, Python 3.8 or later, nothing to install, no administrator rights. NOT YET RUN ON A CARD (2026-12-23): written from NVIDIA's open
-driver headers and tested against made-up replies. If a call fails, the output says which one and with what status, and the rest still runs.
+One file, Python 3.8 or later, nothing to install, no administrator rights. The NVML and CUDA parts ran on an L4 on 2026-12-23. THE DRIVER PART
+HAS NOT YET WORKED ON A CARD: it is written from NVIDIA's open driver headers and tested against made-up replies. If a call fails, the output says which one and with what status, and the rest still runs.
 
 It only reads. Three sources, kept apart so they can be compared:
   nvml    libnvidia-ml.so.1: name, cores, bus width, memory, PCI device id (the model's number, not the card's)
@@ -102,18 +102,26 @@ class Driver:
         self.log.append({"call": name, "command": f"{command:#x}", "status": status, **({"meaning": STATUS[status]} if status in STATUS else {})})
         return buf.raw if status == 0 else None
 
-    def gpus(self):
+    def gpus(self, mine):
+        """A subdevice for each id in `mine`, None for one that can't be had. Other GPUs of this computer may be someone else's and are left alone."""
         self.client = self.alloc(0, CLIENT, b"")
         got = self.control(self.client, GET_ATTACHED_IDS, bytes(128), "GPU_GET_ATTACHED_IDS")
-        ids = sorted(x for x in struct.unpack("<32I", got) if x != 0xFFFFFFFF) if got else []       # by PCI address, as NVML orders them
+        ids = {x for x in struct.unpack("<32I", got) if x != 0xFFFFFFFF} if got else set()
         made = []
-        for x in ids:                                                       # the ids name a slot in this computer; they are used, never printed
+        for x in mine:                                                      # the ids name a slot in this computer; they are used, never printed
+            made.append(None)
+            if x not in ids:
+                self.log.append({"call": "find this GPU in the driver's list", "error": f"not among the {len(ids)} it lists"})
+                continue
             info = self.control(self.client, GET_ID_INFO, struct.pack("<7Ii", x, 0, 0, 0, 0, 0, 0, 0), "GPU_GET_ID_INFO_V2")
             if not info:
                 continue
             device, sub = struct.unpack_from("<2I", info, 8)
-            dev = self.alloc(self.client, DEVICE, struct.pack("<5I4x3QI4x", device, 0, 0, 0, 0, 0, 0, 0, 0))
-            made.append(self.alloc(dev, SUBDEVICE, struct.pack("<I", sub)))
+            try:
+                dev = self.alloc(self.client, DEVICE, struct.pack("<5I4x3QI4x", device, 0, 0, 0, 0, 0, 0, 0, 0))
+                made[-1] = self.alloc(dev, SUBDEVICE, struct.pack("<I", sub))
+            except Failed as err:
+                self.log.append({"call": "open this GPU", "error": str(err)})
         return made
 
     def info(self, sub, which, old, new, sizes, route, name):
@@ -218,6 +226,7 @@ def nvml():
             one["mig"] = bool(now.value) if not lib.nvmlDeviceGetMigMode(dev, C.byref(now), C.byref(later)) else None
             pci, mem = PciInfo(), Memory()
             if not lib.nvmlDeviceGetPciInfo_v3(dev, C.byref(pci)):
+                one["slot"] = (pci.domain & 0xFFFF) << 16 | pci.bus << 8 | pci.device           # the driver's own id for it (gpuGenerate32BitId); not printed
                 one["pci_device"] = f"{pci.pciDeviceId & 0xFFFF:04x}:{pci.pciDeviceId >> 16:04x}"
             if not lib.nvmlDeviceGetMemoryInfo(dev, C.byref(mem)):
                 one["memory_bytes"] = mem.total
@@ -263,7 +272,12 @@ def main(argv):
         d = Driver()
         try:
             d.open([g.get("minor") if g.get("minor") is not None else i for i, g in enumerate(lists.get("nvml") or [{}])])
-            lists["driver"] = [d.read(s) for s in d.gpus()]
+            mine = [g.get("slot") for g in lists.get("nvml") or []]
+            if not mine:
+                raise Failed("NVML names no GPU, so there is none to ask the driver about")
+            lists["driver"] = [{} if s is None else d.read(s) for s in d.gpus(mine)]
+            if not all(lists["driver"]):
+                out["problems"].append("driver: gave nothing for a GPU; see calls")
         except (OSError, Failed) as err:
             out["problems"].append(f"driver: {err}")
         finally:
@@ -276,7 +290,8 @@ def main(argv):
             lists[key] = []
     out["gpus"] = [{key: each[i] for key, each in lists.items() if each} for i in range(most)]
     for g in out["gpus"]:
-        (g.get("nvml") or {}).pop("minor", None)
+        for key in ("minor", "slot"):
+            (g.get("nvml") or {}).pop(key, None)
     print(json.dumps(out, indent=1))
     return 0 if most else 1
 

@@ -2,13 +2,16 @@
 
     mac()                 IORegistry and sysctl on Apple silicon                        run for real on an M3
     linux(root)           /proc and /sys: AMD GPUs by KFD, AMD and Intel processors      UNTESTED on hardware, only on made-up trees
-    nvidia(answers)       what nvidia_probe.py printed                                   UNTESTED on hardware, only on made-up answers
+    nvidia(answers)       what nvidia_probe.py printed                                   counts read on an L4; masks UNTESTED, only on made-up answers
+    tenstorrent(text)     the cluster descriptor Tenstorrent's driver library writes     UNTESTED on a card, checked on their published examples
 """
 from __future__ import annotations
 
 import json
+import os
 import platform
 import re
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -103,7 +106,6 @@ def mac(run=ask):
         if size and share and cores:
             n = -(-cores // share)
             units.append(unit(lv, size * n // 2 ** 20, how=f"sysctl gives {size // 2 ** 20} MB of L2 for every {share} {'performance' if at == 0 else 'efficiency'} cores."))
-    notes.append("The counts are what the drivers admit to. A spare unit they never mention, such as extra cache for repairs, would not show here.")
     return [chip("Apple", "soc", brand, {"soc": soc and soc[1], "brand": brand, "cpufamily": family and family & 0xFFFFFFFF}, units, notes)]
 
 
@@ -194,27 +196,104 @@ def processor(root):
     return [chip(maker, "cpu", name, {"family": family, "model": model, "uarch": arch}, units, notes, parts=max(1, len(groups) // per_ccd) if arch else 1)]
 
 
-def amd_gpus(root):
+def cu_masks(minor, engines=None, ioctl=None):
+    """Which compute units are on, a list for each shader engine, by AMDGPU_INFO_DEV_INFO. Offsets are amdgpu_drm.h's, as clang has them. RDNA only."""
+    import ctypes
+    import fcntl
+    answer = ctypes.create_string_buffer(440)
+    ask_ = bytearray(struct.pack("<Q2I16x", ctypes.addressof(answer), 440, 0x16))
+    if ioctl:
+        ioctl(ask_, answer)
+    else:
+        f = os.open(f"/dev/dri/renderD{minor}", os.O_RDWR | os.O_CLOEXEC)
+        try:
+            fcntl.ioctl(f, 0x40206445, ask_)                            # DRM_IOW(0x45, struct drm_amdgpu_info): a question, it changes nothing
+        finally:
+            os.close(f)
+    ses, arrays = struct.unpack_from("<2I", answer, 20)
+    grid, per = struct.unpack_from("<16I", answer, 56), struct.unpack_from("<I", answer, 248)[0]
+    if not (0 < ses <= 8 and 0 < arrays <= 2 and 0 < per <= 32):
+        return None
+    # gfx_v11_0_get_cu_info: engine i, array j is at [i % 4][j + i // 4 * 2]
+    return [[x for j in range(arrays) for x in bits(grid[i % 4 * 4 + j + i // 4 * 2], per)] for i in range(ses)]
+
+
+def amd_gpus(root, ask_driver=None):
     out = []
     for node in sorted((root / "sys/class/kfd/kfd/topology/nodes").glob("[0-9]*"), key=lambda x: int(x.name)):
         got = {}
         for line in text(node / "properties").splitlines():
             k, _, v = line.partition(" ")
-            if k in ("simd_count", "simd_per_cu", "array_count", "simd_arrays_per_engine", "cu_per_simd_array", "gfx_target_version", "device_id", "vendor_id", "num_xcc") and v.isdigit():
+            if k in ("simd_count", "simd_per_cu", "array_count", "simd_arrays_per_engine", "cu_per_simd_array", "gfx_target_version", "device_id", "vendor_id", "num_xcc", "drm_render_minor") and v.isdigit():
                 got[k] = int(v)                                         # unique_id is in this file too, and is left there
         if not got.get("simd_count") or not got.get("gfx_target_version") or not got.get("simd_per_cu"):
             continue                                                    # a processor
         on = got["simd_count"] // got["simd_per_cu"]
         design = got.get("array_count", 0) * got.get("cu_per_simd_array", 0) or None
-        units = [unit("cu", on, design, how=f"The driver counts {on} compute units on" + (f", and {got['array_count']} arrays with room for {got['cu_per_simd_array']}: {design} in the design." if design else "."))]
+        groups, where = None, "The driver's files give how many compute units are on in all, not which ones."
+        if got["gfx_target_version"] >= 100000 and got.get("num_xcc", 1) <= 1 and got.get("drm_render_minor"):
+            try:
+                groups = (ask_driver or cu_masks)(got["drm_render_minor"])
+            except (OSError, struct.error):
+                pass
+            if groups and (sum(map(sum, groups)) != on or design and sum(map(len, groups)) != design):
+                groups, where = None, "The driver's masks and its counts differ, so the masks are left out."
+            elif groups:
+                where = "The places come from the driver's masks, by shader engine: its first array's units, then the second's."
+        units = [unit("cu", on, design, groups, how=f"The driver counts {on} compute units on" + (f", and {got['array_count']} arrays with room for {got['cu_per_simd_array']}: {design} in the design." if design else "."))]
         out.append(chip("AMD", "gpu", None, {"gfx": got["gfx_target_version"], "pci_device": f"1002:{got.get('device_id', 0):04x}"}, units,
-                        ["Not tested on hardware yet.", "The driver's files give how many compute units are on in all, not which ones."]))
+                        ["Not tested on hardware yet.", where]))
     return out
 
 
 def linux(root="/"):
     root = Path(root)
-    return processor(root) + amd_gpus(root)
+    return processor(root) + (amd_gpus(root) if root == Path("/") else amd_gpus(root, lambda minor: None))      # a saved tree has no driver to ask
+
+
+# ---------------------------------------------------------------- Tenstorrent
+
+# The NoC 0 numbers of the lines that can be switched off, in the order they lie on the die: HARVESTING_NOC_LOCATIONS in tt-umd.
+TT_LINES = {"blackhole": ("column", 10, [1, 16, 2, 15, 3, 14, 4, 13, 5, 12, 6, 11, 7, 10]), "wormhole": ("row", 8, [11, 1, 10, 2, 9, 3, 8, 4, 7, 5])}
+TT_BOARDS = {"p100": "p100a", "p150a": "p150", "p150b": "p150", "p150c": "p150", "p300a": "p300", "p300b": "p300", "p300c": "p300"}
+
+
+def tenstorrent(text):
+    """A cluster descriptor, as tt-umd's `topology -f FILE` writes it. Only the chip's family, its board's type and the harvesting masks are looked at;
+    the file also holds numbers of the board and the chip, which are left there. A set bit in a mask is a part that is off."""
+    text = re.sub(r"#.*", "", text)
+
+    def part(name):
+        m = re.search(rf"^{name}:(.*?)(?=^[a-z_]+:|\Z)", text, re.M | re.S)
+        return m[1] if m else ""
+    arch = dict(re.findall(r"(\d+):[ \t]*(\w+)", part("arch")))
+    boards = {i: kind for kind, on in re.findall(r"board_type:\s*(\w+)\W+chips:((?:[\s\[,-]*\d+)+)", part("boards")) for i in re.findall(r"\d+", on)}
+    masks, at = {}, None
+    for key, value in re.findall(r"(\w+):[ \t]*(\w*)", part("harvesting")):
+        if key.isdigit():
+            at = masks.setdefault(key, {})
+        elif at is not None and value.isdigit():
+            at[key] = int(value)
+    out = []
+    for i, m in sorted(masks.items(), key=lambda x: int(x[0])):
+        family = arch.get(i, "").lower().partition("_")[0]
+        if family not in TT_LINES or "harvest_mask" not in m:
+            continue
+        line, per, noc = TT_LINES[family]
+        full, mask = len(noc), m["harvest_mask"]
+        off = [b for b in range(full) if mask >> b & 1]
+        die = sorted(noc.index(sorted(noc)[b]) for b in off)
+        said = f"harvest_mask is {mask}, so {line}s {', '.join(map(str, off))} are off, counted from 0 in NoC 0 order. By Tenstorrent's table those are places {', '.join(map(str, die))} on the die." if off else f"harvest_mask is 0: every {line} is on."
+        units = [unit("tensix_line", full - len(off), how=said),
+                 unit("tensix", (full - len(off)) * per, groups=[None if b in off else [1] * per for b in range(full)], how=f"{full - len(off)} {line}s of {per} Tensix cores.")]
+        if family == "blackhole":
+            for level, key, slots, tiles, name in (("dram_tile", "dram_harvesting_mask", 8, 3, "memory banks"), ("eth_tile", "eth_harvesting_mask", 14, 1, "Ethernet tiles"), ("cpu_tile", "l2cpu_harvesting_mask", 4, 1, "CPU tiles")):
+                if key in m:
+                    n = slots - ones(m[key] & (1 << slots) - 1)
+                    units.append(unit(level, n * tiles, how=f"{key} is {m[key]}: {n} of {slots} {name} on."))
+        board = boards.get(i, "").lower()
+        out.append(chip("Tenstorrent", "accelerator", f"{family.capitalize()} {TT_BOARDS.get(board, board)}".strip(), {"tt": family}, units, ["Read from a saved report. Not tested on a card here."]))
+    return out
 
 
 # ---------------------------------------------------------------- NVIDIA
@@ -225,7 +304,7 @@ def nvidia(answers):
     for g in answers.get("gpus") or []:
         n, c, d = g.get("nvml") or {}, g.get("cuda") or {}, g.get("driver") or {}
         lit, now, mem = d.get("design") or {}, d.get("now") or {}, d.get("memory") or {}
-        notes, units = ["Not tested on hardware yet." if not answers.get("tested") else ""], []
+        notes, units = ["The masks come from a part of nvidia_probe.py that hasn't yet worked on a card." if d else "nvidia_probe.py got no masks from the driver, so only the counts are known."], []
         per_tpc, tpcs = lit.get("sms_per_tpc"), lit.get("tpcs_per_gpc")
         gpcs = [x for x in d.get("gpcs") or [] if x.get("tpc_mask") is not None]
         placed = {x["gpc"] if x.get("place") is None else x["place"]: x["tpc_mask"] for x in gpcs}
@@ -285,6 +364,14 @@ def here():
         got = subprocess.run([sys.executable, str(HERE / "nvidia_probe.py")], capture_output=True, text=True, timeout=60)
         chips += nvidia(json.loads(got.stdout or "{}"))
     return {"format": "chip-reading/1", "chips": chips}
+
+
+def parse(text):
+    """A saved file: a reading, nvidia_probe.py's answers, or Tenstorrent's cluster descriptor, which is YAML."""
+    if re.search(r"^harvesting:", text, re.M):
+        chips = tenstorrent(text)
+        return {"format": "chip-reading/1", "example": bool(re.search(r"^# made-up", text, re.M)), "chips": chips}
+    return load(json.loads(text))
 
 
 def load(raw):

@@ -17,13 +17,13 @@ MARK = {"read": "read", "measured": "measured", "documented": "documented", "inf
 def show(v):
     lines = []
     if not v["chips"]:
-        return "No chip here that this can read. It reads Apple silicon Macs, and on Linux AMD and Intel processors, AMD GPUs and NVIDIA GPUs."
+        return "No chip here that this can read. It reads Apple silicon Macs, and on Linux AMD and Intel processors, AMD GPUs and NVIDIA GPUs. For a Tenstorrent card, give it the file that tt-umd's `topology -f FILE` writes."
     for c in v["chips"]:
         title = c["name"] or c["die_name"] or "An unknown chip"
         lines += ["", f"{title}" + (f": die {c['die_name']}" if c["die_name"] and c["die_name"] != title else "")]
         if v["example"]:
             lines.append("  MADE-UP ANSWERS, for testing. Not a real chip.")
-        lines.append(f"  How sure: {c['sure']}. {c['why']}")
+        lines.append(f"  How sure: {c['sure']}" + (f" {c['scope']}" if c["sure"] in ("high", "medium") else "") + f". {c['why']}")
         lines += ["", f"  {'':<26}{'on':>6}{'full':>7}{'off':>6}   where the two numbers come from"]
         for r in c["levels"]:
             if r["on"] is None and r["full"] is None:
@@ -37,7 +37,8 @@ def show(v):
                 lines.append(f"    {o['one']}: none. Every bit of the mask is set.")
             else:
                 by = [f"group {i}: {', '.join(str(b) for a, b in o['slots'] if a == i)}" for i in sorted({a for a, _ in o["slots"]})]
-                lines.append(f"    {o['one']} (counted from 0): {'; '.join(by) or 'none in the groups that are on'}" + (f"; nothing on in group {', '.join(map(str, o['missing']))}" if o["missing"] else ""))
+                by += ["all of group " + ", ".join(map(str, o["missing"]))] if o["missing"] else []
+                lines.append(f"    {o['one']} (counted from 0): {'; '.join(by)}")
         if not c["off"]:
             lines.append("    This chip's software gives counts, not places.")
         fits, named = [p for p in c["products"] if p["fits"]], [p for p in c["products"] if p["named"]]
@@ -79,7 +80,7 @@ def main(argv=None):
     argv = argv[1:] if argv[:1] == ["forensics"] else argv
     ap = argparse.ArgumentParser(prog="explorer.py forensics", description="Which die is this chip, how many units does the full design hold, and which are switched off here.",
                                  epilog="Also: `forensics dies [ID]` shows the catalogue, `forensics export` writes chips/die-*.json. Only reads. Never shows or saves serial numbers or other numbers of one unit.")
-    ap.add_argument("what", nargs="?", help="a reading saved on another computer, or the word dies or export; nothing for this computer")
+    ap.add_argument("what", nargs="?", help="a reading saved on another computer, a Tenstorrent cluster descriptor, or the word dies or export; nothing for this computer")
     ap.add_argument("id", nargs="?", help="with dies: which one")
     ap.add_argument("--json", action="store_true", help="the same as data")
     ap.add_argument("--time", action="store_true", help="also measure: core to core, and cache sizes (about a minute, macOS)")
@@ -103,7 +104,7 @@ def main(argv=None):
             print(f"{len(forensic.catalogue()['dies'])} files in {to}")
             return 0
         if a.what:
-            reading, timing = forensic_read.load(json.loads(Path(a.what).read_text(encoding="utf-8"))), None
+            reading, timing = forensic_read.parse(Path(a.what).read_text(encoding="utf-8")), None
         else:
             reading, timing = forensic_read.here(), forensic_time.measure() if a.time else forensic_time.saved()
         reading = forensic.clean(reading)

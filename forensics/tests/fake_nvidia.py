@@ -4,7 +4,7 @@ import struct
 
 
 class Fake:
-    def __init__(self, arch, impl, gpcs, tpc_masks, tpcs_per_gpc, fbps, fbp_mask, l2_mb, bus, slices_per_fbp=8, refuse=(), old_info=True):
+    def __init__(self, arch, impl, gpcs, tpc_masks, tpcs_per_gpc, fbps, fbp_mask, l2_mb, bus, slices_per_fbp=8, refuse=(), old_info=True, attached=(0x100,)):
         self.__dict__.update(locals())
         self.sent = []
         on = sum(bin(m).count("1") for m in tpc_masks.values())
@@ -15,6 +15,8 @@ class Fake:
         if number == 0x2B:
             root, parent, new, cls, _, size, _ = struct.unpack("<4IQ2I", data)
             assert size == {0x41: 0, 0x80: 56, 0x2080: 4}[cls]
+            if cls == 0x80 and self.asked != 0x100:                         # someone else's: the driver wants its device file open in this process
+                return struct.pack_into("<I", data, 28, 0x1B)
             struct.pack_into("<I", data, 8, new or 0xC1D00001)
         elif number == 0x2A:
             client, thing, cmd, flags, at, size, _ = struct.unpack("<4IQ2I", data)
@@ -26,9 +28,10 @@ class Fake:
 
     def answer(self, cmd, b):
         if cmd == 0x201:
-            struct.pack_into("<32I", b, 0, 0x100, *[0xFFFFFFFF] * 31)
+            struct.pack_into("<32I", b, 0, *self.attached, *[0xFFFFFFFF] * (32 - len(self.attached)))
         elif cmd == 0x205:
             assert len(b) == 32
+            self.asked = struct.unpack_from("<I", b)[0]
         elif cmd == 0x20801701:
             struct.pack_into("<3I", b, 0, self.arch, self.impl, 0xA1)
         elif cmd in (0x20801201, 0x20801301):

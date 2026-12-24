@@ -41,8 +41,8 @@
    "value": 10,
    "unit_of": "lines of Tensix",
    "kind": "modelled",
-   "source": "80 Tensix, switched off a row of 8 at a time (tt-wh-noc)",
-   "note": "Inferred: 80 Tensix, switched off a row of 8 at a time (tt-wh-noc)"
+   "source": "80 Tensix, switched off a row of 8 at a time",
+   "note": "Inferred: 80 Tensix, switched off a row of 8 at a time"
   },
   {
    "unit": "tensix",

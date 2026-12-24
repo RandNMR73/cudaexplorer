@@ -3,6 +3,7 @@ import copy
 import importlib.util
 import json
 import re
+import struct
 import subprocess
 import sys
 import tempfile
@@ -50,7 +51,7 @@ def fake_mac(brand, soc, family, p, e, conf, count, p2=None):
 
 def probe(fake, name="NVIDIA L4", cores=7424):
     d = nvidia_probe.Driver(ioctl=fake)
-    gpus = [{"driver": d.read(s)} for s in d.gpus()]
+    gpus = [{"driver": {} if s is None else d.read(s)} for s in d.gpus([0x100])]
     d.close()
     gpus[0]["nvml"] = {"name": name, "cores": cores, "bus_width": 192, "mig": False}
     return {"format": "nvidia-probe/1", "example": True, "driver": "made up", "gpus": gpus, "problems": [], "calls": d.log}
@@ -77,10 +78,17 @@ class Catalogue(unittest.TestCase):
                     self.assertIsInstance(pair[0], int)
                     s = forensic.source(pair[1])
                     self.assertTrue(s["text"], (d["id"], lv))
-                    self.assertTrue(s["kind"] == "inferred" or s["link"], (d["id"], lv))
+                    self.assertTrue(s["kind"] in ("inferred", "read") or s["link"], (d["id"], lv))
             for x in d["disputes"]:
                 self.assertGreaterEqual(len(x["values"]), 2)
                 self.assertTrue(all(forensic.source(s)["text"] for _, s in x["values"]) and x["note"])
+
+    def test_no_source_key_shows_in_a_text(self):
+        cat = forensic.catalogue()
+        for d in cat["dies"]:
+            texts = d["notes"] + [x["note"] for x in d["disputes"]] + [s for part in [d["design"], *(p["on"] for p in d["products"])] for _, s in part.values() if s.startswith("inferred")]
+            for text in texts:
+                self.assertFalse([k for k in cat["sources"] if re.search(rf"\b{re.escape(k)}\b", text)], (d["id"], text))
 
     def test_no_product_has_more_than_its_die(self):
         for d in forensic.catalogue()["dies"]:
@@ -161,6 +169,19 @@ class Nvidia(unittest.TestCase):
         self.assertEqual((row(v, "gpc"), row(v, "tpc"), row(v, "sm"), v["off"][0]["missing"]), ((11, 12, 1), (85, 96, 11), (170, 192, 22), [7]))
         self.assertEqual([p["name"] for p in v["products"] if p["fits"]], ["GeForce RTX 5090"])
         self.assertTrue(any("GPC 11 11111 111." in e["text"] for e in v["evidence"]), "all masks are shown, to the last")
+
+    def test_only_our_gpu_is_asked_for(self):                             # a shared computer: the driver lists everyone's
+        fake = fake_nvidia.l4(attached=(0x80, 0x100, 0x300))
+        self.assertEqual(row(judged(probe(fake)), "sm"), (58, 60, 2))
+        self.assertEqual(fake.sent.count(0x205), 1, "only one GPU's id is looked up")
+        raw = probe(fake_nvidia.l4(attached=(0x80,)))
+        self.assertEqual(raw["gpus"][0]["driver"], {})
+        self.assertIn("not among the 1", raw["calls"][-1]["error"])
+
+    def test_counts_alone(self):                                       # the shape an L4 on a shared computer gave: no masks
+        v = judged({"format": "nvidia-probe/1", "gpus": [{"nvml": {"name": "NVIDIA L4", "cores": 7424, "bus_width": 192, "mig": None, "pci_device": "10de:27b8"}, "cuda": {"sms": 58, "bus_width": 192}}]})
+        self.assertEqual((v["die"], row(v, "sm"), row(v, "mem_bits"), v["sure"], v["disagreements"], v["off"]), ("ad104", (58, 60, 2), (192, 192, 0), "medium", [], []))
+        self.assertTrue(v["products"][0]["fits"] and v["products"][0]["name"] == "L4")
 
     def test_newer_info_call(self):
         self.assertEqual(row(judged(probe(fake_nvidia.l4(old_info=False))), "sm"), (58, 60, 2))
@@ -246,7 +267,66 @@ class Linux(unittest.TestCase):
         self.assertEqual([(v["die"], row(v, "cu")) for v in got], [("navi31", (84, 96, 12)), ("mi200", (110, 112, 2))])
         self.assertEqual([p["name"] for p in got[0]["products"] if p["fits"]], ["Radeon RX 7900 XT"])
         self.assertEqual([p["name"] for p in got[1]["products"] if p["fits"]], ["Instinct MI250X"])
+
+    def test_amd_places(self):
+        grid = [0] * 16
+        for i in range(6):                                              # a made-up 84 of 96: three WGPs' places invented in each half
+            for j in range(2):
+                grid[i % 4 * 4 + j + i // 4 * 2] = 0b11111100 if j else 0xFF
+
+        def driver(ask, answer):
+            self.assertEqual((len(ask), struct.unpack_from("<2I", ask, 8)), (32, (440, 0x16)))
+            struct.pack_into("<2I", answer, 20, 6, 2)
+            struct.pack_into("<16I", answer, 56, *grid)
+            struct.pack_into("<I", answer, 248, 8)
+        got = forensic_read.cu_masks(128, ioctl=driver)
+        self.assertEqual((len(got), sum(map(sum, got)), got[5]), (6, 84, [1] * 8 + [0, 0] + [1] * 6))
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp, "sys/class/kfd/kfd/topology/nodes/1/properties")
+            f.parent.mkdir(parents=True)
+            f.write_text("simd_count 168\nsimd_per_cu 2\narray_count 12\ncu_per_simd_array 8\ngfx_target_version 110000\ndevice_id 29772\ndrm_render_minor 128\n")
+            v = forensic.verdict({"format": "chip-reading/1", "chips": forensic_read.amd_gpus(Path(tmp), lambda minor: got)})["chips"][0]
+            self.assertEqual((row(v, "cu"), len(v["off"][0]["slots"])), ((84, 96, 12), 12))
+            v = forensic.verdict({"format": "chip-reading/1", "chips": forensic_read.amd_gpus(Path(tmp), lambda minor: got[:5])})["chips"][0]
+            self.assertEqual((row(v, "cu"), v["off"]), ((84, 96, 12), []))
         self.assertNotIn("12345678901234567890", json.dumps(got))
+
+
+class Tenstorrent(unittest.TestCase):
+    """The masks are those in tt-umd's published example reports; the numbers of boards and chips are planted here."""
+    def read(self, arch, board, chips, **masks):
+        text = "arch:\n" + "".join(f"  {i}: {arch}\n" for i in chips) + "chips:\n  {}\nchip_unique_ids:\n" + "".join(f"  {i}: 17716556166399396846\n" for i in chips)
+        text += "ethernet_connections:\n  []\nharvesting:\n" + "".join(f"  {i}:\n    noc_translation: true\n" + "".join(f"    {k}: {v}\n" for k, v in c.items()) for i, c in chips.items())
+        text += f"chip_to_bus_id:\n  0: \"0x0061\"\nboards:\n  -\n    - board_id: 4613626507328\n    - board_type: {board}\n    - chips:\n" + "".join(f"        - {i}\n" for i in chips) + "asic_locations:\n  0: 0\n"
+        got = forensic.verdict(forensic_read.parse(text))
+        for secret in ("17716556166399396846", "4613626507328", "0x0061"):
+            self.assertNotIn(secret, json.dumps(got))
+        return got["chips"]
+
+    def test_p100(self):
+        v = self.read("blackhole", "p100", {0: {"harvest_mask": 192, "dram_harvesting_mask": 8, "eth_harvesting_mask": 16383, "l2cpu_harvesting_mask": 0}})[0]
+        self.assertEqual((row(v, "tensix"), row(v, "dram_tile"), row(v, "eth_tile"), v["off"][0]["missing"]), ((120, 140, 20), (21, 24, 3), (0, 14, 14), [6, 7]))
+        self.assertIn("places 12, 13 on the die", " ".join(e["text"] for e in v["evidence"]))
+        self.assertEqual(([p["name"] for p in v["products"] if p["fits"]], v["sure"], v["disagreements"]), (["Blackhole p100a"], "medium", []))
+
+    def test_p150_with_120_or_140(self):
+        for mask, on, name in ((192, 120, "Blackhole p150"), (0, 140, "Blackhole p150, firmware before 19.5")):
+            v = self.read("blackhole", "p150b", {0: {"harvest_mask": mask, "dram_harvesting_mask": 0, "eth_harvesting_mask": 288}})[0]
+            self.assertEqual((row(v, "tensix")[0], v["disagreements"], v["products"][0]["name"]), (on, [], name))
+            self.assertIn("firmware 19.5", v["disputes"][0]["note"])
+
+    def test_n300_two_dies(self):
+        got = self.read("wormhole_b0", "n300", {0: {"harvest_mask": 33}, 1: {"harvest_mask": 65}})
+        self.assertEqual([(row(v, "tensix"), v["off"][0]["missing"], v["products"][0]["fits"]) for v in got], [((64, 80, 16), [0, 5], True), ((64, 80, 16), [0, 6], True)])
+
+    def test_short_form(self):
+        text = "arch: {\n   0: Wormhole,\n}\n# a remark: 3\nharvesting: {\n   0: {noc_translation: true, harvest_mask: 64},\n}\n\nboards: [[{board_id: 72058994491072686}, {board_type: n150}, {chips: [0]}]]\n"
+        v = judged_text(text)
+        self.assertEqual((row(v, "tensix"), v["name"], v["products"][0]["fits"]), ((72, 80, 8), "Wormhole n150", True))
+
+
+def judged_text(text):
+    return forensic.verdict(forensic_read.parse(text))["chips"][0]
 
 
 class Private(unittest.TestCase):
@@ -335,6 +415,7 @@ class Command(unittest.TestCase):
 
     def test_dies(self):
         self.assertIn("188", self.run_("dies", "GB202").stdout)
+        self.assertRegex(self.run_().stdout, "How sure: (high|medium) for the die and what is switched on; a spare the driver never mentions would not show|No chip here|How sure: ")
         self.assertIn("no die called", self.run_("dies", "nope").stderr)
 
 

@@ -33,10 +33,9 @@ def one(body):
 def opened(body):
     """A reading saved on another computer."""
     try:
-        raw = json.loads(str(body.get("text", "")))
-    except ValueError:
-        raise forensic.Refused("This file isn't JSON.") from None
-    return forensic.verdict(forensic_read.load(raw))
+        return forensic.verdict(forensic_read.parse(str(body.get("text", ""))))
+    except json.JSONDecodeError:
+        raise forensic.Refused("This file is neither a reading nor a Tenstorrent cluster descriptor.") from None
 
 
 API = {"state": state, "die": one, "open": opened}

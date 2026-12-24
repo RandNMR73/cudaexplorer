@@ -149,6 +149,56 @@
    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/main/BlackholeA0/README.md"
   },
   {
+   "unit": "tensix_line",
+   "name": "On in Blackhole p150, firmware before 19.5",
+   "value": 14,
+   "unit_of": "lines of Tensix",
+   "kind": "modelled",
+   "source": "140 is every column",
+   "note": "Inferred: 140 is every column"
+  },
+  {
+   "unit": "tensix",
+   "name": "On in Blackhole p150, firmware before 19.5",
+   "value": 140,
+   "unit_of": "Tensix cores",
+   "kind": "documented",
+   "source": "https://www.tomshardware.com/tech-industry/semiconductors/jim-kellers-tenstorrent-is-downgrading-blackhole-p150-cards-from-140-to-120-tensor-cores-via-firmware-update-will-ship-cards-with-120-tensor-cores-going-forward-company-claims-existing-users-should-expect-1-2-percent-performance-drop"
+  },
+  {
+   "unit": "tensix_line",
+   "name": "On in Blackhole p300 (each of two dies)",
+   "value": 12,
+   "unit_of": "lines of Tensix",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-umd/blob/main/descriptors/cluster_descriptor_examples/blackhole_P300_both_mmio.yaml"
+  },
+  {
+   "unit": "tensix",
+   "name": "On in Blackhole p300 (each of two dies)",
+   "value": 120,
+   "unit_of": "Tensix cores",
+   "kind": "modelled",
+   "source": "twelve columns of 10",
+   "note": "Inferred: twelve columns of 10"
+  },
+  {
+   "unit": "dram_tile",
+   "name": "On in Blackhole p300 (each of two dies)",
+   "value": 24,
+   "unit_of": "DRAM tiles",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-umd/blob/main/descriptors/cluster_descriptor_examples/blackhole_P300_both_mmio.yaml"
+  },
+  {
+   "unit": "eth_tile",
+   "name": "On in Blackhole p300 (each of two dies)",
+   "value": 12,
+   "unit_of": "Ethernet tiles",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-umd/blob/main/descriptors/cluster_descriptor_examples/blackhole_P300_both_mmio.yaml"
+  },
+  {
    "unit": null,
    "name": "Sources disagree: Tensix cores on in p150",
    "value": 120,

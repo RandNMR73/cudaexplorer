@@ -123,7 +123,7 @@
     const core = c.levels.find((r) => ["sm", "gpu_core", "cu", "tensix", "core"].includes(r.level) && r.on != null), fits = c.products.filter((p) => p.fits).map((p) => p.name);
     if (core) out.push(h("p", { style: "font-size:15px" }, core.full == null ? `${core.on} ${core.many} are on. How many the design has isn't known.` : core.off ? `${core.off} of the die's ${core.full} ${core.many} are switched off.` : `All ${core.full} ${core.many} in the design are on.`,
       c.die_name && c.die_name !== c.name ? ` The die is ${c.die_name}.` : ""));
-    out.push(h("p", { style: "margin-top:6px" }, h("span", { class: "sure" }, `Certainty: ${c.sure}.`), h("span", { class: "muted" }, c.why)));
+    out.push(h("p", { style: "margin-top:6px" }, h("span", { class: "sure" }, `Certainty: ${c.sure}` + (["high", "medium"].includes(c.sure) ? ` ${c.scope}.` : ".")), h("span", { class: "muted" }, c.why)));
     for (const x of c.disagreements) out.push(h("p", { class: "error", style: "margin:10px 0 0" }, x));
     if (die) {
       const known = c.off.find((o) => die.layout.levels.includes(o.level));
@@ -152,7 +152,7 @@
   const go = () => { const m = /^#die=([\w-]+)$/.exec(location.hash); (m ? die(m[1]) : S.here.chips.length ? chip(S.here, 0) : die(S.dies[0].id)).catch(wrong); };
   function help() {
     $("about").replaceChildren(h("h2", {}, "Chip forensics"), h("p", {}, "One die is sold as several products, with some of its units switched off. This page says which die a chip is, how many units the whole design has, and which are off here."),
-      h("p", {}, "Read: the hardware or its driver said so. Measured: found by timing. Documented: a source says so. Inferred: worked out."), h("p", {}, "For another computer, save a reading there and open it here: ", h("code", {}, "python3 explorer.py forensics --save FILE"), ", or for an NVIDIA card on Linux ", h("code", {}, "python3 forensics/nvidia_probe.py > FILE"), "."),
+      h("p", {}, "Read: the hardware or its driver said so. Measured: found by timing. Documented: a source says so. Inferred: worked out."), h("p", {}, "For another computer, save a reading there and open it here: ", h("code", {}, "python3 explorer.py forensics --save FILE"), ", or for an NVIDIA card on Linux ", h("code", {}, "python3 forensics/nvidia_probe.py > FILE"), ". For a Tenstorrent card, open the file that tt-umd's ", h("code", {}, "topology -f FILE"), " writes."),
       h("p", {}, "Serial numbers and other numbers of your own unit are never read, shown or saved."), h("button", { class: "btn", onclick: () => $("about").close() }, "Close"));
     $("about").showModal();
   }

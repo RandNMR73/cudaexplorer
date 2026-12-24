@@ -91,6 +91,7 @@ def clean(reading):
 def same(a, b):
     """'NVIDIA GeForce RTX 4090' and 'GeForce RTX 4090' are one name; 'RTX 4090' and 'RTX 4090 D' are not."""
     def bare(x):
+        x = re.sub(r"\s*\(.*\)$|, firmware.*$", "", x)                    # what the catalogue adds to a name
         x = re.sub(r"^(nvidia|amd|apple|tesla)\s+", "", x.lower().strip())
         x = re.sub(r"\s*(generation|workstation edition|server edition|max-q workstation edition|\d+-core processor)$", "", x)
         return re.sub(r"[\s-]+", " ", x)
@@ -106,10 +107,12 @@ def find(chip):
             return d, "read", f"The system calls the chip {ids['soc']}, which is {d['name']}."
         if "arch" in m and (ids.get("arch"), ids.get("impl")) == (m["arch"], m["impl"]):
             return d, "read", f"The driver gives architecture {m['arch']:#x}, implementation {m['impl']}, which is {d['name']} in NVIDIA's headers."
+        if ids.get("pci_device") in m.get("pci", ()):
+            return d, "read", f"Its PCI number is {ids['pci_device']}, which the PCI ID list gives as {d['name']}."
         if "gfx" in m and ids.get("gfx") in m["gfx"]:
             return d, "read", f"The driver gives instruction set number {ids['gfx']}, which among the dies here only {d['name']} has."
         if "tt" in m and ids.get("tt") == m["tt"]:
-            return d, "read", f"The driver calls it {ids['tt']}."
+            return d, "read", f"The report calls it {ids['tt']}, which is {d['name']}."
         if "uarch" in m and ids.get("uarch") == m["uarch"]:
             return d, "inferred", f"Family {ids.get('family')}, model {ids.get('model')} and the size of the L3 fit {d['name']}."
     for d in dies:
@@ -175,7 +178,7 @@ def judge(chip, timing=None):
             core = [k for k in at if k in ("sm", "cu", "gpu_core", "core", "tensix")]
             out["products"].append({"name": p["name"], "fits": bool(core) and not miss and not chip["partial"], "named": bool(chip["name"]) and same(p["name"], chip["name"]),
                                     "compared": list(at), "not_compared": [k for k in p["on"] if k not in at], "misses": miss})
-        named = next((p for p in out["products"] if p["named"]), None)
+        named = min((p for p in out["products"] if p["named"]), key=lambda p: bool(p["misses"]), default=None)
         if named and named["misses"] and not chip["partial"]:
             out["disagreements"].append(f"It calls itself {chip['name']}, but the counts differ: {'; '.join(named['misses'])}.")
     out["products"].sort(key=lambda p: (not p["named"], not p["fits"], -len(p["compared"])))
@@ -185,6 +188,7 @@ def judge(chip, timing=None):
     if timing:
         out["evidence"] += timed(timing, seen, out["disagreements"])
         out["timing"] = timing
+    out["scope"] = SCOPE
     out["sure"], out["why"] = sure(out, kind, read_design, agreed, d, chip)
     return out
 
@@ -194,6 +198,9 @@ def places(groups, full):
     off = [[i, j] for i, g in enumerate(groups) for j, x in enumerate(g or []) if not x]
     missing = [i for i, g in enumerate(groups) if g is None]
     return {"groups": groups, "slots": off, "missing": missing, "slots_seen": sum(len(g or []) for g in groups), "full": full}
+
+
+SCOPE = "for the die and what is switched on; a spare the driver never mentions would not show"
 
 
 def sure(out, kind, read_design, agreed, d, chip):
