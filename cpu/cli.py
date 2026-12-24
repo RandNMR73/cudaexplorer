@@ -11,6 +11,7 @@ import sys
 import webbrowser
 from pathlib import Path
 
+import across
 import control
 import core
 import deepcli
@@ -490,7 +491,7 @@ def bench(args):
         if built["loops"]:
             loop = built["loops"][0]
             try:
-                m = core.model(built["rows"], loop["start"], loop["end"], built["arch"], core.MODELS[built["arch"]][0]["id"])
+                m = core.model(built["rows"], loop["start"], loop["end"], built["arch"], core.TARGETS[target].get("cpu") or core.MODELS[built["arch"]][0]["id"])
                 got["model"] = {k: m[k] for k in ("kind", "cycles", "ipc", "limit", "cpu")}
             except core.Refused as err:
                 got["model_error"] = str(err)
@@ -508,7 +509,7 @@ def report(args, out, targets):
     elif args.metric:
         # the Lab's own format (astral-hub lab, docs/lab.md): only numbers that were counted, named by where they ran
         for target, got in out.items():
-            if "run" in got:
+            if "cycles" in got.get("run", {}):
                 name = f"{got['run']['kind']}_{target.replace('-', '_')}"
                 print(f"METRIC {name}_cycles_per_element={got['run']['per_element']:.6g}")
                 print(f"METRIC {name}_cycles={got['run']['cycles']:.6g}")
@@ -517,7 +518,10 @@ def report(args, out, targets):
             print(f"{targets[target]['label']}  ({got['command']})")
             if "run" in got:
                 r = got["run"]
-                print(f"  {r['kind']:<11}{r['cycles']:,.0f} cycles a call, {r['per_element']:.3f} an element, {r['ipc']:.2f} instructions a cycle, n = {r['n']}")
+                if r["kind"] == "simulated":
+                    print(f"  {r['kind']:<11}by {r['label']}: {r['instructions']:,} instructions, n = {r['n']}. No time: an emulator has none to give.\n  {'check':<11}{across.answer({**r, 'ok': r['native']['ok']})}, against this Mac's own run")
+                else:
+                    print(f"  {r['kind']:<11}{r['cycles']:,.0f} cycles a call, {r['per_element']:.3f} an element, {r['ipc']:.2f} instructions a cycle, n = {r['n']}")
                 if r.get("reference"):
                     c = r["reference"]
                     size = "the same bits" if c["same"] else f"largest difference {c['max']:.2g}" if c["max"] is not None else "not finite"
@@ -531,7 +535,7 @@ def report(args, out, targets):
                 print(f"  {'modelled':<11}{m['cycles']} cycles an iteration of the main loop on {m['cpu']['label']}. {m['limit']['text']}")
             elif "model_error" in got:
                 print(f"  {'no model':<11}{got['model_error']}")
-    failed = any(g.get("run", {}).get("reference", {}).get("ok") is False for g in out.values())
+    failed = any(g.get("run", {}).get(x, {}).get("ok") is False for g in out.values() for x in ("reference", "native"))
     return 1 if failed else 0
 
 
@@ -595,6 +599,7 @@ def main(argv=None):
     b.add_argument("-n", type=int)
     b.add_argument("--json", action="store_true")
     b.add_argument("--metric", action="store_true", help="METRIC lines, for a Lab run")
+    across.add(sub)
     a = sub.add_parser("asm", help="a Python file's bytecode, and the processor instructions that ran for each")
     a.add_argument("file")
     a.add_argument("--python", help="a version, such as 3.14")
@@ -609,6 +614,8 @@ def main(argv=None):
     try:
         if args.verb == "bench":
             return bench(args)
+        if args.verb == "across":
+            return across.main(args)
         if args.verb == "asm":
             return asm(args)
         if args.verb in deepcli.VERBS:

@@ -1,0 +1,17 @@
+{
+ "about": "Intel's x86-64 cores.",
+ "chips": [
+  {"id": "haswell", "name": "Intel Haswell", "maker": "Intel", "arch": "x86_64", "cpu": "haswell", "flags": ["-march=haswell"], "vector": "AVX2", "bits": 256, "runs_in": ["rosetta"]},
+  {"id": "skylake", "name": "Intel Skylake", "maker": "Intel", "arch": "x86_64", "cpu": "skylake", "flags": ["-march=skylake"], "vector": "AVX2", "bits": 256, "runs_in": ["rosetta"]},
+  {"id": "skylake-x", "name": "Intel Skylake-X", "maker": "Intel", "arch": "x86_64", "cpu": "skylake-avx512", "flags": ["-march=skylake-avx512"], "vector": "AVX-512", "bits": 512, "runs_in": ["bochs-sapphire-rapids"]},
+  {"id": "ice-lake", "name": "Intel Ice Lake", "maker": "Intel", "arch": "x86_64", "cpu": "icelake-server", "flags": ["-march=icelake-server"], "vector": "AVX-512", "bits": 512, "runs_in": ["bochs-sapphire-rapids"], "sold_as": "3rd generation Xeon"},
+  {"id": "alder-lake", "name": "Intel Alder Lake P", "maker": "Intel", "arch": "x86_64", "cpu": "alderlake", "flags": ["-march=alderlake"], "vector": "AVX2", "bits": 256, "runs_in": ["rosetta", "bochs-arrow-lake"], "sold_as": "12th generation Core"},
+  {"id": "sapphire-rapids", "name": "Intel Sapphire Rapids", "maker": "Intel", "arch": "x86_64", "cpu": "sapphirerapids", "flags": ["-march=sapphirerapids"], "vector": "AVX-512, AMX", "bits": 512, "runs_in": ["bochs-sapphire-rapids"], "sold_as": "4th generation Xeon"},
+  {"id": "granite-rapids", "name": "Intel Granite Rapids", "maker": "Intel", "arch": "x86_64", "cpu": "graniterapids", "flags": ["-march=graniterapids"], "vector": "AVX-512, AMX", "bits": 512, "runs_in": ["bochs-sapphire-rapids"], "sold_as": "Xeon 6 with P-cores"},
+  {"id": "diamond-rapids", "name": "Intel Diamond Rapids", "maker": "Intel", "arch": "x86_64", "cpu": "diamondrapids", "flags": ["-march=diamondrapids"], "vector": "AVX10.2, AMX", "bits": 512, "runs_in": ["bochs-sapphire-rapids"]},
+  {"id": "arrow-lake", "name": "Intel Arrow Lake", "maker": "Intel", "arch": "x86_64", "cpu": "arrowlake", "flags": ["-march=arrowlake"], "vector": "AVX2", "bits": 256, "runs_in": ["rosetta", "bochs-arrow-lake"], "sold_as": "Core Ultra 200H"},
+  {"id": "arrow-lake-s", "name": "Intel Arrow Lake S", "maker": "Intel", "arch": "x86_64", "cpu": "arrowlake-s", "flags": ["-march=arrowlake-s"], "vector": "AVX2", "bits": 256, "runs_in": ["rosetta", "bochs-arrow-lake"], "sold_as": "Core Ultra 200S"},
+  {"id": "lunar-lake", "name": "Intel Lunar Lake", "maker": "Intel", "arch": "x86_64", "cpu": "lunarlake", "flags": ["-march=lunarlake"], "vector": "AVX2", "bits": 256, "runs_in": ["rosetta", "bochs-arrow-lake"], "sold_as": "Core Ultra 200V"},
+  {"id": "clearwater-forest", "name": "Intel Clearwater Forest", "maker": "Intel", "arch": "x86_64", "cpu": "clearwaterforest", "flags": ["-march=clearwaterforest"], "vector": "AVX2", "bits": 256, "runs_in": ["rosetta", "bochs-arrow-lake"], "sold_as": "Xeon with E-cores"}
+ ]
+}
