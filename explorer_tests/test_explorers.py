@@ -4,8 +4,12 @@ Compiles and runs real kernels on this Mac. The Tenstorrent tests need `python3 
 """
 import array
 import json
+import os
 import re
+import socket
+import subprocess
 import sys
+import tempfile
 import threading
 import unittest
 import urllib.error
@@ -262,6 +266,33 @@ class Tenstorrent(unittest.TestCase):
             self.assertEqual({op for op, n in differs.items() if not n}, units.UNREACHED[chip])
         good = units.compare("wh", 100)
         self.assertEqual([op for op, rows in good.items() if any(r["differ"] for r in rows)], [])
+
+
+class Background(unittest.TestCase):
+    def test_it_says_when_it_is_older_than_the_code(self):
+        """On a port and a state folder of its own, so the explorer someone is using is left alone."""
+        with tempfile.TemporaryDirectory() as home, socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = str(s.getsockname()[1])
+            s.close()
+            go = lambda *a: subprocess.run([sys.executable, str(ROOT / "explorer.py"), "--port", port, *a], env=os.environ | {"KERNEL_EXPLORER_HOME": home}, capture_output=True, text=True, timeout=60)  # noqa: E731
+            state = Path(home) / "state.json"
+            try:
+                first = go("start")
+                self.assertEqual((first.stdout.strip(), first.stderr), (f"http://127.0.0.1:{port}/cpu/", ""))
+                pid = json.loads(state.read_text())["pid"]
+                os.utime(state, (1, 1))                      # as if the code had changed since
+                again = go("start")
+                self.assertIn("explorer.py restart", again.stderr)
+                self.assertEqual(json.loads(state.read_text())["pid"], pid)
+                self.assertTrue(json.loads(go("status", "--json").stdout)["outdated"])
+                self.assertEqual(go("restart").stdout.strip(), f"http://127.0.0.1:{port}/cpu/")
+                self.assertNotEqual(json.loads(state.read_text())["pid"], pid)
+                self.assertFalse(json.loads(go("status", "--json").stdout)["outdated"])
+            finally:
+                pid = json.loads(state.read_text())["pid"]
+                self.assertEqual(go("stop").stdout.strip(), "Stopped.")
+                self.assertRaises(ProcessLookupError, os.kill, pid, 0)
 
 
 class Server(unittest.TestCase):
