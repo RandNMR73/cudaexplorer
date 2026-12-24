@@ -98,7 +98,8 @@ what the model says now beside each old prediction: 75 of the 84 rows agree. Tha
 after a load that moves its pointer, a load into the register that an add writes, and a 64-bit add beside a load of 64 bits or two registers.
 
 **The test after it** used timings nobody here had read. The float rules held. The double add didn't: Howe and Westerbaan timed ten in a row at 10 cycles when both numbers have the same exponent, 19 when the exponents differ, and 16 on average
-with random numbers. **So a double add takes 1 cycle or 2, depending on your data**, and no fixed number is right. The model says 2. No unused timing of chained integer adds was found, so that rule hasn't been tested.
+with random numbers. **So a double add takes 1 cycle or 2, depending on your data**, and no fixed number is right. The model says 2. No unused timing of chained integer adds was found, so that rule hasn't been
+tested. One part of it isn't settled either: whether in a chain of adds the third starts one cycle after the first two, as the model has it, or two. In a long chain both come to one add a cycle.
 The model also lacks one thing Arm's forum shows: a float multiply-add slows down the float instructions around it, to 2 or 2.5 cycles each.
 
 Nothing here simulates your program through these parts yet: the time in Cost is LLVM's or the manual's.

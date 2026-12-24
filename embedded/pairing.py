@@ -78,7 +78,7 @@ def read(text, arch, classes):
             cls = "intshift"
         if cls in ("fp", "fma", "fdiv") and ".f64" in plain:
             cls = {"fp": "fp64", "fma": "fma64", "fdiv": "fdiv64"}[cls]
-        own = {"vadd.f64": "fadd64", "vsub.f64": "fadd64", "vsqrt": "fsqrt", "vsqrt.f64": "fsqrt64", "vmla": "fmla", "vmls": "fmla", "vmla.f64": "fmla64", "vmls.f64": "fmla64"}.get(bare + (".f64" if ".f64" in plain else ""))
+        own = "carry" if cls == "int" and re.fullmatch(r"(adc|sbc)s?", bare) else {"vadd.f64": "fadd64", "vsub.f64": "fadd64", "vsqrt": "fsqrt", "vsqrt.f64": "fsqrt64", "vmla": "fmla", "vmls": "fmla", "vmla.f64": "fmla64", "vmls.f64": "fmla64"}.get(bare + (".f64" if ".f64" in plain else ""))
         if own in classes:                                              # a core's file may tell these apart
             cls = own
         elif cls == "fp64" and "fadd64" in classes and bare != "vmul":
@@ -115,7 +115,7 @@ def read(text, arch, classes):
     two = 2 if arch != "arm64" and bare in ("umull", "smull", "umlal", "smlal") else 1
     op["defs"], rest = [r for x in every[:two] for r in x], [r for x in every[two:] for r in x]
     fused = cls in ("fma", "fma64", "fmla", "fmla64") or bare in ("fmla", "fmls")
-    again = fused or bare in ("movk", "movt", "bfi", "bfxil", "umlal", "smlal", "aese", "aesd") or arch != "arm64" and len(args) == 2 and cls in ("int", "shift", "mul") and not bare.startswith("mvn")
+    again = fused or bare in ("movk", "movt", "bfi", "bfxil", "umlal", "smlal", "aese", "aesd") or arch != "arm64" and len(args) == 2 and cls in ("int", "carry", "shift", "mul") and not bare.startswith("mvn")
     op["uses"] = rest + (op["defs"][:] if again else [])
     if bare in ("adc", "adcs", "sbc", "sbcs", "csel", "csinc", "csinv", "csneg", "cset", "csetm", "cinc"):
         op["uses"].append("flags")
@@ -131,7 +131,7 @@ def read(text, arch, classes):
         sums = early = []
     if [r for r in sums if r not in early]:                             # a register that is multiplied as well is wanted early
         op["late_ones"] = [r for r in sums if r not in early]
-    if cls in ("int", "intshift", "shifted", "shift", "move", "mul") and re.fullmatch(r"(add|sub|and|bic|neg|adc|sbc|rsb|orr|eor|orn|mvn|lsl|lsr|asr|ror|mov|mul)s", bare):
+    if cls in ("int", "carry", "intshift", "shifted", "shift", "move", "mul") and re.fullmatch(r"(add|sub|and|bic|neg|adc|sbc|rsb|orr|eor|orn|mvn|lsl|lsr|asr|ror|mov|mul)s", bare):
         op["defs"].append("flags")
     return op
 

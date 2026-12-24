@@ -243,12 +243,14 @@
      "note": "Datasheet, pages 3 and 7: two adders and two shifters.",
      "first": [
       "int",
+      "carry",
       "shift",
       "flags",
       "move"
      ],
      "second": [
       "int",
+      "carry",
       "shift",
       "flags",
       "move"
@@ -265,6 +267,7 @@
      ],
      "second": [
       "int",
+      "carry",
       "flags",
       "move"
      ]
@@ -332,6 +335,7 @@
      ],
      "second": [
       "int",
+      "carry",
       "flags",
       "move"
      ],
@@ -410,6 +414,7 @@
      "note": "ARM DDI 0489D, table 3-3, DISISSCH1: a switch stops direct branches from being the second of a pair, so they are normally.",
      "first": [
       "int",
+      "carry",
       "shift",
       "flags",
       "move"
@@ -452,6 +457,7 @@
    "about": "Can work a stage early for simple adds, so that a second one that needs the result can start in the same cycle.",
    "takes": [
     "int",
+    "carry",
     "flags",
     "move",
     "bits",
@@ -486,6 +492,7 @@
    "about": "The second adder, one stage later.",
    "takes": [
     "int",
+    "carry",
     "flags",
     "move",
     "nop"
@@ -1019,10 +1026,46 @@
       "unit": "cycles",
       "kind": "modelled",
       "source": "http://www.quinapalus.com/cm7cycles.html",
-      "note": "An add that takes its input this early runs in the late adder, and its own result comes a cycle later. Worked out from chains: two adds, each feeding the next, take 2 cycles, and a load, an add and the next address take 3.",
+      "note": "An add that takes its input this early runs in the late adder, and its own result comes a cycle later. Worked out from chains: two adds, each feeding the next, take 2 cycles, and a load, an add and the next address take 3. No timing of three or more in a row, not part of a repeated chain, was found. So it isn't settled whether a third add starts one cycle after the first two or two: the model has one.",
       "by": "Quinapalus"
      }
     },
+    {
+     "to": [
+      "branch"
+     ],
+     "latency": {
+      "value": 0,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+      "note": "ARM DDI 0489D, table 3-3, DISISSCH1: a switch stops direct branches from being the second of a pair, so they are normally. Read from that: a direct branch can be the second of a pair, so it doesn't wait for flags set beside it. It goes by its guess."
+     }
+    }
+   ]
+  },
+  {
+   "id": "carry",
+   "core": "core",
+   "name": "Add or subtract with carry",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+    "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time. The carry can't reach the next add in the same cycle, by jnk0le, so it is a cycle after the instruction that sets it.",
+    "by": "LLVM"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+    "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
+    "by": "LLVM"
+   },
+   "example": "adcs r0, r1, r2",
+   "feeds": [
     {
      "to": [
       "branch"
@@ -1435,6 +1478,7 @@
     {
      "to": [
       "int",
+      "carry",
       "flags",
       "move"
      ],
