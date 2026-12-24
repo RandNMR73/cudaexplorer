@@ -32,7 +32,7 @@ Every number says where it comes from: `measured`, `sampled`, `translated`, `mod
 
 `compare` takes two records of the same function, inputs, machine and kind of number, and refuses anything else. The code may have changed; that
 is what it is for. Two copies of a file count as the same when they have the same name. When the two runs' spreads overlap it says there is no
-clear difference. They are separate runs, so on a busy machine run each again before believing a small one.
+clear difference. This profiler's own work has a row of its own, so it never looks like a change in the program. They are separate runs, so on a busy machine run each again before believing a small one.
 
 Records are JSON files in `~/.cache/kernel-explorer/records`, or `$KERNEL_EXPLORER_HOME/records`, readable only by you. Nothing removes old ones;
 delete any you like. They hold paths, function names and results, and not the source.
@@ -67,6 +67,12 @@ For Claude Code: `claude mcp add perf -- python3 /path/to/perf/mcp.py`.
 No argument approves a cost. An agent is told the cost and that a person has to run it. This stops an agent that asks; it is not a wall
 against one that has a terminal of its own. Explanations run one at a time, each in its own process, and can be cancelled.
 The server answers revision 2026-07-28 of the protocol, which has no handshake, and 2025-11-25, 2025-06-18 and 2024-11-05, which begin with `initialize`.
+
+## On a page
+
+**Profiler**, first in every explorer's bar (`/profile/`), opens every saved answer: the biggest bottleneck, where it is, why, the most that fixing it could save and what to
+try; what changed since the run before; all the time by cause, with what is unexplained; the run over time; and the calls and lines behind each cause. What a backend doesn't
+give is shown as "Not known". It can also run a whole program: see [PERF_WHOLE.md](PERF_WHOLE.md#the-page). `/profile/#id=ID` opens one answer and runs nothing.
 
 ## In Neovim
 
