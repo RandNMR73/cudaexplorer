@@ -51,7 +51,7 @@ def run(job):
             return Versions(job, o, top).go()
         return Properties(job, o, top).go()
     finally:
-        if not os.environ.get("KX_KEEP"): shutil.rmtree(job.out / "work", ignore_errors=True)
+        shutil.rmtree(job.out / "work", ignore_errors=True)
         shutil.rmtree(job.out / "read", ignore_errors=True)
 
 
@@ -125,7 +125,7 @@ class Reader:
         params = " ".join(f"-chparam {k} {v if isinstance(v, int) else quoted(v)}" for k, v in (parameters or {}).items())
         out = room / "net.json"
         said = self.yosys("\n".join([*(f"read_verilog -sv -formal {where} {given} {quoted(c)}" for c in back), f"hierarchy -check -top {top} {params}", "proc", "flatten", "memory_collect",
-                                     "memory_map -formal" if small_memories else "", "opt_clean", f"write_json {quoted(out)}", ""]), f"v{self.count}")
+                                     "memory_map -formal" if small_memories else "", f"write_json {quoted(out)}", ""]), f"v{self.count}")
         found = []
         for m in SAID.finditer(said):
             f = back.get(m["file"], m["file"])
@@ -146,7 +146,7 @@ class Reader:
         room = self.job.out / "read"
         net.save(room / "before.json")
         (room / "rules.sv").write_text(verilog)
-        said = self.yosys(f'read_json "{room}/before.json"\nread_verilog -sv -formal "{room}/rules.sv"\nhierarchy -check -top {net.top}\nproc\nflatten\nopt_clean\nwrite_json "{room}/after.json"\n', "rules")
+        said = self.yosys(f'read_json "{room}/before.json"\nread_verilog -sv -formal "{room}/rules.sv"\nhierarchy -check -top {net.top}\nproc\nflatten\nwrite_json "{room}/after.json"\n', "rules")
         if said.startswith("\0"):
             raise Refused("Yosys can't read the rules: " + next(iter(re.findall(r"ERROR: (.*)", said)), "it stopped") + " Look at how they are written.")
         return Net.load(room / "after.json")
@@ -260,7 +260,12 @@ class Properties(Work):
             text = "\n".join(c.verilog(self.edge or "posedge") for c in checkers)
             for c in checkers:
                 c.tie(net, self.clock, self.reset_on if self.reset else "0")
+            for i in items:                                             # Yosys numbers every bit anew and drops what nothing uses, so the properties go through it as cells
+                net.check(i.name, i.kind, i.a, i.en)
             net = self.net = self.reader.add(net, text)
+            for i in items:
+                w = net.cells.pop(i.name)["connections"]
+                i.a, i.en = w["A"][0], w["EN"][0]
             (job.out / "rules.sv").write_text(text)
             self.outputs.append({"file": "rules.sv", "about": "the ready-made rules as Verilog, tied to the design's signals"})
             self.begin(net)
@@ -388,10 +393,11 @@ class Properties(Work):
         numbers = [{"name": n, "value": v, "source": "proven" if a == "proven" else "counted"} for n, a, v in
                    (("Proven", "proven", count("proven")), ("Fail", "", count("fails")), (f"No failure in {self.depth(judged)} cycles, not proven", "", count("held")), ("Reached", "", count("reached")),
                     ("Never possible", "proven", count("never")), ("Not reached", "", count("unreached")), ("Couldn't tell", "", count("unknown") + len(unread))) if v]
-        rows = [[WORDS[i.answer], self.place(i), self.detail(i)] for i in judged] + [["Couldn't tell", {"text": q.text[:90], "file": q.file, "line": q.line}, q.why_not] for q in unread]
-        rows += [["Assumed", self.place(i), ""] for i in mine]
+        proven = [i for i in judged if i.answer == "proven"]
+        used = lambda a: "Not worked out" if any(i.rests is None for i in proven) else ", ".join(i.title for i in proven if a in i.rests) or "No proof"      # noqa: E731
+        rows = [[self.place(a), used(a) if proven else "Nothing is proven"] for a in mine]
         return {"status": status, "answer": self.answer(judged, unread), "messages": self.messages, "numbers": numbers, "views": self.views, "outputs": self.outputs, "caveats": self.caveats,
-                "tables": [{"title": "Every property", "columns": ["Answer", "Property", "What that means"], "rows": rows, "source": "counted"}, *self.offered([w for w in ways if w["rule"].replace(" ", "") not in {i.text.replace(" ", "") for i in items}])],
+                "tables": [*([{"title": "What was assumed", "columns": ["Assumption", "Needed for the proof of"], "rows": rows, "source": "counted"}] if mine else []), *self.offered([w for w in ways if w["rule"].replace(" ", "") not in {i.text.replace(" ", "") for i in items}])],
                 "printed": p.unsure if p.unsure not in ("", "assumptions") else "",
                 "data": {"properties": [self.data(i) for i in [*judged, *mine]], "not_checked": [{"kind": q.kind, "file": q.file, "line": q.line, "text": q.text, "why": q.why_not} for q in unread],
                          "fitting": ways, "signals": self.pickable(), "forms": rules.FORM, "cycles": self.cycles, "reset_cycles": self.after, "clock": self.clock_name}}

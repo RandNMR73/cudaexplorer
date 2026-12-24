@@ -19,6 +19,9 @@ class Net:
         self.doc = doc
         self.top = top or next(n for n, m in doc["modules"].items() if number(m.get("attributes", {}).get("top", 0)))
         self.m = doc["modules"][self.top]
+        # Yosys makes up names with a number for what has none, and counts from the start in each run: under another name they can't meet the ones that it makes up next
+        for k in ("cells", "netnames"):
+            self.m[k] = {("$kx" + n if n.startswith("$auto$") else n): x for n, x in self.m[k].items()}
         self.cells, self.names, self.ports = self.m["cells"], self.m["netnames"], self.m["ports"]
         self.last = max([1, *(b for w in self.names.values() for b in w["bits"] if isinstance(b, int)), *(b for c in self.cells.values() for w in c["connections"].values() for b in w if isinstance(b, int)),
                          *(b for p in self.ports.values() for b in p["bits"] if isinstance(b, int))])
@@ -44,7 +47,11 @@ class Net:
         return out
 
     def save(self, file):
+        """What Yosys would drop because no output uses it stays: a rule may be about it, and a run that is shown must not have a made-up value for it."""
         self.m.setdefault("attributes", {})["top"] = 1
+        for n, w in self.names.items():
+            if not HIDDEN.search(n):
+                w.setdefault("attributes", {})["keep"] = 1
         with open(file, "w") as f:
             json.dump({"creator": "chip/stages/prove", "modules": {self.top: self.m}}, f)
 
@@ -58,7 +65,10 @@ class Net:
         self.names[name] = {"hide_name": 0, "bits": list(bits), "attributes": attributes}
 
     def cell(self, name, kind, parameters, ways, **ports):
-        """`ways` has i or o for each port, in the order they are given."""
+        """`ways` has i or o for each port, in the order they are given. The name is changed if something has it: a net that went through Yosys again counts its bits from the start, so an
+        earlier gate can have the same number."""
+        while name in self.cells or name in self.names:
+            name += "_"
         self.cells[name] = {"hide_name": 0, "type": kind, "parameters": parameters, "attributes": {}, "connections": {k: list(v) for k, v in ports.items()},
                             "port_directions": {k: "input" if w == "i" else "output" for k, w in zip(ports, ways)}}
 
@@ -90,6 +100,7 @@ class Net:
         return q
 
     def check(self, name, kind, a, en):
+        assert name not in self.cells and name not in self.names, name  # its answer is found by this name
         self.cell(name, "$" + kind, {}, "ii", A=[a], EN=[en])
         self.cells[name]["attributes"]["keep"] = 1
 
