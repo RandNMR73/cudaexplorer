@@ -74,7 +74,7 @@
     try { got = await call("find", { q, set: S.set || null }); } catch (e) { if (sent === S.sent) { $("found").textContent = e.message; $("hits").replaceChildren(); } return; }
     if (sent !== S.sent) return;
     const l = got.line, n = got.total, from = Object.values(got.times_from || {});
-    S.hits = [...(l && l.id ? [{ set: l.set, id: l.id, form: l.form, code: l.code, say: l.say, line: l.text, match: 1 }, ...(l.others || []).map((x) => ({ ...x, line: x.text, match: 1, say: "The same bytes here" }))] : []), ...got.hits];
+    S.hits = [...(l && l.id ? [{ set: l.set, id: l.id, form: l.form, code: l.code, say: l.say, line: l.text, match: 1 }, ...(l.others || []).map((x) => ({ ...x, line: x.text, match: 1, say: x.say || "The same bytes here" }))] : []), ...got.hits];
     S.at = 0;
     $("found").replaceChildren(l ? "One line, taken apart" : n ? h("span", {}, h("b", {}, n.toLocaleString("en-US")), n === 1 ? " instruction, " : " instructions, ", h("b", {}, got.forms.toLocaleString("en-US")), got.forms === 1 ? " form" : " forms", n > got.hits.length && `. The first ${got.hits.length} are shown`, from.length > 0 && h("span", { title: Object.entries(got.times_from).map(([s, v]) => `${name(s)}: ${v} times`).join("\n") }, `, by ${[...new Set(from)].join(" and ")} times`))
       : h("span", {}, got.said || "Nothing matches.", (got.near || []).length > 0 && [" Close: ", ...got.near.map((x) => [link(x, () => search(x), "code"), " "])].flat()));
@@ -147,16 +147,17 @@
     const some = p.forms.some((f) => f.here) && p.forms.some((f) => f.here === false);
     const mine = some && h("label", {}, h("input", { type: "checkbox", onchange: (e) => { S.mine = e.target.checked; rows(); } }), "This computer's");
     S.mine = false;
-    const count = h("span", {}), body = h("tbody", {}), head = h("tr", {}), needs = p.forms.some((f) => f.needs?.length), from = p.forms.some((f) => f.by);
+    const count = h("span", {}), body = h("tbody", {}), head = h("tr", {}), needs = p.forms.some((f) => f.needs?.length), from = p.forms.some((f) => f.by), where = p.forms.some((f) => f.absent?.length);
+    const on = (f) => { const gone = new Set([...(p.absent || []), ...(f.absent || [])]), have = set.chips.filter((c) => !gone.has(c.id)), none = set.chips.filter((c) => gone.has(c.id)); return !none.length ? "All" : (have.length <= none.length ? have : ["not", ...none]).map((c) => c.title || c).join(", ").replace("not, ", "Not "); };
     function rows() {
       const want = (S.filter || "").toLowerCase().split(/\s+/).filter(Boolean);
-      const list = p.forms.filter((f) => (!S.mine || f.here) && want.every((w) => `${f.text} ${words(f.needs || []).join(" ")} ${f.id} ${f.width || ""}`.toLowerCase().includes(w)));
+      const list = p.forms.filter((f) => (!S.mine || f.here) && want.every((w) => `${f.text} ${words(f.needs || []).join(" ")} ${f.id} ${f.width || ""} ${where ? on(f) : ""}`.toLowerCase().includes(w)));
       const uops = p.forms.some((f) => f.brief.some((b) => b.uops != null));
       count.replaceChildren(h("b", {}, list.length), list.length === 1 ? " form" : " forms");
-      head.replaceChildren(...[h("th", {}, "Form"), ways.length > 0 && h("th", { title: "Cycles from an input to the result. ≤ means it could only be bounded." }, "Latency"), ways.length > 0 && h("th", { title: "A new one can start this often, in cycles, when none waits for another." }, "One every"), uops && h("th", {}, "Micro-ops"), needs && h("th", {}, "Needs"), from && h("th", {}, "From")].filter(Boolean));
+      head.replaceChildren(...[h("th", {}, "Form"), where && h("th", {}, "On"), ways.length > 0 && h("th", { title: "Cycles from an input to the result. ≤ means it could only be bounded." }, "Latency"), ways.length > 0 && h("th", { title: "A new one can start this often, in cycles, when none waits for another." }, "One every"), uops && h("th", {}, "Micro-ops"), needs && h("th", {}, "Needs"), from && h("th", {}, "From")].filter(Boolean));
       body.replaceChildren(...list.map((f) => { const b = f.brief.find((x) => x.chip + "|" + x.source === S.chip);
-        return h("tr", { "data-op": f.id, class: f.here === false && S.chip?.endsWith("|measured") ? "no" : "", onclick: () => open(p.set, p.id, f.id) }, h("td", {}, h("button", { class: "name", title: f.id }, f.text)), ways.length > 0 && [h("td", {}, brief(b, "latency")), h("td", {}, brief(b, "every"))], uops && h("td", {}, b?.uops ?? "–"), needs && h("td", {}, words(f.needs || []).join(", ") || "–"), from && h("td", {}, set.sources[f.by]?.title || "–")); }));
-      if (!list.length) body.append(h("tr", {}, h("td", { colspan: 6, class: "muted" }, "No form matches the filter.")));
+        return h("tr", { "data-op": f.id, class: f.here === false && S.chip?.endsWith("|measured") ? "no" : "", onclick: () => open(p.set, p.id, f.id) }, h("td", {}, h("button", { class: "name", title: f.id }, f.text)), where && h("td", {}, on(f)), ways.length > 0 && [h("td", {}, brief(b, "latency")), h("td", {}, brief(b, "every"))], uops && h("td", {}, b?.uops ?? "–"), needs && h("td", {}, words(f.needs || []).join(", ") || "–"), from && h("td", {}, set.sources[f.by]?.title || "–")); }));
+      if (!list.length) body.append(h("tr", {}, h("td", { colspan: 7, class: "muted" }, "No form matches the filter.")));
       mark();
     }
     const near = new Map();
@@ -266,7 +267,8 @@
   const notes = (f) => f.notes?.length > 0 && h("section", {}, h("h3", {}, "Worth knowing"), h("dl", { class: "flow" }, f.notes.flatMap((n) => [h("dt", { title: setOf(f.set).notes[n.id]?.about || "" }, setOf(f.set).notes[n.id]?.title || n.id), h("dd", {}, h("b", { class: "v " + n.level }, cap(n.verdict)), only(n), n.say ? `. ${n.say}` : "", n.evidence ? h("span", { class: "muted" }, ` ${n.evidence}`) : "")])));
   function code(f) {
     const here = f.near?.filter((x) => setOf(x.set)) || [];
-    return [f.code_from?.length > 0 && h("section", {}, h("h3", {}, "Source that becomes it"), f.code_from.slice(0, 10).map((x) => h("div", { class: "c" }, x.say, x.needs && h("span", {}, "  " + x.needs), x.lines && h("span", {}, "\n    " + x.lines.join("\n    "))))),
+    const source = (x) => h("div", { class: "c" }, x.say, only(x), x.needs && h("span", {}, "  " + x.needs), x.lines && h("span", {}, "\n    " + x.lines.join("\n    ")));
+    return [f.code_from?.length > 0 && h("section", {}, h("h3", {}, "Source that becomes it"), f.code_from.slice(0, 10).map(source), f.code_from.length > 10 && h("details", {}, h("summary", { class: "muted" }, `${f.code_from.length - 10} more`), f.code_from.slice(10).map(source))),
       here.length > 0 && h("section", {}, h("h3", {}, "Nearest elsewhere"), here.map((x) => h("div", { class: "c" }, link(x.text || x.id, () => (x.text ? to({ isa: x.set, line: x.text }) : open(x.set, x.id)), "code"), h("span", {}, `  ${name(x.set)}${x.say ? "\n    " + x.say : ""}`))))];
   }
 
@@ -279,7 +281,7 @@
     const keep = $("detail").querySelector(".body")?.scrollTop, same = S.drawn === f.id, need = words(f.needs || []);
     S.drawn = f.id;
     $("detail").replaceChildren(h("div", { class: "body" }, ...[
-      h("section", {}, input, h("div", { class: "under" }, h("span", {}, set.encoding.bits ? [h("span", { class: "code" }, "0x" + (set.encoding.order === "little" ? [...pairs].reverse() : pairs).join("")), ", in memory "] : "Bytes ", h("span", { class: "code" }, pairs.join(" "))), h("span", { class: "code", title: "This form's name" }, l.id ? f.id : "")), text && h("p", { class: "said", role: "alert" }, text)),
+      h("section", {}, input, h("div", { class: "under" }, h("span", {}, set.encoding.bits ? [h("span", { class: "code" }, "0x" + (set.encoding.order === "little" ? [...pairs].reverse() : pairs).join("")), ", in memory "] : "Bytes ", h("span", { class: "code" }, pairs.join(" "))), h("span", { class: "code", title: "This form's name" }, l.id ? f.id : "")), (l.others || []).filter((x) => x.say).map((x) => h("p", { class: "muted" }, x.say + ": ", link(x.text, () => open(x.set, x.id, x.form, x.code), "code"))), text && h("p", { class: "said", role: "alert" }, text)),
       h("section", {}, h("h3", {}, "Bits", h("span", { class: "muted", style: "font-weight:400" }, "Click one to flip it")), bitRows(l)),
       ...(!l.id ? [] : [h("section", {}, h("h3", {}, "Reads and writes"), h("dl", { class: "flow" }, h("dt", {}, "Reads"), h("dd", {}, said(l.state || f.state || [], "read")), h("dt", {}, "Writes"), h("dd", {}, said(l.state || f.state || [], "write")), ...(need.length || f.here != null ? [h("dt", {}, "Needs"), h("dd", {}, need.join(", ") || "Nothing extra", f.here != null && h("span", { class: "muted" }, f.here ? ". This computer has it." : ". This computer can't run it."))] : []))),
         rules(f), ...times(f), notes(f), ...code(f)])].filter(Boolean)));
