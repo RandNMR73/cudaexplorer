@@ -25,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import attempts  # noqa: E402
 import cli  # noqa: E402
 import closeups  # noqa: E402
+import energy  # noqa: E402
 import record  # noqa: E402
 
 MODERN = ("2026-07-28",)
@@ -40,7 +41,7 @@ HELP = ("Says why a function is slow on the hardware here, from evidence. Call e
         "number as a measurement, and always pass on `unexplained` and the caveats. "
         "To make a program faster: start_goal once, read `next` in its answer, change the code yourself, call try_change, and repeat until `stop` says so; then finish_goal gives the gain to report. "
         "To read what a compiler made of a file at any step, call forms. For what a chip is made of call chip, and to time a few instructions here call ask_chip.")
-PARTS = ("summary", "target", "subject", "workload", "metric", "limit", "causes", "units", "moves", "spans", "stages", "operations", "overheads", "lines", "advice", "caveats")
+PARTS = ("summary", "target", "subject", "workload", "metric", "limit", "causes", "units", "moves", "spans", "stages", "operations", "overheads", "lines", "energy", "advice", "caveats")
 
 
 def tool(name, title, about, props, required=(), runs=False):
@@ -200,7 +201,7 @@ def summary(k) -> dict:
     r = k["record"]
     return {"id": k["id"], "answer": r["answer"], "main_cause": record.main_cause(r), "backend": r["backend"], "target": r["target"], "subject": r["subject"],
             "workload": r["workload"], "metric": r["metric"], "limit": r["limit"], "causes": r["causes"], "unexplained": r["unexplained"],
-            "lines": sorted(r["lines"], key=lambda l: -l["share"])[:5], "advice": r["advice"], "caveats": r["caveats"],
+            "lines": sorted(r["lines"], key=lambda l: -l["share"])[:5], "advice": r["advice"], "caveats": r["caveats"], "energy": energy.said(r["energy"]) if r.get("energy") else None,
             "in_record": {n: len(r.get(n, [])) for n in ("lines", "units", "moves", "spans", "stages", "operations", "overheads")}}
 
 

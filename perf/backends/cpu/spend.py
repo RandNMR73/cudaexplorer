@@ -86,13 +86,15 @@ def share(total, hz, cycles, groups, prog, sampled, file) -> dict:
         return {"notes": ["This chip has no energy prices yet, so the total isn't split. Measure them once, on a calm Mac: python3 perf/backends/cpu/joules.py --measure --keep"]}
     whole = sum(g.cycles for g in groups.values()) or 1
     unit = joules.yardstick(p, hz) * 1e-9
-    causes, lines, why, looks, rough = Counter(), Counter(), defaultdict(Counter), Counter(), []
+    causes, lines, why, looks, rough, far = Counter(), Counter(), defaultdict(Counter), Counter(), [], 0.0
     for key, g in groups.items():
         got = _group(g, prog, p["price"]) if key != ("outside",) else None
         if not got:
             continue
         mine, done, waiting = got
-        turns = cycles * g.cycles / whole / (g.counts["FIXED_CYCLES"] / g.counts["FIXED_INSTRUCTIONS"]) * unit * (1 - g.unchecked)
+        ran = cycles * g.cycles / whole / (g.counts["FIXED_CYCLES"] / g.counts["FIXED_INSTRUCTIONS"]) * (1 - g.unchecked)
+        far += ran * g.evidence.get("_far", 0.0)
+        turns = ran * unit
         for c, e in mine.items():
             causes[c] += e * turns
         seen = sampled.get(key, {})
@@ -123,6 +125,8 @@ def share(total, hz, cycles, groups, prog, sampled, file) -> dict:
             out.append({"file": at[0], "line": at[1], "joules": e * k, "low": e * k * (1 - off), "high": min(total, e * k * (1 + off)), "kind": "modelled",
                         "causes": [{"id": c, "share": round(x / e, 3)} for c, x in why[at].most_common(3) if c and x >= 0.01 * e]})
     del unknown                                     # it is in what energy.of works out as unexplained
-    return {"causes": [{"id": c, "joules": e * k, "kind": "modelled"} for c, e in causes.items() if e * k > 0.0005 * total], "lines": out, "notes": notes or None,
+    line = sum(x["nj"] for x in p.get("line", {}).get("read", {}).values())
+    parts = [{"name": "the memory and the way to it, for the lines the program was seen to bring in. Not in the total", "joules": far * line * 1e-9, "kind": "modelled", "shared": False}] if far * line else None
+    return {"parts": parts, "causes": [{"id": c, "joules": e * k, "kind": "modelled"} for c, e in causes.items() if e * k > 0.0005 * total], "lines": out, "notes": notes or None,
             "model": {"name": "prices for each kind of instruction, cache line and wrong guess, from small loops measured on this chip", "error": model,
                       "tested": f"{p['tested_on']} loops it wasn't fitted on (at most {p['error']['held_most']:.0%})"}}

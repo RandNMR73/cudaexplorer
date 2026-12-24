@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import ctypes
+import errno
 import fcntl
 import hashlib
 import json
@@ -473,12 +474,15 @@ def once(goal, argv, where, out, most=None) -> dict:
 def finished(pid) -> float | None:
     """Wait for a child to end and read the energy macOS counted for it on the processor cores, before it is gone. None when that isn't kept, or when it
     started others that did more than a little of the work: their energy isn't added to it."""
-    if sys.platform != "darwin" or not hasattr(os, "waitid"):
+    if sys.platform != "darwin":
         return None
     try:
-        os.waitid(os.P_PID, pid, os.WEXITED | os.WNOWAIT)
-        got = (ctypes.c_uint64 * 64)()
-        if ctypes.CDLL(None).proc_pid_rusage(pid, 6, got):
+        c = ctypes.CDLL(None, use_errno=True)
+        about, got = (ctypes.c_char * 256)(), (ctypes.c_uint64 * 64)()
+        while c.waitid(1, pid, about, 0x04 | 0x20):             # P_PID, WEXITED | WNOWAIT. os.waitid came to macOS only with Python 3.13
+            if ctypes.get_errno() != errno.EINTR:
+                return None
+        if c.proc_pid_rusage(pid, 6, got):
             return None
     except (OSError, AttributeError):
         return None
@@ -1066,7 +1070,7 @@ def steps_text(todo, caveats=(), bold=lambda s: s) -> list[str]:
         out += cli.columns([[f"  {cli.text(Path(str(l['file'])).name)}:{l['line']}", cli.part(l["share"]), f"to {cli.num(l['at_most']['cost'])} {l['at_most']['unit']}", l["text"] or ", ".join(l["causes"][:3])] for l in spots], right=(1,))
     out += ["", bold("How much is left")]
     out += [x for l in left for x in cli.wrap(f"For {l['of']} the least is {cli.num(l['value'])} {l['unit']} ({l['source']}): {l['reason']}. "
-                                              + (l["why"] if l["gap"] is None else f"That limit is above the cost, so it is wrong." if l["gap"] < 0.9 else f"Now it is {cli.times(l['gap'])} that."), "  ", "    ")] or [f"  Not known: this hardware gives no limit for this work{"'s energy" * (what == 'energy')}."]
+                                              + (l["why"] if l["gap"] is None else f"That limit is above the cost, so it is wrong." if l["gap"] < 0.9 else f"Now it is {cli.times(l['gap'])} that."), "  ", "    ")] or [f"  Not known: this hardware gives no limit for this work{' in energy' * (what == 'energy')}."]
     return out + (["", bold("Keep in mind")] + [x for c in caveats for x in cli.wrap(c, "  - ")] if caveats else [])
 
 

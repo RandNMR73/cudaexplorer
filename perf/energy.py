@@ -137,6 +137,7 @@ def said(e) -> list[str]:
         out.append(f"{e['idle']['joules'] / j:.0%} of it is idle power: {e['idle']['why']}.")
     if e.get("causes") is not None and e.get("unexplained") and j:
         out.append(f"{e['unexplained'] / j:.0%} of it isn't explained.")
+    out += [f"{p['name'][0].upper()}{p['name'][1:]}: {amount(p['joules'])}, {SAY[p['kind']]}." for p in e.get("parts") or [] if not p["shared"]]
     c = e.get("clock")
     if c:
         out.append(f"The clock was {c['hz'] / 1e9:.3g} GHz" + (f" of at most {c['most'] / 1e9:.3g}" if c["most"] else "") + ".")
