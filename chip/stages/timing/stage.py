@@ -146,12 +146,12 @@ def told(job, s, period, f):
         if not given:
             status, answer = "unknown", f"No period was asked for, so nothing passes or fails. The design could run {speed}. {where}"
         else:
-            status = "fail" if setup_bad or hold_bad or ports_bad else "pass" if not f["unclocked"] else "unknown"
+            status = "fail" if setup_bad or hold_bad or ports_bad else "pass" if not f["unclocked"] and not s.names.macros else "unknown"
             verdict = (f"Too slow for {period:g} ns by {-worst['slack']:.2f} ns" if setup_bad else f"Meets {period:g} ns between registers with {worst['slack']:.2f} ns to spare")
             if hold_bad and not setup_bad:
                 verdict = f"{count(len(once(early, 10 ** 9)), 'group')} of registers would take a value too early (hold), at any clock"
             if status == "unknown":
-                verdict += f", but {count(len(f['unclocked']), 'register')} can't be checked"
+                verdict += ", but the paths of " + " and ".join(x for x in (count(len(f["unclocked"]), "register") if f["unclocked"] else "", count(len(s.names.macros), "memory", "memories") if s.names.macros else "") if x) + " can't be checked"
             answer = f"{verdict}. It can run {speed}. {where}"
     data = {"process": s.process.kit.name, "corner": s.process.kit.corner, "tool": s.tool, "top": s.top, "wires": s.wires, "wires_said": s.wires_said, "clock": s.clock, "period": period if given and clocked else None, "fastest": limit,
             "histogram": histogram(inside, period, given), "ports": histogram(ports, period, given and clocked), "paths": f["paths"], "tree": f["tree"], "unclocked": len(f["unclocked"]), "ends": len(inside), "workload": work, "basis": basis}

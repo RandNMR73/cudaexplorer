@@ -78,7 +78,7 @@ def expected(text, out_load=0.0):
     for way in ("rise", "fall"):
         out = ff.look("Q", f"cell_{way}", 0.0, load)
         edge = ff.look("Q", f"{way}_transition", 0.0, load)
-        setup = ff.look("D", f"{way}_constraint", edge, 0.0, "setup_rising")
+        setup = ff.look("D", f"{way}_constraint", 0.0, edge, "setup_rising")          # the clock's edge first, then the data's: the template vio_3_3_1
         ways[way] = {"clock to Q": out, "edge": edge, "setup": setup, "period": out + setup}
     clock = ff.look("CLK", "rise_power", 0.0) + ff.look("CLK", "fall_power", 0.0)
     inner = lambda pf: (ff.look("Q", "rise_power", 0.0, pf) + ff.look("Q", "fall_power", 0.0, pf)) / 2                 # noqa: E731

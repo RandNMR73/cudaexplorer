@@ -258,7 +258,7 @@ class Wires:
                         self.give(net, v, "recorded")
                         self.inputs_found += 1
         self.bits = [n for n, c in names.states.items() if c.kind != "macro" and n in flat.cells]
-        self.trusted = {n: self.recorded(names.states[n].label, way) for n in self.bits}
+        self.trusted = {n: self.inside(n, self.recorded(names.states[n].label, way)) for n in self.bits}
         for n, v in self.trusted.items():
             if v is not None:
                 self.put(n, v)
@@ -290,14 +290,17 @@ class Wires:
             return self.rec.history(way + full)[0]
         return None
 
+    def inside(self, n, v):
+        """What the register holds, from the signal its name is of. The two are opposites when the name belongs to an inverted output, or to the wire after an inverter; not when both are so."""
+        return v if v is None or self.positive(n) != self.names.states[n].flipped else self.all ^ v
+
     def put(self, cell, v, how="recorded"):
-        """A register's value on its outputs. Its own signal may be the opposite of what is inside, when the reset sets it to 1: the source's signal is the wire the label names."""
+        """What a register holds, onto its outputs."""
         kind, pins = self.flat.cells[cell]
         d = self.does[kind]
         for pin, f in d.outs.items():
             if pins.get(pin):
-                same = f == d.keeps[0] if d.keeps else True
-                self.give(pins[pin][0], v if same else self.all ^ v, how)
+                self.give(pins[pin][0], v if not d.keeps or f == d.keeps[0] else self.all ^ v, how)
 
     def clocked_by(self, clock) -> dict:
         """{register: +1 when it takes its value at the clock's rising edge, -1 at the falling, 0 when its clock is something else or passes through logic}"""
@@ -413,9 +416,8 @@ class Wires:
             if not got:
                 continue
             one, keep, clear, preset = got
-            inner = q if self.positive(n) else self.all ^ q
-            must = ((one | keep & inner) & ~clear | preset) << 1 & ~clear | preset
-            off = ones((must ^ inner) & self.all & ~1)                  # what was before the first cycle isn't known
+            must = ((one | keep & q) & ~clear | preset) << 1 & ~clear | preset
+            off = ones((must ^ q) & self.all & ~1)                  # what was before the first cycle isn't known
             self.compared += self.n - 1
             self.differ += off
             if off > max(2, self.n // 200):

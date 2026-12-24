@@ -42,7 +42,7 @@ def find(job, s, period, given, flat, most) -> dict:
                 checks = json.loads(file.read_text() or '{"checks": []}').get("checks", [])
                 found += [one(names, c, period, loads, bool(s.layout)) for c in checks[:1]]
                 file.unlink()
-        out["paths"][way] = sorted((p for p in found if p), key=lambda p: p["slack"])
+        out["paths"][way] = sorted((p for p in found if p), key=lambda p: (p["from"]["port"] or p["to"]["port"], p["slack"]))        # those that limit the clock first
     for p in out["paths"]["max"]:
         if p["half"]:                                                   # its two edges are half a period apart, so it needs twice what it takes
             p["needs"] = round(2 * (period / 2 - p["slack"]), 5)
@@ -115,7 +115,7 @@ def one(names, c, period, loads, routed) -> dict | None:
         cell, pin = names.of_pin(p["pin"])
         took = p["arrival"] - was
         if cell and "capacitance" in p:                                 # an output: the cell before it is done
-            steps.append({"cell": cell.type, "name": cell.name, "pin": pin, "block": cell.block, "label": cell.label, "at": list(cell.at) if cell.at else None, "lines": list(cell.lines), "why": cell.why, "wire_ns": round(wire * NS, 5),
+            steps.append({"cell": cell.type, "name": cell.name, "signal": names.wires.get(f"{cell.name}/{pin}", ""), "pin": pin, "block": cell.block, "label": cell.label, "at": list(cell.at) if cell.at else None, "lines": list(cell.lines), "why": cell.why, "wire_ns": round(wire * NS, 5),
                           "cell_ns": round(took * NS, 5), "at_ns": round((p["arrival"] - begin) * NS, 5), "loads": loads.get(cell.name + "/" + pin, 0), "load_fF": round(p["capacitance"] * 1e15, 3), "edge_ns": round(p["slew"] * NS, 5)})
             wire = 0.0
         else:
