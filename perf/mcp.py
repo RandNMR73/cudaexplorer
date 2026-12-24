@@ -50,13 +50,15 @@ TOOLS = [
          "the files it takes and its targets.", {}),
     tool("explain", "Explain a function", "Builds and runs the function on this computer, or as the chosen hardware does, and says what limits it: a short "
          "summary with the record's id. Takes seconds. Hardware that costs money is refused; tell the person the cost and leave running it to them.",
-         {"file": {**STR, "description": "absolute path of the source file"},
+         {"file": {**STR, "description": "absolute path of the source file; leave out with command"},
+          "command": {"type": "array", "items": STR, "minItems": 1, "description": "instead of file: a whole program in any language and its arguments, run as it is. Needs on"},
+          "folder": {**STR, "description": "with command: the absolute path of the folder to run it in"},
           "function": {**STR, "description": "the function to explain; the hardware chooses when left out"},
           "on": {**STR, "description": "a name from hardware, needed when more than one takes the file"},
           "target": {**STR, "description": "a target id from hardware"},
           "threads": {"type": "integer", "minimum": 1, "description": "how many run in parallel"},
           "inputs": {"type": "object", "additionalProperties": {"type": ["number", "string", "boolean"]},
-                     "description": "argument name to its value, or to an array's length"}}, ["file"], runs=True),
+                     "description": "argument name to its value, or to an array's length"}}, runs=True),
     tool("read_record", "Read part of a record", "One part of a saved record, so the whole need not be loaded. Lists come in pages; next_offset says where to go on.",
          {"id": ID, "part": {"type": "string", "enum": list(PARTS)},
           "unit": {**STR, "description": "for units, moves and spans: only this unit"},
@@ -88,7 +90,7 @@ if Path(ATLAS[1]).exists():
         tool("find_instructions", "Search instructions", "Instructions by what they do or by a property: rotate right; reads flags; latency>4; needs <extension>; width 256; kind:divide. Words can be combined.",
              {"query": STR, "isa": ISA, "limit": {"type": "integer", "minimum": 1, "maximum": 200, "description": "30 when left out"}}, ["query"]),
     ]
-KINDS = {"string": str, "integer": int, "object": dict}
+KINDS = {"string": str, "integer": int, "object": dict, "array": list}
 
 
 class Bad(Exception):
@@ -290,12 +292,12 @@ class Server:
                 with contextlib.suppress(subprocess.TimeoutExpired):
                     proc.wait(wait)
 
-    def run(self, argv, program=None):
+    def run(self, argv, program=None, folder=None):
         with self.lock:
             if self.closing or self.open.get(self.running) is False:
                 raise cli.Refused("Stopped.")
             self.proc = subprocess.Popen((program or RUN) + argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
-                                         errors="replace", start_new_session=True)
+                                         errors="replace", start_new_session=True, cwd=folder)
         out, err = self.proc.communicate()
         code, self.proc = self.proc.returncode, None
         if code:
@@ -314,6 +316,14 @@ class Server:
             if not isinstance(v, (int, float, str)) or "=" in k:
                 raise cli.Refused(f"inputs: {k} must be a number, a word, true or false.")
             argv.append(f"--set={k}={str(v).lower() if isinstance(v, bool) else v}")
+        if ("file" in args) == ("command" in args):
+            raise cli.Refused("Give either file or command.")
+        if "command" in args:
+            if not all(isinstance(x, str) for x in args["command"]) or "on" not in args or "inputs" in args or "function" in args:
+                raise cli.Refused("With command, give on as well, words only in command, and no inputs or function.")
+            if not Path(args.get("folder", "")).is_absolute() or not Path(args["folder"]).is_dir():
+                raise cli.Refused("With command, give folder: the absolute path of the folder to run it in.")
+            return summary(self.run(argv + ["--run", *args["command"]], args["folder"]))
         if not Path(args["file"]).is_file():
             raise cli.Refused(f"There is no file {Path(args['file']).absolute()}. Give its absolute path.")
         return summary(self.run(argv + ["--", args["file"] + (f":{args['function']}" if args.get("function") else "")]))
