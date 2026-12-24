@@ -44,7 +44,8 @@ class Lab:
         self.k = A.Kernel(self.text, function)
         self.plan, self.tag = Plan(self.k, inputs, threads, tag), tag
         self.chip = host.ask("info")
-        counting, self.layout = self.k.counting()
+        self.guard = 1 << 17                        # turns of a loop in one thread; more only once the time of this many is known
+        counting, self.layout = self.k.counting(self.guard)
         empty = "#include <metal_stdlib>\nkernel void empty(uint i [[thread_position_in_grid]]) {}\n"
         src = Path(folder) / "empty.metal"
         src.write_text(empty)
@@ -89,7 +90,7 @@ class Lab:
     def count(self):
         """How often each block ran, for how many lanes, and how unevenly, for the grid as it is now."""
         plan, n = self.plan, len(self.layout["blocks"])
-        for _ in range(4):                          # a buffer may turn out longer, and other contents reach further
+        for _ in range(5):                          # a buffer may turn out longer, and other contents reach further
             plan.place(self.host)
             r = self.run("count", masks={})
             groups = 1
@@ -101,7 +102,12 @@ class Lab:
             got, _ = self.host.run([r], limit=2)
             w = self.host.words(self.tag + "counts", self.layout["words"])
             if w[4 * n]:
-                raise Refused(f"A loop didn't end after {1 << 20:,} turns with the inputs made up for it, so nothing more was run. Give its arguments with --set name=value.")
+                if self.guard < 1 << 20 and got["count"][0].gpu * 8 < 0.3:
+                    self.guard = 1 << 20
+                    library = R.library(self.k.counting(self.guard)[0], self.folder, "count_more")
+                    self.host.ask("pipeline", id=self.tag + "count", library=str(library), function=self.k.function)
+                    continue
+                raise Refused(f"A loop didn't end after {self.guard:,} turns with the inputs it had, so nothing more was run. Give its arguments with --set name=value, or fewer --threads.")
             grew = False
             for j, value in enumerate(self.layout["far"]):
                 a = next(x for x in self.k.arguments if x["value"] == value)

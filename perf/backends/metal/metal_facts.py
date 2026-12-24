@@ -259,7 +259,111 @@ def turn(seconds, only=None) -> bool:
             b.meter.close()
 
 
+SAYS = {"float": "Multiply-adds of 32-bit fractions", "half": "Multiply-adds of 16-bit fractions", "int": "32-bit additions and exclusive ors", "mul": "32-bit multiplications", "idiv": "32-bit divisions",
+        "fdiv": "Divisions of fractions", "sqrt": "Square roots", "rsqrt": "Reciprocal square roots", "sin": "Sines", "exp": "Exponentials", "exp2": "Powers of two", "log2": "Logarithms",
+        "convert": "Conversions between whole numbers and fractions"}
+TURN = "python3 perf/backends/metal/metal_facts.py --turn"
+
+
+def chip(kept) -> dict:
+    """The document for chips/ID.json (chips/FORMAT.md) from what was measured."""
+    got, c, name, cores = kept["got"], costs(kept), kept["chip"]["name"] + " GPU", kept["cores"]
+    cycles, day, facts, curves = c["reference_cycles"], c["when"], [], []
+
+    def fact(unit, what, value, unit_of, low=None, high=None, note="", kind="measured", source=TURN):
+        row = {"unit": unit, "name": what, "value": value, "unit_of": unit_of, "kind": kind, "source": source}
+        if kind == "measured":
+            row.update(spread=sorted((low, high)) if low is not None else None, when=day, on=name)
+        if note or low is None and kind == "measured":
+            row["note"] = note or "Read from Metal, so there is no spread."
+        facts.append(row)
+
+    def spread(row_name, f, key="ratio"):
+        """The value of `f` at the middle of all rounds, and at the lowest and highest round."""
+        rows = [r[key] for r in got[row_name]]
+        return [round(f(x), 4) for x in (statistics.median(rows), min(rows), max(rows))]
+    info = "Metal's MTLDevice and MTLComputePipelineState, by perf/backends/metal/metal_host.m"
+    fact("gpu", "Cores", cores, "cores", source="ioreg, gpu-core-count")
+    fact("gpu", "Architecture's name", kept["chip"]["architecture"], None, source=info)
+    fact("core", "Threads in a SIMD group", 32, "threads", source=info, note="threadExecutionWidth of every kernel tried here.")
+    fact("core", "Threads in a threadgroup, at most", 1024, "threads", source=info, note="A kernel that needs many registers gets fewer.")
+    fact("group", "Threadgroup memory for a kernel, at most", kept["chip"]["group_memory"], "bytes", source=info)
+    table = sorted(set(kept["clocks"].values()))
+    if table:
+        fact("gpu", "Lowest and highest clock", f"{table[0] / 1e6:.0f} to {table[-1] / 1e6:.0f} MHz", None, source="ioreg, voltage-states9",
+             note=f"{len(table)} steps. The table is private to macOS and not documented. macOS raises the clock only while the GPU stays busy.")
+    fact("gpu", "Hardware counters a program can read", "timestamps only", None, source="MTLDevice.counterSets", note="Metal offers one counter set here, `timestamp`, and only at the edges of a compute pass, not of a dispatch.")
+    empty = c["thread"]
+    for op, _, _, _, many, with_ in OPS:
+        n = 1 << 20 if op in ("float", "half", "int") else 1 << 19
+        other = sum(c["price"][k] * w for k, w in with_.items())
+        rate = [round(1 / (((x - empty * n) / (n * STEPS * TURNS) - other) / many * cycles * cores), 3) if (x - empty * n) / (n * STEPS * TURNS) > other else None
+                for x in (middle(got[f"op/{op}"]), min(r["ratio"] for r in got[f"op/{op}"]), max(r["ratio"] for r in got[f"op/{op}"]))]
+        note = "Lanes that finish one in a cycle, with the GPU full of threads." + (f" The time of {' and '.join(f'{w} {k}' for k, w in with_.items())} operations beside each was taken off." if with_ else "")
+        if rate[0] and rate[0] < 1000:
+            fact("alu", SAYS[op], rate[0], "a core and cycle", min(x for x in rate if x), max(x for x in rate if x), note)
+        else:
+            fact("alu", SAYS[op], None, None, kind="unknown", note="The loop took no longer than the same loop without them, so they ran beside other work.")
+        chain = c["chain"][op] * cycles
+        rows = [max(0.0, r["ratio"] - middle(got["launch/1"])) / (STEPS * TURNS) * cycles for r in got[f"latency/{op}"]]
+        fact("alu", f"{SAYS[op]}: one step after another", round(chain, 2), "cycles", round(min(rows), 2), round(max(rows), 2),
+             f"One SIMD group alone, each step waiting for the last. A step has {many} of them" + (f" and {', '.join(f'{w} {k}' for k, w in with_.items())}." if with_ else "."))
+    us = spread("launch/1", lambda x: x * 1e6, "seconds")
+    fact("front", "An empty dispatch of one thread", us[0], "microseconds", us[1], us[2], "From Metal's GPU start to its GPU end of a command buffer. The clock moves it.")
+    trip = [(r["encode"] + r["queue"] + r["seconds"] + r["notify"]) * 1e6 for r in got["launch/1"]]
+    fact("front", "The same, as the program sees it", round(statistics.median(trip), 1), "microseconds", round(min(trip), 1), round(max(trip), 1), "Building the command buffer, handing it over, and waiting until the program knows. How busy the Mac is moves it.")
+    start = spread(f"launch/{1 << 20}", lambda x: (1 << 20) / (x * cycles))
+    fact("front", "Threads started", start[0], "a cycle", min(start), max(start), "An empty kernel of 1,048,576 threads in threadgroups of 1024.")
+    small = spread("launch/small groups", lambda x: (1 << 15) / (x * cycles))
+    fact("front", "Threadgroups of 32 started", small[0], "a cycle", min(small), max(small))
+    per = spread("group read", lambda x: (1 << 19) * 128 * 16 / (max(1e-9, x - empty * (1 << 19)) * cycles * cores))
+    fact("group", "Read", per[0], "bytes a core and cycle", min(per), max(per))
+    turns = 4096
+    zero = middle(got["group chase/0"])
+    late = spread(f"group chase/{turns}", lambda x: (x - zero) / turns * cycles)
+    fact("group", "Load latency", late[0], "cycles", min(late), max(late), "One thread, each address coming out of the load before.")
+    for key, what in (("one place", "Atomic additions to one place"), ("a place each", "Atomic additions, a place for each thread"), ("a line each", "Atomic additions, a cache line for each thread")):
+        n = (1 << 16 if key == "one place" else 1 << 18) * 4
+        r = spread(f"atomic/{key}", lambda x, n=n: n / (x * cycles))
+        fact("l2", what, r[0], "a cycle, whole GPU", min(r), max(r))
+    b0 = middle(got["barrier/0"])
+    r = spread("barrier/64", lambda x: max(0.0, x - b0) / ((1 << 18) * 64) * cycles * cores * 1024)
+    fact("core", "A threadgroup barrier of 1024 threads", r[0], "cycles of a core", min(r), max(r), "What a full core loses to it, not how long a thread waits.")
+
+    def curve(unit, what, y, prefix, f, note):
+        curves.append({"unit": unit, "name": what, "x": "bytes", "y": y, "points": [[s, round(f(got[f"{prefix}/{s}"]), 3)] for s in SIZES], "kind": "measured", "source": TURN, "when": day, "on": name, "note": note})
+    curve("memory", "Load latency by size", "nanoseconds", "chase", lambda r: middle(r, "seconds") * 1e9, "One thread follows a random ring with a place every 128 bytes. The clock of the GPU moves the first part of it.")
+    curve("memory", "Load latency by size, in cycles", "cycles", "chase", lambda r: middle(r) * cycles, "The same in the GPU's cycles, counted by a reference loop beside each run.")
+    for what, title in (("read", "Read by all cores, by size"), ("write", "Written by all cores, by size")):
+        curve("memory", title, "GB/s", what, lambda r: r[0]["bytes"] / middle(r, "seconds") / 1e9, "All cores share one window of this size, 16 bytes a lane and access, neighbouring lanes at neighbouring addresses.")
+    why_not = "Apple doesn't publish it, and Metal gives no counter that would show it."
+    for unit, what in (("core", "Instruction set"), ("core", "Registers of a thread"), ("core", "SIMD groups a core holds at once"), ("l1", "Ways, and what it drops first"), ("alu", "Pipelines, and which operations run side by side")):
+        fact(unit, what, None, None, kind="unknown", source="Not published, and not measured here", note=why_not)
+    units = [("gpu", "GPU", None, 1, "Shares the chip's memory with the CPU cores, so nothing has to be copied between them."), ("front", "Dispatch", "gpu", 1, "Takes command buffers and hands threadgroups to the cores."),
+             ("core", "GPU core", "gpu", cores, "Runs threads 32 at a time, as SIMD groups."), ("alu", "Arithmetic", "core", None, "What a core computes with. Apple doesn't publish how it is divided."),
+             ("group", "Threadgroup memory", "core", None, "Memory the threads of a threadgroup share. A program fills it itself."), ("l1", "First cache", "core", None, "Its size shows as the first step of the latency curve."),
+             ("l2", "Shared cache", "gpu", None, "All cores of the GPU share it."), ("memory", "System cache and memory", "gpu", None, "Shared with the CPU cores and everything else on the chip.")]
+    return {"id": CHIP[kept["chip"]["name"]], "name": name, "maker": "Apple", "kind": "gpu", "page": None,
+            "about": "Measured through Metal, which gives a program a timestamp and no other counter. Cycles come from a loop of known length beside each run.",
+            "units": [{"id": i, "name": n, "parent": p, "count": k, "about": a} for i, n, p, k, a in units], "facts": facts, "curves": curves}
+
+
+def write():
+    kept = json.loads(saved("Apple M3").read_text())
+    (HERE / "costs").mkdir(exist_ok=True)
+    (HERE / "costs" / "apple_m3.json").write_text(json.dumps(costs(kept), indent=1) + "\n")
+    d = chip(kept)
+    f = HERE.parents[2] / "chips" / f"{d['id']}.json"
+    old = json.loads(f.read_text()) if f.exists() else {}
+    if "memory" in old:                         # written by hand from the curves
+        d["memory"] = old["memory"]
+    f.write_text(json.dumps(d, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"Wrote {f}. Check it: python3 chips/check.py {d['id']}")
+
+
 if __name__ == "__main__":
     if "--turn" in sys.argv:
         raise SystemExit(0 if turn(25, sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else None) else 1)
+    if "--write" in sys.argv:
+        raise SystemExit(write())
     print(__doc__)

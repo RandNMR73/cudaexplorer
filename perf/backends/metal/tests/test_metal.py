@@ -223,6 +223,13 @@ class Facts(unittest.TestCase):
         self.assertLessEqual(set(PRICE), set(c["price"]))
         self.assertTrue(all(v >= 0 for v in c["price"].values()))
 
+    def test_the_chips_file_is_one(self):
+        sys.path.insert(0, str(HERE.parents[3] / "chips"))
+        import check
+        got = {n: [{"ratio": 4.0 + 1e-3 * i, "seconds": 1e-4, "ref": 1e-4, "hz": 1e9, "bytes": 1 << 28, "when": "2026-12-24", "encode": 1e-5, "queue": 1e-5, "notify": 1e-5} for i in range(3)] for n, _ in facts.jobs()}
+        d = facts.chip({"chip": {"name": "Apple M3", "system": "0", "architecture": "toy", "group_memory": 32768}, "cores": 10, "clocks": {"P1": 338000000}, "got": got})
+        self.assertEqual(check.check(d, "m3-gpu"), [])
+
 
 class Here(unittest.TestCase):
     """This Mac's GPU, with a few thousand threads: counts whose right answer is known."""
