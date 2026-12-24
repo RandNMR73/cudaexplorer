@@ -36,6 +36,7 @@
     "unit": "bytes",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+    "on": "Graviton 4, same V2 core",
     "note": "By Chips and Cheese."
    },
    "ways": {
@@ -63,6 +64,7 @@
     "unit": "pages",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+    "on": "Graviton 4, same V2 core",
     "note": "By Chips and Cheese."
    },
    "line": {
@@ -77,6 +79,7 @@
     "unit": "",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+    "on": "Graviton 4, same V2 core",
     "note": "By Chips and Cheese."
    }
   },
@@ -117,6 +120,7 @@
     "unit": "pages",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+    "on": "Graviton 4, same V2 core",
     "note": "By Chips and Cheese."
    },
    "line": {
@@ -131,6 +135,7 @@
     "unit": "",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+    "on": "Graviton 4, same V2 core",
     "note": "By Chips and Cheese."
    },
    "latency": {
@@ -138,7 +143,8 @@
     "unit": "cycles",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
-    "note": "By Chips and Cheese. They measured it."
+    "note": "By Chips and Cheese. They measured it.",
+    "on": "Graviton 4, same V2 core"
    }
   },
   {
@@ -158,6 +164,7 @@
     "unit": "bytes",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+    "on": "Graviton 4, same V2 core",
     "note": "By Chips and Cheese."
    },
    "ways": {
@@ -171,7 +178,8 @@
     "unit": "cycles",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
-    "note": "By Chips and Cheese. They measured it."
+    "note": "By Chips and Cheese. They measured it.",
+    "on": "Graviton 4, same V2 core"
    },
    "bandwidth": {
     "value": 48,
@@ -199,6 +207,7 @@
     "unit": "bytes",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+    "on": "Graviton 4, same V2 core",
     "note": "By Chips and Cheese."
    },
    "ways": {
@@ -218,14 +227,14 @@
     "unit": "cycles",
     "kind": "documented",
     "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
-    "note": "Chips and Cheese measured 11."
+    "note": "Chips and Cheese measured 11 on Graviton 4."
    },
    "bandwidth": {
     "value": 128,
     "unit": "bytes a cycle",
     "kind": "documented",
     "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
-    "note": "Chips and Cheese measured just under 32."
+    "note": "Chips and Cheese measured just under 32 on Graviton 4."
    }
   },
   {
@@ -239,13 +248,15 @@
     "unit": "MB",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
-    "note": "By Chips and Cheese. Graviton 4. Each maker chooses its own."
+    "note": "By Chips and Cheese. Each maker chooses its own.",
+    "on": "Graviton 4"
    },
    "line": {
     "value": 64,
     "unit": "bytes",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+    "on": "Graviton 4, same V2 core",
     "note": "By Chips and Cheese."
    },
    "latency": {
@@ -253,7 +264,8 @@
     "unit": "cycles",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
-    "note": "By Chips and Cheese. They measured a Graviton 4."
+    "on": "Graviton 4",
+    "note": "By Chips and Cheese."
    }
   },
   {
@@ -302,7 +314,8 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
     "by": "Chips and Cheese",
-    "note": "About, found by timing."
+    "note": "About, found by timing.",
+    "on": "Graviton 4, same V2 core"
    }
   },
   {
@@ -317,14 +330,16 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
     "by": "Chips and Cheese",
-    "note": "About, found by timing."
+    "note": "About, found by timing.",
+    "on": "Graviton 4, same V2 core"
    },
    "latency": {
     "value": 1,
     "unit": "cycles",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
-    "by": "Chips and Cheese"
+    "by": "Chips and Cheese",
+    "on": "Graviton 4, same V2 core"
    }
   },
   {
@@ -339,7 +354,8 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
     "by": "Chips and Cheese",
-    "note": "Possibly 14K, found by timing."
+    "note": "Possibly 14K, found by timing.",
+    "on": "Graviton 4, same V2 core"
    },
    "latency": {
     "value": 2,
@@ -347,7 +363,8 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
     "by": "Chips and Cheese",
-    "note": "2 to 3."
+    "note": "2 to 3.",
+    "on": "Graviton 4, same V2 core"
    }
   },
   {
@@ -362,7 +379,8 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
     "by": "Chips and Cheese",
-    "note": "About, found by timing."
+    "note": "About, found by timing.",
+    "on": "Graviton 4, same V2 core"
    }
   },
   {
@@ -376,7 +394,8 @@
     "unit": "ops",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
-    "by": "Chips and Cheese"
+    "by": "Chips and Cheese",
+    "on": "Graviton 4, same V2 core"
    },
    "width": {
     "value": 8,
@@ -439,7 +458,8 @@
       "kind": "documented",
       "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
       "by": "Chips and Cheese",
-      "note": "The most they could keep up."
+      "note": "The most they could keep up.",
+      "on": "Graviton 4, same V2 core"
      },
      {
       "value": 6,
@@ -470,7 +490,8 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
     "by": "Chips and Cheese",
-    "note": "Just under 4, as they measured. Zeros went at 6."
+    "note": "Just under 4, as they measured. Zeros went at 6.",
+    "on": "Graviton 4, same V2 core"
    },
    "cases": [
     {

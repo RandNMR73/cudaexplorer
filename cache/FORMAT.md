@@ -30,7 +30,7 @@ Beside `memory`, a file may have `start`: what to call each way in and the level
 every level that no other one asks is a way in, by its own name.
 
 Every value is `{"value", "unit", "kind", "source"}` with `kind` one of `measured`, `documented`, `modelled`, `unknown`. Measured ones add `spread`, `when`
-and `on`. On another value `on` names the sister chip it was measured on: it is shown beside the number, and only what is inside the core may come from one. A field left out means nobody looked; `unknown` says in `source` or `note` why. A chip with no caches lists its scratchpads and main memory, and that
+and `on`. On another value `on` names the sister chip it was measured on: it is shown beside the number, and only what is inside the core may come from one. A file about a core that is sold in several chips may give the outer levels of one of them, named the same way. A time in ns always says on which machine. A field left out means nobody looked; `unknown` says in `source` or `note` why. A chip with no caches lists its scratchpads and main memory, and that
 is what is drawn. `by` names an author who isn't the maker, and `weak`: true marks a number from a forum or the press, as in core/FORMAT.md.
 
 ## The simulator

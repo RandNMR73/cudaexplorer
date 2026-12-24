@@ -233,14 +233,16 @@
     "unit": "bytes a cycle",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/amds-zen-4-part-2-memory-subsystem-and-conclusion",
-    "note": "By Chips and Cheese. One core, as they measured."
+    "note": "By Chips and Cheese. One core, as they measured.",
+    "on": "a desktop Ryzen 7950X"
    },
    "latency": {
     "value": 8,
     "unit": "ns",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/amds-zen-4-part-2-memory-subsystem-and-conclusion",
-    "note": "By Chips and Cheese. 8 to 9, as they measured."
+    "note": "By Chips and Cheese. 8 to 9, as they measured.",
+    "on": "a desktop Ryzen 7950X"
    }
   },
   {
@@ -254,7 +256,8 @@
     "unit": "ns",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/amds-zen-4-part-2-memory-subsystem-and-conclusion",
-    "note": "By Chips and Cheese. They measured a desktop with DDR5-6000."
+    "on": "a desktop Ryzen 7950X, with DDR5-6000",
+    "note": "By Chips and Cheese."
    }
   }
  ],

@@ -3,6 +3,7 @@ import copy
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -29,6 +30,12 @@ mac = load("chips_measure_mac", ROOT / "chips/measure_mac.py")
 del sys.modules["cli"]
 TOY = json.loads((Path(__file__).parent / "toy_one.json").read_text())
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+
+
+# chips filled in from what others published, each with the pages (part of the address) that are about another chip with the same core
+PUBLISHED = {
+    "zen4": (), "zen5": ("strix-point",), "neoverse-v2": ("graviton-4",), "sapphire-rapids": ("popping-the-hood-on-golden-cove", "wiki/Golden_Cove"),
+    "granite-rapids": ("MeteorLake", "intels-redwood-cove", "strix-point", "lion-cove", "wiki/Lion_Cove", "355308-051")}
 
 
 class Facts(unittest.TestCase):
@@ -103,7 +110,7 @@ class Facts(unittest.TestCase):
         self.assertIn("    Latency: 1 cycle  (Toy Two, same core)  [documented]", out)
         self.assertFalse([x for x in out if "(Toy One)" in x])
         seen = 0
-        for id in ("granite-rapids", "sapphire-rapids", "zen5"):
+        for id in PUBLISHED:
             doc, out = book.find(id)[1], []
             cli.say_chip(doc, out)
             for f in (f for s in book.sections(doc) for r in s["rows"] for f in r["facts"] if book.elsewhere(f, doc["name"])):
@@ -116,7 +123,23 @@ class Facts(unittest.TestCase):
             for m in doc["memory"]:
                 for k in (k for k, f in m.items() if isinstance(f, dict) and book.elsewhere(f, doc["name"])):
                     self.assertIn(m[k]["on"].split(",")[0], deepcli.said(m, k, chip=doc["name"]))
-        self.assertGreater(seen, 40)
+        self.assertGreater(seen, 60)
+
+    def test_a_number_measured_elsewhere_names_the_chip(self):
+        def values(x, at):
+            if isinstance(x, dict) and "source" in x and x.get("value") is not None:
+                yield at, x
+            for k, v in x.items() if isinstance(x, dict) else enumerate(x) if isinstance(x, list) else ():
+                yield from values(v, f"{at} {v['id'] if isinstance(v, dict) and 'id' in v else k}")
+        for id, pages in PUBLISHED.items():
+            doc = book.find(id)[1]
+            for at, v in values({k: doc[k] for k in ("memory", "pipeline", "work")}, id):
+                with self.subTest(at):
+                    if v["unit"] != "core" and any(p in v["source"] for p in pages):
+                        self.assertTrue(v.get("on"), f"{v['source']} is about another chip")
+                    if v["unit"] == "ns":
+                        self.assertTrue(v.get("on"), "a time belongs to one machine")
+                    self.assertFalse(not v.get("on") and re.search(r"(?i)\b(measured on|they measured an?|given for the) (?!this)", v.get("note") or ""), v.get("note"))
 
     @unittest.skipUnless(shutil.which("node"), "needs node")
     def test_the_page_has_the_same_rule_for_another_chip(self):

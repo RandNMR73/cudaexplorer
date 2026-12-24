@@ -311,7 +311,8 @@
     "unit": "cycles",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/a-peek-at-sapphire-rapids",
-    "note": "By Chips and Cheese. They measured a chip with 56 cores, which has a larger third cache than this one. On a cloud machine at 3 GHz it was 88."
+    "note": "By Chips and Cheese. That model has a larger third cache than this one. On a cloud machine at 3 GHz it was 88.",
+    "on": "a model with 56 cores"
    }
   },
   {
@@ -325,7 +326,8 @@
     "unit": "ns",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/a-peek-at-sapphire-rapids",
-    "note": "By Chips and Cheese. They measured a chip with 56 cores."
+    "on": "a model with 56 cores",
+    "note": "By Chips and Cheese."
    }
   }
  ],
