@@ -15,20 +15,26 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "cpu"))
 import caches  # noqa: E402
 import core  # noqa: E402
 
-# A ring through `LINES` places, `STEP` lines apart, in random order; then n loads round it. The ring is built first, by the same call, and is a small part of it.
+# A ring through `lines` places, `gap` words apart, in random order; then n loads round it, each needing the one before. The first call builds the ring, and what is
+# timed and counted comes after it: a ring built in every call was a quarter of the accesses of "fits L2" and half of "over L2".
 RING = """#include <stddef.h>
 #include <stdint.h>
 //@ n = {loads}
-//@ x = {words}
-//@ o = {lines}
-void kernel(size_t n, uint64_t *x, uint32_t *o) {{
-  uint64_t r = 88172645463325252ull;
-  for (uint32_t i = 0; i < {lines}; i++) o[i] = i;
-  for (uint32_t i = {lines} - 1; i > 0; i--) {{ r ^= r << 13; r ^= r >> 7; r ^= r << 17; uint32_t j = r % i, t = o[i]; o[i] = o[j]; o[j] = t; }}
-  for (uint32_t i = 0; i < {lines}; i++) x[(uint64_t)i * {step} * 16] = (uint64_t)o[i] * {step} * 16;
+//@ out = 1
+static uint64_t x[{words}] __attribute__((aligned(16384)));
+static uint32_t o[{lines}];
+static int built;
+void kernel(size_t n, uint64_t *out) {{
+  if (!built) {{
+    uint64_t r = 88172645463325252ull;
+    for (uint32_t i = 0; i < {lines}; i++) o[i] = i;
+    for (uint32_t i = {lines} - 1; i > 0; i--) {{ r ^= r << 13; r ^= r >> 7; r ^= r << 17; uint32_t j = r % i, t = o[i]; o[i] = o[j]; o[j] = t; }}
+    for (uint32_t i = 0; i < {lines}; i++) x[(uint64_t)i * {gap}] = (uint64_t)o[i] * {gap};
+    built = 1;
+  }}
   uint64_t at = 0;
   for (size_t i = 0; i < n; i++) at = x[at];
-  o[0] = (uint32_t)at;
+  out[0] = at;
 }}
 """
 THREADS = """#include <pthread.h>
@@ -52,8 +58,8 @@ void kernel(size_t n, const uint64_t *x, uint64_t *out) { uint64_t s = 0; for (s
 """
 
 
-def ring(lines, trips, step=1):
-    return RING.format(lines=lines, step=step, loads=lines * trips, words=lines * step * 16)
+def ring(lines, trips, gap=16):
+    return RING.format(lines=lines, gap=gap, loads=lines * trips, words=lines * gap)
 
 
 CASES = [
@@ -62,13 +68,27 @@ CASES = [
     ("just over L1", "1,152 lines, 144 KB: nine for each set of eight", ring(1152, 300)),
     ("a little over L1", "1,056 lines: nine for 32 of the 128 sets", ring(1056, 300)),
     ("twice L1", "2,048 lines, 256 KB", ring(2048, 200)),
-    ("same set", "12 lines 16 KB apart: 1.5 KB, all for one set", ring(12, 20000, 128)),
-    ("fits L2", "32,768 lines, 4 MB", ring(32768, 20)),
-    ("over L2", "196,608 lines, 24 MB", ring(196608, 5)),
+    ("same set", "12 lines 16 KB apart: 1.5 KB, all for one set", ring(12, 20000, 2048)),
+    ("fits L2", "32,768 lines, 4 MB", ring(32768, 40)),
+    ("over L2", "196,608 lines, 24 MB", ring(196608, 6)),
     ("read in order", "32 MB from first to last, nothing waits", ORDER),
     ("false sharing", "two threads, counters 8 bytes apart", THREADS.format(gap=1)),
     ("not shared", "two threads, counters 256 bytes apart", THREADS.format(gap=32)),
 ]
+
+
+# Three loops nobody had timed. What the range should be was written down, and committed, before the first run.
+UNSEEN = [
+    ("eleven for eight", "1,408 lines, 176 KB: eleven for each set of eight", ring(1408, 300)),
+    ("no order at all", "24,576 words in 1,536 lines, 192 KB: any line may come next", ring(24576, 20, 1)),
+    ("more pages than fit", "24,576 lines, 3 MB: 192 pages for a first TLB of 160", ring(24576, 30)),
+]
+
+
+# Cycles an access, from the strict rule to the random one, with 6 cycles for each page the first TLB lacks. Written on 2026-12-23 before the loops had run once.
+# Inside means between the two, give or take 1%: that is how well the model does where the rule plays no part. The third has almost no range, because the rule makes no
+# difference to it. "fits L2" came out above its figure, so this one may too.
+PREDICTED = {"eleven for eight": (10.82, 17.50), "no order at all": (8.74, 8.87), "more pages than fit": (18.52, 18.53)}
 
 
 def one(name, about, source, tries=3):
@@ -86,7 +106,7 @@ def one(name, about, source, tries=3):
 def main(args):
     names = [a for a in args if not a.startswith("--")]
     rows = []
-    for name, about, source in CASES:
+    for name, about, source in CASES + UNSEEN:
         if names and name not in names:
             continue
         r = one(name, about, source)
