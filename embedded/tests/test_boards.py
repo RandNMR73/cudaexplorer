@@ -65,6 +65,9 @@ class Inside(unittest.TestCase):
         for ident, b in e.boards().items():
             got = e.inside(b)
             for x in got["memory"] + got["pipeline"] + got["work"]:
+                for k, v in [*self.values(x), *(("case", c) for c in x.get("cases", ()) if "note" in c)]:
+                    if any(h in v["source"] for h in ("forum.", "semiaccurate", "tomshardware", "androidauthority")):
+                        self.assertTrue(v.get("weak") and v.get("by"), (ident, x["id"], k, "the press and forums are weak sources"))
                 for k, v in self.values(x):
                     self.assertTrue(v["source"].startswith("https://"), (ident, x["id"], k))
                     self.assertIn(v["kind"], ("documented", "modelled", "unknown"), "nothing here was measured on a board of ours")

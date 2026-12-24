@@ -65,7 +65,7 @@ QEMU is lenient about some things. A Pico's core traps on unaligned addresses, a
 
 The Memory tab draws each way into memory: the caches and address tables of a Pi, the flash cache of a Pico, tightly coupled memory, the STM32's flash accelerator. It says so where there is no cache.
 Inside the core shows each part from fetch to finish: how many instructions go at once, which pairs can, each unit, what makes one wait, and what a branch costs. Choose a part for its numbers,
-each with its source and, where sources disagree, the others' numbers too. **What nobody has published says "Not known".** Some of it was measured by people outside the makers, on another board with the same core; the note then says which.
+each with its source and, where sources disagree, the others' numbers too. **What nobody has published says "Not known".** Some of it was measured by people outside the makers, on another board with the same core; the note then says which. A number from a forum or the press has "weak source" beside it.
 
 Nothing here simulates your program through these parts yet: the time in Cost is LLVM's or the manual's.
 

@@ -98,7 +98,7 @@
   }
   function problems() {
     const all = (S.problems || []).slice().sort((a, b) => a.level.localeCompare(b.level) || a.line - b.line);
-    $("problems").replaceChildren(...(S.error ? [h("p", { role: "alert" }, h("span", { class: "lv error" }, "Can't build"), S.error)] : []), ...all.map((p) => h("button", { onclick: () => { S.ed.setPosition({ lineNumber: p.line, column: p.col }); S.ed.revealLineInCenter(p.line); S.ed.focus(); } },
+    $("problems").replaceChildren(...(S.error && S.built ? [h("p", { role: "alert" }, h("span", { class: "lv error" }, "Can't build"), S.error)] : []), ...all.map((p) => h("button", { onclick: () => { S.ed.setPosition({ lineNumber: p.line, column: p.col }); S.ed.revealLineInCenter(p.line); S.ed.focus(); } },
       h("span", { class: "lv " + p.level }, p.level === "error" ? "Error" : "Warning"), `Line ${p.line}: ${p.text}`)));
     monaco.editor.setModelMarkers(S.ed.getModel(), "build", all.map((p) => ({ startLineNumber: p.line, endLineNumber: p.line, startColumn: p.col, endColumn: p.col + 1, message: p.text, severity: p.level === "error" ? 8 : 4 })));
   }
@@ -183,7 +183,7 @@
   function short(x, what) {
     const got = (what === "memory" ? ["size", "latency"] : x.kind_of === "width" ? ["width"] : x.kind_of === "unit" ? ["latency", "rate"] : ["size", "latency"]).map((k) => x[k]).filter(Boolean);
     const known = got.filter((v) => v.value != null);
-    return known.length ? known.map(amount).join(", ") : got.length ? "Not known" : x.cases ? x.cases.length + (x.cases.length > 1 ? " cases" : " case") : "";
+    return known.length ? known.map((v) => amount(v) + (v.weak ? " (weak source)" : "")).join(", ") : got.length ? "Not known" : x.cases ? x.cases.length + (x.cases.length > 1 ? " cases" : " case") : "";
   }
   function inner(what) {
     const id = $("board").value, d = S.inside[id];
@@ -200,13 +200,15 @@
     if (what === "memory") {
       const asked = new Set(list.map((x) => x.next)), ways = Object.entries(d.start || Object.fromEntries(list.filter((x) => !asked.has(x.id)).map((x) => [x.name, x.id])));
       drawing = h("div", { class: "ways" }, ways.map(([name, go]) => { const row = []; for (const met = new Set(); go && at[go] && !met.has(go); go = at[go].next) { met.add(go); if (row.length) row.push(h("i", { "aria-hidden": "true" }, "→")); row.push(card(at[go])); } return h("div", { class: "way" }, d.start && h("span", { class: "muted" }, name), row); }));
+      const rest = list.filter((x) => !seen.has(x.id));
+      if (rest.length) drawing.append(h("div", { class: "way" }, d.start && h("span", { class: "muted" }, "Also there"), rest.map(card)));
     } else drawing = h("div", { class: "stages" }, [["front", "Front end"], ["middle", "Issue"], ["back", "Units"], ["end", "Finish"]].map(([k, title]) => h("section", {}, h("h3", {}, title), list.filter((x) => x.stage === k).map(card))));
-    const value = (v, name) => [h("dt", {}, name), h("dd", {}, h("span", { class: v.value == null ? "muted" : "" }, amount(v)), v.kind === "unknown" ? "" : kind(v.kind), v.by && h("span", { class: "muted" }, " by " + v.by), v.note && h("p", {}, v.note), h("p", { class: "from" }, web(v.source)))];
+    const value = (v, name) => [h("dt", {}, name), h("dd", {}, h("span", { class: v.value == null ? "muted" : "" }, amount(v)), v.kind === "unknown" ? "" : kind(v.kind), v.by && h("span", { class: "muted" }, " by " + v.by), v.weak && h("span", { class: "weak" }, "weak source"), v.note && h("p", {}, v.note), h("p", { class: "from" }, web(v.source)))];
     const detail = [h("h3", {}, chosen.name), chosen.about && h("p", {}, chosen.about),
       h("dl", {}, Object.keys(FIELDS).filter((k) => chosen[k] && typeof chosen[k] === "object").flatMap((k) => [value(chosen[k], FIELDS[k]), ...(chosen[k].others || []).map((v) => value(v, chosen[k].value === v.value ? "Agrees" : "Others say"))]).flat(),
-        (chosen.cases || []).flatMap((c) => [h("dt", { class: "code" }, c.text), h("dd", {}, h("span", { class: c.says === "unknown" ? "muted" : "" }, SAYS[c.says]), c.kind === "unknown" ? "" : kind(c.kind), c.note && h("p", {}, c.note), h("p", { class: "from" }, web(c.source)))]))];
+        (chosen.cases || []).flatMap((c) => [h("dt", { class: "code" }, c.text), h("dd", {}, h("span", { class: c.says === "unknown" ? "muted" : "" }, SAYS[c.says]), c.kind === "unknown" ? "" : kind(c.kind), c.weak && h("span", { class: "weak" }, "weak source"), c.note && h("p", {}, c.note), h("p", { class: "from" }, web(c.source)))]))];
     const left = [drawing, h("div", { class: "about" }, h("h3", {}, "Good to know"), h("ul", {}, d.notes.map((x) => h("li", {}, web(x)))))];
-    if (what === "core") left.push(h("div", { class: "about" }, h("h3", {}, "What each kind of work costs")), table(["Work", "Example", "Latency", "Rate", ""], d.work.map((w) => h("tr", { title: w.latency?.note || "" }, h("td", {}, w.name), h("td", { class: "code" }, w.example || ""), h("td", { class: w.latency?.value == null ? "muted" : "" }, w.latency ? amount(w.latency) : ""), h("td", {}, w.rate ? amount(w.rate) : ""), h("td", {}, w.latency && w.latency.kind !== "unknown" ? [kind(w.latency.kind), " ", h("a", { href: w.latency.source, target: "_blank", rel: "noreferrer" }, w.latency.by || "source")] : "")))));
+    if (what === "core") left.push(h("div", { class: "about" }, h("h3", {}, "What each kind of work costs")), table(["Work", "Example", "Latency", "Rate", ""], d.work.map((w) => h("tr", { title: w.latency?.note || "" }, h("td", {}, w.name), h("td", { class: "code" }, w.example || ""), h("td", { class: w.latency?.value == null ? "muted" : "" }, w.latency ? amount(w.latency) + (w.latency.weak ? " (weak source)" : "") : ""), h("td", {}, w.rate ? amount(w.rate) : ""), h("td", {}, w.latency && w.latency.kind !== "unknown" ? [kind(w.latency.kind), " ", h("a", { href: w.latency.source, target: "_blank", rel: "noreferrer" }, w.latency.by || "source")] : "")))));
     return { body: h("div", { class: "inner" }, h("div", { class: "drawn" }, left), h("div", { class: "detail", tabindex: "0", "aria-label": chosen.name }, detail)) };
   }
 

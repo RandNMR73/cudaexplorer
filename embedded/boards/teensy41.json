@@ -359,7 +359,9 @@
     "unit": "ns",
     "kind": "documented",
     "source": "https://forum.pjrc.com/threads/73428-Faster-way-to-read-a-single-byte-from-Flash-(or-ext-PSRAM)",
-    "note": "About 400, for one byte that isn't in the cache. Measured by TravisSmith on PJRC's forum in August 2023, clock not stated. At 600 MHz that would be 240 cycles."
+    "note": "About 400, for one byte that isn't in the cache. Measured by TravisSmith on PJRC's forum in August 2023, clock not stated. At 600 MHz that would be 240 cycles.",
+    "by": "TravisSmith on PJRC's forum",
+    "weak": true
    }
   }
  ],

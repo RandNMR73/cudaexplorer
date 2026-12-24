@@ -14,7 +14,7 @@ SAYS = ("measured", "documented", "modelled", "unknown")
 MOMENTS = ("fetched", "decoded", "renamed", "issued", "done", "retired", "written")
 VALUES = ("count", "shared_by", "size", "width", "packs", "latency", "rate")
 PLAIN = ("id", "core", "stage", "name", "kind_of", "takes", "next", "about", "held", "per", "file", "cases", "note")
-INSIDE = ("value", "unit", "kind", "source", "spread", "when", "on", "note", "by", "least", "most", "others", "curve")
+INSIDE = ("value", "unit", "kind", "source", "spread", "when", "on", "note", "by", "least", "most", "weak", "others", "curve")
 RULED = ("joined", "removed", "kept", "unknown")
 
 

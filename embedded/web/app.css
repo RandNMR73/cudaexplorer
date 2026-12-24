@@ -40,3 +40,4 @@ tr.me td { background: var(--chip); }
   .inner { grid-template-columns: 1fr; height: auto; } .detail { border-left: 0; border-top: 1px solid var(--border); }
   .pane { height: 62vh; border-bottom: 1px solid var(--border); } header.top { overflow-x: auto; }
 }
+.detail .weak { color: var(--warn); margin-left: 8px; }

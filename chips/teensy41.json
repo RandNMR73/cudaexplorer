@@ -402,7 +402,9 @@
     "unit": "ns",
     "kind": "documented",
     "source": "https://forum.pjrc.com/threads/73428-Faster-way-to-read-a-single-byte-from-Flash-(or-ext-PSRAM)",
-    "note": "About 400, for one byte that isn't in the cache. Measured by TravisSmith on PJRC's forum in August 2023, clock not stated. At 600 MHz that would be 240 cycles."
+    "note": "About 400, for one byte that isn't in the cache. Measured by TravisSmith on PJRC's forum in August 2023, clock not stated. At 600 MHz that would be 240 cycles.",
+    "by": "TravisSmith on PJRC's forum",
+    "weak": true
    }
   }
  ],
@@ -454,7 +456,8 @@
     "kind": "documented",
     "source": "https://www.semiaccurate.com/2015/04/30/arm-goes-great-detail-m7-core/",
     "note": "SemiAccurate's report of an Arm talk calls it a 64-entry, 16-way branch target buffer. Arm's manual names the table (BTAC) and no size.",
-    "by": "Charlie Demerjian, SemiAccurate"
+    "by": "Charlie Demerjian, SemiAccurate",
+    "weak": true
    },
    "latency": {
     "value": 8,
@@ -1071,7 +1074,9 @@
      "says": "kept",
      "kind": "documented",
      "source": "https://www.semiaccurate.com/2015/04/30/arm-goes-great-detail-m7-core/",
-     "note": "SemiAccurate's report of an Arm talk: 1 cycle lost when a loaded value is an address."
+     "note": "SemiAccurate's report of an Arm talk: 1 cycle lost when a loaded value is an address.",
+     "by": "Charlie Demerjian, SemiAccurate",
+     "weak": true
     },
     {
      "text": "ldr r0, [r1], r1 not a multiple of 4",
@@ -1245,7 +1250,9 @@
      "says": "joined",
      "kind": "documented",
      "source": "https://www.semiaccurate.com/2015/04/30/arm-goes-great-detail-m7-core/",
-     "note": "SemiAccurate's report of an Arm talk: only multiply-adds may finish after later instructions."
+     "note": "SemiAccurate's report of an Arm talk: only multiply-adds may finish after later instructions.",
+     "by": "Charlie Demerjian, SemiAccurate",
+     "weak": true
     }
    ]
   }

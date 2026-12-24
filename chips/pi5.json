@@ -236,7 +236,9 @@
     "unit": "",
     "kind": "documented",
     "source": "https://www.androidauthority.com/cortex-a76-deep-dive-870896/",
-    "note": "From Arm's launch presentation, by Android Authority. Misses that a program causes itself, without prefetches."
+    "note": "From Arm's launch presentation, by Android Authority. Misses that a program causes itself, without prefetches.",
+    "by": "Android Authority",
+    "weak": true
    },
    "about": "Holds data. A prefetcher follows patterns in loads and fetches ahead into this cache and the second one; for stores only into the second (section A6.5).",
    "count": {
@@ -634,7 +636,8 @@
     "kind": "documented",
     "source": "https://www.androidauthority.com/cortex-a76-deep-dive-870896/",
     "by": "Android Authority",
-    "note": "32 bytes a cycle: 32 / 4. From Arm's launch presentation of the A76, as the article reports it."
+    "note": "32 bytes a cycle: 32 / 4. From Arm's launch presentation of the A76, as the article reports it.",
+    "weak": true
    },
    "about": "Runs ahead of fetch, at twice its speed, so guesses are ready before the code arrives."
   },
@@ -719,7 +722,8 @@
     "kind": "documented",
     "source": "https://www.androidauthority.com/cortex-a76-deep-dive-870896/",
     "by": "Android Authority",
-    "note": "16 bytes a cycle: 16 / 4. From Arm's launch presentation of the A76, as the article reports it."
+    "note": "16 bytes a cycle: 16 / 4. From Arm's launch presentation of the A76, as the article reports it.",
+    "weak": true
    },
    "about": "Reads code from the first instruction cache."
   },
@@ -774,7 +778,8 @@
     "kind": "documented",
     "source": "https://www.androidauthority.com/cortex-a76-deep-dive-870896/",
     "by": "Android Authority",
-    "note": "Tom's Hardware, in an article paid for by Arm, also says 4, for decode, rename and commit together. From Arm's launch presentation of the A76, as the article reports it."
+    "note": "Tom's Hardware, in an article paid for by Arm, also says 4, for decode, rename and commit together. From Arm's launch presentation of the A76, as the article reports it.",
+    "weak": true
    },
    "about": "Turns instructions into the core's own steps, which may be split in two later."
   },
@@ -892,9 +897,11 @@
       "source": "https://www.tomshardware.com/us/sponsored/arm-cortex-a76-deep-dive-256",
       "by": "Tom's Hardware",
       "note": "The article, paid for by Arm, gives 128 to 160.",
-      "most": true
+      "most": true,
+      "weak": true
      }
-    ]
+    ],
+    "weak": true
    },
    "about": "Keeps every instruction in program order until it is finished, so results become final in order."
   },
@@ -993,7 +1000,8 @@
       "by": "Chips and Cheese",
       "note": "Where the author stopped seeing gains on a Neoverse N1, the server version of this core."
      }
-    ]
+    ],
+    "weak": true
    },
    "about": "Follows loads until they are final."
   },
@@ -1027,7 +1035,8 @@
       "by": "Chips and Cheese",
       "note": "Where the author stopped seeing gains on a Neoverse N1, the server version of this core."
      }
-    ]
+    ],
+    "weak": true
    },
    "about": "Follows stores until they are in the cache."
   },
@@ -1058,7 +1067,8 @@
     "kind": "documented",
     "source": "https://www.tomshardware.com/us/sponsored/arm-cortex-a76-deep-dive-256",
     "by": "Tom's Hardware",
-    "note": "All eight queues together, in an article paid for by Arm. How the places are divided wasn't found in a page that could be opened, so one queue may fill sooner than this."
+    "note": "All eight queues together, in an article paid for by Arm. How the places are divided wasn't found in a page that could be opened, so one queue may fill sooner than this.",
+    "weak": true
    },
    "about": "Hold work until its inputs are there. Eight queues, one for each pipeline, with 120 places in all."
   },
@@ -1496,7 +1506,8 @@
     "kind": "documented",
     "source": "https://www.tomshardware.com/us/sponsored/arm-cortex-a76-deep-dive-256",
     "by": "Tom's Hardware",
-    "note": "An article paid for by Arm: decode, rename and commit handle 4 a cycle."
+    "note": "An article paid for by Arm: decode, rename and commit handle 4 a cycle.",
+    "weak": true
    },
    "about": "Makes results final in program order and frees their places."
   }
@@ -1821,7 +1832,8 @@
       "kind": "documented",
       "source": "https://www.tomshardware.com/us/sponsored/arm-cortex-a76-deep-dive-256",
       "by": "Tom's Hardware",
-      "note": "For the A76 itself, in an article paid for by Arm."
+      "note": "For the A76 itself, in an article paid for by Arm.",
+      "weak": true
      }
     ]
    },
@@ -1851,7 +1863,8 @@
       "kind": "documented",
       "source": "https://www.tomshardware.com/us/sponsored/arm-cortex-a76-deep-dive-256",
       "by": "Tom's Hardware",
-      "note": "For the A76 itself, in an article paid for by Arm."
+      "note": "For the A76 itself, in an article paid for by Arm.",
+      "weak": true
      }
     ]
    },
@@ -1881,7 +1894,8 @@
       "kind": "documented",
       "source": "https://www.tomshardware.com/us/sponsored/arm-cortex-a76-deep-dive-256",
       "by": "Tom's Hardware",
-      "note": "For the A76 itself, in an article paid for by Arm."
+      "note": "For the A76 itself, in an article paid for by Arm.",
+      "weak": true
      }
     ]
    },

@@ -174,7 +174,7 @@ def fields(x):
     """The numbers of a part, then where each comes from."""
     known = [(k, x[k]) for k in FIELDS if isinstance(x.get(k), dict)]
     for k, v in known:
-        print(f"    {k.replace('_', ' '):<18}{amount(v)} ({v['kind']}{' by ' + v['by'] if v.get('by') else ''})")
+        print(f"    {k.replace('_', ' '):<18}{amount(v)} ({v['kind']}{' by ' + v['by'] if v.get('by') else ''}{', weak source' if v.get('weak') else ''})")
     for source in dict.fromkeys(v["source"] for _, v in known):
         print(f"      {source}")
 
@@ -206,7 +206,7 @@ def show_inside(ident, what, as_json):
                 print(f"  {p['name']} ({p['kind_of']}). {p.get('about', '')}")
                 fields(p)
                 for c in p.get("cases", ()):
-                    print(f"    {CASES[c['says']]:<18}{c['text']}. {c.get('note', '')} ({c['kind']}) {c['source']}")
+                    print(f"    {CASES[c['says']]:<18}{c['text']}. {c.get('note', '')} ({c['kind']}{', weak source' if c.get('weak') else ''}) {c['source']}")
         print("\nWhat each kind of work costs")
         for w in x["work"]:
             print(f"  {w['name']:<36}{w.get('example', '')}")

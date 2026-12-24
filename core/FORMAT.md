@@ -46,6 +46,7 @@ What counts is how many are free for work in flight, not how many exist: say whi
 - `documented` by somebody other than the maker adds `by`, the author. Measured by them on a sister chip: say so in `note`.
 - `unknown` has `value` null and says why in `note`. A field left out means nobody looked.
 - `least`: true when the real number may be higher, `most`: true when it may be lower. "At least 9" is not 9.
+- `weak`: true for a number from a forum or the press. It is marked wherever it is shown. A weak size never stops the model: the result says it was left out. A model that rests on a weak width or latency says so.
 - `others` keeps every value that disagrees, or agrees, each a value of its own. The first one is what the model uses. Never average two.
 
 ## Classes of work
