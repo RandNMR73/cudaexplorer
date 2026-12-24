@@ -808,7 +808,7 @@ def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveat
         caveats.insert(0, "Made up here: " + "; ".join(s.made_up) + ". Other sizes or values can have another cause.")
     if s.instead:
         caveats.insert(0, f"The inputs are made up because the real ones couldn't be used: {s.instead}")
-    if alone and not s.given:
+    if alone and s.sized and s.bytes <= chip["l1_kb"] << 10:         # not when it reaches more by itself, such as a large table
         caveats.append("The sizes were chosen to fit in the first cache, so this doesn't show what larger data costs.")
     if dropped > 0.1:
         caveats.append(f"{dropped:.0%} of the counter samples were left out because another program had used the core in between.")

@@ -228,6 +228,18 @@ class Whole(unittest.TestCase):
         self.assertGreater(places["steps.c", 5]["n"], 1000)
         self.assertIn(5, [x["line"] for x in r["lines"]])
 
+    def test_the_first_cache_is_only_mentioned_when_sizes_were_picked_to_fit_it(self):
+        table = "float table[1024][2048];\n"                    # 8 MB, whatever it is called with
+        columns = table + "float columns(void) { float s = 0; for (int j = 0; j < 2048; j++) for (int i = 0; i < 1024; i++) s += table[i][j]; return s; }\n"
+        add = table + ("#include <stddef.h>\nfloat add(const float *v, size_t n) { float s = 0; for (size_t i = 0; i < n; i++) s += v[i];\n"
+                       "for (int j = 0; j < 2048; j++) for (int i = 0; i < 1024; i++) s += table[i][j]; return s; }\n")
+        for code, function, noted in ((STEPS, "gather", True), (columns, "columns", False), (add, "add", False)):
+            with self.subTest(function):
+                r, _ = self.why(code, function)
+                self.assertEqual(any("fit in the first cache" in x for x in r["caveats"]), noted)
+                if not noted:
+                    self.assertAlmostEqual(r["workload"]["bytes"] / (8 << 20), 1, delta=0.02)
+
     def test_a_program(self):
         r, places = self.why(PHASES, None)
         self.assertGreater(places["steps.c", 8]["n"], 10**6)
