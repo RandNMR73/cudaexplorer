@@ -194,6 +194,11 @@ class Tenstorrent(unittest.TestCase):
         self.assertFalse(stops("wh", "SFP_STOCH_RND", mod1=1, imm5=0, rnd=0))
         for chip in ttcore.CHIPS:                          # every mode the audit saw refused is one a word can spell
             for op, x in ttcore.audit()["chips"][chip].items():
+                if "modes" in x:                           # outside the Vector Unit the audit says which bits make the mode
+                    for mode in x.get("refused", []):
+                        word = sum(int(v.split("=")[1]) << low for v, (_, low, _) in zip(mode.split(), x["modes"]))
+                        self.assertEqual(ttcore.modes(chip, op, word | 0xff << 24), mode, f"{op} on {chip}")
+                    continue
                 spelled = {ttcore.modes(chip, op, m | r << 21 | i) for m in range(256) for r in range(4) for i in (0, 1 << 16, 2 << 16, 4 << 16, 8 << 16, 1 << 12, 1 << 13, 3 << 12)
                            } | {ttcore.modes(chip, op, m << 16) for m in range(16)}
                 self.assertLessEqual(set(x.get("refused", [])), spelled, f"{op} on {chip}")
@@ -215,6 +220,13 @@ class Tenstorrent(unittest.TestCase):
         source = (TT / "early_read.c").read_text()
         self.assertEqual([len(ttcore.compile_kernel(source, c)["early"]) for c in ("wh", "bh")], [1, 0])
         self.assertEqual(ttcore.compile_kernel((TT / "square.c").read_text(), "wh")["early"], [])
+
+    def test_every_listed_instruction_leads_to_the_atlas(self):
+        for chip in ttcore.CHIPS:
+            for f in sorted(TT.glob("*.c")):
+                for r in ttcore.compile_kernel(f.read_text(), chip)["rows"]:
+                    if "text" in r:
+                        self.assertRegex(r["atlas"] or "", r"^/atlas/tt/\w+#f=" if r["vec"] else r"^/atlas/tt-riscv/\w+$", (chip, f.name, r["text"]))
 
     def test_a_refused_mode_is_flagged_and_does_stop(self):
         source = '#include "tensix.h"\nvoid math(void) { TTI_SFPMAD(0, 0, 10, 1, 4); TT_SFPNOP(); }\n'
@@ -240,6 +252,15 @@ class Tenstorrent(unittest.TestCase):
         bad = compare.compare("bh", 200, planted=True)
         self.assertTrue([op for op, rows in bad.items() if any(r["differ"] for r in rows)])
         good = compare.compare("bh", 200)
+        self.assertEqual([op for op, rows in good.items() if any(r["differ"] for r in rows)], [])
+
+    def test_the_other_units_comparison_finds_an_error_in_every_instruction(self):
+        import units
+        for chip in ttcore.CHIPS:                          # one error in each instruction's model, all in one build
+            differs = {op: sum(r["differ"] for r in rows) for op, rows in units.compare(chip, 300, planted=units.PLANTED).items()}
+            self.assertLessEqual(set(differs), set(units.PLANTED))
+            self.assertEqual({op for op, n in differs.items() if not n}, units.UNREACHED[chip])
+        good = units.compare("wh", 100)
         self.assertEqual([op for op, rows in good.items() if any(r["differ"] for r in rows)], [])
 
 
