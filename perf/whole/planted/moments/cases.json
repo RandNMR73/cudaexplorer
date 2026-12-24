@@ -1,0 +1,18 @@
+[
+{"file": "rare_sync.c", "held_out": false, "labels": {"request": 2000}, "slow": {"label": "request", "count": [10, 10], "reasons": [{"is": "forced write", "line": 19, "count": [9, 10]}]}, "orders": 0},
+{"file": "two_reasons.cpp", "held_out": false, "labels": {"request": 1500}, "slow": {"label": "request", "count": [22, 22], "reasons": [{"is": "rebuild_index", "line": 14, "count": [11, 12]}, {"is": "lock", "line": 36, "by": 19, "count": [9, 10]}]}, "orders": 0},
+{"file": "lock_over_disk.c", "held_out": false, "labels": {}, "lock": {"name": "journal", "by": 12, "while": "forced write", "waiters": [24]}, "orders": 0},
+{"file": "one_lock.rs", "held_out": false, "labels": {}, "lock": {"name": null, "by": 18, "while": "own", "waiters": [18], "busy": 0.9}, "orders": 0},
+{"file": "two_orders.c", "held_out": false, "labels": {}, "orders": 1, "ring": ["accounts", "ledger"], "ring_lines": [11, 12, 21, 22]},
+{"file": "million.c", "held_out": false, "labels": {"tiny": 1000000}, "orders": 0, "most_bytes": 20000000},
+{"file": "too_few.c", "held_out": false, "labels": {"request": 6}, "slow": {"label": "request", "few": true}, "orders": 0},
+{"file": "../sum.c", "held_out": false, "labels": {}, "orders": 0, "quiet": true},
+{"file": "steps.py", "held_out": false, "labels": {"train": 300, "forward": 300, "loss": 300}, "steps": 300, "slow": {"label": "train", "count": [5, 5], "reasons": [{"is": "steps.py|<module>|page fault|interpreter", "line": [21, 22, 23, 24, 25], "count": [4, 5]}]}, "orders": 0},
+{"file": "held/chain.c", "held_out": true, "labels": {}, "lock": {"name": "B", "by": 10, "while": "timer|sleep", "waiters": [18]}, "chain": 3, "orders": 0},
+{"file": "held/writer_blocks.rs", "held_out": true, "labels": {}, "lock": {"name": null, "by": 22, "while": "timer|sleep", "waiters": [14]}, "orders": 0},
+{"file": "held/signposts.swift", "held_out": true, "labels": {"frame": 800, "picture": 8}, "slow": {"label": "frame", "count": [8, 8], "reasons": [{"is": "decodePicture", "line": 8, "count": [7, 8]}]}, "orders": 0},
+{"file": "held/slow_core.c", "held_out": true, "labels": {"job": 1200}, "slow": {"label": "job", "count": [12, 12], "reasons": [{"is": "slower core|efficient", "line": null, "count": [10, 12]}]}, "orders": 0},
+{"file": "held/three_reasons.rs", "held_out": true, "labels": {"query": 2400}, "slow": {"label": "query", "count": [30, 30], "reasons": [{"is": "lock", "line": 45, "by": 29, "count": [10, 12]}, {"is": "sort_everything|sort", "line": null, "count": [9, 10]}, {"is": "sleep", "line": 51, "count": [7, 8]}]}, "orders": 0},
+{"file": "held/gil.py", "held_out": true, "labels": {}, "lock": {"name": "interpreter", "by": null, "while": null, "waiters": []}, "orders": 0},
+{"file": "held/ring.c", "held_out": true, "labels": {}, "orders": 1, "ring_size": 3}
+]
