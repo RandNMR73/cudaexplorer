@@ -17,6 +17,9 @@ FIELDS = {"format": int, "backend": str, "target": dict, "subject": dict, "workl
 
 
 OPTIONAL = {"timeline": dict, "stages": list, "operations": list, "overheads": list}
+OURS = "this profiler"                          # in a cause's `parts`, the profiler's own time: never something a fix can save
+NO_CORE = "ready, but no core was free"         # and time in which others had the cores
+WATCHED = "while watched"                       # how a metric's name ends when the profiler's own time is in it
 SEEN = ("seen", "estimated", "unseen")
 
 

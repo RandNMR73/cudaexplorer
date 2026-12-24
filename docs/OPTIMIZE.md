@@ -27,6 +27,8 @@ All take `--json`.
    starts one time for each attempt, and since one timing can't be told from noise, no gain is claimed.
 2. **Read what is next.** Take the first bottleneck you can do something about. Its lines are where to look, and its advice is a hint and not an order.
    The most it can save is arithmetic: all the time that cause has. It isn't a prediction. Unexplained time is a row of its own.
+   A cause can have several parts; advice about one part says so and has that part's ceiling. Two things are named below the list and never in it, because no change to
+   the program saves them: this profiler's own work, and time in which other programs had the cores.
 3. **Change one thing**, then `try` it with a note. With two changes at once you can't know which one helped.
 4. **Read the verdict.** After `faster`, that version is the one to beat. After anything else, undo the change or build on it; the best version's files are kept (`best_files` in the JSON).
 5. **Go on until it says stop**, then `finish`.

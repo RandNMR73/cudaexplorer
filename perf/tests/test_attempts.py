@@ -70,7 +70,7 @@ class NextTest(Loop):
         rec = cli.find("last")["record"]
         rec.update(limit=None, moves=[])
         self.assertEqual(attempts.limits(rec), [])
-        self.assertIn("Not known", "\n".join(attempts.steps_text([], [], [])))
+        self.assertIn("Not known", "\n".join(attempts.steps_text({"next": [], "aside": [], "lines": [], "limits": []})))
         rec["moves"] = [{"from": "a", "to": "b", "bytes": 100, "busy": None, "limit": 50, "source": "measured"}, {"from": "a", "to": "b", "bytes": 1, "busy": None, "limit": None, "source": "measured"}]
         self.assertEqual([(l["value"], l["gap"]) for l in attempts.limits(rec)], [(2.0, None)])
 
@@ -201,6 +201,80 @@ open("log.txt", "a").write("ran\\n")
 time.sleep(0.25)  # wait
 print("answer", 42)
 '''
+
+
+def program(causes, *, name="wall time", value=2.0, advice=(), lines=(), units=(), **target):
+    """A saved answer about a whole program."""
+    causes = [{"id": i, "share": sum(p[1] for p in parts) if isinstance(parts, list) else parts, "source": "sampled", "evidence": "; ".join(f"{p[0]} {p[1] * value:.3g} s" for p in parts) if isinstance(parts, list) else "seen",
+               **({"parts": [{"name": p[0], "share": p[1], "source": "sampled", "file": p[2] if len(p) > 2 else None, "line": 7 if len(p) > 2 else None} for p in parts]} if isinstance(parts, list) else {})} for i, parts in causes.items()]
+    rec = {"format": 1, "backend": "toy", "target": {"name": "Toy", "detail": "as it is", **target}, "subject": {"file": "/bin/python3.15", "function": "", "digest": "0"}, "workload": {"inputs": {}, "generated": False},
+           "metric": {"name": name, "unit": "s", "value": value, "low": value, "high": value, "samples": 1, "source": "measured"}, "limit": None, "causes": causes, "unexplained": 1 - sum(c["share"] for c in causes),
+           "units": list(units), "moves": [], "spans": [], "lines": list(lines), "advice": list(advice), "caveats": [], "answer": "It is slow."}
+    assert not record.problems(rec), record.problems(rec)
+    return {"id": "20260101-000000-abcd", "when": 1.0, "request": {"file": "/bin/python3.15", "command": ["python3", "report.py"]}, "file_sha256": None, "record": rec}
+
+
+class WhatAFixCanSave(unittest.TestCase):
+    PARTS = {"overhead": [("this profiler", 0.5, "/a.py"), ("importing modules", 0.1)], "launch": [("starting a process", 0.12), ("the interpreter's own start and end", 0.03)],
+             "system": [("ready, but no core was free", 0.15), ("page faults", 0.06)]}
+    ADVICE = [{"cause": "overhead", "try": "Import less", "predicted": None, "at_most": 0.1, "why": "It is 10%"}, {"cause": "launch", "try": "Keep a helper", "predicted": {"low": 0.88, "high": 1.0}, "why": "It is 12%"},
+              {"cause": "system", "try": "Run fewer threads", "predicted": None, "at_most": 0.15, "why": "It is 15%"}]
+
+    def test_the_profilers_own_time_is_never_a_gain(self):
+        k = program(self.PARTS, name="wall time while watched", advice=self.ADVICE, lines=[{"file": "/a.py", "line": 7, "share": 0.55, "source": "sampled", "causes": [{"id": "overhead", "share": 1.0}]}])
+        p = attempts.plan(k)
+        self.assertAlmostEqual(p["metric"]["value"], 1.0)
+        self.assertEqual([r["id"] for r in p["next"]], ["launch", "overhead", "system", "unexplained"])
+        launch, overhead, system, _ = p["next"]
+        self.assertAlmostEqual(overhead["at_most"]["saves"], 0.2)
+        self.assertAlmostEqual(overhead["at_most"]["cost"], 0.8)
+        self.assertNotIn("profiler", overhead["evidence"] + str(overhead["parts"]) + str(overhead["where"]))
+        self.assertEqual((overhead["advice"][0]["about"], round(overhead["advice"][0]["at_most"]["saves"], 6)), ("importing modules", 0.2))
+        self.assertAlmostEqual(p["lines"][0]["share"], 0.1)
+        self.assertEqual([a["id"] for a in p["aside"]], ["profiler", "other_programs"])
+        self.assertAlmostEqual(sum(r["share"] for r in p["next"]) + p["aside"][1]["share"], 1)
+        self.assertEqual((system["evidence"], system["advice"]), ("page faults 0.12 s", []))
+        text = " ".join(" ".join(attempts.steps_text(p)).split())
+        self.assertIn("No change to it saves that", text)
+
+    def test_a_cost_taken_without_the_profiler_stays(self):
+        p = attempts.plan(program(self.PARTS))
+        self.assertEqual(p["metric"]["value"], 2.0)
+        self.assertAlmostEqual(p["next"][1]["at_most"]["cost"], 1.6)
+
+    def test_each_part_has_the_ceiling_of_its_advice(self):
+        launch = attempts.plan(program(self.PARTS, advice=self.ADVICE))["next"][0]
+        self.assertAlmostEqual(launch["at_most"]["saves"], 0.3)
+        self.assertEqual([round(x["at_most"]["saves"], 6) for x in launch["parts"]], [0.24, 0.06])
+        a = launch["advice"][0]
+        self.assertEqual((a["about"], round(a["at_most"]["saves"], 6), a["predicted"]), ("starting a process", 0.24, None))
+
+    def test_the_path_and_not_the_share(self):
+        k = program({"storage": 0.6, "compute": 0.4}, advice=[{"cause": "storage", "try": "Read less", "predicted": None, "at_most": 0.15, "why": "The rest is behind other work"}])
+        rows = attempts.plan(k)["next"]
+        self.assertEqual([(r["id"], r["share"], r["at_most"]["saves"]) for r in rows], [("compute", 0.4, 0.4), ("storage", 0.6, 0.15)])
+        self.assertEqual(rows[1]["advice"][0]["at_most"], rows[1]["at_most"])
+        self.assertIn("60% of the time (sampled), 15% on the path", " ".join(" ".join(attempts.steps_text(attempts.plan(k))).split()))
+
+    def test_waiting_for_a_core_that_the_program_itself_took(self):
+        units = [{"id": f"t{i}", "kind": "thread", "parent": None, "busy": 0.5, "share": 1 / 16, "causes": [], "source": "sampled", "states": {"running": 0.5, "ready": 0.5, "blocked": 0.0, "source": "sampled"}} for i in range(16)]
+        k = program({"system": [("ready, but no core was free", 0.4)], "compute": 0.6}, units=units, cores=8, advice=[{**self.ADVICE[2], "at_most": 0.4}])
+        p = attempts.plan(k)
+        self.assertEqual((p["next"][1]["id"], p["next"][1]["advice"][0]["try"], p["aside"]), ("system", "Run fewer threads", []))
+        k["record"]["target"]["cores"] = 32
+        self.assertEqual([a["id"] for a in attempts.plan(k)["aside"]], ["other_programs"])
+
+    def test_neither_can_look_like_a_gain_in_an_attempt(self):
+        t = attempts.Timing({"id": "x"}, None)
+        t.kept = program(self.PARTS, name="wall time while watched")
+        shares = {c["id"]: c["share"] for c in t.shares()}
+        self.assertAlmostEqual(sum(shares.values()), 1)
+        self.assertAlmostEqual(shares["overhead"], 0.2)
+        self.assertAlmostEqual(shares["other_programs"], 0.3)
+
+    def test_a_program_goes_by_its_command(self):
+        k = program({"compute": 0.9})
+        self.assertEqual(cli.where(k), "python3 report.py")
 
 
 class ProgramTest(Loop):
