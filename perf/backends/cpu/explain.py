@@ -139,9 +139,9 @@ class Program:
 
     def analyse(self, r):
         if id(r) not in self.done:
-            at = {x[1] for o in r.ops if (x := self.lines.find(o.addr))}
+            at = {x for o in r.ops if (x := self.lines.find(o.addr))}
             # a remark is given at the loop's own line, which the back edge or the first instruction usually has
-            words = [t for line, ok, t in self.remarks if line in at and not ok]
+            words = [t for file, line, ok, t in self.remarks if (file, line) in at and not ok]
             self.done[id(r)] = pipeline.analyse(r, self.costs, words)
         return self.done[id(r)]
 
@@ -594,9 +594,9 @@ def _why(s, request) -> dict:
             threads, groups, rec, part = _only(s, prog, threads, groups, rec, slide)
             cost, rough = sum(t.cpu for t in threads.values()) / 1e9, min(1.0, 2 / len(rec.samples) ** 0.5)
             metric = {"name": f"{s.function}'s time on a core in the whole run", "unit": "seconds", "value": cost, "low": cost * (1 - rough), "high": cost * (1 + rough), "samples": len(rec.samples), "source": "sampled"}
-            caveats.insert(0, f"Explained in the program's own run, with its real arguments and data: {s.function} took {part:.0%} of the {span / 1e9:.2f} s run's time on a core. "
+            caveats.insert(0, f"Explained in {s.program[0].name + "'s" if s.program else "the program's own"} run, with its real arguments and data: {s.function} took {part:.0%} of the {span / 1e9:.2f} s run's time on a core. "
                               "To see it with other sizes, give one of its arguments a value.")
-        here = sorted(at[1] for at in missed if at[0] == s.path.name)
+        here = list(at[1] if at[0] == s.path.name else f"{at[0]}:{at[1]}" for at in sorted(missed) if at[0] in s.names)
         blind = f"The replay of its addresses didn't reach line{'s' * (len(here) > 1)} {', '.join(map(str, here[:4]))}, so cache misses there are in the unexplained part." if here else ""
         if blind:
             caveats.insert(0, blind)
@@ -754,14 +754,14 @@ def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveat
         if x.tid in threads and x.pc:
             at = prog.lines.find(x.pc - slide)
             here = prog.find(x.pc - slide)
-            if at and here and at[0] == s.path.name:
+            if at and here and at[0] in s.names:
                 lines[at] += 1
                 owner.setdefault(at, here[1])
     n = sum(1 for x in rec.samples if x.tid in threads) or 1
     if one:                                         # no samples: a line's part is its part of the loop's instructions
         for o in one.ops:
             at = prog.lines.find(o.addr)
-            if at and at[0] == s.path.name:
+            if at and at[0] in s.names:
                 lines[at] += 1
                 owner.setdefault(at, (one.function, one.lo, one.hi))
         n = len(one.ops)
@@ -815,6 +815,9 @@ def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveat
             caveats.append(f"The system moved the threads between cores {jumps} times.")
     if threads_asked:
         caveats.append("The number of threads can't be set here: the program decides it, and a function runs on one.")
+    caveats += s.notes
+    if s.files:
+        caveats.append(f"Built with {len(s.files)} other file{'s' * (len(s.files) > 1)} of the project: {', '.join(f.name for f in s.files[:6])}{' and more' if len(s.files) > 6 else ''}.")
     if s.made_up:
         caveats.insert(0, "Made up here: " + "; ".join(s.made_up) + ". Other sizes or values can have another cause.")
     if s.instead:

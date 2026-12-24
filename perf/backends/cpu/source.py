@@ -13,14 +13,16 @@ import signal
 import subprocess
 import sys
 import tempfile
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 from types import SimpleNamespace
 
+import project
+
 HERE = Path(__file__).resolve().parent
-CPP = (".cc", ".cpp", ".cxx", ".mm")
+CPP = project.CPP
 SIZE = re.compile(r"^(n|m|len|length|count|size|num|total|rows|cols|width|height|samples|elements)$|(^|_)(len|length|count|size|num)$|^(n|num)_|Count$|Size$|Len$")
 SANDBOX = ('(version 1)(allow default)(deny network*)(deny file-write*)(allow file-write* (subpath "{tmp}"))'
            '(allow file-write-data (literal "/dev/null"))(deny file-read-data (subpath "/Users"))(allow file-read-data (subpath "{tmp}"))')
@@ -51,6 +53,10 @@ def call(cmd, cwd=None, timeout=30, **kw):
         raise
 
 
+def compiler(path):
+    return "clang++" if path.suffix.lower() in CPP else "clang"
+
+
 @dataclass
 class Param:
     name: str
@@ -78,6 +84,9 @@ class Subject:
     symbol: str = ""            # its name in the machine code
     kept_out: bool = False      # the compiler would have merged it into its callers
     instead: str = ""           # why its inputs are made up although the file has a program
+    program: tuple | None = None        # (file, flags) of the main it is explained in, when that is another file
+    files: list = field(default_factory=list)       # the project's other files that were linked in
+    notes: list = field(default_factory=list)       # what a reader should know about how it was built
 
     @property
     def digest(self):
@@ -85,7 +94,11 @@ class Subject:
 
     @property
     def compiler(self):
-        return "clang++" if self.path.suffix.lower() in CPP else "clang"
+        return compiler(self.path)
+
+    @property
+    def names(self):
+        return {self.path.name, *(f.name for f in self.files)}
 
     def args(self, mode, ms=0, samples=0):
         lens = [int(p.value) for p in self.params if p.role == "buffer"]
@@ -252,7 +265,7 @@ class Built:
     tmp: Path
     run: Path                   # the program, or the function's caller
     probe: Path | None
-    remarks: list               # (line, passed, text) from the vectorizer
+    remarks: list               # (file, line, passed, text) from the vectorizer
     focus: object = None        # (lines) -> another probe that watches only the functions with these lines in them, or None
 
 
@@ -301,6 +314,25 @@ def helpers(l1_kb, l2_kb) -> Path:
     return out
 
 
+def _error(err, path):
+    return "It doesn't compile: " + next((x for x in err.splitlines() if "error:" in x), err.strip()[:300]).replace(str(path), path.name)
+
+
+def _object(tmp, path, flags, *more, name=None):
+    """Compile one more file of the project. (object or None, what the compiler said)"""
+    out = tmp / (name or f"{path.stem}-{hashlib.sha256(str(path).encode()).hexdigest()[:8]}.o")
+    code, _, err = call([compiler(path), *flags, f"-I{path.parent}", "-gline-tables-only", "-w", *more, "-c", path, "-o", out], cwd=path.parent, timeout=60)
+    return out if code == 0 else None, err
+
+
+WATCH = ("-fsanitize=thread", "-fno-vectorize", "-fno-slp-vectorize", "-mllvm", "-tsan-instrument-read-before-write=1")
+REMARKS = ("-Rpass=loop-vectorize", "-Rpass-missed=loop-vectorize", "-Rpass-analysis=loop-vectorize")
+
+
+def _flags(theirs, file, s):
+    return project.flags_for(file, theirs, s.flags, lambda f, _: check_flags(f))
+
+
 def build(s: Subject, tmp: Path, chip, probe=True) -> Built:
     tmp = Path(tmp).resolve()
     h = helpers(chip["l1_kb"], chip["l2_kb"])
@@ -317,28 +349,69 @@ def build(s: Subject, tmp: Path, chip, probe=True) -> Built:
         merged = [*base, "-Rpass=inline", "-c", src, "-o", tmp / "merged.o"]
         base += ["-mllvm", f"-force-attribute={s.symbol}:noinline"]
     (tmp / "shim.dylib").write_bytes((h / "shim.dylib").read_bytes())
+    said, others, linker = {}, Future(), [s.compiler]
+
+    def remarks(err, path):
+        return [(path.name, int(m[2]), "vectorized loop" in m[4], m[4].split(" [-R")[0]) for m in re.finditer(r"^(.+?):(\d+):(\d+): remark: (.*)$", err, re.M) if Path(m[1]).name == path.name]
+
+    def more(path, theirs):
+        flags = _flags(theirs, path, s)
+        o, err = _object(tmp, path, flags, *REMARKS)
+        said[path] = (flags, err, o)
+        return o
 
     def plain():
-        code, _, err = call([*base, "-Rpass=loop-vectorize", "-Rpass-missed=loop-vectorize", "-Rpass-analysis=loop-vectorize", "-c", src, "-o", tmp / "run.o"], cwd=s.path.parent, timeout=60)
+        code, _, err = call([*base, *REMARKS, "-c", src, "-o", tmp / "run.o"], cwd=s.path.parent, timeout=60)
         if code != 0:
-            raise Refused("It doesn't compile: " + next((x for x in err.splitlines() if "error:" in x), err.strip()[:300]).replace(str(s.path), s.path.name))
-        code, _, bad = call([s.compiler, tmp / "run.o", *([h / "call.o"] if alone else [tmp / "shim.dylib"]), "-o", tmp / "run"], timeout=60)
+            raise Refused(_error(err, s.path))
+        helper = [h / "call.o"] if alone else [tmp / "shim.dylib"]
+        files = project.Files(call, s.path)
+        extra, twice = project.partners(files, [tmp / "run.o"], more, [s.program] if s.program else [])
+        if extra is None:
+            raise Refused(_error(said[s.program[0]][1], s.program[0]))
+        s.files = [f for f, _ in extra]
+        if any(compiler(f) == "clang++" for f in s.files):
+            linker[0] = "clang++"
+        s.notes += [f"{n} is defined in {' and in '.join(where)}. The first was used." for n, where in twice[:3]]
+        if len(s.names) < 1 + len(s.files):
+            s.notes.append("Two of the linked files have the same name, so their lines can't be told apart.")
+        others.set_result([(f, o, said[f][0]) for f, o in extra])
+        code, _, bad = call([linker[0], tmp / "run.o", *(o for _, o in extra), *helper, "-o", tmp / "run"], timeout=60)
         if code != 0:
-            raise Refused("It doesn't link by itself: " + bad.strip().splitlines()[0][:300] if bad.strip() else "It doesn't link by itself.")
+            gone = re.findall(r'^\s+"(.+?)", referenced from:', bad, re.M)
+            if gone:
+                failed = [f.name for f, (_, _, o) in said.items() if o is None]
+                raise Refused(f"It doesn't link: nothing {'in its project' if files.known else 'in the files beside it'} defines {', '.join(x.removeprefix('_') for x in gone[:3])}{' and more' if len(gone) > 3 else ''}."
+                              + (f" {', '.join(failed[:3])} didn't compile." if failed else ""))
+            raise Refused("It doesn't link: " + (bad.strip().splitlines() or ["the linker didn't say why"])[0][:300])
         call(["/usr/bin/dsymutil", tmp / "run", "-o", tmp / "run.dSYM"], timeout=60)
-        return [(int(m[2]), "vectorized loop" in m[4], m[4].split(" [-R")[0]) for m in re.finditer(r"^(.+?):(\d+):(\d+): remark: (.*)$", err, re.M) if Path(m[1]).name == s.path.name]
+        return remarks(err, s.path) + [x for f in s.files for x in remarks(said[f][1], f)]
 
-    def watched(name="probe", *more):
-        code, _, _ = call([*base, "-fsanitize=thread", "-fno-vectorize", "-fno-slp-vectorize", "-mllvm", "-tsan-instrument-read-before-write=1", *more, "-c", src, "-o", tmp / f"{name}.o"], cwd=s.path.parent, timeout=60)
-        if code == 0:
-            code, _, _ = call([s.compiler, tmp / f"{name}.o", h / "probe.o", *([h / "callprobe.o"] if alone else []), "-o", tmp / name], timeout=60)
+    def guarded():
+        try:
+            return plain()
+        finally:
+            if not others.done():                   # whoever waits for the list must not wait for ever
+                others.set_result(None)
+
+    def watched(name="probe", *how, only=None):
+        code, _, _ = call([*base, *WATCH, *how, "-c", src, "-o", tmp / f"{name}.o"], cwd=s.path.parent, timeout=60)
+        extra = others.result()
+        if code != 0 or extra is None:
+            return False
+        with ThreadPoolExecutor(3) as ex:           # those without a line that matters run at their own speed
+            objs = list(ex.map(lambda x: x[1] if only is not None and x[0].name not in only else _object(tmp, x[0], x[2], *WATCH, name=f"{x[1].stem}-{name}.o")[0], extra))
+        if None in objs:
+            return False
+        code, _, _ = call([linker[0], tmp / f"{name}.o", *objs, h / "probe.o", *([h / "callprobe.o"] if alone else []), "-o", tmp / name], timeout=60)
         if code == 0:
             call(["/usr/bin/dsymutil", tmp / name, "-o", tmp / f"{name}.dSYM"], timeout=60)
         return code == 0
 
     def focus(lines):
         """Everything else then runs at its own speed, so a long preparation is soon over."""
-        if not watched("whole", "-fno-inline"):
+        theirs = {f for f, _ in lines}
+        if not watched("whole", "-fno-inline", only=theirs):
             return None
         _, out, _ = call(["/usr/bin/nm", "-n", tmp / "whole.o"])
         own = {x.split()[-1] for x in out.splitlines() if re.search(r" [tT] ", x)}
@@ -347,14 +420,14 @@ def build(s: Subject, tmp: Path, chip, probe=True) -> Built:
         table = Lines(tmp / "whole.dSYM")
         keep = {at[i][1] for a, f, n, end in table.rows if not end and (Path(f).name, n) in lines and (i := bisect.bisect_right(at, (a, "\uffff")) - 1) >= 0}
         (tmp / "others.txt").write_text("".join(f"fun:{x.removeprefix('_')}\n" for x in sorted(own - keep)))
-        return tmp / "focus" if keep and watched("focus", "-fno-inline", f"-fsanitize-ignorelist={tmp / 'others.txt'}") else None
+        return tmp / "focus" if keep and watched("focus", "-fno-inline", f"-fsanitize-ignorelist={tmp / 'others.txt'}", only=theirs) else None
     with ThreadPoolExecutor(3) as ex:
-        a, b = ex.submit(plain), ex.submit(watched) if probe else None
+        a, b = ex.submit(guarded), ex.submit(watched) if probe else None
         c = ex.submit(call, merged, s.path.parent, 60) if merged else None
-        remarks, ok = a.result(), bool(b and b.result())
+        words, ok = a.result(), bool(b and b.result())
         if c:
             s.kept_out = bool(re.search(rf"remark: '([\w:~]*::)?{re.escape(s.function)}(\([^']*\))?' inlined into", c.result()[2]))
-    return Built(tmp, tmp / "run", tmp / "probe" if ok else None, remarks, focus)
+    return Built(tmp, tmp / "run", tmp / "probe" if ok else None, words, focus)
 
 
 def sandboxed(tmp, *cmd):
@@ -490,6 +563,20 @@ class Lines:
         return (Path(self.rows[i][1]).name, self.rows[i][2]) if self.rows[i][2] else None
 
 
+def _find_program(s):
+    """The file has no main: is there one program in the project that calls this function itself?"""
+    try:
+        symbol = declared(s.path, s.function, s.compiler, s.flags).get("mangledName", "_" + s.function).removeprefix("_")
+    except Refused:
+        return                                      # signature() says what is wrong with it
+    with tempfile.TemporaryDirectory(prefix="perf-") as tmp:
+        got = project.programs(project.Files(call, s.path), s.function, symbol, lambda f, x: _object(Path(tmp), f, _flags(x, f, s))[0])
+    if len(got) == 1:
+        s.within, s.program = True, got[0]
+    elif got:
+        s.notes.append(f"Its inputs could be real: {', '.join(f.name for f, _ in got[:4])} call it. Which one to run isn't clear, so none was.")
+
+
 def subject(request, alone=False) -> Subject:
     """What was asked for. A function of a file that has a main is explained in that program's own run, with the arguments and data it really
     gets, unless inputs were given or `alone` says that this didn't work."""
@@ -502,6 +589,8 @@ def subject(request, alone=False) -> Subject:
         s.function = None
     elif s.function and not alone and not request.inputs:
         s.within = "main" in functions(path, s.compiler, flags)
+        if not s.within:
+            _find_program(s)
     elif s.function is None:
         got = functions(path, s.compiler, flags)
         if "main" not in got:
