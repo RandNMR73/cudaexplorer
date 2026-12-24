@@ -9,7 +9,33 @@ To read a timeline another tool saved, which needs no GPU, see [PERF_TRACE.md](P
 
 ## The grade
 
-GRADE_GOES_HERE
+Single kernels, on an L4, 2026-12-23, printed by `perf/check.py`'s grade. Only the 10 held-out kernels count.
+
+```
+FAIL  right main cause: 7 of 10
+FAIL  time explained: 8 of 10 at 95% or more
+FAIL  first answer: slowest 199.05 s
+FAIL  proof: 6 of 8 fixes won inside the predicted range
+```
+
+| Held-out miss | What happened |
+| --- | --- |
+| `curve`, `fahrenheit` | the timing tools refused the kernel's machine code, so only its time is known and the record says so |
+| `halo` | said `compute`; the planted cause is `occupancy`. A wrong answer, with nothing in the record to warn of it |
+| `rays` (proof) | the fix won by more than predicted: 0.173 of the time, where the range began at 0.183 |
+
+Of the 8 tuning kernels, `poly` and `votes` were refused in the same way and the other 6 were right.
+
+PROGRAM_GRADE_GOES_HERE
+
+| Line in [FORMAT.md](../perf/FORMAT.md) | State |
+| --- | --- |
+| Right main cause | not proven: 7 of 10 kernels. No false alarm, but one healthy kernel got no answer |
+| Time explained | not proven: 8 of 10 kernels |
+| Unmodified code | proven on the L4, for the kernels the timing tools accept |
+| First answer under 10 seconds | not possible here: a rented card, a build and three captures took 20 to 199 seconds |
+| Proof | not proven: 6 of 8 |
+| Agents | the shared command line and MCP both read this backend; an answer through MCP was not tried on a card |
 
 ## Where the numbers come from
 
@@ -45,6 +71,22 @@ Two of NVIDIA's driver packages of that version were checked against their publi
 Then only the plain time is known, the rest is `unexplained`, and the record gives the tool's own reason.
 
 **One warp stands for all** when instructions are counted. A kernel whose warps do very different work gets a rough `compute` share.
+
+## Whole programs, in any language
+
+`python3 explorer.py why --on cuda --run python train.py` runs a whole program in a container of its own in your Modal workspace. CUDA loads a small
+library into it ([cuda_watch.cpp](../perf/backends/cuda/cuda_watch.cpp)), whatever language started it. That library records every kernel, copy and CUDA call,
+and the line each launch came from: the innermost Python line that isn't in an installed package, or the C++ line from the debug tables (`-g`).
+
+- The time runs from when the program started CUDA to its end, and comes from three plain runs. The shares come from a fourth, recorded one.
+- Time with no kernel running is `transfer`, `launch` (the program was inside a CUDA call) or `overhead` (it wasn't).
+- **Why a kernel is slow inside isn't known here.** That time is `unexplained`, except that a kernel with fewer blocks than the card has SMs is `occupancy`.
+  NVIDIA's stall sampling (CUPTI) was tried on Modal: it lists its 38 stall reasons and then refuses to start, and the same missing driver file is the only library
+  that doesn't load.
+- Only the files the command, its scripts and its imports name are sent, and the record lists them. Data files the program opens by itself aren't found.
+- A run that takes longer than 120 seconds is stopped.
+
+LANGUAGES_GO_HERE
 
 ## What it changes and makes up
 
