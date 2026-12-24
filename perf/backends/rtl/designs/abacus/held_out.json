@@ -1,0 +1,10 @@
+[
+ {"work": [128, 128, 128], "set": {}, "cause": "compute", "why": "128 steps against 15 cycles of crossing for each of 256 tiles; 64 loads, most of them beside a multiply"},
+ {"work": [64, 8, 64], "set": {}, "cause": "dependency", "why": "8 steps, then 15 cycles until the last one has crossed, for each of 64 tiles"},
+ {"work": [96, 64, 96], "set": {"MEM_BW": 1}, "cause": "memory", "why": "256 cycles to store a tile that takes 64 steps, and 512 to load a panel"},
+ {"work": [64, 64, 64], "set": {"BANKS": 1}, "cause": "sharing", "why": "A and B through one port: a lost cycle for each step, and more while the mover writes"},
+ {"work": [33, 256, 129], "set": {"GRID": 32, "PAD_KB": 64, "MEM_BW": 128}, "cause": "divergence", "why": "one row and one column too many for the grid: 42% of the units have work over all tiles"},
+ {"work": [64, 16, 64], "set": {"MEM_LATENCY": 800}, "cause": "memory", "why": "16 loads of 800 cycles against 64 tiles of about 35"},
+ {"work": [240, 256, 240], "set": {"GRID": 16, "PAD_KB": 256, "MEM_BW": 64}, "cause": "compute", "why": "whole tiles of 256 steps, and everything stays in the scratchpad"},
+ {"work": [64, 64, 64], "set": {"GRID": 32, "PAD_KB": 1, "MEM_BW": 128, "MEM_LATENCY": 1}, "cause": "transfer", "why": "parts of 8 steps, two loads of 8 rows for each, and one row a cycle through the mover"}
+]
