@@ -34,7 +34,7 @@ With no counter to read, every cause is an experiment. The kernel's AIR is rewri
 | --- | --- | --- |
 | time of a dispatch | the GPU's own start and end, over many runs. Building the command buffer, handing it over, waiting for the start and waiting to be told are listed apart. Nothing is copied: the CPU and GPU share memory | measured |
 | how often each line ran, and with how many of its 32 lanes | a copy of the kernel that counts itself | exact for the inputs used |
-| `memory`, `l1_miss` | a copy in which each access goes through a mask that the host sets. The same instructions run with all accesses kept within 4 KB, within 128 KB, and where they belong | measured |
+| `memory`, `l1_miss` | a copy in which each access goes through a mask that the host sets. The same instructions run with all accesses kept within 4 KB (the first cache), within 1 MB (the cache all cores share), and where they belong | measured |
 | the same for one line | only that line's access is kept near | measured |
 | `sync` | copies in which atomic operations are plain ones, or barriers are left out | measured |
 | `divergence` | when lanes are idle, a copy in which the 32 threads of a SIMD group go the same way | measured |

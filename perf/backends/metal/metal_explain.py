@@ -19,7 +19,7 @@ import metal_facts as facts
 import metal_run as R
 from metal_plan import Plan, Refused
 
-NEAR, MIDDLE = 4 << 10, 128 << 10               # bytes that stay in a core's first cache, and in the cache all cores share
+NEAR, MIDDLE = 4 << 10, 1 << 20                 # bytes that stay in a core's first cache (latency rises from 128 KB on), and in the cache all cores share (bandwidth falls from 4 to 8 MB on)
 TARGET, MOST = 0.004, 0.06                      # seconds of a dispatch worth measuring, and the most that one may take here
 SAYS = {
     "compute": ("arithmetic", None, None),
@@ -252,7 +252,7 @@ def account(lab, got, price):
     if whole:
         near, mid = gone("near"), min(gone("middle"), gone("near"))
         if mid > noise:
-            parts.append(("memory", mid, "measured", f"with every access kept within {MIDDLE >> 10} KB the same instructions took {mid:.0%} less time"))
+            parts.append(("memory", mid, "measured", f"with every access kept within {MIDDLE >> 20} MB the same instructions took {mid:.0%} less time"))
         if near - mid > noise:
             parts.append(("l1_miss", near - mid, "measured", f"keeping them within {NEAR >> 10} KB took another {near - mid:.0%} away"))
         sync = []
