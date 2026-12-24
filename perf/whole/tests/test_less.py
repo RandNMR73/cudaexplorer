@@ -92,6 +92,14 @@ class Less(unittest.TestCase):
                     self.assertNotIn("NumPy", got["try"].split("Then")[0])
                     self.assertEqual(got["at_most"], .8)
 
+    def test_one_line_under_two_causes_is_said_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "words.py"
+            f.write_text("def f(a, b):\n for w in a:\n  if w in b:\n   n = 1\n")
+            at = Counter({(str(f), 3): 1.0})
+            got = advice.advise([(7.0, "overhead", WORK), (2.0, "compute", "the program's own code")], {("overhead", WORK): at, ("compute", "the program's own code"): at}, 10.0)
+            self.assertEqual([a["cause"] for a in got], ["overhead"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -65,7 +65,7 @@ def advise(ranked, item_line, wall, item_function=None) -> list:
             said = own_work(item_line[cause, item], (item_function or {}).get((cause, item)) or Counter())
         else:
             said = TRY.get(item.split(":")[0] if item.startswith("page faults") else item) or ("Make fewer and larger calls, for example through a buffer" if item.startswith("system call") else None)
-        if not said:
+        if not said or fewer and any(a["try"].startswith(fewer) for a in out):          # one slow line can show under two causes
             continue
         at = f" (at {Path(line[0][0][0]).name}:{line[0][0][1]})" if line else ""
         out.append({"cause": cause, "try": said + ("" if own else at), "predicted": None, "at_most": round(share, 3),
