@@ -715,8 +715,8 @@ def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveat
         caveats.append("The number of threads can't be set here: the program decides it, and a function runs on one.")
     if s.made_up:
         caveats.insert(0, "Made up here: " + "; ".join(s.made_up) + ". Other sizes or values can have another cause.")
-    if s.function and not s.given:
-        caveats.append("The sizes were chosen to fit in the first cache, so this doesn't show what larger data costs.")
+    if s.function and s.sized:
+        caveats.append("The lengths made up here fit in the first cache, so this doesn't show what longer inputs cost.")
     if dropped > 0.1:
         caveats.append(f"{dropped:.0%} of the counter samples were left out because another program had used the core in between.")
     unchecked = sum(g.unchecked * g.cycles for g in groups.values()) / cycles

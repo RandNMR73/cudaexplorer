@@ -256,6 +256,14 @@ class Whole(unittest.TestCase):
         self.assertIn(5, [x["line"] for x in r["lines"]])
         self.assertTrue(r["causes"])
 
+    def test_the_first_cache_is_only_mentioned_when_lengths_were_picked_to_fit_it(self):
+        columns = ("float table[1024][2048];\n"                    # 8 MB of its own, and no arguments
+                   "float columns(void) { float s = 0; for (int j = 0; j < 2048; j++) for (int i = 0; i < 1024; i++) s += table[i][j]; return s; }\n")
+        for code, function, noted in ((STEPS, "gather", True), (columns, "columns", False)):
+            with self.subTest(function):
+                r, _ = self.why(code, function)
+                self.assertEqual(any("fit in the first cache" in x for x in r["caveats"]), noted)
+
     def test_samples_that_dont_fit_are_not_an_answer(self):
         def slower(*a, **k):
             rec = recorded(*a, **k)

@@ -71,7 +71,7 @@ class Subject:
     made_up: list = field(default_factory=list)
     range: int = 1
     bytes: int = 0              # what one call reaches
-    given: bool = False         # the person set a size
+    sized: bool = False         # lengths were picked here, to fit in the first cache
 
     @property
     def digest(self):
@@ -362,7 +362,7 @@ def choose_inputs(s: Subject, b: Built, given: dict, chip):
     if unknown:
         raise Refused(f"{s.function} has no argument called {unknown[0]}. It has {', '.join(p.name for p in s.params)}.")
     lens = [p for p in s.params if p.role == "length" and p.name not in given]
-    s.given = any(p.role == "length" and p.name in given for p in s.params)
+    s.sized = bool(lens) and not any(p.role == "length" and p.name in given for p in s.params)
     for p in s.params:
         if p.name in given:
             try:
