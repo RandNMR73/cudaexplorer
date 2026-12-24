@@ -391,8 +391,8 @@ def _function(s, b, costs, chip, request, lap) -> Run:
         return {v[0]: Thread(v[0], *span, span[1] - span[0], ins, int(ins * exact), 0)}, slide, metric
     alone = None if request.options.get("record") or not fast else _closed(s, prog, places, exact)
     lap("read the code")
-    return Run(source.sandboxed(b.tmp, b.run, *s.args("count", 450)), b.tmp, prog, 500, metric, threads, exact, alone, None, places, lines,
-               "" if fast else "it only ever ran on efficiency cores, and the causes are worked out for performance cores")
+    return Run(source.sandboxed(b.tmp, b.run, *s.args("count", 450)), b.tmp, prog, 500, metric, threads, exact=exact, alone=alone, places=places, lines=lines,
+               unsure="" if fast else "it only ever ran on efficiency cores, and the causes are worked out for performance cores")
 
 
 def _program(s, b, costs, chip, request, lap) -> Run:

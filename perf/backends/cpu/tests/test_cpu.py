@@ -1,10 +1,13 @@
 """The CPU backend's own tests, from saved output: they need no counters, no compiler and no Mac."""
 import json
+import re
+import subprocess
 import sys
 import tempfile
 import unittest
 from collections import Counter
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent), str(HERE.parents[2])]
@@ -179,6 +182,55 @@ class Replay(unittest.TestCase):
         self.assertGreater(alone[step]["n"], 10**5)
         self.assertEqual([k for k, v in alone.items() if v["n"]], [step])
         self.assertNotIn(fill, {k for k, v in again.items() if v["l1"] > 0.5 * v["n"]})
+
+
+STEPS = """#include <stddef.h>
+unsigned gather(const unsigned *values, const unsigned char *order, size_t count) {
+  unsigned total = 0;
+  for (size_t i = 0; i < count; i++)
+    total += values[order[i]];
+  return total;
+}
+"""
+
+
+def recorded(cmd, names, micros=1000, limit=20, cwd=None, ran=lambda: None, **_):
+    """Stands in for Xcode's recorder only: the program really runs, and the samples are made up, all in the longest loop of the test's own code."""
+    out = subprocess.run([*map(str, cmd)], cwd=cwd, capture_output=True, text=True, timeout=limit + 25).stdout
+    ran()
+    loops = [r for f, o in pipeline.disassemble(cwd / "run").items() if o and not f.startswith(("perf_", "__", "0x")) for r in pipeline.regions(f, o) if r.loop]
+    r = max(loops, key=lambda r: (r.function.strip("_") == "gather", len(r.ops)))      # a function on its own has the harness around it
+    tid, slide = (int(re.search(rf"^@perf {w} (\d+)", out, re.M)[1]) for w in ("(?:phase|thread)", "image"))
+    names = (*collect.FIXED, *(n for n in names if n not in collect.FIXED))
+    each = {"FIXED_CYCLES": 2 * 10**6, "FIXED_INSTRUCTIONS": 10**6}
+    samples = [collect.Sample(i * micros * 1000, tid, "main", 4, True, r.lo + slide, tuple(i * each.get(n, 0) for n in names)) for i in range(2000)]
+    return collect.Recording(names, samples, out, 0)
+
+
+@unittest.skipUnless(sys.platform == "darwin", "it builds and runs a program for this Mac")
+class Whole(unittest.TestCase):
+    """All of why() on the path that records, with the build, the inputs, the timing and the replay as they are."""
+
+    def why(self, code, function):
+        from backends import Request
+        with tempfile.TemporaryDirectory(prefix="perf-test-") as d, mock.patch.object(collect, "record", side_effect=recorded) as record, \
+                mock.patch.object(explain, "_explain", side_effect=explain._explain) as explained:
+            f = Path(d) / "steps.c"
+            f.write_text(code)
+            r = explain.why(Request(f, function, options={"record": 1}))
+        self.assertTrue(record.called)
+        self.assertNotIn("couldn't be replayed", " ".join(r["caveats"]))
+        self.assertTrue(r["causes"])
+        return r, explained.call_args[0][2]
+
+    def test_a_function_on_its_own(self):
+        r, places = self.why(STEPS, "gather")
+        self.assertGreater(places["steps.c", 5]["n"], 1000)
+        self.assertIn(5, [x["line"] for x in r["lines"]])
+
+    def test_a_program(self):
+        r, places = self.why(PHASES, None)
+        self.assertGreater(places["steps.c", 8]["n"], 10**6)
 
 
 if __name__ == "__main__":
