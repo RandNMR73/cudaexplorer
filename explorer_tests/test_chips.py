@@ -132,6 +132,40 @@ class Steps(unittest.TestCase):
         self.assertNotIn("R_RISCV", got["bytes"]["text"])
 
 
+@unittest.skipUnless(BREW, "needs Homebrew's LLVM")
+class CloseUp(unittest.TestCase):
+    """Cycle by cycle and the memory map, on builds for chips this Mac isn't."""
+
+    def test_a_riscv_loop_says_what_it_waited_for(self):
+        import cycles
+        import deep
+        built = deep.listing(SAXPY, target="sifive-p670")
+        loop = deep.loops_of(built)[0]
+        got = cycles.look(built, loop["start"], loop["end"], "sifive-p670")
+        said = {built["rows"][s["row"]]["op"]: [w["text"] for w in s["waits"]] for s in got["steps"] if s["turn"] == 0}
+        self.assertEqual(got["kind"], "modelled")
+        self.assertTrue(any("v12 from vfmacc.vv, this turn" in w for w in said["vse32.v"]), said)
+
+    def test_riscv_registers(self):
+        import cycles
+        rw = lambda t: tuple(map(set, cycles._reads_writes(t, "riscv64", "intel")))         # noqa: E731
+        self.assertEqual(rw("vfmacc.vf\tv10, fa0, v8"), ({"v10", "fa0", "v8", "vl"}, {"v10"}))
+        self.assertEqual(rw("vse32.v\tv10, (a5)"), ({"v10", "a5", "vl"}, set()))
+        self.assertEqual(rw("sh2add\ta5, a3, a1"), ({"a3", "a1"}, {"a5"}))
+        self.assertEqual(rw("vsetvli\ta4, a0, e32, m2, ta, ma"), ({"a0"}, {"a4", "vl"}))
+        self.assertEqual(rw("bnez\ta0, .LBB0_2"), ({"a0"}, set()))
+        self.assertEqual(rw("vsseg2e32.v\tv8, (a5)"), ({"v8", "a5", "vl"}, set()))
+        self.assertEqual(rw("vsub.vv\tv8, v9, v10"), ({"v9", "v10", "vl"}, {"v8"}))
+
+    def test_only_this_macs_own_builds_are_measured_or_recorded(self):
+        import cycles
+        import memory
+        self.assertEqual([t for t in core.TARGETS if core.on_this_mac(t)], ["arm-native", "arm-v8"])
+        with self.assertRaisesRegex(core.Refused, "this Mac's own core"):
+            memory.trace(SAXPY, target="neoverse-v1")
+        self.assertIn("error", cycles.compare({"source": SAXPY, "target": "neoverse-v1"}, {}, 0, 0, {}))
+
+
 class Fair(unittest.TestCase):
     """How two results are compared."""
     REAL = core.plan("//@ tolerance = 1e-3\nvoid kernel(size_t n, float *y) { }")

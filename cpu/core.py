@@ -53,6 +53,11 @@ for _t in TARGETS.values():
         _t["runs_in"] = [r for r in _t["runs_in"] if catalog.runner_path(r) is not None]
         _t["runs"], _t["places"] = bool(_t["runs_in"]), [catalog.RUNNERS[r]["label"] for r in _t["runs_in"]]
 TARGETS.update(catalog.targets())
+
+
+def on_this_mac(target):
+    """Whether this Mac's own processor runs the build itself, not an emulator or Rosetta 2: only then can it be measured or recorded."""
+    return TARGETS[target]["runs"] and TARGETS[target]["arch"] == "arm64" and not TARGETS[target].get("runs_in")
 # llvm-mca's CPUs. `table` is the scheduling table LLVM really uses for it (llvmorg-23.1.8, AArch64Processors.td, X86.td).
 MODELS = {
     "arm64": [

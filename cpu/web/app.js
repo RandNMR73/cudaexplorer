@@ -131,7 +131,7 @@
     grouped(options.map(([v, text, off, group]) => [group, h("option", { value: v, selected: v === value, disabled: off }, text)])));
   const grouped = (rows) => [...new Set(rows.map(([g]) => g))].flatMap((g) => { const mine = rows.filter(([x]) => x === g).map(([, o]) => o); return g ? h("optgroup", { label: g }, mine) : mine; });
   /* Another target for a side. A chip by name is modelled as itself. */
-  const aim = (s, v) => { s.target = v; s.controls = null; const cpu = S.state.targets[v].cpu; if (cpu) s.cpu = cpu; else if (!S.state.models[s.arch].some((m) => m.id === s.cpu)) s.cpu = S.state.models[s.arch][0].id; };
+  const aim = (s, v) => { s.target = v; s.controls = null; const cpu = S.state.targets[v].cpu; deep.aim(s, cpu); if (cpu) s.cpu = cpu; else if (!S.state.models[s.arch].some((m) => m.id === s.cpu)) s.cpu = S.state.models[s.arch][0].id; };
   /* What to build a side with: a Python, or a target and a compiler. */
   function pickers(s) {
     const t = S.state, here = (x) => x.archs.includes(s.arch);
@@ -198,6 +198,7 @@
     S.line = line;
     for (const s of both) s.list?.mark(line, s !== from);
     S.marks.set(line ? [{ range: new monaco.Range(line, 1, line, 1), options: { isWholeLine: true, className: "srcline" } }] : []);
+    deep.mark(line);
   }
 
   function problems() {
@@ -215,9 +216,11 @@
   }
 
   /* ---------------- results */
-  const TABS = [["overview", "Overview"], ["sweep", "Cache sweep"], ["model", "Pipeline model"], ["vec", "Vectorization"], ["check", "Output check"], ["across", "Across chips"]];
+  const TABS = [["overview", "Overview"], ["sweep", "Cache sweep"], ["model", "Pipeline model"], ["vec", "Vectorization"], ["check", "Output check"], ["across", "Across chips"], ["cycles", "Cycle by cycle"], ["memory", "Memory map"]];
+  const deep = KXDeep({ both, sides: SIDES, args, key, py, tab: () => S.tab, state: () => S.state, draw: () => draw(), row: (s, i) => s.list?.row(i)?.scrollIntoView({ block: "center" }),
+    go: (l) => { S.ed.revealLineInCenterIfOutsideViewport(l); S.ed.setPosition({ lineNumber: l, column: 1 }); point(l); } });
   function draw() {
-    const view = { overview, sweep: sweepView, model: modelView, vec, check, across: () => chips.view() }[S.tab]();
+    const view = { overview, sweep: sweepView, model: modelView, vec, check, across: () => chips.view(), ...deep }[S.tab]();
     $("tabtools").replaceChildren(...(view.tools || []));
     $("out").replaceChildren(...[].concat(view.body));
   }
@@ -435,9 +438,10 @@
     $("about").replaceChildren(h("div", { class: "help" }, h("h2", {}, "CPU explorer"), h("p", {}, "Write a function called kernel. It is built for ARM and x86, and its assembly sits beside the source. Point at a line to see its instructions on both."),
       h("h3", {}, "Compiler steps"), h("p", {}, "Above each listing, Compiler steps shows every form the source takes on the way to the processor, such as LLVM IR, and what each pass changed."),
       h("h3", {}, "Where the numbers come from"), h("dl", {}, h("dt", {}, kind("measured")), h("dd", {}, `Counted by this ${m.cpu} while the ARM build ran on it.`), h("dt", {}, kind("translated")), h("dd", {}, "Counted while Rosetta 2 ran the x86 build. These are ARM cycles of translated code. They aren't an x86 chip's speed."), h("dt", {}, kind("modelled")), h("dd", {}, "Estimated by llvm-mca for a named CPU. Nothing ran."), h("dt", {}, kind("simulated")), h("dd", {}, "Run by Bochs or QEMU, for chips this Mac can't run code for. It shows that the result is right and how many instructions ran, never how fast.")),
+      h("h3", {}, "Close up"), h("p", {}, "Cycle by cycle shows what each instruction of a loop waited for, and what limits the loop. Memory map records every load and store of one call: its steps, the lines it shares and how soon it comes back to them."),
       h("h3", {}, "The //@ lines"), h("p", {}, "Set the size with //@ n = 4096, a buffer's length with //@ A = n*n, and the work with //@ flops = 2*n. Add void reference(…) to check the output. In Python they are #@ lines, and they also give each buffer its type: #@ x: f32[n], and #@ out y: f32[n] for a result."),
       h("h3", {}, "Instructions"), h("p", {}, "Click an instruction's name in a listing to look it up in the ", h("a", { href: "/atlas/", target: "isa" }, "instruction atlas"), ": its forms, its bits, and how long it takes. From the keyboard, ⌘K lists the ones on the current source line."),
-      h("h3", {}, "Keys"), h("dl", {}, [["⌘↵", "Build"], ["Esc", "Leave the compiler steps"], ["⇧⌘↵", "Run both"], ["⌘K", "Commands"], ["1 to 6", "Results tabs"], ["?", "This help"]].flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
+      h("h3", {}, "Keys"), h("dl", {}, [["⌘↵", "Build"], ["Esc", "Leave the compiler steps"], ["⇧⌘↵", "Run both"], ["⌘K", "Commands"], ["1 to 8", "Results tabs"], ["?", "This help"]].flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
       h("form", { method: "dialog", style: "margin-top:16px;text-align:right" }, h("button", { class: "btn" }, "Close"))));
     $("about").showModal();
   };
