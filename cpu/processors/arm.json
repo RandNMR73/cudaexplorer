@@ -1,0 +1,16 @@
+{
+ "about": "ARM server cores, and Fujitsu's and Ampere's own. Raspberry Pi and other boards are in embedded/.",
+ "chips": [
+  {"id": "neoverse-n1", "name": "Neoverse N1", "maker": "Arm", "arch": "arm64", "cpu": "neoverse-n1", "flags": ["-mcpu=neoverse-n1"], "vector": "NEON", "bits": 128, "runs_in": ["qemu-neoverse-n1"], "sold_as": "AWS Graviton2, Ampere Altra"},
+  {"id": "neoverse-n2", "name": "Neoverse N2", "maker": "Arm", "arch": "arm64", "cpu": "neoverse-n2", "flags": ["-mcpu=neoverse-n2"], "vector": "SVE2", "bits": 128, "runs_in": ["qemu-neoverse-n2"], "sold_as": "Microsoft Cobalt 100"},
+  {"id": "neoverse-n3", "name": "Neoverse N3", "maker": "Arm", "arch": "arm64", "cpu": "neoverse-n3", "flags": ["-mcpu=neoverse-n3"], "vector": "SVE2", "bits": 128, "runs_in": ["qemu-arm-max-128"]},
+  {"id": "neoverse-v1", "name": "Neoverse V1", "maker": "Arm", "arch": "arm64", "cpu": "neoverse-v1", "flags": ["-mcpu=neoverse-v1"], "vector": "SVE", "bits": 256, "runs_in": ["qemu-neoverse-v1"], "sold_as": "AWS Graviton3"},
+  {"id": "neoverse-v2", "name": "Neoverse V2", "maker": "Arm", "arch": "arm64", "cpu": "neoverse-v2", "flags": ["-mcpu=neoverse-v2"], "vector": "SVE2", "bits": 128, "runs_in": ["qemu-arm-max-128"], "sold_as": "AWS Graviton4, Google Axion"},
+  {"id": "neoverse-v3", "name": "Neoverse V3", "maker": "Arm", "arch": "arm64", "cpu": "neoverse-v3", "flags": ["-mcpu=neoverse-v3"], "vector": "SVE2", "bits": 128, "runs_in": ["qemu-arm-max-128"]},
+  {"id": "grace", "name": "NVIDIA Grace", "maker": "NVIDIA", "arch": "arm64", "cpu": "grace", "flags": ["-mcpu=grace"], "vector": "SVE2", "bits": 128, "runs_in": ["qemu-arm-max-128"], "sold_as": "Grace CPU, GH200", "core": "neoverse-v2"},
+  {"id": "ampere1", "name": "AmpereOne (ampere1)", "maker": "Ampere", "arch": "arm64", "cpu": "ampere1", "flags": ["-mcpu=ampere1"], "vector": "NEON", "bits": 128, "runs_in": ["qemu-arm-max-128"]},
+  {"id": "ampere1a", "name": "AmpereOne (ampere1a)", "maker": "Ampere", "arch": "arm64", "cpu": "ampere1a", "flags": ["-mcpu=ampere1a"], "vector": "NEON", "bits": 128, "runs_in": ["qemu-arm-max-128"]},
+  {"id": "ampere1b", "name": "AmpereOne (ampere1b)", "maker": "Ampere", "arch": "arm64", "cpu": "ampere1b", "flags": ["-mcpu=ampere1b"], "vector": "NEON", "bits": 128, "runs_in": ["qemu-arm-max-128"]},
+  {"id": "a64fx", "name": "Fujitsu A64FX", "maker": "Fujitsu", "arch": "arm64", "cpu": "a64fx", "flags": ["-mcpu=a64fx"], "vector": "SVE", "bits": 512, "runs_in": ["qemu-a64fx"], "sold_as": "Fugaku"}
+ ]
+}

@@ -132,7 +132,7 @@ def compiled(source, compiler="clang", target="arm-native", flags="-O3", lang="c
     core.plan(source)
     cmd, tflags, tool, goal = core._base(compiler, target, lang)
     mine = core.check_flags(flags)
-    clang, x86 = tool["kind"] == "clang", goal["arch"] == "x86_64"
+    clang, x86, riscv = tool["kind"] == "clang", goal["arch"] == "x86_64", goal["arch"] == "riscv64"
     style = ["-masm=intel"] if x86 and syntax == "intel" else []
     file = "kernel.cpp" if lang == "c++" else "kernel.c"
     base = [*cmd, *tflags, *mine, "-fno-exceptions"]
@@ -151,7 +151,8 @@ def compiled(source, compiler="clang", target="arm-native", flags="-O3", lang="c
                 raise Refused("\n".join(found) or (err.strip().splitlines() or ["The build failed."])[-1][:300])
             return out, err
         call([*base, "-c", file, "-o", "plain.o"])
-        symbol = next((s[1:] for s in call(["/usr/bin/nm", "-j", "plain.o"])[0].split() if re.fullmatch(r"_(kernel|_Z6kernel\w*)", s)), None)
+        nm = [str(core.LLVM / "llvm-nm"), "-j"] if riscv else ["/usr/bin/nm", "-j"]           # Apple's tools don't read RISC-V files
+        symbol = next((s[not riscv:] for s in call([*nm, "plain.o"])[0].split() if re.fullmatch(r"(?:kernel|_Z6kernel\w*)" if riscv else r"_(kernel|_Z6kernel\w*)", s)), None)
         if not symbol:
             raise Refused("The build has no function called kernel. If it is static or inline, the compiler left it out.")
         dumps = (["-fno-discard-value-names", "-mllvm", "-print-changed", "-mllvm", "-print-module-scope", "-mllvm", f"-filter-print-funcs={symbol}"] if clang
@@ -164,7 +165,7 @@ def compiled(source, compiler="clang", target="arm-native", flags="-O3", lang="c
             printed, expanded, tree = build.result()[1], expand.result()[0], tree and tree.result()[0]
         call([*assemble, "-c", "kernel.s", "-o", "kernel.o"])
         same = _code(Path(tmp, "plain.o").read_bytes()) == _code(Path(tmp, "kernel.o").read_bytes())
-        coded = _disassembly(call(["/usr/bin/objdump", "-d", "-l", *(["--x86-asm-syntax=intel"] if style else [] if x86 else ["--mattr=+all"]),
+        coded = _disassembly(call([str(core.LLVM / "llvm-objdump") if riscv else "/usr/bin/objdump", "-d", "-l", *(["-r"] if riscv else []), *(["--x86-asm-syntax=intel"] if style else [] if x86 or riscv else ["--mattr=+all"]),
                                    "kernel.o" if same else "plain.o"], 40_000_000)[0])
         most, origin = len(source.splitlines()), "emitted" if same else "rebuilt"
         forms = [_form("source", "source", lang, None, "", "", source, "emitted")]
@@ -191,22 +192,29 @@ def compiled(source, compiler="clang", target="arm-native", flags="-O3", lang="c
             + (" They are the same as in a build that wrote no steps." if same else " Asking for the steps changed the build, so the forms above belong to one that differs from these bytes."), "objdump")
         if same:
             links.append({"from": "asm", "to": "bytes", "origin": "matched", "pairs": _one_to_one(asm, coded)})
-    missing = [{**ROSETTA, "after": forms[-1]["id"]}] if x86 else []
+    missing = [{**ROSETTA, "after": forms[-1]["id"]}] if x86 and "rosetta" in goal.get("runs_in", ["rosetta"]) else []
     missing.append({"title": "Micro-operations", "after": forms[-1]["id"], "how": "For a count on a named chip, see Pipeline model in the CPU explorer, which is llvm-mca's estimate.",
                     "why": "A processor splits instructions into smaller operations of its own. " + (
                         "Intel and AMD don't publish what those are, and this Mac runs Rosetta 2's translation instead of this code." if x86
                         else "Apple doesn't publish what its cores make of them." if goal["runs"] else "This Mac can't run this build, so there is nothing to look at.")})
+    if goal.get("chip"):                        # an emulator runs instructions, not a chip's insides
+        missing[-1]["why"] = f"A processor splits instructions into smaller operations of its own. This Mac has no {goal['label']}, and an emulator has none of a chip's insides."
     if clang and "ir-target" not in text:
         missing.insert(0, {"title": "LLVM IR, ready for the target", "after": "ir-opt", "how": f"{typed} -mllvm -print-after-all -S {file} prints all of it.",
                            "why": f"The code generator changes the IR once more before it chooses instructions, and {program} doesn't report those passes one by one."})
     if not clang:
         missing.insert(0, {"title": "GCC's passes over the whole program", "how": f"{typed} -fdump-ipa-all -c {file}",
                            "why": "GCC reports these (its IPA passes) in another form, without the whole function. What they changed shows up at the next pass here."})
-    return _document(name or file, source, f"{'x86' if x86 else 'ARM'}, {goal['label']}", " ".join([program + ",", *tflags, *mine]), forms, steps, links, missing)
+    return _document(name or file, source, f"{core.NAMES[goal['arch']]}, {goal['label']}", " ".join([program + ",", *tflags, *mine]), forms, steps, links, missing)
 
 
 def _code(data):
-    """A Mach-O object's code and constants by section, without debug or unwinding information."""
+    """An object file's code and constants by section, without debug or unwinding information. Mach-O, or ELF for RISC-V."""
+    if data[:4] == b"\x7fELF":
+        at, (size, count, names) = struct.unpack_from("<Q", data, 40)[0], struct.unpack_from("<HHH", data, 58)
+        rows = [struct.unpack_from("<IIQQQQ", data, at + i * size) for i in range(count)]
+        name = lambda r: data[rows[names][4] + r[0]:].split(b"\0", 1)[0].decode()          # noqa: E731
+        return {name(r): r[5] if r[1] == 8 else data[r[4]:r[4] + r[5]] for r in rows if r[2] & 2 and r[5] and name(r) != ".eh_frame"}       # 2: takes memory; 8: zeros
     if data[:4] != b"\xcf\xfa\xed\xfe":
         raise Refused("The compiler wrote a kind of object file that this can't read.")
     out, at = {}, 32
@@ -494,7 +502,7 @@ def _assembly(text):
     for raw in text.splitlines():
         bare = raw.strip()
         if re.match(r"\.(section|text|data|const|literal|cstring|subsections_via_symbols)\b", bare):
-            skip = "__DWARF" in bare
+            skip = "__DWARF" in bare or bool(re.search(r"\.debug_|\.note|\.llvm", bare))
         if skip or not bare or bare.startswith(".cfi_sections"):
             continue
         if m := re.match(r'\.file\s+(\d+)\s+(?:"[^"]*"\s+)?"([^"]*)"', bare):
@@ -502,12 +510,12 @@ def _assembly(text):
         elif m := re.match(r"\.loc\s+(\d+)\s+(\d+)", bare):
             line = int(m[2]) or None if re.search(MINE, files.get(m[1], "kernel.c")) else None
         else:
-            if re.match(r"_[\w.$]+:|\.globl", bare):
+            if re.match(r"(?!\.)[A-Za-z_][\w.$]+:|\.globl", bare) and not re.match(r"L", bare):
                 line = None
             rows.append((raw.rstrip(), line if _instruction(raw) else None))
-    used = set(re.findall(r"\bL[\w$]+", "\n".join(t for t, _ in rows if not re.match(r"L[\w$]+:", t))))
+    used = set(re.findall(r"\bL[\w$]+", "\n".join(t for t, _ in rows if not re.match(r"\.?L[\w$]+:", t))))
     # a label that only debug information asked for has no use left
-    return [r for r in rows if not (m := re.match(r"(L(?:tmp|func_begin|func_end|VL|FB|FE|BB|BE|BI|CFI|M|text|etext|cold|hot|FSB|FSE|SFDE|EFDE)\d*):", r[0])) or m[1] in used]
+    return [r for r in rows if not (m := re.match(r"\.?(L(?:tmp|func_begin|func_end|VL|FB|FE|BB|BE|BI|CFI|M|text|etext|cold|hot|FSB|FSE|SFDE|EFDE)\d*):", r[0])) or m[1] in used]
 
 
 def _disassembly(text):
@@ -517,7 +525,11 @@ def _disassembly(text):
             line = int(m[2]) or None if re.search(MINE, m[1]) else None
         elif re.match(r"[0-9a-f]+ <.*>:$", t):
             line = None
-            rows += [("", None)] * bool(rows) + [(t, None)]
+            rows += [("", None)] * bool(rows and "<.L" not in t) + [(t, None)]
+        elif m := re.match(r"\s*[0-9a-f]+:\s+R_RISCV_(\w+)\s+(\S+)", t):        # RISC-V leaves even its own branches to the linker: say where they go
+            if m[1] != "RELAX" and rows:
+                text = re.sub(r"0x[0-9a-f]+ <[^>]*>$", m[2], rows[-1][0])
+                rows[-1] = (text if text != rows[-1][0] else f"{text}  # {m[2]}", rows[-1][1])
         elif re.match(r"\s*[0-9a-f]+:", t):
             rows.append((t.expandtabs(8).rstrip(), line))
     return rows

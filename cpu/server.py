@@ -1,4 +1,4 @@
-"""The explorers' local server: the CPU explorer at /cpu/, AMD's at /amd/, Tenstorrent's at /tt/, hardware designs at /rtl/, the chip designer at /chip/, Raspberry Pi and microcontrollers at /embedded/, the instruction atlas at /atlas/, chip forensics at /forensics/, the recorded GPU one at /ide/ and /isa/.
+"""The explorers' local server: the CPU explorer at /cpu/, AMD's at /amd/, Tenstorrent's at /tt/, hardware designs at /rtl/, the chip designer at /chip/, Raspberry Pi and microcontrollers at /embedded/, the instruction atlas at /atlas/, what each chip is made of at /chips/, chip forensics at /forensics/, the recorded GPU one at /ide/ and /isa/.
 
 It compiles and runs code, so it only listens on 127.0.0.1, answers only to that name (no DNS rebinding) and takes an
 API call only with the key in its own page, which another site can't read. The key is also in state.json (mode 0600)
@@ -21,6 +21,7 @@ import threading
 import urllib.parse
 from pathlib import Path
 
+import across
 import control
 import core
 import pycore
@@ -53,8 +54,8 @@ def part(page, load):
         return None
 
 
-def load_isa():
-    spec = importlib.util.spec_from_file_location("isa_cli", ROOT / "isa/cli.py")          # by its file: this folder has a cli.py too
+def load_cli(folder):
+    spec = importlib.util.spec_from_file_location(folder + "_cli", ROOT / folder / "cli.py")          # by its file: this folder has a cli.py too
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -63,7 +64,8 @@ def load_isa():
 ttapi = part("tt", lambda: importlib.import_module("ttapi"))
 sys.path.append(str(ROOT / "amd"))
 amdapi = part("amd", lambda: importlib.import_module("amdapi"))
-isa = part("atlas", load_isa)
+isa = part("atlas", lambda: load_cli("isa"))
+chips = part("chips", lambda: load_cli("chips"))
 sys.path.append(str(ROOT / "embedded"))
 emapi = part("embedded", lambda: importlib.import_module("emapi"))
 sys.path.append(str(ROOT / "forensics"))
@@ -201,17 +203,21 @@ def api_drafted(body):
     return got
 
 
-def isa_api(call, of=None):
+def api_of(mod):
+    return {name: own_refusal(mod, call) for name, call in (mod.API if mod else {}).items()}
+
+
+def own_refusal(mod, call):
     def go(body):
         try:
             return call(body)
-        except (of or isa).Refused as err:
+        except mod.Refused as err:
             raise core.Refused(str(err)) from None
     return go
 
 
 API = {"state": api_state, "compile": api_compile, "model": api_model, "run": api_run, "steps": api_steps, "sweep": api_sweep, "lower": api_lower,
-       "draft": api_draft, "drafted": api_drafted}
+       "draft": api_draft, "drafted": api_drafted, **across.API}
 API.update(part("cycles and memory", lambda: importlib.import_module("deep").api(build_args)) or {})      # the two close-up views
 def rtl(name):
     """A call of the RTL page. Its backend is loaded on the first one, so that a fault in it can't stop the other pages."""
@@ -233,8 +239,8 @@ PAGES = {"cpu": (WEB, API), "tt": (ROOT / "tt/web", {**(ttapi.API if ttapi else 
          "embedded": (ROOT / "embedded/web", {**(emapi.API if emapi else {}), "draft": api_draft, "drafted": api_drafted}),
          "rtl": (ROOT / "rtl/web", {n: rtl(n) for n in ("state", "run", "open", "rows", "signals", "longest")}),
          "chip": (ROOT / "chip/web", {n: rtl("chip_" + n) for n in ("state", "run", "stops")}),
-         "forensics": (ROOT / "forensics/web", {name: isa_api(call, forensics.forensic) for name, call in (forensics.API if forensics else {}).items()}),
-         "atlas": (ROOT / "isa/web", {name: isa_api(call) for name, call in (isa.API if isa else {}).items()})}
+         "forensics": (ROOT / "forensics/web", {name: own_refusal(forensics.forensic, call) for name, call in (forensics.API if forensics else {}).items()}),
+         "atlas": (ROOT / "isa/web", api_of(isa)), "chips": (ROOT / "chips/web", api_of(chips))}
 
 
 class Handler(recorded.Handler):
@@ -277,7 +283,7 @@ class Handler(recorded.Handler):
         if page in PAGES and rel.startswith("api/"):
             return self.api(PAGES[page][1].get(rel.removeprefix("api/")), rel)
         if page in PAGES and self.command in ("GET", "HEAD"):
-            rel = "index.html" if not rel or page == "atlas" and "/" in rel else rel        # /atlas/SET/ID is a place on the page
+            rel = "index.html" if not rel or page == "atlas" and "/" in rel or page == "chips" and "." not in rel else rel        # /atlas/SET/ID and /chips/ID are places on the page
             base = SHARED.get(rel, PAGES[page][0])
             file = (base / rel).resolve()
             if not file.is_relative_to(base) or not file.is_file():

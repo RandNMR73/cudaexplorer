@@ -260,7 +260,7 @@ class Set:
         for at, (id, (_, f)) in enumerate(self.place.items()):
             m, v = self.mask(f)
             if m and word & m == v:
-                fits.append((id != prefer, -m.bit_count(), at, id))
+                fits.append((id != prefer, -bin(m).count("1"), at, id))
         if not fits:
             raise Refused("Those bits are no instruction this atlas knows.")
         id, f = self.place[min(fits)[3]]

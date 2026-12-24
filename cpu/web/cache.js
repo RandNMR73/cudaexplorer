@@ -21,18 +21,18 @@ window.KXCache = (() => {
   const fact = (m, k, show) => {
     const f = m[k];
     if (f == null) return null;
-    const v = f.value == null ? "not known" : show ? show(f.value, f) : `${typeof f.value === "number" ? num(f.value, f.value < 100 ? 1 : 0) : f.value}${f.unit ? " " + f.unit : ""}`;
+    const v = f.value == null ? "not known" : show ? show(f.value, f) : `${typeof f.value === "number" ? num(f.value, f.value < 100 && !/^(cores|pages|ways)$/.test(f.unit) ? 1 : 0) : f.value}${f.unit ? " " + f.unit : ""}`;
     const spread = Array.isArray(f.spread) && f.spread[0] !== f.spread[1] ? `, ${f.spread.map((x) => num(x, 1)).join(" to ")}` : "";
     return h("span", { class: "cv-f k-" + f.kind, title: `${f.kind[0].toUpperCase() + f.kind.slice(1)}${spread}. ${f.source || ""}${f.note ? ". " + f.note : ""}` }, v);
   };
   function box(m, r, open) {
-    const s = m.shape, tlb = m.kind === "tlb", row = (name, x) => x && [h("dt", {}, name), h("dd", {}, x)];
+    const s = m.shape, tlb = m.kind === "tlb", row = (name, x) => x && h("div", {}, h("dt", {}, name), h("dd", {}, x));
     const built = s && !tlb ? `${big(s.sets)} sets of ${s.ways}` : null, given = m.ways || m.sets;
     return h("button", { class: `cv-box ${m.kind}${r ? " used" : ""}`, onclick: () => open && open(m.id), "aria-label": `${m.name}: details` },
       h("div", { class: "cv-name" }, h("b", {}, m.name), " ", fact(m, "size", (v, f) => (tlb && f.unit === "pages" ? `${big(v)} pages` : size(v * (SCALE[f.unit] || 1))))),
       h("dl", {}, [row(tlb ? "Page" : "Line", fact(m, "line", (v, f) => size(v * (SCALE[f.unit] || 1)))), m.sector && row("Sector", fact(m, "sector")),
         given && row("Placing", h("span", { class: "cv-f k-" + given.kind, title: `${given.source || ""}${given.note ? ". " + given.note : ""}` }, built || (given.value == null ? "not known" : `${given.value} ${m.ways ? "ways" : "sets"}`))),
-        row("Latency", fact(m, "latency")), row("Bandwidth", fact(m, "bandwidth")), m.shared_by && val(m, "shared_by") !== 1 && row("Shared by", fact(m, "shared_by"))].filter(Boolean).flat()));
+        row("Latency", fact(m, "latency")), row("Bandwidth", fact(m, "bandwidth")), m.shared_by && val(m, "shared_by") !== 1 && row("Shared by", fact(m, "shared_by"))].filter(Boolean)));
   }
   /* Every way in is a column; a level that two ways lead to spans them, at the depth of the longer one. */
   function layout(chip) {

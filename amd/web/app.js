@@ -43,7 +43,7 @@
     const inner = S.built.loops.filter(([a, b]) => !S.built.loops.some(([c, d]) => (c > a && d <= b) || (c >= a && d < b)));
     S.list = KX.listing(host, { rows: S.built.rows.slice(from, to), functions: fns.filter((x) => x.start >= from && x.end <= to).map((x) => ({ ...x, start: x.start - from })), onLine: (l) => point(l, true),
       inside: (i) => inner.some(([a, b]) => i + from >= a && i + from <= b),
-      onRow: (i) => { const r = S.built.rows[i + from]; if (!r.text) return; S.op = base(r.op); S.row = r; waited(r); if (r.line) S.ed.revealLineInCenterIfOutsideViewport(r.line); if (S.tab === "isa") draw(); } });
+      onRow: (i) => { const r = S.built.rows[i + from]; if (!r.text) return; S.op = base(r.op); S.row = r; waited(r); if (r.line) S.ed.revealLineInCenterIfOutsideViewport(r.line); if (S.tab === "isa") draw(); if (S.tab === "issue") { I.row = i + from; I.part = null; draw(); } } });
     if (S.error) host.prepend(h("div", { class: "error" }, S.error));
     if (S.built.missing.length) $("warn").replaceChildren(h("p", { class: "note" }, h("span", { class: "lv error" }, "Can't link"), `Nothing here defines ${S.built.missing.join(", ")}. AMD's device library may, but it comes with ROCm. The functions in gpu.h need no library.`));
     S.list.mark(S.line); counted();
@@ -81,13 +81,13 @@
   }
 
   /* ---------------- results */
-  const TABS = [["regs", "Registers and waves"], ["waits", "Waits"], ["mix", "Instruction mix"], ["isa", "All instructions"], ["run", "Run"], ["waves", "Waves"], ["memory", "Memory"], ["caches", "Caches"]];
+  const TABS = [["regs", "Registers and waves"], ["waits", "Waits"], ["mix", "Instruction mix"], ["isa", "All instructions"], ["run", "Run"], ["waves", "Waves"], ["memory", "Memory"], ["caches", "Caches"], ["issue", "Issue"]];
   const nothing = () => ({ body: h("div", { class: "empty" }, h("b", {}, S.busy ? "Building…" : "No build yet"), S.busy ? "" : "Fix the errors under the source first.") });
   const shown = () => S.built.kernels.filter((k) => !$("kernel").value || k.name === $("kernel").value);
   const from = () => h("span", { class: "muted" }, "From the compiler. Nothing ran.");
   function draw() {
     if (!S.state) return;
-    const view = S.tab === "isa" ? isa() : S.tab === "waves" && T.path ? waves() : S.built ? { regs, waits, mix, run, waves, memory, caches }[S.tab]() : nothing();
+    const view = S.tab === "isa" ? isa() : S.tab === "waves" && T.path ? waves() : S.built ? { regs, waits, mix, run, waves, memory, caches, issue }[S.tab]() : nothing();
     $("tabtools").replaceChildren(...(view.tools || []));
     $("out").replaceChildren(...[].concat(view.body));
   }
@@ -175,7 +175,7 @@
   const num = (x) => x.toLocaleString("en-US"), PAGE = 200;
   const traced = () => { const a = { ...args(), kernel: chosen() }; return { ...a, inputs: Object.fromEntries(Object.entries(R.inputs[a.kernel] || {}).filter(([, v]) => v.trim())) }; };
   const stale = () => !T.path && T.of !== JSON.stringify(traced());
-  const redraw = () => { if (["waves", "memory", "caches"].includes(S.tab)) draw(); };
+  const redraw = () => { if (["waves", "memory", "caches", "issue"].includes(S.tab)) draw(); };
   async function go_trace() {
     if (T.busy || (!T.path && (!S.built || S.state.needs.length))) return;
     const ask = T.path ? { recording: T.path } : traced(), seq = ++T.seq;
@@ -429,6 +429,49 @@
     }))];
   }
 
+  /* ---------------- the inside of the compute unit: which slot and unit each instruction takes */
+  const I = { got: null, of: null, busy: false, error: null, row: null, part: null };
+  const issue_ask = () => { const a = { ...args(), kernel: chosen() }; return T.got && !T.path && !stale() && T.ask ? { ...T.ask, ran: true } : a; };
+  async function go_issue(ask, key) {
+    I.busy = true; I.error = null;
+    try { I.got = await call("issue", ask); } catch (e) { I.got = null; I.error = e.message; }
+    I.of = key; I.busy = false; if (S.tab === "issue") draw();
+  }
+  const STAGES = [["front", "Front"], ["middle", "Issue and registers"], ["back", "Units"], ["end", "End"]];
+  const PARTS = [["count", "How many"], ["size", "Size"], ["width", "Width"], ["rate", "Rate"], ["latency", "Latency"], ["shared_by", "Shared by"]];
+  const TRIED = { could: "Could be one", needs: "The second needs the first", banks: "Same register bank", literal: "Two constants", scalar: "Too many scalar registers", kind: "Can't be in a pair", other: "Refused" };
+  function issue() {
+    if (!S.built.kernels.length) return { body: h("div", { class: "empty" }, h("b", {}, "No kernel here"), "") };
+    const ask = issue_ask(), key = JSON.stringify(ask);
+    if (I.of !== key && !I.busy) setTimeout(() => { if (!I.busy && I.of !== key) go_issue(ask, key); });
+    const tools = [KX.kind("modelled"), " ", !T.path && h("button", { class: "btn main", id: "trace", disabled: T.busy || S.state.needs.length > 0, title: S.state.needs.length ? "The emulator isn't set up" : "", onclick: go_trace }, T.busy ? "Running…" : ask.ran ? "Run again" : "Count along a run")].filter(Boolean);
+    if (I.error) return { tools, body: h("div", { class: "error" }, I.error) };
+    const d = I.got; if (!d) return { tools, body: h("div", { class: "empty" }, h("b", {}, "Looking at each instruction…"), "") };
+    const at = Object.fromEntries(d.parts.map((p) => [p.id, p])), x = d.instructions.find((r) => r.row === I.row), rows = S.built.rows, per = (n) => n >= 100 || n === Math.round(n) ? num(Math.round(n)) : n.toFixed(1), each = d.waves || 1;
+    const slot = d.slots.find((s) => s.id === d.busiest), most = Math.max(1, ...d.slots.map((s) => s.a_wave)), kinds = (s) => Object.entries(s.by).filter(([, n]) => n).sort((a, b) => b[1] - a[1]).map(([c, n]) => `${d.names[c] || c} ${per(n / each)}`).join(", ");
+    const part = (id) => { I.part = I.part === id ? null : id; draw(); }, pick = (row) => { I.row = row; I.part = null; draw(); if (!S.stale) go(row); };
+    const tried = d.dual.tried, tally = Object.entries(TRIED).map(([k, t]) => [k, t, tried.filter((p) => p.kind === k).length]).filter(([, , n]) => n);
+    const left = h("div", {}, h("h3", { class: "sub" }, d.waves ? `Instructions a wave sends to each slot, over ${many(d.waves, "wave")}` : "Instructions for each slot, each counted once"),
+      h("div", { class: "bars slots" }, d.slots.flatMap((s) => [h("button", { class: "link", onclick: () => part(s.id) }, s.name), h("span", { class: "bar" + (s.id === d.busiest ? " here" : s.id === "iss_internal" ? " off" : ""), title: kinds(s), style: `width:${100 * s.a_wave / most}%` }), h("span", { class: s.id === d.busiest ? "on" : null }, per(s.a_wave))])),
+      slot && h("p", { class: "note" }, h("b", {}, `${slot.name} is needed most. `), `A slot takes one instruction a turn, and a SIMD gets a turn every ${d.turn === "1 cycle" ? "cycle" : d.turn}. A wave sends at most one a turn, so alone it needs at least ${per(d.alone)} turns. Many waves together can reach ${d.together.toFixed(2)} instructions a turn${d.bound ? `, and ${d.bound}` : ", and no more"}.`),
+      h("h3", { class: "sub" }, "Two vector instructions at once"), d.dual.why_not ? h("p", { class: "note" }, d.dual.why_not) : [h("p", { class: "note" }, `Clang made ${many(d.dual.made.length, "dual instruction")}. ${d.dual.could.length ? `${many(d.dual.could.length, "more pair")} could be made.` : "No other two in a row could be one."}`),
+        tally.length > 0 && h("div", { class: "wrap" }, h("table", { class: "t left" }, h("thead", {}, h("tr", {}, ["Other two in a row", "Pairs"].map((t) => h("th", {}, t)))), h("tbody", {}, tally.map(([, t, n]) => h("tr", {}, h("td", {}, t), h("td", {}, num(n))))))),
+        tried.some((p) => p.kind !== "kind" && p.kind !== "needs") && h("div", { class: "wrap" }, h("table", { class: "t left" }, h("thead", {}, h("tr", {}, ["Line", "These two", "Why"].map((t) => h("th", {}, t)))), h("tbody", {}, tried.filter((p) => p.kind !== "kind" && p.kind !== "needs").slice(0, 60).map((p) => h("tr", { tabindex: 0, onclick: () => pick(p.rows[0]), onkeydown: (e) => { if (e.key === "Enter") pick(p.rows[0]); } }, h("td", {}, rows[p.rows[0]].line || ""), h("td", { class: "code" }, p.rows.map((i) => h("div", {}, rows[i].text.replace("\t", " ")))), h("td", {}, p.why))))))],
+      h("h3", { class: "sub" }, "Not in this"), h("ul", { class: "out" }, d.left_out.map((t) => h("li", {}, t))));
+    const cell = (p) => h("button", { class: "part" + (x?.route.includes(p.id) ? " on" : ""), "aria-pressed": String(I.part === p.id), title: p.about, onclick: () => part(p.id) }, p.name);
+    const shows = at[I.part], cls = x ? x.classes : [], rules = d.rules.filter((r) => shows ? r.takes.some((t) => t !== "all" && shows.takes.includes(t)) : x && r.takes.some((t) => cls.includes(t) || (t === "flat" && cls.length > 1)));
+    const other = x && [...new Set(d.slots.filter((s) => s.id !== "iss_internal" && !x.slots.some((y) => y === s.id || (y === "iss_vopd" && s.id === "iss_valu"))).map((s) => s.name))];
+    const right = h("div", {}, h("div", { class: "stages" }, STAGES.map(([s, t]) => h("div", {}, h("h4", {}, t), d.parts.filter((p) => p.stage === s).map(cell)))),
+      !x && !shows && h("p", { class: "note" }, "Choose an instruction in the assembly to see its way through, or a part to see what is known of it."),
+      x && !shows && [h("h3", { class: "sub code" }, x.text), h("p", { class: "note" }, `${x.classes.map((c) => d.names[c] || c).join(" and ")}. `, x.slots[0] === "iss_internal" ? "It goes to no unit, so it takes none of the slots. " : `It takes ${x.slots.map((s) => at[s]?.name || s).join(" and ")}. In the same turn, other waves could send: ${other.join(", ") || "nothing of this kernel's"}. `, d.waves ? `Waves ran it ${num(x.runs)} times.` : ""),
+        ...x.units.filter((u) => at[u]).flatMap((u) => known(at[u]))],
+      shows && known(shows), rules.length > 0 && [h("h3", { class: "sub" }, "Rules"), h("div", { class: "wrap" }, h("table", { class: "t left" }, h("tbody", {}, rules.map((r) => { const c = r.cases[0]; return h("tr", {}, h("td", {}, r.about), h("td", {}, KX.kind(c.kind)), h("td", { class: "muted" }, c.note ? c.note + " " : "", h("a", { href: c.source, target: "_blank", rel: "noopener" }, "Source"))); }))))]);
+    return { tools, body: h("div", { class: "regs wide" }, left, right) };
+  }
+  function known(p) {
+    return [h("h3", { class: "sub" }, p.name), h("p", { class: "note" }, p.about), h("div", { class: "wrap" }, h("table", { class: "t left" }, h("tbody", {}, PARTS.filter(([k]) => p[k]).flatMap(([k, t]) => [fact_row(k, t, p[k]), ...(p[k].others || []).map((o) => fact_row(k, "Another source", o))]))))];
+  }
+
   /* ---------------- every instruction */
   async function load_isa() {
     try { S.isa = await call("isa"); } catch (e) { S.isa = { error: e.message }; }
@@ -535,14 +578,15 @@
       h("h3", {}, "How far to trust it"), h("p", {}, "The assembly, bytes, registers and waves are the compiler's own, for a build of this source with these flags. ROCm's compiler is a different version and may choose differently. Nothing runs on a GPU here, so there are no times."),
       h("h3", {}, "Run"), h("p", {}, "AMD's emulator, rocjitsu, runs the kernel on made-up numbers and counts what each instruction did. Set a buffer's length, a value, the grid or the group above the results."),
       h("h3", {}, "Waves and Memory"), h("p", {}, "The same emulator writes down every instruction of every wave and every address. That is an order, not a time. A folder that rocprofv3 recorded on a card has real cycles; give its path in Waves."),
+      h("h3", {}, "Issue"), h("p", {}, "Which slot and unit each instruction takes, and which slot runs out first. On RDNA it asks the assembler which two vector instructions could have been one."),
       h("h3", {}, "Caches"), h("p", {}, "Those addresses go through a model of the chip's caches. How waves really take turns isn't known, so four orders are compared: where they disagree, trust the range and not the number."),
       h("h3", {}, "Waits"), h("p", {}, "A wave goes on while its loads are on their way, until a wait instruction. Choose a wait in the assembly to mark what it waits for. The marks follow the straight path to it; where a jump also leads there, it says so."),
-      h("h3", {}, "Keys"), h("dl", {}, [["⌘↵", "Build"], ["⌘K", "Commands"], ["1 to 8", "Results tabs"], ["R", "Run"], ["T", "Write a run down step by step"], ["↑ ↓", "In Waves: the step before or after"], ["S", "Compiler steps"], ["?", "This help"]].flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
+      h("h3", {}, "Keys"), h("dl", {}, [["⌘↵", "Build"], ["⌘K", "Commands"], ["1 to 9", "Results tabs"], ["R", "Run"], ["T", "Write a run down step by step"], ["↑ ↓", "In Waves: the step before or after"], ["S", "Compiler steps"], ["?", "This help"]].flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
       h("form", { method: "dialog", style: "margin-top:16px;text-align:right" }, h("button", { class: "btn" }, "Close"))));
     $("about").showModal();
   };
   $("help").onclick = about;
-  const retrace = () => { if (L.on || !S.built) return; T.path = ""; if (S.tab !== "memory" && S.tab !== "caches") pickTab("waves"); go_trace(); };
+  const retrace = () => { if (L.on || !S.built) return; T.path = ""; if (!["memory", "caches", "issue"].includes(S.tab)) pickTab("waves"); go_trace(); };
   const steps = () => $("steps").click();
   const rerun = () => { if (L.on || !S.built) return; pickTab("run"); go_run(); };
   const open = KX.palette(() => [["Build", build, "⌘↵"], ["Run in the emulator", () => { leave(); rerun(); }, "R"], ["Write a run down step by step", () => { leave(); retrace(); }, "T"], [L.on ? "Back to the kernel" : "Compiler steps", steps, "S"], ...(L.on ? L.view.commands() : []), ...TABS.map(([id, l], i) => ["Show " + l.toLowerCase(), () => { leave(); pickTab(id); }, String(i + 1)]),
