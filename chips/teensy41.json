@@ -412,7 +412,8 @@
   {
    "id": "core",
    "name": "Cortex-M7",
-   "about": "An in-order core that can start two instructions a cycle."
+   "about": "An in-order core that can start two instructions a cycle.",
+   "order": "in"
   }
  ],
  "pipeline": [
@@ -597,7 +598,14 @@
      "says": "joined",
      "kind": "documented",
      "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
-     "note": "ARM DDI 0489D, section 1.1 names pairs of two loads."
+     "note": "ARM DDI 0489D, section 1.1 names pairs of two loads.",
+     "first": [
+      "load"
+     ],
+     "second": [
+      "load"
+     ],
+     "only": "when one word is odd and the other even"
     },
     {
      "text": "two loads of odd or of even words",
@@ -611,98 +619,208 @@
      "says": "joined",
      "kind": "documented",
      "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
-     "note": "ARM DDI 0489D, section 1.1 names pairs of a load and a store."
+     "note": "ARM DDI 0489D, section 1.1 names pairs of a load and a store.",
+     "first": [
+      "load"
+     ],
+     "second": [
+      "store"
+     ],
+     "both": true
     },
     {
      "text": "str r0, [r2] + str r1, [r3]",
      "says": "kept",
      "kind": "documented",
      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
-     "note": "Documented by jnk0le, measured on an STM32H743. There is one way out for stores."
+     "note": "Documented by jnk0le, measured on an STM32H743. There is one way out for stores.",
+     "first": [
+      "store"
+     ],
+     "second": [
+      "store"
+     ]
     },
     {
      "text": "adds r0, r1, r2 + adds r3, r4, r5",
      "says": "joined",
      "kind": "documented",
      "source": "https://www.arm.com/-/media/Arm%20Developer%20Community/PDF/Processor%20Datasheets/Arm-Cortex-M7-Processor-Datasheet.pdf",
-     "note": "Datasheet, pages 3 and 7: two adders and two shifters."
+     "note": "Datasheet, pages 3 and 7: two adders and two shifters.",
+     "first": [
+      "int",
+      "shift",
+      "flags",
+      "move"
+     ],
+     "second": [
+      "int",
+      "shift",
+      "flags",
+      "move"
+     ]
     },
     {
      "text": "mul r0, r1, r2 + adds r3, r4, r5",
      "says": "joined",
      "kind": "documented",
      "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
-     "note": "ARM DDI 0489D, table 3-3, DISDI: a switch stops pairs whose first instruction is a multiply, so they pair normally."
+     "note": "ARM DDI 0489D, table 3-3, DISDI: a switch stops pairs whose first instruction is a multiply, so they pair normally.",
+     "first": [
+      "mul"
+     ],
+     "second": [
+      "int",
+      "flags",
+      "move"
+     ]
     },
     {
      "text": "mul r0, r1, r2 + mul r3, r4, r5",
      "says": "kept",
      "kind": "documented",
      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
-     "note": "Documented by jnk0le, measured on an STM32H743. There is one multiplier."
+     "note": "Documented by jnk0le, measured on an STM32H743. There is one multiplier.",
+     "first": [
+      "mul"
+     ],
+     "second": [
+      "mul"
+     ]
     },
     {
      "text": "mul r0, r1, r2 + str r3, [r4]",
      "says": "kept",
      "kind": "documented",
      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
-     "note": "Documented by jnk0le, measured on an STM32H743. They don't pair."
+     "note": "Documented by jnk0le, measured on an STM32H743. They don't pair.",
+     "first": [
+      "mul"
+     ],
+     "second": [
+      "store"
+     ]
     },
     {
      "text": "uxtb r0, r1 + ubfx r2, r3, #1, #4",
      "says": "kept",
      "kind": "documented",
      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
-     "note": "Documented by jnk0le, measured on an STM32H743. Bit-field, small-number and byte-swap instructions don't pair with each other."
+     "note": "Documented by jnk0le, measured on an STM32H743. Bit-field, small-number and byte-swap instructions don't pair with each other.",
+     "first": [
+      "bits"
+     ],
+     "second": [
+      "bits"
+     ]
     },
     {
      "text": "add r0, r1, r2, lsl #3 + add r3, r4, r5, lsl #3",
      "says": "kept",
      "kind": "documented",
      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
-     "note": "Documented by jnk0le, measured on an STM32H743. Only one of the two may shift its input."
+     "note": "Documented by jnk0le, measured on an STM32H743. Only one of the two may shift its input.",
+     "first": [
+      "intshift"
+     ],
+     "second": [
+      "intshift"
+     ]
     },
     {
      "text": "vadd.f32 s0, s1, s2 + adds r0, r1, r2",
      "says": "joined",
      "kind": "documented",
      "source": "https://www.arm.com/-/media/Arm%20Developer%20Community/PDF/Processor%20Datasheets/Arm-Cortex-M7-Processor-Datasheet.pdf",
-     "note": "Datasheet, page 7: float and whole-number instructions pair."
+     "note": "Datasheet, page 7: float and whole-number instructions pair.",
+     "first": [
+      "fp"
+     ],
+     "second": [
+      "int",
+      "flags",
+      "move"
+     ],
+     "both": true
     },
     {
      "text": "vadd.f32 s0, s1, s2 + vmul.f32 s3, s4, s5",
      "says": "kept",
      "kind": "documented",
      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
-     "note": "Documented by jnk0le, measured on an STM32H743. Two float calculations don't pair."
+     "note": "Documented by jnk0le, measured on an STM32H743. Two float calculations don't pair.",
+     "first": [
+      "fp",
+      "fp64"
+     ],
+     "second": [
+      "fp",
+      "fp64"
+     ]
     },
     {
      "text": "vfma.f32 s0, s1, s2 + vldr s3, [r0]",
      "says": "kept",
      "kind": "documented",
      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
-     "note": "Documented by jnk0le, measured on an STM32H743. Except for the first multiply-add of a row."
+     "note": "Documented by jnk0le, measured on an STM32H743. Except for the first multiply-add of a row.",
+     "first": [
+      "fma"
+     ],
+     "second": [
+      "load"
+     ],
+     "second_like": "^vldr",
+     "only": "for the first multiply-add of a row"
     },
     {
      "text": "vldr d0, [r0] + anything",
      "says": "kept",
      "kind": "documented",
      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
-     "note": "Documented by jnk0le, measured on an STM32H743. 64-bit float loads and stores start alone."
+     "note": "Documented by jnk0le, measured on an STM32H743. 64-bit float loads and stores start alone.",
+     "first": [
+      "load",
+      "store"
+     ],
+     "first_like": "^v(ld|st)r\\S*\\s+d",
+     "second": [
+      "all"
+     ],
+     "both": true
     },
     {
      "text": "ldm, stm, push, pop + anything",
      "says": "kept",
      "kind": "documented",
      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
-     "note": "Documented by jnk0le, measured on an STM32H743. They start alone, and take one cycle for two registers."
+     "note": "Documented by jnk0le, measured on an STM32H743. They start alone, and take one cycle for two registers.",
+     "first": [
+      "load",
+      "store"
+     ],
+     "first_like": "^(ldm|stm|push|pop)",
+     "second": [
+      "all"
+     ],
+     "both": true
     },
     {
      "text": "subs r0, r0, #1 + bne",
      "says": "joined",
      "kind": "documented",
      "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
-     "note": "ARM DDI 0489D, table 3-3, DISISSCH1: a switch stops direct branches from being the second of a pair, so they are normally."
+     "note": "ARM DDI 0489D, table 3-3, DISISSCH1: a switch stops direct branches from being the second of a pair, so they are normally.",
+     "first": [
+      "int",
+      "shift",
+      "flags",
+      "move"
+     ],
+     "second": [
+      "branch",
+      "jump"
+     ]
     }
    ]
   },
@@ -1278,7 +1396,24 @@
     "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
     "by": "LLVM"
    },
-   "example": "adds r0, r1, r2"
+   "example": "adds r0, r1, r2",
+   "feeds": [
+    {
+     "to": [
+      "int",
+      "flags",
+      "move"
+     ],
+     "latency": {
+      "value": 0,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+      "by": "jnk0le",
+      "note": "A simple add, done early, feeds a late one in the same cycle. A longer chain may not go on like that, so a chain's time is a lower limit. Measured by jnk0le on an STM32H743."
+     }
+    }
+   ]
   },
   {
    "id": "intshift",
@@ -1463,7 +1598,15 @@
     "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
     "note": "ARM DDI 0489D, section 1.2.1."
    },
-   "example": "mla r0, r1, r2, r3"
+   "example": "mla r0, r1, r2, r3",
+   "late": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+    "by": "jnk0le",
+    "note": "Sums run one a cycle. Measured by jnk0le on an STM32H743."
+   }
   },
   {
    "id": "div",
@@ -1557,7 +1700,53 @@
     "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
     "note": "ARM DDI 0489D, section 1.2.3."
    },
-   "example": "ldr r0, [r1]"
+   "example": "ldr r0, [r1]",
+   "feeds": [
+    {
+     "to": [
+      "shift",
+      "intshift",
+      "mul"
+     ],
+     "latency": {
+      "value": 2,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+      "by": "jnk0le",
+      "note": "A value to be shifted or multiplied is wanted a stage earlier. Measured by jnk0le on an STM32H743."
+     }
+    },
+    {
+     "to": [
+      "load",
+      "store"
+     ],
+     "as": "address",
+     "latency": {
+      "value": 2,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+      "by": "jnk0le",
+      "note": "Measured by jnk0le on an STM32H743."
+     }
+    },
+    {
+     "to": [
+      "store"
+     ],
+     "as": "data",
+     "latency": {
+      "value": 0,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+      "by": "jnk0le",
+      "note": "A store takes the value in the same cycle. Measured by jnk0le on an STM32H743."
+     }
+    }
+   ]
   },
   {
    "id": "store",
@@ -1623,7 +1812,23 @@
     "note": " Measured by jnk0le on an STM32H743.",
     "by": "jnk0le"
    },
-   "example": "vadd.f32 s0, s1, s2"
+   "example": "vadd.f32 s0, s1, s2",
+   "feeds": [
+    {
+     "to": [
+      "store"
+     ],
+     "as": "data",
+     "latency": {
+      "value": 1,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+      "by": "jnk0le",
+      "note": "Measured by jnk0le on an STM32H743."
+     }
+    }
+   ]
   },
   {
    "id": "fma",
@@ -1655,7 +1860,15 @@
     "note": "With three sums side by side. Measured by jnk0le on an STM32H743.",
     "by": "jnk0le"
    },
-   "example": "vfma.f32 s0, s1, s2"
+   "example": "vfma.f32 s0, s1, s2",
+   "late": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+    "by": "jnk0le",
+    "note": "5 as a number to multiply, 3 as the number the next one adds to. Measured by jnk0le on an STM32H743."
+   }
   },
   {
    "id": "fdiv",
