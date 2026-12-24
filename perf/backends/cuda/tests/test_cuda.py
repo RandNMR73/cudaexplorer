@@ -218,34 +218,95 @@ class Stages(unittest.TestCase):
         self.assertIsNone(self.rows(launched=400)["b"]["saves"])
 
 
-# Made up, in microseconds: 10 a launch call, 20 a kernel on one SM, 10 the program's own, 10 the watcher's, 40 a copy, 10 nothing until the end.
-LOG = "\n".join(("I\t0", "D\t0\t10000\t1\t1\tcudaLaunchKernel", "K\t10000\t30000\t1\t1x1x1\t32x1x1\tadd(float*)", "P\t1\t/work/a.py\t7\tstep",
-                 "W\t40000\t50000", "C\t50000\t90000\t2\t2\t4000", "P\t2\t/work/a.py\t9\tstep", "E\t100000", "K\t5"))
+# Made up, in microseconds from the program's start: 20 of start-up, 10 a launch call, 20 a kernel on one SM, 10 the program's own, 10 the watcher's, 40 a copy, 10 of
+# nothing until the end. CUPTI's clock is 5,000,000 ns behind the other one.
+AT = 5_000_000
+LOG = "\n".join(("I\t20000\t5020000\t7", "D\t20000\t30000\t1\t7\tcudaLaunchKernel", "K\t30000\t50000\t1\t1x1x1\t32x1x1\tadd(float*)", "P\t1\t/work/a.py\t7\tstep",
+                 "W\t60000\t70000", "C\t70000\t110000\t2\t2\t4000", "P\t2\t/work/a.py\t9\tstep", "E\t120000", "K\t5"))
+
+
+def process(pid, parent, *rows, start=AT):
+    """One process's file from cuda_calls.cpp. A row is (start us, end us, kind, name, with, line)."""
+    text = [f"S\t{start}\t{pid}\t{parent}"]
+    for a, b, kind, name, other, line in rows:
+        text.append(f"B\t{AT + a * 1000}\t{AT + b * 1000}\t{pid}\t{kind}\t{name}\t0\t0\t{other}\t" + (f"/work/a.py\t{line}\tstep" if line else ""))
+    return cuda_timeline.read_calls("\n".join(text), AT + 120_000)
 
 
 class Programs(unittest.TestCase):
-    def summary(self):
-        return cuda_timeline.summary(cuda_timeline.read(LOG), 58)
+    def summary(self, *processes):
+        return cuda_timeline.summary(cuda_timeline.read(LOG), 58, processes=processes or [process(7, 1)], begin=AT, end=AT + 120_000)
+
+    def states(self, *processes):
+        return {k: round(v * 1e6, 6) for k, v in self.summary(*processes)["states"].items()}
 
     def test_every_moment_is_counted_once(self):
         s = self.summary()
-        for state, us in (("launch", 10), ("kernel", 20), ("host", 20), ("own", 10), ("copy", 40)):
-            self.assertAlmostEqual(s["states"][state] * 1e6, us, msg=state)
+        self.assertEqual(self.states(), {"overhead": 40, "launch": 10, "kernel": 20, "own": 10, "copy": 40})
+        self.assertAlmostEqual(s["startup"]["overhead"] * 1e6, 20)
         self.assertAlmostEqual(s["few"] * 1e6, 20 * 57 / 58)
 
-    def test_the_record_fits_the_plain_run_and_leaves_the_watcher_out(self):
+    def test_a_wait_has_a_name_only_while_it_held_the_gpu_up(self):
+        # the answer took from 45 to 60: 5 of it behind the kernel, 10 with nothing else moving
+        s = self.summary(process(7, 1, (0, 15, "s", "read", "/work/data", 3), (45, 60, "n", "wait for an answer", "10.0.0.1:80", 5)))
+        self.assertAlmostEqual(s["states"]["network"] * 1e6, 10)
+        self.assertAlmostEqual(s["states"]["storage"] * 1e6, 15)
+        self.assertAlmostEqual(s["states"]["overhead"] * 1e6, 15)
+        net = next(o for o in s["waits"] if o["kind"] == "n")
+        self.assertAlmostEqual(net["seconds"]["total"] * 1e6, 15)
+        self.assertAlmostEqual(net["blocking"] * 1e6, 10)
+        self.assertIsNone(net["seconds"]["p99"])
+
+    def test_a_wait_for_a_helper_is_followed_to_its_end(self):
+        wait = (50, 60, "p", "wait", "", 4)
+        asks = process(8, 7, (51, 59, "n", "wait for an answer", "10.0.0.1:80", 30))
+        got = self.states(process(7, 1, wait), asks)
+        self.assertEqual((got["network"], got["overhead"]), (8, 32))       # the helper's other 2 were its own work
+        self.assertNotIn("waiting", got)
+
+    def test_a_slow_call_nobody_waited_for_is_not_blamed(self):
+        behind = cuda_timeline.read_calls("\n".join((f"S\t{AT}\t7\t1", f"B\t{AT}\t{AT + 119_000}\t99\tn\twait for an answer\t0\t0\t10.0.0.1:80\t",
+                                                    f"B\t{AT + 50_000}\t{AT + 60_000}\t7\tl\twait for a lock\t0\t0\t\t")), AT + 120_000)
+        got = self.states(behind)
+        self.assertNotIn("network", self.states(cuda_timeline.read_calls(f"S\t{AT}\t7\t1\nB\t{AT}\t{AT + 119_000}\t99\tn\trecv\t0\t0\tx\t", AT + 120_000)))
+        self.assertEqual(got["network"], 10)        # it ended within a millisecond of the lock, so here it may have been what the lock waited for
+        late = cuda_timeline.read_calls("\n".join((f"S\t{AT}\t7\t1", f"B\t{AT}\t{AT + 9_000_000}\t99\tn\trecv\t0\t0\tx\t", f"B\t{AT + 50_000}\t{AT + 60_000}\t7\tl\tlock\t0\t0\t\t")),
+                                         AT + 120_000)
+        self.assertEqual(self.states(late)["sync"], 10)
+
+    def test_a_program_that_never_reaches_the_gpu_is_still_explained(self):
+        s = cuda_timeline.summary({**cuda_timeline.read(""), "pid": 7}, 58, processes=[process(7, 1, (0, 100, "t", "sleep", "", 2))], begin=AT, end=AT + 120_000)
+        self.assertEqual({k: round(v * 1e6) for k, v in s["states"].items()}, {"waiting": 100, "overhead": 20})
+
+    def record(self, plain, wall=120e-6, *processes):
         with tempfile.TemporaryDirectory() as tmp:
             main = Path(tmp, "a.py").resolve()
             main.write_text("pass\n" * 10)
-            got = {"summary": self.summary(), "times": [[[75e-6, 1.0]]], "wall": 1.0}       # plain: 60 us of GPU work and 15 idle, where the recorded run had 30
-            rec = cuda_program.record(got, ["python", "a.py"], main, main.parent, "L4", ["a.py"])
+            got = {"summary": self.summary(*processes), "times": [[plain]], "wall": wall, "cold": plain, "user": 0.1, "system": 0.0}
+            return cuda_program.record(got, ["python", "a.py"], main, main.parent, "L4", ["a.py"]), str(main)
+
+    def test_the_record_fits_the_plain_run_and_leaves_the_watcher_out(self):
+        rec, main = self.record(85e-6)        # 60 us of GPU work and 25 idle, where the recorded run had 50
         self.assertEqual(record.problems(rec), [])
         share = {c["id"]: c["share"] for c in rec["causes"]}
-        self.assertAlmostEqual(share["transfer"], 40 / 75, places=4)
-        self.assertAlmostEqual(share["launch"], 5 / 75, places=4)
-        self.assertAlmostEqual(share["overhead"], 10 / 75, places=4)
+        self.assertAlmostEqual(share["transfer"], 40 / 85, places=4)
+        self.assertAlmostEqual(share["launch"], 5 / 85, places=4)
+        self.assertAlmostEqual(share["overhead"], 20 / 85, places=4)
         self.assertEqual(record.main_cause(rec), "transfer")
-        self.assertEqual((rec["lines"][0]["file"], rec["lines"][0]["line"]), (str(main), 9))
+        self.assertEqual((rec["lines"][0]["file"], rec["lines"][0]["line"]), (main, 9))
+
+    def test_a_recorded_run_that_was_quicker_is_explained_as_it_was(self):
+        rec, _ = self.record(200e-6)
+        self.assertAlmostEqual(sum(c["share"] for c in rec["causes"]), (110 - 20 / 58) / 110, places=3)
+        self.assertIn("shares are of that run", rec["caveats"][0])
+
+    def test_waits_are_in_the_record_with_their_line(self):
+        rec, main = self.record(110e-6, 120e-6, process(7, 1, (50, 60, "n", "wait for an answer", "10.0.0.1:80", 5)))
+        self.assertEqual(record.problems(rec), [])
+        o = rec["operations"][0]
+        self.assertEqual((o["cause"], o["with"], o["file"], o["line"]), ("network", "10.0.0.1:80", main, 5))
+        self.assertAlmostEqual(o["blocking"], 10 / 110, places=4)
+        self.assertIn(("network", 5), {(c["id"], r["line"]) for r in rec["lines"] for c in r["causes"]})
 
     def test_only_files_the_program_names_or_imports_are_sent(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -78,13 +78,35 @@ Then only the plain time is known, the rest is `unexplained`, and the record giv
 library into it ([cuda_watch.cpp](../perf/backends/cuda/cuda_watch.cpp)), whatever language started it. That library records every kernel, copy and CUDA call,
 and the line each launch came from: the innermost Python line that isn't in an installed package, or the C++ line from the debug tables (`-g`).
 
-- The time runs from when the program started CUDA to its end, and comes from three plain runs. The shares come from a fourth, recorded one.
-- Time with no kernel running is `transfer`, `launch` (the program was inside a CUDA call) or `overhead` (it wasn't).
-- **Why a kernel is slow inside isn't known here.** That time is `unexplained`, except that a kernel with fewer blocks than the card has SMs is `occupancy`.
-  NVIDIA's stall sampling (CUPTI) was tried on Modal: it lists its 38 stall reasons and then refuses to start, and the same missing driver file is the only library
-  that doesn't load.
+A second library ([cuda_calls.cpp](../perf/backends/cuda/cuda_calls.cpp)) notes every call that kept a thread waiting for 20 microseconds or more, in the program and
+in every process it starts. The answer covers the whole run, from start to end. Each moment is one of these:
+
+| The GPU | The thread that feeds it | Cause |
+| --- | --- | --- |
+| runs a kernel | anything | `unexplained`: why a kernel is slow inside isn't known here. A kernel with fewer blocks than the card has SMs is `occupancy` |
+| only copies | anything | `transfer` |
+| idle | inside a CUDA call | `launch` |
+| idle | waits for a socket or a name | `network` |
+| idle | reads, writes or forces a file to disk | `storage` |
+| idle | sleeps, or waits for another process that gives no reason | `waiting` |
+| idle | waits for another thread that gives no reason | `sync` |
+| idle | none of these | `overhead`: it was running code, such as imports, a compiler or a Python loop |
+
+- **A wait is followed to its end.** A program that waits for a data loader whose worker waits for a server is `network`; if the worker was computing it is `overhead`.
+  A call still waiting when the program went on can't be what it waited for, so it isn't blamed. Which of several threads really woke another is worked out from times, not seen.
+- A slow call behind useful work goes in the `operations` table with its time, and takes no share.
+- For the network, finding the name, connecting, sending and waiting for the answer are separate rows. The trip and the other machine's work can't be told apart.
+- The program runs five times: once to warm up, three times with nothing loaded into it, which give the time, and once recorded, which gives the shares. A run longer than
+  300 seconds is stopped.
 - Only the files the command, its scripts and its imports name are sent, and the record lists them. Data files the program opens by itself aren't found.
-- A run that takes longer than 120 seconds is stopped.
+
+Not seen: page faults and threads that are ready but get no core (both count as `overhead`; the evidence gives the operating system's part of the processor time), locks
+taken with `pthread_mutex_lock`, files read through `mmap`, `io_uring`, programs that make system calls without the C library (Go, static binaries), and lines of waits in C++.
+NCCL is **untested**: its kernels are counted as `transfer`, but that needs two GPUs, and one L4 can't show it. Network between machines is untested too; the planted
+servers run in the same container and answer after a set 50 ms.
+
+NVIDIA's stall sampling (CUPTI) was tried on Modal: it lists its 38 stall reasons and then refuses to start, and the same missing driver file is the only library that
+doesn't load.
 
 LANGUAGES_GO_HERE
 
@@ -120,13 +142,23 @@ Not available: the NVVM IR inside nvcc, which has no documented option to write 
 
 ## Stages inside a megakernel
 
-Not proven on a card. The planted megakernels in `planted/mega` have never been run. Compared from documentation and source:
+Put `__mark__("name");` before each stage. The record then has a `stages` table: each stage's share of the time, what it waited for, and what the whole launch would save if
+that stage took no time. Run on the L4, 2026-12-23:
+
+| | Largest stage right | Main cause right |
+| --- | --- | --- |
+| Tuning (`kiln`, `anchor`, `toll`) | 3 of 3 | 1 of 2 (`kiln` has only a stage planted) |
+| Held out (`press`, `relay`, `choir`) | 2 of 3 | 0 of 3 |
+
+`relay` named `handover` where the planted stage was `run`. No cause is given for the others, because the tools that explain the waits refuse those kernels. The fixed
+versions were never compared by A/B, so what a stage would save is **not proven**.
 
 | Way | Gives | Can't give |
 | --- | --- | --- |
-| `ktime` with `__mark__("name");` lines | each stage for each warp, with the waits and the instruction waited for | every pass of a loop on an L4, whose architecture has no ring or log mode |
-| `ktime` with `capture_mode: "probe"` | every pass of a loop, with its cost measured beside the original | the original binary: it is a recompiled build |
+| `ktime`, `capture_mode: "probe"` (used) | every pass of every stage for one warp in each block, also for kernels the usual capture refuses. It took 1.00 to 1.04 times as long, and 2.38 times for `toll`, which has marks close together | the original binary: it is a recompiled build |
+| `ktime`, usual capture | each stage for each warp | every pass of a loop on an L4: it keeps the last, so it isn't used |
 | Stall samples and counters over time | why a stage is slow, with no change to the kernel | anything on Modal today, for the reason above |
 
 An SM's cycle counter can't be compared with another SM's, so `ktime` fits each one to the GPU-wide timer. That timer moves every 32 ns on H100 and Blackwell but
-every 1,024 ns on A100 and L4. On an L4, two events on different SMs less than about a microsecond apart have no known order.
+every 1,024 ns on A100 and L4. On an L4, two events on different SMs less than about a microsecond apart have no known order. When the clocks can't be lined up, as for
+`toll`, the shares are still given and the savings are left out.
