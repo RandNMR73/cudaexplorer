@@ -12,7 +12,7 @@ and GPU (the recorded example, or your own studio).
     python3 explorer.py history | compare | hardware    its saved answers, two of them side by side, and what it can run on
     python3 explorer.py rtl                   follow a program through a hardware design, cycle by cycle (docs/PERF_RTL.md)
     python3 explorer.py isa 'fmla v0.4s, v1.4s, v2.4s'    look up any instruction: forms, bits, times, on every hardware with an isa/ folder (isa/FORMAT.md)
-    python3 explorer.py start | status | stop (status --json for other programs)
+    python3 explorer.py start | status | stop | restart (status --json for other programs)
 
 Needs Python 3.10 or later and nothing else. Clang from Apple's tools is enough for the CPU one; Homebrew's llvm adds llvm-mca
 and is what the Tenstorrent one builds with.

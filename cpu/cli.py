@@ -133,6 +133,33 @@ def running():
         return None
 
 
+def outdated() -> bool:
+    """Whether the explorer that is running started before its code last changed here, by an update or an edit."""
+    import server
+    root = Path(__file__).resolve().parents[1]
+    files = [root / "explorer.py", *(f for d in ("cpu", "isa", "lower", "perf", "rtl", "tt") for f in (root / d).rglob("*.py") if "tests" not in f.parts)]
+    try:
+        return max(f.stat().st_mtime for f in files) > server.STATE.stat().st_mtime
+    except OSError:
+        return False
+
+
+def say_outdated():
+    if running() and outdated():
+        print("It started before the code here last changed, so new pages may be missing. Bring it up to date: python3 explorer.py restart", file=sys.stderr)
+
+
+def halt(pid) -> None:
+    os.kill(pid, signal.SIGTERM)
+    for _ in range(100):                                    # its state file goes first, its port only with the process
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return
+        time.sleep(0.1)
+    raise SystemExit(f"The explorer (process {pid}) is still running after 10 seconds.")
+
+
 def bench_python(args, source):
     tools, out = pycore.interpreters(), {}
     if args.python and not any(t["version"].startswith(args.python) for t in tools.values()):
@@ -310,8 +337,9 @@ def main(argv=None):
     a.add_argument("--json", action="store_true")
     sub.add_parser("start", help="start it in the background and print where it is")
     st = sub.add_parser("status")
-    st.add_argument("--json", action="store_true", help="for other programs: {running, url, pages}")
+    st.add_argument("--json", action="store_true", help="for other programs: {running, url, pages, outdated}")
     sub.add_parser("stop")
+    sub.add_parser("restart", help="stop it and start it again, on the same port, after an update")
     args = parser.parse_args(argv)
     try:
         if args.verb == "bench":
@@ -333,34 +361,38 @@ def main(argv=None):
             if not args.no_browser:
                 webbrowser.open(url)
             return 0
-        if args.verb == "start":
+        if args.verb in ("start", "restart"):
+            import server
+            pid = running()
+            if args.verb == "restart" and pid:
+                args.port = json.loads(server.STATE.read_text())["port"]
+                halt(pid)
             print(f"http://127.0.0.1:{ensure(args.port)['port']}/cpu/")
+            say_outdated()
             return 0
         if args.verb in ("status", "stop"):
             pid = running()
             if args.verb == "status" and args.json:
                 import server
                 url = f"http://127.0.0.1:{json.loads(server.STATE.read_text())['port']}" if pid else None
-                print(json.dumps({"running": bool(pid), "url": url, "pages": {"cpu": "/cpu/", "isa": "/atlas/", "gpu": "/ide/#p=scratch&t=guest_kernel", "tt": "/tt/", "rtl": "/rtl/"}}))
+                print(json.dumps({"running": bool(pid), "url": url, "pages": {"cpu": "/cpu/", "isa": "/atlas/", "gpu": "/ide/#p=scratch&t=guest_kernel", "tt": "/tt/", "rtl": "/rtl/"}, "outdated": bool(pid) and outdated()}))
                 return 0
             if not pid:
                 print("Not running.")
                 return 1 if args.verb == "status" else 0
             if args.verb == "stop":
-                os.kill(pid, signal.SIGTERM)
-                for _ in range(100):
-                    if not running():
-                        break
-                    time.sleep(0.1)
+                halt(pid)
                 print("Stopped.")
             else:
                 import server
                 print(f"Running: http://127.0.0.1:{json.loads(server.STATE.read_text())['port']}/cpu/")
+                say_outdated()
             return 0
         there = running() and ask("state")
         if there:
             url = f"http://127.0.0.1:{there[0]['port']}/cpu/"
             print(f"Already running: {url}")
+            say_outdated()
             if not args.no_browser:
                 webbrowser.open(url)
             return 0
