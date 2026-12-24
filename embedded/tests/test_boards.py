@@ -252,6 +252,14 @@ def can_run():
     return LLVM and e.linker() and shutil.which("qemu-system-arm", path="/opt/homebrew/bin:/usr/local/bin:/usr/bin")
 
 
+class Log(unittest.TestCase):
+    def test_an_interrupted_instruction_counts_once(self):
+        """Lines QEMU 11.2 wrote when it was paused while it logged: the instruction at 7e0 was logged twice and ran once."""
+        line = "Trace 0: 0x300014480 [00800408/00000000080007e0/00000010/ff020201] kernel\n"
+        stop = "Stopped execution of TB chain before 0x300014480 [00000000080007e0] kernel\n"
+        self.assertEqual(emrun.ran([line, stop, line, line.replace("7e0/", "7e4/")]), {0x80007e0: 1, 0x80007e4: 1})
+
+
 @unittest.skipUnless(can_run(), "no QEMU, or no linker for these chips")
 class Emulator(unittest.TestCase):
     def test_every_board_is_right(self):
