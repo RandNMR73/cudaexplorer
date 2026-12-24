@@ -123,6 +123,13 @@ class Checks(unittest.TestCase):
         self.assertEqual(set(r["data"]["by_rule"]), {"m3.6"})
         self.assertIn("A piece of met3 is too small: its area is less than 0.24 µm²", r["messages"][0]["text"])
 
+    def test_names_that_differ_in_case_and_a_design_without_a_clock(self):
+        d = folder.add(designs.ripple(Path(TMP).resolve()))
+        for s in ("gates", "layout"):
+            stages.run(s, d)
+        r = stages.run("layout_check", d)
+        self.assertEqual((r["status"], r["messages"]), ("pass", []), r["answer"])
+
     def test_the_drawing_is_the_layout_file(self):
         """Every wire, via, patch, pin and strap as geometry.py reads them from the DEF, against KLayout's reading of the same: no area may differ on any metal."""
         geometry = importlib.import_module("chip_stage_layout.geometry")
