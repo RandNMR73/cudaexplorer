@@ -127,8 +127,33 @@ used while building it, `--held-out` the others, `--cost` measures the slowdown.
 | `ask.js` | 10 answers of 70 ms, from Node | network | network, hit | hit | miss | 0% | 11.6 |
 
 `lookup.c` waits in a call the library didn't time, so it was left unexplained instead of blamed on something. That call is timed since, and the program is no longer
-held out. The other misses are lines: JavaScript lines aren't read yet, Go waits for the network in its
-own scheduler and which goroutine asked isn't seen, and the loop in `heartbeat.rs` was given its first line, 16, where 17 to 20 were wanted.
+held out. The other misses are lines: JavaScript lines weren't read then, and Go waits for the network in its
+own scheduler, where which goroutine asked wasn't seen. Both are now. The loop in `heartbeat.rs` was given its first line, 16, where 17 to 20 were wanted.
+
+**The same 16 again, on the finished code** (commit 1c77bcc, 2026-12-23, one run each). They are tuned programs now: `lookup.c`, `ask.go` and `ask.js` were fixed by looking at
+their misses, so this shows that nothing broke, not how well it does on a program it hasn't met. Cause 16 of 16, named part 16 of 16, line 15 of 16.
+
+| Program | Cause wanted | Cause given | Named part | Line | Unexplained | Load |
+| --- | --- | --- | --- | --- | --- | --- |
+| `tail.rs` | network | network, hit | hit | hit | 0% | 13.0 |
+| `reconnect.c` | network | network, hit | hit | hit | 0% | 12.4 |
+| `lookup.c` | network | network, hit | hit | hit | 0% | 12.4 |
+| `journal.rs` | storage | storage, hit | hit | hit | 0% | 11.8 |
+| `cow.c` | system | system, hit | hit | hit | 0% | 11.4 |
+| `bytes.rs` | system | system, hit | hit | hit | 0% | 11.4 |
+| `ferry.c` | system | system, hit | hit | hit | 0% | 11.4 |
+| `helpers.c` | launch | launch, hit | hit | hit | 2% | 10.9 |
+| `words.rs` | overhead | overhead, hit | hit | hit | 0% | 10.7 |
+| `paced.rs` | waiting | waiting, hit | hit | hit | 0% | 10.0 |
+| `ledger.py` | storage | storage, hit | hit | hit | 0% | 10.0 |
+| `handoff.py` | network | network, hit | hit | hit | 0% | 9.4 |
+| `heartbeat.rs` | compute | compute, hit | hit | miss, heartbeat.rs:16 | 0% | 9.1 |
+| `digest.py` | compute | compute, hit | hit | hit | 0% | 8.9 |
+| `ask.go` | network | network, hit | hit | hit | 1% | 11.5 |
+| `ask.js` | network | network, hit | hit | hit | 0% | 10.9 |
+
+The programs used while building it were run again on the same code, with two new ones: `asks.js` (a calculation behind three answers) and `asks.go` (answers asked for by
+goroutines). Cause 16 of 16, named part 16 of 16, line 15 of 16, loads 8.4 to 11.2. The missed line is `sum.c` again.
 
 **Used while building**: cause 14 of 14, named part 14 of 14, line 13 of 14 in the last full run. One part was renamed to match what its case expected.
 
@@ -161,6 +186,17 @@ own scheduler and which goroutine asked isn't seen, and the loop in `heartbeat.r
 | `slow_answer.py` | 0.723 s | 1.080 (1.064 to 1.466) | 35.1 |
 | `two_threads.py` | 0.992 s | 0.996 (0.898 to 1.043) | 36.7 |
 | `crowd.c` | 0.956 s | 0.974 (0.882 to 1.142) | 31.4 |
+
+Measured again with the JavaScript and Go lines in it (commit 1c77bcc):
+
+| Program | Alone | Watched, times as long (lowest to highest pair) | Load |
+| --- | --- | --- | --- |
+| `sum.c` | 1.001 s | 1.012 (0.965 to 1.050) | 11.1 |
+| `asks.js` | 0.748 s | 1.064 (0.986 to 1.215) | 10.0 |
+| `ask.go` | 0.788 s | 0.998 (0.985 to 1.019) | 9.7 |
+| `ask.js` | 0.843 s | 1.010 (0.995 to 1.046) | 9.3 |
+
+A Node program that does nothing but start small tasks costs more: 100,000 `setImmediate` in turn took 1.71 s instead of 1.31 s, one run each.
 
 It costs most where a program switches threads or starts processes all the time. The kernel's recording adds more: `turns.c` took 0.98 s instead of 0.36 s in the one
 run tried, and the whole answer took 105 and 149 s in two tries, instead of about 6.
