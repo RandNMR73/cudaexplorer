@@ -91,11 +91,31 @@ those bytes, and how far it moves on the next time. For each buffer: the lines t
 another uses, and whether they are the same bytes or only neighbours on a line. The picture is the buffer against the waves. In the one
 above, each wave writes four pieces of 64 bytes, so every line of `C` is written by two waves.
 
-128 bytes is the line of the level-2 cache; some chips have shorter lines nearer the wave. Whether an access would hit a cache isn't shown,
-because the emulator has no cache.
+128 bytes is the line of the level-2 cache; some chips have shorter lines nearer the wave. Whether an access would hit
+a cache is the next section.
 
 One run writes down at most a million instructions and two million addresses, and says so when it stops there. An emulator that was built
 before this needs `python3 explorer.py amd-setup` once more, which rebuilds only the part that changed.
+
+### Caches
+
+![Histogram's keys crowd each other out of the first-level cache; how much depends on the order of the waves](../docs/amd-caches.jpg)
+
+    python3 explorer.py amd kernel.cl --cache                      # each level, source line and buffer
+    python3 explorer.py amd kernel.cl --cache --order through      # the details in another order
+
+Which level answers each request, and why the ones that missed did: the first time, too big, or badly placed (a cache of the same size that
+could put any line anywhere would have kept it). The page also shows how often each set was asked, what each buffer kept in the cache as the
+run went on, and what is known of the level itself, with sources.
+
+**All of this is modelled.** The addresses are the emulator's, the caches are described in `chips/ID.json` under `memory`, and
+[cache/model.py](../cache/model.py), which every chip shares, does the counting. [amdcache.py](amdcache.py) adds what is AMD's: lanes that
+touch the same line are one request, scalar loads have their own cache, atomics are done in the level-2 cache, and local memory has none.
+
+Nobody outside AMD knows the order in which waves reach a cache, so the kernel goes through in four: waves taking turns, one wave at a time,
+mixed at random, and packed onto as few compute units as they fit on. Each hit rate comes with its lowest and highest over the four. Where
+those are far apart, the range is the answer. What else is left out (prefetching, time, where a card would put the buffers, how it picks a
+set) is listed with every result, as is each value that had to be assumed because no source gives it.
 
 ### Other languages
 
@@ -136,6 +156,7 @@ are there. `amd/tests/test_chips.py` checks them against the compiler where it c
     python3 -m unittest amd/tests/test_explorer.py                # under a minute
     python3 -m unittest amd/tests/test_emulator.py                # about a minute; skips the runs when the emulator isn't set up
     python3 -m unittest amd/tests/test_trace.py                   # step by step and the memory map, half a minute
+    python3 -m unittest amd/tests/test_caches.py                  # the caches, against cases worked out by hand
     python3 -m unittest amd/tests/test_chips.py                   # the chip facts
     python3 amd/emu/audit.py                                      # the whole audit, half a minute (--save rewrites audit.json)
     python3 -m unittest perf/backends/amd/tests/test_amd.py       # why a kernel is slow: docs/PERF_AMD.md
