@@ -103,7 +103,9 @@
 
   /* ---------------- a design */
   function address() { history.replaceState(null, "", `#d=${S.d.key}&s=${S.stage}` + (S.file ? `&f=${encodeURIComponent(S.file)}` : "")); }
-  function take(got) { S.d = got.design; S.stages = got.stages; for (const [id, job] of Object.entries(got.running)) if (!S.jobs[id]) follow(id, job); row(); files(); marks(); panel(); }
+  function take(got, same) { S.d = got.design; S.stages = got.stages; for (const [id, job] of Object.entries(got.running)) if (!S.jobs[id]) follow(id, job); row(); files(); marks(); if (!same || seen() !== same) panel(); }
+  /* What the panel shows. Coming back to the page redraws it only when this changed, so that a selection, an open part or a click on a drawing isn't lost. */
+  const seen = () => { const s = now(); return JSON.stringify([S.d.key, S.d.digest, s.id, s.ready, s.result?.when, s.result?.stale, S.jobs[s.id]?.job, S.errors[s.id]]); };
   async function open(got, file) {
     S.models.forEach((m) => m.text.dispose()); S.models.clear(); S.file = null; S.jobs = {}; S.errors = {};
     S.ed.setModel(null); S.d = got.design; note(); take(got);
@@ -130,7 +132,7 @@
           else if (!there && f !== S.file) { m.text.dispose(); S.models.delete(f); }
         }
       }
-      if (S.d.key === key) take(got);
+      if (S.d.key === key) take(got, seen());
     } catch (e) { note(e.message, true); }
     looking = false;
   }
