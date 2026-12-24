@@ -17,7 +17,19 @@ def _read(name):
     return json.loads((DATA / f"{name}.json").read_text())
 
 
-CHIPS = {c["id"]: c for f in FILES for c in _read(f)["chips"]}
+WIDE = {"flags": ["-mprefer-vector-width=512"], "note": "Clang uses 256-bit vectors on this chip unless told otherwise, as here. Modelled without any drop in clock speed, which some of these chips have during 512-bit work."}
+
+
+def _chips():
+    """Every chip, and after each one marked `wide` the same chip built for its full vector width."""
+    for f in FILES:
+        for c in _read(f)["chips"]:
+            yield c["id"], c
+            if c.get("wide"):
+                yield c["id"] + "-512", {**c, "id": c["id"] + "-512", "name": c["name"] + ", 512-bit", "flags": c["flags"] + WIDE["flags"], "note": WIDE["note"], "same_as": c["id"]}
+
+
+CHIPS = dict(_chips())
 RUNNERS = _read("runners")["runners"]
 MADE = _read("tables")                      # tables.py wrote it from the installed LLVM
 DOUBTS = {x["name"]: x["doubt"] for d in _read("names").values() if isinstance(d, dict) for x in d.values() if "doubt" in x}
@@ -47,7 +59,7 @@ def targets():
     for c in CHIPS.values():
         have = [r for r in c["runs_in"] if runner_path(r) is not None]
         out[c["id"]] = {"arch": c["arch"], "label": c["name"], "flags": c["flags"], "runs": bool(have), "runs_in": have, "chip": c["id"], "maker": c["maker"], "vector": c["vector"], "bits": c["bits"],
-                        "sold_as": c.get("sold_as", ""), "cpu": c["cpu"], "places": [RUNNERS[r]["label"] for r in have], **table(c["arch"], c["cpu"], c.get("core"))}
+                        "sold_as": c.get("sold_as", ""), "note": c.get("note", ""), "same_as": c.get("same_as"), "cpu": c["cpu"], "places": [RUNNERS[r]["label"] for r in have], **table(c["arch"], c["cpu"], c.get("core"))}
         if not have:
             out[c["id"]]["why"] = "This Mac needs " + " or ".join(sorted({RUNNERS[r].get("tool", r) for r in c["runs_in"]})) + " to run this build: brew install " + ("bochs" if c["arch"] == "x86_64" else "qemu") + "."
     return out

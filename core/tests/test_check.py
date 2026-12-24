@@ -41,11 +41,9 @@ class Check(unittest.TestCase):
                               (lambda x: x["pipeline"][0].update(next=["z"]), "isn't a part"), (lambda x: q(x).update(held=["issued", "renamed"]), "held is"), (lambda x: q(x).update(takes=["mul"]), "work doesn't have"),
                               (lambda x: q(x).update(size=8), "needs a kind"), (lambda x: q(x)["size"].pop("on"), "needs on and when"), (lambda x: q(x)["size"].pop("spread"), "spread"),
                               (lambda x: q(x)["size"].update(curve="d"), "no curve"), (lambda x: q(x)["size"]["others"][0].pop("source"), "no source"), (lambda x: q(x).update(size={"value": None, "kind": "unknown", "source": "x"}), "says why"),
-                              (lambda x: q(x).update(colour=1), "isn't in the format"), (lambda x: x["curves"][0].update(part="z"), "isn't in the pipeline"), (lambda x: x["pipeline"].append(dict(q(x))), "")):
+                              (lambda x: q(x).update(order="out"), "order is"), (lambda x: q(x).update(colour=1), "isn't in the format"), (lambda x: x["curves"][0].update(part="z"), "isn't in the pipeline"), (lambda x: x["pipeline"].append(dict(q(x))), "two parts are called q")):
             with self.subTest(words):
                 self.assertIn(words, self.said(change))
-                if words:
-                    self.assertTrue(self.said(change))
 
     def test_every_chip_here(self):
         for c in chips.every():

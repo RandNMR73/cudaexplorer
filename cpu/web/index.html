@@ -27,7 +27,7 @@
 </header>
 <main id="main">
   <div id="cols">
-    <section class="pane" aria-label="Source"><div class="head"><h2>Source</h2><span class="muted" id="srcinfo"></span></div>
+    <section class="pane" aria-label="Source"><div class="head"><h2>Source</h2><select class="field" id="function" aria-label="Function" hidden></select><span class="muted" id="srcinfo"></span></div>
       <div class="body" id="editor"><div class="empty">Loading…</div></div><div id="problems"></div></section>
     <div class="split col" id="s1" aria-label="Resize source"></div>
     <section class="pane side" id="arm" aria-label="ARM"></section>
@@ -45,6 +45,7 @@
 <script src="lower.js"></script>
 <script src="across.js"></script>
 <script src="cache.js"></script>
+<script src="pipe.js"></script>
 <script src="deep.js"></script>
 <script src="app.js"></script>
 </body>

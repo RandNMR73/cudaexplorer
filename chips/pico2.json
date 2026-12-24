@@ -74,21 +74,1116 @@
   {
    "unit": "flash",
    "name": "least wait",
-   "value": 40,
+   "value": 56,
    "unit_of": "cycles",
    "kind": "modelled",
    "source": "https://github.com/raspberrypi/pico-sdk/blob/master/src/rp2350/boot_stage2/boot2_w25q080.S",
-   "note": "The least a cache miss can take for one 32-bit word: 8 clocks of address and mode, 4 of waiting and 8 of data at the flash's clock, which the board's file sets to half the processor's. Chip select and the bus come on top, so the real cost is higher."
+   "note": "The least for a whole line, as the datasheet's section 4.4.2 has misses read 64 bits: (8 clocks for address and mode + 4 of waiting + 16 of data) x 2, as the flash runs at half the core's clock. Starting and stopping come on top. Lines read one after another can skip the address."
   },
   {
    "unit": "xip",
    "name": "size",
-   "value": null,
+   "value": 16384,
    "unit_of": "bytes",
-   "kind": "unknown",
-   "source": "https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf",
-   "note": "The product brief doesn't say, and the datasheet was too large to be read here. It is in the datasheet."
+   "kind": "documented",
+   "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+   "note": "Two ways, 8 bytes a line. RP2350 datasheet (build of 8 August 2024), section 4.4.1."
   }
  ],
- "curves": []
+ "curves": [],
+ "start": {
+  "SRAM": "ram",
+  "Flash": "xip"
+ },
+ "memory": [
+  {
+   "id": "ram",
+   "name": "SRAM",
+   "kind": "main",
+   "next": null,
+   "about": "Ten banks seen as one. Words go round four banks in turn in each half, so users rarely meet.",
+   "size": {
+    "value": 520,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 4.2: eight banks of 64 KB and two of 4 KB."
+   },
+   "banks": {
+    "value": 10,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 4.2. Banks 0 to 3 take turns word by word, and so do 4 to 7. The two small ones don't."
+   },
+   "shared_by": {
+    "value": 6,
+    "unit": "bus masters",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 2.1: each core has one way for code and one for data, and DMA one for reads and one for writes."
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 4.2: when nobody else uses the bank. Otherwise users take turns."
+   },
+   "bandwidth": {
+    "value": 24,
+    "unit": "bytes/cycle",
+    "kind": "modelled",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "Section 4.2: up to six accesses of 32 bits a cycle. 6 x 4 bytes."
+   }
+  },
+  {
+   "id": "xip",
+   "name": "Flash cache (XIP)",
+   "kind": "cache",
+   "next": "flash",
+   "about": "Holds code and data from flash or added memory outside the chip. Both cores share it. Even and odd lines sit in two halves that can answer together.",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 4.4: it behaves as one."
+   },
+   "shared_by": {
+    "value": 2,
+    "unit": "cores",
+    "kind": "modelled",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "Section 4.4: one cache behind the bus that both cores and DMA use."
+   },
+   "size": {
+    "value": 16,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 4.4.1."
+   },
+   "line": {
+    "value": 8,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 4.4.1.1."
+   },
+   "ways": {
+    "value": 2,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 4.4.1."
+   },
+   "sets": {
+    "value": 1024,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "16 KB / 8 bytes / 2 ways. Address bits 12 to 3 pick the set, section 4.4.1.1."
+   },
+   "banks": {
+    "value": 2,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 4.4: two of 8 KB, for even and odd lines."
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 4.4.1: a hit."
+   },
+   "write": {
+    "value": "back",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 4.4.1.2: a written line goes out when its place is needed. Only for memory that can be written."
+   },
+   "allocate": {
+    "value": true,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 4.4.1.2."
+   },
+   "replacement": {
+    "value": "random",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+    "note": "RP2350 datasheet (build of 8 August 2024), section 4.4.1.3."
+   }
+  },
+  {
+   "id": "flash",
+   "name": "Flash",
+   "kind": "main",
+   "next": null,
+   "about": "A chip of its own, read over four wires.",
+   "size": {
+    "value": 4,
+    "unit": "MB",
+    "kind": "documented",
+    "source": "https://github.com/raspberrypi/pico-sdk/blob/master/src/boards/include/boards/pico2.h",
+    "note": "PICO_FLASH_SIZE_BYTES."
+   },
+   "latency": {
+    "value": 56,
+    "unit": "cycles",
+    "kind": "modelled",
+    "source": "https://github.com/raspberrypi/pico-sdk/blob/master/src/rp2350/boot_stage2/boot2_w25q080.S",
+    "note": "The least for a whole line, as the datasheet's section 4.4.2 has misses read 64 bits: (8 clocks for address and mode + 4 of waiting + 16 of data) x 2, as the flash runs at half the core's clock. Starting and stopping come on top. Lines read one after another can skip the address."
+   },
+   "bandwidth": {
+    "value": 0.25,
+    "unit": "bytes/cycle",
+    "kind": "modelled",
+    "source": "https://github.com/raspberrypi/pico-sdk/blob/master/src/rp2350/boot_stage2/boot2_w25q080.S",
+    "note": "Four wires, one flash clock every 2 core clocks: 4 bits / 2. Only during the data."
+   }
+  }
+ ],
+ "cores": [
+  {
+   "id": "core",
+   "name": "Cortex-M33",
+   "about": "An in-order core with three stages: fetch, decode with simple work, and longer work."
+  }
+ ],
+ "pipeline": [
+  {
+   "id": "fetch",
+   "core": "core",
+   "stage": "front",
+   "name": "Fetch",
+   "kind_of": "width",
+   "next": [
+    "queue"
+   ],
+   "about": "Reads code ahead and looks at it before it is queued.",
+   "takes": [
+    "all"
+   ],
+   "width": {
+    "value": null,
+    "unit": "bits",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/66be1ce8882fec713ef49954",
+    "note": "Not stated in the manual (100230), user guide (100235) or datasheet. The bus that code comes over is 32 bits wide."
+   }
+  },
+  {
+   "id": "queue",
+   "core": "core",
+   "stage": "front",
+   "name": "Instruction queue",
+   "kind_of": "queue",
+   "next": [
+    "issue"
+   ],
+   "about": "Holds code between fetching and decoding.",
+   "takes": [
+    "all"
+   ],
+   "held": [
+    "fetched",
+    "decoded"
+   ],
+   "size": {
+    "value": 5,
+    "unit": "halfwords",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/627bc262ad18e323faf45445",
+    "note": "Datasheet, page 7, below figure 3: five places of 16 bits, so 2 to 5 instructions."
+   }
+  },
+  {
+   "id": "guess",
+   "core": "core",
+   "stage": "front",
+   "name": "Taken branch",
+   "kind_of": "rule",
+   "next": [
+    "fetch"
+   ],
+   "about": "Arm names no branch predictor, and a taken branch costs a cycle.",
+   "takes": [
+    "branch"
+   ],
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "modelled",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "2 cycles for a taken branch on its own less the 1 it takes as an instruction. By jnk0le on an RP2350."
+   },
+   "cases": [
+    {
+     "text": "bne, not taken, after a short instruction",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+     "note": "Documented by jnk0le, measured on an RP2350. 0 cycles."
+    },
+    {
+     "text": "bne, taken, on its own",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+     "note": "Documented by jnk0le, measured on an RP2350. 2 cycles."
+    },
+    {
+     "text": "add r0, r1 + bne, taken",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+     "note": "Documented by jnk0le, measured on an RP2350. The branch costs 1 cycle, when the instruction before doesn't set flags."
+    }
+   ]
+  },
+  {
+   "id": "issue",
+   "core": "core",
+   "stage": "middle",
+   "name": "Decode and start",
+   "kind_of": "width",
+   "next": [
+    "pairs",
+    "alu",
+    "mul",
+    "simd",
+    "div",
+    "lsu",
+    "branch_unit",
+    "fpu",
+    "fdiv"
+   ],
+   "about": "Starts one instruction a cycle, or two short ones in the pairs listed below.",
+   "takes": [
+    "all"
+   ],
+   "width": {
+    "value": 2,
+    "unit": "instructions",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/66be1ce8882fec713ef49954",
+    "note": "Section 1.4.1: limited dual issue of common pairs of 16-bit instructions. Most code gets 1.",
+    "most": true
+   }
+  },
+  {
+   "id": "pairs",
+   "core": "core",
+   "stage": "middle",
+   "name": "Which pairs start together",
+   "kind_of": "rule",
+   "next": [],
+   "about": "Both must be 16-bit instructions, and the second must be in the queue already. Arm says that there are pairs, but not which.",
+   "takes": [
+    "all"
+   ],
+   "cases": [
+    {
+     "text": "two 16-bit instructions",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/5e7cd7b67158f500bd5c4f0c",
+     "note": "Arm 100235, section 1.1: certain pairs only, none named."
+    },
+    {
+     "text": "nop + adds r0, r1, r2",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+     "note": "Documented by jnk0le, measured on an RP2350. NOP first, then a calculation, a load or a store."
+    },
+    {
+     "text": "adds r0, r1, r2 + adds r3, r4, r5",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+     "note": "Documented by jnk0le, measured on an RP2350. Two calculations never pair."
+    },
+    {
+     "text": "ldr r0, [r1] + adds r2, r3, r4",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+     "note": "Documented by jnk0le, measured on an RP2350. A load or store doesn't pair with a calculation."
+    },
+    {
+     "text": "adds r0, r1, r2 + nop",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+     "note": "Documented by jnk0le, measured on an RP2350. NOP doesn't pair as the second one."
+    },
+    {
+     "text": "subs r0, r0, #1 + bne, not taken",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+     "note": "Documented by jnk0le, measured on an RP2350. Also when the first one sets the flags."
+    },
+    {
+     "text": "add r0, r1 + bne, taken",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+     "note": "Documented by jnk0le, measured on an RP2350. Only when the first one sets no flags."
+    },
+    {
+     "text": "ldmia r0!, {r1-r4} + bne",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+     "note": "Documented by jnk0le, measured on an RP2350. The load of four takes 4 cycles, and the taken branch 1."
+    },
+    {
+     "text": "adds r0, r1, r2 + it eq",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+     "note": "Documented by jnk0le, measured on an RP2350. IT pairs with whatever comes before it."
+    }
+   ]
+  },
+  {
+   "id": "alu",
+   "core": "core",
+   "stage": "back",
+   "name": "Adder and shifter",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "about": "Simple work, finished in the second stage.",
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "move",
+    "bits",
+    "nop",
+    "it"
+   ],
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "Basic one-stage instructions, by jnk0le on an RP2350.",
+    "by": "jnk0le"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "One a cycle: two calculations never start together."
+   }
+  },
+  {
+   "id": "mul",
+   "core": "core",
+   "stage": "back",
+   "name": "Multiplier",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "about": "Multiplies and adds in the third stage, one a cycle.",
+   "takes": [
+    "mul"
+   ],
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "Result usable after 2 cycles, or 1 as the number that a next multiply-add adds to. Measured by jnk0le on an RP2350.",
+    "by": "jnk0le"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/627bc262ad18e323faf45445",
+    "note": "Datasheet, page 3: a single-cycle 32 by 32 bit multiplier."
+   }
+  },
+  {
+   "id": "simd",
+   "core": "core",
+   "stage": "back",
+   "name": "Small-number unit",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "about": "Works on two or four small numbers at once, in the third stage. An option of the core.",
+   "takes": [
+    "simd",
+    "intshift"
+   ],
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "Also for an add that shifts one input. Measured by jnk0le on an RP2350.",
+    "by": "jnk0le"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "One a cycle: two calculations never start together."
+   }
+  },
+  {
+   "id": "div",
+   "core": "core",
+   "stage": "back",
+   "name": "Divider",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "about": "Stops early when the numbers allow it.",
+   "takes": [
+    "div"
+   ],
+   "latency": {
+    "value": 11,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7cd7b67158f500bd5c4f0c",
+    "note": "Arm 100235, section 3.6.3: 2 to 11.",
+    "most": true
+   },
+   "rate": {
+    "value": 0.09090909090909091,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "1 / 11 cycles at the slowest, if nothing overlaps. Arm doesn't say."
+   }
+  },
+  {
+   "id": "lsu",
+   "core": "core",
+   "stage": "back",
+   "name": "Loads and stores",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "about": "One load or store at a time.",
+   "takes": [
+    "load",
+    "store",
+    "atomic"
+   ],
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "From load to use. Measured by jnk0le on an RP2350.",
+    "by": "jnk0le"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "A load of several registers takes exactly one cycle for each."
+   }
+  },
+  {
+   "id": "hazards",
+   "core": "core",
+   "stage": "back",
+   "name": "Waiting for a result",
+   "kind_of": "rule",
+   "next": [],
+   "about": "Work of the third stage is ready one cycle later than simple work.",
+   "cases": [
+    {
+     "text": "ldr r0, [r1] + adds r2, r0, r3",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+     "note": "Documented by jnk0le, measured on an RP2350. 2 cycles from load to use, so 1 lost."
+    },
+    {
+     "text": "ldr r0, [r1] + str r0, [r2]",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+     "note": "Documented by jnk0le, measured on an RP2350. A store can take the loaded value after 1 cycle."
+    },
+    {
+     "text": "ldr r0, [r1] + mla r2, r3, r4, r0",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+     "note": "Documented by jnk0le, measured on an RP2350. The number added to may come from the load just before."
+    },
+    {
+     "text": "mla r0, r1, r2, r0 + mla r0, r3, r4, r0",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+     "note": "Documented by jnk0le, measured on an RP2350. Sums run one a cycle."
+    },
+    {
+     "text": "mul r0, r1, r2 + adds r3, r0, r4",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+     "note": "Documented by jnk0le, measured on an RP2350. 1 cycle lost."
+    },
+    {
+     "text": "muls r0, r1, r0",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+     "note": "Documented by jnk0le, measured on an RP2350. 2 cycles, as it sets the flags as well."
+    },
+    {
+     "text": "vfma.f32 s0, s1, s2 + vldr s3, [r0]",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+     "note": "Documented by jnk0le, measured on an RP2350. No other float instruction starts in the 2 cycles after a multiply-add."
+    }
+   ]
+  },
+  {
+   "id": "write_buffer",
+   "core": "core",
+   "stage": "back",
+   "name": "Store buffer",
+   "kind_of": "queue",
+   "next": [],
+   "about": "Whether the core can put a store aside isn't published.",
+   "takes": [
+    "store"
+   ],
+   "held": [
+    "done",
+    "written"
+   ],
+   "size": {
+    "value": null,
+    "unit": "stores",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/66be1ce8882fec713ef49954",
+    "note": "No store or write buffer is described in the manual (100230) or the user guide (100235)."
+   }
+  },
+  {
+   "id": "branch_unit",
+   "core": "core",
+   "stage": "back",
+   "name": "Branches",
+   "kind_of": "unit",
+   "next": [
+    "finish",
+    "fetch"
+   ],
+   "about": "Decides branches in the second stage.",
+   "takes": [
+    "branch",
+    "jump"
+   ],
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "1 cycle, or 0 when it pairs. 2 when taken on its own. Measured by jnk0le on an RP2350.",
+    "by": "jnk0le"
+   }
+  },
+  {
+   "id": "fpu",
+   "core": "core",
+   "stage": "back",
+   "name": "Float unit",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "about": "Adds and multiplies 32-bit floats. An option of the core.",
+   "takes": [
+    "fp",
+    "fma"
+   ],
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "Add and multiply. A multiply-add takes 3 or 4. Measured by jnk0le on an RP2350.",
+    "by": "jnk0le"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "One a cycle. Measured by jnk0le on an RP2350.",
+    "by": "jnk0le"
+   }
+  },
+  {
+   "id": "fdiv",
+   "core": "core",
+   "stage": "back",
+   "name": "Float divide and root",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "about": "Divides and takes roots of 32-bit floats.",
+   "takes": [
+    "fdiv"
+   ],
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/66be1ce8882fec713ef49954",
+    "note": "Arm publishes no cycle table for this core: looked in its manual (100230), user guide (100235) and datasheet. jnk0le gives no time either."
+   }
+  },
+  {
+   "id": "finish",
+   "core": "core",
+   "stage": "end",
+   "name": "Finish",
+   "kind_of": "rule",
+   "next": [],
+   "about": "Instructions start in order. Float ones may finish after whole-number ones that came later.",
+   "takes": [
+    "all"
+   ],
+   "cases": [
+    {
+     "text": "vfma.f32 s0, s1, s2 + adds r0, r1, r2",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/66be1ce8882fec713ef49954",
+     "note": "Table of the ACTLR register, DISOOFP: a switch exists to stop floats from finishing out of order with other instructions."
+    }
+   ]
+  }
+ ],
+ "work": [
+  {
+   "id": "int",
+   "core": "core",
+   "name": "Add, subtract, and, or",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "Basic one-stage instructions, by jnk0le on an RP2350.",
+    "by": "jnk0le"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "One a cycle: two calculations never start together."
+   },
+   "example": "adds r0, r1, r2"
+  },
+  {
+   "id": "intshift",
+   "core": "core",
+   "name": "Add with a shifted input",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "Result usable after 2 cycles. Measured by jnk0le on an RP2350.",
+    "by": "jnk0le"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "One a cycle: two calculations never start together."
+   },
+   "example": "add r0, r1, r2, lsl #3"
+  },
+  {
+   "id": "shift",
+   "core": "core",
+   "name": "Shift",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "Basic one-stage instructions, by jnk0le on an RP2350.",
+    "by": "jnk0le"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "One a cycle: two calculations never start together."
+   },
+   "example": "lsls r0, r1, #3"
+  },
+  {
+   "id": "flags",
+   "core": "core",
+   "name": "Compare",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "Basic one-stage instructions, by jnk0le on an RP2350.",
+    "by": "jnk0le"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "One a cycle: two calculations never start together."
+   },
+   "example": "cmp r0, r1"
+  },
+  {
+   "id": "move",
+   "core": "core",
+   "name": "Move",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "Basic one-stage instructions, by jnk0le on an RP2350.",
+    "by": "jnk0le"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "One a cycle: two calculations never start together."
+   },
+   "example": "movw r0, #4660"
+  },
+  {
+   "id": "bits",
+   "core": "core",
+   "name": "Bit fields",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "BFI is named as a one-stage instruction. Measured by jnk0le on an RP2350.",
+    "by": "jnk0le"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "One a cycle: two calculations never start together."
+   },
+   "example": "bfi r0, r1, #2, #5"
+  },
+  {
+   "id": "simd",
+   "core": "core",
+   "name": "Two or four small numbers at once",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "Result usable after 2 cycles. Measured by jnk0le on an RP2350.",
+    "by": "jnk0le"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "One a cycle: two calculations never start together."
+   },
+   "example": "uadd8 r0, r1, r2"
+  },
+  {
+   "id": "nop",
+   "core": "core",
+   "name": "Nothing",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "Basic one-stage instructions, by jnk0le on an RP2350.",
+    "by": "jnk0le"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "One a cycle: two calculations never start together."
+   },
+   "example": "nop"
+  },
+  {
+   "id": "it",
+   "core": "core",
+   "name": "If-then",
+   "latency": {
+    "value": 0,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "Paired with the instruction before. Measured by jnk0le on an RP2350.",
+    "by": "jnk0le"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "One a cycle: two calculations never start together."
+   },
+   "example": "it eq"
+  },
+  {
+   "id": "mul",
+   "core": "core",
+   "name": "Multiply, multiply-add",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "1 when only added to by the next one. Measured by jnk0le on an RP2350.",
+    "by": "jnk0le"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/627bc262ad18e323faf45445",
+    "note": "Datasheet, page 3."
+   },
+   "example": "mla r0, r1, r2, r3"
+  },
+  {
+   "id": "div",
+   "core": "core",
+   "name": "Divide",
+   "latency": {
+    "value": 11,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7cd7b67158f500bd5c4f0c",
+    "note": "Arm 100235, section 3.6.3: 2 to 11, by the numbers.",
+    "most": true
+   },
+   "rate": {
+    "value": 0.09090909090909091,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "1 / 11 cycles at the slowest."
+   },
+   "example": "sdiv r0, r1, r2"
+  },
+  {
+   "id": "branch",
+   "core": "core",
+   "name": "Branch with a condition",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "0 when paired and not taken, 2 when taken on its own. Measured by jnk0le on an RP2350.",
+    "by": "jnk0le"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "One a cycle: two calculations never start together."
+   },
+   "example": "bne loop"
+  },
+  {
+   "id": "jump",
+   "core": "core",
+   "name": "Jump",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "A taken branch on its own. 1 when paired. Measured by jnk0le on an RP2350.",
+    "by": "jnk0le"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "1 / 2 cycles."
+   },
+   "example": "b loop"
+  },
+  {
+   "id": "load",
+   "core": "core",
+   "name": "Load",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "From load to use. 1 to a store or a sum. Measured by jnk0le on an RP2350.",
+    "by": "jnk0le"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "One a cycle: two calculations never start together."
+   },
+   "example": "ldr r0, [r1]"
+  },
+  {
+   "id": "store",
+   "core": "core",
+   "name": "Store",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "It takes the value 1 cycle after a load. Measured by jnk0le on an RP2350.",
+    "by": "jnk0le"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "One a cycle: two calculations never start together."
+   },
+   "example": "str r0, [r1]"
+  },
+  {
+   "id": "atomic",
+   "core": "core",
+   "name": "Exclusive load and store",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/66be1ce8882fec713ef49954",
+    "note": "Arm publishes no cycle table for this core: looked in its manual (100230), user guide (100235) and datasheet."
+   },
+   "example": "ldrex r0, [r1]"
+  },
+  {
+   "id": "fp",
+   "core": "core",
+   "name": "Float add, multiply",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "Result usable after 2 cycles. Measured by jnk0le on an RP2350.",
+    "by": "jnk0le"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "One a cycle. Measured by jnk0le on an RP2350.",
+    "by": "jnk0le"
+   },
+   "example": "vadd.f32 s0, s1, s2"
+  },
+  {
+   "id": "fma",
+   "core": "core",
+   "name": "Float multiply-add",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "As a number to multiply. 3 as the number the next one adds to. Measured by jnk0le on an RP2350.",
+    "by": "jnk0le"
+   },
+   "rate": {
+    "value": 0.3333333333333333,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m33.md",
+    "note": "It takes 1 cycle and no other float instruction starts in the 2 after it. Whether another multiply-add may isn't said."
+   },
+   "example": "vfma.f32 s0, s1, s2"
+  },
+  {
+   "id": "fdiv",
+   "core": "core",
+   "name": "Float divide, root",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/66be1ce8882fec713ef49954",
+    "note": "Arm publishes no cycle table for this core: looked in its manual (100230), user guide (100235) and datasheet. jnk0le gives no time either."
+   },
+   "example": "vdiv.f32 s0, s1, s2"
+  }
+ ],
+ "notes": [
+  "Arm's list of the core's parts (manual 100230, section 1.4) has no cache, and its memory register (ID_MMFR0) reports no tightly coupled memory. The manual's register tables don't agree on the cache register: one gives zero, another says it varies. A chip may add a cache outside the core.",
+  "Arm publishes no cycle table for this core. Times by jnk0le were measured on an RP2350, whose core is r1p0.",
+  "LLVM has no table for this core either: it uses the Cortex-M4's, so it isn't used here.",
+  "The chip has no data cache for its SRAM and none in the cores: only memory outside the chip is cached, code and data in the same 16 KB.",
+  "Single lines of the cache can be pinned, and then serve as SRAM.",
+  "The flash cache and SRAM figures are the same for both kinds of core in this chip.",
+  "Raspberry Pi changed the Cortex-M33 so that code always comes over one bus and data over the other, whatever the address (datasheet, section 3.7.2.1.1). In Arm's own design the address decides."
+ ]
 }

@@ -39,7 +39,7 @@ cpu = _cpu()
 TITLE = "Raspberry Pi and microcontrollers"
 SUFFIXES = ()                       # .c and .cpp are the CPU's unless --on embedded says otherwise
 NAMED = (".c", ".cc", ".cpp", ".cxx")
-OPTIONS = {"flags": "the compiler's flags; each board has its own usual ones"}
+OPTIONS = {"flags": "the compiler's flags; each board has its own usual ones", "function": "which function, in a file with several"}
 FORMS = cpu.FORMS["clang"]
 
 
@@ -55,20 +55,24 @@ def targets(suffix):
 
 def lower(path, target, options):
     path = Path(path)
-    return compiled(path.read_text(encoding="utf-8"), target, options.get("flags"), "c" if path.suffix.lower() == ".c" else "c++", path.name)
+    return compiled(path.read_text(encoding="utf-8"), target, options.get("flags"), "c" if path.suffix.lower() == ".c" else "c++", path.name, options.get("function"))
 
 
-def compiled(source, board_id, flags=None, lang="c", name=None):
+def compiled(source, board_id, flags=None, lang="c", name=None, function=None):
     """Every form of a kernel for one board, from the same compiler and flags as emcore.compile_kernel."""
-    core.plan(source)
     b = e.board(board_id)
     flags = b["build"]["opt"] if flags is None else flags
+    try:
+        p = e.plan(source, b, flags, lang, function)
+    except e.callplan.Broken as err:
+        raise Refused("\n".join(f"{name or 'kernel'}:{x['line']}:{x['col']}: {x['text']}" for x in err.problems)) from err
+    symbol = p["symbol"]
     file = "kernel.cpp" if lang == "c++" else "kernel.c"
     base = e.command(b, lang, flags)
     program = "Clang " + (re.search(r"\d+\.\d+(\.\d+)?", core._version(base[0])) or [""])[0]
     typed = e.shown(b, flags)
     with tempfile.TemporaryDirectory(prefix="emb-") as tmp:
-        Path(tmp, file).write_text(source, encoding="utf-8")
+        Path(tmp, file).write_text(p["source"], encoding="utf-8")
 
         def call(args, limit=4_000_000):
             code, out, err = core._call(args, tmp, 60, limit)
@@ -79,11 +83,8 @@ def compiled(source, board_id, flags=None, lang="c", name=None):
                 raise Refused("\n".join(found) or (err.strip().splitlines() or ["The build failed."])[-1][:300])
             return out, err
         call([*base, "-c", file, "-o", "plain.o"])
-        symbol = next((s for s in call([e.tool("llvm-nm"), "-j", "plain.o"])[0].split() if re.fullmatch(r"kernel|_Z6kernel\w*", s)), None)
-        if not symbol:
-            raise Refused("The build has no function called kernel. If it is static or inline, the compiler left it out.")
         dumps = ["-fno-discard-value-names", "-mllvm", "-print-changed", "-mllvm", "-print-module-scope", "-mllvm", f"-filter-print-funcs={symbol}"]
-        ast = ["-fsyntax-only", "-Xclang", "-ast-dump", "-Xclang", "-ast-dump-filter=kernel", file]
+        ast = ["-fsyntax-only", "-Xclang", "-ast-dump", "-Xclang", "-ast-dump-filter=" + p["function"], file]
         with concurrent.futures.ThreadPoolExecutor(2) as pool:
             build = pool.submit(call, [*base, "-w", "-g1", *dumps, "-S", file, "-o", "kernel.s"], 200_000_000)
             expand = pool.submit(call, [*base, "-w", "-E", file], 40_000_000)
@@ -101,7 +102,7 @@ def compiled(source, board_id, flags=None, lang="c", name=None):
             forms.append(cpu._form(ident, kind, language, forms[-1]["id"], by, how, cpu._join(rows), came, note))
             links.append(cpu._links(ident, rows, most))
         add("preprocessed", "expanded", lang, cpu._preprocessed(expanded), f"{typed} -E {file}", "rebuilt", "Every #include and macro written out. The lines that only say where the text came from are left out.")
-        add("ast", "tree", "clang-ast", cpu._syntax_tree(tree), " ".join([typed, *ast]), "rebuilt", "Declarations with kernel in their name. The addresses Clang prints are left out, since they differ each time.")
+        add("ast", "tree", "clang-ast", cpu._syntax_tree(tree), " ".join([typed, *ast]), "rebuilt", f"Declarations with {p['function']} in their name. The addresses Clang prints are left out, since they differ each time.")
         cpu._llvm(printed, symbol, file, add, steps, " ".join([typed, "-g1", *dumps, "-S", file]))
         text = {f["id"]: cpu._bare(f["text"]).splitlines() for f in forms if f["id"] in ("ir-opt", "ir-target")}
         if len(text) == 2:
@@ -114,7 +115,7 @@ def compiled(source, board_id, flags=None, lang="c", name=None):
         if same:
             links.append({"from": "asm", "to": "bytes", "origin": "matched", "pairs": cpu._one_to_one(asm, coded)})
     missing = [{"title": "The program in flash" if b["code"]["runs"] != "memory" else "The linked program", "after": "bytes", "how": "Build the whole project with the board's own tools, then llvm-objdump -d its .elf file.",
-                "why": "A linker puts the kernel beside start-up code and libraries, and fills in the addresses. That needs your whole project."}]
+                "why": "A linker puts the function beside start-up code and libraries, and fills in the addresses. That needs your whole project."}]
     if "ir-target" not in text:
         missing.insert(0, {"title": "LLVM IR, ready for the target", "after": "ir-opt", "how": f"{typed} -mllvm -print-after-all -S {file} prints all of it.",
                            "why": f"The code generator changes the IR once more before it chooses instructions, and {program} doesn't report those passes one by one."})

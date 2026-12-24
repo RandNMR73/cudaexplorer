@@ -6,7 +6,6 @@ writing only in the run's own folder, which is also all that the program inside 
 """
 from __future__ import annotations
 
-import array
 import os
 import re
 import shutil
@@ -18,7 +17,7 @@ from pathlib import Path
 
 import emcore as e
 
-core, Refused = e.core, e.Refused
+core, callplan, Refused = e.core, e.callplan, e.Refused
 RUNTIME = e.HERE / "runtime"
 START = {"arm64": "start_a64.S", "thumb": "start_m.S", "riscv32": "start_rv.S"}
 STACK = 4096
@@ -50,76 +49,40 @@ def ready(b):
         return str(err)
 
 
-def fill(kind, count, seed):
-    """The same numbers cpu/harness.h puts in a buffer, so both runs start from the same bits."""
-    s, out = (seed * 2654435761 + 1) & 0xffffffff, array.array(core.TYPES[kind][0])
-    for _ in range(count):
-        s ^= s << 13 & 0xffffffff
-        s ^= s >> 17
-        s ^= s << 5 & 0xffffffff
-        out.append(0.5 + (s >> 9) / 8388608.0 if kind in ("float", "double") else s & 63)
-    return out.tobytes()
-
-
-def _main(p, n, lengths, function, wide):
-    """The few lines around harness.h. A size_t is 32 bits on a microcontroller, so it is declared as the kernel has it."""
-    decl, args, more, moves, k = [], [], [], [], 0
-    for x in p["params"]:
-        kind = "size_t" if x["name"] in wide else x["type"]
-        if x["role"] == "n":
-            decl.append(x["type"])
-            args.append(f"({x['type']}){n}")
-        elif x["role"] == "scalar":
-            v = float(core.evaluate(x["value"], n))
-            decl.append(kind)
-            args.append(f"({kind}){v.hex() if x['type'] in ('float', 'double') else int(v)}")
-        else:
-            decl.append(("" if x["out"] else "const ") + x["type"] + " *")
-            more.append(f"static {x['type']} b{k}[{lengths[k]}] __attribute__((aligned(16)));")
-            args.append(f"b{k}")
-            moves.append(f"b{k}")
-            k += 1
-    each = lambda op: "".join(f" move({op}, f, {x}, sizeof {x});" for x in moves)  # noqa: E731
-    return ("#include \"harness.h\"\n#ifdef __cplusplus\nextern \"C++\"\n#endif\n" f"void {function}({', '.join(decl)});\n" + "\n".join(more)
-            + f"\nstatic void call(void) {{ {function}({', '.join(args)}); }}\n#ifdef __cplusplus\nextern \"C\"\n#endif\nvoid go(void) {{ word f = open_(\"in.bin\", 6, 1);{each(6)} semi(2, &f);\n"
-            f"  word deep = around(call); f = open_(\"out.bin\", 7, 5);{each(5)} move(5, f, &deep, sizeof deep); semi(2, &f); leave(0); }}\n")
-
-
-def _link(b, built_flags, tmp, source, p, n, function, lang):
-    """One program for the machine, in tmp/run.elf."""
-    em, arch = b["emulator"], b["build"]["arch"]
+def _link(b, built_flags, tmp, p):
+    """One program for the machine, in tmp/run.elf. It reads how long each buffer is when it starts, so it does for every size."""
+    em, arch, lang = b["emulator"], b["build"]["arch"], p["lang"]
     ext = "cpp" if lang == "c++" else "c"
-    lengths = core.counts(p, n)[0]
-    head = re.search(r"\bvoid\s+kernel\s*\(([^)]*)\)", core.blank_comments(source)).group(1)
-    wide = set(re.findall(r"\bsize_t\s+(\w+)", head))
-    Path(tmp, f"kernel.{ext}").write_text(source, encoding="utf-8")
-    Path(tmp, f"main.{ext}").write_text(_main(p, n, lengths, function, wide))
-    shutil.copy(RUNTIME / "harness.h", tmp)
-    shutil.copy(RUNTIME / "soft.c", tmp)
+    Path(tmp, f"kernel.{ext}").write_text(p["source"], encoding="utf-8")
+    Path(tmp, f"call.{ext}").write_text(callplan.adapter(p, lang))
+    for f in (callplan.HERE / "em.h", callplan.HERE / "shared.h", RUNTIME / "harness.c", RUNTIME / "soft.c"):
+        shutil.copy(f, tmp)
     shutil.copy(RUNTIME / START[arch], Path(tmp, "start.S"))
-    ram = em["ram"]
-    room = em["room"]
-    stack = min(STACK, room // 8)
-    Path(tmp, "run.ld").write_text((RUNTIME / "link.ld.in").read_text().format(rom=em["rom"], rom_size=em["rom_size"], ram="ram" if ram is not None else "rom", stack=stack,
+    ram, room = em["ram"], em["room"]
+    Path(tmp, "run.ld").write_text((RUNTIME / "link.ld.in").read_text().format(rom=em["rom"], rom_size=em["rom_size"], ram="ram" if ram is not None else "rom", stack=_stack(em),
                                    ram_line=f"  ram (rwx) : ORIGIN = {ram:#x}, LENGTH = {room:#x}\n" if ram is not None else ""))
-    cmd = e.command(b, "c", "")
-    host = [x for x in cmd if x != "-ffunction-sections"]
+    host = [x for x in e.command(b, "c", "") if x != "-ffunction-sections"]
+    # The source stands in two of these: by itself, exactly as it is listed, and around the call, which needs its types. The second one's copies of its functions give way.
     steps = [[*e.command(b, lang, built_flags), "-g1", "-c", f"kernel.{ext}", "-o", "kernel.o"],
-             [*(e.command(b, lang, "") if lang == "c++" else host), "-O1", "-w", "-fno-builtin", "-c", f"main.{ext}", "-o", "main.o"],
-             [*host, "-Os", "-w", "-ffreestanding", "-c", "soft.c", "-o", "soft.o"], [*host, "-c", "start.S", "-o", "start.o"],
-             [*e.linker(), "-T", "run.ld", "--no-relax", "-z", "max-page-size=4096", "start.o", "main.o", "kernel.o", "soft.o", "-o", "run.elf"]]
+             [*e.command(b, lang, " ".join(x for x in built_flags.split() if not x.startswith("-O"))), "-O1", "-w", "-g0", "-fno-builtin", *(["-fno-access-control"] if lang == "c++" else []), "-c", f"call.{ext}", "-o", "call.o"],
+             [e.tool("llvm-objcopy"), "--weaken", "call.o"],
+             [*host, "-O1", "-w", "-fno-builtin", "-c", "harness.c", "-o", "harness.o"],
+             [*host, "-Os", "-w", "-ffreestanding", "-ffunction-sections", "-c", "soft.c", "-o", "soft.o"], [*host, "-c", "start.S", "-o", "start.o"],
+             [*e.linker(), "-T", "run.ld", "--no-relax", "--gc-sections", "-z", "max-page-size=4096", "start.o", "harness.o", "kernel.o", "call.o", "soft.o", "-o", "run.elf"]]
     for args in steps:
         code, _, err = core._call(args, tmp, 30)
         if code == 0:
             continue
         lost = re.findall(r"undefined symbol: (\S+)", err)
         if lost:
-            raise Refused(f"The kernel needs {', '.join(dict.fromkeys(lost))}, which the small library here doesn't have. It has memcpy and the like, sqrt, and the maths a core without the hardware needs.")
+            raise Refused(f"{p['function']} needs {', '.join(dict.fromkeys(lost))}, which the small library here doesn't have. It has memcpy, strlen and the like, sqrt, and the maths a core without the hardware needs.")
         if re.search(r"will not fit in region|section '\.(bss|data)'", err):
-            raise Refused(f"It doesn't fit the {room // 1024} KB this machine has for data. Choose a smaller n.")
-        found = [x["text"] for x in core._problems(err) if x["level"] == "error"]
-        raise Refused(found[0] if found else (err.strip().splitlines() or ["The build failed."])[0][:300])
-    return lengths
+            raise Refused(f"The file's own variables don't fit the {room // 1024} KB this machine has for data.")
+        raise Refused(e.reason(err))
+
+
+def _stack(em):
+    return min(STACK, em["room"] // 8)
 
 
 def symbols(tmp):
@@ -128,7 +91,7 @@ def symbols(tmp):
 
 
 def _go(b, tmp, program, inputs, timeout, trace=None):
-    """Start QEMU on run.elf. Returns the buffers and the stack's depth. With `trace`, an address range to follow, counts what ran at each address."""
+    """Start QEMU on run.elf. Returns what the function left and the stack's depth. With `trace`, an address range to follow, counts what ran at each address."""
     em, real = b["emulator"], os.path.realpath(tmp)
     Path(tmp, "in.bin").write_bytes(inputs)
     for f in ("out.bin", "fault.bin", "trace.log"):
@@ -155,6 +118,8 @@ def _go(b, tmp, program, inputs, timeout, trace=None):
             if proc.poll() is None:
                 proc.kill()
             proc.wait()
+    if proc.returncode == 4:
+        raise Refused("The data doesn't fit this machine's memory. Choose a smaller n.")
     if Path(tmp, "fault.bin").exists() and proc.returncode == 3:
         size = 8 if b["build"]["arch"] == "arm64" else 4
         raw = Path(tmp, "fault.bin").read_bytes()
@@ -166,106 +131,96 @@ def _go(b, tmp, program, inputs, timeout, trace=None):
     hits = {}
     if trace:
         with open(log, encoding="ascii", errors="replace") as f:
-            for t in f:
-                m = re.match(r"Trace \d+: \S+ \[[0-9a-f]+/([0-9a-f]+)/", t)
-                if m:
-                    pc = int(m[1], 16)
-                    hits[pc] = hits.get(pc, 0) + 1
+            hits = ran(f)
     out = b"" if cut else Path(tmp, "out.bin").read_bytes()
     return out, hits, cut
 
 
+def ran(log):
+    """How often each address ran, from QEMU's log. QEMU logs an instruction before it runs. Interrupted right there, it says that it stopped before it, and logs the same one again later."""
+    hits = {}
+    for t in log:
+        m = re.match(r"(?:Trace \d+: \S+ \[[0-9a-f]+/|(Stopped) execution of TB chain before \S+ \[)([0-9a-f]+)[/\]]", t)
+        if m:
+            pc = int(m[2], 16)
+            hits[pc] = hits.get(pc, 0) + (-1 if m[1] else 1)
+    return hits
+
+
 def place(b, tmp, pc):
-    """` at line 12 of the kernel`, when the address leads to one."""
+    """` at line 12`, when the address leads to one."""
     code, text, _ = core._call([*e.disassembler(b), "-l", "--no-show-raw-insn", f"--start-address={pc & ~1:#x}", f"--stop-address={(pc & ~1) + 4:#x}", "run.elf"], tmp, 20)
     m = re.search(r"^; .*?\bkernel\.\w+:(\d+)", text, re.M) if code == 0 else None
     return f" at line {m[1]}" if m else ""
 
 
-def _outputs(p, lengths, raw):
-    """Only the buffers the kernel writes, as cpu/harness.h dumps them, and the stack's depth after them."""
-    keep, off = b"", 0
-    for x, count in zip([x for x in p["params"] if x["role"] == "buffer"], lengths):
-        size = count * core.TYPES[x["type"]][1]
-        keep += raw[off:off + size] if x["out"] else b""
-        off += size
-    return keep, int.from_bytes(raw[off:off + 4], "little")
+def _fits(b, p, n):
+    """The largest size up to the wanted one whose data fits the machine's memory."""
+    room = b["emulator"]["room"] - 2 * _stack(b["emulator"])
+    while True:
+        now = callplan.sized(p, n)
+        if now["bytes"] + 48 * len(p["sites"]) <= room or n <= 1:
+            return now
+        n //= 2
 
 
-def on_this_mac(source, p, n, flags, lang, function="kernel"):
-    """The same code, built for this Mac and run in the same sandbox: the results to compare with."""
-    compiler = "clang" if "clang" in core.tools()["compilers"] else "apple-clang"
-    source = re.sub(r'section\s*\(\s*"[^"]*"\s*\)', "used", source)     # a chip's RAM section has a name that a Mac program can't have
-    with tempfile.TemporaryDirectory(prefix="emb-") as tmp:
-        host = " ".join(f for f in flags.split() if not f.startswith("-m"))
-        core._build(tmp, source, p, compiler, "arm-native", host + " -ffp-contract=off", lang, function)
-        core._execute(tmp, function, ["dump", n, 1, 1, "mac.bin", *core._given(p, n)], 15)
-        return Path(tmp, "mac.bin").read_bytes()
+def _dumped(raw):
+    """What the function left, and how deep the stack went, which the harness puts last."""
+    return raw[:-4], int.from_bytes(raw[-4:], "little")
 
 
-def fits(p, n, room):
-    """The largest n up to the wanted one whose buffers fit the machine's memory for data."""
-    while n > 1:
-        try:
-            if core.counts(p, n)[1] <= room:
-                break
-        except Refused:
-            pass
-        n = max(1, n // 2)
-    return n
-
-
-def run(source, board_id, flags=None, lang="c", n=None):
-    """Run a kernel in QEMU once for its results, then once more at a small size to count every instruction."""
-    b, p = e.board(board_id), core.plan(source)
-    program, flags = emulator(b), b["build"]["opt"] if flags is None else flags
+def run(source, board_id, flags=None, lang="c", n=None, function=None):
+    """Run a function in QEMU once for its results, then once more at a small size to count every instruction."""
+    b = e.board(board_id)
+    flags = b["build"]["opt"] if flags is None else flags
+    program, p, em = emulator(b), e.plan(source, b, flags, lang, function), b["emulator"]
     want = int(n or p["n"])
-    em = b["emulator"]
-    size = fits(p, want, em["room"] - 2 * min(STACK, em["room"] // 8))
+    now = _fits(b, p, want)
+    size, limit = now["n"], p["tolerance"] if p["tolerance"] is not None else 1e-5
+
+    def judged(got, other):
+        x = callplan.compare(p, got, other)
+        return dict(x, tolerance=limit, ok=x["same"] or x["max"] is not None and x["max"] <= limit)
     with ONE, tempfile.TemporaryDirectory(prefix="emb-") as tmp:
-        lengths = _link(b, flags, tmp, source, p, size, "kernel", lang)
-        kinds = [x["type"] for x in p["params"] if x["role"] == "buffer"]
-        inputs = lambda ls: b"".join(fill(k, c, i + 1) for i, (k, c) in enumerate(zip(kinds, ls)))  # noqa: E731
-        raw, _, _ = _go(b, tmp, program, inputs(lengths), 20)
-        got, deep = _outputs(p, lengths, raw)
-        mac = on_this_mac(source, p, size, flags, lang)
-        same = core._compare(got, mac, p, size)
-        limit = p["tolerance"] if p["tolerance"] is not None else 1e-5
-        same.update(tolerance=limit, ok=same["same"] or same["max"] is not None and same["max"] <= limit)
-        out = {"kind": "simulated", "board": board_id, "machine": em["machine"], "exact": em["exact"], "says": em["says"], "source": em["source"], "n": size, "wanted": want, "mac": same, "stack": deep,
+        _link(b, flags, tmp, p)
+        words = callplan.packed(p, now)
+        got, deep = _dumped(_go(b, tmp, program, words + b"t", 20)[0])
+        try:
+            same = judged(got, callplan.mac(p, words, "target", 15))
+        except Refused as err:                              # code for this chip only, such as one that writes to its registers
+            same = {"same": False, "max": None, "ok": None, "why": str(err)}
+        out = {"kind": "simulated", "board": board_id, "machine": em["machine"], "exact": em["exact"], "says": em["says"], "source": em["source"], "function": p["function"], "inputs": now["says"], "n": size, "wanted": want, "mac": same, "stack": deep,
                "notes": [f"n = {want:,} needs more memory than this machine has for data ({em['room'] // 1024} KB), so it ran at n = {size:,}."] if size != want else [], "reference": None}
         if p["reference"]:
-            _link(b, flags, tmp, source, p, size, "reference", lang)
-            ref, _ = _outputs(p, lengths, _go(b, tmp, program, inputs(lengths), 20)[0])
-            check = core._compare(got, ref, p, size)
-            check.update(tolerance=limit, ok=check["same"] or check["max"] is not None and check["max"] <= limit)
-            out["reference"] = check
-        out["ran"] = _traced(b, flags, tmp, source, p, size, lang, program)
+            out["reference"] = judged(got, _dumped(_go(b, tmp, program, words + b"r", 20)[0])[0])
+        out["ran"] = _traced(b, tmp, p, size, program)
     return out
 
 
-def _traced(b, flags, tmp, source, p, size, lang, program):
+def _traced(b, tmp, p, size, program):
     """One run at a small size with every instruction counted."""
     small = min(size, 64)
-    while small > 1 and sum(core.counts(p, small)[0]) > 512:
+    now = callplan.sized(p, small)
+    while small > 1 and now["bytes"] > 4096:
         small //= 2
-    lengths = _link(b, flags, tmp, source, p, small, "kernel", lang)
-    kinds = [x["type"] for x in p["params"] if x["role"] == "buffer"]
+        now = callplan.sized(p, small)
     at = symbols(tmp)
-    _, hits, cut = _go(b, tmp, program, b"".join(fill(k, c, i + 1) for i, (k, c) in enumerate(zip(kinds, lengths))), 30, (at["__kernel"], at["__soft_end"]))
-    return count(b, tmp, at, hits, small, cut)
+    _, hits, cut = _go(b, tmp, program, callplan.packed(p, now) + b"t", 30, (at["__kernel"], at["__soft_end"]))
+    return count(b, tmp, p, at, hits, small, cut)
 
 
-def share(source, board_id, flags=None, lang="c", rows=False):
+def share(source, board_id, flags=None, lang="c", rows=False, function=None):
     """Only the counts, for how much of the work is in software routines. A second in QEMU, and nothing is compared with this Mac."""
-    b, p = e.board(board_id), core.plan(source)
-    program = emulator(b)
+    b = e.board(board_id)
+    flags = b["build"]["opt"] if flags is None else flags
+    program, p = emulator(b), e.plan(source, b, flags, lang, function)
     with ONE, tempfile.TemporaryDirectory(prefix="emb-") as tmp:
-        got = _traced(b, b["build"]["opt"] if flags is None else flags, tmp, source, p, fits(p, p["n"], b["emulator"]["room"] - 2 * STACK), lang, program)
+        _link(b, flags, tmp, p)
+        got = _traced(b, tmp, p, _fits(b, p, p["n"])["n"], program)
     return {k: got[k] for k in ("kind", "n", "cut", "kernel", "library", "note", *(("rows",) if rows else ()))}
 
 
-def count(b, tmp, at, hits, n, cut):
+def count(b, tmp, p, at, hits, n, cut):
     """How often each instruction ran: the kernel's own by line and address, and what the software routines took, apart."""
     _, text, _ = core._call([*e.disassembler(b), "-l", "--no-show-raw-insn", f"--start-address={at['__kernel']:#x}", f"--stop-address={at['__soft_end']:#x}", "run.elf"], tmp, 20)
     line, inside, lines, helpers, rows, mine, soft = None, None, {}, {}, {}, 0, 0
@@ -289,7 +244,7 @@ def count(b, tmp, at, hits, n, cut):
         if pc < at["__kernel_end"]:
             mine += times
             lines[line] = lines.get(line, 0) + times
-            rows.setdefault(e.nice(inside), {})[pc - starts[inside]] = times
+            rows.setdefault(p["function"] if inside == p["symbol"] else e.nice(inside), {})[pc - starts[inside]] = times
         else:
             soft += times
             helpers[inside] = helpers.get(inside, 0) + times

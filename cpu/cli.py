@@ -507,25 +507,28 @@ def asm(args):
 
 
 def bench(args):
+    import anyfn
+    import deep
+    args.file, function = deep.parts(args.file)
     source = Path(args.file).read_text()
     if args.file.endswith(".py"):
         return bench_python(args, source)
-    lang = "c++" if args.file.endswith((".cc", ".cpp", ".cxx")) else "c"
+    lang = deep.language(args.file)
     out = {}
     for target in args.target or ["arm-native", "x86-v3"]:
-        built = core.compile_kernel(source, args.compiler, target, args.flags, lang)
+        built = core.compile_kernel(source, args.compiler, target, args.flags, lang, function=function)
         if not built["ok"]:
             raise SystemExit("\n".join(f"{args.file}:{x['line']}:{x['col']}: {x['text']}" for x in built["problems"]))
         got = out[target] = {"command": built["command"]}
-        if built["loops"]:
-            loop = built["loops"][0]
+        if anyfn.own_loops(built):
+            loop = anyfn.own_loops(built)[0]
             try:
                 m = core.model(built["rows"], loop["start"], loop["end"], built["arch"], core.TARGETS[target].get("cpu") or core.MODELS[built["arch"]][0]["id"])
                 got["model"] = {k: m[k] for k in ("kind", "cycles", "ipc", "limit", "cpu")}
             except core.Refused as err:
                 got["model_error"] = str(err)
         if core.TARGETS[target]["runs"]:
-            got["run"] = core.run(source, target, args.compiler, args.flags, lang, args.n)
+            got["run"] = core.run(source, target, args.compiler, args.flags, lang, args.n, function=function)
             got["run"].pop("output")
         else:
             got["run_error"] = core.TARGETS[target]["why"]
@@ -547,10 +550,13 @@ def report(args, out, targets):
             print(f"{targets[target]['label']}  ({got['command']})")
             if "run" in got:
                 r = got["run"]
+                if r.get("says"):
+                    print(f"  {r['says']}")
                 if r["kind"] == "simulated":
                     print(f"  {r['kind']:<11}by {r['label']}: {r['instructions']:,} instructions, n = {r['n']}. No time: an emulator has none to give.\n  {'check':<11}{across.answer({**r, 'ok': r['native']['ok']})}, against this Mac's own run")
                 else:
-                    print(f"  {r['kind']:<11}{r['cycles']:,.0f} cycles a call, {r['per_element']:.3f} an element, {r['ipc']:.2f} instructions a cycle, n = {r['n']}")
+                    each = f"{r['per_element']:.3f} an element, " if r.get("scaled", True) else ""
+                    print(f"  {r['kind']:<11}{r['cycles']:,.0f} cycles a call, {each}{r['ipc']:.2f} instructions a cycle, n = {r['n']}")
                 if r.get("reference"):
                     c = r["reference"]
                     size = "the same bits" if c["same"] else f"largest difference {c['max']:.2g}" if c["max"] is not None else "not finite"
@@ -621,7 +627,7 @@ def main(argv=None):
     t.add_argument("--units", action="store_true", help="which unit takes each instruction, what it waits for and what may work beside it, without simulating")
     t.add_argument("--audit", action="store_true", help="compare ttsim with the docs again and rewrite tt/audit/audit.json")
     b = sub.add_parser("bench", help="compile, model and run a file, as text")
-    b.add_argument("file")
+    b.add_argument("file", metavar="FILE[:FUNCTION]", help="any C or C++ function: kernel or the only one, unless you name another")
     b.add_argument("--target", action="append", choices=list(core.TARGETS))
     b.add_argument("--compiler", default="clang" if (core.LLVM / "clang").exists() else "apple-clang")
     b.add_argument("--flags", default="-O3")

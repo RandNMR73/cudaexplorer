@@ -1,4 +1,5 @@
-/* deep.js: the CPU explorer's two close-up tabs. Cycle by cycle is a schedule of one loop (cpu/cycles.py), always marked as modelled.
+/* deep.js: the CPU explorer's two close-up tabs. Cycle by cycle is one loop in a core, always marked as modelled: pipe.js draws it for a chip whose parts are known
+   one by one, and the schedule here (cpu/cycles.py) is for the rest.
    Memory map is every load and store of one call (cpu/memory.py): the addresses are measured, the cache levels modelled. */
 "use strict";
 window.KXDeep = (app) => {
@@ -10,7 +11,7 @@ window.KXDeep = (app) => {
   const C = Object.assign({ side: "arm", cpu: { arm: OWN, x86: "sapphirerapids" }, turns: 3, first: 0, zoom: 0 }, store.get("cycles", {}));
   const M = { warm: false, n: null, thread: 0, first: 0 };
   /* The chip a side's loop is modelled as: the one chosen here, or the side's own when that one can't be a model of this build. */
-  const cpuOf = (s) => (C.cpu[s.id] === OWN ? s.id === "arm" : app.state().models[s.arch].some((m) => m.id === C.cpu[s.id])) ? C.cpu[s.id] : s.cpu;
+  const cpuOf = (s) => (C.cpu[s.id] === OWN || C.cpu[s.id].includes(":") ? s.id === "arm" : app.state().models[s.arch].some((m) => m.id === C.cpu[s.id])) ? C.cpu[s.id] : s.cpu;
   const keep = () => store.set("cycles", { side: C.side, cpu: C.cpu, turns: C.turns, zoom: C.zoom });
   const words = (r) => r.text.replace("\t", " ");
   const python = () => ({ body: h("div", { class: "empty" }, h("b", {}, "Only for C and C++"), "Python makes no machine code from your source. Turn on Processor instructions above a listing to see what the interpreter runs.") });
@@ -20,6 +21,10 @@ window.KXDeep = (app) => {
   const SIZES = [0, 7, 10, 14, 20];                      // pixels a cycle; 0 fits the width
   const loopOf = (s) => s.built && s.built.loops[s.loop];
   const cyclesKey = (s) => JSON.stringify([app.key(s), loopOf(s) && loopOf(s).start, cpuOf(s), C.turns, C.first]);
+  /* Chips known part by part (core/chips/), and this Mac's among them: asked for once. */
+  let known = null, mine = null;
+  const learn = () => { if (!known) { known = []; call("pipeline", { chip: null }).then((c) => { known = KXCore.choices(c.chips); mine = c.id && known.some(([v]) => v.startsWith(c.id + ":")) ? `${c.id}:${c.cores[0].id}` : null; }, () => {}).then(() => { known.done = true; app.draw(); }); } return known.done; };
+  const inside = (s) => { const v = cpuOf(s) === OWN ? mine : cpuOf(s); return s.id === "arm" && v && known.some(([x]) => x === v) ? v : null; };
   async function ask(s, run) {
     const of = cyclesKey(s), loop = loopOf(s);
     if (C.asked === of && !run) return;
@@ -31,17 +36,22 @@ window.KXDeep = (app) => {
     if (C.asked === of && cyclesKey(s) === of) { C.got = got && { ...got, of, side: s.id }; C.error = error && { of, text: error }; C.pin = null; }
     if (app.tab() === "cycles") app.draw();
   }
-  function cyclesTools(s) {
+  function which(s) {
     const models = app.state().models[s.arch].filter((m) => m.id !== "apple-m3").map((m) => [m.id, m.label]);
-    return h("div", { class: "strip dp-top" },
-      h("span", { class: "lw-seg", role: "group", "aria-label": "Side" }, app.both.map((x) => h("button", { "aria-pressed": String(x === s), onclick: () => { C.side = x.id; keep(); app.draw(); } }, x.name))),
-      pickOne("Chip", s.id === "arm" ? [[OWN, `This ${app.state().machine.cpu}, measured costs`], ...models] : models, cpuOf(s), (v) => { C.cpu[s.id] = v; }),
+    return [h("span", { class: "lw-seg", role: "group", "aria-label": "Side" }, app.both.map((x) => h("button", { "aria-pressed": String(x === s), onclick: () => { C.side = x.id; keep(); app.draw(); } }, x.name))),
+      pickOne("Chip", s.id === "arm" ? [...known, ...(mine ? [] : [[OWN, `This ${app.state().machine.cpu}, measured costs`]]), ...models] : models, inside(s) || cpuOf(s), (v) => { C.cpu[s.id] = v; })];
+  }
+  function cyclesTools(s) {
+    return h("div", { class: "strip dp-top" }, ...which(s),
       h("label", {}, "Turns", pickOne("Turns shown", [1, 2, 3, 6, 12].map((x) => [x, x]), C.turns, (v) => { C.turns = +v; })),
       cpuOf(s) === OWN && h("label", { title: "The core settles after some turns. The first ones show how it gets there." }, "From turn", pickOne("First turn", [[0, "1"], [4, "5"], [16, "17"], [64, "65"]], C.first, (v) => { C.first = +v; })),
       h("label", {}, "Width", pickOne("Width of a cycle", SIZES.map((x) => [x, x || "Fit"]), C.zoom, (v) => { C.zoom = +v; })),
       s.id === "arm" && C.got && C.got.of === cyclesKey(s) && h("button", { class: "btn", disabled: C.measuring, title: "Runs the kernel here and divides its cycles by the turns this loop took", onclick: () => ask(s, true) }, C.measuring ? "Measuring…" : "Measure it too"));
   }
+  const partByPart = KXCore.tab(app, () => (inside(app.sides.arm) || ":").split(":"), which);
   function cycles() {
+    if (!learn()) return { body: h("div", { class: "empty" }, "Loading the core…") };
+    if (inside(app.sides[C.side])) return partByPart();
     if (app.py()) return python();
     const s = app.sides[C.side], head = cyclesTools(s), loop = loopOf(s);
     if (!loop) return { body: [head, h("div", { class: s.error ? "error" : "empty" }, s.error || (s.busy ? "Building…" : "This build has no loop to look at."))] };
@@ -51,7 +61,7 @@ window.KXDeep = (app) => {
     const g = C.got, c = g.check;
     const say = h("div", { class: "dp-say" }, h("span", { class: "big" }, `${g.range ? g.range.map((v) => num(v, v < 9.5 && v % 1 > .05 && v % 1 < .95 ? 1 : 0)).join(" to ") : num(g.cycles)} cycles a turn`, kind("modelled")),
       c && c.cycles != null && h("span", { class: "big" }, `${num(c.cycles)} cycles a turn`, kind("measured")), h("p", {}, g.limit.text));
-    const body = [head, say, ...(g.doubts || []).map((t) => h("p", { class: "note", style: "padding-top:0" }, t))];
+    const body = [head, say, h("p", { class: "note", style: "padding-top:0" }, `Model: ${g.model}. This chip's parts aren't known one by one, so there is no picture of its inside.`), ...(g.doubts || []).map((t) => h("p", { class: "note", style: "padding-top:0" }, t))];
     if (c) body.push(h("p", { class: "note", style: "padding-top:0" }, c.error || [c.text, ...c.notes].join(" ")));
     body.push(h("div", { class: "dp-cols" }, schedule(g, s), h("div", {}, bounds(g), waits(g))));
     body.push(sources(g, [g.note]));

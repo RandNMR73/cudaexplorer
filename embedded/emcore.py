@@ -20,6 +20,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 if str(HERE.parent / "cpu") not in sys.path:
     sys.path.append(str(HERE.parent / "cpu"))
+if str(HERE.parent / "calls") not in sys.path:
+    sys.path.append(str(HERE.parent / "calls"))
+import callplan  # noqa: E402
 import core  # noqa: E402
 
 Refused = core.Refused
@@ -59,6 +62,8 @@ def problems(b) -> list[str]:
         bad.append("facts: core clock is missing")
     if b["build"].get("arch") not in COMMENT:
         bad.append(f"build.arch must be one of {', '.join(COMMENT)}")
+    if not (HERE / "cores" / f"{b['core']}.json").is_file():
+        bad.append("core must name a file in cores/")
     if b["timing"].get("by") not in ("llvm-mca", "documented"):
         bad.append("timing.by must be llvm-mca or documented")
     if b["timing"].get("by") == "documented" and not (HERE / "timing" / f"{b['timing'].get('table')}.json").is_file():
@@ -90,6 +95,16 @@ def board(ident):
     if not got:
         raise Refused(f"There is no board {ident}. There is {', '.join(boards())}.")
     return got
+
+
+def inside(b):
+    """The board's memory levels and the parts of its core, in the shared formats (cache/FORMAT.md, core/FORMAT.md): cores/CORE.json, then what the board's own file says, field by field."""
+    core_ = json.loads((HERE / "cores" / f"{b['core']}.json").read_text(encoding="utf-8"))
+    memory = {x["id"]: dict(x) for x in core_["memory"]}
+    for x in b.get("memory", ()):
+        memory.setdefault(x["id"], {}).update(x)
+    out = {"cores": core_["cores"], "memory": list(memory.values()), "pipeline": core_["pipeline"], "work": core_["work"], "notes": core_["notes"] + b.get("notes", [])}
+    return dict(out, start=b["start"]) if b.get("start") else out
 
 
 def fact(b, unit, name):
@@ -141,33 +156,49 @@ def shown(b, flags):
 
 # ---------------------------------------------------------------- build
 
-def compile_kernel(source, board_id, flags=None, lang="c"):
+def compile_kernel(source, board_id, flags=None, lang="c", function=None):
     """One build: the listing by source line, its loops, sizes, stack, where it runs from, and what went wrong."""
-    b, p = board(board_id), core.plan(source)
+    b = board(board_id)
     flags = b["build"]["opt"] if flags is None else flags
+    head = {"board": board_id, "command": shown(b, flags), "arch": b["build"]["arch"]}
+    try:
+        p = plan(source, b, flags, lang, function)
+    except callplan.Broken as err:
+        return dict(head, ok=False, plan=None, function=function, problems=err.problems, remarks=[])
     file = "kernel.cpp" if lang == "c++" else "kernel.c"
     with tempfile.TemporaryDirectory(prefix="emb-") as tmp:
-        Path(tmp, file).write_text(source, encoding="utf-8")
+        Path(tmp, file).write_text(p["source"], encoding="utf-8")
         cmd = command(b, lang, flags)
         remarks = ["-Rpass=loop-vectorize|slp-vectorizer|loop-unroll", "-Rpass-missed=loop-vectorize", "-Rpass-analysis=loop-vectorize"] if b["simd"] else []
         code, _, err = core._call([*cmd, *remarks, "-g1", "-fdebug-info-for-profiling", "-fstack-usage", "-S", file, "-o", "kernel.s"], tmp, 30)
         if code is None:
             raise Refused("The compiler took over 30 seconds, so it was stopped.")
-        out = {"ok": code == 0, "board": board_id, "command": shown(b, flags), "arch": b["build"]["arch"], "plan": p, "problems": core._problems(err),
+        out = {**head, "ok": code == 0, "plan": callplan.public(p), "function": p["function"], "problems": core._problems(err),
                "remarks": core._remarks(err, "clang") if code == 0 else []}
         if code != 0:
             if not out["problems"]:
                 out["problems"] = [{"line": 1, "col": 1, "level": "error", "text": reason(err)}]
             return out
-        out.update(parse(Path(tmp, "kernel.s").read_text(), out["arch"]))
+        out.update(parse(Path(tmp, "kernel.s").read_text(), out["arch"], p["function"], p["symbol"]))
         code, _, err = core._call([cmd[0], cmd[1], *b["build"]["flags"], *(["-mno-relax"] if out["arch"] == "riscv32" else []), "-c", "kernel.s", "-o", "kernel.o"], tmp, 30)
         if code != 0:
             raise Refused("The assembler refused the compiler's own output: " + (err.strip().splitlines() or ["no reason given"])[0][:300])
+        main = next((f for f in out["functions"] if f["name"] == out["function"]), None)
+        if main and not out["loops"]:                                    # nothing goes round, so the function as a whole is what there is to time
+            body = [r for r in out["rows"][main["start"]:main["end"]] if "text" in r]
+            out["loops"] = [{"start": main["start"], "end": main["end"] - 1, "label": None, "function": main["name"], "inner": True, "whole": True, "instructions": len(body), "vector": sum(1 for r in body if r["vec"]),
+                             "elements": None, "lines": sorted({r["line"] for r in body if r["line"]})}]
         addresses(b, out, tmp)
         out["memory"] = memory(b, out, tmp)
     out["notes"] = mark(b, out)
     out["flash"] = flash(b, out)
     return out
+
+
+def plan(source, b, flags, lang="c", function=None):
+    """How to call one function on this board, and what to give it (calls/callplan.py). A made-up size fits every board here, so that they can be compared."""
+    fixed = [x for x in flags.split() if not x.startswith("-O")]
+    return callplan.plan(source, {"command": command(b, lang, " ".join(fixed)), "key": (b["build"]["triple"], *b["build"]["flags"], *fixed), "small": 32 << 10}, lang, function)
 
 
 def reason(err):
@@ -176,7 +207,7 @@ def reason(err):
     return next((x.split("error: ", 1)[1] for x in lines if "error: " in x), lines[-1])[:300]
 
 
-def parse(text, arch):
+def parse(text, arch, main="kernel", symbol=None):
     """Rows of the listing by function, each with its source line, and the loops. Reads what Clang writes for ELF."""
     rows, functions, files, line, fn, section, copies = [], [], {}, None, None, ".text", 1
     known = set(re.findall(r"^\s*\.type\s+([\w.$]+),\s*[%@]function", text, re.M))
@@ -207,7 +238,7 @@ def parse(text, arch):
         if m:
             name = m.group(1)
             if name in known:
-                fn = {"name": nice(name), "symbol": name, "start": len(rows), "section": section}
+                fn = {"name": main if name == symbol else nice(name), "symbol": name, "start": len(rows), "section": section}
                 functions.append(fn)
                 line = None
             elif fn and re.match(r"\.LBB\d+_\d+$", name):
@@ -227,8 +258,8 @@ def parse(text, arch):
     for f in functions:
         f["start"], f["end"] = where[f["start"]], where[f["end"]]
     rows = [rows[i] for i in keep]
-    functions = sorted((f for f in functions if f["end"] > f["start"]), key=lambda f: f["name"] != "kernel")
-    return {"rows": rows, "functions": functions, "loops": loops(rows, functions, arch)}
+    functions = sorted((f for f in functions if f["end"] > f["start"]), key=lambda f: f["symbol"] != (symbol or main))
+    return {"rows": rows, "functions": functions, "loops": loops(rows, functions, arch, main)}
 
 
 def stands_for(discriminator):
@@ -244,8 +275,14 @@ def stands_for(discriminator):
 
 def nice(symbol):
     """kernel for _Z6kernelmPKfPf: C++ writes a function's types into its name."""
-    m = re.match(r"_Z(\d+)", symbol)
-    return symbol[m.end():m.end() + int(m.group(1))] if m else symbol
+    m, name = re.match(r"_ZN?K?L?(?=\d)", symbol), symbol
+    at = m.end() if m else len(symbol)
+    while m and (n := re.match(r"L?(\d+)", symbol[at:])):
+        name = symbol[at + n.end():at + n.end() + int(n.group(1))]
+        at += n.end() + int(n.group(1))
+        if not symbol.startswith("_ZN"):
+            break
+    return name
 
 
 def target(row, arch):
@@ -263,7 +300,7 @@ def callee(row, arch):
     return name if re.fullmatch(r"[A-Za-z_][\w$]*", name) and not re.fullmatch(r"r\d+|x\d+|lr|ra|a\d|t\d|s\d+|ip", name) else None
 
 
-def loops(rows, functions, arch):
+def loops(rows, functions, arch, main="kernel"):
     """A branch back to a label above it makes a loop. The first in the list is the busiest guess: inner, in the kernel, the most vector work, the longest."""
     out = []
     for f in functions:
@@ -282,7 +319,7 @@ def loops(rows, functions, arch):
             a["elements"] = max(r["does"] for r in body) if a["inner"] else None      # an outer loop's passes hold a number of inner ones that only running shows
             a["lines"] = sorted({r["line"] for r in body if r["line"]})
         out += got
-    return sorted(out, key=lambda x: (x["function"] != "kernel", not x["inner"], -x["vector"], -x["instructions"]))
+    return sorted(out, key=lambda x: (x["function"] != main, not x["inner"], -x["vector"], -x["instructions"]))
 
 
 def disassembler(b):
@@ -337,7 +374,7 @@ def memory(b, out, tmp):
     total = lambda *names: sum(v for k, v in parts.items() if any(k == n or k.startswith(n + ".") for n in names))  # noqa: E731
     return {"kind": "modelled", "code": sum(f["bytes"] for f in mine), "ram_code": sum(f["bytes"] for f in ram), "constants": total(".rodata", ".srodata"),
             "variables": total(".data", ".sdata", ".bss", ".sbss"), "initial": total(".data", ".sdata"), "stack": {k: v for k, v in frames.items() if k != "reference"},
-            "buffers": core.counts(out["plan"], out["plan"]["n"])[1], "n": out["plan"]["n"], "flash_size": value(b, "flash", "size"), "ram_size": value(b, "ram", "size"),
+            "buffers": out["plan"]["bytes"], "n": out["plan"]["n"], "flash_size": value(b, "flash", "size"), "ram_size": value(b, "ram", "size"),
             "source": "llvm-size, llvm-nm and Clang's -fstack-usage on this build"}
 
 
@@ -359,17 +396,17 @@ def flash(b, out):
         return None
     got = {"kind": "modelled", "how": code["how"], "functions": [{"name": f["name"], "bytes": f["bytes"], "from": where(b, f["section"])} for f in out["functions"] if f["name"] != "reference"],
            "loop": None, "source": code["source"], "text": ""}
-    main = next((x for x in out["loops"] if x["function"] == "kernel"), None)
-    fn = next((f for f in out["functions"] if f["name"] == "kernel"), None)
+    main = next((x for x in out["loops"] if x["function"] == out["function"]), None)
+    fn = next((f for f in out["functions"] if f["name"] == out["function"]), None)
     if not fn:
         return got
     if where(b, fn["section"]) == "ram":
-        got["text"] = "The kernel runs from RAM, so flash can't hold it up." + (f" {code['how']}." if code["runs"] == "ram" else "")
+        got["text"] = f"{out['function']} runs from RAM, so flash can't hold it up." + (f" {code['how']}." if code["runs"] == "ram" else "")
         return got
     fetch = code["fetch"]
     wait = fact(b, "flash", fetch["cycles"])
     if not wait or wait["value"] is None or not fetch["bytes"]:
-        got["text"] = "The kernel runs from flash. What a wait costs isn't known here: " + ((wait or {}).get("note") or "the board file doesn't say.")
+        got["text"] = f"{out['function']} runs from flash. What a wait costs isn't known here: " + ((wait or {}).get("note") or "the board file doesn't say.")
         return got
     width, cost = fetch["bytes"], wait["value"]
     rows = [r for r in out["rows"][fn["start"]:fn["end"]] if "at" in r]
@@ -381,7 +418,7 @@ def flash(b, out):
         got["loop"] = {"start": main["start"], "end": main["end"], "bytes": sum(r["bytes"] for r in inside), "reads": pieces(inside), "worst": pieces(inside) * cost,
                        "fits": None if not fetch.get("cache") or size is None else fn["bytes"] <= size}
     least = "at least " if fetch["cycles"].startswith("least") else ""
-    text = f"The kernel runs from flash, {width} bytes a read, and a read that has to wait costs {least}{cost} cycles."
+    text = f"{out['function']} runs from flash, {width} bytes a read, and a read that has to wait costs {least}{cost} cycles."
     if main:
         lp = got["loop"]
         if fetch.get("cache"):
@@ -389,7 +426,7 @@ def flash(b, out):
                      if lp["fits"] else f" The first time through, that is {least}{got['first']:,} cycles for its {fn['bytes']} bytes." + (" The cache's size isn't in the board file, so nothing is said about later passes." if size is None else
                      f" It is larger than the {size // 1024} KB cache, so it can wait again on every pass."))
         else:
-            text += f" Its main loop takes {lp['reads']} reads, so between 0 and {lp['worst']} cycles an iteration, as the chip's own fetch-ahead hides all of the waits or none."
+            text += f" {'It' if main.get('whole') else 'Its main loop'} takes {lp['reads']} reads, so between 0 and {lp['worst']} cycles {'a call' if main.get('whole') else 'an iteration'}, as the chip's own fetch-ahead hides all of the waits or none."
     got["text"] = text
     return got
 
@@ -443,7 +480,7 @@ def by_bytes(rows):
 def mark(b, out):
     """Puts a word beside the rows that cost more than they look, and returns what to say of the kernel as a whole."""
     rows, sorts = out["rows"], {}
-    fn = next((f for f in out["functions"] if f["name"] == "kernel"), None)
+    fn = next((f for f in out["functions"] if f["name"] == out["function"]), None)
     for r in rows:
         got = helper(callee(r, out["arch"]))
         if got:
@@ -478,7 +515,7 @@ def timing(b, built, start=None, end=None):
     """A loop's cycles: from LLVM's table for the core when it has one, else added up from the maker's manual."""
     if start is None:
         if not built["loops"]:
-            raise Refused("This build has no loop to time.")
+            raise Refused("There is nothing to time in this build.")
         start, end = built["loops"][0]["start"], built["loops"][0]["end"]
     if not isinstance(start, int) or not isinstance(end, int) or not 0 <= start <= end < len(built["rows"]):
         raise Refused("Choose a loop in the listing.")
@@ -487,6 +524,9 @@ def timing(b, built, start=None, end=None):
         raise Refused("The model takes a loop of 1 to 600 instructions.")
     got = documented(b, part) if b["timing"]["by"] == "documented" else modelled(b, part)
     clock = value(b, "core", "clock")
+    got["whole"] = any(x.get("whole") and (x["start"], x["end"]) == (start, end) for x in built["loops"])
+    if got["whole"]:
+        got["assumes"] = "There is no loop, so this is every instruction of the function once, as if it were called again and again. " + got["assumes"]
     headline(got, next((x.get("elements") for x in built["loops"] if (x["start"], x["end"]) == (start, end)), None))
     got.update(start=start, end=end, warn=b["timing"]["warn"], source=b["timing"]["source"], clock=clock)
     return got
@@ -573,7 +613,7 @@ def modelled(b, part, iterations=100):
     arch, cpu = b["build"]["arch"], b["timing"]["cpu"]
     calls = [callee(r, arch) for _, r in part if CALL[arch].fullmatch(r.get("op", ""))]
     if calls:
-        raise Refused(f"This loop calls {', '.join(dict.fromkeys(c or 'a function' for c in calls))}, and the model can't see inside a call.")
+        raise Refused(f"This {'code' if part[0][1].get('label') is None else 'loop'} calls {', '.join(dict.fromkeys(c or 'a function' for c in calls))}, and the model can't see inside a call.")
     inside = {r["label"] for _, r in part if "label" in r}
     needed = {target(r, arch) for _, r in part if "text" in r} - {None} - inside
     lines, index, split = ([".syntax unified", ".thumb"] if arch == "thumb" else []), [], 0

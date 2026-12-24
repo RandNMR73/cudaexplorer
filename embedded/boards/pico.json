@@ -182,5 +182,158 @@
  "recording": {
   "how": "cycles.h",
   "timer": "SysTick"
- }
+ },
+ "memory": [
+  {
+   "id": "ram",
+   "name": "SRAM",
+   "kind": "main",
+   "next": null,
+   "about": "Six banks seen as one. Words go round the four large banks in turn, so two users rarely meet at the same one.",
+   "size": {
+    "value": 264,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+    "note": "Section 2.6.2: four banks of 64 KB and two of 4 KB."
+   },
+   "banks": {
+    "value": 6,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+    "note": "Section 2.6.2. The first four take turns word by word. The two small ones don't."
+   },
+   "shared_by": {
+    "value": 4,
+    "unit": "bus masters",
+    "kind": "modelled",
+    "source": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+    "note": "Section 2.1: two cores, and DMA with a way for reads and one for writes."
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+    "note": "Section 2.6.2: every bank answers in one cycle when nobody else uses it. The core's load takes 2 with the address. Otherwise users take turns."
+   },
+   "bandwidth": {
+    "value": 16,
+    "unit": "bytes/cycle",
+    "kind": "modelled",
+    "source": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+    "note": "Section 2.6.2: up to four accesses of 32 bits a cycle, one for each bus master. 4 x 4 bytes."
+   }
+  },
+  {
+   "id": "xip",
+   "name": "Flash cache (XIP)",
+   "kind": "cache",
+   "next": "flash",
+   "about": "Holds code and data read from flash. Both cores share it, and memory other than flash never goes through it.",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+    "note": "Section 2.6.3.1."
+   },
+   "shared_by": {
+    "value": 2,
+    "unit": "cores",
+    "kind": "modelled",
+    "source": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+    "note": "One cache behind the bus that both cores and DMA use, section 2.6.3."
+   },
+   "size": {
+    "value": 16,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+    "note": "Section 2.6.3.1."
+   },
+   "line": {
+    "value": 8,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+    "note": "Section 2.6.3.2."
+   },
+   "ways": {
+    "value": 2,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+    "note": "Section 2.6.3.1."
+   },
+   "sets": {
+    "value": 1024,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+    "note": "16 KB / 8 bytes / 2 ways, the datasheet's own sum in 2.6.3.2."
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+    "note": "Section 2.6.3.1: a hit."
+   },
+   "allocate": {
+    "value": false,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+    "note": "Section 2.6.3.2: the cache is for reading. A write drops the line."
+   },
+   "replacement": {
+    "value": null,
+    "unit": "",
+    "kind": "unknown",
+    "source": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+    "note": "Section 2.6.3 doesn't say which way is dropped."
+   }
+  },
+  {
+   "id": "flash",
+   "name": "Flash",
+   "kind": "main",
+   "next": null,
+   "about": "A chip of its own, read over four wires.",
+   "size": {
+    "value": 2,
+    "unit": "MB",
+    "kind": "documented",
+    "source": "https://github.com/raspberrypi/pico-sdk/blob/master/src/boards/include/boards/pico.h",
+    "note": "PICO_FLASH_SIZE_BYTES."
+   },
+   "latency": {
+    "value": 40,
+    "unit": "cycles",
+    "kind": "modelled",
+    "source": "https://github.com/raspberrypi/pico-sdk/blob/master/src/rp2040/boot_stage2/boot2_w25q080.S",
+    "note": "The least for one 32-bit word: (8 clocks for address and mode + 4 of waiting + 8 of data) x 2, as pico.h sets the flash to half the core's clock. A whole 8-byte line in one go would be 56. The datasheet doesn't say how much a miss reads. Starting and stopping come on top."
+   },
+   "bandwidth": {
+    "value": 0.25,
+    "unit": "bytes/cycle",
+    "kind": "modelled",
+    "source": "https://github.com/raspberrypi/pico-sdk/blob/master/src/rp2040/boot_stage2/boot2_w25q080.S",
+    "note": "Four wires, one flash clock every 2 core clocks: 4 bits / 2. Only during the data."
+   }
+  }
+ ],
+ "start": {
+  "SRAM": "ram",
+  "Flash": "xip"
+ },
+ "notes": [
+  "The chip has no data cache for its SRAM and none in the cores: only flash is cached, code and data in the same 16 KB.",
+  "The cache can be switched off and used as 16 KB more SRAM.",
+  "A stream of flash data can be read in the background into a queue of 2 words for DMA. It waits for normal reads, and for 7 cycles after a miss.",
+  "Each core reaches the pins and a divider through its own single-cycle port. The divider needs 8 cycles.",
+  "The two small banks can be kept for one core each, so that it never waits for the other."
+ ]
 }

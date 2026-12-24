@@ -88,5 +88,2117 @@
    "note": "Shared."
   }
  ],
- "curves": []
+ "curves": [],
+ "memory": [
+  {
+   "id": "l1i",
+   "name": "First instruction cache",
+   "kind": "cache",
+   "next": "l2",
+   "holds": "instructions",
+   "shared_by": {
+    "value": 1,
+    "unit": "cores",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Section 2.1: in each core."
+   },
+   "size": {
+    "value": 48,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "BCM2711: 48 kB for code in each core."
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Section 6.1."
+   },
+   "ways": {
+    "value": 3,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Section 6.1."
+   },
+   "replacement": {
+    "value": "lru",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Section 6.1."
+   },
+   "bandwidth": {
+    "value": 16,
+    "unit": "bytes per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Section 6.3: 128 bits a fetch."
+   },
+   "misses_in_flight": {
+    "value": 3,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Section 6.3.3: three buffers for lines on their way."
+   },
+   "about": "Holds code. After a miss the next line is fetched as well (section 6.3.6).",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A72 cores, by Raspberry Pi's processor page."
+   }
+  },
+  {
+   "id": "l1d",
+   "name": "First data cache",
+   "kind": "cache",
+   "next": "l2",
+   "shared_by": {
+    "value": 1,
+    "unit": "cores",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Section 2.1: in each core."
+   },
+   "size": {
+    "value": 32,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "BCM2711: 32 kB for data in each core."
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Section 6.1."
+   },
+   "ways": {
+    "value": 2,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Section 6.1."
+   },
+   "replacement": {
+    "value": "lru",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Section 6.1."
+   },
+   "write": {
+    "value": "back",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Section 6.4.1, for ordinary memory."
+   },
+   "allocate": {
+    "value": true,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Section 6.4.1: a write that misses brings the line in."
+   },
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.8. Chips and Cheese measured 4 too."
+   },
+   "bandwidth": {
+    "value": 16,
+    "unit": "bytes per cycle",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/2023/11/10/arms-cortex-a72-aarch64-for-the-masses/",
+    "note": "By Chips and Cheese on an AWS Graviton 1: one 128-bit load a cycle. Stores write 64 bits a cycle."
+   },
+   "misses_in_flight": {
+    "value": null,
+    "unit": "",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Sections 6.1 and 6.4 say loads go on past misses, but not how many."
+   },
+   "about": "Holds data. A prefetcher sees patterns in loads and fetches ahead into this cache and the second one; for stores only into the second (section 6.4.9).",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A72 cores, by Raspberry Pi's processor page."
+   }
+  },
+  {
+   "id": "l2",
+   "name": "Second cache",
+   "kind": "cache",
+   "next": "ram",
+   "size": {
+    "value": 1,
+    "unit": "MB",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "BCM2711: 1 MB. Linux's description agrees, with 1024 sets of 16 ways."
+   },
+   "shared_by": {
+    "value": 4,
+    "unit": "cores",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/torvalds/linux/master/arch/arm/boot/dts/broadcom/bcm2711.dtsi",
+    "note": "One for all four cores in Linux's description of the chip."
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Section 7.1."
+   },
+   "ways": {
+    "value": 16,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Section 7.2."
+   },
+   "write": {
+    "value": "back",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Section 7.2: a changed line is written when it is dropped."
+   },
+   "inclusive": {
+    "value": true,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Section 7.2.2, for the data caches. Not promised for the instruction caches."
+   },
+   "replacement": {
+    "value": "tree-plru",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Register L2ACTLR_EL1, table 4-76: pseudo-LRU unless software picks random. New lines start half way up. Arm doesn't say it is a tree; that is this format's nearest word."
+   },
+   "banks": {
+    "value": 2,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Section 7.2.1: two banks, each of four data banks."
+   },
+   "latency": {
+    "value": 22.5,
+    "unit": "cycles",
+    "kind": "modelled",
+    "source": "https://raw.githubusercontent.com/ThomasKaiser/sbc-bench/master/results/3EgS.txt",
+    "note": "From a Pi 4B at 1.5 GHz in the sbc-bench results: 12.3 ns more than the first cache for random reads in 256 KB. 12.3 x 1.5 + 4 = 22.5. A run at 1.8 GHz (3OBF.txt) gives 10.3 x 1.8 + 4 = 22.5 too. It is an average over random places, so waits for the small address tables are in it."
+   },
+   "misses_in_flight": {
+    "value": null,
+    "unit": "",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "19, 23 or 27 reads, as the chip's maker picks a queue of 20, 24 or 28 (sections 7.1 and 7.7.1)."
+   },
+   "about": "Shared by the cores, for code and data.",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/torvalds/linux/master/arch/arm/boot/dts/broadcom/bcm2711.dtsi",
+    "note": "One for all four cores in Linux's description of the chip."
+   }
+  },
+  {
+   "id": "itlb",
+   "name": "First address table for code",
+   "kind": "tlb",
+   "next": "tlb",
+   "holds": "instructions",
+   "shared_by": {
+    "value": 1,
+    "unit": "cores",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Section 2.1: in each core."
+   },
+   "size": {
+    "value": 48,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Section 5.2.1."
+   },
+   "line": {
+    "value": 4096,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "The smallest page. Larger ones fit too (section 5.2)."
+   },
+   "ways": {
+    "value": "full",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Section 5.2.1."
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Section 5.2.1."
+   },
+   "replacement": {
+    "value": null,
+    "unit": "",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Section 5.2 names no policy."
+   },
+   "about": "Remembers the last pages that code came from.",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A72 cores, by Raspberry Pi's processor page. Each has its own."
+   }
+  },
+  {
+   "id": "dtlb",
+   "name": "First address table for data",
+   "kind": "tlb",
+   "next": "tlb",
+   "for": "l1d",
+   "shared_by": {
+    "value": 1,
+    "unit": "cores",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Section 2.1: in each core."
+   },
+   "size": {
+    "value": 32,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Section 5.2.2."
+   },
+   "line": {
+    "value": 4096,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "The smallest page. Larger ones fit too (section 5.2)."
+   },
+   "ways": {
+    "value": "full",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Section 5.2.2."
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Section 5.2.2."
+   },
+   "replacement": {
+    "value": null,
+    "unit": "",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Section 5.2 names no policy."
+   },
+   "about": "Remembers the last pages that data came from.",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A72 cores, by Raspberry Pi's processor page. Each has its own."
+   }
+  },
+  {
+   "id": "tlb",
+   "name": "Second address table",
+   "kind": "tlb",
+   "next": "walk",
+   "shared_by": {
+    "value": 1,
+    "unit": "cores",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Section 2.1: in each core."
+   },
+   "size": {
+    "value": 1024,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Section 5.2.3."
+   },
+   "line": {
+    "value": 4096,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "The smallest page. Larger ones fit too (section 5.2)."
+   },
+   "ways": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Section 5.2.3."
+   },
+   "replacement": {
+    "value": null,
+    "unit": "",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Section 5.2 names no policy."
+   },
+   "latency": {
+    "value": 7,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/2023/11/10/arms-cortex-a72-aarch64-for-the-masses/",
+    "note": "Added to the access, by Chips and Cheese on an AWS Graviton 1. Arm only says it varies (section 5.2.3)."
+   },
+   "about": "Asked when a first table misses, for code and data alike.",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A72 cores, by Raspberry Pi's processor page. Each has its own."
+   }
+  },
+  {
+   "id": "walk",
+   "name": "Page walk caches",
+   "kind": "tlb",
+   "next": null,
+   "shared_by": {
+    "value": 1,
+    "unit": "cores",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Section 2.1: in each core."
+   },
+   "size": {
+    "value": null,
+    "unit": "entries",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Section 5.6 describes them without a size."
+   },
+   "about": "Keep the upper steps of page table lookups, so a miss needs to read less memory. They hold steps of a lookup, not whole pages, so the simulator passes them over.",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Four Cortex-A72 cores, by Raspberry Pi's processor page. Each has its own."
+   }
+  },
+  {
+   "id": "ram",
+   "name": "Main memory",
+   "kind": "main",
+   "next": null,
+   "about": "LPDDR4 on the board. Raspberry Pi's processor page calls it LPDDR4-2400 and its product page LPDDR4-3200.",
+   "size": {
+    "value": 8,
+    "unit": "GB",
+    "kind": "documented",
+    "source": "https://www.raspberrypi.com/products/raspberry-pi-4-model-b/",
+    "note": "The largest. Also sold with 1, 2, 3 or 4 GB."
+   },
+   "latency": {
+    "value": 158,
+    "unit": "ns",
+    "kind": "modelled",
+    "source": "https://raw.githubusercontent.com/ThomasKaiser/sbc-bench/master/results/3EgS.txt",
+    "note": "From a Pi 4B at 1.5 GHz in the sbc-bench results: 154.9 ns more than the first cache for random reads in 64 MB, plus its 4 cycles. 154.9 + 4 / 1.5 = 158. It is an average over random places, so waits for the small address tables are in it."
+   },
+   "bandwidth": {
+    "value": null,
+    "unit": "GB/s",
+    "kind": "unknown",
+    "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+    "note": "Raspberry Pi gives no figure. The sbc-bench list has 2550 MB/s for copying and 3430 MB/s for filling memory at 1.5 GHz."
+   }
+  }
+ ],
+ "cores": [
+  {
+   "id": "core",
+   "name": "Cortex-A72",
+   "about": "Out of order, three instructions wide, eight pipelines."
+  }
+ ],
+ "pipeline": [
+  {
+   "id": "fetch",
+   "core": "core",
+   "stage": "front",
+   "name": "Fetch",
+   "kind_of": "width",
+   "next": [
+    "decode"
+   ],
+   "takes": [
+    "all"
+   ],
+   "width": {
+    "value": 4,
+    "unit": "instructions",
+    "kind": "modelled",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Section 6.3: 128 bits a fetch, and an instruction has 32: 128 / 32."
+   },
+   "about": "Reads up to 16 bytes of code a cycle, less when the code isn't aligned."
+  },
+  {
+   "id": "direction",
+   "core": "core",
+   "stage": "front",
+   "name": "Branch direction guess",
+   "kind_of": "predictor",
+   "next": [
+    "fetch"
+   ],
+   "takes": [
+    "branch"
+   ],
+   "size": {
+    "value": null,
+    "unit": "entries",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Section 6.5 describes it without a size."
+   },
+   "about": "Two levels of tables that use the path of recent branches to guess whether the next one jumps."
+  },
+  {
+   "id": "ubtb",
+   "core": "core",
+   "stage": "front",
+   "name": "Small branch target table",
+   "kind_of": "predictor",
+   "next": [
+    "fetch"
+   ],
+   "takes": [
+    "branch"
+   ],
+   "size": {
+    "value": 64,
+    "unit": "entries",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/2023/11/10/arms-cortex-a72-aarch64-for-the-masses/",
+    "by": "Chips and Cheese",
+    "note": "The article states the size without saying how it was found."
+   },
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/2023/11/10/arms-cortex-a72-aarch64-for-the-masses/",
+    "by": "Chips and Cheese",
+    "note": "Time per taken branch when it hits, so one cycle is lost. Measured by the author on an AWS Graviton 1, not on a Raspberry Pi."
+   },
+   "about": "Remembers where the most recent branches went."
+  },
+  {
+   "id": "btb",
+   "core": "core",
+   "stage": "front",
+   "name": "Main branch target table",
+   "kind_of": "predictor",
+   "next": [
+    "fetch"
+   ],
+   "takes": [
+    "branch"
+   ],
+   "size": {
+    "value": 4096,
+    "unit": "entries",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/2023/11/10/arms-cortex-a72-aarch64-for-the-masses/",
+    "by": "Chips and Cheese",
+    "note": "The most branches it could keep, one every 8 bytes. It may hold fewer with far targets. Measured by the author on an AWS Graviton 1, not on a Raspberry Pi."
+   },
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/2023/11/10/arms-cortex-a72-aarch64-for-the-masses/",
+    "by": "Chips and Cheese",
+    "note": "Time per taken branch when it hits. Measured by the author on an AWS Graviton 1, not on a Raspberry Pi."
+   },
+   "about": "Remembers where many more branches went, a little more slowly."
+  },
+  {
+   "id": "indirect",
+   "core": "core",
+   "stage": "front",
+   "name": "Indirect branch targets",
+   "kind_of": "predictor",
+   "next": [
+    "fetch"
+   ],
+   "takes": [
+    "jump"
+   ],
+   "size": {
+    "value": 256,
+    "unit": "entries",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/2023/11/10/arms-cortex-a72-aarch64-for-the-masses/",
+    "by": "Chips and Cheese",
+    "note": "Targets over all branches. Measured by the author on an AWS Graviton 1, not on a Raspberry Pi."
+   },
+   "about": "Remembers where jumps through a register went."
+  },
+  {
+   "id": "ras",
+   "core": "core",
+   "stage": "front",
+   "name": "Return stack",
+   "kind_of": "predictor",
+   "next": [
+    "fetch"
+   ],
+   "takes": [
+    "jump"
+   ],
+   "size": {
+    "value": 31,
+    "unit": "entries",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/2023/11/10/arms-cortex-a72-aarch64-for-the-masses/",
+    "by": "Chips and Cheese",
+    "note": "The article also cites an estimate of 8 by Paul Drongowski. Arm's manual has a return stack in section 6.5 without a size. Measured by the author on an AWS Graviton 1, not on a Raspberry Pi."
+   },
+   "about": "Remembers where each call came from."
+  },
+  {
+   "id": "guess",
+   "core": "core",
+   "stage": "front",
+   "name": "Wrong branch guess",
+   "kind_of": "rule",
+   "next": [
+    "fetch"
+   ],
+   "takes": [
+    "branch",
+    "jump"
+   ],
+   "latency": {
+    "value": 14,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64SchedA57.td",
+    "by": "LLVM",
+    "note": "MispredictPenalty for the Cortex-A57, whose table LLVM also uses for this core. Arm's documents for the A72 give no number."
+   },
+   "about": "The instructions on the wrong path are thrown away and fetching starts again."
+  },
+  {
+   "id": "decode",
+   "core": "core",
+   "stage": "front",
+   "name": "Decode",
+   "kind_of": "width",
+   "next": [
+    "rename"
+   ],
+   "takes": [
+    "all"
+   ],
+   "width": {
+    "value": 3,
+    "unit": "instructions",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Section 2.1, Instruction fetch: up to three a cycle go to decode. Arm's blog calls it 3-wide too."
+   },
+   "about": "Turns instructions into the core's own small steps, called µops."
+  },
+  {
+   "id": "rename",
+   "core": "core",
+   "stage": "middle",
+   "name": "Rename and dispatch",
+   "kind_of": "width",
+   "next": [
+    "rob",
+    "intregs",
+    "fpregs",
+    "lq",
+    "sq",
+    "iq_b",
+    "iq_i0",
+    "iq_i1",
+    "iq_m",
+    "iq_l",
+    "iq_s",
+    "iq_f0",
+    "iq_f1"
+   ],
+   "takes": [
+    "all"
+   ],
+   "width": {
+    "value": 3,
+    "unit": "µops",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 4.1: up to three a cycle.",
+    "others": [
+     {
+      "value": 5,
+      "unit": "µops",
+      "kind": "documented",
+      "source": "https://developer.arm.com/community/arm-community-blogs/b/architectures-and-processors-blog/posts/a-walk-through-of-the-microarchitectural-improvements-in-cortex-a72",
+      "note": "Arm's blog says dispatch is 5 wide. The two may count at different points, as one instruction can become several µops."
+     }
+    ]
+   },
+   "about": "Gives each result a place of its own, so only true needs keep instructions in order, and hands µops to the queues."
+  },
+  {
+   "id": "limits",
+   "core": "core",
+   "stage": "middle",
+   "name": "What can be handed out together",
+   "kind_of": "rule",
+   "next": [
+    "rename"
+   ],
+   "takes": [
+    "all"
+   ],
+   "cases": [
+    {
+     "text": "a second µop for the branch pipeline",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+     "note": "Section 4.1."
+    },
+    {
+     "text": "a third for the two integer pipelines",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+     "note": "Section 4.1."
+    },
+    {
+     "text": "a third for the multi-cycle pipeline",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+     "note": "Section 4.1."
+    },
+    {
+     "text": "a second for floating-point pipeline 0",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+     "note": "Section 4.1."
+    },
+    {
+     "text": "a second for floating-point pipeline 1",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+     "note": "Section 4.1."
+    },
+    {
+     "text": "a third for the load and store pipelines together",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+     "note": "Section 4.1."
+    }
+   ],
+   "about": "In one cycle only so many µops of each sort can go to the queues; older ones go first."
+  },
+  {
+   "id": "fuse",
+   "core": "core",
+   "stage": "middle",
+   "name": "Two that become one",
+   "kind_of": "rule",
+   "next": [
+    "rename"
+   ],
+   "takes": [
+    "int",
+    "move"
+   ],
+   "cases": [
+    {
+     "text": "movz w0, #a + movk w0, #b, lsl #16",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+     "note": "Section 4.11, and section 3.4 note 1: one cycle for the pair."
+    },
+    {
+     "text": "movk x0, #a, lsl #32 + movk x0, #b, lsl #48",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+     "note": "Section 4.11."
+    },
+    {
+     "text": "adrp x0, label + add x1, x0, #lo",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+     "note": "Section 4.12, and section 3.4 note 3: one cycle for the pair."
+    },
+    {
+     "text": "aese v0.16b, v1.16b + aesmc v0.16b, v0.16b",
+     "says": "unknown",
+     "kind": "unknown",
+     "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+     "note": "Section 4.10 says neighbours like these run faster, but not that they become one."
+    }
+   ],
+   "about": "Some neighbours that build one value are run as a single step."
+  },
+  {
+   "id": "rob",
+   "core": "core",
+   "stage": "middle",
+   "name": "Reorder buffer",
+   "kind_of": "queue",
+   "next": [
+    "retire"
+   ],
+   "takes": [
+    "all"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "size": {
+    "value": 128,
+    "unit": "µops",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/2023/11/10/arms-cortex-a72-aarch64-for-the-masses/",
+    "by": "Chips and Cheese",
+    "note": "The article states 128 entries without saying how it was found.",
+    "others": [
+     {
+      "value": 128,
+      "unit": "µops",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64SchedA57.td",
+      "by": "LLVM",
+      "note": "MicroOpBufferSize for the Cortex-A57, whose table LLVM uses here."
+     }
+    ]
+   },
+   "about": "Keeps every instruction in program order until it is finished, so results become final in order."
+  },
+  {
+   "id": "intregs",
+   "core": "core",
+   "stage": "middle",
+   "name": "Free integer registers",
+   "kind_of": "queue",
+   "next": [],
+   "takes": [
+    "int",
+    "shift",
+    "shifted",
+    "mul",
+    "mulw",
+    "div",
+    "bits",
+    "move",
+    "load"
+   ],
+   "file": "int",
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "size": {
+    "value": 64,
+    "unit": "registers",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/2023/11/10/arms-cortex-a72-aarch64-for-the-masses/",
+    "by": "Chips and Cheese",
+    "note": "Free ones for work in flight, not all there are. Measured by the author on an AWS Graviton 1, not on a Raspberry Pi."
+   },
+   "about": "Each result in flight needs one."
+  },
+  {
+   "id": "fpregs",
+   "core": "core",
+   "stage": "middle",
+   "name": "Free floating-point registers",
+   "kind_of": "queue",
+   "next": [],
+   "takes": [
+    "fp",
+    "fmul",
+    "fmadd",
+    "fdiv",
+    "simd",
+    "vmul",
+    "crypto",
+    "fload"
+   ],
+   "file": "fp",
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "size": {
+    "value": 128,
+    "unit": "registers",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/2023/11/10/arms-cortex-a72-aarch64-for-the-masses/",
+    "by": "Chips and Cheese",
+    "note": "Enough to fill the reorder buffer, so the limit wasn't reached. Measured by the author on an AWS Graviton 1, not on a Raspberry Pi.",
+    "least": true
+   },
+   "about": "Each result in flight needs one. A 128-bit result seemed to need more."
+  },
+  {
+   "id": "lq",
+   "core": "core",
+   "stage": "middle",
+   "name": "Load queue",
+   "kind_of": "queue",
+   "next": [],
+   "takes": [
+    "load",
+    "fload"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "size": {
+    "value": 32,
+    "unit": "loads",
+    "kind": "modelled",
+    "source": "https://chipsandcheese.com/2023/11/10/arms-cortex-a72-aarch64-for-the-masses/",
+    "note": "The article says it covers a fourth of the reorder buffer: 128 / 4. Measured by the author on an AWS Graviton 1, not on a Raspberry Pi."
+   },
+   "about": "Follows loads until they are final."
+  },
+  {
+   "id": "sq",
+   "core": "core",
+   "stage": "middle",
+   "name": "Store queue",
+   "kind_of": "queue",
+   "next": [],
+   "takes": [
+    "store"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "size": {
+    "value": 16,
+    "unit": "stores",
+    "kind": "modelled",
+    "source": "https://chipsandcheese.com/2023/11/10/arms-cortex-a72-aarch64-for-the-masses/",
+    "note": "The article says it covers an eighth of the reorder buffer: 128 / 8. Measured by the author on an AWS Graviton 1, not on a Raspberry Pi. When a place is free again wasn't tested."
+   },
+   "about": "Follows stores until they are final. They are written to the cache later, in the background."
+  },
+  {
+   "id": "iq_b",
+   "core": "core",
+   "stage": "middle",
+   "name": "Branch queue",
+   "kind_of": "queue",
+   "next": [
+    "b"
+   ],
+   "takes": [
+    "branch",
+    "jump"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 10,
+    "unit": "µops",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/2023/11/10/arms-cortex-a72-aarch64-for-the-masses/",
+    "by": "Chips and Cheese",
+    "note": "Measured by the author on an AWS Graviton 1, not on a Raspberry Pi."
+   },
+   "about": "Holds work for the branch unit until its inputs are there."
+  },
+  {
+   "id": "iq_i0",
+   "core": "core",
+   "stage": "middle",
+   "name": "Integer queue 0",
+   "kind_of": "queue",
+   "next": [
+    "i0"
+   ],
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "bits",
+    "move"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 8,
+    "unit": "µops",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/2023/11/10/arms-cortex-a72-aarch64-for-the-masses/",
+    "by": "Chips and Cheese",
+    "note": "Measured by the author on an AWS Graviton 1, not on a Raspberry Pi."
+   },
+   "about": "Holds work for integer unit 0 until its inputs are there."
+  },
+  {
+   "id": "iq_i1",
+   "core": "core",
+   "stage": "middle",
+   "name": "Integer queue 1",
+   "kind_of": "queue",
+   "next": [
+    "i1"
+   ],
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "bits",
+    "move"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 8,
+    "unit": "µops",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/2023/11/10/arms-cortex-a72-aarch64-for-the-masses/",
+    "by": "Chips and Cheese",
+    "note": "Measured by the author on an AWS Graviton 1, not on a Raspberry Pi."
+   },
+   "about": "Holds work for integer unit 1 until its inputs are there."
+  },
+  {
+   "id": "iq_m",
+   "core": "core",
+   "stage": "middle",
+   "name": "Multi-cycle queue",
+   "kind_of": "queue",
+   "next": [
+    "m"
+   ],
+   "takes": [
+    "shifted",
+    "mul",
+    "mulw",
+    "div",
+    "crc"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 8,
+    "unit": "µops",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/2023/11/10/arms-cortex-a72-aarch64-for-the-masses/",
+    "by": "Chips and Cheese",
+    "note": "Measured by the author on an AWS Graviton 1, not on a Raspberry Pi."
+   },
+   "about": "Holds work for the multiplier and divider until its inputs are there."
+  },
+  {
+   "id": "iq_f0",
+   "core": "core",
+   "stage": "middle",
+   "name": "Floating-point queue 0",
+   "kind_of": "queue",
+   "next": [
+    "f0"
+   ],
+   "takes": [
+    "fp",
+    "fmul",
+    "fmadd",
+    "fdiv",
+    "simd",
+    "vmul",
+    "crypto"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 8,
+    "unit": "µops",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/2023/11/10/arms-cortex-a72-aarch64-for-the-masses/",
+    "by": "Chips and Cheese",
+    "note": "Measured by the author on an AWS Graviton 1, not on a Raspberry Pi."
+   },
+   "about": "Holds work for floating-point unit 0 until its inputs are there."
+  },
+  {
+   "id": "iq_f1",
+   "core": "core",
+   "stage": "middle",
+   "name": "Floating-point queue 1",
+   "kind_of": "queue",
+   "next": [
+    "f1"
+   ],
+   "takes": [
+    "fp",
+    "fmul",
+    "fmadd",
+    "simd"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 8,
+    "unit": "µops",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/2023/11/10/arms-cortex-a72-aarch64-for-the-masses/",
+    "by": "Chips and Cheese",
+    "note": "Measured by the author on an AWS Graviton 1, not on a Raspberry Pi."
+   },
+   "about": "Holds work for floating-point unit 1 until its inputs are there."
+  },
+  {
+   "id": "iq_l",
+   "core": "core",
+   "stage": "middle",
+   "name": "Load address queue",
+   "kind_of": "queue",
+   "next": [
+    "l"
+   ],
+   "takes": [
+    "load",
+    "fload"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 8,
+    "unit": "µops",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/2023/11/10/arms-cortex-a72-aarch64-for-the-masses/",
+    "by": "Chips and Cheese",
+    "note": "Measured by the author on an AWS Graviton 1, not on a Raspberry Pi."
+   },
+   "about": "Holds work for the load unit until its inputs are there."
+  },
+  {
+   "id": "iq_s",
+   "core": "core",
+   "stage": "middle",
+   "name": "Store address queue",
+   "kind_of": "queue",
+   "next": [
+    "s"
+   ],
+   "takes": [
+    "store"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 8,
+    "unit": "µops",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/2023/11/10/arms-cortex-a72-aarch64-for-the-masses/",
+    "by": "Chips and Cheese",
+    "note": "Measured by the author on an AWS Graviton 1, not on a Raspberry Pi."
+   },
+   "about": "Holds work for the store unit until its inputs are there."
+  },
+  {
+   "id": "b",
+   "core": "core",
+   "stage": "back",
+   "name": "Branch unit",
+   "kind_of": "unit",
+   "next": [
+    "guess",
+    "rob"
+   ],
+   "takes": [
+    "branch",
+    "jump"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 2.1: one pipeline."
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.2."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 2.1: each pipeline takes and completes one a cycle."
+   },
+   "about": "Finds out whether a branch was guessed right."
+  },
+  {
+   "id": "i0",
+   "core": "core",
+   "stage": "back",
+   "name": "Integer unit 0",
+   "kind_of": "unit",
+   "next": [
+    "rob"
+   ],
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "bits",
+    "move"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 2.1: one pipeline."
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.3."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 2.1: each pipeline takes and completes one a cycle."
+   },
+   "about": "Adds, compares, logic, plain shifts."
+  },
+  {
+   "id": "i1",
+   "core": "core",
+   "stage": "back",
+   "name": "Integer unit 1",
+   "kind_of": "unit",
+   "next": [
+    "rob"
+   ],
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "bits",
+    "move"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 2.1: one pipeline."
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.3."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 2.1: each pipeline takes and completes one a cycle."
+   },
+   "about": "The same as unit 0."
+  },
+  {
+   "id": "m",
+   "core": "core",
+   "stage": "back",
+   "name": "Multi-cycle integer unit",
+   "kind_of": "unit",
+   "next": [
+    "rob"
+   ],
+   "takes": [
+    "shifted",
+    "mul",
+    "mulw",
+    "div",
+    "crc"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 2.1: one pipeline."
+   },
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.3, for an add with a shift. Multiplies and divides take longer, see their classes."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 2.1: each pipeline takes and completes one a cycle."
+   },
+   "about": "Adds with a shifted operand, multiplies, divides and checksums."
+  },
+  {
+   "id": "l",
+   "core": "core",
+   "stage": "back",
+   "name": "Load unit",
+   "kind_of": "unit",
+   "next": [
+    "lq"
+   ],
+   "takes": [
+    "load",
+    "fload"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 2.1: one pipeline."
+   },
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.8, for data in the first cache. 5 to a floating-point register (section 3.12)."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 2.1: each pipeline takes and completes one a cycle."
+   },
+   "about": "One load a cycle. Also moves values between integer and floating-point registers."
+  },
+  {
+   "id": "s",
+   "core": "core",
+   "stage": "back",
+   "name": "Store unit",
+   "kind_of": "unit",
+   "next": [
+    "sq"
+   ],
+   "takes": [
+    "store"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 2.1: one pipeline."
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.9."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 2.1: each pipeline takes and completes one a cycle."
+   },
+   "about": "One store a cycle. It can work out the address before the data is there."
+  },
+  {
+   "id": "f0",
+   "core": "core",
+   "stage": "back",
+   "name": "Floating-point and vector unit 0",
+   "kind_of": "unit",
+   "next": [
+    "rob"
+   ],
+   "takes": [
+    "fp",
+    "fmul",
+    "fmadd",
+    "fdiv",
+    "simd",
+    "vmul",
+    "crypto"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 2.1: one pipeline."
+   },
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.10, for an add or a multiply."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 2.1: each pipeline takes and completes one a cycle."
+   },
+   "about": "Adds, multiplies, divides, vector multiplies, encryption."
+  },
+  {
+   "id": "f1",
+   "core": "core",
+   "stage": "back",
+   "name": "Floating-point and vector unit 1",
+   "kind_of": "unit",
+   "next": [
+    "rob"
+   ],
+   "takes": [
+    "fp",
+    "fmul",
+    "fmadd",
+    "simd"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 2.1: one pipeline."
+   },
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.10, for an add or a multiply."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 2.1: each pipeline takes and completes one a cycle."
+   },
+   "about": "Adds, multiplies, square roots, compares, vector shifts."
+  },
+  {
+   "id": "macs",
+   "core": "core",
+   "stage": "back",
+   "name": "Adding products up",
+   "kind_of": "rule",
+   "next": [
+    "m",
+    "f0",
+    "f1"
+   ],
+   "takes": [
+    "mul",
+    "mulw",
+    "fmadd"
+   ],
+   "cases": [
+    {
+     "text": "madd w0, w1, w2, w0, repeated",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+     "note": "Section 3.5: one a cycle, though each takes 3."
+    },
+    {
+     "text": "madd x0, x1, x2, x0, repeated",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+     "note": "Section 3.5: one every 3 cycles, though each takes 5."
+    },
+    {
+     "text": "fmadd d0, d1, d2, d0, repeated",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+     "note": "Section 3.10: one every 3 cycles, though each takes 7."
+    }
+   ],
+   "about": "A multiply-add takes the sum it adds to late, so a chain of them waits less."
+  },
+  {
+   "id": "block",
+   "core": "core",
+   "stage": "back",
+   "name": "What holds up a unit",
+   "kind_of": "rule",
+   "next": [
+    "m",
+    "f0",
+    "f1"
+   ],
+   "takes": [
+    "div",
+    "fdiv",
+    "mul"
+   ],
+   "cases": [
+    {
+     "text": "udiv then udiv",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+     "note": "Section 3.5, note 1: the second waits until the first is done."
+    },
+    {
+     "text": "mul x0, x1, x2 then another multiply",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+     "note": "Section 3.5, note 5: the multiplier is held 2 extra cycles."
+    },
+    {
+     "text": "umulh x0, x1, x2 then any work for that unit",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+     "note": "Section 3.5, note 6: held 3 extra cycles."
+    },
+    {
+     "text": "fdiv then fdiv",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+     "note": "Section 3.10, note 1."
+    }
+   ],
+   "about": "Divides and long multiplies keep others of their kind waiting."
+  },
+  {
+   "id": "forward",
+   "core": "core",
+   "stage": "back",
+   "name": "Reading back a store",
+   "kind_of": "rule",
+   "next": [
+    "l"
+   ],
+   "takes": [
+    "load"
+   ],
+   "latency": {
+    "value": 7,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/2023/11/10/arms-cortex-a72-aarch64-for-the-masses/",
+    "by": "Chips and Cheese",
+    "note": "In all, from store to load. Measured by the author on an AWS Graviton 1, not on a Raspberry Pi."
+   },
+   "cases": [
+    {
+     "text": "a load across a 64-byte line",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+     "note": "Section 4.6: it costs bandwidth or time."
+    },
+    {
+     "text": "a store across a 16-byte boundary",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+     "note": "Section 4.6: it costs bandwidth or time."
+    }
+   ],
+   "about": "A load can take its data from a store that isn't in the cache yet."
+  },
+  {
+   "id": "retire",
+   "core": "core",
+   "stage": "end",
+   "name": "Retire",
+   "kind_of": "width",
+   "next": [],
+   "takes": [
+    "all"
+   ],
+   "width": {
+    "value": null,
+    "unit": "µops",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/5e7b6c287158f500bd5bfb61",
+    "note": "Neither the manual, the guide nor Arm's blog gives how many a cycle."
+   },
+   "about": "Makes results final in program order and frees their places."
+  }
+ ],
+ "work": [
+  {
+   "id": "int",
+   "core": "core",
+   "name": "Add, subtract, logic",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.3."
+   },
+   "rate": {
+    "value": 2,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.3."
+   },
+   "example": "add x0, x1, x2"
+  },
+  {
+   "id": "shift",
+   "core": "core",
+   "name": "Shift",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.7, bitfield move, basic."
+   },
+   "rate": {
+    "value": 2,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.7."
+   },
+   "example": "lsl x0, x1, #3"
+  },
+  {
+   "id": "shifted",
+   "core": "core",
+   "name": "Add with a shifted operand",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.3."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.3."
+   },
+   "example": "add x0, x1, x2, lsl #3"
+  },
+  {
+   "id": "flags",
+   "core": "core",
+   "name": "Compare",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.3."
+   },
+   "rate": {
+    "value": 2,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.3."
+   },
+   "example": "cmp x0, x1"
+  },
+  {
+   "id": "move",
+   "core": "core",
+   "name": "Copy a register or a small number",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.3, as a plain logic instruction, and section 3.4 for numbers."
+   },
+   "rate": {
+    "value": 2,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, sections 3.3 and 3.4."
+   },
+   "example": "mov x0, x1"
+  },
+  {
+   "id": "bits",
+   "core": "core",
+   "name": "Count or reverse bits",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.7."
+   },
+   "rate": {
+    "value": 2,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.7."
+   },
+   "example": "clz x0, x1"
+  },
+  {
+   "id": "mul",
+   "core": "core",
+   "name": "64-bit multiply",
+   "latency": {
+    "value": 5,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.5. 3 to the sum of a like one."
+   },
+   "rate": {
+    "value": 0.333,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.5 gives 1/3."
+   },
+   "example": "mul x0, x1, x2"
+  },
+  {
+   "id": "mulw",
+   "core": "core",
+   "name": "32-bit multiply",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.5. 1 to the sum of a like one."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.5."
+   },
+   "example": "mul w0, w1, w2"
+  },
+  {
+   "id": "div",
+   "core": "core",
+   "name": "64-bit divide",
+   "latency": {
+    "value": 20,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.5: 4 to 20, by the numbers. 32-bit takes 4 to 12.",
+    "most": true
+   },
+   "rate": {
+    "value": 0.05,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.5: 1/20 to 1/4.",
+    "least": true
+   },
+   "example": "udiv x0, x1, x2"
+  },
+  {
+   "id": "crc",
+   "core": "core",
+   "name": "Checksum step",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.20."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.20."
+   },
+   "example": "crc32x w0, w1, x2"
+  },
+  {
+   "id": "branch",
+   "core": "core",
+   "name": "Branch",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.2."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.2."
+   },
+   "example": "b.eq label"
+  },
+  {
+   "id": "jump",
+   "core": "core",
+   "name": "Jump through a register",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.2."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.2."
+   },
+   "example": "br x0"
+  },
+  {
+   "id": "load",
+   "core": "core",
+   "name": "Load",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.8, for data in the first cache."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.8."
+   },
+   "example": "ldr x0, [x1]"
+  },
+  {
+   "id": "fload",
+   "core": "core",
+   "name": "Load to a vector register",
+   "latency": {
+    "value": 5,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.12."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.12."
+   },
+   "example": "ldr q0, [x1]"
+  },
+  {
+   "id": "store",
+   "core": "core",
+   "name": "Store",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.9."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.9. A 128-bit store takes two cycles (section 3.13)."
+   },
+   "example": "str x0, [x1]"
+  },
+  {
+   "id": "fp",
+   "core": "core",
+   "name": "Floating-point add",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.10.",
+    "others": [
+     {
+      "value": 3,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://developer.arm.com/community/arm-community-blogs/b/architectures-and-processors-blog/posts/a-walk-through-of-the-microarchitectural-improvements-in-cortex-a72",
+      "note": "Arm's blog says 3. The guide counts the time until a dependent instruction can use the result."
+     }
+    ]
+   },
+   "rate": {
+    "value": 2,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.10."
+   },
+   "example": "fadd d0, d1, d2"
+  },
+  {
+   "id": "fmul",
+   "core": "core",
+   "name": "Floating-point multiply",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.10.",
+    "others": [
+     {
+      "value": 3,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://developer.arm.com/community/arm-community-blogs/b/architectures-and-processors-blog/posts/a-walk-through-of-the-microarchitectural-improvements-in-cortex-a72",
+      "note": "Arm's blog says 3."
+     }
+    ]
+   },
+   "rate": {
+    "value": 2,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.10."
+   },
+   "example": "fmul d0, d1, d2"
+  },
+  {
+   "id": "fmadd",
+   "core": "core",
+   "name": "Floating-point multiply-add",
+   "latency": {
+    "value": 7,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.10. 3 to the sum of the next.",
+    "others": [
+     {
+      "value": 6,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://developer.arm.com/community/arm-community-blogs/b/architectures-and-processors-blog/posts/a-walk-through-of-the-microarchitectural-improvements-in-cortex-a72",
+      "note": "Arm's blog says 6."
+     }
+    ]
+   },
+   "rate": {
+    "value": 2,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.10."
+   },
+   "example": "fmadd d0, d1, d2, d3"
+  },
+  {
+   "id": "fdiv",
+   "core": "core",
+   "name": "Floating-point divide",
+   "latency": {
+    "value": 18,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.10: 6 to 18, by the numbers. 32-bit takes 6 to 11.",
+    "most": true
+   },
+   "rate": {
+    "value": 0.0625,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.10: 1/16 to 1/4.",
+    "least": true
+   },
+   "example": "fdiv d0, d1, d2"
+  },
+  {
+   "id": "simd",
+   "core": "core",
+   "name": "Vector add",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.14."
+   },
+   "rate": {
+    "value": 2,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.14."
+   },
+   "example": "add v0.4s, v1.4s, v2.4s"
+  },
+  {
+   "id": "vmul",
+   "core": "core",
+   "name": "128-bit vector multiply",
+   "latency": {
+    "value": 5,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.14. 64-bit vectors take 4."
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.14. 64-bit vectors go one a cycle."
+   },
+   "example": "mul v0.4s, v1.4s, v2.4s"
+  },
+  {
+   "id": "crypto",
+   "core": "core",
+   "name": "AES step",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.19. Only on chips built with the encryption option."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/5ed75eeeca06a95ce53f93c7",
+    "note": "Guide UAN 0016A, section 3.19."
+   },
+   "example": "aese v0.16b, v1.16b"
+  }
+ ],
+ "notes": [
+  "Pipelines and latencies are from Arm's own guide. Queue and buffer sizes aren't in Arm's documents; they are from Chips and Cheese, measured on an AWS Graviton 1.",
+  "Arm's manual is for revision r0p1. The revision on the Raspberry Pi 4 may differ in detail.",
+  "How many misses the second cache can wait for depends on a choice Broadcom hasn't published for this chip."
+ ]
 }

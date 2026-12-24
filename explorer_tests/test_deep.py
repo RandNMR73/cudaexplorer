@@ -255,8 +255,9 @@ void kernel(size_t n, uint64_t *y) {
 
     def test_a_function_of_ones_own(self):
         source = (CASES / "named.c").read_text()
-        got = memory.trace(source, compiler=CC, function="total_mass")
+        got = memory.trace(source, compiler=CC, function="total_mass", n=4096)
         self.assertEqual(got["accesses"], 512)
+        self.assertEqual(memory.trace(source, compiler=CC, function="total_mass")["accesses"], 32)      # count = 256 made up, and it reads one float of eight
         self.assertEqual([(a["name"], a["used"] / a["fetched"]) for a in got["arrays"]], [("points", 0.125)])      # one float of eight
         self.assertRaises(core.Refused, memory.trace, source, compiler=CC, function="nothing_here")
 
