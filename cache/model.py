@@ -617,7 +617,7 @@ def run(memory, accesses, enter=None, regions=(), coherent=True, buckets=64, ski
 def _left_out(sim, units):
     out = ["Prefetchers: every line comes because the program asked for it, so a real chip may miss less on steady steps.",
            "Time: each access is finished before the next begins, and two misses in flight for one line count as a miss and a hit."]
-    real = [x for x in sim.levels.values() if x.real]
+    real = [x for x in sim.levels.values() if x.real and x.all.accesses]    # a level nothing asked has nothing to excuse
     for x in sim.levels.values():
         if x.kind in STORES and not x.real:
             out.append(f"{x.id}: its size or its line isn't known, so it isn't simulated. What it would catch goes on to the next level.")

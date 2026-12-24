@@ -15,7 +15,7 @@ trusted differently: the first is a model, the second is counted.
 `FUNCTION` is `kernel` unless you name another. Any function works in `cycles`. In `memory`, and with `--run`, it must take numbers and pointers
 to numbers; the first whole number it takes is the size, and the `//@` lines set the rest as they do for a kernel ([CPU_EXPLORER.md](CPU_EXPLORER.md)).
 
-On the page they are the last two tabs (keys 6 and 7). Clicking a row goes to its line in the source and its place in the listing. Pointing at a
+On the page they are the tabs Cycle by cycle and Memory map (keys 6 and 7); the one after them runs the same accesses through the chip's caches ([CACHES.md](CACHES.md)). Clicking a row goes to its line in the source and its place in the listing. Pointing at a
 source line marks its rows.
 
 ## Cycle by cycle: modelled
