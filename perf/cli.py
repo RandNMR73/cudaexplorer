@@ -172,7 +172,7 @@ def flame_of(k) -> dict:
             return got
     except (OSError, ValueError, TypeError, KeyError):
         pass
-    raise Refused(f"The answer {k['id']} has no flame graph. Whole programs on the CPU have one: {PROG} why --on cpu --run COMMAND")
+    raise Refused(f"The answer {k['id']} has no flame graph. Whole programs have one, from hardware that can run them: {PROG} why --run COMMAND")
 
 
 def write_new(file, what):
@@ -534,7 +534,7 @@ def answer_text(k, bold=lambda s: s) -> str:
     if look:
         out += ["", bold("Look closer")] + [x for c in look for x in wrap(f"{text(c['text'])}:", "  ") + [f"    {text(c['command'])}"]]
     if k["id"] and flame_file(k["id"]).is_file():
-        out += ["", bold("By path of calls"), f"    {PROG} flame {k['id']} --width peak | end | bytes | count | time | cpu"]
+        out += ["", bold("By path of calls"), f"    {PROG} flame {k['id']} --width peak | end | bytes | count | time | busy"]
     more = [f"{len(rec[n])} {n if len(rec[n]) > 1 else n[:-1]}" for n in ("moves", "spans") if rec[n]]
     out += ["", (f"Saved as {k['id']}." if k["id"] else "Not saved.") + (f" It also holds {' and '.join(more)}: add --json." if more else "")]
     return "\n".join(out)

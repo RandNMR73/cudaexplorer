@@ -261,6 +261,7 @@ def explain(processes, names, maker, begun) -> dict | None:
     def moment(t, of) -> tuple[dict, dict, float]:
         """({stack: (bytes, variance)}, {part: bytes}, footprint) for some processes at a time each."""
         values, parts, whole = defaultdict(lambda: [0.0, 0.0]), defaultdict(float), 0.0
+        moment.drawn = 0.0                      # parts that have a box: of two processes, one can have a part above zero and one below
         for p in of:
             when = t if t is not None else ends[p]
             walk = nearest(p, when)
@@ -275,6 +276,7 @@ def explain(processes, names, maker, begun) -> dict | None:
             for n, v in more.items():
                 parts[n] += v
                 if v > 0:
+                    moment.drawn += v
                     values[maker.stack([*root(p), (n, "", 0, "part")])][0] += v
         return values, parts, whole
 
@@ -294,7 +296,7 @@ def explain(processes, names, maker, begun) -> dict | None:
         if not of:
             continue
         values, parts, whole = moment(t, of)
-        given = sum(v for v, _ in values.values()) - sum(v for v in parts.values() if v > 0)
+        given = sum(v for v, _ in values.values()) - moment.drawn
         untouched = -sum(v for n, v in parts.items() if v < 0 and n != GAP)
         ours = parts.get(OURS, 0.0)
         said = (f"{seconds(peak - begun)[0].upper()}{seconds(peak - begun)[1:]} after the start" if name == "peak" else "When the program ended. That isn't always a leak: memory in use to the end is here too") + f". Without this profiler's own it is {F.amount(whole - ours, 'B')} in memory."

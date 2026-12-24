@@ -562,7 +562,7 @@ def drawn(run, names, parts, by_item, wall) -> tuple:
                     on[maker.stack(path(p, x.stack))][0] += used
     memory = M.explain(run.all, names, maker, run.start)
     maker.width("time", "Time, start to end", "s", "sampled", time, "The path from the program's start to its end, waiting included. It adds up to the wall time while watched.", total=wall)
-    maker.width("cpu", "Processor time, all threads", "s", "sampled", on, "Time on a core, over every thread: more than the wall time when several ran at once.")
+    maker.width("busy", "Processor time, all threads", "s", "sampled", on, "Time on a core, over every thread: more than the wall time when several ran at once.")
     return maker.done(), memory
 
 

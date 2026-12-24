@@ -57,7 +57,7 @@ Every answer has them: `python3 explorer.py flame [ID]` prints the largest paths
 | `end` | the memory still held at exit. That may be a leak, or something in use to the end |
 | `bytes`, `count` | everything allocated over the run, also what was freed at once: churn |
 | `time` | the time from start to end that went there, waiting included. It adds up to the wall time |
-| `cpu` | processor time over all threads |
+| `busy` | processor time over all threads |
 
 `--by line` adds up by the line of yours that asked, `--by function` by every function on the way, `--at SECONDS` shows another moment, `--against ID` what changed since an earlier run of the same command.
 On the page: click a box to zoom in, click a moment in the graph over time to see what held the memory then, **Upside down** starts from the calls that allocate, and **Table** has the same numbers.
@@ -80,7 +80,23 @@ left is **unexplained**, and is shown. Files a program only reads are in *reside
 | Memory on a graphics card, or in another process | not covered. Only what the kernel counts for this process |
 
 At most 48 calls of a stack are kept, the innermost ones; a longer one says so. A peak shorter than two milliseconds can be missed: when the kernel's own highest count is more than 5% above, the answer says that.
-After a fork, what the two processes share counts for the parent. `PERF_WHOLE_MEMORY=0` in the environment leaves memory out.
+After a fork, what the two processes share counts for the parent, and the child has what it wrote since. `PERF_WHOLE_MEMORY=0` in the environment leaves memory out.
+
+**What it costs**, on a busy Mac (load 19 to 24), processor time, the middle of seven runs each:
+
+| Program | Alone | Watched, without memory | Watched, with memory |
+| --- | --- | --- | --- |
+| 20 million `malloc` and `free` of 64 bytes and nothing else | 467 ms | 852 ms | 1,063 ms |
+| 2 million blocks of 4 KB, each used for a quarter of a microsecond | 2,080 ms | 2,030 ms | 1,929 ms: no difference that can be told from noise |
+| Python that builds, writes and parses 60,000 rows | 210 ms | 243 ms | 327 ms |
+
+So the worst case is about 10 ns for each block, and Python, which makes many small objects, pays most: a third more. The wall time in an answer is from the run without any of this, except with `--once`.
+
+**How well it does.** Nine C programs with a known peak, leak, churn, mapping, two threads, a free in another thread, `realloc`, a fork and memory never touched, and one or more in Python, NumPy, C++, Rust, Swift, Go and
+Node (`perf/whole/tests/test_memory.py`), their answers written first. On the first run 7 checks failed, in 5 of the 15 tests. **Faults of the profiler:** a forked child wrote into its parent's log, so the parent's end was lost;
+the pages a child shares were counted for both; Rust's newer coded names were not read. **Faults of the tests:** the compiler had left out `malloc` where the block wasn't used, or jumped to the last call, so its function wasn't there;
+one Python program held two blocks at the peak and the answer said one; and `realloc` moves its block in some runs and not in others, so one program's peak is 34 or 51 MB without any profiler. After that all pass.
+Apple's own tools say the same of the program that holds 60 MB, maps 30 MB and has 200,000 small blocks: `footprint` 60, 30 and 22 MB of 114, `heap` 200,000 blocks of 112 bytes (100 were asked for; the rest is `malloc`'s own here).
 
 ## How the time is accounted for
 

@@ -16,7 +16,7 @@ import cli
 import flame as F
 from cli import Refused
 
-ORDER = ("peak", "end", "bytes", "count", "time", "cpu")
+ORDER = ("peak", "end", "bytes", "count", "time", "busy")
 BY = ("path", "line", "function")
 MUCH = 0.5                              # of the Mac's memory: from here on others get little, and macOS begins to compress and swap
 SMALL = 64                              # bytes for each object, from here down the overhead of keeping them apart is large
@@ -176,7 +176,7 @@ def path_text(path, most=8) -> list[str]:
 def add(sub):
     p = sub.add_parser("flame", help="where memory and time went, by path of calls, from a saved answer. Runs nothing")
     p.add_argument("id", nargs="?", default="last")
-    p.add_argument("--width", metavar="NAME", help="peak (memory held at the peak), end (still held at exit), bytes and count (allocated over the run), time, or cpu")
+    p.add_argument("--width", metavar="NAME", help="peak (memory held at the peak), end (still held at exit), bytes and count (allocated over the run), time, or busy (processor time)")
     p.add_argument("--by", choices=BY, default="path", help="path: whole ways down; line: your line that asked; function: all that happened under each")
     p.add_argument("--find", default="", metavar="TEXT", help="only paths with this in a function or file")
     p.add_argument("--at", type=float, metavar="SECONDS", help="memory held at this time after the start")

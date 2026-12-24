@@ -26,6 +26,7 @@ static _Atomic uint16_t *few;           // how many of `live` fall on a smaller 
 static _Atomic uint64_t mean;
 static _Atomic uint32_t taken;
 static _Atomic int walking;
+static int forked;
 
 static inline uint64_t scatter(uintptr_t a) { uint64_t h = (a >> 4) * 0x9E3779B97F4A7C15ull; return h ^ h >> 29; }
 static int live_add(uintptr_t a) {
@@ -95,7 +96,7 @@ static void on_malloc(uint32_t type, uintptr_t zone, uintptr_t b, uintptr_t c, u
     (void)zone; (void)skip;
     if (!on) return;
     T *t = mem_me();
-    if (!t || t->inside) return;
+    if (!t || t->inside || t->forking) return;
     if (type & 4 && b && (r || !(type & 2)) && few[scatter(b) & (FEW - 1)]) gave(b);
     if (type & 2 && r) took(t, M_MALLOC, r, type & 4 ? c : b, FRAME);
 }
@@ -105,7 +106,7 @@ static void on_map(uint32_t type, uintptr_t task, uintptr_t b, uintptr_t c, uint
     uint32_t tag = type >> 24;
     if (!on || (tag >= 1 && tag <= 13) || tag == OUR_TAG) return;       // malloc's own regions: what is in them is counted one by one
     T *t = mem_me();
-    if (!t || t->tid == looks) return;
+    if (!t || t->tid == looks || t->forking) return;
     int e = errno, was = t->busy;
     t->busy = 1;
     if (type & 32) PUT(t, R_UNMAP, now(), b, c);
@@ -198,6 +199,8 @@ static void regions(T *t, uint64_t foot, int last, int all_of_it) {
         mach_msg_type_number_t c = VM_REGION_SUBMAP_INFO_COUNT_64;
         if (mach_vm_region_recurse(mach_task_self(), &a, &size, &depth, (vm_region_recurse_info_t)&i, &c)) break;
         uint64_t own = (uint64_t)i.pages_dirtied + i.pages_swapped_out - (i.pages_reusable < i.pages_dirtied ? i.pages_reusable : i.pages_dirtied);
+        // After a fork both sides show the pages they share. They are the parent's; the child's own are what it wrote since.
+        if (forked && i.share_mode == SM_COW) own = i.shadow_depth && own > i.pages_shared_now_private ? own - i.pages_shared_now_private : 0;
         uint64_t seen = i.pages_resident;
         if (own || (i.external_pager && seen)) {
             w[2 + n * 4] = a; w[3 + n * 4] = size;
@@ -254,6 +257,7 @@ static void memory_start(int again) {           // `again` in the child of a for
         memory = 1;
     } else if (!memory) return;
     else { ours(LIVE * sizeof *live, (void *)live); ours(FEW * sizeof *few, (void *)few); }
+    forked = again;
     memset(&held, 0, sizeof held);
     mean = MEAN;
     taken = 0;

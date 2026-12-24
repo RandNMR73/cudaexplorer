@@ -13,7 +13,7 @@ window.KXFlame = (() => {
     return `${a >= 1000 ? Math.round(v).toLocaleString("en-US") : +v.toPrecision(3)} ${unit}`;
   }
   const signed = (v, unit) => (v > 0 ? "+" : v < 0 ? "−" : "") + amount(Math.abs(v), unit);
-  const ORDER = ["peak", "end", "bytes", "count", "time", "cpu"];
+  const ORDER = ["peak", "end", "bytes", "count", "time", "busy"];
 
   /* The tree under one root. values: [stack, amount, error] or, for a difference, [stack, before, after, error]. A box of a difference is as wide as the larger of the two. */
   function tree(frames, stacks, values, { upside, diff }) {

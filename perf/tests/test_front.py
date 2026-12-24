@@ -398,7 +398,7 @@ def paths(big):
         self.assertEqual([(r["line"], r["amount"], r["error"]) for r in got["rows"]], [(3, 9e6, 1960), (7, 2e6, 0)])
         self.assertEqual(c.tool("flame", id=a["id"], width="time", by="line", limit=1)["rows"][0]["line"], 7)
         self.assertIn("load", self.run_cli("flame", a["id"], "--width", "peak")[1])
-        self.assertIn("This answer has no cpu. It has: peak", c.tool("flame", id=a["id"], width="cpu"))
+        self.assertIn("This answer has no busy. It has: peak", c.tool("flame", id=a["id"], width="busy"))
         self.file.write_text(SOURCE.replace("slow", "quick"))
         b = c.tool("explain", file=str(self.file), function="sum")
         told = json.dumps(c.tool("flame", id=b["id"], width="peak", against=a["id"]))

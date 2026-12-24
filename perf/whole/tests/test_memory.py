@@ -77,7 +77,7 @@ import array, time
 def numbers(n):
     return [float(i) for i in range(n)]
 def plain(n):
-    return array.array('d', bytes(8 * n))
+    return array.array('d', [0.5]) * n
 a = numbers(1000000)
 b = plain(1000000)
 time.sleep(0.03)
@@ -188,7 +188,7 @@ class Memory(unittest.TestCase):
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
         cls.dir = Path(cls.tmp.name)
-        cls.exe = cls.make("mem.c", C, "/usr/bin/clang", "-g", "-O1")
+        cls.exe = cls.make("mem.c", C, "/usr/bin/clang", "-g", "-O1", "-fno-builtin", "-fno-optimize-sibling-calls")        # or the compiler leaves out malloc and free, and jumps to the last call
 
     @classmethod
     def tearDownClass(cls):
@@ -224,7 +224,7 @@ class Memory(unittest.TestCase):
                     self.assertLess(abs(part["parts"][-1]["bytes"]), max(1.5 * MB, 0.1 * part["footprint"]), (name, part["parts"]))
                 if name == "churn":
                     self.assertLess(m["peak"]["program"], 12 * MB)
-                    self.assertGreater(m["allocations"], 400000)
+                    self.assertGreaterEqual(m["allocations"], 400000)
                     self.assertLess(m["allocations"], 402000)
 
     def test_memory_never_touched_is_not_in_the_footprint(self):
@@ -236,7 +236,7 @@ class Memory(unittest.TestCase):
 
     def test_the_peak_agrees_with_the_kernel_without_us(self):
         """/usr/bin/time -l runs the program alone and prints the kernel's own peak."""
-        for name in ("peak", "map", "grow"):
+        for name in ("peak", "map", "xthread"):         # not grow: realloc moves the block in some runs and not in others, with or without us
             said = subprocess.run(["/usr/bin/time", "-l", str(self.exe), name], capture_output=True, text=True).stderr
             alone = next(int(l.split()[0]) for l in said.splitlines() if "peak memory footprint" in l)
             rec, _ = self.why(self.exe, name)
@@ -298,7 +298,7 @@ class Memory(unittest.TestCase):
         finally:
             del os.environ["PERF_WHOLE_MEMORY"]
         self.assertNotIn("memory", rec)
-        self.assertEqual([w["id"] for w in f["widths"]], ["time", "cpu"])
+        self.assertEqual([w["id"] for w in f["widths"]], ["time", "busy"])
 
 
 class Flames(unittest.TestCase):

@@ -88,6 +88,7 @@ typedef struct {
     int64_t until;              // memory.h: bytes until the next allocation that is written down, and what they were drawn with
     uint64_t mean, dice, took[2], bytes[2];
     int inside;                 // in Python's allocator, whose own calls to malloc don't count again
+    int forking;
     Many many[16];
     uint32_t seen[SEEN], code[256];
 } T;
@@ -167,7 +168,7 @@ static T *me(void) {
     t->python = 0;
     t->last_key = 0;
     t->left = ALLOC_EVERY;
-    t->until = t->mean = t->inside = 0;
+    t->until = t->mean = t->inside = t->forking = 0;
     t->took[0] = t->took[1] = t->bytes[0] = t->bytes[1] = 0;
     pthread_threadid_np(0, &t->tid);
     t->high = (uintptr_t)pthread_get_stackaddr_np(pthread_self());
@@ -1187,6 +1188,14 @@ static void hello(int how) {
     task_out(t);
     t->busy = 0;
 }
+static void loader(void) {                       // it isn't in its own list of images
+    task_dyld_info_data_t d;
+    mach_msg_type_number_t n = TASK_DYLD_INFO_COUNT;
+    if (!task_info(mach_task_self(), TASK_DYLD_INFO, (task_info_t)&d, &n) && me()) {
+        uint64_t at = (uint64_t)((const struct dyld_all_image_infos *)d.all_image_info_addr)->dyldImageLoadAddress;
+        PUTS(me(), R_IMAGE, "/usr/lib/dyld", 13, now(), at, 0);
+    }
+}
 static void start_looking(void) {
     sigset_t most, had;
     sigfillset(&most);
@@ -1199,6 +1208,9 @@ static void start_looking(void) {
     pthread_attr_destroy(&a);
     pthread_sigmask(SIG_SETMASK, &had, 0);
 }
+// Until after_fork the child's log is still the parent's, in the same place: what it wrote would land on the parent's records.
+static void before_fork(void) { T *t = on ? me() : 0; if (t) t->forking = 1; }
+static void fork_done(void) { T *t = on ? me() : 0; if (t) t->forking = 0; }
 static void after_fork(void) {
     if (!on) return;
     on = 0;
@@ -1213,6 +1225,7 @@ static void after_fork(void) {
     memory_start(1);
     on = 1;
     hello(2);
+    loader();
     for (uint32_t i = 0; i < _dyld_image_count(); i++) image(_dyld_get_image_header(i), _dyld_get_image_vmaddr_slide(i));
     start_looking();
 }
@@ -1246,17 +1259,12 @@ __attribute__((constructor)) static void first(void) {
     memory_start(0);
     on = 1;
     hello(1);
-    task_dyld_info_data_t d;
-    mach_msg_type_number_t n = TASK_DYLD_INFO_COUNT;
-    if (!task_info(mach_task_self(), TASK_DYLD_INFO, (task_info_t)&d, &n) && me()) {       // the loader itself isn't in its own list
-        uint64_t at = (uint64_t)((const struct dyld_all_image_infos *)d.all_image_info_addr)->dyldImageLoadAddress;
-        PUTS(me(), R_IMAGE, "/usr/lib/dyld", 13, now(), at, 0);
-    }
+    loader();
     _dyld_register_func_for_add_image(image);
     python_look();
     python_memory();
     memory_on();
-    pthread_atfork(0, 0, after_fork);
+    pthread_atfork(before_fork, fork_done, after_fork);
     start_looking();
 }
 

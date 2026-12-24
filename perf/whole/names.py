@@ -98,7 +98,20 @@ class Names:
                 break
             for x, frames in zip(some, out.split("\x1f")):      # with -i: a line for each inlined frame, and the mark after each address
                 got[x] = [Names._one(f) for f in frames.splitlines() if f]
-        return got
+        return Names._rust(got)
+
+    @staticmethod
+    def _rust(got) -> dict:
+        """atos reads C++'s and Swift's coded names, and Rust's old ones, but not the ones a newer Rust writes (_RNv...)."""
+        coded = sorted({f[0] for frames in got.values() for f in frames if re.match(r"_R[A-Z]", f[0])})
+        if not coded:
+            return got
+        try:
+            read = subprocess.run(["/usr/bin/c++filt"], input="".join(f"_{n}\n" for n in coded), capture_output=True, text=True, timeout=60).stdout.splitlines()
+        except (OSError, subprocess.TimeoutExpired):
+            return got
+        plain = dict(zip(coded, read)) if len(read) == len(coded) else {}
+        return {x: [(plain.get(f[0], f[0]), *f[1:]) for f in frames] for x, frames in got.items()}
 
     @staticmethod
     def _no_line(path, got):
