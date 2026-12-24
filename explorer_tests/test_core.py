@@ -16,6 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "cpu")]
 import core  # noqa: E402
+import cycles  # noqa: E402
 import deep  # noqa: E402
 import pipe  # noqa: E402
 import pipecli  # noqa: E402
@@ -159,6 +160,65 @@ class Shown(unittest.TestCase):
         self.assertIn("guess", b["slots"])
         self.assertGreater(b["cycles"], a["cycles"])
 
+
+HAND = """#include <stddef.h>
+#include <stdint.h>
+void kernel(size_t n, uint64_t *y) {
+  for (size_t i = 0; i < n; i++) __asm__ volatile("ldr x9, [%0]\\nadd x9, x9, #1\\nstr x9, [%0]" :: "r"(y) : "x9", "memory");
+}
+"""
+
+
+class OneView(unittest.TestCase):
+    """`explorer.py cycles`, the page's Cycle by cycle and `explorer.py core` are one model where the chip's parts are known, and the view says which model it used."""
+
+    def build(self, source):
+        built = deep.listing(source, compiler=CC)
+        return built, deep.loops_of(built)[0]
+
+    def test_the_same_answer(self):
+        built, loop = self.build((ROOT / "cpu/examples/saxpy.c").read_text())
+        for which in ("p", "e"):
+            a, b = cycles.view(built, loop["start"], loop["end"], "apple_m3:" + which), pipe.look(built, loop["start"], loop["end"], "apple_m3", which)
+            self.assertEqual((a["cycles"], a["cpu"]["id"]), (b["cycles"], "apple_m3:" + which))
+            self.assertIn("core/model.py", a["model"])
+            self.assertEqual(len(a["steps"]), 3 * a["instructions"])
+            for s in a["steps"]:
+                self.assertTrue(s["in"] <= s["could"] <= s["start"] <= s["end"] <= s["out"], s)
+
+    def test_other_chips_keep_the_older_model(self):
+        built, loop = self.build((ROOT / "cpu/examples/saxpy.c").read_text())
+        self.assertIsNone(cycles.through("measured-costs"))
+        self.assertIsNone(cycles.through("neoverse-v2"))
+        if core.tools().get("mca") or (core.LLVM / "llvm-mca").exists():
+            self.assertIn("llvm-mca", cycles.view(built, loop["start"], loop["end"], "neoverse-v2")["model"])
+        with self.assertRaises(core.Refused):
+            cycles.through("apple_m3:x")
+
+    def test_the_longest_chain(self):
+        built, loop = self.build((ROOT / "cpu/examples/dot.c").read_text())
+        got = cycles.view(built, loop["start"], loop["end"], "apple_m3")
+        text = {r["row"]: r["text"] for r in got["rows"]}
+        self.assertTrue(got["chain"]["rows"])
+        self.assertTrue(all(text[i].startswith("fadd") for i in got["chain"]["rows"]), [text[i] for i in got["chain"]["rows"]])
+
+    def test_two_steady_states(self):
+        built, loop = self.build(HAND)
+        up, behind = (pipe.look(built, loop["start"], loop["end"], "apple_m3", behind=b) for b in (False, True))
+        self.assertEqual(up["states"]["cycles"][0], up["cycles"])
+        self.assertAlmostEqual(up["states"]["cycles"][1], behind["cycles"], delta=.1)
+        self.assertLess(up["cycles"] * 2, behind["cycles"])
+        self.assertEqual((up["states"]["shown"], behind["states"]["shown"]), (0, 1))
+        self.assertIsNone(pipe.look(built, loop["start"], loop["end"], "apple_m3", "e")["states"])          # an efficiency core always waits
+        with unittest.mock.patch.object(cycles, "compare", lambda *a: {"cycles": behind["cycles"] + .02}):
+            c = pipe.compare({}, built, loop["start"], loop["end"], up)
+        self.assertEqual((c["state"], c["unexplained"]), (1, 0))
+
+    def test_an_efficiency_core_says_it_is_unchecked(self):
+        built, loop = self.build((ROOT / "cpu/examples/saxpy.c").read_text())
+        got = cycles.view(built, loop["start"], loop["end"], "apple_m3:e")
+        self.assertTrue(got["unchecked"])
+        self.assertIn("error", cycles.beside({}, built, loop["start"], loop["end"], got))
 
 if __name__ == "__main__":
     unittest.main()

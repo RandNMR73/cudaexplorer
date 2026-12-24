@@ -409,6 +409,8 @@ def view(built, start, end, cpu=None, first=0, turns=3, syntax="intel"):
     n, work = g["instructions"], g["work"]
     steps = []
     for s in g["life"]:
+        if s["how"] != "run":                               # no unit of its own: it waits for nothing on the way
+            s = {**s, "issued": s["done"], "ready": s["done"]}
         steps.append({"row": s["row"], "turn": s["turn"], "in": s["renamed"], "could": s["ready"] if s["ready"] is not None else s["renamed"], "start": s["issued"] if s["issued"] is not None else s["renamed"],
                       "end": s["done"], "out": s["retired"], "unit": s["unit"], "how": s["how"], "waits": [{"kind": w["kind"], "row": w.get("row"), "turn": w.get("turn"), "cycles": w["cycles"], "text": w["text"]} for w in s["waits"] if w["kind"] != "order"]})
     chain = set(g["chain"]["rows"])

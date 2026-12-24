@@ -11,9 +11,12 @@ What a processor core is made of, from the front end to retirement, and what one
     python3 explorer.py core FILE --wrong 20              # what if a branch in it is guessed wrong once in 20 turns
     … --json                                              # everything the view knows
 
-On the page it is the last tab, **Inside the core** (key 9). Choose a part to see each value anybody has for it, and its curve. Choose an instruction to see its whole life.
+On the page it is the tab **Cycle by cycle** (key 7), for a chip whose parts are known one by one. So far that is the Apple M3; for another chip the tab shows llvm-mca's schedule and says so ([CPU_DEEP.md](CPU_DEEP.md)).
+`python3 explorer.py cycles` uses the same model and draws the turns as text. Choose a part to see each value anybody has for it, and its curve. Choose an instruction to see its whole life.
 
 ![A loop inside an M3's performance core](core-dark.jpg)
+
+What limits only some places of a scheduler, such as how many multiplies it can hold, shows once you choose that scheduler.
 
 One instruction's life, and a part with the curve its size was read from:
 
@@ -37,6 +40,8 @@ One instruction's life, and a part with the curve its size was read from:
 | front end empty | nothing had been fetched, or a jump ended what could be |
 | wrong guess | the time to get back to the right path |
 | unexplained | with **Measure it too**: the run took longer than the model has a reason for. It is never shared out over the others |
+
+**An efficiency core's times aren't checked.** Its sizes and rates are measured, but macOS runs what `--run` measures on a performance core, so no modelled time of a program there has been compared with a real one. The page and the command say so beside the number.
 
 "Which queue stops the core first" is the first one to be full in the run. The one that costs most can be another, and is the first in the list.
 
@@ -147,7 +152,7 @@ and the second nearly that of two.
 | Vector registers | 182 | 195 | 228 | 364 | 371 | 393 |
 | Vector scheduler | 182 | 200 | 215 | 364 | 380 | 389 |
 
-In each loop on the right the model loses most places to the queue it was made for. The measured times are 1 to 8% above the model, but for the vector registers that fit: 18%, and why isn't known.
+In each loop on the right the model loses most places to the queue it was made for. The measured times are 1 to 8% above the model, but for the vector registers that fit: 17%. **That one isn't explained**, so take a loop that nearly fills the vector registers with care.
 No loop fills the load or the store queue in the model, because a load there is over as soon as its data is there, and the scheduler fills first.
 
 **Against ordinary loops.** Whole calls on this M3:
@@ -155,7 +160,7 @@ No loop fills the load or the store queue in the model, because a load there is 
 | Loop | Modelled, cycles a turn | Measured | |
 | --- | --- | --- | --- |
 | `dot.c` | 42.55 | 42.94 | the running sum, and a full vector scheduler |
-| `saxpy.c` | 3.20 | 3.13 | **Cycle by cycle** says 2.67: it has no schedulers |
+| `saxpy.c` | 3.20 | 3.13 | the simpler model, `cycles --cpu measured-costs`, says 2.67: it has no schedulers |
 | `int8_dot.c` | 3.00 | 2.83 | the model is too slow. It gives `sdot` 3 cycles from one sum to the next; an add of the same kind was measured at 2.66 |
 | `gemm.c` | 3.20 | 4.31 | short inner loops, so much of a call is outside them |
 | `deep/chain.c` | 16.04 | 15.87 |  |
