@@ -62,6 +62,23 @@ MEMORY = """module memory #(parameter WORDS = 1024)(input logic clk, write, inpu
   assign now = words[at];
 endmodule
 """
+# Three things a proof stumbles over: a pointer wider than the memory it points into, two names for one wire (go is the memory's write enable), and a register whose top bits are always 0
+POINTED = """module pointed(input logic clk, rst, start, input logic [4:0] many, input logic [31:0] from, d, output logic [31:0] x, y, output logic busy);
+  logic [31:0] words[128];
+  logic [31:0] at;
+  logic [15:0] count, k;
+  logic go;
+  assign go = busy && !at[9];
+  assign x = words[at];
+  assign y = words[k];
+  always_ff @(posedge clk) begin
+    if (go) words[at] <= d;
+    if (rst) busy <= 0;
+    else if (start) begin busy <= 1; at <= from; count <= 16'(many); k <= 0; end
+    else if (busy) begin at <= at + 1; k <= k + 1; if (k == count - 1) busy <= 0; end
+  end
+endmodule
+"""
 # What Yosys's own reader doesn't know, so that Verilator reads it: a package named in the module's head, arrays as ports, patterns, and more
 MIXED = """package kinds;
   typedef enum logic [1:0] {IDLE, ADD, SHIFT, COUNT} op_t;

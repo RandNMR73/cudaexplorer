@@ -55,7 +55,9 @@ doesn't have. Two drivers, a circle and a missing cell make the stage fail.
 
 Yosys's solver compares each block's gates with the block as it was read. Registers and ports are matched by name; blocks inside it and memories left whole are taken out of both sides, and their pins
 compared. "Proven" means: from any state in which both agree, they go on agreeing. It trusts the library's description of each cell, and Yosys's or Verilator's reading of the source. A block that isn't
-settled in five minutes is said to be open, not wrong.
+settled in five minutes is said to be open, not wrong. Multipliers often aren't: in the accelerator that comes with the explorer, at 2x2, the block that controls it is proven and the grid isn't.
+
+An address past the end of a memory is left out, and the result says so: the source writes nothing there, while the gates go round to the memory's start.
 
 ## The drawing
 
