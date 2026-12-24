@@ -1,0 +1,21 @@
+[
+ {"file": "poly.metal", "function": "poly", "cause": "compute", "held_out": false},
+ {"file": "records.metal", "function": "total_mass", "cause": "memory", "fixed": "records_fixed.metal", "held_out": false},
+ {"file": "gather.metal", "function": "gather", "cause": "memory", "fixed": "gather_fixed.metal", "held_out": false},
+ {"file": "table.metal", "function": "look_up", "cause": "l1_miss", "fixed": "table_fixed.metal", "held_out": false},
+ {"file": "votes.metal", "function": "count_votes", "cause": "sync", "fixed": "votes_fixed.metal", "held_out": false},
+ {"file": "checker.metal", "function": "shade", "cause": "divergence", "fixed": "checker_fixed.metal", "held_out": false},
+ {"file": "corner.metal", "function": "refine", "cause": "imbalance", "fixed": "corner_fixed.metal", "held_out": false},
+ {"file": "chunks.metal", "function": "chunk_energy", "cause": "occupancy", "fixed": "chunks_fixed.metal", "threads": 64, "fixed_threads": 16384, "held_out": false},
+ {"file": "wrap.metal", "function": "wrap", "cause": "divide", "fixed": "wrap_fixed.metal", "held_out": false},
+ {"file": "hash.metal", "function": "hash", "cause": "compute", "held_out": true},
+ {"file": "curve.metal", "function": "curve", "cause": "compute", "held_out": true},
+ {"file": "columns.metal", "function": "column_means", "cause": "memory", "fixed": "columns_fixed.metal", "held_out": true},
+ {"file": "palette.metal", "function": "paint", "cause": "l1_miss", "fixed": "palette_fixed.metal", "held_out": true},
+ {"file": "tickets.metal", "function": "keep_positive", "cause": "sync", "fixed": "tickets_fixed.metal", "held_out": true},
+ {"file": "relay.metal", "function": "smooth", "cause": "sync", "fixed": "relay_fixed.metal", "held_out": true},
+ {"file": "rays.metal", "function": "march", "cause": "divergence", "fixed": "rays_fixed.metal", "held_out": true},
+ {"file": "tail.metal", "function": "settle", "cause": "imbalance", "fixed": "tail_fixed.metal", "held_out": true},
+ {"file": "strips.metal", "function": "row_peaks", "cause": "occupancy", "fixed": "strips_fixed.metal", "threads": 1024, "held_out": true},
+ {"file": "digits.metal", "function": "digit_sum", "cause": "divide", "fixed": "digits_fixed.metal", "held_out": true}
+]
