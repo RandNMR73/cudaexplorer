@@ -33,7 +33,9 @@ LINE = 128              # bytes; the same as in emu/run.cpp
 FIRST, APART, KERNARG = 1 << 32, 1 << 26, 1 << 28
 MAX_BUFFER, LIMIT = 1 << 25, 20_000_000
 TYPES = {"char": "b", "uchar": "B", "unsigned char": "B", "signed char": "b", "bool": "B", "short": "h", "ushort": "H", "unsigned short": "H", "int": "i", "uint": "I", "unsigned int": "I",
-         "unsigned": "I", "long": "q", "ulong": "Q", "unsigned long": "Q", "long long": "q", "size_t": "Q", "float": "f", "double": "d"}
+         "unsigned": "I", "long": "q", "ulong": "Q", "unsigned long": "Q", "long long": "q", "size_t": "Q", "float": "f", "double": "d",
+         **{f"{k}{n}{t}": c for t in ("", "_t") for k, cs in (("int", "bhiq"), ("uint", "BHIQ")) for n, c in zip((8, 16, 32, 64), cs)},          # C and C++
+         **{f"{k}{n}": c for k, cs in (("i", "bhiq"), ("u", "BHIQ")) for n, c in zip((8, 16, 32, 64), cs)}, "isize": "q", "usize": "Q", "f32": "f", "f64": "d"}
 
 
 def home():
@@ -131,6 +133,10 @@ def signature(source, kernel):
 
 def element(said):
     """(struct letter, how many together) of a type, such as float4* -> ('f', 4). Bytes when it is a type of the kernel's own."""
+    said = re.sub(r"\b(const|volatile|__restrict(__)?|restrict|mut|__(global|local|constant|private))\b|[&()]", " ", said)
+    said = " ".join(said.replace("*", " * ").split())
+    if said.replace("*", "").strip() in TYPES:                    # first, because the 32 of f32 isn't a count
+        return TYPES[said.replace("*", "").strip()], 1
     m = re.fullmatch(r"(.*?)(2|3|4|8|16)?\s*\**", said.strip().replace(" *", "*"))
     letter = TYPES.get(m[1].strip()) if m else None
     return (letter, int(m[2] or 1)) if letter else ("B", 1)
@@ -162,6 +168,16 @@ def plan(meta, source, inputs, extra_group=0):
         said = a.get("type_name", "").strip("'") or (told[i][0] if len(told) == len(seen) else "")
         letter, lanes = element(said)
         given = inputs.pop(name, None)
+        if isinstance(given, str) and ":" in given:                     # f32:1024, for a file without debug information
+            said, _, given = given.partition(":")
+            letter, lanes = element(said)
+            if letter == "B" and TYPES.get(said.strip()) != "B":
+                raise Refused(f"{said} isn't a type. Use one such as f32, i32 or u8, then a colon and the length.")
+        if not said and kind == "by_value" and size in (4, 8):          # no debug information: go by how the number was written
+            letter = ("f" if size == 4 else "d") if "." in str(given) else "I" if size == 4 else "Q"
+            notes.append(f"The file doesn't say what {name} is, so it is taken as a {'fraction' if letter in 'fd' else 'whole number'} of {size} bytes. Write 2.0 for a fraction.")
+        elif not said and kind == "global_buffer" and letter == "B":
+            notes.append(f"The file doesn't say what {name} points to, so its length is in bytes and its contents are bytes under 256.")
         if isinstance(given, str):
             try:
                 given = int(given, 0) if letter not in "fd" else float(given)
@@ -234,8 +250,7 @@ def run(source, chip="gfx942", flags="-O3", lang="cl", kernel=None, inputs=None,
     if kernel not in named:
         raise Refused(f"There is no kernel called {kernel}. There is {', '.join(named)}." if named else "There is no kernel here.")
     function = next(f for f in built["functions"] if f["name"] == kernel)
-    rows = built["rows"][function["start"]:function["end"]]
-    if not all("address" in r for r in rows if "text" in r):
+    if not all("address" in r for r in built["rows"][function["start"]:function["end"]] if "text" in r):
         raise Refused("The listing and the finished code don't line up, so counts couldn't be put beside the instructions.")
     with tempfile.TemporaryDirectory(prefix="amdx-run-") as tmp:
         code, err = amdcore.build(tmp, source, chip, [*mine, *(["-cl-kernel-arg-info"] if lang == "cl" else [])], lang)
@@ -243,40 +258,60 @@ def run(source, chip="gfx942", flags="-O3", lang="cl", kernel=None, inputs=None,
         if code or done.returncode:
             raise Refused("The kernel didn't link: " + ((done.stderr or err).strip().splitlines() or ["no reason given"])[-1][:300])
         note = amdcore.tool(tmp, "llvm-readobj", "--notes", "kernel.o")
-        meta = amdcore.metadata(note)[kernel]
-        want = re.search(rf"\.name:\s+{re.escape(kernel)}\n(?:(?!\.name:).)*?\.reqd_workgroup_size:\s+- (\d+)\s+- (\d+)\s+- (\d+)", note, re.S)
-        meta["reqd_workgroup_size"] = list(want.groups()) if want else []
-        p = plan(meta, source, inputs or {})
-        Path(tmp, "chip.json").write_text(json.dumps(chip_config(chip)))
-        Path(tmp, "kernarg").write_bytes(p["kernarg"])
-        job = ["config chip.json", "object kernel.so", f"kernel {kernel}", "grid {} {} {}".format(*p["grid"]), "group {} {} {}".format(*p["group"]), f"dims {p['dims']}",
-               f"segments {meta.get('private_segment_fixed_size', 0)} {p['group_bytes']}", f"kernarg {KERNARG}", f"load {KERNARG} kernarg", f"buffer {KERNARG} {max(len(p['kernarg']), 64)}", f"limit {limit}"]
-        for i, a in enumerate(p["args"]):
-            if a["kind"] == "buffer":
-                a["before"] = (data or {}).get(a["name"]) or contents(a, i)
-                if len(a["before"]) != a["bytes"]:
-                    raise Refused(f"{a['name']} was given {len(a['before']):,} bytes and has {a['bytes']:,}.")
-                Path(tmp, f"in{i}").write_bytes(a["before"])
-                job += [f"load {a['at']} in{i}", f"buffer {a['at']} {a['bytes']}", f"save {a['at']} {a['bytes']} out{i}"]
-        Path(tmp, "job").write_text("\n".join(job) + "\n")
-        try:
-            ran = subprocess.run([str(driver()), "job"], cwd=tmp, capture_output=True, text=True, timeout=60)
-        except subprocess.TimeoutExpired:
-            raise Refused("The kernel ran for over a minute in the emulator, so it was stopped. Give it a smaller grid.") from None
-        try:
-            got = json.loads(ran.stdout.strip().splitlines()[-1])
-        except (ValueError, IndexError):
-            raise Refused(f"The emulator stopped with no answer (code {ran.returncode}). {(ran.stderr.strip().splitlines() or [''])[-1][:300]}".strip()) from None
-        if "why" in got:
-            raise Refused("The emulator refused: " + got["why"])
-        for i, a in enumerate(p["args"]):
-            if a["kind"] == "buffer":
-                before, out = a.pop("before"), Path(tmp, f"out{i}")
-                after = out.read_bytes() if out.exists() else before
-                a["changed"] = after != before
-                a["first"] = array.array(a["letter"], after[:8 * struct.calcsize(a["letter"])]).tolist()
-                if keep:
-                    a["after"] = after
+        return execute(tmp, note, amdcore.metadata(note)[kernel], built, chip, kernel, source, inputs, data, keep, limit)
+
+
+def run_object(obj, kernel, inputs=None, data=None, keep=False, limit=LIMIT):
+    """Run one kernel of a code object that amdobj read, in any language."""
+    gone = missing()
+    if gone:
+        raise Refused("To run a kernel this needs " + " and ".join(gone) + ".")
+    if obj["chip"] not in CHIPS:
+        raise Refused(f"This is built for {obj['chip']}, and the emulator here can be {', '.join(CHIPS)}. Build it for one of those.")
+    if obj["built"]["missing"]:
+        raise Refused(f"The code calls {', '.join(obj['built']['missing'][:8])}, which isn't in the file, so it can't run. Link it with the library that has it, as its own build does.")
+    with tempfile.TemporaryDirectory(prefix="amdx-run-") as tmp:
+        Path(tmp, "kernel.so").write_bytes(obj["elf"])
+        return execute(tmp, obj["note"], obj["meta"][kernel], obj["built"], obj["chip"], kernel, "", inputs, data, keep, limit)
+
+
+def execute(tmp, note, meta, built, chip, kernel, source, inputs, data, keep, limit):
+    """Run kernel.so in tmp: lay out its memory, hand it to the emulator and read back what it did."""
+    function = next(f for f in built["functions"] if f["name"] == kernel)
+    rows = built["rows"][function["start"]:function["end"]]
+    want = re.search(rf"\.name:\s+{re.escape(kernel)}\n(?:(?!\.name:).)*?\.reqd_workgroup_size:\s+- (\d+)\s+- (\d+)\s+- (\d+)", note, re.S)
+    meta["reqd_workgroup_size"] = list(want.groups()) if want else []
+    p = plan(meta, source, inputs or {})
+    Path(tmp, "chip.json").write_text(json.dumps(chip_config(chip)))
+    Path(tmp, "kernarg").write_bytes(p["kernarg"])
+    job = ["config chip.json", "object kernel.so", f"kernel {kernel}", "grid {} {} {}".format(*p["grid"]), "group {} {} {}".format(*p["group"]), f"dims {p['dims']}",
+           f"segments {meta.get('private_segment_fixed_size', 0)} {p['group_bytes']}", f"kernarg {KERNARG}", f"load {KERNARG} kernarg", f"buffer {KERNARG} {max(len(p['kernarg']), 64)}", f"limit {limit}"]
+    for i, a in enumerate(p["args"]):
+        if a["kind"] == "buffer":
+            a["before"] = (data or {}).get(a["name"]) or contents(a, i)
+            if len(a["before"]) != a["bytes"]:
+                raise Refused(f"{a['name']} was given {len(a['before']):,} bytes and has {a['bytes']:,}.")
+            Path(tmp, f"in{i}").write_bytes(a["before"])
+            job += [f"load {a['at']} in{i}", f"buffer {a['at']} {a['bytes']}", f"save {a['at']} {a['bytes']} out{i}"]
+    Path(tmp, "job").write_text("\n".join(job) + "\n")
+    try:
+        ran = subprocess.run([str(driver()), "job"], cwd=tmp, capture_output=True, text=True, timeout=60)
+    except subprocess.TimeoutExpired:
+        raise Refused("The kernel ran for over a minute in the emulator, so it was stopped. Give it a smaller grid.") from None
+    try:
+        got = json.loads(ran.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        raise Refused(f"The emulator stopped with no answer (code {ran.returncode}). {(ran.stderr.strip().splitlines() or [''])[-1][:300]}".strip()) from None
+    if "why" in got:
+        raise Refused("The emulator refused: " + got["why"])
+    for i, a in enumerate(p["args"]):
+        if a["kind"] == "buffer":
+            before, out = a.pop("before"), Path(tmp, f"out{i}")
+            after = out.read_bytes() if out.exists() else before
+            a["changed"] = after != before
+            a["first"] = array.array(a["letter"], after[:8 * struct.calcsize(a["letter"])]).tolist()
+            if keep:
+                a["after"] = after
     return shape(got, p, built, function, rows, chip, kernel)
 
 
@@ -310,7 +345,7 @@ def shape(got, p, built, function, rows, chip, kernel):
             vector, wide = vector + a["lanes"], wide + a["runs"] * got["wave_size"]
             wides.add(i)
             if rows[i]["line"]:
-                off[rows[i]["line"]] = off.get(rows[i]["line"], 0) + a["runs"] * got["wave_size"] - a["lanes"]
+                off[where(rows[i])] = off.get(where(rows[i]), 0) + a["runs"] * got["wave_size"] - a["lanes"]
     known = audited().get(chip, set())
     unchecked = sorted({amdcore.base(rows[i]["op"]) for i in at if rows[i]["kind"] in ("valu", "trans", "matrix", "salu", "lds", "atomic", "vmem", "scratch")} - known)
     waves = [n for _, n in got["waves"]]
@@ -318,7 +353,7 @@ def shape(got, p, built, function, rows, chip, kernel):
     for pc, address, size, lane, store in got["stray"]:
         i = here.get(pc)
         near = min((a for a in p["args"] if a["kind"] == "buffer"), key=lambda a: min(abs(address - a["at"]), abs(address - a["at"] - a["bytes"])), default=None)
-        strays.append({"line": rows[i]["line"] if i is not None else None, "row": i, "write": store, "size": size, "lane": lane, "near": near["name"] if near else None,
+        strays.append({"line": rows[i]["line"] if i is not None else None, "where": where(rows[i]) if i is not None else "", "row": i, "write": store, "size": size, "lane": lane, "near": near["name"] if near else None,
                        "offset": address - near["at"] if near else address})
     problem = None
     if got["stopped"]:
@@ -334,12 +369,17 @@ def shape(got, p, built, function, rows, chip, kernel):
             "notes": p["notes"], "unchecked": unchecked, "built": built}
 
 
+def where(row):
+    """An instruction's place in words: line 7, or line 7 of sum.rs when the file has code from several."""
+    return f"line {row['line']}" + (f" of {Path(row['file']).name}" if row.get("file") else "") if row and row["line"] else ""
+
+
 def by_line(got):
-    """[{line, runs, share, lanes_on, bytes, lines, spaces}], the most instructions first. A line's lanes count its vector instructions only."""
+    """[{file, line, runs, share, lanes_on, bytes, lines, spaces}], the most instructions first. A line's lanes count its vector instructions only."""
     rows, out = got["built"]["rows"], {}
     for i, a in got["at"].items():
         r = rows[i]
-        x = out.setdefault(r["line"], {"line": r["line"], "instructions": 0, "on": 0, "wide": 0, "bytes": 0, "local": 0, "lines": 0, "moved": 0, "row": i})
+        x = out.setdefault((r.get("file"), r["line"]), {"file": r.get("file"), "line": r["line"], "instructions": 0, "on": 0, "wide": 0, "bytes": 0, "local": 0, "lines": 0, "moved": 0, "row": i})
         x["instructions"] += a["runs"]
         if i in got["vector"]:
             x["on"], x["wide"] = x["on"] + a["lanes"], x["wide"] + a["runs"] * got["wave_size"]
@@ -354,7 +394,7 @@ def signs(got):
     out, lines, total = [], by_line(got), max(1, got["instructions"])
     if got["lanes_on"] is not None and got["lanes_on"] < 0.8:
         worst = max(got["lanes_off_by_line"], key=got["lanes_off_by_line"].get, default=None)
-        out.append({"cause": "divergence", "line": worst, "text": f"{1 - got['lanes_on']:.0%} of the lanes were switched off in vector instructions" + (f", most of them on line {worst}." if worst else "."),
+        out.append({"cause": "divergence", "line": int(worst.split()[1]) if worst else None, "text": f"{1 - got['lanes_on']:.0%} of the lanes were switched off in vector instructions" + (f", most of them on {worst}." if worst else "."),
                     "try": "Give the lanes of a wave the same amount of work: sort or group the items, or replace the branch with arithmetic."})
     if got["waves"] > 1 and got["wave_most"] > 1.25 * got["wave_mean"]:
         out.append({"cause": "imbalance", "line": None, "text": f"The longest wave ran {got['wave_most']:,} instructions and the average {got['wave_mean']:,.0f}, so some finish early.",
@@ -370,7 +410,7 @@ def signs(got):
     far = [(i, a) for i, a in got["at"].items() if a["space"] == "g" and a["lines"] > 8 * a["moves"] and a["lines"] * LINE > 4 * a["bytes"]]
     if far:
         i, a = max(far, key=lambda x: x[1]["lines"])
-        out.append({"cause": "memory", "line": rows[i]["line"], "text": f"The {rows[i]['op']}{' on line ' + str(rows[i]['line']) if rows[i]['line'] else ''} touches {a['lines'] / a['moves']:.0f} different {LINE}-byte lines each time and uses {a['bytes'] / a['lines'] / LINE:.0%} of what is in them.",
+        out.append({"cause": "memory", "line": rows[i]["line"], "text": f"The {rows[i]['op']}{' on ' + where(rows[i]) if rows[i]['line'] else ''} touches {a['lines'] / a['moves']:.0f} different {LINE}-byte lines each time and uses {a['bytes'] / a['lines'] / LINE:.0%} of what is in them.",
                     "try": "Make neighbouring lanes read neighbouring addresses."})
     return out
 

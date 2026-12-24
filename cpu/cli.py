@@ -122,18 +122,25 @@ def tenstorrent(args):
     return 1 if bad else 0
 
 
-def amd_run(args, source, lang):
-    """`amd FILE --run`: what the kernel did in AMD's emulator."""
+def amd_run(args, source=None, lang=None):
+    """`amd FILE --run`: what the kernel did in AMD's emulator. Without a source it is a code object, or a language amdobj builds."""
     import amdcore
     import amdemu
+    import amdobj
     inputs, out = {}, {}
     for x in args.input or []:
         name, eq, value = x.partition("=")
         if not eq:
             raise SystemExit("Write an input as name=number, such as --input width=128.")
         inputs[name] = value
-    for chip in args.chip or ["gfx942"]:
-        got = out[chip] = amdemu.answer(amdemu.run(source, chip, args.flags, lang, args.kernel, inputs))
+    for chip in args.chip or [None if source is None else "gfx942"]:
+        if source is None:
+            part, kernel = amdobj.pick(amdobj.load(args.file, chip), args.kernel)
+            chip = part["chip"]
+            got = amdemu.run_object(part, kernel, inputs)
+        else:
+            got = amdemu.run(source, chip, args.flags, lang, args.kernel, inputs)
+        got = out[chip] = amdemu.answer(got)
         if args.json:
             continue
         print(f"{got['kernel']} on {amdcore.CHIPS[chip]['label']} ({chip}), simulated by rocjitsu: what it did, not how long it takes")
@@ -142,14 +149,15 @@ def amd_run(args, source, lang):
         if got["problem"]:
             print(f"  stopped     {got['problem']['text']}" + (f" (line {got['problem']['line']})" if got["problem"]["line"] else ""))
         for s in got["stray"][:3]:
-            print(f"  outside     line {s['line']}: a {'write' if s['write'] else 'read'} of {s['size']} bytes at byte {s['offset']:,} of {s['near']}, which isn't in it")
+            print(f"  outside     {s['where'] or 'no line'}: a {'write' if s['write'] else 'read'} of {s['size']} bytes at byte {s['offset']:,} of {s['near']}, which isn't in it")
         if got["strays"] > 3:
             print(f"              {got['strays']:,} such accesses in all")
         print(f"  {got['instructions']:,} instructions, {got['wave_least']:,} to {got['wave_most']:,} a wave: " + ", ".join(f"{amdcore.KINDS[k].lower()} {n / got['instructions']:.0%}" for k, n in sorted(got["kinds"].items(), key=lambda kv: -kv[1])[:6]))
         if got["lanes_on"] is not None:
             print(f"  {got['lanes_on']:.0%} of the lanes were on in vector instructions; {got['bytes_touched']:,} bytes of memory touched")
+        named = {x["file"]: Path(x["file"]).name for x in got["by_line"] if x["file"]}
         for x in got["by_line"][:8]:
-            print(f"  {'line ' + str(x['line']) if x['line'] else 'no line':<9}{x['share']:>5.0%}  " + (f"{x['lanes_on']:.0%} of lanes on" if x["lanes_on"] is not None else "scalar only") + (f", {x['bytes']:,} bytes of global memory" if x["bytes"] else "") + (f", {x['local']:,} of local" if x["local"] else ""))
+            print(f"  {(named[x['file']] + ':' if len(named) > 1 and x['file'] else 'line ') + str(x['line']) if x['line'] else 'no line':<9}{x['share']:>5.0%}  " + (f"{x['lanes_on']:.0%} of lanes on" if x["lanes_on"] is not None else "scalar only") + (f", {x['bytes']:,} bytes of global memory" if x["bytes"] else "") + (f", {x['local']:,} of local" if x["local"] else ""))
         for s in got["signs"]:
             print(f"  {s['cause']:<11} {s['text']}")
         for a in got["args"]:
@@ -164,6 +172,43 @@ def amd_run(args, source, lang):
     return 0 if all(g["ok"] and not g["strays"] for g in out.values()) else 1
 
 
+def amd_object(args):
+    """`amd FILE` for a code object, a program with some inside, or a source in another language: what is in it, from the file itself."""
+    import amdcore
+    import amdobj
+    out = {}
+    for chip in args.chip or [None]:
+        parts = amdobj.load(args.file, chip)
+        out[parts[0]["chip"]] = [{"kernels": [{**p["meta"][k], "short": p["names"][k]} for k in p["meta"]], "rows": p["built"]["rows"], "functions": p["built"]["functions"],
+                                  "missing": p["built"]["missing"], "lines": p["lines"]} for p in parts]
+        if args.json:
+            continue
+        label = amdcore.CHIPS.get(parts[0]["chip"], {}).get("label", "a chip this doesn't know more of")
+        print(f"Built for {label} ({parts[0]['chip']})" + (f"; the file also has {', '.join(c for c in parts[0]['chips'] if c != parts[0]['chip'])}" if len(parts[0]["chips"]) > 1 else "") + ". Read from the file; nothing ran.")
+        for p in parts:
+            rows = p["built"]["rows"]
+            for f in p["built"]["functions"]:
+                m = p["meta"].get(f["name"])
+                if not m or args.kernel and args.kernel not in (f["name"], p["names"][f["name"]]):
+                    continue
+                kinds = {}
+                for r in rows[f["start"]:f["end"]]:
+                    kinds[r["kind"]] = kinds.get(r["kind"], 0) + 1
+                print(f"  {p['names'][f['name']]}({', '.join((a.get('type_name') + ' ' if a.get('type_name') else '') + a.get('name', a.get('value_kind', '')) for a in m['args'] if not a.get('value_kind', '').startswith('hidden_'))})")
+                print(f"    {m.get('vgpr_count')} vector and {m.get('sgpr_count')} scalar registers, {m.get('group_segment_fixed_size', 0):,} bytes of local memory, {m.get('private_segment_fixed_size', 0):,} of scratch, {m.get('wavefront_size')} lanes a wave")
+                print("    in the listing: " + ", ".join(f"{amdcore.KINDS[k].lower()} {n}" for k, n in sorted(kinds.items(), key=lambda kv: -kv[1])))
+                if args.asm:
+                    for r in rows[f["start"]:f["end"]]:
+                        print(f"{Path(r['file']).name + ':' + str(r['line']) if r['line'] else '':>16}  {r['text'].replace(chr(9), ' ')}")
+            if not p["lines"]:
+                print("  No line information. Build with -g to see source lines.")
+            if p["built"]["missing"]:
+                print(f"  can't run: it calls {', '.join(p['built']['missing'][:8])}, which isn't in the file")
+    if args.json:
+        print(json.dumps(out, indent=1))
+    return 0
+
+
 def amd(args):
     """`amd FILE`: build a kernel for AMD GPUs, and say what the compiler says of its registers and waves."""
     import amdcore
@@ -171,6 +216,8 @@ def amd(args):
         import amdemu
         amdemu.setup()
         return 0
+    if not args.file.endswith((".cl", ".hip")):
+        return amd_run(args) if args.run else amd_object(args)
     if args.run:
         return amd_run(args, Path(args.file).read_text(), "hip" if args.file.endswith(".hip") else "cl")
     source, lang, out = Path(args.file).read_text(), "hip" if args.file.endswith(".hip") else "cl", {}
@@ -365,14 +412,14 @@ def main(argv=None):
     o.add_argument("--flags", default="-O3", help="with --form: as for lower FILE, written --flags=-O2")
     o.add_argument("--tt", action="store_true", help="in the Tenstorrent explorer instead")
     o.add_argument("--amd", action="store_true", help="in the AMD GPU explorer instead, as .cl and .hip files are anyway")
-    g = sub.add_parser("amd", help="build an OpenCL C or HIP kernel for AMD GPUs: registers, waves and assembly, as text")
-    g.add_argument("file")
+    g = sub.add_parser("amd", help="read a kernel for AMD GPUs: registers, waves and assembly, as text")
+    g.add_argument("file", help="OpenCL C, HIP, C, C++, Rust, MLIR or LLVM IR, or a built code object from any language (.hsaco, .o, or a program with one inside)")
     g.add_argument("--chip", action="append", choices=["gfx90a", "gfx942", "gfx950", "gfx1100", "gfx1201"])
     g.add_argument("--flags", default="-O3")
     g.add_argument("--asm", action="store_true", help="the listing too")
     g.add_argument("--run", action="store_true", help="run it in AMD's emulator: results and counts, no times (needs amd-setup)")
-    g.add_argument("--kernel", help="with --run: which kernel, when there are several")
-    g.add_argument("--input", action="append", metavar="NAME=N", help="with --run: an argument's value or a buffer's length, or grid=1024, group=64")
+    g.add_argument("--kernel", help="which kernel, when there are several")
+    g.add_argument("--input", action="append", metavar="NAME=N", help="with --run: an argument's value or a buffer's length (f32:1024 where the file has no types), or grid=1024, group=64")
     g.add_argument("--json", action="store_true")
     sub.add_parser("amd-setup", help="fetch AMD's emulator, rocjitsu, from GitHub and build it here (20 minutes or more, half a GB)")
     sub.add_parser("tt-setup", help="fetch ttsim's source from GitHub and build it here")

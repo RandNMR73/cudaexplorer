@@ -104,7 +104,8 @@ class Amd(unittest.TestCase):
         import amdemu
         if amdemu.missing():
             self.skipTest("the emulator isn't set up: python3 explorer.py amd-setup")
-        for f, sign in (("escape.cl", "divergence"), ("rounds.cl", "sync"), ("triangle.cl", "imbalance"), ("ratios.cl", "divide"), ("gather.cl", "memory")):
+        for f, sign in (("escape.cl", "divergence"), ("rounds.cl", "sync"), ("triangle.cl", "imbalance"), ("ratios.cl", "divide"), ("gather.cl", "memory"),
+                        ("spread.mlir", "memory"), ("scale.cpp", "divide")):
             rec = ask(PERF / "backends/amd/planted" / f)
             self.assertEqual((rec["causes"], rec["unexplained"], record.main_cause(rec)), ([], 1.0, None))
             self.assertEqual((rec["metric"]["unit"], rec["metric"]["source"], rec["units"]), ("instructions", "simulated", []))
@@ -113,14 +114,40 @@ class Amd(unittest.TestCase):
             self.assertAlmostEqual(sum(l["share"] for l in rec["lines"]), 1, delta=0.05)
             self.assertIn("can't say", rec["answer"])
 
+    def test_other_languages(self):
+        import amdemu
+        import amdobj
+        if amdemu.missing():
+            self.skipTest("the emulator isn't set up: python3 explorer.py amd-setup")
+        folder = PERF / "backends/amd/planted"
+        for name, end, sign in (("uneven", "rs", "divergence"), ("spread", "mlir", "memory"), ("scale", "cpp", "divide")):
+            if end == "rs" and not amdobj.rust():
+                continue
+            after = []
+            for f in (f"{name}.{end}", f"{name}_fixed.{end}"):
+                part, kernel = amdobj.pick(amdobj.load(folder / f), name)
+                got = amdemu.run_object(part, kernel, keep=True)
+                self.assertTrue(got["ok"] and not got["strays"], f)
+                self.assertEqual(sign in [s["cause"] for s in amdemu.signs(got)], "fixed" not in f, f)
+                self.assertGreater(sum(x["share"] for x in amdemu.by_line(got) if x["file"] and x["file"].endswith("/" + f)), 0.95)
+                after.append(next(a["after"] for a in got["args"] if a.get("changed")))
+            self.assertEqual(*after)                     # the fix gives the same results, byte for byte
+
+    def test_whole_programs_are_refused(self):
+        with self.assertRaisesRegex(LookupError, "whole running program"):
+            backends.why(backends.Request(path=None, command=("python3", "train.py")), "amd")
+        self.assertNotIn("proven", {r["state"] for r in backends.languages(backends.load("amd"))})      # nothing was graded on a card
+
     def test_planted_kernels_build(self):
         import amdcore
         if not amdcore.status()["ready"]:
             self.skipTest("Homebrew's llvm isn't here")
         folder = PERF / "backends/amd/planted"
         files = [f for c in json.loads((folder / "cases.json").read_text()) for f in (c["file"], c.get("fixed")) if f]
-        self.assertEqual(sorted(files), sorted(p.name for p in folder.glob("*.cl")))
+        self.assertEqual(sorted(files), sorted(p.name for p in folder.iterdir() if p.name != "cases.json"))
         for f in files:
+            if not f.endswith(".cl"):
+                continue                                 # test_other_languages builds those
             got = amdcore.compile_kernel((folder / f).read_text())
             self.assertTrue(got["ok"] and got["kernels"] and not got["missing"], f)
 

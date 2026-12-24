@@ -7,6 +7,7 @@ wait instruction waits for. For MI200, MI300 and MI350 (CDNA 2, 3 and 4), RX 790
     python3 explorer.py open amd/examples/saxpy.hip                 # a file of yours
     python3 explorer.py amd amd/examples/many_registers.cl          # the same as text (--chip, --asm, --json)
     python3 explorer.py amd amd/examples/saxpy.cl --run             # run it in AMD's emulator (--kernel, --input x=5000, --input grid=64x64)
+    python3 explorer.py amd program.hsaco --kernel NAME [--run]     # any language: a built code object, or .cpp .rs .mlir .ll
     python3 explorer.py lower amd/examples/saxpy.cl --list          # every form it takes on the way to the bytes (--form mir-final)
 
 ![A kernel, its assembly, its registers and how many waves fit](../docs/amd-registers.jpg)
@@ -59,6 +60,13 @@ directly, as rocjitsu's own tests do, and [emu/rocjitsu.patch](emu/rocjitsu.patc
 **Not checked:** against a real AMD card, since there is none. Matrix (MFMA), packed, 8-bit float, image and most atomic instructions aren't in the
 audit, and a run names the ones it used that aren't. The compilers for the card and for the Mac are the same Clang, so a mistake that Clang makes on
 both would go unseen.
+
+### Other languages
+
+[amdobj.py](amdobj.py) reads a finished code object, so the text commands work for any language; the page takes OpenCL C and HIP only. What it
+reads, builds and can't: [docs/PERF_AMD.md](../docs/PERF_AMD.md#any-language). Where a file has no types, say them:
+`--input arg0=f32:4096`. The same kernel in OpenCL C, C++, Rust, MLIR and LLVM IR gives the same bytes in `tests/test_objects.py`. A kernel
+that multiplies and adds can differ in the last bit, because C may fuse the two and the others don't.
 
 ## Compiler steps
 

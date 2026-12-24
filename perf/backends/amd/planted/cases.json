@@ -9,5 +9,8 @@
  {"file": "counter.cl", "function": "counter", "cause": "sync", "fixed": "counter_fixed.cl", "held_out": true, "run_on_card": false},
  {"file": "lengths.cl", "function": "lengths", "cause": "divide", "fixed": "lengths_fixed.cl", "held_out": true, "run_on_card": false},
  {"file": "triangle.cl", "function": "triangle", "cause": "imbalance", "fixed": "triangle_fixed.cl", "held_out": true, "run_on_card": false},
- {"file": "wide_state.cl", "function": "wide_state", "cause": "occupancy", "fixed": "wide_state_fixed.cl", "held_out": true, "run_on_card": false}
+ {"file": "wide_state.cl", "function": "wide_state", "cause": "occupancy", "fixed": "wide_state_fixed.cl", "held_out": true, "run_on_card": false},
+ {"file": "uneven.rs", "function": "uneven", "cause": "divergence", "fixed": "uneven_fixed.rs", "held_out": true, "run_on_card": false},
+ {"file": "spread.mlir", "function": "spread", "cause": "memory", "fixed": "spread_fixed.mlir", "held_out": true, "run_on_card": false},
+ {"file": "scale.cpp", "function": "scale", "cause": "divide", "fixed": "scale_fixed.cpp", "held_out": true, "run_on_card": false}
 ]

@@ -6,6 +6,7 @@ can say what the kernel does but **not why it is slow**.
     python3 explorer.py why NAME_pc_sampling_stochastic.csv --on amd
     python3 explorer.py why stats_ui_output_agent_1_dispatch_2.csv:my_kernel --on amd
     python3 explorer.py why kernel.cl --on amd --target gfx1201                        # in the emulator, after amd-setup
+    python3 explorer.py why program.hsaco:my_kernel --on amd                           # any language, from the built code object
 
 | File | Made with | What it can say |
 | --- | --- | --- |
@@ -42,6 +43,42 @@ barriers (`sync`), divisions and square roots (`divide`), and loads whose lanes 
 counted. Whether it matters for the time, only a card can tell. How to set the emulator up and how far it was checked:
 [amd/README.md](../amd/README.md#running-a-kernel).
 
+## Any language
+
+Every language for AMD GPUs ends in the same file, a **code object**, and the emulator route starts there. It reads the kernels, instructions,
+argument sizes and chip from the file, and the source lines, argument names and types from its debug information (build with `-g`). Without
+that it shows no lines and says so.
+
+| Give it | What happens |
+| --- | --- |
+| `.hsaco`, `.co`, `.o`, `.out` | read as it is. rocprofv3's thread trace saves the code objects of a program as `.out` files |
+| a program or library with code objects inside | unpacked, from either of Clang's containers, compressed or not. `file:kernel` picks one |
+| `.cl`, `.hip`, `.cpp`, `.c`, `.rs`, `.mlir`, `.ll` | built here first. No ROCm headers. Rust builds its core library once for each chip, which takes about half a minute and 48 MB |
+
+Only `.cl`, `.hip` and `.hsaco` are AMD's alone; the others need `--on amd`. A kernel that calls a function the file doesn't have can be read
+and not run, and the names are shown.
+
+| Language | State |
+| --- | --- |
+| OpenCL C, C++, Rust, MLIR | planted programs run here with the right results, and lines, on five chips. **Untested** for causes, since nothing ran on a card |
+| HIP, LLVM IR | run here, without planted programs. Untested |
+| OpenMP offload | its kernels can be read. They can't run without AMD's OpenMP library for the GPU, which comes with ROCm and isn't here. Untested |
+| Triton, PyTorch, Fortran | nothing here can build them, so nobody has tried one. They end in code objects too. Untested |
+
+## A whole program
+
+`why --on amd --run COMMAND` is refused: it needs an AMD card and its Linux driver. On a machine with them, record the program with AMD's
+profiler, whatever language it is in, and give `why` the file:
+
+    rocprofv3 --pc-sampling-beta-enabled --pc-sampling-method stochastic --pc-sampling-unit cycles --pc-sampling-interval 1048576 --kernel-trace --output-format csv -- python3 train.py
+
+That is for MI300 and later. MI200 has only `--pc-sampling-method host_trap --pc-sampling-unit time --pc-sampling-interval 1`. The options are
+from [AMD's guide](https://rocm.docs.amd.com/projects/rocprofiler-sdk/en/latest/how-to/using-pc-sampling.html); nobody here has run them. Ask for
+CSV: rocprofv3's usual output is a database (`.db`), which isn't read here.
+
+When there is a card, `--run` should do the same: start that command once, read the samples for every kernel, take lines from the code objects,
+and name the Python or framework call above each kernel where one was recorded. `PROGRAMS` is left unset until that has run.
+
 ## What is proven
 
 | | State |
@@ -53,8 +90,8 @@ counted. Whether it matters for the time, only a card can tell. How to set the e
 | The advice helps | **Not proven**, so no gain is predicted |
 | Limits, counters, local-memory bank conflicts | Not there |
 
-The planted programs in `perf/backends/amd/planted` were written before any tuning. All run in the emulator, which gives no cause for any, so
-`perf/check.py amd --grade` fails: 0 of 6 main causes, 0 of 6 explained, 0 of 5 fixes proven.
+The planted programs in `perf/backends/amd/planted` were written before any tuning, in OpenCL C, Rust, MLIR and C++. All run in the emulator, which gives no cause for any, so
+`perf/check.py amd --grade` fails: 0 of 9 main causes, 0 of 9 explained, 0 of 8 fixes proven.
 
 **Impossible without a card:** any time, any real stall, cache or DRAM behaviour, a predicted gain, and so the grade. rocjitsu also has a clocked
 mode, but its documentation says it "makes no prediction of hardware latency", so it isn't used.
