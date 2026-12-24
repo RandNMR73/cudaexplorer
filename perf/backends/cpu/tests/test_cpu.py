@@ -1,9 +1,13 @@
 """The CPU backend's own tests, from saved output: they need no counters, no compiler and no Mac."""
 import json
+import re
+import subprocess
 import sys
+import tempfile
 import unittest
 from collections import Counter
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent), str(HERE.parents[2])]
@@ -82,7 +86,7 @@ class Samples(unittest.TestCase):
 
 
 class Causes(unittest.TestCase):
-    def split(self, cycles, **counts):
+    def split(self, cycles, places=None, missed=(), **counts):
         class Lines:
             def find(self, addr):
                 return ("blend.c", 5)
@@ -94,7 +98,7 @@ class Causes(unittest.TestCase):
                 return r
         r = hot("blend")
         g = explain.Group(("blend", 0, 1), {1: (r, 10)}, Counter({**dict.fromkeys(explain.EVENTS, 0), "FIXED_INSTRUCTIONS": 10**6, "FIXED_CYCLES": cycles, **counts}), cycles)
-        explain._explain(g, Prog(), {}, COSTS, False)
+        explain._explain(g, Prog(), places or {}, COSTS, False, missed)
         return g.split
 
     def test_waiting_without_evidence_stays_unexplained(self):
@@ -110,6 +114,13 @@ class Causes(unittest.TestCase):
         quiet = self.split(2 * 10**6, BRANCH_MISPRED_NONSPEC=20000, MAP_DISPATCH_BUBBLE=int(20000 * COSTS["refill"]))
         self.assertLess(quiet.get("frontend", 0), 0.001)
         self.assertAlmostEqual(self.split(2 * 10**6, MAP_DISPATCH_BUBBLE=800000)["frontend"], 0.41, places=1)
+
+    def test_a_line_the_replay_missed_gets_no_rate(self):
+        seen = {("blend.c", 5): Counter(n=1000, l1=500, l2=500, bytes=16000, read1=500)}
+        misses = {"L1D_CACHE_MISS_LD_NONSPEC": 10**5}
+        self.assertGreater(self.split(10**7, seen, **misses)["memory"], 0.5)
+        self.assertLess(self.split(10**7, seen, {("blend.c", 5)}, **misses).get("memory", 0), 0.001)
+        self.assertLess(self.split(10**7, {("blend.c", 9): seen["blend.c", 5]}, **misses).get("memory", 0), 0.001)
 
     def test_kernel_time_is_the_systems_and_no_more(self):
         t = explain.Thread(1, 0, 1000, 1000.0, 10**6, 10**6, 0, kernel=300.0, shares={("outside",): 1.0})
@@ -131,6 +142,95 @@ class Files(unittest.TestCase):
         t, slide = explain._threads("out\n@perf image 64\n@perf thread 5 10 110 90 1000 400 100 50 7 3 2 1 0 25\n@perf span 5 l 20 27\n")
         self.assertEqual(t[5].kernel, 25)
         self.assertEqual((slide, t[5].ins, t[5].cyc, t[5].cyc_e, t[5].locks, t[5].spans), (64, 1100, 450, 50, 2, [("l", 20, 27)]))
+
+
+PHASES = """#include <stdio.h>
+enum { N = 1 << 22 };
+static unsigned next[N], small[1024];
+static unsigned step(unsigned at) { for (int i = 0; i < 2000000; i++) at = next[at] ^ 1; return at; }
+int main(void) {
+  for (unsigned i = 0; i < N; i++) next[i] = (i * 2654435761u + 1) & (N - 1);
+  for (long k = 0; k < 150000000; k++)
+    small[k * 7 & 1023] += (unsigned)k;
+  unsigned at = small[3] & (N - 1);
+  for (long k = 0; k < 6000000; k++)
+    at = next[at];
+  printf("%u", step(at));
+}
+"""
+
+
+@unittest.skipUnless(sys.platform == "darwin", "it builds and runs a program for this Mac")
+class Replay(unittest.TestCase):
+    def test_a_loop_behind_a_long_preparation_is_seen_when_asked_for(self):
+        import costs
+        walk, fill, step = ("phases.c", 11), ("phases.c", 8), ("phases.c", 4)
+        with tempfile.TemporaryDirectory(prefix="perf-test-") as d:
+            f = Path(d) / "phases.c"
+            f.write_text(PHASES)
+            b = source.build(source.Subject(f, None, ["-O2"]), Path(d), costs.chip())
+            lines = source.Lines(b.tmp / "probe.dSYM")
+            first = explain._places(source.run(b, b.probe, (), 25), lines)
+            again = explain._places(source.run(b, b.probe, (), 25, lines.spans({walk})), lines)
+            exe = b.focus({step})
+            table = source.Lines(exe.with_suffix(".dSYM"))
+            alone = explain._places(source.run(b, exe, (), 25, table.spans({step})), table)
+        self.assertGreater(first[fill]["n"], 10**6)
+        self.assertLess(first[fill]["l1"] / first[fill]["n"], 0.01)
+        self.assertGreater(again[walk]["l1"] / again[walk]["n"], 0.8)
+        self.assertGreater(again[walk]["n"], 10**5)
+        self.assertGreater(alone[step]["n"], 10**5)
+        self.assertEqual([k for k, v in alone.items() if v["n"]], [step])
+        self.assertNotIn(fill, {k for k, v in again.items() if v["l1"] > 0.5 * v["n"]})
+
+
+STEPS = """#include <stddef.h>
+unsigned gather(const unsigned *values, const unsigned char *order, size_t count) {
+  unsigned total = 0;
+  for (size_t i = 0; i < count; i++)
+    total += values[order[i]];
+  return total;
+}
+"""
+
+
+def recorded(cmd, names, micros=1000, limit=20, cwd=None, ran=lambda: None, **_):
+    """Stands in for Xcode's recorder only: the program really runs, and the samples are made up, all in the longest loop of the test's own code."""
+    out = subprocess.run([*map(str, cmd)], cwd=cwd, capture_output=True, text=True, timeout=limit + 25).stdout
+    ran()
+    loops = [r for f, o in pipeline.disassemble(cwd / "run").items() if o and not f.startswith(("perf_", "__", "0x")) for r in pipeline.regions(f, o) if r.loop]
+    r = max(loops, key=lambda r: (r.function.strip("_") == "gather", len(r.ops)))      # a function on its own has the harness around it
+    tid, slide = (int(re.search(rf"^@perf {w} (\d+)", out, re.M)[1]) for w in ("(?:phase|thread)", "image"))
+    names = (*collect.FIXED, *(n for n in names if n not in collect.FIXED))
+    each = {"FIXED_CYCLES": 2 * 10**6, "FIXED_INSTRUCTIONS": 10**6}
+    samples = [collect.Sample(i * micros * 1000, tid, "main", 4, True, r.lo + slide, tuple(i * each.get(n, 0) for n in names)) for i in range(2000)]
+    return collect.Recording(names, samples, out, 0)
+
+
+@unittest.skipUnless(sys.platform == "darwin", "it builds and runs a program for this Mac")
+class Whole(unittest.TestCase):
+    """All of why() on the path that records, with the build, the inputs, the timing and the replay as they are."""
+
+    def why(self, code, function):
+        from backends import Request
+        with tempfile.TemporaryDirectory(prefix="perf-test-") as d, mock.patch.object(collect, "record", side_effect=recorded) as record, \
+                mock.patch.object(explain, "_explain", side_effect=explain._explain) as explained:
+            f = Path(d) / "steps.c"
+            f.write_text(code)
+            r = explain.why(Request(f, function, options={"record": 1}))
+        self.assertTrue(record.called)
+        self.assertNotIn("couldn't be replayed", " ".join(r["caveats"]))
+        self.assertTrue(r["causes"])
+        return r, explained.call_args[0][2]
+
+    def test_a_function_on_its_own(self):
+        r, places = self.why(STEPS, "gather")
+        self.assertGreater(places["steps.c", 5]["n"], 1000)
+        self.assertIn(5, [x["line"] for x in r["lines"]])
+
+    def test_a_program(self):
+        r, places = self.why(PHASES, None)
+        self.assertGreater(places["steps.c", 8]["n"], 10**6)
 
 
 if __name__ == "__main__":

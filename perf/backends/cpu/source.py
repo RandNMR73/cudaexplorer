@@ -251,6 +251,7 @@ class Built:
     run: Path                   # the program, or the function's caller
     probe: Path | None
     remarks: list               # (line, passed, text) from the vectorizer
+    focus: object = None        # (lines) -> another probe that watches only the functions with these lines in them, or None
 
 
 FLAGS_OK = re.compile(r"^-(O[0-3s]|Ofast|std=[\w+]+|march=[\w.+-]+|mcpu=[\w.+-]+|mtune=[\w.-]+|f(no-)?[a-z][a-z0-9-]*(=[\w.,-]+)?|D\w+(=[\w.+-]*)?|I[\w./ +-]+|W[\w=-]+|w|g|pthread)$")
@@ -325,20 +326,33 @@ def build(s: Subject, tmp: Path, chip, probe=True) -> Built:
         call(["/usr/bin/dsymutil", tmp / "run", "-o", tmp / "run.dSYM"], timeout=60)
         return [(int(m[2]), "vectorized loop" in m[4], m[4].split(" [-R")[0]) for m in re.finditer(r"^(.+?):(\d+):(\d+): remark: (.*)$", err, re.M) if Path(m[1]).name == s.path.name]
 
-    def watched():
-        code, _, _ = call([*base, "-fsanitize=thread", "-fno-vectorize", "-fno-slp-vectorize", "-mllvm", "-tsan-instrument-read-before-write=1", "-c", src, "-o", tmp / "probe.o"], cwd=s.path.parent, timeout=60)
+    def watched(name="probe", *more):
+        code, _, _ = call([*base, "-fsanitize=thread", "-fno-vectorize", "-fno-slp-vectorize", "-mllvm", "-tsan-instrument-read-before-write=1", *more, "-c", src, "-o", tmp / f"{name}.o"], cwd=s.path.parent, timeout=60)
         if code == 0:
-            code, _, _ = call([s.compiler, tmp / "probe.o", h / "probe.o", *([h / "callprobe.o"] if alone else []), "-o", tmp / "probe"], timeout=60)
+            code, _, _ = call([s.compiler, tmp / f"{name}.o", h / "probe.o", *([h / "callprobe.o"] if alone else []), "-o", tmp / name], timeout=60)
         if code == 0:
-            call(["/usr/bin/dsymutil", tmp / "probe", "-o", tmp / "probe.dSYM"], timeout=60)
+            call(["/usr/bin/dsymutil", tmp / name, "-o", tmp / f"{name}.dSYM"], timeout=60)
         return code == 0
+
+    def focus(lines):
+        """Everything else then runs at its own speed, so a long preparation is soon over."""
+        if not watched("whole", "-fno-inline"):
+            return None
+        _, out, _ = call(["/usr/bin/nm", "-n", tmp / "whole.o"])
+        own = {x.split()[-1] for x in out.splitlines() if re.search(r" [tT] ", x)}
+        _, out, _ = call(["/usr/bin/nm", "-n", tmp / "whole"])
+        at = [(int(x.split()[0], 16), x.split()[-1]) for x in out.splitlines() if re.search(r" [tT] ", x)]
+        table = Lines(tmp / "whole.dSYM")
+        keep = {at[i][1] for a, f, n, end in table.rows if not end and (Path(f).name, n) in lines and (i := bisect.bisect_right(at, (a, "\uffff")) - 1) >= 0}
+        (tmp / "others.txt").write_text("".join(f"fun:{x.removeprefix('_')}\n" for x in sorted(own - keep)))
+        return tmp / "focus" if keep and watched("focus", "-fno-inline", f"-fsanitize-ignorelist={tmp / 'others.txt'}") else None
     with ThreadPoolExecutor(3) as ex:
         a, b = ex.submit(plain), ex.submit(watched) if probe else None
         c = ex.submit(call, merged, s.path.parent, 60) if merged else None
         remarks, ok = a.result(), bool(b and b.result())
         if c:
             s.kept_out = bool(re.search(rf"remark: '([\w:~]*::)?{re.escape(s.function)}(\([^']*\))?' inlined into", c.result()[2]))
-    return Built(tmp, tmp / "run", tmp / "probe" if ok else None, remarks)
+    return Built(tmp, tmp / "run", tmp / "probe" if ok else None, remarks, focus)
 
 
 def sandboxed(tmp, *cmd):
@@ -349,8 +363,8 @@ SIGNALS = {4: "It stopped on an instruction this processor doesn't have.", 5: "I
            10: "It read or wrote a bad address.", 11: "It read or wrote outside its data.", 14: "It ran over its time.", 9: "It was stopped."}
 
 
-def run(b: Built, exe, args=(), timeout=20) -> str:
-    code, out, err = call(sandboxed(b.tmp, exe, *args), cwd=b.tmp, timeout=timeout)
+def run(b: Built, exe, args=(), timeout=20, watch="") -> str:
+    code, out, err = call(sandboxed(b.tmp, exe, *args), cwd=b.tmp, timeout=timeout, **({"env": {**os.environ, "PERF_PROBE_WATCH": watch}} if watch else {}))
     if code is None:
         raise Refused(f"It ran for over {timeout} seconds, so it was stopped.")
     if code < 0 or code > 128:
@@ -453,6 +467,17 @@ class Lines:
         del base
         rows.sort(key=lambda r: (r[0], not r[3]))
         self.at, self.rows = [r[0] for r in rows], rows
+
+    def spans(self, lines) -> str:
+        """Where the code of these (file, line) is, for the replay: "lo-hi,lo-hi"."""
+        got = []
+        for a, b in zip(self.rows, self.rows[1:]):
+            if not a[3] and (Path(a[1]).name, a[2]) in lines and b[0] > a[0]:
+                if got and got[-1][1] == a[0]:
+                    got[-1][1] = b[0]
+                else:
+                    got.append([a[0], b[0]])
+        return ",".join(f"{lo:#x}-{hi:#x}" for lo, hi in got[:64])
 
     def find(self, addr):
         i = bisect.bisect_right(self.at, addr) - 1
