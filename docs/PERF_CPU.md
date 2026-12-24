@@ -43,8 +43,8 @@ programs and to efficiency cores. High: an assumption, that a fair try removes a
 ## A busy Mac
 
 Every record has `target.load`, before and after, and `target.reliable`. The answer starts with "Not reliable" when the threads were kept off the cores
-for over a quarter of their time, over 35% of the samples belonged to other programs, most of the program ran on efficiency cores, or the recorder
-lost most samples twice. The causes that were seen are still listed, but don't act on them. `prove` uses the pairs of runs that were held back least.
+for over a quarter of their time, over 35% of the samples belonged to other programs, most of the program ran on efficiency cores, the recorder
+lost most samples twice, or more of the time couldn't be checked than the first cause leads by. The causes that were seen are still listed, but don't act on them. `prove` uses the pairs of runs that were held back least.
 
 ## Counters that are not used, and why
 
@@ -59,7 +59,9 @@ lost most samples twice. The causes that were seen are still listed, but don't a
 ## Limits
 
 - Causes come from the performance cores. Time on efficiency cores is assumed to split the same way, and the record says how much there was.
-- Another program sharing a core pollutes a sample. Samples that disagree with the thread's exact count are left out, and the record says how many.
+- Another program sharing a core pollutes a sample. Samples that disagree with the thread's exact counts on performance cores are left out, and
+  the record says how many. Where the rest still differ by over 3%, or hardly any of the thread ran on those cores, that part of the time is `unexplained`.
+  A program that takes about as many cycles an instruction as yours can't be told apart this way.
 - On a very busy Mac (a load of 40 or more on 8 cores) Xcode's recorder loses samples, sometimes all of them. The tool then records once more, and
   says so if that fails too. Such a load also changes the program: threads that rarely run together rarely fight over a line.
 - Most of the wait is Xcode's recorder starting and saving. When a function is one loop whose instructions account for its exact cycles to within
@@ -148,6 +150,8 @@ exit 1
 
 Changed since, and not graded: how the replay covers a program whose costly loop comes after a long preparation. Before, such a loop could get the rate of
 the preparation, or no cause at all: `at = next[at]` through 32 MB, after a shuffle of 8 million numbers, was 91% `unexplained`.
+Also how samples are checked. The check was left out when over 10% of a thread's cycles were on efficiency cores, and at a load of 224 to 258 `maze.c` was
+given the wrong cause with nothing `unexplained`. Mixing another program's work into kept recordings gave the same wrong answer, and now doesn't.
 
 What this does not prove:
 
@@ -156,6 +160,7 @@ What this does not prove:
 - `tuned` programs were used to develop the tool. Their results show that nothing broke, not that the tool is right on new code. The 13 `held` ones are now tuned too.
 - The causes of the held-out programs were set by how they were written, not checked by a measurement first. For `seeds.c` the fix won only about 8%, within
   the noise, so its label may be wrong. It counts as a miss.
+- The `ok` of `tree.c` depended on the run. In six later runs, three of them with the graded code, page look-ups and memory were too close to say.
 - Why 67% of `queue.c` is unexplained isn't known, nor the 10 to 14% of `soften.c`, `tree.c` and `trend.c`.
 - The predicted range is not reliable yet: of the 11 held-out fixes, 7 landed inside it, 1 beat it, 1 fell short and 2 had no prediction.
 - Whether the first answer comes within 10 seconds on a quiet Mac has not been shown for every program.

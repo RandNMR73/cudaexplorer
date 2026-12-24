@@ -127,6 +127,34 @@ class Causes(unittest.TestCase):
         got = explain._per_thread(t, {}, COSTS, False)
         self.assertEqual((got["system"], got["unexplained"]), (300.0, 700.0))
 
+    def steps(self, each, **thread):
+        """What _steps makes of a hundred steps of 1,000 instructions, and the thread they are from."""
+        def step(i):
+            a, b = (collect.Sample((2 * i + k) * 10**6, 1, "main", 4, True, 64, ()) for k in (0, 1))
+            return a, b, {"FIXED_CYCLES": each(i), "FIXED_INSTRUCTIONS": 1000}
+        t = explain.Thread(1, 0, 10**9, 1e9, **thread)
+        rec, prog = mock.Mock(steps=lambda micros: [step(i) for i in range(100)]), mock.Mock(find=lambda pc: (None, ("walk", 0, 1)))
+        groups, dropped = explain._steps(rec, 1000, {1: t}, prog, 0)
+        return t, groups["walk", 0, 1], dropped
+
+    def test_another_programs_steps_are_left_out_even_when_part_of_it_ran_on_efficiency_cores(self):
+        _, g, dropped = self.steps(lambda i: 5000 if i % 4 else 500, ins=10**6, cyc=750000 * 5 + 250000 * 3, cyc_e=250000 * 3, ins_e=250000)
+        self.assertAlmostEqual(g.counts["FIXED_CYCLES"] / g.counts["FIXED_INSTRUCTIONS"], 5, places=2)
+        self.assertGreater(dropped, 0.2)
+        self.assertEqual(g.unchecked, 0)
+
+    def test_steps_that_dont_fit_the_exact_counts_are_unexplained(self):
+        for name, each, thread, least in (("they disagree", lambda i: 2000, {"cyc": 5 * 10**6, "cyc_e": 0}, 0.59),
+                                          ("it hardly ran on these cores", lambda i: 5000, {"cyc": 5 * 10**6, "cyc_e": 48 * 10**5, "ins_e": 960000}, 1.0)):
+            with self.subTest(name):
+                t, g, _ = self.steps(each, ins=10**6, **thread)
+                self.assertGreaterEqual(g.unchecked, least)
+                g.split = {"memory": 0.7 * (1 - g.unchecked), "dependency": 0.3 * (1 - g.unchecked)}
+                t.kernel = 1e9                      # none of it may pass for the system's own time either
+                got = explain._per_thread(t, {g.key: g}, COSTS, False)
+                self.assertGreaterEqual(got["unexplained"] / 1e9, least)
+                self.assertAlmostEqual(sum(got.values()), 1e9, delta=1)
+
     def test_never_more_than_all_of_it(self):
         self.assertLessEqual(sum(self.split(3 * 10**5, BRANCH_MISPRED_NONSPEC=10**5, L2_TLB_MISS_DATA=10**5).values()), 1.0001)
 
@@ -211,22 +239,33 @@ def recorded(cmd, names, micros=1000, limit=20, cwd=None, ran=lambda: None, **_)
 class Whole(unittest.TestCase):
     """All of why() on the path that records, with the build, the inputs, the timing and the replay as they are."""
 
-    def why(self, code, function):
+    def why(self, code, function, recorder=recorded):
         from backends import Request
-        with tempfile.TemporaryDirectory(prefix="perf-test-") as d, mock.patch.object(collect, "record", side_effect=recorded) as record, \
+        with tempfile.TemporaryDirectory(prefix="perf-test-") as d, mock.patch.object(collect, "record", side_effect=recorder) as record, \
                 mock.patch.object(explain, "_explain", side_effect=explain._explain) as explained:
             f = Path(d) / "steps.c"
             f.write_text(code)
             r = explain.why(Request(f, function, options={"record": 1}))
         self.assertTrue(record.called)
         self.assertNotIn("couldn't be replayed", " ".join(r["caveats"]))
-        self.assertTrue(r["causes"])
         return r, explained.call_args[0][2]
 
     def test_a_function_on_its_own(self):
         r, places = self.why(STEPS, "gather")
         self.assertGreater(places["steps.c", 5]["n"], 1000)
         self.assertIn(5, [x["line"] for x in r["lines"]])
+        self.assertTrue(r["causes"])
+
+    def test_samples_that_dont_fit_are_not_an_answer(self):
+        def slower(*a, **k):
+            rec = recorded(*a, **k)
+            for x in rec.samples:
+                x.counts = (x.counts[0] * 20, *x.counts[1:])
+            return rec
+        r, _ = self.why(STEPS, "gather", slower)
+        self.assertGreater(r["unexplained"], 0.5)
+        self.assertFalse(r["target"]["reliable"])
+        self.assertTrue(r["answer"].startswith("Not reliable"))
 
     def test_a_program(self):
         r, places = self.why(PHASES, None)
