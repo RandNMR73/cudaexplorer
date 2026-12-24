@@ -387,6 +387,19 @@ def registers(run) -> dict:
             "most_alive_seen": max(seen) if seen else None, "table": steps_, "notes": notes}
 
 
+def alive(run) -> int:
+    """Warps to play on an SM when nobody says: the most seen alive at once, else as many whole blocks as its registers leave room for, and never more than were launched."""
+    block = run.get("warps_a_block") or 1
+    seen = [c["most_alive"] for c in warps(run)["close"]] if run.get("time") else []
+    room = max(seen, default=0) or fit((run.get("registers") or {}).get("used") or 1)
+    launched = (run.get("blocks") or 0) * block or room
+    return min(units.SLOTS * units.PARTITIONS, max(1, min(room, launched) // block) * block)
+
+
+def slots(run, warps_=None, answered="l1") -> dict:
+    return units.slots(run, alive(run) if warps_ is None else warps_, answered)
+
+
 # ---------------------------------------------------------------- in words
 
 SHADES = " .:-=+*#%@"
@@ -482,7 +495,7 @@ def say_registers(v):
     print("  " + ", ".join(f"up to {t['registers']}: {t['warps']}" for t in v["table"]))
 
 
-VIEWS = {"warps": (warps, say_warps), "lanes": (lanes, say_lanes), "memory": (memory, say_memory), "caches": (caches, say_caches), "registers": (registers, say_registers), "units": (units.table, say_units), "slots": (units.slots, say_slots)}
+VIEWS = {"warps": (warps, say_warps), "lanes": (lanes, say_lanes), "memory": (memory, say_memory), "caches": (caches, say_caches), "registers": (registers, say_registers), "units": (units.table, say_units), "slots": (slots, say_slots)}
 
 
 def main(argv=None) -> int:

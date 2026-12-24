@@ -261,6 +261,17 @@ class Core(unittest.TestCase):
         whole, _ = units.path({"rows": {"0": [1, "MOV R1, R2"], "1": [1, "BAR.SYNC 0x0"], "2": [1, "EXIT"], "3": [1, "BRA `(.L_x_1)"]}}, {"steps": [[0, 1]], "lost": 0})
         self.assertEqual(whole, ["0", "1", "2"])
 
+    def test_an_sm_is_as_full_as_it_was(self):
+        """With only the traced block on it, the model would say 54% for a launch that used 84%."""
+        run = self.recorded()
+        self.assertEqual((look.alive(run), look.slots(run)["warps"]), (48, 48))
+        self.assertEqual(look.slots(run, 8)["warps"], 8)
+        run["time"] = None
+        self.assertEqual(look.alive(run), 48)
+        self.assertEqual(look.alive({**run, "registers": {"used": 148}}), 8)      # 12 fit, one whole block of 8
+        self.assertEqual(look.alive({**run, "blocks": 2}), 16)
+        self.assertEqual(look.alive({"rows": {}}), 48)
+
     def test_the_share_of_slots_used_is_what_an_l4_used(self):
         run = self.recorded()
         rows = [*range(18), *list(range(18, 121)) * 6, *range(121, 128)]          # the 6 turns of the loop: 21 + 6 x 103 + 9 are the 648 records the card wrote
