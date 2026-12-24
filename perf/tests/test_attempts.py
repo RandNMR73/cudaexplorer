@@ -170,6 +170,15 @@ class GoalTest(Loop):
         g = self.go("try", "quick")
         self.assertEqual((g["attempts"][0]["verdict"], g["best"]), ("unclear", 0))
 
+    def test_an_unreliable_turn_is_run_again(self):
+        self.begin()
+        self.toy(text=(front.TOY % {"ok": True, "cost": ""}).replace('"detail": "built with -O2"', '"detail": "built with -O2", "reliable": before').replace(
+            '    print("noise from a backend")', '    again = pathlib.Path(__file__).with_name("again"); before = again.exists(); again.touch()'))
+        self.file.write_text(front.SOURCE.replace("slow", "quick"))
+        a = self.go("try", "quick")["attempts"][0]
+        self.assertEqual(a["verdict"], "faster")
+        self.assertIn("1 of 2 turns called themselves unreliable and were left out.", a["notes"])
+
     def test_what_is_refused(self):
         what = f"{self.file}:sum"
         for args, want in ((["optimize"], "Name a function or a whole program"), (["optimize", what], "Say how to tell that the results are right"),
