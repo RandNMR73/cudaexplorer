@@ -107,7 +107,7 @@ def _wait(levels, specs, value):
             return None
         parts.append({"id": x["id"], "answers": x["hits"], "latency": lat, "cycles": round(x["hits"] * lat, 1)})
         total += x["hits"] * lat
-    return {"kind": "modelled", "cycles": round(total, 1), "parts": parts, "says": "Every access waits for the one before. Most programs overlap them, so this is the most the caches can cost, not what they do cost."}
+    return {"kind": "modelled", "cycles": round(total, 1), "parts": parts, "says": "As if every access waited for the one before. Most programs overlap them and take less. What finding the page costs isn't in it, nor what a line taken by another core costs."}
 
 
 def look(chip_name=None, start=None, changes=None, most=MOST, **program):

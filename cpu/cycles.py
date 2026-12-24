@@ -426,9 +426,26 @@ def _x86(word):
     return bare[0] + "x" if bare[0] in "abcd" and bare[-1] in "xlh" and len(bare) == 2 and bare != "bp" else bare
 
 
+def _riscv(text):
+    """What a RISC-V instruction reads and writes. The first register is the result, but for stores and branches. A group of vector registers goes by its first."""
+    name, _, rest = text.partition("\t")
+    regs = re.findall(r"\b(?:x\d+|[ast]\d+|f[ast]?\d+|ra|sp|gp|tp|v\d+)\b", rest)
+    reads = {r: r for r in regs}
+    if re.match(r"(s[bhwd]|fs[hwd]|b(eq|ne|lt|ge|gt|le)[uz]?|jr?|ret)$|vs(\w*seg\d|s?e\d|[ou]xei|[1248]r|m\.)", name):
+        return {**reads, **({"vl": "the vector length"} if name[0] == "v" else {})}, set()
+    first = regs[:1]
+    if not re.match(r"vf?w?n?m(acc|add|sac|sub)", name):
+        reads = {r: r for r in regs[1:]}
+    if name.startswith("vset"):
+        return reads, {*first, "vl"}
+    return {**reads, **({"vl": "the vector length"} if name[0] == "v" else {})}, set(first)
+
+
 def _reads_writes(text, arch, syntax):
     """Registers an instruction reads, each with its name as written, and those it writes: enough to say what it waited for.
     For x86 they come from the words, not from a table."""
+    if arch == "riscv64":
+        return _riscv(text)
     if arch == "arm64":
         op = arm64.decode(text)
         return {r: r for r in op.uses}, set(op.defs) | ({op.back[0]} if op.back else set())
@@ -500,7 +517,8 @@ def _llvm(built, start, end, cpu, index, turns, syntax):
                       "chain": i in crosses} for i in index if i in info],
             "steps": shown, "units": {}, "width": m["width"],
             "sources": {"schedule": {"kind": "modelled", "source": f"llvm-mca with LLVM's {m['cpu']['table']} table. Nothing ran."}},
-            "note": " ".join(filter(None, [m["cpu"].get("warn"), "Every load hits the first cache and every branch is predicted. llvm-mca gives the first three turns only, and no reason for a wait: which result it was is worked out here from the registers and the times.", m["note"]]))}
+            "note": " ".join(filter(None, [m["cpu"].get("warn"), "Every load hits the first cache and every branch is predicted. llvm-mca gives the first three turns only, and no reason for a wait: which result it was is worked out here from the registers and the times.",
+                                          "" if any(s["waits"] for s in shown) else "No wait is drawn, as in a core that starts instructions in order: there each one waits before it comes in, and llvm-mca doesn't say for what.", m["note"]]))}
 
 
 # ---------------------------------------------------------------- beside a real run
@@ -508,7 +526,7 @@ def _llvm(built, start, end, cpu, index, turns, syntax):
 def compare(args, built, start, end, got):
     """The whole call measured on this Mac, over the number of turns this loop took in it (counted)."""
     import memory
-    if not core.TARGETS[args["target"]]["runs"] or built["arch"] != "arm64":
+    if not core.on_this_mac(args["target"]):
         return {"error": "This build can't be measured here."}
     traced = memory.trace(**args, count=1)
     turns = next((x["turns"] for x in traced["loops"] if x["start"] == start), 0)

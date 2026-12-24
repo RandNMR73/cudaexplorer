@@ -16,6 +16,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent), str(HERE)]
+import drawn  # noqa: E402
 import ttcore  # noqa: E402
 from compare import close  # noqa: E402
 
@@ -281,7 +282,6 @@ def body_of(op, docs, chip):
 
 def operands(op, docs, chip):
     """[(name, low bit, width)] from the docs' encoding diagram."""
-    import Bits32
     name = DIAGRAM.get(OPS[op][0], op if op in ("GAPOOL", "ELWSUB") else OPS[op][0])
     if op == "UNPACR_NOP" and chip == "wh":                  # the clear's bit 2 is part of the other forms' mode
         return [("Mode", 0, 3), ("NegativeInfSrcA", 2, 1), ("BothBanks", 3, 1), ("WaitLikeUnpacr", 4, 1), ("WhichUnpacker", 23, 1)]
@@ -290,8 +290,8 @@ def operands(op, docs, chip):
         line = re.search(r"^On Blackhole, `Mode` is bits 1:0.*$", text, re.M)[0]
         out = [(n, int(lo or hi), int(hi) - int(lo or hi) + 1) for n, hi, lo in re.findall(r"`(\w+)` (?:is )?bits? (\d+)(?::(\d+))?", line)]
         return out + [(n, int(lo), {"StreamId": 6, "MsgClrCnt": 3}[n]) for n, lo in re.findall(r"`(\w+)` (?:is placed )?from bit (\d+)", line)]
-    name += "_BH" * (chip == "bh" and name + "_BH" in Bits32.DIAGRAMS)
-    out = [(f[2].split()[0], f[0], f[1]) for f in Bits32.DIAGRAMS[name][0] if f[0] < 24 and not f[2][0].isdigit()]
+    name += "_BH" * (chip == "bh" and name + "_BH" in drawn.diagrams(docs))
+    out = [(f[2].split()[0], f[0], f[1]) for f in drawn.diagrams(docs)[name][0] if f[0] < 24 and not f[2][0].isdigit()]
     if op in ("ADDGPR", "MULGPR"):                           # the …i diagram: the same bits, with bit 23 set
         out += [("RightImm6", 6, 6), ("OpBisConst", 23, 1)]
     if op == "SETRWC":
@@ -427,10 +427,9 @@ UNREACHED = {"wh": set(), "bh": {"REG2FLOP", "SETDVALID"}}              # the do
 
 def opcodes(docs, chip):
     """An enum of the instruction names BlockMaskBits lists, numbered by the docs' encodings (by ttsim's table where there is no diagram)."""
-    import Bits32
     text = next(b for b in page(docs, "STALLWAIT", "Block mask") if "BlockMaskBits" in b)
     known = {}
-    for name, (fields, *_) in Bits32.DIAGRAMS.items():
+    for name, (fields, *_) in drawn.diagrams(docs).items():
         for f in fields:
             if f[0] == 24 and f[1] == 8 and re.fullmatch("0x[0-9A-Fa-f]+", f[2]):
                 known.setdefault(name.split("_BH")[0], int(f[2], 16))
@@ -447,7 +446,6 @@ def opcodes(docs, chip):
 
 
 def model(docs, chip, planted=()):
-    sys.path.insert(0, str(docs / "Diagrams/Src"))
     have = ttcore.isa(chip)
     ops = [op for op in OPS if op in have and not have[op]["unsupported"]]
     parts = {op: body_of(op, docs, chip) for op in ops}
@@ -589,7 +587,10 @@ def compare(chip, trials=400, planted=(), only=""):
 
 
 if __name__ == "__main__":
-    got = compare(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 400, only=sys.argv[3] if len(sys.argv) > 3 else "")
+    try:
+        got = compare(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 400, only=sys.argv[3] if len(sys.argv) > 3 else "")
+    except drawn.NoDiagrams as err:
+        sys.exit(str(err))
     for op_, rows_ in got.items():
         for r in rows_:
             print(f"{op_:13}{r['mode']:60} runs {r['runs']:6} same {r['same']:6} (waited {r['waited']}) differ {r['differ']:5} refused {r['refused']:6} open {r['open']:5} both {r['both']:5} bias {r['bias']:2}  {r['first']}")

@@ -9,6 +9,8 @@ window.KXDeep = (app) => {
   const OWN = "measured-costs";
   const C = Object.assign({ side: "arm", cpu: { arm: OWN, x86: "sapphirerapids" }, turns: 3, first: 0, zoom: 0 }, store.get("cycles", {}));
   const M = { warm: false, n: null, thread: 0, first: 0 };
+  /* The chip a side's loop is modelled as: the one chosen here, or the side's own when that one can't be a model of this build. */
+  const cpuOf = (s) => (C.cpu[s.id] === OWN ? s.id === "arm" : app.state().models[s.arch].some((m) => m.id === C.cpu[s.id])) ? C.cpu[s.id] : s.cpu;
   const keep = () => store.set("cycles", { side: C.side, cpu: C.cpu, turns: C.turns, zoom: C.zoom });
   const words = (r) => r.text.replace("\t", " ");
   const python = () => ({ body: h("div", { class: "empty" }, h("b", {}, "Only for C and C++"), "Python makes no machine code from your source. Turn on Processor instructions above a listing to see what the interpreter runs.") });
@@ -17,25 +19,25 @@ window.KXDeep = (app) => {
   /* ---------------- cycle by cycle */
   const SIZES = [0, 7, 10, 14, 20];                      // pixels a cycle; 0 fits the width
   const loopOf = (s) => s.built && s.built.loops[s.loop];
-  const cyclesKey = (s) => JSON.stringify([app.key(s), loopOf(s) && loopOf(s).start, C.cpu[s.id], C.turns, C.first]);
+  const cyclesKey = (s) => JSON.stringify([app.key(s), loopOf(s) && loopOf(s).start, cpuOf(s), C.turns, C.first]);
   async function ask(s, run) {
     const of = cyclesKey(s), loop = loopOf(s);
     if (C.asked === of && !run) return;
     C.asked = of;
     if (run) { C.measuring = true; app.draw(); }
     let got = null, error = null;
-    try { got = await call("cycles", { ...app.args(s), start: loop.start, end: loop.end, cpu: C.cpu[s.id], turns: C.turns, first: C.first, run: !!run }); } catch (e) { error = e.message; }
+    try { got = await call("cycles", { ...app.args(s), start: loop.start, end: loop.end, cpu: cpuOf(s), turns: C.turns, first: C.first, run: !!run }); } catch (e) { error = e.message; }
     if (run) C.measuring = false;
-    if (cyclesKey(s) === of) { C.got = got && { ...got, of, side: s.id }; C.error = error && { of, text: error }; C.pin = null; }
+    if (C.asked === of && cyclesKey(s) === of) { C.got = got && { ...got, of, side: s.id }; C.error = error && { of, text: error }; C.pin = null; }
     if (app.tab() === "cycles") app.draw();
   }
   function cyclesTools(s) {
     const models = app.state().models[s.arch].filter((m) => m.id !== "apple-m3").map((m) => [m.id, m.label]);
     return h("div", { class: "strip dp-top" },
       h("span", { class: "lw-seg", role: "group", "aria-label": "Side" }, app.both.map((x) => h("button", { "aria-pressed": String(x === s), onclick: () => { C.side = x.id; keep(); app.draw(); } }, x.name))),
-      pickOne("Chip", s.id === "arm" ? [[OWN, `This ${app.state().machine.cpu}, measured costs`], ...models] : models, C.cpu[s.id], (v) => { C.cpu[s.id] = v; }),
+      pickOne("Chip", s.id === "arm" ? [[OWN, `This ${app.state().machine.cpu}, measured costs`], ...models] : models, cpuOf(s), (v) => { C.cpu[s.id] = v; }),
       h("label", {}, "Turns", pickOne("Turns shown", [1, 2, 3, 6, 12].map((x) => [x, x]), C.turns, (v) => { C.turns = +v; })),
-      C.cpu[s.id] === OWN && h("label", { title: "The core settles after some turns. The first ones show how it gets there." }, "From turn", pickOne("First turn", [[0, "1"], [4, "5"], [16, "17"], [64, "65"]], C.first, (v) => { C.first = +v; })),
+      cpuOf(s) === OWN && h("label", { title: "The core settles after some turns. The first ones show how it gets there." }, "From turn", pickOne("First turn", [[0, "1"], [4, "5"], [16, "17"], [64, "65"]], C.first, (v) => { C.first = +v; })),
       h("label", {}, "Width", pickOne("Width of a cycle", SIZES.map((x) => [x, x || "Fit"]), C.zoom, (v) => { C.zoom = +v; })),
       s.id === "arm" && C.got && C.got.of === cyclesKey(s) && h("button", { class: "btn", disabled: C.measuring, title: "Runs the kernel here and divides its cycles by the turns this loop took", onclick: () => ask(s, true) }, C.measuring ? "Measuring…" : "Measure it too"));
   }
@@ -224,5 +226,7 @@ window.KXDeep = (app) => {
     return first;
   }
   new MutationObserver(() => { if (app.tab() === "memory" && M.got) app.draw(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-  return { cycles, memory, cache: KXCache.tab(app), mark };
+  /* Another target for a side: its loop is modelled as that chip, or on this Mac's own costs when the target isn't a chip by name. */
+  const aim = (s, cpu) => { if (cpu || s.id === "arm") C.cpu[s.id] = cpu || OWN; keep(); };
+  return { cycles, memory, cache: KXCache.tab(app), mark, aim };
 };

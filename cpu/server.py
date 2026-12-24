@@ -21,6 +21,7 @@ import threading
 import urllib.parse
 from pathlib import Path
 
+import across
 import control
 import core
 import pycore
@@ -216,7 +217,7 @@ def own_refusal(mod, call):
 
 
 API = {"state": api_state, "compile": api_compile, "model": api_model, "run": api_run, "steps": api_steps, "sweep": api_sweep, "lower": api_lower,
-       "draft": api_draft, "drafted": api_drafted}
+       "draft": api_draft, "drafted": api_drafted, **across.API}
 API.update(part("cycles and memory", lambda: importlib.import_module("deep").api(build_args)) or {})      # the two close-up views
 def rtl(name):
     """A call of the RTL page. Its backend is loaded on the first one, so that a fault in it can't stop the other pages."""
