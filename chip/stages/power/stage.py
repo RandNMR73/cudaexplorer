@@ -196,6 +196,8 @@ def told(job, s, period, said, flat, wires, what, first, last, f):
         k, v = top[0]
         head += f". {k[0]}:{k[1]} uses the most, {v[0] / total:.0%}"
     head += f"; {s.wires_short}."
+    if macros:
+        head += f" Not counted: {'the memory' if len(s.names.macros) == 1 else 'the memories'} {', '.join(dict.fromkeys(c.label.split('.')[-1] for c in s.names.macros))}" + (", whose energy isn't known." if macros["lost"] else ", which has a number of its own.")
     record = shaped(s, wires, total, seconds, kinds, lines, f, basis, period, d, macros) if wires else None
     if record is None:
         record = {"joules": None, "kind": "unknown", "source": None, "covers": "", "needs": "a simulated run: switching was assumed, which gives watts for a guess and no energy of a piece of work"}

@@ -42,7 +42,7 @@ export default async function draw(host, { result, output, goTo, KX }) {
       let at = 0;
       if (p.launch_ns > 1e-6) rows.push({ name: p.from.port ? "before the design" : "the clock's way there", type: "", parts: [["other", p.launch_ns]], at: p.from.at });
       for (const s of p.steps) rows.push({ name: s.label || s.signal || s.name, type: s.cell, parts: [["wire", s.wire_ns], ["cell", s.cell_ns]], at: s.at, more: `${s.name}, pin ${s.pin}: ${s.loads} ${s.loads === 1 ? "load" : "loads"}, ${KX.num(s.load_fF, 1)} fF, edge ${ns(s.edge_ns)}` });
-      if (p.last_wire_ns > 1e-6) rows.push({ name: "wire to the end", type: "", parts: [["wire", p.last_wire_ns]], at: p.to.at });
+      if (p.last_wire_ns >= 0.0005) rows.push({ name: "wire to the end", type: "", parts: [["wire", p.last_wire_ns]], at: p.to.at });
       if (!way && p.check_ns > 0) rows.push({ name: p.to.port ? "after the design" : "must be there before the edge", type: "", parts: [["other", p.check_ns]], at: p.to.at });
       const all = rows.reduce((s, r) => s + r.parts.reduce((a, x) => a + x[1], 0), 0) || 1;
       sheet.replaceChildren(h("div", { class: "steps" }, ...rows.map((r) => {

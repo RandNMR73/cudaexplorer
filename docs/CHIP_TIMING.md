@@ -26,6 +26,16 @@ Each result says which it is:
 | none | There is no layout and the library has no table (asap7). Real times are longer |
 | extracted | From the routed layout: OpenROAD worked out each wire's resistance and capacitance from its shape |
 
+How good the guess is, on the FIFO that comes with the explorer:
+
+| | Guessed | Extracted |
+| --- | --- | --- |
+| Shortest period | 2.62 ns | 2.31 ns |
+| The line that limits it | fifo.sv:13 | fifo.sv:30 |
+
+The guess was slower because one gate drives many loads there, and a layout puts buffers at such a place. The result warns of it ("past what the library's tables cover"). So before a layout, trust the
+order of lines with ordinary loads more than that of a line with this warning.
+
 Before a layout the clock reaches every register at the same moment, because its tree isn't built. Hold slack and skew mean something only after one.
 
 ## When nothing passes
@@ -51,6 +61,8 @@ Tested against:
 | --- | --- | --- |
 | Two registers in a row, worked out from the library's tables (`tests/byhand.py`) | 0.4008 ns | 0.4005 ns |
 | Of it, clock to output | 0.2836 ns | 0.2836 ns |
+
+OpenSTA's own command for the shortest period leaves out a register when the latest of all paths to it begins at a port, which made one design look 13% faster than it is. Here ports are kept apart, so that doesn't happen.
 
 `tests/test_timing.py` also has a multiplier planted among easy registers, which must be named; a design with no clock; one with a second clock nobody named; and copies of a block inside another.
 

@@ -166,6 +166,7 @@ class Real(Case):
         self.assertEqual(1.0, got["data"]["coverage"]["known"] / got["data"]["coverage"]["wires"])
         row = next(t for t in got["tables"] if t["title"].startswith("Memories left whole"))["rows"][0]
         self.assertEqual([399, 200, "not known"], row[2:])
+        self.assertIn("Not counted: the memory pad, whose energy isn't known.", got["answer"])
         self.assertIn("isn't in these numbers", " ".join(got["caveats"]))
         self.assertTrue(any("Not in it: the memories" in n for n in got["data"]["energy"]["notes"]))
         (d.path / "chip.json").write_text('{"clock": "clk", "period_ns": 5, "stages": {"power": {"macros": {"pad": {"read_pJ": 10, "write_pJ": 12, "from": "made up for a test"}}}}}')

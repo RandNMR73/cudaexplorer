@@ -92,7 +92,7 @@ def told(job, s, period, f):
         worst = f["slews"][:1] or f["loads"][:1]
         cell, pin = s.names.of_pin(worst[0][0])
         say("warning", "OVERLOADED", f"{count(len(f['slews']) + len(f['loads']), 'pin')} past what the library's tables cover (edges too slow, or too much load), so times there are read off the end of a table. The worst is "
-            f"{(cell.label or cell.name) + ', pin ' + pin if cell else pin}" + (f", {cell.type}" if cell else "") + ".", cell.at if cell else None)
+            f"{(cell.label or cell.name) + ', pin ' + pin if cell else pin}" + (f", {cell.type}" if cell else "") + "." + ("" if s.layout else " Layout puts buffers at such places, so after it the limit can be elsewhere."), cell.at if cell else None)
     # the ports, held against an assumption unless chip.json says better
     ports = f["ends"]["max"]["ports"]
     said_in, said_out = s.io_delay("input_delay_ns", period)[1], s.io_delay("output_delay_ns", period)[1]
