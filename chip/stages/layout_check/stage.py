@@ -126,7 +126,10 @@ def rules(job, p, klayout, scripts, tmp) -> dict:
 def same(job, p, klayout, scripts, layout, top, m, tmp) -> dict:
     job.say("Comparing the layout's wiring with the netlist…")
     netlist = job.out / "netlist.cdl"                                    # the routed netlist has only the cells' names: what is in each comes from the library
-    netlist.write_text((layout / "route.cdl").read_text() + "\n" + p.path(p.kit.cdl).read_text(errors="replace"))
+    routed = (layout / "route.cdl").read_text()
+    if m.other:
+        routed = re.sub(r"(?<!\S)\S+", lambda q: m.other.get(q[0], q[0]), routed)
+    netlist.write_text(routed + "\n" + p.path(p.kit.cdl).read_text(errors="replace"))
     said = klayout(scripts / "klayout_lvs.py", "--deck", p.path(p.kit.lvs), "--in-gds", job.out / "route.gds", "--cdl-file", netlist, "--top-cell", top, "--report-file", job.out / "wiring.lvsdb", what="The comparison of the wiring")
     netlist.unlink()
     if not re.search("Netlists match|Netlists don't match", said):
@@ -139,11 +142,26 @@ def same(job, p, klayout, scripts, layout, top, m, tmp) -> dict:
     lost = []
     for q in pins:
         want = {c for c, _ in m.d.nets.get(q[1], ([],))[0] if c in m.d.cells}
-        for cells in reached.get(q[0], [None]):
-            have = {m.cell(at) for at in cells or ()}
-            if have != want:
+        # A cell without inputs gives a constant: inside it, its output is power or ground itself
+        constant = any("input" not in p.library.cells[m.d.cells[c][0]].pins.values() for c in want if m.d.cells[c][0] in p.library.cells)
+        for name, cells in (x or ["", []] for x in reached.get(q[0], [None])):
+            have = {m.cell(at) for at in cells}
+            if have != want and not (constant and re.search(r"\b(VSS|VDD|VGND|VPWR)\b", name)):
                 lost.append({"port": q[0], "net": q[1], "box": [v / m.u for v in q[4:]], "missing": sorted(want - have), "extra": sorted(str(c) for c in have - want)})
     return {**got, "match": "Netlists match" in said and not lost, "ports": len({q[0] for q in pins}), "lost": lost}
+
+
+def apart(names) -> dict:
+    """KLayout reads a netlist without telling A from a. New spellings for the names that would become one."""
+    seen, out = {n.lower() for n in names}, {}
+    had = set()
+    for n in names:
+        if n.lower() in had:
+            k = next(k for k in range(2, 10 ** 9) if f"{n}_case{k}".lower() not in seen)
+            out[n] = f"{n}_case{k}"
+            seen.add(out[n].lower())
+        had.add(n.lower())
+    return out
 
 
 class Map:
@@ -159,8 +177,8 @@ class Map:
             self.at[x + (w if turn in (1, 4) else 0), y + (h if turn in (1, 5) else 0), TURNS.get(turn)] = name
             self.boxes[name] = (x / d.unit, y / d.unit, (x + w) / d.unit, (y + h) / d.unit)
         self.library, self.routed = set(lef.cells), {v for _, v, *_ in d.vias}
-        self.net = {n.lower(): n for n in d.nets}
-        self.fold = len(self.net) < len(d.nets) or len({n.lower() for n in d.cells}) < len(d.cells)
+        self.other = {**apart(d.nets), **{"X" + k: "X" + v for k, v in apart(d.cells).items()}}
+        self.net = {self.other.get(n, n).lower(): n for n in d.nets}
 
     def whose(self, cell) -> str:
         """Whose drawing a fault is in. KLayout puts "via_" before a via's name."""
@@ -290,8 +308,6 @@ def told(job, record, p, layout, found, wiring, logical, m) -> dict:
         caveats.append(f"Whether the layout's wiring is the netlist's circuit wasn't checked: OpenROAD-flow-scripts has no files for that for {kit.name}. So this isn't a pass, whatever the rules say.")
     if not record["real"]:
         caveats.append(f"{kit.name} is a process for teaching: no factory makes it.")
-    if m.fold and wiring:
-        caveats.append("Some names here differ only in upper and lower case. KLayout's comparison doesn't tell those apart, so differences around them may not be real.")
     if logical["status"] == "unknown":
         caveats.append(f"Whether the routed netlist still has the gates' logic isn't settled: {logical['why']}.")
     by = Counter(x["whose"] for x in marks)

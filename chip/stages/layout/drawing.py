@@ -167,7 +167,7 @@ class Drawing:
 
         def put(name, about, data):
             (self.out / name).write_text(json.dumps(data, separators=(",", ":"), ensure_ascii=False))
-            made.append({"file": name, "about": about})
+            made.append({"file": name, "about": about, "drawing": True})
         far, vias = defaultdict(int), defaultdict(int)
         for (n, _), v in d.length.items():
             far[n] += v

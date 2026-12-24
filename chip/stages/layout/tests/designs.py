@@ -43,6 +43,19 @@ module add (
 endmodule
 """
 
+# No clock, blocks made by a loop, ports that differ only in upper and lower case, a port that is another port, and an output that is always 0
+RIPPLE = """module bitadd(input a, b, c, output s, o);
+  assign {o, s} = a + b + c;
+endmodule
+module ripple #(parameter N = 6) (input [N-1:0] A, a, output [N-1:0] Sum, output Co, thru, zero, input Thru);
+  wire [N:0] c; assign c[0] = 0; assign Co = c[N]; assign thru = Thru; assign zero = 0;
+  genvar i;
+  generate for (i = 0; i < N; i = i + 1) begin : g
+    bitadd u(.a(A[i]), .b(a[i]), .c(c[i]), .s(Sum[i]), .o(c[i+1]));
+  end endgenerate
+endmodule
+"""
+
 
 def make(at, files, **facts) -> Path:
     at = Path(at)
@@ -59,3 +72,19 @@ def counter(at, period=2.0):
 
 def core(at, period=6.0):
     return make(at / "core", {"core.sv": CORE, "parts.sv": PARTS}, title="Two multipliers", top="core", clock="clk", reset="rst", period_ns=period)
+
+
+def ripple(at):
+    return make(at / "ripple", {"ripple.sv": RIPPLE}, title="Ripple", top="ripple")
+
+
+def seven(at):
+    """The counter at a clock for asap7."""
+    return make(at / "seven", {"counter.sv": COUNTER}, title="Counter in asap7", top="counter", clock="clk", reset="rst", period_ns=0.3)
+
+
+def grid(at, size=2):
+    """The multiplier grid of Abacus, the repository's own small AI accelerator, smaller than there."""
+    abacus = Path(__file__).resolve().parents[4] / "perf/backends/rtl/designs/abacus"
+    return make(at / f"grid{size}", {f: (abacus / f).read_text() for f in ("types.sv", "grid.sv")}, title=f"Grid of {size} x {size}", top="grid", clock="clk", reset="rst", period_ns=8,
+                parameters={"GRID": size})

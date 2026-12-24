@@ -23,7 +23,7 @@ The simulation knows the source's signals, not the gates' wires. But the registe
 
 1. Each register bit and input bit is found in the recording by its name.
 2. Every other wire is worked out from those with the cells' own functions, for every cycle.
-3. The gates also say what each register must hold next. That is compared with the recording, for each bit and cycle, and the result shows how many differ. In every design tried so far none do; for the accelerator Abacus at 2x2, that is 0 of 51 million. A register that doesn't
+3. The gates also say what each register must hold next. That is compared with the recording, for each bit and cycle, and the result shows how many differ. In every design tried so far none do; for the whole accelerator Abacus (8x8, 6,117 register bits, one multiplication of 5,168 cycles), that is 0 of 31.6 million. It took 2 minutes there. A register that doesn't
    fit isn't used, and is named. Over one in twenty, and the stage refuses: the run is of another design, or of other parameters.
 4. How often each wire changed, and how long it was at 1, goes to OpenSTA in a SAIF file.
 

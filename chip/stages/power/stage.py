@@ -303,7 +303,7 @@ def memories(job, s, w, first, last, period):
         text = "The energy of the memories left whole is what chip.json gives for each read and write, times how often the run did that. It is not in the average."
     about = "; ".join(dict.fromkeys(sources)) or "counted in the run; no energy is known for them"
     return {"watts": watts, "basis": about, "said": text, "lost": lost,
-            "table": {"title": "Memories left whole: not in the numbers above", "columns": ["Memory", "Block", "Reads of another word in the whole run", "Cycles with a write", "µW"], "rows": rows, "source": "estimated", "basis": about}}
+            "table": {"title": "Memories left whole: not in the numbers above", "columns": ["Memory", "Block", "Reads of another word in the whole run", "Cycles with a write", "µW"], "rows": rows, "source": "estimated" if watts else "simulated", "basis": about}}
 
 
 def shaped(s, w, total, seconds, kinds, lines, f, basis, period, d, macros) -> dict:

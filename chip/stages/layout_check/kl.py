@@ -102,14 +102,14 @@ def same(report):
 
 
 def ports(report, wanted):
-    """For each port, as [name, layer/datatype, x, y] in µm: the places of the cells on the wire that is there, or null where there is no wire."""
+    """For each port, as [name, layer/datatype, x, y] in µm: the name of the wire that is there and the places of its cells, or null where there is no wire."""
     vs = db.LayoutVsSchematic()
     vs.read(report)
     index = {str(vs.layer_info(i)): i for i in vs.layer_indexes()}
     out = {}
     for name, layer, x, y in json.load(open(wanted)):
         net = vs.probe_net(vs.layer_by_index(index[layer]), db.DPoint(x, y)) if layer in index else None
-        out.setdefault(name, []).append(None if net is None else [place(p.subcircuit()) for p in net.each_subcircuit_pin()])
+        out.setdefault(name, []).append(None if net is None else [net.expanded_name(), [place(p.subcircuit()) for p in net.each_subcircuit_pin()]])
     return out
 
 

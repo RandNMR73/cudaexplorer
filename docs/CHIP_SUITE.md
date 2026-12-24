@@ -20,8 +20,8 @@ Your own Verilog, from the first line to a layout, one stage at a time. Each sta
 | Simulate | whether the testbench passes, each failure at its line and cycle, every signal | Verilator 5 and a C++ compiler | yes |
 | Prove | a property holds in every run, or the shortest run that breaks it | Yosys, SBY, Z3 | not yet |
 | Gates | the cells, their count and area | Yosys and a process's cell files | not yet |
-| Layout | floorplan, placement, clock tree, wires | OpenROAD | not yet |
-| Layout checks | design rules, layout against circuit | KLayout | not yet |
+| [Layout](CHIP_LAYOUT.md) | floorplan, placement, clock tree, wires | OpenROAD | yes |
+| [Layout checks](CHIP_LAYOUT.md#layout-checks) | design rules, layout against circuit | KLayout | yes |
 | [Timing](CHIP_TIMING.md) | the fastest clock, slack, and the line that limits it. Straight after Gates, or with a layout's wires | OpenSTA, in OpenROAD | yes |
 | [Power](CHIP_POWER.md) | the energy of a simulated run, by line, block and moment. Straight after Gates and Simulate, or with a layout's wires | OpenSTA, in OpenROAD | yes |
 
