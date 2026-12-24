@@ -45,6 +45,8 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "python.h"
+
 #define KINDS(X) X(read) X(write) X(pread) X(pwrite) X(readv) X(writev) X(recv) X(send) X(connect) X(accept) X(poll) X(select) X(kevent) \
     X(getaddrinfo) X(open) X(close) X(stat) X(access) X(lseek) X(unlink) X(rename) X(mkdir) X(readdir) X(truncate) X(fsync) X(fullfsync) \
     X(barrierfsync) X(fcntl) X(ioctl) X(mmap) X(munmap) X(madvise) X(mprotect) X(msync) X(sleep) X(yield) X(mutex) X(cond) X(join) X(rwlock) \
@@ -109,7 +111,6 @@ static uint64_t born, looks;                    // when we were loaded; the thre
 static inline uint64_t now(void) { return mach_absolute_time(); }
 static inline uint64_t cpu(void) { return clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID); }
 static inline uint32_t bucket(const void *p) { return (uint32_t)(((uintptr_t)p >> 3) * 2654435761u >> 20) & 4095; }
-static inline uint64_t mix(uint64_t h, uint64_t v) { return (h ^ v) * 0x9E3779B97F4A7C15ull ^ (h >> 29); }
 
 // --- writing ---
 
@@ -177,50 +178,6 @@ static T *me(void) {
     return t;
 }
 
-// --- Python's own stack ---
-
-static void *(*py_this)(void);
-static uint8_t *py_runtime;
-static void *py_code_type;
-static int py;                      // 0 none, 9, 11, 12, 13...
-static uint64_t po_frame, po_prev, po_exec, po_instr, po_file, po_name, po_table, po_first, po_code, po_bytes_size, po_bytes, po_ascii, po_length;
-
-static void python_look(void) {
-    if (py) return;
-    void *(*f)(void) = dlsym(RTLD_DEFAULT, "PyGILState_GetThisThreadState");
-    const char *(*version)(void) = dlsym(RTLD_DEFAULT, "Py_GetVersion");
-    void *type = dlsym(RTLD_DEFAULT, "PyCode_Type");
-    if (!f || !version || !type) return;
-    const char *v = version();
-    int minor = v[0] == '3' && v[1] == '.' ? atoi(v + 2) : 0;
-    py_runtime = dlsym(RTLD_DEFAULT, "_PyRuntime");
-    po_bytes_size = 16; po_bytes = 32; po_ascii = 48; po_length = 16;
-    if (minor >= 13 && minor <= 15 && py_runtime && !memcmp(py_runtime, "xdebugpy", 8)) {     // Python says itself where its fields are
-        uint64_t *o = (uint64_t *)py_runtime;
-        static const uint8_t at[3][12] = {{23, 29, 30, 31, 35, 37, 38, 39, 43, 66, 70, 69}, {26, 32, 33, 34, 40, 42, 43, 44, 48, 76, 80, 79},
-                                          {26, 40, 41, 42, 48, 50, 51, 52, 56, 88, 92, 91}};
-        const uint8_t *k = at[minor - 13];
-        if (o[2]) return;           // no interpreter lock: another layout
-        po_frame = o[k[0]]; po_prev = o[k[1]]; po_exec = o[k[2]]; po_instr = o[k[3]]; po_file = o[k[4]]; po_name = o[k[5]]; po_table = o[k[6]];
-        po_first = o[k[7]]; po_code = o[k[8]]; po_bytes = o[k[9]]; po_ascii = o[k[10]]; po_length = o[k[11]];
-        if (po_frame > 4096 || po_exec > 256 || po_instr > 256 || po_code > 4096 || po_file > 1024) return;
-    } else if (minor == 11) {
-        po_frame = 56; po_prev = 48; po_exec = 32; po_instr = 56; po_file = 112; po_name = 128; po_table = 136; po_first = 72; po_code = 184;
-    } else if (minor == 9) {
-        po_frame = 24; po_prev = 24; po_exec = 32; po_instr = 104; po_file = 104; po_name = 112; po_table = 120; po_first = 40; po_code = 0;
-    } else return;
-    py_code_type = type;
-    py_this = f;
-    __sync_synchronize();
-    py = minor;
-}
-
-static int peek(uintptr_t a, void *to, size_t n) {
-    vm_size_t got = 0;
-    return a > 4096 && vm_read_overwrite(mach_task_self(), a, n, (vm_address_t)to, &got) == 0 && got == n;
-}
-static inline uintptr_t word(uintptr_t a) { return *(uintptr_t *)a; }
-
 static void code_out(T *t, uint64_t id, uintptr_t code) {
     uint32_t h = (uint32_t)(id >> 7) | 1;
     for (int i = 0; i < 8; i++) {
@@ -229,19 +186,8 @@ static void code_out(T *t, uint64_t id, uintptr_t code) {
         if (!*s || i == 7) { *s = h; break; }
     }
     uint8_t buf[CHUNK / 2];
-    size_t n = 0;
     uint64_t len[3];
-    uintptr_t part[3] = {word(code + po_file), word(code + po_name), word(code + po_table)};
-    for (int i = 0; i < 3; i++) {
-        len[i] = 0;
-        if (!part[i]) continue;
-        uint64_t l = word(part[i] + (i < 2 ? po_length : po_bytes_size));
-        const uint8_t *s = (uint8_t *)part[i] + (i < 2 ? po_ascii : po_bytes);
-        if (l > sizeof buf - n) l = i < 2 ? 0 : sizeof buf - n;
-        memcpy(buf + n, s, l);
-        len[i] = l;
-        n += l;
-    }
+    size_t n = code_text(code, buf, sizeof buf, len);
     PUTS(t, R_CODE, buf, n, id, *(int32_t *)(code + po_first), len[0], len[1], len[2], py);
 }
 

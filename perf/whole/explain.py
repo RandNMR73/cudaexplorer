@@ -39,7 +39,7 @@ class Failed(Exception):
 
 def build():
     """The library and the starter, built once for this version of their source."""
-    key = hashlib.sha256((HERE / "watch.c").read_bytes() + (HERE / "memory.h").read_bytes() + (HERE / "start.c").read_bytes()).hexdigest()[:16]
+    key = hashlib.sha256((HERE / "watch.c").read_bytes() + (HERE / "memory.h").read_bytes() + (HERE / "python.h").read_bytes() + (HERE / "start.c").read_bytes()).hexdigest()[:16]
     out = CACHE / key
     if not (out / "start").exists():
         out.mkdir(parents=True, exist_ok=True)
