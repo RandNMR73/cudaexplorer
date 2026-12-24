@@ -45,10 +45,11 @@ def _view(make):
 
 def _programs(views, report, _run, _xy):
     trace = report.endswith(".json") or report in views.EXAMPLES and views.EXAMPLES[report][0].endswith(".json")
-    return {"programs": [] if trace else views.runs(views.report(report))}
+    return {"programs": [] if trace else views.operations(report) if views._only_memory(report) else views.runs(views.report(report))}
 
 
 VIEWS = {"reports": lambda _: {"reports": [{"report": k, "what": v[1]} for k, v in _views().EXAMPLES.items()]}, "programs": _view(_programs),
          "grid": _view(lambda v, report, run, _: v.grid(report, run)), "core": _view(lambda v, report, run, xy: v.core(report, run, xy)),
-         "noc": _view(lambda v, report, run, _: v.noc(report, run))}
+         "noc": _view(lambda v, report, run, _: v.noc(report, run)),
+         "memory": _view(lambda v, report, run, _: v.memory(report, run))}
 API = {**VIEWS, "state": state, "compile": lambda body: ttcore.compile_kernel(**_args(body)), "run": lambda body: ttcore.run(**_args(body))}

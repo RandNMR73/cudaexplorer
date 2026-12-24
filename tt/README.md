@@ -85,8 +85,8 @@ split a word differently, each has a form of its own. Not there yet: Blackhole's
 
 ## A saved report, closely
 
-The page's **Reports** link opens tt-metal profiler reports: the core grid, one Tensix over time, and the networks. It works without ttsim and
-starts with recorded examples. As text: `python3 explorer.py tt grid`, `tt core` and `tt noc`. See [PERF_TT.md](../docs/PERF_TT.md#closer-views-of-a-report).
+The page's **Reports** link opens tt-metal profiler reports: the core grid, one Tensix over time, the networks, and memory. It works without ttsim and
+starts with recorded examples. As text: `python3 explorer.py tt grid`, `tt core`, `tt noc` and `tt memory`. See [PERF_TT.md](../docs/PERF_TT.md#closer-views-of-a-report).
 
 ## The kernel
 

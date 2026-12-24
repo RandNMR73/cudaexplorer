@@ -190,7 +190,7 @@
    "unit_of": null,
    "kind": "unknown",
    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/L1.md",
-   "note": "The page describes Wormhole's banks and says only that Blackhole has more bandwidth, without a number."
+   "note": "The page describes Wormhole's banks. The page on the tile says Blackhole has more L1 bandwidth, without a number."
   },
   {
    "unit": "riscv",
@@ -787,6 +787,969 @@
    "kind": "modelled",
    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/MatrixUnit.md",
    "note": "Worked out from one MVMUL a cycle; the page's own figures are for Wormhole only."
+  }
+ ],
+ "memory": [
+  {
+   "id": "dram",
+   "name": "GDDR6 memory",
+   "kind": "main",
+   "next": null,
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/README.md",
+    "note": "One memory to a program. Its banks are listed below."
+   },
+   "shared_by": {
+    "value": 140,
+    "unit": "Tensix tiles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/README.md",
+    "note": "Every tile, over the networks."
+   },
+   "about": "The card's main memory. Programs copy from it to L1 and back; nothing caches it for a Tensix.",
+   "size": {
+    "value": 34359738368,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/README.md",
+    "note": "28 GiB on a p100."
+   },
+   "banks": {
+    "value": 8,
+    "unit": "groups",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/NoC/MemoryMap.md",
+    "note": "4 GiB each, seen through three tiles. A p100 has 7."
+   },
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/NoC/README.md",
+    "note": "The documents give the network's delay a hop but not the memory's own."
+   },
+   "bandwidth": {
+    "value": 512,
+    "unit": "GB/s",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-perf-report/tree/0f3b70b",
+    "note": "A p150, from Tenstorrent's tt-perf-report. A p100 has 448."
+   }
+  },
+  {
+   "id": "l1",
+   "name": "L1 memory",
+   "kind": "scratchpad",
+   "next": "dram",
+   "count": {
+    "value": 140,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/README.md",
+    "note": "1 in each of 140 Tensix tiles."
+   },
+   "shared_by": {
+    "value": 5,
+    "unit": "RISC-V cores",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/README.md",
+    "note": "Everything in one Tensix tile, and other tiles over the networks."
+   },
+   "about": "Plain memory, not a cache, despite its name. The program decides what is in it: circular buffers, tensors and kernel code. A block that searches it for tags can help software build a cache in it.",
+   "size": {
+    "value": 1572864,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/README.md",
+    "note": ""
+   },
+   "banks": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/L1.md",
+    "note": "The page describes Wormhole's banks and ports and gives no number for Blackhole."
+   },
+   "line": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/L1.md",
+    "note": "The page gives the width of Wormhole's banks only."
+   },
+   "latency": {
+    "value": 8,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "A load by a RISC-V core, at least."
+   },
+   "bandwidth": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/README.md",
+    "note": "The page says Blackhole has more than Wormhole, without a number."
+   }
+  },
+  {
+   "id": "iram",
+   "name": "Instruction memory of NC",
+   "kind": "scratchpad",
+   "next": "l1",
+   "count": {
+    "value": 140,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/README.md",
+    "note": "1 in each of 140 Tensix tiles."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionRAM.md",
+    "note": "One RISC-V core, NC."
+   },
+   "about": "Plain memory for code. The mover fills it when the program asks.",
+   "size": {
+    "value": 16384,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionRAM.md",
+    "note": "That page covers both chips. The page on the cores says Blackhole fetches instructions only from L1."
+   }
+  },
+  {
+   "id": "icache_big",
+   "name": "Instruction cache of B, T0 and T2",
+   "kind": "cache",
+   "next": "l1",
+   "count": {
+    "value": 420,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/README.md",
+    "note": "3 in each of 140 Tensix tiles."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
+    "note": "One RISC-V core."
+   },
+   "holds": "instructions",
+   "about": "A real cache, for code only. A program has to clear it after writing new code to L1. It can fetch the lines that follow once software turns that on.",
+   "coherent": {
+    "value": false,
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
+    "note": "Software clears it."
+   },
+   "size": {
+    "value": 2048,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
+    "note": ""
+   },
+   "line": {
+    "value": 16,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
+    "note": ""
+   },
+   "ways": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
+    "note": "The page doesn't say how lines are placed."
+   },
+   "replacement": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
+    "note": "The page doesn't say."
+   }
+  },
+  {
+   "id": "icache_small",
+   "name": "Instruction cache of T1 and NC",
+   "kind": "cache",
+   "next": "l1",
+   "count": {
+    "value": 280,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/README.md",
+    "note": "2 in each of 140 Tensix tiles."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
+    "note": "One RISC-V core."
+   },
+   "holds": "instructions",
+   "about": "A real cache, for code only. A program has to clear it after writing new code to L1. It can fetch the lines that follow once software turns that on.",
+   "coherent": {
+    "value": false,
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
+    "note": "Software clears it."
+   },
+   "size": {
+    "value": 512,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
+    "note": ""
+   },
+   "line": {
+    "value": 16,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
+    "note": ""
+   },
+   "ways": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
+    "note": "The page doesn't say how lines are placed."
+   },
+   "replacement": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
+    "note": "The page doesn't say."
+   }
+  },
+  {
+   "id": "dcache",
+   "name": "Data cache of each RISC-V core",
+   "kind": "cache",
+   "next": "l1",
+   "count": {
+    "value": 700,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/README.md",
+    "note": "5 in each of 140 Tensix tiles."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "One RISC-V core."
+   },
+   "about": "A real cache, for loads from L1. It doesn't notice when another unit writes to L1, so a program must clear it with a fence. About 1 request in 125 clears it anyway.",
+   "size": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": ""
+   },
+   "line": {
+    "value": 16,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": ""
+   },
+   "ways": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "The page doesn't say how lines are placed."
+   },
+   "replacement": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "The page doesn't say."
+   },
+   "coherent": {
+    "value": false,
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "A fence clears it."
+   },
+   "write": {
+    "value": "through",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "A store drops the line from the cache."
+   },
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": ""
+   }
+  },
+  {
+   "id": "local_big",
+   "name": "Local memory of B and NC",
+   "kind": "scratchpad",
+   "next": "l1",
+   "count": {
+    "value": 280,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/README.md",
+    "note": "2 in each of 140 Tensix tiles."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "One RISC-V core."
+   },
+   "about": "Plain memory for the call stack and variables.",
+   "size": {
+    "value": 8192,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": ""
+   },
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": ""
+   }
+  },
+  {
+   "id": "local_small",
+   "name": "Local memory of T0, T1 and T2",
+   "kind": "scratchpad",
+   "next": "l1",
+   "count": {
+    "value": 420,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/README.md",
+    "note": "3 in each of 140 Tensix tiles."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "One RISC-V core."
+   },
+   "about": "Plain memory for the call stack and variables.",
+   "size": {
+    "value": 4096,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": ""
+   },
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": ""
+   }
+  },
+  {
+   "id": "srca",
+   "name": "SrcA",
+   "kind": "scratchpad",
+   "next": "l1",
+   "count": {
+    "value": 140,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/README.md",
+    "note": "1 in each of 140 Tensix tiles."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SrcASrcB.md",
+    "note": "The matrix unit and an unpacker."
+   },
+   "about": "Staging registers. Unpacker 0 fills it from L1 and converts the format.",
+   "size": {
+    "value": 4864,
+    "unit": "bytes",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SrcASrcB.md",
+    "note": "2 banks of 64 rows of 16 values of 19 bits."
+   },
+   "banks": {
+    "value": 2,
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SrcASrcB.md",
+    "note": "One fills while the matrix unit uses the other."
+   },
+   "line": {
+    "value": 38,
+    "unit": "bytes",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SrcASrcB.md",
+    "note": "One row: 16 values of 19 bits."
+   }
+  },
+  {
+   "id": "srcb",
+   "name": "SrcB",
+   "kind": "scratchpad",
+   "next": "l1",
+   "count": {
+    "value": 140,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/README.md",
+    "note": "1 in each of 140 Tensix tiles."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SrcASrcB.md",
+    "note": "The matrix unit and an unpacker."
+   },
+   "about": "Staging registers. Unpacker 1 fills it from L1 and converts the format.",
+   "size": {
+    "value": 4864,
+    "unit": "bytes",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SrcASrcB.md",
+    "note": "2 banks of 64 rows of 16 values of 19 bits."
+   },
+   "banks": {
+    "value": 2,
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SrcASrcB.md",
+    "note": "One fills while the matrix unit uses the other."
+   },
+   "line": {
+    "value": 38,
+    "unit": "bytes",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SrcASrcB.md",
+    "note": "One row: 16 values of 19 bits."
+   }
+  },
+  {
+   "id": "dst",
+   "name": "Dst",
+   "kind": "scratchpad",
+   "next": "l1",
+   "count": {
+    "value": 140,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/README.md",
+    "note": "1 in each of 140 Tensix tiles."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/Dst.md",
+    "note": "The matrix unit, vector unit, packers and unpacker 0."
+   },
+   "about": "Results wait here for a packer to take them to L1.",
+   "size": {
+    "value": 32768,
+    "unit": "bytes",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/Dst.md",
+    "note": "1,024 rows of 16 values of 16 bits, or 512 rows of 32 bits."
+   },
+   "line": {
+    "value": 32,
+    "unit": "bytes",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/Dst.md",
+    "note": "One row: 16 values of 16 bits."
+   },
+   "latency": {
+    "value": 5,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/Dst.md",
+    "note": "How long a block can't be read after the matrix unit writes it."
+   }
+  },
+  {
+   "id": "lreg",
+   "name": "Vector registers",
+   "kind": "scratchpad",
+   "next": "dst",
+   "count": {
+    "value": 140,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/README.md",
+    "note": "1 in each of 140 Tensix tiles."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/LReg.md",
+    "note": "The vector unit alone."
+   },
+   "about": "Eight registers for programs, filled from Dst. Nine more hold constants or serve SFPLOADMACRO.",
+   "size": {
+    "value": 1024,
+    "unit": "bytes",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/LReg.md",
+    "note": "8 registers of 32 lanes of 32 bits."
+   },
+   "line": {
+    "value": 128,
+    "unit": "bytes",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/VectorUnit.md",
+    "note": "One register: 32 lanes of 32 bits."
+   }
+  },
+  {
+   "id": "gpr",
+   "name": "Scalar registers",
+   "kind": "scratchpad",
+   "next": "l1",
+   "count": {
+    "value": 140,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/README.md",
+    "note": "1 in each of 140 Tensix tiles."
+   },
+   "shared_by": {
+    "value": 3,
+    "unit": "coprocessor threads",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/ScalarUnit.md",
+    "note": "The three coprocessor threads."
+   },
+   "about": "64 registers of 32 bits for each thread, used for addresses and settings.",
+   "size": {
+    "value": 768,
+    "unit": "bytes",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/ScalarUnit.md",
+    "note": "3 threads of 64 registers of 32 bits."
+   },
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "A load by a RISC-V core, at least."
+   }
+  },
+  {
+   "id": "eth_l1",
+   "name": "L1 of an Ethernet tile",
+   "kind": "scratchpad",
+   "next": "dram",
+   "count": {
+    "value": 14,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/README.md",
+    "note": "1 in each of 14 Ethernet tiles."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/EthernetTile/README.md",
+    "note": "One Ethernet tile, and other tiles over the networks."
+   },
+   "about": "Plain memory. Tenstorrent's firmware uses part of it.",
+   "size": {
+    "value": 524288,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/EthernetTile/README.md",
+    "note": ""
+   },
+   "banks": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/EthernetTile/L1.md",
+    "note": "The page describes Wormhole's."
+   }
+  },
+  {
+   "id": "cpu_l3",
+   "name": "Third-level cache of an L2CPU tile",
+   "kind": "cache",
+   "next": "dram",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/README.md",
+    "note": "1 in each of 4 L2CPU tiles."
+   },
+   "shared_by": {
+    "value": 4,
+    "unit": "processors",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": "Four x280 processors."
+   },
+   "about": "A real cache. It starts with one way; software turns the rest on, and until then they are plain memory.",
+   "size": {
+    "value": 2097152,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": "128 KiB until software turns on more ways."
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": ""
+   },
+   "ways": {
+    "value": 16,
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": "1 after a reset."
+   },
+   "sets": {
+    "value": 2048,
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": "128 KiB a way, 64 bytes a line."
+   },
+   "inclusive": {
+    "value": true,
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": ""
+   }
+  },
+  {
+   "id": "cpu_l2",
+   "name": "Second-level cache of an x280",
+   "kind": "cache",
+   "next": "cpu_l3",
+   "count": {
+    "value": 16,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/README.md",
+    "note": "4 in each of 4 L2CPU tiles."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": "One x280 processor."
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": ""
+   },
+   "about": "A real cache, with a prefetcher.",
+   "size": {
+    "value": 131072,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": ""
+   },
+   "ways": {
+    "value": 8,
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": ""
+   },
+   "sets": {
+    "value": 256,
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": "128 KiB, 8 ways, 64-byte lines."
+   },
+   "write": {
+    "value": "back",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": ""
+   }
+  },
+  {
+   "id": "cpu_l1d",
+   "name": "First-level data cache of an x280",
+   "kind": "cache",
+   "next": "cpu_l2",
+   "count": {
+    "value": 16,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/README.md",
+    "note": "4 in each of 4 L2CPU tiles."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": "One x280 processor."
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": ""
+   },
+   "about": "A real cache. It handles one miss at a time, so scattered reads are slow.",
+   "size": {
+    "value": 32768,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": ""
+   },
+   "ways": {
+    "value": 4,
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": ""
+   },
+   "sets": {
+    "value": 128,
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": "32 KiB, 4 ways, 64-byte lines."
+   },
+   "write": {
+    "value": "back",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": ""
+   },
+   "misses_in_flight": {
+    "value": 1,
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": ""
+   }
+  },
+  {
+   "id": "cpu_l1i",
+   "name": "First-level instruction cache of an x280",
+   "kind": "cache",
+   "next": "cpu_l2",
+   "count": {
+    "value": 16,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/README.md",
+    "note": "4 in each of 4 L2CPU tiles."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": "One x280 processor."
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": ""
+   },
+   "holds": "instructions",
+   "about": "A real cache, for code. It doesn't notice changes in the other levels.",
+   "coherent": {
+    "value": false,
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": ""
+   },
+   "size": {
+    "value": 32768,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": ""
+   },
+   "ways": {
+    "value": 2,
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": ""
+   },
+   "sets": {
+    "value": 256,
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": "32 KiB, 2 ways, 64-byte lines."
+   }
+  },
+  {
+   "id": "cpu_tlb2",
+   "name": "Second-level TLB of an x280",
+   "kind": "tlb",
+   "next": null,
+   "count": {
+    "value": 16,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/README.md",
+    "note": "4 in each of 4 L2CPU tiles."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": "One x280 processor."
+   },
+   "about": "Remembers address translations, when the program uses virtual memory.",
+   "size": {
+    "value": 1024,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": "One address translation each."
+   },
+   "line": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": "The page counts translations and doesn't give the page size."
+   },
+   "ways": {
+    "value": 1,
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": ""
+   },
+   "coherent": {
+    "value": false,
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": ""
+   }
+  },
+  {
+   "id": "cpu_dtlb",
+   "name": "Data TLB of an x280",
+   "kind": "tlb",
+   "next": "cpu_tlb2",
+   "count": {
+    "value": 16,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/README.md",
+    "note": "4 in each of 4 L2CPU tiles."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": "One x280 processor."
+   },
+   "for": "cpu_l1d",
+   "about": "Remembers address translations, when the program uses virtual memory.",
+   "size": {
+    "value": 64,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": "One address translation each."
+   },
+   "line": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": "The page counts translations and doesn't give the page size."
+   },
+   "ways": {
+    "value": "full",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": ""
+   },
+   "coherent": {
+    "value": false,
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": ""
+   }
+  },
+  {
+   "id": "cpu_itlb",
+   "name": "Instruction TLB of an x280",
+   "kind": "tlb",
+   "next": "cpu_tlb2",
+   "count": {
+    "value": 16,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/README.md",
+    "note": "4 in each of 4 L2CPU tiles."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": "One x280 processor."
+   },
+   "for": "cpu_l1i",
+   "holds": "instructions",
+   "about": "Remembers address translations, when the program uses virtual memory.",
+   "size": {
+    "value": 64,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": "One address translation each."
+   },
+   "line": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": "The page counts translations and doesn't give the page size."
+   },
+   "ways": {
+    "value": "full",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": ""
+   },
+   "coherent": {
+    "value": false,
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
+    "note": ""
+   }
   }
  ]
 }

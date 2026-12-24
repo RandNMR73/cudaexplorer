@@ -105,6 +105,7 @@ issue and polling around them, and there are no published measurements of single
     python3 explorer.py tt grid [REPORT] [--run ID]             every core on the chip's grid, and what its time went on
     python3 explorer.py tt core [REPORT] [--run ID] --core 1,2  its five RISC-V cores over time, its circular buffers, how busy its units were
     python3 explorer.py tt noc [REPORT or TRACE]                bytes on each link of both networks
+    python3 explorer.py tt memory [REPORT or db.sqlite]         each memory level, what lies in L1 by address, and the traffic
     python3 explorer.py tt grid --list                          the recorded examples; with a REPORT, its programs
 
 Add `--json` for the numbers. The same views are on the explorer's Tenstorrent page, under **Reports** (`/tt/chip.html`), and its address leads back to
@@ -128,6 +129,25 @@ On Blackhole, two columns of Tensix tiles are switched off and a log doesn't say
 ![One Tensix over time, and what its report lacks](tt-core.jpg)
 
 ![One core's network traffic in a recorded all-gather](tt-noc.jpg)
+
+### Memory
+
+A Tensix has no cache for data worth the name. L1 is plain memory that the program manages, despite its name, and so are the RISC-V cores' local memories.
+The caches are the small instruction caches and, on Blackhole only, 64 bytes of data cache in each RISC-V core. Blackhole's L2CPU tiles do have three levels
+of cache, but no Tensix program goes through them. `tt memory` lists every level with its size, delay and bandwidth, and says where the documents give none.
+
+| In the view | Needs | Limits |
+| --- | --- | --- |
+| L1 by address: circular buffers, tensors, free space | TT-NN's memory report, `db.sqlite`, beside the performance report or on its own. The view prints the setting | some launches record no circular buffers, from the program cache or not, so the gaps are called "free, or circular buffers". Kernel code has no address: it lies in tt-metal's own area at the bottom |
+| sizes without addresses | `ops_perf_results*.csv` | kernel sizes are `recorded`, tensor sizes are `modelled` from their shapes |
+| bytes to and from DRAM and each L1 | `TT_METAL_DEVICE_PROFILER_NOC_EVENTS=1` | bytes are `recorded`. Without it, DRAM traffic is `modelled` as each input read once and each output written once, which is the least it can be if all of each tensor is used |
+| L1's ports, unpackers, packer | the performance counters | how busy they were, never bytes |
+
+The map by address is checked on one real memory report, the one that belongs to the `blackhole-matmul` example: every piece is where the report's own tables put it.
+That run was on one chip of a tray, and TT-NN files its tensors under the program's number for the chip (1) and its circular buffers under the tray's (0). The view reads both.
+Where several chips' buffers differ and the numbers don't settle whose they are, it says so and draws none. No recorded report tries that case.
+
+![The memory levels in a recorded matrix multiply](tt-memory.jpg)
 
 ## The instruction atlas
 
@@ -176,13 +196,13 @@ Tune only on those marked `"held_out": false`.
 
 ## Chip facts
 
-[chips/wormhole.json](../chips/wormhole.json) and [chips/blackhole.json](../chips/blackhole.json) hold each unit's size, speed and delays, with the page every figure comes from.
+[chips/wormhole.json](../chips/wormhole.json) and [chips/blackhole.json](../chips/blackhole.json) hold each unit's size, speed and delays, and each memory level under `memory` (in the shared format, where registers count as `scratchpad`), with the page every figure comes from.
 `python3 tt/chip_facts.py` writes them and `--check` opens each page and looks for the figure. None was measured here or taken from ttsim.
 What the documents leave out is listed as unknown, such as Blackhole's L1 banks. Where two pages disagree (whether Blackhole's NC core has its own instruction memory), both are there.
 
 ## Tests
 
-`python3 perf/backends/tt/tests/test_views.py` covers the closer views and the chip facts.
+`python3 perf/backends/tt/tests/test_views.py` covers the closer views, memory and the chip facts.
 
     python3 perf/backends/tt/tests/test_tt.py
     python3 perf/backends/tt/tests/test_layers.py       # other languages, and whole commands
