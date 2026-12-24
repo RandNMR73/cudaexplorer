@@ -31,6 +31,7 @@ to try. It is JSON:
 | `lines` | list of `{file, line, share, causes, source}`, the costliest first. Optional `function`: the name of the function the line is in, so that a whole program's hot line can be looked into on its own |
 | `advice` | list of `{cause, try, predicted, why}`; `predicted` is `{low, high}`, the new cost over the old, or `null`. Optional `at_most`: the part of the run it could save if all of that time went away. That is arithmetic and not a prediction, so `predicted` is then `null` |
 | `caveats` | plain sentences: a busy machine, a counter that was not available, a model that stands in for the real chip |
+| `part`, `steps` | optional: which part of a job on many devices this is, and its steps. See "Parts of a job" |
 | `answer` | one sentence for a person who reads nothing else |
 
 A stage is a part of the work with a name, such as a layer in a megakernel, a phase of a CPU program or a step of a Tensix pipeline.
@@ -70,6 +71,30 @@ A unit may have `states`, `{running, ready, blocked, source}`, three shares of i
 A cause may have `parts`, a list of `{name, share, source, file, line}`: what it is made of, the largest first, each a share of the whole run.
 Two names mean the same everywhere: `this profiler` is the profiler's own time, and `ready, but no core was free` is time in which others had the cores. `next` takes
 both out of what a fix can save. A metric whose name ends in `while watched` has the profiler's time in it.
+
+## Parts of a job
+
+One job on many processors, GPUs or machines leaves many records, one for each process or device. `part` says which one this is, `steps` lines them up.
+Both are optional, and `perf/parts.py` checks them. A record of the whole job is made from the parts' summaries ([docs/PERF_JOB.md](../docs/PERF_JOB.md)).
+
+`part` is `{job, rank, world, local_rank, device, host, process, clock}`. Every field is there; what isn't known is `null`, never a guess.
+
+- `job` is the same text in all parts of one run. `rank` counts from 0 and `world` is how many there are, so a missing part can be named.
+- `device` is the device as the program names it (`cuda:3`, `TPU 1`, `socket 0`), without serial numbers or UUIDs. `process` is the process id.
+- `clock` is `{kind, zero}`: the clock's reading, in whole nanoseconds, at the record's time 0. `kind` is `unix` (since 1970), `monotonic` (the machine's own,
+  comparable only on one host until it restarts), `device` (comparable with nothing else) or `none`, with `zero: null`. It is where aligning starts,
+  not proof that two parts agree.
+
+`parts.here()` fills this in for the running process from what torchrun, mpirun and srun put in its environment.
+
+`steps` is a list of `{step, start, end, from, source}`, in order: one turn of the job's outer loop, such as a training step or a batch, in seconds from the record's
+start. `step` is the program's own number when it gives one (`from: "program"`). When the tool counted them it is `from: "counted"`, and counted steps of two parts are
+matched only after a shared event confirms that they are the same step. Time between steps belongs to none.
+
+**Numbers that merge.** What is added up over parts is a tally, `{count, total, min, max, hist}`, of whole numbers: nanoseconds, bytes or counts, never fractions, because the
+sum of fractions depends on their order. `hist` counts values in fixed boxes at most 12.5% wide, the same for everybody. `parts.merge(a, b)` gives the same
+answer in any order and any grouping. A median or p99 comes from `parts.quantile` as a range that holds the true value. Quantiles, averages and "the ten longest" don't merge: keep
+tallies, and work those out at the end. Merging the same part twice counts it twice, so whoever merges keeps the set of parts it has seen.
 
 `source` is one of `measured` (counted on that hardware), `sampled` (estimated from samples on it), `translated` (another machine
 running translated code), `modelled` (computed, nothing ran), `simulated`, `recorded` (measured earlier or elsewhere).
