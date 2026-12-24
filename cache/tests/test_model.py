@@ -31,6 +31,17 @@ def why(x):
 
 
 class ByHand(unittest.TestCase):
+    def test_pages_looked_up_for_what_a_cache_had(self):
+        """Three pages in a circle and a TLB of two: every access lacks its page. The first three go to memory, whose latency has that in it; the other three don't."""
+        tlb = {"id": "tlb", "kind": "tlb", "size": 8192, "line": 4096, "next": None, "shared_by": 1, "replacement": "lru"}
+        got = go([level("l1", 256, ways=4), tlb, MEM], *[(p * 4096, "r", 0) for p in (0, 1, 2, 0, 1, 2)])
+        self.assertEqual((got["tlb"]["misses"], got["tlb"]["near"], got["l1"]["hits"]), (6, 3, 3))
+
+    def test_a_random_cache_of_unknown_ways_blames_no_placement(self):
+        got = go([level("l1", 256, replacement="random"), MEM], *lines(*list(range(5)) * 20))["l1"]
+        self.assertEqual(got["reasons"]["conflict"], 0)
+        self.assertGreater(got["hits"], 0)
+
     def test_first_touch(self):
         got = go([level("l1", 256, ways=4), MEM], *lines(0, 1, 2, 0, 1, 2))["l1"]
         self.assertEqual((got["accesses"], got["hits"], why(got)), (6, 3, {"first": 3}))
