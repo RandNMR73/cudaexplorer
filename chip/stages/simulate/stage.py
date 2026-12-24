@@ -17,6 +17,7 @@ TOOL = "Verilator and a C++ compiler"
 SHOWS = "Whether the testbench passes, each check that failed at its line and cycle, and every signal of the run."
 PROVES = "In this one run, with these inputs, no check of the testbench failed."
 PROVES_NOT = "It says nothing about inputs the testbench didn't try, or about clock speed. The cycles are simulated, not measured."
+RUNS_CODE = True                                                        # the page and the agent tools say so before a run
 OPTIONS = {"seconds": {"default": 60, "about": "the longest the run may take, not counting the build"}}
 HERE = Path(__file__).resolve().parent
 RECORDING = 80_000_000                                                  # bytes of VCD. The run goes on without it after that

@@ -52,14 +52,15 @@ their folder. Without `run`, or while a path is missing, the stage says which to
 | `job.settings` | `chip.json`'s `stages.<id>`, for what only this stage has |
 | `job.options` | `OPTIONS`, with what was asked for this time |
 | `job.out` | an empty folder for files. Write nowhere else, and never in the design's folder |
-| `job.call(cmd, seconds, cwd, env)` | runs a tool: `(exit code, all it said)`. It stops with everything it started when the person presses Stop, or after `seconds`: then the code is `None`. Always use this. A list, never a shell |
+| `job.call(cmd, seconds, cwd, env)` | runs a tool: `(exit code, all it said)`. It stops with everything it started when the person presses Stop, or after `seconds`: then the code is `None`. Always use this: what is started another way can't be stopped from the page, only by an agent's tools. A list, never a shell |
 | `job.say(text)` | what is happening now, for whoever waits |
 | `job.tool(name)` | the path that `tools()` found |
 | `job.earlier("gates")` | `(result, folder)` of another stage for these same files. When it hasn't run, failed, or the files changed since, this refuses and says to run it first |
 
 `raise Refused("a sentence")` for what a person can put right. Any other exception is a bug: it goes to the log.
 
-A design's folder can hold somebody else's code. Reading it with a tool is fine; running it (a testbench, a script) is only for a stage whose page says so, as Simulate's does.
+A design's folder can hold somebody else's code. Reading it with a tool is fine; running it (a testbench, a script) is only for a stage that says so with
+`RUNS_CODE = True`, as Simulate does: the page then warns of it, and an agent has to ask for it in so many words.
 
 ## The result
 
@@ -74,6 +75,10 @@ A design's folder can hold somebody else's code. Reading it with a tool is fine;
  "outputs": [{"file": "netlist.json", "about": "the gates, from Yosys"}], # files in job.out that others may read
  "caveats": ["…"], "printed": "what the tool said, if it helps", "data": {}}      # data: anything for view.js or a later stage
 ```
+
+**Agents get your stage as it is**, and compare each run with the one before it. For that, keep a number's `name` free of values ("Slack", not "Slack at 3 ns"): the same name, source and basis is the
+same number. When `data` has a `period_ns`, `process` or `corner`, up to three levels deep, a comparison says so if it changed. Large results belong in `outputs`: `.csv` with a header row can be
+searched by column and sorted, `.json` read by place, text by line. `"drawing": True` on an output keeps it out of what an agent is offered, for files that only `view.js` reads.
 
 Only `status` and `answer` are needed. `level` is `error`, `warning` or `info`; `file` may be a whole path. A table's cell may be `{"text": "fifo", "file": "fifo.sv", "line": 3}`, which
 leads to the line. The suite adds the tools' versions, the commands, the time, `proves` and `proves_not`, and a digest of the files, so a result can say when it is out of date.

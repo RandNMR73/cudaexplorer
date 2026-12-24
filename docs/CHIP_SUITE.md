@@ -67,6 +67,31 @@ Two designs come with the explorer, to run and to copy: a FIFO with a testbench,
 **For an agent:** edit the files with whatever you use; every command reads them afresh. Run `check` until it passes, then `simulate`. After a failure, `python3 explorer.py rtl signals last 10 40 'dut.*'`
 shows the signals around its cycle. The page shows your edits when the person comes back to it.
 
+### The agent tools
+
+[`perf/mcp.py`](PERF.md#for-agents) offers the suite to any agent, with every stage there is; a new stage needs nothing more. Without MCP, `python3 explorer.py chip agent TOOL JSON` is the same thing, and
+`chip agent` alone describes them all.
+
+| Tool | |
+| --- | --- |
+| `designs` | the designs and stages, which stage can run here and what is missing; one design with its last results; one of its files |
+| `run_stage` | runs a stage and says what changed since its last run. After `wait` seconds (20) it answers with a job instead, and the run goes on |
+| `stage_job` | waits for a job, or stops it with everything it started |
+| `stage_result` | the last result: a summary, then one place in it or one of its files at a time. Text by line or by words, `.csv` by column and in order, `.json` by place |
+| `compare_runs` | two runs side by side: numbers, messages, and what changed in files, options and aims |
+| `change_design` | replaces a piece of text in a file of a design on the list, or adds a file. Your own editor does as well |
+
+To improve a design, go round this: change one thing, `run_stage` with a `note` of what it was, read `since_last`, keep it or undo it.
+
+    python3 explorer.py chip agent run_stage '{"design": "/me/counter", "stage": "gates", "note": "narrower counter"}'
+    python3 explorer.py chip agent compare_runs '{"design": "/me/counter", "stage": "gates", "diff": true}'
+
+- The newest 30 runs of each stage keep their numbers, messages, options and source. Only the newest keeps its tables and files.
+- Two numbers are subtracted only when they have the same name, source and basis; nW and µW are brought together. The others are listed with the reason. A comparison says so when more than one thing
+  changed, when nothing did, and when the clock period aimed at isn't the same.
+- **`run_stage` runs a design's own code, without a sandbox, only when `run_code` is true** as well. It is an explicit word from the agent, not a wall: an agent with a terminal can run anything.
+- Runs of different stages can go on at the same time. They end when the agent's program does. An agent on the command line can leave one going by itself.
+
 ## Testbenches
 
 Ordinary SystemVerilog, with its own clock and delays. It passes when it reaches `$finish` with no failed `assert`, no `$error`, no `$fatal` and no `$stop`. The run goes on after a failure, to 50
@@ -84,11 +109,12 @@ Verilator knows only 0 and 1. A signal that was never set shows a value here whe
 - Reading, checking and showing a design runs none of its code. **Simulate runs it**, with your rights and without a sandbox, and only when you press the button or give the command. Run only code you trust.
 - The page writes only when you save, and only source files inside the design's folder, following no link out of it. When a file changed on disk since it was opened, saving is refused, and you choose which to keep.
 - Like every page here it answers only on this computer, and only to a page that has its key. Saving, adding a design and running are also refused unless one of the explorer's own pages, opened by you, asks.
-- Results are in `~/.cache/kernel-explorer/chip`, the newest of each stage for each design. A result says when the files have changed since.
+- Results are in `~/.cache/kernel-explorer/chip`, the newest of each stage for each design, with what the 30 before it are compared by, which includes the design's source. A result says when the files have changed since.
 
 ## Checks
 
     python3 chip/tests/test_suite.py            the designs, saving, the stages' rules, Check and Simulate: about a minute
+    python3 chip/tests/test_agent.py            the agent tools, and stopping runs, a real simulation among them: about a minute
     python3 chip/tests/test_suite_page.py       the page, in a Chrome of its own
 
 `chip/tests/planted` has a design with an error in its Verilog and one that fails its testbench; the tests want the right line and the right cycle of each.

@@ -241,7 +241,7 @@
       if (gone.length) out.push(h("dl", {}, gone.flatMap((t) => [h("dt", {}, t.name), h("dd", { class: "code" }, t.get)])), h("p", { class: "muted" }, "Nothing is installed from here."));
     } else if (r && !job) out.push(...found(s, r));
     else if (!job) out.push(h("div", { class: "said none" }, "It hasn't run on this design yet."), h("p", {}, s.shows), h("p", { class: "muted" }, `What a pass shows: ${s.proves} ${s.proves_not}`),
-      s.id === "simulate" ? h("p", { class: "muted" }, "This runs the design's own code on this computer. Run only code you trust.") : null);
+      s.runs_code ? h("p", { class: "muted" }, "This runs the design's own code on this computer. Run only code you trust.") : null);
     if (s.ready && !s.write) out.push(options(s));
     $("out").replaceChildren(...out.flat().filter(Boolean)); $("out").scrollTop = at;
     button();
