@@ -1,0 +1,14 @@
+/* {rom}: where the machine reads code; {ram}: where it can write. QEMU puts each part straight where it belongs. */
+ENTRY(_start)
+MEMORY {{ rom (rx) : ORIGIN = {rom:#x}, LENGTH = {rom_size:#x}
+{ram_line}}}
+SECTIONS {{
+  .vectors : {{ KEEP(*(.vectors)) }} > rom
+  .text : {{ *start.o(.text*) *main.o(.text*)
+    . = ALIGN(16); __kernel = .; *kernel.o(.text* .time_critical* .ramfunc* .fastrun* .flashmem* .RamFunc* .scratch_x* .scratch_y*) __kernel_end = .;
+    . = ALIGN(16); __soft = .; *soft.o(.text*) __soft_end = .; }} > rom
+  .rodata : {{ *(.rodata* .srodata* .flashdata* .progmem*) }} > rom
+  .data : {{ *(.data* .sdata* .dmabuffers*) }} > {ram}
+  .bss (NOLOAD) : {{ *(.bss* .sbss* COMMON) . = ALIGN(16); __stack_low = .; . += {stack}; . = ALIGN(16); __stack = .; }} > {ram}
+  /DISCARD/ : {{ *(.ARM.exidx* .ARM.extab* .eh_frame* .comment .note* .riscv.attributes) }}
+}}

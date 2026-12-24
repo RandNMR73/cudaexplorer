@@ -136,6 +136,17 @@ class CommandTest(Front):
             self.assertEqual(code, 1)
             self.assertIn(said, " ".join(err.split()))
         self.assertIn("any program with --run", self.run_cli("hardware")[1])
+
+    def test_a_program_that_must_start_only_once(self):
+        self.toy(text=TOY % {"ok": True, "cost": ""} + PROGRAM)
+        code, _, err = self.run_cli("why", "--on", "toy", "--once", "--run", sys.executable)
+        self.assertEqual((code, self.ran()), (1, False))
+        self.assertIn("Nothing was run", " ".join(err.split()))
+        self.toy(text=TOY % {"ok": True, "cost": ""} + PROGRAM + "ONCE, RUNS = True, 2\n")
+        self.assertEqual(self.run_cli("why", "--on", "toy", "--once", "--run", sys.executable)[0], 0)
+        self.assertTrue(cli.find("last")["request"]["once"])
+        self.assertIn("runs it twice", self.run_cli("hardware")[1])
+        self.assertIn("before --run", " ".join(self.run_cli("why", "--once", "x.toy:sum")[2].split()))
         self.assertIn("proven", self.run_cli("hardware")[1])
 
     def test_a_program_from_an_agent(self):
@@ -250,6 +261,16 @@ class CommandTest(Front):
         a, b = [r["id"] for r in reversed(json.loads(self.run_cli("history", "--json")[1]))]
         self.assertEqual(json.loads(self.run_cli("compare", b, a, "--json")[1])["verdict"], "slower")
         self.assertEqual(json.loads(self.run_cli("compare", a, a, "--json")[1])["verdict"], "unclear")
+
+    def test_a_count_of_instructions_is_never_faster(self):
+        self.run_cli("why", f"{self.file}:sum")
+        k = cli.find("last")
+        k["record"]["metric"].update(unit="instructions")
+        less = json.loads(json.dumps(k))
+        less["record"]["metric"].update(value=1, low=1, high=1)
+        d = cli.compare(k, less)
+        self.assertEqual(d["verdict"], "unclear")
+        self.assertIn("isn't known", cli.compare_text(d, k, less))
 
     def test_compare_refuses_what_differs(self):
         self.run_cli("why", f"{self.file}:sum")

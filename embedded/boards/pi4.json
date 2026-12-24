@@ -1,0 +1,133 @@
+{
+ "id": "pi4",
+ "name": "Raspberry Pi 4",
+ "maker": "Raspberry Pi",
+ "kind": "cpu",
+ "page": "/embedded/#board=pi4",
+ "units": [
+  {
+   "id": "core",
+   "name": "Cortex-A72",
+   "parent": null,
+   "count": 4,
+   "about": "Runs one program at a time under Linux."
+  },
+  {
+   "id": "l1i",
+   "name": "L1 instruction cache",
+   "parent": "core",
+   "count": 1,
+   "about": "Holds the code that ran last."
+  },
+  {
+   "id": "l1d",
+   "name": "L1 data cache",
+   "parent": "core",
+   "count": 1,
+   "about": "Holds the data used last."
+  },
+  {
+   "id": "l2",
+   "name": "L2 cache",
+   "parent": null,
+   "count": 1,
+   "about": "Behind the L1 caches."
+  },
+  {
+   "id": "ram",
+   "name": "Memory",
+   "parent": null,
+   "count": 1,
+   "about": "The board's own DRAM; its size depends on the model."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "core",
+   "name": "chip",
+   "value": "BCM2711",
+   "unit_of": "",
+   "kind": "documented",
+   "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+   "note": ""
+  },
+  {
+   "unit": "core",
+   "name": "clock",
+   "value": 1500000000,
+   "unit_of": "Hz",
+   "kind": "documented",
+   "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+   "note": ""
+  },
+  {
+   "unit": "l1i",
+   "name": "size",
+   "value": 49152,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+   "note": "Each core's."
+  },
+  {
+   "unit": "l1d",
+   "name": "size",
+   "value": 32768,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+   "note": "Each core's."
+  },
+  {
+   "unit": "l2",
+   "name": "size",
+   "value": 1048576,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+   "note": "Shared."
+  }
+ ],
+ "curves": [],
+ "core": "cortex-a72",
+ "fpu": "double",
+ "simd": true,
+ "build": {
+  "arch": "arm64",
+  "triple": "aarch64-none-elf",
+  "flags": [
+   "-mcpu=cortex-a72"
+  ],
+  "opt": "-O3"
+ },
+ "timing": {
+  "by": "llvm-mca",
+  "cpu": "cortex-a72",
+  "table": "Cortex-A57",
+  "own": false,
+  "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64Processors.td",
+  "warn": "LLVM has no table of its own for this core. It uses the Cortex-A57's."
+ },
+ "emulator": {
+  "program": "qemu-system-aarch64",
+  "machine": "raspi4b",
+  "cpu": null,
+  "exact": true,
+  "says": "QEMU's Raspberry Pi 4B",
+  "source": "https://www.qemu.org/docs/master/system/arm/raspi.html",
+  "rom": 524288,
+  "rom_size": 268435456,
+  "ram": null,
+  "room": 67108864
+ },
+ "code": {
+  "runs": "memory",
+  "through": "l1i"
+ },
+ "recording": {
+  "how": "linux-perf",
+  "part": "0xd08",
+  "events": "https://github.com/torvalds/linux/tree/master/tools/perf/pmu-events/arch/arm64/arm/cortex-a57-a72",
+  "width": 3
+ }
+}

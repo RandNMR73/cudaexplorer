@@ -1,0 +1,181 @@
+{
+ "id": "stm32f407",
+ "name": "STM32F407VG",
+ "maker": "STMicroelectronics",
+ "kind": "microcontroller",
+ "page": "/embedded/#board=stm32f407",
+ "units": [
+  {
+   "id": "core",
+   "name": "Cortex-M4",
+   "parent": null,
+   "count": 1,
+   "about": "Runs the program, with no operating system unless you add one."
+  },
+  {
+   "id": "ram",
+   "name": "SRAM",
+   "parent": null,
+   "count": 1,
+   "about": "Main memory for data, and code if you put it there."
+  },
+  {
+   "id": "ccm",
+   "name": "Core-coupled memory",
+   "parent": null,
+   "count": 1,
+   "about": "Only the core reaches it, for data only."
+  },
+  {
+   "id": "flash",
+   "name": "Flash",
+   "parent": null,
+   "count": 1,
+   "about": "On the chip. Code runs from it, 16 bytes a read."
+  },
+  {
+   "id": "art",
+   "name": "ART accelerator",
+   "parent": "flash",
+   "count": 1,
+   "about": "Fetches ahead and keeps recent branches' targets, to hide the flash's wait states."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "core",
+   "name": "clock",
+   "value": 168000000,
+   "unit_of": "Hz",
+   "kind": "documented",
+   "source": "https://www.st.com/resource/en/datasheet/stm32f407vg.pdf",
+   "note": "The most, from 2.1 V."
+  },
+  {
+   "unit": "ram",
+   "name": "size",
+   "value": 131072,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://www.st.com/resource/en/datasheet/stm32f407vg.pdf",
+   "note": "192 KB of SRAM less the 64 KB that is core-coupled."
+  },
+  {
+   "unit": "ram",
+   "name": "wait",
+   "value": 0,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://www.st.com/resource/en/datasheet/stm32f407vg.pdf",
+   "note": ""
+  },
+  {
+   "unit": "ccm",
+   "name": "size",
+   "value": 65536,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://www.st.com/resource/en/datasheet/stm32f407vg.pdf",
+   "note": ""
+  },
+  {
+   "unit": "flash",
+   "name": "size",
+   "value": 1048576,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://www.st.com/resource/en/datasheet/stm32f407vg.pdf",
+   "note": ""
+  },
+  {
+   "unit": "flash",
+   "name": "read width",
+   "value": 16,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://www.st.com/resource/en/datasheet/stm32f407vg.pdf",
+   "note": ""
+  },
+  {
+   "unit": "flash",
+   "name": "wait",
+   "value": 5,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://www.st.com/resource/en/datasheet/stm32f407vg.pdf",
+   "note": "At 168 MHz and 2.7 to 3.6 V. 6 below 2.7 V and 7 below 2.4 V."
+  },
+  {
+   "unit": "art",
+   "name": "effect",
+   "value": "as fast as no wait states on CoreMark",
+   "unit_of": "",
+   "kind": "documented",
+   "source": "https://www.st.com/resource/en/datasheet/stm32f407vg.pdf",
+   "note": "ST's own claim, for that one benchmark."
+  }
+ ],
+ "curves": [],
+ "core": "cortex-m4",
+ "simd": false,
+ "fpu": "single",
+ "build": {
+  "arch": "thumb",
+  "triple": "thumbv7em-none-eabihf",
+  "flags": [
+   "-mcpu=cortex-m4",
+   "-mfloat-abi=hard",
+   "-mfpu=fpv4-sp-d16"
+  ],
+  "opt": "-O2"
+ },
+ "timing": {
+  "by": "llvm-mca",
+  "cpu": "cortex-m4",
+  "table": "Cortex-M4",
+  "own": true,
+  "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMProcessors.td",
+  "warn": "",
+  "low": [
+   {
+    "op": "[us]div(\\.w)?",
+    "name": "divide",
+    "charged": 1,
+    "cycles": 2,
+    "most": 12,
+    "source": "Cortex-M4 Technical Reference Manual, r0p1, table 3-1: https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf"
+   }
+  ]
+ },
+ "emulator": {
+  "program": "qemu-system-arm",
+  "machine": "netduinoplus2",
+  "cpu": null,
+  "exact": false,
+  "says": "QEMU's Netduino Plus 2, which has an STM32F405: the same core and memory, and the same datasheet",
+  "source": "https://www.qemu.org/docs/master/system/arm/stm32.html",
+  "rom": 134217728,
+  "rom_size": 1048576,
+  "ram": 536870912,
+  "room": 131072
+ },
+ "code": {
+  "runs": "flash",
+  "ram_sections": [
+   ".ramfunc",
+   ".RamFunc",
+   ".data"
+  ],
+  "how": "__attribute__((section(\".RamFunc\"))), copied to SRAM by ST's start-up code",
+  "source": "https://www.st.com/resource/en/datasheet/stm32f407vg.pdf",
+  "fetch": {
+   "bytes": 16,
+   "cycles": "wait",
+   "cache": null
+  }
+ },
+ "recording": {
+  "how": "cycles.h",
+  "timer": "DWT"
+ }
+}

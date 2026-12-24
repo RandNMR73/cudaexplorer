@@ -1,0 +1,16 @@
+[
+ {"file": "horner.cl", "function": "horner", "cause": "compute", "held_out": false, "run_on_card": false},
+ {"file": "gather.cl", "function": "gather", "cause": "memory", "fixed": "gather_fixed.cl", "held_out": false, "run_on_card": false},
+ {"file": "rounds.cl", "function": "rounds", "cause": "sync", "fixed": "rounds_fixed.cl", "held_out": false, "run_on_card": false},
+ {"file": "ratios.cl", "function": "ratios", "cause": "divide", "fixed": "ratios_fixed.cl", "held_out": false, "run_on_card": false},
+ {"file": "escape.cl", "function": "escape", "cause": "divergence", "fixed": "escape_fixed.cl", "held_out": false, "run_on_card": false},
+ {"file": "waves8.cl", "function": "waves8", "cause": "compute", "held_out": true, "run_on_card": false},
+ {"file": "columns.cl", "function": "columns", "cause": "memory", "fixed": "columns_fixed.cl", "held_out": true, "run_on_card": false},
+ {"file": "counter.cl", "function": "counter", "cause": "sync", "fixed": "counter_fixed.cl", "held_out": true, "run_on_card": false},
+ {"file": "lengths.cl", "function": "lengths", "cause": "divide", "fixed": "lengths_fixed.cl", "held_out": true, "run_on_card": false},
+ {"file": "triangle.cl", "function": "triangle", "cause": "imbalance", "fixed": "triangle_fixed.cl", "held_out": true, "run_on_card": false},
+ {"file": "wide_state.cl", "function": "wide_state", "cause": "occupancy", "fixed": "wide_state_fixed.cl", "held_out": true, "run_on_card": false},
+ {"file": "uneven.rs", "function": "uneven", "cause": "divergence", "fixed": "uneven_fixed.rs", "held_out": true, "run_on_card": false},
+ {"file": "spread.mlir", "function": "spread", "cause": "memory", "fixed": "spread_fixed.mlir", "held_out": true, "run_on_card": false},
+ {"file": "scale.cpp", "function": "scale", "cause": "divide", "fixed": "scale_fixed.cpp", "held_out": true, "run_on_card": false}
+]

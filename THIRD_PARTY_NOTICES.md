@@ -76,7 +76,7 @@ masks in [the architecture registry](core/rsi_core/arches.py) came from the
 The [MIT license](LICENSE) applies to those contributions. [KernelBox](studio/kernelbox/python/kernelbox/pageside.py) uses the same model to
 map existing allocations.
 
-The Tensix sets of the instruction atlas ([tt/isa](tt/isa/)) take facts from three Tenstorrent projects: the encodings, cycle counts and
+The Tensix sets of the instruction atlas ([tt/isa](tt/isa/)) and the facts in [chips](chips/) on Tenstorrent chips take facts from three Tenstorrent projects: the encodings, cycle counts and
 ordering rules in [tt-isa-documentation](https://github.com/tenstorrent/tt-isa-documentation) (code under Apache 2.0, images under CC BY-ND 4.0),
 the instruction table of [ttsim](https://github.com/tenstorrent/ttsim) (Apache 2.0), and the macros and call names of
 [tt-metal](https://github.com/tenstorrent/tt-metal) (Apache 2.0). The descriptions are ours, and no page or image of theirs is included. Notes
@@ -91,6 +91,7 @@ marked with a line of `tensix.cpp` quote comments from ttsim's source.
 | [Lucide and Feather](studio/kernelscope/webui/icons.js) | Adapted icons. The file credits the Lucide contributors and Cole Bemis, and the ISA viewer's [comment switch](sass-isa/viewer/tipswitch.js) repeats two of them. See the [ISC and MIT licenses](licenses/Lucide.txt). |
 | [H5Web viewer](torchgraph/torch_graph/h5web_bundle/THIRD_PARTY_LICENSES.md) | The [license texts](licenses/h5web.txt) cover the locked runtime dependencies, including h5wasm and the HDF5 library compiled to WebAssembly, with HDF5's separate LBNL notice. The graph pages that torch-graph's visualizer writes embed the bundle together with these texts. |
 | [KernelBench-Hard and KernelBench-Mega](studio/kernelbox/bench/NOTICE) | Elliot Arledge, MIT. The [benchmark suite](studio/kernelbox/bench/) adapts problem shapes, grading formulas, assumed peaks and published numbers from `benchmarks/hard` and `benchmarks/mega` of kernelbench.com at a pinned commit. Each ported task's README names its upstream path, and the NOTICE holds the license and says what was not taken. |
+| [Intra-Kernel Profiler](https://github.com/yao-jz/intra-kernel-profiler) | The test file [ikp_gemm_part.json.gz](perf/backends/trace/tests/ikp_gemm_part.json.gz) is cut from its example trace `examples/gemm/gemm_trace.json` (revision `b7954c57`), under the [Apache License 2.0](cudaparsers/LICENSE). None of its code is included. |
 | [Python MCP SDK](licenses/mcp.txt) | Anthropic, PBC, MIT. [The transport](core/rsi_core/mcp.py) adapts the SDK's server-sent event handler. |
 | [Zstandard](https://github.com/facebook/zstd) | The self-host bundle's `bin/zstd`, version 1.5.7, built from its release tarball. Meta Platforms, Inc. and affiliates, [BSD 3-Clause](licenses/zstd.txt). |
 | [Rust crates](licenses/rust-crates.txt) | The native tools and libraries are linked with these crates. The file lists each one with its license and copyright notices. |
@@ -147,6 +148,12 @@ emission, schedule safety or execution on a GPU. The scheduler uses a
 [register classification table](sass-isa/tools/stall/sass_sched/rowrw_trusted.json)
 derived from earlier ISA samples and compiler output. Corpus Search draws
 its examples from the separate collection described above.
+
+Four profiler recordings in [perf/backends/amd/tests/saved](perf/backends/amd/tests/saved) are AMD's published samples from rocprofiler-sdk,
+unchanged, under the [MIT license](licenses/rocprofiler-sdk.txt). Their names were changed so that each says what it holds.
+
+[amd/emu/rocjitsu.patch](amd/emu/rocjitsu.patch) quotes lines of rocjitsu, AMD's emulator, which is under the same kind of licence. The emulator
+itself isn't included: `python3 explorer.py amd-setup` fetches it from AMD, and its build fetches FlatBuffers.
 
 ## CPU instruction atlas
 
