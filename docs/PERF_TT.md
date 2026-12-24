@@ -195,13 +195,15 @@ Tune only on those marked `"held_out": false`.
 ## Chip facts
 
 [chips/wormhole.json](../chips/wormhole.json) and [chips/blackhole.json](../chips/blackhole.json) hold each unit's size, speed and delays, and each memory level under `memory` (in the shared format, where registers count as `scratchpad`), with the page every figure comes from.
+`pipeline` holds the stages an instruction goes through, `cores` the two kinds of core they are in and `work` what each class of instruction costs.
 `python3 tt/chip_facts.py` writes them and `--check` opens each page and looks for the figure. None was measured here or taken from ttsim.
-What the documents leave out is listed as unknown, such as Blackhole's L1 banks. Where two pages disagree (whether Blackhole's NC core has its own instruction memory), both are there.
+What the documents leave out is listed as unknown, such as Blackhole's L1 banks, or how many branches a RISC-V core remembers. Where two pages disagree (whether Blackhole's NC core has its own instruction memory), both are there.
 
 ## Tests
 
 `python3 perf/backends/tt/tests/test_views.py` covers the closer views, memory and the chip facts.
 
+    python3 tt/test_pipeline.py                         # the stages, and the model of a kernel's listing
     python3 perf/backends/tt/tests/test_tt.py
     python3 perf/backends/tt/tests/test_layers.py       # other languages, and whole commands
     python3 tt/isa/test_isa.py                          # the atlas: its bits, its links, and that its files are current

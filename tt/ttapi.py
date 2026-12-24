@@ -1,5 +1,6 @@
 """The Tenstorrent page's calls, served by cpu/server.py under /tt/api/."""
 import importlib
+import json
 import sys
 from pathlib import Path
 
@@ -15,8 +16,13 @@ def _args(body):
     return out
 
 
+def stages(chip):
+    """The documented pipeline of one chip, from chips/."""
+    return json.loads((HERE.parent / "chips" / f"{ttcore.CHIPS[chip]['label'].lower()}.json").read_text(encoding="utf-8"))["pipeline"]
+
+
 def state(_):
-    return {"status": ttcore.status(), "chips": ttcore.CHIPS, "audit": ttcore.audit(),
+    return {"stages": {c: stages(c) for c in ttcore.CHIPS}, "status": ttcore.status(), "chips": ttcore.CHIPS, "audit": ttcore.audit(),
             "examples": [{"id": f.stem, "source": f.read_text()} for f in sorted((HERE / "examples").glob("*.c"))]}
 
 
