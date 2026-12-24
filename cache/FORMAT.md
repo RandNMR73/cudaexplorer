@@ -26,6 +26,9 @@ A chip's levels, from the closest to the program out to main memory, as a list n
 | `holds` | `instructions` for a cache the program's data never enters |
 | `for` | on a TLB: the id of the level its units start at, on a chip with several kinds of core |
 
+Beside `memory`, a file may have `start`: what to call each way in and the level it leads to, such as `{"Performance core": "p_l1d", "Efficiency core": "e_l1d"}`. Without it,
+every level that no other one asks is a way in, by its own name.
+
 Every value is `{"value", "unit", "kind", "source"}` with `kind` one of `measured`, `documented`, `modelled`, `unknown`. Measured ones add `spread`, `when`
 and `on`. A field left out means nobody looked; `unknown` says in `source` or `note` why. A chip with no caches lists its scratchpads and main memory, and that
 is what is drawn.

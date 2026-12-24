@@ -140,6 +140,11 @@ class ByHand(unittest.TestCase):
         self.assertEqual({k: v["accesses"] for k, v in got["sites"].items()}, {0: 2, 1: 2})
         self.assertEqual(got["over_time"], [[0, [1, 0, 0]], [1, [2, 0, 0]], [2, [1, 1, 0]], [3, [0, 2, 0]]])
 
+    def test_a_warm_start(self):
+        """The first four only fill. After them line 0 is still there and line 9 is new."""
+        got = model.run([level("l1", 256, ways=4), MEM], [(t, 0, x * 64, 8, "r", 0) for t, x in enumerate((0, 1, 2, 3, 0, 9))], skip=4)
+        self.assertEqual((got["accesses"], got["levels"][0]["hits"], why(got["levels"][0])), (2, 1, {"first": 1}))
+
     def test_shapes(self):
         self.assertEqual(model.shape({"id": "x", "size": {"value": 32, "unit": "KB"}, "line": 64, "sets": 64})["ways"], 8)
         with self.assertRaises(model.Refused):
