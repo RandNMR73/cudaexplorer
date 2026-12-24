@@ -1,0 +1,23 @@
+{"format": 1, "id": "toy", "title": "Toy", "aliases": ["toycore"], "about": "A made-up core with units, threads, hidden state and rules, for the tests.",
+ "chips": [{"id": "one", "title": "Toy One"}, {"id": "two", "title": "Toy Two"}],
+ "encoding": {"bits": 32, "order": "little"},
+ "sources": {"manual": {"title": "The toy manual", "version": "3"}, "header": {"title": "The toy header"}, "sim": {"title": "The toy simulator"}},
+ "units": [{"id": "Vector", "about": "Eight lanes"}, {"id": "Matrix"}],
+ "states": [{"id": "Dst", "about": "Where results go"}, {"id": "SrcA"}, {"id": "LReg", "title": "vector registers"}, {"id": "CC", "title": "condition codes"}],
+ "notes": {"simulator": {"title": "How the simulator does it"}},
+ "kinds": ["multiply and add", "configuration"],
+ "caveats": ["Nothing here is real."],
+ "instructions": [
+  {"id": "VMAD", "say": "Multiplies two registers and adds a third, in every lane the condition codes leave on.", "kind": "multiply and add", "unit": ["Vector"], "issued_by": ["T1"], "by": "manual",
+   "state": [{"name": "CC", "how": "read", "implicit": true, "when": "lanes are masked"}, {"name": "Dst", "how": "write", "implicit": true, "chips": ["two"]}],
+   "times": [{"what": "latency", "value": 2, "source": "documented", "by": "manual"}, {"what": "latency", "value": 3, "source": "documented", "by": "manual", "chips": ["two"]}, {"what": "every", "value": 1, "source": "documented", "by": "manual"}],
+   "rules": [{"after": "VMAD", "before": "VMAD", "effect": "old", "need": "one VNOP", "chips": ["one"], "by": "manual"}, {"after": "VMAD", "before": "VMAD", "effect": "stalls", "chips": ["two"], "by": "manual"}],
+   "notes": [{"id": "simulator", "verdict": "matches", "level": "good", "say": "Same results in 100 cases.", "by": "sim"}, {"id": "simulator", "verdict": "missing", "level": "bad", "chips": ["two"], "evidence": "It stops with an error."}],
+   "forms": [
+    {"id": "VMAD.manual", "text": "VMAD(1, 2, 3, 0)", "by": "manual", "fields": [{"name": "opcode", "low": 24, "width": 8, "fixed": 132}, {"name": "va", "low": 16, "width": 8, "say": "first factor"}, {"name": "vb", "low": 8, "width": 8}, {"name": "vd", "low": 4, "width": 4, "say": "where the result goes"}, {"name": "mode", "low": 0, "width": 4, "values": {"0": "plain", "1": "negated"}}], "code": "00020184"},
+    {"id": "VMAD.header", "text": "VMAD", "by": "header", "fields": [{"name": "opcode", "low": 24, "width": 8, "fixed": 132}, {"name": "rest", "low": 0, "width": 24}]}]},
+  {"id": "SETR", "say": "Puts a constant into half a register.", "kind": "configuration", "unit": ["Matrix"], "issued_by": ["T0", "T1"], "absent": ["two"], "by": "manual",
+   "times": [{"what": "latency", "value": null, "text": "at least 3", "source": "documented", "by": "manual"}],
+   "forms": [
+    {"id": "SETR.imm", "text": "SETR", "fields": [{"name": "opcode", "low": 24, "width": 8, "fixed": 69}, {"name": "kind", "low": 22, "width": 2, "fixed": 0}, {"name": "value", "low": 6, "width": 16}, {"name": "reg", "low": 0, "width": 6}]},
+    {"id": "SETR.special", "text": "SETR", "fields": [{"name": "opcode", "low": 24, "width": 8, "fixed": 69}, {"name": "kind", "low": 22, "width": 2, "fixed": 2}, {"name": "split", "bits": [21, 20, 3, 2], "inverted": true}, {"name": "reg", "low": 4, "width": 6}]}]}]}

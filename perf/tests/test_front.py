@@ -332,7 +332,7 @@ class AgentTest(Front):
         c = Client(self)
         self.assertEqual(c.greet()["protocolVersion"], "2025-11-25")
         tools = c.ask("tools/list")["result"]["tools"]
-        self.assertEqual([t["name"] for t in tools], ["hardware", "explain", "read_record", "compare", "history", "forms"])
+        self.assertEqual([t["name"] for t in tools], ["hardware", "explain", "read_record", "compare", "history", "forms", "instruction", "find_instructions"])
         self.assertEqual(c.ask("ping")["result"], {})
         self.assertEqual(c.tool("hardware")["hardware"][0]["title"], "Toy chip")
         a = c.tool("explain", file=str(self.file), function="sum", threads=3, inputs={"n": 64, "fast": True})
@@ -347,6 +347,16 @@ class AgentTest(Front):
         b = c.tool("explain", file=str(self.file), function="sum", inputs={"n": 64})
         self.assertEqual(c.tool("compare", a=a["id"], b=b["id"])["verdict"], "faster")
         self.assertEqual(len(c.tool("history", file=str(self.file))["records"]), 2)
+
+    def test_each_tool_runs_its_own_program(self):
+        """run() takes the program by name only: once it was passed by place, and became the folder to run in."""
+        import mcp
+        s, ran = mcp.Server.__new__(mcp.Server), []
+        s.run = lambda argv, *, folder=None, program=None: ran.append((folder, program)) or {}
+        s.do_instruction({"what": "add"})
+        s.do_find_instructions({"query": "add"})
+        s.do_forms({"file": str(self.file)})
+        self.assertEqual(ran, [(None, mcp.ATLAS), (None, mcp.ATLAS), (None, mcp.FORMS)])
 
     def test_the_revision_without_a_handshake(self):
         c = Client(self, modern=True)

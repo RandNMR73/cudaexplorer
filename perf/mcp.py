@@ -29,6 +29,7 @@ LEGACY = ("2025-11-25", "2025-06-18", "2024-11-05")
 META = "io.modelcontextprotocol/"
 SERVER = {"name": "perf-explorer", "version": "1.0.0"}
 RUN = [sys.executable, str(Path(__file__).resolve().parent / "cli.py")]
+ATLAS = [sys.executable, str(Path(__file__).resolve().parents[1] / "isa/cli.py")]          # finds every instruction set itself
 FORMS = [sys.executable, str(Path(__file__).resolve().parents[1] / "lower/cli.py")]
 HELP = ("Says why a function is slow on the hardware here, from evidence. Call explain with an absolute path, then read_record for the parts "
         "you need. Every number has a source: measured, sampled, translated, modelled, simulated or recorded; never report a modelled "
@@ -79,6 +80,16 @@ TOOLS = [
                    "diff: what the pass changed. When left out: names without a form, text with one"},
           "offset": {"type": "integer", "minimum": 0}, "limit": {"type": "integer", "minimum": 1, "maximum": 2000, "description": "lines, 300 when left out"}}, ["file"], runs=True),
 ]
+if Path(ATLAS[1]).exists():
+    ISA = {**STR, "description": "only this instruction set, by the name an answer gives it"}
+    TOOLS += [
+        tool("instruction", "Look up an instruction", "One instruction taken apart: its forms, encoding, what it reads and writes, what it needs, how long it takes and "
+             "where each time comes from (`measured`, `documented` or `modelled`), the order software must keep, the source code that becomes it and the nearest one elsewhere. Nothing of yours is run.",
+             {"what": {**STR, "description": "a mnemonic, a line of assembly, its bytes in hex, an intrinsic, or path/file.c:12 for the instructions a source line becomes"},
+              "record": {**STR, "description": "instead of what: a saved record's id, or \"last\", for the instructions of its costliest lines"}, "isa": ISA}),
+        tool("find_instructions", "Search instructions", "Instructions by what they do or by a property: rotate right; reads flags; latency>4; needs <extension>; width 256; kind:divide. Words can be combined.",
+             {"query": STR, "isa": ISA, "limit": {"type": "integer", "minimum": 1, "maximum": 200, "description": "30 when left out"}}, ["query"]),
+    ]
 KINDS = {"string": str, "integer": int, "object": dict, "array": list}
 
 
@@ -233,7 +244,7 @@ class Server:
             if mid in self.open:
                 raise Bad(-32600, "That id is still in use.")
             self.open[mid] = True
-        if name in ("explain", "hardware", "forms"):
+        if name in ("explain", "hardware", "forms", "instruction", "find_instructions"):
             self.jobs.put((mid, modern, spec, args))
         else:
             self.call(mid, modern, spec, args)
@@ -316,6 +327,17 @@ class Server:
         if not Path(args["file"]).is_file():
             raise cli.Refused(f"There is no file {Path(args['file']).absolute()}. Give its absolute path.")
         return summary(self.run(argv + ["--", args["file"] + (f":{args['function']}" if args.get("function") else "")]))
+
+    def atlas(self, argv, args):
+        return self.run(["--json", "--short", *([f"--isa={args['isa']}"] if "isa" in args else []), *argv], program=ATLAS)
+
+    def do_instruction(self, args):
+        if ("what" in args) == ("record" in args):
+            raise cli.Refused("Give either what or record.")
+        return self.atlas([f"--record={args['record']}"] if "record" in args else ["--", args["what"]], args)
+
+    def do_find_instructions(self, args):
+        return self.atlas(["--find", f"--limit={args.get('limit', 30)}", "--", args["query"]], args)
 
     def do_forms(self, args):
         if not Path(args["file"]).is_file():

@@ -48,6 +48,7 @@ For Claude Code: `claude mcp add perf -- python3 /path/to/perf/mcp.py`.
 | `read_record` | one part of a record, in pages, and for one unit if asked |
 | `compare` | what changed between two records |
 | `history` | saved records |
+| `instruction`, `find_instructions` | an instruction's forms, bits and times, or a search for one. From every [instruction set](../isa/ADDING_AN_ISA.md) in the project |
 | `forms` | every form the compiler took a file through, one form or pass at a time, in pages ([lower/ADDING.md](../lower/ADDING.md)) |
 
 No argument approves a cost. An agent is told the cost and that a person has to run it. This stops an agent that asks; it is not a wall
