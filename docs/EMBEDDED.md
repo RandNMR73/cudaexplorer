@@ -122,4 +122,5 @@ What a recording can tell depends on the core:
     python3 calls/tests/test_calls.py                            # calling any function
     python3 embedded/tests/test_pairing.py                       # which two instructions start together
     python3 embedded/tests/test_boards.py                        # the Emulator class starts QEMU many times
+    python3 embedded/tests/test_page.py                          # the page in a narrow window, in a headless Chrome
     python3 perf/backends/embedded/tests/test_embedded.py        # the readers, on made-up recordings

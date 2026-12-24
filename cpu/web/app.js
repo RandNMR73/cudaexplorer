@@ -181,7 +181,7 @@
     if (s.busy) { host.style.position = "relative"; host.prepend(h("div", { class: "busy", role: "status", "aria-label": "Building " + s.name })); }
   }
   const inside = (s) => { const l = s.built.loops[s.loop]; return (i) => !!l && i >= l.start && i <= l.end; };
-  const mark = (s) => { s.list?.inside(inside(s)); const l = s.built?.loops[s.loop]; if (l) s.list.row(l.start).scrollIntoView({ block: "center" }); };
+  const mark = (s) => { s.list?.inside(inside(s)); const l = s.built?.loops[s.loop]; if (l) s.list.center(l.start); };
 
   const atlas = (s, text) => "/atlas/#" + new URLSearchParams({ isa: s.arch, line: text.replace("\t", " ") });
   function list(s) {
@@ -225,7 +225,7 @@
 
   /* ---------------- results */
   const TABS = [["overview", "Overview"], ["sweep", "Cache sweep"], ["model", "Pipeline model"], ["vec", "Vectorization"], ["check", "Output check"], ["across", "Across chips"], ["cycles", "Cycle by cycle"], ["memory", "Memory map"], ["cache", "Cache levels"]];
-  const deep = KXDeep({ both, sides: SIDES, args, key, py, tab: () => S.tab, state: () => S.state, draw: () => draw(), row: (s, i) => s.list?.row(i)?.scrollIntoView({ block: "center" }),
+  const deep = KXDeep({ both, sides: SIDES, args, key, py, tab: () => S.tab, state: () => S.state, draw: () => draw(), row: (s, i) => s.list?.center(i),
     go: (l) => { S.ed.revealLineInCenterIfOutsideViewport(l); S.ed.setPosition({ lineNumber: l, column: 1 }); point(l); } });
   function draw() {
     const view = { overview, sweep: sweepView, model: modelView, vec, check, across: () => chips.view(), ...deep }[S.tab]();

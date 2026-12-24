@@ -84,7 +84,7 @@
         : [h("b", {}, t.text_each ? `${t.text_each} cycles an element` : `${t.text_cycles} cycles a ${t.whole ? "call" : "pass"}`), kind(t.kind), t.elements > 1 && h("span", { class: "muted" }, `${t.text_cycles} for a pass of ${t.elements}`),
           !t.complete && h("span", { class: "calls", title: "Simulated in QEMU, with this explorer's own library" }, `plus ${t.call_count} call${t.call_count > 1 ? "s" : ""}` + (theirs() ? ", " + theirs() : ", not counted"))])].filter(Boolean)));
   }
-  const mark = (go) => { const l = loops()[S.loop]; if (!S.list || !l) return; S.list.inside((i) => i >= l.start && i <= l.end); if (go) S.list.row(l.start).scrollIntoView({ block: "center" }); };
+  const mark = (go) => { const l = loops()[S.loop]; if (!S.list || !l) return; S.list.inside((i) => i >= l.start && i <= l.end); if (go) S.list.center(l.start); };
   function list() {
     const host = $("listing"); S.list = null;
     if (S.error && !S.built) return host.replaceChildren(h("div", { class: "error" }, S.error));

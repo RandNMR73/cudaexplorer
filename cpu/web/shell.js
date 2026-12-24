@@ -155,6 +155,8 @@ window.KX = (() => {
       },
       inside(test) { cells.forEach((c, i) => c.classList.toggle("in", test(i))); },
       row: (i) => cells[i],
+      /* Scrolls the listing and nothing around it: scrollIntoView also moves the page, where the panes are stacked. */
+      center(i) { const a = cells[i]?.getBoundingClientRect(), b = host.getBoundingClientRect(); if (a) host.scrollTop += a.top - b.top - (b.height - a.height) / 2; },
     };
   }
 
