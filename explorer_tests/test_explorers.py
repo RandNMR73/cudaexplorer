@@ -118,6 +118,31 @@ class Python(unittest.TestCase):
             made.append(got["output"]["bytes"])
         self.assertEqual(*made)
 
+    def test_the_processor_instructions_under_the_bytecode(self):
+        source = ("#@ n = 8\n#@ x: f32[n]\n#@ out y: f32[n]\ndef twice(v):\n    return v * 2.0 if v > 40 else v\n"
+                  "def kernel(n, x, y):\n    for i in range(n):\n        y[i] = twice(x[i])\n")
+        seen = 0
+        for tool, t in pycore.interpreters().items():
+            for target, multiply in (("py-arm", "fmul"), ("py-x86", "mulsd")):
+                if pycore.TARGETS[target]["arch"] not in t["archs"]:
+                    continue
+                with self.subTest(python=t["version"], target=target):
+                    if t["path"].startswith(("/usr/bin", "/Applications/Xcode", "/Library/Developer")) and target == "py-arm":
+                        with self.assertRaisesRegex(core.Refused, "Apple's own Python"):
+                            pycore.steps(source, tool, target)
+                        continue
+                    got = pycore.steps((CPU / "saxpy.py").read_text(), tool, target, n=8)
+                    self.assertEqual((got["n"], got["over"], got["differs"]), (8, False, []))
+                    self.assertFalse([c for c in got["code"] if c["text"] == "?"])
+                    times = next(o for at, o in got["ops"]["kernel"].items() if "MULTIPLY" in got["became"]["kernel"][at])
+                    self.assertEqual(times["times"], 8)
+                    self.assertEqual(sum(got["code"][i]["text"].split("\t")[0] == multiply for i in times["path"]), 1)
+                    helper = pycore.steps(source, tool, target)
+                    self.assertEqual(helper["differs"], [])
+                    self.assertEqual(max(o["times"] for o in helper["ops"]["twice"].values()), 8)
+                    seen += 1
+        self.assertGreater(seen, 0)
+
     def test_same_numbers_as_the_c_harness(self):
         py = pycore.run((CPU / "saxpy.py").read_text(), self.any, "py-arm", n=256)["output"]["bytes"]
         c = core.run((CPU / "saxpy.c").read_text(), "arm-native", CC, n=256)["output"]["bytes"]
@@ -169,6 +194,11 @@ class Tenstorrent(unittest.TestCase):
         self.assertFalse(stops("wh", "SFP_STOCH_RND", mod1=1, imm5=0, rnd=0))
         for chip in ttcore.CHIPS:                          # every mode the audit saw refused is one a word can spell
             for op, x in ttcore.audit()["chips"][chip].items():
+                if "modes" in x:                           # outside the Vector Unit the audit says which bits make the mode
+                    for mode in x.get("refused", []):
+                        word = sum(int(v.split("=")[1]) << low for v, (_, low, _) in zip(mode.split(), x["modes"]))
+                        self.assertEqual(ttcore.modes(chip, op, word | 0xff << 24), mode, f"{op} on {chip}")
+                    continue
                 spelled = {ttcore.modes(chip, op, m | r << 21 | i) for m in range(256) for r in range(4) for i in (0, 1 << 16, 2 << 16, 4 << 16, 8 << 16, 1 << 12, 1 << 13, 3 << 12)
                            } | {ttcore.modes(chip, op, m << 16) for m in range(16)}
                 self.assertLessEqual(set(x.get("refused", [])), spelled, f"{op} on {chip}")
@@ -190,6 +220,13 @@ class Tenstorrent(unittest.TestCase):
         source = (TT / "early_read.c").read_text()
         self.assertEqual([len(ttcore.compile_kernel(source, c)["early"]) for c in ("wh", "bh")], [1, 0])
         self.assertEqual(ttcore.compile_kernel((TT / "square.c").read_text(), "wh")["early"], [])
+
+    def test_every_listed_instruction_leads_to_the_atlas(self):
+        for chip in ttcore.CHIPS:
+            for f in sorted(TT.glob("*.c")):
+                for r in ttcore.compile_kernel(f.read_text(), chip)["rows"]:
+                    if "text" in r:
+                        self.assertRegex(r["atlas"] or "", r"^/atlas/tt/\w+#f=" if r["vec"] else r"^/atlas/tt-riscv/\w+$", (chip, f.name, r["text"]))
 
     def test_a_refused_mode_is_flagged_and_does_stop(self):
         source = '#include "tensix.h"\nvoid math(void) { TTI_SFPMAD(0, 0, 10, 1, 4); TT_SFPNOP(); }\n'
@@ -215,6 +252,15 @@ class Tenstorrent(unittest.TestCase):
         bad = compare.compare("bh", 200, planted=True)
         self.assertTrue([op for op, rows in bad.items() if any(r["differ"] for r in rows)])
         good = compare.compare("bh", 200)
+        self.assertEqual([op for op, rows in good.items() if any(r["differ"] for r in rows)], [])
+
+    def test_the_other_units_comparison_finds_an_error_in_every_instruction(self):
+        import units
+        for chip in ttcore.CHIPS:                          # one error in each instruction's model, all in one build
+            differs = {op: sum(r["differ"] for r in rows) for op, rows in units.compare(chip, 300, planted=units.PLANTED).items()}
+            self.assertLessEqual(set(differs), set(units.PLANTED))
+            self.assertEqual({op for op, n in differs.items() if not n}, units.UNREACHED[chip])
+        good = units.compare("wh", 100)
         self.assertEqual([op for op, rows in good.items() if any(r["differ"] for r in rows)], [])
 
 
@@ -246,6 +292,15 @@ class Server(unittest.TestCase):
             self.assertIn(self.key.encode(), got)
             for asset in re.findall(rb'(?:src|href)="([\w.]+)"', got):
                 self.assertEqual(self.ask(page + asset.decode())[0], 200, asset)
+
+    def test_compiler_steps(self):
+        good = {"X-Explorer-Key": self.key}
+        body = {"source": (CPU / "saxpy.c").read_text(), "lang": "c", "compiler": CC, "target": "arm-native", "flags": "-O2", "name": "mine.c"}
+        code, got = self.ask("/cpu/api/lower", body, **good)
+        got = json.loads(got)
+        self.assertEqual((code, got["subject"]["file"], got["forms"][-1]["id"]), (200, "mine.c", "bytes"))
+        code, got = self.ask("/cpu/api/lower", body | {"source": body["source"].replace("x[i]", "zz[i]")}, **good)
+        self.assertEqual((code, b"mine.c:14:" in got), (422, True), got)
 
     def test_who_may_call(self):
         self.assertEqual(self.ask("/cpu/api/draft", {"source": "x"})[0], 403)

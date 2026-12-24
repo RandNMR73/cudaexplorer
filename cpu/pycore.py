@@ -247,6 +247,66 @@ def run(source, compiler, target, n=None, sweep=False):
     return got
 
 
+def _texts(code, arch, tool):
+    """The text of each instruction, from its bytes: assembled again as data and read by objdump, each in a slot of its own."""
+    slot = 4 if arch == "arm64" else 32                 # x86: 15 bytes were read, and what follows the instruction in them ends inside the slot
+    data = "".join(".byte " + ",".join(f"0x{b}" for b in re.findall("..", c[1] + "90" * (slot - len(c[1]) // 2))) + "\n" for c in code)
+    with tempfile.TemporaryDirectory(prefix="cpux-") as tmp:
+        Path(tmp, "words.s").write_text(".text\n_words:\n" + data)
+        for cmd in ([tool, "-arch", arch, "-c", "words.s", "-o", "words.o"],
+                    ["/usr/bin/objdump", "-d", "--no-show-raw-insn", *(["--mattr=+all"] if arch == "arm64" else ["--x86-asm-syntax=intel"]), "words.o"]):
+            rc, out, err = core._call(cmd, tmp, 40, 16_000_000)
+            if rc != 0:
+                raise Refused("The instructions were recorded but couldn't be turned into text. " + (err.strip().splitlines() or [""])[-1][:200])
+    said = {int(m[1], 16): m[2].strip() for m in re.finditer(r"^\s*([0-9a-f]+):\s+(.*)$", out, re.M)}
+    return [said.get(i * slot, "?") for i in range(len(code))]
+
+
+def steps(source, compiler, target, n=None):
+    """The processor instructions one call of the kernel really ran, under the bytecode instruction each belongs to.
+
+    Recorded one at a time at a small size (pystep.c), so nothing here is a speed. Python has no machine code made from the
+    source: these are the interpreter's own instructions, and those of the C functions it calls."""
+    p = plan(source)
+    goal, tool = _pick(compiler, target)
+    if not p["params"]:
+        raise Refused("Fix the source first.")
+    arch, size = goal["arch"], min(int(n or p["n"]), 32)
+    clang = next((t["path"] for t in core.tools()["compilers"].values() if t["kind"] == "clang"), None)
+    if not clang:
+        raise Refused("Recording instructions needs clang: xcode-select --install.")
+    with core.MEASURE, tempfile.TemporaryDirectory(prefix="cpux-") as tmp:
+        _put(tmp, source)
+        rc, _, err = core._call([clang, "-arch", arch, "-O1", "-dynamiclib", "-isysroot", core.tools()["sdk"], str(core.HERE / "pystep.c"), "-o", "pystep.dylib"], tmp, 40)
+        if rc != 0:
+            raise Refused("The recorder didn't build. " + (err.strip().splitlines() or [""])[-1][:200])
+        _job(tmp, p, size, "kernel", library="pystep.dylib", limit=400_000, warm=200, longest=600)
+        try:
+            got = _tail(_python(tmp, tool, arch, ["steps", "kernel.py", "job.json"], 60))
+        except Refused as err:
+            if re.search(r"code (-9|137)\b", str(err)):
+                raise Refused(f"macOS doesn't let Apple's own Python {tool['version']} record its instructions on ARM. Choose another Python.") from err
+            raise
+    names = got["symbols"]
+
+    def spot(at):
+        return f"{names[at[0]][0] or names[at[0]][1]}{f'+{at[1]:#x}' if at[1] else ''}" if at else ""
+    code = []
+    for (pc, _, at, to, to_at), said in zip(got["code"], _texts(got["code"], arch, clang)):
+        op, _, args = said.replace("\t", " ").partition(" ")
+        if to and op == "adrp":
+            args = args.split(",")[0] + f", {to}"       # a page of data: the nearest name would be a wrong one
+        elif to:                                        # it was read in another place, so its target is written afresh
+            here = at and to_at and at[0] == to_at[0]
+            args = re.sub(r"(0x[0-9a-f]+|#-?\w+|-?\d+)?\s*(<[^>]*>)?$", "", args.strip()) + (f"+{to_at[1]:#x}" if here else spot(to_at) or to)
+        else:
+            args = re.sub(r"\s*(<[^>]*>|;.*|#(\s.*)?)$", "", args.strip())
+        code.append({"at": pc, "text": op + ("\t" + args if args else ""), "in": at[0] if at else None, "offset": at[1] if at else None})
+    got.update(code=code, symbols=[{"name": a, "image": b} for a, b in names], target=target, per_element=got["instructions"] / size,
+               kind="translated" if arch == "x86_64" else "recorded", python=tool["version"])
+    return got
+
+
 def _sweep(go, p, kind):
     """core._sweep's sizes, up to 16 MB or until one call takes a tenth of a second."""
     points, last, goal = [], 0, 4096

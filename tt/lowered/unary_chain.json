@@ -1,0 +1,57 @@
+{
+ "format": 1,
+ "target": {
+  "name": "Tenstorrent",
+  "detail": "an example in tt-mlir's documentation"
+ },
+ "subject": {
+  "file": "docs/src/ttnn-jit.md",
+  "function": "unary_chain",
+  "digest": "50ed835b069ca0f708e26362eef942ea54d90571591c0d01609f20b2c56b39b0"
+ },
+ "forms": [
+  {
+   "id": "python",
+   "title": "TTNN operations in Python",
+   "kind": "source",
+   "language": "python",
+   "from": null,
+   "tool": "tt-mlir 7dfb85863cb4",
+   "command": "",
+   "text": "@ttnn_jit.jit()\ndef unary_chain(input_tensor):\n    res_0 = ttnn.abs(input_tensor)\n    res_1 = ttnn.sin(res_0)\n    res_2 = ttnn.neg(res_1)\n    output_tensor = ttnn.exp(res_2)\n\n    return output_tensor\n",
+   "origin": "published",
+   "note": "Published example, not made here: https://github.com/tenstorrent/tt-mlir/blob/7dfb85863cb481b0ff32476ad47ee984f671acff/docs/src/ttnn-jit.md (Apache-2.0)."
+  },
+  {
+   "id": "d2m",
+   "title": "D2M, after the four operations were joined",
+   "kind": "ir",
+   "language": "mlir",
+   "from": "python",
+   "tool": "tt-mlir 7dfb85863cb4",
+   "command": "",
+   "text": "d2m.generic { // . . . omitted . . .\n^compute0(%cb0: !d2m.cb<memref<4x4x!ttcore.tile<32x32, bf16>, #ttcore.memory_space<l1>>>, %cb1: !d2m.cb<memref<4x4x!ttcore.tile<32x32, bf16>, #ttcore.memory_space<l1>>>):\n  // . . . omitted . . .\n  scf.for %arg1 = %c0 to %c4 step %c2 {\n    scf.for %arg2 = %c0 to %c4 step %c4 {\n      // . . . omitted . . .\n      affine.for %arg3 = 0 to 2 {\n        affine.for %arg4 = 0 to 4 {\n          %2 = affine.load %subview[%arg3, %arg4] : memref<2x4x!ttcore.tile<32x32, bf16>, strided<[4, 1], offset: ?>, #ttcore.memory_space<l1>>\n          affine.store %2, %dst[0, %arg3, %arg4] : memref<1x2x4x!ttcore.tile<32x32, bf16>, #ttcore.memory_space<dst>>\n        }\n      }\n      affine.for %arg3 = 0 to 2 {\n        affine.for %arg4 = 0 to 4 {\n          %2 = affine.load %dst[0, %arg3, %arg4] : memref<1x2x4x!ttcore.tile<32x32, bf16>, #ttcore.memory_space<dst>>\n          %3 = \"d2m.tile_abs\"(%2) : (!ttcore.tile<32x32, bf16>) -> !ttcore.tile<32x32, bf16>\n          affine.store %3, %dst[%c0, %arg3, %arg4] : memref<1x2x4x!ttcore.tile<32x32, bf16>, #ttcore.memory_space<dst>>\n        }\n      }\n      // Shortened IR for 2 intermediate ops\n      // affine.for{affine.for{load --> \"d2m.tile_sin\" --> store}}\n      // affine.for{affine.for{load --> \"d2m.tile_neg\" --> store}}\n\n      affine.for %arg3 = 0 to 2 {\n        affine.for %arg4 = 0 to 4 {\n          %2 = affine.load %dst[%c0, %arg3, %arg4] : memref<1x2x4x!ttcore.tile<32x32, bf16>, #ttcore.memory_space<dst>>\n          %3 = \"d2m.tile_exp\"(%2) : (!ttcore.tile<32x32, bf16>) -> !ttcore.tile<32x32, bf16>\n          affine.store %3, %dst[0, %arg3, %arg4] : memref<1x2x4x!ttcore.tile<32x32, bf16>, #ttcore.memory_space<dst>>\n        }\n      }\n      affine.for %arg3 = 0 to 2 {\n        affine.for %arg4 = 0 to 4 {\n          %2 = affine.load %dst[0, %arg3, %arg4] : memref<1x2x4x!ttcore.tile<32x32, bf16>, #ttcore.memory_space<dst>>\n          affine.store %2, %subview_4[%arg3, %arg4] : memref<2x4x!ttcore.tile<32x32, bf16>, strided<[4, 1], offset: ?>, #ttcore.memory_space<l1>>\n        }\n      }\n    }\n  }\n}\n",
+   "origin": "published",
+   "note": "Published example, not made here: https://github.com/tenstorrent/tt-mlir/blob/7dfb85863cb481b0ff32476ad47ee984f671acff/docs/src/ttnn-jit.md (Apache-2.0). Four operations became one kernel that works on eight tiles at a time. Tenstorrent shortened this text: “omitted” is theirs."
+  }
+ ],
+ "steps": [],
+ "links": [],
+ "missing": [
+  {
+   "title": "TTIR",
+   "why": "It comes between these two, and the page doesn't show it for this program.",
+   "how": "Build tt-mlir on a Linux machine, then run ttmlir-opt with --mlir-print-ir-after-all to see every pass."
+  },
+  {
+   "title": "TTKernel and the C++ kernels",
+   "why": "tt-mlir's documentation doesn't show the later levels for this program.",
+   "how": "Build tt-mlir on a Linux machine, then run ttmlir-opt with --mlir-print-ir-after-all to see every pass."
+  },
+  {
+   "title": "Which line became which",
+   "why": "The page gives no locations, so none are guessed.",
+   "how": "Build tt-mlir on a Linux machine, then run ttmlir-opt with --mlir-print-ir-after-all to see every pass."
+  }
+ ]
+}

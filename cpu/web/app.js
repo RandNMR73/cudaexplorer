@@ -4,7 +4,7 @@
 (async () => {
   const { $, h, call, store, num, size, kind, tip } = KX;
   KX.theme();
-  const S = { state: null, ed: null, line: 0, marks: null, problems: [], tab: "overview", running: false, sweeping: false, sweep: {} };
+  const S = { state: null, ed: null, line: 0, marks: null, problems: [], tab: "overview", running: false, sweeping: false, sweep: {}, deep: store.get("deep", true) };
   const SIDES = {
     arm: { id: "arm", arch: "arm64", name: "ARM", target: "arm-native", cpu: "neoverse-v2" },
     x86: { id: "x86", arch: "x86_64", name: "x86", target: "x86-v3", cpu: "sapphirerapids" },
@@ -26,7 +26,7 @@
     store.set("source", { text: S.ed.getValue(), lang: $("lang").value, example: $("example").value });
     if (S.tab === "sweep") draw();               // a line from before this change goes at once
     await Promise.all(both.filter((s) => !only || s === only).map((s) => (s.pending = one(s))));
-    problems(); draw();
+    problems(); draw(); forms();
   }
 
   /* One side's build. A newer one for that side makes this one's answer old, whichever comes back first. */
@@ -70,12 +70,14 @@
 
   async function run() {
     if (S.running) return;
+    leave();
     S.running = true; buttons();
     if (S.tab === "sweep" || S.tab === "model") pickTab("overview");         // those two don't come from a run
     await build();
     while (both.some((s) => s.busy)) await Promise.all(both.map((s) => s.pending));      // an edit since then started a newer build
     for (const s of both) s.runError = null;
     await inTurn("run", (s) => (s.error || s.stale || !s.built ? "Fix the build first." : null), (s, got, error) => { s.run = got; s.runError = error; });
+    if (S.deep) await record();
     S.running = false; buttons(); draw();
   }
 
@@ -87,13 +89,57 @@
   }
   const buttons = () => { $("run").disabled = S.running; $("run").firstChild.textContent = S.running ? "Running… " : "Run both "; };
 
+  /* What the processor ran for each bytecode instruction. It runs the kernel, so it waits for Run or for the button. */
+  async function record() {
+    if (S.recording || !py()) return;
+    S.recording = true;
+    for (const s of both) { s.stepsError = null; frame(s); }
+    await inTurn("steps", (s) => (s.error || s.stale || !s.built ? "Fix the build first." : null), (s, got, error) => { s.steps = got || s.steps; s.stepsError = error; if (s.built) { frame(s); list(s); } });
+    S.recording = false;
+    for (const s of both) frame(s);
+    draw();
+  }
+  const steps = (s) => (py() && S.deep && s.steps && s.steps.of === key(s) && !s.stale ? s.steps : null);
+  function under(s) {
+    const got = steps(s);
+    if (!got) return null;
+    s.opened ||= new Set();
+    return (r) => {
+      const o = got.ops[r.in]?.[r.at], id = r.in + " " + r.at;
+      if (!o) { r.note = got.fused[r.in]?.[r.at] ? "ran as one with the row above" : "didn't run"; return null; }
+      const each = o.instructions / o.times, became = got.became[r.in]?.[r.at];
+      return { text: `${num(each, each % 1 ? 1 : 0)} instructions`, title: `Ran ${o.times.toLocaleString("en-US")} times${became && became !== r.op ? " as " + became : ""}`, open: s.opened.has(id), onOpen: (on) => (on ? s.opened.add(id) : s.opened.delete(id)), body: () => machine(got, o) };
+    };
+  }
+  /* The commonest way through one bytecode instruction, function by function. */
+  function machine(got, o) {
+    const box = h("div", { class: "mc" });
+    if (o.ways > 1) box.append(h("div", { class: "fnname" }, `The commonest of ${o.ways} ways it went: ${o.same.toLocaleString("en-US")} of ${o.times.toLocaleString("en-US")} times`));
+    let last;
+    for (const i of o.path) {
+      const c = got.code[i];
+      if (c.in !== last) { const f = got.symbols[c.in] || { name: "", image: "unknown" }; box.append(h("div", { class: "fnname" }, h("b", {}, f.name || "No name"), " " + f.image)); last = c.in; }
+      const [op, args] = c.text.split("\t");
+      box.append(h("div", { class: "i", title: c.at }, h("span", {}, c.offset == null ? "" : "+" + c.offset.toString(16)), h("span", { class: "op" }, op), h("span", { class: "args" }, args || "")));
+    }
+    if (o.length > o.path.length) box.append(h("div", { class: "fnname" }, `and ${(o.length - o.path.length).toLocaleString("en-US")} more`));
+    return box;
+  }
+
   /* ---------------- a side: controls, a line about the build, the listing */
+  const pick = (s, label, options, value, set) => h("select", { class: "field", "aria-label": s.name + " " + label, onchange: (e) => { set(e.target.value); keep(s); build(s); } },
+    options.map(([v, text, off]) => h("option", { value: v, selected: v === value, disabled: off }, text)));
+  /* What to build a side with: a Python, or a target and a compiler. */
+  function pickers(s) {
+    const t = S.state, here = (x) => x.archs.includes(s.arch);
+    if (py()) return [pick(s, "Python", Object.entries(t.python.compilers).map(([k, x]) => [k, x.label + " " + x.version + (here(x) ? (x.numpy[s.arch] ? ", NumPy " + x.numpy[s.arch] : "") : " (ARM only)"), !here(x)]), s.python, (v) => { s.python = v; })];
+    return [pick(s, "target", Object.entries(t.targets).filter(([, x]) => x.arch === s.arch).map(([k, x]) => [k, x.label + (x.runs ? "" : " (can't run here)")]), s.target, (v) => { s.target = v; }),
+      pick(s, "compiler", Object.entries(t.compilers).map(([k, x]) => [k, x.label + " " + x.version + (here(x) ? "" : " (ARM only)"), !here(x)]), s.compiler, (v) => { s.compiler = v; })];
+  }
   function frame(s) {
     const host = $(s.id), t = S.state;
     if (s.controls !== py()) {
       s.controls = py(); host.replaceChildren();
-      const pick = (label, options, value, set) => h("select", { class: "field", "aria-label": s.name + " " + label, onchange: (e) => { set(e.target.value); keep(s); } },
-        options.map(([v, text, off]) => h("option", { value: v, selected: v === value, disabled: off }, text)));
       const flags = h("input", { class: "field flags", value: s.flags, "aria-label": s.name + " flags", spellcheck: "false", onkeydown: (e) => { if (e.key === "Enter" && !e.metaKey) e.target.blur(); } });
       flags.addEventListener("change", () => { s.flags = flags.value.trim(); keep(s); build(s); });
       if (!(s.compiler in t.compilers)) s.compiler = Object.keys(t.compilers)[0];
@@ -102,10 +148,7 @@
       if (!(s.python in t.python.compilers)) s.python = (pys.find(([, x]) => x.archs.length > 1) || pys.find(here) || [""])[0];     // one Python on both sides, so they compare
       s.strip = h("div", { class: "strip" });
       s.body = h("div", { class: "body" });
-      host.append(h("div", { class: "head" }, h("h2", {}, s.name), py()
-        ? pick("Python", pys.map(([k, x]) => [k, x.label + " " + x.version + (here([k, x]) ? (x.numpy[s.arch] ? ", NumPy " + x.numpy[s.arch] : "") : " (ARM only)"), !here([k, x])]), s.python, (v) => { s.python = v; build(s); })
-        : [pick("target", Object.entries(t.targets).filter(([, x]) => x.arch === s.arch).map(([k, x]) => [k, x.label + (x.runs ? "" : " (can't run here)")]), s.target, (v) => { s.target = v; build(s); }),
-          pick("compiler", Object.entries(t.compilers).map(([k, x]) => [k, x.label + " " + x.version + (x.archs.includes(s.arch) ? "" : " (ARM only)"), !x.archs.includes(s.arch)]), s.compiler, (v) => { s.compiler = v; build(s); }), flags]), s.strip, s.body);
+      host.append(h("div", { class: "head" }, h("h2", {}, s.name), pickers(s), !py() && flags), s.strip, s.body);
       s.flagBox = flags;
     }
     s.flagBox.classList.toggle("bad", /isn't allowed/.test(s.error || ""));
@@ -116,6 +159,14 @@
       parts.push(h("span", {}, h("b", {}, rows.length), py() ? " bytecode instructions" : " instructions"), !py() && h("span", {}, h("b", {}, vec), " vector"));
       if (loops.length) parts.push(h("label", {}, "Loop ", h("select", { "aria-label": s.name + " loop", class: "field", style: "height:22px;padding:0 2px", onchange: async (e) => { s.loop = +e.target.value; s.picked = true; mark(s); await model(s); draw(); } },
         loops.map((l, i) => h("option", { value: i, selected: i === s.loop }, `${l.function === "kernel" ? "" : l.function + ", "}line ${l.lines[0] || "?"}, ${l.instructions} instructions${l.vector || py() ? "" : ", scalar"}`)))));
+      if (py()) {
+        const got = steps(s);
+        parts.push(h("button", { class: "btn quiet deep", "aria-pressed": String(S.deep), title: "Show what the processor ran under each bytecode instruction", onclick: () => { S.deep = !S.deep; store.set("deep", S.deep); for (const x of both) { frame(x); if (x.built) list(x); } if (S.deep && both.some((x) => !steps(x))) record(); } }, "Processor instructions"));
+        if (got) parts.push(h("button", { class: "btn quiet", onclick: () => { const all = Object.entries(got.ops).flatMap(([f, x]) => Object.keys(x).map((at) => f + " " + at)); s.opened = s.opened?.size ? new Set() : new Set(all); frame(s); list(s); } }, s.opened?.size ? "Close all" : "Open all"),
+          h("span", { class: "muted", title: "Recorded one at a time in one small call, so this is what ran and not a speed" }, h("b", {}, num(got.per_element, 0)), ` an element at n = ${got.n}`));
+        else if (S.deep) parts.push(h("span", { class: "muted" }, S.recording ? "Recording…" : live(s, s.stepsError) ? "" : "Run to record them"));
+      }
+      parts.push(h("button", { class: "btn into", title: py() ? "Every form your source takes: syntax tree, bytecode, and what the processor ran" : "Every form your source takes, such as LLVM IR, and what each pass of the compiler changed", onclick: () => enter(s) }, "Compiler steps"));
       if (s.stale) parts.push(h("span", { style: "color:var(--warn)" }, "From the last build that worked"));
     }
     s.strip.replaceChildren(...parts.filter(Boolean));
@@ -126,11 +177,16 @@
   const inside = (s) => { const l = s.built.loops[s.loop]; return (i) => !!l && i >= l.start && i <= l.end; };
   const mark = (s) => { s.list?.inside(inside(s)); const l = s.built?.loops[s.loop]; if (l) s.list.row(l.start).scrollIntoView({ block: "center" }); };
 
+  const atlas = (s, text) => "/atlas/#" + new URLSearchParams({ isa: s.arch, line: text.replace("\t", " ") });
   function list(s) {
     if (s.error && !s.built) { s.list = null; return s.body.replaceChildren(h("div", { class: "error" }, s.error)); }
     if (!s.built) { s.list = null; return s.body.replaceChildren(h("div", { class: "empty" }, h("b", {}, "No listing yet"), "Fix the errors under the source and it appears here.")); }
-    s.list = KX.listing(s.body, { wide: py(), rows: s.built.rows, functions: s.built.functions, inside: inside(s), onLine: (l) => point(l, s), onRow: (i) => { const l = s.built.rows[i].line; if (l) { S.ed.revealLineInCenterIfOutsideViewport(l); S.ed.setPosition({ lineNumber: l, column: 1 }); } } });
+    s.list = KX.listing(s.body, { under: under(s), wide: py(), link: py() ? null : (r) => atlas(s, r.text), rows: s.built.rows, functions: s.built.functions, inside: inside(s), onLine: (l) => point(l, s), onRow: (i) => { const l = s.built.rows[i].line; if (l) { S.ed.revealLineInCenterIfOutsideViewport(l); S.ed.setPosition({ lineNumber: l, column: 1 }); } } });
     if (s.error) s.body.prepend(h("div", { class: "error" }, s.error));
+    const got = steps(s);
+    if (py() && S.deep && live(s, s.stepsError)) s.body.prepend(h("p", { class: "note" }, live(s, s.stepsError)));
+    if (got?.over) s.body.prepend(h("p", { class: "note" }, "The call was longer than the most that is recorded, so this is its first part."));
+    if (got?.differs.length) s.body.prepend(h("p", { class: "note", style: "color:var(--warn)" }, `Python's own counts differ for ${got.differs.length} bytecode instructions, so treat those with care.`));
     s.list.mark(S.line);
   }
 
@@ -221,7 +277,7 @@
   }
 
   function modelView() {
-    if (py()) return { body: h("div", { class: "empty" }, h("b", {}, "Nothing to model"), "Python runs bytecode in an interpreter, so the kernel has no loop of machine code. The Interpreter tab shows what it does instead.") };
+    if (py()) return { body: h("div", { class: "empty" }, h("b", {}, "Nothing to model"), "Python makes no machine code from your source. The processor runs the interpreter's own: turn on Processor instructions above a listing to see it.") };
     if (!S.state.mca) return { body: h("div", { class: "empty" }, h("b", {}, "llvm-mca isn't installed"), "It comes with Homebrew's llvm: brew install llvm.") };
     return { body: h("div", { class: "two" }, both.map((s) => {
       const pick = h("select", { class: "field", "aria-label": s.name + " CPU model", onchange: async (e) => { s.cpu = e.target.value; keep(s); await model(s); draw(); } }, S.state.models[s.arch].map((m) => h("option", { value: m.id, selected: m.id === s.cpu }, m.label)));
@@ -258,8 +314,8 @@
       if (!p) return h("div", {}, h("div", { class: "strip" }, h("b", {}, s.name)), h("div", { class: live(s, s.runError) ? "error" : "empty" }, live(s, s.runError) || "Not run yet."));
       const rows = s.built.rows.filter((r) => r.text && p.counts[r.in]?.[r.at]).sort((a, b) => p.counts[b.in][b.at] - p.counts[a.in][a.at] || 0);
       return h("div", {}, h("div", { class: "strip" }, h("b", {}, `${s.name}, Python ${p.version}`), `${num(p.per_element)} instructions per element, counted at n = ${p.traced}`),
-        h("table", { class: "t left" }, h("thead", {}, h("tr", {}, ["Line", "Instruction", "Times", "Became"].map((x) => h("th", {}, x)))), h("tbody", {}, rows.slice(0, 80).map((r) => h("tr", { onmouseenter: () => point(r.line) },
-          h("td", {}, r.line || ""), h("td", { class: "code" }, r.text.replace("\t", " ")), h("td", {}, p.counts[r.in][r.at].toLocaleString("en-US")), h("td", { class: "code" }, p.special?.[r.in]?.[r.at] || ""))))),
+        h("table", { class: "t left" }, h("thead", {}, h("tr", {}, ["Line", "Instruction", "Times", "Became", ...(steps(s) ? ["Processor instructions"] : [])].map((x) => h("th", {}, x)))), h("tbody", {}, rows.slice(0, 80).map((r) => h("tr", { onmouseenter: () => point(r.line) },
+          h("td", {}, r.line || ""), h("td", { class: "code" }, r.text.replace("\t", " ")), h("td", {}, p.counts[r.in][r.at].toLocaleString("en-US")), h("td", { class: "code" }, p.special?.[r.in]?.[r.at] || ""), steps(s) && h("td", {}, ((o) => (o ? num(o.instructions / o.times, 0) : "–"))(steps(s).ops[r.in]?.[r.at])))))),
         h("p", { class: "note" }, p.special ? "“Became” is the form Python had switched to by the end of the timed run." : `Python ${p.version} doesn't rewrite its instructions. That came with 3.11.`));
     })) };
   }
@@ -281,6 +337,48 @@
     const x = both.every((s) => s.run) && SIDES.x86.run.agrees?.[target(SIDES.arm)];
     if (x) rows.push(h("tr", {}, h("td", {}, "x86 against ARM"), h("td", {}, x.same ? "Same" : "Differs"), h("td", {}, words(x))));
     return { body: h("table", { class: "t left" }, h("thead", {}, h("tr", {}, h("th", {}, "Check"), h("th", {}, "Result"), h("th", {}, "Detail"))), h("tbody", {}, rows)) };
+  }
+
+  /* ---------------- compiler steps: every form of one side's build, in place of the listings (lower.js) */
+  const L = { side: null, of: null, seq: 0, place: null, home: "" };
+  function enter(s, place) {
+    if (!L.side) history.pushState(null, "", location.href);         // so the browser's Back comes back here
+    L.side = s; L.of = null; L.place = place || null;
+    $("main").hidden = true; $("lower").hidden = false;
+    return forms();
+  }
+  function leave(stay) {
+    if (!L.side) return;
+    L.side = null; L.seq++;
+    $("lower").hidden = true; $("main").hidden = false;
+    if (!stay) history.pushState(null, "", location.pathname + (L.home ? "#" + L.home : ""));
+  }
+  const view = KXLower.mount($("lower"), { onClose: () => leave(), onPlace: address, controls: h("span", { id: "lowerside", class: "strip", style: "border:0;padding:0" }) });
+  function sides() {
+    $("lowerside").replaceChildren(h("span", { class: "lw-seg", role: "group", "aria-label": "Side" }, both.map((s) => h("button", { "aria-pressed": String(s === L.side), onclick: () => enter(s) }, s.name))), ...pickers(L.side));
+  }
+  /* Ask for the document again when the source or a setting isn't the one it was made from. */
+  async function forms() {
+    const s = L.side;
+    if (!s || L.of === key(s)) return;
+    const seq = ++L.seq, of = L.of = key(s);
+    s.controls = null; frame(s); if (s.built) list(s);               // a setting changed here shows there too
+    sides(); view.wait(py() ? "Compiling, and running it once to record what the processor does…" : "Compiling, and writing down every step…");
+    try {
+      const example = S.state.examples.find((x) => x.source === S.ed.getValue()), name = example?.name || S.name;
+      if (example) L.from = { example: example.name };
+      else if (L.from?.text !== S.ed.getValue()) L.from = { d: (await call("draft", { source: S.ed.getValue(), name: name || (py() ? "kernel.py" : $("lang").value === "c" ? "kernel.c" : "kernel.cpp") })).id, text: S.ed.getValue() };
+      const doc = await call("lower", { ...args(s), name });
+      if (seq === L.seq) view.show(doc, L.place);
+    } catch (e) { if (seq === L.seq) view.fail(e.message); }
+    if (seq === L.seq) L.place = null;
+  }
+  /* The address of what is shown: the source, the side with its settings, and the place in it. */
+  function address(place) {
+    const s = L.side, q = new URLSearchParams(L.from.d ? { d: L.from.d } : { example: L.from.example, lang: $("lang").value });
+    q.set("lower", s.id);
+    for (const [k, v] of Object.entries(py() ? { compiler: s.python } : { target: s.target, compiler: s.compiler, flags: s.flags })) q.set(k, v);
+    history.replaceState(null, "", "#" + q + "&" + KXLower.query(place));
   }
 
   /* ---------------- layout, keys, start */
@@ -309,40 +407,61 @@
     monaco.editor.setModelLanguage(S.ed.getModel(), { "c++": "kx-cpp", python: "kx-py" }[$("lang").value] || "kx-c");
     $("tab-vec").textContent = py() ? "Interpreter" : "Vectorization";
   }
-  function load(text, lang, example) {
+  function load(text, lang, example, name) {
+    S.name = name || example || "";
     $("example").value = example || ""; $("lang").value = lang || "c";
     speak();
-    for (const s of both) Object.assign(s, { built: null, run: null, runError: null, model: null, picked: false, loop: 0 });
+    for (const s of both) Object.assign(s, { built: null, run: null, runError: null, steps: null, stepsError: null, opened: null, model: null, picked: false, loop: 0 });
     S.sweep = {}; S.sweepError = {};
     S.ed.setValue(text); clearTimeout(timer);
     return build();
   }
-  $("example").onchange = (e) => { const x = examples.find((y) => y.name === e.target.value); if (x) load(x.source, x.lang, x.name); };
-  $("lang").onchange = () => { for (const s of both) Object.assign(s, { built: null, run: null, runError: null, model: null, error: null, picked: false, loop: 0 }); S.sweep = {}; S.sweepError = {}; speak(); build(); };
+  $("example").onchange = (e) => { L.home = ""; const x = examples.find((y) => y.name === e.target.value); if (x) load(x.source, x.lang, x.name); };
+  $("lang").onchange = () => { for (const s of both) Object.assign(s, { built: null, run: null, runError: null, steps: null, stepsError: null, opened: null, model: null, error: null, picked: false, loop: 0 }); S.sweep = {}; S.sweepError = {}; speak(); build(); };
   $("build").onclick = () => build(); $("run").onclick = run;
   const pickTab = KX.tabs($("tabs"), TABS, (id) => { S.tab = id; draw(); }, "tab");
   const about = () => {
     const m = S.state.machine;
     $("about").replaceChildren(h("div", { class: "help" }, h("h2", {}, "CPU explorer"), h("p", {}, "Write a function called kernel. It is built for ARM and x86, and its assembly sits beside the source. Point at a line to see its instructions on both."),
+      h("h3", {}, "Compiler steps"), h("p", {}, "Above each listing, Compiler steps shows every form the source takes on the way to the processor, such as LLVM IR, and what each pass changed."),
       h("h3", {}, "Where the numbers come from"), h("dl", {}, h("dt", {}, kind("measured")), h("dd", {}, `Counted by this ${m.cpu} while the ARM build ran on it.`), h("dt", {}, kind("translated")), h("dd", {}, "Counted while Rosetta 2 ran the x86 build. These are ARM cycles of translated code. They aren't an x86 chip's speed."), h("dt", {}, kind("modelled")), h("dd", {}, "Estimated by llvm-mca for a named CPU. Nothing ran.")),
       h("h3", {}, "The //@ lines"), h("p", {}, "Set the size with //@ n = 4096, a buffer's length with //@ A = n*n, and the work with //@ flops = 2*n. Add void reference(…) to check the output. In Python they are #@ lines, and they also give each buffer its type: #@ x: f32[n], and #@ out y: f32[n] for a result."),
-      h("h3", {}, "Keys"), h("dl", {}, [["⌘↵", "Build"], ["⇧⌘↵", "Run both"], ["⌘K", "Commands"], ["1 to 5", "Results tabs"], ["?", "This help"]].flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
+      h("h3", {}, "Instructions"), h("p", {}, "Click an instruction's name in a listing to look it up in the ", h("a", { href: "/atlas/", target: "isa" }, "instruction atlas"), ": its forms, its bits, and how long it takes. From the keyboard, ⌘K lists the ones on the current source line."),
+      h("h3", {}, "Keys"), h("dl", {}, [["⌘↵", "Build"], ["Esc", "Leave the compiler steps"], ["⇧⌘↵", "Run both"], ["⌘K", "Commands"], ["1 to 5", "Results tabs"], ["?", "This help"]].flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
       h("form", { method: "dialog", style: "margin-top:16px;text-align:right" }, h("button", { class: "btn" }, "Close"))));
     $("about").showModal();
   };
   $("help").onclick = about;
-  const open = KX.palette(() => [["Build", () => build(), "⌘↵"], ["Run both", run, "⇧⌘↵"], ["Sweep the caches", () => { pickTab("sweep"); sweep(); }], ...TABS.map(([id, l], i) => ["Show " + $("tab-" + id).textContent, () => pickTab(id), String(i + 1)]),
+  const kindOf = (s) => (py() ? "python" : S.state.compilers[s.compiler].kind);
+  const open = KX.palette(() => [...(L.side ? [...view.commands(), ["Back to the listings", () => leave(), "esc"], ...both.filter((s) => s !== L.side).map((s) => [`Show ${s.name}'s compiler steps`, () => enter(s)])]
+    : both.flatMap((s) => [[`Show ${s.name}'s compiler steps`, () => enter(s)], ...S.state.forms[kindOf(s)].map(([form, title]) => [`Show ${title} for ${s.name}`, () => enter(s, { form })])])), ["Build", () => build(), "⌘↵"], ["Run both", run, "⇧⌘↵"], ["Sweep the caches", () => { leave(); pickTab("sweep"); sweep(); }], ...TABS.map(([id, l], i) => ["Show " + $("tab-" + id).textContent, () => { leave(); pickTab(id); }, String(i + 1)]),
+    ...(py() ? [["Record processor instructions", () => { S.deep = true; store.set("deep", true); record(); }]] : []),
     ...examples.map((x) => ["Open example " + x.name, () => load(x.source, x.lang, x.name)]), ["Switch light and dark", KX.flip], ["Reset the layout", () => { Object.assign(lay, { a: .34, b: .67, top: .58 }); apply(); }],
+    ["Look up an instruction", () => window.open("/atlas/", "isa")], ...both.flatMap((s) => [...new Set(((!py() && s.built && s.built.rows) || []).filter((r) => r.text && S.line && r.line === S.line).map((r) => r.text))].slice(0, 12).map((t) => [`Look up ${s.name} ${t.replace("\t", " ")}`, () => window.open(atlas(s, t), "isa"), "line " + S.line])),
     ["Open the GPU explorer", () => (location.href = "/ide/#p=scratch&t=guest_kernel")], ["Open the Tenstorrent explorer", () => (location.href = "/tt/")], ["Help", about, "?"]]);
   $("commands").onclick = open;
-  KX.keys({ "mod+enter": () => build(), "mod+shift+enter": run, "mod+k": open, "?": about, "shift+?": about, ...Object.fromEntries(TABS.map(([id], i) => [String(i + 1), () => pickTab(id)])) });
+  KX.keys({ "mod+enter": () => build(), "mod+shift+enter": run, "mod+k": open, "?": about, "shift+?": about, ...Object.fromEntries(TABS.map(([id], i) => [String(i + 1), () => L.side || pickTab(id)])) });
 
   async function start() {
-    const id = new URLSearchParams(location.hash.slice(1)).get("d"), saved = store.get("source");
-    if (id) try { const d = await call("drafted", { id }); return load(d.source, d.lang); } catch (e) { fatal(e); }
-    if (saved && saved.text) return load(saved.text, saved.lang, saved.example);
+    const q = new URLSearchParams(location.hash.slice(1)), id = q.get("d"), saved = store.get("source"), example = examples.find((x) => x.name === q.get("example"));
+    const s = SIDES[q.get("lower")];
+    if (!s) { L.home = id ? "d=" + id : ""; leave(true); }
+    else if (q.get("compiler")) {                // a link says what it was built with
+      if (q.get("compiler") in S.state.python.compilers) s.python = q.get("compiler");
+      if (q.get("compiler") in S.state.compilers) s.compiler = q.get("compiler");
+      if (S.state.targets[q.get("target")]?.arch === s.arch) s.target = q.get("target");
+      if (q.has("flags")) s.flags = q.get("flags");
+      s.controls = null;
+    }
+    const there = () => { if (s) { L.side = L.side || s; enter(s, KXLower.place(q)); } };
+    if (id) try { const d = await call("drafted", { id }); L.from = { d: id, text: d.source }; const done = S.ed.getValue() === d.source ? build() : load(d.source, d.lang, "", d.name); there(); return done; } catch (e) { fatal(e); }
+    if (example) { const done = S.ed.getValue() === example.source ? build() : load(example.source, q.get("lang") || example.lang, example.name); there(); return done; }
+    if (S.name != null && !s) return null;       // back from the steps: the source is still here
+    if (saved && saved.text) { const done = load(saved.text, saved.lang, saved.example); there(); return done; }
     return load(examples.find((x) => x.name === "saxpy.c").source, "c", "saxpy.c");
   }
   window.addEventListener("hashchange", start);
+  window.addEventListener("popstate", () => { if (!location.hash) start(); });
+  window.addEventListener("keydown", (e) => { if (e.key === "Escape" && L.side && !document.querySelector("dialog[open]") && !e.target.closest("select")) leave(); });
   await start();
 })();

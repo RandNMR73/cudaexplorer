@@ -113,8 +113,8 @@ window.KX = (() => {
     return pick;
   }
 
-  /* A listing. rows: {label} or {text, op, line, vec, flag}. Hovering a row marks its source line, and back. */
-  function listing(host, { rows, functions, inside, onLine, onRow, wide }) {
+  /* A listing. rows: {label} or {text, op, line, vec, flag}. Hovering a row marks its source line, and back. link(row) is where its name leads. */
+  function listing(host, { rows, functions, inside, onLine, onRow, wide, under, link }) {
     const cells = [];
     const box = h("div", { class: "asm" + (wide ? " wide" : "") });
     const from = new Map(functions.map((f) => [f.start, f.name]));
@@ -125,15 +125,25 @@ window.KX = (() => {
       else {
         const [op, args] = r.text.split("\t");
         row = h("div", { class: "r" + (r.vec ? " vec" : "") }, h("span", { title: r.line ? "Source line " + r.line : "No source line" }, r.line || ""), h("span", { class: "loop" }),
-          h("span", {}, h("span", { class: "op" }, op), h("span", { class: "args" }, args || ""), r.flag && h("span", { class: "flag " + (r.flag.level || ""), title: r.flag.title || r.flag.text }, r.flag.text)));
+          h("span", {}, link ? h("a", { class: "op", href: link(r), target: "isa", tabindex: -1, title: "Look up " + op, onclick: (e) => e.stopPropagation() }, op) : h("span", { class: "op" }, op), h("span", { class: "args" }, args || ""), r.flag && h("span", { class: "flag " + (r.flag.level || ""), title: r.flag.title || r.flag.text }, r.flag.text)));
         if (r.line) row.addEventListener("mouseenter", () => onLine(r.line));
       }
       if (onRow) row.addEventListener("click", () => onRow(i));
       if (inside && inside(i)) row.classList.add("in");
       cells.push(row);
       box.append(row);
+      const more = under && "text" in r && under(r);
+      if (more) {                                   // {text, title, open, onOpen, body}: what is under this row, made when it is first opened
+        let body = null;
+        const button = h("button", { class: "more", title: more.title, "aria-expanded": "false", onclick: (e) => { e.stopPropagation(); more.onOpen(show(!row.classList.contains("open"))); } }, more.text);
+        const show = (on) => { if (on && !body) row.after(body = more.body()); if (body) body.hidden = !on; row.classList.toggle("open", on); button.setAttribute("aria-expanded", on); return on; };
+        row.lastChild.append(button);
+        if (more.open) show(true);
+      } else if (under && r.note) row.lastChild.append(h("span", { class: "flag" }, r.note));
     });
+    const at = host.scrollTop;
     host.replaceChildren(box);
+    if (under) host.scrollTop = at;
     return {
       mark(line, scroll) {
         let first = null;
@@ -192,7 +202,7 @@ window.KX = (() => {
     tipBox.style.left = Math.min(innerWidth - w - 8, e.clientX + 14) + "px";
     tipBox.style.top = Math.max(8, Math.min(innerHeight - t - 8, e.clientY - t - 10)) + "px";
   }
-  const kind = (k) => h("span", { class: "kind " + k }, { measured: "Measured", translated: "Translated by Rosetta 2", modelled: "Modelled", simulated: "Simulated" }[k]);
+  const kind = (k) => h("span", { class: "kind " + k }, { measured: "Measured", sampled: "Sampled", documented: "Documented", translated: "Translated by Rosetta 2", modelled: "Modelled", simulated: "Simulated", recorded: "Recorded" }[k]);
   const num = (x, d = 2) => (x == null || !isFinite(x) ? "–" : x >= 1000 ? Math.round(x).toLocaleString("en-US") : x >= 100 ? x.toFixed(Math.min(d, 1)) : x.toFixed(d));
   const size = (b) => (b >= 1048576 ? +(b / 1048576).toFixed(1) + " MB" : b >= 1024 ? +(b / 1024).toFixed(1) + " KB" : b + " B");
   return { $, h, call, store, theme, flip, editor, splitter, tabs, listing, palette, keys, tip, kind, num, size };

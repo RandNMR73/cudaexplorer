@@ -17,23 +17,40 @@ ttsim lacks some instructions, refuses some modes and doesn't model some hardwar
 
 | Shown as | Meaning | Wormhole | Blackhole |
 | --- | --- | --- | --- |
-| Matches the docs | every documented mode gave the documented result, on random inputs | 16 | 14 |
-| Partly there | right where it runs, but ttsim refuses some documented modes or operands | 20 | 26 |
+| Matches the docs | every documented mode gave the documented result, on random inputs | 20 | 18 |
+| Partly there | right where it ran, but ttsim refuses some documented modes, operands or values, or part of it wasn't compared | 64 | 69 |
 | Not in ttsim | the run stops at it | 36 | 40 |
-| Not compared | only its encoding, ttsim's source and the issue tracker were read | 56 | 57 |
+| Not compared | only its encoding, ttsim's source and the issue tracker were read, for the reason shown | 8 | 10 |
 
 Versions: ttsim v1.19.0 (`9460479`), tt-isa-documentation `8c71bed`.
 
 ### What was compared
 
-The Vector Unit. `audit/compare.py` takes the pseudocode from Tenstorrent's documentation as it stands, compiles it into one program
+**The Vector Unit.** `audit/compare.py` takes the pseudocode from Tenstorrent's documentation as it stands, compiles it into one program
 with ttsim's own `tensix.cpp`, and runs both on the same registers, flags and configuration: about 124,000 cases on Wormhole and
 149,000 on Blackhole, 32 lanes each. No result differed. To show that the comparison can fail, five errors can be planted in the
 docs' side, and a test expects them to be found.
 
-The Matrix Unit, the unpackers, the packers and the Scalar Unit were **not** compared. Instructions such as `ELWADD`, `MVMUL`,
-`UNPACR` and `PACR` say "Not compared" in the listing. Where ttsim's authors note in their source that something isn't modelled,
-the note is shown with its line.
+**The other units.** `audit/units.py` does the same, one instruction at a time, for the Matrix Unit, the counters (RWC and ADC), the
+Scalar Unit's arithmetic, settings writes, semaphores and mutexes, `STALLWAIT`, and handing over source banks. After each run it checks all of
+the state ttsim keeps, except its own records for catching missing waits, so a change that shouldn't happen shows too. ttsim finished about 53,000 such cases on Wormhole and about 48,000 on
+Blackhole, and both sides waited in about 7,000 and 7,000 more. No result differed, with one exception on Blackhole: ttsim turns on a bias bit for
+an address mode's `BiasIncr`, and stops at the next instruction that uses an address mode. `RWCs.md` says only Wormhole has that bit.
+Most instructions are "Partly there" because ttsim stops at some documented formats, rows or settings.
+Every instruction's model can be given an error, and a test expects each one to be found. The exceptions are `REG2FLOP` and `SETDVALID` on
+Blackhole, where the docs promise no result to compare.
+
+Where this is weaker evidence:
+
+- For `MVMUL`, `GAPOOL`, `GMPOOL` and the `ELW` instructions, the pages write the arithmetic as ordinary float. We put in the
+  bit-exact functions of `MatrixUnitArithmetic.md`. That step is our reading, and so is what an undefined `Dst` row reads as.
+- `STALLWAIT` and `SEMWAIT` were checked for what they latch and for semaphores and source banks, not for waiting on real work.
+- State the docs describe and ttsim doesn't keep can't be compared, such as the unpackers' row counters.
+
+**Not compared:** `UNPACR` and `PACR` (their models span many pages and stream through L1), `MOP`, `MOP_CFG` and `REPLAY` (they change which
+instructions run), `SFPLOADMACRO` (ttsim always stops at it), `NOP` and `SFPNOP` (nothing to compare), and `REG2FLOP` and
+`SETDVALID` on Blackhole. The listing gives the reason.
+Where ttsim's authors note in their source that something isn't modelled, the note is shown with its line.
 
 ### The bugs ttsim hides
 
@@ -47,10 +64,24 @@ pair split by a jump, a label or a call. Other ordering rules between units aren
 
 ### Doing it again
 
-    python3 explorer.py tt --audit      # about a minute, rewrites audit/audit.json
+    python3 explorer.py tt --audit      # about 5 minutes, rewrites audit/audit.json
 
 Add what you read on ttsim's issue tracker to `audit/known.json`. For another version of ttsim or the docs, change the pins at the
 top of `ttcore.py`, delete nothing, and run `tt-setup` and the audit again. A test fails when the audit and the pins disagree.
+
+## Every instruction, looked up
+
+Click an instruction's name in the listing, or open http://127.0.0.1:8770/atlas/tt/SFPMAD. The [instruction atlas](../docs/CPU_ATLAS.md) that
+the CPU explorer uses has all 134 Tensix instructions: their bits on each chip, what they read and write, the documented times, the order to
+keep, how far ttsim follows them, and the compute API calls that lead to them. A second set has the RISC-V cores' 84 integer instructions.
+
+    python3 explorer.py isa --isa tt "TTI_SFPMAD(1, 2, 3, 4, 0)"     # one line taken apart
+    python3 explorer.py isa --isa tt --find "latency>4"              # a search
+    python3 tt/isa/build.py                                          # gathers the facts again, then writes both sets
+
+[isa/facts.json](isa/facts.json) holds what the sources say, and [isa/convert.py](isa/convert.py) puts it in the
+[shared format](../isa/FORMAT.md). **No time in it was measured:** they are the documentation's. Where the documentation, ttsim and tt-metal
+split a word differently, each has a form of its own. Not there yet: Blackhole's floating point, half precision and vector instructions.
 
 ## The kernel
 

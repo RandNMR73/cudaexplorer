@@ -17,6 +17,7 @@ sys.path.insert(0, str(PERF))
 import backends  # noqa: E402
 import cli  # noqa: E402
 import mcp  # noqa: E402
+import record  # noqa: E402
 
 TOY = '''
 import hashlib, os, pathlib, sys, time
@@ -55,6 +56,15 @@ def why(request):
                     "why": "Four chains can wait at the same time."}],
         "caveats": ["The toy has no memory, so its misses are not counted."],
         "answer": "Each addition waits for the one before it, which is most of the time." if wait > 2 else "It is close to what this chip can do."}
+'''
+PROGRAM = '''
+PROGRAMS, LANGUAGES = True, [{"name": "C", "state": "proven"}, {"name": "Rust", "state": "no", "note": "nobody wrote it"}]
+_file = why
+def why(request):
+    if not request.command: return _file(request)
+    import dataclasses
+    p = pathlib.Path(__file__).with_name("p.toy"); p.write_text("sum")
+    return _file(dataclasses.replace(request, path=p, function="sum", inputs={"command": " ".join(request.command)}))
 '''
 SOURCE = "int sum(int *a) {\n  for (;;)\n    total += a[i];  // slow\n}\n"
 WRAP = '''import sys
@@ -111,6 +121,36 @@ class Front(unittest.TestCase):
 
 
 class CommandTest(Front):
+    def test_a_whole_program(self):
+        self.assertIn("can't explain a whole running program", self.run_cli("why", "--on", "toy", "--run", sys.executable, "-V")[2])
+        self.assertFalse(self.ran())
+        self.toy(text=TOY % {"ok": True, "cost": ""} + PROGRAM)
+        self.toy("other")
+        code, out, err = self.run_cli("why", "--json", "--run", sys.executable, "--last", "it's")        # its own options stay its own
+        self.assertEqual(code, 0, err)
+        self.assertEqual(record.problems(json.loads(out)), [])
+        self.assertEqual(cli.find("last")["request"]["command"], [sys.executable, "--last", "it's"])
+        for args, said in ((["--run"], "Give --run last"), (["--set", "n=1", "--run", "x"], "Give --run last"), (["--run", "no-such-program"], "no program no-such-program"),
+                           (["--on", "other", "--run", sys.executable], "These can: toy")):
+            code, _, err = self.run_cli("why", *args)
+            self.assertEqual(code, 1)
+            self.assertIn(said, " ".join(err.split()))
+        self.assertIn("any program with --run", self.run_cli("hardware")[1])
+        self.assertIn("proven", self.run_cli("hardware")[1])
+
+    def test_a_program_from_an_agent(self):
+        self.toy(text=TOY % {"ok": True, "cost": ""} + PROGRAM)
+        server, seen = mcp.Server.__new__(mcp.Server), []
+        server.run = lambda argv, folder=None: seen.append((argv, folder)) or cli.explain(cli.choose_for_program("toy"), sys.executable, command=["x"])
+        got = server.do_explain({"on": "toy", "command": ["x", "--on=y"], "folder": str(self.dir)})
+        self.assertEqual(seen, [(["why", "--kept", "--on=toy", "--run", "x", "--on=y"], str(self.dir))])
+        self.assertIn("answer", got)
+        for bad in ({}, {"file": "/x", "command": ["x"]}, {"command": ["x"]}, {"on": "toy", "command": ["x"]}, {"on": "toy", "command": [1], "folder": "/"},
+                    {"on": "toy", "command": ["x"], "folder": "here"}):
+            with self.assertRaises(cli.Refused):
+                server.do_explain(bad)
+        self.assertEqual(len(seen), 1)
+
     def test_the_answer_comes_first(self):
         code, out, _ = self.run_cli("why", f"{self.file}:sum")
         self.assertEqual(code, 0)
@@ -292,7 +332,7 @@ class AgentTest(Front):
         c = Client(self)
         self.assertEqual(c.greet()["protocolVersion"], "2025-11-25")
         tools = c.ask("tools/list")["result"]["tools"]
-        self.assertEqual([t["name"] for t in tools], ["hardware", "explain", "read_record", "compare", "history"])
+        self.assertEqual([t["name"] for t in tools], ["hardware", "explain", "read_record", "look", "compare", "history", "forms", "instruction", "find_instructions"])
         self.assertEqual(c.ask("ping")["result"], {})
         self.assertEqual(c.tool("hardware")["hardware"][0]["title"], "Toy chip")
         a = c.tool("explain", file=str(self.file), function="sum", threads=3, inputs={"n": 64, "fast": True})
@@ -303,10 +343,21 @@ class AgentTest(Front):
         page = c.tool("read_record", id="last", part="spans", unit="core 1", limit=40)
         self.assertEqual((page["total"], len(page["value"]), page["next_offset"]), (60, 40, 40))
         self.assertNotIn("next_offset", c.tool("read_record", id="last", part="spans", unit="core 1", offset=40))
+        self.assertEqual(c.tool("look", id="last", what="longest"), "Toy chip doesn't keep single cycles.")
         self.file.write_text(SOURCE.replace("slow", "quick"))
         b = c.tool("explain", file=str(self.file), function="sum", inputs={"n": 64})
         self.assertEqual(c.tool("compare", a=a["id"], b=b["id"])["verdict"], "faster")
         self.assertEqual(len(c.tool("history", file=str(self.file))["records"]), 2)
+
+    def test_each_tool_runs_its_own_program(self):
+        """run() takes the program by name only: once it was passed by place, and became the folder to run in."""
+        import mcp
+        s, ran = mcp.Server.__new__(mcp.Server), []
+        s.run = lambda argv, *, folder=None, program=None: ran.append((folder, program)) or {}
+        s.do_instruction({"what": "add"})
+        s.do_find_instructions({"query": "add"})
+        s.do_forms({"file": str(self.file)})
+        self.assertEqual(ran, [(None, mcp.ATLAS), (None, mcp.ATLAS), (None, mcp.FORMS)])
 
     def test_the_revision_without_a_handshake(self):
         c = Client(self, modern=True)
@@ -335,7 +386,7 @@ class AgentTest(Front):
         self.assertEqual(c.ask("no/such")["error"]["code"], -32601)
         self.assertEqual(c.ask("tools/call", name="nope")["error"]["code"], -32602)
         self.assertIn("no argument speed", c.tool("explain", file=str(self.file), speed=1))
-        self.assertIn("file is needed", c.tool("explain"))
+        self.assertIn("either file or command", c.tool("explain"))
         self.assertIn("one of: summary", c.tool("read_record", id="last", part="x"))
         self.assertIn("absolute path", c.tool("explain", file="none.toy"))
         self.assertIn("It has: sum", c.tool("explain", file=str(self.file), function="nope"))

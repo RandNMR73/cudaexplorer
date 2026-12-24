@@ -1,0 +1,60 @@
+# light = colour * weight + fog on both cores, copying the next block while this one is worked on
+.param blocks 6
+.cores 2
+.data 0 blocks*256 random 32 0 255
+.out 4000 blocks*256
+.func shade
+  core x9
+  li x3, 128
+  li x10, 0
+  li x11, 4000
+  bne x9, x0, second
+  bne x3, x0, go
+second: li x10, blocks*128
+  li x11, 4000+blocks*128
+go:
+  li x5, 7
+  vmov v14, x5
+  li x5, 90
+  vmov v15, x5
+  li x12, 0
+  li x13, 256
+  dma.in x12, x10, x3
+  li x7, blocks
+  li x4, 32
+block:
+  dma.wait
+  addi x10, x10, 128
+  dma.in x13, x10, x3
+  addi x1, x12, 0
+  li x2, 512
+  loop x4
+    vld v0, (x1)+1
+    vld v1, (x1)+1
+    vld v2, (x1)+1
+    vld v3, (x1)+1
+    vmul v0, v0, v14
+    vmul v1, v1, v14
+    vmul v2, v2, v14
+    vmul v3, v3, v14
+    vadd v0, v0, v15
+    vadd v1, v1, v15
+    vadd v2, v2, v15
+    vadd v3, v3, v15
+    vshr v0, v0, 1
+    vshr v1, v1, 1
+    vshr v2, v2, 1
+    vshr v3, v3, 1
+    vst v0, (x2)+1
+    vst v1, (x2)+1
+    vst v2, (x2)+1
+    vst v3, (x2)+1
+  endloop
+  li x2, 512
+  dma.out x11, x2, x3
+  addi x11, x11, 128
+  add x15, x12, x0
+  add x12, x13, x0
+  add x13, x15, x0
+  addi x7, x7, -1
+  bne x7, x0, block

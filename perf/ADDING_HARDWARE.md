@@ -18,13 +18,44 @@ and you change no file outside it.
 | `ready()` | a `Ready`: can it run here now, and if not, what to do. It must be quick, and must not start, install or bill anything |
 | `targets()` | the chips it can explain, the usual one first, each with where its numbers come from |
 | `why(request)` | the record in [FORMAT.md](FORMAT.md) |
+| `PROGRAMS` | `True` once `why` also takes `request.command`: a whole program, in any language, run as the person would run it. See below |
+| `LANGUAGES` | what you know of each source language: `[{"name": "Rust", "state": "proven", "note": ""}]`. `state` is `proven` (a planted program in it passes the grade), `untested` or `no`, with a note that says why not |
 | `prove(slow, fixed, case)` | optional, needed for the grade: an interleaved A/B of two files, as `{ratio, low, high}`, new cost over old |
+| `look(record, ask)` | optional: single cycles of a run that the backend kept, for the agent tool `look`; `rtl` has one |
 
 `perf/backends/NAME/planted/`: ordinary programs with one known main cause each, and `cases.json`:
 
     [{"file": "sum.c", "function": "sum", "cause": "dependency", "fixed": "sum_fixed.c", "held_out": false}]
 
 `cause` is `compute` for a healthy program. Write the held-out ones before you tune, and don't look at their results while tuning.
+
+A planted program in another language, or one started as a whole, has `run`: `{"file": "sum.py", "run": ["python3", "./sum.py"], ...}`. Words that
+start with `./` are files in `planted/`.
+
+## Any language
+
+The aim is that any code that can run on the hardware can be explained, not only the language you started with. So measure the program that runs,
+not the source you were given:
+
+1. **Watch the machine code.** Attach to, or start, the program and count or sample what the hardware runs. That works the same for C, Rust,
+   Python, a framework or a binary without source.
+2. **Get back to the source from what the compiler left**: debug line tables, a JIT's map of its code, or the operation names a framework
+   records. Each `lines` entry has its own `file`, so one record can hold many files and languages.
+3. **Without any of that, still answer.** Give the causes and the hottest addresses or operations, and a caveat that says how to build with line
+   information. Never make up a line.
+4. **Name both levels** for a language that runs on another: the Python line, and the native function it spent its time in.
+5. **Building is separate.** A file and function is a convenience for languages you know how to build. A command needs no such knowledge.
+
+A program run by command gets no changes, no made-up inputs and no sandbox: it is the person's own program, and it can read, write and send
+whatever it normally does. Run it as few times as you can, say how many in `caveats`, and pass its exit code on as an error when it fails.
+
+## Every kind of wait
+
+For a whole program, account for all of the time, not only the time on the hardware. Record what each thread or queue was doing (running, ready
+but without a core, or blocked and on what), and put the calls it blocked on in `operations`: network, disk, locks, page faults, copies,
+collectives, child processes. Follow the wait to its end: a main thread waiting for a worker that waits for a server is `network`, not `sync`.
+Time nobody can name is `unexplained`. Test it with planted programs whose delay you control, such as a server on this machine that answers
+after exactly 50 ms, and check that a slow call hidden behind useful work isn't blamed.
 
 ## The order that works
 
@@ -42,7 +73,6 @@ and you change no file outside it.
 
 - Say where every number comes from. A model or a simulator is never a measurement.
 - If running costs money, put it in `Ready.cost`. The tool then refuses to run until a person has agreed.
-- When the first sentence is certain well before the record is done, call `request.early(sentence)`. Never with a guess.
 - Use a shared cause name with your hardware's own word in `detail`.
 - Keep saved tool output in `NAME/tests/`, so the tests run on a computer without the hardware.
 - Put nothing about your hardware outside your folder. If you need to, the shared part is wrong: fix that instead.

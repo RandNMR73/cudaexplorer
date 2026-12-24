@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import importlib.util
 import sys
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -18,14 +17,14 @@ NEEDS = {"TITLE": str, "SUFFIXES": tuple, "ready": "()", "targets": "()", "why":
 @dataclass
 class Request:
     """What to explain. A backend fills in what is None and says so in the record."""
-    path: Path
+    path: Path | None                       # the source file, or with a command the program it starts (None when that can't be found)
     function: str | None = None
     target: str | None = None               # an id from targets()
     inputs: dict = field(default_factory=dict)      # argument name -> value or length
     threads: int | None = None              # how many parallel units; None for what the program does itself
     may_spend: bool = False                 # True only when the person has approved a cost. Never set it yourself
     options: dict = field(default_factory=dict)     # anything only this hardware has
-    early: Callable[[str], None] = lambda sentence: None    # call it with the answer's first sentence once that is certain, if long before the record
+    command: tuple = ()                     # a whole program to run and explain as it is, with its arguments, in the current folder
 
 
 @dataclass
@@ -35,6 +34,27 @@ class Ready:
     why: str = ""
     setup: str = ""
     cost: str = ""
+
+
+# How sure a backend is that it can explain programs written in a language.
+STATES = ("proven", "untested", "no")       # a planted program in it passes the grade; it should work and nobody checked; it can't, and `note` says why
+
+
+def languages(mod) -> list[dict]:
+    """What a backend says of each source language: [{name, state, note}]. Empty when it says nothing."""
+    rows = [{"name": str(r["name"]), "state": r["state"], "note": str(r.get("note", ""))} for r in getattr(mod, "LANGUAGES", ())]
+    for r in rows:
+        if r["state"] not in STATES:
+            raise ValueError(f"LANGUAGES: {r['name']} is {r['state']!r}, not one of {', '.join(STATES)}")
+        if r["state"] == "no" and not r["note"]:
+            raise ValueError(f"LANGUAGES: {r['name']} needs a note that says why not")
+    return rows
+
+
+def planted(folder, case) -> Request:
+    """The request for one row of cases.json: a file and function, or with `run` a whole program started in that folder."""
+    run = tuple(str(folder / x[2:]) if x.startswith("./") else x for x in case.get("run", ()))
+    return Request(path=folder / case["file"], function=case.get("function"), threads=case.get("threads"), command=run)
 
 
 def names() -> list[str]:
@@ -73,6 +93,8 @@ def for_file(path) -> list[str]:
 def why(request: Request, name: str | None = None) -> dict:
     """The checked record for a request, from the named backend or the only one that takes the file."""
     import record
+    if name is None and request.command:
+        raise LookupError("Name the hardware to explain a running program.")
     if name is None:
         fits = for_file(request.path)
         if len(fits) != 1:
@@ -84,6 +106,8 @@ def why(request: Request, name: str | None = None) -> dict:
         raise RuntimeError(f"{mod.TITLE} can't run here: {state.why} {state.setup}".strip())
     if state.cost and not request.may_spend:
         raise PermissionError(f"{mod.TITLE} costs money: {state.cost}. Ask first.")
+    if request.command and not getattr(mod, "PROGRAMS", False):
+        raise LookupError(f"{mod.TITLE} can't explain a whole running program yet. It takes {' '.join(mod.SUFFIXES)}.")
     rec = mod.why(request)
     bad = record.problems(rec)
     if rec.get("backend") != name:

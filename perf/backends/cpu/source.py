@@ -211,6 +211,11 @@ def adapter(s: Subject) -> str:
     c = 'extern "C" ' if s.compiler == "clang++" else ""
     void = s.returns == "void"
     # the pointer is volatile, so the call can't be folded into the loop around it
+    # these are made first because Python 3.9 takes no backslash inside an f-string's braces
+    opening = 'extern "C" {' if c else ""
+    blank = [re.sub(r"[bs]\[(\d+)\]", "0", x) for x in args]
+    blank = ", ".join(a if not a.startswith("r") else f"*({p.type} *)0" for a, p in zip(blank, s.params))
+    sink = "" if void else f"static __typeof__(perf_f({blank})) volatile perf_sink;"
     return f"""#define main perf_their_main
 #include "{s.path}"
 #undef main
@@ -218,10 +223,10 @@ def adapter(s: Subject) -> str:
 {c}void perf_call(void **b, const double *s, const size_t *len);
 {c}void *perf_address(void);
 static __typeof__(&{s.function}) volatile perf_f = &{s.function};
-{'' if void else f'static __typeof__(perf_f({", ".join(a if not a.startswith("r") else "*(" + p.type + " *)0" for a, p in zip([re.sub(r"[bs]\[(\d+)\]", "0", x) for x in args], s.params))})) volatile perf_sink;'}
+{sink}
 void perf_call(void **b, const double *s, const size_t *len) {{ (void)b; (void)s; (void)len; {' '.join(decl)} {'' if void else 'perf_sink = '}perf_f({', '.join(args)}); }}
 void *perf_address(void) {{ return (void *)&{s.function}; }}
-{'extern "C" {' if c else ''}
+{opening}
 extern const char perf_kinds[]; extern const int perf_sizes[], perf_buffers, perf_scalars;
 const char perf_kinds[] = "{kinds}";
 const int perf_sizes[] = {{{', '.join(map(str, sizes + [0]))}}};

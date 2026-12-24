@@ -71,6 +71,10 @@ def missing(name) -> list[str]:
                 out.append(f"targets(): {t} needs id, name and a source from FORMAT.md")
         if not mod.targets():
             out.append("targets() is empty")
+        try:
+            backends.languages(mod)
+        except (KeyError, TypeError, ValueError) as err:
+            out.append(str(err))
     rows = cases(name)
     folder = backends.HERE / name / "planted"
     for c in rows:
@@ -100,7 +104,7 @@ def grade(name, only=None, say=print) -> dict:
         t0 = time.perf_counter()
         row = {"file": c["file"], "want": c["cause"], "held_out": c["held_out"], "got": None, "unexplained": None, "error": None}
         try:
-            rec = backends.why(backends.Request(path=folder / c["file"], function=c.get("function"), threads=c.get("threads")), name)
+            rec = backends.why(backends.planted(folder, c), name)
             row.update(got=record.main_cause(rec), unexplained=rec["unexplained"], cost=rec["metric"]["value"], digest=rec["subject"]["digest"],
                        predicted=next((a["predicted"] for a in rec["advice"] if a["cause"] == c["cause"]), None))
             row["seconds"] = round(time.perf_counter() - t0, 2)
@@ -124,7 +128,7 @@ def grade(name, only=None, say=print) -> dict:
         "right main cause": (bool(held) and len(good) >= 0.9 * len(held) and all(r in good for r in held if r["want"] == "compute"), f"{len(good)} of {len(held)}"),
         "time explained": (bool(held) and all(r["unexplained"] is not None and r["unexplained"] <= 0.05 for r in held),
                            f"{sum(r['unexplained'] is not None and r['unexplained'] <= 0.05 for r in held)} of {len(held)} at 95% or more"),
-        "first answer": (bool(held) and max(r["seconds"] for r in held) < 10, f"slowest {max((r['seconds'] for r in held), default=0)} s"),
+        "first answer": (bool(held) and not any(r["error"] for r in held) and max(r["seconds"] for r in held) < 10, f"slowest {max((r['seconds'] for r in held), default=0)} s"),
         "proof": (bool(sick) and all(map(proven, sick)), f"{sum(map(proven, sick))} of {len(sick)} fixes won inside the predicted range"),
     }
     return {"backend": name, "rows": rows, "checks": {k: {"ok": v[0], "detail": v[1]} for k, v in checks.items()}}
