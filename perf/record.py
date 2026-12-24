@@ -16,7 +16,7 @@ FIELDS = {"format": int, "backend": str, "target": dict, "subject": dict, "workl
           "causes": list, "unexplained": (int, float), "units": list, "lines": list, "advice": list, "moves": list, "spans": list, "caveats": list, "answer": str}
 
 
-OPTIONAL = {"stages": list, "operations": list, "overheads": list}
+OPTIONAL = {"timeline": dict, "stages": list, "operations": list, "overheads": list}
 SEEN = ("seen", "estimated", "unseen")
 
 

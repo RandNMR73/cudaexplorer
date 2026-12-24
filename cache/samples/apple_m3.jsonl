@@ -293,6 +293,155 @@
 {"run": "P latency 4", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 6291456, "cycles": 21.743, "ns": 7.28}
 {"run": "P latency 4", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 8388608, "cycles": 90.134, "ns": 30.238}
 {"run": "P latency 4", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 8388608, "cycles": 24.612, "ns": 8.24}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 16384, "cycles": 4.008, "ns": 1.43}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 16384, "cycles": 4.019, "ns": 1.435}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 32768, "cycles": 4.034, "ns": 1.44}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 32768, "cycles": 4.005, "ns": 1.429}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 65536, "cycles": 4.006, "ns": 1.344}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 65536, "cycles": 4.024, "ns": 1.349}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 98304, "cycles": 4.011, "ns": 1.345}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 98304, "cycles": 4.007, "ns": 1.344}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 114688, "cycles": 4.172, "ns": 1.4}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 114688, "cycles": 4.022, "ns": 1.349}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 131072, "cycles": 4.06, "ns": 1.361}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 131072, "cycles": 4.054, "ns": 1.359}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 147456, "cycles": 13.53, "ns": 4.532}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 147456, "cycles": 14.881, "ns": 5.308}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 163840, "cycles": 12.68, "ns": 4.518}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 163840, "cycles": 12.242, "ns": 4.362}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 196608, "cycles": 15.962, "ns": 5.688}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 196608, "cycles": 14.941, "ns": 5.324}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 262144, "cycles": 18.804, "ns": 6.701}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 262144, "cycles": 14.777, "ns": 5.265}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 524288, "cycles": 18.663, "ns": 6.65}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 524288, "cycles": 18.86, "ns": 6.745}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 1048576, "cycles": 20.412, "ns": 7.273}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 1048576, "cycles": 18.546, "ns": 6.608}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 2097152, "cycles": 109.968, "ns": 36.852}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 2097152, "cycles": 20.233, "ns": 6.78}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 4194304, "cycles": 23.214, "ns": 7.772}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 4194304, "cycles": 19.031, "ns": 6.372}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 6291456, "cycles": 25.355, "ns": 9.034}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 6291456, "cycles": 19.024, "ns": 6.804}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 8388608, "cycles": 26.255, "ns": 9.354}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 8388608, "cycles": 48.366, "ns": 17.227}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 16384, "cycles": 4.004, "ns": 1.429}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 16384, "cycles": 4.008, "ns": 1.43}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 32768, "cycles": 4.004, "ns": 1.429}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 32768, "cycles": 4.011, "ns": 1.431}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 65536, "cycles": 4.005, "ns": 1.429}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 65536, "cycles": 4.005, "ns": 1.429}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 98304, "cycles": 4.012, "ns": 1.431}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 98304, "cycles": 4.009, "ns": 1.456}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 114688, "cycles": 4.023, "ns": 1.435}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 114688, "cycles": 4.018, "ns": 1.434}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 131072, "cycles": 4.062, "ns": 1.449}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 131072, "cycles": 4.071, "ns": 1.452}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 147456, "cycles": 14.934, "ns": 5.322}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 147456, "cycles": 9.402, "ns": 3.351}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 163840, "cycles": 11.977, "ns": 4.268}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 163840, "cycles": 11.832, "ns": 4.217}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 196608, "cycles": 17.377, "ns": 5.822}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 262144, "cycles": 16.606, "ns": 5.56}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 524288, "cycles": 19.413, "ns": 6.499}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 524288, "cycles": 21.918, "ns": 7.339}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 1048576, "cycles": 20.365, "ns": 6.819}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 1048576, "cycles": 23.955, "ns": 8.031}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 2097152, "cycles": 20.285, "ns": 6.792}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 2097152, "cycles": 20.56, "ns": 6.542}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 4194304, "cycles": 23.407, "ns": 7.453}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 4194304, "cycles": 49.627, "ns": 15.787}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 6291456, "cycles": 48.404, "ns": 16.208}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 8388608, "cycles": 92.817, "ns": 31.076}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 16384, "cycles": 4.179, "ns": 1.42}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 16384, "cycles": 4.399, "ns": 1.477}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 32768, "cycles": 4.006, "ns": 1.343}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 32768, "cycles": 4.006, "ns": 1.343}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 65536, "cycles": 4.298, "ns": 1.443}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 65536, "cycles": 4.005, "ns": 1.343}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 98304, "cycles": 4.007, "ns": 1.344}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 98304, "cycles": 4.009, "ns": 1.344}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 114688, "cycles": 4.018, "ns": 1.348}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 114688, "cycles": 4.019, "ns": 1.347}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 131072, "cycles": 4.709, "ns": 1.58}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 131072, "cycles": 4.512, "ns": 1.514}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 147456, "cycles": 8.368, "ns": 2.803}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 147456, "cycles": 10.641, "ns": 3.566}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 163840, "cycles": 21.257, "ns": 7.118}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 163840, "cycles": 15.142, "ns": 5.079}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 196608, "cycles": 12.842, "ns": 4.301}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 196608, "cycles": 12.39, "ns": 4.149}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 262144, "cycles": 20.942, "ns": 7.011}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 262144, "cycles": 20.259, "ns": 6.784}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 524288, "cycles": 19.492, "ns": 6.529}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 1048576, "cycles": 23.523, "ns": 7.875}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 1048576, "cycles": 22.787, "ns": 7.628}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 2097152, "cycles": 20.254, "ns": 6.781}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 2097152, "cycles": 18.568, "ns": 6.217}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 4194304, "cycles": 23.095, "ns": 7.758}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 4194304, "cycles": 24.25, "ns": 8.12}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 6291456, "cycles": 41.743, "ns": 13.976}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 8388608, "cycles": 54.931, "ns": 18.41}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 16384, "cycles": 4.005, "ns": 1.344}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 16384, "cycles": 4.08, "ns": 1.372}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 32768, "cycles": 4.007, "ns": 1.344}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 32768, "cycles": 4.119, "ns": 1.383}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 65536, "cycles": 4.008, "ns": 1.344}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 65536, "cycles": 4.006, "ns": 1.343}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 98304, "cycles": 4.016, "ns": 1.347}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 98304, "cycles": 4.009, "ns": 1.344}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 114688, "cycles": 4.015, "ns": 1.346}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 114688, "cycles": 4.167, "ns": 1.398}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 131072, "cycles": 4.043, "ns": 1.356}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 131072, "cycles": 4.067, "ns": 1.364}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 147456, "cycles": 9.131, "ns": 3.058}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 147456, "cycles": 8.061, "ns": 2.7}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 163840, "cycles": 10.429, "ns": 3.494}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 163840, "cycles": 10.25, "ns": 3.433}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 196608, "cycles": 12.629, "ns": 4.229}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 196608, "cycles": 12.266, "ns": 4.108}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 262144, "cycles": 15.11, "ns": 5.06}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 262144, "cycles": 17.955, "ns": 6.015}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 524288, "cycles": 18.309, "ns": 6.131}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 524288, "cycles": 24.667, "ns": 8.266}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 1048576, "cycles": 21.044, "ns": 7.048}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 1048576, "cycles": 19.011, "ns": 6.049}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 2097152, "cycles": 20.726, "ns": 6.595}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 2097152, "cycles": 19.177, "ns": 6.108}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 4194304, "cycles": 27.66, "ns": 9.26}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 4194304, "cycles": 22.987, "ns": 7.698}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 6291456, "cycles": 31.702, "ns": 10.613}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 6291456, "cycles": 23.701, "ns": 7.963}
+{"run": "P latency", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 8388608, "cycles": 129.742, "ns": 41.299}
+{"run": "P latency (big)", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 12582912, "cycles": 167.939, "ns": 55.225}
+{"run": "P latency (big)", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 20971520, "cycles": 57.553, "ns": 17.519}
+{"run": "P latency (big)", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 25165824, "cycles": 489.613, "ns": 149.0}
+{"run": "P latency (big)", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 25165824, "cycles": 108.378, "ns": 32.978}
+{"run": "P latency (big)", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 29360128, "cycles": 103.276, "ns": 28.435}
+{"run": "P latency (big)", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 33554432, "cycles": 514.332, "ns": 139.709}
+{"run": "P latency (big)", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 33554432, "cycles": 123.57, "ns": 34.017}
+{"run": "P latency (big)", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 41943040, "cycles": 363.77, "ns": 98.757}
+{"run": "P latency (big)", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 41943040, "cycles": 124.107, "ns": 33.971}
+{"run": "P latency (big)", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 50331648, "cycles": 387.253, "ns": 106.61}
+{"run": "P latency (big)", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 50331648, "cycles": 128.477, "ns": 35.817}
+{"run": "P latency (big)", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 67108864, "cycles": 370.001, "ns": 103.329}
+{"run": "P latency (big)", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 67108864, "cycles": 117.183, "ns": 33.391}
+{"run": "P latency (big)", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 10485760, "cycles": 153.116, "ns": 46.612}
+{"run": "P latency (big)", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 10485760, "cycles": 36.878, "ns": 10.786}
+{"run": "P latency (big)", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 12582912, "cycles": 280.773, "ns": 85.445}
+{"run": "P latency (big)", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 12582912, "cycles": 62.218, "ns": 18.945}
+{"run": "P latency (big)", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 14680064, "cycles": 78.476, "ns": 26.279}
+{"run": "P latency (big)", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 16777216, "cycles": 444.17, "ns": 141.371}
+{"run": "P latency (big)", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 16777216, "cycles": 151.307, "ns": 50.684}
+{"run": "P latency (big)", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 18874368, "cycles": 405.504, "ns": 120.253}
+{"run": "P latency (big)", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 18874368, "cycles": 74.252, "ns": 21.727}
+{"run": "P latency (big)", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 20971520, "cycles": 450.533, "ns": 130.912}
+{"run": "P latency (big)", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 20971520, "cycles": 85.592, "ns": 24.295}
+{"run": "P latency (big)", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 29360128, "cycles": 154.689, "ns": 49.227}
+{"run": "P latency (big)", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 10485760, "cycles": 76.242, "ns": 23.222}
+{"run": "P latency (big)", "core": "P", "when": "2026-12-23", "load": null, "what": "random", "x": 12582912, "cycles": 347.015, "ns": 105.61}
+{"run": "P latency (big)", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 12582912, "cycles": 78.863, "ns": 24.007}
+{"run": "P latency (big)", "core": "P", "when": "2026-12-23", "load": null, "what": "page at a time", "x": 14680064, "cycles": 94.308, "ns": 28.712}
 {"run": "P pass E", "core": "P", "when": "2026-12-23", "load": null, "what": "to E", "x": 1, "cycles": 599.549, "ns": 160.763}
 {"run": "P pass E", "core": "P", "when": "2026-12-23", "load": null, "what": "to E", "x": 1, "cycles": 649.723, "ns": 173.371}
 {"run": "P pass P", "core": "P", "when": "2026-12-23", "load": null, "what": "to P", "x": 1, "cycles": 110.16, "ns": 29.808}
@@ -355,6 +504,96 @@
 {"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": -16384, "cycles": 266.742, "ns": 129.471}
 {"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 16512, "cycles": 245.175, "ns": 127.444}
 {"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 32768, "cycles": 246.055, "ns": 99.271}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 128, "cycles": 53.56, "ns": 19.542}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": -128, "cycles": 52.329, "ns": 19.094}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 256, "cycles": 84.105, "ns": 30.665}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": -256, "cycles": 94.098, "ns": 34.306}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 384, "cycles": 442.357, "ns": 162.857}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": -384, "cycles": 414.532, "ns": 153.488}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 512, "cycles": 370.24, "ns": 141.475}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": -512, "cycles": 349.14, "ns": 134.23}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 640, "cycles": 324.812, "ns": 122.407}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 768, "cycles": 340.103, "ns": 129.0}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 896, "cycles": 338.131, "ns": 124.357}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 1024, "cycles": 356.944, "ns": 131.012}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": -1024, "cycles": 360.16, "ns": 131.215}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 1280, "cycles": 280.827, "ns": 106.793}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 1536, "cycles": 387.527, "ns": 141.11}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 2048, "cycles": 335.516, "ns": 122.369}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": -2048, "cycles": 378.176, "ns": 137.802}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 2560, "cycles": 351.145, "ns": 127.837}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 3072, "cycles": 366.669, "ns": 133.496}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 4096, "cycles": 307.821, "ns": 112.089}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": -4096, "cycles": 305.655, "ns": 111.843}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 6144, "cycles": 331.406, "ns": 120.708}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 8192, "cycles": 428.503, "ns": 156.057}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": -8192, "cycles": 298.072, "ns": 118.763}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 10240, "cycles": 408.097, "ns": 148.641}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 12288, "cycles": 400.037, "ns": 145.73}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 16384, "cycles": 283.175, "ns": 103.22}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": -16384, "cycles": 244.703, "ns": 89.217}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 20480, "cycles": 129.971, "ns": 47.456}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 32768, "cycles": 317.555, "ns": 115.855}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 128, "cycles": 27.113, "ns": 9.903}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": -128, "cycles": 22.867, "ns": 8.335}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 256, "cycles": 49.448, "ns": 18.071}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": -256, "cycles": 46.192, "ns": 20.912}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 384, "cycles": 383.257, "ns": 141.614}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": -384, "cycles": 389.378, "ns": 141.761}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 512, "cycles": 338.901, "ns": 124.056}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": -512, "cycles": 357.845, "ns": 130.291}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 640, "cycles": 370.815, "ns": 135.023}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 768, "cycles": 311.563, "ns": 118.122}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 896, "cycles": 356.495, "ns": 129.804}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 1024, "cycles": 354.347, "ns": 129.408}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": -1024, "cycles": 314.085, "ns": 118.647}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 1280, "cycles": 452.633, "ns": 170.926}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 1536, "cycles": 494.742, "ns": 180.297}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 2048, "cycles": 299.836, "ns": 115.061}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": -2048, "cycles": 330.352, "ns": 123.93}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 2560, "cycles": 357.252, "ns": 130.169}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 3072, "cycles": 358.553, "ns": 130.534}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 4096, "cycles": 311.178, "ns": 113.298}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": -4096, "cycles": 326.206, "ns": 118.778}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 6144, "cycles": 315.3, "ns": 114.811}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 8192, "cycles": 370.637, "ns": 134.974}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": -8192, "cycles": 417.712, "ns": 152.107}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 10240, "cycles": 407.838, "ns": 148.564}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 12288, "cycles": 276.421, "ns": 100.719}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 16384, "cycles": 367.324, "ns": 133.861}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": -16384, "cycles": 422.608, "ns": 153.98}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 20480, "cycles": 331.044, "ns": 120.77}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 32768, "cycles": 442.909, "ns": 161.495}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 128, "cycles": 23.697, "ns": 8.646}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": -128, "cycles": 22.211, "ns": 8.12}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 256, "cycles": 47.797, "ns": 17.439}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": -256, "cycles": 51.557, "ns": 19.369}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 384, "cycles": 388.748, "ns": 141.529}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": -384, "cycles": 329.394, "ns": 137.943}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 512, "cycles": 267.227, "ns": 103.368}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": -512, "cycles": 319.431, "ns": 119.522}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 640, "cycles": 346.888, "ns": 127.902}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 768, "cycles": 359.558, "ns": 132.091}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 896, "cycles": 182.76, "ns": 86.267}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 1024, "cycles": 245.127, "ns": 100.687}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": -1024, "cycles": 78.249, "ns": 49.614}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 1280, "cycles": 172.472, "ns": 77.658}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 1536, "cycles": 67.343, "ns": 38.169}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 2048, "cycles": 198.575, "ns": 79.634}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": -2048, "cycles": 201.074, "ns": 80.818}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 2560, "cycles": 168.848, "ns": 68.049}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 3072, "cycles": 65.914, "ns": 37.174}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 4096, "cycles": 168.334, "ns": 67.752}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": -4096, "cycles": 206.628, "ns": 81.468}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 6144, "cycles": 321.207, "ns": 120.595}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 8192, "cycles": 170.58, "ns": 82.282}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": -8192, "cycles": 116.054, "ns": 50.369}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 10240, "cycles": 258.961, "ns": 100.68}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 12288, "cycles": 294.003, "ns": 107.144}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 16384, "cycles": 350.593, "ns": 127.76}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": -16384, "cycles": 386.57, "ns": 140.83}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 20480, "cycles": 161.738, "ns": 59.031}
+{"run": "E stride", "core": "E", "when": "2026-12-23", "load": null, "what": "stride", "x": 32768, "cycles": 468.723, "ns": 170.864}
 {"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 128, "cycles": 121.006, "ns": 32.85}
 {"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -128, "cycles": 73.638, "ns": 19.876}
 {"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 256, "cycles": 98.422, "ns": 26.143}
@@ -431,6 +670,117 @@
 {"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -16384, "cycles": 389.504, "ns": 103.808}
 {"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 16512, "cycles": 404.366, "ns": 110.172}
 {"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 32768, "cycles": 435.729, "ns": 118.79}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 128, "cycles": 104.61, "ns": 40.083}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -128, "cycles": 87.423, "ns": 31.692}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 256, "cycles": 126.346, "ns": 46.042}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -256, "cycles": 94.726, "ns": 36.153}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 384, "cycles": 328.227, "ns": 121.485}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -384, "cycles": 369.679, "ns": 141.406}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 512, "cycles": 155.914, "ns": 55.554}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -512, "cycles": 140.507, "ns": 53.657}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 640, "cycles": 404.539, "ns": 154.761}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 768, "cycles": 399.68, "ns": 152.877}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 896, "cycles": 402.61, "ns": 153.996}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 1024, "cycles": 47.138, "ns": 18.035}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -1024, "cycles": 55.024, "ns": 21.044}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 1280, "cycles": 410.173, "ns": 156.883}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 1536, "cycles": 399.874, "ns": 156.186}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 2048, "cycles": 110.29, "ns": 43.778}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -2048, "cycles": 91.561, "ns": 37.798}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 2560, "cycles": 419.337, "ns": 160.391}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 3072, "cycles": 410.999, "ns": 168.626}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 4096, "cycles": 174.226, "ns": 66.668}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -4096, "cycles": 140.041, "ns": 53.572}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 8192, "cycles": 199.448, "ns": 76.351}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -8192, "cycles": 199.771, "ns": 76.442}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 10240, "cycles": 436.381, "ns": 166.921}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 12288, "cycles": 447.783, "ns": 171.312}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 16384, "cycles": 460.302, "ns": 176.016}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -16384, "cycles": 449.763, "ns": 172.044}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 20480, "cycles": 451.263, "ns": 172.712}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 32768, "cycles": 443.985, "ns": 169.914}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 128, "cycles": 70.263, "ns": 26.871}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -128, "cycles": 53.029, "ns": 20.282}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 256, "cycles": 91.433, "ns": 34.991}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -256, "cycles": 114.962, "ns": 42.444}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 384, "cycles": 333.642, "ns": 120.309}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -384, "cycles": 392.187, "ns": 150.021}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 512, "cycles": 162.62, "ns": 62.176}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -512, "cycles": 151.372, "ns": 57.916}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 640, "cycles": 416.598, "ns": 159.352}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 768, "cycles": 425.668, "ns": 162.84}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 896, "cycles": 414.315, "ns": 158.408}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 1024, "cycles": 55.609, "ns": 21.287}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -1024, "cycles": 58.767, "ns": 22.494}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 1280, "cycles": 423.458, "ns": 161.967}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 1536, "cycles": 430.348, "ns": 164.679}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 2048, "cycles": 134.924, "ns": 49.826}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -2048, "cycles": 134.962, "ns": 51.659}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 2560, "cycles": 424.972, "ns": 162.589}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 3072, "cycles": 443.187, "ns": 163.702}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 4096, "cycles": 155.983, "ns": 59.691}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -4096, "cycles": 163.141, "ns": 62.42}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 6144, "cycles": 504.295, "ns": 192.891}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 8192, "cycles": 215.147, "ns": 82.262}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -8192, "cycles": 216.135, "ns": 82.672}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 10240, "cycles": 426.672, "ns": 163.224}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 12288, "cycles": 445.12, "ns": 170.281}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 16384, "cycles": 445.626, "ns": 170.507}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -16384, "cycles": 438.431, "ns": 167.623}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 20480, "cycles": 438.659, "ns": 167.724}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 32768, "cycles": 444.862, "ns": 170.246}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 128, "cycles": 48.026, "ns": 18.37}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -128, "cycles": 44.978, "ns": 17.224}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 256, "cycles": 76.675, "ns": 29.34}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -256, "cycles": 71.366, "ns": 27.311}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 384, "cycles": 321.242, "ns": 118.91}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -384, "cycles": 420.004, "ns": 158.642}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 512, "cycles": 160.175, "ns": 61.28}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -512, "cycles": 183.546, "ns": 65.412}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 640, "cycles": 421.04, "ns": 157.225}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 896, "cycles": 431.242, "ns": 159.179}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 1024, "cycles": 54.44, "ns": 20.839}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -1024, "cycles": 52.155, "ns": 19.946}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 1280, "cycles": 416.041, "ns": 159.156}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 1536, "cycles": 427.314, "ns": 163.486}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 2048, "cycles": 114.653, "ns": 43.872}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -2048, "cycles": 88.838, "ns": 32.417}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 3072, "cycles": 428.741, "ns": 160.335}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -4096, "cycles": 175.607, "ns": 62.651}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 6144, "cycles": 467.388, "ns": 166.569}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 8192, "cycles": 211.099, "ns": 77.399}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -8192, "cycles": 202.503, "ns": 72.17}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 10240, "cycles": 478.466, "ns": 170.509}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 12288, "cycles": 505.722, "ns": 180.223}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 16384, "cycles": 483.322, "ns": 176.564}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -16384, "cycles": 488.015, "ns": 173.985}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 20480, "cycles": 440.21, "ns": 168.358}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 32768, "cycles": 440.956, "ns": 168.768}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 128, "cycles": 90.084, "ns": 34.471}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -128, "cycles": 73.749, "ns": 28.202}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -256, "cycles": 88.613, "ns": 32.266}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 384, "cycles": 308.301, "ns": 117.721}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -384, "cycles": 421.328, "ns": 161.126}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 512, "cycles": 176.737, "ns": 64.671}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 768, "cycles": 426.769, "ns": 159.374}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 1024, "cycles": 63.112, "ns": 22.505}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -1024, "cycles": 63.845, "ns": 22.781}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 1536, "cycles": 469.135, "ns": 167.193}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 2048, "cycles": 130.21, "ns": 46.427}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -2048, "cycles": 122.097, "ns": 46.374}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 2560, "cycles": 405.617, "ns": 155.143}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 3072, "cycles": 412.316, "ns": 157.728}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 4096, "cycles": 165.582, "ns": 63.332}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -4096, "cycles": 156.116, "ns": 59.707}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 6144, "cycles": 429.47, "ns": 164.29}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 8192, "cycles": 202.222, "ns": 77.421}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -8192, "cycles": 203.087, "ns": 77.681}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 10240, "cycles": 413.273, "ns": 158.082}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 12288, "cycles": 444.073, "ns": 169.839}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 16384, "cycles": 430.75, "ns": 177.742}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": -16384, "cycles": 441.359, "ns": 170.182}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 20480, "cycles": 417.353, "ns": 172.295}
+{"run": "P stride", "core": "P", "when": "2026-12-23", "load": null, "what": "stride", "x": 32768, "cycles": 431.343, "ns": 178.062}
 {"run": "E pages", "core": "E", "when": "2026-12-23", "load": null, "what": "pages", "x": 32, "cycles": 4.012, "ns": 3.865}
 {"run": "E pages", "core": "E", "when": "2026-12-23", "load": null, "what": "pages", "x": 64, "cycles": 4.007, "ns": 2.739}
 {"run": "E pages", "core": "E", "when": "2026-12-23", "load": null, "what": "pages", "x": 96, "cycles": 4.508, "ns": 3.443}
