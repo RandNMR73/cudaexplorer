@@ -36,6 +36,47 @@ def machine():
     return out
 
 
+def why_not():
+    """Which machine this really is, and what JAX says about its TPU. It only reads."""
+    from importlib import metadata
+
+    import jax
+    from jax._src import xla_bridge
+    out = []
+
+    def version(name):
+        try:
+            return metadata.version(name)
+        except metadata.PackageNotFoundError:
+            return "not installed"
+    found = []
+    for path in glob.glob("/sys/bus/pci/devices/*/vendor"):
+        try:
+            if open(path).read().strip() == "0x1ae0":
+                found.append(open(path[:-6] + "device").read().strip())
+        except OSError:
+            pass
+    chips = {"0x0027": "v2 or v3", "0x005e": "v4", "0x0062": "v5p", "0x0063": "v5e", "0x006f": "v6e"}
+    seen = [chips[d] for d in found if d in chips]
+    out.append("TPU chips on this machine: " + (", ".join(seen) or "none found") + f" (Google devices: {' '.join(sorted(found)) or 'none'})")
+    out.append("device files: " + (" ".join(sorted(glob.glob("/dev/accel*") + glob.glob("/dev/vfio/*"))) or "none"))
+    out.append(f"processors: {os.cpu_count()}, " + ", ".join(f"{n} {version(n)}" for n in ("jax", "jaxlib", "libtpu")))
+    out.append("settings: " + (" ".join(f"{k}={os.environ[k]}" for k in ("JAX_PLATFORMS", "PJRT_DEVICE", "TPU_ACCELERATOR_TYPE") if k in os.environ) or "none"))
+    try:
+        said = str(jax.devices("tpu"))
+    except Exception as err:  # noqa: BLE001 - the reason is what we're after
+        first = getattr(xla_bridge, "_backend_errors", {}).get("tpu")       # what went wrong when JAX tried, if it kept it
+        said = " ".join(str(first or err).split())[:600]
+    out.append("JAX about the TPU: " + said)
+    if version("libtpu") == "not installed":
+        out.append("So: the TPU's driver, libtpu, isn't installed here. Colab's TPU machines have it and its ordinary ones don't.")
+    elif seen:
+        out.append("So: the chip and its driver are here, but JAX didn't start it. Try Runtime > Restart session, then Run all.")
+    else:
+        out.append("So: the driver is here, but no TPU chip that this notebook knows.")
+    return "\n".join(out)
+
+
 def check():
     """Stop early, with what to do, when there is no TPU."""
     m = machine()
@@ -43,7 +84,8 @@ def check():
         raise SystemExit(f"This notebook is running on {m['kind']}, not a TPU.\n"
                          "Colab: Runtime > Change runtime type > choose a TPU > Save, then Runtime > Run all.\n"
                          "Kaggle: open the notebook with Edit (the pencil), then Settings > Accelerator > choose a TPU, then Run All.\n"
-                         "The Settings tab on the notebook's own page doesn't have it. A TPU that is missing or greyed out there usually needs a verified phone number.")
+                         "The Settings tab on the notebook's own page doesn't have it. A TPU that is missing or greyed out there usually needs a verified phone number.\n\n"
+                         "If you did choose a TPU, this is what the machine says:\n" + why_not())
     print(f"{m['kind']}: {m['chips']} chip{'s' if m['chips'] > 1 else ''}, JAX {m['jax']}")
     if m["chips"] == 1:
         print("One chip, so traffic between chips can't be tested here. The programs for it are skipped and marked so.")
