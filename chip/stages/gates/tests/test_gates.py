@@ -164,7 +164,7 @@ class Proof(Case):
         got = self.wrong(designs.POINTED, r"__(nand|nor)2_1", lambda m: "__" + {"nand": "nor", "nor": "nand"}[m[1]] + "2_1")
         self.assertNotEqual({b["status"] for b in got["data"]["proof"]}, {"proven"})
 
-    def wrong(self, text, cell, change):
+    def wrong(self, text, cell, change, **options):
         """The proof of a design in whose finished gates one cell was swapped for another."""
         flow = sys.modules["chip_stage_gates.flow"]
         real, changed = flow.second, []
@@ -177,7 +177,7 @@ class Proof(Case):
             changed.append(f.read_text() != was)
             return got
         with mock.patch.object(flow, "second", second):
-            got = self.gates(text, {"prove": True})
+            got = self.gates(text, {"prove": True, **options})
         self.assertEqual(changed, [True])
         self.assertTrue(self.said(got, "UNPROVEN"))
         return got
@@ -445,6 +445,26 @@ class Processes(Case):
         got = self.gates(designs.REGISTER, {"process": "asap7"})
         self.assertEqual(self.number(got, "Bits kept in registers"), 16)
         self.assertTrue(any("teaching" in c for c in got["caveats"]))
+
+    def test_registers_keep_their_names_and_lines(self):
+        """asap7's registers only give the opposite of their bit. Each must still be known by its name and line, as on sky130hd."""
+        for process in ("sky130hd", "asap7"):
+            got = self.gates(designs.MULTIPLY, {"process": process})
+            rows = {r[0]["line"]: r[3] for r in self.table(got, "By line")["rows"] if isinstance(r[0], dict)}
+            self.assertEqual([rows[n] for n in (4, 5, 6)], [4, 4, 8], process)
+            block = json.loads((self.out / "block0.json").read_text())
+            names = {x[4] for x in block["gates"] if block["types"][x[0]][2] == "state"}
+            self.assertEqual(names, {*(f"{n}[{k}]" for n in "xy" for k in range(4)), *(f"slow[{k}]" for k in range(8))})
+            self.assertFalse(self.said(got, "GONE"))
+            self.assertRegex(got["data"]["paths"][0]["to"], r"^(output )?slow\[")
+            self.assertLess(got["data"]["untold"] / got["data"]["area"], 0.1)
+
+    def test_asap7_is_proven_too(self):
+        for text in (designs.MULTIPLY, designs.POINTED):
+            got = self.gates(text, {"process": "asap7", "prove": True})
+            self.assertEqual({b["status"] for b in got["data"]["proof"]}, {"proven"}, got["data"]["proof"])
+        got = Proof.wrong(self, designs.POINTED, r"\b(NAND|NOR)2x(p?\d+)_", lambda m: {"NAND": "NOR", "NOR": "NAND"}[m[1]] + f"2x{m[2]}_", process="asap7")
+        self.assertNotEqual({b["status"] for b in got["data"]["proof"]}, {"proven"})
 
     def test_nothing_of_the_library_is_left_behind(self):
         self.gates(designs.REGISTER, {"process": "asap7"})

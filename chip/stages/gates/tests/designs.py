@@ -62,6 +62,16 @@ MEMORY = """module memory #(parameter WORDS = 1024)(input logic clk, write, inpu
   assign now = words[at];
 endmodule
 """
+# On asap7 ABC takes the inverters behind x and y into the multiplier, and with them the only wires that have their names
+MULTIPLY = """module multiply(input logic clk, input logic [3:0] a, b, output logic [7:0] slow);
+  logic [3:0] x, y;
+  always_ff @(posedge clk) begin
+    x <= a;
+    y <= b;
+    slow <= x * y + x;
+  end
+endmodule
+"""
 # Three things a proof stumbles over: a pointer wider than the memory it points into, two names for one wire (go is the memory's write enable), and a register whose top bits are always 0
 POINTED = """module pointed(input logic clk, rst, start, input logic [4:0] many, input logic [31:0] from, d, output logic [31:0] x, y, output logic busy);
   logic [31:0] words[128];

@@ -58,8 +58,10 @@ class Version:
         job.say("Following each cell back to its line…")
         self.registers = {m: self.states(x) for m, x in got.source.items()}
         self.nets = {m: trace.Net(x, lib, self.after) for m, x in self.after.items()}
+        self.held, self.turned = {}, {}
         for m, net in self.nets.items():
             was = trace.Net(self.before[m], lib, self.before)
+            self.held[m], self.turned[m] = self.holds(m, was)
             srcs = {n: c["attributes"].get("src", "") for n, c in self.before[m]["cells"].items()}
             trace.trace(was, net, lambda g, s=srcs: self.of_gate(s.get(g.name, "")), lambda n, i, bit=False, m=m: self.owner(m, n, i, bit))
             for i, g in enumerate(net.gates):
@@ -166,7 +168,7 @@ class Version:
             got = next((self.of_memory(m) for m in self.read.memories if m["module"] == mod and m["cell"] == g.name), got)
         elif g.kind in ("register", "latch"):
             for b in (x for p in g.outs for x in g.pins.get(p, [])):
-                name = self.names(net).get(b, ("",))[0]
+                name = self.held[mod].get(g.name, self.names(net).get(b, ("",)))[0]
                 m = re.fullmatch(r"(.*)\[(\d+)\]", name)
                 memory = m and next((x for x in self.built if x["module"] == mod and x["name"] == m[1]), None)
                 if memory:
@@ -181,6 +183,29 @@ class Version:
             got = self.of_gate(net.mod["cells"][g.name]["attributes"].get("src", ""))
         self.found[key] = got
         return got
+
+    def holds(self, mod, was) -> tuple[dict, set]:
+        """{register cell: the bit of the source it keeps, as (signal, its place in it)}, and those cells that give the opposite of it. From just before ABC, when a cell that only gives the opposite of its bit
+        (all of asap7's do) still has its inverter behind it. ABC may take that into other logic, but it leaves the registers and their cells' names as they are."""
+        names, out, turned = self.names(was), {}, set()
+        built = {m["name"] for m in self.built if m["module"] == mod}
+
+        def kept(name):
+            home, signal = self.home(mod, name)
+            return signal in self.registers.get(home, {}) or re.sub(r"\[\d+\]$", "", name) in built
+        for g in was.gates:
+            if g.kind not in ("register", "latch"):
+                continue
+            bits = [b for p in g.outs for b in g.pins.get(p, [])]
+            for turns in range(3):
+                found = next((names[b] for b in bits if b in names and kept(names[b][0])), None)
+                if found:
+                    out[g.name] = found
+                    if turns % 2:
+                        turned.add(g.name)
+                    break
+                bits = [b for x in bits for j, _, _ in was.readers.get(x, []) if was.gates[j].type == "$_NOT_" for b in was.gates[j].pins["Y"]]
+        return out, turned
 
     def names(self, net) -> dict:
         """The signal and place of each bit. A register's own name goes first: other names are often only another way to say it."""
@@ -229,6 +254,8 @@ class Version:
         g = net.gates[i]
         if g.kind == "macro":
             return next((m["name"] for m in self.read.memories if m["module"] == mod and m["cell"] == g.name), g.name)
+        if g.name in self.held[mod]:
+            return self.spell(mod, *self.held[mod][g.name])
         for b in (x for p in g.outs for x in g.pins.get(p, [])):
             if b in self.names(net):
                 return self.spell(mod, *self.names(net)[b])
@@ -389,18 +416,23 @@ class Version:
     def lost_in(self, mod) -> list[dict]:
         out, net = [], self.nets[mod]
         kept = {m["name"] for m in self.read.memories if m["module"] == mod}
+        still = {self.held[mod][g.name] for g in net.gates if g.name in self.held[mod]}
         zero = zeros(self.read.source[mod]) if mod in self.read.source else None
         for name, (place, bits, _) in sorted(self.registers.get(mod, {}).items()):
             base = re.sub(r"\[\d+\]$", "", name)
-            if base in kept or name in kept:
+            if base in kept or name in kept or "$" in name:             # a $: one that Yosys made up, for a function's own variables
                 continue
+            first = self.read.source[mod]["netnames"][name]["bits"] if zero else []
             there = net.mod["netnames"].get(name, {}).get("bits", [])
             why = defaultdict(list)
             for k in sorted(bits):
+                if (name, k) in still:
+                    continue
                 b = there[k] if k < len(there) else None
-                if there and k >= len(there):
-                    was = self.read.source[mod]["netnames"][name]["bits"]  # Yosys made it narrower, and doesn't say why
-                    why["always 0" if zero(was[k]) else "a copy of the bit below, or not used"].append(k)
+                if first and zero(first[k]):
+                    why["always 0"].append(k)
+                elif there and k >= len(there):                         # Yosys made it narrower, and doesn't say why
+                    why["a copy of the bit below, or not used"].append(k)
                 elif b in ("0", "1"):
                     why[f"always {b}"].append(k)
                 elif b == "x" or b is None or b not in net.driver:
