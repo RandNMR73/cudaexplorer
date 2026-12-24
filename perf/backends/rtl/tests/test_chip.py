@@ -39,7 +39,7 @@ def obey(m, k, n, s, seed=1):
     signed = lambda raw: [v - 256 if v > 127 else v for v in raw]                                                             # noqa: E731
     memory = signed(tiler.panels(a, m, k, p["i_n"], grid, True) + tiler.panels(b, k, n, p["j_n"], grid, False))
     pad, coming, reading, sums, out = {}, set(), set(), None, {}
-    for op, x, y, count, rows, cols, first in p["commands"]:
+    for op, x, y, count, rows, cols, ends in p["commands"]:
         if op != tiler.MUL and op != tiler.WAIT:
             coming = set()                                              # the mover takes one at a time: this one starts when the last has finished
         if op == tiler.LOAD:
@@ -54,7 +54,7 @@ def obey(m, k, n, s, seed=1):
         elif op == tiler.MUL:
             reading = set(range(x, x + count)) | set(range(y, y + count))
             assert not reading & coming, "a multiply reads what is still being loaded"
-            if first:
+            if ends & 1:
                 sums = [[0] * grid for _ in range(grid)]
             for step in range(count):
                 for r in range(rows):
@@ -204,20 +204,27 @@ class HardwareTest(unittest.TestCase):
 
 def held_out() -> int:
     """How many of the causes written down beforehand were right. Nothing is to be tuned on these sizes. The first set gave 7 of 8 on its first run; the miss
-    (64 x 8 x 64) showed that a wait for two things at once was given to the wrong one. The second set was written after that was changed and before it ran."""
+    (64 x 8 x 64) showed that a wait for two things at once was given to the wrong one. The second set was written after that was changed and before it ran.
+    Those two are runs without OVERLAP. The third was written before the hardware for OVERLAP was: a cause, and how many times faster than without it."""
     for name, rows in json.loads((design.DESIGNS / "abacus/held_out.json").read_text()).items():
-        held_out_set(name, rows)
+        if sys.argv[-1] in ("--held-out", name):
+            held_out_set(name, rows)
     return 0
 
 
 def held_out_set(name, rows):
-    good = 0
+    good = near = 0
     for c in rows:
         r = chip.run(c["work"], c["set"])
         good += r["main_cause"] == c["cause"]
         top = ", ".join(f"{k} {v:.0%}" for k, v in sorted({x["cause"]: sum(y["share"] for y in r["reasons"] if y["cause"] == x["cause"]) for x in r["reasons"]}.items(), key=lambda x: -x[1])[:3])
         print(f"{'ok ' if r['main_cause'] == c['cause'] else 'NO '} {'x'.join(map(str, c['work'])):<12} {chip.words(c['set']) or 'default':<48} expected {c['cause']:<11} got {r['main_cause']:<11} {r['cycles']:>9,} cycles: {top}", flush=True)
-    print(f"{name} set: {good} of {len(rows)} main causes as expected", flush=True)
+        if "faster" in c:
+            before = chip.run(c["work"], {**c["set"], "OVERLAP": 0})["cycles"]
+            (low, high), got = c["faster"], before / r["cycles"]
+            near += low <= got <= high
+            print(f"      {'ok ' if low <= got <= high else 'NO '} expected {low} to {high} times faster, got {got:.3f}: {before:,} to {r['cycles']:,}", flush=True)
+    print(f"{name} set: {good} of {len(rows)} main causes as expected" + (f", {near} of {len(rows)} speed-ups in their range" if "faster" in rows[0] else ""), flush=True)
 
 
 if __name__ == "__main__":
