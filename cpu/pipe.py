@@ -311,6 +311,8 @@ def says(b, names, prog, index, rows):
     who = f"{_op(prog, b['op'])}{_line(rows, index, b['op'])}"
     if kind == "front":
         return "The core follows one jump a cycle, and this loop is shorter than a cycle's places: the rest stay empty." if part == "jump" else "Nothing had come from the front end."
+    if kind == "wait":
+        return {"result": f"It starts in order, and the next one waits for {who}.", "unit": f"It starts in order, and the unit {who} needs is taken.", "pair": f"It starts in order, and {who} can't start beside the one before it."}[part]
     if kind == "guess":
         return f"After a wrong guess of {who}: the right instructions weren't there yet."
     full = f"{names.get(part, part)} {'all taken' if 'registers' in names.get(part, part) else 'full'}"

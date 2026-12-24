@@ -6,6 +6,8 @@ nobody knows the real one: the oldest instruction that is ready goes first, to t
 from __future__ import annotations
 
 import heapq
+import importlib.util
+from pathlib import Path
 
 MOMENTS = ("fetched", "decoded", "renamed", "issued", "done", "retired", "written")
 MOST = 200_000                          # cycles: a loop that needs more is cut there, and says so
@@ -59,6 +61,9 @@ def parts(chip, core):
     for p in mine:
         if p["kind_of"] != "queue" or "held" not in p:
             continue
+        if isinstance(p.get("size"), dict) and p["size"].get("weak"):
+            left.append(f"{p['name']}: the only size there is comes from a weak source, so it never stops the core here.")
+            continue
         if _value(p, "size") is None and p["held"][0] == "renamed":
             left.append(f"{p['name']}: its size isn't known, so it never stops the core here.")
         if _value(p, "size") is not None and p["held"][0] == "renamed":
@@ -77,8 +82,16 @@ def parts(chip, core):
     fetch = min((_value(p, "width") for p in mine if p["kind_of"] == "width" and p["stage"] == "front" and line and line["id"] in p.get("next", []) and _value(p, "width")), default=None)
     if line and _value(line, "size") is None:
         left.append(f"{line['name']}: its size isn't known. The model gives it room for four cycles of fetching.")
+    for p in mine:
+        for k in ("width", "latency", "rate", "count"):
+            if isinstance(p.get(k), dict) and p[k].get("weak") and p[k].get("value") is not None:
+                left.append(f"{p['name']}: this result rests on {_value(p, k):g} {p[k].get('unit', '')}, from a weak source.")
+    for w in work.values():
+        for k in ("latency", "rate"):
+            if isinstance(w.get(k), dict) and w[k].get("weak"):
+                left.append(f"{w.get('name', w['id'])}: its {k} is from a weak source.")
     end = next((_value(p, "width") for p in mine if p["kind_of"] == "width" and p["stage"] == "end" and _value(p, "width") and not p["width"].get("least")), None)
-    return {"width": int(_value(narrow, "width")), "narrow": narrow["id"], "whole": bool(narrow.get("whole")), "queues": queues, "units": units, "work": work, "left": left, "jump": jump, "wrong": _value(wrong, "latency") if wrong else None, "end": end,
+    return {"width": int(_value(narrow, "width")), "narrow": narrow["id"], "whole": bool(narrow.get("whole")), "jumps": _value(narrow, "jumps"), "queues": queues, "units": units, "work": work, "left": left, "jump": jump, "wrong": _value(wrong, "latency") if wrong else None, "end": end,
             "fetch": fetch, "line": _value(line, "size", 4 * int(fetch)) if fetch else None}
 
 
@@ -98,7 +111,7 @@ class _Even:
         return whole + (1 if up else 0)
 
 
-def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360):
+def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360, stall=0):
     """`program`: one turn, in program order, each {"class", "uses", "defs"} and, where it matters:
        "latency"  instead of the class's own.             "late"     {register: cycles}: wanted only that much later than the rest
        "late_ones" [registers] that may come as much later as the class's own `late` says
@@ -108,12 +121,14 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360):
        "each"     [{…}, …] any of these again for turn 0, 1, …, repeated
        "data"     the register a store writes to memory.  "hand"     "steady": a load of one unmoving place, which this core may hand over by name; "named": it always does
        "quick"    [registers] it writes that are ready after one cycle, whatever the rest takes: a pointer that moves on
+    `stall`: nothing enters before this cycle, so what is fetched piles up: how a loop goes on once it has fallen behind.
     `points`: how finely each queue's filling is told: at most so many numbers, each the highest of some cycles.
     `keep`: turns whose instructions are listed one by one, first and count. The slots are those of the settled part, the last `settle` of the turns."""
     if not program:
         raise Refused("There is nothing to run.")
     m, count, even = parts(chip, core), len(program), _Even()
     inorder = next((c.get("order") == "in" for c in chip.get("cores", []) if c.get("id") == core), False)      # nothing starts before all that came earlier has
+    pairs, mates = _pairs(chip, core, m["left"]) if inorder else None, []      # those that started in this cycle
     W, queues, units = m["width"], m["queues"], m["units"]
     for op in program:
         op.setdefault("writes", {})
@@ -255,6 +270,8 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360):
                 return "wait:result", at["kind"], S[p]["i"], at.get("level") or S[p]["op"]["class"]
         if not any(q.need(op) for q in behind.values()) and not any(op["class"] in u.takes and u.free < cycle + 1 - 1e-9 for u in units):
             return "wait:unit", "unit", program_at(op), op["class"]
+        if pairs and mates and not pairs(mates, op):
+            return "wait:pair", "pair", program_at(op), op["class"]
         return None
 
     def program_at(op):
@@ -334,8 +351,10 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360):
             heapq.heappush(ends, (s["done"], n))
             release(n, "issued")
         # in: names, places and registers
+        mates.clear()
         used, why = 0, all_or_none() if m["whole"] else None
-        while used < W and buffer and why is None:
+        passed = 0
+        while used < W and buffer and why is None and cycle >= stall and not (m["jumps"] and passed >= m["jumps"]):
             n = buffer[0]
             op = _at(program[n % count], n // count)
             if op.get("joined") and n:
@@ -361,6 +380,7 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360):
                 for r in op.get("defs", ()):
                     made[r] = n
                 buffer.pop(0)
+                passed += bool(op.get("taken"))
                 if op.get("wrong_now"):
                     waits_for = n
                 continue
@@ -393,6 +413,8 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360):
                 break
             buffer.pop(0)
             used += 1
+            mates.append(op)
+            passed += bool(op.get("taken"))
             s = S[n] = _state(n, count, op, cycle, 0)
             s["decoded"] = marks.pop(n, cycle)
             s["sched"] = sched.id if sched else None
@@ -555,6 +577,17 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360):
     if head < total:
         m["left"].append(f"Cut after {MOST:,} cycles.")
     return _result(m, S[:total], program, count, turns, lost, queues, units, cycle, first, keep, settled_at, points)
+
+
+def _pairs(chip, core, left):
+    """An in-order core's rule for what may start together, from core/pairs.py: a function of those started this cycle and the next one, or None."""
+    f = Path(__file__).resolve().parent / "pairs.py"
+    if not f.exists():
+        return None
+    spec = importlib.util.spec_from_file_location("core_pairs", f)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.rule(chip, core, left)
 
 
 def _at(op, turn):

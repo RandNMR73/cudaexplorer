@@ -15,7 +15,7 @@ def said(f):
     if f.get("value") is None:
         return "not known"
     v = f["value"]
-    return f"{'at least ' if f.get('least') else 'at most ' if f.get('most') else ''}{f'{v:,.2f}'.rstrip('0').rstrip('.') if isinstance(v, float) else f'{v:,}' if isinstance(v, int) else v}{' ' + f['unit'] if f.get('unit') else ''} ({f['kind'][0]})"
+    return f"{'weak source: ' if f.get('weak') else ''}{'at least ' if f.get('least') else 'at most ' if f.get('most') else ''}{f'{v:,.2f}'.rstrip('0').rstrip('.') if isinstance(v, float) else f'{v:,}' if isinstance(v, int) else v}{' ' + f['unit'] if f.get('unit') else ''} ({f['kind'][0]})"
 
 
 def chip_(got, which):
@@ -117,7 +117,7 @@ def pipe_full(name):
 
 
 def cause(c, names):
-    return "used" if c == "used" else "unexplained" if c == "unexplained" else "wrong guesses" if c == "guess" else "after a jump" if c == "front:jump" else "front end empty" if c.startswith("front") else pipe_full(names[c[5:]])
+    return "used" if c == "used" else "unexplained" if c == "unexplained" else "wrong guesses" if c == "guess" else {"result": "waits for a result", "unit": "waits for a unit", "pair": "can't start together"}[c[5:]] if c.startswith("wait:") else "after a jump" if c == "front:jump" else "front end empty" if c.startswith("front") else pipe_full(names[c[5:]])
 
 
 def text(got, g, title):

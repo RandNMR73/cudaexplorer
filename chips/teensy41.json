@@ -1,0 +1,126 @@
+{
+ "id": "teensy41",
+ "name": "Teensy 4.1",
+ "maker": "PJRC",
+ "kind": "microcontroller",
+ "page": "/embedded/#board=teensy41",
+ "units": [
+  {
+   "id": "core",
+   "name": "Cortex-M7",
+   "parent": null,
+   "count": 1,
+   "about": "Runs the program, with no operating system unless you add one."
+  },
+  {
+   "id": "ram",
+   "name": "RAM1, tightly coupled",
+   "parent": null,
+   "count": 1,
+   "about": "Holds code and data the core reaches without waiting."
+  },
+  {
+   "id": "ram2",
+   "name": "RAM2",
+   "parent": null,
+   "count": 1,
+   "about": "Slower, behind the data cache; good for DMA."
+  },
+  {
+   "id": "flash",
+   "name": "Flash",
+   "parent": null,
+   "count": 1,
+   "about": "A separate chip. Code is copied from it to RAM1 at the start, unless marked FLASHMEM."
+  },
+  {
+   "id": "l1i",
+   "name": "Instruction cache",
+   "parent": "core",
+   "count": 1,
+   "about": "For code that isn't in tightly coupled memory."
+  },
+  {
+   "id": "l1d",
+   "name": "Data cache",
+   "parent": "core",
+   "count": 1,
+   "about": "For data that isn't in tightly coupled memory."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "core",
+   "name": "clock",
+   "value": 600000000,
+   "unit_of": "Hz",
+   "kind": "documented",
+   "source": "https://www.pjrc.com/store/teensy41.html",
+   "note": ""
+  },
+  {
+   "unit": "core",
+   "name": "issue width",
+   "value": 2,
+   "unit_of": "instructions/cycle",
+   "kind": "documented",
+   "source": "https://www.pjrc.com/store/teensy41.html",
+   "note": ""
+  },
+  {
+   "unit": "ram",
+   "name": "size",
+   "value": 524288,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://www.pjrc.com/store/teensy41.html",
+   "note": "Code and data share it."
+  },
+  {
+   "unit": "ram2",
+   "name": "size",
+   "value": 524288,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://www.pjrc.com/store/teensy41.html",
+   "note": ""
+  },
+  {
+   "unit": "flash",
+   "name": "size",
+   "value": 8126464,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://www.pjrc.com/store/teensy41.html",
+   "note": "What programs may use of the 8 MB chip."
+  },
+  {
+   "unit": "l1i",
+   "name": "size",
+   "value": 32768,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://www.pjrc.com/store/teensy41.html",
+   "note": ""
+  },
+  {
+   "unit": "l1d",
+   "name": "size",
+   "value": 32768,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://www.pjrc.com/store/teensy41.html",
+   "note": ""
+  },
+  {
+   "unit": "flash",
+   "name": "wait",
+   "value": null,
+   "unit_of": "cycles",
+   "kind": "unknown",
+   "source": "https://www.pjrc.com/store/teensy41.html",
+   "note": "PJRC only says that there is a delay when the cache doesn't hold the code."
+  }
+ ],
+ "curves": []
+}

@@ -1,0 +1,149 @@
+{
+ "id": "pi5",
+ "name": "Raspberry Pi 5",
+ "maker": "Raspberry Pi",
+ "kind": "cpu",
+ "page": "/embedded/#board=pi5",
+ "units": [
+  {
+   "id": "core",
+   "name": "Cortex-A76",
+   "parent": null,
+   "count": 4,
+   "about": "Runs one program at a time under Linux."
+  },
+  {
+   "id": "l1i",
+   "name": "L1 instruction cache",
+   "parent": "core",
+   "count": 1,
+   "about": "Holds the code that ran last."
+  },
+  {
+   "id": "l1d",
+   "name": "L1 data cache",
+   "parent": "core",
+   "count": 1,
+   "about": "Holds the data used last."
+  },
+  {
+   "id": "l2",
+   "name": "L2 cache",
+   "parent": null,
+   "count": 4,
+   "about": "Behind the L1 caches."
+  },
+  {
+   "id": "l3",
+   "name": "L3 cache",
+   "parent": null,
+   "count": 1,
+   "about": "Shared by the four cores."
+  },
+  {
+   "id": "ram",
+   "name": "Memory",
+   "parent": null,
+   "count": 1,
+   "about": "The board's own DRAM; its size depends on the model."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "core",
+   "name": "chip",
+   "value": "BCM2712",
+   "unit_of": "",
+   "kind": "documented",
+   "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+   "note": ""
+  },
+  {
+   "unit": "core",
+   "name": "clock",
+   "value": 2400000000,
+   "unit_of": "Hz",
+   "kind": "documented",
+   "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+   "note": ""
+  },
+  {
+   "unit": "l1i",
+   "name": "size",
+   "value": 65536,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+   "note": "Each core's."
+  },
+  {
+   "unit": "l1d",
+   "name": "size",
+   "value": 65536,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+   "note": "Each core's."
+  },
+  {
+   "unit": "l2",
+   "name": "size",
+   "value": 524288,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+   "note": "Each core's."
+  },
+  {
+   "unit": "l3",
+   "name": "size",
+   "value": 2097152,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://www.raspberrypi.com/documentation/computers/processors.html",
+   "note": "Shared."
+  }
+ ],
+ "curves": [],
+ "core": "cortex-a76",
+ "fpu": "double",
+ "simd": true,
+ "build": {
+  "arch": "arm64",
+  "triple": "aarch64-none-elf",
+  "flags": [
+   "-mcpu=cortex-a76"
+  ],
+  "opt": "-O3"
+ },
+ "timing": {
+  "by": "llvm-mca",
+  "cpu": "cortex-a76",
+  "table": "Neoverse N1",
+  "own": false,
+  "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/AArch64/AArch64Processors.td",
+  "warn": "LLVM has no table of its own for this core. It uses the Neoverse N1's."
+ },
+ "emulator": {
+  "program": "qemu-system-aarch64",
+  "machine": "virt",
+  "cpu": "cortex-a76",
+  "exact": false,
+  "says": "QEMU's general ARM machine with a Cortex-A76. QEMU has no Raspberry Pi 5",
+  "source": "https://www.qemu.org/docs/master/system/arm/virt.html",
+  "rom": 1075838976,
+  "rom_size": 100663296,
+  "ram": null,
+  "room": 67108864
+ },
+ "code": {
+  "runs": "memory",
+  "through": "l1i"
+ },
+ "recording": {
+  "how": "linux-perf",
+  "part": "0xd0b",
+  "events": "https://github.com/torvalds/linux/tree/master/tools/perf/pmu-events/arch/arm64/arm/cortex-a76",
+  "width": 4
+ }
+}

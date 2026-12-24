@@ -136,6 +136,17 @@ class CommandTest(Front):
             self.assertEqual(code, 1)
             self.assertIn(said, " ".join(err.split()))
         self.assertIn("any program with --run", self.run_cli("hardware")[1])
+
+    def test_a_program_that_must_start_only_once(self):
+        self.toy(text=TOY % {"ok": True, "cost": ""} + PROGRAM)
+        code, _, err = self.run_cli("why", "--on", "toy", "--once", "--run", sys.executable)
+        self.assertEqual((code, self.ran()), (1, False))
+        self.assertIn("Nothing was run", " ".join(err.split()))
+        self.toy(text=TOY % {"ok": True, "cost": ""} + PROGRAM + "ONCE, RUNS = True, 2\n")
+        self.assertEqual(self.run_cli("why", "--on", "toy", "--once", "--run", sys.executable)[0], 0)
+        self.assertTrue(cli.find("last")["request"]["once"])
+        self.assertIn("runs it twice", self.run_cli("hardware")[1])
+        self.assertIn("before --run", " ".join(self.run_cli("why", "--once", "x.toy:sum")[2].split()))
         self.assertIn("proven", self.run_cli("hardware")[1])
 
     def test_a_program_from_an_agent(self):
@@ -251,6 +262,16 @@ class CommandTest(Front):
         self.assertEqual(json.loads(self.run_cli("compare", b, a, "--json")[1])["verdict"], "slower")
         self.assertEqual(json.loads(self.run_cli("compare", a, a, "--json")[1])["verdict"], "unclear")
 
+    def test_a_count_of_instructions_is_never_faster(self):
+        self.run_cli("why", f"{self.file}:sum")
+        k = cli.find("last")
+        k["record"]["metric"].update(unit="instructions")
+        less = json.loads(json.dumps(k))
+        less["record"]["metric"].update(value=1, low=1, high=1)
+        d = cli.compare(k, less)
+        self.assertEqual(d["verdict"], "unclear")
+        self.assertIn("isn't known", cli.compare_text(d, k, less))
+
     def test_compare_refuses_what_differs(self):
         self.run_cli("why", f"{self.file}:sum")
         k = cli.find("last")
@@ -332,7 +353,7 @@ class AgentTest(Front):
         c = Client(self)
         self.assertEqual(c.greet()["protocolVersion"], "2025-11-25")
         tools = c.ask("tools/list")["result"]["tools"]
-        self.assertEqual([t["name"] for t in tools], ["hardware", "explain", "read_record", "look", "compare", "history", "forms", "instruction", "find_instructions"])
+        self.assertEqual([t["name"] for t in tools], ["hardware", "explain", "read_record", "look", "compare", "history", "forms", "instruction", "find_instructions", "chip", "ask_chip"])
         self.assertEqual(c.ask("ping")["result"], {})
         self.assertEqual(c.tool("hardware")["hardware"][0]["title"], "Toy chip")
         a = c.tool("explain", file=str(self.file), function="sum", threads=3, inputs={"n": 64, "fast": True})
@@ -357,7 +378,9 @@ class AgentTest(Front):
         s.do_instruction({"what": "add"})
         s.do_find_instructions({"query": "add"})
         s.do_forms({"file": str(self.file)})
-        self.assertEqual(ran, [(None, mcp.ATLAS), (None, mcp.ATLAS), (None, mcp.FORMS)])
+        s.do_chip({"id": "toy", "unit": "core"})
+        s.do_ask_chip({"code": "nop"})
+        self.assertEqual(ran, [(None, mcp.ATLAS), (None, mcp.ATLAS), (None, mcp.FORMS), (None, mcp.CHIPS), (None, mcp.CHIPS)])
 
     def test_the_revision_without_a_handshake(self):
         c = Client(self, modern=True)

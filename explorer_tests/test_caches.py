@@ -77,6 +77,11 @@ class Programs(unittest.TestCase):
 
 
 class Chips(unittest.TestCase):
+    def test_a_modelled_value_is_not_marked_measured(self):
+        import deepcli
+        marks = [deepcli.said({"size": {"value": 20, "unit": "cycles", "kind": k}}, "size") for k in ("measured", "documented", "modelled", "simulated")]
+        self.assertEqual(marks, ["20 cycles (m)", "20 cycles (d)", "20 cycles (~)", "20 cycles (simulated)"])
+
     def test_every_file_is_sound(self):
         done = subprocess.run([sys.executable, str(ROOT / "cache/check.py")], capture_output=True, text=True)
         self.assertEqual(done.returncode, 0, done.stdout)

@@ -1,0 +1,183 @@
+{
+ "id": "die-m4max",
+ "name": "Apple M4 Max (the die)",
+ "maker": "Apple",
+ "kind": "cpu",
+ "page": "/forensics/#die=m4max",
+ "units": [
+  {
+   "id": "p_core",
+   "name": "performance core",
+   "parent": null,
+   "count": 12,
+   "about": "A fast CPU core."
+  },
+  {
+   "id": "e_core",
+   "name": "efficiency core",
+   "parent": null,
+   "count": 4,
+   "about": "A small CPU core."
+  },
+  {
+   "id": "gpu_core",
+   "name": "GPU core",
+   "parent": "gpu_cluster",
+   "count": 40,
+   "about": "A shader core."
+  },
+  {
+   "id": "gpu_cluster",
+   "name": "GPU cluster",
+   "parent": null,
+   "count": 4,
+   "about": "A group of GPU cores with its own bit mask."
+  },
+  {
+   "id": "pl2_mb",
+   "name": "MB of performance L2",
+   "parent": null,
+   "count": 1,
+   "about": "L2 of the performance cores, all clusters together."
+  },
+  {
+   "id": "el2_mb",
+   "name": "MB of efficiency L2",
+   "parent": null,
+   "count": 1,
+   "about": "L2 of the efficiency cores."
+  },
+  {
+   "id": "mem_bits",
+   "name": "bit of memory bus",
+   "parent": null,
+   "count": 1,
+   "about": "How wide the path to memory is."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "p_core",
+   "name": "In the full design, one die",
+   "value": 12,
+   "unit_of": "performance cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "e_core",
+   "name": "In the full design, one die",
+   "value": 4,
+   "unit_of": "efficiency cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "gpu_core",
+   "name": "In the full design, one die",
+   "value": 40,
+   "unit_of": "GPU cores",
+   "kind": "modelled",
+   "source": "the most sold; no public reading of the design's own count found",
+   "note": "Inferred: the most sold; no public reading of the design's own count found"
+  },
+  {
+   "unit": "gpu_cluster",
+   "name": "In the full design, one die",
+   "value": 4,
+   "unit_of": "GPU clusters",
+   "kind": "modelled",
+   "source": "as on M3 Max",
+   "note": "Inferred: as on M3 Max"
+  },
+  {
+   "unit": "pl2_mb",
+   "name": "In the full design, one die",
+   "value": 32,
+   "unit_of": "MB of performance L2",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "el2_mb",
+   "name": "In the full design, one die",
+   "value": 4,
+   "unit_of": "MB of efficiency L2",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "mem_bits",
+   "name": "In the full design, one die",
+   "value": 512,
+   "unit_of": "bits of memory bus",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "p_core",
+   "name": "On in M4 Max, 16 CPU and 40 GPU cores",
+   "value": 12,
+   "unit_of": "performance cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "e_core",
+   "name": "On in M4 Max, 16 CPU and 40 GPU cores",
+   "value": 4,
+   "unit_of": "efficiency cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "gpu_core",
+   "name": "On in M4 Max, 16 CPU and 40 GPU cores",
+   "value": 40,
+   "unit_of": "GPU cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "mem_bits",
+   "name": "On in M4 Max, 16 CPU and 40 GPU cores",
+   "value": 512,
+   "unit_of": "bits of memory bus",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "p_core",
+   "name": "On in M4 Max, 14 CPU and 32 GPU cores",
+   "value": 10,
+   "unit_of": "performance cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "e_core",
+   "name": "On in M4 Max, 14 CPU and 32 GPU cores",
+   "value": 4,
+   "unit_of": "efficiency cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "gpu_core",
+   "name": "On in M4 Max, 14 CPU and 32 GPU cores",
+   "value": 32,
+   "unit_of": "GPU cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  },
+  {
+   "unit": "mem_bits",
+   "name": "On in M4 Max, 14 CPU and 32 GPU cores",
+   "value": 384,
+   "unit_of": "bits of memory bus",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Apple_silicon"
+  }
+ ],
+ "curves": []
+}

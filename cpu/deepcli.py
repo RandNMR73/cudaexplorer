@@ -91,7 +91,7 @@ def cycles_(args, source, function, how):
         if not 1 <= args.loop <= len(loops):
             raise core.Refused(f"{function} has {len(loops)} loops. Choose from 1.")
         pick = loops[args.loop - 1]
-    cpu = args.cpu or (cycles.OWN if built["arch"] == "arm64" else "sapphirerapids")
+    cpu = args.cpu or (cycles.OWN if core.on_this_mac(built["target"]) else core.TARGETS[built["target"]].get("cpu") or "sapphirerapids")
     got = cycles.look(built, pick["start"], pick["end"], cpu, max(0, args.first), max(1, min(args.turns, 24)))
     got["loops"] = [{"loop": i + 1, "start": x["start"], "lines": x["lines"], "instructions": x["instructions"]} for i, x in enumerate(loops)]
     if args.run:
@@ -191,23 +191,27 @@ def memory_(args, source, function, how):
     return 0
 
 
+MARKS = {"measured": "m", "documented": "d", "modelled": "~"}          # one each: measured and modelled share a first letter
+
+
 def said(level, key, default="?"):
-    """A value with its unit and, in one letter, how it is known."""
+    """A value with its unit and a mark for how it is known."""
     f = level.get(key)
     if not isinstance(f, dict):
         return default
     if f.get("value") is None:
         return "not known"
     v = f["value"]
-    return f"{f'{v:,.1f}'.rstrip('0').rstrip('.') if isinstance(v, float) else f'{v:,}' if isinstance(v, int) and not isinstance(v, bool) else v}{' ' + f['unit'] if f.get('unit') else ''} ({f['kind'][0]})"
+    return f"{f'{v:,.1f}'.rstrip('0').rstrip('.') if isinstance(v, float) else f'{v:,}' if isinstance(v, int) and not isinstance(v, bool) else v}{' ' + f['unit'] if f.get('unit') else ''} ({MARKS.get(f['kind'], f['kind'])})"
 
 
 def levels_(chip):
-    print("(m) measured, (d) documented, (u) not known")
+    print(", ".join(f"({mark}) {kind}" for kind, mark in MARKS.items()))
     for x in chip["memory"]:
         s = x.get("shape")
         placing = f"{s['sets']:,} sets of {s['ways']}" if s and x["kind"] != "tlb" else "ways " + said(x, "ways", "not looked for") if x["kind"] == "cache" else ""
-        print(f"  {x['id']:<9}{x['name'][:30]:<31}{said(x, 'size'):<18}{'line ' + said(x, 'line') if x.get('line') else '':<21}{placing:<27}{'latency ' + said(x, 'latency') if x.get('latency') else '':<26}{'then ' + x['next'] if x.get('next') else ''}")
+        late = "latency " + said(x, "latency").replace("cycles more when it misses", "cycles a miss") if x.get("latency") else ""
+        print(f"  {x['id']:<8} {x['name'][:22]:<22} {said(x, 'size'):<20} {'line ' + said(x, 'line') if x.get('line') else '':<22} {placing:<19} {late:<29} {'then ' + x['next'] if x.get('next') else ''}".rstrip())
 
 
 def chip_(args):

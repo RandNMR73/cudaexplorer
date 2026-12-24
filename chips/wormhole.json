@@ -1,0 +1,3040 @@
+{
+ "id": "wormhole",
+ "name": "Wormhole",
+ "maker": "Tenstorrent",
+ "kind": "accelerator",
+ "page": "/tt/",
+ "units": [
+  {
+   "id": "tensix",
+   "name": "Tensix tile",
+   "parent": null,
+   "count": 80,
+   "about": "A compute tile: its own memory, five small RISC-V cores and one coprocessor for matrices and vectors."
+  },
+  {
+   "id": "l1",
+   "name": "L1 memory",
+   "parent": "tensix",
+   "count": 1,
+   "about": "The tile's own plain memory, which programs manage themselves. It isn't a cache."
+  },
+  {
+   "id": "riscv",
+   "name": "RISC-V cores",
+   "parent": "tensix",
+   "count": 5,
+   "about": "B and NC move data; T0, T1 and T2 push instructions to the coprocessor's unpack, math and pack threads."
+  },
+  {
+   "id": "coprocessor",
+   "name": "Tensix coprocessor",
+   "parent": "tensix",
+   "count": 1,
+   "about": "Runs three instruction threads at once on nine shared execution units."
+  },
+  {
+   "id": "unpacker",
+   "name": "Unpackers",
+   "parent": "coprocessor",
+   "count": 2,
+   "about": "Bring data from L1 into the source registers and convert its format. 0 fills SrcA or Dst, 1 fills SrcB."
+  },
+  {
+   "id": "src",
+   "name": "SrcA and SrcB",
+   "parent": "coprocessor",
+   "count": 2,
+   "about": "Two staging registers for the matrix unit. Each has two banks, so one fills while the other is used."
+  },
+  {
+   "id": "matrix",
+   "name": "Matrix unit (FPU)",
+   "parent": "coprocessor",
+   "count": 1,
+   "about": "Multiplies small matrices from SrcA and SrcB and adds the result to Dst, at low precision."
+  },
+  {
+   "id": "dst",
+   "name": "Dst",
+   "parent": "coprocessor",
+   "count": 1,
+   "about": "The register the matrix and vector units write results to, before a packer takes them to L1."
+  },
+  {
+   "id": "vector",
+   "name": "Vector unit (SFPU)",
+   "parent": "coprocessor",
+   "count": 1,
+   "about": "Works on 32 values of 32 bits at once, for what the matrix unit can't do or needs more precision for."
+  },
+  {
+   "id": "packer",
+   "name": "Packers",
+   "parent": "coprocessor",
+   "count": 4,
+   "about": "Take results from Dst to L1 and convert their format."
+  },
+  {
+   "id": "scalar",
+   "name": "Scalar unit (ThCon)",
+   "parent": "coprocessor",
+   "count": 1,
+   "about": "Integer arithmetic on the coprocessor's own registers, and atomic operations on L1."
+  },
+  {
+   "id": "sync",
+   "name": "Sync unit",
+   "parent": "coprocessor",
+   "count": 1,
+   "about": "Semaphores and mutexes that keep the three threads in step."
+  },
+  {
+   "id": "mover",
+   "name": "Mover",
+   "parent": "tensix",
+   "count": 1,
+   "about": "Copies or clears L1 without a RISC-V core touching the data."
+  },
+  {
+   "id": "noc",
+   "name": "Networks on chip",
+   "parent": null,
+   "count": 2,
+   "about": "Two separate networks join every tile in a ring both ways. NoC 0 goes right then down, NoC 1 up then left."
+  },
+  {
+   "id": "dram",
+   "name": "DRAM tiles",
+   "parent": null,
+   "count": 18,
+   "about": "Doors to the GDDR6 memory. Three tiles open onto the same memory, so traffic can be spread over them."
+  },
+  {
+   "id": "ethernet",
+   "name": "Ethernet tiles",
+   "parent": null,
+   "count": 16,
+   "about": "Links to other Tenstorrent chips, each with its own memory and RISC-V."
+  },
+  {
+   "id": "pcie",
+   "name": "PCI Express tiles",
+   "parent": null,
+   "count": 1,
+   "about": "The link to the host computer."
+  },
+  {
+   "id": "arc",
+   "name": "ARC tile",
+   "parent": null,
+   "count": 1,
+   "about": "Runs the board's own management firmware, not your programs."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "tensix",
+   "name": "In use on a product",
+   "value": "64, 72 or 80",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/README.md",
+   "note": "The rest are switched off at the factory."
+  },
+  {
+   "unit": "tensix",
+   "name": "Clock",
+   "value": 1.0,
+   "unit_of": "GHz",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/NoC/README.md",
+   "note": "The networks run on the same clock."
+  },
+  {
+   "unit": "l1",
+   "name": "Narrow write or atomic: how long its bank is busy",
+   "value": 5,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/L1.md",
+   "note": "Any write under 128 bits."
+  },
+  {
+   "unit": "l1",
+   "name": "Size",
+   "value": 1499136,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/README.md",
+   "note": "1,464 KiB."
+  },
+  {
+   "unit": "l1",
+   "name": "Banks",
+   "value": 16,
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/L1.md",
+   "note": "91.5 KiB each, behind 16 access ports, some shared by several units. Two users of one bank in the same cycle: one waits."
+  },
+  {
+   "unit": "l1",
+   "name": "One bank",
+   "value": 16,
+   "unit_of": "bytes/cycle",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/L1.md",
+   "note": "A read or a write."
+  },
+  {
+   "unit": "l1",
+   "name": "Access ports",
+   "value": 16,
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/L1.md",
+   "note": "Some are shared by several units."
+  },
+  {
+   "unit": "riscv",
+   "name": "How it runs",
+   "value": "in order, one instruction a cycle",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+   "note": ""
+  },
+  {
+   "unit": "riscv",
+   "name": "Integer division",
+   "value": "2, or 6 to 33",
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+   "note": "2 when dividing by zero or one."
+  },
+  {
+   "unit": "riscv",
+   "name": "Instruction cache of B, T0 and T2",
+   "value": 2048,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
+   "note": "Each."
+  },
+  {
+   "unit": "riscv",
+   "name": "Instruction cache of T1 and NC",
+   "value": 512,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
+   "note": "Each."
+  },
+  {
+   "unit": "riscv",
+   "name": "Fastest load from L1 itself",
+   "value": 8,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+   "note": "At least; more when ports or banks collide. 7 independent instructions can hide it."
+  },
+  {
+   "unit": "riscv",
+   "name": "Load from the core's own data memory",
+   "value": 2,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+   "note": ""
+  },
+  {
+   "unit": "riscv",
+   "name": "Instruction set",
+   "value": "RV32IM",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/README.md",
+   "note": ""
+  },
+  {
+   "unit": "riscv",
+   "name": "Data memory of B and NC",
+   "value": 4096,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+   "note": "Each."
+  },
+  {
+   "unit": "riscv",
+   "name": "Data memory of T0, T1 and T2",
+   "value": 2048,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+   "note": "Each. The call stack belongs here, not in L1."
+  },
+  {
+   "unit": "riscv",
+   "name": "Instruction memory of NC",
+   "value": 16384,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionRAM.md",
+   "note": ""
+  },
+  {
+   "unit": "riscv",
+   "name": "Wrongly guessed branch",
+   "value": 2,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+   "note": ""
+  },
+  {
+   "unit": "riscv",
+   "name": "Multiply",
+   "value": 2,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+   "note": "The next instruction waits."
+  },
+  {
+   "unit": "riscv",
+   "name": "Stores to L1",
+   "value": 0.2,
+   "unit_of": "stores/cycle",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+   "note": "At most."
+  },
+  {
+   "unit": "coprocessor",
+   "name": "Instructions started per thread",
+   "value": 1,
+   "unit_of": "instructions/cycle",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/README.md",
+   "note": "Three threads."
+  },
+  {
+   "unit": "coprocessor",
+   "name": "Execution units",
+   "value": 9,
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/README.md",
+   "note": ""
+  },
+  {
+   "unit": "coprocessor",
+   "name": "Replay buffer",
+   "value": 32,
+   "unit_of": "instructions",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/REPLAY.md",
+   "note": "For each thread."
+  },
+  {
+   "unit": "coprocessor",
+   "name": "Wait after an expanded MOP",
+   "value": 1,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/MOPExpander.md",
+   "note": "Only when the next instruction isn't a MOP too."
+  },
+  {
+   "unit": "unpacker",
+   "name": "L1 read by one unpacker alone",
+   "value": 64,
+   "unit_of": "bytes/cycle",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/L1.md",
+   "note": "In theory, plus exponents for BFP formats. The page draws Wormhole's ports."
+  },
+  {
+   "unit": "unpacker",
+   "name": "L1 read by both unpackers together",
+   "value": 80,
+   "unit_of": "bytes/cycle",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/L1.md",
+   "note": "In theory, plus exponents for BFP formats: together they don't get twice one."
+  },
+  {
+   "unit": "src",
+   "name": "Rows in a bank",
+   "value": 64,
+   "unit_of": "rows",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SrcASrcB.md",
+   "note": "16 columns of 19 bits, and 2 banks in each of SrcA and SrcB."
+  },
+  {
+   "unit": "matrix",
+   "name": "MVMUL: shapes",
+   "value": "8x16 by 16x16",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/MVMUL.md",
+   "note": "SrcB times SrcA, added to 8x16 of Dst."
+  },
+  {
+   "unit": "matrix",
+   "name": "MVMUL, DOTPV, GAPOOL, ELWMUL: rate",
+   "value": 1,
+   "unit_of": "instructions/cycle",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/MatrixUnit.md",
+   "note": "One instruction for each fidelity phase, so 4 phases take 4 times as long."
+  },
+  {
+   "unit": "matrix",
+   "name": "MVMUL, DOTPV, GAPOOL, ELWMUL: latency",
+   "value": 5,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/MatrixUnit.md",
+   "note": ""
+  },
+  {
+   "unit": "matrix",
+   "name": "GMPOOL, ELWADD, ELWSUB: rate",
+   "value": 1,
+   "unit_of": "instructions/cycle",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/MatrixUnit.md",
+   "note": "They need no fidelity phases."
+  },
+  {
+   "unit": "matrix",
+   "name": "SHIFTXB: rate",
+   "value": 0.5,
+   "unit_of": "instructions/cycle",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/MatrixUnit.md",
+   "note": ""
+  },
+  {
+   "unit": "matrix",
+   "name": "Bits of SrcA one phase multiplies",
+   "value": 5,
+   "unit_of": "bits",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/MVMUL.md",
+   "note": "At most. More phases use more of the number."
+  },
+  {
+   "unit": "matrix",
+   "name": "Bits of SrcB one phase multiplies",
+   "value": 7,
+   "unit_of": "bits",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/MVMUL.md",
+   "note": "At most."
+  },
+  {
+   "unit": "matrix",
+   "name": "MVMUL at 1 GHz, one phase",
+   "value": 4.096,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/MatrixUnit.md",
+   "note": "The most one unit can do."
+  },
+  {
+   "unit": "matrix",
+   "name": "Element-wise multiply at 1 GHz, one phase",
+   "value": 0.256,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/MatrixUnit.md",
+   "note": "A sixteenth of MVMUL."
+  },
+  {
+   "unit": "dst",
+   "name": "Size",
+   "value": 32768,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/Dst.md",
+   "note": "1,024 rows of 16 values of 16 bits, or 512 rows of 16 values of 32 bits."
+  },
+  {
+   "unit": "dst",
+   "name": "Block can't be read after the matrix unit writes it",
+   "value": 5,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/Dst.md",
+   "note": "So work through at least six 8x16 blocks in turn to lose no cycles."
+  },
+  {
+   "unit": "vector",
+   "name": "Lanes",
+   "value": 32,
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/VectorUnit.md",
+   "note": "32 bits each."
+  },
+  {
+   "unit": "vector",
+   "name": "Multiply-add (SFPMAD): rate",
+   "value": 1,
+   "unit_of": "instructions/cycle",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/VectorUnit.md",
+   "note": ""
+  },
+  {
+   "unit": "vector",
+   "name": "Multiply-add (SFPMAD): latency",
+   "value": 2,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/VectorUnit.md",
+   "note": ""
+  },
+  {
+   "unit": "vector",
+   "name": "General registers",
+   "value": 8,
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/LReg.md",
+   "note": "Of 17. The others hold constants or serve SFPLOADMACRO."
+  },
+  {
+   "unit": "vector",
+   "name": "SFPMAD at 1 GHz",
+   "value": 0.064,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SFPMAD.md",
+   "note": "At FP32: 64 operations an instruction."
+  },
+  {
+   "unit": "vector",
+   "name": "Time of a whole function such as exp or sqrt",
+   "value": null,
+   "unit_of": "cycles",
+   "kind": "unknown",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/VectorUnit.md",
+   "note": "The documents give single instructions. A whole function has to be measured on a card."
+  },
+  {
+   "unit": "packer",
+   "name": "L1 write by one packer",
+   "value": 16,
+   "unit_of": "bytes/cycle",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/L1.md",
+   "note": "In theory; four of them."
+  },
+  {
+   "unit": "scalar",
+   "name": "Registers",
+   "value": 192,
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/ScalarUnit.md",
+   "note": "64 for each thread, 32 bits each."
+  },
+  {
+   "unit": "scalar",
+   "name": "Add, compare or multiply",
+   "value": "3 or 4",
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/ScalarUnit.md",
+   "note": ""
+  },
+  {
+   "unit": "sync",
+   "name": "Mutexes",
+   "value": 7,
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SyncUnit.md",
+   "note": ""
+  },
+  {
+   "unit": "mover",
+   "name": "Copy in L1, alone",
+   "value": 93.1,
+   "unit_of": "bits/cycle",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/Mover.md",
+   "note": "Tenstorrent measured this; nobody measured it here."
+  },
+  {
+   "unit": "mover",
+   "name": "Copy in L1, with others using L1",
+   "value": 32,
+   "unit_of": "bits/cycle",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/Mover.md",
+   "note": "Tenstorrent measured this; nobody measured it here."
+  },
+  {
+   "unit": "mover",
+   "name": "Clear L1, alone",
+   "value": 128,
+   "unit_of": "bits/cycle",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/Mover.md",
+   "note": "Tenstorrent measured this; nobody measured it here."
+  },
+  {
+   "unit": "noc",
+   "name": "Router to router",
+   "value": 9,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/NoC/README.md",
+   "note": "For each hop."
+  },
+  {
+   "unit": "noc",
+   "name": "Tile to its router, and back",
+   "value": 5,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/NoC/README.md",
+   "note": "About, each way."
+  },
+  {
+   "unit": "noc",
+   "name": "Data in the longest packet",
+   "value": 256,
+   "unit_of": "flits",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/NoC/README.md",
+   "note": "Plus one header flit, so long packets waste least."
+  },
+  {
+   "unit": "noc",
+   "name": "One link",
+   "value": 32,
+   "unit_of": "bytes/cycle",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/NoC/README.md",
+   "note": "Each way, each axis: 32 GB/s at 1 GHz."
+  },
+  {
+   "unit": "noc",
+   "name": "Address width",
+   "value": 36,
+   "unit_of": "bits",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/NoC/README.md",
+   "note": ""
+  },
+  {
+   "unit": "dram",
+   "name": "Memory",
+   "value": 12884901888,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/README.md",
+   "note": "12 GiB, in 12 channels."
+  },
+  {
+   "unit": "dram",
+   "name": "One channel",
+   "value": 24,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/DRAMTile/README.md",
+   "note": "In theory, reads and writes together, at 12 GT/s."
+  },
+  {
+   "unit": "dram",
+   "name": "All channels",
+   "value": 288,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/DRAMTile/README.md",
+   "note": "In theory, for one chip."
+  },
+  {
+   "unit": "dram",
+   "name": "Read by 12 tiles, places chosen with care",
+   "value": 265.5,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/DRAMTile/README.md",
+   "note": "Tenstorrent measured this; nobody measured it here."
+  },
+  {
+   "unit": "dram",
+   "name": "Read by 12 tiles anywhere, NoC 0",
+   "value": 189.8,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/DRAMTile/README.md",
+   "note": "Tenstorrent measured this; nobody measured it here."
+  },
+  {
+   "unit": "dram",
+   "name": "Read by 12 tiles anywhere, NoC 1",
+   "value": 82.1,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/DRAMTile/README.md",
+   "note": "Tenstorrent measured this; nobody measured it here. The same reads over the other network ran at less than half the speed."
+  },
+  {
+   "unit": "dram",
+   "name": "Which tiles are best placed for each channel",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/DRAMTile/README.md",
+   "note": "The page's fast results use tiles chosen with care, but it doesn't list them."
+  },
+  {
+   "unit": "ethernet",
+   "name": "One link",
+   "value": 100,
+   "unit_of": "Gb/s",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/README.md",
+   "note": "Each way."
+  },
+  {
+   "unit": "ethernet",
+   "name": "Its own memory",
+   "value": 262144,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/EthernetTile/README.md",
+   "note": ""
+  },
+  {
+   "unit": "ethernet",
+   "name": "RISC-V cores",
+   "value": 1,
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/EthernetTile/README.md",
+   "note": ""
+  },
+  {
+   "unit": "pcie",
+   "name": "Link",
+   "value": "PCI Express 4.0 x16",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/README.md",
+   "note": ""
+  },
+  {
+   "unit": "pcie",
+   "name": "Most it can carry",
+   "value": 32,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/PCIExpressTile/README.md",
+   "note": "In theory, each way."
+  },
+  {
+   "unit": "pcie",
+   "name": "DMA to the card",
+   "value": 24.04,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/PCIExpressTile/README.md",
+   "note": "Tenstorrent measured this on one desktop (Ryzen 9 9950X); nobody measured it here."
+  }
+ ],
+ "curves": [
+  {
+   "unit": "matrix",
+   "name": "Matrix multiply (MVMUL): speed against fidelity",
+   "x": "fidelity phases",
+   "y": "TFLOP/s for one unit at 1 GHz",
+   "points": [
+    [
+     1,
+     4.096
+    ],
+    [
+     2,
+     2.048
+    ],
+    [
+     3,
+     1.366
+    ],
+    [
+     4,
+     1.024
+    ]
+   ],
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/MatrixUnit.md"
+  },
+  {
+   "unit": "matrix",
+   "name": "Column average or sum (GAPOOL): speed against fidelity",
+   "x": "fidelity phases",
+   "y": "TFLOP/s for one unit at 1 GHz",
+   "points": [
+    [
+     1,
+     2.048
+    ],
+    [
+     2,
+     1.024
+    ],
+    [
+     3,
+     0.683
+    ],
+    [
+     4,
+     0.512
+    ]
+   ],
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/MatrixUnit.md"
+  },
+  {
+   "unit": "matrix",
+   "name": "Element-wise multiply (ELWMUL): speed against fidelity",
+   "x": "fidelity phases",
+   "y": "TFLOP/s for one unit at 1 GHz",
+   "points": [
+    [
+     1,
+     0.256
+    ],
+    [
+     2,
+     0.128
+    ],
+    [
+     3,
+     0.085
+    ],
+    [
+     4,
+     0.064
+    ]
+   ],
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/MatrixUnit.md"
+  }
+ ],
+ "memory": [
+  {
+   "id": "dram",
+   "name": "GDDR6 memory",
+   "kind": "main",
+   "next": null,
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/README.md",
+    "note": "One memory to a program. Its banks are listed below."
+   },
+   "shared_by": {
+    "value": 80,
+    "unit": "Tensix tiles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/README.md",
+    "note": "Every tile, over the networks."
+   },
+   "about": "The card's main memory. Programs copy from it to L1 and back; nothing caches it for a Tensix.",
+   "size": {
+    "value": 12884901888,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/README.md",
+    "note": ""
+   },
+   "banks": {
+    "value": 12,
+    "unit": "channels",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/DRAMTile/README.md",
+    "note": "1 GiB each, two behind each group of three tiles."
+   },
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/DRAMTile/README.md",
+    "note": "The documents give the network's delay a hop but not the memory's own."
+   },
+   "bandwidth": {
+    "value": 288,
+    "unit": "GB/s",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/DRAMTile/README.md",
+    "note": "In theory, reads and writes together."
+   }
+  },
+  {
+   "id": "l1",
+   "name": "L1 memory",
+   "kind": "scratchpad",
+   "next": "dram",
+   "count": {
+    "value": 80,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/README.md",
+    "note": "1 in each of 80 Tensix tiles."
+   },
+   "shared_by": {
+    "value": 5,
+    "unit": "RISC-V cores",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/README.md",
+    "note": "Everything in one Tensix tile, and other tiles over the networks."
+   },
+   "about": "Plain memory, not a cache, despite its name. The program decides what is in it: circular buffers, tensors and kernel code.",
+   "size": {
+    "value": 1499136,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/README.md",
+    "note": ""
+   },
+   "banks": {
+    "value": 16,
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/L1.md",
+    "note": "91.5 KiB each, behind 16 access ports, some shared by several units. Two users of one bank in the same cycle: one waits."
+   },
+   "line": {
+    "value": 16,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/L1.md",
+    "note": "The width of one access, not a cache line. A smaller write takes five cycles."
+   },
+   "latency": {
+    "value": 8,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "A load by a RISC-V core, at least."
+   },
+   "bandwidth": {
+    "value": 256,
+    "unit": "bytes/cycle",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/L1.md",
+    "note": "16 banks of 16 bytes each. A unit reaches only its own ports: one unpacker 64, both 80, a packer 16, each network 32 in and 32 out."
+   }
+  },
+  {
+   "id": "iram",
+   "name": "Instruction memory of NC",
+   "kind": "scratchpad",
+   "next": "l1",
+   "count": {
+    "value": 80,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/README.md",
+    "note": "1 in each of 80 Tensix tiles."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionRAM.md",
+    "note": "One RISC-V core, NC."
+   },
+   "about": "Plain memory for code. The mover fills it when the program asks.",
+   "size": {
+    "value": 16384,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionRAM.md",
+    "note": ""
+   }
+  },
+  {
+   "id": "icache_big",
+   "name": "Instruction cache of B, T0 and T2",
+   "kind": "cache",
+   "next": "l1",
+   "count": {
+    "value": 240,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/README.md",
+    "note": "3 in each of 80 Tensix tiles."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
+    "note": "One RISC-V core."
+   },
+   "holds": "instructions",
+   "about": "A real cache, for code only. A program has to clear it after writing new code to L1. It can fetch the lines that follow once software turns that on.",
+   "coherent": {
+    "value": false,
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
+    "note": "Software clears it."
+   },
+   "size": {
+    "value": 2048,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
+    "note": ""
+   },
+   "line": {
+    "value": 16,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
+    "note": ""
+   },
+   "ways": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
+    "note": "The page doesn't say how lines are placed."
+   },
+   "replacement": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
+    "note": "The page doesn't say."
+   }
+  },
+  {
+   "id": "icache_small",
+   "name": "Instruction cache of T1 and NC",
+   "kind": "cache",
+   "next": "l1",
+   "count": {
+    "value": 160,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/README.md",
+    "note": "2 in each of 80 Tensix tiles."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
+    "note": "One RISC-V core."
+   },
+   "holds": "instructions",
+   "about": "A real cache, for code only. A program has to clear it after writing new code to L1. It can fetch the lines that follow once software turns that on.",
+   "coherent": {
+    "value": false,
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
+    "note": "Software clears it."
+   },
+   "size": {
+    "value": 512,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
+    "note": ""
+   },
+   "line": {
+    "value": 16,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
+    "note": ""
+   },
+   "ways": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
+    "note": "The page doesn't say how lines are placed."
+   },
+   "replacement": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
+    "note": "The page doesn't say."
+   }
+  },
+  {
+   "id": "local_big",
+   "name": "Local memory of B and NC",
+   "kind": "scratchpad",
+   "next": "l1",
+   "count": {
+    "value": 160,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/README.md",
+    "note": "2 in each of 80 Tensix tiles."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "One RISC-V core."
+   },
+   "about": "Plain memory for the call stack and variables. Wormhole's cores have no data cache, so every load from L1 goes to L1.",
+   "size": {
+    "value": 4096,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": ""
+   },
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": ""
+   }
+  },
+  {
+   "id": "local_small",
+   "name": "Local memory of T0, T1 and T2",
+   "kind": "scratchpad",
+   "next": "l1",
+   "count": {
+    "value": 240,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/README.md",
+    "note": "3 in each of 80 Tensix tiles."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "One RISC-V core."
+   },
+   "about": "Plain memory for the call stack and variables. Wormhole's cores have no data cache, so every load from L1 goes to L1.",
+   "size": {
+    "value": 2048,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": ""
+   },
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": ""
+   }
+  },
+  {
+   "id": "srca",
+   "name": "SrcA",
+   "kind": "scratchpad",
+   "next": "l1",
+   "count": {
+    "value": 80,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/README.md",
+    "note": "1 in each of 80 Tensix tiles."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SrcASrcB.md",
+    "note": "The matrix unit and an unpacker."
+   },
+   "about": "Staging registers. Unpacker 0 fills it from L1 and converts the format.",
+   "size": {
+    "value": 4864,
+    "unit": "bytes",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SrcASrcB.md",
+    "note": "2 banks of 64 rows of 16 values of 19 bits."
+   },
+   "banks": {
+    "value": 2,
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SrcASrcB.md",
+    "note": "One fills while the matrix unit uses the other."
+   },
+   "line": {
+    "value": 38,
+    "unit": "bytes",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SrcASrcB.md",
+    "note": "One row: 16 values of 19 bits."
+   }
+  },
+  {
+   "id": "srcb",
+   "name": "SrcB",
+   "kind": "scratchpad",
+   "next": "l1",
+   "count": {
+    "value": 80,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/README.md",
+    "note": "1 in each of 80 Tensix tiles."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SrcASrcB.md",
+    "note": "The matrix unit and an unpacker."
+   },
+   "about": "Staging registers. Unpacker 1 fills it from L1 and converts the format.",
+   "size": {
+    "value": 4864,
+    "unit": "bytes",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SrcASrcB.md",
+    "note": "2 banks of 64 rows of 16 values of 19 bits."
+   },
+   "banks": {
+    "value": 2,
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SrcASrcB.md",
+    "note": "One fills while the matrix unit uses the other."
+   },
+   "line": {
+    "value": 38,
+    "unit": "bytes",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SrcASrcB.md",
+    "note": "One row: 16 values of 19 bits."
+   }
+  },
+  {
+   "id": "dst",
+   "name": "Dst",
+   "kind": "scratchpad",
+   "next": "l1",
+   "count": {
+    "value": 80,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/README.md",
+    "note": "1 in each of 80 Tensix tiles."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/Dst.md",
+    "note": "The matrix unit, vector unit, packers and unpacker 0."
+   },
+   "about": "Results wait here for a packer to take them to L1.",
+   "size": {
+    "value": 32768,
+    "unit": "bytes",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/Dst.md",
+    "note": "1,024 rows of 16 values of 16 bits, or 512 rows of 32 bits."
+   },
+   "line": {
+    "value": 32,
+    "unit": "bytes",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/Dst.md",
+    "note": "One row: 16 values of 16 bits."
+   },
+   "latency": {
+    "value": 5,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/Dst.md",
+    "note": "How long a block can't be read after the matrix unit writes it."
+   }
+  },
+  {
+   "id": "lreg",
+   "name": "Vector registers",
+   "kind": "scratchpad",
+   "next": "dst",
+   "count": {
+    "value": 80,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/README.md",
+    "note": "1 in each of 80 Tensix tiles."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/LReg.md",
+    "note": "The vector unit alone."
+   },
+   "about": "Eight registers for programs, filled from Dst. Nine more hold constants or serve SFPLOADMACRO.",
+   "size": {
+    "value": 1024,
+    "unit": "bytes",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/LReg.md",
+    "note": "8 registers of 32 lanes of 32 bits."
+   },
+   "line": {
+    "value": 128,
+    "unit": "bytes",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/VectorUnit.md",
+    "note": "One register: 32 lanes of 32 bits."
+   }
+  },
+  {
+   "id": "gpr",
+   "name": "Scalar registers",
+   "kind": "scratchpad",
+   "next": "l1",
+   "count": {
+    "value": 80,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/README.md",
+    "note": "1 in each of 80 Tensix tiles."
+   },
+   "shared_by": {
+    "value": 3,
+    "unit": "coprocessor threads",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/ScalarUnit.md",
+    "note": "The three coprocessor threads."
+   },
+   "about": "64 registers of 32 bits for each thread, used for addresses and settings.",
+   "size": {
+    "value": 768,
+    "unit": "bytes",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/ScalarUnit.md",
+    "note": "3 threads of 64 registers of 32 bits."
+   },
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "A load by a RISC-V core, at least."
+   }
+  },
+  {
+   "id": "eth_l1",
+   "name": "L1 of an Ethernet tile",
+   "kind": "scratchpad",
+   "next": "dram",
+   "count": {
+    "value": 16,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/README.md",
+    "note": "1 in each of 16 Ethernet tiles."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/EthernetTile/L1.md",
+    "note": "One Ethernet tile, and other tiles over the networks."
+   },
+   "about": "Plain memory. Tenstorrent's firmware uses part of it.",
+   "size": {
+    "value": 262144,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/EthernetTile/L1.md",
+    "note": ""
+   },
+   "banks": {
+    "value": 16,
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/EthernetTile/L1.md",
+    "note": ""
+   }
+  }
+ ],
+ "cores": [
+  {
+   "id": "riscv",
+   "name": "RISC-V core",
+   "about": "Five small ones in each tile, called B, NC, T0, T1 and T2. They push the Tensix instructions."
+  },
+  {
+   "id": "tensix",
+   "name": "Tensix coprocessor",
+   "about": "One in each tile, with three threads, one each for T0, T1 and T2. It does the arithmetic."
+  }
+ ],
+ "pipeline": [
+  {
+   "id": "rv_predict",
+   "core": "riscv",
+   "stage": "front",
+   "name": "Branch predictor",
+   "kind_of": "predictor",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "In each of the five cores."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "That core alone."
+   },
+   "next": [
+    "rv_fetch"
+   ],
+   "takes": [
+    "branch",
+    "jump"
+   ],
+   "about": "Guesses every jump and branch, so fetch runs ahead. A wrong guess throws away what was fetched.",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "Lost after a wrong guess, more if the target isn't in the instruction cache.",
+    "least": true
+   },
+   "size": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "The page doesn't say how many branches it remembers, or how it guesses."
+   }
+  },
+  {
+   "id": "rv_prefetch",
+   "core": "riscv",
+   "stage": "front",
+   "name": "Instruction prefetcher",
+   "kind_of": "queue",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "In each of the five cores."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
+    "note": "That core alone."
+   },
+   "next": [
+    "rv_fetch"
+   ],
+   "takes": [
+    "all"
+   ],
+   "about": "Asks L1 for the lines after the current one. Off until software turns it on.",
+   "size": {
+    "value": 7,
+    "unit": "lines",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
+    "note": "The setting has 3 bits.",
+    "most": true
+   },
+   "rate": {
+    "value": 16,
+    "unit": "bytes/request",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
+    "note": ""
+   }
+  },
+  {
+   "id": "rv_fetch",
+   "core": "riscv",
+   "stage": "front",
+   "name": "Fetch",
+   "kind_of": "width",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "In each of the five cores."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "That core alone."
+   },
+   "next": [
+    "rv_int"
+   ],
+   "takes": [
+    "all"
+   ],
+   "about": "Reads the instruction cache and sends on one instruction a cycle, in order. The documents draw no separate decode stage.",
+   "rate": {
+    "value": 1,
+    "unit": "instructions/cycle",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": ""
+   },
+   "size": {
+    "value": 2,
+    "unit": "stages",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/Diagrams/Out/BabyRISCV.svg",
+    "note": ""
+   },
+   "width": {
+    "value": 1,
+    "unit": "instructions",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "One slot, as it sends on one a cycle. The page doesn't describe decode."
+   }
+  },
+  {
+   "id": "rv_int",
+   "core": "riscv",
+   "stage": "back",
+   "name": "Integer unit",
+   "kind_of": "unit",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "In each of the five cores."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "That core alone."
+   },
+   "next": [
+    "rv_lsu"
+   ],
+   "takes": [
+    "all"
+   ],
+   "about": "Runs one instruction at a time, once its registers are known, and checks the guess of every branch.",
+   "rate": {
+    "value": 1,
+    "unit": "instructions/cycle",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "A multiply takes 2 cycles. A divide takes 2, or 6 to 33."
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": ""
+   }
+  },
+  {
+   "id": "rv_lsu",
+   "core": "riscv",
+   "stage": "back",
+   "name": "Load and store unit",
+   "kind_of": "unit",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "In each of the five cores."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "That core alone."
+   },
+   "next": [
+    "rv_retire",
+    "rv_stores"
+   ],
+   "takes": [
+    "load",
+    "store"
+   ],
+   "about": "The way to all memory and every device of the tile.",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "A load from local memory. From L1 at least 8, from Tensix registers and settings at least 4.",
+    "least": true
+   },
+   "rate": {
+    "value": 1,
+    "unit": "instructions/cycle",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "Slower loads: 4 every N - 1 cycles, for a delay of N."
+   },
+   "size": {
+    "value": 8,
+    "unit": "instructions",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "The oldest load that waits, and the 7 instructions after it."
+   }
+  },
+  {
+   "id": "rv_stores",
+   "core": "riscv",
+   "stage": "back",
+   "name": "Store queue",
+   "kind_of": "queue",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "In each of the five cores."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/MemoryOrdering.md",
+    "note": "That core alone."
+   },
+   "next": [
+    "tx_in"
+   ],
+   "takes": [
+    "store"
+   ],
+   "about": "Stores wait here for memory while the core goes on. A push of a Tensix instruction is a store too.",
+   "size": {
+    "value": 4,
+    "unit": "stores",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/MemoryOrdering.md",
+    "note": ""
+   },
+   "rate": {
+    "value": 0.2,
+    "unit": "stores/cycle",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "To L1, one store every 5 cycles. Elsewhere one a cycle."
+   }
+  },
+  {
+   "id": "rv_retire",
+   "core": "riscv",
+   "stage": "end",
+   "name": "Retire",
+   "kind_of": "width",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "In each of the five cores."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "That core alone."
+   },
+   "next": [],
+   "takes": [
+    "all"
+   ],
+   "about": "Writes results to the registers, in program order.",
+   "rate": {
+    "value": 1,
+    "unit": "instructions/cycle",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": ""
+   }
+  },
+  {
+   "id": "tx_in",
+   "core": "tensix",
+   "stage": "front",
+   "name": "First queue",
+   "kind_of": "queue",
+   "count": {
+    "value": 3,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/README.md",
+    "note": "One for each thread."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "thread",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/Diagrams/Out/TensixFrontend.svg",
+    "note": "Each thread has its own."
+   },
+   "next": [
+    "tx_mop"
+   ],
+   "takes": [
+    "all"
+   ],
+   "about": "Where a RISC-V core's pushes arrive. When it is full, the core stops.",
+   "per": "thread",
+   "size": {
+    "value": 16,
+    "unit": "instructions",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/Diagrams/Out/TensixFrontend.svg",
+    "note": "Of T1 and T2. The diagram gives T0 a queue of 32."
+   },
+   "width": {
+    "value": 1,
+    "unit": "instructions",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/PushTensixInstruction.md",
+    "note": "A push is one store of 32 bits, and a core stores one a cycle."
+   }
+  },
+  {
+   "id": "tx_mop",
+   "core": "tensix",
+   "stage": "front",
+   "name": "MOP expander",
+   "kind_of": "table",
+   "count": {
+    "value": 3,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/README.md",
+    "note": "One for each thread."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "thread",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/Diagrams/Out/TensixFrontend.svg",
+    "note": "Each thread has its own."
+   },
+   "next": [
+    "tx_mid"
+   ],
+   "takes": [
+    "expand"
+   ],
+   "about": "Turns one instruction into a loop of up to thousands, from a template the program wrote. Others pass through.",
+   "per": "thread",
+   "size": {
+    "value": 9,
+    "unit": "words",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/Diagrams/Out/TensixFrontend.svg",
+    "note": ""
+   },
+   "rate": {
+    "value": 1,
+    "unit": "instructions/cycle",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/MOPExpander.md",
+    "note": "Loop control is free."
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/MOPExpander.md",
+    "note": "Lost after a MOP, unless another MOP follows."
+   }
+  },
+  {
+   "id": "tx_mid",
+   "core": "tensix",
+   "stage": "front",
+   "name": "Second queue",
+   "kind_of": "queue",
+   "count": {
+    "value": 3,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/README.md",
+    "note": "One for each thread."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "thread",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/Diagrams/Out/TensixFrontend.svg",
+    "note": "Each thread has its own."
+   },
+   "next": [
+    "tx_replay"
+   ],
+   "takes": [
+    "all"
+   ],
+   "about": "Between the two expanders. RISC-V B's pushes come in here.",
+   "per": "thread",
+   "size": {
+    "value": 8,
+    "unit": "instructions",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/Diagrams/Out/TensixFrontend.svg",
+    "note": ""
+   }
+  },
+  {
+   "id": "tx_replay",
+   "core": "tensix",
+   "stage": "front",
+   "name": "Replay expander",
+   "kind_of": "table",
+   "count": {
+    "value": 3,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/README.md",
+    "note": "One for each thread."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "thread",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/Diagrams/Out/TensixFrontend.svg",
+    "note": "Each thread has its own."
+   },
+   "next": [
+    "tx_out"
+   ],
+   "takes": [
+    "expand"
+   ],
+   "about": "Records instructions once and plays them again. Others pass through.",
+   "per": "thread",
+   "size": {
+    "value": 32,
+    "unit": "instructions",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/Diagrams/Out/TensixFrontend.svg",
+    "note": ""
+   },
+   "rate": {
+    "value": 1,
+    "unit": "instructions/cycle",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/REPLAY.md",
+    "note": ""
+   }
+  },
+  {
+   "id": "tx_out",
+   "core": "tensix",
+   "stage": "front",
+   "name": "Third queue",
+   "kind_of": "queue",
+   "count": {
+    "value": 3,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/README.md",
+    "note": "One for each thread."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "thread",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/Diagrams/Out/TensixFrontend.svg",
+    "note": "Each thread has its own."
+   },
+   "next": [
+    "tx_gate"
+   ],
+   "takes": [
+    "all"
+   ],
+   "about": "The last instructions before the wait gate.",
+   "per": "thread",
+   "size": {
+    "value": 2,
+    "unit": "instructions",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/Diagrams/Out/TensixFrontend.svg",
+    "note": ""
+   }
+  },
+  {
+   "id": "tx_gate",
+   "core": "tensix",
+   "stage": "middle",
+   "name": "Wait gate",
+   "kind_of": "width",
+   "count": {
+    "value": 3,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/README.md",
+    "note": "One for each thread."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "thread",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/README.md",
+    "note": "Each thread has its own."
+   },
+   "next": [
+    "sync",
+    "unpack",
+    "fpu",
+    "sfpu",
+    "pack",
+    "thcon",
+    "cfg",
+    "mover",
+    "misc"
+   ],
+   "takes": [
+    "all"
+   ],
+   "about": "Holds the next instruction until its unit is free, its data is there and what the program asked to wait for has happened. One held instruction holds all behind it.",
+   "per": "thread",
+   "rate": {
+    "value": 1,
+    "unit": "instructions/cycle",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/README.md",
+    "note": ""
+   },
+   "size": {
+    "value": 1,
+    "unit": "waits",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/Diagrams/Out/TensixFrontend.svg",
+    "note": "The STALLWAIT or SEMWAIT in force."
+   }
+  },
+  {
+   "id": "tx_sem",
+   "core": "tensix",
+   "stage": "middle",
+   "name": "Semaphores",
+   "kind_of": "table",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/README.md",
+    "note": "In one coprocessor."
+   },
+   "shared_by": {
+    "value": 8,
+    "unit": "threads and cores",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/Diagrams/Out/TensixFrontend.svg",
+    "note": "The three Tensix threads and the five RISC-V cores."
+   },
+   "next": [],
+   "takes": [
+    "sync"
+   ],
+   "about": "Counters that threads raise, lower and wait on.",
+   "size": {
+    "value": 8,
+    "unit": "semaphores",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/Diagrams/Out/TensixFrontend.svg",
+    "note": "Of 4 bits each, so a count of at most 15."
+   }
+  },
+  {
+   "id": "tx_mutex",
+   "core": "tensix",
+   "stage": "middle",
+   "name": "Mutexes",
+   "kind_of": "table",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/README.md",
+    "note": "In one coprocessor."
+   },
+   "shared_by": {
+    "value": 3,
+    "unit": "threads",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/Diagrams/Out/TensixFrontend.svg",
+    "note": "The three Tensix threads."
+   },
+   "next": [],
+   "takes": [
+    "sync"
+   ],
+   "about": "Locks that one thread at a time can hold.",
+   "size": {
+    "value": 7,
+    "unit": "mutexes",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/Diagrams/Out/TensixFrontend.svg",
+    "note": ""
+   }
+  },
+  {
+   "id": "tx_banks",
+   "core": "tensix",
+   "stage": "middle",
+   "name": "Ownership of SrcA and SrcB",
+   "kind_of": "table",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/README.md",
+    "note": "In one coprocessor."
+   },
+   "shared_by": {
+    "value": 2,
+    "unit": "kinds of unit",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SrcASrcB.md",
+    "note": "The unpackers and the matrix unit."
+   },
+   "next": [],
+   "takes": [
+    "unpack",
+    "matrix",
+    "move"
+   ],
+   "about": "Each register has two banks. A unit waits until the bank it needs has been handed to it.",
+   "size": {
+    "value": 2,
+    "unit": "banks",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SrcASrcB.md",
+    "note": "Of each register."
+   }
+  },
+  {
+   "id": "tx_config",
+   "core": "tensix",
+   "stage": "middle",
+   "name": "Settings",
+   "kind_of": "table",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/README.md",
+    "note": "In one coprocessor."
+   },
+   "shared_by": {
+    "value": 9,
+    "unit": "units",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/Diagrams/Out/TensixFrontend.svg",
+    "note": "Every unit."
+   },
+   "next": [],
+   "takes": [
+    "config"
+   ],
+   "about": "Formats, addresses and modes that don't fit in an instruction of 32 bits. Wormhole programs can keep two sets and switch.",
+   "size": {
+    "value": 354,
+    "unit": "words",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/Diagrams/Out/TensixFrontend.svg",
+    "note": ""
+   }
+  },
+  {
+   "id": "sync",
+   "core": "tensix",
+   "stage": "back",
+   "name": "Sync unit",
+   "kind_of": "unit",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/README.md",
+    "note": "In one coprocessor."
+   },
+   "shared_by": {
+    "value": 3,
+    "unit": "threads",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SyncUnit.md",
+    "note": "The three Tensix threads."
+   },
+   "next": [
+    "tx_gate"
+   ],
+   "takes": [
+    "sync"
+   ],
+   "about": "Changes semaphores and hands waits to the wait gate.",
+   "rate": {
+    "value": 1,
+    "unit": "instructions/cycle",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SyncUnit.md",
+    "note": "For semaphores and waits. Up to 3 for different mutexes."
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SyncUnit.md",
+    "note": ""
+   }
+  },
+  {
+   "id": "unpack",
+   "core": "tensix",
+   "stage": "back",
+   "name": "Unpackers",
+   "kind_of": "unit",
+   "count": {
+    "value": 2,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/README.md",
+    "note": "In one coprocessor."
+   },
+   "shared_by": {
+    "value": 3,
+    "unit": "threads",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/UNPACR_Regular.md",
+    "note": "The three Tensix threads."
+   },
+   "next": [
+    "tx_banks",
+    "fpu"
+   ],
+   "takes": [
+    "unpack"
+   ],
+   "about": "Read L1, convert the format and fill SrcA, SrcB or Dst. The two run side by side after a shared start.",
+   "rate": {
+    "value": 0.5,
+    "unit": "instructions/cycle",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/UNPACR_Regular.md",
+    "note": "No other unpack can start during the 2 cycles that work out an address.",
+    "most": true
+   },
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/UNPACR_Regular.md",
+    "note": "To work out the address, more for compressed data. Then the bytes decide.",
+    "least": true
+   },
+   "width": {
+    "value": 64,
+    "unit": "bytes/cycle",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/UNPACR_Regular.md",
+    "note": "For one unpacker at its fastest setting. Both together: 80.",
+    "most": true
+   }
+  },
+  {
+   "id": "fpu",
+   "core": "tensix",
+   "stage": "back",
+   "name": "Matrix unit (FPU)",
+   "kind_of": "unit",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/README.md",
+    "note": "In one coprocessor."
+   },
+   "shared_by": {
+    "value": 3,
+    "unit": "threads",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/README.md",
+    "note": "The three Tensix threads."
+   },
+   "next": [
+    "dst"
+   ],
+   "takes": [
+    "matrix",
+    "move"
+   ],
+   "about": "One instruction a cycle from any thread. Higher precision runs it 2, 3 or 4 times, called fidelity phases.",
+   "rate": {
+    "value": 1,
+    "unit": "instructions/cycle",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/README.md",
+    "note": "One for each fidelity phase, so 1, 1/2, 1/3 or 1/4 of the products a cycle."
+   },
+   "latency": {
+    "value": 5,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/MatrixUnit.md",
+    "note": "Arithmetic. Moves take 2 to 4, bookkeeping 1."
+   },
+   "width": {
+    "value": 8,
+    "unit": "rows of 16",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/MVMUL.md",
+    "note": "One product: 8 rows of SrcB by a 16 by 16 block of SrcA."
+   }
+  },
+  {
+   "id": "dst",
+   "core": "tensix",
+   "stage": "back",
+   "name": "Dst",
+   "kind_of": "table",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/README.md",
+    "note": "In one coprocessor."
+   },
+   "shared_by": {
+    "value": 4,
+    "unit": "kinds of unit",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/Dst.md",
+    "note": "The matrix unit, the vector unit, the packers and unpacker 0."
+   },
+   "next": [
+    "pack",
+    "sfpu"
+   ],
+   "takes": [
+    "matrix",
+    "move",
+    "vector",
+    "pack",
+    "unpack"
+   ],
+   "about": "A block can't be read for 5 cycles after the matrix unit writes it, so a loop needs at least six blocks to run at full speed.",
+   "size": {
+    "value": 1024,
+    "unit": "rows",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/Dst.md",
+    "note": ""
+   },
+   "latency": {
+    "value": 5,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/Dst.md",
+    "note": ""
+   }
+  },
+  {
+   "id": "sfpu",
+   "core": "tensix",
+   "stage": "back",
+   "name": "Vector unit (SFPU)",
+   "kind_of": "unit",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/README.md",
+    "note": "In one coprocessor."
+   },
+   "shared_by": {
+    "value": 3,
+    "unit": "threads",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SFPLOADMACRO.md",
+    "note": "The three Tensix threads."
+   },
+   "next": [
+    "sfpu_load",
+    "sfpu_simple",
+    "sfpu_mad",
+    "sfpu_round",
+    "sfpu_store"
+   ],
+   "takes": [
+    "vector"
+   ],
+   "about": "32 lanes of 32 bits. One instruction a cycle, or up to five with SFPLOADMACRO, one for each part.",
+   "rate": {
+    "value": 1,
+    "unit": "instructions/cycle",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SFPLOADMACRO.md",
+    "note": "Up to 5 with SFPLOADMACRO."
+   },
+   "width": {
+    "value": 32,
+    "unit": "lanes",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/VectorUnit.md",
+    "note": ""
+   }
+  },
+  {
+   "id": "sfpu_load",
+   "core": "tensix",
+   "stage": "back",
+   "name": "Vector unit, load part",
+   "kind_of": "unit",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/README.md",
+    "note": "In one coprocessor."
+   },
+   "shared_by": {
+    "value": 3,
+    "unit": "threads",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SFPLOADMACRO.md",
+    "note": "The three Tensix threads."
+   },
+   "next": [],
+   "takes": [
+    "vector"
+   ],
+   "about": "Dst or a constant into the vector registers.",
+   "rate": {
+    "value": 1,
+    "unit": "instructions/cycle",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SFPLOADMACRO.md",
+    "note": ""
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/VectorUnit.md",
+    "note": ""
+   }
+  },
+  {
+   "id": "sfpu_simple",
+   "core": "tensix",
+   "stage": "back",
+   "name": "Vector unit, simple part",
+   "kind_of": "unit",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/README.md",
+    "note": "In one coprocessor."
+   },
+   "shared_by": {
+    "value": 3,
+    "unit": "threads",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SFPLOADMACRO.md",
+    "note": "The three Tensix threads."
+   },
+   "next": [],
+   "takes": [
+    "vector"
+   ],
+   "about": "Integers, bits, conditions and conversions.",
+   "rate": {
+    "value": 1,
+    "unit": "instructions/cycle",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SFPLOADMACRO.md",
+    "note": ""
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/VectorUnit.md",
+    "note": "SFPSWAP takes 2, and only SFPNOP can follow it at once."
+   }
+  },
+  {
+   "id": "sfpu_mad",
+   "core": "tensix",
+   "stage": "back",
+   "name": "Vector unit, MAD part",
+   "kind_of": "unit",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/README.md",
+    "note": "In one coprocessor."
+   },
+   "shared_by": {
+    "value": 3,
+    "unit": "threads",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SFPLOADMACRO.md",
+    "note": "The three Tensix threads."
+   },
+   "next": [],
+   "takes": [
+    "vector"
+   ],
+   "about": "Multiply and add. Wormhole doesn't wait for a result that the very next instruction reads: it gets the old value.",
+   "rate": {
+    "value": 1,
+    "unit": "instructions/cycle",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SFPLOADMACRO.md",
+    "note": ""
+   },
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/VectorUnit.md",
+    "note": ""
+   }
+  },
+  {
+   "id": "sfpu_round",
+   "core": "tensix",
+   "stage": "back",
+   "name": "Vector unit, round part",
+   "kind_of": "unit",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/README.md",
+    "note": "In one coprocessor."
+   },
+   "shared_by": {
+    "value": 3,
+    "unit": "threads",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SFPLOADMACRO.md",
+    "note": "The three Tensix threads."
+   },
+   "next": [],
+   "takes": [
+    "vector"
+   ],
+   "about": "Rounding, and moves between lanes.",
+   "rate": {
+    "value": 1,
+    "unit": "instructions/cycle",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SFPLOADMACRO.md",
+    "note": ""
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/VectorUnit.md",
+    "note": "Some modes of SFPSHFT2 take 2."
+   }
+  },
+  {
+   "id": "sfpu_store",
+   "core": "tensix",
+   "stage": "back",
+   "name": "Vector unit, store part",
+   "kind_of": "unit",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/README.md",
+    "note": "In one coprocessor."
+   },
+   "shared_by": {
+    "value": 3,
+    "unit": "threads",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SFPLOADMACRO.md",
+    "note": "The three Tensix threads."
+   },
+   "next": [
+    "dst"
+   ],
+   "takes": [
+    "vector"
+   ],
+   "about": "The vector registers into Dst.",
+   "rate": {
+    "value": 1,
+    "unit": "instructions/cycle",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SFPLOADMACRO.md",
+    "note": ""
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/VectorUnit.md",
+    "note": ""
+   }
+  },
+  {
+   "id": "thcon",
+   "core": "tensix",
+   "stage": "back",
+   "name": "Scalar unit (ThCon)",
+   "kind_of": "unit",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/README.md",
+    "note": "In one coprocessor."
+   },
+   "shared_by": {
+    "value": 3,
+    "unit": "threads",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/ScalarUnit.md",
+    "note": "The three Tensix threads."
+   },
+   "next": [],
+   "takes": [
+    "scalar",
+    "atomic"
+   ],
+   "about": "Runs one instruction at a time, with no overlap. Its thread can start nothing else meanwhile.",
+   "rate": {
+    "value": 1,
+    "unit": "instructions/cycle",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/ScalarUnit.md",
+    "note": "Only those of 1 cycle reach it.",
+    "most": true
+   },
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/ScalarUnit.md",
+    "note": "Arithmetic takes 3 or 4, SETDMAREG 1, loads and stores at least 3, compare-and-swap at least 15."
+   }
+  },
+  {
+   "id": "cfg",
+   "core": "tensix",
+   "stage": "back",
+   "name": "Configuration unit",
+   "kind_of": "unit",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/README.md",
+    "note": "In one coprocessor."
+   },
+   "shared_by": {
+    "value": 8,
+    "unit": "threads and cores",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/ConfigurationUnit.md",
+    "note": "The three Tensix threads and the five RISC-V cores."
+   },
+   "next": [
+    "tx_config"
+   ],
+   "takes": [
+    "config"
+   ],
+   "about": "Writes and reads settings.",
+   "rate": {
+    "value": 1,
+    "unit": "instructions/cycle",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/ConfigurationUnit.md",
+    "note": "Shared with the RISC-V cores' own accesses. SETC16 goes at one for each thread."
+   },
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/ConfigurationUnit.md",
+    "note": "WRCFG. SETC16 and RMWCIB take 1."
+   }
+  },
+  {
+   "id": "mover",
+   "core": "tensix",
+   "stage": "back",
+   "name": "Mover",
+   "kind_of": "unit",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/README.md",
+    "note": "In one coprocessor."
+   },
+   "shared_by": {
+    "value": 8,
+    "unit": "threads and cores",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/Mover.md",
+    "note": "The three Tensix threads and the five RISC-V cores."
+   },
+   "next": [],
+   "takes": [
+    "memory"
+   ],
+   "about": "Copies or clears L1 in the background.",
+   "rate": {
+    "value": 93.1,
+    "unit": "bits/cycle",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/Mover.md",
+    "note": "Copying from L1, as Tenstorrent measured it with nothing else at L1's ports. With other traffic there, 32. Clearing L1: 128, or 42.7."
+   }
+  },
+  {
+   "id": "misc",
+   "core": "tensix",
+   "stage": "back",
+   "name": "Miscellaneous unit",
+   "kind_of": "unit",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/README.md",
+    "note": "In one coprocessor."
+   },
+   "shared_by": {
+    "value": 3,
+    "unit": "threads",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/MiscellaneousUnit.md",
+    "note": "The three Tensix threads."
+   },
+   "next": [],
+   "takes": [
+    "address",
+    "nop"
+   ],
+   "about": "Moves the address counters of the packers and unpackers.",
+   "rate": {
+    "value": 3,
+    "unit": "instructions/cycle",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/MiscellaneousUnit.md",
+    "note": "One for each thread."
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/MiscellaneousUnit.md",
+    "note": ""
+   }
+  },
+  {
+   "id": "pack",
+   "core": "tensix",
+   "stage": "end",
+   "name": "Packers",
+   "kind_of": "unit",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/README.md",
+    "note": "In one coprocessor."
+   },
+   "shared_by": {
+    "value": 3,
+    "unit": "threads",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/Packers/README.md",
+    "note": "The three Tensix threads."
+   },
+   "next": [],
+   "takes": [
+    "pack"
+   ],
+   "about": "Take rows of Dst, convert the format and write L1. Four run side by side.",
+   "rate": {
+    "value": 1,
+    "unit": "instructions/cycle",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/Packers/README.md",
+    "note": "The thread waits until the packer has accepted the work."
+   },
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/Packers/README.md",
+    "note": "The page draws the packer's stages without their times."
+   },
+   "size": {
+    "value": 16,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/Diagrams/Out/PackerPipeline.svg",
+    "note": "The buffer before L1, for each packer."
+   },
+   "width": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/Packers/README.md",
+    "note": "The page doesn't say how many bytes a cycle a packer writes."
+   }
+  }
+ ],
+ "work": [
+  {
+   "id": "int",
+   "core": "riscv",
+   "name": "Integer",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": ""
+   },
+   "rate": {
+    "value": 1,
+    "unit": "instructions/cycle",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "One leaves the front end a cycle."
+   }
+  },
+  {
+   "id": "mul",
+   "core": "riscv",
+   "name": "Multiply",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": ""
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "instructions/cycle",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "The next can't enter before it has finished."
+   }
+  },
+  {
+   "id": "div",
+   "core": "riscv",
+   "name": "Divide",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "2 when dividing by 0 or 1, else 6 to 33.",
+    "least": true
+   }
+  },
+  {
+   "id": "branch",
+   "core": "riscv",
+   "name": "Branch"
+  },
+  {
+   "id": "jump",
+   "core": "riscv",
+   "name": "Jump"
+  },
+  {
+   "id": "load",
+   "core": "riscv",
+   "name": "Load",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
+    "note": "From local memory. From L1 at least 8.",
+    "least": true
+   }
+  },
+  {
+   "id": "store",
+   "core": "riscv",
+   "name": "Store, and push"
+  },
+  {
+   "id": "matrix",
+   "core": "tensix",
+   "name": "Matrix arithmetic",
+   "example": "MVMUL",
+   "latency": {
+    "value": 5,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/MatrixUnit.md",
+    "note": "Arithmetic. Moves take 2 to 4, bookkeeping 1."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "instructions/cycle",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/README.md",
+    "note": "One for each fidelity phase, so 1, 1/2, 1/3 or 1/4 of the products a cycle."
+   }
+  },
+  {
+   "id": "move",
+   "core": "tensix",
+   "name": "Move between SrcA, SrcB and Dst",
+   "example": "MOVA2D",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/MatrixUnit.md",
+    "note": ""
+   },
+   "rate": {
+    "value": 1,
+    "unit": "instructions/cycle",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/README.md",
+    "note": "One for each fidelity phase, so 1, 1/2, 1/3 or 1/4 of the products a cycle."
+   }
+  },
+  {
+   "id": "vector",
+   "core": "tensix",
+   "name": "Vector",
+   "example": "SFPMAD",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/VectorUnit.md",
+    "note": ""
+   },
+   "rate": {
+    "value": 1,
+    "unit": "instructions/cycle",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SFPLOADMACRO.md",
+    "note": ""
+   }
+  },
+  {
+   "id": "scalar",
+   "core": "tensix",
+   "name": "Scalar",
+   "example": "ADDDMAREG",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/ScalarUnit.md",
+    "note": "Arithmetic takes 3 or 4, SETDMAREG 1, loads and stores at least 3, compare-and-swap at least 15."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "instructions/cycle",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/ScalarUnit.md",
+    "note": "Only those of 1 cycle reach it.",
+    "most": true
+   }
+  },
+  {
+   "id": "atomic",
+   "core": "tensix",
+   "name": "Atomic",
+   "example": "ATINCGET",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/ScalarUnit.md",
+    "note": "To leave the unit. The old value arrives later.",
+    "least": true
+   }
+  },
+  {
+   "id": "config",
+   "core": "tensix",
+   "name": "Settings",
+   "example": "WRCFG",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/ConfigurationUnit.md",
+    "note": "WRCFG. SETC16 and RMWCIB take 1."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "instructions/cycle",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/ConfigurationUnit.md",
+    "note": "Shared with the RISC-V cores' own accesses. SETC16 goes at one for each thread."
+   }
+  },
+  {
+   "id": "sync",
+   "core": "tensix",
+   "name": "Semaphores, waits and mutexes",
+   "example": "SEMPOST",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SyncUnit.md",
+    "note": ""
+   },
+   "rate": {
+    "value": 1,
+    "unit": "instructions/cycle",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/SyncUnit.md",
+    "note": "For semaphores and waits. Up to 3 for different mutexes."
+   }
+  },
+  {
+   "id": "address",
+   "core": "tensix",
+   "name": "Address counters",
+   "example": "SETADC",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/MiscellaneousUnit.md",
+    "note": ""
+   },
+   "rate": {
+    "value": 3,
+    "unit": "instructions/cycle",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/MiscellaneousUnit.md",
+    "note": "One for each thread."
+   }
+  },
+  {
+   "id": "unpack",
+   "core": "tensix",
+   "name": "Unpack",
+   "example": "UNPACR",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/UNPACR_Regular.md",
+    "note": "To work out the address, more for compressed data. Then the bytes decide.",
+    "least": true
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "instructions/cycle",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/UNPACR_Regular.md",
+    "note": "No other unpack can start during the 2 cycles that work out an address.",
+    "most": true
+   }
+  },
+  {
+   "id": "pack",
+   "core": "tensix",
+   "name": "Pack",
+   "example": "PACR",
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/Packers/README.md",
+    "note": "The page draws the packer's stages without their times."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "instructions/cycle",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/Packers/README.md",
+    "note": "The thread waits until the packer has accepted the work."
+   }
+  },
+  {
+   "id": "memory",
+   "core": "tensix",
+   "name": "Copy by the mover",
+   "example": "XMOV",
+   "rate": {
+    "value": 93.1,
+    "unit": "bits/cycle",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/Mover.md",
+    "note": "Copying from L1, as Tenstorrent measured it with nothing else at L1's ports. With other traffic there, 32. Clearing L1: 128, or 42.7."
+   }
+  },
+  {
+   "id": "expand",
+   "core": "tensix",
+   "name": "MOP and REPLAY",
+   "example": "REPLAY"
+  },
+  {
+   "id": "nop",
+   "core": "tensix",
+   "name": "Nothing",
+   "example": "NOP"
+  }
+ ]
+}

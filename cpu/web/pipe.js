@@ -12,7 +12,7 @@ window.KXCore = (() => {
   const STAGES = [["front", "Front end", "Which instructions come next, and what they are"], ["middle", "Middle", "A place, and registers of its own"], ["back", "Back end", "Waiting for data and a unit, and doing the work"], ["end", "End", "Leaving in order"]];
 
   /* ---------------- one value and how it is known */
-  const amount = (f, unit = true) => (f.value == null ? "not known" : `${f.least ? "at least " : f.most ? "at most " : ""}${typeof f.value === "number" ? num(f.value, f.value % 1 ? 2 : 0) : f.value}${unit && f.unit ? " " + f.unit : ""}`);
+  const amount = (f, unit = true) => (f.value == null ? "not known" : `${f.weak ? "weak source: " : ""}${f.least ? "at least " : f.most ? "at most " : ""}${typeof f.value === "number" ? num(f.value, f.value % 1 ? 2 : 0) : f.value}${unit && f.unit ? " " + f.unit : ""}`);
   const fact = (f, unit) => (f == null ? null : h("span", { class: "cv-f k-" + f.kind, title: `${up(f.kind)}${f.by ? " by " + f.by : ""}${Array.isArray(f.spread) && f.spread[0] !== f.spread[1] ? `, ${f.spread.map((x) => num(x, 2)).join(" to ")}` : ""}. ${f.note || f.source}` }, amount(f, unit)));
 
   /* why a slot was lost: one colour for each kind of cause, a shade for each queue */
@@ -23,7 +23,7 @@ window.KXCore = (() => {
     if (cause.startsWith("front")) return "var(--warn)";
     return `color-mix(in srgb, var(--s2) ${[100, 68, 44, 28][Math.min(3, Math.max(0, order))]}%, var(--bg))`;
   }
-  const causeName = (c, names) => (c === "used" ? "Used" : c === "unexplained" ? "Unexplained" : c === "guess" ? "Wrong guesses" : c === "front:jump" ? "After a jump" : c.startsWith("front") ? "Front end empty" : ((n) => n + (n.includes("registers") ? " all taken" : " full"))(names[c.slice(5)] || c.slice(5)));
+  const causeName = (c, names) => (c === "used" ? "Used" : c === "unexplained" ? "Unexplained" : c === "guess" ? "Wrong guesses" : c.startsWith("wait:") ? { result: "Waits for a result", unit: "Waits for a unit", pair: "Can't start together" }[c.slice(5)] : c === "front:jump" ? "After a jump" : c.startsWith("front") ? "Front end empty" : ((n) => n + (n.includes("registers") ? " all taken" : " full"))(names[c.slice(5)] || c.slice(5)));
 
   /* ---------------- the core, stage by stage */
   function box(p, got, picked, open, inside) {

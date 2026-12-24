@@ -514,6 +514,59 @@ def show(name):
                 print(f"  {str(x):>28} {c:>9.3f}  {low:>9.3f} to {high:<9.3f}{agree}/{of} {'#' * round(40 * c / top)}")
 
 
+# ---------------------------------------------------------------- three values this file and the chip page once disagreed on
+
+FMLA = {"its own sum, 4 registers": (4, 0), "its own sum, 8 registers": (8, 0), "its own sum, 16 registers": (16, 0), "its own sum, 24 registers": (24, 0), "its own sum, 28 registers": (28, 0), "a new sum each time": (24, 1)}
+
+
+@experiment("fmla_rate", "Multiply-and-adds a cycle, by what each adds to", xs=list(FMLA), find="table", x="what is added to", y="cycles each", samples=9, rounds=9)
+def _(x):
+    n, fresh = FMLA[x]
+    return straight([(4, "; ".join((f"mov v{4 + i % n}.16b, v3.16b; " if fresh else "") + f"fmla v{4 + i % n}.4s, v1.4s, v2.4s" for i in range(n * 5)))], each=n * 20)
+
+
+def behind(filler, before=OLDER, k=24, ke=12):
+    """As `window`, but the second chain starts from a load of its own, so it also needs a place among the loads."""
+    def make(n, core="P"):
+        m = k if core == "P" else ke
+        return straight([(m, ROOT), (1, before), (n, filler), (1, "ldr d1, [x1, #64]; fmax d1, d1, d2"), (m, "fsqrt d1, d1"), (1, "fmax d0, d0, d1")], setup="mov x21, #1; mov x20, #1; mov x22, #1")
+    make.jump = lambda core: 13 * (k if core == "P" else ke)
+    return make
+
+
+for n_, t_, f_, a_ in (("loads_then_load", "Loads behind a load without an address, and then one more load that a chain waits for", "ldr x5, [x1]", {"P": steps(20, 420, 10), "E": steps(5, 200, 5)}),
+                       ("stores_then_load", "Stores behind a load without an address, and then a load that a chain waits for", "str x5, [x1, #8]", {"P": steps(10, 400, 10), "E": steps(4, 160, 4)})):
+    experiment(n_, t_, xs=a_, find="fits", fine=1, x="instructions between", y="cycles a pass", what=f_)(behind(f_))
+
+
+SHORT = [f"{k} no-ops, {w}" for k in range(7) for w in ("clean", "held up")]
+
+
+@experiment("hand_short", "A counter in memory in a loop shorter than the core is wide: started on an empty core, and behind a long chain that lets what is fetched pile up", xs=SHORT, find="table", x="no-ops, and how it starts", y="cycles a turn", samples=9, rounds=9)
+def _(x):
+    k, w = x.split(" no-ops, ")
+    start = "isb" if w == "clean" else "; ".join([ROOT] * 40 + ["fmov x3, d0", "str x3, [x1]"])
+    return straight([(1, "; ".join(["mov x4, #6000", start, "1: ldr x3, [x1]; add x3, x3, #1; str x3, [x1]", *["nop"] * int(k), "subs x4, x4, #1; b.ne 1b"]))], each=6000)
+
+
+GUESS = [f"{w}, {k} adds" for w in ("random", "steady") for k in (0, 2, 4, 8, 16, 32)]
+
+
+@experiment("guess_late", "A branch on random data and on steady data, by how many adds the data goes through first", xs=GUESS, find="table", x="data, and adds before the branch", y="cycles a turn", cycles=3_000_000)
+def _(x):
+    w, k = x.split(", ")
+    return straight([(16, "; ".join(["ldrb w5, [x1, x8]; add x8, x8, #1; and x8, x8, x26", *["add w5, w5, #0"] * int(k.split()[0]), "cbnz w5, 1f; add x9, x9, #1; 1:"]))], memory=1 << 20, kind=2 if w == "random" else 0, arg=1 << 19, each=16)
+
+
+GUESS_CHAIN = [f"{w}, {k} adds" for w in ("random", "steady") for k in (0, 8)]
+
+
+@experiment("guess_chain", "The same where each turn waits for the last, so nothing runs ahead", xs=GUESS_CHAIN, find="table", x="data, and adds before the branch", y="cycles a turn", cycles=3_000_000)
+def _(x):
+    w, k = x.split(", ")
+    return straight([(16, "; ".join(["ldrb w5, [x1, x8]; add x8, x8, #1; and x8, x8, x26", *["add w5, w5, #0"] * int(k.split()[0]), "add x8, x8, x5; sub x8, x8, x5; cbnz w5, 1f; add x9, x9, #1; 1:"]))], memory=1 << 20, kind=2 if w == "random" else 0, arg=1 << 19, each=16)
+
+
 def main(args):
     what, names = (args[0] if args else "list"), [a for i, a in enumerate(args[1:]) if not a.startswith("--") and not args[i].startswith(("--cores", "--seconds"))]
     opt = lambda k, d: args[args.index(k) + 1] if k in args else d  # noqa: E731

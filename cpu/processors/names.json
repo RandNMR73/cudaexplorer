@@ -1,0 +1,21 @@
+{
+ "about": "Whose timing table each of LLVM's is. LLVM's authors start a table's port names with the chip it was written for, so the start of the names finds it. `cpu` is LLVM's name for that chip; tables.py checks that it really uses the table. `doubt`: something in the table that can't be right, and how to see it.",
+ "x86_64": {
+  "SBPort": {"cpu": "sandybridge", "name": "Intel Sandy Bridge"}, "HWPort": {"cpu": "haswell", "name": "Intel Haswell"},
+  "SKLPort": {"cpu": "skylake", "name": "Intel Skylake client"}, "SKXPort": {"cpu": "skylake-avx512", "name": "Intel Skylake server"},
+  "ICXPort": {"cpu": "icelake-server", "name": "Intel Ice Lake"}, "SPRPort": {"cpu": "sapphirerapids", "name": "Intel Sapphire Rapids"},
+  "ADLPPort": {"cpu": "alderlake", "name": "Intel Alder Lake P"}, "LNLPPort": {"cpu": "lunarlake", "name": "Intel Lunar Lake P",
+   "doubt": "This table keeps a load port busy for as long as the load takes: 7 cycles for one 256-bit load, where LLVM's Alder Lake P table has 1. Loops that load come out several times too slow, so don't rank this chip by it. To see it: echo 'vmovups (%rsi), %ymm2' | llvm-mca -mtriple=x86_64 -mcpu=lunarlake -instruction-tables=full"},
+  "ZnA": {"cpu": "znver1", "name": "AMD Zen 1"}, "Zn2": {"cpu": "znver2", "name": "AMD Zen 2"}, "Zn3": {"cpu": "znver3", "name": "AMD Zen 3"}, "Zn4": {"cpu": "znver4", "name": "AMD Zen 4"}
+ },
+ "arm64": {
+  "CyUnit": {"cpu": "apple-a7", "name": "Cyclone (Apple A7, 2013)"}, "N1Unit": {"cpu": "neoverse-n1", "name": "Neoverse N1"}, "N2Unit": {"cpu": "neoverse-n2", "name": "Neoverse N2"},
+  "N3Unit": {"cpu": "neoverse-n3", "name": "Neoverse N3"}, "V1Unit": {"cpu": "neoverse-v1", "name": "Neoverse V1"}, "V2Unit": {"cpu": "neoverse-v2", "name": "Neoverse V2"},
+  "V3Unit": {"cpu": "neoverse-v3", "name": "Neoverse V3"}, "Ampere1Unit": {"cpu": "ampere1", "name": "Ampere ampere1"}, "Ampere1BUnit": {"cpu": "ampere1b", "name": "Ampere ampere1b"},
+  "A64FX": {"cpu": "a64fx", "name": "Fujitsu A64FX"}
+ },
+ "riscv64": {
+  "SiFiveP600": {"cpu": "sifive-p670", "name": "SiFive P600 series"}, "SiFiveP800": {"cpu": "sifive-p870-d", "name": "SiFive P800 series"}, "VLEN512SiFive7": {"cpu": "sifive-x280", "name": "SiFive 7 series, 512-bit vectors"},
+  "SMX60": {"cpu": "spacemit-x60", "name": "SpacemiT X60"}, "Ascalon": {"cpu": "tt-ascalon-x", "name": "Tenstorrent Ascalon-X"}
+ }
+}

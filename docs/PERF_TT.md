@@ -100,6 +100,55 @@ trace over the documented peak. It is always `modelled`. So is a link's load: th
 There is no cycle model for bare-metal kernels. The documentation gives the latency of Vector Unit instructions but not of the RISC-V cores'
 issue and polling around them, and there are no published measurements of single kernels to check such a model against.
 
+## Closer views of a report
+
+    python3 explorer.py tt grid [REPORT] [--run ID]             every core on the chip's grid, and what its time went on
+    python3 explorer.py tt core [REPORT] [--run ID] --core 1,2  its five RISC-V cores over time, its circular buffers, how busy its units were
+    python3 explorer.py tt noc [REPORT or TRACE]                bytes on each link of both networks
+    python3 explorer.py tt memory [REPORT or db.sqlite]         each memory level, what lies in L1 by address, and the traffic
+    python3 explorer.py tt grid --list                          the recorded examples; with a REPORT, its programs
+
+Add `--json` for the numbers. The same views are on the explorer's Tenstorrent page, under **Reports** (`/tt/chip.html`), and its address leads back to
+the same report, program and core. They need neither a card, ttsim nor a compiler. Without a REPORT they show an example recorded elsewhere, and say so.
+
+![The core grid of a recorded matrix multiply](tt-grid.jpg)
+
+What a view shows depends on what was recorded. It says what is missing and what to set, and never fills it in:
+
+| In the view | Needs | Limits |
+| --- | --- | --- |
+| kernels and firmware of the five RISC-V cores over time | `TT_METAL_DEVICE_PROFILER=1` | |
+| parts of a kernel over time | `DeviceZoneScopedN("name")` in the kernel | 125 zones a program on each RISC-V core |
+| circular buffers filling and emptying | the streaming profiler with sync events, Blackhole only | it gives each push, pop and wait, not how many tiles. The level counts pushes, is `modelled`, and is left out when pushes and pops differ in number |
+| matrix unit, vector unit, unpackers, packer | `TT_METAL_PROFILE_PERF_COUNTERS=39` | one total a program: tt-metal v0.84.0 records no unit over time |
+| barriers over time, and the links | `TT_METAL_DEVICE_PROFILER_NOC_EVENTS=1` | the links are worked out from the documented routes, so loads are `modelled` |
+
+No saved example has buffers, counters or a NoC trace beside its device log. Those parts were tried only on logs that the tests write.
+On Blackhole, two columns of Tensix tiles are switched off and a log doesn't say which, so the grid can't mark them.
+
+![One Tensix over time, and what its report lacks](tt-core.jpg)
+
+![One core's network traffic in a recorded all-gather](tt-noc.jpg)
+
+### Memory
+
+A Tensix has no cache for data worth the name. L1 is plain memory that the program manages, despite its name, and so are the RISC-V cores' local memories.
+The caches are the small instruction caches and, on Blackhole only, 64 bytes of data cache in each RISC-V core. Blackhole's L2CPU tiles do have three levels
+of cache, but no Tensix program goes through them. `tt memory` lists every level with its size, delay and bandwidth, and says where the documents give none.
+
+| In the view | Needs | Limits |
+| --- | --- | --- |
+| L1 by address: circular buffers, tensors, free space | TT-NN's memory report, `db.sqlite`, beside the performance report or on its own. The view prints the setting | some launches record no circular buffers, from the program cache or not, so the gaps are called "free, or circular buffers". Kernel code has no address: it lies in tt-metal's own area at the bottom |
+| sizes without addresses | `ops_perf_results*.csv` | kernel sizes are `recorded`, tensor sizes are `modelled` from their shapes |
+| bytes to and from DRAM and each L1 | `TT_METAL_DEVICE_PROFILER_NOC_EVENTS=1` | bytes are `recorded`. Without it, DRAM traffic is `modelled` as each input read once and each output written once, which is the least it can be if all of each tensor is used |
+| L1's ports, unpackers, packer | the performance counters | how busy they were, never bytes |
+
+The map by address is checked on one real memory report, the one that belongs to the `blackhole-matmul` example: every piece is where the report's own tables put it.
+That run was on one chip of a tray, and TT-NN files its tensors under the program's number for the chip (1) and its circular buffers under the tray's (0). The view reads both.
+Where several chips' buffers differ and the numbers don't settle whose they are, it says so and draws none. No recorded report tries that case.
+
+![L1 by address in a recorded operation, from its own memory report](tt-memory.jpg)
+
 ## The instruction atlas
 
 Every Tensix instruction has a page at `/atlas/tt/NAME`, and the RISC-V cores' integer instructions at `/atlas/tt-riscv/NAME`. The listing of the
@@ -145,8 +194,18 @@ That is about 175 program starts: up to 3 passes for each of 16 programs, and 10
 one to two hours a card. Expect some planted programs to need repair the first time: they were written against v0.84.0's source and never compiled.
 Tune only on those marked `"held_out": false`.
 
+## Chip facts
+
+[chips/wormhole.json](../chips/wormhole.json) and [chips/blackhole.json](../chips/blackhole.json) hold each unit's size, speed and delays, and each memory level under `memory` (in the shared format, where registers count as `scratchpad`), with the page every figure comes from.
+`pipeline` holds the stages an instruction goes through, `cores` the two kinds of core they are in and `work` what each class of instruction costs.
+`python3 tt/chip_facts.py` writes them and `--check` opens each page and looks for the figure. None was measured here or taken from ttsim.
+What the documents leave out is listed as unknown, such as Blackhole's L1 banks, or how many branches a RISC-V core remembers. Where two pages disagree (whether Blackhole's NC core has its own instruction memory), both are there.
+
 ## Tests
 
+`python3 perf/backends/tt/tests/test_views.py` covers the closer views, memory and the chip facts.
+
+    python3 tt/test_pipeline.py                         # the stages, and the model of a kernel's listing
     python3 perf/backends/tt/tests/test_tt.py
     python3 perf/backends/tt/tests/test_layers.py       # other languages, and whole commands
     python3 tt/isa/test_isa.py                          # the atlas: its bits, its links, and that its files are current

@@ -1,0 +1,35 @@
+helion megakernel timeline
+kernel k  rank 0  workers 8  dispatch static
+launches 1 kept of 1  globaltimer step 32 ns
+times in us from each launch's first worker entry; stamping adds work, so compare times within this timeline
+
+summary: span median 10.54 (min 10.54, max 10.54)
+  root  tasks  start  end  (medians over launches)  idle med/max  wait med/max  work med/max  name
+  0     8      -  -  -  -  -  load
+  1     8      -  -  -  -  -  mix
+
+launch 1 1000000000000
+worker 0 0 0.000 10.509
+worker 1 1 0.000 10.495
+worker 2 2 0.000 10.535
+worker 3 3 0.000 10.489
+worker 4 4 0.000 10.526
+worker 5 5 0.000 10.513
+worker 6 6 0.000 10.488
+worker 7 7 0.000 10.524
+task 0 0 0 0.000 0.000 6.441
+task 1 0 0 6.441 6.483 10.509
+task 0 1 1 0.000 0.000 6.419
+task 1 1 1 6.419 6.483 10.495
+task 0 2 2 0.000 0.000 6.483
+task 1 2 2 6.483 6.483 10.535
+task 0 3 3 0.000 0.000 6.409
+task 1 3 3 6.409 6.483 10.489
+task 0 4 4 0.000 0.000 6.469
+task 1 4 4 6.469 6.483 10.526
+task 0 5 5 0.000 0.000 6.447
+task 1 5 5 6.447 6.483 10.513
+task 0 6 6 0.000 0.000 6.407
+task 1 6 6 6.407 6.483 10.488
+task 0 7 7 0.000 0.000 6.465
+task 1 7 7 6.465 6.483 10.524

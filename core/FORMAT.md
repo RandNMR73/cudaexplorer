@@ -53,6 +53,7 @@ A `predictor` or `rule` that takes `["jump"]` and has a `width` says how many ta
 - `documented` by somebody other than the maker adds `by`, the author. Measured by them on a sister chip: say so in `note`.
 - `unknown` has `value` null and says why in `note`. A field left out means nobody looked.
 - `least`: true when the real number may be higher, `most`: true when it may be lower. "At least 9" is not 9.
+- `weak`: true for a number from a forum or the press. It is marked wherever it is shown. A weak size never stops the model: the result says it was left out. A model that rests on a weak width or latency says so.
 - `others` keeps every value that disagrees, or agrees, each a value of its own. The first one is what the model uses. Never average two.
 
 ## Classes of work
@@ -95,4 +96,5 @@ got = model.run(chip, "p", program, turns)      # core/model.py, Python 3.9, not
 | `guess` | the front end was on a wrong path, or getting back from it |
 | `back:ID` | this queue was full. `because` says what its oldest instruction was waiting for: a unit, a result, or a level of memory |
 | `wait:result`, `wait:unit` | on an in-order core: the next instruction needs a result that isn't there, or a unit that is taken |
+| `wait:pair` | on an in-order core: it can't start in the same cycle as one before it (`core/pairs.py`, where a chip's rules for that are known) |
 | `unexplained` | the measured time that the model has no cycles for. Only there when the loop was measured too |
