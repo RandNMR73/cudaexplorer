@@ -150,11 +150,13 @@ class FakeStudio:
         return {"version_id": "v1", "nvcc_flags": ["--use_fast_math"]}
 
 
-def saved_record(name, lost=()):
+def saved_record(name, lost=(), marks=None):
     s = SAVED[name]
     job = cuda_run.Launch(FakeStudio(), HERE.parent / "planted" / f"{name}.cu")
     got = {k: (None, "the studio said no") if k in lost else (s[k], None) for k in ("run", "trace", "ktime", "lines")}
     got["tables"] = {k: ({"text": v}, None) for k, v in s["tables"].items()}
+    if marks:
+        got["stages"] = (marks, None)
     return cuda_run.record(job, cuda_run.explain_replies(job, got, "L4"), "L4", {"inputs": {}, "generated": True})
 
 
@@ -219,6 +221,17 @@ class Stages(unittest.TestCase):
         line = cuda_stages.timeline("k", ticks, warps, [], 2040, 4)
         self.assertFalse(line.aligned)
         self.assertEqual({r["saves"] for r in cuda_stages.explain(line)}, {None})
+
+    def test_the_record_keeps_every_stage_over_time(self):
+        """The marks are made up; the rest of the replies are real."""
+        for warps, aligned in ((self.WARPS, True), ([{**w, "cy": w["t_exit"], "t_entry": None, "t_exit": None} for w in self.WARPS], False)):
+            ticks = self.TICKS if aligned else [{**t, "at": t["t"], "t": None} for t in self.TICKS]
+            rec = saved_record("particles", marks={"ticks": ticks, "warps": warps, "waits": [], "overhead": 1.02})
+            self.assertEqual(record.problems(rec), [])
+            self.assertEqual(rec["timeline"]["aligned"], aligned)
+            self.assertEqual({s["name"] for s in rec["spans"]}, {"before the first mark", "a", "b"})
+            self.assertEqual({u["parent"] for u in rec["units"] if u["kind"] == "warp"}, {f"SM {i}" for i in range(4)})
+        self.assertNotIn("timeline", saved_record("particles"))
 
     def test_no_saving_is_claimed_when_some_warps_were_not_captured(self):
         self.assertIsNone(self.rows(launched=400)["b"]["saves"])
