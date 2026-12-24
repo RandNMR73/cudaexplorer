@@ -64,13 +64,14 @@ def take(path, gpu="L4", function=None, inputs=None, sms=()):
         job = cuda_run.Launch(studio, path, function, inputs)
         some = min(WARPS, job.per_block)
         first = {"cta": job.blocks // 2, "warp": 0, "count": some}
-        with ThreadPoolExecutor(4) as pool:
+        with ThreadPoolExecutor(5) as pool:
+            plain = pool.submit(cuda_run.attempt, job.call, "run", bench=True, gpu_type=gpu)          # the launch by itself, with nothing noted in it
             timed = pool.submit(cuda_run.attempt, job.call, "ktime", gpu_type=gpu, summary_only=True)
-            traced = pool.submit(cuda_run.attempt, job.call, "sass_trace", gpu_type=gpu, reads="memory", limit=1024, ring_bytes=1 << 18, max_bytes=8_000_000, warps=first)
+            traced = pool.submit(cuda_run.attempt, job.call, "sass_trace", gpu_type=gpu, reads="memory", limit=1024, ring_bytes=1 << 19, max_bytes=8_000_000, warps=first)
             worded = pool.submit(cuda_run.attempt, job.call, "sass_textedit", dump_only=True, read_only=True, ctrl={"spans": True}, max_bytes=8_000_000)
             listed = pool.submit(cuda_run.attempt, job.call, "sass_provenance", max_bytes=8_000_000)
         out = {"look": 1, "gpu": gpu, "file": Path(path).name, "function": job.function, "digest": job.digest, "blocks": job.blocks, "warps_a_block": job.per_block,
-               "inputs": job.plan["inputs"], "made_up": job.plan["made_up"], "notes": [], "time": None, "trace": None,
+               "inputs": job.plan["inputs"], "made_up": job.plan["made_up"], "notes": [], "plain": None, "time": None, "trace": None,
                "source": Path(path).read_text(encoding="utf-8", errors="replace")}
         kernel = next((k for k in job.build.get("kernels", []) if k["function"] == job.function), {})
         out["registers"] = {"used": kernel.get("registers"), "live_peak": kernel.get("live_peak"), "shared_bytes": kernel.get("shared_bytes")}
@@ -79,9 +80,8 @@ def take(path, gpu="L4", function=None, inputs=None, sms=()):
                        for r in rows if "idx" in r} if isinstance(rows, list) else {}
 
         got, why = worded.result()
-        out["control"] = units.from_spans((got or {}).get("text") or "")
-        if set(out["control"]) != {str(k) for k in out["rows"]}:                 # a listing of something else would name the wrong rows
-            out["control"] = {}
+        out["control"] = units.for_listing((got or {}).get("text") or "", out["rows"])
+        if not out["control"]:
             out["notes"].append(f"The scheduling in the machine code could not be read, so what an instruction waits for isn't known.{' The studio said: ' + why[:300] if why else ''}")
 
         def read(tool, **more):          # these only read what is stored, so asking again is free and safe
@@ -100,6 +100,14 @@ def take(path, gpu="L4", function=None, inputs=None, sms=()):
                 if len(page) < PAGE:
                     break
             return rows
+        got, why = plain.result()
+        if got and got.get("benchmark"):
+            b = got["benchmark"]
+            clock = b.get("sm_clock_mhz")
+            out["plain"] = {"us": b["median_us"], "low": b["min_us"], "high": b["max_us"], "samples": b["iters"],
+                            "mhz": [clock["before"], clock["after"]] if isinstance(clock, dict) else [clock, clock]}
+        else:
+            out["notes"].append(f"The plain launch could not be timed. The studio said: {(why or 'nothing')[:300]}")
         got, why = timed.result()
         if got:
             run = got["run_id"]
@@ -379,6 +387,19 @@ def registers(run) -> dict:
             "most_alive_seen": max(seen) if seen else None, "table": steps_, "notes": notes}
 
 
+def alive(run) -> int:
+    """Warps to play on an SM when nobody says: the most seen alive at once, else as many whole blocks as its registers leave room for, and never more than were launched."""
+    block = run.get("warps_a_block") or 1
+    seen = [c["most_alive"] for c in warps(run)["close"]] if run.get("time") else []
+    room = max(seen, default=0) or fit((run.get("registers") or {}).get("used") or 1)
+    launched = (run.get("blocks") or 0) * block or room
+    return min(units.SLOTS * units.PARTITIONS, max(1, min(room, launched) // block) * block)
+
+
+def slots(run, warps_=None, answered="l1") -> dict:
+    return units.slots(run, alive(run) if warps_ is None else warps_, answered)
+
+
 # ---------------------------------------------------------------- in words
 
 SHADES = " .:-=+*#%@"
@@ -474,7 +495,7 @@ def say_registers(v):
     print("  " + ", ".join(f"up to {t['registers']}: {t['warps']}" for t in v["table"]))
 
 
-VIEWS = {"warps": (warps, say_warps), "lanes": (lanes, say_lanes), "memory": (memory, say_memory), "caches": (caches, say_caches), "registers": (registers, say_registers), "units": (units.table, say_units), "slots": (units.slots, say_slots)}
+VIEWS = {"warps": (warps, say_warps), "lanes": (lanes, say_lanes), "memory": (memory, say_memory), "caches": (caches, say_caches), "registers": (registers, say_registers), "units": (units.table, say_units), "slots": (slots, say_slots)}
 
 
 def main(argv=None) -> int:
@@ -498,7 +519,7 @@ def main(argv=None) -> int:
         if not state.ok or not a.out:
             print(state.why if not state.ok else "Say where to save it: -o look.json", file=sys.stderr)
             return 2
-        if not ask_person({"title": mod.TITLE, "cost": "two timed runs of the kernel. " + state.cost}):
+        if not ask_person({"title": mod.TITLE, "cost": "three runs of the kernel: a plain one, one with every warp's waits timed, and one traced. " + state.cost}):
             print("That costs money, so a person has to agree at a terminal. Nothing was run.", file=sys.stderr)
             return 2
         got = take(a.file, function=a.function, inputs=dict(x.split("=", 1) for x in a.set) or None, sms=a.sm or ())

@@ -193,16 +193,21 @@ number: see [LAUNCH.md](LAUNCH.md). The commands below are the same views withou
 | `python3 gpu/look.py slots look.json` | Modelled: every cycle of an SM's four schedulers, used or lost to one named cause. `--warps N`, and `--answered l1`, `l2` or `memory` for where loads are answered |
 
 - Times are measured. The SMs' clocks agree to about a microsecond on an L4, so smaller differences between SMs mean nothing. In a loop only the last pass's waits are kept.
-- Lanes and addresses come from up to 16 warps of one block in the middle, and from the first 1,024 records of each.
+- Lanes and addresses come from up to 16 warps of one block in the middle, and from the first 511 records of each, or 1,023 in recordings made after 2026-12-24.
 - How many warps fit is modelled from the size of the register file. It was compared with two SMs in each of three captures: with 8, 10 and 148 registers, 48, 48 and 8 warps were alive at
   once, and the model says 48, 48 and 8.
 - Cache hits can't be measured on Modal, because that needs hardware counters. `caches` gives the traced addresses to the simulator all chips share (`cache/model.py`), with the
   sizes measured on the L4. It was compared with timed loads: the same while the data fits L1. Just past that the model misses everything, where the card misses about a third,
   because the card doesn't drop the line unused longest. Only the traced warps run in it, on empty caches.
 - `units` reads the scheduling out of the machine code. For instructions not timed on an L4, the unit comes from a Blackwell card, and is marked `?`.
-- `slots` plays the traced warps, or the listing once if none was traced. **It has not been compared with a timed launch**, so read it for what stands in the way, not for how long a kernel takes.
+- `slots` plays the traced warps, or the listing once if none was traced. It was compared with a timed launch once, on 2026-12-24, for `gpu/slots_check.cu`: 131,072 warps of 643
+  instructions in 211 us at 2,040 MHz use 84% of the L4's slots. For 48 such warps the model says 87%, 87% and 83% with loads answered by L1, L2 and device memory. That kernel is busy
+  most of the time and hardly loads, so it is an easy case. **What the model blames lost slots on has never been checked.**
+- A trace has no record of branches, barriers and exits, because they write no register. `slots` puts them back from the listing. Before 2026-12-24 it left them out, so barriers
+  never showed in a traced launch.
   It names what it leaves out: misses of the instruction caches, register bank conflicts, the queue to memory, and any unit nobody has timed.
-- `take` saves the scheduling through a studio call that has only been tested on the text its documentation shows, not on a card. Files saved before this have none, and `units` then shows the units alone.
+- `take` saves the scheduling, read from the studio's text of the machine code. That text was checked on an L4 on 2026-12-24. Files saved before that have none, and `units` then
+  shows the units alone. `take` now asks for traces twice as long and times a plain launch too; the longer traces have not been run on a card.
 - A kernel the timing tools refuse has only the registers view, and the file keeps the tool's reason.
 
 ## Facts about the L4

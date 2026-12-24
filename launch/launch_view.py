@@ -19,7 +19,8 @@ ASKS = {"warps": "When did each warp run, and what did it wait for?", "lanes": "
         "caches": "Which cache would answer each load?", "registers": "How many warps fit on an SM?", "units": "Which unit runs each instruction, and whose result does it wait for?",
         "slots": "Where do the schedulers' cycles go?"}
 KINDS = {"measured": "Measured on the {gpu}", "read": "Read from the compiled code", "modelled": "Modelled", "elsewhere": "Measured on another card, a Blackwell", "unknown": "Not known", "made up": "Made up, for a test"}
-UNCHECKED = "Not checked: this model has never been compared with a timed launch. Read it for what stands in the way, not for how long the kernel takes."
+COMPARED = ("Compared with a timed launch once, for one kernel that is busy most of the time: an L4 used 84% of the slots, and the model says 83% to 87%, by where loads are answered. "
+            "What it blames lost slots on has never been checked.")
 WHY = {"count": "the compiler's own stall counts", "result": "results that weren't there yet", "sync": "warps waiting at a barrier", "empty": "schedulers with no warp left"}
 
 
@@ -83,14 +84,14 @@ NUMBERS = {
         "rows.waits": ("read", "worked out from those barriers"),
         "how long a wait took": ("unknown", "that isn't in the code. The warps view has the waits that were timed")},
     "slots": {
-        "slots, cycles": ("modelled", "warps played through the four schedulers, a cycle at a time. Never compared with a timed launch"),
-        "worst.slots": ("modelled", "the same"),
+        "slots, cycles": ("modelled", "warps played through the four schedulers, a cycle at a time. Compared with one timed launch"),
+        "worst.slots": ("modelled", "the same. What lost slots are blamed on was never checked"),
         "units.share": ("modelled", "the same"),
-        "how far this is from the card": ("unknown", "nobody has timed a launch against it")}}
+        "how far this is from the card": ("unknown", "it was 3 points or less for the one kernel compared")}}
 CHECKED = {
     "caches": "Checked in part: the same as timed loads while the data fits L1. Just past that it misses everything, where the card misses about a third.",
     "registers": "Checked: warps seen alive at once in three launches were 48, 48 and 8, as modelled.",
-    "slots": UNCHECKED}
+    "slots": COMPARED}
 
 
 def sound(run, name="This file") -> dict:
@@ -198,7 +199,7 @@ def head_slots(run, v):
     s = v["slots"]
     lost = [(k, n) for k, n in s.items() if k not in ("all", "used")]
     top = max(lost, key=lambda kv: kv[1], default=None)
-    return f"Modelled, not checked: {share(s['used'] / (s['all'] or 1))} of the schedulers' slots are used." + (
+    return f"Modelled: {share(s['used'] / (s['all'] or 1))} of the schedulers' slots are used." + (
         f" The largest loss, {share(top[1] / s['all'])}, is {WHY.get(top[0]) or 'the ' + top[0][5:] + ' unit being busy'}." if top and top[1] else "")
 
 
@@ -304,7 +305,7 @@ def instruction(run, row) -> dict:
     if not v["missing"]:
         n = sum(x["slots"] for x in v["worst"] if x["row"] == row)
         if n:
-            say("slots", "Slots lost at it", share(n / v["slots"]["all"]), "modelled", "never compared with a timed launch")
+            say("slots", "Slots lost at it", share(n / v["slots"]["all"]), "modelled", "what lost slots are blamed on was never checked")
     return {"row": row, "line": line, "sass": sass, "facts": facts, "waits_for": waits}
 
 
