@@ -1,0 +1,12 @@
+[
+  {"file": "even.txt", "cause": "compute", "held_out": false},
+  {"file": "gate.txt", "cause": "sync", "fixed": "gate_fixed.txt", "held_out": false},
+  {"file": "tail.json", "cause": "imbalance", "fixed": "tail_fixed.json", "held_out": false},
+  {"file": "ramp.json", "cause": "launch", "fixed": "ramp_fixed.json", "held_out": false},
+  {"file": "level.json", "cause": "compute", "held_out": true},
+  {"file": "layers.txt", "cause": "sync", "fixed": "layers_fixed.txt", "held_out": true},
+  {"file": "hub.json", "cause": "sync", "fixed": "hub_fixed.json", "held_out": true},
+  {"file": "heavy.txt", "cause": "imbalance", "fixed": "heavy_fixed.txt", "held_out": true},
+  {"file": "stairs.json", "cause": "imbalance", "fixed": "stairs_fixed.json", "held_out": true},
+  {"file": "late.txt", "cause": "launch", "fixed": "late_fixed.txt", "held_out": true}
+]
