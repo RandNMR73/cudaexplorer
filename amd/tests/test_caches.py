@@ -78,7 +78,7 @@ class Caches(unittest.TestCase):
 
     def test_worked_by_hand(self):
         """1,024 floats fill 32 lines of 128 bytes. Each wave of 64 lanes asks for 2 of them, and nobody asks twice."""
-        tr = run(ADD, x=1024, y=1024)
+        tr = run(ADD, x=1024, y=1024, grid=1024)
         asked, _, _, _ = c.requests(tr, 128)
         self.assertEqual([sum(k == "vector" and how == "r" for p in w for k, _, _, how, _ in p) for w in asked], [2] * 16)
         x = next(b for b in level(c.document(tr), "vector")["buffers"] if b["name"] == "x")
@@ -90,7 +90,7 @@ class Caches(unittest.TestCase):
         s = c.model().shape(v1)
         far = s["sets"] * s["line"] // 4
         for step, crowd in ((32, False), (far, not s["guessed"] and s["ways"] < 8)):
-            x = level(c.document(run(AGAIN, x=far * 8, y=64, step=step)), "vector")
+            x = level(c.document(run(AGAIN, x=far * 8, y=64, step=step, grid=64)), "vector")
             b = next(b for b in x["buffers"] if b["name"] == "x")
             self.assertEqual(b["accesses"], 32)
             self.assertEqual(b["reasons"]["first"], 8)
@@ -98,7 +98,7 @@ class Caches(unittest.TestCase):
             self.assertEqual(b["hits"], 0 if crowd else 24)
 
     def test_orders_keep_the_requests_and_the_barriers(self):
-        tr = run(MEET, x=1024, y=1024)
+        tr = run(MEET, x=1024, y=1024, grid=1024)
         asked, count, _, _ = c.requests(tr, 128)
         want = sorted((k, a, n, h, r) for w in asked for p in w for k, a, n, h, r in p)
         late = {tuple(r) for w in asked for r in w[1]}
@@ -114,7 +114,7 @@ class Caches(unittest.TestCase):
                     self.assertTrue(seen.get(at), order)
 
     def test_the_page_and_other_orders(self):
-        body = {"source": ADD, "chip": "gfx942", "lang": "opencl", "inputs": {"x": "1024", "y": "1024"}}
+        body = {"source": ADD, "chip": "gfx942", "lang": "cl", "inputs": {"x": "1024", "y": "1024", "grid": "1024"}}
         for order in c.ORDERS:
             got = amdapi.API["cache"]({**body, "order": order})
             json.dumps(got)
