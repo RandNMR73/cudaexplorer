@@ -15,6 +15,11 @@ On the page it is the last tab, **Inside the core** (key 9). Choose a part to se
 
 ![A loop inside an M3's performance core](core-dark.jpg)
 
+One instruction's life, and a part with the curve its size was read from:
+
+![Three turns, instruction by instruction](core-life-light.jpg)
+![The integer scheduler of an efficiency core](core-light.jpg)
+
 ## What is measured and what is modelled
 
 | | Kind |
