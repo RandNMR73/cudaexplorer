@@ -118,7 +118,7 @@ def look(chip_name=None, start=None, changes=None, most=MOST, **program):
     start = start or next(iter(ways_in.values()))
     if start not in ways_in.values():
         raise core.Refused(f"{c['name']} has no way in at {start}. Choose from {', '.join(ways_in.values())}.")
-    shaped, raw, rows_of = memory.trace(**program, count=1, raw=most)
+    shaped, raw, rows_of = memory.trace(**program, count=1, raw=most, chip=c["id"])
     specs = {x["id"]: x for x in c["memory"]}
     share = m.value(specs[start], "count") or 1
     cores = max(1, int(share if isinstance(share, (int, float)) else 1) * int(m.value(specs[start], "shared_by", 1) or 1))

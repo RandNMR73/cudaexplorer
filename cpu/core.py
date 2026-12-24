@@ -813,7 +813,7 @@ def run(source, target, compiler="clang", flags="-O3", lang="c", n=None, sweep=F
             got["reference_run"] = _summary(_execute(tmp, "reference", ["time", n, 9, 300, "-", *sizes], 25), n, kind)
     got["target"] = target
     if p.get("call"):
-        got.update(function=p["function"], says=_sized(p, n)["says"], scaled=p["scaled"])
+        got.update(function=p["function"], says=p["says"] if n == p["n"] else _sized(p, n)["says"], scaled=p["scaled"])
         got["notes"].append("Each sample starts from the same data, and the calls inside one go on from what the last call left.")
         if p["scaled"] and _several(p) > 1:
             got["notes"].append(f"{_several(p)} of its numbers were given n, so the work grows faster than n, and the numbers an element are for one n.")

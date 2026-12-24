@@ -19,6 +19,7 @@ Below the units stand the chip's memory levels and the parts an instruction goes
 Each fact is **measured**, **documented**, **modelled** or **not known**, and says where it comes from. A measured one also has its spread, its day and the chip it ran on. A gap is written down with its reason, so nobody takes it for a zero. Facts about instructions lead to the [instruction atlas](CPU_ATLAS.md).
 
 To add a chip, write `chips/ID.json` as [chips/FORMAT.md](../chips/FORMAT.md) says and run `python3 chips/check.py ID`. The page needs no change.
+`python3 chips/sources.py ID` looks for the file's numbers on the pages it names, and needs the network.
 
 `python3 chips/measure_mac.py` writes the file for the Apple chip in your Mac. It takes 10 to 30 minutes, best while the Mac is idle. What the Mac was too busy for is asked again when you run it again.
 

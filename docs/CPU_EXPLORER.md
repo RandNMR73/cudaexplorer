@@ -72,12 +72,20 @@ The build runs on made-up inputs, and the same source runs on this Mac's own cor
 within the source's `//@ tolerance` (1e-5 unless it says), because they legitimately can: a chip with a fused multiply-add rounds once where another
 rounds twice, and `-ffast-math` lets the compiler add in another order for each vector length. The largest difference is always shown.
 
-### Inside three of them
+### Inside five of them
 
-`chips/zen4.json`, `chips/sapphire-rapids.json` and `chips/neoverse-v2.json` hold the parts of each core and its caches and TLBs, in the formats of `core/FORMAT.md` and
+`chips/zen4.json`, `zen5.json`, `sapphire-rapids.json`, `granite-rapids.json` and `neoverse-v2.json` hold the parts of each core and its caches and TLBs, in the formats of `core/FORMAT.md` and
 `cache/FORMAT.md`. `python3 explorer.py cache --chip zen4` prints the memory levels, and with a file it sends the program's call through them.
 Nothing in these files was measured here: every number is somebody else's and says whose, and where two disagree the other one stays beside it. What nobody
 publishes, such as the Neoverse V2's load queue, is marked unknown.
+
+- **Zen 5** is the server and desktop core, which works on 512 bits at once. Notes say where the laptop version differs.
+- **Granite Rapids**: many numbers were measured on Meteor Lake, a laptop chip with the same Redwood Cove core, and each says so. Its register files, its schedulers for memory, its load
+  and store queues and the cost of a wrong guess are unknown.
+- LLVM has no table for either, so their costs come from measurements others published, and cycles from `llvm-mca` are Zen 4's and Sapphire Rapids'.
+- Where a core has several schedulers, each is a part of its own. How the chip chooses among them isn't published: a model has to pick a rule.
+
+`python3 chips/sources.py zen5` fetches the pages a file names and lists the numbers it can't find on them. It needs the network and saves nothing.
 
 ## How code for other chips runs here
 
@@ -102,7 +110,8 @@ Any C or C++ function works as it stands, `static` and namespaced ones too:
     python3 explorer.py bench image.cpp            # the only function, or the one called kernel
 
 On the page, a list above the source has the file's functions. What the function needs is made up from its types: numbers that look like a size get `n`, structs and
-pointers inside them are filled, and a buffer gets the length that one watched call on this Mac touches. **The first line of every result says what was made up.** A `//@` line
+pointers inside them are filled, and a buffer gets the length that one watched call on this Mac touches. **The first line of every result says what was made up.** When that includes the size, it also says how
+to choose one, and the first `n` whose data no longer fits each cache of the chip, if `chips/` has that chip. That comes from the bytes the call is given at three small sizes. A `//@` line
 sets any of it by name, as below. A result, and everything the function wrote, is what gets compared: with `reference`, if there is one that takes the same, with the other side, and with an
 emulator's run.
 
