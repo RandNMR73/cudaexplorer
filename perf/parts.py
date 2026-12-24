@@ -67,7 +67,7 @@ def problems(rec) -> list:
             bad.append(f"part.clock needs a kind, one of {', '.join(CLOCKS)}, and zero")
         elif (c["kind"] == "none") != (c["zero"] is None) or c["zero"] is not None and not _whole(c["zero"]):
             bad.append("part.clock.zero must be whole nanoseconds, or null when kind is none")
-    steps, last = rec.get("steps", []), None
+    steps, seen = rec.get("steps", []), set()
     if not isinstance(steps, list):
         return bad + ["steps must be a list"]
     for i, s in enumerate(steps):
@@ -76,10 +76,13 @@ def problems(rec) -> list:
         if gone:
             bad.append(f"{w} needs {', '.join(gone)}")
             continue
-        if not _whole(s["step"]) or last is not None and s["step"] <= last:
-            bad.append(f"{w}.step must be a whole number, higher than the one before")
+        name = s.get("name")
+        if name is not None and (not isinstance(name, str) or not name):
+            bad.append(f"{w}.name must be the loop's name, or left out")
+        elif not _whole(s["step"]) or (name, s["step"]) in seen:
+            bad.append(f"{w}.step must be a whole number, once for each loop")
         else:
-            last = s["step"]
+            seen.add((name, s["step"]))
         if s["from"] not in STEP_FROM:
             bad.append(f"{w}.from must be one of {', '.join(STEP_FROM)}")
         if not all(isinstance(s[k], (int, float)) and not isinstance(s[k], bool) for k in ("start", "end")) or not 0 <= s["start"] <= s["end"]:
@@ -90,7 +93,8 @@ def problems(rec) -> list:
 # ---- numbers that merge ----
 
 def bucket(v: int) -> int:
-    """The histogram's box for a whole number: exact below 16, then 8 boxes to each doubling, so a box is at most 12.5% wide."""
+    """The histogram's box for a whole number: exact below 16, then 8 boxes to each doubling, so a box is at most 12.5% wide.
+    Frozen, with edges(): saved records hold these box numbers, and perf/moments fills the same boxes from C."""
     if v < 16:
         return v
     e = v.bit_length() - 4

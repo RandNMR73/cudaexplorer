@@ -20,6 +20,10 @@ class Tallies(unittest.TestCase):
             self.assertGreaterEqual(b, last)
             last = b
 
+    def test_boxes_never_change(self):
+        """Saved records hold these numbers."""
+        self.assertEqual([parts.bucket(v) for v in (0, 15, 16, 17, 18, 31, 32, 1000, 10**6, 10**9, 1 << 40)], [0, 15, 16, 16, 17, 23, 24, 63, 143, 222, 304])
+
     def test_any_order_and_grouping_gives_the_same(self):
         r = random.Random(2)
         values = [r.randrange(1 << r.randrange(1, 50)) for _ in range(400)]
@@ -65,6 +69,8 @@ class Part(unittest.TestCase):
         self.assertEqual(parts.problems({"steps": [s, {**s, "step": 4}]}), [])
         self.assertTrue(parts.problems({"steps": [s, s]}))
         self.assertTrue(parts.problems({"steps": [{**s, "end": -1}]}))
+        self.assertEqual(parts.problems({"steps": [{**s, "name": "train"}, {**s, "name": "eval"}]}), [])
+        self.assertTrue(parts.problems({"steps": [{**s, "name": "train"}, {**s, "name": "train"}]}))
 
 
 if __name__ == "__main__":
