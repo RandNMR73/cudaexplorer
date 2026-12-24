@@ -299,7 +299,7 @@ def _limit(cycles, found, chain_rows, ops, names, spent):
 
 
 # Where a run here disagreed with the model, said on the view of a loop it matters to (docs/CPU_DEEP.md has the runs).
-FORWARD = "A value handed from a store to a load doesn't have one cost on an M3: loops modelled at 6.25 cycles a turn for it were measured from 3.95 to 6.97. Measure this one."
+FORWARD = "A value handed from a store to a load doesn't have one cost on an M3: loops modelled at 6.25 cycles a turn for it were measured from 1.34 to 6.97. Measure this one."
 ATOMIC = "Locked operations are modelled too slow: a lone casal took 4.6 cycles where its cost here is 7, and one with a load of the same place took 9.0 where the model says 15.3. Measure this one."
 
 

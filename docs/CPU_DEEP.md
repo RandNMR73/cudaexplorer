@@ -64,10 +64,22 @@ Whole calls measured on an Apple M3 with `--run`, the steadiest of three, agains
 | `cpu/examples/int8_dot.c` | 3.00 | 2.83 | |
 | `cpu/examples/saxpy.c` | 2.67 | 3.11 | the model is too fast |
 | `cpu/examples/gemm.c` | 2.67 | 4.27 | four turns at a time, so the loops around it are in the measured number |
-| a counter in memory, always the same place | 6.25 | **3.95** | the cost of a hand-over was measured with eight such steps a turn, and isn't one number |
+| a counter in memory, always the same place | 6.25 | **3.95** | see below |
 | each element from the one before it in memory | 6.25 | 6.97 | |
 | a lone `casal` | 7.00 | **4.58** | its cost comes from a run with four threads |
 | `ldr`, `lsr`, `add`, `casal` of one place | 15.25 | **9.04** | |
+
+The hand-over from a store to a load of the same place isn't one cost on an M3. The same `ldr`, `add`, `str`, measured:
+
+| In one turn | Modelled | Measured |
+| --- | --- | --- |
+| one | 6.25 | 3.91 to 3.95 |
+| one, and eight `add` that have nothing to do with it | 6.25 | **1.34**, as fast as its instructions can come in |
+| two | 12.50 | 12.01 |
+| four | 25.01 | 24.70 |
+| eight, as in `calibrate.c` | 50.01 | 50.06 |
+
+So the core can hand a value over without the wait, at times. What decides it isn't known here, and the model always charges the full wait.
 
 The view says so on every loop with a hand-over or a locked operation. Zeroing or copying a whole vector register takes no unit: sixteen a turn
 took 2.0 cycles where sixteen `fadd` took 4.0. The CPU profiler's own model still gives them one.
