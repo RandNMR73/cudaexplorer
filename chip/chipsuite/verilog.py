@@ -67,7 +67,7 @@ def modules(text) -> list[dict]:
                     ports = [q for q in ports if q["name"] != n] + [{"name": n, "way": d[1]}]
         params += [n for d in re.finditer(r"\bparameter\b([^;]*);", body) for p in parts(d[1]) if (n := declared(p))]
         out.append({"name": m[1], "line": text.count("\n", 0, m.start()) + 1, "ports": ports, "params": params, "uses": sorted(set(re.findall(r"[A-Za-z_]\w*", body))),
-                    "checks": len(re.findall(r"\bassert\b|\$error\b|\$fatal\b", body))})
+                    "checks": len(re.findall(r"\bassert\b[^;]*;|\$error\b|\$fatal\b", body))})
     return out
 
 
