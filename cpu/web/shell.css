@@ -30,7 +30,7 @@ select.field { padding: 0 4px 0 8px; }
 /* header */
 header.top { display: flex; align-items: center; gap: 8px; padding: 0 10px 0 16px; background: var(--panel); border-bottom: 1px solid var(--border); min-width: 0; }
 header.top h1 { font: 600 13px/1 var(--sans); margin: 0 6px 0 0; white-space: nowrap; }
-.kinds { display: flex; border: 1px solid var(--border); border-radius: var(--r1); overflow: hidden; }
+.kinds { display: flex; flex: none; border: 1px solid var(--border); border-radius: var(--r1); overflow: hidden; }
 .kinds a { padding: 0 11px; height: 26px; line-height: 26px; color: var(--muted); text-decoration: none; font-weight: 500; }
 .kinds a + a { border-left: 1px solid var(--border); }
 .kinds a:hover { color: var(--fg); background: var(--chip); }

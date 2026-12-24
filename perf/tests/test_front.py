@@ -251,6 +251,16 @@ class CommandTest(Front):
         self.assertEqual(json.loads(self.run_cli("compare", b, a, "--json")[1])["verdict"], "slower")
         self.assertEqual(json.loads(self.run_cli("compare", a, a, "--json")[1])["verdict"], "unclear")
 
+    def test_a_count_of_instructions_is_never_faster(self):
+        self.run_cli("why", f"{self.file}:sum")
+        k = cli.find("last")
+        k["record"]["metric"].update(unit="instructions")
+        less = json.loads(json.dumps(k))
+        less["record"]["metric"].update(value=1, low=1, high=1)
+        d = cli.compare(k, less)
+        self.assertEqual(d["verdict"], "unclear")
+        self.assertIn("isn't known", cli.compare_text(d, k, less))
+
     def test_compare_refuses_what_differs(self):
         self.run_cli("why", f"{self.file}:sum")
         k = cli.find("last")

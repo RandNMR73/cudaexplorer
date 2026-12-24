@@ -148,6 +148,12 @@ emission, schedule safety or execution on a GPU. The scheduler uses a
 derived from earlier ISA samples and compiler output. Corpus Search draws
 its examples from the separate collection described above.
 
+Four profiler recordings in [perf/backends/amd/tests/saved](perf/backends/amd/tests/saved) are AMD's published samples from rocprofiler-sdk,
+unchanged, under the [MIT license](licenses/rocprofiler-sdk.txt). Their names were changed so that each says what it holds.
+
+[amd/emu/rocjitsu.patch](amd/emu/rocjitsu.patch) quotes lines of rocjitsu, AMD's emulator, which is under the same kind of licence. The emulator
+itself isn't included: `python3 explorer.py amd-setup` fetches it from AMD, and its build fetches FlatBuffers.
+
 ## CPU instruction atlas
 
 [arm64-arm.json.gz](cpu/isa/data/more/arm64-arm.json.gz) is derived from the open-source edition of Arm's A-profile

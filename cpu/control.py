@@ -20,7 +20,7 @@ from pathlib import Path
 
 PORT = 8770
 STATE = Path(os.environ.get("KERNEL_EXPLORER_HOME", Path.home() / ".cache/kernel-explorer")) / "state.json"
-PAGES = {"cpu": "/cpu/", "isa": "/atlas/", "gpu": "/ide/#p=scratch&t=guest_kernel", "tt": "/tt/", "rtl": "/rtl/", "chip": "/chip/"}
+PAGES = {"cpu": "/cpu/", "isa": "/atlas/", "gpu": "/ide/#p=scratch&t=guest_kernel", "amd": "/amd/", "tt": "/tt/", "rtl": "/rtl/", "chip": "/chip/"}
 VERBS = ("open", "start", "status", "stop", "restart")
 
 
@@ -80,7 +80,7 @@ def running():
 def outdated() -> bool:
     """Whether the explorer that is running started before its code last changed here, by an update or an edit."""
     root = Path(__file__).resolve().parents[1]
-    files = [root / "explorer.py", *(f for d in ("chip", "cpu", "isa", "lower", "perf", "rtl", "tt") for f in (root / d).rglob("*.py") if "tests" not in f.parts)]
+    files = [root / "explorer.py", *(f for d in ("amd", "chip", "cpu", "isa", "lower", "perf", "rtl", "tt") for f in (root / d).rglob("*.py") if "tests" not in f.parts)]
     try:
         return max(f.stat().st_mtime for f in files) > STATE.stat().st_mtime
     except OSError:
@@ -118,6 +118,7 @@ def add(sub):
     o.add_argument("--compiler", default="", help="with --form: as for lower FILE")
     o.add_argument("--flags", default="-O3", help="with --form: as for lower FILE, written --flags=-O2")
     o.add_argument("--tt", action="store_true", help="in the Tenstorrent explorer instead")
+    o.add_argument("--amd", action="store_true", help="in the AMD GPU explorer instead, as .cl and .hip files are anyway")
     sub.add_parser("start", help="start it in the background and print where it is")
     st = sub.add_parser("status")
     st.add_argument("--json", action="store_true", help="for other programs: {running, url, pages, outdated}")
@@ -136,10 +137,11 @@ def do(args) -> int:
         got = ask("draft", {"name": Path(args.file).name, "source": source})
         if not got:
             raise SystemExit("The explorer stopped answering.")
-        url = f"http://127.0.0.1:{state['port']}/{'tt' if args.tt else 'cpu'}/#d={got[1]['id']}"
-        if args.form and not args.tt:
+        page = "tt" if args.tt else "amd" if args.amd or args.file.endswith((".cl", ".hip")) else "cpu"
+        url = f"http://127.0.0.1:{state['port']}/{page}/#d={got[1]['id']}"
+        if args.form and page != "tt":
             import cli                                      # only this needs the compilers
-            url += "&" + urllib.parse.urlencode(cli.place(args))
+            url += "&" + urllib.parse.urlencode(cli.amd_place(args) if page == "amd" else cli.place(args))
         print(url)
         say_outdated()
         if not args.no_browser:
