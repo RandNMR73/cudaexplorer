@@ -1,0 +1,28 @@
+/* app.css: the RTL explorer: source and instructions beside a pipeline and its signals, which share one axis of cycles. */
+:root { --k0: #3987e5; --k1: #d95926; --k2: #199e70; --k3: #c98500; --k4: #d55181; --k5: #008300; --k6: #9085e9; --k7: #e66767; --stall: #3a3d42; }
+:root[data-theme="light"] { --k0: #2a78d6; --k1: #eb6834; --k2: #1baf7a; --k3: #eda100; --k4: #e87ba4; --k5: #008300; --k6: #4a3aa7; --k7: #e34948; --stall: #dcdde0; }
+header.top .kinds { flex: none; } #target { max-width: 320px; }
+#main { grid-template-rows: auto minmax(0, 1fr); }
+#sum { background: var(--panel); border-bottom: 1px solid var(--border); padding: 8px 12px; min-height: 58px; display: grid; gap: 6px; }
+#sum .answer { font-weight: 600; } #sum .row { display: flex; gap: 6px 8px; flex-wrap: wrap; align-items: center; }
+#sum .cause { height: 24px; padding: 0 8px; font-size: 12px; } #sum .cause[aria-pressed="true"] { border-color: var(--warn); box-shadow: inset 0 0 0 1px var(--warn); }
+#sum .cause b { font-weight: 600; }
+#sum .error:not(.lv) { margin: 0; }
+#cols { display: grid; min-height: 0; grid-template-columns: minmax(0, var(--a, .5fr)) 1px minmax(0, var(--b, 1fr)); }
+#left { display: grid; min-height: 0; min-width: 0; grid-template-rows: minmax(0, var(--c, 1fr)) 1px minmax(0, var(--d, .8fr)); }
+#editor { overflow: hidden; }
+#time { position: relative; } #time:focus-visible { outline-offset: -2px; }
+#stripbox { flex: none; padding: 6px 12px 4px; border-bottom: 1px solid var(--border); } #strip { display: block; width: 100%; cursor: pointer; }
+#said { flex: none; padding: 6px 12px 2px; min-height: 28px; display: flex; gap: 4px 8px; align-items: center; flex-wrap: wrap; } #said .btn { height: 22px; padding: 0 8px; font-size: 12px; }
+#legend { flex: none; padding: 2px 12px 6px; margin: 0; gap: 4px 12px; }
+#legend i { width: 12px; height: 12px; border: 0; border-radius: 2px; margin-right: 5px; vertical-align: -2px; }
+#legend i.wait { background: repeating-linear-gradient(135deg, var(--stall) 0 3px, var(--bg) 3px 5px); border: 1px solid var(--warn); }
+#panes { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, var(--e, 1.3fr)) 1px minmax(0, var(--f, 1fr)); border-top: 1px solid var(--border); }
+.plot { position: relative; min-height: 0; flex: 1; overflow: hidden; touch-action: none; } .plot canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#add { width: 180px; font-size: 12px; }
+.heat { color: var(--muted); font-size: 11px; } .heat.top { color: var(--warn); }
+.asm .r { cursor: pointer; }
+@media (max-width: 900px) {
+  body { overflow: auto; } #main { display: block; } #cols, #left { display: block; } #cols > .split, #left > .split { display: none; }
+  #left .pane { height: 44vh; border-bottom: 1px solid var(--border); } #time { height: 88vh; } header.top { overflow-x: auto; }
+}

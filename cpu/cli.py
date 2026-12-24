@@ -43,7 +43,7 @@ def serve(port, browser):
         raise SystemExit(f"Port {port} is taken. Choose another with --port.") from err
     server.write_state(httpd.server_port, key)
     url = f"http://127.0.0.1:{httpd.server_port}"
-    print(f"CPU explorer: {url}/cpu/\nTenstorrent explorer: {url}/tt/\nGPU explorer, recorded example: {url}/ide/#p=scratch&t=guest_kernel", flush=True)
+    print(f"CPU explorer: {url}/cpu/\nTenstorrent explorer: {url}/tt/\nRTL explorer: {url}/rtl/\nGPU explorer, recorded example: {url}/ide/#p=scratch&t=guest_kernel", flush=True)
     if browser:
         webbrowser.open(url + "/cpu/")
     signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))
@@ -272,7 +272,7 @@ def place(args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="explorer.py", description="Kernel explorers for CPU, GPU and Tenstorrent, on this computer.",
-                                     epilog="Also: lower FILE, every form it takes on the way to the hardware (lower FILE --help); why FILE[:FUNCTION], history, compare and hardware, which say what limits a function. See docs/PERF.md. "
+                                     epilog="Also: lower FILE, every form it takes on the way to the hardware (lower FILE --help); why FILE[:FUNCTION], history, compare and hardware, which say what limits a function. See docs/PERF.md; rtl, which follows one through a hardware design. See docs/PERF_RTL.md. "
                                             "And isa, which looks up any instruction. See isa/FORMAT.md.")
     parser.add_argument("--port", type=int, default=PORT)
     parser.add_argument("--no-browser", action="store_true")
@@ -341,7 +341,7 @@ def main(argv=None):
             if args.verb == "status" and args.json:
                 import server
                 url = f"http://127.0.0.1:{json.loads(server.STATE.read_text())['port']}" if pid else None
-                print(json.dumps({"running": bool(pid), "url": url, "pages": {"cpu": "/cpu/", "isa": "/atlas/", "gpu": "/ide/#p=scratch&t=guest_kernel", "tt": "/tt/"}}))
+                print(json.dumps({"running": bool(pid), "url": url, "pages": {"cpu": "/cpu/", "isa": "/atlas/", "gpu": "/ide/#p=scratch&t=guest_kernel", "tt": "/tt/", "rtl": "/rtl/"}}))
                 return 0
             if not pid:
                 print("Not running.")

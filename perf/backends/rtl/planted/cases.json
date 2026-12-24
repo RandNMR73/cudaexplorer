@@ -1,0 +1,21 @@
+[
+ {"file": "iterate.tva", "cause": "dependency", "fixed": "iterate_fixed.tva", "held_out": false},
+ {"file": "stream.tva", "cause": "memory", "fixed": "stream_fixed.tva", "held_out": false},
+ {"file": "scale.tva", "cause": "divide", "fixed": "scale_fixed.tva", "held_out": false},
+ {"file": "smooth.tva", "cause": "sharing", "fixed": "smooth_fixed.tva", "held_out": false},
+ {"file": "kinds.tva", "cause": "divergence", "fixed": "kinds_fixed.tva", "held_out": false},
+ {"file": "triangle.tva", "cause": "imbalance", "fixed": "triangle_fixed.tva", "held_out": false},
+ {"file": "clear.tva", "cause": "branch", "fixed": "clear_fixed.tva", "held_out": false},
+ {"file": "every.tva", "cause": "overhead", "fixed": "every_fixed.tva", "held_out": false},
+ {"file": "blend.tva", "cause": "compute", "held_out": false},
+ {"file": "horner.tva", "cause": "dependency", "fixed": "horner_fixed.tva", "held_out": true},
+ {"file": "blocks.tva", "cause": "memory", "fixed": "blocks_fixed.tva", "held_out": true},
+ {"file": "tenths.tva", "cause": "divide", "fixed": "tenths_fixed.tva", "held_out": true},
+ {"file": "results.tva", "cause": "sharing", "fixed": "results_fixed.tva", "held_out": true},
+ {"file": "rare.tva", "cause": "divergence", "fixed": "rare_fixed.tva", "held_out": true},
+ {"file": "queue.tva", "cause": "imbalance", "fixed": "queue_fixed.tva", "held_out": true},
+ {"file": "stripe.tva", "cause": "branch", "fixed": "stripe_fixed.tva", "held_out": true},
+ {"file": "diagonal.tva", "cause": "overhead", "fixed": "diagonal_fixed.tva", "held_out": true},
+ {"file": "mix.tva", "cause": "compute", "held_out": true},
+ {"file": "shade.tva", "cause": "compute", "held_out": true}
+]

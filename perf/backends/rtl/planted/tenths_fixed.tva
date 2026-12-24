@@ -1,0 +1,29 @@
+# the same, multiplying by 6554 / 65536
+.param n 80
+.data 0 n random 23 0 16000
+.out 700 2*n
+.func tenths
+  li x3, n
+  dma.in x0, x0, x3
+  li x5, 10
+  vmov v5, x5
+  li x5, 3277
+  vmov v6, x5
+  li x2, 256
+  li x4, 512
+  dma.wait
+  loop x3
+    vld v1, (x1)+1
+    vmul v2, v1, v6
+    vshr v2, v2, 15
+    vmul v3, v2, v5
+    vst v2, (x2)+1
+    vsub v3, v1, v3
+    vst v3, (x4)+1
+  endloop
+  li x2, 256
+  li x4, 512
+  li x6, 700
+  dma.out x6, x2, x3
+  li x6, 700+n
+  dma.out x6, x4, x3
