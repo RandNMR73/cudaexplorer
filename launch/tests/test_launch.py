@@ -165,6 +165,22 @@ class Command(Home):
             got = json.loads(self.run_("gemm" if name == "slots" else "particles", name, "--json")[1])
             self.assertEqual((got["view"], got["missing"]), (name, None))
 
+    def test_the_view_may_come_first(self):
+        """The agent tools put what a view takes after its command."""
+        self.assertEqual(self.run_("lanes", "choose", "--json"), self.run_("choose", "lanes", "--json"))
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            self.run_("choose", "nothing", "--json")
+
+    def test_the_agent_tools_commands_work(self):
+        """closeups.json is read by perf/closeups.py. Each view's command is run here as it would be there, on an example."""
+        rows = json.loads((ROOT / "launch/closeups.json").read_text(encoding="utf-8"))["views"]
+        self.assertEqual({r["id"] for r in rows}, {"overview", *view.VIEWS})
+        for r in rows:
+            self.assertEqual(r["run"][:2], ["explorer.py", "launch"])
+            self.assertNotIn("take", r["run"])
+            for more in (["--json"], r["text"]):
+                self.assertEqual(self.run_(*r["run"][2:], "gemm" if r["id"] == "slots" else "choose", *more)[0], 0, r["id"])
+
     def test_long_lists_are_cut_and_the_answer_says_so(self):
         out = self.run_("choose", "warps", "--json")[1]
         got = json.loads(out)

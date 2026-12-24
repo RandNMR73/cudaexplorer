@@ -88,7 +88,7 @@ def main(argv=None):
         return take(argv[1:])
     ap = argparse.ArgumentParser(prog="explorer.py launch", description=DESCRIPTION, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("what", nargs="?", metavar="FILE", help="a recording: a file, an id from --list, or an example")
-    ap.add_argument("view", nargs="?", choices=VIEWS, metavar="VIEW", help=", ".join(VIEWS))
+    ap.add_argument("view", nargs="?", metavar="VIEW", help=", ".join(VIEWS) + ". It can also come before FILE")
     ap.add_argument("--answer", metavar="ID", help="instead of FILE: a saved answer of `why`, or last")
     ap.add_argument("--list", action="store_true", help="the examples and the recordings kept here")
     ap.add_argument("--row", type=int, metavar="N", help="what every view says of one instruction")
@@ -101,8 +101,10 @@ def main(argv=None):
     ap.add_argument("--port", type=int, default=None)
     ap.add_argument("--no-browser", action="store_true", help="only print the page's address")
     a = ap.parse_args(argv)
-    if a.answer and a.what in VIEWS and not a.view:
-        a.what, a.view = None, a.what
+    if a.what in VIEWS and a.view not in VIEWS:
+        a.what, a.view = a.view, a.what
+    if a.view and a.view not in VIEWS:
+        ap.error(f"there is no view {a.view}. There are: {', '.join(VIEWS)}")
     try:
         if a.list:
             s = api.state({})
