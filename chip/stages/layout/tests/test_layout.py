@@ -1,4 +1,4 @@
-"""The Layout stage on small designs with a known answer. Needs OpenROAD, Yosys and sky130hd. About two minutes.
+"""The Layout stage on small designs with a known answer. Needs OpenROAD, Yosys and sky130hd. About five minutes.
 
     python3 chip/stages/layout/tests/test_layout.py
 """
@@ -144,6 +144,27 @@ class Layout(unittest.TestCase):
         got = stages.run("layout", self.at["counter"], {"period_ns": 0.5})
         self.assertRegex(" ".join(m["text"] for m in got["messages"]), r"at 0\.5 ns the slowest path is [\d.]+ ns late")
         stages.run("layout", self.at["counter"])
+
+    def test_asap7_is_in_its_own_units(self):
+        """Its wire values are in fF and ps. Read as pF, they made a counter 34 ns late and too large for its own floorplan."""
+        d = folder.add(designs.seven(Path(TMP).resolve()))
+        stages.run("gates", d, {"process": "asap7"})
+        got = stages.run("layout", d)
+        self.assertEqual(got["status"], "pass", got["answer"])
+        n = {x["name"]: x for x in got["numbers"]}
+        self.assertIn("nobody makes", n["Outline"]["basis"])
+        self.assertLess(n["Area of the cells"]["value"], 20)
+        self.assertTrue(-0.1 < n["Slack at the clock asked for"]["value"] < 0.3)
+
+    def test_the_accelerators_grid(self):
+        """Repairing its timing leaves a net for a constant with nothing on it, which the router refused."""
+        d = folder.add(designs.grid(Path(TMP).resolve()))
+        stages.run("gates", d)
+        got = stages.run("layout", d)
+        self.assertIn(got["status"], ("pass", "warn"), got["answer"])
+        n = {x["name"]: x["value"] for x in got["numbers"]}
+        self.assertEqual(n["Faults the router reports"], 0)
+        self.assertGreater(n["Cells placed"], 2000)
 
     def test_a_clock_without_a_period_is_asked_for(self):
         at = designs.make(Path(TMP).resolve() / "noperiod", {"counter.sv": designs.COUNTER}, top="counter", clock="clk")

@@ -21,8 +21,8 @@ Your own Verilog, from the first line to a layout, one stage at a time. Each sta
 | Prove | a property holds in every run, or the shortest run that breaks it | Yosys, SBY, Z3 | not yet |
 | Gates | the cells, their count and area | Yosys and a process's cell files | not yet |
 | Timing and power | the fastest clock, slack, power | OpenSTA | not yet |
-| Layout | floorplan, placement, clock tree, wires | OpenROAD | not yet |
-| Layout checks | design rules, layout against circuit | KLayout | not yet |
+| [Layout](CHIP_LAYOUT.md) | floorplan, placement, clock tree, wires | OpenROAD | yes |
+| [Layout checks](CHIP_LAYOUT.md#layout-checks) | design rules, layout against circuit | KLayout | yes |
 
 `python3 explorer.py chip stages` says which of the tools are on this computer. Nothing is installed for you. [CHIP_STAGES.md](CHIP_STAGES.md) says how to add a stage.
 

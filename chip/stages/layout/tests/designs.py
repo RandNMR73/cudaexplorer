@@ -76,3 +76,15 @@ def core(at, period=6.0):
 
 def ripple(at):
     return make(at / "ripple", {"ripple.sv": RIPPLE}, title="Ripple", top="ripple")
+
+
+def seven(at):
+    """The counter at a clock for asap7."""
+    return make(at / "seven", {"counter.sv": COUNTER}, title="Counter in asap7", top="counter", clock="clk", reset="rst", period_ns=0.3)
+
+
+def grid(at, size=2):
+    """The multiplier grid of Abacus, the repository's own small AI accelerator, smaller than there."""
+    abacus = Path(__file__).resolve().parents[4] / "perf/backends/rtl/designs/abacus"
+    return make(at / f"grid{size}", {f: (abacus / f).read_text() for f in ("types.sv", "grid.sv")}, title=f"Grid of {size} x {size}", top="grid", clock="clk", reset="rst", period_ns=8,
+                parameters={"GRID": size})

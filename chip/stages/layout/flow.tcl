@@ -25,6 +25,15 @@ proc census {name} {
   foreach i [[ord::get_db_block] getInsts] { puts $f "[string map {"\\" ""} [$i getName]]\t[[$i getMaster] getName]" }
   close $f
 }
+# Repairing the timing can leave a net for a constant 0 or 1 behind (zero_, one_) that nothing is joined to. The router stops at such a net. One with a pin on it stays, and stops the run
+proc drop_empty_supplies {} {
+  foreach n [[ord::get_db_block] getNets] {
+    if {[$n getSigType] in {GROUND POWER} && ![$n isSpecial] && [llength [$n getITerms]] == 0 && [llength [$n getBTerms]] == 0} {
+      puts "@dropped the net [$n getName], which nothing is joined to"
+      odb::dbNet_destroy $n
+    }
+  }
+}
 proc room {} { return [expr {[[ord::get_db_block] getDbUnitsPerMicron] * 1.0}] }
 
 step read {
@@ -100,6 +109,7 @@ if {$S(clock) ne ""} {
 }
 
 step global_route {
+  drop_empty_supplies
   pin_access
   global_route -allow_congestion -congestion_report_file congestion.rpt -verbose
   repair_antennas
