@@ -22,6 +22,7 @@ import urllib.parse
 from pathlib import Path
 
 import across
+import anyfn
 import control
 import core
 import pycore
@@ -91,7 +92,7 @@ def build_args(body):
     if lang not in ("c", "c++"):
         raise core.Refused("The language must be c, c++ or python.")
     return {"source": text(body, "source"), "compiler": text(body, "compiler", "clang"),
-            "target": text(body, "target", "arm-native"), "flags": text(body, "flags", "-O3"), "lang": lang}
+            "target": text(body, "target", "arm-native"), "flags": text(body, "flags", "-O3"), "lang": lang, "function": text(body, "function", "") or None}
 
 
 def api_state(_):
@@ -109,7 +110,13 @@ def api_compile(body):
     args = build_args(body)
     if args.pop("lang") == "python":
         return pycore.compile_kernel(**args)
-    return core.compile_kernel(**build_args(body), syntax="att" if body.get("syntax") == "att" else "intel")
+    names = anyfn.names(text(body, "source"))
+    try:
+        return {**core.compile_kernel(**build_args(body), syntax="att" if body.get("syntax") == "att" else "intel"), "functions_here": names}
+    except core.Refused as err:
+        if not getattr(err, "names", None):             # it can mean several functions: the page offers them
+            raise
+        return {"ok": False, "choose": str(err), "problems": [], "remarks": [], "plan": None, "functions_here": names}
 
 
 def api_model(body):
@@ -133,14 +140,14 @@ def api_run(body):
     python = args["lang"] == "python"
     got = pycore.run(args["source"], args["compiler"], args["target"], n) if python else core.run(**args, n=n)
     made = got.pop("output")
-    name = hashlib.sha256(f"{args['lang']}\0{args['source']}\0{got['n']}".encode()).hexdigest()
+    name = hashlib.sha256(f"{args['lang']}\0{args['source']}\0{args.get('function') or ''}\0{got['n']}".encode()).hexdigest()
     with LOCK:
         others = OUTPUTS.setdefault(name, {})
         others[args["target"]] = made
         OUTPUTS.move_to_end(name)
         while len(OUTPUTS) > 4:
             OUTPUTS.popitem(last=False)
-        p = (pycore if python else core).plan(args["source"])
+        p = pycore.plan(args["source"]) if python else core.plan(args["source"], args["lang"], args["function"], args["target"])
         got["agrees"] = {t: core.agree(p, made, o) for t, o in others.items() if t != args["target"]}
     return got
 

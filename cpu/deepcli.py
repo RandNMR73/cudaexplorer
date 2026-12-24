@@ -14,7 +14,7 @@ def add(sub):
     c = sub.add_parser("cycles", help="a loop cycle by cycle: what each instruction waited for, the longest chain, what limits it (modelled)")
     m = sub.add_parser("memory", help="every load and store of one call: strides, lines, pages, reuse, lines two threads both write (measured)")
     for p in (c, m):
-        p.add_argument("where", metavar="FILE[:FUNCTION]", help="kernel, unless you name another function")
+        p.add_argument("where", metavar="FILE[:FUNCTION]", help="kernel or the only function, unless you name another")
         p.add_argument("--target", default="arm-native", choices=list(core.TARGETS))
         p.add_argument("--compiler", default="clang" if (core.LLVM / "clang").exists() else "apple-clang")
         p.add_argument("--flags", default="-O3", help="written --flags=-O2")
@@ -46,13 +46,8 @@ def tag(kind):
 
 def cycles_(args, source, function, how):
     import cycles
-    if function != "kernel":
-        try:                                                # built inside the caller the harness needs: a static function then stays a function
-            source = deep.as_kernel(source, function)
-        except core.Refused:
-            if args.run:
-                raise
     built = deep.listing(source, function, **how)
+    asked, function = function, built["function"]["name"]
     loops = deep.loops_of(built)
     if not loops:
         raise core.Refused(f"{function} has no loop in this build. The compiler may have turned it into straight code or a library call.")
@@ -69,7 +64,7 @@ def cycles_(args, source, function, how):
     got = cycles.look(built, pick["start"], pick["end"], cpu, max(0, args.first), max(1, min(args.turns, 24)))
     got["loops"] = [{"loop": i + 1, "start": x["start"], "lines": x["lines"], "instructions": x["instructions"]} for i, x in enumerate(loops)]
     if args.run:
-        got["check"] = cycles.compare({"source": source, **how}, built, pick["start"], pick["end"], got)
+        got["check"] = cycles.compare({"source": source, "function": asked, **how}, built, pick["start"], pick["end"], got)
     if args.json:
         print(json.dumps(got, indent=1))
         return 0
@@ -118,6 +113,9 @@ def memory_(args, source, function, how):
         print(json.dumps(got))
         return 0
     box = got["machine"]
+    function = got["function"]
+    if got.get("says"):
+        print(got["says"])
     print(f"{function} at n = {got['n']:,}, {got['command']}{', second call' if got['warm'] else ', one call from empty caches'}")
     print(f"{tag('measured')}{got['accesses']:,} loads and stores, {got['lines']:,} lines of {box['line']} bytes, {got['pages']:,} pages of {size(box['page'])}")
     v = got["levels"]

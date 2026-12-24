@@ -1,10 +1,10 @@
 /* across.js: the Across chips tab. One kernel over every chip in cpu/processors: modelled cycles an element, whose timing table they are from,
    and, once run, whether the result is right. app.js gives it the source and shows what view() returns. */
 "use strict";
-window.KXAcross = ({ source, lang, draw, show, chips }) => {
+window.KXAcross = ({ fn, source, lang, draw, show, chips }) => {
   const { h, call, store, num, kind } = KX;
   const A = { got: null, of: null, busy: false, error: null, runs: {}, running: false, flags: store.get("across.flags", "-O3"), sort: store.get("across.sort", "chip") };
-  const ask = () => ({ source: source(), lang: lang(), flags: A.flags });
+  const ask = () => ({ source: source(), lang: lang(), flags: A.flags, function: fn() });
   const key = () => JSON.stringify(ask());
 
   async function compare() {

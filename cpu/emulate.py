@@ -21,6 +21,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import anyfn
 import catalog
 import core
 
@@ -78,6 +79,7 @@ def _asm(tmp, source, compiler, target, flags, lang):
 
 def choose(source, p, compiler, target, flags, lang):
     """The first of a chip's places that has every instruction set this very build uses."""
+    source = p.get("unit", source)
     goal = core.TARGETS[target]
     if goal["arch"] != "x86_64":
         return goal["runs_in"][0]
@@ -150,7 +152,10 @@ def _program(tmp, source, p, n, compiler, target, flags, lang):
     arch = core.TARGETS[target]["arch"]
     cmd, tflags, _, _ = core._base(compiler, target, lang)
     ext = "cpp" if lang == "c++" else "c"
-    header, call = _job(p, n, lang)
+    header, call = (anyfn.job(p, n), "") if p.get("call") else _job(p, n, lang)
+    source = p.get("unit", source)
+    if p.get("call"):
+        shutil.copy(anyfn.CALLS / "shared.h", tmp)
     for name, text in ((f"kernel.{ext}", source), ("job.h", header), (f"call.{ext}", call)):
         Path(tmp, name).write_text(text)
     for f in ("bare.c", f"{arch}.s", "boot.s"):
@@ -230,6 +235,8 @@ def size(p, n=None):
     n = int(n or p["n"])
     if not 1 <= n <= 999_999_999:
         raise Refused("n must be from 1 to 999999999.")
+    if p.get("call"):
+        return anyfn.fitting(p, n) if p["scaled"] else 1
     lengths, total = core.counts(p, n)
     out = sum(c * core.TYPES[x["type"]][1] for x, c in zip([x for x in p["params"] if x["role"] == "buffer"], lengths) if x["out"])
     return n if total <= MOST_BYTES and out <= MOST_OUT else min(n, 256)
@@ -238,7 +245,7 @@ def size(p, n=None):
 def native(source, p, flags, lang, n):
     """The same source's results on this Mac's own core: {kernel, reference}. Built with the same flags, less those that name a processor."""
     flags = " ".join(f for f in core.check_flags(flags) if not f.startswith("-m"))
-    key = (source, flags, lang, n)
+    key = (p.get("unit", source), flags, lang, n)
     if key not in _kept:
         out = {}
         compiler = next((k for k, t in core.tools()["compilers"].items() if t["kind"] == "clang"), "clang")
@@ -259,6 +266,9 @@ def compare(p, n, a, b):
     limit = p["tolerance"] if p["tolerance"] is not None else 1e-5
     if a == b:
         return {"ok": True, "same": True, "max": 0.0, "tolerance": limit, "n": n}
+    if p.get("call"):
+        got = {"buffer": None, "index": None, **anyfn.compare(p, a, b), "tolerance": limit, "n": n}
+        return {**got, "ok": got["same"] or got["max"] is not None and got["max"] <= limit}
     out, off = {"ok": True, "same": False, "max": 0.0, "tolerance": limit, "n": n, "buffer": None, "index": None}, 0
     for x, count in zip([x for x in p["params"] if x["role"] == "buffer"], core.counts(p, n)[0]):
         if not x["out"]:
@@ -288,9 +298,9 @@ def checked(source, p, flags, lang, n, result):
     return out
 
 
-def translated(source, target, flags="-O3", lang="c", n=None, compiler="clang"):
+def translated(source, target, flags="-O3", lang="c", n=None, compiler="clang", function=None):
     """One run in Rosetta 2 for its result alone: no time, so nobody takes this Mac's cycles for the chip's."""
-    p = core.plan(source)
+    p = core.plan(source, lang, function, target)
     n = size(p, n)
     if not core.tools()["rosetta"]:
         raise Refused("Rosetta 2 isn't installed, so x86 builds can't run on this Mac.")
@@ -301,9 +311,9 @@ def translated(source, target, flags="-O3", lang="c", n=None, compiler="clang"):
         return {"kind": "translated", "place": "rosetta", "label": catalog.RUNNERS["rosetta"]["label"], "n": n, **checked(source, p, flags, lang, n, result)}
 
 
-def run(source, target, compiler="clang", flags="-O3", lang="c", n=None, place=None):
+def run(source, target, compiler="clang", flags="-O3", lang="c", n=None, place=None, function=None):
     """One run in an emulator: {kind: simulated, instructions, vector_bytes, native, reference, output}. There is no time in it."""
-    p, goal = core.plan(source), core.TARGETS[target]
+    p, goal = core.plan(source, lang, function, target), core.TARGETS[target]
     place = place or choose(source, p, compiler, target, flags, lang)
     asked, n, arch = int(n or p["n"]), size(p, n), goal["arch"]
     with core.MEASURE, tempfile.TemporaryDirectory(prefix="cpux-") as tmp:         # one at a time, and never beside something that is measured
@@ -322,6 +332,8 @@ def run(source, target, compiler="clang", flags="-O3", lang="c", n=None, place=N
         r = catalog.RUNNERS[place]
         got = {"kind": "simulated", "place": place, "label": r["label"], "target": target, "n": n, "calls": 1, "instructions": int(said["I"], 16), "instructions_per_element": int(said["I"], 16) / n,
                "vector_bytes": int(said["V"], 16), "output": {"n": n, "bytes": result}, "notes": [r["note"]] if r.get("note") else [], **checked(source, p, flags, lang, n, result)}
-        if n != asked:
+        if p.get("call"):
+            got.update(function=p["function"], says=anyfn.sized(p, n)["says"])
+        if n != asked and p.get("scaled", True):
             got["notes"].append(f"It ran at n = {n}, because the buffers for {asked:,} are more than an emulated machine should print.")
     return got

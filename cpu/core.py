@@ -174,8 +174,22 @@ def blank_comments(source):
     return keep.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), source)
 
 
-def plan(source):
-    """The call: the kernel's parameters from its own signature, and what the //@ lines say about them."""
+def plan(source, lang="c", function=None, target="arm-native"):
+    """The call. A function called `kernel` that takes n, numbers and pointers to numbers is read from its own signature and the //@ lines. Any other
+    goes through anyfn.py, which gives the same shape with `call` in it."""
+    import anyfn
+    if function in (None, "kernel"):
+        try:
+            return kernel_plan(source)
+        except Refused as err:
+            plain = err
+        if not re.search(r"\)[^;{}()]*\{", blank_comments(source)):           # nothing that looks like a function: say what one is
+            raise plain
+    return anyfn.plan(source, target, lang, function)
+
+
+def kernel_plan(source):
+    """The call of a `kernel`: its parameters from its own signature, and what the //@ lines say about them."""
     if len(source) > MAX_SOURCE:
         raise Refused("The source is over 200 KB.")
     said = {}
@@ -230,11 +244,18 @@ def plan(source):
 
 def _given(p, n):
     """What the harness is told about one size: the buffers' lengths, then the numbers, which may depend on n too."""
+    if p.get("call"):
+        import anyfn
+        return anyfn.words(p, n)
     return [*counts(p, n)[0], *(repr(float(evaluate(x["value"], n))) for x in p["params"] if x["role"] == "scalar")]
 
 
 def counts(p, n):
     """Each buffer's length for one n, and their bytes."""
+    if p.get("call"):
+        import anyfn
+        now = anyfn.sized(p, n)
+        return now["counts"], now["bytes"]
     got, total = [], 0
     for b in (x for x in p["params"] if x["role"] == "buffer"):
         c = int(evaluate(b["count"], n))
@@ -294,7 +315,7 @@ def _base(compiler, target, lang):
     if tool["kind"] == "clang":
         cmd += ["--target=" + TRIPLES[goal["arch"]]]
     if goal["arch"] == "riscv64":           # no operating system there, so only the few headers in bare/include
-        cmd += ["-isystem", str(HERE / "bare/include"), "-mabi=lp64d", "-mcmodel=medany", "-fno-math-errno"]
+        cmd += [*(["-isystem", str(HERE / "bare/cxx")] if lang == "c++" else []), "-idirafter", str(HERE / "bare/include"), "-mabi=lp64d", "-mcmodel=medany", "-fno-math-errno"]
     elif t["sdk"] and tool["kind"] == "clang":            # GCC's fixed headers only fit the SDK it was built with
         cmd += ["-isysroot", t["sdk"]]
     if lang == "c++":
@@ -330,10 +351,16 @@ def _remarks(text, kind):
     return out[:80]
 
 
-def compile_kernel(source, compiler="clang", target="arm-native", flags="-O3", lang="c", syntax="intel"):
+def compile_kernel(source, compiler="clang", target="arm-native", flags="-O3", lang="c", syntax="intel", function=None):
     """One build: its assembly mapped to the source, the compiler's own remarks and what went wrong."""
-    p = plan(source)
     cmd, tflags, tool, goal = _base(compiler, target, lang)
+    try:
+        p = plan(source, lang, function, target)
+    except Refused as err:
+        if not getattr(err, "problems", None):
+            raise
+        return {"ok": False, "command": " ".join([Path(tool["path"]).name, *tflags, *check_flags(flags)]), "arch": goal["arch"], "target": target, "compiler": compiler, "plan": None, "problems": err.problems, "remarks": []}
+    source = p.get("source", source)
     mine = check_flags(flags)
     remarks = (["-Rpass=loop-vectorize|slp-vectorizer|loop-unroll", "-Rpass-missed=loop-vectorize|slp-vectorizer",
                 "-Rpass-analysis=loop-vectorize"] if tool["kind"] == "clang" else ["-fopt-info-vec-optimized-missed"])
@@ -348,12 +375,14 @@ def compile_kernel(source, compiler="clang", target="arm-native", flags="-O3", l
             raise Refused("The compiler took over 30 seconds, so it was stopped.")
         asm = Path(tmp, "kernel.s").read_text() if code == 0 else ""
     shown = " ".join([Path(tool["path"]).name, *tflags, *mine, *style])
-    out = {"ok": code == 0, "command": shown, "arch": goal["arch"], "target": target, "compiler": compiler, "plan": p,
+    out = {"ok": code == 0, "command": shown, "arch": goal["arch"], "target": target, "compiler": compiler, "plan": {k: v for k, v in p.items() if k not in ("call", "unit", "source")},
            "problems": _problems(err), "remarks": _remarks(err, tool["kind"]) if code == 0 else []}
     if code != 0 and not out["problems"]:
         out["problems"] = [{"line": 1, "col": 1, "level": "error", "text": (err.strip().splitlines() or ["The build failed."])[-1][:300]}]
     if code == 0:
-        out.update(parse_asm(asm, goal["arch"]))
+        out.update(parse_asm(asm, goal["arch"], p.get("symbol")))
+        if p.get("call") and not any(f["name"] == symbol_name(p["symbol"]) for f in out["functions"]):
+            raise Refused(f"The build has no function {p['function']}: an #if may leave it out for this target.")
     return out
 
 
@@ -384,7 +413,7 @@ def vector_kind(arch, text):
     return None
 
 
-def parse_asm(text, arch):
+def parse_asm(text, arch, symbol=None):
     """Rows of the listing, by function, with each instruction's source line, and the loops the branches make."""
     rows, functions, line, fn, files = [], [], None, None, {}
     for raw in text.splitlines():
@@ -417,7 +446,7 @@ def parse_asm(text, arch):
             if name.startswith("_") and not name.startswith("__cfi"):
                 fn = re.sub(r"^_", "", name)
                 nice = re.match(r"_Z\d+(\w+?)(?:[mjiyxhstlabdfPKR]\w*)?$", fn)
-                short = "kernel" if re.match(r"_Z6kernel", fn) else "reference" if re.match(r"_Z9reference", fn) else fn
+                short = symbol_name(symbol) if symbol and fn == symbol else "kernel" if re.match(r"_Z6kernel", fn) else "reference" if re.match(r"_Z9reference", fn) else fn
                 functions.append({"name": short if nice or short != fn else fn, "start": len(rows)})
                 line = None
                 continue
@@ -432,11 +461,27 @@ def parse_asm(text, arch):
     for i, f in enumerate(functions):
         f["end"] = functions[i + 1]["start"] if i + 1 < len(functions) else len(rows)
     functions = [f for f in functions if f["end"] > f["start"]]
-    functions.sort(key=lambda f: f["name"] != "kernel")
-    return {"rows": rows, "functions": functions, "loops": find_loops(rows, functions, arch)}
+    first = symbol_name(symbol) if symbol else "kernel"
+    functions.sort(key=lambda f: f["name"] != first)
+    return {"rows": rows, "functions": functions, "loops": find_loops(rows, functions, arch, first)}
 
 
-def find_loops(rows, functions, arch):
+def symbol_name(symbol):
+    """A function's own name, from the one a C++ compiler gives it: _ZN4math3rmsEPKfm is rms."""
+    m, last = re.match(r"_ZN?K?(?=\d)", symbol), symbol
+    at = m.end() if m else 0
+    while m:
+        d = re.match(r"\d+", symbol[at:])
+        if not d:
+            break
+        at += len(d[0])
+        last, at = symbol[at:at + int(d[0])], at + int(d[0])
+        if not symbol.startswith("_ZN"):
+            break
+    return last
+
+
+def find_loops(rows, functions, arch, first="kernel"):
     """Loops: a branch back to a label above it. An inner loop holds no other. The first one is the busiest guess."""
     loops = []
     for f in functions:
@@ -458,7 +503,7 @@ def find_loops(rows, functions, arch):
             a["lines"] = sorted({r["line"] for r in body if r["line"]})
         loops += got
     # the main loop: inner, in the kernel, with the most vector work, then the longest
-    loops.sort(key=lambda x: (x["function"] != "kernel", not x["inner"], -x["vector"], -x["instructions"]))
+    loops.sort(key=lambda x: (x["function"] != first, not x["inner"], -x["vector"], -x["instructions"]))
     return loops
 
 
@@ -596,6 +641,9 @@ SIGNALS = {4: "It stopped on an instruction this processor doesn't have (SIGILL)
 
 
 def _main(p, function):
+    if p.get("call"):
+        import anyfn
+        return anyfn.main(function)
     decl, args, table, k, scalars = [], [], [], 0, 0
     for x in p["params"]:
         if x["role"] == "n":
@@ -617,20 +665,24 @@ def _main(p, function):
 def _build(tmp, source, p, compiler, target, flags, lang, function="kernel"):
     cmd, tflags, _, _ = _base(compiler, target, lang)
     ext = "cpp" if lang == "c++" else "c"
-    Path(tmp, f"kernel.{ext}").write_text(source)
-    Path(tmp, f"main_{function}.{ext}").write_text(_main(p, function))
+    Path(tmp, f"kernel.{ext}").write_text(p.get("unit", source))
+    own = "c" if p.get("call") else lang
+    main = f"main_{function}.{'cpp' if own == 'c++' else 'c'}"
+    Path(tmp, main).write_text(_main(p, function))
     shutil.copy(HERE / "harness.h", tmp)
+    if p.get("call"):
+        shutil.copy(HERE.parent / "calls/shared.h", tmp)
     # the kernel is its own file, so the harness's call can't be inlined into it or folded away. Clang builds the
     # harness and links for every compiler, so only the kernel differs.
     clang = next((k for k in (compiler, "clang", "apple-clang") if tools()["compilers"].get(k, {}).get("kind") == "clang"), None)
     if not clang:
         raise Refused("Running needs Clang. Install Apple's command line tools: xcode-select --install.")
-    host = _base(clang, target, lang)[0]
+    host = _base(clang, target, own)[0]
     libs = []
     if lang == "c++":                                   # each compiler's own library, as its own driver would link it
         libs = [_call([cmd[0], "-print-file-name=libstdc++.dylib"], tmp, 10)[1].strip()] if tools()["compilers"][compiler]["kind"] != "clang" else ["-lc++"]
     for args in ([*cmd, *tflags, *check_flags(flags), "-fno-exceptions", "-c", f"kernel.{ext}", "-o", "kernel.o"],
-                 [*host, "-O2", "-w", "-c", f"main_{function}.{ext}", "-o", f"main_{function}.o"],
+                 [*host, "-O2", "-w", "-c", main, "-o", f"main_{function}.o"],
                  [*[c for c in host if c not in ("-x", "c++")], "kernel.o", f"main_{function}.o", *libs, "-o", f"bench_{function}"]):
         code, _, err = _call(args, tmp, 30)
         if code != 0:
@@ -689,6 +741,9 @@ def _with_rates(got, p, n):
 
 def _compare(a, b, p, n):
     """Two results, number by number: the same bits, or the largest relative difference and where it is."""
+    if p.get("call"):
+        import anyfn
+        return anyfn.compare(p, a, b)
     lengths = counts(p, n)[0]
     size = sum(c * TYPES[x["type"]][1] for x, c in zip([x for x in p["params"] if x["role"] == "buffer"], lengths) if x["out"])
     if len(a) != size or len(b) != size:
@@ -713,12 +768,12 @@ def _compare(a, b, p, n):
     return {"same": False, "max": worst if math.isfinite(worst) else None, "buffer": where, "index": at}
 
 
-def run(source, target, compiler="clang", flags="-O3", lang="c", n=None, sweep=False):
+def run(source, target, compiler="clang", flags="-O3", lang="c", n=None, sweep=False, function=None):
     """Run one build here. Native ARM is measured; x86 goes through Rosetta 2 and is labelled so."""
-    p = plan(source)
     goal = TARGETS.get(target)
     if not goal:
         raise Refused("Unknown target.")
+    p = plan(source, lang, function, target)
     if not goal["runs"]:
         raise Refused(goal["why"])
     if "runs_in" in goal:                   # a chip by name: an emulator, unless Rosetta 2 has everything the build uses
@@ -727,13 +782,15 @@ def run(source, target, compiler="clang", flags="-O3", lang="c", n=None, sweep=F
         if place != "rosetta":
             if sweep:
                 raise Refused("A sweep measures time, and an emulator has none to give.")
-            return emulate.run(source, target, compiler, flags, lang, n, place)
+            return emulate.run(source, target, compiler, flags, lang, n, place, function)
     x86 = goal["arch"] == "x86_64"
     if x86 and not tools()["rosetta"]:
         raise Refused("Rosetta 2 isn't installed, so x86 builds can't run on this Mac.")
-    n = int(n or p["n"])
+    n = int(n or p["n"]) if p.get("scaled", True) else 1
     if not 1 <= n <= 999_999_999:
         raise Refused("n must be from 1 to 999999999.")
+    if sweep and not p.get("scaled", True):
+        raise Refused(f"{p['function']} has no size to sweep: nothing it is given says how much data there is.")
     kind = "translated" if x86 else "measured"
     sizes, total = _given(p, n), counts(p, n)[1]
     with MEASURE, tempfile.TemporaryDirectory(prefix="cpux-") as tmp:
@@ -755,12 +812,52 @@ def run(source, target, compiler="clang", flags="-O3", lang="c", n=None, sweep=F
             got["reference"] = check
             got["reference_run"] = _summary(_execute(tmp, "reference", ["time", n, 9, 300, "-", *sizes], 25), n, kind)
     got["target"] = target
+    if p.get("call"):
+        got.update(function=p["function"], says=_sized(p, n)["says"], scaled=p["scaled"])
+        got["notes"].append("Each sample starts from the same data, and the calls inside one go on from what the last call left.")
+        if p["scaled"] and _several(p) > 1:
+            got["notes"].append(f"{_several(p)} of its numbers were given n, so the work grows faster than n, and the numbers an element are for one n.")
+        if not p["scaled"]:
+            got["notes"].append("Nothing here says how much data there is, so the numbers are for one whole call.")
     return got
+
+
+def _several(p):
+    import anyfn
+    return anyfn.sizes(p)
+
+
+def _sized(p, n):
+    import anyfn
+    return anyfn.sized(p, n)
+
+
+def _doubling(p):
+    """The sizes to sweep for any function: (n, bytes). Each needs a watched run of its own to find the buffers' lengths, so nothing is searched for."""
+    n, out = 4, []
+    while n <= 1 << 24:
+        try:
+            now = _sized(p, n)
+        except Refused:
+            break
+        if now["bytes"] > 64 << 20 or not now["checked"]:
+            break
+        if now["bytes"] >= 4096 and (not out or now["bytes"] > out[-1][1]):
+            out.append((n, now["bytes"]))
+        n *= 2
+    if not out:
+        raise Refused(f"{p['function']} takes no buffers that grow with a size, so there is nothing to sweep.")
+    return out
 
 
 def _sweep(tmp, p, kind):
     """The same kernel over working sets from 4 KB to 64 MB: where each cache ends shows as a step."""
     points, last, goal = [], 0, 4096
+    if p.get("call"):
+        for n, total in _doubling(p):
+            s = _with_rates(_summary(_execute(tmp, "kernel", ["time", n, 7, 120, "-", *_given(p, n)], 25), n, kind), p, n)
+            points.append({k: s[k] for k in ("n", "bytes", "cycles", "ns", "ipc", "pcore", "spread", "share") if k in s} | {"bytes_per_cycle": total / s["cycles"] if s["cycles"] else 0})
+        return points
     while goal <= 64 << 20:
         low, high = 1, 1 << 26                  # the largest n whose buffers fit the goal
         while low < high:

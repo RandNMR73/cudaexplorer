@@ -128,6 +128,9 @@ def instrument(built, skip=()):
     return "\n".join(out) + "\n", sites, unseen
 
 
+MT_JOIN = 'extern "C" {\nvoid mt_joined(void);\nvoid mt_cpp_join(void *) __asm("__ZNSt3__16thread4joinEv");\nvoid mt_std_join(void *t) { mt_cpp_join(t); mt_joined(); }\n}\n'
+
+
 def _mains(p, sites, cpp):
     """main.c, and the one call in the kernel's own language."""
     text = core._main(p, "kernel")
@@ -137,7 +140,7 @@ def _mains(p, sites, cpp):
     k, s = (sum(x["role"] == r for x in p["params"]) for r in ("buffer", "scalar"))
     own = ("#include <stddef.h>\n#include <stdint.h>\n" + decl + ("\nextern \"C\" {" if cpp else "")
            + f"\nvoid mt_call(size_t n, void **buf, const double *scalar_) {{ {call} }}\n"
-           + ('void mt_joined(void);\nvoid mt_cpp_join(void *) __asm("__ZNSt3__16thread4joinEv");\nvoid mt_std_join(void *t) { mt_cpp_join(t); mt_joined(); }\n}\n' if cpp else ""))
+           + (MT_JOIN.replace('extern "C" {\n', "") if cpp else ""))
     main = (f'#include "harness.h"\n#include "memtrace.h"\nvoid mt_call(size_t, void **, const double *);\nstatic void call(size_t n) {{ mt_call(n, buf, scalar_); }}\n{table}\n'
             f"const Site mt_sites[] = {{ {', '.join('{%d,%d,%d}' % (x['row'], x['size'], x['kind']) for x in sites) or '{0,0,0}'} }};\nconst int mt_nsites = {max(1, len(sites))};\n"
             f"int main(int argc, char **argv) {{ return mt_run(params, {k}, {s}, call, argc, argv); }}\n")
@@ -152,13 +155,19 @@ def _record(built, p, sites, asm, lang, compiler, flags, given):
         raise core.Refused("Running needs Clang. Install Apple's command line tools: xcode-select --install.")
     host, plain = core._base(clang, built["target"], "c")[0], [c for c in cmd if c not in ("-x", "c++", "-Drestrict=__restrict")]
     cpp = lang == "c++"
-    main, own = _mains(p, sites, cpp)
+    if p.get("call"):
+        import anyfn
+        main, own = anyfn.mapped(p, sites), MT_JOIN if cpp else ""
+    else:
+        main, own = _mains(p, sites, cpp)
     libs = []
     if cpp:
         libs = [core._call([cmd[0], "-print-file-name=libstdc++.dylib"], "/", 10)[1].strip()] if tool["kind"] != "clang" else ["-lc++"]
     with tempfile.TemporaryDirectory(prefix="cpux-") as tmp:
         for name in ("harness.h", "memtrace.h"):
             shutil.copy(HERE / name, tmp)
+        if p.get("call"):
+            shutil.copy(HERE.parent / "calls/shared.h", tmp)
         ext = "cpp" if cpp else "c"
         Path(tmp, "kernel.s").write_text(asm)
         Path(tmp, "main_kernel.c").write_text(main)
@@ -171,15 +180,16 @@ def _record(built, p, sites, asm, lang, compiler, flags, given):
                 raise core.Refused(f"The recording build failed: {said[0].strip()[:300]}")
         with core.MEASURE:                                  # a recording beside a timed run would disturb it
             core._execute(tmp, "kernel", [*given[0], SECONDS, "map.json", *given[1]], SECONDS + 25)
-        return json.loads(Path(tmp, "map.json").read_text())
+        got = json.loads(Path(tmp, "map.json").read_text())
+        if p.get("call"):
+            got["blocks"] = Path(tmp, "blocks.txt").read_text()
+        return got
 
 
 # ---------------------------------------------------------------- what it says
 
-def trace(source, compiler="clang", target="arm-native", flags="-O3", lang="c", n=None, start=0, count=1000, warm=False, function="kernel"):
+def trace(source, compiler="clang", target="arm-native", flags="-O3", lang="c", n=None, start=0, count=1000, warm=False, function=None):
     """The memory map of one call at size n."""
-    source = deep.as_kernel(source, function)
-    p = core.plan(source)
     goal = core.TARGETS.get(target)
     if not goal:
         raise core.Refused("Unknown target.")
@@ -187,18 +197,25 @@ def trace(source, compiler="clang", target="arm-native", flags="-O3", lang="c", 
         raise core.Refused("The memory map records ARM builds. An x86 build of the same source mostly touches the same places, in steps of its own vector width.")
     if not core.on_this_mac(target):
         raise core.Refused(f"The memory map records a build that this Mac's own core runs, and it can't run one for {goal['label']}. Choose This Mac, or ARMv8.2.")
-    n = int(n or p["n"])
+    p = core.plan(source, lang, function, target)
+    n = int(n or p["n"]) if p.get("scaled", True) else 1
     lengths, total = core.counts(p, n)
     if total > BIG:
         raise core.Refused(f"The buffers would take {total >> 20} MB. The memory map takes up to {BIG >> 20} MB: choose a smaller n.")
-    built = deep.listing(source, function, compiler, target, flags, lang)
-    around = next((f for f in built["functions"] if f["name"] == "kernel"), None) if function != "kernel" else None
-    asm, sites, unseen = instrument(built, range(around["start"], around["end"]) if around else ())        # not what calls the function
+    built = deep.listing(source, function, compiler, target, flags, lang, plan=p, whole=True)
+    skip = {i for f in built["functions"] if f["name"].startswith("em_") for i in range(f["start"], f["end"])} if p.get("call") else ()
+    asm, sites, unseen = instrument(built, skip)            # not what calls the function
     box = core.machine()
     bits, l1, l2 = box["line"].bit_length() - 1, box["l1d"] // box["line"], box["l2"] // box["line"]
     count = max(1, min(int(count), WINDOW))
     got = _record(built, p, sites, asm, lang, compiler, flags, ([n, int(start), count, int(warm), bits, l1, l2], core._given(p, n)))
-    return _shape(got, built, p, n, sites, unseen, box, lengths, warm, function)
+    if p.get("call"):
+        import anyfn
+        buffers, lengths = anyfn.blocks(p, got["blocks"])
+        p = {**p, "params": buffers}
+        shaped = _shape(got, built, p, n, sites, unseen, box, lengths, warm, p["function"])
+        return {**shaped, "says": anyfn.sized(p, n)["says"]}
+    return _shape(got, built, p, n, sites, unseen, box, lengths, warm, function or "kernel")
 
 
 def _pattern(strides, total, size):
@@ -266,7 +283,7 @@ def _shape(got, built, p, n, sites, unseen, box, lengths, warm, function):
         mine = [t for t in table if (not any(a in names for a in t["arrays"]) if last else names[i] in t["arrays"])]
         if last and not x["lines"]:
             continue
-        arrays.append({"name": "everything else" if last else names[i], "type": None if last else buffers[i]["type"], "bytes": None if last else lengths[i] * core.TYPES[buffers[i]["type"]][1],
+        arrays.append({"name": "everything else" if last else names[i], "type": None if last else buffers[i]["type"], "bytes": None if last else lengths[i] * (core.TYPES[buffers[i]["type"]][1] if buffers[i]["type"] else 1),
                        "at": None if last else got["buffers"][i][0], "lines": x["lines"], "pages": x["pages"], "used": x["bytes"], "fetched": x["lines"] * line,
                        "reads": sum(t["count"] for t in mine if t["does"] in ("reads", "both", "copies")), "writes": sum(t["count"] for t in mine if t["does"] != "reads"),
                        "levels": {k: sum(t["levels"][k] for t in mine if t["array"] == ("" if last else names[i]) or last) for k in ("l1", "l2", "beyond", "first")}})
@@ -286,6 +303,7 @@ def _shape(got, built, p, n, sites, unseen, box, lengths, warm, function):
     outside = sorted({r["text"].partition("\t")[2].lstrip("_") for r in rows if "text" in r and r["op"] in ("bl", "b") and "stack_chk_fail" not in r["text"] and r["text"].partition("\t")[2].startswith("_")
                       and r["text"].partition("\t")[2] not in WRAPPED and r["text"].partition("\t")[2][1:] not in LIBRARY and r["text"].partition("\t")[2][1:] not in {f["name"] for f in built["functions"]}
                       and not re.match(r"_(_Z|kernel|reference)", r["text"].partition("\t")[2])})
+    outside = [x for x in outside if not x.startswith("em_")]      # what fills the arguments, not the function's own
     if outside:
         notes.append(f"What these library functions touch isn't seen: {', '.join(outside[:6])}.")
     several = len(got["threads"]) > 1

@@ -14,8 +14,10 @@ import json
 import re
 from pathlib import Path
 
+import anyfn
 import catalog
 import core
+import deep
 
 WIDTHS = {"v512": 512, "v256": 256, "v128": 128}
 LETTERS = {"arm64": 128, "riscv64": 64}             # what LLVM's vscale counts in, in bits
@@ -39,9 +41,9 @@ def vector_of(built, goal):
 
 def elements_of(built, goal):
     """How many trips of the source's loop one pass of the main loop does, from what the compiler said when it vectorized or unrolled it, or None."""
-    if not built["loops"]:
+    if not anyfn.own_loops(built):
         return None
-    loop = built["loops"][0]
+    loop = anyfn.own_loops(built)[0]
     said = [r["text"] for r in built["remarks"] if r["state"] == "done" and r["line"] in loop["lines"]]
     got = {tuple(map(int, m.groups(default="0")[1:])) + (bool(m[1]),) for t in said for m in [re.search(r"vectorized loop \(vectorization width: (vscale x )?(\d+), interleaved count: (\d+)\)", t)] if m}
     if loop["vector"]:
@@ -62,22 +64,22 @@ def agrees(per_element, loop, elements, nested):
     return 0.97 <= per_element / (loop["instructions"] / elements) <= 1.6
 
 
-def one(source, ident, flags="-O3", lang="c"):
+def one(source, ident, flags="-O3", lang="c", function=None):
     """One chip's row, built and modelled. Nothing runs."""
     goal = core.TARGETS[ident]
     row = {"id": ident, "name": goal["label"], "maker": goal["maker"], "arch": goal["arch"], "vector_unit": goal["vector"],
            "note": goal["note"], "timing": {"kind": "modelled", "table": goal["table"], "own": goal["own"], "warn": goal["warn"], "doubt": goal.get("doubt", "")}, "places": goal["places"]}
     try:
-        built = core.compile_kernel(source, "clang", ident, flags, lang)
+        built = core.compile_kernel(source, "clang", ident, flags, lang, function=function)
     except core.Refused as err:
         return {**row, "error": str(err)}
     if not built["ok"]:
         first = next(x for x in built["problems"] if x["level"] == "error")
         return {**row, "error": f"line {first['line']}: {first['text']}"}
-    row.update(command=built["command"], instructions=sum("text" in r for r in built["rows"]), vector=vector_of(built, goal), elements=elements_of(built, goal), loop=None)
-    if not built["loops"]:
+    row.update(command=built["command"], instructions=sum("text" in r for r in built["rows"]), vector=vector_of(built, goal), elements=elements_of(built, goal), loop=None, several=built["plan"].get("several", False))
+    if not anyfn.own_loops(built):
         return {**row, "timing": {**row["timing"], "why": "This build has no loop to model."}}
-    loop = built["loops"][0]
+    loop = anyfn.own_loops(built)[0]
     row["loop"] = {k: loop[k] for k in ("start", "end", "instructions", "vector", "lines", "function")}
     row["nested"] = any(x is not loop and x["function"] == loop["function"] and x["start"] <= loop["start"] and x["end"] >= loop["end"] for x in built["loops"])
     try:
@@ -88,15 +90,15 @@ def one(source, ident, flags="-O3", lang="c"):
     return row
 
 
-def tried(source, ident, flags="-O3", lang="c", n=None):
+def tried(source, ident, flags="-O3", lang="c", n=None, function=None):
     """One chip's build run where it can be: {kind, label, ok, native, instructions…}, without the results themselves."""
     import emulate
     goal = core.TARGETS[ident]
     if not goal["runs"]:
         return {"kind": None, "why": goal["why"]}
     try:
-        place = emulate.choose(source, core.plan(source), "clang", ident, flags, lang)
-        got = emulate.translated(source, ident, flags, lang, n) if place == "rosetta" else emulate.run(source, ident, "clang", flags, lang, n, place)
+        place = emulate.choose(source, core.plan(source, lang, function, ident), "clang", ident, flags, lang)
+        got = emulate.translated(source, ident, flags, lang, n, function=function) if place == "rosetta" else emulate.run(source, ident, "clang", flags, lang, n, place, function)
     except core.Refused as err:
         return {"kind": None, "why": str(err)}
     got.pop("output", None)
@@ -116,29 +118,29 @@ def pick(names):
     return out
 
 
-def table(source, names=None, flags="-O3", lang="c", n=None, run=False, tell=lambda row: None):
+def table(source, names=None, flags="-O3", lang="c", n=None, run=False, tell=lambda row: None, function=None):
     """The whole comparison. `tell` hears each row as it is done."""
-    core.plan(source)
+    p = core.plan(source, lang, function)
     tools = core.tools()
     if tools["compilers"].get("clang", {}).get("path") != str(core.LLVM / "clang"):
         raise core.Refused("Comparing chips needs Homebrew's LLVM, for its compilers and tables: brew install llvm.")
     rows = []
     with concurrent.futures.ThreadPoolExecutor(2) as pool:
-        for row in pool.map(lambda k: one(source, k, flags, lang), pick(names)):
+        for row in pool.map(lambda k: one(source, k, flags, lang, function), pick(names)):
             if run and "error" not in row:
-                row["run"] = tried(source, row["id"], flags, lang, n)
+                row["run"] = tried(source, row["id"], flags, lang, n, function)
                 if row.get("loop"):
-                    row["counted"] = agrees(row["run"].get("instructions_per_element"), row["loop"], row["elements"], row["nested"])
+                    row["counted"] = agrees(None if row["several"] else row["run"].get("instructions_per_element"), row["loop"], row["elements"], row["nested"])
             rows.append(row)
             tell(row)
-    return {"kind": "modelled", "llvm": tools["compilers"]["clang"]["version"], "stale": catalog.older(tools["compilers"]["clang"]["version"]), "flags": flags, "rows": rows}
+    return {"kind": "modelled", "llvm": tools["compilers"]["clang"]["version"], "stale": catalog.older(tools["compilers"]["clang"]["version"]), "flags": flags, "function": p.get("function", "kernel"), "says": p.get("says", ""), "rows": rows}
 
 
 # ---------------------------------------------------------------- the command
 
 def add(sub):
     a = sub.add_parser("across", help="one kernel over many chips: modelled cycles, vectors, whose timing table, and whether the result is right")
-    a.add_argument("file", nargs="?")
+    a.add_argument("file", nargs="?", metavar="FILE[:FUNCTION]", help="kernel or the only function, unless you name another")
     a.add_argument("--chip", action="append", metavar="NAME", help="a chip, a maker or arm, x86, risc-v; as many as you like. All of them unless you say")
     a.add_argument("--flags", default="-O3")
     a.add_argument("--run", action="store_true", help="also run each build in Rosetta 2, Bochs or QEMU, and compare its result with this Mac's (a second or two each)")
@@ -170,7 +172,8 @@ def main(args):
         raise core.Refused("Name a C or C++ file, or use --list.")
     if args.file.endswith(".py"):
         raise core.Refused("Python has no machine code of its own to compare. Name a C or C++ file.")
-    lang = "c++" if args.file.endswith((".cc", ".cpp", ".cxx")) else "c"
+    args.file, function = deep.parts(args.file)
+    lang = deep.language(args.file)
 
     def tell(r):
         if args.json:
@@ -186,11 +189,13 @@ def main(args):
             print(f"{'':<32}the count of what ran doesn't fit {r['elements']} elements a pass, so don't trust the cycles an element")
     if not args.json:
         print(f"{'':<32}{'cycles an':>14}  {'bits a vector':<25}{'loop: instr. / elements':<17}{'  timing table'}\n{'':<32}{'element*':>14}")
-    got = table(Path(args.file).read_text(), args.chip, args.flags, lang, args.n, args.run, tell)
+    got = table(Path(args.file).read_text(), args.chip, args.flags, lang, args.n, args.run, tell, function)
     if args.json:
         print(json.dumps(got, indent=1))
     else:
         print("* Modelled by llvm-mca for the main loop, with all data in the first cache. Nothing here was timed." + (" Results are compared with this Mac's own; an emulator shows that code is right, not how fast a chip is." if args.run else ""))
+        if got["says"]:
+            print(got["says"])
         for doubt in dict.fromkeys(f"{r['timing']['table']}: {r['timing']['doubt']}" for r in got["rows"] if r["timing"]["doubt"]):
             print(doubt)
         for note in dict.fromkeys(r["note"] for r in got["rows"] if r["note"]):
@@ -206,23 +211,26 @@ def _asked(body):
     source, lang, flags = body.get("source"), body.get("lang", "c"), body.get("flags", "-O3")
     if not isinstance(source, str) or not isinstance(flags, str) or lang not in ("c", "c++"):
         raise core.Refused("Comparing chips takes C or C++ source and flags.")
-    return source, flags, lang
+    function = body.get("function") or None
+    if function is not None and not isinstance(function, str):
+        raise core.Refused("The function must be a name.")
+    return source, flags, lang, function
 
 
 def api_across(body):
     """Every chip built and modelled, with nothing run: a second or two."""
-    source, flags, lang = _asked(body)
-    return table(source, None, flags, lang)
+    source, flags, lang, function = _asked(body)
+    return table(source, None, flags, lang, function=function)
 
 
 def api_tried(body):
     """One chip's build run. The page asks for one at a time, so that it can show each as it comes."""
-    source, flags, lang = _asked(body)
+    source, flags, lang, function = _asked(body)
     if body.get("chip") not in catalog.CHIPS:
         raise core.Refused("There is no such chip.")
-    got = tried(source, body["chip"], flags, lang)
-    row = one(source, body["chip"], flags, lang) if got.get("instructions_per_element") else {}
-    return {**got, "counted": agrees(got["instructions_per_element"], row["loop"], row["elements"], row["nested"]) if row.get("loop") else None}
+    got = tried(source, body["chip"], flags, lang, function=function)
+    row = one(source, body["chip"], flags, lang, function) if got.get("instructions_per_element") else {}
+    return {**got, "counted": agrees(None if row["several"] else got["instructions_per_element"], row["loop"], row["elements"], row["nested"]) if row.get("loop") else None}
 
 
 API = {"across": api_across, "tried": api_tried}

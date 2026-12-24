@@ -531,4 +531,5 @@ def compare(args, built, start, end, got):
     each = run["cycles"] / turns
     return {"kind": "measured", "cycles": round(each, 3), "turns": turns, "n": run["n"], "call": round(run["cycles"], 1), "spread": run["spread"], "notes": run["notes"],
             "ratio": round(each / got["cycles"], 3) if got["cycles"] else None,
-            "text": f"{run['cycles']:,.0f} cycles a call, over the {turns:,} turns this loop took. Everything outside the loop is in it too, so it is at most a little high for a long loop and means little for a short one."}
+            "text": f"{run['cycles']:,.0f} cycles a call, over the {turns:,} turns this loop took. Everything outside the loop is in it too, so it is at most a little high for a long loop and means little for a short one."
+                    + (" It is under the model's: calls follow each other here, and this core can start the next one before this one's chain has ended." if each < 0.9 * got["cycles"] else "")}

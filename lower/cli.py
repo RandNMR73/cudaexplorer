@@ -15,6 +15,7 @@ import argparse
 import difflib
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -153,6 +154,10 @@ def tidy(argv):
 
 def main(argv=None):
     argv, first = tidy(list(sys.argv[1:] if argv is None else argv))
+    named = re.fullmatch(r"(.+?):{1,2}(\w+)", first or "")
+    if named and not Path(first).exists() and Path(named[1]).is_file():         # FILE:FUNCTION
+        argv[argv.index(first)], first = named[1], named[1]
+        argv.append("--function=" + named[2])
     p = argparse.ArgumentParser(prog="python3 explorer.py lower", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False)
     p.add_argument("verb", choices=["lower"], help=argparse.SUPPRESS)
     p.add_argument("file", help="the source file")
