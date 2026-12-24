@@ -1,0 +1,65 @@
+"""Small designs with a known answer, for the tests of Layout and Layout checks. Their folders are made in a temporary place."""
+import json
+from pathlib import Path
+
+COUNTER = """module counter #(parameter int W = 8) (
+  input  logic clk, rst, up,
+  output logic [W-1:0] count
+);
+  always_ff @(posedge clk)
+    if (rst) count <= '0;
+    else if (up) count <= count + 1'b1;
+endmodule
+"""
+
+# Five blocks in three levels: the drawing's colours, the names with slashes, and lines in more than one file
+CORE = """module core (
+  input  logic        clk, rst, go,
+  input  logic [7:0]  a, b,
+  output logic [19:0] sum,
+  output logic [7:0]  turns
+);
+  logic [15:0] left, right;
+  mul u_left  (.clk, .a, .b, .y(left));
+  mul u_right (.clk, .a(b), .b(a ^ 8'h5a), .y(right));
+  add u_add (.clk, .rst, .go, .x(left), .z(right), .sum);
+  always_ff @(posedge clk)
+    if (rst) turns <= '0;
+    else if (go) turns <= turns + 1'b1;
+endmodule
+"""
+PARTS = """module mul (
+  input  logic        clk,
+  input  logic [7:0]  a, b,
+  output logic [15:0] y
+);
+  always_ff @(posedge clk) y <= a * b;
+endmodule
+
+module add (
+  input  logic        clk, rst, go,
+  input  logic [15:0] x, z,
+  output logic [19:0] sum
+);
+  always_ff @(posedge clk)
+    if (rst) sum <= '0;
+    else if (go) sum <= sum + 20'(x) + 20'(z);
+endmodule
+"""
+
+
+def make(at, files, **facts) -> Path:
+    at = Path(at)
+    at.mkdir(parents=True)
+    for name, text in files.items():
+        (at / name).write_text(text)
+    (at / "chip.json").write_text(json.dumps({"files": list(files), **facts}))
+    return at
+
+
+def counter(at, period=2.0):
+    return make(at / "counter", {"counter.sv": COUNTER}, title="Counter", top="counter", clock="clk", reset="rst", period_ns=period)
+
+
+def core(at, period=6.0):
+    return make(at / "core", {"core.sv": CORE, "parts.sv": PARTS}, title="Two multipliers", top="core", clock="clk", reset="rst", period_ns=period)
