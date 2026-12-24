@@ -28,7 +28,7 @@ window.KXDeep = (app) => {
     let got = null, error = null;
     try { got = await call("cycles", { ...app.args(s), start: loop.start, end: loop.end, cpu: cpuOf(s), turns: C.turns, first: C.first, run: !!run }); } catch (e) { error = e.message; }
     if (run) C.measuring = false;
-    if (cyclesKey(s) === of) { C.got = got && { ...got, of, side: s.id }; C.error = error && { of, text: error }; C.pin = null; }
+    if (C.asked === of && cyclesKey(s) === of) { C.got = got && { ...got, of, side: s.id }; C.error = error && { of, text: error }; C.pin = null; }
     if (app.tab() === "cycles") app.draw();
   }
   function cyclesTools(s) {
