@@ -21,6 +21,7 @@ import json
 import os
 import re
 import secrets
+import shlex
 import shutil
 import signal
 import sys
@@ -305,6 +306,10 @@ def names_of(causes) -> list[str]:
 
 
 def where(k) -> str:
+    """What was explained, as it was asked for: FILE:FUNCTION, or the command."""
+    if k["request"].get("command"):
+        said = text(shlex.join(map(str, k["request"]["command"])))
+        return said if len(said) <= 60 else said[:57] + "..."
     _, file, function = subject(k)
     return text(f"{file}:{function}" if function else file)
 
@@ -493,14 +498,15 @@ def compare_text(d, a, b, bold=lambda s: s) -> str:
 
 
 def history_rows(path=None, limit=20) -> list[dict]:
+    import attempts
     out = []
     for k in saved(path):
         if len(out) >= limit:
             break
         r = k["record"]
         out.append({"id": k["id"], "when": time.strftime("%Y-%m-%d %H:%M", time.localtime(k["when"])), "file": k["request"].get("file"),
-                    "function": r["subject"]["function"], "backend": r["backend"], "target": r["target"]["name"], "cost": r["metric"]["value"],
-                    "unit": r["metric"]["unit"], "source": r["metric"]["source"], "main_cause": record.main_cause(r), "answer": r["answer"]})
+                    "command": k["request"].get("command"), "title": where(k), "function": r["subject"]["function"], "backend": r["backend"], "target": r["target"]["name"], "cost": r["metric"]["value"],
+                    "unit": r["metric"]["unit"], "source": r["metric"]["source"], "main_cause": max(attempts.fixable(r)["causes"], key=lambda c: c["share"], default={"id": None})["id"], "answer": r["answer"]})
     return out
 
 
@@ -620,7 +626,7 @@ def main(argv=None):
             elif not rows:
                 print(f"Nothing is saved{f' for {args.file}' if args.file else ' yet'}. Start with: {PROG} why FILE:FUNCTION")
             else:
-                print("\n".join(columns([[x["id"], text(f"{Path(str(x['file'])).name}:{x['function']}"), text(x["backend"]), f"{num(x['cost'])} {text(x['unit'])}",
+                print("\n".join(columns([[x["id"], x["title"], text(x["backend"]), f"{num(x['cost'])} {text(x['unit'])}",
                                           x["source"], x["main_cause"] or "unexplained"] for x in rows], right=(3,))))
             return 0
         if args.verb == "compare":
