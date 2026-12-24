@@ -64,6 +64,10 @@ await until("the failing test fails, with where and when", said, /^Failed in cyc
 await press(".msgs button");
 await until("one click goes to the check that failed", "$('#file').textContent + ':' + monaco.editor.getEditors()[0].getPosition().lineNumber", "test_arbiter.sv:19");
 await picture("suite-simulate-dark");
+await js("($('#out').firstChild.id = 'kept', window.dispatchEvent(new Event('focus')), 1)"); await new Promise((r) => setTimeout(r, 1500));
+await until("coming back to the page leaves an unchanged result alone", "!!$('#kept')", true);
+writeFileSync(`${designs}/arbiter/arbiter.sv`, disk("arbiter/arbiter.sv") + "\n"); await js("(window.dispatchEvent(new Event('focus')), 1)");
+await until("and says when the files have changed", "$('#out').textContent", /files have changed since this ran/);
 for (const w of [700, 1440]) { await size(w, 900); await until(`nor is a result with numbers, at ${w}`, "document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('#out *')].every(e => e.closest('pre, .wrap .wrap') || e.getBoundingClientRect().right <= $('#out').getBoundingClientRect().right)", true); }
 const to = await js("$('#out .acts a').getAttribute('href')");
 await send("Page.navigate", { url: base + to });
