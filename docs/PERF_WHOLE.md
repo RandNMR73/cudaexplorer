@@ -26,9 +26,11 @@ choose otherwise) before Run can be clicked. **Stop** ends what the page started
 - Hardware that costs money isn't started from the page. It shows the command for a terminal, which asks first.
 - Only a click on Run starts anything: no link, no address, no saved answer. The server takes the call only from its own page (Host, Origin and the page's key), and only from the user
   who started the explorer. Another user of this Mac gets no page and no key, so can't read the answers either.
+- The page asks macOS (`lsof`) whose connection it is. When the Mac is too busy to answer within ten seconds, the page says so and asks for a reload; it never opens unchecked.
 - What the program prints is kept in memory, the last 200 lines, until the next run. The answer, with the command in it, is kept in `~/.cache/kernel-explorer/records`.
 
-**Since the run before** compares with the last answer to the same command in the same folder. One run on each side can't tell a change from noise, and it says so. With two or more
+**Since the version before** holds an answer against the newest one the same command gave in the same folder before its code changed, and only when both ran the same way (once, or
+twice). When the code hasn't changed it shows the run before, and calls the difference noise. One run on each side can't tell a change from noise, and it says so. With two or more
 on each side it says faster or slower only when the slowest of one side beats the fastest of the other.
 
 `profiler/profile_view.py` works out what is shown, `profile_run.py` starts and stops programs, `profile_api.py` has the calls. `python3 profiler/tests/test_profile.py` tests

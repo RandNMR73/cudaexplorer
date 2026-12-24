@@ -52,7 +52,7 @@
   function energy() {
     const e = A.energy;
     if (!e) return "Not known in this answer.";
-    return h("span", {}, h("b", {}, `${+(e.joules).toPrecision(3)} J`), e.fast == null ? "" : `, ${pct(e.fast / (e.joules || 1))} of it on the fast cores`, `; ${count(e.wakeups)} wake-ups by interrupts. `, h("span", { class: "muted" }, e.covers));
+    return h("span", {}, h("b", {}, `${+(e.joules).toPrecision(3)} J`), e.fast == null ? "" : `, ${pct(e.fast / (e.joules || 1))} of it on the fast cores`, `; ${count(e.wakeups)} wake-ups by interrupts. `, h("span", { class: "muted" }, e.covers + "."));
   }
 
   function since() {
