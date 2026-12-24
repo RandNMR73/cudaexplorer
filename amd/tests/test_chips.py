@@ -64,6 +64,21 @@ class Chips(unittest.TestCase):
                 if get("sets"):
                     self.assertEqual(get("sets") * get("ways") * get("line"), get("size") * {"KB": 1 << 10, "MB": 1 << 20}[values["size"]["unit"]], (chip, x["id"]))
 
+    def test_pipeline(self):
+        """Nothing in the pipeline is said to be measured, its sources are the known ones, and it agrees with the facts beside it."""
+        def values(v):
+            yield v
+            for o in v.get("others", ()):
+                yield from values(o)
+        for chip, d in DOCS.items():
+            parts = {p["id"]: p for p in d["pipeline"]}
+            for p in parts.values():
+                for v in [x for k in p if isinstance(p[k], dict) for x in values(p[k])] + p.get("cases", []):
+                    self.assertIn(v["kind"], ("documented", "modelled", "unknown"), (chip, p["id"]))
+                    self.assertRegex(v["source"], r"^https://([a-z.]+\.amd\.com|gpuopen\.com|raw\.githubusercontent\.com/(llvm/llvm-project/llvmorg-|torvalds/linux/v6|ROCm/))", (chip, p["id"]))
+            self.assertEqual(parts["wave_slots"]["size"]["value"], value(chip, "Most waves per SIMD"))
+            self.assertEqual(parts["valu"]["width"]["value"], value(chip, "Lanes per SIMD" if chip not in ("gfx90a",) else "SIMD width"))
+
     @unittest.skipUnless(READY, "Homebrew's llvm isn't here")
     def test_registers_against_the_compiler(self):
         """The waves the compiler says fit are the registers there are, over what a wave takes, rounded up to the granule."""
