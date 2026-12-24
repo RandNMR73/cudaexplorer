@@ -158,7 +158,7 @@ class Work:
             if t > 0:
                 kinds[name] -= t
                 stopped -= t
-                self.parts.append((t, "overhead", "this profiler", "measured", p, tid, None, None) if name == A.OURS else
+                self.parts.append((t, "overhead", A.OURS, "measured", p, tid, None, None) if name == A.OURS else
                                   (t, "storage", "a page read from the disk", "measured", p, tid, self.usual(p, tid, inside), None))
         if stopped > 0:
             self.stopped(p, tid, stopped, inside)
@@ -213,7 +213,7 @@ class Work:
         for name, t in kinds.items():
             t *= fault_time / sum(kinds.values()) if fault_time else 0
             if name == A.OURS:
-                self.parts.append((t, "overhead", "this profiler", "measured" if exact_faults else "sampled", p, tid, None, None))
+                self.parts.append((t, "overhead", A.OURS, "measured" if exact_faults else "sampled", p, tid, None, None))
                 continue
             for s, w in outside.items() if whole else [(None, 1)]:
                 self.parts.append((t * w / (whole or 1), "system", name, "measured" if exact_faults else "sampled", p, tid, s, None))
@@ -426,11 +426,11 @@ def outside(request, command, base, load, runs) -> dict:
     causes = [("compute", user, "code that ran outside the kernel; what it did can't be seen"), ("system", ran - user + line, f"{seconds((ran - user) * wall)} in the kernel and "
               f"{seconds(line * wall)} ready without a core")]
     name = Path(command[0]).name
-    return {"format": 1, "backend": "cpu", "target": {"name": f"{chip()} (macOS {platform.mac_ver()[0]})", "detail": "run as it is"}, "subject": subject(request, command),
+    return {"format": 1, "backend": "cpu", "target": {"name": f"{chip()} (macOS {platform.mac_ver()[0]})", "detail": "run as it is", "load": [round(load, 1), round(os.getloadavg()[0], 1)], "cores": os.cpu_count()}, "subject": subject(request, command),
             "workload": {"inputs": {"command": " ".join(command)}, "generated": False},
             "metric": {"name": "wall time", "unit": "s", "value": wall, "low": wall, "high": wall, "samples": 1, "source": "measured"}, "limit": None,
             "causes": [{"id": i, "share": s, "source": "measured", "evidence": e} for i, s, e in causes if s > 0], "unexplained": max(0.0, 1 - ran - line),
-            "units": [], "moves": [], "spans": [], "lines": [], "advice": [], "operations": [], "overheads": A.unseen_all(base),
+            "units": [], "moves": [], "spans": [], "lines": [], "advice": [], "operations": [], "overheads": A.unseen_all(base), **A.energy(base, False, None),
             "caveats": ["macOS doesn't let anything look inside this program: Apple's own programs and hardened ones refuse the library, and so does everything they start. "
                         "For a script run by /bin/sh or /usr/bin/python3, name another shell or Python, such as one from Homebrew.",
                         "It ran once, as --once asks." if runs == 1 else "It ran twice.", *failed(base), f"The Mac's load was {load:.0f} when it began."],
@@ -461,7 +461,7 @@ def inside(request, command, base, trivially, added, load, processes, begun, sta
     at = functools_line(names)
 
     by_cause, by_item, by_line, sources = defaultdict(float), defaultdict(float), defaultdict(Counter), defaultdict(Counter)
-    item_line, item_source = defaultdict(Counter), defaultdict(Counter)
+    item_line, item_source, item_function, inside_of = defaultdict(Counter), defaultdict(Counter), defaultdict(Counter), defaultdict(Counter)
     for t, cause, item, source, p, tid, stack, other in parts:
         by_cause[cause] += t
         by_item[cause, item] += t
@@ -472,6 +472,9 @@ def inside(request, command, base, trivially, added, load, processes, begun, sta
         if line:
             by_line[line[:2]][cause or "unexplained"] += t
             item_line[cause, item][line[:2]] += t
+            name = (line[2] or "").split("(")[0]                # C++ gives the kinds of the arguments too
+            item_function[cause, item][line[0], name] += t
+            inside_of[line[:2]][name] += t
 
     causes = []
     for cause, t in sorted(by_cause.items(), key=lambda x: -x[1]):
@@ -489,19 +492,18 @@ def inside(request, command, base, trivially, added, load, processes, begun, sta
         for c in causes:
             c["share"] /= explained
         explained = 1.0
-    unexplained = max(0.0, 1 - explained)
+    unexplained = 1 - explained if 1 - explained > 1e-9 else 0.0            # less is only rounding
     operations = A.operations(run_, names, at, steps, wall)
     lines = [{"file": f, "line": n, "share": min(1.0, sum(c.values()) / wall), "source": "sampled" if set(c) & {"compute", "overhead", "unexplained"} else "measured",
-              "causes": [{"id": i, "share": min(1.0, v / sum(c.values()))} for i, v in c.most_common(4) if i in A.CAUSES]}
+              "causes": [{"id": i, "share": min(1.0, v / sum(c.values()))} for i, v in c.most_common(4) if i in A.CAUSES], **({"function": name} if (name := inside_of[f, n].most_common(1)[0][0]) else {})}
              for (f, n), c in sorted(by_line.items(), key=lambda x: -sum(x[1].values()))[:20] if sum(c.values()) > 0]
     overheads = A.overheads(run_, work, steps, by_item, item_line, base, wall, states is not None, once)
     units, called = A.units(run_)
     spans = A.spans(steps, called, wall, begun)
     ranked = sorted(((v, c, i) for (c, i), v in by_item.items() if c), reverse=True)
-    top_t, top_cause, top_item = ranked[0] if ranked else (0, None, "")
-    line = item_line[top_cause, top_item].most_common(1)
-    where = f", mostly at {Path(line[0][0][0]).name}:{line[0][0][1]}" if line else ""
-    answer = A.sentence(top_cause, top_item, top_t, wall, where, unexplained, by_cause)
+    import attempts                     # late: it loads the whole command
+    top = A.largest(ranked, item_line, wall, attempts.crowded({"units": units, "target": {"cores": os.cpu_count()}}))
+    answer = A.sentence(*top, wall, unexplained, by_cause)
     seen = [p for p in processes]
     often = "twice" if runs == 2 else "three times, because a recording failed"
     caveats = [f"It ran once, watched, as --once asks: {seconds(wall)}. How long it takes with nothing added isn't known; it can be shorter." if once else
@@ -523,11 +525,12 @@ def inside(request, command, base, trivially, added, load, processes, begun, sta
     if abs(missing) > 0.01 * wall:
         caveats.append(f"{seconds(abs(missing))} of the path is {'missing from' if missing > 0 else 'counted twice in'} the parts below. That is a fault in the tool.")
     return {"format": 1, "backend": "cpu",
-            "target": {"name": f"{chip()} (macOS {platform.mac_ver()[0]})", "detail": "run as it is, with a library that times its calls"},
+            "target": {"name": f"{chip()} (macOS {platform.mac_ver()[0]})", "detail": "run as it is, with a library that times its calls", "load": [round(load, 1), round(os.getloadavg()[0], 1)], "cores": os.cpu_count()},
             "subject": subject(request, command), "workload": {"inputs": {"command": " ".join(command)}, "generated": False},
             "metric": {"name": "wall time while watched" if once else "wall time", "unit": "s", "value": base["seconds"], "low": base["seconds"], "high": base["seconds"], "samples": 1,
-                       "source": "measured"}, "limit": None, "causes": causes, "unexplained": unexplained, "units": units, "moves": [], "spans": spans, "operations": operations, "overheads": overheads,
-            "lines": lines, "advice": A.advise(ranked, item_line, wall), "caveats": caveats, "answer": answer}
+                       "source": "measured"}, "limit": None, "causes": causes, "unexplained": unexplained, "units": units, "moves": [], "spans": spans,
+            "timeline": {"aligned": True, "complete": False, "path": True}, **A.energy(base, once, len(run_.by_pid) > 1), "operations": operations, "overheads": overheads,
+            "lines": lines, "advice": A.advise(ranked, item_line, wall, item_function), "caveats": caveats, "answer": answer}
 
 
 def functools_line(names):

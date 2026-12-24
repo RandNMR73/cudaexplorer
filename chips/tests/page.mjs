@@ -6,7 +6,7 @@ const change = (sel, v, ev = "change") => js(`(() => { const e = $(${JSON.string
 await go("");
 await until("the list has the chip", "$('.chips tbody').innerText", /Toy One\s+Toys\s+3\s+1 measured, 2 documented, 1 modelled, 1 not known/);
 await until("chips stand before dies", "[...document.querySelectorAll('.chips tbody a')].map((a) => a.textContent).join()", "Toy One,Toy die");
-await until("the bar leads back to the explorers", "$('nav.kinds a').getAttribute('href') + ($('nav.kinds').offsetWidth > 100)", "/cpu/true");
+await until("the bar leads back to the explorers", "[...document.querySelectorAll('nav.kinds a')].slice(0, 2).map(a => a.getAttribute('href')).join(' ') + ($('nav.kinds').offsetWidth > 100)", "/profile/ /cpu/true");
 await click('.chips a[href="/chips/toy_one"]');
 await until("a link opens it", "$('.about h2')?.textContent", "Toy One");
 await go("toy_one");
