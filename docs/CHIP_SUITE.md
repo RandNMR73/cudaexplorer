@@ -83,7 +83,7 @@ Verilator knows only 0 and 1. A signal that was never set shows a value here whe
 
 - Reading, checking and showing a design runs none of its code. **Simulate runs it**, with your rights and without a sandbox, and only when you press the button or give the command. Run only code you trust.
 - The page writes only when you save, and only source files inside the design's folder, following no link out of it. When a file changed on disk since it was opened, saving is refused, and you choose which to keep.
-- Like every page here it answers only on this computer, and only to a page that has its key.
+- Like every page here it answers only on this computer, and only to a page that has its key. Saving, adding a design and running are also refused unless one of the explorer's own pages, opened by you, asks.
 - Results are in `~/.cache/kernel-explorer/chip`, the newest of each stage for each design. A result says when the files have changed since.
 
 ## Checks

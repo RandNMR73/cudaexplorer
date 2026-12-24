@@ -236,6 +236,7 @@ class Server(Case):
         self.httpd, self.key = server.make(0)
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         self.addCleanup(lambda: (self.httpd.shutdown(), self.httpd.server_close()))
+        self.origin = f"http://127.0.0.1:{self.httpd.server_port}"
 
     def ask(self, path, body=None, **headers):
         req = urllib.request.Request(f"http://127.0.0.1:{self.httpd.server_port}{path}", None if body is None else json.dumps(body).encode(), headers)
@@ -255,11 +256,15 @@ class Server(Case):
             self.assertEqual(self.ask("/chip/api/" + name, body, Host="evil.example", **good)[0], 403, name)
             self.assertEqual(self.ask("/chip/api/" + name)[0], 403, name)
         self.assertIn("module counter", (f.path / "counter.sv").read_text())
-        code, got = self.ask("/chip/api/save", body, **good)
+        for name in ("save", "create", "add", "forget", "start", "stop"):                     # these write or run: not even with the key, unless one of our pages asks
+            self.assertEqual(self.ask("/chip/api/" + name, body, **good)[0], 403, name)
+            self.assertEqual(self.ask("/chip/api/" + name, body, Origin=self.origin, **{"Sec-Fetch-Site": "cross-site"}, **good)[0], 403, name)
+        self.assertIn("module counter", (f.path / "counter.sv").read_text())
+        code, got = self.ask("/chip/api/save", body, Origin=self.origin, **good)
         self.assertEqual((code, json.loads(got)["saved"], (f.path / "counter.sv").read_text()), (200, True, "gone"))
 
     def test_what_they_reach(self):
-        f, good = self.design(a_DOT_sv="module a; endmodule"), {"X-Explorer-Key": self.key}
+        f, good = self.design(a_DOT_sv="module a; endmodule"), {"X-Explorer-Key": self.key, "Origin": self.origin}
         self.assertEqual(self.ask("/chip/api/open", {"design": f.key}, **good)[0], 422)       # not on the list
         folder.add(f.path)
         self.assertEqual(self.ask("/chip/api/open", {"design": f.key}, **good)[0], 200)

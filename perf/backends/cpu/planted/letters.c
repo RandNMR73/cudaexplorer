@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #define THREADS 4
-enum { N = 1 << 16, TIMES = 1000 };
+enum { N = 1 << 16, TIMES = 250 };
 static uint8_t text[THREADS][N];
 static atomic_int seen[THREADS][4];
 static void *work(void *arg) {
