@@ -215,7 +215,7 @@ export default async function draw(host, { result, design, output, goTo, KX }) {
     trail.length = 1; crumbs();
     const choose = h("select", { class: "field", "aria-label": "Path", onchange: (e) => slowest(+e.target.value) }, data.paths.map((x, k) => h("option", { value: k, selected: k === n }, `to ${x.to}, ${KX.num(x.ps)} ps`)));
     bar.append(choose);
-    const out = [h("p", {}, `From ${p.from.join(" or ")} to `, h("b", {}, p.to), `: ${KX.num(p.ps)} ps without wires`, p.exact ? "." : ". Followed back from the latest input at each cell, so another path may be as slow."),
+    const out = [h("p", {}, `From ${p.from.join(" or ")} to `, h("b", {}, p.to), `: ${KX.num(p.ps)} ps without wires, followed back along the latest input of each cell.`),
       h("div", { class: "times", role: "group", "aria-label": "The time each cell adds" }, p.steps.map((s) => h("button", { style: `flex:${Math.max(s.adds, 0.5)}`, title: `${short(s.cell)} adds ${s.adds} ps`, "aria-label": `${short(s.cell)} adds ${s.adds} ps`, onclick: (e) => { tell(s); show(s.gate); for (const b of e.target.parentElement.children) b.classList.toggle("on", b === e.target); } })))];
     for (const r of runs) {
       const g = await cells(r.module), ids = r.steps.map(([s]) => s.gate);

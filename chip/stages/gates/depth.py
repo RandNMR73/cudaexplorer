@@ -11,7 +11,6 @@ from chipsuite import Refused
 
 MOST = 400_000
 SAID = re.compile(r"(\d+) :\s*(\d+)\s+(\d+) (\S+)\s+A =\s*([\d.]+)\s+D[rf] =\s*(-?\d+\.\d)")
-PATH = re.compile(r"Path\s+(\d+) --\s+(\d+) :")
 
 
 class Flat:
@@ -144,7 +143,10 @@ def blif(flat, order, ties) -> tuple[str, list]:
 
 
 def run(job, flat, lib, out):
-    """({gate of flat: picoseconds until its output is right}, ABC's own slowest path as gates of flat, the total), or a reason why not."""
+    """({gate of flat: picoseconds until its output is right}, []), or (None, the gates that are in a circle).
+
+    ABC also prints a slowest path (stime -p). It isn't used: ABC 0.72 names a wrong input at some cells, one that is ready long before the cell's own output can be waiting for it.
+    tests/test_gates.py holds every time here against the delay tables in the library."""
     order, looped = flat.sorted()
     if looped:
         return None, looped
@@ -160,19 +162,15 @@ def run(job, flat, lib, out):
         (out / "constr").write_text(f"set_driving_cell {p.driver}\nset_load {p.load_ff}\n")
     read = [f"read_lib {'-m ' if i else ''}-w cells{i}.lib" for i in range(len(p.libs))]
     abc = str(job.tool("yosys")) + "-abc"
-    ask = "; ".join([*read, "read_constr constr", "read_blif whole.blif", "stime -p", "stime -a"])
+    ask = "; ".join([*read, "read_constr constr", "read_blif whole.blif", "stime -a"])
     code, _ = job.call(["/bin/sh", "-c", 'exec "$0" -c "$1" > times.txt 2>&1', abc, ask], 600, cwd=out)      # a line for each gate: too much for what a job keeps of a program's output
     said = (out / "times.txt").read_text(errors="replace")
-    at, path = {}, []
+    at = {}
     for line in said.splitlines():
         m = SAID.search(line)
         if not m:
             continue
-        n, kind, when = int(m[1]), m[4], float(m[6])
-        if line.startswith("Path"):
-            path.append((n, kind, when))
-        else:
-            at[n] = (kind, float(m[5]), when)
+        at[int(m[1])] = (m[4], float(m[5]), float(m[6]))
     if code or len(at) != len(rows):
         raise RuntimeError(f"ABC timed {len(at)} of {len(rows)} gates: {said[-600:]}")
     first = min(at)
@@ -182,7 +180,7 @@ def run(job, flat, lib, out):
         if kind != flat.gate(i).type or abs(area - flat.gate(i).area) > 0.006:
             raise RuntimeError(f"ABC's gate {first + k} is a {kind} of {area}, not the {flat.gate(i).type} of {flat.gate(i).area} it should be")
         when[i] = t
-    return when, [rows[n - first] for n, kind, _ in path if n >= first and kind != "pi"]
+    return when, []
 
 
 def ends_of(flat, when):

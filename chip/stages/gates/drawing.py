@@ -58,16 +58,23 @@ def write(out, v) -> list[dict]:
                 ins = [(p, b) for p, bits in g.pins.items() if p not in g.outs for b in bits]
                 outs = [(p, b) for p in g.outs for b in g.pins.get(p, [])]
                 clocks.update(b for p, b in ins if CLOCK.fullmatch(p))
+                label = g.name if g.kind == "block" else g.label
                 if g.type not in types:
                     index_of[g.type] = len(types)
                     kind = "state" if g.kind in ("register", "latch") or g.kind == "memory" and not g.does else g.kind if g.kind in ("block", "macro") else "logic"
                     types[g.type] = [g.type, g.area, kind, [p for p, _ in ins], [p for p, _ in outs]]
-                rows.append([index_of[g.type], of[i], [b for _, b in ins], [b for _, b in outs], *([g.label] if g.label else [])])
+                rows.append([index_of[g.type], of[i], [b for _, b in ins], [b for _, b in outs], *([label] if label else [])])
             used = {b for r in rows for b in (*r[2], *r[3])}
             row["gates"] = f"block{n}.json"
             (out / row["gates"]).write_text(json.dumps({"types": list(types.values()), "gates": rows, "nets": {b: v.spell(mod, *x) for b, x in names.items() if b in used},
                                                         "clocks": sorted(b for b in clocks if isinstance(b, int))}, separators=(",", ":")))
             made.append({"file": row["gates"], "about": f"Each cell of {row['title']}, with its line and what it is joined to"})
         index.append(row)
+    used = sorted({g.type for net in v.nets.values() for g in net.gates if g.type in v.lib.cells})
+    (out / "cells.json").write_text(json.dumps({
+        "process": v.lib.process.name, "corner": v.lib.process.corner, "library": [str(f) for f in v.lib.files],
+        "about": "For a later power estimate. A cell's energy for each change is in the library, by slew and load; what its wires add can't be known before they are placed.",
+        "cells": {t: {"area_um2": c.area, "leakage_nW": c.leak_nw, "pins_fF": {p: round(x, 5) for p, x in c.loads.items()}} for t in used for c in [v.lib.cells[t]]}}))
     (out / "blocks.json").write_text(json.dumps(index, separators=(",", ":")))
-    return [{"file": "blocks.json", "about": "What each block is made of, by register and by line, and how it is joined"}, *made]
+    return [{"file": "blocks.json", "about": "What each block is made of, by register and by line, and how it is joined"},
+            {"file": "cells.json", "about": "Each kind of cell used: its area, leakage and the load of its pins, from the library"}, *made]

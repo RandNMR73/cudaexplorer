@@ -175,6 +175,78 @@ class Proof(Case):
         self.assertTrue(self.said(got, "UNPROVEN"))
 
 
+class Table:
+    """The delays of the library's cells, read here in another way than the stage or ABC do it: {(cell, output, input): [(slews, loads, rows)]}, in ns and pF."""
+
+    def __init__(self, file):
+        self.arcs, cell, pin, arc, text = {}, None, None, None, re.sub(r"\\\n", " ", Path(file).read_text())
+        for m in re.finditer(r'\b(cell|pin)\s*\(\s*"?(\w+)"?\s*\)\s*\{|\b(timing|internal_power)\s*\(|related_pin\s*:\s*"(\w+)"|\bcell_(?:rise|fall)\s*\([^)]*\)\s*\{(.*?)\}', text, re.S):
+            if m[1] == "cell":
+                cell = m[2]
+            elif m[1] == "pin":
+                pin = m[2]
+            elif m[3] == "internal_power":
+                arc = None
+            elif m[3]:
+                arc = {"pin": None, "tables": []}
+                self.arcs.setdefault((cell, pin), []).append(arc)
+            elif arc is None:
+                continue
+            elif m[4]:
+                arc["pin"] = m[4]
+            else:
+                rows = [[float(x) for x in re.findall(r"-?\d[\d.eE+-]*", y)] for y in re.findall(r'"([^"]*)"', m[5])]
+                arc["tables"].append((rows[0], rows[1], rows[2:]))
+
+    def delays(self, cell, out, pin, slew, load):
+        """Every delay, in ps, from this input to the output, for either edge."""
+        return [1000 * self.at(t, slew / 1000, load / 1000) for a in self.arcs[(cell, out)] if a["pin"] == pin for t in a["tables"]]
+
+    @staticmethod
+    def at(table, slew, load):
+        xs, ys, v = table
+        i, j = (max(0, min(len(z) - 2, sum(k <= q for k in z) - 1)) for z, q in ((xs, slew), (ys, load)))
+        u, w = (slew - xs[i]) / (xs[i + 1] - xs[i]), (load - ys[j]) / (ys[j + 1] - ys[j])
+        return (1 - u) * (1 - w) * v[i][j] + u * (1 - w) * v[i + 1][j] + (1 - u) * w * v[i][j + 1] + u * w * v[i + 1][j + 1]
+
+
+@unittest.skipUnless(YOSYS and HD, "Needs Yosys and sky130hd.")
+class Times(Case):
+    def test_every_time_agrees_with_the_library(self):
+        """Each cell's output is right between the shortest and the longest delay in the library after its inputs are, for the slew and load that ABC says it has. And so is every step of the paths shown."""
+        with mock.patch.object(GATES.module, "keep_only", lambda *_: None):
+            got = self.gates(folder.Folder(ROOT / "chip/designs/fifo"))
+        table = Table(next((HD / "lib").glob("*tt_025C_1v80.lib")))
+        line = re.compile(r"^\s*(\d+) :.*?(sky130\S+)\s+A =.*?D[rf] =\s*([\d.]+).*?S =\s*([\d.]+).*?Cout =\s*([\d.]+)", re.M)
+        said = [(int(m[1]), m[2], *(float(m[k]) for k in (3, 4, 5))) for m in line.finditer((self.out / "times.txt").read_text())]
+        said.sort()
+        rows = [x.split() for x in (self.out / "whole.blif").read_text().splitlines() if x.startswith(".gate")]
+        self.assertEqual([r[1] for r in rows], [x[1] for x in said])
+        kinds, driver, tested = cells.Library("sky130hd").cells, {}, 0
+        for r, x in zip(rows, said):
+            pins = dict(p.split("=") for p in r[2:])
+            driver.update({n: x for p, n in pins.items() if kinds[r[1]].pins[p] == "output"})
+        for r, (_, cell, when, _, load) in zip(rows, said):
+            pins = dict(p.split("=") for p in r[2:])
+            out = next(p for p in pins if kinds[cell].pins[p] == "output")
+            ins = [(p, driver.get(n)) for p, n in pins.items() if p != out]
+            if ins and all(d for _, d in ins):                           # not one that a port or register drives: ABC doesn't list the time of those
+                each = [[d[2] + t for t in table.delays(cell, out, p, d[3], load)] for p, d in ins]
+                self.assertLessEqual(when, 1.03 * max(map(max, each)) + 3, (cell, each))
+                self.assertGreaterEqual(when, 0.97 * max(map(min, each)) - 3, (cell, each))
+                tested += 1
+        self.assertGreater(tested, 40)
+        steps = 0
+        for p in got["data"]["paths"]:
+            for one, two in zip(p["steps"], p["steps"][1:]):              # the rows of ABC's list that a step can be, by cell and time
+                was, now = ([x for x in said if x[1] == s["cell"] and abs(x[2] - s["at"]) < 0.06] for s in (one, two))
+                kind = kinds[two["cell"]]
+                most = max(t for x in was for y in now for q, way in kind.pins.items() if way == "output" for i in kind.pins if kind.pins[i] == "input" for t in table.delays(y[1], q, i, x[3], y[4]))
+                self.assertLessEqual(two["adds"], 1.03 * most + 3, (one, two))
+                steps += 1
+        self.assertGreater(steps, 15)
+
+
 @unittest.skipUnless(YOSYS and A7 and ICARUS and VERILATOR, "Needs Yosys, asap7, Icarus and Verilator.")
 class SideBySide(Case):
     """The source in Verilator and the gates in Icarus, on the same made-up inputs for thousands of cycles. The cells' models are the process's own Verilog, which the stage never reads."""
@@ -227,6 +299,33 @@ class SideBySide(Case):
         (self.tmp / "tb.v").write_text(designs.GRID_BENCH)
         self.assertGreater(len(set(x.split(" ", 1)[1] for x in want)), 100)
         self.assertEqual(self.made((self.out / "gates.v").read_text()), want)
+
+
+@unittest.skipUnless(YOSYS and HD and VERILATOR, "Needs Yosys, sky130hd and Verilator.")
+class Reader(Case):
+    def same(self, source, top, change=lambda text: text):
+        """Whether Yosys proves that the plain Verilog made from Verilator's tree equals Yosys's own reading of the source: (bits compared, bits proven)."""
+        self.gates(folder.Folder(source), {"reader": "verilator", "top": top})
+        (self.tmp / "plain.v").write_text(change((self.out / "plain.v").read_text()))
+        files = " ".join(str(source / f) for f in folder.Folder(source).files)
+        read = "; ".join(f"read_verilog -sv {f}; hierarchy -top {top}; proc; flatten; memory; opt_clean; rename {top} {name}; design -stash {name}" for f, name in ((files, "gold"), (self.tmp / "plain.v", "gate")))
+        got = subprocess.run([YOSYS, "-Q", "-T", "-p", f"{read}; design -copy-from gold gold; design -copy-from gate gate; equiv_make gold gate both; hierarchy -top both; equiv_simple; equiv_induct; equiv_status"],
+                             capture_output=True, text=True, timeout=300)
+        m = re.search(r"Found (\d+) \$equiv cells in both:\s*Of those cells (\d+) are proven", got.stdout)
+        self.assertTrue(m, got.stdout[-1000:] + got.stderr)
+        return int(m[1]), int(m[2])
+
+    def test_it_reads_as_yosys_does(self):
+        n, proven = self.same(ROOT / "chip/designs/fifo", "fifo")
+        self.assertEqual(n, proven)
+        self.assertGreater(n, 20)
+        adder = self.design(designs.ADDER).path
+        n, proven = self.same(adder, "adder")
+        self.assertEqual((n, proven), (5, 5))
+
+    def test_a_wrong_reading_is_caught(self):
+        n, proven = self.same(self.design(designs.ADDER).path, "adder", lambda text: re.sub(r" \+ ", " - ", text, count=1))
+        self.assertLess(proven, n)
 
 
 @unittest.skipUnless(YOSYS and HD, "Needs Yosys and sky130hd.")
@@ -338,6 +437,21 @@ class Processes(Case):
     def test_nothing_of_the_library_is_left_behind(self):
         self.gates(designs.REGISTER, {"process": "asap7"})
         self.assertFalse([f.name for f in self.out.iterdir() if ".lib" in f.name or f.is_symlink()])
+
+
+@unittest.skipUnless(YOSYS and HD, "Needs Yosys and sky130hd.")
+class Kept(Case):
+    def test_what_a_power_estimate_needs(self):
+        """Every net of a register has its name in the source, under the number it has in gates.json; every kind of cell its leakage, as in the library's text."""
+        self.gates(designs.REGISTER, {"aim": "area"})
+        block = json.loads((self.out / "block0.json").read_text())
+        ports = json.loads((self.out / "gates.json").read_text())["modules"]["register"]["ports"]
+        self.assertEqual([block["nets"][str(b)] for b in ports["q"]["bits"]], [f"q[{k}]" for k in range(16)])
+        cell = json.loads((self.out / "cells.json").read_text())["cells"]["sky130_fd_sc_hd__dfxtp_1"]
+        text = next((HD / "lib").glob("*tt_025C_1v80.lib")).read_text()
+        text = text[text.index('cell ("sky130_fd_sc_hd__dfxtp_1")'):]
+        self.assertAlmostEqual(cell["leakage_nW"], float(re.search(r"cell_leakage_power : ([\d.]+)", text)[1]))
+        self.assertEqual(set(cell["pins_fF"]) - {"Q"}, {"CLK", "D"})
 
 
 class Without(Case):

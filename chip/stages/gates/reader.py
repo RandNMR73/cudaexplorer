@@ -3,7 +3,7 @@ reads all of it and can print what it understood as a tree, with every parameter
 read, and remembers which piece of it came from which line and column of the source.
 
 It knows a fixed list of things and refuses, at its line, anything that isn't on it: nothing is ever left out in silence, except what makes no gates (prints,
-assertions, and the checks Verilator adds). tests/test_reader.py has Yosys prove the result equal to its own reading, for designs that both can read."""
+assertions, and the checks Verilator adds). tests/test_gates.py has Yosys prove the result equal to its own reading, for designs that both can read."""
 from __future__ import annotations
 
 import bisect

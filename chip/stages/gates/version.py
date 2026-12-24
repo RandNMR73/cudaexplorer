@@ -290,7 +290,7 @@ class Version:
     # --- time
 
     def time(self):
-        self.flat = self.when = self.longest = None
+        self.flat = self.when = None
         self.no_time, self.loops, self.levels = "", [], 0
         if self.unmapped:
             self.no_time = "some of it has no cell"
@@ -301,11 +301,10 @@ class Version:
             self.no_time = str(err)
             return
         self.job.say("Asking ABC for the slowest path…")
-        self.when, got = depth.run(self.job, self.flat, self.lib, self.out)
+        self.when, self.loops = depth.run(self.job, self.flat, self.lib, self.out)
         if self.when is None:
-            self.no_time, self.loops = "its logic runs in a circle", got
+            self.no_time = "its logic runs in a circle"
             return
-        self.longest = got
         row = {}
         for i in self.flat.sorted()[0]:
             g = self.flat.gate(i)
@@ -333,7 +332,7 @@ class Version:
                 "lines": sorted((p.file, p.line) for p in g.places)[:6], "sure": len(g.places) == 1, "drives": len({x for b in self.flat.gates[i][3][g.outs[0]] for x in self.flat.readers.get(b, [])})}
 
     def paths(self, most=12) -> list[dict]:
-        """The slowest path to each group of registers or ports, slowest first. ABC names the gates of the very slowest itself; the others follow the latest input back."""
+        """The slowest path to each group of registers or ports, slowest first: from its end back along the latest input of each cell."""
         if self.when is None:
             return []
         out, seen = [], set()
@@ -343,10 +342,7 @@ class Version:
             if group in seen:
                 continue
             seen.add(group)
-            gates = self.longest if not out and self.longest and abs(self.when[self.longest[-1]] - t) < 0.05 else depth.back(self.flat, self.when, last)
-            if gates is self.longest:                                   # several may end equally late: name the end of ABC's own
-                name = next((self.end_name(i2, p2, k2) for t2, l2, i2, p2, k2 in depth.ends_of(self.flat, self.when) if l2 == gates[-1]), name)
-                seen.add(re.sub(r"\[\d+\]", "", name))
+            gates = depth.back(self.flat, self.when, last)
             starts = list(dict.fromkeys(self.end_name(*s) for s in depth.start_of(self.flat, gates[0], self.when)))
             steps, was = [], 0.0
             for g in gates:
@@ -354,7 +350,7 @@ class Version:
                 was = self.when[g]
             owner = self.flat.gates[i] if i is not None else None
             place = sorted((p.file, p.line) for p in self.nets[owner[0]].gates[owner[2]].places)[:1] if owner else []
-            out.append({"from": starts[:3], "to": name, "to_line": place, "ps": round(t, 1), "steps": steps, "exact": gates is self.longest})
+            out.append({"from": starts[:3], "to": name, "to_line": place, "ps": round(t, 1), "steps": steps})
             if len(out) == most:
                 break
         return out

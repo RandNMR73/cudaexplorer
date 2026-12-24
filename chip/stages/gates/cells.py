@@ -63,19 +63,25 @@ class Cell:
     kind: str = "logic"                                                 # logic, register, latch, or other for one whose outputs aren't given
     pins: dict = field(default_factory=dict)                            # pin: input or output
     does: dict = field(default_factory=dict)                            # output: what it computes, as the library says it
+    leak_nw: float = None                                               # what it uses when nothing changes, if the library says
+    loads: dict = field(default_factory=dict)                           # pin: its capacitance in fF
 
 
+LOAD = re.compile(r"capacitive_load_unit\s*\(\s*([\d.]+)\s*,\s*\"?(ff|pf)\"?\s*\)", re.I)
 GROUP = re.compile(r'\s*(\w+)\s*\(\s*"?([^")]*)"?[^)]*\)\s*\{')
-VALUE = re.compile(r'\s*(area|direction|function|three_state)\s*:\s*"?([^";]+?)"?\s*(?:;|$)')
+VALUE = re.compile(r'\s*(area|direction|function|three_state|cell_leakage_power|capacitance|leakage_power_unit)\s*:\s*"?([^";]+?)"?\s*(?:;|$)')
 
 
 @functools.lru_cache(maxsize=16)
 def read(path, stamp) -> dict:
     """{name: Cell} of a Liberty file. Its delays are left to ABC. `stamp` is the file's time, so that a changed file is read again."""
-    out, stack, cell, pin = {}, [], None, None
+    out, stack, cell, pin, nw, ff = {}, [], None, None, None, None
     with (gzip.open(path, "rt") if str(path).endswith(".gz") else open(path)) as f:
         for line in f:
             if "{" not in line and "}" not in line and ":" not in line:
+                m = LOAD.search(line)
+                if m:
+                    ff = float(m[1]) * {"ff": 1, "pf": 1000}[m[2].lower()]
                 continue
             m = GROUP.match(line)
             if m:
@@ -91,9 +97,15 @@ def read(path, stamp) -> dict:
                 continue
             if "{" in line:
                 stack.append("?")
-            m = VALUE.match(line) if len(stack) in (2, 3) else None
+            m = VALUE.match(line) if len(stack) in (1, 2, 3) else None
+            if m and len(stack) == 1:
+                unit = re.fullmatch(r"([\d.]+)\s*([munp])W", m[2]) if m[1] == "leakage_power_unit" else None
+                nw = float(unit[1]) * {"m": 1e6, "u": 1e3, "n": 1, "p": 1e-3}[unit[2]] if unit else nw
+                m = None
             if m and stack[-1] == "cell" and m[1] == "area":
                 cell.area = float(m[2])
+            elif m and stack[-1] == "cell" and m[1] == "cell_leakage_power" and nw:
+                cell.leak_nw = float(m[2]) * nw
             elif m and stack[-1] == "pin":
                 if m[1] == "direction":
                     cell.pins[pin] = m[2].strip()
@@ -101,6 +113,8 @@ def read(path, stamp) -> dict:
                     cell.does[pin] = m[2].strip()
                 elif m[1] == "three_state":
                     cell.kind = "other"
+                elif m[1] == "capacitance" and ff:
+                    cell.loads[pin] = float(m[2]) * ff
             if "}" in line and stack:
                 stack.pop()
     if any(c.pins and "output" in c.pins.values() and not c.area for c in out.values()):
