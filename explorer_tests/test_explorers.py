@@ -394,7 +394,7 @@ class Server(unittest.TestCase):
                 return err.code, err.read()
 
     def test_pages(self):
-        for page in ("/cpu/", "/tt/", "/amd/", "/rtl/", "/chip/", "/embedded/"):
+        for page in ("/cpu/", "/tt/", "/amd/", "/rtl/", "/chip/", "/embedded/", "/forensics/"):
             code, got = self.ask(page)
             self.assertEqual(code, 200)
             self.assertIn(self.key.encode(), got)
@@ -409,7 +409,7 @@ class Server(unittest.TestCase):
             self.assertEqual(self.ask("/tt/" + asset.decode())[0], 200, asset)
         for r in json.loads(self.ask(call + "reports", {}, **good)[1])["reports"]:
             for run in json.loads(self.ask(call + "programs", {"report": r["report"]}, **good)[1])["programs"]:
-                for view in ("grid", "core", "noc"):
+                for view in ("grid", "core", "noc", "memory"):
                     code, got = self.ask(call + view, {"report": r["report"], "run": f"@{run['at']}"}, **good)
                     self.assertEqual((code, json.loads(got)["source"]), (200, "recorded"))
         self.assertTrue(json.loads(self.ask(call + "noc", {"report": "noc-allgather"}, **good)[1])["links"])

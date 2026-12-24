@@ -1,4 +1,4 @@
-"""The explorers' local server: the CPU explorer at /cpu/, AMD's at /amd/, Tenstorrent's at /tt/, hardware designs at /rtl/, the chip designer at /chip/, Raspberry Pi and microcontrollers at /embedded/, the instruction atlas at /atlas/, the recorded GPU one at /ide/ and /isa/.
+"""The explorers' local server: the CPU explorer at /cpu/, AMD's at /amd/, Tenstorrent's at /tt/, hardware designs at /rtl/, the chip designer at /chip/, Raspberry Pi and microcontrollers at /embedded/, the instruction atlas at /atlas/, chip forensics at /forensics/, the recorded GPU one at /ide/ and /isa/.
 
 It compiles and runs code, so it only listens on 127.0.0.1, answers only to that name (no DNS rebinding) and takes an
 API call only with the key in its own page, which another site can't read. The key is also in state.json (mode 0600)
@@ -67,6 +67,8 @@ amdapi = part("amd", lambda: importlib.import_module("amdapi"))
 isa = part("atlas", load_isa)
 sys.path.append(str(ROOT / "embedded"))
 emapi = part("embedded", lambda: importlib.import_module("emapi"))
+sys.path.append(str(ROOT / "forensics"))
+forensics = part("forensics", lambda: importlib.import_module("forensic_api"))
 sys.path.append(str(ROOT / "lower"))
 import providers  # noqa: E402
 
@@ -200,11 +202,11 @@ def api_drafted(body):
     return got
 
 
-def isa_api(call):
+def isa_api(call, of=None):
     def go(body):
         try:
             return call(body)
-        except isa.Refused as err:
+        except (of or isa).Refused as err:
             raise core.Refused(str(err)) from None
     return go
 
@@ -232,6 +234,7 @@ PAGES = {"cpu": (WEB, API), "tt": (ROOT / "tt/web", {**(ttapi.API if ttapi else 
          "embedded": (ROOT / "embedded/web", {**(emapi.API if emapi else {}), "draft": api_draft, "drafted": api_drafted}),
          "rtl": (ROOT / "rtl/web", {n: rtl(n) for n in ("state", "run", "open", "rows", "signals", "longest")}),
          "chip": (ROOT / "chip/web", {n: rtl("chip_" + n) for n in ("state", "run", "stops")}),
+         "forensics": (ROOT / "forensics/web", {name: isa_api(call, forensics.forensic) for name, call in (forensics.API if forensics else {}).items()}),
          "atlas": (ROOT / "isa/web", {name: isa_api(call) for name, call in (isa.API if isa else {}).items()})}
 
 

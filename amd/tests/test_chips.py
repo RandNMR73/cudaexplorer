@@ -42,6 +42,28 @@ class Chips(unittest.TestCase):
                 if x["value"] is None:
                     self.assertTrue(x["note"], x["name"])
 
+    def test_memory(self):
+        """Every level leads to one that is there, every value has a source, and what is said about size, sharing and count agrees."""
+        given = {"count", "shared_by", "size", "line", "sector", "ways", "sets", "banks", "write", "allocate", "inclusive", "replacement", "latency", "bandwidth", "misses_in_flight"}
+        for chip, d in DOCS.items():
+            levels = {x["id"]: x for x in d["memory"]}
+            self.assertEqual(len(levels), len(d["memory"]))
+            for x in d["memory"]:
+                self.assertIn(x["kind"], ("cache", "tlb", "buffer", "scratchpad", "main"))
+                self.assertTrue(x["next"] is None or x["next"] in levels)
+                values = {k: v for k, v in x.items() if isinstance(v, dict)}
+                self.assertLessEqual(set(values), given)
+                for k, v in values.items():
+                    self.assertIn(v["kind"], ("documented", "modelled", "unknown"))
+                    self.assertEqual(v["value"] is None, v["kind"] == "unknown", (chip, x["id"], k))
+                    self.assertTrue(v["value"] is not None or v.get("note"), (chip, x["id"], k))
+                    self.assertRegex(v["source"], r"^https://(rocm\.docs\.amd\.com|www\.amd\.com|gpuopen\.com|raw\.githubusercontent\.com/(llvm/llvm-project/llvmorg-|torvalds/linux/v6|ROCm/rocm-systems/d116b53))")
+                get = lambda k: values.get(k, {}).get("value")  # noqa: E731
+                if get("count") and get("shared_by"):
+                    self.assertEqual(get("count") * get("shared_by"), value(chip, "Compute units"), (chip, x["id"]))
+                if get("sets"):
+                    self.assertEqual(get("sets") * get("ways") * get("line"), get("size") * {"KB": 1 << 10, "MB": 1 << 20}[values["size"]["unit"]], (chip, x["id"]))
+
     @unittest.skipUnless(READY, "Homebrew's llvm isn't here")
     def test_registers_against_the_compiler(self):
         """The waves the compiler says fit are the registers there are, over what a wave takes, rounded up to the granule."""

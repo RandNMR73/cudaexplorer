@@ -41,6 +41,7 @@ def image(kind):
             .add_local_file(HERE / "cuda_watch.cpp", f"{WATCH}/cuda_watch.cpp", copy=True)
             .add_local_file(HERE / "cuda_watch_start.cpp", f"{WATCH}/cuda_watch_start.cpp", copy=True)
             .add_local_file(HERE / "cuda_calls.cpp", f"{WATCH}/cuda_calls.cpp", copy=True)
+            .add_local_file(HERE / "cuda_python_gc.py", f"{WATCH}/python/sitecustomize.py", copy=True)
             .add_local_file(HERE / "cuda_python.h", f"{WATCH}/cuda_python.h", copy=True)
             .add_local_file(HERE / "cuda_watch.sh", f"{WATCH}/cuda_watch.sh", copy=True).run_commands(f"bash {WATCH}/cuda_watch.sh")
             .add_local_file(HERE / "cuda_timeline.py", f"{WATCH}/cuda_timeline.py", copy=True)
@@ -78,7 +79,7 @@ def once(command, watched, limit):
     for f in [*Path("/tmp").glob("watch.*"), *Path("/tmp").glob("calls.*")]:
         f.unlink()
     env = {**os.environ, **({"CUDA_INJECTION64_PATH": f"{WATCH}/cuda_watch_start.so", "CUDA_WATCH_OUT": "/tmp/watch", "CUDA_CALLS_OUT": "/tmp/calls",
-                             "LD_PRELOAD": f"{WATCH}/cuda_calls.so"} if watched else {})}
+                             "LD_PRELOAD": f"{WATCH}/cuda_calls.so", "PYTHONPATH": f"{WATCH}/python"} if watched else {})}
     cpu = resource.getrusage(resource.RUSAGE_CHILDREN)
     begin = time.time_ns()
     p = subprocess.Popen(command, cwd="/work", env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace", start_new_session=True)

@@ -144,8 +144,8 @@ def _mains(p, sites, cpp):
     return main, own
 
 
-def _record(built, p, sites, asm, lang, compiler, flags, given):
-    """Build it and run it in the explorer's sandbox."""
+def _record(built, p, sites, asm, lang, compiler, flags, given, raw=0):
+    """Build it and run it in the explorer's sandbox. `raw`: also keep that many accesses in full."""
     cmd, tflags, tool, _ = core._base(compiler, built["target"], lang)
     clang = next((k for k in (compiler, "clang", "apple-clang") if core.tools()["compilers"].get(k, {}).get("kind") == "clang"), None)
     if not clang:
@@ -163,7 +163,7 @@ def _record(built, p, sites, asm, lang, compiler, flags, given):
         Path(tmp, "kernel.s").write_text(asm)
         Path(tmp, "main_kernel.c").write_text(main)
         Path(tmp, f"own.{ext}").write_text(own)
-        for step in ([*plain, *tflags, "-c", "kernel.s", "-o", "kernel.o"], [*cmd, "-O1", "-w", "-c", f"own.{ext}", "-o", "own.o"], [*host, "-O2", "-w", "-c", "main_kernel.c", "-o", "main.o"],
+        for step in ([*plain, *tflags, "-c", "kernel.s", "-o", "kernel.o"], [*cmd, "-O1", "-w", "-c", f"own.{ext}", "-o", "own.o"], [*host, "-O2", "-w", f"-DMT_RAW={int(raw)}", "-c", "main_kernel.c", "-o", "main.o"],
                      [*host, "kernel.o", "own.o", "main.o", *libs, "-o", "bench_kernel"]):
             code, _, err = core._call(step, tmp, 60)
             if code != 0:
@@ -171,13 +171,13 @@ def _record(built, p, sites, asm, lang, compiler, flags, given):
                 raise core.Refused(f"The recording build failed: {said[0].strip()[:300]}")
         with core.MEASURE:                                  # a recording beside a timed run would disturb it
             core._execute(tmp, "kernel", [*given[0], SECONDS, "map.json", *given[1]], SECONDS + 25)
-        return json.loads(Path(tmp, "map.json").read_text())
+        return json.loads(Path(tmp, "map.json").read_text()), Path(tmp, "raw.bin").read_bytes() if raw else b""
 
 
 # ---------------------------------------------------------------- what it says
 
-def trace(source, compiler="clang", target="arm-native", flags="-O3", lang="c", n=None, start=0, count=1000, warm=False, function="kernel"):
-    """The memory map of one call at size n."""
+def trace(source, compiler="clang", target="arm-native", flags="-O3", lang="c", n=None, start=0, count=1000, warm=False, function="kernel", raw=0):
+    """The memory map of one call at size n. With `raw`, also its first accesses in full, as (map, accesses in the layout of Raw in memtrace.h, the row of each site)."""
     source = deep.as_kernel(source, function)
     p = core.plan(source)
     goal = core.TARGETS.get(target)
@@ -197,8 +197,9 @@ def trace(source, compiler="clang", target="arm-native", flags="-O3", lang="c", 
     box = core.machine()
     bits, l1, l2 = box["line"].bit_length() - 1, box["l1d"] // box["line"], box["l2"] // box["line"]
     count = max(1, min(int(count), WINDOW))
-    got = _record(built, p, sites, asm, lang, compiler, flags, ([n, int(start), count, int(warm), bits, l1, l2], core._given(p, n)))
-    return _shape(got, built, p, n, sites, unseen, box, lengths, warm, function)
+    got, every = _record(built, p, sites, asm, lang, compiler, flags, ([n, int(start), count, int(warm), bits, l1, l2], core._given(p, n)), raw)
+    shaped = _shape(got, built, p, n, sites, unseen, box, lengths, warm, function)
+    return (shaped, every, [x["row"] for x in sites]) if raw else shaped
 
 
 def _pattern(strides, total, size):

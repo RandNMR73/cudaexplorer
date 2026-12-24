@@ -1,0 +1,129 @@
+"""Whose line a wait was for, where one thread waits for many: the event loop of Node, and Go's goroutines."""
+from __future__ import annotations
+
+import ctypes
+import json
+from bisect import bisect_left
+from pathlib import Path
+
+ASKS = ("FETCH", "HTTPCLIENTREQUEST", "HTTP2")          # these say who asked; a connection may have been opened by an earlier line
+LATE = ("TickObject", "Microtask", "Immediate")         # what runs because of the answer, so the last resort
+OURS = str(Path(__file__).resolve().parent / "watch.cjs")
+
+
+def drift() -> float:
+    """Node counts the time the Mac slept since it started and our library doesn't: the difference, in seconds."""
+    c = ctypes.CDLL(None)
+    for f in (c.mach_absolute_time, c.mach_continuous_time):
+        f.restype = ctypes.c_uint64
+    return (c.mach_continuous_time() - c.mach_absolute_time()) * 125 / 3 * 1e-9
+
+
+def place(p, native, file, line, name) -> int:
+    """A stack of ours with a line in it, in the shape a Python line has."""
+    code = hash((file, line, name)) & (1 << 62) - 1
+    p.codes[code] = (file, name, line, b"", 0)
+    key = hash((native, code)) & (1 << 63) - 1
+    p.stacks[key] = (native, ((code, 0),))
+    return key
+
+
+def node(processes, folder) -> None:
+    """Give the samples and waits of Node's main thread their JavaScript lines."""
+    apart = drift()
+    for f in Path(folder).glob("*.js.json"):
+        try:
+            got = json.loads(f.read_text())
+        except ValueError:                              # it was stopped while it wrote
+            continue
+        start, end = got["start"] * 1e-9 - apart, got["end"] * 1e-9 - apart
+        p = next((p for p in processes if p.pid == got["pid"] and p.loaded <= start <= (p.ended or p.last)), None)
+        if not p:
+            continue
+        p.ours += [(start, got["ready"] * 1e-9 - apart), (end, p.ended or p.last)]
+        wakes = [(w[0] * 1e-9 - apart, *w[1:]) for w in got["wakes"]]
+        lines = Profile(got["profile"]) if got["profile"] else None
+        calls = p.calls.get(p.main, [])
+        asked = None                                    # the line of the call after this one, when that one goes on with the same wait
+        for i, c in reversed(list(enumerate(calls))):
+            waits = p.kinds[c.kind] in ("kevent", "poll", "select")
+            native = p.stacks.get(c.stack, ((),))[0]
+            until = calls[i + 1].t0 if i + 1 < len(calls) else end
+            some = [w for w in wakes[bisect_left(wakes, (c.t1 - 2e-5,)):][:16] if w[0] <= min(until, c.t1 + 0.05)] if waits else []
+            again = asked if waits and not some and (c.why == 1 or c.errno == 4) and until - c.t1 < 0.05 else None      # woken a little early, with nothing to run
+            asked = None
+            named = [w for w in some if w[2]]
+            if named or again:
+                w = again or min(named, key=lambda w: 0 if w[1] in ASKS else 2 if w[1] in LATE else 1)
+                c.stack, asked = place(p, native, w[2], w[3], w[4]), w
+            elif lines:
+                at = lines.at(c.t0, c.t1)
+                if at:
+                    c.stack = place(p, native, *at)
+        for s in p.samples.get(p.main, []) if lines else []:
+            at = lines.at(s.t - 0.002, s.t + 0.002)
+            if at:
+                s.stack = place(p, p.stacks.get(s.stack, ((),))[0], *at)
+
+
+class Profile:
+    """V8's own profile: which function ran at a time, and the line of it that was seen most."""
+
+    def __init__(self, got):
+        self.nodes = {n["id"]: n for n in got["nodes"]}
+        self.up = {c: n["id"] for n in got["nodes"] for c in n.get("children", ())}
+        self.ids, self.times, t = got["samples"], [], got["startTime"]
+        for d in got["timeDeltas"]:
+            t += d
+            self.times.append(t * 1e-6)
+        self.kept = {}
+
+    def at(self, a, b):
+        """(file, line, function) of the person's code at the sample nearest the middle of a stretch, or None."""
+        i, j = bisect_left(self.times, a), bisect_left(self.times, b)
+        if i >= j:
+            return None
+        k = min(range(i, min(j, i + 200)), key=lambda k: abs(self.times[k] - (a + b) / 2))
+        return self.line(self.ids[k])
+
+    def line(self, node):
+        if node not in self.kept:
+            n, leaf, out = self.nodes.get(node), True, None
+            while n and not out:
+                f = n["callFrame"]
+                file = f["url"][7:] if f["url"].startswith("file://") else f["url"]
+                if file.startswith("/") and "/node_modules/" not in file and file != OURS:
+                    ticks = n.get("positionTicks") if leaf else None        # of a function further out only its first line is known
+                    out = file, max(ticks, key=lambda x: x["ticks"])["line"] if ticks else f["lineNumber"] + 1, f["functionName"]
+                n, leaf = self.nodes.get(self.up.get(n["id"])), False
+            self.kept[node] = out
+        return self.kept[node]
+
+
+def go(p, names) -> None:
+    """A Go library reads the network in a goroutine of its own. Name the line that asked, when only one can be meant."""
+    if not p.parked:
+        return
+    times = [t for t, _ in p.parked]
+
+    def asked(rows):
+        """{goroutine and its stack: line} for those that wait for an answer to an HTTP request."""
+        out = {}
+        for g, s in rows:
+            stack = p.stacks.get(s)
+            if stack and any(f.lower().endswith("roundtrip") for f in names.functions(stack)):
+                line = names.line(stack)
+                if line:
+                    out[g, s] = line[:2]
+        return out
+    for calls in p.calls.values():
+        for c in calls:
+            i = bisect_left(times, c.t0 - 1e-7)
+            if i == len(times) or abs(times[i] - c.t0) > 1e-7 or (c.stack in p.stacks and names.line(p.stacks[c.stack])):
+                continue
+            now = asked(p.parked[i][1])
+            if len(set(now.values())) > 1 and i + 1 < len(times):       # several asked: it was for the one that doesn't wait there any more
+                later = asked(p.parked[i + 1][1])
+                now = {k: v for k, v in now.items() if k not in later}
+            if len(set(now.values())) == 1:
+                c.stack = next(iter(now))[1]

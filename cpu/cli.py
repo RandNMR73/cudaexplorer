@@ -26,7 +26,7 @@ def serve(port, browser):
         raise SystemExit(f"Port {port} is taken. Choose another with --port.") from err
     server.write_state(httpd.server_port, key)
     url = f"http://127.0.0.1:{httpd.server_port}"
-    print(f"CPU explorer: {url}/cpu/\nAMD GPU explorer: {url}/amd/\nTenstorrent explorer: {url}/tt/\nRTL explorer: {url}/rtl/\nChip designer: {url}/chip/\nRaspberry Pi and microcontrollers: {url}/embedded/\nGPU explorer, recorded example: {url}/ide/#p=scratch&t=guest_kernel", flush=True)
+    print(f"CPU explorer: {url}/cpu/\nAMD GPU explorer: {url}/amd/\nTenstorrent explorer: {url}/tt/\nRTL explorer: {url}/rtl/\nChip designer: {url}/chip/\nRaspberry Pi and microcontrollers: {url}/embedded/\nChip forensics: {url}/forensics/\nGPU explorer, recorded example: {url}/ide/#p=scratch&t=guest_kernel", flush=True)
     if browser:
         webbrowser.open(url + "/cpu/")
     signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))
@@ -55,6 +55,8 @@ def tenstorrent(args):
         raise SystemExit("Name a kernel file, or use --audit.")
     source, lang = Path(args.file).read_text(), "c++" if args.file.endswith((".cc", ".cpp", ".cxx")) else "c"
     out, bad = {}, False
+    if args.units:
+        return tt_units(args, source, lang)
     for chip in args.chip or list(ttcore.CHIPS):
         built = ttcore.compile_kernel(source, chip, args.flags, lang)
         if not built["ok"]:
@@ -85,6 +87,39 @@ def tenstorrent(args):
     if args.json:
         print(json.dumps(out, indent=1))
     return 1 if bad else 0
+
+
+def tt_units(args, source, lang):
+    """`tt FILE --units`: which unit takes each instruction, what it waits for and what may be working beside it."""
+    import ttcore
+    out = {}
+    for chip in args.chip or list(ttcore.CHIPS):
+        built = ttcore.compile_kernel(source, chip, args.flags, lang)
+        if not built["ok"]:
+            raise SystemExit("\n".join(f"{args.file}:{x['line']}:{x['col']}: {x['text']}" for x in built["problems"]))
+        names = built["pipeline"]["units"]
+        out[chip] = {"kind": built["pipeline"]["kind"], "functions": built["pipeline"]["functions"], "rows": [{"row": i, **r} for i, r in enumerate(built["rows"])]}
+        if args.json:
+            continue
+        print(f"{ttcore.CHIPS[chip]['label']}, modelled from Tenstorrent's documents: the earliest cycle each instruction could start, never a measured time")
+        for f in built["functions"]:
+            rows = [(i, r) for i, r in enumerate(built["rows"][f["start"]:f["end"]], f["start"]) if r.get("vec") == "tensix" or r.get("pipe", {}).get("why")]
+            if not rows:
+                continue
+            print(f"  {f['name']}")
+            built_later = sum(r["pipe"]["unit"] is None and r["op"] == "sw" for _, r in rows)
+            if built_later:
+                print(f"    {built_later} instructions are built while running, so their units aren't known here.")
+            for _, r in rows:
+                p = r["pipe"]
+                if p["unit"] is None and r["op"] == "sw":
+                    continue
+                print(f"    {'' if p['at'] is None else p['at']:>4}  {r['op']:<12} {names.get(p['unit'], '?'):<19} {'beside ' + ', '.join(names[u].lower() for u in p['beside']) if p['beside'] else ''}".rstrip())
+                for text in ([p["why"]] if p.get("why") else []) + [f"waits for {w['for']}" + (f": {w['cycles']} cycle{'s' * (w['cycles'] != 1)}" if w["cycles"] else "" if w["sure"] else " (if it isn't there yet)") for w in p["waits"]]:
+                    print(f"          {text}")
+    if args.json:
+        print(json.dumps(out, indent=1))
+    return 0
 
 
 def amd_run(args, source=None, lang=None):
@@ -137,6 +172,7 @@ def amd_run(args, source=None, lang=None):
     return 0 if all(g["ok"] and not g["strays"] for g in out.values()) else 1
 
 
+CACHE_WHY = {"first": "first time", "capacity": "too big", "conflict": "badly placed", "taken": "taken by another unit", "pushed": "pushed out from below"}
 AMD_LETTER = {"valu": "v", "trans": "t", "matrix": "m", "salu": "s", "smem": "L", "vmem": "G", "lds": "l", "scratch": "p", "atomic": "A", "wait": "W", "sync": "B", "branch": "b", "other": "."}
 
 
@@ -170,6 +206,9 @@ def amd_views(args):
             got["wave"] = amdtrace.wave(tr, args.wave, args.start, args.count)
         if args.memory:
             got["memory"] = {**amdtrace.accesses(tr), **({"picture": amdtrace.picture(tr, args.buffer, row=None)} if args.buffer else {})}
+        if args.cache:
+            import amdcache
+            got["cache"] = amdcache.document(tr, args.order)
         if args.json:
             continue
         print(f"{tr.kernel}, recorded on a card by rocprofv3. Times are in shader clock cycles" if recorded else
@@ -182,6 +221,8 @@ def amd_views(args):
             amd_say_wave(got["wave"], amdtrace)
         if args.memory:
             amd_say_memory(got["memory"], amdtrace)
+        if args.cache:
+            amd_say_cache(got["cache"])
     if args.json:
         print(json.dumps(out, indent=1))
     return 0
@@ -271,6 +312,32 @@ def amd_say_memory(got, amdtrace):
         amd_say_same([(i, " " + line, line) for i, line in enumerate(lines)])
 
 
+def amd_say_cache(got):
+    """The caches: what each level was asked, what it had, and why it lacked the rest."""
+    share = lambda x: "–" if x is None else f"{x:.1%}"  # noqa: E731
+    why = lambda t: ", ".join(f"{n:,} {CACHE_WHY[r]}" for r, n in t["reasons"].items() if n)  # noqa: E731
+    print(f"  The caches are modelled, from chips/{got['chip']}.json: {got['requests']:,} requests of up to {got['line']} bytes. Work-groups are dealt out over {got['units']} compute units" + (f" on {got['dies']} dies" if got["dies"] > 1 else ""))
+    print(f"  {'':<36}{'asked':>10}{'had it':>8}   across the orders       why it missed")
+    for x in got["levels"]:
+        if not x["accesses"]:
+            continue
+        apart = "(one order only)" if x["least"] is None else f"{share(x['least'])} to {share(x['most'])}"
+        print(f"  {x['name'][:35]:<36}{x['accesses']:>10,}{share(x['hit_rate']) if x['simulated'] and x['kind'] not in ('main', 'scratchpad') else '':>8}   {apart if x['simulated'] and x['kind'] != 'main' else '' if x['kind'] in ('main', 'scratchpad') else 'not known enough':<19}   {why(x)}" + (f"{', ' if x['misses'] else ''}{x['passed']:,} writes passed on" if x["passed"] else ""))
+    for x in got["levels"]:
+        if x["misses"] and x["kind"] != "main":
+            print(f"  {x['name']}, where it missed:")
+            for r in x["lines"][:6]:
+                if r["misses"]:
+                    print(f"    {'line ' + str(r['line']) if r['line'] else 'no line':<9}{r['misses']:>9,} of {r['accesses']:,}: {why(r)}")
+            print("    by buffer: " + ", ".join(f"{b['name']} {b['misses']:,} of {b['accesses']:,}" for b in x["buffers"]))
+    print("  Orders compared:")
+    for o in got["orders"]:
+        print(f"    {o['name']}{' (used above)' if o['shown'] else ''}: {o['about']}")
+    print("  Not in the model:")
+    for x in got["left_out"]:
+        print(f"    {x}")
+
+
 def amd_object(args):
     """`amd FILE` for a code object, a program with some inside, or a source in another language: what is in it, from the file itself."""
     import amdcore
@@ -315,7 +382,7 @@ def amd(args):
         import amdemu
         amdemu.setup()
         return 0
-    if args.waves or args.memory or args.wave is not None:
+    if args.waves or args.memory or args.cache or args.wave is not None:
         return amd_views(args)
     if not args.file.endswith((".cl", ".hip")):
         return amd_run(args) if args.run else amd_object(args)
@@ -508,9 +575,11 @@ def main(argv=None):
     g.add_argument("--from", dest="start", type=int, default=0, metavar="STEP", help="with --wave: the first step to show")
     g.add_argument("--count", type=int, default=100, metavar="N", help="with --wave: how many steps")
     g.add_argument("--memory", action="store_true", help="the memory map: strides, cache lines an instruction touches, and lines that waves share")
+    g.add_argument("--cache", action="store_true", help="the caches, modelled: hits and misses by level, line and buffer, why each missed, and how much the order of the waves changes")
+    g.add_argument("--order", default="turns", choices=["turns", "through", "mixed", "packed"], help="with --cache: the order of the waves whose details to show")
     g.add_argument("--buffer", metavar="NAME", help="with --memory: draw this buffer against the waves")
     g.add_argument("--kernel", help="which kernel, when there are several")
-    g.add_argument("--input", action="append", metavar="NAME=N", help="with --run, --waves, --wave or --memory: an argument's value or a buffer's length (f32:1024 where the file has no types), or grid=1024, group=64")
+    g.add_argument("--input", action="append", metavar="NAME=N", help="with --run, --waves, --wave, --memory or --cache: an argument's value or a buffer's length (f32:1024 where the file has no types), or grid=1024, group=64")
     g.add_argument("--json", action="store_true")
     sub.add_parser("amd-setup", help="fetch AMD's emulator, rocjitsu, from GitHub and build it here (20 minutes or more, half a GB)")
     sub.add_parser("tt-setup", help="fetch ttsim's source from GitHub and build it here")
@@ -519,6 +588,7 @@ def main(argv=None):
     t.add_argument("--chip", action="append", choices=["wh", "bh"])
     t.add_argument("--flags", default="-O2")
     t.add_argument("--json", action="store_true")
+    t.add_argument("--units", action="store_true", help="which unit takes each instruction, what it waits for and what may work beside it, without simulating")
     t.add_argument("--audit", action="store_true", help="compare ttsim with the docs again and rewrite tt/audit/audit.json")
     b = sub.add_parser("bench", help="compile, model and run a file, as text")
     b.add_argument("file")
