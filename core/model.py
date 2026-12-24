@@ -35,7 +35,7 @@ class _Queue:
 
     def need(self, op):
         if self.file:
-            return op["writes"].get(self.file, 0)
+            return op["writes"].get(self.file, 0) if "all" in self.takes or op["class"] in self.takes else 0
         return 1 if "all" in self.takes or op["class"] in self.takes else 0
 
 
@@ -59,9 +59,9 @@ def parts(chip, core):
     for p in mine:
         if p["kind_of"] != "queue" or "held" not in p:
             continue
-        if _value(p, "size") is None:
+        if _value(p, "size") is None and p["held"][0] == "renamed":
             left.append(f"{p['name']}: its size isn't known, so it never stops the core here.")
-        elif p["held"][0] == "renamed":
+        if _value(p, "size") is not None and p["held"][0] == "renamed":
             queues.append(_Queue(p))
             if isinstance(p["size"], dict) and p["size"].get("least"):
                 left.append(f"{p['name']} holds at least {_value(p, 'size'):,}. The model takes it as exactly that.")
@@ -73,8 +73,13 @@ def parts(chip, core):
                 left.append(f"{p['name']}: only a lower limit is known, so leaving in order never slows the core here.")
     jump = next((_value(p, "width") for p in mine if p["kind_of"] in ("width", "rule", "predictor") and "jump" in p.get("takes", []) and _value(p, "width")), None)
     wrong = next((p for p in mine if p["kind_of"] in ("predictor", "rule") and _value(p, "latency") and "guess" in p["id"]), None)
+    line = next((p for p in mine if p["kind_of"] == "queue" and p.get("held") == ["fetched", "decoded"]), None)      # between them: fetch runs ahead of decode, past a taken jump
+    fetch = min((_value(p, "width") for p in mine if p["kind_of"] == "width" and p["stage"] == "front" and line and line["id"] in p.get("next", []) and _value(p, "width")), default=None)
+    if line and _value(line, "size") is None:
+        left.append(f"{line['name']}: its size isn't known. The model gives it room for four cycles of fetching.")
     end = next((_value(p, "width") for p in mine if p["kind_of"] == "width" and p["stage"] == "end" and _value(p, "width") and not p["width"].get("least")), None)
-    return {"width": int(_value(narrow, "width")), "narrow": narrow["id"], "queues": queues, "units": units, "work": work, "left": left, "jump": jump, "wrong": _value(wrong, "latency") if wrong else None, "end": end}
+    return {"width": int(_value(narrow, "width")), "narrow": narrow["id"], "queues": queues, "units": units, "work": work, "left": left, "jump": jump, "wrong": _value(wrong, "latency") if wrong else None, "end": end,
+            "fetch": fetch, "line": _value(line, "size", 4 * int(fetch)) if fetch else None}
 
 
 class _Even:
@@ -96,10 +101,12 @@ class _Even:
 def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360):
     """`program`: one turn, in program order, each {"class", "uses", "defs"} and, where it matters:
        "latency"  instead of the class's own.             "late"     {register: cycles}: wanted only that much later than the rest
+       "late_ones" [registers] that may come as much later as the class's own `late` says
        "removed"  takes a slot and never a unit.          "joined"   goes with the one before and takes nothing of its own
        "place"    (what, first byte, bytes) of a load or store, "moves" how far it goes each turn, "level" (name, latency) where its data comes from
        "taken"    a branch that jumps.                    "wrong"    guessed wrong every so many turns, such as 10
        "each"     [{…}, …] any of these again for turn 0, 1, …, repeated
+       "data"     the register a store writes to memory.  "hand"     "steady": a load of one unmoving place, which this core may hand over by name
        "quick"    [registers] it writes that are ready after one cycle, whatever the rest takes: a pointer that moves on
     `points`: how finely each queue's filling is told: at most so many numbers, each the highest of some cycles.
     `keep`: turns whose instructions are listed one by one, first and count. The slots are those of the settled part, the last `settle` of the turns."""
@@ -115,6 +122,8 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360):
             if f not in op["writes"] or op.get("counted") is None:
                 op["writes"][f] = op["writes"].get(f, 0) + 1
         op["counted"] = True
+        if op.get("late_ones"):                             # the number added, by how much later this core wants it
+            op["late"] = {r: _value(m["work"].get(op["class"], {}), "late", 0) for r in op["late_ones"]}
         if not op.get("removed") and not op.get("joined") and op["class"] not in m["work"] and op.get("latency") is None:
             raise Refused(f"Nobody knows what {op['class']} costs on this core, and the loop has it: {op.get('text', '')}")
         if not op.get("removed") and not op.get("joined") and not any(op["class"] in u.takes for u in units):
@@ -124,9 +133,10 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360):
     for q in queues:
         if q.until == "issued" and q.next:
             behind[q.id] = q
+    later_ = _value(m["work"].get("handover_later", {}), "latency")      # a load renamed in a later cycle than its store: FORMAT.md
     # state of each instruction, by its number
     made = {}                                               # register: number of the instruction that writes it last
-    S = [None] * total
+    S = [None] * (2 * total)                                # the second half: the pointer that instruction n - total moves on, which waits for no data
     ready = {}                                              # class: heap of (number)
     later = []                                              # (cycle, number): its operands are there then
     ends = []                                               # (cycle, number): done then
@@ -163,7 +173,8 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360):
     def supplied(n):
         """Operands of n: which aren't there, or when the last one is."""
         s, op = S[n], S[n]["op"]
-        at, last, late = cycle + 1, None, op.get("late") or {}
+        late = s["late"] = {r: even((s["i"], r), v) for r, v in (op.get("late") or {}).items()}
+        at, last = cycle + 1, None
         for r in op.get("uses", ()):
             p = made.get(r)
             if p is None or S[p]["gone"] and S[p]["ready_out"].get(r, S[p]["done"]) <= cycle:
@@ -197,7 +208,7 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360):
             t["missing"].discard(n)
             for r, p in t["from"].items():
                 if p == n:
-                    w = s["ready_out"].get(r, when) - (t["op"].get("late") or {}).get(r, 0)
+                    w = s["ready_out"].get(r, when) - t["late"].get(r, 0)
                     if w > t["at"]:
                         t["at"], t["last"] = w, n
             if t["store"] == n and when > t["at"]:
@@ -377,9 +388,24 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360):
                     for far, size, q in reversed(stores.get(place[0], ())):
                         if far < place[1] + place[2] and place[1] < far + size:
                             if not S[q]["gone"]:
-                                s["store"] = q
+                                if later_ is not None and S[q]["renamed"] < cycle and op.get("hand") == "steady" and (far, size) == place[1:]:
+                                    s["alias"] = S[q].get("data")       # the load is only a new name for the register that was stored
+                                    s["handed"] = "named"
+                                else:
+                                    s["store"] = q
+                                    s["handed"] = "waited"
                             break
                 elif op["class"] in ("store", "atomic"):
+                    s["data"] = made.get(op.get("data"), -1)
+                    for r in op.get("quick", ()):           # its pointer moves on as soon as the old one is there, whatever it stores
+                        x = S[total + n] = _state(n, count, op, cycle, 1)
+                        x.update(copy=True, plus=1)
+                        p = made.get(r)
+                        if p is not None and S[p]["ready_out"].get(r, S[p]["done"]) is None:
+                            x["missing"], x["from"] = {p}, {r: p}
+                            waiting.setdefault(p, []).append(total + n)
+                        else:
+                            x["done"] = max(cycle, S[p]["ready_out"].get(r, S[p]["done"]) if p is not None else 0) + 1
                     row = stores.setdefault(place[0], [])
                     row.append((place[1], place[2], n))
                     if len(row) > 600:
@@ -421,12 +447,22 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360):
                     heapq.heappush(ends, (s["done"], n))
             for r in op.get("defs", ()):
                 made[r] = n
+            if s.get("alias") is not None:
+                for r in op["defs"]:
+                    if r not in op.get("quick", ()):
+                        if s["alias"] >= 0:
+                            made[r] = s["alias"]
+                        else:
+                            made.pop(r)
+            if S[total + n]:
+                for r in op["quick"]:
+                    made[r] = total + n
             if op.get("wrong_now"):
                 waits_for = n
         # copies whose source got a time
         rows_ = [n for n in _drain(later, S)]
         for n in rows_:
-            finish(n, S[n]["ready"])
+            finish(n, S[n]["ready"] + S[n].get("plus", 0))
         # account for the slots
         cause = None
         if used < W:
@@ -436,7 +472,10 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360):
                 while why.holders and (S[why.holders[0]]["gone"] or why.until in ("issued", "done") and S[why.holders[0]][why.until] is not None and S[why.holders[0]][why.until] <= cycle):
                     why.holders.pop(0)
                 oldest = why.holders[0] if why.holders else head
-                r = root(oldest if why.until == "issued" else head)
+                at = head
+                while why.until != "issued" and at + 1 < total and S[at + 1] and S[at]["done"] is not None and S[at]["done"] <= cycle and S[at + 1]["group"] == S[head]["group"]:
+                    at += 1                                 # a group leaves whole, so it waits for the first of it that isn't done
+                r = root(oldest if why.until == "issued" else at)
                 cause = ("back:" + why.id, r["kind"], r.get("op"), r.get("level") or r.get("class"))
                 why.lost += W - used
                 why.full_cycles += 1
@@ -458,11 +497,11 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360):
         elif waits_for is not None:
             front_why = "guess"
         if waits_for is None and cycle >= front_free and not _pending(buffer, program, count):
-            slots = W - sum(not program[n % count].get("joined") for n in buffer)
+            slots = min(m["fetch"], m["line"] - len(buffer)) if m["fetch"] else W - sum(not program[n % count].get("joined") for n in buffer)
             front_why, jumps = "width", 0
             while fetched < total:
                 op = _at(program[fetched % count], fetched // count)
-                if not op.get("joined"):
+                if m["fetch"] or not op.get("joined"):
                     if slots <= 0:
                         break
                     slots -= 1
@@ -482,7 +521,7 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360):
         cycle += 1
     if head < total:
         m["left"].append(f"Cut after {MOST:,} cycles.")
-    return _result(m, S, program, count, turns, lost, queues, units, cycle, first, keep, settled_at, points)
+    return _result(m, S[:total], program, count, turns, lost, queues, units, cycle, first, keep, settled_at, points)
 
 
 def _at(op, turn):
@@ -510,7 +549,7 @@ def _drain(later, S):
 
 def _state(n, count, op, cycle, lat):
     return {"n": n, "i": n % count, "turn": n // count, "op": op, "decoded": cycle, "renamed": cycle, "ready": None, "issued": None, "done": None, "retired": None, "unit": None, "sched": None, "gone": False, "group": None,
-            "holds": {}, "missing": set(), "from": {}, "store": None, "level": None, "last": None, "at": 0, "latency": lat, "ready_out": {}}
+            "holds": {}, "missing": set(), "from": {}, "store": None, "level": None, "last": None, "at": 0, "latency": lat, "late": {}, "ready_out": {}}
 
 
 def _thin(values, most=360):
@@ -548,7 +587,7 @@ def _result(m, S, program, count, turns, lost, queues, units, cycle, first, keep
                 waits.append({"moment": "issued", "cycles": s["issued"] - s["ready"], "kind": "unit", "class": s["op"]["class"]})
         if s["retired"] is not None and s["done"] is not None and s["retired"] > s["done"] + 1:
             waits.append({"moment": "retired", "cycles": s["retired"] - max(s["done"], s["renamed"] + 1), "kind": "order"})
-        life.append({**{k: s[k] for k in ("i", "turn", "decoded", "renamed", "ready", "issued", "done", "retired", "unit", "level")}, "queue": s["sched"], "waits": waits,
+        life.append({**{k: s[k] for k in ("i", "turn", "decoded", "renamed", "ready", "issued", "done", "retired", "unit", "level")}, "queue": s["sched"], "waits": waits, "handed": s.get("handed"),
                      "how": "joined" if s.get("joined") else "removed" if s["op"].get("removed") else "run"})
     settled = [s for s in S[settled_at:] if s and s["retired"] is not None]
     per = {}

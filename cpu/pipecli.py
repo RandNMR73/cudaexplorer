@@ -28,7 +28,7 @@ def chip_(got, which):
             if parts:
                 print(f"  {name}")
             for p in parts:
-                print(f"    {p['id']:<13}{p['name'][:34]:<35}{', '.join(f'{n} {said(p[k])}' for k, n in VALUES if isinstance(p.get(k), dict))}{'  takes ' + ', '.join(p['takes']) if p['kind_of'] == 'unit' else ''}")
+                print(f"    {p['id']:<15}{p['name'][:34]:<35}{', '.join(f'{n} {said(p[k])}' for k, n in VALUES if isinstance(p.get(k), dict))}{'  takes ' + ', '.join(p['takes']) if p['kind_of'] == 'unit' else ''}")
 
 
 def part_(got, id_):
@@ -115,8 +115,12 @@ def do(args):
     return 0
 
 
+def pipe_full(name):
+    return f"{name} {'all taken' if 'registers' in name else 'full'}"
+
+
 def cause(c, names):
-    return "used" if c == "used" else "unexplained" if c == "unexplained" else "wrong guesses" if c == "guess" else "after a jump" if c == "front:jump" else "front end empty" if c.startswith("front") else f"{names[c[5:]]} full"
+    return "used" if c == "used" else "unexplained" if c == "unexplained" else "wrong guesses" if c == "guess" else "after a jump" if c == "front:jump" else "front end empty" if c.startswith("front") else pipe_full(names[c[5:]])
 
 
 def text(got, g, title):

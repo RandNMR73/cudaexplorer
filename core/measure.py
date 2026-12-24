@@ -227,19 +227,19 @@ def rate(ops, copies=480):
     out = []
     for i in range(copies):
         for o in ops:
-            out.append(o.replace("{d}", str(3 + i % 5)).replace("{v}", str(16 + i % 12)))
+            out.append(o.replace("{d}", str(3 + i % 5)).replace("{v}", str(4 + i % 28)))
     return straight([(1, "; ".join(out))], each=copies)
 
 
 RATES = {
-    "nop": "nop", "mov x, x": "mov x{d}, x9", "mov w, w": "mov w{d}, w9", "mov x, #0": "mov x{d}, #0", "mov x, #7": "mov x{d}, #7", "movk": "movk x{d}, #7, lsl #16", "mov x, xzr": "mov x{d}, xzr",
+    "nop": "nop", "mov x, x": "mov x{d}, x9", "mov w, w": "mov w{d}, w9", "mov x, #0": "mov x{d}, #0", "mov x, #7": "mov x{d}, #7", "mov x, xzr": "mov x{d}, xzr",
     "eor x, x, x": "eor x{d}, x9, x9", "movi v, #0": "movi v{v}.2d, #0", "movi v, #1": "movi v{v}.4s, #1", "fmov v, #1.0": "fmov v{v}.4s, #1.0", "mov v, v": "mov v{v}.16b, v1.16b", "fmov d, d": "fmov d{v}, d1", "eor v, v, v": "eor v{v}.16b, v1.16b, v1.16b",
     "adr": "adr x{d}, #64", "adrp": "adrp x{d}, #0", "eor x, x, y": "eor x{d}, x9, x10", "and x, x, y": "and x{d}, x9, x10", "sub x, x, y": "sub x{d}, x9, x10",
     "add": "add x{d}, x9, x10", "add #": "add x{d}, x9, #1", "add, lsl #3": "add x{d}, x9, x10, lsl #3", "add, lsl #7": "add x{d}, x9, x10, lsl #7", "add, sxtw": "add x{d}, x9, w10, sxtw", "adds": "adds x{d}, x9, x10", "cmp": "cmp x9, x10", "adc": "adc x{d}, x9, x10",
-    "csel": "csel x{d}, x9, x10, eq", "ccmp": "ccmp x9, x10, #0, eq", "lsl #": "lsl x{d}, x9, #3", "lsl x": "lsl x{d}, x9, x10", "ubfx": "ubfx x{d}, x9, #3, #5", "bfi": "bfi x{d}, x9, #3, #5", "extr": "extr x{d}, x9, x10, #5", "clz": "clz x{d}, x9", "rbit": "rbit x{d}, x9", "rev": "rev x{d}, x9",
+    "csel": "csel x{d}, x9, x10, eq", "lsl #": "lsl x{d}, x9, #3", "lsl x": "lsl x{d}, x9, x10", "ubfx": "ubfx x{d}, x9, #3, #5", "bfi": "bfi x{d}, x9, #3, #5", "extr": "extr x{d}, x9, x10, #5", "clz": "clz x{d}, x9", "rbit": "rbit x{d}, x9", "rev": "rev x{d}, x9",
     "mul": "mul x{d}, x9, x10", "madd": "madd x{d}, x9, x10, x11", "umulh": "umulh x{d}, x9, x10", "smull": "smull x{d}, w9, w10", "crc32x": "crc32x w{d}, w9, x10", "sdiv": "sdiv x{d}, x9, x10",
     "b.ne, not taken": "b.ne .+64", "tbnz, not taken": "tbnz x9, #5, .+64", "cbz, not taken": "cbz x9, .+64", "tbnz, to the next": "tbnz x9, #5, 1f; 1:", "b, to the next": "b 1f; 1:", "tbz, taken": "tbz x9, #5, 1f; 1:",
-    "ldr x": "ldr x{d}, [x1, #16]", "ldr q": "ldr q{v}, [x1, #16]", "ldp x": "ldp x3, x4, [x1, #16]", "ldp q": "ldp q16, q17, [x1, #32]", "ldr x, index": "ldr x{d}, [x1, x8, lsl #3]", "ldr x, post": "ldr x{d}, [x1], #0", "str x": "str x9, [x1, #16]", "str q": "str q1, [x1, #16]", "stp x": "stp x9, x10, [x1, #16]", "stp q": "stp q1, q2, [x1, #32]",
+    "ldr x": "ldr x{d}, [x1, #16]", "ldr q": "ldr q{v}, [x1, #16]", "ldp x": "ldp x3, x4, [x1, #16]", "ldp q": "ldp q4, q5, [x1, #32]", "ldr x, index": "ldr x{d}, [x1, x8, lsl #3]", "ldr x, post": "ldr x{d}, [x1], #0", "str x": "str x9, [x1, #256]", "str q": "str q1, [x1, #256]", "stp x": "stp x9, x10, [x1, #256]", "stp q": "stp q1, q2, [x1, #256]",
     "fmov x, d": "fmov x{d}, d1", "fmov d, x": "fmov d{v}, x9", "fadd": "fadd v{v}.4s, v1.4s, v2.4s", "fmul": "fmul v{v}.4s, v1.4s, v2.4s", "fmla": "fmla v{v}.4s, v1.4s, v2.4s", "fcmp": "fcmp d1, d2", "fcsel": "fcsel d{v}, d1, d2, eq", "fmax": "fmax v{v}.4s, v1.4s, v2.4s",
     "fdiv s": "fdiv s{v}, s1, s2", "fdiv d": "fdiv d{v}, d1, d2", "fdiv 4s": "fdiv v{v}.4s, v1.4s, v2.4s", "fsqrt d": "fsqrt d{v}, d1", "frecpe": "frecpe v{v}.4s, v1.4s", "scvtf v": "scvtf v{v}.4s, v1.4s", "fcvtzs v": "fcvtzs v{v}.4s, v1.4s", "scvtf d, x": "scvtf d{v}, x9", "fcvtzs x, d": "fcvtzs x{d}, d1",
     "add v": "add v{v}.4s, v1.4s, v2.4s", "mul v": "mul v{v}.4s, v1.4s, v2.4s", "sdot": "sdot v{v}.4s, v1.16b, v2.16b", "smmla": "smmla v{v}.4s, v1.16b, v2.16b", "bfdot": "bfdot v{v}.4s, v1.8h, v2.8h", "tbl": "tbl v{v}.16b, {v1.16b}, v2.16b", "zip1": "zip1 v{v}.4s, v1.4s, v2.4s", "ext": "ext v{v}.16b, v1.16b, v2.16b, #3", "addv": "addv s{v}, v1.4s", "uaddlv": "uaddlv h{v}, v1.16b",
@@ -254,7 +254,7 @@ def _(x):
 
 PAIRS = [("mul", "sdiv"), ("mul", "crc32x"), ("mul", "bfi"), ("sdiv", "bfi"), ("mul", "add"), ("cmp", "tbnz, not taken"), ("cmp", "csel"), ("csel", "tbnz, not taken"), ("adds", "mul"), ("cmp", "bfi"), ("tbnz, not taken", "mul"), ("tbnz, not taken", "add"), ("cmp", "add"), ("fmov x, d", "mul"),
          ("fmov x, d", "add"), ("fmov x, d", "fadd"), ("fmov x, d", "fcsel"), ("fcmp", "fadd"), ("fcmp", "fcsel"), ("fdiv s", "fcmp"), ("fsqrt d", "fdiv d"), ("fdiv s", "fadd"), ("fmov d, x", "ldr x"), ("fmov d, x", "str x"), ("fmov d, x", "add"), ("fmov d, x", "fadd"), ("ldr x", "str x"), ("ldr q", "ldr x"),
-         ("str q", "str x"), ("str x", "add"), ("str x", "fadd"), ("aese", "fadd"), ("fadd", "add v"), ("fadd", "fmul"), ("add", "fadd"), ("scvtf d, x", "ldr x"), ("fcvtzs x, d", "fadd"), ("sha256h", "fdiv s"), ("adr", "add"), ("ccmp", "tbnz, not taken"), ("extr", "bfi"), ("lsl x", "add"), ("add, lsl #7", "add"), ("fcmp", "fmov x, d"), ("add, lsl #7", "mul")]
+         ("str q", "str x"), ("str x", "add"), ("str x", "fadd"), ("aese", "fadd"), ("fadd", "add v"), ("fadd", "fmul"), ("add", "fadd"), ("scvtf d, x", "ldr x"), ("fcvtzs x, d", "fadd"), ("sha256h", "fdiv s"), ("adr", "add"), ("extr", "bfi"), ("lsl x", "add"), ("add, lsl #7", "add"), ("fcmp", "fmov x, d"), ("add, lsl #7", "mul")]
 
 
 @experiment("pairs", "Two instructions together: do they want the same unit?", xs=[f"{a} + {b}" for a, b in PAIRS], find="table", x="instructions", y="cycles for one of each")
@@ -338,6 +338,22 @@ HANDS = {
 MASK = {"over a 16 KB page": "add x9, x1, #4, lsl #12; sub x9, x9, #4", "another base register": "mov x9, x1", "a new place each turn": "mov x9, x1; mov x10, #0x7f8; orr x10, x10, x1"}
 
 
+# Eight or seven integer units and nine places: with a branch or a pair in it a cycle's worth fits into the units only if the two go as one, or if a branch has a unit of its own.
+FULL = {"8 adds, a no-op": "add x5, x6, x7; " * 8 + "nop", "9 adds": "add x5, x6, x7; " * 9, "8 adds, a branch": "add x5, x6, x7; " * 8 + "tbnz x9, #5, .+64", "7 adds, cmp and b.ne beside": "add x5, x6, x7; " * 7 + "cmp x9, x10; b.ne .+64",
+        "7 adds, cmp and b.ne apart": "add x5, x6, x7; " * 3 + "cmp x9, x10; " + "add x5, x6, x7; " * 4 + "b.ne .+64", "7 adds, add and cbz beside": "add x5, x6, x7; " * 7 + "add x4, x9, x10; cbz x4, .+64",
+        "7 adds, add and cbz apart": "add x4, x9, x10; " + "add x5, x6, x7; " * 7 + "cbz x4, .+64", "7 adds, a branch, a no-op": "add x5, x6, x7; " * 7 + "tbnz x9, #5, .+64; nop", "6 adds, 2 branches, a no-op": "add x5, x6, x7; " * 6 + "tbnz x9, #5, .+64; tbnz x9, #6, .+64; nop",
+        "7 adds, 2 branches": "add x5, x6, x7; " * 7 + "tbnz x9, #5, .+64; tbnz x9, #6, .+64", "4 cmp, 4 adds, a branch": "cmp x9, x10; add x5, x6, x7; " * 4 + "tbnz x9, #5, .+64", "3 cmp, 2 branches": "cmp x9, x10; " * 3 + "tbnz x9, #5, .+64; tbnz x9, #6, .+64",
+        "2 cmp, 2 branches": "cmp x9, x10; " * 2 + "tbnz x9, #5, .+64; tbnz x9, #6, .+64", "2 mul, 2 branches": "mul x5, x9, x10; mul x6, x9, x10; tbnz x9, #5, .+64; tbnz x9, #6, .+64", "2 mul, 2 cmp": "mul x5, x9, x10; mul x6, x9, x10; cmp x9, x10; cmp x9, x10",
+        "2 mul, 3 cmp": "mul x5, x9, x10; mul x6, x9, x10; " + "cmp x9, x10; " * 3, "2 mul, 6 adds": "mul x5, x9, x10; mul x6, x9, x10; " + "add x5, x6, x7; " * 6, "2 mul, bfi": "mul x5, x9, x10; mul x6, x9, x10; bfi x4, x9, #3, #5",
+        "mul, bfi, crc32x": "mul x5, x9, x10; bfi x4, x9, #3, #5; crc32x w3, w9, x10", "bfi, crc32x": "bfi x4, x9, #3, #5; crc32x w3, w9, x10", "3 ldr, 2 str": "ldr x3, [x1, #16]; ldr x4, [x1, #24]; ldr x5, [x1, #32]; str x9, [x1, #512]; str x9, [x1, #520]",
+        "2 ldr, 2 str": "ldr x3, [x1, #16]; ldr x4, [x1, #24]; str x9, [x1, #512]; str x9, [x1, #520]", "2 ldr, 1 str": "ldr x3, [x1, #16]; ldr x4, [x1, #24]; str x9, [x1, #512]", "3 ldr, 1 str": "ldr x3, [x1, #16]; ldr x4, [x1, #24]; ldr x5, [x1, #32]; str x9, [x1, #512]"}
+
+
+@experiment("full", "One cycle's worth of a mixture: what shares a unit", xs=list(FULL), find="table", x="instructions", y="cycles for all of them")
+def _(x):
+    return straight([(40, FULL[x])], each=40)
+
+
 @experiment("hands", "Which hand-overs are quick", xs=[f"{k}, {w}" for k in HANDS for w in ("tight", "with 12 no-ops")], find="table", x="what is handed over", y="cycles a turn", samples=9, rounds=9)
 def _(x):
     k, how = x.rsplit(", ", 1)
@@ -349,7 +365,36 @@ def _(n):
     return straight([(1, "str x3, [x1]"), (n, "nop"), (1, "ldr x4, [x1]; and x3, x4, x3"), (12, "mul x3, x3, x21")], setup="mov x21, #1")
 
 
+@experiment("hand_rule", "The rule, tried on cases made after it: the store D instructions before its load, in a loop of L", xs=[f"D {d}, L {n}" for n in (11, 13, 14, 16, 17, 19, 20, 22) for d in range(1, min(12, n - 5))],
+            find="table", x="instructions", y="cycles a turn", samples=9, rounds=9)
+def _(x):
+    d, n = (int(v.split()[1]) for v in x.split(", "))
+    return straight([(1, "str x3, [x1]"), (d - 1, "nop"), (1, "ldr x3, [x1]; add x3, x3, #1"), (n - d - 5, "nop")])
+
+
+def hand_rule(d, n, wide=9, cost=6):
+    """What the rule says a turn takes, written before it was measured: a hand-over costs `cost` when both are renamed in one cycle, which happens to (wide - D) of `wide` turns, and else nothing."""
+    return max(n / wide, 1 + cost * max(0, wide - d) / wide)
+
+
+@experiment("hand_fixed", "A loop of 9, so the pair stands at the same places of every group: by how far the loop is moved", xs=[f"D {d}, moved {m}" for d in (1, 3) for m in range(9)], find="table", x="instructions", y="cycles a turn", samples=9, rounds=9)
+def _(x):
+    d, m = (int(v.split()[-1]) for v in x.split(", "))
+    return straight([(1, "str x3, [x1]"), (d - 1, "nop"), (1, "ldr x3, [x1]; add x3, x3, #1"), (4 - d, "nop")], setup="; ".join(["nop"] * m))
+
+
 # ---------------------------------------------------------------- the front end
+
+
+@experiment("loop_size", "A loop of no-ops, by its length", xs=[*range(4, 40), 41, 44, 48, 49, 50, 56, 63, 64, 65, 66, 72], find="table", x="instructions in the loop", y="cycles a turn")
+def _(n):
+    return straight([(n - 3, "nop")])
+
+
+for n_, f_, xs_, k_ in (("nops", "nop", {"P": steps(200, 2000, 200), "E": steps(80, 640, 80)}, 1), ("loads", "ldr x5, [x1]", {"P": steps(40, 280, 40), "E": steps(16, 96, 16)}, 1), ("adds", "add x5, x6, x7", {"P": steps(40, 320, 40), "E": steps(16, 112, 16)}, 1),
+                          ("vectors", "fadd v5.4s, v6.4s, v7.4s", {"P": steps(40, 320, 40), "E": steps(16, 112, 16)}, 1), ("moves", "mov x5, x6", {"P": steps(80, 600, 80), "E": steps(16, 112, 16)}, 1)):
+    experiment(f"leave_{n_}", f"How fast {n_} leave: a chain, N of these that are long done, and an isb, which waits until all have left", xs=xs_, find="slope", x="instructions that wait to leave", y="cycles a pass", what=f_)(
+        lambda n, f=f_: straight([(44, ROOT), (n, f), (1, "isb")]))
 
 def ring(n, gap, scatter=0):
     """n jumps, each to the next, `gap` bytes apart; with `scatter`, at another line of each page."""

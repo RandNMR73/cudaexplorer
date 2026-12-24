@@ -70,7 +70,7 @@ def work(op):
     if op.kind in ("load", "store", "atomic"):
         return op.kind, "", None
     if op.kind == "imul":
-        return "mul", "", None
+        return ("madd" if re.match(r"[su]?m(add|sub)", base) else "mul"), "", None
     if op.kind == "sdiv":
         return "div", "", None
     if op.kind == "fdiv":
@@ -85,7 +85,7 @@ def work(op):
             return "to_fp", "", None
         if re.match(r"aes|sha|pmull|eor3|bcax", base):
             return "crypto", "", None
-        return {"fadd": "fadd", "fmul": "fmul", "fma": "fmul", "mul": "fcvt"}.get(op.lat, "simd"), "", None
+        return {"fadd": "fadd", "fmul": "fmul", "fma": "fma", "mul": "fcvt"}.get(op.lat, "simd"), "", None
     if base in ("bfi", "bfxil", "bfc", "extr", "ror") and base != "ror" or base == "ror" and "#" in op.text:
         return "bits", "", None
     if base.startswith("crc32"):
@@ -99,18 +99,25 @@ def work(op):
     return ("shift" if op.extra else "int"), "", None
 
 
-def joined(op, before):
-    """Whether a branch goes through as one with the instruction before it."""
-    if op.kind != "branch" or before is None:
+def rules(got, which):
+    """What this core joins, from the cases of its rule: {"flags", "zero", "aes"} that are joined, and whether that saves a place or a unit."""
+    p = next((p for p in got["pipeline"] if p.get("core") == which and p["kind_of"] == "rule" and p.get("saves")), None)
+    said = [c["text"] for c in p.get("cases", []) if c["says"] == "joined"] if p else []
+    return {"saves": p["saves"] if p else "place", "what": {k for k, t in (("flags", "cmp + b.eq"), ("zero", "add + cbz"), ("aes", "aese + aesmc")) if t in said}}
+
+
+def joined(op, before, rule):
+    """Whether an instruction goes through as one with the one before it, on a core that joins such pairs."""
+    if before is None:
         return False
-    if "flags" in op.uses:
-        return before.name in JOINS_FLAGS and not before.extra
-    if op.name in ("cbz", "cbnz"):
-        return bool(JOINS_ZERO.match(before.name)) and not before.extra and before.defs[:1] == op.uses[:1]
-    return False
+    if op.kind == "branch":
+        if "flags" in op.uses:
+            return "flags" in rule["what"] and before.name in JOINS_FLAGS and not before.extra
+        return "zero" in rule["what"] and op.name in ("cbz", "cbnz") and bool(JOINS_ZERO.match(before.name)) and not before.extra and before.defs[:1] == op.uses[:1]
+    return "aes" in rule["what"] and before.name.startswith(("aese", "aesd")) and (op.name.startswith("aes") and "mc" in op.name or op.name.startswith("eor") and "v" in op.args[0]) and before.defs[:1] == op.defs[:1] and bool(before.defs[:1])
 
 
-def program(ops, turns, seen=None, wrong=None):
+def program(ops, turns, rule, seen=None, wrong=None):
     """One turn as the model wants it, with the places its loads and stores touch turn by turn."""
     values, places = cycles._Values(), [[] for _ in ops]
     for t in range(turns):
@@ -130,10 +137,14 @@ def program(ops, turns, seen=None, wrong=None):
             x["removed"] = True
         if lat is not None:
             x["latency"] = lat
-        if joined(op, ops[i - 1] if i else None):
-            x["joined"] = True
+        if joined(op, ops[i - 1] if i else None, rule):
+            x["joined" if rule["saves"] == "place" else "removed"] = x["pair"] = True
         if op.addend:
-            x["late"] = {r: 2 for r in op.addend if r not in op.defs[1:]}
+            x["late_ones"] = [r for r in op.addend if r not in op.defs[1:]]
+        if op.kind == "store" and op.args and arm64.regs(op.args[0]):
+            x["data"] = arm64.regs(op.args[0])[0]
+        if op.kind == "load" and places[i] and op.mem.size in (4, 8, 16) and not op.name.startswith("ldp") and len({(p[0], p[1]) for p in places[i]}) == 1:
+            x["hand"] = "steady"                            # one place, turn after turn: this can be handed over by name
         if op.back:
             x["defs"].append(op.back[0])
             x["quick"] = [op.back[0]]
@@ -200,8 +211,8 @@ def look(built, start, end, chip_=None, which=None, first=0, turns=3, args=None,
     if not 0 <= start <= end < len(rows):
         raise core.Refused("Choose a loop in the listing.")
     index = [i for i in range(start, end + 1) if "text" in rows[i]]
-    if not index or len(index) > 400:
-        raise core.Refused("The view takes a loop of 1 to 400 instructions.")
+    if not index or len(index) > 800:
+        raise core.Refused("The view takes a loop of 1 to 800 instructions.")
     calls = [rows[i]["text"].replace("\t", " ") for i in index if re.fullmatch(r"blr?", rows[i]["op"])]
     if calls:
         raise core.Refused(f"This loop calls a function ({calls[0]}), and the model can't see inside a call.")
@@ -213,7 +224,7 @@ def look(built, start, end, chip_=None, which=None, first=0, turns=3, args=None,
         if not costs or not args:
             raise core.Refused("The real places need a run on this Mac, and its measured costs.")
         seen, how = _real(args, built, index, ops, costs, got, which)
-    prog = program(ops, many, seen, wrong)
+    prog = program(ops, many, rules(got, which), seen, wrong)
     first = max(0, min(first, many - turns))
     try:
         r = m.run(got, which, prog, many, keep=(first, turns))
@@ -223,11 +234,12 @@ def look(built, start, end, chip_=None, which=None, first=0, turns=3, args=None,
         raise core.Refused(str(e))
     least.append({"id": "chain", "cycles": free["cycles"]})
     least = sorted((x for x in least if x["cycles"] > .005), key=lambda x: -x["cycles"])
+    least = [x for i, x in enumerate(least) if x["id"] != "units" or not any(y["id"] == "units" and set(y["classes"]) & set(x["classes"]) for y in least[:i])]       # each class of work once, at its tightest
     names = {p["id"]: p["name"] for p in got["pipeline"]}
     info = []
     for i, x in enumerate(r["each"]):
         p = prog[x["i"]]
-        info.append({**{k: v for k, v in x.items() if k != "i"}, "row": index[x["i"]], "line": rows[index[x["i"]]]["line"], "text": rows[index[x["i"]]]["text"], "class": p["class"], "how": "joined" if p.get("joined") else "removed" if p.get("removed") else "run"})
+        info.append({**{k: v for k, v in x.items() if k != "i"}, "row": index[x["i"]], "line": rows[index[x["i"]]]["line"], "text": rows[index[x["i"]]]["text"], "class": p["class"], "how": "joined" if p.get("joined") or p.get("pair") else "removed" if p.get("removed") else "run"})
     lost = {}
     for b in r["because"]:
         if b["op"] is not None:
@@ -235,13 +247,18 @@ def look(built, start, end, chip_=None, which=None, first=0, turns=3, args=None,
     for i, x in enumerate(info):
         x["lost"] = round(lost.get(i, 0) / max(1, r["slot_total"]), 4)
     said = [{**b, "row": index[b["op"]] if b["op"] is not None else None, "share": round(b["slots"] / max(1, r["slot_total"]), 4), "text": says(b, names, prog, index, rows)} for b in r["because"]]
+    merged = {}
+    for b in said:                                          # the same reason, from several instructions of one line
+        x = merged.setdefault((b["cause"], b["text"]), {**b, "slots": 0, "share": 0})
+        x["slots"], x["share"] = x["slots"] + b["slots"], round(x["share"] + b["share"], 4)
+    said = sorted(merged.values(), key=lambda b: -b["slots"])
     out = {**{k: r[k] for k in ("kind", "width", "narrow", "turns", "instructions", "cycles", "slots", "slot_total", "queues", "first", "life", "units", "left_out", "total_cycles", "settled")},
            "chip": {"id": got["id"], "name": got["name"]}, "core": which, "start": start, "end": end, "from": first, "because": said, "rows": info, "names": names,
            "least": [{**x, "text": limit(x, names, got, which)} for x in least], "work": {w["id"]: w["name"] for w in got["work"] if w.get("core") == which}}
     out["ipc"] = round(len(ops) / r["cycles"], 2) if r["cycles"] else None
     out["headline"] = headline(out)
     out["note"] = NOTE
-    out["doubts"] = [t for on, t in ((any(w["kind"] == "store" for s in r["life"] for w in s["waits"]), HANDOVER),
+    out["doubts"] = [t for on, t in ((any(s["handed"] for s in r["life"]), HANDOVER),
                                      (r["cycles"] > least[0]["cycles"] * 1.1 if least else False, "No single limit explains the time: the parts get in each other's way."), (how, how and how["text"])) if on]
     out["sources"] = {"program": {"kind": "modelled", "source": "core/model.py, one cycle at a time. Nothing watched the real core."},
                       "core": {"kind": "measured", "source": f"core/chips/{got['id']}.json: each size and width there has its own kind and source"}}
@@ -256,7 +273,8 @@ def look(built, start, end, chip_=None, which=None, first=0, turns=3, args=None,
     return out
 
 
-HANDOVER = "A load here takes what a store has just written. On an M3 that costs from nothing to 7 cycles, and the model uses one cost for all: docs/CORE.md has what decides it, as far as it is known."
+HANDOVER = ("A load here takes what a store of the loop has just written. On a performance core that costs about 6 cycles if both are renamed in one cycle, and else nothing (4, 8 or 16 bytes, always the same place). "
+            "Which it is can differ from run to run in a loop shorter than the core is wide: docs/CORE.md.")
 
 
 def _endless(got):
@@ -291,14 +309,14 @@ def says(b, names, prog, index, rows):
         return "The jump back ends the group: the rest of that cycle's places stay empty." if part == "jump" else "Nothing had come from the front end."
     if kind == "guess":
         return f"After a wrong guess of {who}: the right instructions weren't there yet."
-    full = f"{names.get(part, part)} full"
+    full = f"{names.get(part, part)} {'all taken' if 'registers' in names.get(part, part) else 'full'}"
     if b["kind"] == "memory":
         return f"{full}, behind {who}, which waits for {b['what']}."
     if b["kind"] == "unit":
         return f"{full}: {who} waits for a free unit."
     if b["kind"] == "result":
         return f"{full}, behind {who}, which is still being worked out."
-    return f"{full}, and {who} leaves next." if b["op"] is not None else f"{full}."
+    return f"{full}, though {who} is done and leaves next." if b["op"] is not None else f"{full}."
 
 
 def wait_says(w, names, prog):

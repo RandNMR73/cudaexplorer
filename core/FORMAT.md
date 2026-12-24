@@ -34,10 +34,14 @@ A CPU, a GPU and a Tensix core all fit. Say what your chip has, and leave out wh
 | `held` | for a queue: `[from, until]`, when a place is taken and when it is free again. The moments are `fetched`, `decoded`, `renamed`, `issued`, `done`, `retired`, `written` (a store has reached the cache) |
 | `order` | on a queue: `"in"` when only its oldest may leave. On a core, in `cores`: `"in"` when no instruction starts before all earlier ones have. Left out: out of order |
 | `per` | what one of it belongs to when that isn't the core: `thread`, `warp`, `wave`, `subcore` |
+| `saves` | for a rule that joins two: `"place"` when the pair takes one place at decode, `"unit"` when it takes two and only the work is one |
 | `cases` | for a rule: `[{"text": "cmp + b.eq", "says": "joined", "kind", "source", "note"}]`, with `says` one of `joined`, `removed`, `kept`, `unknown` |
 
 Registers that can be renamed are a `queue` that `takes` the classes that write one, with `"held": ["renamed", "retired"]` and a `file`: `int`, `fp`, `flags` or a name of yours.
 What counts is how many are free for work in flight, not how many exist: say which in `note`.
+
+A core whose fetching runs ahead of its decoding has a queue between them, `"held": ["fetched", "decoded"]`, and the `width` before it. Without one, a taken jump ends the cycle's group.
+A `predictor` or `rule` that takes `["jump"]` and has a `width` says how many taken jumps a cycle; one with `guess` in its id and a `latency`, what a wrong guess costs.
 
 ## Values
 
@@ -52,8 +56,12 @@ What counts is how many are free for work in flight, not how many exist: say whi
 ## Classes of work
 
 `work` says what each class costs: `[{"id": "mul", "core": "p", "name": "Multiply", "latency": {…}, "rate": {…}, "example": "mul x0, x1, x2"}]`, with `rate` for the whole core.
+`late` is how many cycles later than the rest the number added may come, for a multiply-and-add.
 Use these ids where they fit, and add your own where they don't: `int` `shift` `flags` `mul` `div` `bits` `branch` `jump` `load` `store` `fp` `fdiv` `simd` `crypto` `move` `zero` `nop` `atomic`,
 and for a GPU or a matrix engine `math` `matrix` `memory` `texture` `sync` `pack` `unpack`.
+
+Two more classes say what a load costs when an earlier store of the loop wrote what it reads: `handover`, from the store's end to the load's; and, on a core that can do it by
+renaming, `handover_later`, for a load that is renamed in a later cycle than its store.
 
 ## Curves
 

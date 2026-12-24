@@ -13,7 +13,7 @@ KINDS = ("width", "queue", "unit", "predictor", "table", "rule")
 SAYS = ("measured", "documented", "modelled", "unknown")
 MOMENTS = ("fetched", "decoded", "renamed", "issued", "done", "retired", "written")
 VALUES = ("count", "shared_by", "size", "width", "packs", "latency", "rate")
-PLAIN = ("id", "core", "stage", "name", "kind_of", "takes", "next", "about", "held", "order", "per", "file", "cases", "note")
+PLAIN = ("id", "core", "stage", "name", "kind_of", "takes", "next", "about", "held", "order", "per", "file", "cases", "saves", "note")
 INSIDE = ("value", "unit", "kind", "source", "spread", "when", "on", "note", "by", "least", "most", "others", "curve")
 RULED = ("joined", "removed", "kept", "unknown")
 
@@ -61,6 +61,8 @@ def problems(chip):
         out += [f"{at}: next, {n!r}, isn't a part" for n in p.get("next", []) if n not in ids]
         if "held" in p and not (isinstance(p["held"], list) and len(p["held"]) == 2 and all(m in MOMENTS for m in p["held"]) and MOMENTS.index(p["held"][0]) < MOMENTS.index(p["held"][1])):
             out.append(f"{at}: held is [from, until], two of {', '.join(MOMENTS)}, in that order")
+        if p.get("saves") not in (None, "place", "unit"):
+            out.append(f"{at}: saves is \"place\" or \"unit\"")
         if p.get("order") not in (None, "in"):
             out.append(f"{at}: order is \"in\" or left out")
         if chip["work"]:
@@ -77,7 +79,7 @@ def problems(chip):
         at = f"{chip['id']}, work {w.get('id')}"
         if w.get("core") not in cores:
             out.append(f"{at}: core {w.get('core')!r} isn't in cores")
-        for k in ("latency", "rate"):
+        for k in ("latency", "rate", "late"):
             if k in w:
                 out += value(f"{at}: {k}", w[k], curves)
     for c in chip["curves"]:

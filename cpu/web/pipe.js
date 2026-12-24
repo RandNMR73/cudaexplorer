@@ -23,7 +23,7 @@ window.KXCore = (() => {
     if (cause.startsWith("front")) return "var(--warn)";
     return `color-mix(in srgb, var(--s2) ${[100, 68, 44, 28][Math.min(3, Math.max(0, order))]}%, var(--bg))`;
   }
-  const causeName = (c, names) => (c === "used" ? "Used" : c === "unexplained" ? "Unexplained" : c === "guess" ? "Wrong guesses" : c === "front:jump" ? "After a jump" : c.startsWith("front") ? "Front end empty" : (names[c.slice(5)] || c.slice(5)) + " full");
+  const causeName = (c, names) => (c === "used" ? "Used" : c === "unexplained" ? "Unexplained" : c === "guess" ? "Wrong guesses" : c === "front:jump" ? "After a jump" : c.startsWith("front") ? "Front end empty" : ((n) => n + (n.includes("registers") ? " all taken" : " full"))(names[c.slice(5)] || c.slice(5)));
 
   /* ---------------- the core, stage by stage */
   function box(p, got, picked, open, inside) {
@@ -140,7 +140,7 @@ window.KXCore = (() => {
     if (!s) return null;
     const r = g.rows.find((x) => x.row === s.row), wait = (m) => s.waits.filter((w) => w.moment === m).map((w) => w.text).join("; ");
     const run = s.done - s.issued, steps = s.how === "joined" ? [["Decoded", s.decoded, "It goes through as one with the instruction before it, so it takes no place of its own."], ["Left", s.retired, ""]]
-      : [["Decoded", s.decoded, ""], ["Placed", s.renamed, wait("renamed") || "at once: it has a place and registers"], ...(s.how === "removed" ? [["Done", s.done, "It never reaches a unit"]] : [["Data there", s.ready, wait("ready") || "nothing to wait for"], ["Started", s.issued, `${wait("issued") || "a unit was free"}. On ${s.unit}${s.queue ? `, from ${g.names[s.queue]}` : ""}`], ["Done", s.done, `${run} cycle${run === 1 ? "" : "s"}${s.level ? `, its data comes from ${s.level}` : ""}`]]), ["Left", s.retired, wait("retired") || "as soon as it was done"]];
+      : [["Decoded", s.decoded, ""], ["Placed", s.renamed, wait("renamed") || "at once: it has a place and registers"], ...(s.how === "removed" ? [["Done", s.done, "It never reaches a unit"]] : [["Data there", s.ready, wait("ready") || "nothing to wait for"], ["Started", s.issued, `${wait("issued") || "a unit was free"}. On ${s.unit}${s.queue ? `, from ${g.names[s.queue]}` : ""}`], ["Done", s.done, `${run} cycle${run === 1 ? "" : "s"}${s.level ? `, its data comes from ${s.level}` : ""}${s.handed === "named" ? ". What needs it didn't wait: the store it reads was renamed in an earlier cycle, so its value is the stored register under a new name" : s.handed === "waited" ? ", taken from the store before it" : ""}`]]), ["Left", s.retired, wait("retired") || "as soon as it was done"]];
     return h("div", { class: "pc-life" }, h("p", { class: "dp-h" }, h("span", { class: "code" }, plain(r)), " ", h("span", { class: "muted" }, `line ${r.line || "?"}, turn ${s.turn + 1}. ${s.retired - s.decoded} cycles in the core`)), h("ol", {}, steps.map(([name, at, why], n) => h("li", {}, h("b", {}, name), h("span", { class: "n" }, big(at)), h("span", { class: "muted" }, n && steps[n - 1][1] != null && at != null ? `+${at - steps[n - 1][1]}` : ""), h("span", {}, why)))));
   }
   function each(g, go) {

@@ -54,7 +54,7 @@ def program(name):
 
 def simulated(name):
     """What the hardware did, cycle by cycle: from perf/backends/rtl, which records its signals."""
-    sys.path.insert(0, str(ROOT))
+    sys.path[:0] = [str(ROOT), str(ROOT / "perf")]
     from perf.backends.rtl import explain, view
     note = explain.run(HERE / f"{name}.tva", target="tiny")
     if note["wrong"] or not note["done"]:
