@@ -121,22 +121,26 @@ in every process it starts. The answer covers the whole run, from start to end. 
 | idle | waits for a socket or a name | `network` |
 | idle | reads, writes or forces a file to disk | `storage` |
 | idle | sleeps, or waits for another process that gives no reason | `waiting` |
-| idle | waits for another thread that gives no reason | `sync` |
+| idle | waits for another thread that gives no reason, or for Python's interpreter lock | `sync` |
+| idle | has the operating system map, free or pin memory, or start a process, up to the moment the new process runs its first code | `system` |
 | idle | none of these | `overhead`: it was running code, such as imports, a compiler or a Python loop |
 
 - **A wait is followed to its end.** A program that waits for a data loader whose worker waits for a server is `network`; if the worker was computing it is `overhead`.
   A call still waiting when the program went on can't be what it waited for, so it isn't blamed. Which of several threads really woke another is worked out from times, not seen.
+- **Python's own work has names.** Waiting for the interpreter lock and each garbage collection are rows in the table. A collection is the program's own work, so its time is `overhead`.
+- Calls shorter than 20 microseconds are added up by name. The table shows a name when its calls took 0.1% of the run or more. Which of them held the program up isn't known, so
+  they take no share.
 - A slow call behind useful work goes in the `operations` table with its time, and takes no share.
 - For the network, finding the name, connecting, sending and waiting for the answer are separate rows. The trip and the other machine's work can't be told apart.
 - The program runs five times: once to warm up, three times with nothing loaded into it, which give the time, and once recorded, which gives the shares. A run longer than
   300 seconds is stopped.
 - Only the files the command, its scripts and its imports name are sent, and the record lists them. Data files the program opens by itself aren't found.
 
-Not seen, because Modal's sandbox (gVisor) counts none of them: page faults, context switches, waiting for a free core, interrupts, swapping, clock and heat limits.
+Not seen, because Modal's sandbox (gVisor) counts none of them: page faults, context switches, waiting for a free core, moves between cores, interrupts, swapping, clock and heat limits.
 This was checked on 2026-12-23 by touching 102,400 new pages, sleeping 200 times and crowding the cores: every counter stayed at 0, and `perf_event_open` isn't there. They
 count as `overhead`, and every record says so.
 
-Not named yet: memory allocation, garbage collection, the interpreter's lock, locks taken with `pthread_mutex_lock`, files read through `mmap`, `io_uring`, programs that make system calls without the C library (Go, static binaries), and lines of waits in C++.
+Not named yet: allocation that needs no new memory from the system, loading libraries, locks taken with `pthread_mutex_lock`, files read through `mmap`, `io_uring`, programs that make system calls without the C library (Go, static binaries), and lines of waits in C++.
 NCCL is **untested**: its kernels are counted as `transfer`, but that needs two GPUs, and one L4 can't show it. Network between machines is untested too; the planted
 servers run in the same container and answer after a set 50 ms.
 
@@ -169,6 +173,41 @@ Three of the tuning programs were redesigned after A/B runs showed that their la
 | `votes` | meant to be slow from atomics, but the compiler merged each warp's atomics into one and memory was the larger share |
 | `scratch` | meant to have too few warps, but it issued on three quarters of its slots anyway |
 | `choose` | useful work was as large as the waste; it now has four paths in place of two |
+
+## Look inside one launch
+
+One paid run is saved to a file, and four free views read it. Each takes `--json`.
+
+| Command | What it shows |
+| --- | --- |
+| `python3 gpu/look.py take KERNEL.cu -o look.json` | Runs the kernel on an L4. Asks first; 2 to 4 cents. `--sm N` picks the SMs to look at closely, otherwise the last to finish and a usual one |
+| `python3 gpu/look.py warps look.json` | Warps alive on every SM over time, and each warp of the SMs looked at closely: start, end, and each timed wait with the instruction it waited for |
+| `python3 gpu/look.py lanes look.json` | How many of the 32 lanes were on, for each instruction, and which lines lose the most |
+| `python3 gpu/look.py memory look.json` | For each load, store and atomic: the step between lanes and from one time to the next, sectors and lines touched against the fewest that would do, and lines that warps share |
+| `python3 gpu/look.py registers look.json` | Registers used against the warps that fit an SM |
+
+- Times are measured. The SMs' clocks agree to about a microsecond on an L4, so smaller differences between SMs mean nothing. In a loop only the last pass's waits are kept.
+- Lanes and addresses come from up to 16 warps of one block in the middle, and from the first 1,024 records of each.
+- How many warps fit is modelled from the size of the register file. It was compared with two SMs in each of three captures: with 8, 10 and 148 registers, 48, 48 and 8 warps were alive at
+  once, and the model says 48, 48 and 8.
+- Cache hits aren't known. That needs hardware counters.
+- A kernel the timing tools refuse has only the registers view, and the file keeps the tool's reason.
+
+## Facts about the L4
+
+[chips/l4.json](../chips/l4.json) holds the parts of the card, how many there are, and what is known about each, with its source and whether it is measured, documented,
+modelled or unknown. The measured part comes from [gpu/measure.cu](../gpu/measure.cu), run once on 2026-12-23, 9 times each:
+
+| | Middle | Lowest to highest |
+| --- | --- | --- |
+| Load that hits L1, with its address worked out | 41.0 cycles | 41.0 to 41.0 |
+| Load that hits L2 | 269.6 cycles | 269.5 to 269.7 |
+| Load from device memory, 64 to 512 MB | 633 to 655 cycles | 632 to 655 |
+| Read bandwidth, device memory | 306 GB/s | 303 to 311 |
+| Read bandwidth, L2 | 2,209 GB/s | 2,142 to 2,241 |
+| 32-bit float multiply-adds | 25.5 TFLOP/s | 25.4 to 25.7; NVIDIA's peak is 30.3 |
+
+`python3 gpu/measure.py run -o l4.txt` measures again, asks first and costs 2 to 5 cents. `python3 gpu/measure.py write l4.txt chips/l4.json` puts the result in the file.
 
 ## Every form a kernel takes
 

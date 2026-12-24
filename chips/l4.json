@@ -1,0 +1,1005 @@
+{
+ "id": "l4",
+ "name": "NVIDIA L4",
+ "maker": "NVIDIA",
+ "kind": "gpu",
+ "page": "/ide/",
+ "about": "A 72 W data center card with 58 SMs and 24 GB of memory, the cheapest NVIDIA GPU this explorer runs on.",
+ "units": [
+  {
+   "id": "chip",
+   "name": "The card",
+   "parent": null,
+   "count": 1,
+   "about": "One AD104 chip of the Ada Lovelace generation on a 72 W card with no fan of its own. CUDA calls it sm_89."
+  },
+  {
+   "id": "gpc",
+   "name": "GPC",
+   "parent": "chip",
+   "count": 5,
+   "about": "A cluster of TPCs. Compute programs don't see it."
+  },
+  {
+   "id": "tpc",
+   "name": "TPC",
+   "parent": "chip",
+   "count": 29,
+   "about": "Two SMs. 29 of the full chip's 30 are switched on; how they fall over the five GPCs isn't documented for the L4."
+  },
+  {
+   "id": "sm",
+   "name": "SM",
+   "parent": "tpc",
+   "count": 2,
+   "about": "Runs warps of 32 lanes. It has its own registers and first cache, and shares everything further out."
+  },
+  {
+   "id": "part",
+   "name": "Partition of an SM",
+   "parent": "sm",
+   "count": 4,
+   "about": "Holds a quarter of the SM's warps and registers, and starts at most one instruction a cycle."
+  },
+  {
+   "id": "regs",
+   "name": "Registers",
+   "parent": "part",
+   "count": 1,
+   "about": "64 KB, shared by the warps living in this partition. A kernel that uses many registers leaves room for fewer warps."
+  },
+  {
+   "id": "icache",
+   "name": "Instruction cache, L0",
+   "parent": "part",
+   "count": 1,
+   "about": "Keeps the instructions a partition ran lately."
+  },
+  {
+   "id": "fp32",
+   "name": "32-bit float units",
+   "parent": "part",
+   "count": 32,
+   "about": "16 that only do floats and 16 that do either floats or integers."
+  },
+  {
+   "id": "tensor",
+   "name": "Tensor core",
+   "parent": "part",
+   "count": 1,
+   "about": "Multiplies small matrices of short numbers."
+  },
+  {
+   "id": "sfu",
+   "name": "Special function unit",
+   "parent": "part",
+   "count": 1,
+   "about": "Sine, reciprocal, logarithm and the like."
+  },
+  {
+   "id": "lsu",
+   "name": "Load and store units",
+   "parent": "part",
+   "count": 4,
+   "about": "Send addresses to the SM's first cache."
+  },
+  {
+   "id": "l1",
+   "name": "L1 cache and shared memory",
+   "parent": "sm",
+   "count": 1,
+   "about": "128 KB. A launch takes the part it needs as shared memory; the rest caches loads."
+  },
+  {
+   "id": "l2",
+   "name": "L2 cache",
+   "parent": "chip",
+   "count": 1,
+   "about": "48 MB that all SMs share. Atomics on global memory are done here."
+  },
+  {
+   "id": "memory",
+   "name": "Device memory",
+   "parent": "chip",
+   "count": 1,
+   "about": "24 GB of GDDR6."
+  },
+  {
+   "id": "link",
+   "name": "PCIe link",
+   "parent": "chip",
+   "count": 1,
+   "about": "To the computer the card sits in."
+  },
+  {
+   "id": "nvenc",
+   "name": "Video encoder",
+   "parent": "chip",
+   "count": 2,
+   "about": "Not used by CUDA kernels."
+  },
+  {
+   "id": "nvdec",
+   "name": "Video decoder",
+   "parent": "chip",
+   "count": 4,
+   "about": "Not used by CUDA kernels."
+  },
+  {
+   "id": "jpeg",
+   "name": "JPEG decoder",
+   "parent": "chip",
+   "count": 4,
+   "about": "Not used by CUDA kernels."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "chip",
+   "name": "Chip",
+   "value": "AD104",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=39"
+  },
+  {
+   "unit": "chip",
+   "name": "SMs in use",
+   "value": 58,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=39",
+   "note": "The full chip has 60. Some specification sites give the L4 60 as well."
+  },
+  {
+   "unit": "chip",
+   "name": "SMs that ran warps",
+   "value": 58,
+   "unit_of": "SMs",
+   "kind": "measured",
+   "source": "ktime on Modal, through `python3 gpu/look.py take`",
+   "spread": null,
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "note": "Counted in one capture of 131,072 warps, so there is no spread."
+  },
+  {
+   "unit": "chip",
+   "name": "Base clock",
+   "value": 795,
+   "unit_of": "MHz",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/content/dam/en-zz/Solutions/Data-Center/l4/PB-11316-001_v01.pdf#page=6"
+  },
+  {
+   "unit": "chip",
+   "name": "Boost clock",
+   "value": 2040,
+   "unit_of": "MHz",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/content/dam/en-zz/Solutions/Data-Center/l4/PB-11316-001_v01.pdf#page=6"
+  },
+  {
+   "unit": "chip",
+   "name": "Highest power",
+   "value": 72,
+   "unit_of": "W",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/content/dam/en-zz/Solutions/Data-Center/l4/PB-11316-001_v01.pdf#page=6"
+  },
+  {
+   "unit": "chip",
+   "name": "Peak 32-bit float rate",
+   "value": 30.3,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=40"
+  },
+  {
+   "unit": "chip",
+   "name": "Peak 32-bit float rate",
+   "value": 30.29,
+   "unit_of": "TFLOP/s",
+   "kind": "modelled",
+   "source": "58 SMs x 128 units x 2 operations x 2,040 MHz",
+   "note": "Only if the clock stays at its highest. The measured rate is lower."
+  },
+  {
+   "unit": "chip",
+   "name": "32-bit integer units",
+   "value": 3712,
+   "unit_of": "units",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10",
+   "note": "16 a partition; the float-only half can't do integers."
+  },
+  {
+   "unit": "chip",
+   "name": "Transistors",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=39",
+   "note": "The Ada paper gives the count for AD102 and AD103, not in its L4 table."
+  },
+  {
+   "unit": "chip",
+   "name": "Clock under this load",
+   "value": null,
+   "unit_of": "MHz",
+   "kind": "unknown",
+   "source": "gpu/measure.py",
+   "note": "The sandbox doesn't give the clock while a kernel runs. That the 32-bit float rate came out below its peak fits a lower clock, but nothing here shows it."
+  },
+  {
+   "unit": "gpc",
+   "name": "TPCs in each GPC",
+   "value": null,
+   "unit_of": "TPCs",
+   "kind": "unknown",
+   "source": "Not published, and not measured here",
+   "note": "Which TPC is off isn't documented. Reading it takes a call to the driver, not CUDA."
+  },
+  {
+   "unit": "sm",
+   "name": "Warps that can live at once",
+   "value": 48,
+   "unit_of": "warps",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 33."
+  },
+  {
+   "unit": "sm",
+   "name": "Blocks that can live at once",
+   "value": 24,
+   "unit_of": "blocks",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 33."
+  },
+  {
+   "unit": "sm",
+   "name": "Most warps seen alive at once",
+   "value": 48,
+   "unit_of": "warps",
+   "kind": "measured",
+   "source": "ktime on Modal, through `python3 gpu/look.py take`",
+   "spread": [
+    48,
+    48
+   ],
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "note": "The same for two kernels that use 8 and 10 registers, on the two SMs looked at in each."
+  },
+  {
+   "unit": "sm",
+   "name": "Most warps seen alive at once, 148 registers each",
+   "value": 8,
+   "unit_of": "warps",
+   "kind": "measured",
+   "source": "ktime on Modal, through `python3 gpu/look.py take`",
+   "spread": [
+    8,
+    8
+   ],
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "note": "One kernel with 8 warps a block. The register model gives room for 12, or 8 in whole blocks."
+  },
+  {
+   "unit": "sm",
+   "name": "32-bit float rate against 64-bit",
+   "value": 64,
+   "unit_of": "times",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 33."
+  },
+  {
+   "unit": "sm",
+   "name": "Lanes in a warp",
+   "value": 32,
+   "unit_of": "lanes",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 33."
+  },
+  {
+   "unit": "sm",
+   "name": "Stall reasons of a warp",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "CUPTI on Modal, 2026-12-23",
+   "note": "They come from hardware counters. Modal's containers lack the driver library libnvcuextend that CUPTI and Nsight Compute need for them."
+  },
+  {
+   "unit": "part",
+   "name": "Instructions started a cycle",
+   "value": 1,
+   "unit_of": "instructions",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10",
+   "note": "One scheduler and one dispatch unit each."
+  },
+  {
+   "unit": "part",
+   "name": "Warps",
+   "value": 12,
+   "unit_of": "warps",
+   "kind": "modelled",
+   "source": "48 warps an SM over 4 partitions"
+  },
+  {
+   "unit": "regs",
+   "name": "Size",
+   "value": 64,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10"
+  },
+  {
+   "unit": "regs",
+   "name": "32-bit registers an SM",
+   "value": 65536,
+   "unit_of": "registers",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34."
+  },
+  {
+   "unit": "regs",
+   "name": "Most registers a warp can use with all 48 warps",
+   "value": 40,
+   "unit_of": "registers",
+   "kind": "modelled",
+   "source": "gpu/look.py registers",
+   "note": "From the register file's size, and registers given out in eights."
+  },
+  {
+   "unit": "regs",
+   "name": "Banks and port conflicts",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "Not published, and not measured here",
+   "note": "Not documented for this generation."
+  },
+  {
+   "unit": "icache",
+   "name": "Size",
+   "value": null,
+   "unit_of": "KB",
+   "kind": "unknown",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10",
+   "note": "The paper names the cache without its size."
+  },
+  {
+   "unit": "sfu",
+   "name": "Lanes a cycle",
+   "value": null,
+   "unit_of": "lanes",
+   "kind": "unknown",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10",
+   "note": "The paper gives one unit a partition without its rate."
+  },
+  {
+   "unit": "l1",
+   "name": "Size",
+   "value": 128,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=12"
+  },
+  {
+   "unit": "l1",
+   "name": "Shared memory, most for an SM",
+   "value": 100,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34."
+  },
+  {
+   "unit": "l1",
+   "name": "Shared memory, most for a block",
+   "value": 99,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34."
+  },
+  {
+   "unit": "l1",
+   "name": "Shared memory banks",
+   "value": 32,
+   "unit_of": "banks",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34."
+  },
+  {
+   "unit": "l1",
+   "name": "Hit rate of a kernel",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "CUPTI on Modal, 2026-12-23",
+   "note": "Needs hardware counters, which Modal's cards don't give."
+  },
+  {
+   "unit": "l2",
+   "name": "Size",
+   "value": 48,
+   "unit_of": "MB",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=40"
+  },
+  {
+   "unit": "l2",
+   "name": "Hit rate of a kernel",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "CUPTI on Modal, 2026-12-23",
+   "note": "Needs hardware counters, which Modal's cards don't give."
+  },
+  {
+   "unit": "l2",
+   "name": "Slices",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "Not published, and not measured here",
+   "note": "Reading how many are on takes a call to the driver, not CUDA."
+  },
+  {
+   "unit": "memory",
+   "name": "Size",
+   "value": 24,
+   "unit_of": "GB",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/content/dam/en-zz/Solutions/Data-Center/l4/PB-11316-001_v01.pdf#page=7"
+  },
+  {
+   "unit": "memory",
+   "name": "Type",
+   "value": "GDDR6 with ECC",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=40"
+  },
+  {
+   "unit": "memory",
+   "name": "Bus width",
+   "value": 192,
+   "unit_of": "bits",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/content/dam/en-zz/Solutions/Data-Center/l4/PB-11316-001_v01.pdf#page=7"
+  },
+  {
+   "unit": "memory",
+   "name": "Clock",
+   "value": 6251,
+   "unit_of": "MHz",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/content/dam/en-zz/Solutions/Data-Center/l4/PB-11316-001_v01.pdf#page=7"
+  },
+  {
+   "unit": "memory",
+   "name": "Peak bandwidth",
+   "value": 300,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/content/dam/en-zz/Solutions/Data-Center/l4/PB-11316-001_v01.pdf#page=7",
+   "note": "6,251 MHz x 2 x 192 bits / 8 gives 300.0. Reads measured here came out 1 to 4% above it: with 48 MB of a 512 MB array in L2, some of each pass need not come from memory."
+  },
+  {
+   "unit": "link",
+   "name": "Generation and lanes",
+   "value": "PCIe 4, 16 lanes",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://www.nvidia.com/content/dam/en-zz/Solutions/Data-Center/l4/PB-11316-001_v01.pdf#page=6"
+  },
+  {
+   "unit": "link",
+   "name": "Peak, both directions together",
+   "value": 64,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/en-us/data-center/l4/",
+   "note": "32 each way."
+  },
+  {
+   "unit": "nvenc",
+   "name": "Count",
+   "value": 2,
+   "unit_of": "units",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=40"
+  },
+  {
+   "unit": "nvdec",
+   "name": "Count",
+   "value": 4,
+   "unit_of": "units",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=40"
+  },
+  {
+   "unit": "jpeg",
+   "name": "Count",
+   "value": 4,
+   "unit_of": "units",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=40"
+  },
+  {
+   "unit": "sm",
+   "name": "SMs, as the driver says",
+   "value": 58,
+   "unit_of": null,
+   "kind": "documented",
+   "source": "cudaGetDeviceProperties, asked by gpu/measure.cu",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4"
+  },
+  {
+   "unit": "l2",
+   "name": "L2 size, as the driver says",
+   "value": 50331648,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "cudaGetDeviceProperties, asked by gpu/measure.cu",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4"
+  },
+  {
+   "unit": "memory",
+   "name": "Memory bus, as the driver says",
+   "value": 192,
+   "unit_of": "bits",
+   "kind": "documented",
+   "source": "cudaGetDeviceProperties, asked by gpu/measure.cu",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4"
+  },
+  {
+   "unit": "memory",
+   "name": "Memory size, as the driver says",
+   "value": 23712694272,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "cudaGetDeviceProperties, asked by gpu/measure.cu",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4"
+  },
+  {
+   "unit": "chip",
+   "name": "Highest clock, as the driver says",
+   "value": 2040,
+   "unit_of": "MHz",
+   "kind": "documented",
+   "source": "cudaGetDeviceProperties, asked by gpu/measure.cu",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4"
+  },
+  {
+   "unit": "memory",
+   "name": "Memory clock, as the driver says",
+   "value": 6251,
+   "unit_of": "MHz",
+   "kind": "documented",
+   "source": "cudaGetDeviceProperties, asked by gpu/measure.cu",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4"
+  },
+  {
+   "unit": "l1",
+   "name": "Shared memory a block can have, as the driver says",
+   "value": 101376,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "cudaGetDeviceProperties, asked by gpu/measure.cu",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4"
+  },
+  {
+   "unit": "l1",
+   "name": "Shared memory load latency",
+   "value": 24.06,
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "gpu/measure.cu, run by `python3 gpu/measure.py run`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "spread": [
+    24.06,
+    24.06
+   ],
+   "note": "The middle of 9 runs. Includes working out the address."
+  },
+  {
+   "unit": "l2",
+   "name": "Atomic add latency, one lane alone",
+   "value": 297.9,
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "gpu/measure.cu, run by `python3 gpu/measure.py run`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "spread": [
+    297.9,
+    297.9
+   ],
+   "note": "The middle of 9 runs."
+  },
+  {
+   "unit": "sm",
+   "name": "Dependent multiply-add, 32-bit float",
+   "value": 4.312,
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "gpu/measure.cu, run by `python3 gpu/measure.py run`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "spread": [
+    4.312,
+    4.312
+   ],
+   "note": "The middle of 9 runs. From chains of 80 and 16, taken apart, so a few cycles of what surrounds them may remain: a count just above a whole number is probably that whole number."
+  },
+  {
+   "unit": "sm",
+   "name": "Dependent multiply-add, 64-bit float",
+   "value": 47.91,
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "gpu/measure.cu, run by `python3 gpu/measure.py run`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "spread": [
+    47.91,
+    47.91
+   ],
+   "note": "The middle of 9 runs. From chains of 80 and 16, taken apart, so a few cycles of what surrounds them may remain: a count just above a whole number is probably that whole number."
+  },
+  {
+   "unit": "sm",
+   "name": "Dependent xor and multiply-add, 32-bit integer",
+   "value": 10.09,
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "gpu/measure.cu, run by `python3 gpu/measure.py run`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "spread": [
+    10.09,
+    10.09
+   ],
+   "note": "The middle of 9 runs. From chains of 80 and 16, taken apart. The compiler's own code for this step, which can be several instructions."
+  },
+  {
+   "unit": "sm",
+   "name": "Dependent divide, 32-bit float, precise",
+   "value": 43.69,
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "gpu/measure.cu, run by `python3 gpu/measure.py run`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "spread": [
+    43.69,
+    43.69
+   ],
+   "note": "The middle of 9 runs. From chains of 80 and 16, taken apart. The compiler's own code for this step, which can be several instructions."
+  },
+  {
+   "unit": "sm",
+   "name": "Dependent add and square root, 32-bit float, precise",
+   "value": 44.39,
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "gpu/measure.cu, run by `python3 gpu/measure.py run`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "spread": [
+    44.39,
+    44.39
+   ],
+   "note": "The middle of 9 runs. From chains of 80 and 16, taken apart. The compiler's own code for this step, which can be several instructions."
+  },
+  {
+   "unit": "sm",
+   "name": "Dependent add and sine, 32-bit float",
+   "value": 326.5,
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "gpu/measure.cu, run by `python3 gpu/measure.py run`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "spread": [
+    317.0,
+    328.6
+   ],
+   "note": "The middle of 9 runs. From chains of 80 and 16, taken apart. The compiler's own code for this step, which can be several instructions."
+  },
+  {
+   "unit": "memory",
+   "name": "Read bandwidth from device memory",
+   "value": 306.3,
+   "unit_of": "GB/s",
+   "kind": "measured",
+   "source": "gpu/measure.cu, run by `python3 gpu/measure.py run`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "spread": [
+    303.2,
+    310.6
+   ],
+   "note": "The middle of 9 runs. A 512 MB array read four times, so a part of it can come from L2."
+  },
+  {
+   "unit": "l2",
+   "name": "Read bandwidth from the L2 cache",
+   "value": 2209.0,
+   "unit_of": "GB/s",
+   "kind": "measured",
+   "source": "gpu/measure.cu, run by `python3 gpu/measure.py run`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "spread": [
+    2142.0,
+    2241.0
+   ],
+   "note": "The middle of 9 runs. A 16 MB array read 400 times."
+  },
+  {
+   "unit": "chip",
+   "name": "Multiply-adds, 32-bit float",
+   "value": 25.46,
+   "unit_of": "TFLOP/s",
+   "kind": "measured",
+   "source": "gpu/measure.cu, run by `python3 gpu/measure.py run`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "spread": [
+    25.39,
+    25.65
+   ],
+   "note": "The middle of 9 runs. All SMs at once, wall time with the launch in it. It is below the documented peak. A clock lowered to stay within the card's power limit would explain that, but the clock can't be read there."
+  },
+  {
+   "unit": "chip",
+   "name": "Empty launch, started and waited for",
+   "value": 7.444,
+   "unit_of": "µs",
+   "kind": "measured",
+   "source": "gpu/measure.cu, run by `python3 gpu/measure.py run`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "spread": [
+    6.968,
+    7.84
+   ],
+   "note": "The middle of 9 runs."
+  },
+  {
+   "unit": "chip",
+   "name": "Empty launch, one after another",
+   "value": 2.687,
+   "unit_of": "µs",
+   "kind": "measured",
+   "source": "gpu/measure.cu, run by `python3 gpu/measure.py run`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "spread": [
+    2.674,
+    2.798
+   ],
+   "note": "The middle of 9 runs."
+  },
+  {
+   "unit": "link",
+   "name": "Copy to the card, pinned memory",
+   "value": 12.34,
+   "unit_of": "GB/s",
+   "kind": "measured",
+   "source": "gpu/measure.cu, run by `python3 gpu/measure.py run`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "spread": [
+    12.32,
+    12.34
+   ],
+   "note": "The middle of 9 runs. 256 MB. It also depends on the computer the card sits in."
+  },
+  {
+   "unit": "link",
+   "name": "Copy from the card, pinned memory",
+   "value": 13.15,
+   "unit_of": "GB/s",
+   "kind": "measured",
+   "source": "gpu/measure.cu, run by `python3 gpu/measure.py run`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "spread": [
+    13.15,
+    13.16
+   ],
+   "note": "The middle of 9 runs. 256 MB. It also depends on the computer the card sits in."
+  },
+  {
+   "unit": "link",
+   "name": "Copy to the card, ordinary memory",
+   "value": 4.687,
+   "unit_of": "GB/s",
+   "kind": "measured",
+   "source": "gpu/measure.cu, run by `python3 gpu/measure.py run`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "spread": [
+    4.61,
+    4.748
+   ],
+   "note": "The middle of 9 runs. 256 MB. It also depends on the computer the card sits in."
+  },
+  {
+   "unit": "link",
+   "name": "Copy from the card, ordinary memory",
+   "value": 4.946,
+   "unit_of": "GB/s",
+   "kind": "measured",
+   "source": "gpu/measure.cu, run by `python3 gpu/measure.py run`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "spread": [
+    4.936,
+    4.967
+   ],
+   "note": "The middle of 9 runs. 256 MB. It also depends on the computer the card sits in."
+  }
+ ],
+ "curves": [
+  {
+   "unit": "memory",
+   "name": "Load latency by size",
+   "x": "bytes",
+   "y": "cycles",
+   "points": [
+    [
+     16384,
+     41.04
+    ],
+    [
+     24576,
+     41.04
+    ],
+    [
+     32768,
+     41.04
+    ],
+    [
+     49152,
+     41.04
+    ],
+    [
+     65536,
+     41.04
+    ],
+    [
+     98304,
+     115.3
+    ],
+    [
+     131072,
+     223.3
+    ],
+    [
+     196608,
+     269.6
+    ],
+    [
+     262144,
+     269.6
+    ],
+    [
+     393216,
+     269.6
+    ],
+    [
+     524288,
+     269.6
+    ],
+    [
+     786432,
+     269.6
+    ],
+    [
+     1048576,
+     269.6
+    ],
+    [
+     1572864,
+     269.6
+    ],
+    [
+     2097152,
+     269.5
+    ],
+    [
+     3145728,
+     269.7
+    ],
+    [
+     4194304,
+     269.7
+    ],
+    [
+     6291456,
+     269.6
+    ],
+    [
+     8388608,
+     269.5
+    ],
+    [
+     12582912,
+     269.6
+    ],
+    [
+     16777216,
+     269.6
+    ],
+    [
+     25165824,
+     269.5
+    ],
+    [
+     33554432,
+     269.6
+    ],
+    [
+     50331648,
+     423.1
+    ],
+    [
+     67108864,
+     654.8
+    ],
+    [
+     100663296,
+     648.7
+    ],
+    [
+     134217728,
+     642.5
+    ],
+    [
+     201326592,
+     638.7
+    ],
+    [
+     268435456,
+     635.7
+    ],
+    [
+     402653184,
+     634.7
+    ],
+    [
+     536870912,
+     632.8
+    ]
+   ],
+   "kind": "measured",
+   "source": "gpu/measure.cu, run by `python3 gpu/measure.py run`",
+   "when": "2026-12-23",
+   "on": "NVIDIA L4",
+   "note": "One lane follows a ring in random order, a new 128-byte line each time. Each step includes working out the address."
+  }
+ ]
+}
