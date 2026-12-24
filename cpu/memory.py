@@ -6,6 +6,7 @@ Addresses, strides, lines, pages and reuse distances are MEASURED (counted). Whi
 """
 from __future__ import annotations
 
+import array
 import json
 import re
 import shutil
@@ -19,6 +20,7 @@ import deep
 
 HERE = Path(__file__).resolve().parent
 WINDOW = 4096                       # single accesses shown one by one: memtrace.h has room for these
+MARKS = 1 << 20                     # marks at branches kept, one or two each
 SECONDS = 15                        # recording stops after this long, and the view says so
 BIG = 64 << 20                      # the most data one traced call may have
 REGIONS = {core.MOST: "the stack", core.MOST + 1: "a constant or a global", core.MOST + 2: "outside the buffers", core.MOST + 3: "other memory"}
@@ -77,8 +79,8 @@ def _address(m):
 FRAME = 160                         # past the 128 bytes below the stack pointer that a function may be using
 
 
-def instrument(built, skip=()):
-    """The assembly with its calls (none in the rows of `skip`), the sites they name, and the rows no address could be had for."""
+def instrument(built, skip=(), path=False):
+    """The assembly with its calls (none in the rows of `skip`), the sites they name, and the rows no address could be had for. `path`: also one before each branch and one where it falls through."""
     rows, sites, unseen, out = built["rows"], [], [], []
     at = _row_of(built["asm"], rows)
     ends = {x["end"]: x["start"] for x in built["loops"]}
@@ -101,6 +103,13 @@ def instrument(built, skip=()):
         if row in ends and not locked:
             sites.append({"row": row, "size": 0, "kind": 0})
             call(row, [])
+        if path and op != "b" and re.match(r"b\.|cbn?z$|tbn?z$|b(eq|ne|cs|hs|cc|lo|mi|pl|vs|vc|hi|ls|ge|lt|gt|le)$", op) and not locked:
+            sites.append({"row": row, "size": 0, "kind": 7})
+            call(row, [])
+            out.append(raw)
+            sites.append({"row": row, "size": 0, "kind": 8})
+            call(row, [])
+            continue
         if op in ("bl", "b") and goal in WRAPPED:
             raw = raw.replace(goal, WRAPPED[goal])
         elif op in ("bl", "b") and goal.startswith("_") and goal[1:] in LIBRARY:
@@ -147,7 +156,7 @@ def _mains(p, sites, cpp):
     return main, own
 
 
-def _record(built, p, sites, asm, lang, compiler, flags, given, raw=0):
+def _record(built, p, sites, asm, lang, compiler, flags, given, raw=0, path=0):
     """Build it and run it in the explorer's sandbox. `raw`: also keep that many accesses in full."""
     cmd, tflags, tool, _ = core._base(compiler, built["target"], lang)
     clang = next((k for k in (compiler, "clang", "apple-clang") if core.tools()["compilers"].get(k, {}).get("kind") == "clang"), None)
@@ -172,7 +181,7 @@ def _record(built, p, sites, asm, lang, compiler, flags, given, raw=0):
         Path(tmp, "kernel.s").write_text(asm)
         Path(tmp, "main_kernel.c").write_text(main)
         Path(tmp, f"own.{ext}").write_text(own)
-        for step in ([*plain, *tflags, "-c", "kernel.s", "-o", "kernel.o"], [*cmd, "-O1", "-w", "-c", f"own.{ext}", "-o", "own.o"], [*host, "-O2", "-w", f"-DMT_RAW={int(raw)}", "-c", "main_kernel.c", "-o", "main.o"],
+        for step in ([*plain, *tflags, "-c", "kernel.s", "-o", "kernel.o"], [*cmd, "-O1", "-w", "-c", f"own.{ext}", "-o", "own.o"], [*host, "-O2", "-w", f"-DMT_RAW={int(raw)}", f"-DMT_PATH={int(path)}", "-c", "main_kernel.c", "-o", "main.o"],
                      [*host, "kernel.o", "own.o", "main.o", *libs, "-o", "bench_kernel"]):
             code, _, err = core._call(step, tmp, 60)
             if code != 0:
@@ -183,13 +192,15 @@ def _record(built, p, sites, asm, lang, compiler, flags, given, raw=0):
         got = json.loads(Path(tmp, "map.json").read_text())
         if p.get("call"):
             got["blocks"] = Path(tmp, "blocks.txt").read_text()
+        if path:
+            got["path"] = array.array("I", Path(tmp, "path.bin").read_bytes())
         return got, Path(tmp, "raw.bin").read_bytes() if raw else b""
 
 
 # ---------------------------------------------------------------- what it says
 
-def trace(source, compiler="clang", target="arm-native", flags="-O3", lang="c", n=None, start=0, count=1000, warm=False, function=None, raw=0):
-    """The memory map of one call at size n. With `raw`, also its first accesses in full, as (map, accesses in the layout of Raw in memtrace.h, the row of each site)."""
+def trace(source, compiler="clang", target="arm-native", flags="-O3", lang="c", n=None, start=0, count=1000, warm=False, function=None, raw=0, path=False):
+    """The memory map of one call at size n. `path`: with every branch of the first thread too, as "path": [(row, whether it fell through)], and "path_cut" when there were more. With `raw`, also its first accesses in full, as (map, accesses in the layout of Raw in memtrace.h, the row of each site)."""
     goal = core.TARGETS.get(target)
     if not goal:
         raise core.Refused("Unknown target.")
@@ -204,11 +215,11 @@ def trace(source, compiler="clang", target="arm-native", flags="-O3", lang="c", 
         raise core.Refused(f"The buffers would take {total >> 20} MB. The memory map takes up to {BIG >> 20} MB: choose a smaller n.")
     built = deep.listing(source, function, compiler, target, flags, lang, plan=p, whole=True)
     skip = {i for f in built["functions"] if f["name"].startswith("em_") for i in range(f["start"], f["end"])} if p.get("call") else ()
-    asm, sites, unseen = instrument(built, skip)            # not what calls the function
+    asm, sites, unseen = instrument(built, skip, path)            # not what calls the function
     box = core.machine()
     bits, l1, l2 = box["line"].bit_length() - 1, box["l1d"] // box["line"], box["l2"] // box["line"]
     count = max(1, min(int(count), WINDOW))
-    got, every = _record(built, p, sites, asm, lang, compiler, flags, ([n, int(start), count, int(warm), bits, l1, l2], core._given(p, n)), raw)
+    got, every = _record(built, p, sites, asm, lang, compiler, flags, ([n, int(start), count, int(warm), bits, l1, l2], core._given(p, n)), raw, MARKS if path else 0)
     called = p.get("call") and p["function"]
     if called:
         import anyfn
@@ -217,6 +228,8 @@ def trace(source, compiler="clang", target="arm-native", flags="-O3", lang="c", 
     shaped = _shape(got, built, p, n, sites, unseen, box, lengths, warm, called or "kernel")
     if called:
         shaped["says"] = says
+    if path:
+        shaped["path"], shaped["path_cut"] = [(x >> 1, bool(x & 1)) for x in got["path"]], len(got["path"]) == MARKS or got["cut"]
     return (shaped, every, [x["row"] for x in sites]) if raw else shaped
 
 

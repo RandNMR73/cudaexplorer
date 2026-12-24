@@ -118,8 +118,36 @@ def joined(op, before, what):
     return "aes" in what and before.name.startswith(("aese", "aesd")) and (op.name.startswith("aes") and "mc" in op.name or op.name.startswith("eor") and "v" in op.args[0]) and before.defs[:1] == op.defs[:1] and bool(before.defs[:1])
 
 
+def _entry(ops, i, rule, jumped, steady):
+    """One instruction as the model wants it. `jumped`: for a branch. `steady`: a load of one place, turn after turn."""
+    op = ops[i]
+    k, removed, lat = work(op)
+    x = {"class": k, "uses": list(op.uses), "defs": list(op.defs), "text": op.text.replace("\t", " "), "slots": max(1, op.slots) if op.kind in ("load", "store") else 1}
+    if removed:
+        x["removed"] = True
+    if lat is not None:
+        x["latency"] = lat
+    before = ops[i - 1] if i else None
+    if jumped and joined(op, before, rule["jumps"]):
+        x["joined"] = x["pair"] = True
+    elif joined(op, before, rule["what"]):
+        x["joined" if rule["saves"] == "place" else "removed"] = x["pair"] = True
+    if op.addend:
+        x["late_ones"] = [r for r in op.addend if r not in op.defs[1:]]
+    if op.kind == "store" and op.args and arm64.regs(op.args[0]):
+        x["data"] = arm64.regs(op.args[0])[0]
+    if steady and op.kind == "load" and op.mem.size in (4, 8, 16) and not op.name.startswith("ldp"):
+        x["hand"] = "steady"                                # this can be handed over by name
+    if op.back:
+        x["defs"].append(op.back[0])
+        x["quick"] = [op.back[0]]
+    if op.kind == "branch" and jumped:
+        x["taken"] = True
+    return x
+
+
 def program(ops, turns, rule, seen=None, wrong=None):
-    """One turn as the model wants it, with the places its loads and stores touch turn by turn."""
+    """One turn as the model wants it, with the places its loads and stores touch turn by turn. No branch but the last jumps."""
     values, places = cycles._Values(), [[] for _ in ops]
     for t in range(turns):
         for i, op in enumerate(ops):
@@ -130,30 +158,7 @@ def program(ops, turns, rule, seen=None, wrong=None):
     out = []
     inner = [i for i, op in enumerate(ops[:-1]) if op.kind == "branch"]
     for i, op in enumerate(ops):
-        k, removed, lat = work(op)
-        x = {"class": k, "uses": list(op.uses), "defs": list(op.defs), "text": op.text.replace("\t", " "), "slots": op.slots if op.kind in ("load", "store") else 1}
-        if x["slots"] > 1:
-            x["slots"] = max(1, x["slots"])
-        if removed:
-            x["removed"] = True
-        if lat is not None:
-            x["latency"] = lat
-        before = ops[i - 1] if i else None
-        if i == len(ops) - 1 and joined(op, before, rule["jumps"]):
-            x["joined"] = x["pair"] = True                  # the jump back
-        elif joined(op, before, rule["what"]):
-            x["joined" if rule["saves"] == "place" else "removed"] = x["pair"] = True
-        if op.addend:
-            x["late_ones"] = [r for r in op.addend if r not in op.defs[1:]]
-        if op.kind == "store" and op.args and arm64.regs(op.args[0]):
-            x["data"] = arm64.regs(op.args[0])[0]
-        if op.kind == "load" and places[i] and op.mem.size in (4, 8, 16) and not op.name.startswith("ldp") and len({(p[0], p[1]) for p in places[i]}) == 1:
-            x["hand"] = "steady"                            # one place, turn after turn: this can be handed over by name
-        if op.back:
-            x["defs"].append(op.back[0])
-            x["quick"] = [op.back[0]]
-        if op.kind == "branch" and i == len(ops) - 1:
-            x["taken"] = True
+        x = _entry(ops, i, rule, i == len(ops) - 1, places[i] and len({(p[0], p[1]) for p in places[i]}) == 1)
         if wrong and i == (inner[0] if inner else len(ops) - 1) and op.kind == "branch":
             x["wrong"] = wrong
         if places[i]:
@@ -164,13 +169,54 @@ def program(ops, turns, rule, seen=None, wrong=None):
     return out
 
 
-def _real(args, built, index, ops, costs, chip_, which):
+def walked(ops, turns, chosen, wrong, rule, seen=None):
+    """The turns `chosen` as one long program, each with the instructions it really ran: ([entry], [(number in the loop, place among the chosen)]). `seen`: what each load and store touched, turn by turn."""
+    values, places, which = cycles._Values(), {}, []
+    for at, t in enumerate(chosen):
+        for p, (i, jumped) in enumerate(turns[t]):
+            op = ops[i]
+            if op.mem:
+                key, far = values.place(op.mem)
+                places.setdefault(i, []).append((key, far, op.mem.size))
+            values.step(op, t, i)
+            which.append((i, at, (t, p), jumped))
+    steady, count, out = {i: len(set(v)) == 1 for i, v in places.items()}, {}, []
+    for i, _, at, jumped in which:
+        x = _entry(ops, i, rule, jumped, steady.get(i))
+        if ops[i].mem:
+            n = count[i] = count.get(i, -1) + 1
+            x["place"] = places[i][n]
+            x.update((seen or {}).get(at, {}))
+        if at in wrong:
+            x["wrong_now"] = True
+        out.append(x)
+    return out, [(i, at) for i, at, _, _ in which]
+
+
+def _level(op, row, far, got, steady, costs):
+    """Where a load's data came from, by how long ago its line was used. A load that steps evenly is taken as fetched ahead."""
+    if op.kind != "load" or row in steady or 0 <= far < got["reuse"]["l1_lines"]:
+        return {}
+    return {"level": ("memory", costs["memory"]) if far < 0 or far >= got["reuse"]["l2_lines"] else ("L2", costs["l2"])}
+
+
+def _said(turns, loads, away, more=""):
+    return {"turns": turns, "away": away, "text": f"The places are the real ones of the first {turns:,} turns, recorded, and used again after that. {away:,} loads of {loads:,} go past the first cache. "
+                                                  "Loads that step evenly are taken as fetched ahead of time, which this doesn't check." + more}
+
+
+def _steady(got):
+    return {r["row"] for r in got["rows"] if r["strides"] and r["strides"][0]["share"] >= .9 and abs(r["strides"][0]["bytes"]) <= 4096}
+
+
+def _real(args, index, ops, costs):
     """What each load and store of the loop really touched, turn by turn, from a recorded call: {number in the loop: [{place, level}]}, and in words what was done."""
     import memory
-    got = memory.trace(**args, count=memory.WINDOW)
     mem = [i for i, op in enumerate(ops) if op.mem]
-    rows = {index[i]: i for i in mem}
-    steady = {r["row"] for r in got["rows"] if r["strides"] and r["strides"][0]["share"] >= .9 and abs(r["strides"][0]["bytes"]) <= 4096}
+    if not mem:
+        return {}, None
+    got = memory.trace(**args, count=memory.WINDOW)
+    rows, steady = {index[i]: i for i in mem}, _steady(got)
     seq = [(row, addr, far) for _, row, addr, far in got["threads"][0]["seen"] if row in rows]
     turns, cut = [], 0
     while cut + len(mem) <= len(seq):
@@ -182,23 +228,49 @@ def _real(args, built, index, ops, costs, chip_, which):
         cut += len(mem)
     if len(turns) < 4:
         raise core.Refused("The first 4,096 loads and stores of the call hold fewer than four whole turns of this loop, so their real places can't be used.")
-    out, away = {}, 0
-    for j, i in enumerate(mem):
-        out[i] = []
-        for t in turns:
-            row, addr, far = t[j]
-            x = {"place": ("memory", addr, ops[i].mem.size)}
-            if ops[i].kind == "load" and row not in steady:
-                if far < 0 or far >= got["reuse"]["l2_lines"]:
-                    x["level"], away = ("memory", costs["memory"]), away + 1
-                elif far >= got["reuse"]["l1_lines"]:
-                    x["level"], away = ("L2", costs["l2"]), away + 1
-            out[i].append(x)
-    return out, {"turns": len(turns), "away": away, "text": f"The places are the real ones of the first {len(turns):,} turns, recorded, and used again after that. {away:,} loads of {sum(1 for i in mem if ops[i].kind == 'load') * len(turns):,} go past the first cache. "
-                 "Loads that step evenly are taken as fetched ahead of time, which this doesn't check."}
+    out = {i: [{"place": ("memory", t[j][1], ops[i].mem.size), **_level(ops[i], t[j][0], t[j][2], got, steady, costs)} for t in turns] for j, i in enumerate(mem)}
+    return out, _said(len(turns), sum(1 for i in mem if ops[i].kind == "load") * len(turns), sum("level" in x for v in out.values() for x in v))
 
 
-NOTE = "Every load hits the first cache and every branch is guessed right, unless you ask for the real places or for wrong guesses. A branch inside the loop is taken as not jumping, so every instruction shown runs once a turn."
+def _path(args, built, index, ops, got_chip, which, costs):
+    """The turns as they really ran: (entries, [(number in the loop, turn)], what was done). Places too, for the first turns, when the call's first accesses cover enough of them."""
+    import memory
+    import paths
+    got = memory.trace(**args, count=memory.WINDOW, path=True)
+    turns = paths.walk(ops, index, built["rows"], got["path"])
+    if len(turns) < 4:
+        raise core.Refused("The call ran fewer than four whole turns of this loop, so which way its branches go can't be used.")
+    room = next((_module("model")._value(p, "size") for p in got_chip["pipeline"] if p.get("core") == which and p["kind_of"] == "predictor" and p["id"].endswith("guess")), None)
+    bad, judged, how = paths.wrong(ops, turns, None if got["path_cut"] else room)
+    last = max((t for t, turn in enumerate(turns) if judged > 0 and (judged := judged - sum(paths.conditional(ops[i]) for i, _ in turn)) >= 0), default=len(turns) - 1) + 1       # no guess was worked out past this turn
+    seen, away, loads = {}, 0, 0
+    if costs and any(op.mem for op in ops):                 # the accesses and the turns are two records of one call, in the same order
+        steady, mine = _steady(got), {index[i] for i, op in enumerate(ops) if op.mem}
+        seq, whole = [x[1:] for x in got["threads"][0]["seen"] if x[1] in mine], 0
+        k = 0
+        for t, turn in enumerate(turns):
+            here = [(p, i) for p, (i, _) in enumerate(turn) if ops[i].mem]
+            if [index[i] for _, i in here] != [r for r, _, _ in seq[k:k + len(here)]]:
+                break
+            for (p, i), (row, addr, far) in zip(here, seq[k:]):
+                seen[t, p] = {"place": ("memory", addr, ops[i].mem.size), **_level(ops[i], row, far, got, steady, costs)}
+            k, whole = k + len(here), t + 1
+        if whole >= min(len(turns), 32):
+            last = min(last, whole)
+            loads, away = sum(ops[turns[t][p][0]].kind == "load" for t, p in seen), sum("level" in x for x in seen.values())
+        else:
+            seen = {}
+    chosen = paths.windows(turns[:last], PATH)
+    prog, where = walked(ops, turns, chosen, bad, rules(got_chip, which), seen)
+    text = (f"Each turn runs what it really ran: the branches of {len(chosen):,} of the call's {len(turns):,}{'+' if got['path_cut'] else ''} turns, recorded. {how} In the turns shown {sum(bool(x.get('wrong_now')) for x in prog):,} guesses are wrong. "
+            "Which ones the core gets wrong isn't recorded: that is modelled.")
+    if seen:
+        text += f" The places are the real ones too: of the first {last:,} turns, {away:,} loads of {loads:,} go past the first cache. Loads that step evenly are taken as fetched ahead of time."
+    return prog, where, {"turns": len(chosen), "of": len(turns), "cut": got["path_cut"], "wrong": round(sum(bool(x.get("wrong_now")) for x in prog) / len(chosen), 4), "text": text}
+
+
+PATH = 4_800                            # instructions of recorded turns modelled, twice over
+NOTE = "Every load hits the first cache and every branch is guessed right, unless you ask for the real places and branches or for wrong guesses. Without them a branch inside the loop is taken as not jumping, so every instruction shown runs once a turn."
 
 
 BEHIND = 600                            # cycles the first load takes: enough for the whole core to fill up behind it
@@ -225,26 +297,39 @@ def look(built, start, end, chip_=None, which=None, first=0, turns=3, args=None,
         raise core.Refused(f"This loop calls a function ({calls[0]}), and the model can't see inside a call.")
     ops = [arm64.decode(rows[i]["text"]) for i in index]
     many = max(12, min(MOST // len(ops), 12000 // len(ops) + 8, 3000))
-    seen, how = (None, None)
+    seen, how, path = None, None, None
     if real:
         costs = cycles.costs()
         if not costs or not args:
             raise core.Refused("The real places need a run on this Mac, and its measured costs.")
-        seen, how = _real(args, built, index, ops, costs, got, which)
-    prog = program(ops, many, rules(got, which), seen, wrong)
-    first = max(0, min(first, many - turns))
+        if any(op.kind == "branch" for op in ops[:-1]):
+            prog, where, path = _path(args, built, index, ops, got, which, costs)
+        else:
+            seen, how = _real(args, index, ops, costs)
+    whole, still = path["turns"] if path else 1, index      # whole: the turns of the loop in one of the model's; still: the rows of the listing, each once
+    if path:                                                # from here on an instruction is one that ran, and not a row of the listing
+        index, many, how = [index[i] for i, _ in where], 2, path
+    else:
+        prog = program(ops, many, rules(got, which), seen, wrong)
+    first = max(0, min(first, (whole if path else many) - turns))
     try:
-        r = m.run(got, which, prog, many, keep=(first, turns), held=BEHIND if behind else 0)
+        r = m.run(got, which, prog, many, keep=(1, 1) if path else (first, turns), held=BEHIND if behind else 0)
         both = None
-        if any(op.get("hand") == "steady" for op in prog):  # whether a hand-over is free depends on how the loop falls into groups, and that on how it began
+        if not path and any(op.get("hand") == "steady" for op in prog):     # whether a hand-over is free depends on how the loop falls into groups, and that on how it began
             short = min(many, 400)
             each = [r["cycles"] if on == behind else m.run(got, which, prog, short, held=BEHIND if on else 0)["cycles"] for on in (False, True)]
             both = each if each[1] > 1.05 * each[0] else None
         least = m.least(got, which, prog)
-        free = m.run(_endless(got), which, [{**op, "hand": "named"} if op.get("hand") == "steady" else op for op in prog], min(many, 400), keep=(min(many, 400) // 2, 3))
+        free = m.run(_endless(got), which, [{**op, "hand": "named"} if op.get("hand") == "steady" else op for op in prog], min(many, 400), keep=(min(many, 400) // 2, 1 if path else 3))
     except m.Refused as e:
         raise core.Refused(str(e))
     least.append({"id": "chain", "cycles": free["cycles"]})
+    if path:                                                # by the turn of the loop again
+        r["cycles"], free["cycles"], r["turns"] = round(r["cycles"] / whole, 3), round(free["cycles"] / whole, 3), whole
+        for x in least[:-1]:
+            x["cycles"], x["use"] = x["cycles"] / whole, round(x["use"] / whole, 2)
+        least[-1]["cycles"] = free["cycles"]
+        r["life"] = [{**s, "turn": where[s["i"]][1], "waits": [{**w, "turn": where[w["op"]][1]} if w.get("op") is not None and "turn" in w else w for w in s["waits"]]} for s in r["life"] if first <= where[s["i"]][1] < first + turns]
     least = sorted((x for x in least if x["cycles"] > .005), key=lambda x: -x["cycles"])
     least = [x for i, x in enumerate(least) if x["id"] != "units" or not any(y["id"] == "units" and set(y["classes"]) & set(x["classes"]) for y in least[:i])]       # each class of work once, at its tightest
     names = {p["id"]: p["name"] for p in got["pipeline"]}
@@ -252,12 +337,14 @@ def look(built, start, end, chip_=None, which=None, first=0, turns=3, args=None,
     for i, x in enumerate(r["each"]):
         p = prog[x["i"]]
         info.append({**{k: v for k, v in x.items() if k != "i"}, "row": index[x["i"]], "line": rows[index[x["i"]]]["line"], "text": rows[index[x["i"]]]["text"], "class": p["class"], "how": "joined" if p.get("joined") or p.get("pair") else "removed" if p.get("removed") else "run"})
+    if path:
+        info = _by_row(info, still, rows, whole)
     lost = {}
     for b in r["because"]:
         if b["op"] is not None:
-            lost[b["op"]] = lost.get(b["op"], 0) + b["slots"]
-    for i, x in enumerate(info):
-        x["lost"] = round(lost.get(i, 0) / max(1, r["slot_total"]), 4)
+            lost[index[b["op"]]] = lost.get(index[b["op"]], 0) + b["slots"]
+    for x in info:
+        x["lost"] = round(lost.get(x["row"], 0) / max(1, r["slot_total"]), 4)
     said = [{**b, "row": index[b["op"]] if b["op"] is not None else None, "share": round(b["slots"] / max(1, r["slot_total"]), 4), "text": says(b, names, prog, index, rows)} for b in r["because"]]
     merged = {}
     for b in said:                                          # the same reason, from several instructions of one line
@@ -272,11 +359,15 @@ def look(built, start, end, chip_=None, which=None, first=0, turns=3, args=None,
     out["unchecked"] = unchecked(got, which)
     out["chain"] = {"cycles": free["cycles"], "rows": [index[i] for i in _links(free["life"])] if free["cycles"] > .02 else []}
     out["holds"] = holds(got, which)
-    out["ipc"] = round(len(ops) / r["cycles"], 2) if r["cycles"] else None
+    if path:
+        out["instructions"] = round(len(prog) / whole, 1)
+    out["path"] = path and {k: v for k, v in path.items() if k != "text"}
+    out["ipc"] = round(len(prog) / whole / r["cycles"], 2) if r["cycles"] else None
     out["headline"] = headline(out)
     out["note"] = NOTE
     out["doubts"] = [t for on, t in ((any(s["handed"] for s in r["life"]), HANDOVER),
-                                     (r["cycles"] > least[0]["cycles"] * 1.1 if least else False, "No single limit explains the time: the parts get in each other's way."), (how, how and how["text"])) if on]
+                                     (r["cycles"] > least[0]["cycles"] * 1.1 if least else False, "No single limit explains the time: the parts get in each other's way."), (how, how and how["text"]),
+                                     (not path and any(op.kind == "branch" for op in ops[:-1]), INSIDE)) if on]
     out["sources"] = {"program": {"kind": "modelled", "source": "core/model.py, one cycle at a time. Nothing watched the real core."},
                       "core": {"kind": "measured", "source": f"core/chips/{got['id']}.json: each size and width there has its own kind and source"}}
     if how:
@@ -287,6 +378,31 @@ def look(built, start, end, chip_=None, which=None, first=0, turns=3, args=None,
             if w.get("op") is not None:
                 w["row"] = index[w["op"]]
             w["text"] = wait_says(w, names, prog)
+    return out
+
+
+INSIDE = "This loop has branches inside, and they are taken as not jumping here. With the real places and branches each turn runs what it really ran."
+
+
+def _by_row(info, still, rows, turns):
+    """What was counted for each instruction that ran, put together by row of the listing, those that never ran too."""
+    of = {}
+    for x in info:
+        of.setdefault(x["row"], []).append(x)
+    out = []
+    for row in still:
+        all_ = of.get(row)
+        if not all_:
+            out.append({"row": row, "line": rows[row]["line"], "text": rows[row]["text"], "class": None, "how": "never ran", "units": {}, "wait_result": 0, "wait_unit": 0, "wait_place": 0, "in_flight": 0, "runs": 0})
+            continue
+        x = {**all_[0], "runs": round(len(all_) / turns, 4), "units": {}}
+        for k in ("wait_result", "wait_unit", "wait_place", "in_flight"):
+            x[k] = round(sum(y[k] for y in all_) / len(all_), 2)
+        for y in all_:
+            for u, n in y["units"].items():
+                x["units"][u] = x["units"].get(u, 0) + n / len(all_)
+        x["units"] = {u: round(n, 3) for u, n in x["units"].items()}
+        out.append(x)
     return out
 
 
@@ -432,6 +548,9 @@ def compare(args, built, start, end, got):
     c = cycles.compare(args, built, start, end, {"cycles": got["cycles"]})
     if c.get("cycles") is None:
         return c
+    if got.get("path") and not got["path"]["cut"]:          # counted at every way back to the top, and not only at the last row
+        each = c["call"] / got["path"]["of"]
+        c.update(turns=got["path"]["of"], cycles=round(each, 3), ratio=round(each / got["cycles"], 3) if got["cycles"] else None)
     if got.get("states"):
         near = min((0, 1), key=lambda i: abs(got["states"]["cycles"][i] - c["cycles"]))
         c["state"] = near
