@@ -46,14 +46,8 @@ def every(v) -> list[dict]:
         for name, n in m["netnames"].items():
             if re.search("[01]", n.get("attributes", {}).get("init", "")) and not n.get("hide_name") and not name.startswith("__V"):
                 add("warning", declared(mod, name), "INIT", f"{name} is given a value for when the chip is switched on. A chip's registers start with anything, so this is left out.", "Give it that value with a reset.")
-    said, seen = v.read.said + "\n" + v.said, set()
-    for m in re.finditer(r"Warning: multiple conflicting drivers for (\S+?)\.\\(\S+)(?: \[\d+\])?:\n((?:    .*\n)+)", said):
-        mod, name, places = m[1].lstrip("\\"), m[2], []
-        if (mod, name) in seen:
-            continue
-        seen.add((mod, name))
-        for c in re.findall(r"cell (\S+) \(", m[3]):
-            places += [p[:2] for p in v.places(v.read.source.get(mod, {}).get("cells", {}).get(c.lstrip("\\"), {}).get("attributes", {}).get("src", ""))[:1]]
+    said = v.read.said + "\n" + v.said
+    for mod, name, places in fought(v):
         also = ", ".join(f"{f}:{n}" for f, n in dict.fromkeys(places[1:]))
         add("error", places[0] if places else declared(mod, name), "MULTIDRIVEN", f"{name} is driven from more than one place{f': also from {also}' if also else ''}.",
             "On a chip those outputs would fight each other. Only one place may give a signal its value.")
@@ -66,7 +60,8 @@ def every(v) -> list[dict]:
             nothing = "nothing gives it a value" if None in bits or len(bits) == len(n["bits"]) else f"nothing gives {len(bits)} of its {len(n['bits'])} bits a value"
             add("warning", declared(mod, name), "UNDRIVEN", f"{name} is used, but {nothing}.")
     if v.loops:
-        places = sorted({(p.file, p.line) for i in v.loops for p in v.flat.gate(i).places})
+        places = sorted({(p.file, p.line) for i in v.loops for p in v.flat.gate(i).places}
+                        or {p[:2] for m in re.finditer(r"found logic loop in module .*:\n((?:    .*\n)+)", said) for src in re.findall(r"^    cell .* source: (\S+)$", m[1], re.M) for p in v.places(src)})
         add("error", places[0] if places else None, "LOOP", f"The logic here depends on its own result: {count(len(v.loops), 'cell')} in a circle, or behind one, with no register between.",
             "Lines around it: " + ", ".join(f"{f}:{n}" for f, n in places[:12]) if places else None)
     for kind in sorted({g.type for _, g in v.unmapped}):
@@ -91,6 +86,26 @@ def every(v) -> list[dict]:
         src = re.search(r"\$?([^\s$']+\.s?v):(\d+)", text)
         add("warning", next(iter(v.places(f"{src[1]}:{src[2]}.1-{src[2]}.9999")), None) if src else None, "YOSYS", text[:600])
     return sorted(out, key=lambda m: ("error", "warning", "info").index(m["level"]))
+
+
+def fought(v):
+    """(module, signal, the lines that drive it) for each signal that several outputs give a value. Drivers that can let go of a wire may share it."""
+    for mod, m in v.read.source.items():
+        by, names, seen = {}, v.signals(m), set()
+        for name, p in m["ports"].items():
+            if p["direction"] == "input":
+                for b in p["bits"]:
+                    by[b] = [None]
+        for c in m["cells"].values():
+            for p, bits in c["connections"].items():
+                if c.get("port_directions", {}).get(p) == "output" and c["type"] != "$tribuf":
+                    for b in bits:
+                        by.setdefault(b, []).append(c)
+        for b, cs in by.items():
+            name = names.get(b, ("a signal without a name",))[0]
+            if len(cs) > 1 and isinstance(b, int) and name not in seen:
+                seen.add(name)
+                yield mod, name, sorted({p[:2] for c in cs if c for p in v.places(c["attributes"].get("src", ""))[:1]})
 
 
 def macro(job, m):

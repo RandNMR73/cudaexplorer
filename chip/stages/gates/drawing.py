@@ -6,6 +6,7 @@ import json
 import re
 from collections import defaultdict
 
+CLOCK = re.compile(r"(RD_|WR_)?(CLK|CLKN|CK|CP|GATE)(_N)?")
 MOST = 60_000                                                           # gates of one block that are written out one by one
 
 
@@ -52,15 +53,20 @@ def write(out, v) -> list[dict]:
                     joined[(a, t)] += 1
         row = {"module": mod, "title": v.title(mod), "copies": v.copies[mod], "groups": groups, "joined": [[a, b, n_] for (a, b), n_ in sorted(joined.items())], "gates": None}
         if len(net.gates) <= MOST:
-            types = {}
-            rows = []
+            types, index_of, rows, clocks = {}, {}, [], set()
             for i, g in enumerate(net.gates):
-                ins = [b for p, bits in g.pins.items() if p not in g.outs for b in bits if isinstance(b, int)]
-                outs = [b for p in g.outs for b in g.pins.get(p, []) if isinstance(b, int)]
-                rows.append([types.setdefault(g.type, len(types)), of[i], ins, outs, *([g.label] if g.label else [])])
+                ins = [(p, b) for p, bits in g.pins.items() if p not in g.outs for b in bits]
+                outs = [(p, b) for p in g.outs for b in g.pins.get(p, [])]
+                clocks.update(b for p, b in ins if CLOCK.fullmatch(p))
+                if g.type not in types:
+                    index_of[g.type] = len(types)
+                    kind = "state" if g.kind in ("register", "latch") or g.kind == "memory" and not g.does else g.kind if g.kind in ("block", "macro") else "logic"
+                    types[g.type] = [g.type, g.area, kind, [p for p, _ in ins], [p for p, _ in outs]]
+                rows.append([index_of[g.type], of[i], [b for _, b in ins], [b for _, b in outs], *([g.label] if g.label else [])])
             used = {b for r in rows for b in (*r[2], *r[3])}
             row["gates"] = f"block{n}.json"
-            (out / row["gates"]).write_text(json.dumps({"types": [[t, getattr(v.lib.cells.get(t), "area", 0)] for t in types], "gates": rows, "nets": {b: v.spell(mod, *x) for b, x in names.items() if b in used}}, separators=(",", ":")))
+            (out / row["gates"]).write_text(json.dumps({"types": list(types.values()), "gates": rows, "nets": {b: v.spell(mod, *x) for b, x in names.items() if b in used},
+                                                        "clocks": sorted(b for b in clocks if isinstance(b, int))}, separators=(",", ":")))
             made.append({"file": row["gates"], "about": f"Each cell of {row['title']}, with its line and what it is joined to"})
         index.append(row)
     (out / "blocks.json").write_text(json.dumps(index, separators=(",", ":")))
