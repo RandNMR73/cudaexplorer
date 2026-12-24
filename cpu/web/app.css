@@ -16,8 +16,6 @@
   body { overflow: auto; } #main { display: block; } #cols { display: block; } .split { display: none; }
   .pane { height: 62vh; border-bottom: 1px solid var(--border); } header.top { overflow-x: auto; }
 }
-/* an emulator's result is no measurement, so its mark isn't the green one */
-.kind.simulated::before { background: none; border-color: var(--s1); border-radius: 1px; }
 /* eight tabs: a tab's own tools go on a second line when there is no room beside them */
 .head:has(> #tabs) { flex-wrap: wrap; } #tabs { flex: none; max-width: 100%; overflow-x: auto; } #tabtools { margin-left: auto; white-space: nowrap; } #tabtools:empty { display: none; }
 /* the Across chips tab (across.js) */

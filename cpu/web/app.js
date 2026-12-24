@@ -349,7 +349,7 @@
   }
 
   /* ---------------- one kernel over many chips (across.js). A chip's name there puts its build above. */
-  const chips = KXAcross({ source: () => S.ed.getValue(), lang: () => $("lang").value, draw: () => S.tab === "across" && draw(), chips: () => Object.values(S.state.targets).filter((t) => t.chip).length,
+  const chips = KXAcross({ source: () => S.ed.getValue(), lang: () => $("lang").value, draw: () => S.tab === "across" && draw(), chips: () => Object.values(S.state.targets).filter((t) => t.chip && !t.same_as).length,
     show: (id) => { const s = S.state.targets[id].arch === "arm64" ? SIDES.arm : SIDES.x86; s.compiler = "clang"; aim(s, id); keep(s); build(s); } });
 
   /* ---------------- compiler steps: every form of one side's build, in place of the listings (lower.js) */

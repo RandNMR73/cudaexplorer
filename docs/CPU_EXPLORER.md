@@ -34,7 +34,8 @@ A64FX, and six RISC-V cores. For each they show:
 - **cycles an element**, modelled by llvm-mca for the main loop: the cycles of one pass, over the elements one pass does. The elements come from what the
   compiler said when it vectorized or unrolled the loop. Where an emulator counts the instructions, that count checks it
 - **whose timing table** the number comes from
-- the **vectors** the compiler really used, which can be shorter than the chip's: Clang uses 256 bits on Intel's AVX-512 chips unless told `-mprefer-vector-width=512`
+- the **vectors** the compiler really used, which can be shorter than the chip's: Clang uses 256 bits on Intel's AVX-512 chips unless told
+  `-mprefer-vector-width=512`. Those chips have a second row built that way, modelled without any drop in clock speed
 - with `--run`, or Check results on the page, whether the **result** is right
 
 ```

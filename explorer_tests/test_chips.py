@@ -78,6 +78,8 @@ class Compare(unittest.TestCase):
             self.assertEqual("per_element" in r["timing"], r["id"] != "veyron-v1", r["id"])
         by = {r["id"]: r for r in got["rows"]}
         self.assertEqual((by["zen4"]["elements"], by["zen4"]["vector"]["bits"]), (64, 512))
+        self.assertEqual((by["sapphire-rapids"]["vector"]["bits"], by["sapphire-rapids-512"]["vector"]["bits"], by["sapphire-rapids-512"]["elements"]), (256, 512, 64))
+        self.assertIn("without any drop in clock speed", by["sapphire-rapids-512"]["note"])
         self.assertEqual((by["neoverse-v1"]["elements"], by["a64fx"]["elements"], by["sifive-x280"]["elements"]), (16, 64, 32))       # these grow with the chip's vectors
 
     def test_a_loop_the_compiler_left_scalar(self):

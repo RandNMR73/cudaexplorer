@@ -66,7 +66,7 @@ def one(source, ident, flags="-O3", lang="c"):
     """One chip's row, built and modelled. Nothing runs."""
     goal = core.TARGETS[ident]
     row = {"id": ident, "name": goal["label"], "maker": goal["maker"], "arch": goal["arch"], "vector_unit": goal["vector"],
-           "timing": {"kind": "modelled", "table": goal["table"], "own": goal["own"], "warn": goal["warn"], "doubt": goal.get("doubt", "")}, "places": goal["places"]}
+           "note": goal["note"], "timing": {"kind": "modelled", "table": goal["table"], "own": goal["own"], "warn": goal["warn"], "doubt": goal.get("doubt", "")}, "places": goal["places"]}
     try:
         built = core.compile_kernel(source, "clang", ident, flags, lang)
     except core.Refused as err:
@@ -109,7 +109,7 @@ def pick(names):
         return list(catalog.CHIPS)
     out = []
     for w in names:
-        fits = [k for k, c in catalog.CHIPS.items() if w.lower() in (k, c["cpu"], c["maker"].lower(), c["arch"], core.NAMES[c["arch"]].lower())]
+        fits = [k for k, c in catalog.CHIPS.items() if w.lower() in (k, c.get("same_as"), c["cpu"], c["maker"].lower(), c["arch"], core.NAMES[c["arch"]].lower())]
         if not fits:
             raise core.Refused(f"There is no chip {w}. There is {', '.join(catalog.CHIPS)}.")
         out += [k for k in fits if k not in out]
@@ -162,9 +162,9 @@ def main(args):
         if args.json:
             print(json.dumps(rows, indent=1))
             return 0
-        print(f"{'chip':<18}{'name':<28}{'vectors':<18}{'LLVM ' + catalog.MADE['llvm'] + ' times it with':<46}runs here in")
+        print(f"{'chip':<21}{'name':<32}{'vectors':<18}{'LLVM ' + catalog.MADE['llvm'] + ' times it with':<46}runs here in")
         for r in rows:
-            print(f"{r['id']:<18}{r['label']:<28}{r['vector'] + (' ' + str(r['bits']) if r['bits'] else ''):<18}{(r['table'] or 'nothing: no table') + ('' if r['own'] or not r['table'] else ', borrowed'):<46}{' or '.join(r['places']) or 'nothing installed'}")
+            print(f"{r['id']:<21}{r['label']:<32}{r['vector'] + (' ' + str(r['bits']) if r['bits'] else ''):<18}{(r['table'] or 'nothing: no table') + ('' if r['own'] or not r['table'] else ', borrowed'):<46}{' or '.join(r['places']) or 'nothing installed'}")
         return 0
     if not args.file:
         raise core.Refused("Name a C or C++ file, or use --list.")
@@ -176,16 +176,16 @@ def main(args):
         if args.json:
             return
         if "error" in r:
-            print(f"{r['name']:<28}didn't build: {r['error']}", flush=True)
+            print(f"{r['name']:<32}didn't build: {r['error']}", flush=True)
             return
         t = r["timing"]
         each = f"{t['per_element']:.3f}" if t.get("per_element") else f"({t['cycles']:g} a pass)" if t.get("cycles") else "–"
         whose = t["table"] or "no table"
-        print(f"{r['name']:<28}{each:>14}  {(r['vector']['text'])[:24]:<25}{(r['loop'] or {}).get('instructions', '–'):>6} / {r['elements'] or '?':<6}{whose + (' (doubtful)' if t['doubt'] else '' if t['own'] or not t['table'] else ' (borrowed)'):<44}{answer(r.get('run'))}".rstrip(), flush=True)
+        print(f"{r['name']:<32}{each:>14}  {(r['vector']['text'])[:24]:<25}{(r['loop'] or {}).get('instructions', '–'):>6} / {r['elements'] or '?':<6}{whose + (' (doubtful)' if t['doubt'] else '' if t['own'] or not t['table'] else ' (borrowed)'):<44}{answer(r.get('run'))}".rstrip(), flush=True)
         if r.get("counted") is False:
-            print(f"{'':<28}the count of what ran doesn't fit {r['elements']} elements a pass, so don't trust the cycles an element")
+            print(f"{'':<32}the count of what ran doesn't fit {r['elements']} elements a pass, so don't trust the cycles an element")
     if not args.json:
-        print(f"{'':<28}{'cycles an':>14}  {'bits a vector':<25}{'loop: instr. / elements':<17}{'  timing table'}\n{'':<28}{'element*':>14}")
+        print(f"{'':<32}{'cycles an':>14}  {'bits a vector':<25}{'loop: instr. / elements':<17}{'  timing table'}\n{'':<32}{'element*':>14}")
     got = table(Path(args.file).read_text(), args.chip, args.flags, lang, args.n, args.run, tell)
     if args.json:
         print(json.dumps(got, indent=1))
@@ -193,6 +193,8 @@ def main(args):
         print("* Modelled by llvm-mca for the main loop, with all data in the first cache. Nothing here was timed." + (" Results are compared with this Mac's own; an emulator shows that code is right, not how fast a chip is." if args.run else ""))
         for doubt in dict.fromkeys(f"{r['timing']['table']}: {r['timing']['doubt']}" for r in got["rows"] if r["timing"]["doubt"]):
             print(doubt)
+        for note in dict.fromkeys(r["note"] for r in got["rows"] if r["note"]):
+            print("Rows that end in 512-bit: " + note)
         if got["stale"]:
             print(got["stale"])
     return 1 if any("error" in r or r.get("run", {}).get("ok") is False for r in got["rows"]) else 0
