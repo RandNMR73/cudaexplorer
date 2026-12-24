@@ -5,14 +5,19 @@ const base = process.argv[3];
 const size = (width, height) => send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
 const theme = (t) => js(`(document.documentElement.dataset.theme !== '${t}' && window.KX.flip(), 1)`);
 const named = (sel, text) => js(`([...document.querySelectorAll(${JSON.stringify(sel)})].find(e => e.textContent.includes(${JSON.stringify(text)})).click(), 1)`);
-const design = (title) => js(`(() => { const p = $('#pick'); p.value = [...p.options].find(o => o.text === ${JSON.stringify(title)}).value; p.dispatchEvent(new Event('change')); return 1; })()`);
+// Before another design is opened, the editor gets time to finish with this one: Monaco reports what it has to give up as an error, "Canceled"
+const design = async (title) => { await new Promise((r) => setTimeout(r, 2500)); return opened(title); };
+const opened = (title) => js(`(() => { const p = $('#pick'); p.value = [...p.options].find(o => o.text === ${JSON.stringify(title)}).value; p.dispatchEvent(new Event('change')); return 1; })()`);
 const drawn = "document.querySelectorAll('.gates svg .cell').length", foot = "$('.gates .foot').textContent", at = "$('#file').textContent + ':' + monaco.editor.getEditors()[0].getPosition().lineNumber";
 const press = (sel) => js(`(document.querySelector(${JSON.stringify(sel)}).dispatchEvent(new MouseEvent('click', { bubbles: true })), 1)`);
 
 await size(1440, 1000);
 await send("Page.navigate", { url: base + "/chip/" });
 await until("the page opens", "!!$('#file')?.textContent && !!window.monaco", true);
-await theme("dark"); await design("two adders"); await until("a design is open", "$('#file').textContent", "a.sv"); await named("#row button", "Gates");
+await theme("dark");
+await until("its first design is there", "!!monaco.editor.getEditors()[0]?.getValue() && $('#pick').options.length > 2", true);
+await design("two adders");
+await until("a design is open", "$('#file').textContent", "a.sv"); await named("#row button", "Gates");
 await until("a block of blocks shows them", "[...document.querySelectorAll('.gates .cell text:first-of-type')].map(e => e.textContent.replace(e.querySelector('title')?.textContent, '')).join()", /first.*second/);
 await press(".gates .cell g[role=button]"); await until("a block says what it is", foot, /add_one.*Open the block/);
 await named(".gates .foot button", "Open the block"); await until("and opens", "$('.gates .bar').textContent", /two ›.*add_one/);
