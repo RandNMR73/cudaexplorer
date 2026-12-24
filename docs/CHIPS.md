@@ -30,6 +30,15 @@ while python3 chips/measure_mac.py --turn; do sleep 1; done
 
 With a lock that jobs share, put it around the one turn and not around the loop.
 
+Two more commands fill the same file:
+
+```sh
+python3 chips/bandwidth.py                 # how much 1 to 4 cores of a kind read, write and copy at once, for 50 seconds; run it until it says "all asked"
+python3 chips/elsewhere.py                 # put that in, and whatever core/chips or cache/chips knows and this page doesn't
+```
+
+`chips/tests/test_chips.py` fails when a page says "not known" of something another file here has a value for.
+
 ## Ask the chip
 
 A few instructions go in; how long they take comes out, measured several times on this Mac. Only Apple silicon can be asked so far.
