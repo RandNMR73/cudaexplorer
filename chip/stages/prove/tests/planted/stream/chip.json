@@ -1,0 +1,6 @@
+{
+  "title": "Two senders, one of which changes its data while it waits",
+  "top": "good",
+  "files": ["stream.sv"],
+  "stages": {"prove": {"rules": ["handshake(valid, ready, data)"]}}
+}
