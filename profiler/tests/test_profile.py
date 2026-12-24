@@ -232,6 +232,7 @@ class Server(unittest.TestCase):
                 r = c.getresponse()
                 self.assertEqual(r.status, 403)
                 self.assertNotIn(self.key.encode(), r.read())
+                c.close()
         finally:
             callers.by_this_user = real
         self.assertFalse(mark.exists())
