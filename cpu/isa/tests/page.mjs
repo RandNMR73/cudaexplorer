@@ -1,38 +1,5 @@
-/* The atlas's main paths in a headless Chrome of its own: node page.mjs CHROME URL FOLDER [PICTURES]
-   Run by test_isa.py. PICTURES is a folder for screenshots. */
-import { spawn } from "node:child_process";
-import { writeFileSync, readFileSync, existsSync } from "node:fs";
-
-const [chrome, base, tmp, pictures] = process.argv.slice(2);
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const app = spawn(chrome, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${tmp}/profile`, "--no-first-run", "--no-default-browser-check", "--disable-background-networking", "--window-size=1440,900", "about:blank"], { stdio: "ignore" });
-let bad = 0, socket;
-const done = async (code) => { try { socket?.close(); } catch {} app.kill(); await Promise.race([new Promise((r) => app.once("exit", r)), wait(4000)]); process.exit(code); };
-process.on("uncaughtException", (e) => { console.error(e); done(1); });
-
-const file = `${tmp}/profile/DevToolsActivePort`;
-for (let i = 0; i < 300 && !existsSync(file); i++) await wait(100);
-const port = readFileSync(file, "utf8").split("\n")[0];
-const page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === "page");
-socket = new WebSocket(page.webSocketDebuggerUrl);
-await new Promise((r) => socket.addEventListener("open", r, { once: true }));
-let id = 0; const open = new Map(), errors = [];
-socket.addEventListener("message", (m) => {
-  const d = JSON.parse(m.data);
-  if (d.id) { open.get(d.id)(d.error ? Promise.reject(new Error(JSON.stringify(d.error))) : d.result); open.delete(d.id); }
-  if (d.method === "Runtime.exceptionThrown") errors.push(d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text);
-});
-const send = (method, params = {}) => new Promise((r) => { open.set(++id, r); socket.send(JSON.stringify({ id, method, params })); });
-const js = async (code) => { const r = await send("Runtime.evaluate", { expression: `(async()=>{const $=(s)=>document.querySelector(s);return ${code}})()`, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) return undefined; return r.result.value; };
-const until = async (what, code, want) => { let got; for (let i = 0; i < 150; i++) { got = await js(code); if (want instanceof RegExp ? want.test(got ?? "") : got === want) { console.log("ok   " + what); return; } await wait(100); } bad++; console.log(`FAIL ${what}: ${JSON.stringify(got)} is not ${want}`); };
-const key = async (k, code, text) => { for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: k, code: code || k, text: type === "keyDown" ? text : undefined, windowsVirtualKeyCode: { Enter: 13, ArrowDown: 40, ArrowRight: 39, ArrowLeft: 37, Escape: 27 }[k] || 0 }); };
-const type = (text) => send("Input.insertText", { text });
-const click = (sel) => js(`($(${JSON.stringify(sel)}).click(), 1)`);
-const picture = async (name) => { if (pictures) { await wait(250); writeFileSync(`${pictures}/${name}.png`, Buffer.from((await send("Page.captureScreenshot")).data, "base64")); } };
-const go = (hash) => send("Page.navigate", { url: `${base}/cpu/isa.html${hash}` });
-const search = async (q) => { await js("($('#q').focus(), $('#q').select(), 1)"); await type(q); };
-
-await send("Runtime.enable"); await send("Page.enable");
+/* ARM and x86 in the atlas, its main paths: run by test_isa.py. */
+import { send, js, until, key, type, click, picture, go, search, end } from "../../../isa/tests/drive.mjs";
 await go("");
 await until("the start page says what is covered", "$('.start table').innerText", /Forms measured/);
 await picture("start");
@@ -41,10 +8,11 @@ await until("a line is recognised as it is typed", "$('#hits li b')?.textContent
 await key("Enter", "Enter", "\r");
 await until("Enter opens it", "$('#line')?.value", "fmla v0.4s, v1.4s, v2.4s");
 await until("its bits are named", "[...document.querySelectorAll('.bits .f small')].map(x=>x.textContent).join()", "Rm,Rn,Rd");
+await until("a time is a number", "[...document.querySelectorAll('#detail .t')][0].rows[1].cells[2].textContent", /^\d[\d.]*$/);
 await until("times say where they come from", "[...document.querySelectorAll('#detail .kind')].map(x=>x.textContent).join()", /Modelled/);
 await until("its place in the forms is marked", "$('.forms tr.on button').textContent", "fmla v0.4s, v1.4s, v2.4s");
 await picture("arm-dark");
-await go("#a=arm64&line=" + encodeURIComponent("add x0, x1, x2"));
+await go("#isa=arm64&line=" + encodeURIComponent("add x0, x1, x2"));
 await until("a link from a listing opens the form", "$('#line')?.value", "add x0, x1, x2");
 await until("and the row without a shift", "$('.forms tr.on button').textContent", "add x0, x1, x2");
 await js("($('#bit-29').focus(), 1)");
@@ -80,18 +48,17 @@ await until("a near miss is offered", "$('#found').textContent", /Close: .*sdiv/
 await search("vfmadd231ps ymm0, ymm1, [rdi+rax*4+16]");
 await until("an x86 line is recognised", "$('#hits li b')?.textContent", /^vfmadd231ps/);
 await key("Enter", "Enter", "\r");
-await until("its bytes come in parts", "[...document.querySelectorAll('.bits small')].map(x=>x.textContent.trim()).filter(Boolean).join()", "VEX (3 bytes),opcode,ModRM,SIB,displacement");
+await until("its bytes come in parts", "[...document.querySelectorAll('.head3')].map(x=>x.textContent.replace(/^[0-9a-f ]+ (?=[a-zA-Z])/,'')).join()", "VEX (3 bytes),opcode,ModRM,SIB,displacement");
 await until("x86 has no measured time", "[...document.querySelectorAll('#detail .kind')].map(x=>x.textContent).join()", "Modelled");
 await until("and the page says why", "$('#detail').innerText", /translate it to ARM/);
 await picture("x86-dark");
 await js("(KX.theme('light'), 1)");
 await until("light", "getComputedStyle(document.querySelector('.pane')).backgroundColor", "rgb(255, 255, 255)");
 await picture("x86-light");
-await go("#a=arm64&p=sdiv");
+await go("arm64/sdiv");
 await until("a page opens by name", "$('.title h2').textContent", "sdiv");
 await picture("arm-light");
 await send("Emulation.setDeviceMetricsOverride", { width: 420, height: 860, deviceScaleFactor: 1, mobile: false });
 await until("a narrow window doesn't scroll sideways", "document.documentElement.scrollWidth <= innerWidth", true);
 await picture("narrow");
-if (errors.length) { bad++; console.log("FAIL errors on the page:\n" + errors.join("\n")); }
-await done(bad ? 1 : 0);
+await end();

@@ -66,6 +66,7 @@ main { display: grid; min-height: 0; }
 .kind::before { content: ""; width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--muted); }
 .kind.measured::before, .kind.simulated::before { background: var(--ok); border-color: var(--ok); }
 .kind.translated::before { border-color: var(--warn); border-radius: 1px; background: linear-gradient(90deg, var(--warn) 50%, transparent 50%); }
+.kind.documented::before { border-radius: 1px; }
 .kind.modelled::before { border-style: dotted; }
 
 /* tabs */

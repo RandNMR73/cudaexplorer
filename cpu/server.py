@@ -1,4 +1,4 @@
-"""The explorers' local server: the CPU explorer at /cpu/, Tenstorrent's at /tt/, the recorded GPU one at /ide/ and /isa/.
+"""The explorers' local server: the CPU explorer at /cpu/, Tenstorrent's at /tt/, the instruction atlas at /atlas/, the recorded GPU one at /ide/ and /isa/.
 
 It compiles and runs code, so it only listens on 127.0.0.1, answers only to that name (no DNS rebinding) and takes an
 API call only with the key in its own page, which another site can't read. The key is also in state.json (mode 0600)
@@ -10,6 +10,7 @@ import collections
 import hashlib
 import hmac
 import http.server
+import importlib.util
 import json
 import mimetypes
 import os
@@ -39,8 +40,9 @@ import serve as recorded  # noqa: E402
 sys.path.insert(0, str(ROOT / "tt"))
 import ttapi  # noqa: E402
 
-sys.path.insert(0, str(ROOT / "cpu/isa"))
-import tool as isa  # noqa: E402
+_spec = importlib.util.spec_from_file_location("isa_cli", ROOT / "isa/cli.py")              # by its file: this folder has a cli.py too
+isa = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(isa)
 sys.path.append(str(ROOT / "lower"))
 import providers  # noqa: E402
 
@@ -176,14 +178,15 @@ def isa_api(call):
     def go(body):
         try:
             return call(body)
-        except isa.atlas.Unknown as err:
+        except isa.Refused as err:
             raise core.Refused(str(err)) from None
     return go
 
 
 API = {"state": api_state, "compile": api_compile, "model": api_model, "run": api_run, "steps": api_steps, "sweep": api_sweep, "lower": api_lower,
-       "draft": api_draft, "drafted": api_drafted, **{name: isa_api(call) for name, call in isa.API.items()}}
-PAGES = {"cpu": (WEB, API), "tt": (ROOT / "tt/web", {**ttapi.API, "draft": api_draft, "drafted": api_drafted})}
+       "draft": api_draft, "drafted": api_drafted}
+PAGES = {"cpu": (WEB, API), "tt": (ROOT / "tt/web", {**ttapi.API, "draft": api_draft, "drafted": api_drafted}),
+         "atlas": (ROOT / "isa/web", {name: isa_api(call) for name, call in isa.API.items()})}
 
 
 class Handler(recorded.Handler):
@@ -224,7 +227,7 @@ class Handler(recorded.Handler):
         if page in PAGES and rel.startswith("api/"):
             return self.api(PAGES[page][1].get(rel.removeprefix("api/")), rel)
         if page in PAGES and self.command in ("GET", "HEAD"):
-            rel = rel or "index.html"
+            rel = "index.html" if not rel or page == "atlas" and "/" in rel else rel        # /atlas/SET/ID is a place on the page
             base = SHARED.get(rel, PAGES[page][0])
             file = (base / rel).resolve()
             if not file.is_relative_to(base) or not file.is_file():

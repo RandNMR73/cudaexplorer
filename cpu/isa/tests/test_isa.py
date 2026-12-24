@@ -20,11 +20,12 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path[:0] = [str(ROOT / "cpu"), str(ROOT / "cpu/isa")]
-import atlas  # noqa: E402
-import measure  # noqa: E402
-import tool  # noqa: E402
-import x86  # noqa: E402
+sys.path[:0] = [str(ROOT / "cpu"), str(ROOT / "isa")]
+import engine  # noqa: E402
+
+A64, X64 = engine.one("arm64"), engine.one("x86_64")
+CPU = engine.books()["cpu"].module
+atlas, measure, x86 = CPU.atlas, CPU.atlas.measure, CPU.atlas.x86
 
 LLVM = Path(atlas.MC).parent
 CHROME = next((c for c in ("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Chromium.app/Contents/MacOS/Chromium") if Path(c).exists()), None)
@@ -70,36 +71,42 @@ class Encoding(unittest.TestCase):
         for f in rng.sample([f for f in ARM.data["forms"] if exact(f) and f["fields"]], 60):
             name, bits, *_ = rng.choice(f["fields"])
             v = rng.randrange(1 << len(bits))
-            got = atlas.change("arm64", f["hex"], field=name, value=v)
-            self.assertEqual(atlas.pull(int(got["word"], 16), bits), v)
-            if got["op"] == f["op"]:
+            got = engine.change("arm64", f["hex"], field=name, value=v)
+            self.assertEqual(atlas.pull(int.from_bytes(bytes.fromhex(got["code"]), "little"), bits), v)
+            if got["form"] and got["form"].split(":")[0] == f["op"]:
                 try:
-                    self.assertEqual(atlas.assemble("arm64", got["text"])[1], got["hex"], got["text"])
+                    self.assertEqual(engine.look(got["text"], "arm64")["code"], got["code"], got["text"])
                     done += 1
-                except atlas.Unknown:          # a branch's target prints as a number that can't be typed back
+                except engine.Refused:          # a branch's target prints as a number that can't be typed back
                     self.assertRegex(got["text"], r"#")
         self.assertGreater(done, 30)
 
     def test_known_edits(self):
-        for line, edit, want in (("add x0, x1, x2", {"flip": 30}, "sub x0, x1, x2"), ("add x0, x1, #5", {"field": "imm12", "value": 9}, "add x0, x1, #9"), ("fmla v0.8h, v1.8h, v2.h[5]", {"field": "index", "value": 2}, "fmla v0.8h, v1.8h, v2.h[2]"),
+        for line, edit, want in (("add x0, x1, x2", {"bit": 30}, "sub x0, x1, x2"), ("add x0, x1, #5", {"field": "imm12", "value": 9}, "add x0, x1, #9"), ("fmla v0.8h, v1.8h, v2.h[5]", {"field": "index", "value": 2}, "fmla v0.8h, v1.8h, v2.h[2]"),
                                  ("ldr x0, [x1, #-8]!", {"field": "Rn", "value": 7}, "ldr x0, [x7, #-8]!")):
-            at = atlas.look(line, "arm64")
-            self.assertEqual(atlas.change("arm64", at["hex"], **edit)["text"], want)
-        at = atlas.look("vfmadd231ps ymm0, ymm1, [rdi+rax*4+16]", "x86_64")
-        self.assertEqual([p["name"] for p in at["parts"]], ["VEX (3 bytes)", "opcode", "ModRM", "SIB", "displacement"])
-        for edit, want in (({"part": 0, "field": "vvvv", "value": 9}, "ymm0, ymm9, ymmword ptr [rdi + 4*rax + 16]"), ({"part": 4, "value": 64}, "ymm0, ymm1, ymmword ptr [rdi + 4*rax + 64]"), ({"part": 2, "field": "reg", "value": 3}, "ymm3, ymm1"), ({"part": 0, "field": "L", "value": 0}, "xmm0, xmm1")):
-            self.assertIn(want, atlas.change("x86_64", at["hex"], **edit)["text"])
-        self.assertIn("bad", atlas.change("arm64", "00000000", flip=25))
-        with self.assertRaisesRegex(atlas.Unknown, "0 to 63"):
-            atlas.change("arm64", atlas.look("add x0, x1, x2", "arm64")["hex"], field="amount", value=64)
+            self.assertEqual(engine.change("arm64", engine.look(line, "arm64")["code"], **edit)["text"], want)
+        at = engine.look("vfmadd231ps ymm0, ymm1, [rdi+rax*4+16]")
+        self.assertEqual((at["set"], [p["name"] for p in at["parts"]]), ("x86_64", ["VEX (3 bytes)", "opcode", "ModRM", "SIB", "displacement"]))
+        for edit, want in (({"part": 0, "field": "vvvv", "value": 9}, "ymm0, ymm9, ymmword ptr [rdi + 4*rax + 16]"), ({"part": 4, "field": "value", "value": 64}, "ymm0, ymm1, ymmword ptr [rdi + 4*rax + 64]"), ({"part": 2, "field": "reg", "value": 3}, "ymm3, ymm1"), ({"part": 0, "field": "L", "value": 0}, "xmm0, xmm1"), ({"part": 2, "bit": 3}, "ymm1, ymm1")):
+            self.assertIn(want, engine.change("x86_64", at["code"], **edit)["text"])
+        self.assertIn("bad", engine.change("arm64", "00000000", bit=25))
+        with self.assertRaisesRegex(engine.Refused, "0 to 63"):
+            engine.change("arm64", engine.look("add x0, x1, x2", "arm64")["code"], field="amount", value=64)
 
     def test_one_line_can_never_be_a_directive(self):
         for text in ("add x0, x0, x0 %% .include \"/etc/hosts\"", ".include \"/etc/hosts\"", "nop\n.include \"/etc/hosts\"", "nop; .include \"/etc/hosts\""):
-            for arch in atlas.ARCHES:
+            for s in (A64, X64):
                 try:
-                    self.assertEqual(atlas.look(text, arch)["text"], "nop")
-                except atlas.Unknown as err:
+                    self.assertEqual(engine.look(text, s.id)["text"], "nop")
+                except engine.Refused as err:
                     self.assertNotIn("localhost", str(err))
+
+    def test_every_form_fits_the_format(self):
+        for s in (A64, X64):
+            bad, n = engine.check.check(s.head, s.everything(), {o.id: o.ids() for o in (A64, X64) if o is not s})
+            self.assertEqual(bad[:5], [])
+            self.assertEqual(n["instructions"], len(s.b.pages))
+            self.assertGreaterEqual(n["forms"], len(s.b.forms))
 
 
 class Times(unittest.TestCase):
@@ -142,15 +149,24 @@ class Times(unittest.TestCase):
 
     def test_no_x86_time_is_called_a_measurement(self):
         for op in ("VFMADD231PSYr", "ADD32rr", "IDIV64r"):
-            f = atlas.form("x86_64", op)
-            self.assertEqual((f["measured"], f["brief"]), ([], None))
-            self.assertIn("translate", f["why_none"])
-            self.assertTrue(f["modelled"])
+            f = engine.form("x86_64", op)
+            self.assertEqual({t["source"] for t in f["times"] if t.get("value") is not None}, {"modelled"})
+            self.assertEqual({b["source"] for b in f["brief"]}, {"modelled"})
+            self.assertIn("translate", next(t["why"] for t in f["times"] if t.get("why")))
 
     def test_a_shift_is_timed_apart(self):
-        plain, shifted = atlas.look("add x0, x1, x2", "arm64"), atlas.look("add x0, x1, x2, lsl #4", "arm64")
-        self.assertEqual((plain["op"], plain["variant"], shifted["variant"]), ("ADDXrs", ":plain", ""))
-        self.assertLess(plain["brief"][1], shifted["brief"][1] - 0.5)
+        plain, shifted = engine.look("add x0, x1, x2", "arm64"), engine.look("add x0, x1, x2, lsl #4", "arm64")
+        self.assertEqual((plain["form"], shifted["form"]), ("ADDXrs:plain", "ADDXrs"))
+        late = lambda x: A64.facts(x["form"])["brief"][0]  # noqa: E731
+        self.assertEqual((late(plain)["source"], late(shifted)["source"]), ("measured", "measured"))
+        self.assertLess(late(plain)["latency"], late(shifted)["latency"] - 0.5)
+
+    def test_a_search_by_time_uses_one_source(self):
+        """An ARM form with only LLVM's number never counts as slow in a search that goes by measurements."""
+        got = engine.find("latency>4", "arm64", 2000)
+        self.assertEqual(got["times_from"], {"arm64": "measured"})
+        for h in got["hits"]:
+            self.assertEqual(h["brief"][0]["source"], "measured", h["id"])
 
     def mca(self, book, cpu, fs):
         """The forms llvm-mca can take and what it says of each. LLVM 23 crashes on a few instructions, so a listing that fails is halved until they are out."""
@@ -177,8 +193,8 @@ class Times(unittest.TestCase):
 
 
 class Finding(unittest.TestCase):
-    def names(self, q, **k):
-        return [h["name"] for h in atlas.find(q, **k)["hits"]]
+    def names(self, q, *a):
+        return [h["id"] for h in engine.find(q, *a)["hits"]]
 
     def test_by_name_meaning_and_property(self):
         self.assertEqual(self.names("fmla")[0], "fmla")
@@ -186,25 +202,25 @@ class Finding(unittest.TestCase):
         self.assertIn("ror", self.names("rotate right")[:2])
         self.assertEqual(self.names("vfmaq_f32")[0], "fmla")
         self.assertEqual(self.names("jne")[0], "jcc")
-        self.assertEqual(self.names("addl", arch="x86")[0], "add")
-        self.assertIn("sdiv", atlas.find("sdivv")["near"])
+        self.assertEqual(self.names("addl", "x86")[0], "add")
+        self.assertIn("sdiv", engine.find("sdivv")["near"])
 
     def test_every_hit_has_the_property(self):
-        for q, holds in (("reads flags", lambda b, f: {"NZCV", "EFLAGS"} & set(f["reads"])), ("needs avx512 compare", lambda b, f: any("avx512" in str(x) for x in f["ext"])), ("more than 4 cycles on this mac", lambda b, f: max(atlas.main_latency(m)) > 4 if (m := next((m for m in atlas.measured(f, b.arch) if "lat" in m), None)) else False)):
-            got = atlas.find(q, limit=500)
+        for q, holds in (("reads flags", lambda b, f: {"NZCV", "EFLAGS"} & set(f["reads"])), ("needs avx512 compare", lambda b, f: any("avx512" in str(x) for x in f["ext"])), ("more than 4 cycles on this mac", lambda b, f: max(atlas.main_latency(m) or atlas.main_latency(m, atmost=True)) > 4 if (m := next((m for m in atlas.measured(f, b.arch) if "lat" in m), None)) else False)):
+            got = engine.find(q, None, 500)
             if not atlas.have() and "mac" in q:
                 continue
             self.assertGreater(got["total"], 10, q)
             for h in got["hits"]:
-                b = atlas.book(h["arch"])
-                self.assertTrue(holds(b, b.forms[h["op"]]), (q, h["name"], h["op"]))
+                s = engine.one(h["set"])
+                self.assertTrue(holds(s.b, s.raw(h["form"])), (q, h["id"], h["form"]))
 
     def test_a_search_is_quick(self):
         import time
-        atlas.find("warm up")
+        engine.find("reads flags")
         t = time.process_time()
         for q in ("a", "add", "multiply", "reads flags", "kind:load"):
-            atlas.find(q)
+            engine.find(q)
         self.assertLess((time.process_time() - t) / 5, 0.25)
 
     def test_every_page_and_alias_opens(self):
@@ -214,8 +230,8 @@ class Finding(unittest.TestCase):
                 self.assertTrue(p["say"], name)
                 self.assertEqual(atlas.resolve(a, name), name)
             for name in random.Random(1).sample(sorted(b.pages), 60):
-                doc = atlas.page(a, name)
-                self.assertTrue(any(f["op"] == doc["start"] for f in doc["forms"]))
+                doc = engine.page(a, name)
+                self.assertTrue(all(engine.one(a).of(f["id"]) == name for f in doc["forms"]))
         for rule, names in atlas.FAMILIES:
             self.assertTrue(any(rule.match(n) for n in ARM.pages), rule.pattern)
             for n in names:
@@ -229,7 +245,7 @@ class Finding(unittest.TestCase):
         atlas.overlay(data, {"arch": "arm64", "source": "A made-up manual", "pages": {"add": {"say": "new", "n": 9}, "nope": {"say": "x"}}, "forms": {"ADDXri": {"ext": ["neon"], "t": {}}, "NOPE": {}}})
         self.assertEqual(data["pages"], {"add": {"say": "new", "kind": "x", "n": 1, "source": "A made-up manual"}})
         self.assertEqual(data["forms"], [{"op": "ADDXri", "ext": ["neon"], "fields": [], "t": {"apple-m3": 0}, "source": "A made-up manual"}])
-        with self.assertRaises(atlas.Unknown):
+        with self.assertRaises(engine.Refused):
             atlas.overlay(data, {"arch": "x86_64", "source": "x"})
 
 
@@ -237,16 +253,16 @@ class Outside(unittest.TestCase):
     def test_terminal(self):
         run = lambda *a: subprocess.run([sys.executable, str(ROOT / "explorer.py"), "isa", *a], capture_output=True, text=True, cwd=ROOT)  # noqa: E731
         r = run("fmla v0.4s, v1.4s, v2.4s")
-        for word in ("4e22cc20", "Rm", "Modelled", "C that becomes it"):
+        for word in ("4e22cc20", "Rm", "Modelled", "Source that becomes it"):
             self.assertIn(word, r.stdout)
         got = json.loads(run("--json", "--short", "4e22cc20").stdout)
-        self.assertEqual((got["is"], got["op"], got["form"]["text"]), ("line", "FMLAv4f32", "fmla v0.4s, v1.4s, v2.4s"))
+        self.assertEqual((got["is"], got["form"], got["whole"]["text"]), ("line", "FMLAv4f32", "fmla v0.4s, v1.4s, v2.4s"))
         r = run("frobnicate x0, x1")
         self.assertNotIn("Traceback", r.stdout + r.stderr)
 
     def test_a_source_line_leads_to_its_instructions(self):
-        got = tool.explain_lines(ROOT / "cpu/examples/saxpy.c", [(14, None)], "-O3", "arm64")
-        self.assertIn("fmla", [x["page"] for x in got["lines"][0]["instructions"]])
+        got = engine.listing(ROOT / "cpu/examples/saxpy.c", [(14, None)])
+        self.assertIn("fmla", [x["id"] for x in got["lines"][0]["rows"]])
 
     def test_every_instruction_in_the_explorers_examples_opens(self):
         """What the CPU explorer's listing links to: each line, labels and all, has a page. One assembler run a line, so a sample."""
@@ -255,11 +271,11 @@ class Outside(unittest.TestCase):
             lines = {" ".join(r["text"].split()) for f in sorted((ROOT / "cpu/examples").glob("*.c")) for r in core.compile_kernel(f.read_text(), "clang" if "clang" in core.tools()["compilers"] else "apple-clang", target)["rows"] if "text" in r}
             some = random.Random(2).sample(sorted(lines), min(90, len(lines)))
             with concurrent.futures.ThreadPoolExecutor(4) as pool:
-                for line, got in zip(some, pool.map(lambda x: atlas.look(x, arch), some)):
-                    self.assertTrue(got.get("page"), (arch, line))
+                for line, got in zip(some, pool.map(lambda x: engine.look(x, arch), some)):
+                    self.assertTrue(got.get("id"), (arch, line))
 
     def test_the_agents_server_names_no_cpu(self):
-        """perf/mcp.py finds an atlas by its place, so another kind of hardware can bring its own."""
+        """perf/mcp.py asks the shared atlas, which finds every set itself."""
         self.assertNotRegex((ROOT / "perf/mcp.py").read_text(), r"(?i)\barm64|x86|aarch64|cpu/isa")
         ask = [{"method": "initialize", "params": {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}}, {"method": "tools/call", "params": {"name": "instruction", "arguments": {"what": "add x0, x1, x2"}}},
                {"method": "tools/call", "params": {"name": "find_instructions", "arguments": {"query": "rotate right", "limit": 3}}}, {"method": "tools/call", "params": {"name": "instruction", "arguments": {}}}]
@@ -273,10 +289,11 @@ class Outside(unittest.TestCase):
             p.stdin.close()
             p.wait(20)
             p.stdout.close()
-        one = json.loads(got[1]["content"][0]["text"])["cpu"]
-        self.assertEqual((one["op"], one["page"]), ("ADDXrs", "add"))
-        self.assertIn("LLVM", one["form"]["modelled_note"])
-        self.assertEqual(len(json.loads(got[2]["content"][0]["text"])["cpu"]["hits"]), 3)
+        one = json.loads(got[1]["content"][0]["text"])
+        self.assertEqual((one["form"], one["id"]), ("ADDXrs:plain", "add"))
+        self.assertIn("not a measurement", one["whole"]["reading"])
+        self.assertEqual({t["source"] for t in one["whole"]["times"]}, {"measured"})
+        self.assertEqual(len(json.loads(got[2]["content"][0]["text"])["hits"]), 3)
         self.assertTrue(got[3]["isError"])
 
 
@@ -294,7 +311,7 @@ class Page(unittest.TestCase):
         cls.httpd.server_close()
 
     def call(self, name, body, key=None):
-        r = urllib.request.Request(f"{self.url}/cpu/api/{name}", json.dumps(body).encode(), {"X-Explorer-Key": key or self.key})
+        r = urllib.request.Request(f"{self.url}/atlas/api/{name}", json.dumps(body).encode(), {"X-Explorer-Key": key or self.key})
         try:
             with urllib.request.urlopen(r) as got:
                 return got.status, json.load(got)
@@ -303,12 +320,14 @@ class Page(unittest.TestCase):
                 return err.code, json.load(err)
 
     def test_calls(self):
-        self.assertEqual(self.call("isa_find", {"q": "fmla"})[1]["hits"][0]["name"], "fmla")
-        self.assertEqual(self.call("isa_change", {"arch": "arm64", "hex": "2000028b", "flip": 30})[1]["text"], "sub x0, x1, x2")
-        for name, body in (("isa_change", {"arch": "arm64", "hex": "zz"}), ("isa_change", {"arch": "arm64", "hex": "2000028b", "flip": 99}), ("isa_change", {"arch": "x86_64", "hex": "90", "part": 7, "value": 1}), ("isa_page", {"arch": "arm64", "name": "nope"}), ("isa_find", {"q": 3}), ("isa_look", {"text": "x" * 999})):
+        self.assertEqual(self.call("find", {"q": "fmla"})[1]["hits"][0]["id"], "fmla")
+        self.assertEqual(self.call("change", {"set": "arm64", "code": "2000028b", "bit": 30})[1]["text"], "sub x0, x1, x2")
+        for name, body in (("change", {"set": "arm64", "code": "zz"}), ("change", {"set": "arm64", "code": "2000028b", "bit": 99}), ("change", {"set": "x86_64", "code": "90", "part": 7, "field": "value", "value": 1}), ("page", {"set": "arm64", "id": "nope"}), ("find", {"q": 3}), ("look", {"text": "x" * 999}), ("change", {"set": "arm64"}), ("form", {"set": "nope", "id": "x"})):
             code, got = self.call(name, body)
             self.assertEqual(code, 422, (name, body, got))
-        self.assertEqual(self.call("isa_find", {"q": "a"}, "wrong")[0], 403)
+        self.assertEqual(self.call("find", {"q": "a"}, "wrong")[0], 403)
+        with urllib.request.urlopen(f"{self.url}/atlas/arm64/b.cond") as got:                 # a link to an instruction is the page itself
+            self.assertIn(b"isa.js", got.read())
 
     @unittest.skipUnless(CHROME and shutil.which("node"), "needs Chrome and node")
     def test_main_paths_in_a_browser(self):

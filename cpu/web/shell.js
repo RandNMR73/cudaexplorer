@@ -202,7 +202,7 @@ window.KX = (() => {
     tipBox.style.left = Math.min(innerWidth - w - 8, e.clientX + 14) + "px";
     tipBox.style.top = Math.max(8, Math.min(innerHeight - t - 8, e.clientY - t - 10)) + "px";
   }
-  const kind = (k) => h("span", { class: "kind " + k }, { measured: "Measured", translated: "Translated by Rosetta 2", modelled: "Modelled", simulated: "Simulated", recorded: "Recorded" }[k]);
+  const kind = (k) => h("span", { class: "kind " + k }, { measured: "Measured", sampled: "Sampled", documented: "Documented", translated: "Translated by Rosetta 2", modelled: "Modelled", simulated: "Simulated", recorded: "Recorded" }[k]);
   const num = (x, d = 2) => (x == null || !isFinite(x) ? "–" : x >= 1000 ? Math.round(x).toLocaleString("en-US") : x >= 100 ? x.toFixed(Math.min(d, 1)) : x.toFixed(d));
   const size = (b) => (b >= 1048576 ? +(b / 1048576).toFixed(1) + " MB" : b >= 1024 ? +(b / 1024).toFixed(1) + " KB" : b + " B");
   return { $, h, call, store, theme, flip, editor, splitter, tabs, listing, palette, keys, tip, kind, num, size };

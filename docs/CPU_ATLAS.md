@@ -1,13 +1,13 @@
 # CPU instruction atlas
 
 Every ARM (A64) and x86-64 instruction LLVM knows: its forms, its bits, what it reads and writes, how long it takes and where that number comes
-from.
+from. It is two sets, `arm64` and `x86_64`, in the [instruction atlas](../isa/FORMAT.md) that any hardware can join.
 
-    python3 explorer.py                                   # http://127.0.0.1:8770/cpu/isa.html, or Instructions on the CPU page
+    python3 explorer.py                                   # http://127.0.0.1:8770/atlas/, or Instructions on the CPU page
     python3 explorer.py isa 'fmla v0.4s, v1.4s, v2.4s'    # the same in the terminal
     python3 explorer.py isa --help                        # searches, source lines, records, bit edits, --json
 
-Click an instruction in the CPU explorer's listing, or in a source line, and its page opens. An address keeps the exact line, so it can be shared
+Click an instruction in the CPU explorer's listing, or in a source line, and its page opens. `/atlas/arm64/fmla` is always that instruction, and an address keeps the exact line, so it can be shared
 or bookmarked. `/` searches, `J` and `K` go through the forms, the arrow keys move along the bits, Enter flips one and Back undoes it.
 
 ![One line of ARM: its forms, bits, registers and times](cpu-atlas.png)
@@ -22,7 +22,7 @@ or bookmarked. `/` searches, `J` and `K` go through the forms, the arrow keys mo
 | Extension each x86 form needs | rules in `names.py`, by encoding and name | what clang asks for before it compiles the matching intrinsic, where there is one. The page says which |
 | Times **measured** | this chip, by `measure.py` | `perf/backends/cpu/costs`, made by other code |
 | Times **modelled** | LLVM's tables for named chips. Nothing ran | `llvm-mca` |
-| C that becomes it, intrinsics | each one compiled with the installed clang; the instruction it became is what is listed | itself |
+| Source that becomes it, intrinsics | each one compiled with the installed clang; the instruction it became is what is listed | itself |
 | Descriptions, nearest on the other side | written for this project (`describe.py`, `PAIRS` and `FAMILIES` in `atlas.py`) | nobody else yet: report a wrong one |
 
 LLVM has one table for every Apple chip up to the M5. It was written for the A7 of 2013. It also lends one table to several other chips; the page
@@ -31,7 +31,7 @@ names the owner.
 **x86 has no measured times.** This Mac would translate x86 code to ARM, so a stopwatch would time the translation.
 
 A form is one entry of LLVM's tables. That is finer than a manual's in some places (each vector width is one) and coarser in others: `add x0, x1, x2`
-and `add x0, x1, x2, lsl #4` are one form with different costs. Where that matters the atlas times both and shows a row for each.
+and `add x0, x1, x2, lsl #4` are one form with different costs. Where that matters the atlas times both and gives each a name: `ADDXrs:plain` and `ADDXrs`.
 
 ## How the times are made
 
@@ -62,14 +62,8 @@ It refuses to start while `perf/check.py cpu --grade` runs, and saves nothing if
 
 ## For agents
 
-`perf/mcp.py` offers `instruction` and `find_instructions`. It knows no CPU: any folder with an `isa/tool.py` is an atlas, so another kind of hardware
-can bring its own. The program is called as
-
-    tool.py --json --short [--arch=NAME] -- WHAT          a mnemonic, a line, hex bytes, an intrinsic or FILE:LINE
-    tool.py --json --short [--arch=NAME] --record=ID      a saved record's costliest lines
-    tool.py --json --short [--arch=NAME] --find --limit=N -- QUERY
-
-prints one JSON answer, or a sentence on stderr and a nonzero exit when it can't.
+`perf/mcp.py` offers `instruction` and `find_instructions` over every set in the project. `python3 explorer.py isa --json --short` answers the same from a
+shell, and prints a sentence on stderr with a nonzero exit when it can't. [isa/FORMAT.md](../isa/FORMAT.md) has every field.
 
 ## Building the data again
 
@@ -95,9 +89,9 @@ keys above are taken. An added file can't remove a form or change a time.
 
 | File | What it does |
 | --- | --- |
-| `cpu/isa/atlas.py` | everything asked of the data: pages, lines, edits, searches |
-| `cpu/isa/tool.py` | the terminal, the server's calls and other programs |
+| `cpu/isa/book.py` | the two sets as the shared atlas asks for them, what a C file's lines become, and `--measure` |
+| `cpu/isa/atlas.py` | loads the data, puts the two kinds of time side by side, and reads and writes lines through LLVM |
 | `cpu/isa/build.py`, `walk.cpp`, `learn.py`, `names.py`, `describe.py`, `x86.py` | make the data |
 | `cpu/isa/measure.py`, `bench.c` | make the times |
-| `cpu/web/isa.html`, `isa.js`, `isa.css` | the page |
+| `isa/` | search, the page, the terminal and the checker, for every set |
 | `cpu/isa/tests/` | tests, about a minute: `python3 -m unittest cpu/isa/tests/test_isa.py`. The page's test needs Google Chrome and node, and is skipped without them |
