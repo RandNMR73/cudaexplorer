@@ -5,7 +5,9 @@
     python3 nvidia_probe.py --no-driver > l4.json       NVML and CUDA only, without talking to the driver directly
 
 One file, Python 3.8 or later, nothing to install, no administrator rights. It ran on an L4 (AD104, driver 620.70.10) on 2026-12-23 and
-on no other card. There the driver gave no memory slices by partition (FB_GET_FS_INFO: not supported). If a call fails, the output says which one and with what status, and the rest still runs.
+on no other card. There everything was answered but FB_GET_FS_INFO, the
+cache slices by partition: gVisor, the sandbox it ran in, passes that call on only to a container with NVIDIA's "profiling" capability.
+FB_GET_INFO needs "graphics" there, and FB_GET_INFO_V2, tried next, gave all of its values. If a call fails, the output says which one and with what status, and the rest still runs.
 
 It only reads. Three sources, kept apart so they can be compared:
   nvml    libnvidia-ml.so.1: name, cores, bus width, memory, PCI device id (the model's number, not the card's)

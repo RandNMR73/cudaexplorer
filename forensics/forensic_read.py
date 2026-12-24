@@ -32,9 +32,9 @@ def bits(mask, slots):
 
 
 def drawn(mask, slots):
-    """The mask as digits, slot 0 first, in fives: a long run of digits would be taken for a number that names a unit and dropped."""
+    """The mask as digits, slot 0 first. Ten or more go in fives: a run that long would be taken for a number that names a unit and dropped."""
     d = "".join(map(str, bits(mask, slots)))
-    return " ".join(d[i:i + 5] for i in range(0, slots, 5))
+    return d if slots < 10 else " ".join(d[i:i + 5] for i in range(0, slots, 5))
 
 
 def ones(mask):
@@ -347,9 +347,17 @@ def nvidia(answers):
             notes.append("Cache slices on, by partition: " + ", ".join(f"{f['fbp']}: {ones(f['slice_mask'])}" for f in d["fbps"] if f.get("slice_mask")) + ".")
         if n.get("mig"):
             notes.append("The GPU is split into instances (MIG), so the counts may be one instance's.")
-        failed = sorted({x["call"].split()[0] for x in answers.get("calls") or [] if x.get("error") or x.get("status")})
+        each = lit.get("slices_per_ltc")
+        if mem.get("slices_on") and mem.get("ltcs_on") and each:
+            missing = mem["ltcs_on"] * each - mem["slices_on"]
+            notes.append(f"{mem['slices_on']} cache slices in {mem['ltcs_on']} caches of {each}: " + (f"{missing} are off." if missing > 0 else "none is off in the partitions that are on."))
+        asked = {}                                                          # by question, whichever version of the call answered it
+        for x in answers.get("calls") or []:
+            ask_ = x["call"].replace("_V2", "")
+            asked[ask_] = asked.get(ask_, False) or not (x.get("error") or x.get("status"))
+        failed = sorted({k.split()[0] for k, ok in asked.items() if not ok})
         if failed:
-            notes.append(f"Calls that failed at least once: {', '.join(failed)}.")
+            notes.append(f"No answer from {', '.join(failed)}.")
         out.append(chip("NVIDIA", "gpu", n.get("name"), {"arch": d.get("arch"), "impl": d.get("impl"), "revision": d.get("revision"), "pci_device": n.get("pci_device")}, units, [x for x in notes if x], bool(n.get("mig"))))
     return out
 

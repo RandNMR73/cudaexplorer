@@ -169,7 +169,22 @@ class Nvidia(unittest.TestCase):
         v = judged(probe(fake_nvidia.rtx5090(), "NVIDIA GeForce RTX 5090", 21760))
         self.assertEqual((row(v, "gpc"), row(v, "tpc"), row(v, "sm"), v["off"][0]["missing"]), ((11, 12, 1), (85, 96, 11), (170, 192, 22), [7]))
         self.assertEqual([p["name"] for p in v["products"] if p["fits"]], ["GeForce RTX 5090"])
-        self.assertTrue(any("GPC 11 11111 111." in e["text"] for e in v["evidence"]), "all masks are shown, to the last")
+        self.assertTrue(any("GPC 11 11111111." in e["text"] for e in v["evidence"]), "all masks are shown, to the last")
+
+    def test_what_one_l4_said(self):
+        """The answers of one real L4 on 2026-12-23, typed in again without what isn't used. Another card can have another TPC off."""
+        masks = {0: 0b111011, 1: 63, 2: 63, 3: 63, 4: 63}
+        refused = [{"call": f"FB_GET_INFO {k}", "status": 0x56} for k in ("bus_width", "fbp_mask")] + [{"call": f"FB_GET_INFO_V2 {k}", "status": 0} for k in ("bus_width", "fbp_mask")]
+        v = judged({"format": "nvidia-probe/1", "problems": [], "calls": [{"call": "MC_GET_ARCH_INFO", "status": 0}, *refused, {"call": "FB_GET_FS_INFO partitions", "status": 0x56}], "gpus": [{
+            "nvml": {"name": "NVIDIA L4", "cores": 7424, "bus_width": 192, "mig": None, "pci_device": "10de:27b8"}, "cuda": {"sms": 58, "bus_width": 192},
+            "driver": {"arch": 0x190, "impl": 4, "revision": 0xA1, "design": {"gpcs": 12, "fbps": 6, "tpcs_per_gpc": 6, "sms_per_tpc": 2, "ltcs": 12, "slices_per_ltc": 4},
+                       "now": {"gpcs_on": 5, "cores_on": 7424}, "memory": {"bus_width": 192, "fbps_on": 3, "fbp_mask": 7, "l2_bytes": 48 << 20, "ltcs_on": 6, "slices_on": 24, "ltc_mask": 63},
+                       "gpc_mask": 31, "tpc_masks": {str(g): m for g, m in masks.items()}, "gpcs": [{"gpc": g, "place": g, "tpc_mask": m} for g, m in masks.items()], "fbp_mask": None, "fbps": []}}]})
+        self.assertEqual([row(v, x) for x in ("gpc", "tpc", "sm", "mem_bits", "l2_mb")], [(5, 5, 0), (29, 30, 1), (58, 60, 2), (192, 192, 0), (48, 48, 0)])
+        self.assertEqual((v["die"], v["off"][0]["slots"], v["off"][0]["missing"], v["disagreements"], v["products"][0]["name"], v["products"][0]["fits"]), ("ad104", [[0, 2]], [], [], "L4", True))
+        self.assertTrue(any("GPC 0 110111," in e["text"] for e in v["evidence"]))
+        self.assertIn("No answer from FB_GET_FS_INFO.", v["notes"])
+        self.assertIn("24 cache slices in 6 caches of 4: none is off in the partitions that are on.", v["notes"])
 
     def test_only_our_gpu_is_asked_for(self):                             # a shared computer: the driver lists everyone's
         fake = fake_nvidia.l4(attached=(0x80, 0x100, 0x300))
@@ -195,7 +210,7 @@ class Nvidia(unittest.TestCase):
     def test_refused_masks_leave_the_counts(self):
         v = judged(probe(fake_nvidia.l4(refuse=(0x2080122A, 0x2080122B, 0x20803801, 0x20801346))))
         self.assertEqual((row(v, "sm"), v["off"]), ((58, 60, 2), []))
-        self.assertTrue(any("failed" in n for n in v["notes"]))
+        self.assertTrue(any("No answer from" in n for n in v["notes"]))
 
     def test_name_and_counts_that_differ(self):
         v = judged(probe(fake_nvidia.l4(), "NVIDIA GeForce RTX 4070 Ti"))

@@ -49,6 +49,13 @@ The L4 corrected two things. The driver also gives counts that look like the des
 AD102's. They are limits of the family, so the full design of an NVIDIA die comes from the catalogue, and certainty there is medium at most. And on a
 shared computer the driver's list holds other people's GPUs, which it refuses to open, so the script looks for its own by PCI address and leaves the rest alone.
 
+On that card TPC 2 of GPC 0 was off. That is one card: which TPC is off differs from card to card, and another L4 can have it elsewhere.
+
+One question had no answer there, `FB_GET_FS_INFO`, the cache slices by partition. The driver's table lets any program ask it, but the card was in a gVisor
+sandbox, which passes it on only to a container with NVIDIA's "profiling" capability and otherwise says "not supported" itself. (Read in gVisor's source, not
+tried.) The totals still show that no slice is off in the partitions that are on: 24 slices in 6 caches of 4. `FB_GET_INFO` fails there for the same reason,
+without "graphics", and `FB_GET_INFO_V2` gives the same values.
+
 A Tenstorrent mask counts columns or rows in NoC 0 order. The reader also gives their places on the die by the table in Tenstorrent's driver library.
 In its example reports for a p100 and a p150 the two columns that are off are the last two places in that table, so they may be the firmware's
 choice and not where a defect is (inferred). A p150 reads 140 cores with firmware before 19.5 and 120 after, by Tom's Hardware.
