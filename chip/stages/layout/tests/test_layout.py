@@ -10,6 +10,8 @@ import re
 import shutil
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from collections import Counter
 from pathlib import Path
@@ -132,6 +134,29 @@ class Layout(unittest.TestCase):
         record = json.loads((kept("counter") / "run.json").read_text())
         for field in ("process", "corner", "tool", "top", "files", "identity", "rc_rules", "steps"):
             self.assertIn(field, record)
+
+    def test_stopping_a_stage_stops_the_layout_it_started(self):
+        """Another stage asks for the layout with routed(job). When that job is stopped, nothing may go on in the background."""
+        d = folder.add(designs.make(Path(TMP).resolve() / "halted", {"counter.sv": designs.COUNTER}, top="counter", clock="clk", period_ns=2))
+        stages.run("gates", d)
+        job = stages.Job(stages.find("layout"), d, Path(TMP), {})
+        ended = []
+
+        def ask():
+            try:
+                stages.find("layout").module.routed(job)
+            except stages.Stopped:
+                ended.append("stopped")
+        t = threading.Thread(target=ask)
+        t.start()
+        until = time.monotonic() + 60
+        while time.monotonic() < until and "(step" not in job.said:
+            time.sleep(0.05)
+        self.assertIn("(step", job.said)
+        job.stopped = True
+        t.join(20)
+        self.assertEqual(ended, ["stopped"])
+        self.assertFalse(stages.kept(d, "layout"), "the layout was finished all the same")
 
     def test_what_cannot_fit_says_so(self):
         got = stages.run("layout", self.at["core"], {"utilisation": 100})
