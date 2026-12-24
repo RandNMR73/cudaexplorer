@@ -91,8 +91,10 @@ def problems(chip):
         if isinstance(w.get("holds"), dict) and isinstance(w["holds"].get("value"), (int, float)) and w["holds"]["value"] <= 0:
             out.append(f"{at}: holds is a number of cycles above 0")
         for i, f in enumerate(w.get("feeds", [])):
-            if not isinstance(f.get("to"), list) or not f["to"] or f.get("as") not in WAYS or [k for k in f if k not in ("to", "as", "latency")]:
-                out.append(f"{at}: feeds {i + 1} is {{\"to\": [classes], \"as\": \"data\" or \"address\" or left out, \"latency\"}}")
+            if not isinstance(f.get("to"), list) or not f["to"] or f.get("as") not in WAYS or [k for k in f if k not in ("to", "as", "latency", "later")]:
+                out.append(f"{at}: feeds {i + 1} is {{\"to\": [classes], \"as\": \"data\" or \"address\" or left out, \"latency\", \"later\" or left out}}")
+            if "later" in f:
+                out += value(f"{at}: feeds {i + 1}, later", f["later"], curves)
             out += value(f"{at}: feeds {i + 1}, latency", f.get("latency"), curves)
     for c in chip["curves"]:
         at = f"{chip['id']}, curve {c.get('name')!r}"

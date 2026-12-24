@@ -66,6 +66,8 @@ The model doesn't work it out from `rate` here, because a class can also be slow
 `late` is how many cycles later than the rest the number added may come, for a multiply-and-add.
 `feeds`, for an in-order core: users that get this class's result at another time than `latency` says: `[{"to": ["store"], "as": "data", "latency": {…}}, …]`, counted from its start, so 0 is the same cycle.
 `as` is `data` or `address`, the two inputs of a load or store; every input of another class is `data`. Left out: both. The first line that fits counts, and `latency` for everybody else. An out-of-order core doesn't read it yet.
+`later` on such a line, `{"value", …}` too: a user that starts too early to have had the result `later` cycles after the feed gives its own results that many cycles later, by its
+`latency` and by every feed. That is a late adder: an add can start with the one it needs, but then its result comes a cycle later.
 Use these ids where they fit, and add your own where they don't: `int` `shift` `flags` `mul` `div` `bits` `branch` `jump` `load` `store` `fp` `fdiv` `simd` `crypto` `move` `zero` `nop` `atomic`,
 and for a GPU or a matrix engine `math` `matrix` `memory` `texture` `sync` `pack` `unpack`.
 

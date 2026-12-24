@@ -167,6 +167,22 @@ class Rules(unittest.TestCase):
         inorder = {**TOY, "cores": [{"id": "a", "order": "in"}]}
         self.assertEqual(len(says(model.run(inorder, "a", [op("mul", defs=f"x{i}") for i in range(3)], 60))), 1)
 
+    def test_a_late_adder(self):
+        """An add may start with the add it needs, in a second adder a cycle later down the pipe, and then its own result is a cycle later too."""
+        feeds = {"int": [{"to": ["int"], "latency": v(0), "later": v(1)}], "load": [{"to": ["int"], "latency": v(1), "later": v(1)}]}
+        work = [{**w, **({"feeds": feeds[w["id"]]} if w["id"] in feeds else {}), **({"latency": v(2)} if w["id"] == "load" else {})} for w in TOY["work"]]
+        chip = {**TOY, "work": work, "cores": [{"id": "a", "order": "in"}], "pipeline": [{**p, "width": v(2)} if p["id"] == "decode" else p for p in TOY["pipeline"] if p["id"] not in ("sched", "lsq", "fpq")]}
+        run = lambda *ops, **more: model.run(chip, "a", [dict(x) for x in ops], 60, **more)  # noqa: E731
+        starts = lambda got: [x["issued"] - got["life"][0]["issued"] for x in got["life"]]  # noqa: E731
+        a, b, c, d = op("int", "x9", "x1"), op("int", "x1", "x2"), op("int", "x2", "x3"), op("int", "x3", "x4")
+        self.assertEqual(starts(run(a, b, c, d, keep=(0, 1))), [0, 0, 1, 2])   # b is late, so c gets b's result a cycle later, and is late in its turn
+        self.assertAlmostEqual(run(a, b)["cycles"], 1, delta=.05)              # one pair still starts together
+        self.assertAlmostEqual(run(op("int", "x1 x2", "x0"), op("int", "x2 x0", "x1"))["cycles"], 2, delta=.05)
+        self.assertAlmostEqual(run(op("int", "x1 x2 flags", "x0 flags"), op("int", "x4 x5 flags", "x3 flags"))["cycles"], 2, delta=.05)
+        self.assertAlmostEqual(run(op("load", "x0", "x1"), op("int", "x0 x1", "x0"))["cycles"], 3, delta=.05)
+        idle = op("int", "x9", "x8")                                           # late enough to have b's operand the ordinary way: nothing is added
+        self.assertEqual(starts(run(a, idle, b, c, keep=(0, 1))), [0, 0, 1, 1])
+
     def test_removed_and_joined(self):
         """A copy takes a slot and no unit, and its reader waits for the copied. A joined branch takes neither."""
         got = go([op("int", "x1", "x1"), op("move", "x1", "x2", removed=True), op("int", "x2", "x1"), op("branch", taken=True, joined=True)], 100)
