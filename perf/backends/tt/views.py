@@ -299,7 +299,8 @@ def memory(what, which=None, arch=None) -> dict:
             if not found:
                 raise logs.BadLog(f"No operation {which} in {alone.name}. --list shows them.")
             op = max(found, key=lambda o: o["tensors"])
-            dev = next(iter(book.rows("devices")), None)
+            number = book.chip(op["id"])
+            dev = next(iter(book.rows("devices", "device_id = ?", number)), None)
             if dev is None:
                 raise logs.BadLog(f"{alone.name} describes no chip.")
             fit = [c for c in chips.CHIPS.values() if c.id == getattr(chips.find(arch), "id", None) or not arch and _bytes_of_l1(c) == dev["worker_l1_size"]]
@@ -308,11 +309,12 @@ def memory(what, which=None, arch=None) -> dict:
             chip = fit[0]
             got = book.layout(op["id"], None, dev["device_id"])
             l1, notes = _l1(got), got["notes"]
+            tray = next((p for p, mine in book.physical().items() if mine == number), number)
+            if tray != number:
+                notes.append(f"This report calls the chip {number}. Its device logs call it {tray}.")
         out = {"source": "recorded", "report": str(alone), "example": "", "arch": chip.id, "name": chip.name, "clock": chip.clock,
                "run": {"at": ops.index(op), "id": str(op["id"]), "op": op["op"], "chip": dev["device_id"], "cycles": None, "seconds": None}}
         notes.append("This is a memory report alone. It has no times, so there is no traffic to show.")
-        if not l1["buffers"]:
-            notes.append(NO_BUFFERS)
         record = _how("noc", "counters", "l1")
     elif path.suffix == ".json":
         trace = noc(what, which, arch)
@@ -326,7 +328,7 @@ def memory(what, which=None, arch=None) -> dict:
         log = report(what)
         run = pick(log, which)
         chip, out = _head(what, log, run)
-        found = memory_.books(log.path) if what not in EXAMPLES else []
+        found = memory_.books(log.path) if what not in EXAMPLES else logs._near(log.path, "db.sqlite")
         if len(found) == 1:
             with memory_.Book(found[0]) as book:
                 op, dev, nth, said = book.find(run, log)
@@ -334,7 +336,7 @@ def memory(what, which=None, arch=None) -> dict:
                 if op is not None:
                     got = book.layout(op, run.op, dev, nth)
                     l1 = _l1(got)
-                    notes += got["notes"] + ["Cores are numbered as programs number them, from 0,0. The other views use places on the chip."] + ([] if l1["buffers"] else [NO_BUFFERS])
+                    notes += got["notes"] + ["Cores are numbered as programs number them, from 0,0. The other views use places on the chip."]
         elif found:
             notes.append(f"{len(found)} memory reports lie near this one, and nothing says which belongs to it. Copy the right db.sqlite beside it.")
         banks = int(logs.number(run.row.get("AVAILABLE WORKER CORE COUNT"), 0) or 0) or log.grid
@@ -350,9 +352,6 @@ def memory(what, which=None, arch=None) -> dict:
     known = {"code": sum(s["bytes"] for s in sizes if s["kind"] == "code"), "tensors": sum(t["each"] for t in here), "source": "modelled"} if not l1 and sizes and all(t["each"] for t in here) else None
     levels = [level | {"traffic": (told := [*flows.get(level["id"], []), *counters.get(level["id"], [])]), "used": memory_.used(level["id"], told)} for level in memory_.levels(chip)]
     return out | {"levels": levels, "l1": l1, "known": known, "sizes": sizes, "notes": notes, "record": record}
-
-
-NO_BUFFERS = "This launch recorded no circular buffers: a program from the cache doesn't. Gaps may hold them."
 
 
 def _bytes_of_l1(chip):

@@ -138,12 +138,14 @@ of cache, but no Tensix program goes through them. `tt memory` lists every level
 
 | In the view | Needs | Limits |
 | --- | --- | --- |
-| L1 by address: circular buffers, tensors, free space | TT-NN's memory report, `db.sqlite`, beside the performance report or on its own. The view prints the setting | a launch from the program cache records no circular buffers, so the gaps are called "free, or circular buffers". Kernel code has no address: it lies in tt-metal's own area at the bottom |
+| L1 by address: circular buffers, tensors, free space | TT-NN's memory report, `db.sqlite`, beside the performance report or on its own. The view prints the setting | some launches record no circular buffers, from the program cache or not, so the gaps are called "free, or circular buffers". Kernel code has no address: it lies in tt-metal's own area at the bottom |
 | sizes without addresses | `ops_perf_results*.csv` | kernel sizes are `recorded`, tensor sizes are `modelled` from their shapes |
 | bytes to and from DRAM and each L1 | `TT_METAL_DEVICE_PROFILER_NOC_EVENTS=1` | bytes are `recorded`. Without it, DRAM traffic is `modelled` as each input read once and each output written once, which is the least it can be if all of each tensor is used |
 | L1's ports, unpackers, packer | the performance counters | how busy they were, never bytes |
 
-No saved example has a memory report, so the map by address was tried only on reports that the tests write.
+The map by address is checked on one real memory report, the one that belongs to the `blackhole-matmul` example: every piece is where the report's own tables put it.
+That run was on one chip of a tray, and TT-NN files its tensors under the program's number for the chip (1) and its circular buffers under the tray's (0). The view reads both.
+Where several chips' buffers differ and the numbers don't settle whose they are, it says so and draws none. No recorded report tries that case.
 
 ![The memory levels in a recorded matrix multiply](tt-memory.jpg)
 
