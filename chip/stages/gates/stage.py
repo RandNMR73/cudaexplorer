@@ -197,6 +197,7 @@ def told(job, v, before, proof):
         caveats.append(f"{v.top} has no parameter {', '.join(v.read.lost)}, so what chip.json gives for it had no effect.")
     if v.when:
         caveats.append("The times are ABC's, from the process's own tables. They leave out all wires, the time a register itself takes, and how long before the clock its input must be steady. "
+                       "For each cell ABC takes the slower of rising and falling, so with many XORs in a row they come out somewhat too long. "
                        f"Each path starts as if a {lib.process.driver} drove it. The Timing stage is the one to ask for a clock's limit.")
     if not lib.process.real:
         caveats.append(f"{lib.process.name} is a process for teaching: no factory makes it. Use it to compare versions, not to say what a chip would be.")

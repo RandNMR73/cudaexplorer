@@ -26,6 +26,9 @@ All are estimates for a named process, tool and corner. asap7 is a process for t
 
 A clock's limit, slack and other corners are the Timing stage's. This one only says which logic is deepest, before anything is placed.
 
+Beside OpenSTA, on the same 17 cells of an 8x8 multiply-add in sky130hd without wires, ABC's time was 7% longer (3,193 ps against 2,971), and 2% longer than OpenSTA's own slowest path. 11 cells agreed
+within 0.5 ps. The rest is mostly XOR cells: ABC takes the slower of rising and falling for each, where OpenSTA follows one edge through.
+
 ABC also prints a slowest path of its own. It isn't shown: at some cells it goes on to an input that is ready long before the cell's output, which can't be the one it waits for. The path here follows
 the latest input of each cell instead. Another path can be just as slow.
 
@@ -34,7 +37,8 @@ the latest input of each cell instead. Another path can be just as slow.
 Yosys notes the source line of what it makes, but ABC, which picks the final cells, drops that. So it is found again (`trace.py`): the netlist from just before ABC still has the lines, and a cell in the
 finished one is matched to the logic between the same registers and signals that computes the same thing.
 
-- A cell with one line is counted there. Registers go to the line that gives them their value, and a memory's cells to its declaration.
+- A cell with one line is counted there. Registers go to the line that gives them their value, also where
+  the cell only gives the opposite of its bit, as all of asap7's do, and ABC has taken the inverter behind it into other logic. A memory's cells go to its declaration.
 - A cell that several lines share, or whose line is lost, is under "No single line". It is never divided among lines. "And shared with other lines, up to" says how much of that a line has a part in; those don't add up.
 
 ## Memories

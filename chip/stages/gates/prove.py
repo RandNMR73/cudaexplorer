@@ -33,6 +33,7 @@ def run(job, v) -> dict:
     past = set()
     for m in todo:
         zero = zeros(gold[m])
+        turned(gold[m], gates[m], {c: v.held[m][c] for c in v.turned[m]}, v.lib.cells)
         for c in gold[m]["cells"].values():
             if c["type"] in {flow.box_name(x) for x in v.kept}:
                 past |= in_step(c, gold[m], next(g for g in gates[m]["cells"].values() if g["type"] == c["type"]), gates[m], zero)
@@ -84,6 +85,24 @@ def run(job, v) -> dict:
                         "The proof starts from a state in which the source and the gates agree, as after a reset. It takes the process's cells to do what their library says, and Yosys to have read the source rightly."]}
 
 
+def turned(was, now, cells, library):
+    """A register whose cell gives the opposite of its bit gets the bit itself back, under its name, so that both sides can be compared by it: the cell, an inverter, the named
+    wire, a second inverter, and then what the cell drove. Two inverters change nothing."""
+    new = itertools.count(1 + max((b for n in now["netnames"].values() for b in n["bits"] if isinstance(b, int)), default=1))
+    for cell, (name, k) in cells.items():
+        pins = now["cells"].get(cell, {}).get("connections", {})
+        pin = next((p for p in pins if pins[p] and library[now["cells"][cell]["type"]].pins.get(p) == "output"), None)
+        if pin is None or name not in was["netnames"] or name in now["ports"]:
+            continue
+        (old,), own, bit = pins[pin], next(new), next(new)
+        pins[pin] = [own]
+        for a, y, what in ((own, bit, "is"), (bit, old, "not")):
+            now["cells"][f"$turned${cell}${what}"] = {"type": "$_NOT_", "port_directions": {"A": "input", "Y": "output"}, "connections": {"A": [a], "Y": [y]}, "parameters": {}, "attributes": {}}
+        bits = now["netnames"].setdefault(name, {"hide_name": 0, "bits": [], "attributes": {}})["bits"]
+        bits += [None] * (k + 1 - len(bits))
+        bits[k] = bit
+
+
 def once(was, now, registers):
     """Leave each wire one name to be compared by. Where the gates have one wire for two of the source's, Yosys would take each as the proof of the other, and get nowhere."""
     used = [set(), set()]
@@ -102,7 +121,7 @@ def once(was, now, registers):
     names = [n for n in was["netnames"] if n in now["netnames"] and n not in was["ports"]]
     for name in sorted(names, key=lambda n: n not in registers):        # registers first
         pairs = list(zip(was["netnames"][name]["bits"], now["netnames"][name]["bits"]))
-        free = [k for k, pair in enumerate(pairs) if not any(b in u for b, u in zip(pair, used))]
+        free = [k for k, pair in enumerate(pairs) if None not in pair and not any(b in u for b, u in zip(pair, used))]
         if len(free) < len(pairs):                                      # the bits that nothing else speaks for get names of their own
             for mod, i in ((was, 0), (now, 1)):
                 del mod["netnames"][name]
