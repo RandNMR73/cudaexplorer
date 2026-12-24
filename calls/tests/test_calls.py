@@ -54,6 +54,18 @@ class Calls(unittest.TestCase):
         self.assertEqual((p["n"], p["made_up"]), (32, []))
         self.assertEqual([v for k, v in left(p) if k == "f"][:32], [.5] * 32)
 
+    def test_what_a_number_is_for(self):
+        """A step is 1, a start is 0, and a number that elements are compared with is no size."""
+        for source, want in (("void f(float *x, int n, int stride) { for (int i = 0; i + stride < n; i += 2 * stride) for (int j = 0; j < stride; j++) x[i + j] += x[i + j + stride]; }", {"n": 256, "stride": 1}),
+                             ("int f(const int *a, int n, int key) { int lo = 0, hi = n - 1; while (lo <= hi) { int m = (lo + hi) / 2; if (a[m] == key) return m; if (a[m] < key) lo = m + 1; else hi = m - 1; } return -1; }", {"n": 256, "key": 3}),
+                             ("int f(const int *a, int lo, int hi) { int t = 0; for (int j = lo; j < hi; j++) t += a[j]; return t; }", {"lo": 0, "hi": 256}),
+                             ("int f(const int *p, const int *end_, int n, int most) { int t = 0; while (n--) if (*p++ > most) t++; return t; }", {"n": 256, "most": 3})):
+            p = plan(source)
+            made = dict(x.split(" = ") for x in p["made_up"] if " = " in x)
+            self.assertEqual(made, {k: str(v) for k, v in want.items()}, source)
+        p = plan("typedef struct { int w, h, stride; const unsigned char *px; } im; int f(const im *m) { int t = 0; for (int y = 0; y < m->h; y++) for (int x = 0; x < m->w; x++) t += m->px[y * m->stride + x]; return t; }", small=4096)
+        self.holds(p, m=1, **{"m.px": p["n"] ** 2})
+
     def test_structs_lists_trees_and_text(self):
         node = "struct node { int v; struct node *next; };\n"
         p = plan(node + "int total(const struct node *l) { int t = 0, k = 0; for (; l; l = l->next) t += l->v, k++; return k; }")
@@ -90,6 +102,26 @@ class Calls(unittest.TestCase):
         with self.assertRaises(c.Broken) as got:
             plan("int f(int x) {\n  return y;\n}")
         self.assertEqual((got.exception.problems[0]["line"], got.exception.problems[0]["col"]), (2, 10))
+
+    def test_words_around_a_name(self):
+        for head in ('__attribute__((section("__TEXT,k"), noinline)) int f(int x)', "int __attribute__((aligned(4))) f(int x)", "static inline int f(int x)", "int\nf(int x)", "int in_ram(f)(int x)"):
+            p = plan("#define in_ram(x) __attribute__((noinline)) x\n" + head + " { return x + 1; }")
+            self.assertEqual((p["function"], left(p)[-1]), ("f", ("i", 4)), head)
+        self.assertEqual(plan("[[nodiscard]] int f(int x) { return x + 1; }", lang="c++")["function"], "f")
+
+    def test_the_numbers_are_the_cpu_explorers(self):
+        """The same random numbers as fill() in cpu/harness.h, written out again here."""
+        p = plan("//@ n = 20\nvoid f(int n, const float *x, const int *k, float *y, int *z) { for (int i = 0; i < n; i++) y[i] = x[i], z[i] = k[i]; }")
+        def rolls(seed):
+            s = (seed * 2654435761 + 1) & 0xffffffff
+            while True:
+                s = (s ^ s << 13) & 0xffffffff
+                s ^= s >> 17
+                s = (s ^ s << 5) & 0xffffffff
+                yield s
+        got, a, b = left(p), rolls(1), rolls(2)
+        self.assertEqual([v for k, v in got if k == "f"], [.5 + (next(a) >> 9) / (1 << 23) for _ in range(20)])
+        self.assertEqual([v for k, v in got if k == "i"], [next(b) & 63 for _ in range(20)])
 
     def test_code_that_cannot_run_here_is_a_guess(self):
         p = plan("void f(unsigned *x, int n) { while (n--) *(volatile unsigned *)0x40014000 = x[n]; }")
