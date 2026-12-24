@@ -113,4 +113,13 @@ def chip_run(body):
         RUNNING.release()
 
 
-API = {k: said(v) for k, v in {"chip_state": lambda _: chip.state(), "chip_run": chip_run, "state": state, "run": run, "open": reopen, "rows": rows, "signals": signals, "longest": longest}.items()}
+def chip_stops(body):
+    """Where a sweep that the page ran, value by value, stops helping."""
+    points, name = body.get("points"), text(body, "param")
+    if name not in chip.params() or not isinstance(points, list) or not all(isinstance(p, dict) and {"value", "cycles", "loss"} <= set(p) for p in points):
+        raise Refused("stops needs a param, and points with value, cycles and loss.")
+    got = {"param": name, "stops": chip.stops(points)}
+    return {**got, "text": chip.show_stops(got)}
+
+
+API = {k: said(v) for k, v in {"chip_state": lambda _: chip.state(), "chip_run": chip_run, "chip_stops": chip_stops, "state": state, "run": run, "open": reopen, "rows": rows, "signals": signals, "longest": longest}.items()}

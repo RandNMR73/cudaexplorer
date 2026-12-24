@@ -1,4 +1,4 @@
-"""The explorers' local server: the CPU explorer at /cpu/, Tenstorrent's at /tt/, hardware designs at /rtl/, the instruction atlas at /atlas/, the recorded GPU one at /ide/ and /isa/.
+"""The explorers' local server: the CPU explorer at /cpu/, Tenstorrent's at /tt/, hardware designs at /rtl/, the chip designer at /chip/, the instruction atlas at /atlas/, the recorded GPU one at /ide/ and /isa/.
 
 It compiles and runs code, so it only listens on 127.0.0.1, answers only to that name (no DNS rebinding) and takes an
 API call only with the key in its own page, which another site can't read. The key is also in state.json (mode 0600)
@@ -203,6 +203,7 @@ def rtl(name):
 
 PAGES = {"cpu": (WEB, API), "tt": (ROOT / "tt/web", {**ttapi.API, "draft": api_draft, "drafted": api_drafted}),
          "rtl": (ROOT / "rtl/web", {n: rtl(n) for n in ("state", "run", "open", "rows", "signals", "longest")}),
+         "chip": (ROOT / "chip/web", {n: rtl("chip_" + n) for n in ("state", "run", "stops")}),
          "atlas": (ROOT / "isa/web", {name: isa_api(call) for name, call in isa.API.items()})}
 
 
