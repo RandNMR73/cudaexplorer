@@ -54,6 +54,7 @@ For Claude Code: `claude mcp add perf -- python3 /path/to/perf/mcp.py`.
 | `read_record` | one part of a record, in pages, and for one unit if asked |
 | `look` | single cycles of a record, for hardware that keeps them, such as [RTL](PERF_RTL.md): pipeline rows and signals |
 | `compare` | what changed between two records |
+| `flame` | memory and time in a whole program, by path of calls, by line or by function, and what changed since an earlier answer |
 | `history` | saved records |
 | `next_steps` | a record's bottlenecks in order, with the most each could save |
 | `start_goal`, `try_change`, `goal`, `finish_goal` | make it faster and prove it: [OPTIMIZE.md](OPTIMIZE.md) |

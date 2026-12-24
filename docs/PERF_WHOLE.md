@@ -47,6 +47,41 @@ with `+=`, `pop(0)` or `insert(0, ...)`, and sorting again each time round a loo
 `profiler/profile_view.py` works out what is shown, `profile_run.py` starts and stops programs, `profile_api.py` has the calls. `python3 profiler/tests/test_profile.py` tests
 the sums, what isn't known, and who may start a program.
 
+## Memory, and flame graphs
+
+Every answer has them: `python3 explorer.py flame [ID]` prints the largest paths, the agents' tool is `flame`, and the page draws them under **Memory and time by path of calls**.
+
+| `--width` | A box is as wide as |
+| --- | --- |
+| `peak` | the memory held at the moment the program held most |
+| `end` | the memory still held at exit. That may be a leak, or something in use to the end |
+| `bytes`, `count` | everything allocated over the run, also what was freed at once: churn |
+| `time` | the time from start to end that went there, waiting included. It adds up to the wall time |
+| `cpu` | processor time over all threads |
+
+`--by line` adds up by the line of yours that asked, `--by function` by every function on the way, `--at SECONDS` shows another moment, `--against ID` what changed since an earlier run of the same command.
+On the page: click a box to zoom in, click a moment in the graph over time to see what held the memory then, **Upside down** starts from the calls that allocate, and **Table** has the same numbers.
+
+**How it is known.** The library hears of every `malloc` and `free` and every mapping, through macOS's own hooks, and counts them exactly. It keeps the calls of a sample: a block is taken with a chance that grows
+with its size, one for every 16 KB on average at first, and rarer after many samples. Each sample then stands for the blocks that weren't taken, so the sizes add up to the truth on average, and every
+number has its error: the true one is within it 19 times in 20. A block much larger than 16 KB is always taken and exact. Python's own small-block allocator is followed the same way, so a float in a list is seen and not only the arena it lies in.
+
+**What the total is made of.** The total is the program's *footprint*, macOS's own count: what the program wrote to and hasn't given back, compressed or not. At each new height, the library asks the kernel for every region of the
+process, so memory that isn't from `malloc` has a part of its own: mappings, thread stacks, the libraries' data, graphics memory, what an allocator keeps free, and this profiler. What is
+left is **unexplained**, and is shown. Files a program only reads are in *resident* and not in the footprint. Memory that was asked for and never touched is named and takes nothing.
+
+| Program in | Covered |
+| --- | --- |
+| C, C++, Rust, Swift | everything through `malloc`, `new` and mappings |
+| Python 3.11, 3.13 to 3.15 | objects and NumPy's buffers, down to the Python line. Not tried: 3.9, 3.12 and builds without the interpreter lock |
+| Go | what is held and what was allocated, from Go's own heap sampler, which is switched on for the run. Held includes garbage not collected yet. Not for a stripped program, or one that sets its own rate |
+| JavaScript in Node | what is held, from V8's own sampler, by function: a line is where the function begins. Not what was allocated and dropped, nor worker threads. A `Buffer`'s bytes are counted, without the line. Each look makes V8 collect its garbage first; that pause is counted as this profiler's |
+| Java | not covered: no Java here to try it with. Its heap shows as mapped memory without lines |
+| Memory on a graphics card, or in another process | not covered. Only what the kernel counts for this process |
+
+At most 48 calls of a stack are kept, the innermost ones; a longer one says so. A peak shorter than two milliseconds can be missed: when the kernel's own highest count is more than 5% above, the answer says that.
+After a fork, what the two processes share counts for the parent. `PERF_WHOLE_MEMORY=0` in the environment leaves memory out.
+
 ## How the time is accounted for
 
 The program runs twice: once with nothing added, which gives the time, and once with a small library in it ([watch.c](../perf/whole/watch.c)), which gives the shares. With `--once` the second run gives both.

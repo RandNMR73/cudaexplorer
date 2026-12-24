@@ -44,6 +44,16 @@ All take `--json`.
 For a program, both versions run in turns, after one untimed start each, so that a change in the machine's load hits both. The range holds the
 median with at least 93% confidence; with five timings it is the fastest to the slowest. On a busy machine ranges are wide and small gains stay unclear: use `--runs 15`, or `try --again` later.
 
+## A goal about memory
+
+`--memory` with `--repeat --run` makes the goal to hold less at the peak:
+
+       python3 explorer.py optimize --on cpu --memory --same-output --repeat --run python3 report.py
+
+Each version runs alone several times and the kernel's own highest count of its memory is compared, the number `/usr/bin/time -l` calls the peak footprint. What the program's child processes hold
+isn't in it. The verdicts are `smaller` and `larger`, by the same rules, and `next` lists the lines that held most at the peak. A goal about time notes a change in memory, and one about memory a change in time,
+when it is clear, so that a gain in one that costs the other doesn't go unseen.
+
 ## How much is left
 
 If the hardware's answer has a known least cost, `next` and `attempts` show it with the gap and whether it is measured or modelled. If not, they

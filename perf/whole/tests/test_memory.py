@@ -13,8 +13,11 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
+import attempts  # noqa: E402
 import backends  # noqa: E402
+import cli  # noqa: E402
 import flame as F  # noqa: E402
+import flames  # noqa: E402
 import record  # noqa: E402
 
 READY = backends.load("cpu").ready().ok
@@ -128,6 +131,55 @@ def held(f, width, function) -> tuple:
     """(amount, error) under one function."""
     rows = [(v, e) for s, v, e in F.width(f, width)["values"] if any(x["name"].split("(")[0].split("::")[-1].split(".")[-1] == function for x in F.path(f, s))]
     return sum(v for v, _ in rows), F.error(e for _, e in rows)
+
+
+class Advice(unittest.TestCase):
+    """What is said of a saved answer's memory. No Mac needed."""
+
+    def kept(self, peak):
+        m = F.Maker()
+        a, b = [("load", "/x/a.c", 3, "own")], [("save", "/x/a.c", 7, "own")]
+        m.width("peak", "Held at the peak", "B", "sampled", {m.stack(a): (0.8 * peak, 0.0), m.stack(b): (0.05 * peak, 0.0)})
+        m.width("bytes", "Allocated", "B", "sampled", {m.stack(a): (peak, 0.0)})
+        m.width("count", "Number", "allocations", "sampled", {m.stack(a): (peak / 24, 0.0)})
+        k = {"id": "x-1", "when": 1, "request": {"command": ["a"]}, "record": {"backend": "cpu", "memory": {"unit": "B", "source": "sampled", "physical": 1 << 34, "allocated": peak, "allocations": 9, "notes": [], "peak": {
+            "footprint": peak, "program": peak, "at": 1.0, "error": 0, "parts": [{"name": "asked for by calls that are known", "bytes": 0.85 * peak, "source": "sampled"}, {"name": "unexplained", "bytes": 0.15 * peak, "source": "measured"}]}}}}
+        cli.write_new(cli.flame_file("x-1"), m.done())
+        return k
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        os.environ["KERNEL_EXPLORER_HOME"] = self.tmp.name
+
+    def tearDown(self):
+        del os.environ["KERNEL_EXPLORER_HOME"]
+        self.tmp.cleanup()
+
+    def test_memory_is_a_problem_only_when_there_is_little_left(self):
+        small, large = flames.memory(self.kept(100 * MB)), flames.memory(self.kept(12 << 30))
+        self.assertEqual((small["problem"], large["problem"]), (False, True))
+        self.assertIn("isn't what slows it down", small["why"])
+        self.assertEqual([(a["file"], a["line"]) for a in large["advice"]], [("/x/a.c", 3)])            # 5% isn't worth a word
+        self.assertIn("many small objects, 24 bytes each", large["advice"][0]["try"])
+        self.assertAlmostEqual(large["advice"][0]["at_most"], 0.8 * (12 << 30), delta=1e7)
+
+    def test_a_goal_about_memory(self):
+        run = lambda m: {"memory": m, "seconds": 1.0}  # noqa: E731
+        old, new = attempts.metric_of([run(100 * MB + i) for i in range(5)], "memory"), attempts.metric_of([run(50 * MB + i) for i in range(5)], "memory")
+        self.assertEqual([attempts.judge(old, new, True)[0], attempts.judge(new, old, True)[0], attempts.judge(old, old, True)[0]], ["smaller", "larger", "unclear"])
+        self.assertIsNone(attempts.metric_of([run(None)], "memory"))
+        self.assertEqual(attempts.metric_of([run(None)])["unit"], "s")
+        self.assertIn("0.5x the memory", attempts.traded([new, old])[0])
+        steps = flames.steps(self.kept(100 * MB), (), old)
+        self.assertEqual((steps[0]["where"][0]["line"], round(steps[0]["at_most"]["saves"], 2)), (3, 0.8))
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS's own count")
+    def test_the_kernels_count(self):
+        p = subprocess.Popen([sys.executable, "-c", "x = b'1' * 60_000_000"])
+        got = flames.peak_of(p.pid)
+        self.assertEqual(p.wait(), 0)
+        self.assertGreater(got, 60_000_000)
+        self.assertLess(got, 110_000_000)
 
 
 @unittest.skipUnless(READY, "needs a Mac with an Apple chip and clang")

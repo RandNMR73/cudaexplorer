@@ -297,7 +297,7 @@ def explain(processes, names, maker, begun) -> dict | None:
         given = sum(v for v, _ in values.values()) - sum(v for v in parts.values() if v > 0)
         untouched = -sum(v for n, v in parts.items() if v < 0 and n != GAP)
         ours = parts.get(OURS, 0.0)
-        said = f"{F.amount(whole - ours, 'B')} in memory" + (f", {seconds(peak - begun)} after the start" if name == "peak" else ", when the program ended. That isn't always a leak: memory in use to the end is here too") + "."
+        said = (f"{seconds(peak - begun)[0].upper()}{seconds(peak - begun)[1:]} after the start" if name == "peak" else "When the program ended. That isn't always a leak: memory in use to the end is here too") + f". Without this profiler's own it is {F.amount(whole - ours, 'B')} in memory."
         if untouched > 0.02 * whole:
             said += f" {F.amount(untouched, 'B')} of what it asked for was never touched, so it takes no memory: the boxes show what was asked for."
         maker.width(name, title, "B", "sampled", values, said, total=round(sum(v for v, _ in values.values())))
