@@ -23,7 +23,7 @@ window.KXCache = (() => {
   const fact = (m, k, show) => {
     const f = m[k];
     if (f == null) return null;
-    const v = f.value == null ? "not known" : show ? show(f.value, f) : `${typeof f.value === "number" ? num(f.value, f.value < 100 && !/^(cores|pages|ways)$/.test(f.unit) ? 1 : 0) : f.value}${f.unit ? " " + f.unit : ""}`;
+    const v = f.value == null ? "not known" : show ? show(f.value, f) : `${typeof f.value === "number" ? num(f.value, f.value % 1 ? 1 : 0) : f.value}${f.unit ? " " + f.unit : ""}`;
     const spread = Array.isArray(f.spread) && f.spread[0] !== f.spread[1] ? `, ${f.spread.map((x) => num(x, 1)).join(" to ")}` : "";
     return h("span", { class: "cv-f k-" + f.kind, title: `${f.kind[0].toUpperCase() + f.kind.slice(1)}${spread}. ${f.source || ""}${f.note ? ". " + f.note : ""}` }, v, other(f, true));
   };
@@ -33,7 +33,7 @@ window.KXCache = (() => {
     return h("button", { class: `cv-box ${m.kind}${r ? " used" : ""}`, onclick: () => open && open(m.id), "aria-label": `${m.name}: details` },
       h("div", { class: "cv-name" }, h("b", {}, m.name), " ", fact(m, "size", (v, f) => (tlb && f.unit === "pages" ? `${big(v)} pages` : size(v * (SCALE[f.unit] || 1))))),
       h("dl", {}, [row(tlb ? "Page" : "Line", fact(m, "line", (v, f) => size(v * (SCALE[f.unit] || 1)))), m.sector && row("Sector", fact(m, "sector")),
-        given && row("Placing", h("span", { class: "cv-f k-" + given.kind, title: `${given.source || ""}${given.note ? ". " + given.note : ""}` }, built || (given.value == null ? "not known" : `${given.value} ${m.ways ? "ways" : "sets"}`))),
+        given && row("Placing", h("span", { class: "cv-f k-" + given.kind, title: `${given.source || ""}${given.note ? ". " + given.note : ""}` }, built || (given.value == null ? "not known" : given.value === "full" ? "anywhere" : `${given.value} ${m.ways ? "ways" : "sets"}`))),
         row("Latency", fact(m, "latency")), row("Bandwidth", fact(m, "bandwidth")), m.shared_by && val(m, "shared_by") !== 1 && row("Shared by", fact(m, "shared_by"))].filter(Boolean)));
   }
   /* Every way in is a column; a level that two ways lead to spans them, at the depth of the longer one. */
@@ -110,9 +110,10 @@ window.KXCache = (() => {
 
   /* Everything known of one level, with where it comes from. */
   const NAMES = { size: "Size", line: "Line", sector: "Sector", ways: "Ways", sets: "Sets", banks: "Banks", count: "How many", shared_by: "Shared by", latency: "Latency", bandwidth: "Bandwidth", misses_in_flight: "Misses in flight", write: "Writing", allocate: "Keeps what is written", inclusive: "Holds all that is above", replacement: "Which line it drops", coherent: "Sees other cores' writes" };
+  const from = (s) => (/^https?:\/\/\S+$/.test(s || "") ? h("a", { href: s, target: "_blank", rel: "noreferrer" }, new URL(s).host.replace(/^www\./, "")) : s ? h("span", {}, s + ".") : null);
   function facts(m) {
-    const show = (f) => (f.value == null ? "Not known" : f.value === true ? "Yes" : f.value === false ? "No" : `${typeof f.value === "number" ? num(f.value, 1) : f.value}${f.unit ? " " + f.unit : ""}`);
-    return h("div", {}, h("p", { class: "dp-h" }, m.name, " ", h("span", { class: "muted" }, m.about || "")), h("div", { class: "wrap" }, h("table", { class: "t dp-t cv-facts" }, h("tbody", {}, Object.keys(NAMES).filter((k) => m[k]).map((k) => h("tr", {}, h("td", {}, NAMES[k]), h("td", { class: "l" }, show(m[k]), other(m[k])), h("td", { class: "l" }, kind(m[k].kind)), h("td", { class: "l" }, (m[k].spread && m[k].spread[0] !== m[k].spread[1] ? `${m[k].spread.map((x) => num(x, 1)).join(" to ")}. ` : "") + [m[k].source, m[k].note].filter(Boolean).join(". "))))))));
+    const show = (f) => (f.value == null ? "Not known" : f.value === true ? "Yes" : f.value === false ? "No" : `${typeof f.value === "number" ? num(f.value, f.value % 1 ? 1 : 0) : f.value}${f.unit ? " " + f.unit : ""}`);
+    return h("div", {}, h("p", { class: "dp-h" }, m.name, " ", h("span", { class: "muted" }, m.about || "")), h("div", { class: "wrap" }, h("table", { class: "t dp-t cv-facts" }, h("tbody", {}, Object.keys(NAMES).filter((k) => m[k]).map((k) => h("tr", {}, h("td", {}, NAMES[k]), h("td", { class: "l" }, show(m[k]), other(m[k])), h("td", { class: "l" }, kind(m[k].kind)), h("td", { class: "l" }, (m[k].spread && m[k].spread[0] !== m[k].spread[1] ? `${m[k].spread.map((x) => num(x, 1)).join(" to ")}. ` : "") + "", from(m[k].source), m[k].note ? " " + m[k].note : "")))))));
   }
   const caches = (chip) => chip.memory.some((m) => m.kind === "cache");
   function chipOnly(chip, open, picked) {

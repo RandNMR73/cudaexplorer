@@ -141,6 +141,14 @@ class Facts(unittest.TestCase):
                         self.assertTrue(v.get("on"), "a time belongs to one machine")
                     self.assertFalse(not v.get("on") and re.search(r"(?i)\b(measured on|they measured an?|given for the) (?!this)", v.get("note") or ""), v.get("note"))
 
+    def test_the_close_up_view_finds_the_chip_by_its_name(self):
+        sys.path.insert(0, str(ROOT / "cpu"))
+        import core
+        labels = [m["label"] for ms in core.MODELS.values() for m in ms]
+        for id in PUBLISHED:                                    # file() in cpu/web/deep.js: the name is the model's label, or ends with it
+            name = book.find(id)[1]["name"]
+            self.assertEqual(len([x for x in labels if name == x or name.endswith(" " + x)]), 1, name)
+
     @unittest.skipUnless(shutil.which("node"), "needs node")
     def test_the_page_has_the_same_rule_for_another_chip(self):
         rule = next(x for x in (ROOT / "cpu/web/shell.js").read_text().splitlines() if "const elsewhere = " in x)

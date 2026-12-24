@@ -75,7 +75,8 @@
 .cv-side { display: grid; gap: 8px; padding-top: 14px; }
 .cv-sets { padding: 0 12px; } .cv-sets svg { display: block; width: 100%; height: 90px; border-bottom: 1px solid var(--border); }
 .cv-curves { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 0 12px; } .cv-curve svg { max-width: 640px; }
-.cv-facts td:last-child { white-space: normal; color: var(--muted); min-width: 260px; }
+.t.cv-facts :is(th, td).l { text-align: left; } .t.cv-facts tbody tr { cursor: auto; }
+.cv-facts td:last-child { overflow-wrap: anywhere; white-space: normal; color: var(--muted); min-width: 260px; }
 .dp-more ul { padding-left: 18px; max-width: 90ch; } .dp-more li { padding: 2px 0; }
 
 /* inside the core (pipe.js) */

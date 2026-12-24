@@ -12,7 +12,7 @@ window.KXCore = (() => {
   const STAGES = [["front", "Front end", "Which instructions come next, and what they are"], ["middle", "Middle", "A place, and registers of its own"], ["back", "Back end", "Waiting for data and a unit, and doing the work"], ["end", "End", "Leaving in order"]];
 
   /* ---------------- one value and how it is known */
-  const amount = (f, unit = true) => (f.value == null ? "not known" : `${f.weak ? "weak source: " : ""}${f.least ? "at least " : f.most ? "at most " : ""}${typeof f.value === "number" ? num(f.value, f.value % 1 ? 2 : 0) : f.value}${unit && f.unit ? " " + f.unit : ""}`);
+  const amount = (f, unit = true) => (f.value == null ? "not known" : `${f.weak ? "weak source: " : ""}${f.least ? "at least " : f.most ? "at most " : ""}${typeof f.value === "number" ? num(f.value, f.value % 1 ? 2 : 0) : f.value}${unit && f.unit ? " " + (f.value === 1 ? f.unit.replace(/^cycles\b/, "cycle") : f.unit) : ""}`);
   let drawn = "";                                           // the chip drawn, so that a number about another one says so beside it
   const other = (f, short) => { const on = KX.elsewhere(f, drawn, short); return on && h("span", { class: "muted" }, ` (${on})`); };
   const fact = (f, unit) => (f == null ? null : h("span", { class: "cv-f k-" + f.kind, title: `${up(f.kind)}${f.by ? " by " + f.by : ""}${Array.isArray(f.spread) && f.spread[0] !== f.spread[1] ? `, ${f.spread.map((x) => num(x, 2)).join(" to ")}` : ""}. ${f.note || f.source}` }, amount(f, unit), other(f, true)));
@@ -220,8 +220,16 @@ window.KXCore = (() => {
       return { body: body.filter(Boolean) };
     };
   }
+  /* A core on its own, for a chip whose programs core/model.py can't follow yet. */
+  const A = { chip: null, part: null, got: null, why: null };
+  function alone(app, id) {
+    if (A.chip !== id) { Object.assign(A, { chip: id, part: null, got: null, why: null }); call("pipeline", { chip: id }).then((got) => { if (A.chip === id) A.got = got; }, (e) => { if (A.chip === id) A.why = e.message; }).then(app.draw); }
+    if (!A.got) return h("p", { class: "note" }, A.why || "Loading the core…");
+    const open = (x) => { A.part = A.part === x ? null : x; app.draw(); if (A.part) document.querySelector(".pc-part")?.scrollIntoView({ block: "nearest" }); }, p = A.got.pipeline.find((x) => x.id === A.part);
+    return h("div", { class: "pc-alone" }, h("p", { class: "dp-h pc-top" }, `Inside ${A.got.name} `, h("span", { class: "muted" }, "choose a part for what is known of it, and how. The schedule above doesn't use these numbers")), key(), ...A.got.cores.map((c) => core(A.got, c.id, null, A.part, open)), p && part(p, A.got));
+  }
   const key = () => h("div", { class: "dp-key pc-key" }, [["measured", "Measured here"], ["modelled", "Fitted with the model"], ["documented", "Published by somebody"], ["unknown", "Not known"]].map(([k, t]) => h("span", { class: "cv-f k-" + k }, t)));
   /* The chips a program can be followed through part by part, and whether this Mac is one: [value, label] for a menu. */
   const choices = (chips) => chips.filter((c) => c.programs === "arm64").flatMap((c) => c.cores.map((k) => [`${c.id}:${k.id}`, c.cores.length > 1 ? `${c.name}, ${k.name.toLowerCase()}` : c.name]));
-  return { tab, core, part, choices };
+  return { tab, core, part, choices, alone };
 })();

@@ -170,7 +170,7 @@ There is no pipeline model for Python: the loop runs inside the interpreter or N
 
 ## Close up
 
-**Cycle by cycle** shows what each instruction of a loop waited for, and what limits the loop (modelled). For an Apple M3 it draws the inside of the core too, from the front end to retirement: what is known of each part and how, where every slot of every
+**Cycle by cycle** shows what each instruction of a loop waited for, and what limits the loop (modelled). For Zen 4, Zen 5, Sapphire Rapids, Granite Rapids and Neoverse V2 it draws the core below the schedule, without the program in it. For an Apple M3 it draws the inside of the core with the program in it, from the front end to retirement: what is known of each part and how, where every slot of every
 cycle went, how full each queue was, and one instruction's whole life ([CORE.md](CORE.md)). **Memory map** records every load and
 store of one call: its steps, the lines it shares and how soon it comes back to them (measured). Both are also commands: [CPU_DEEP.md](CPU_DEEP.md). **Cache levels** runs that call through this chip's caches, or another's: [CACHES.md](CACHES.md).
 
