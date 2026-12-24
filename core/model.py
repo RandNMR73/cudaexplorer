@@ -268,6 +268,27 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360, held=0)
                     return q
         return None
 
+    def comes(op, r, p):
+        """In order: when `op` can have r from p, or None; and the line of `feeds` that says so. What p itself does later, it hands on later by every way."""
+        when = S[p]["ready_out"].get(r, S[p]["done"])
+        if when is not None and p < total and not S[p].get("removed") and S[p]["issued"] is not None:
+            feed = next((f for f in m["work"].get(S[p]["op"]["class"], {}).get("feeds", []) if op["class"] in f["to"] or f["to"] == ["all"]
+                         if f.get("as") in (None, "data" if op["class"] not in ("load", "store") or r == op.get("data") else "address")), None)
+            if feed and _value(feed, "latency") is not None:
+                return S[p]["issued"] + S[p]["later"] + _value(feed, "latency"), feed
+        return when, None
+
+    def later_by(op):
+        """In order: how many cycles later than its class says the results of `op` are ready, when it starts now on an operand that came by a feed with `later`."""
+        out = 0
+        for r in op.get("uses", ()):
+            p = made.get(r)
+            when, feed = comes(op, r, p) if p is not None else (None, None)
+            n = _value(feed, "later", 0) if feed else 0
+            if n and cycle + (op.get("late") or {}).get(r, 0) < when + n:
+                out = max(out, n)
+        return out
+
     def held_up(op):
         """In order: the reason why this one can't start in this cycle, or None."""
         late = op.get("late") or {}
@@ -275,12 +296,7 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360, held=0)
             p = made.get(r)
             if p is None:
                 continue
-            when = S[p]["ready_out"].get(r, S[p]["done"])
-            if when is not None and p < total and not S[p].get("removed"):
-                sooner = [_value(f, "latency") for f in m["work"].get(S[p]["op"]["class"], {}).get("feeds", []) if op["class"] in f["to"] or f["to"] == ["all"]
-                          if f.get("as") in (None, "data" if op["class"] not in ("load", "store") or r == op.get("data") else "address")]
-                if sooner and sooner[0] is not None and S[p]["issued"] is not None:
-                    when = S[p]["issued"] + sooner[0]
+            when, _ = comes(op, r, p)
             if when is None or when - late.get(r, 0) > cycle:
                 at = root(p)
                 return "wait:result", "result" if at["kind"] == "order" else at["kind"], S[p]["i"], at.get("level") or S[p]["op"]["class"]
@@ -524,7 +540,8 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360, held=0)
                     s["ready"] = s["issued"] = cycle
                     s["unit"], u.busy = u.name, u.busy + 1
                     u.free = max(u.free, cycle) + _keeps(op, u, m["work"])
-                    finish(n, cycle + s["latency"])
+                    s["later"] = later_by(op)
+                    finish(n, cycle + s["latency"] + s["later"])
                     heapq.heappush(ends, (s["done"], n))
             for r in op.get("defs", ()):
                 made[r] = n
@@ -645,7 +662,7 @@ def _drain(later, S):
 
 def _state(n, count, op, cycle, lat):
     return {"n": n, "i": n % count, "turn": n // count, "op": op, "decoded": cycle, "renamed": cycle, "ready": None, "issued": None, "done": None, "retired": None, "unit": None, "sched": None, "gone": False, "group": None,
-            "holds": {}, "missing": set(), "from": {}, "store": None, "level": None, "last": None, "at": 0, "latency": lat, "late": {}, "ready_out": {}}
+            "holds": {}, "missing": set(), "from": {}, "store": None, "level": None, "last": None, "at": 0, "latency": lat, "later": 0, "late": {}, "ready_out": {}}
 
 
 def _thin(values, most=360):
