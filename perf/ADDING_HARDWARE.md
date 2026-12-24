@@ -20,6 +20,7 @@ and you change no file outside it.
 | `why(request)` | the record in [FORMAT.md](FORMAT.md) |
 | `PROGRAMS` | `True` once `why` also takes `request.command`: a whole program, in any language, run as the person would run it. See below |
 | `ONCE` | `True` when `why` starts a command only one time, always or when `request.options["once"]` is set. Without it `--once` is refused, so that nobody's program sends or charges twice by surprise |
+| `ENERGY_NEEDS` | what it would take to know the energy here, in words. An answer without `energy` then says so instead of nothing |
 | `OWN_ENERGY` | `True` when a program's energy is what the system counts for its process, as on a Mac's processor. A goal then reads it at every timing. Without it a goal takes the energy from your answers |
 | `RUNS` | `2` when `why` normally starts a command twice, so that `hardware` can say so |
 | `LANGUAGES` | what you know of each source language: `[{"name": "Rust", "state": "proven", "note": ""}]`. `state` is `proven` (a planted program in it passes the grade), `untested` or `no`, with a note that says why not |

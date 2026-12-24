@@ -1,7 +1,9 @@
 """What each kind of work costs this chip's performance cores in energy. joules.c runs small loops and reads macOS's own count for the thread, in
-nanojoules; the loops' machine code says what is in them, and a fit turns that into a price for each kind. Loops held back from the fit test it.
+nanojoules; the loops' machine code says what is in them, and a fit turns that into a price for each kind. Two sets of loops are held back from
+the fit: h_ helped to choose what has a price, and x_ was looked at only when that was settled, so the error that is published is that of x_.
 
     python3 perf/backends/cpu/joules.py --measure [SECONDS] [--raw FILE] [--keep]     measure here, fit, test and print the prices; --keep uses them from now on
+    python3 perf/backends/cpu/joules.py --memory [SECONDS]                   what a line from memory costs outside the cores, from macOS's counts for the whole Mac
     python3 perf/backends/cpu/joules.py --fit FILE...                        fit again from kept measurements
 """
 from __future__ import annotations
@@ -23,7 +25,8 @@ import collect  # noqa: E402
 import costs as chipcosts  # noqa: E402
 import pipeline  # noqa: E402
 
-VERSION = 1
+VERSION = 2
+ORDINARY = 3                        # how much more an ordinary loop (t_) counts in the fit than one that does a single thing: they are what gets explained
 TICK = 1e9 / 24e6                   # ns
 SAY = {"cycle": "a cycle, whatever is done in it", "inst": "handing on one instruction", "int": "whole-number arithmetic", "imul": "a whole-number multiply", "sdiv": "a whole-number division",
        "fp": "arithmetic on one real number", "fpa": "a multiply and add of one real number", "vfp": "arithmetic on a vector of real numbers", "vfpa": "a multiply and add of vectors", "vint": "arithmetic on a vector of whole numbers", "fdiv": "a division or root of real numbers",
@@ -142,8 +145,9 @@ def fit(got, mix) -> dict:
     learn = {k: p for k, p in points.items() if not held(k)}
     names = [n for n in SAY if any(n in p["x"] for p in learn.values())]
     price = dict.fromkeys(names, 0.1)
-    rows_ = [([p["x"].get(n, 0) / p["y"] for n in names]) for p in learn.values()]
-    left = [1 - sum(a * price[n] for a, n in zip(r, names)) for r in rows_]
+    weight = [ORDINARY if k.startswith("t_") else 1 for k in learn]
+    rows_ = [[w * p["x"].get(n, 0) / p["y"] for n in names] for w, p in zip(weight, learn.values())]
+    left = [w - sum(a * price[n] for a, n in zip(r, names)) for w, r in zip(weight, rows_)]
     for _ in range(20000):                          # one price at a time, each to where the squares are least
         for i, n in enumerate(names):
             down = sum(r[i] ** 2 for r in rows_)
@@ -153,10 +157,10 @@ def fit(got, mix) -> dict:
                     left = [e - r[i] * (new - price[n]) for r, e in zip(rows_, left)]
                     price[n] = new
     off = {k: sum(v * price.get(n, 0) for n, v in p["x"].items()) / p["y"] - 1 for k, p in points.items()}
-    learnt, tested = ([abs(v) for k, v in off.items() if held(k) == h] for h in (False, True))
+    learnt, seen_, tested = ([abs(v) for k, v in off.items() if test(k)] for test in (lambda k: not held(k), lambda k: held(k) and k[:2] != "x_", lambda k: k[:2] == "x_"))
     return {"version": VERSION, "chip": chipcosts.chip()["name"], "macos": chipcosts.chip()["os"], "price": {k: round(v, 5) for k, v in price.items()}, "ref": statistics.median(r["ref"] for r in got),
             "hz": statistics.median(r["hz"] for r in got), "clock": by_clock(got), "fitted_on": len(learnt), "tested_on": len(tested),
-            "error": {"fitted": statistics.mean(learnt), "held": statistics.mean(tested) if tested else None, "held_most": max(tested, default=None)},
+            "error": {"fitted": statistics.mean(learnt), "held": statistics.mean(tested) if tested else None, "held_most": max(tested, default=None), "chosen": statistics.mean(seen_) if seen_ else None},
             "off": {k: round(v, 3) for k, v in off.items()}, "spread": {k: round(p["spread"], 3) for k, p in points.items()}}
 
 
@@ -166,6 +170,33 @@ def by_clock(got) -> list:
     for r in got:
         at[round(r["hz"] / 2e8) / 5].append(r["ref"])
     return [[k, round(statistics.median(v), 4), len(v)] for k, v in sorted(at.items()) if len(v) >= 5]
+
+
+def memory(seconds=40) -> dict:
+    """nJ that the memory and the way to it take for each 128-byte line, as macOS counts for the whole Mac: a loop that streams from memory in turns with one that stays in the first
+    cache, so that what other programs use falls out as far as it stays the same."""
+    import ioreport
+    names, got, base, end = ("DRAM", "AMCC", "DCS"), {}, [], time.time() + seconds
+    with tempfile.TemporaryDirectory(prefix="perf-joules-") as tmp, ioreport.Reader(("Energy Model",)) as r:
+        exe = build(tmp)
+
+        def once(name):
+            a, begun = r.read(), time.time()
+            out = subprocess.run([str(exe), "250", name], capture_output=True, text=True, timeout=60).stdout
+            took, d = time.time() - begun, ioreport.since(a, r.read())
+            lines = sum(int(x.split()[3]) for x in out.splitlines() if x.split()[1:2] == [name])
+            return {n: next((v["joules"] for k, v in d.items() if k[2] == n and "joules" in v), None) for n in names}, took, lines
+        while time.time() < end:
+            for name in ("read_128M", "write_128M"):
+                (idle, t0, _), (used, t1, lines) = once("read_64K"), once(name)
+                for n in names:
+                    if idle[n] is not None and used[n] is not None and lines:
+                        got.setdefault((name.split("_")[0], n), []).append((used[n] - idle[n] / t0 * t1) / lines * 1e9)
+    out = {}
+    for (how, n), v in got.items():
+        q = statistics.quantiles(v, n=4) if len(v) > 3 else [min(v), 0, max(v)]
+        out.setdefault(how, {})[n] = {"nj": round(statistics.median(v), 2), "low": round(q[0], 2), "high": round(q[2], 2), "turns": len(v)}
+    return out
 
 
 @lru_cache(1)
@@ -197,6 +228,9 @@ def main(argv) -> int:
         text = measure(float(argv[1]) if len(argv) > 1 and argv[1][0] != "-" else 50)
         if "--raw" in argv:
             Path(argv[argv.index("--raw") + 1]).write_text(text)
+    elif argv[:1] == ["--memory"]:
+        print(json.dumps(memory(float(argv[1]) if len(argv) > 1 else 40), indent=1))
+        return 0
     else:
         print(__doc__)
         return 2

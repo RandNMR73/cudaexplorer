@@ -129,7 +129,7 @@ def steps(kept, tried=(), metric=None) -> list[dict]:
     """
     rec, rows = kept["record"], []
     f = fixable(rec, metric)
-    for c in [*f["causes"], {"id": "unexplained", "share": f["unexplained"], "source": None, "evidence": "No evidence says where this time went."}]:
+    for c in [*f["causes"], {"id": "unexplained", "share": f["unexplained"], "source": None, "evidence": f"No evidence says where this {'energy' if rec['metric']['name'] == 'energy' else 'time'} went."}]:
         if c["share"] <= 0:
             continue
         advice = [x for a in rec["advice"] if a["cause"] == c["id"] and (x := advised(a, c, rec, f))]

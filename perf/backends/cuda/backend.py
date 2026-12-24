@@ -12,6 +12,7 @@ from backends import Ready, Request  # noqa: E402
 
 TITLE = "NVIDIA GPU (Modal)"
 SUFFIXES = (".cu",)
+ENERGY_NEEDS = "the card's own power readings for the time the program ran. A kernel is measured that way; a whole program isn't yet"
 PROGRAMS = True
 CARDS = {"L4": 0.74}     # dollars an hour from `modal billing rates`, 2026-12-23
 COST = ("about 1 to 2 cents for a kernel on an L4 ($0.74 an hour while it works, and about 6 cents an hour for the studio until it has been idle "

@@ -12,6 +12,7 @@ import cuda_plan
 import cuda_stages
 import cuda_studio
 import cuda_waits as waits
+import energy
 
 QUERIES = {
     "points": "SELECT * FROM points", "meta": "SELECT * FROM meta",
@@ -199,6 +200,31 @@ def predicted(cause, share, p, bound):
     return {"low": round(max(0.9 * floor, 0.005), 3), "high": round(min(0.99, 1 - share / 3), 3)}
 
 
+FILLS = 0.9                         # the least of the measured time the kernel must have run for, before the board's power is called the kernel's
+
+
+def used(b) -> dict:
+    """The energy of one launch: the whole board's power while launches filled the time it was read in, times one launch's time. kernelbox's sampler reads it
+    (studio/kernelbox/docs/BENCH_POWER.md). The board's power is never shared over lines: nothing measured says how."""
+    p, chain = b.get("power") or {}, "launches back to back for long enough to fill the card's power readings, which come 10 to 50 times a second"
+    why = p.get("unavailable") or p.get("off")
+    if why or not p:
+        return energy.unknown("the card's own power readings, which this run doesn't have" + (f" ({why})" if why else ""))
+    watts = p.get("energy_mean_w") or p.get("mean_w")
+    if not watts:
+        return energy.unknown(chain + ". There were too few readings here")
+    if (p.get("busy") or 0) < FILLS:
+        return energy.unknown(f"{chain}. The kernel ran for only {p.get('busy') or 0:.0%} of the time they cover, so their {watts:.0f} W are not its own")
+    clock, notes = b.get("sm_clock_mhz"), ["It includes what the card uses when it does nothing, which wasn't measured beside it."]
+    clock = clock.get("after") if isinstance(clock, dict) else clock
+    if p.get("window_ms") and p["window_ms"] < 1000:
+        notes.append(f"The readings cover {p['window_ms']:.0f} ms. Ask for a second or more to rely on them.")
+    s = p["energy_per_launch_mj"] * 1e-3 / watts if p.get("energy_per_launch_mj") else b["median_us"] * 1e-6          # KernelScope's own runs give a launch's energy
+    peak = p.get("max_w")
+    return energy.of(watts * s, s, "measured", "measured", "one launch's part of the whole board's power, from the card's own readings", low=watts * min(s, b["min_us"] * 1e-6), high=watts * max(s, b["max_us"] * 1e-6),
+                     peak=max(peak, watts) if peak else None, clock={"hz": clock * 1e6, "most": None, "kind": "measured"} if clock else None, throttle=p.get("throttle"), notes=notes)
+
+
 def record(job, p, gpu, workload):
     a, b = p["account"], p["bench"]
     causes = sorted(a["causes"].items(), key=lambda kv: -kv[1])
@@ -254,7 +280,7 @@ def record(job, p, gpu, workload):
         "units": units, "moves": [], "spans": spans, **({"timeline": {"aligned": p["line"].aligned, "complete": p["line"].complete}} if p["line"] else {}),
         "lines": [{"file": job.path.name, "line": n, "share": round(min(1.0, sum(by.values())), 5), "source": "modelled",
                    "causes": [{"id": k, "share": round(v / sum(by.values()), 4)} for k, v in sorted(by.items(), key=lambda kv: -kv[1])]} for n, by in ranked],
-        "advice": advice, "caveats": caveats, "answer": answer}
+        "advice": advice, "caveats": caveats, "answer": answer, "energy": used(b)}
 
 
 def why(request, card):

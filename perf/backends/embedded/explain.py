@@ -9,6 +9,8 @@ import hashlib
 import re
 from pathlib import Path
 
+import energy
+
 from . import logs
 
 UNCHECKED = "No cause for these boards has been checked on real hardware yet, so take this as a first reading."
@@ -38,7 +40,10 @@ def record(log, request):
         caveats.insert(0, MADE_UP)
     name = log.facts.get("function") or (log.facts.get("command") or "").split(" ")[0].rsplit("/", 1)[-1] or None
     causes_only = [{"id": c["id"], "share": c["share"]} for c in causes]
-    return {"format": 1, "backend": "embedded", "target": {"name": b["name"], "detail": f"{b['core']}, {log.facts.get('model') or b['maker']}"},
+    used = {}
+    if log.energy and log.energy[1] > 0:
+        used = {"energy": energy.of(log.energy[0], log.energy[1], "measured", "recorded", log.energy[2])}
+    return {**used, "format": 1, "backend": "embedded", "target": {"name": b["name"], "detail": f"{b['core']}, {log.facts.get('model') or b['maker']}"},
             "subject": {"file": log.facts.get("file") or str(log.path), "function": request.function or name, "digest": hashlib.sha256(log.path.read_bytes()).hexdigest()},
             "workload": {"inputs": {"n": int(log.facts["n"])} if log.facts.get("n", "").isdigit() else {}, "generated": False},
             "metric": extra["metric"], "limit": None, "causes": causes, "unexplained": left,

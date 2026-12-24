@@ -134,6 +134,9 @@ def why(request: Request, name: str | None = None) -> dict:
     if request.command and not getattr(mod, "PROGRAMS", False):
         raise LookupError(f"{mod.TITLE} can't explain a whole running program yet. It takes {' '.join(mod.SUFFIXES)}.")
     rec = mod.why(request)
+    if "energy" not in rec and getattr(mod, "ENERGY_NEEDS", ""):
+        import energy
+        rec["energy"] = energy.unknown(mod.ENERGY_NEEDS)
     bad = record.problems(rec)
     if rec.get("backend") != name:
         bad.append(f"backend is {rec.get('backend')!r}, not {name!r}")

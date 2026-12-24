@@ -8,6 +8,7 @@ from . import amd_explain, amd_files, amd_run
 
 TITLE = "AMD GPU"
 SUFFIXES = (".cl", ".hip", ".hsaco")       # and with `--on amd`, so nobody else's files are taken: a saved rocprofv3 .csv or code.json, and all that amdobj reads
+ENERGY_NEEDS = "amd-smi's power or energy readings, taken on the machine with the card while the kernel ran, and a rocprofv3 recording of the same run. The recording holds no power, and the emulator has none"
 # PROGRAMS stays unset: a whole program needs a real card and AMD's Linux driver, and nobody here has run one. docs/PERF_AMD.md says how it would go.
 NOT_GRADED = "Its planted programs run in the emulator with the right results and the right sign, but the emulator has no times, so no cause was ever graded on a card."
 BUILT = "Give the code object (.hsaco) that it builds, or a rocprofv3 recording. Nothing here can build it, so nobody has tried one."
