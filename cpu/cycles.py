@@ -123,8 +123,8 @@ def fused(op, before):
     return op.kind == "branch" and "flags" in op.uses and before is not None and before.name in ("cmp", "subs", "cmn", "tst", "adds", "ands")
 
 
-def schedule(ops, m, turns, only_data=False):
-    """Every instruction of `turns` turns, in program order. `only_data`: as if there were units and width without end, which leaves the chains."""
+def schedule(ops, m, turns, only_data=False, hand_over=True):
+    """`hand_over` False: no load waits for a store. Every instruction of `turns` turns, in program order. `only_data`: as if there were units and width without end, which leaves the chains."""
     pipes = {k: [_Pipe() for _ in range(u["count"])] for k, u in m["units"].items()}
     ready, stores, values = {}, {}, _Values()             # register: (when, step)
     steps, slot, turn_slot, retire = [], 0, None, []
@@ -153,7 +153,7 @@ def schedule(ops, m, turns, only_data=False):
                     t, why = when, {"kind": "operand", "reg": r, "step": by}
             hold = m["lat"][op.lat] + op.extra
             place = values.place(op.mem) if op.mem else None
-            if op.kind == "load" and place:
+            if op.kind == "load" and place and hand_over:
                 for far, size, when, by in reversed(stores.get(place[0], ())):
                     if k - by > m["window"]:
                         break
@@ -265,7 +265,8 @@ def bounds(ops, m, chain):
     for k, c in use.items():
         u = m["units"][k]
         out.append({"id": k, "cycles": c * u["hold"] / u["count"], "use": c, "count": u["count"], "hold": u["hold"], "kind": u["kind"],
-                    "text": f"{_plural(c, 'operation')} for {u['count']} {NAMES[k]}{'s' if u['count'] > 1 else ''}" + (f", each held {u['hold']:.4g} cycles" if u["hold"] != 1 else "")})
+                    "text": f"{_plural(c, 'operation')} for {u['count']} {NAMES[k]}{'s' if u['count'] > 1 else ''}" + (f", each held {u['hold']:.4g} cycles" if u["hold"] != 1 else "")
+                    + (f" ({u['rate']:.2f} a cycle measured)" if u["rate"] and u["hold"] == 1 and abs(u["rate"] - u["count"]) > 0.05 else "")})
     if ops[-1].kind == "branch":
         out.append({"id": "taken branch", "cycles": 1.0, "text": "one taken branch a cycle", "kind": "assumed"})
     out.append({"id": "chain", "cycles": chain, "text": "the longest chain from one turn to the next", "kind": "modelled"})
@@ -295,11 +296,12 @@ def _limit(cycles, found, chain_rows, ops, names, spent):
         return {"id": "front end", "text": f"Its own length: {top['text']}."}
     if top["id"] == "taken branch":
         return {"id": "taken branch", "text": "The jump back: a turn can't be shorter than one cycle. Unrolling would help."}
-    return {"id": top["id"], "text": f"A full unit: {top['text']} a turn."}
+    return {"id": top["id"], "text": f"A full unit in each turn: {top['text']}."}
 
 
 # Where a run here disagreed with the model, said on the view of a loop it matters to (docs/CPU_DEEP.md has the runs).
-FORWARD = "A value handed from a store to a load doesn't have one cost on an M3: loops modelled at 6.25 cycles a turn for it were measured from 1.34 to 6.97. Measure this one."
+FORWARD = "A load here takes a value a store has just written. An M3 sometimes hands it over at once and sometimes makes the load wait, and what decides that isn't known. The range runs from no wait at all to the longest one measured. The schedule below is drawn with the wait."
+SLOWEST = 6.97 / 6.25                 # the most a loop with such a wait was measured over its model
 ATOMIC = "Locked operations are modelled too slow: a lone casal took 4.6 cycles where its cost here is 7, and one with a load of the same place took 9.0 where the model says 15.3. Measure this one."
 
 
@@ -356,6 +358,9 @@ def look(built, start, end, cpu=OWN, first=0, turns=3, syntax="intel"):
         shown.append({"row": index[s["i"]], "turn": s["turn"], "in": s["in"], "could": round(s["could"], 3), "start": round(s["start"], 3), "end": round(s["end"], 3), "out": round(s["out"], 3),
                       "unit": f"{op.kind} {s['unit'] + 1}" if s["unit"] is not None else None, "waits": waits})
     later = steps[half * n:]
+    waits_for_store = any(s["wait"] and s["wait"]["kind"] == "store" for s in later)
+    least = settled(schedule(ops, m, min(many, 64), hand_over=False), len(ops)) if waits_for_store else per_turn
+    span = [round(least, 3), round(per_turn * SLOWEST, 3)] if waits_for_store and least < per_turn * 0.95 else None
     info = []
     for i, op in enumerate(ops):
         mine = later[i::n]
@@ -369,7 +374,7 @@ def look(built, start, end, cpu=OWN, first=0, turns=3, syntax="intel"):
     held = sorted(({"kind": k, "row": index[i] if isinstance(i, int) else None, "unit": i if isinstance(i, str) else None, "cycles": round(v / turns_walked, 3)} for (k, i), v in spent.items() if v / turns_walked > 0.005),
                   key=lambda x: -x["cycles"])
     return {"kind": "modelled", "cpu": {"id": OWN, "label": f"{c['chip']}, measured costs"}, "start": start, "end": end, "first": first, "turns": turns,
-            "cycles": round(per_turn, 3), "ipc": round(n / per_turn, 2) if per_turn else None, "instructions": n,
+            "cycles": round(per_turn, 3), "range": span, "ipc": round(n / per_turn, 2) if per_turn else None, "instructions": n,
             "limit": _limit(per_turn, found, chained, ops, names, spent), "bounds": [{**b, "cycles": round(b["cycles"], 3)} for b in found],
             "chain": {"cycles": round(chain, 3), "rows": [index[i] for i in chained]}, "held": held, "rows": info, "steps": shown,
             "units": {k: {**u, "name": NAMES[k]} for k, u in m["units"].items()}, "width": m["width"],
@@ -377,7 +382,7 @@ def look(built, start, end, cpu=OWN, first=0, turns=3, syntax="intel"):
                         "costs": {"kind": "measured", "source": f"{c['file']}, by calibrate.c on {c['chip']}"},
                         "assumed": {"kind": "assumed", "source": "; ".join(f"{v} {w}" for v, w in ASSUMED.values()) + ". One taken branch a cycle. Shifted and converted operands cost the profiler's own guesses."}},
             "note": "Every load hits the first cache and every branch is predicted. A load waits for an earlier store only when their addresses are written so that they must be the same place.",
-            "doubts": [text for on, text in ((any(r["from_store"] for r in info), FORWARD), (any(op.kind == "atomic" for op in ops), ATOMIC)) if on]}
+            "doubts": [text for on, text in ((span, FORWARD), (any(op.kind == "atomic" for op in ops), ATOMIC)) if on]}
 
 
 def _chain(free, n):

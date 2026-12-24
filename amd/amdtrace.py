@@ -34,7 +34,7 @@ class Trace:
     moves[i] = {step: [(space, how, bytes a lane, lanes, addresses)]}; times[i] = [(start, stall, cycles)] from a card, or None."""
 
     def __init__(self, **k):
-        self.__dict__.update({"rows": [], "waves": [], "steps": [], "lanes": None, "moves": None, "times": None, "args": [], "notes": [], "chip": None, "kernel": "", "source": "", "whole": True, "wave_size": None}, **k)
+        self.__dict__.update({"rows": [], "waves": [], "steps": [], "lanes": None, "moves": None, "times": None, "args": [], "notes": [], "chip": None, "kernel": "", "source": "", "whole": True, "wave_size": None, "fits": None, "caches": None}, **k)
         self._waits, self._lines = {}, None
 
 
@@ -73,7 +73,8 @@ def simulated(got):
     if got["problem"]:
         notes.append(got["problem"]["text"])
     return Trace(rows=rows, waves=waves, steps=steps, lanes=lanes, moves=moves, args=got["args"], notes=notes, chip=got["chip"], kernel=got["kernel"], source="simulated",
-                 whole=kept >= got["instructions"] and not raw["left_out"], wave_size=got["wave_size"], grid=got["grid"], group=got["group"], ran=got["instructions"])
+                 whole=kept >= got["instructions"] and not raw["left_out"], wave_size=got["wave_size"], grid=got["grid"], group=got["group"], ran=got["instructions"],
+                 fits=next((k["waves"] for k in got["built"].get("kernels", ()) if k["name"] == got["kernel"]), None))
 
 
 def changed(path):

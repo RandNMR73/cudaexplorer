@@ -8,6 +8,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.append(str(HERE))
+import amdcache  # noqa: E402
 import amdcore  # noqa: E402
 import amdemu  # noqa: E402
 import amdlower  # noqa: E402
@@ -126,8 +127,17 @@ def memory(body):
     return out
 
 
+def cache(body):
+    """The run through the chip's caches, in one of the orders."""
+    order = body.get("order", amdcache.USUAL)
+    if not isinstance(order, str):
+        raise amdcore.Refused("The order is a name.")
+    tr = _trace(body)
+    return _one(lambda: amdcache.document(tr, order))
+
+
 def isa(_):
     return json.loads((HERE / "isa/facts.json").read_text())
 
 
-API = {"state": state, "compile": lambda body: amdcore.compile_kernel(**_args(body)), "lower": lower, "run": run, "isa": isa, "waves": waves, "wave": wave, "step": step, "memory": memory}
+API = {"state": state, "compile": lambda body: amdcore.compile_kernel(**_args(body)), "lower": lower, "run": run, "isa": isa, "waves": waves, "wave": wave, "step": step, "memory": memory, "cache": cache}
