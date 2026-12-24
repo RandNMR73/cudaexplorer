@@ -131,6 +131,22 @@ class Queues(unittest.TestCase):
 
 
 class Rules(unittest.TestCase):
+    def test_several_schedulers(self):
+        """Two of 6 places, each with an adder of its own: an instruction goes into the emptier one, takes a place in that one alone, and only that one's adder can run it."""
+        two = [part(f"s{i}", "queue", size=6, takes=["int"], held=["renamed", "issued"], next=[f"a{i}"]) for i in (1, 2)] + [part(f"a{i}", "unit", takes=["int"]) for i in (1, 2)]
+        rest = [{**p, "takes": ["mul", "branch"]} if p["id"] == "sched" else p for p in TOY["pipeline"] if p["id"] != "alu"]
+        chip = {**TOY, "pipeline": rest + two}
+        run = lambda ops: model.run(chip, "a", ops, 60)  # noqa: E731
+        got = run([op("int", defs=f"x{i}") for i in range(4)])
+        self.assertAlmostEqual(got["cycles"], 2, delta=.05)                     # four adds, two adders
+        most = {q["id"]: q["most"] for q in got["queues"]}
+        self.assertEqual((most["s1"], most["s2"]), (6, 6))
+        self.assertTrue(set(got["slots"]) & {"back:s1", "back:s2"}, got["slots"])
+        # 12 adds that wait for one slow chain fill both schedulers and no more: one place each, not one in both
+        fits, full = (run([dict(SLOW)] + [op("int", "v1", f"x{i}") for i in range(n)]) for n in (6, 14))
+        self.assertEqual({q["id"]: q["most"] for q in fits["queues"] if q["id"] in ("s1", "s2")}, {"s1": 6, "s2": 6})
+        self.assertGreater(full["cycles"], fits["cycles"])
+
     def test_removed_and_joined(self):
         """A copy takes a slot and no unit, and its reader waits for the copied. A joined branch takes neither."""
         got = go([op("int", "x1", "x1"), op("move", "x1", "x2", removed=True), op("int", "x2", "x1"), op("branch", taken=True, joined=True)], 100)
