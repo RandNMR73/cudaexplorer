@@ -38,6 +38,7 @@ class Data(unittest.TestCase):
             self.assertTrue(c["runs_in"] and all(catalog.RUNNERS[r]["arch"] == c["arch"] for r in c["runs_in"]), k)
             self.assertIn(c["cpu"], catalog.MADE["chips"][c["arch"]], f"{k}: run python3 cpu/processors/tables.py")
             self.assertEqual(core.check_flags(" ".join(c["flags"])), c["flags"])
+        self.assertEqual(catalog.MADE["chips"]["arm64"]["apple-m3"]["table"], "Cyclone (Apple A7, 2013)", "run python3 cpu/processors/tables.py")
 
     def test_whose_table_each_chip_uses(self):
         own = lambda k: (core.TARGETS[k]["own"], core.TARGETS[k]["table"])  # noqa: E731
