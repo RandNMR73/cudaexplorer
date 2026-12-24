@@ -6,8 +6,8 @@
   KX.theme();
   const S = { state: null, ed: null, line: 0, marks: null, problems: [], tab: "overview", running: false, sweeping: false, sweep: {}, deep: store.get("deep", true) };
   const SIDES = {
-    arm: { id: "arm", arch: "arm64", name: "ARM", target: "arm-native", cpu: "neoverse-v2" },
-    x86: { id: "x86", arch: "x86_64", name: "x86", target: "x86-v3", cpu: "sapphirerapids" },
+    arm: { id: "arm", arch: "arm64", archs: ["arm64"], name: "ARM", target: "arm-native", cpu: "neoverse-v2" },
+    x86: { id: "x86", archs: ["x86_64", "riscv64"], get arch() { return (!py() && S.state?.targets[this.target]?.arch) || "x86_64"; }, get name() { return this.arch === "riscv64" ? "RISC-V" : "x86"; }, target: "x86-v3", cpu: "sapphirerapids" },
   };
   const both = Object.values(SIDES);
   for (const s of both) Object.assign(s, { compiler: "clang", flags: "-O3" }, store.get("side." + s.id, {}), { built: null, loop: 0, run: null, model: null, seq: 0 });
@@ -72,7 +72,7 @@
     if (S.running) return;
     leave();
     S.running = true; buttons();
-    if (S.tab === "sweep" || S.tab === "model") pickTab("overview");         // those two don't come from a run
+    if (["sweep", "model", "across"].includes(S.tab)) pickTab("overview");         // those don't come from a run
     await build();
     while (both.some((s) => s.busy)) await Promise.all(both.map((s) => s.pending));      // an edit since then started a newer build
     for (const s of both) s.runError = null;
@@ -128,12 +128,15 @@
 
   /* ---------------- a side: controls, a line about the build, the listing */
   const pick = (s, label, options, value, set) => h("select", { class: "field", "aria-label": s.name + " " + label, onchange: (e) => { set(e.target.value); keep(s); build(s); } },
-    options.map(([v, text, off]) => h("option", { value: v, selected: v === value, disabled: off }, text)));
+    grouped(options.map(([v, text, off, group]) => [group, h("option", { value: v, selected: v === value, disabled: off }, text)])));
+  const grouped = (rows) => [...new Set(rows.map(([g]) => g))].flatMap((g) => { const mine = rows.filter(([x]) => x === g).map(([, o]) => o); return g ? h("optgroup", { label: g }, mine) : mine; });
+  /* Another target for a side. A chip by name is modelled as itself. */
+  const aim = (s, v) => { s.target = v; s.controls = null; const cpu = S.state.targets[v].cpu; if (cpu) s.cpu = cpu; else if (!S.state.models[s.arch].some((m) => m.id === s.cpu)) s.cpu = S.state.models[s.arch][0].id; };
   /* What to build a side with: a Python, or a target and a compiler. */
   function pickers(s) {
     const t = S.state, here = (x) => x.archs.includes(s.arch);
     if (py()) return [pick(s, "Python", Object.entries(t.python.compilers).map(([k, x]) => [k, x.label + " " + x.version + (here(x) ? (x.numpy[s.arch] ? ", NumPy " + x.numpy[s.arch] : "") : " (ARM only)"), !here(x)]), s.python, (v) => { s.python = v; })];
-    return [pick(s, "target", Object.entries(t.targets).filter(([, x]) => x.arch === s.arch).map(([k, x]) => [k, x.label + (x.runs ? "" : " (can't run here)")]), s.target, (v) => { s.target = v; }),
+    return [pick(s, "target", Object.entries(t.targets).filter(([, x]) => s.archs.includes(x.arch)).map(([k, x]) => [k, x.label + (x.runs ? "" : " (can't run here)"), false, x.maker]), s.target, (v) => aim(s, v)),
       pick(s, "compiler", Object.entries(t.compilers).map(([k, x]) => [k, x.label + " " + x.version + (here(x) ? "" : " (ARM only)"), !here(x)]), s.compiler, (v) => { s.compiler = v; })];
   }
   function frame(s) {
@@ -156,7 +159,7 @@
     const parts = [];
     if (s.built) {
       const rows = s.built.rows.filter((r) => r.text), vec = rows.filter((r) => r.vec).length;
-      parts.push(h("span", {}, h("b", {}, rows.length), py() ? " bytecode instructions" : " instructions"), !py() && h("span", {}, h("b", {}, vec), " vector"));
+      parts.push(h("span", {}, h("b", {}, rows.length), py() ? " bytecode instructions" : " instructions"), !py() && h("span", {}, h("b", {}, vec), " vector"), !py() && s.arch === "riscv64" && h("span", { class: "muted" }, "The atlas has no RISC-V yet"));
       if (loops.length) parts.push(h("label", {}, "Loop ", h("select", { "aria-label": s.name + " loop", class: "field", style: "height:22px;padding:0 2px", onchange: async (e) => { s.loop = +e.target.value; s.picked = true; mark(s); await model(s); draw(); } },
         loops.map((l, i) => h("option", { value: i, selected: i === s.loop }, `${l.function === "kernel" ? "" : l.function + ", "}line ${l.lines[0] || "?"}, ${l.instructions} instructions${l.vector || py() ? "" : ", scalar"}`)))));
       if (py()) {
@@ -181,7 +184,7 @@
   function list(s) {
     if (s.error && !s.built) { s.list = null; return s.body.replaceChildren(h("div", { class: "error" }, s.error)); }
     if (!s.built) { s.list = null; return s.body.replaceChildren(h("div", { class: "empty" }, h("b", {}, "No listing yet"), "Fix the errors under the source and it appears here.")); }
-    s.list = KX.listing(s.body, { under: under(s), wide: py(), link: py() ? null : (r) => atlas(s, r.text), rows: s.built.rows, functions: s.built.functions, inside: inside(s), onLine: (l) => point(l, s), onRow: (i) => { const l = s.built.rows[i].line; if (l) { S.ed.revealLineInCenterIfOutsideViewport(l); S.ed.setPosition({ lineNumber: l, column: 1 }); } } });
+    s.list = KX.listing(s.body, { under: under(s), wide: py(), link: py() || s.arch === "riscv64" ? null : (r) => atlas(s, r.text), rows: s.built.rows, functions: s.built.functions, inside: inside(s), onLine: (l) => point(l, s), onRow: (i) => { const l = s.built.rows[i].line; if (l) { S.ed.revealLineInCenterIfOutsideViewport(l); S.ed.setPosition({ lineNumber: l, column: 1 }); } } });
     if (s.error) s.body.prepend(h("div", { class: "error" }, s.error));
     const got = steps(s);
     if (py() && S.deep && live(s, s.stepsError)) s.body.prepend(h("p", { class: "note" }, live(s, s.stepsError)));
@@ -212,9 +215,9 @@
   }
 
   /* ---------------- results */
-  const TABS = [["overview", "Overview"], ["sweep", "Cache sweep"], ["model", "Pipeline model"], ["vec", "Vectorization"], ["check", "Output check"]];
+  const TABS = [["overview", "Overview"], ["sweep", "Cache sweep"], ["model", "Pipeline model"], ["vec", "Vectorization"], ["check", "Output check"], ["across", "Across chips"]];
   function draw() {
-    const view = { overview, sweep: sweepView, model: modelView, vec, check }[S.tab]();
+    const view = { overview, sweep: sweepView, model: modelView, vec, check, across: () => chips.view() }[S.tab]();
     $("tabtools").replaceChildren(...(view.tools || []));
     $("out").replaceChildren(...[].concat(view.body));
   }
@@ -227,11 +230,12 @@
   }
   function overview() {
     if (!both.some((s) => s.run || live(s, s.runError))) return { body: h("div", { class: "empty" }, h("b", {}, S.running ? "Running…" : "Not run yet"), S.running ? "ARM first, then x86, so they don't measure each other." : "Run both builds with ⇧⌘↵. ARM runs on this Mac's own cores. x86 runs through Rosetta 2, so its numbers describe the translated code and not an x86 chip.") };
-    const cell = (f) => both.map((s) => h("td", {}, s.run ? f(s.run) : "–"));
-    const row = (label, f, cls) => h("tr", { class: cls }, h("td", {}, label), cell(f));
+    const timed = (s) => s.run && s.run.kind !== "simulated";      // an emulator counts what ran and has no time
+    const cell = (f, any) => both.map((s) => h("td", {}, any ? (s.run ? f(s.run) : "–") : timed(s) ? f(s.run) : "–"));
+    const row = (label, f, cls, any) => h("tr", { class: cls }, h("td", {}, label), cell(f, any));
     const flops = both.some((s) => s.run && s.run.flops_per_cycle);
-    const body = [h("div", { class: "wrap" }, h("table", { class: "t" }, h("thead", {}, h("tr", {}, h("th", {}, "One call of the kernel"), sideHead(SIDES.arm, "measured"), sideHead(SIDES.x86, "translated"))), h("tbody", {},
-      row("Cycles per element", (r) => num(r.per_element, 3), "lead"), row("Cycles", (r) => num(r.cycles)), row("Instructions", (r) => num(r.instructions)), row("Instructions per cycle", (r) => num(r.ipc)),
+    const body = [h("div", { class: "wrap" }, h("table", { class: "t" }, h("thead", {}, h("tr", {}, h("th", {}, "One call of the kernel"), sideHead(SIDES.arm, SIDES.arm.run?.kind || "measured"), sideHead(SIDES.x86, SIDES.x86.run?.kind || "translated"))), h("tbody", {},
+      row("Cycles per element", (r) => num(r.per_element, 3), "lead"), row("Cycles", (r) => num(r.cycles)), row("Instructions", (r) => num(r.instructions), null, true), row("Instructions per cycle", (r) => num(r.ipc)),
       row("Time on a core", (r) => (r.ns >= 1e6 ? num(r.ns / 1e6) + " ms" : r.ns >= 1e3 ? num(r.ns / 1e3) + " µs" : num(r.ns) + " ns")), row("Clock", (r) => num(r.ghz) + " GHz"),
       flops && row("Floating-point operations per cycle", (r) => num(r.flops_per_cycle)), flops && row("GFLOP/s", (r) => num(r.gflops)),
       both.some((s) => s.run && s.run.python) && row("Bytecode instructions per element", (r) => (r.python ? num(r.python.per_element) : "–")),
@@ -241,7 +245,8 @@
       if (live(s, s.runError)) body.push(h("div", { class: "error" }, `${s.name}: ${live(s, s.runError)}`));
       for (const n of (s.run && s.run.notes) || []) body.push(h("p", { class: "note" }, `${s.name}: ${n}`));
     }
-    if (SIDES.x86.run) body.push(h("p", { class: "note" }, "The x86 column counts this Mac's ARM cycles while it runs Rosetta 2's translation. Don't compare it with ARM as if it were an x86 chip. For a named x86 chip, see Pipeline model."));
+    for (const s of both) if (s.run?.kind === "simulated") body.push(h("p", { class: "note" }, `${s.name}: run by ${s.run.label}. That shows the code works and how many instructions ran, never how fast the chip is. For cycles, see Pipeline model.`));
+    if (SIDES.x86.run?.kind === "translated") body.push(h("p", { class: "note" }, "The x86 column counts this Mac's ARM cycles while it runs Rosetta 2's translation. Don't compare it with ARM as if it were an x86 chip. For a named x86 chip, see Pipeline model."));
     return { body };
   }
 
@@ -334,10 +339,15 @@
     const words = (c) => (!c ? "–" : c.same ? "The same, bit for bit" : c.max == null ? "One has a number that isn't finite" : `Largest relative difference ${c.max.toExponential(1)}, at ${c.buffer}[${c.index}]`);
     if (!both.some((s) => s.run)) return { body: h("div", { class: "empty" }, h("b", {}, "Not run yet"), "After a run, this compares the kernel's output with reference() in your source, and ARM's output with x86's.") };
     const rows = both.filter((s) => s.run).map((s) => { const r = s.run.reference; return h("tr", {}, h("td", {}, `${s.name} against reference()`), h("td", {}, r ? (r.ok ? "Pass" : "Fail") : "No reference"), h("td", {}, r ? `${words(r)}. Allowed: ${r.tolerance}` : "Add void reference(…) with the same parameters.")); });
+    for (const s of both) if (s.run?.native) rows.push(h("tr", {}, h("td", {}, `${s.name} against this Mac's own run`), h("td", {}, s.run.native.ok ? "Pass" : "Fail"), h("td", {}, `${words(s.run.native)}. Allowed: ${s.run.native.tolerance}`)));
     const x = both.every((s) => s.run) && SIDES.x86.run.agrees?.[target(SIDES.arm)];
-    if (x) rows.push(h("tr", {}, h("td", {}, "x86 against ARM"), h("td", {}, x.same ? "Same" : "Differs"), h("td", {}, words(x))));
+    if (x) rows.push(h("tr", {}, h("td", {}, SIDES.x86.name + " against ARM"), h("td", {}, x.same ? "Same" : "Differs"), h("td", {}, words(x))));
     return { body: h("table", { class: "t left" }, h("thead", {}, h("tr", {}, h("th", {}, "Check"), h("th", {}, "Result"), h("th", {}, "Detail"))), h("tbody", {}, rows)) };
   }
+
+  /* ---------------- one kernel over many chips (across.js). A chip's name there puts its build above. */
+  const chips = KXAcross({ source: () => S.ed.getValue(), lang: () => $("lang").value, draw: () => S.tab === "across" && draw(), chips: () => Object.values(S.state.targets).filter((t) => t.chip).length,
+    show: (id) => { const s = S.state.targets[id].arch === "arm64" ? SIDES.arm : SIDES.x86; s.compiler = "clang"; aim(s, id); keep(s); build(s); } });
 
   /* ---------------- compiler steps: every form of one side's build, in place of the listings (lower.js) */
   const L = { side: null, of: null, seq: 0, place: null, home: "" };
@@ -424,10 +434,10 @@
     const m = S.state.machine;
     $("about").replaceChildren(h("div", { class: "help" }, h("h2", {}, "CPU explorer"), h("p", {}, "Write a function called kernel. It is built for ARM and x86, and its assembly sits beside the source. Point at a line to see its instructions on both."),
       h("h3", {}, "Compiler steps"), h("p", {}, "Above each listing, Compiler steps shows every form the source takes on the way to the processor, such as LLVM IR, and what each pass changed."),
-      h("h3", {}, "Where the numbers come from"), h("dl", {}, h("dt", {}, kind("measured")), h("dd", {}, `Counted by this ${m.cpu} while the ARM build ran on it.`), h("dt", {}, kind("translated")), h("dd", {}, "Counted while Rosetta 2 ran the x86 build. These are ARM cycles of translated code. They aren't an x86 chip's speed."), h("dt", {}, kind("modelled")), h("dd", {}, "Estimated by llvm-mca for a named CPU. Nothing ran.")),
+      h("h3", {}, "Where the numbers come from"), h("dl", {}, h("dt", {}, kind("measured")), h("dd", {}, `Counted by this ${m.cpu} while the ARM build ran on it.`), h("dt", {}, kind("translated")), h("dd", {}, "Counted while Rosetta 2 ran the x86 build. These are ARM cycles of translated code. They aren't an x86 chip's speed."), h("dt", {}, kind("modelled")), h("dd", {}, "Estimated by llvm-mca for a named CPU. Nothing ran."), h("dt", {}, kind("simulated")), h("dd", {}, "Run by Bochs or QEMU, for chips this Mac can't run code for. It shows that the result is right and how many instructions ran, never how fast.")),
       h("h3", {}, "The //@ lines"), h("p", {}, "Set the size with //@ n = 4096, a buffer's length with //@ A = n*n, and the work with //@ flops = 2*n. Add void reference(…) to check the output. In Python they are #@ lines, and they also give each buffer its type: #@ x: f32[n], and #@ out y: f32[n] for a result."),
       h("h3", {}, "Instructions"), h("p", {}, "Click an instruction's name in a listing to look it up in the ", h("a", { href: "/atlas/", target: "isa" }, "instruction atlas"), ": its forms, its bits, and how long it takes. From the keyboard, ⌘K lists the ones on the current source line."),
-      h("h3", {}, "Keys"), h("dl", {}, [["⌘↵", "Build"], ["Esc", "Leave the compiler steps"], ["⇧⌘↵", "Run both"], ["⌘K", "Commands"], ["1 to 5", "Results tabs"], ["?", "This help"]].flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
+      h("h3", {}, "Keys"), h("dl", {}, [["⌘↵", "Build"], ["Esc", "Leave the compiler steps"], ["⇧⌘↵", "Run both"], ["⌘K", "Commands"], ["1 to 6", "Results tabs"], ["?", "This help"]].flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
       h("form", { method: "dialog", style: "margin-top:16px;text-align:right" }, h("button", { class: "btn" }, "Close"))));
     $("about").showModal();
   };
@@ -435,9 +445,9 @@
   const kindOf = (s) => (py() ? "python" : S.state.compilers[s.compiler].kind);
   const open = KX.palette(() => [...(L.side ? [...view.commands(), ["Back to the listings", () => leave(), "esc"], ...both.filter((s) => s !== L.side).map((s) => [`Show ${s.name}'s compiler steps`, () => enter(s)])]
     : both.flatMap((s) => [[`Show ${s.name}'s compiler steps`, () => enter(s)], ...S.state.forms[kindOf(s)].map(([form, title]) => [`Show ${title} for ${s.name}`, () => enter(s, { form })])])), ["Build", () => build(), "⌘↵"], ["Run both", run, "⇧⌘↵"], ["Sweep the caches", () => { leave(); pickTab("sweep"); sweep(); }], ...TABS.map(([id, l], i) => ["Show " + $("tab-" + id).textContent, () => { leave(); pickTab(id); }, String(i + 1)]),
-    ...(py() ? [["Record processor instructions", () => { S.deep = true; store.set("deep", true); record(); }]] : []),
+    ...(py() ? [] : [["Compare all the chips", () => { leave(); pickTab("across"); chips.compare(); }]]), ...(py() ? [["Record processor instructions", () => { S.deep = true; store.set("deep", true); record(); }]] : []),
     ...examples.map((x) => ["Open example " + x.name, () => load(x.source, x.lang, x.name)]), ["Switch light and dark", KX.flip], ["Reset the layout", () => { Object.assign(lay, { a: .34, b: .67, top: .58 }); apply(); }],
-    ["Look up an instruction", () => window.open("/atlas/", "isa")], ...both.flatMap((s) => [...new Set(((!py() && s.built && s.built.rows) || []).filter((r) => r.text && S.line && r.line === S.line).map((r) => r.text))].slice(0, 12).map((t) => [`Look up ${s.name} ${t.replace("\t", " ")}`, () => window.open(atlas(s, t), "isa"), "line " + S.line])),
+    ["Look up an instruction", () => window.open("/atlas/", "isa")], ...both.filter((s) => s.arch !== "riscv64").flatMap((s) => [...new Set(((!py() && s.built && s.built.rows) || []).filter((r) => r.text && S.line && r.line === S.line).map((r) => r.text))].slice(0, 12).map((t) => [`Look up ${s.name} ${t.replace("\t", " ")}`, () => window.open(atlas(s, t), "isa"), "line " + S.line])),
     ["Open the GPU explorer", () => (location.href = "/ide/#p=scratch&t=guest_kernel")], ["Open the Tenstorrent explorer", () => (location.href = "/tt/")], ["Help", about, "?"]]);
   $("commands").onclick = open;
   KX.keys({ "mod+enter": () => build(), "mod+shift+enter": run, "mod+k": open, "?": about, "shift+?": about, ...Object.fromEntries(TABS.map(([id], i) => [String(i + 1), () => L.side || pickTab(id)])) });
@@ -449,7 +459,7 @@
     else if (q.get("compiler")) {                // a link says what it was built with
       if (q.get("compiler") in S.state.python.compilers) s.python = q.get("compiler");
       if (q.get("compiler") in S.state.compilers) s.compiler = q.get("compiler");
-      if (S.state.targets[q.get("target")]?.arch === s.arch) s.target = q.get("target");
+      if (s.archs.includes(S.state.targets[q.get("target")]?.arch)) aim(s, q.get("target"));
       if (q.has("flags")) s.flags = q.get("flags");
       s.controls = null;
     }

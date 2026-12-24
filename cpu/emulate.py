@@ -88,7 +88,7 @@ def choose(source, p, compiler, target, flags, lang):
         gone = lacks(place, used)
         if not gone:
             return place
-        short.append(f"{catalog.RUNNERS[place]['label']} has no {', '.join(sorted(gone))} (used by “{next(iter(gone.values()))}”)")
+        short.append(f"{catalog.RUNNERS[place]['label']}, has no {', '.join(sorted(gone))} (used by “{next(iter(gone.values()))}”)")
     raise Refused(f"Nothing here can run this {goal['label']} build: {'; '.join(short)}.")
 
 
