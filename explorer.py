@@ -7,7 +7,7 @@ run in Tenstorrent's simulator) and NVIDIA GPUs (the recorded example, or your o
     python3 explorer.py bench FILE            compile, model and run it here, as text (--json, --metric)
     python3 explorer.py lower FILE            every form it takes on the way to the hardware: --list, --form ID, --pass N, --diff
     python3 explorer.py tt FILE.c             build, check and simulate a Tenstorrent kernel, as text
-    python3 explorer.py tt grid | core | noc  a saved Tenstorrent report closely: every core, one core over time, the network (docs/PERF_TT.md)
+    python3 explorer.py tt grid | core | noc | memory  a saved Tenstorrent report closely: every core, one core over time, the network, memory (docs/PERF_TT.md)
     python3 explorer.py amd FILE.cl           build an OpenCL C or HIP kernel for AMD GPUs: registers, waves, assembly (--chip, --asm, --json)
     python3 explorer.py tt-setup              fetch and build ttsim, once
     python3 explorer.py why FILE[:FUNCTION]   say what limits a function on any hardware in perf/backends (docs/PERF.md)
@@ -28,7 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / FOLDER))       # whose 
 
 if FOLDER == "cpu":
     import control
-if sys.argv[1:2] == ["tt"] and sys.argv[2:3] in (["grid"], ["core"], ["noc"]):
+if sys.argv[1:2] == ["tt"] and sys.argv[2:3] in (["grid"], ["core"], ["noc"], ["memory"]):
     import importlib
 
     sys.path.insert(0, str(Path(__file__).resolve().parent / "perf"))

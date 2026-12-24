@@ -1,8 +1,9 @@
-"""Closer views of one program in a saved report: the core grid, one Tensix over time, and the load on the NoC's links.
+"""Closer views of one program in a saved report: the core grid, one Tensix over time, the load on the NoC's links, and memory.
 
     python3 explorer.py tt grid [REPORT]                each core and what limits it
     python3 explorer.py tt core [REPORT] --core 1,2     its five RISC-V cores, its units and its circular buffers over time
     python3 explorer.py tt noc [REPORT or TRACE]        bytes on each link of both networks
+    python3 explorer.py tt memory [REPORT or db.sqlite] each memory level, what lies in L1 by address, and the traffic
 
 REPORT is a tt-metal profiler folder, any of its files, or the name of a recorded example (--list). --json gives the numbers.
 Everything here is read from files. What a file lacks is said, with what to set to record it, and is never filled in.
@@ -16,6 +17,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from . import chips, explain, logs
+from . import memory as memory_
 from . import noc as noc_
 
 SAVED = Path(__file__).resolve().parent / "tests/saved"
@@ -36,6 +38,9 @@ HOW = {
                 "Blackhole only, and not together with TT_METAL_DEVICE_PROFILER. It gives each push, pop and wait with the buffer's number, not how many tiles."),
     "counters": ("How long the matrix unit, vector unit, unpackers and packer were busy", "TT_METAL_DEVICE_PROFILER=1 TT_METAL_PROFILE_PERF_COUNTERS=39", "Gives one total a program for each core."),
     "units": ("When those units were busy", "", "tt-metal v0.84.0 records no unit over time. Put DeviceZoneScopedN(\"name\") around parts of the compute kernel: its zones then show on T0, T1 and T2 here."),
+    "layout": ("Where tensors and circular buffers lie in L1", """TTNN_CONFIG_OVERRIDES='{"enable_fast_runtime_mode": false, "enable_logging": true, "enable_graph_report": true, "enable_detailed_buffer_report": true, "report_name": "mine"}'""",
+               "It writes db.sqlite under generated/ttnn/reports. Copy that beside the performance report. It slows the host down, so take times from a run without it."),
+    "l1": ("How busy L1's ports were", "python -m tracy -r --profiler-capture-perf-counters=l1_0 program.py", "Gives an average for the program. Blackhole has more groups, l1_1 to l1_5."),
     "noc": ("The program's transfers", "TT_METAL_DEVICE_PROFILER=1 TT_METAL_DEVICE_PROFILER_NOC_EVENTS=1", "It slows the program down, so take times from a run without it."),
 }
 
@@ -248,6 +253,125 @@ def noc(what, which=None, arch=None) -> dict:
                              for (xy, p), f in sorted(t.flows.items())], "notes": notes, "record": record}
 
 
+# ---------------------------------------------------------------- the memory levels
+
+def _only_memory(what):
+    """The db.sqlite that `what` names when it has no performance report with it."""
+    if what in EXAMPLES:
+        return None
+    path = Path(what).expanduser()
+    if path.is_dir() and (path / "db.sqlite").exists() and not [*path.glob("profile_log_device*.csv"), *path.glob(".logs/profile_log_device*.csv")]:
+        return path / "db.sqlite"
+    return path if path.suffix == ".sqlite" else None
+
+
+def operations(what) -> list[dict]:
+    """The operations of a memory report alone, in the shape of `runs`."""
+    with memory_.Book(_only_memory(what)) as book:
+        return [{"at": i, "id": str(o["id"]), "op": o["op"], "chip": None, "cores": None, "cycles": None, "l1": o["tensors"], "noc": False} for i, o in enumerate(book.operations())]
+
+
+def _l1(got) -> dict:
+    """The cores' maps, with the ones that look the same drawn once."""
+    by = defaultdict(list)
+    for xy, pieces in got["cores"].items():
+        by[json.dumps(memory_.fill(pieces, got["start"], got["end"], got["size"], got["buffers"]))].append(xy)
+    maps = []
+    for text, cores in by.items():
+        pieces = json.loads(text)
+        size = {k: sum(p["end"] - p["start"] for p in pieces if p["kind"] == k and not p.get("over")) for k in ("tensor", "buffer", "free", "unknown", "system")}
+        maps.append({"cores": [list(c) for c in sorted(cores)], "ran": any(c in got["ran"] for c in cores), "pieces": pieces, "bytes": size,
+                     "largest_gap": max((p["end"] - p["start"] for p in pieces if p["kind"] in ("free", "unknown")), default=0)})
+    maps.sort(key=lambda m: (-m["bytes"]["tensor"] - m["bytes"]["buffer"], m["cores"]))
+    return {"size": got["size"], "start": got["start"], "end": got["end"], "buffers": got["buffers"], "maps": maps}
+
+
+def memory(what, which=None, arch=None) -> dict:
+    alone = _only_memory(what)
+    path = SAVED / EXAMPLES[what][0] if what in EXAMPLES else Path(what).expanduser()
+    l1, sizes, notes, flows, counters = None, [], [], {}, {}
+    if alone:
+        if not alone.exists():
+            raise logs.BadLog(f"There is no {alone}.")
+        with memory_.Book(alone) as book:
+            ops = book.operations()
+            found = [o for i, o in enumerate(ops) if str(which) == (f"@{i}" if str(which).startswith("@") else str(o["id"]))] if which else ops
+            if not found:
+                raise logs.BadLog(f"No operation {which} in {alone.name}. --list shows them.")
+            op = max(found, key=lambda o: o["tensors"])
+            dev = next(iter(book.rows("devices")), None)
+            if dev is None:
+                raise logs.BadLog(f"{alone.name} describes no chip.")
+            fit = [c for c in chips.CHIPS.values() if c.id == getattr(chips.find(arch), "id", None) or not arch and _bytes_of_l1(c) == dev["worker_l1_size"]]
+            if len(fit) != 1:
+                raise logs.BadLog(f"{alone.name} doesn't say which chip it is from. Add --arch wormhole or --arch blackhole.")
+            chip = fit[0]
+            got = book.layout(op["id"], None, dev["device_id"])
+            l1, notes = _l1(got), got["notes"]
+        out = {"source": "recorded", "report": str(alone), "example": "", "arch": chip.id, "name": chip.name, "clock": chip.clock,
+               "run": {"at": ops.index(op), "id": str(op["id"]), "op": op["op"], "chip": dev["device_id"], "cycles": None, "seconds": None}}
+        notes.append("This is a memory report alone. It has no times, so there is no traffic to show.")
+        if not l1["buffers"]:
+            notes.append(NO_BUFFERS)
+        record = _how("noc", "counters", "l1")
+    elif path.suffix == ".json":
+        trace = noc(what, which, arch)
+        chip = chips.find(trace["arch"])
+        out = {k: trace[k] for k in ("source", "report", "example", "arch", "name", "clock", "run")}
+        events = logs.noc_trace(path)
+        flows = memory_.flows(None, events, chip, chip.clock, trace["cycles"], {}, [])
+        notes = [n for n in trace["notes"] if "links" not in n] + (["The trace holds one core, so this is that core's traffic alone."] if trace["sources"] == 1 else [])
+        record = _how("layout", "counters", "l1")
+    else:
+        log = report(what)
+        run = pick(log, which)
+        chip, out = _head(what, log, run)
+        found = memory_.books(log.path) if what not in EXAMPLES else []
+        if len(found) == 1:
+            with memory_.Book(found[0]) as book:
+                op, dev, nth, said = book.find(run, log)
+                notes += [said] if said else []
+                if op is not None:
+                    got = book.layout(op, run.op, dev, nth)
+                    l1 = _l1(got)
+                    notes += got["notes"] + ["Cores are numbered as programs number them, from 0,0. The other views use places on the chip."] + ([] if l1["buffers"] else [NO_BUFFERS])
+        elif found:
+            notes.append(f"{len(found)} memory reports lie near this one, and nothing says which belongs to it. Copy the right db.sqlite beside it.")
+        banks = int(logs.number(run.row.get("AVAILABLE WORKER CORE COUNT"), 0) or 0) or log.grid
+        tensors = memory_.tensors(run.row, banks)
+        sizes = memory_.code(run.row) + tensors
+        cycles = run.end - run.start
+        flows = memory_.flows(run, run.noc, chip, log.clock, cycles, run.row, tensors)
+        counters = memory_.busy(_sum_counters(run))
+        if tensors and any(t["bytes"] for t in tensors):
+            notes.append("Tensor sizes are worked out from the recorded shapes and formats.")
+        record = _how(*(() if l1 else ("layout",)), *(() if run.noc else ("noc",)), *(() if counters else ("counters",)), *(() if any(f["source"] == "recorded" and f["bytes"] is None for f in flows.get("l1", [])) else ("l1",)))
+    here = [t for t in sizes if t["kind"] == "tensor" and t["place"] == "l1"]
+    known = {"code": sum(s["bytes"] for s in sizes if s["kind"] == "code"), "tensors": sum(t["each"] for t in here), "source": "modelled"} if not l1 and sizes and all(t["each"] for t in here) else None
+    levels = [level | {"traffic": (told := [*flows.get(level["id"], []), *counters.get(level["id"], [])]), "used": memory_.used(level["id"], told)} for level in memory_.levels(chip)]
+    return out | {"levels": levels, "l1": l1, "known": known, "sizes": sizes, "notes": notes, "record": record}
+
+
+NO_BUFFERS = "This launch recorded no circular buffers: a program from the cache doesn't. Gaps may hold them."
+
+
+def _bytes_of_l1(chip):
+    return next(m["size"]["value"] for m in memory_.levels(chip) if m["id"] == "l1")
+
+
+def _sum_counters(run):
+    out = {}
+    for c in run.cores.values():
+        for key, (value, of) in c.counters.items():
+            a, b = out.get(key, (0, 0))
+            out[key] = a + value, b + of
+    return out
+
+
+def _how(*names):
+    return [{"id": n, "lacks": HOW[n][0], "set": HOW[n][1], "note": HOW[n][2]} for n in names]
+
+
 def _record_noc():
     return [{"id": "noc", "lacks": HOW["noc"][0], "set": HOW["noc"][1], "note": HOW["noc"][2]}]
 
@@ -256,14 +380,14 @@ def _record_noc():
 
 def _title(v):
     run = v["run"]
-    what = f"{run['op']} (program {run['id']}, chip {run['chip']}), {run['cycles']:,} cycles, {run['seconds'] * 1e6:.1f} µs" if run else "a NoC trace"
+    what = (f"{run['op']} (program {run['id']}, chip {run['chip']})" + (f", {run['cycles']:,} cycles, {run['seconds'] * 1e6:.1f} µs" if run["cycles"] else "")) if run else "a NoC trace"
     return f"{v['name']}, recorded: {what}\n" + (f"  Example: {v['example']}. Not run here.\n" if v["example"] else f"  From {v['report']}\n")
 
 
 def _tail(v):
     out = [""] + [f"  {n}" for n in v["notes"]]
     for r in v["record"]:
-        out += ["", f"  Not recorded: {r['lacks'][0].lower() + r['lacks'][1:]}."] + ([f"    Set {r['set']}"] if r["set"] else []) + [f"    {r['note']}"]
+        out += ["", f"  Not recorded: {r['lacks'][0].lower() + r['lacks'][1:]}."] + ([f"    {'Run' if r['set'].startswith('python') else 'Set'} {r['set']}"] if r["set"] else []) + [f"    {r['note']}"]
     return "\n".join(out)
 
 
@@ -326,20 +450,80 @@ def noc_text(v):
     return "\n".join(out) + "\n" + _tail(v)
 
 
+def _value(v):
+    """A documented value in words."""
+    if v is None:
+        return "-"
+    if v["value"] is None:
+        return "not known"
+    n, unit = v["value"], v["unit"] or ""
+    if unit == "bytes" and isinstance(n, int):
+        return _size(n)
+    return ("yes" if n else "no") if isinstance(n, bool) else f"{n:,} {unit}".strip() if isinstance(n, (int, float)) else str(n)
+
+
+def _size(n):
+    for unit, by in (("GiB", 2**30), ("MiB", 2**20), ("KiB", 2**10)):
+        if n >= by:
+            return f"{n / by:,.4g} {unit}" if n / by < 1000 or unit == "GiB" else f"{n / by:,.0f} {unit}"
+    return f"{n:,} bytes"
+
+
+KINDS = {"main": "main memory", "scratchpad": "plain memory", "cache": "cache", "buffer": "buffer", "tlb": "address cache"}
+
+
+def memory_text(v, width=64):
+    out = [_title(v), f"  {'level':<46}{'what it is':<15}{'size':>10}  {'line':<11}{'latency':<11}bandwidth"]
+    for m in sorted(v["levels"], key=lambda m: m["elsewhere"]):
+        if m["id"] == "eth_l1":
+            out += ["", "  Elsewhere on the chip"]
+        name = m["name"] + (f" (x{m['each']})" if m["each"] > 1 else "")
+        out.append(f"  {name:<46}{'registers' if m['registers'] else KINDS[m['kind']]:<15}{_value(m.get('size')):>10}  {_value(m.get('line')):<11}{_value(m.get('latency')):<11}{_value(m.get('bandwidth'))}")
+        for t in m["traffic"]:
+            parts = [f"{t['bytes']:,} bytes ({t['source']})" if t["bytes"] is not None else "", f"{t['of_peak']:.1%} of {t.get('against', 'its')} peak" if t["of_peak"] is not None else "", f"{t['busy']:.0%} of the time" if "busy" in t else ""]
+            out.append(f"      {t['name']}: " + ", ".join(x for x in parts if x) + ("" if t["bytes"] is not None else f" ({t['source']})"))
+    if v["l1"]:
+        size, marks = v["l1"]["size"], {"system": "-", "tensor": "T", "buffer": "B", "free": ".", "unknown": "?"}
+        out += ["", f"  L1 by address, 0 to {size:,} (recorded)"]
+        for m in v["l1"]["maps"][:12]:
+            cells = ["."] * width
+            for p in m["pieces"]:
+                for i in range(int(p["start"] / size * width), min(width, max(int(p["start"] / size * width) + 1, round(p["end"] / size * width)))):
+                    cells[i] = marks[p["kind"]]
+            out.append(f"  |{''.join(cells)}|  {len(m['cores'])} cores such as {m['cores'][0][0]},{m['cores'][0][1]}: tensors {m['bytes']['tensor']:,}, circular buffers {m['bytes']['buffer']:,}, {'free' if v['l1']['buffers'] else 'the rest'} {m['bytes']['free'] + m['bytes']['unknown']:,}")
+        if len(v["l1"]["maps"]) > 12:
+            out.append(f"  and {len(v['l1']['maps']) - 12} more kinds of core (--json)")
+        out.append("  - tt-metal's own, T tensors, B circular buffers, " + (". free" if v["l1"]["buffers"] else "? free, or circular buffers"))
+        for p in v["l1"]["maps"][0]["pieces"]:
+            out.append(f"    {p['start']:>9,} to {p['end']:>9,}  {p['end'] - p['start']:>9,}  {p['name']}" + "".join(f", {p[k]}" for k in ("role", "shape", "format") if p.get(k)))
+    if v["sizes"]:
+        out += ["", "  Sizes without an address"]
+        for s in v["sizes"]:
+            where = {"dram": "DRAM", "l1": "L1"}.get(s.get("place"), "L1" if s["kind"] == "code" else s.get("place", ""))
+            what = " x ".join(map(str, s["shape"])) + " " + s["format"] if s.get("shape") else s.get("format", "")
+            size = f"{s['bytes']:,} bytes" if s["bytes"] is not None else "size not worked out"
+            out.append(f"    {s['name']:<13}{where:<5} {size:<18}" + (f"{s['each']:,} on a core at most  " if s.get("each") else "") + f"{what} ({s['source']})")
+        if v["known"]:
+            size = next(m["size"]["value"] for m in v["levels"] if m["id"] == "l1")
+            both = v["known"]["code"] + v["known"]["tensors"]
+            out += ["", f"  These take at most {both:,} of the {size:,} bytes of a core's L1, {both / size:.0%} (modelled). Other tensors and the circular buffers aren't recorded."]
+    return "\n".join(out) + "\n" + _tail(v)
+
+
 def main(argv) -> int:
     ap = argparse.ArgumentParser(prog="explorer.py tt", description=__doc__.split("\n\n")[0], epilog=__doc__.split("\n\n")[2], formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("view", choices=["grid", "core", "noc"])
+    ap.add_argument("view", choices=["grid", "core", "noc", "memory"])
     ap.add_argument("report", nargs="?", help="a profiler folder or file, or a recorded example")
     ap.add_argument("--run", help="a program's id, or @N for the Nth in --list (default: the longest)")
     ap.add_argument("--core", help="for `core`: which, as X,Y")
-    ap.add_argument("--arch", choices=["wormhole", "blackhole"], help="for `noc`: the chip, when a trace alone doesn't settle it")
+    ap.add_argument("--arch", choices=["wormhole", "blackhole"], help="for `noc` and `memory`: the chip, when the file alone doesn't settle it")
     ap.add_argument("--list", action="store_true", help="the recorded examples, or a report's programs")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
     try:
         if a.list:
-            got = runs(report(a.report)) if a.report else [{"report": k, "what": v[1]} for k, v in EXAMPLES.items()]
-            print(json.dumps(got, indent=1) if a.json else "\n".join(f"@{r['at']:<3} {r['id']:<8} {r['op']}, chip {r['chip']}, {r['cores']} cores, {r['cycles']:,} cycles" if "at" in r else f"{r['report']:<18} {r['what']}" for r in got))
+            got = (operations(a.report) if _only_memory(a.report) else runs(report(a.report))) if a.report else [{"report": k, "what": v[1]} for k, v in EXAMPLES.items()]
+            print(json.dumps(got, indent=1) if a.json else "\n".join(f"@{r['at']:<3} {r['id']:<8} {r['op']}" + (f", chip {r['chip']}, {r['cores']} cores, {r['cycles']:,} cycles" if r["cycles"] is not None else f", {r['l1']:,} bytes of tensors on a core") if "at" in r else f"{r['report']:<18} {r['what']}" for r in got))
             return 0
         what = a.report or ("noc-allgather" if a.view == "noc" else "blackhole-matmul")
         if a.view == "core":
@@ -351,8 +535,8 @@ def main(argv) -> int:
                 raise logs.BadLog("--core takes two numbers, such as 1,2.") from None
             got = core(what, a.run, xy)
         else:
-            got = grid(what, a.run) if a.view == "grid" else noc(what, a.run, a.arch)
+            got = grid(what, a.run) if a.view == "grid" else (noc if a.view == "noc" else memory)(what, a.run, a.arch)
     except (logs.BadLog, OSError, UnicodeDecodeError) as err:
         raise SystemExit(str(err)) from err
-    print(json.dumps(got, indent=1) if a.json else {"grid": grid_text, "core": core_text, "noc": noc_text}[a.view](got))
+    print(json.dumps(got, indent=1) if a.json else {"grid": grid_text, "core": core_text, "noc": noc_text, "memory": memory_text}[a.view](got))
     return 0

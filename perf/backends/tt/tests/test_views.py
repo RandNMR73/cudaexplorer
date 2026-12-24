@@ -18,7 +18,7 @@ backends.load("tt")
 import chip_facts  # noqa: E402
 import made  # noqa: E402
 import ttcore  # noqa: E402
-from perf_backend_tt import chips, logs, views  # noqa: E402
+from perf_backend_tt import chips, logs, memory, views  # noqa: E402
 
 XY = (1, 1)
 
@@ -184,6 +184,135 @@ class Facts(unittest.TestCase):
             self.assertEqual(len(chip_facts.check(docs)), 1)
         finally:
             chip_facts.BOTH[0] = before
+        real = chip_facts.memory
+        try:
+            chip_facts.memory = lambda chip: [m | ({"size": m["size"] | {"words": "words that aren't there"}} if m["id"] == "l1" else {}) for m in real(chip)]
+            self.assertEqual(len(chip_facts.check(docs)), 2, "one for each chip")
+        finally:
+            chip_facts.memory = real
+
+
+class Memory(unittest.TestCase):
+    """The memory view. Its recorded examples have no addresses, so the maps are tried on memory reports written here."""
+    ALL = [(x, y) for x in range(2) for y in range(2)]
+
+    def setUp(self):
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        self.folder = Path(t.name)
+
+    def report(self, programs, **k):
+        log = made.Log(self.folder)
+        for i, p in enumerate(programs):
+            log.core(XY, 1000 * i + 100, 1000 * i + 900, run=p["run"])
+        log.save()
+        made.names(self.folder, [(p["run"], p["op"]) for p in programs])
+        made.memory(self.folder / "db.sqlite", programs, **k)
+        return str(self.folder)
+
+    MATMUL = {"op": "Matmul", "run": 7, "tensors": [(1_400_000, 4096, None, "input"), (1_300_000, 8192, [(0, 0)], "output")], "buffers": [(100_000, 6144, [(0, 0), (1, 0)]), (106_144, 2048, [(0, 0)])]}
+
+    def test_every_byte_is_accounted_for_once(self):
+        got = views.memory(self.report([self.MATMUL]))["l1"]
+        self.assertEqual(sorted(tuple(c) for m in got["maps"] for c in m["cores"]), sorted(self.ALL))
+        for m in got["maps"]:
+            at = 0
+            for p in m["pieces"]:
+                self.assertEqual(p["start"], at)
+                at = p["end"]
+            self.assertEqual((at, sum(m["bytes"].values())), (got["size"], got["size"]))
+        first = got["maps"][0]
+        self.assertEqual((first["cores"], first["bytes"]["tensor"], first["bytes"]["buffer"], first["ran"]), ([[0, 0]], 12288, 8192, True))
+        self.assertEqual([(p["name"], p.get("role")) for p in first["pieces"] if p["kind"] == "tensor"], [("Tensor 2", "output"), ("Tensor 1", "input")])
+        self.assertEqual({tuple(map(tuple, m["cores"])): m["bytes"]["buffer"] for m in got["maps"]}, {((0, 0),): 8192, ((1, 0),): 6144, ((0, 1), (1, 1)): 0})
+
+    def test_a_launch_from_the_cache_leaves_no_gap_called_free(self):
+        got = views.memory(self.report([self.MATMUL | {"buffers": None}]))
+        self.assertFalse(got["l1"]["buffers"])
+        self.assertEqual({p["kind"] for m in got["l1"]["maps"] for p in m["pieces"]}, {"system", "tensor", "unknown"})
+        self.assertIn(views.NO_BUFFERS, got["notes"])
+
+    def test_programs_are_matched_by_number_or_by_name_and_order_or_not_at_all(self):
+        two = [self.MATMUL, self.MATMUL | {"run": 9, "buffers": [(100_000, 4096, [(0, 0)])]}]
+        for numbered in (True, False):
+            self.report(two, numbered=numbered) if numbered else (self.setUp(), self.report(two, numbered=False))
+            for run, size in ((7, 8192), (9, 4096)):
+                got = views.memory(str(self.folder), str(run))
+                self.assertEqual(got["l1"]["maps"][0]["bytes"]["buffer"], size)
+                self.assertEqual(any("matched by its name" in n for n in got["notes"]), not numbered)
+        self.setUp()
+        self.report(two[:1], numbered=False)
+        made.names(self.folder, [(7, "Softmax")])
+        got = views.memory(str(self.folder))
+        self.assertIsNone(got["l1"])
+        self.assertTrue(any("doesn't say which operation" in n for n in got["notes"]))
+
+    def test_without_pages_the_cores_come_from_the_shard_grid(self):
+        got = views.memory(self.report([self.MATMUL], pages=False))["l1"]
+        self.assertEqual([m["cores"] for m in got["maps"] if any(p.get("role") == "output" for p in m["pieces"])], [[[0, 0]]])
+
+    def test_a_memory_report_alone(self):
+        path = str(made.memory(self.folder / "db.sqlite", [self.MATMUL]))
+        for what in (path, str(self.folder)):
+            got = views.memory(what)
+            self.assertEqual((got["arch"], got["run"]["cycles"], got["l1"]["maps"][0]["bytes"]["buffer"]), ("wormhole_b0", None, 8192))
+            self.assertIn("L1 by address", views.memory_text(got))
+        self.assertEqual([o["op"] for o in views.operations(path)], ["ttnn.matmul"])
+        with self.assertRaises(logs.BadLog):
+            views.memory(path, "99")
+        (self.folder / "other.sqlite").write_text("no database")
+        with self.assertRaises(logs.BadLog):
+            views.memory(str(self.folder / "other.sqlite"))
+
+    def test_the_recorded_examples_have_sizes_but_no_addresses(self):
+        got = views.memory("blackhole-matmul")
+        self.assertEqual((got["source"], got["l1"]), ("recorded", None))
+        size = {s["name"]: s for s in got["sizes"]}
+        self.assertEqual((size["Kernel of B"]["bytes"], size["Kernel of B"]["source"]), (3268, "recorded"))
+        # 8 x 512 x 1024 values of 2 bytes; 12,288 tiles of 1,088 bytes over 110 cores, 112 on the fullest
+        self.assertEqual((size["Input 0"]["bytes"], size["Output 0"]["bytes"], size["Output 0"]["each"], size["Output 0"]["source"]), (8 * 512 * 1024 * 2, 12288 * 1088, 112 * 1088, "modelled"))
+        dram = next(m for m in got["levels"] if m["id"] == "dram")["traffic"]
+        self.assertEqual([(t["bytes"], t["source"]) for t in dram], [((3072 + 96) * 1088, "modelled")])
+        self.assertAlmostEqual(dram[0]["of_peak"], (3072 + 96) * 1088 / got["run"]["seconds"] / 512e9, places=9)
+        self.assertLessEqual({"layout", "noc", "counters", "l1"}, {r["id"] for r in got["record"]})
+
+    def test_a_trace_gives_the_bytes_between_levels(self):
+        got = {m["id"]: m["traffic"] for m in views.memory("noc-allgather")["levels"]}
+        self.assertEqual([t["bytes"] for t in got["dram"][:2]], [5440, 0])
+        self.assertEqual(sum(t["bytes"] for t in got["dram"][2:]), 5440)
+        used = {m["id"]: m["used"] for m in views.memory("noc-allgather")["levels"]}
+        self.assertEqual((used["dram"], used["l1"], used["dst"]), (got["dram"][0]["of_peak"], max(t["of_peak"] for t in got["l1"]), None))
+        self.assertTrue(all(t["source"] == "recorded" for t in got["dram"] + got["l1"]))
+
+    def test_counters_say_busy_and_never_bytes(self):
+        log = made.Log(self.folder, arch="blackhole", mhz=1350)
+        log.core(XY, 100, 1100, counters={"UNPACK0_BUSY_THREAD0": 250, "PACKER_BUSY": 100})
+        log.save()
+        got = {m["id"]: m["traffic"] for m in views.memory(str(self.folder))["levels"]}
+        self.assertEqual([(t["busy"], t["bytes"]) for i in ("srca", "dst") for t in got[i]], [(0.25, None), (0.1, None)])
+        self.assertEqual(got["srcb"], [])
+
+    def test_the_levels_say_what_is_a_cache(self):
+        self.assertEqual({m["id"]: m["each"] for m in memory.levels(chips.CHIPS["blackhole"]) if m["each"] > 1},
+                         {"icache_big": 3, "icache_small": 2, "dcache": 5, "local_big": 2, "local_small": 3, "cpu_l2": 4, "cpu_l1d": 4, "cpu_l1i": 4, "cpu_tlb2": 4, "cpu_dtlb": 4, "cpu_itlb": 4})
+        for chip in chip_facts.NAMES:
+            levels = {m["id"]: m for m in chip_facts.build(chip)["memory"]}
+            self.assertEqual(levels["l1"]["kind"], "scratchpad")
+            self.assertEqual("dcache" in levels, chip == chip_facts.BH)
+            for m in levels.values():
+                self.assertIn(m["kind"], ("cache", "scratchpad", "buffer", "tlb", "main"))
+                self.assertTrue(m["next"] is None or m["next"] in levels)
+                self.assertLessEqual(set(m), {"id", "name", "kind", "next", "about", "holds", "for", "count", "shared_by", "size", "line", "ways", "sets", "banks", "write", "inclusive", "replacement",
+                                              "latency", "bandwidth", "misses_in_flight", "coherent"}, "cache/FORMAT.md has no other fields")
+                self.assertGreaterEqual(m["count"]["value"], 1)
+                for key, v in chip_facts.values(m):
+                    self.assertLessEqual(set(v), {"value", "unit", "kind", "source", "note"})
+                    self.assertIn(v["kind"], ("documented", "modelled", "unknown"))
+                    self.assertTrue(v["source"])
+                    if v["value"] is None:
+                        self.assertTrue(v["kind"] == "unknown" and v["note"], (chip, m["id"], key))
+                if m["kind"] == "cache" and "sets" in m:
+                    self.assertEqual(m["size"]["value"], m["sets"]["value"] * m["ways"]["value"] * m["line"]["value"])
 
 
 if __name__ == "__main__":
