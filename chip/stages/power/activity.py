@@ -94,7 +94,7 @@ def of_bench(job, names) -> tuple:
         raise Refused("The simulated run was recorded without a clock, so there are no cycles to count changes in. Name the clock in chip.json and run Simulate again.")
     sites = note["sites"]
     bits, ids = {s["name"]: s["bits"] for s in sites}, {s["name"]: i for i, s in enumerate(sites)}
-    wanted = [signal_of(c.label) for c in names.states.values() if c.kind != "macro"]
+    wanted = [signal_of(c.label) for c in names.states.values()]
     ports = [n for n, p in names.modules[names.top]["ports"].items() if p["direction"] == "input"]
     clock = note["clock"].rpartition(".")[2]
     # the block may be anywhere in the testbench: it is where its inputs are, and most of its registers
@@ -127,9 +127,8 @@ def of_program(job, names) -> tuple:
     want, sites = {}, []
     size = sizes(names)
     for c in names.states.values():
-        if c.kind != "macro":
-            name, _, full = signal_of(c.label)
-            want.setdefault(name, full)
+        name, _, full = signal_of(c.label)
+        want.setdefault(name, full)
     for p, x in names.modules[names.top]["ports"].items():
         if x["direction"] == "input" and p != d.clock:
             want.setdefault(p, p)
@@ -248,7 +247,7 @@ class Wires:
         self.compiled, self.lost, self.wrong, self.compared, self.differ = compiled, [], [], 0, 0
         self.driver, self.readers = flat.joined(lambda t: does[t].outs if t in does else self.box_outs(t))
         self.clocks = self.clocked_by(clock)
-        self.memories = {n: Memory(n, names, flat.cells[n]) for n, c in names.states.items() if c.kind == "macro" and n in flat.cells}
+        self.memories = {c.name: Memory(c, flat.cells[c.name]) for c in names.macros if c.name in flat.cells and not names.clocked_reads(c.name)}
         self.inputs_found, self.inputs = 0, 0
         for port, (direction, nets, _) in flat.ports.items():
             if direction == "input" and port != clock:
@@ -257,7 +256,7 @@ class Wires:
                     for net, v in zip(nets, recording.history(way + port)):
                         self.give(net, v, "recorded")
                         self.inputs_found += 1
-        self.bits = [n for n, c in names.states.items() if c.kind != "macro" and n in flat.cells]
+        self.bits = [n for n, c in names.states.items() if n in flat.cells]
         self.trusted = {n: self.inside(n, self.recorded(names.states[n].label, way)) for n in self.bits}
         for n, v in self.trusted.items():
             if v is not None:
@@ -322,7 +321,7 @@ class Wires:
             return got
         out = {}
         for n, c in self.names.states.items():
-            if c.kind == "macro" or n not in self.flat.cells:
+            if n not in self.flat.cells:
                 continue
             kind, pins = self.flat.cells[n]
             m = re.fullmatch(r"\(?(!?)\(?(\w+)'?\)*", self.does[kind].clock.replace(" ", ""))
@@ -463,10 +462,9 @@ class Wires:
 class Memory:
     """A memory that Gates left whole: what is in it, from what is written, for what it gives out. It has nothing in it at first."""
 
-    def __init__(self, name, names, cell):
-        self.name, self.pins = name, cell[1]
+    def __init__(self, named, cell):
+        self.pins, self.label = cell[1], named.label
         self.reads = self.writes = None
-        self.label = names.states[name].label
         m = re.fullmatch(r"memory_.*_(\d+)x(\d+)", cell[0])
         self.words, self.width = (int(m[1]), int(m[2])) if m else (0, 0)
 
@@ -495,7 +493,7 @@ class Memory:
                 for on, at, data in write:
                     if on[t]:
                         inside[at[t]] = inside.get(at[t], 0) & ~on[t] | data[t] & on[t]
-        self.writes, self.reads = True, ones(any_write), sum(touched)
+        self.writes, self.reads = ones(any_write), sum(touched)
         return [int.from_bytes(h, "little") for h in history]
 
 

@@ -55,6 +55,30 @@ module twins_tb;
   end
 endmodule
 """
+# 4,096 bits: Gates leaves it whole. Written in 200 cycles; then read at another address in each of 200 more.
+STORE = """module store(input logic clk, we, input logic [7:0] at, input logic [15:0] d, output logic [15:0] q);
+  logic [15:0] pad [256];
+  always_ff @(posedge clk) begin
+    if (we) pad[at] <= d;
+    q <= pad[at];
+  end
+endmodule
+"""
+STORE_BENCH = """`timescale 1ns/1ps
+module store_tb;
+  logic clk = 0, we = 0; logic [7:0] at = 0; logic [15:0] d = 0, q;
+  store dut(.*);
+  always #5 clk = ~clk;
+  initial begin
+    repeat (2) @(negedge clk);
+    we = 1;
+    for (int i = 0; i < 200; i++) begin at = 8'(i); d = 16'(i * 77); @(negedge clk); end
+    we = 0;
+    for (int i = 0; i < 200; i++) begin at = 8'(i); @(negedge clk); end
+    $finish;
+  end
+endmodule
+"""
 
 
 class Histories(unittest.TestCase):
@@ -119,6 +143,31 @@ class Real(Case):
         # the moments of the run add up to the whole
         w = got["data"]["windows"]
         self.assertAlmostEqual(got["data"]["watts"], sum(x["watts"] * (x["last"] - x["first"]) for x in w) / sum(x["last"] - x["first"] for x in w), delta=0.01 * got["data"]["watts"])
+
+    def test_a_memory_left_whole(self):
+        """Its energy is not known, and says so. With a price for each use it is 200 writes, and one read for each change of address (199, 1 and 199), whatever OpenSTA says of the rest."""
+        d = self.design("store", {"store.sv": STORE, "store_tb.sv": STORE_BENCH}, clock="clk", period_ns=5)
+        for stage in ("gates", "simulate"):
+            self.go(d, stage)
+        timing = self.go(d, "timing")
+        self.assertEqual("unknown", timing["status"])
+        self.assertIn("memory", timing["answer"])
+        got = self.go(d, "power")
+        self.assertEqual(0, got["data"]["coverage"]["differ"], got["data"]["coverage"]["said"])
+        self.assertEqual(1.0, got["data"]["coverage"]["known"] / got["data"]["coverage"]["wires"])
+        row = next(t for t in got["tables"] if t["title"].startswith("Memories left whole"))["rows"][0]
+        self.assertEqual([399, 200, "not known"], row[2:])
+        self.assertIn("isn't in these numbers", " ".join(got["caveats"]))
+        self.assertTrue(any("Not in it: the memories" in n for n in got["data"]["energy"]["notes"]))
+        (d.path / "chip.json").write_text('{"clock": "clk", "period_ns": 5, "stages": {"power": {"macros": {"pad": {"read_pJ": 10, "write_pJ": 12, "from": "made up for a test"}}}}}')
+        from chipsuite import folder
+        d = folder.Folder(d.path)
+        for stage in ("gates", "simulate"):
+            self.go(d, stage)
+        got = self.go(d, "power")
+        row = next(t for t in got["tables"] if t["title"].startswith("Memories left whole"))["rows"][0]
+        want = (399 * 10 + 200 * 12) / (got["data"]["cycles"] * 5) * 1000             # pJ over ns is mW
+        self.assertAlmostEqual(want, row[4], delta=0.001 * want)
 
     def test_without_a_run_it_says_so(self):
         d = self.design("alone", {"shift.sv": byhand.SHIFT}, clock="clk")

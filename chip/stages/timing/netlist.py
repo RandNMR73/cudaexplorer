@@ -69,7 +69,22 @@ def from_gates(modules, top, spelled) -> Flat:
     return flat
 
 
-WORD = re.compile(r"//[^\n]*|/\*.*?\*/|\(\*.*?\*\)|\\(\S+)|(\d+'[bh][0-9a-fA-FxXzZ_]+)|([A-Za-z_][\w$]*)|(\d+)|([^\s])", re.S)
+WORD = re.compile(r'"(?:[^"\\]|\\.)*"|' + r"//[^\n]*|/\*.*?\*/|\(\*.*?\*\)|\\(\S+)|(\d+'[bh][0-9a-fA-FxXzZ_]+)|([A-Za-z_][\w$]*)|(\d+)|([^\s])", re.S)
+
+
+def without(text, kinds) -> str:
+    """The same netlist without the cells of these kinds: memories left whole, which OpenROAD has neither a shape nor a time for. The wires stay, so those that a memory drives have no driver,
+    and no path is made up for them."""
+    out, begin, skip, last = [], 0, False, ""
+    for m in WORD.finditer(text):
+        w = m[1] or m[0]
+        if skip and w == ";":
+            skip, begin = False, m.end()
+        elif not skip and w in kinds and last != "module":
+            out.append(text[begin:m.start()])
+            skip = True
+        last = w
+    return "".join(out) + text[begin:]
 
 
 def from_verilog(text, top) -> Flat:
@@ -179,6 +194,15 @@ def from_verilog(text, top) -> Flat:
                 if a != b:
                     same[a if isinstance(a, int) else b] = b if isinstance(a, int) else a
         else:
+            cell = w
+            if words[at] == ("sign", "#"):                              # a memory's parameters: nothing here needs them
+                take()
+                depth = 0
+                while True:
+                    kind, w = take()
+                    depth += {"(": 1, ")": -1}.get(w, 0) if kind == "sign" else 0
+                    if not depth:
+                        break
             name, pins = take()[1], {}
             take("(")
             while words[at] != ("sign", ")"):
@@ -191,7 +215,7 @@ def from_verilog(text, top) -> Flat:
                 take(")")
             take(")")
             take(";")
-            flat.cells[name] = (w, pins)
+            flat.cells[name] = (cell, pins)
     for name, (way, low) in ways.items():
         flat.ports[name] = (way, [parent(n) for n in bits(name)], low)
     flat.cells = {n: (t, {p: [parent(b) for b in x] for p, x in pins.items()}) for n, (t, pins) in flat.cells.items()}

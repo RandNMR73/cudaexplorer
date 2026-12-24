@@ -14,7 +14,8 @@ from . import activity, energy
 TITLE = "Power"
 ORDER = 90
 TOOL = "OpenSTA, which comes with OpenROAD"
-SHOWS = "The power and energy of a simulated run, by line, block, kind and moment, from how often each wire really changed."
+SHOWS = ("The power and energy of a simulated run, by line, block, kind and moment, from how often each wire really changed. "
+         "It runs straight after Gates and Simulate, with the wires guessed. Once Layout has run it uses the real ones, and each answer says which.")
 PROVES = "With these inputs, these cells and these wires use this much by the process's own tables, in one corner."
 PROVES_NOT = ("Nothing was measured on a chip. Wires that change more than once in a cycle (glitches) are counted once, so real power is higher. Other inputs give other numbers.")
 
@@ -298,7 +299,7 @@ def memories(job, s, w, first, last, period):
         text = "The energy of the memories left whole is what chip.json gives for each read and write, times how often the run did that. It is not in the average."
     about = "; ".join(dict.fromkeys(sources)) or "counted in the run; no energy is known for them"
     return {"watts": watts, "basis": about, "said": text, "lost": lost,
-            "table": {"title": "Memories left whole: not in the numbers above", "columns": ["Memory", "Block", "Reads of another word", "Cycles with a write", "µW"], "rows": rows, "source": "estimated", "basis": about}}
+            "table": {"title": "Memories left whole: not in the numbers above", "columns": ["Memory", "Block", "Reads of another word in the whole run", "Cycles with a write", "µW"], "rows": rows, "source": "estimated", "basis": about}}
 
 
 def shaped(s, w, total, seconds, kinds, lines, f, basis, period, d, macros) -> dict:

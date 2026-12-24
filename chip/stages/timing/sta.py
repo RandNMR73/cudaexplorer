@@ -79,7 +79,7 @@ class Setup:
         if self.wires == "routed":
             return "Wire delays are extracted from the routed layout: OpenROAD worked out each wire's resistance and capacitance."
         if self.wires == "guessed":
-            return (f"Wire delays are guessed, because there is no layout yet: each wire is as long as {self.process.kit.name}'s library says for its number of loads, {self.table[0][1]:.0f} µm for one, "
+            return (f"Wire delays are guessed, because there is no layout yet (none is needed for this): each wire is as long as {self.process.kit.name}'s library says for its number of loads, {self.table[0][1]:.0f} µm for one, "
                     f"with the resistance and capacitance of {METAL[self.process.kit.name]}. Run Layout for real wires.")
         return f"Wires are left out: there is no layout yet, and {self.process.kit.name}'s library has no lengths to guess from. Real times are longer. Run Layout for real wires."
 
@@ -133,7 +133,12 @@ class Setup:
         q, p, kit = part("layout", "run").quoted, self.process, self.process.kit
         out = [f"source {q(p.path(kit.before))}"] if kit.before else []
         out += [f"read_lef {q(p.path(f))}" for f in (kit.tech, kit.cells)] + [f"read_liberty {q(f)}" for f in p.library.files]
-        out += [f"read_verilog {q((self.layout or self.folder) / ('route.v' if self.layout else 'gates.v'))}", f"link_design {q(self.top)}",
+        netlist = self.layout / "route.v" if self.layout else self.folder / "gates.v"
+        whole = {m.type for m in self.names.macros}
+        if whole:
+            (self.job.out / "netlist.v").write_text(part("timing", "netlist").without(netlist.read_text(), whole))
+            netlist = self.job.out / "netlist.v"
+        out += [f"read_verilog {q(netlist)}", f"link_design {q(self.top)}",
                 "set_cmd_units -time ns -capacitance pF -resistance kOhm -voltage V -current mA -power W -distance um"]
         (self.job.out / "constraints.sdc").write_text(self.constraints(period))
         out += ["source constraints.sdc"]
@@ -154,7 +159,7 @@ class Setup:
         if code or "@finished" not in said:
             wrong = re.findall(r"^(?:\[ERROR[^\n]*|Error:[^\n]*)", said, re.M)
             raise Refused(f"OpenSTA stopped: {(wrong[0] if wrong else said.strip()[-400:])}")
-        for f in (file.name, "constraints.sdc", "wires.lib"):
+        for f in (file.name, "constraints.sdc", "wires.lib", "netlist.v"):
             (self.job.out / f).unlink(missing_ok=True)
         return said
 

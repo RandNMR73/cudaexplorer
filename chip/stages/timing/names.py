@@ -53,7 +53,7 @@ class Names:
             if not b["gates"]:
                 raise Refused(f"The block {b['title']} has more cells than the Gates stage lists one by one, so nothing here could name a line. Take a smaller block: run Gates with top=NAME.")
             self.details[m] = json.loads((folder / b["gates"]).read_text())
-        self.wires, self.inverters = {}, {}
+        self.wires, self.inverters, self.settings = {}, {}, {}      # settings: a whole memory's parameters
         self.spelled = self.paired((folder / "gates.v").read_text())
         self.walk(self.top, "", "")
         self.added = {}
@@ -114,10 +114,15 @@ class Names:
                         self.wires[f"{full}/{pin}" if len(bits) == 1 else f"{full}/{pin}[{k}]"] = (f"{block}." if block else "") + d["nets"][str(net)]
             if kind == "macro":
                 self.macros.append(cell)
+                self.settings[full] = c.get("parameters", {})
             if kind_ == "state":
                 self.states[full] = cell
             if len(self.cells) > MOST_CELLS:
                 raise Refused(f"The design has over {MOST_CELLS:,} cells with all copies of its blocks. Take a smaller block: run Gates with top=NAME.")
+
+    def clocked_reads(self, name) -> bool:
+        """Whether a memory left whole gives out a word only after the clock's next edge."""
+        return "1" in str(self.settings.get(name, {}).get("RD_CLK_ENABLE", "1"))
 
     def beyond(self, module, c):
         """asap7's registers give out the opposite of their value, on a wire no source names. The name is after the inverter: (the name, the inverter's place), or None."""

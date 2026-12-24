@@ -23,10 +23,10 @@ await size(1440, 900);
 await send("Page.navigate", { url: base + "/chip/" });
 await until("it opens on a design of one's own", "$('#file')?.textContent", /^(arbiter|thermostat)\.sv$/);
 await design("FIFO", "fifo.sv");
-await until("the stages stand in their order", "[...document.querySelectorAll('#row b')].map(e => e.textContent).join()", "1 Write,2 Check,3 Simulate,4 Prove,5 Gates,6 Timing and power,7 Layout,8 Layout checks");
+await until("the stages stand in their order", "[...document.querySelectorAll('#row b')].map(e => e.textContent).join()", "1 Write,2 Check,3 Simulate,4 Prove,5 Gates,6 Layout,7 Layout checks,8 Timing,9 Power");
 await until("nothing runs by itself", state(1) + " + ', ' + " + state(2), "Not run yet, Not run yet");
 await until("an example can't be edited", "$('#fileinfo').textContent + $('#note').textContent", /read only.*can't be edited here/);
-for (const n of [3, 4, 5, 6, 7]) {
+for (const n of [3, 4, 5, 6, 7, 8]) {
   await js(`(${stage(n)}.click(), 1)`);
   if (await js("$('#run').hidden")) await until(`stage ${n + 1} says what it will show`, "$('#out').textContent", /It will show: /);
 }

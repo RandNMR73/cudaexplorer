@@ -11,9 +11,10 @@ from chipsuite.stages import program
 from . import netlist, paths, sta
 
 TITLE = "Timing"
-ORDER = 80
+ORDER = 85
 TOOL = "OpenSTA, which comes with OpenROAD"
-SHOWS = "The fastest clock the design can run at, the time to spare at every register, and the lines that set the limit."
+SHOWS = ("The fastest clock the design can run at, the time to spare at every register, and the lines that set the limit. "
+         "It runs straight after Gates, with the wires guessed. Once Layout has run it uses the real ones, and each answer says which.")
 PROVES = "Every path that was checked is this fast by the process's own tables, in one corner, with the wires as said."
 PROVES_NOT = ("It is not sign-off: a real chip must also pass with slow and fast transistors, hot and cold, and at other voltages, and those files aren't here. "
               "It says nothing about paths that no clock governs, and nothing was measured on a chip.")
@@ -137,6 +138,8 @@ def told(job, s, period, f):
     elif not inside:
         status = "unknown"
         answer = "No path runs from one register to another, so the clock has no limit inside the design" + (f". The slowest path at its ports takes {ports[0]['delay']:.2f} ns." if ports else ".")
+        if s.names.macros:
+            answer += f" The paths of {count(len(s.names.macros), 'memory', 'memories')} left whole aren't known."
     else:
         worst = inside[0]
         where = f"The limit is the path from {worst['from']['text']} to {worst['to']['text']}" + (f", {worst['to']['at'][0]}:{worst['to']['at'][1]}" if worst["to"]["at"] else "") + "."
