@@ -46,6 +46,8 @@ class Facts(unittest.TestCase):
         self.assertEqual(len(mac.elsewhere.contradictions(doc)), 1)
         mac.elsewhere.fill(doc)
         self.assertEqual(fact, was)
+        fact["value"] += 1                                  # measured again over there, and not copied
+        self.assertEqual(len(mac.elsewhere.contradictions(doc)), 1)
 
     def test_several_cores_at_once(self):
         """Rates add up over the threads, and a sample where one strayed to the other kind of core isn't used."""

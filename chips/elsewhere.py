@@ -44,20 +44,25 @@ def found(id_, unit, name):
     return v
 
 
+def taken(f):
+    """Whether this fact isn't the page's own: not known, or copied from another file here."""
+    return f["kind"] == "unknown" or f["source"].startswith(("python3 core/measure.py", "python3 cache/measure.py"))
+
+
 def contradictions(doc):
-    """The facts this page calls unknown and another file knows."""
+    """The facts this page calls unknown and another file knows, and those it copied that have changed there."""
     out = []
     for f in doc["facts"]:
-        v = found(doc["id"], f["unit"] or "", f["name"]) if f["kind"] == "unknown" else None
-        if v and v.get("value") is not None:
-            out.append(f"{f['unit']}, {f['name']}: not known here, and {v['value']} in another file ({v['source']})")
+        v = found(doc["id"], f["unit"] or "", f["name"]) if taken(f) else None
+        if v and v.get("value") is not None and (f["value"] is None or f["value"] != v["value"] - LESS.get(f["name"], 0)):
+            out.append(f"{f['unit']}, {f['name']}: {'not known' if f['value'] is None else f['value']} here, and {v['value']} in another file ({v['source']})")
     return out
 
 
 def fill(doc):
     """Puts in what other files know. What was measured for the page itself stays."""
     for f in doc["facts"]:
-        v = found(doc["id"], f["unit"] or "", f["name"]) if f["kind"] == "unknown" else None
+        v = found(doc["id"], f["unit"] or "", f["name"]) if taken(f) else None
         if not v:
             continue
         folder, _, _, unit_of, _ = SAME[f["unit"].partition("_")[2], f["name"]]
