@@ -21,11 +21,11 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import Refused
+from . import Refused, past
 from .folder import Folder, home
 
 OWN = Path.home() / ".local/share/chip-tools"                            # tools that no package manager has are put here
-STAGES = Path(__file__).resolve().parents[1] / "stages"
+STAGES = Path(os.environ.get("CHIP_STAGES") or Path(__file__).resolve().parents[1] / "stages")          # the tests have some of their own
 MUST = {"TITLE": str, "ORDER": int, "TOOL": str, "SHOWS": str}
 RUNS = {"PROVES": str, "PROVES_NOT": str}                               # needed too once the stage can run
 SOURCES = {"counted", "simulated", "proven", "estimated"}
@@ -85,7 +85,7 @@ class Stage:
 
     def described(self) -> dict:
         if self.fault:
-            return {"id": self.id, "title": self.id, "tool": "", "shows": "", "ready": False, "why": self.fault, "tools": [], "view": False, "options": {}}
+            return {"id": self.id, "title": self.id, "tool": "", "shows": "", "ready": False, "why": self.fault, "tools": [], "view": False, "runs_code": False, "options": {}}
         tools = self.tools()
         missing = [t for t in tools if not t.path]
         why = ""
@@ -94,7 +94,7 @@ class Stage:
         elif not self.get("run"):
             why = f"This stage isn't written yet. What it needs is on this computer: {', '.join(t.name for t in tools)}."
         return {"id": self.id, "title": self.get("TITLE"), "tool": self.get("TOOL"), "shows": self.get("SHOWS"), "proves": self.get("PROVES", ""), "proves_not": self.get("PROVES_NOT", ""),
-                "ready": not why, "why": why, "tools": [vars(t) for t in tools], "view": (self.folder / "view.js").is_file(), "options": self.get("OPTIONS", {})}
+                "ready": not why, "why": why, "tools": [vars(t) for t in tools], "view": (self.folder / "view.js").is_file(), "runs_code": bool(self.get("RUNS_CODE")), "options": self.get("OPTIONS", {})}
 
 
 _tools: dict = {}
@@ -302,8 +302,8 @@ def prepare(ident, design, asked=None) -> tuple:
     return stage, options_for(stage, asked)
 
 
-def run(ident, design: Folder, asked=None, job_made=lambda job: None) -> dict:
-    """Run a stage now, keep its result in place of the last one, and return it."""
+def run(ident, design: Folder, asked=None, job_made=lambda job: None, note="") -> dict:
+    """Run a stage now, keep its result in place of the last one, and return it. What it is compared by later is kept too (past.py)."""
     stage, options = prepare(ident, design, asked)
     final = place(design, ident)
     final.parent.mkdir(parents=True, exist_ok=True)
@@ -319,13 +319,14 @@ def run(ident, design: Folder, asked=None, job_made=lambda job: None) -> dict:
         _jobs.add(job)
         job_made(job)
         try:
-            digest, began = design.digest(), time.time()
+            contents, began = design.contents(), time.time()
+            digest = design.digest(contents)
             got = stage.module.run(job)
             try:
                 got = held_to(got, design, out)
             except ValueError as err:
                 raise RuntimeError(f"chip/stages/{ident}: {err}") from err
-            got.update({"stage": ident, "title": stage.get("TITLE"), "design": design.key, "path": str(design.path), "digest": digest, "options": options, "when": began,
+            got.update({"stage": ident, "title": stage.get("TITLE"), "design": design.key, "path": str(design.path), "digest": digest, "options": options, "note": note, "run": (past.numbers_of(final) or [0])[-1] + 1, "when": began,
                         "seconds": round(time.time() - began, 1), "made_with": [{"tool": t.name, "version": t.version} for t in stage.tools()],
                         "commands": [[c.replace(str(out), str(final)) for c in cmd] for cmd in job.commands],
                         "proves": stage.get("PROVES"), "proves_not": stage.get("PROVES_NOT")})
@@ -335,6 +336,10 @@ def run(ident, design: Folder, asked=None, job_made=lambda job: None) -> dict:
                 os.replace(final, old)
             os.replace(out, final)
             shutil.rmtree(old, ignore_errors=True)
+            try:
+                past.keep(final, got, contents)
+            except OSError as err:                                      # the result itself is in place
+                print(f"chip stage {ident}: this run wasn't kept for comparing: {err}", file=sys.stderr, flush=True)
         finally:
             _jobs.discard(job)
             job.end()

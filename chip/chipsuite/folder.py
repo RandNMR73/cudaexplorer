@@ -244,12 +244,15 @@ class Folder:
     def includes(self) -> list[Path]:
         return [self.path, *(self.path / f for f in self.settings.get("include", []))]
 
-    def digest(self) -> str:
+    def contents(self) -> dict:
+        """The bytes of every file that a result could depend on."""
+        return {n: (self.path / n).read_bytes() for n in self.names if n.endswith(COUNTS)}
+
+    def digest(self, contents=None) -> str:
         """Changes when anything a result could depend on does."""
         h = hashlib.sha256()
-        for n in self.names:
-            if n.endswith(COUNTS):
-                h.update(n.encode() + b"\0" + hashed((self.path / n).read_bytes()).encode())
+        for n, data in (self.contents() if contents is None else contents).items():
+            h.update(n.encode() + b"\0" + hashed(data).encode())
         return h.hexdigest()[:16]
 
     def described(self) -> dict:

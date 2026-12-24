@@ -11,6 +11,8 @@
     chip result STAGE DESIGN            the last result again, without running
     chip output STAGE DESIGN FILE       a file that a result names
     chip open [DESIGN]                  the page
+    chip agent TOOL JSON                an agent's tools, which perf/mcp.py offers too: designs, run_stage, stage_job, stage_result, compare_runs, change_design.
+                                        chip agent alone describes them. They can leave a run going, stop it, and say what a change did to the numbers
 
 DESIGN is a folder, or the name of one in `chip designs`. Edit its files with anything: every command reads them afresh. --json gives data. Exit code 0 is a pass, 1 a fail,
 2 that it settled nothing or couldn't run. docs/CHIP_SUITE.md has the format of a design.
@@ -31,7 +33,7 @@ import sys
 import webbrowser
 from pathlib import Path
 
-from . import Refused, folder, stages, verilator
+from . import Refused, agent, folder, jobs, stages, verilator
 
 ABACUS = ("run", "compare", "sweep", "commands", "source")
 OWN = ("designs", "new", "add", "forget", "show", "stages", "result", "output", "open")
@@ -47,6 +49,10 @@ def main(argv) -> int:
     if not argv or argv[0] in ("-h", "--help", "help"):
         print(__doc__)
         return 0
+    if argv[0] == "agent":
+        return for_agent(argv[1:])
+    if argv[0] == "_job":                                               # jobs.start runs this
+        return jobs.work(argv[1], int(argv[2]))
     rest = [a for a in argv[1:] if not a.startswith("-")]
     if argv[0] in ABACUS or argv[0] == "show" and (not rest or WORK.fullmatch(rest[0])) or argv[0] == "open" and rest and WORK.fullmatch(rest[0]):
         return verilator.rtl("chip").main(argv)
@@ -64,6 +70,23 @@ def main(argv) -> int:
         return go(argv[0], a)
     except Refused as err:
         print(json.dumps({"error": str(err)}) if a.json else str(err), file=sys.stdout if a.json else sys.stderr)
+        return 2
+
+
+def for_agent(words) -> int:
+    """One tool, its arguments as JSON (- reads them from stdin), its answer as JSON. Exit code 0 is an answer, whatever it says of the design, and 2 a refusal."""
+    if not words:
+        print(json.dumps(list(agent.TOOLS.values()), indent=1, ensure_ascii=False))
+        return 0
+    try:
+        try:
+            args = json.loads(sys.stdin.read() if words[1:] == ["-"] else " ".join(words[1:]) or "{}")
+        except ValueError:
+            raise Refused("The arguments must be a JSON object, such as '{\"design\": \"fifo\"}'.") from None
+        print(json.dumps(agent.call(words[0], args), ensure_ascii=False))
+        return 0
+    except Refused as err:
+        print(json.dumps({"error": str(err)}, ensure_ascii=False))
         return 2
 
 
