@@ -270,6 +270,8 @@ Not available: the NVVM IR inside nvcc, which has no documented option to write 
 
 ## Stages inside a megakernel
 
+The saved answer keeps the stages over time, so `python3 explorer.py timeline last` draws them ([TIMELINE.md](TIMELINE.md)). That path is tested on made-up replies; no card has run since it was added.
+
 Put `__mark__("name");` before each stage. The record then has a `stages` table: each stage's share of the time, what it waited for, and what the whole launch would save if
 that stage took no time. Run on the L4, 2026-12-23:
 

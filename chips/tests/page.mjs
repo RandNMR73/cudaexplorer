@@ -5,6 +5,8 @@ const base = process.argv[3], go = (at) => send("Page.navigate", { url: `${base}
 const change = (sel, v, ev = "change") => js(`(() => { const e = $(${JSON.stringify(sel)}); e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event(${JSON.stringify(ev)}, {bubbles: true})); return 1; })()`);
 await go("");
 await until("the list has the chip", "$('.chips tbody').innerText", /Toy One\s+Toys\s+3\s+1 measured, 2 documented, 1 modelled, 1 not known/);
+await until("chips stand before dies", "[...document.querySelectorAll('.chips tbody a')].map((a) => a.textContent).join()", "Toy One,Toy die");
+await until("the bar leads back to the explorers", "$('nav.kinds a').getAttribute('href') + ($('nav.kinds').offsetWidth > 100)", "/cpu/true");
 await click('.chips a[href="/chips/toy_one"]');
 await until("a link opens it", "$('.about h2')?.textContent", "Toy One");
 await go("toy_one");

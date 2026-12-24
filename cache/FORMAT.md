@@ -56,6 +56,9 @@ set; `fetched` and `used` bytes; `bytes_in` from the next level and `bytes_out` 
 | `capacity` | that one wouldn't either |
 
 `conflict` counts misses one by one. `lucky` counts the opposite, hits that the comparison cache would have missed: subtract it for the net cost of the placement.
+A TLB also has `near`: the times it lacked the page of an access that a cache then answered. `ever_dropped` says whether a level dropped a line at all, `rule_known` whether its
+`replacement` is one the simulator knows; if not, the oldest goes. `cpu/caches.py` then runs the call a second time with a line drawn at random (always the same draw) and puts
+those counts beside the others as `random`, so that a page can show both ends.
 Where the ways aren't known, `conflicts_known` is false and no conflict is counted. `left_out` says in words what the numbers don't cover: **show it**. A result is always
 `modelled`, also when the addresses were measured.
 

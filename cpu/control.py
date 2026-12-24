@@ -20,7 +20,7 @@ from pathlib import Path
 
 PORT = 8770
 STATE = Path(os.environ.get("KERNEL_EXPLORER_HOME", Path.home() / ".cache/kernel-explorer")) / "state.json"
-PAGES = {"cpu": "/cpu/", "isa": "/atlas/", "chips": "/chips/", "gpu": "/ide/#p=scratch&t=guest_kernel", "amd": "/amd/", "tt": "/tt/", "rtl": "/rtl/", "chip": "/chip/", "embedded": "/embedded/", "forensics": "/forensics/"}
+PAGES = {"cpu": "/cpu/", "isa": "/atlas/", "chips": "/chips/", "gpu": "/ide/#p=scratch&t=guest_kernel", "amd": "/amd/", "tt": "/tt/", "rtl": "/rtl/", "chip": "/chip/", "embedded": "/embedded/", "forensics": "/forensics/", "timeline": "/timeline/"}
 VERBS = ("open", "start", "status", "stop", "restart")
 
 
@@ -34,11 +34,11 @@ def verb(argv) -> str:
     return ""
 
 
-def ask(name, body=None, timeout=60):
+def ask(name, body=None, timeout=60, page="cpu"):
     """One call to the running explorer, or None when there is none. A busy Mac can take a while to answer."""
     try:
         state = json.loads(STATE.read_text())
-        req = urllib.request.Request(f"http://127.0.0.1:{state['port']}/cpu/api/{name}", json.dumps(body or {}).encode(),
+        req = urllib.request.Request(f"http://127.0.0.1:{state['port']}/{page}/api/{name}", json.dumps(body or {}).encode(),
                                      {"Content-Type": "application/json", "X-Explorer-Key": state["key"]})
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return state, json.loads(r.read())
