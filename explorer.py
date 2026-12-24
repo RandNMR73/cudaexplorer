@@ -19,7 +19,8 @@ run in Tenstorrent's simulator) and NVIDIA GPUs (the recorded example, or your o
     python3 explorer.py timeline FILE         every SM, warp or thread over time, what ended each wait, and what set the run's length (docs/TIMELINE.md)
     python3 explorer.py history | compare | hardware    its saved answers, two of them side by side, and what it can run on
     python3 explorer.py rtl                   follow a program through a hardware design, cycle by cycle (docs/PERF_RTL.md)
-    python3 explorer.py chip                  change a small matrix accelerator, run it, and see what holds it up (docs/CHIP.md)
+    python3 explorer.py chip                  design a chip from your own Verilog: check it, run its testbench, and what follows (docs/CHIP_SUITE.md), or change a
+                                              small matrix accelerator and see what holds it up (docs/CHIP.md)
     python3 explorer.py embedded FILE --board pi5    the same for a Raspberry Pi or a microcontroller, without having one (docs/EMBEDDED.md)
     python3 explorer.py forensics             which die this chip is, and which of its units are switched off (--time, --json; docs/FORENSICS.md)
     python3 explorer.py isa 'fmla v0.4s, v1.4s, v2.4s'    look up any instruction: forms, bits, times, on every hardware with an isa/ folder (isa/FORMAT.md)
@@ -33,7 +34,7 @@ and is what the AMD and Tenstorrent ones build with.
 import sys
 from pathlib import Path
 
-FOLDER = {"why": "perf", "history": "perf", "compare": "perf", "hardware": "perf", "lower": "lower", "isa": "isa", "chips": "chips", "ask": "chips", "rtl": "perf", "chip": "perf", "embedded": "embedded", "forensics": "forensics", "timeline": "timeline"}.get((sys.argv[1:2] or [""])[0], "cpu")
+FOLDER = {"why": "perf", "history": "perf", "compare": "perf", "hardware": "perf", "lower": "lower", "isa": "isa", "chips": "chips", "ask": "chips", "rtl": "perf", "chip": "chip", "embedded": "embedded", "forensics": "forensics", "timeline": "timeline"}.get((sys.argv[1:2] or [""])[0], "cpu")
 sys.path.insert(0, str(Path(__file__).resolve().parent / FOLDER))       # whose cli.py answers
 
 if FOLDER == "cpu":
@@ -47,14 +48,19 @@ if sys.argv[1:2] == ["tt"] and sys.argv[2:3] in (["grid"], ["core"], ["noc"], ["
 
     def main():
         return importlib.import_module("perf_backend_tt.views").main(sys.argv[2:])
-elif sys.argv[1:2] in (["rtl"], ["chip"]):
+elif sys.argv[1:2] == ["chip"]:
+    from chipsuite import cli
+
+    def main():
+        return cli.main(sys.argv[2:])
+elif sys.argv[1:2] == ["rtl"]:
     import importlib
 
     import backends
     backends.load("rtl")
 
     def main():
-        return importlib.import_module("perf_backend_rtl." + {"rtl": "cli"}.get(sys.argv[1], sys.argv[1])).main(sys.argv[2:] or ["--help"])
+        return importlib.import_module("perf_backend_rtl.cli").main(sys.argv[2:] or ["--help"])
 elif FOLDER == "cpu" and control.verb(sys.argv[1:]) in control.VERBS:
     main = control.main                                                 # starting and stopping needs none of the explorers
 else:

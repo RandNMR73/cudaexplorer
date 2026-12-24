@@ -1,7 +1,5 @@
 """Layout checks: not written yet. docs/CHIP_STAGES.md says what goes here."""
-import importlib.util
-
-from chipsuite.stages import Tool
+from chipsuite.stages import OWN, Tool
 
 TITLE = "Layout checks"
 ORDER = 80
@@ -10,5 +8,5 @@ SHOWS = "Each place where the layout breaks a rule of the process, and whether i
 
 
 def tools():
-    spec = importlib.util.find_spec("klayout")                          # finds it without loading it
-    return [Tool("klayout", spec.submodule_search_locations[0] if spec and spec.submodule_search_locations else None, "", "pip install klayout")]
+    here = next(iter((OWN / "klayout").glob("lib/python*/site-packages/klayout")), None)          # with a Python of its own: OWN/klayout/bin/python
+    return [Tool("klayout", str(here) if here else None, "", "pip install klayout, into a Python environment at ~/.local/share/chip-tools/klayout")]

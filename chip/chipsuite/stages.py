@@ -24,6 +24,7 @@ from pathlib import Path
 from . import Refused
 from .folder import Folder, home
 
+OWN = Path.home() / ".local/share/chip-tools"                            # tools that no package manager has are put here
 STAGES = Path(__file__).resolve().parents[1] / "stages"
 MUST = {"TITLE": str, "ORDER": int, "TOOL": str, "SHOWS": str}
 RUNS = {"PROVES": str, "PROVES_NOT": str}                               # needed too once the stage can run
@@ -42,8 +43,8 @@ class Tool:
 
 
 def program(name, get="", version=("--version",), also=()) -> Tool:
-    """A tool that is a command: looked for on the PATH, where Homebrew puts things, and in `also`."""
-    path = shutil.which(name) or next((p for p in (*also, f"/opt/homebrew/bin/{name}", f"/usr/local/bin/{name}") if os.access(p, os.X_OK)), None)
+    """A tool that is a command: looked for in `also`, on the PATH, in OWN/bin, and where Homebrew puts things."""
+    path = next((str(p) for p in (*also, shutil.which(name), OWN / "bin" / name, f"/opt/homebrew/bin/{name}", f"/usr/local/bin/{name}") if p and os.access(p, os.X_OK)), None)
     said = ""
     if path and version:
         try:

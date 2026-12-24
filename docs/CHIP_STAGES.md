@@ -41,8 +41,8 @@ def run(job):
 ```
 
 `tools()` returns a `Tool(name, path, version, get)` for each thing the stage needs. `path=None` means it isn't here, and `get` says how to get it. `program(name, get, version_args)`
-finds a command. Files count too: a process's cell files are a `Tool` whose path is their folder, `~/.cache/kernel-explorer/chip/processes/NAME`. Without
-`run`, or while a path is missing, the stage says which tool it needs and what it will show, and nothing else.
+finds a command on the PATH, in `~/.local/share/chip-tools/bin` (`stages.OWN / "bin"`) and where Homebrew puts things. Files count too: a process's cell files are a `Tool` whose path is
+their folder. Without `run`, or while a path is missing, the stage says which tool it needs and what it will show, and nothing else.
 
 ## job
 
@@ -90,14 +90,30 @@ leads to the line. The suite adds the tools' versions, the commands, the time, `
 For a drawing that a table can't be, such as a layout. It is loaded when its stage is shown.
 
 ```js
-export default function draw(host, { result, design, output, goTo, KX }) {
+export default function draw(host, { result, design, output, goTo, run, KX }) {
   // host: an empty element. output("netlist.json"): a promise of that output's text. goTo("fifo.sv", 12): to that line in the editor
+  // run({ signal: "count" }): run this stage again with those OPTIONS, as the Run button does. draw is then called with the new result
   // KX: shell.js's helpers. KX.h(tag, props, ...children) makes elements; never use innerHTML with text from a design or a tool
 }
 ```
 
-Colours come from the page's variables (`var(--fg)`, `--muted`, `--border`, `--accent`, `--ok`, `--warn`, `--bad`), so that light and dark both work. Text from an output is limited to 20 MB.
+It may be `async`. Colours come from the page's variables (`var(--fg)`, `--muted`, `--border`, `--accent`, `--ok`, `--warn`, `--bad`), so that light and dark both work. Text from an output is limited to 20 MB.
 `draw` is called again for each new result.
+
+## A run in the RTL views
+
+A stage that has a VCD file, such as a run that breaks a property, can open it there: every signal by cycle, and what was reported.
+
+```python
+from chipsuite import verilator
+note = verilator.rtl("waves").keep(vcd, source_file, "FIFO: count never passes DEPTH", reports, lambda: "Broken in cycle 9.",
+                                   clock=["fifo.clk"], show=["fifo.count", "fifo.push"], strip="fifo.")
+views = [{"title": "Open the run in the RTL view", "href": f"/rtl/#r={note['id']}"}]
+```
+
+`reports` are `{level, time, file, line, text}`, with the time in the VCD's units. Each gets its `cycle`, and the page opens at the first one whose level is `error`. The function is called after
+that, so its sentence can name the cycle. `clock` lists full paths to look for, best first; with none of them, each moment in which something changed is a step. A value is the one just before the
+clock's rising edge, which is what the design saw at it. The newest 12 recordings of the RTL views are kept.
 
 ## Before it is done
 
