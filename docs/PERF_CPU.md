@@ -78,6 +78,32 @@ lost most samples twice, or more of the time couldn't be checked than the first 
 - Made-up sizes fit in the first cache. Give your own (`n=1000000`) to see what memory costs.
 - Not covered: x86, Python, C++ templates and methods, OpenMP, Grand Central Dispatch, and programs with several source files.
 
+## Known gaps
+
+**This is not an A+.** That needs a passed grade, with 5% or less unexplained. The last grade failed, and the code has changed since without a new one.
+
+On 24 December 2026 commit `ba8366f` was run on the 40 programs marked `tuned`: 37 once, and `maze.c`, `stations.c` and `peaks.c` three times. Every run named the
+expected cause and none crashed. These programs were used to develop the tool, so this shows that nothing broke, not that it is right on new code. `tree.c`, one of the
+13 that were held out in the last grade, was run three times beside them and is counted apart: it is a **miss**.
+
+| Program | Gap | Unexplained | Load on 8 cores | Why |
+| --- | --- | --- | --- | --- |
+| `differ.c` | over 5% unexplained | 28.5% | 6 | not known |
+| `grades.c` | over 5% unexplained; its expected cause was changed after a result was known, see below | 11.3% | 8 | not known |
+| `stations.c` | right three times, each time "too close to say": page look-ups and waiting for the step before took 53 and 36%, 50 and 38%, 54 and 35% | 0.5%, 0.2%, 0.4% | 8 to 7, 7 to 8, 8 to 7 | the prices of these events are only known to about 20% of the time |
+| `triangle.c` | right, but "Not reliable" | 0.0% | 8 to 11 | its threads were kept off the cores for 28% of their time |
+| `tree.c` (not one of the 40) | **miss**: wrong cause in runs 2 and 3. Expected memory; memory and page look-ups took 36 and 36%, 33 and 35%, 28 and 38%, "too close to say" every time | 4.6%, 8.1%, 5.3% | 9, 9 to 8, 6 to 8 | most steps of the search probably need both, and the prices aren't known well enough to rank them |
+
+Two programs had a gap on a busy Mac only. Load is the likely reason, not a proven one: how samples are checked also changed between the two commits.
+
+| Program | `143a335` | `ba8366f` |
+| --- | --- | --- |
+| `plain.c` | 18.7% unexplained, load 57 to 100 | 0.7%, load 6 |
+| `tint.c` | 11.6% unexplained, load 55 to 57 | 0.2%, load 6 |
+
+Another program that takes about as many cycles an instruction as yours can't be told apart in the samples, so on a busy Mac a cause can still be wrong without a
+warning. Samples that don't fit the exact counts count as `unexplained`, see "Limits".
+
 ## The last grade: not passed
 
 **No grade is claimed.** Commit `9096c77` was graded once, on 23 December 2026, and failed all four checks of `perf/check.py`. The checks count the `held`
