@@ -271,6 +271,7 @@ def look(built, start, end, chip_=None, which=None, first=0, turns=3, args=None,
     out["behind"] = bool(behind)
     out["unchecked"] = unchecked(got, which)
     out["chain"] = {"cycles": free["cycles"], "rows": [index[i] for i in _links(free["life"])] if free["cycles"] > .02 else []}
+    out["holds"] = holds(got, which)
     out["ipc"] = round(len(ops) / r["cycles"], 2) if r["cycles"] else None
     out["headline"] = headline(out)
     out["note"] = NOTE
@@ -404,6 +405,14 @@ def headline(g):
 FEW = 64                                # turns a call: with fewer, the steady time may never be reached
 
 
+def holds(got, which):
+    """How many instructions the core has between renaming and leaving at most, or None when nobody says."""
+    for p in got["pipeline"]:
+        if p["core"] == which and "all" in p.get("takes", ()) and (p.get("held") or [None])[-1] == "retired":
+            size, packs = ((p.get(k) or {}).get("value") for k in ("size", "packs"))
+            return size * (packs or 1) if isinstance(size, (int, float)) else None
+
+
 def weigh(c, got):
     """What a measured time says about this modelled one."""
     over = c["cycles"] - got["cycles"]
@@ -412,6 +421,9 @@ def weigh(c, got):
                  f"The model is {-over:.2f} cycles a turn slower than the real core, so something it holds back really goes faster." if over < -.03 * c["cycles"] else "The model and the run agree within 3%.")
     if over < -.03 * c["cycles"] and c.get("turns", FEW) < FEW:
         says = f"The model is {-over:.2f} cycles a turn slower than the real core. A call takes only {c['turns']:,} turns of this loop, and the model's time is for one that goes on: a call can end before the queues have filled."
+    elif over < -.03 * c["cycles"] and c.get("turns") and got.get("holds") and -over / got["cycles"] * c["turns"] * got["instructions"] <= got["holds"]:
+        says = (f"The model is {-over:.2f} cycles a turn slower than the real core. The next call can start while the last one is still being worked out, and this core holds up to {got['holds']:,} instructions at once. "
+                f"A call is {c['turns'] * got['instructions']:,}, so that is enough to explain it. Measure a longer call to check the model.")
     return {"unexplained": unexplained, "says": says}
 
 

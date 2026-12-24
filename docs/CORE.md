@@ -203,6 +203,7 @@ What it leaves out:
 - The load value predictor, wrong guesses about whether a load may pass a store, and everything outside the loop.
 - The oldest instruction that is ready goes first, to the unit that can do the least else. How the real core chooses isn't known.
 - A short call can be quicker than the model. Its time is for a loop that goes on. A sum over structs that takes 16 turns a call was modelled at 42.5 cycles a turn and measured at 35.5 to 38.8; with 65,536 elements it measured 45.3, on a busy Mac. Under 64 turns a call, the view says this.
+- Calls overlap too: the next can start while the last is still being worked out. Summing floats in order needs 2.66 cycles an element by the model. Calls of 256 took 1.5 to 2.2, and calls of 16,384 took 2.70 and 2.72. The view says so when the gap is no more than the core can hold at once.
 - How long a floating-point compare takes to set the flags wasn't measured. The model uses one cycle, which is too short.
 
 ## Another chip
