@@ -60,6 +60,10 @@ A `predictor` or `rule` that takes `["jump"]` and has a `width` says how many ta
 
 ## Classes of work
 
+A case about two instructions becomes a rule for an in-order core (`core/pairs.py`) once it names them: `first` and `second`, lists of classes or `["all"]`. `first_like` and `second_like` are patterns
+their text must match too, `both` says that it holds in either order, and `only` says in words what else it depends on. `kept` refuses the pair. A pair that is open, weak or has an `only` starts,
+and the result says so.
+
 `work` says what each class costs: `[{"id": "mul", "core": "p", "name": "Multiply", "latency": {…}, "rate": {…}, "example": "mul x0, x1, x2"}]`, with `rate` for the whole core.
 `late` is how many cycles later than the rest the number added may come, for a multiply-and-add.
 `feeds`, for an in-order core: users that get this class's result at another time than `latency` says: `[{"to": ["store"], "as": "data", "latency": {…}}, …]`, counted from its start, so 0 is the same cycle.
