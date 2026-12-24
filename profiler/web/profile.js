@@ -132,7 +132,7 @@
   }
 
   function advice() {
-    if (A.next) return section("What to do next, in order", "", A.next.map((n) => h("div", { class: "tip-row" }, h("b", {}, `${n.name || n.id}, ${pct(n.share)}`), n.at_most ? h("span", { class: "muted" }, `  can't save more than ${pct(n.at_most.saves)}: arithmetic, not a prediction`) : null,
+    if (A.next) return section("What to do next, in order", "", A.next.slice(0, 8).map((n) => h("div", { class: "tip-row" }, h("b", {}, `${n.name || S.labels[n.id] || "Unexplained"}, ${pct(n.share)}`), n.at_most ? h("span", { class: "muted" }, `  can't save more than ${pct(n.at_most.saves)}: arithmetic, not a prediction`) : null,
       n.where && n.where.length ? h("div", {}, n.where.slice(0, 3).flatMap((w) => [place(w), "  "])) : null, (n.advice || []).map((a) => tipRow(a)), (n.tried || []).map((t) => h("div", { class: "muted" }, `Tried: ${t.note} (${t.verdict})`)))));
     return section("What to try", "", A.advice && A.advice.length ? A.advice.map((a) => h("div", { class: "tip-row" }, tipRow(a))) : unknown("Not known: this answer has no advice."));
   }
