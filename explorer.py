@@ -12,6 +12,7 @@ and GPU (the recorded example, or your own studio).
     python3 explorer.py history | compare | hardware    its saved answers, two of them side by side, and what it can run on
     python3 explorer.py rtl                   follow a program through a hardware design, cycle by cycle (docs/PERF_RTL.md)
     python3 explorer.py chip                  change a small matrix accelerator, run it, and see what holds it up (docs/CHIP.md)
+    python3 explorer.py embedded FILE --board pi5    the same for a Raspberry Pi or a microcontroller, without having one (docs/EMBEDDED.md)
     python3 explorer.py isa 'fmla v0.4s, v1.4s, v2.4s'    look up any instruction: forms, bits, times, on every hardware with an isa/ folder (isa/FORMAT.md)
     python3 explorer.py start | status | stop | restart (status --json for other programs)
 
@@ -21,7 +22,7 @@ and is what the Tenstorrent one builds with.
 import sys
 from pathlib import Path
 
-FOLDER = {"why": "perf", "history": "perf", "compare": "perf", "hardware": "perf", "lower": "lower", "isa": "isa", "rtl": "perf", "chip": "perf"}.get((sys.argv[1:2] or [""])[0], "cpu")
+FOLDER = {"why": "perf", "history": "perf", "compare": "perf", "hardware": "perf", "lower": "lower", "isa": "isa", "rtl": "perf", "chip": "perf", "embedded": "embedded"}.get((sys.argv[1:2] or [""])[0], "cpu")
 sys.path.insert(0, str(Path(__file__).resolve().parent / FOLDER))       # whose cli.py answers
 
 if FOLDER == "cpu":
