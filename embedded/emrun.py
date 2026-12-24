@@ -131,13 +131,20 @@ def _go(b, tmp, program, inputs, timeout, trace=None):
     hits = {}
     if trace:
         with open(log, encoding="ascii", errors="replace") as f:
-            for t in f:
-                m = re.match(r"Trace \d+: \S+ \[[0-9a-f]+/([0-9a-f]+)/", t)
-                if m:
-                    pc = int(m[1], 16)
-                    hits[pc] = hits.get(pc, 0) + 1
+            hits = ran(f)
     out = b"" if cut else Path(tmp, "out.bin").read_bytes()
     return out, hits, cut
+
+
+def ran(log):
+    """How often each address ran, from QEMU's log. QEMU logs an instruction before it runs. Interrupted right there, it says that it stopped before it, and logs the same one again later."""
+    hits = {}
+    for t in log:
+        m = re.match(r"(?:Trace \d+: \S+ \[[0-9a-f]+/|(Stopped) execution of TB chain before \S+ \[)([0-9a-f]+)[/\]]", t)
+        if m:
+            pc = int(m[2], 16)
+            hits[pc] = hits.get(pc, 0) + (-1 if m[1] else 1)
+    return hits
 
 
 def place(b, tmp, pc):
