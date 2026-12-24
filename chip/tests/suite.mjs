@@ -21,7 +21,8 @@ const same = (what, got, want) => until(what, JSON.stringify(got), want);
 
 await size(1440, 900);
 await send("Page.navigate", { url: base + "/chip/" });
-await until("it opens on a design that comes with it", "$('#file')?.textContent", "fifo.sv");
+await until("it opens on a design of one's own", "$('#file')?.textContent", /^(arbiter|thermostat)\.sv$/);
+await design("FIFO", "fifo.sv");
 await until("the stages stand in their order", "[...document.querySelectorAll('#row b')].map(e => e.textContent).join()", "1 Write,2 Check,3 Simulate,4 Prove,5 Gates,6 Timing and power,7 Layout,8 Layout checks");
 await until("nothing runs by itself", state(1) + " + ', ' + " + state(2), "Not run yet, Not run yet");
 await until("an example can't be edited", "$('#fileinfo').textContent + $('#note').textContent", /read only.*can't be edited here/);
@@ -51,7 +52,7 @@ await typed("// again "); writeFileSync(`${designs}/thermostat/thermostat.sv`, "
 await press("#save"); await until("a file changed underneath isn't overwritten", "$('#note').textContent", /has changed on disk.*Nothing was saved/);
 await same("the other text is still there", disk("thermostat/thermostat.sv"), "// an agent wrote this\n");
 await picture("suite-conflict-dark");
-await named("#note button", "Save mine over it"); await until("saving over it takes a click", "$('#note').hidden", true);
+await named("#note button", "Save mine over it"); await until("saving over it takes a click", "$('#note').hidden + $('#fileinfo').textContent", "true");
 await same("and then mine is on disk", disk("thermostat/thermostat.sv").startsWith("// again // mine "), true);
 
 await design("arbiter", "arbiter.sv");
@@ -59,10 +60,11 @@ await js(`(${stage(2)}.click(), 1)`);
 await until("Simulate says first that it runs the design's code", "$('#out').textContent", /runs the design's own code/);
 await press("#run");
 for (let i = 0; i < 90 && await js("!!$('#out .busy') || !$('#out .said:not(.none)')"); i++) await new Promise((r) => setTimeout(r, 1000));
-await until("the failing test fails, with where and when", said, /10 was served again while both asked.*in cycle 5, at test_arbiter\.sv:19/);
+await until("the failing test fails, with where and when", said, /^Failed in cycle 5, at test_arbiter\.sv:19: 10 was served again while both asked \(4 failures in all\)$/);
 await press(".msgs button");
 await until("one click goes to the check that failed", "$('#file').textContent + ':' + monaco.editor.getEditors()[0].getPosition().lineNumber", "test_arbiter.sv:19");
 await picture("suite-simulate-dark");
+for (const w of [700, 1440]) { await size(w, 900); await until(`nor is a result with numbers, at ${w}`, "document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('#out *')].every(e => e.closest('pre, .wrap .wrap') || e.getBoundingClientRect().right <= $('#out').getBoundingClientRect().right)", true); }
 const to = await js("$('#out .acts a').getAttribute('href')");
 await send("Page.navigate", { url: base + to });
 await until("the RTL view opens the run at the failure", "$('#listing')?.textContent", /19.*was served again/); await picture("suite-rtl-dark");

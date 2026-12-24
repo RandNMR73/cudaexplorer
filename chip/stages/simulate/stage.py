@@ -70,14 +70,14 @@ def run(job):
     if not note["whole"] or not ended["whole"]:
         caveats.append("The recording was cut to keep it small. The run went on, but its later signals aren't there.")
     if note["left_out"]:
-        caveats.append(f"{note['left_out']:,} signals aren't in the recording.")
+        caveats.append(f"{note['left_out']:,} signal{' is' if note['left_out'] == 1 else 's are'} left out of the recording.")
     if not note["clock"]:
         caveats.append("No clock was found, so the recording has one step for each moment in which something changed.")
     if len(errors) >= 50:
         caveats.append("It was stopped at 50 failures.")
     return {"status": "fail" if errors or end else "pass" if checks else "unknown", "answer": answer(), "messages": messages, "printed": printed, "caveats": caveats,
             "numbers": [{"name": "Cycles recorded" if note["clock"] else "Steps recorded", "value": note["cycles"], "source": "simulated"},
-                        {"name": "Checks written", "value": checks, "source": "counted", "basis": "assert, $error and $fatal in the source"},
+                        {"name": "Checks written", "value": checks, "source": "counted", "basis": "each assert, and each $error or $fatal outside one, in the source"},
                         {"name": "Failures", "value": len(errors), "source": "simulated"}],
             "views": [{"title": "Open the run in the RTL view", "href": f"/rtl/#r={note['id']}"}], "data": {"recording": note["id"], "clock": note["clock"]}}
 
@@ -130,7 +130,9 @@ def read(said) -> tuple:
             now = int(m[1])
         elif m := re.match(r"\x1f!(\d+) (.*):(\d+)$", line):
             last = out[-1] if out else {}
-            if (last.get("time"), last.get("file"), last.get("line")) != (int(m[1]), m[2], int(m[3])):
+            if (last.get("time"), Path(last.get("file", "")).name, last.get("line")) == (int(m[1]), Path(m[2]).name, int(m[3])):
+                last["file"] = m[2]                                     # the message has only the file's name, and this has its path
+            else:
                 out.append({"level": "error", "file": m[2], "line": int(m[3]), "text": "$stop", "time": int(m[1])})
         elif m := REPORT.match(line):
             text = re.sub(r"^Assertion failed in [\w.$\[\]]+(: )?", "", m["text"]) or "the assertion failed"

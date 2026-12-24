@@ -46,15 +46,17 @@ def header(f) -> tuple[list, str]:
     return names, scale
 
 
-def record(vcd, into, clock=None) -> dict:
+def record(vcd, into, clock=None, until=0) -> dict:
     """Read the file and write into/record.bin. `clock` is a list of paths to look for, best first; with none of them, a cycle is a moment in which something changed.
+    `until` is the time of the last report: one after the last edge gets a cycle more, not a place in the one before.
     {names: [(path, bits)], cycles, edges: the time of each cycle, clock, whole}"""
     with open(vcd, errors="replace") as f:
         every, scale = header(f)
         paths = {p: c for c, p, _ in every}
         found = next((p for p in clock or () if p in paths), None)
         tick = paths[found] if found else None
-        names = [(c, p, b) for c, p, b in every if c != tick][:MOST_SIGNALS]
+        others = [(c, p, b) for c, p, b in every if c != tick]           # the clock can have several names
+        names = others[:MOST_SIGNALS]
         ids: dict = {}
         for i, (c, _, _) in enumerate(names, 2):                        # 0 and 1 are ours
             ids.setdefault(c, []).append(i)
@@ -117,10 +119,10 @@ def record(vcd, into, clock=None) -> dict:
                 elif c in ids:
                     moment[c] = int(v, 2) if v.isdigit() else int(re.sub("[^01]", "0", v), 2)
             close()
-            if tick and whole and waiting:                              # what the last edge left behind is seen in one more cycle
-                cycle(now + 1)
+            if tick and whole and (waiting or edges and until > edges[-1]):                              # what the last edge left behind is seen in one more cycle
+                cycle(max(now, until) + 1)
             put(out, entries)
-    return {"names": [(p, b) for _, p, b in names], "left_out": max(0, len(every) - (1 if tick else 0) - len(names)), "cycles": len(edges), "edges": edges, "clock": found, "scale": scale, "whole": whole}
+    return {"names": [(p, b) for _, p, b in names], "left_out": len(others) - len(names), "cycles": len(edges), "edges": edges, "clock": found, "scale": scale, "whole": whole}
 
 
 def put(out, entries):
@@ -138,7 +140,7 @@ def keep(vcd, file, title, reports, answer, clock=None, show=(), strip="") -> di
     into = runs / f".waves.{os.getpid()}.{time.monotonic_ns()}"
     into.mkdir()
     try:
-        got = record(vcd, into, clock)
+        got = record(vcd, into, clock, max((r["time"] for r in reports), default=0))
         short = lambda p: p[len(strip):] if strip and p.startswith(strip) else p              # noqa: E731
         sites = [{"name": SAID, "path": "what the testbench reported", "bits": 1}, {"name": WHICH, "path": "which report", "bits": 32},
                  *({"name": short(p), "path": p, "bits": b} for p, b in got["names"])]
