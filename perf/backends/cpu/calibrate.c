@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <unistd.h>
 typedef uint64_t u64;
 static u64 now(void) { return clock_gettime_nsec_np(CLOCK_UPTIME_RAW); }
 static u64 until;
@@ -97,6 +98,7 @@ static u64 lock_alone(void *a) { LOOP(pthread_mutex_lock(&mu); ++*(volatile u64 
 extern int thread_selfcounts(uint32_t type, void *buf, size_t size);
 typedef struct { u64 ins, cyc, user, sys, nj; } Counts;         /* user and sys in the clock's own ticks */
 static void counts(Counts c[2]) {
+  usleep(1);                                                    /* the energy is only added up when a thread leaves its core: without this, reads are up to 2 ms of work late */
   if (!thread_selfcounts(6, c, 2 * sizeof *c)) return;
   u64 a[4] = {0}; memset(c, 0, 2 * sizeof *c);                  /* a system without the energy: the rest as before */
   thread_selfcounts(2, a, sizeof a); c[0].ins = a[0]; c[0].cyc = a[1]; c[1].ins = a[2]; c[1].cyc = a[3];
