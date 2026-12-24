@@ -26,47 +26,49 @@ FAIL  proof: 6 of 8 fixes won inside the predicted range
 
 Of the 8 tuning kernels, `poly` and `votes` were refused in the same way and the other 6 were right.
 
-Whole programs, on an L4, 2026-12-23. 11 held-out programs, as printed:
+Whole programs, on an L4, 2026-12-23. 12 held-out programs, as printed:
 
 ```
-FAIL  right main cause: 9 of 11
-FAIL  time explained: 9 of 11 at 95% or more
-FAIL  first answer: slowest 351.88 s
-FAIL  proof: 7 of 11 fixes won inside the predicted range
+FAIL  right main cause: 10 of 12
+FAIL  time explained: 11 of 12 at 95% or more
+FAIL  first answer: slowest 244.12 s
+FAIL  proof: 5 of 12 fixes won inside the predicted range
 ```
 
-| Held-out program | Language | Planted | Said | Fixed / slow time (predicted) |
-| --- | --- | --- | --- | --- |
-| `chain` | CUDA C++ | occupancy | occupancy | 0.105 (0.101 to 0.704) |
-| `blur` | Numba | transfer | transfer | 0.190 (0.060 to 0.689) |
-| `swarm` | Warp | overhead | overhead | 0.081 (0.055 to 0.687) |
-| `mix` | Triton | transfer | transfer | 0.564 (0.422 to 0.823) |
-| `remote` | PyTorch | network | network | 0.303 (0.184 to 0.735) |
-| `poll` | PyTorch | waiting | waiting | 0.278 (0.018 to 0.673) |
-| `beacon` | PyTorch | transfer | transfer | 0.177 (0.155 to 0.724) |
-| `waves` | CuPy | transfer | transfer | 0.174 (0.328 to 0.788): won by more than predicted |
-| `sample` | JAX | overhead | overhead | 1.021 (0.171 to 0.730): the planted fix is no faster, so the label isn't confirmed |
-| `keep` | PyTorch | storage | **overhead** | 0.772 (0.820 to 0.970): the disk was quick, so storage was not the largest part of a short run |
-| `shapes` | torch.compile | overhead | **no answer** | stopped after 300 seconds |
+| Held-out program | Language | Planted | Said | Unexplained | Fixed / slow time (predicted) |
+| --- | --- | --- | --- | --- | --- |
+| `swarm` | Warp | overhead | overhead | 0% | 0.088 (0.064 to 0.690) |
+| `blur` | Numba | transfer | transfer | 1% | 0.221 (0.195 to 0.739) |
+| `remote` | PyTorch | network | network | 0% | 0.293 (0.188 to 0.736) |
+| `poll` | PyTorch | waiting | waiting | 0% | 0.284 (0.056 to 0.687) |
+| `crowd` | PyTorch | sync | sync | 0% | 0.079 (0.005 to 0.667) |
+| `chain` | CUDA C++ | occupancy | occupancy | 2% | 0.098 (0.099 to 0.703): won by slightly more than predicted |
+| `waves` | CuPy | transfer | transfer | 5% | 0.174 (0.367 to 0.803): won by more than predicted |
+| `beacon` | PyTorch | transfer | transfer | 2% | 0.196 (0.267 to 0.765): won by more than predicted |
+| `shapes` | torch.compile | overhead | overhead | 0% | 0.940 (0.062 to 0.690): the planted fix hardly helps, so the label is weak |
+| `sample` | JAX | overhead | overhead | 7% | 1.015 (0.157 to 0.725): the planted fix is no faster, so the label isn't confirmed |
+| `mix` | Triton | transfer | **overhead** | 2% | 0.527 (0.541 to 0.867): right in the grade before this one. Its full answer wasn't kept, so why it changed isn't known |
+| `keep` | PyTorch | storage | **overhead** | 1% | 0.801 (0.826 to 0.973): the disk was quick, so storage was not the largest part of a short run |
 
-`shapes` hung because PyTorch's own compiler helpers sometimes never end in Modal's sandbox: 2 of 4 plain runs, with nothing of this tool loaded. After the grade the helpers
-were switched off and it was run once more: the cause was right, all but 0.03% was explained, and the planted fix took 0.95 of the time, outside the predicted range. That is not in the
-table above.
-
-This is the third grade of whole programs, and the held-out set has changed on the way, so read it as less than a first look:
+This is the fourth grade of whole programs, and the held-out set has changed on the way, so read it as less than a first look:
 
 - **First run: 3 of 7 right**, 4 of 7 explained, 3 of 7 proven. CuPy and Numba had failed because the container lacked libraries, and `shapes` was stopped.
 - **Second run: 5 of 7 right**, 6 of 7 explained, 2 of 7 proven, after the libraries were added.
 - Then the time began to count from the program's start, imports and compiling included. Six of the seven older programs were made longer (4 to 60 times the steps) so that starting
-  up wouldn't outweigh the planted fault, before any of them ran under the new account. `shapes` had been cut from 32 lengths to 8 after its first run was stopped. `remote`, `keep`, `poll` and `beacon` were written then, and first run in this grade.
+  up wouldn't outweigh the planted fault, before any of them ran under the new account. `shapes` had been cut from 32 lengths to 8 after its first run was stopped. `remote`, `keep`, `poll` and `beacon` were written then.
+- **Third run: 9 of 11 right**, 9 of 11 explained, 7 of 11 proven. `shapes` got no answer: PyTorch's own compiler helpers sometimes never end in Modal's sandbox (2 of 4 plain runs, with nothing
+  of this tool loaded), so they were switched off afterwards.
+- Then the operating system's and Python's own time was given names, and `crowd` was written for it. Its answer was seen once, by itself, before this grade.
+- **The fourth run was begun twice.** The first time `chain` hung while it was recorded, and that was this tool's fault: its watch on `mmap` looked a function up inside the compiler's own
+  allocator. It was fixed, and the grade above is the complete run after the fix.
 
 | Line in [FORMAT.md](../perf/FORMAT.md) | State |
 | --- | --- |
-| Right main cause | not proven: 7 of 10 kernels, 9 of 11 programs. No false alarm, but one healthy kernel got no answer |
-| Time explained | not proven: 8 of 10 kernels, 9 of 11 programs |
+| Right main cause | not proven: 7 of 10 kernels, 10 of 12 programs. No false alarm, but one healthy kernel got no answer |
+| Time explained | not proven: 8 of 10 kernels, 11 of 12 programs |
 | Unmodified code | proven on the L4, for the kernels the timing tools accept |
-| First answer under 10 seconds | not possible here: a rented card, a build and three captures took 20 to 199 seconds for a kernel, and 50 to 150 for a program |
-| Proof | not proven: 6 of 8 kernels, 7 of 11 programs |
+| First answer under 10 seconds | not possible here: a rented card, a build and three captures took 20 to 199 seconds for a kernel, and 54 to 244 for a program |
+| Proof | not proven: 6 of 8 kernels, 5 of 12 programs |
 | Agents | the shared command line and MCP both read this backend; an answer through MCP was not tried on a card |
 
 ## Where the numbers come from
