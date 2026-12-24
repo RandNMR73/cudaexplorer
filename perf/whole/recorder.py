@@ -115,7 +115,7 @@ def record(starter, library, command, logs, tmp, limit, with_faults):
         states = read(tmp / "thread-state.xml", (tmp / "watched").read_text().split("\n"))
         if with_faults:
             for tid, a, b, got in rows_of(tmp / "virtual-memory.xml", states.pid):
-                states.faults[tid].append((a + states.shift, b + states.shift, got["vm-op"].attrib["fmt"]))
+                states.faults[tid].append((a + states.shift, b + states.shift, got["vm-op"].attrib["fmt"], int(got["address"].text) if "address" in got else 0))
             for rows in states.faults.values():
                 rows.sort()
         return states, ""

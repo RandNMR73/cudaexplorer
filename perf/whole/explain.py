@@ -142,11 +142,19 @@ class Work:
             self.parts.append((ready, "system", "ready, but no core was free", how, p, tid, self.usual(p, tid, inside), None))
         if interrupted:
             self.parts.append((interrupted, "system", "interrupts", how, p, tid, None, None))
-        disk = min(stopped, sum(inside(a, b) for a, b, name in run.states.faults.get(tid, ()) if name in A.FROM_DISK)) if run.states else 0
-        if disk:
-            self.parts.append((disk, "storage", "a page read from the disk", "measured", p, tid, self.usual(p, tid, inside), None))
-        if stopped - disk > 0:
-            self.stopped(p, tid, stopped - disk, inside)
+        exact_faults = run.states.faults.get(tid) if run.states else None
+        kinds = Counter()
+        for a, b, name, _ in exact_faults or ():
+            kinds[name] += inside(a, b)
+        for name in [A.OURS, *sorted(A.FROM_DISK)]:             # these stop the thread; ours also works in the kernel
+            t = min(stopped, kinds[name])
+            if t > 0:
+                kinds[name] -= t
+                stopped -= t
+                self.parts.append((t, "overhead", "this profiler", "measured", p, tid, None, None) if name == A.OURS else
+                                  (t, "storage", "a page read from the disk", "measured", p, tid, self.usual(p, tid, inside), None))
+        if stopped > 0:
+            self.stopped(p, tid, stopped, inside)
 
         # kernel or the program's own code: only the samples can tell
         rows, user, kernel = p.samples.get(tid, []), defaultdict(float), defaultdict(float)
@@ -184,20 +192,22 @@ class Work:
         rest = max(0.0, in_kernel - spent)
         in_user = max(0.0, ran - spent - rest)
         outside = {s: t for s, t in kernel.items() if not self.in_call(p, s)}
-        exact_faults = run.states.faults.get(tid) if run.states else None
         faults = 0 if exact_faults else self.faults(p, gaps)
         share = min(1.0, sum(outside.values()) / k) if k else 0
         whole = sum(outside.values())
-        kinds = Counter()
         if exact_faults:
-            for a, b, name in exact_faults:
-                if name not in A.FROM_DISK:           # those are in the stopped time
-                    kinds[f"page faults: {A.FAULTS.get(name, name.lower())}"] += inside(a, b)
+            kinds = Counter({n if n == A.OURS else f"page faults: {A.FAULTS.get(n, n.lower())}": t for n, t in kinds.items() if t > 0 and n not in A.FROM_DISK})
         elif whole:
             kinds["page faults"] = min(rest * share, faults * FAULT)
+            ours = min(1.0, p.bytes / R.PAGE / max(1, p.tasks[-1][1] - p.tasks[0][1])) if p.tasks else 0
+            kinds[A.OURS] = kinds["page faults"] * ours
+            kinds["page faults"] -= kinds[A.OURS]
         fault_time = min(rest, sum(kinds.values()))
         for name, t in kinds.items():
             t *= fault_time / sum(kinds.values()) if fault_time else 0
+            if name == A.OURS:
+                self.parts.append((t, "overhead", "this profiler", "measured" if exact_faults else "sampled", p, tid, None, None))
+                continue
             for s, w in outside.items() if whole else [(None, 1)]:
                 self.parts.append((t * w / (whole or 1), "system", name, "measured" if exact_faults else "sampled", p, tid, s, None))
         if rest - fault_time > 0:
@@ -326,6 +336,10 @@ def why(request) -> dict:
             if code:
                 raise Failed(f"The program worked alone, but ended with code {code} while it was watched. It may refuse a library being loaded into it.")
         processes = R.folder(logs)
+        for p in processes:                         # the pages our own record touches are not the program's
+            if states and p.pid == states.pid and p.log:
+                for tid, rows in states.faults.items():
+                    states.faults[tid] = [(a, b, A.OURS if p.log <= at < p.log + R.LOG_SIZE else name, at) for a, b, name, at in rows]
         begun = next((int(x.split()[1]) * R.TICK for x in Path(f"{tmp}/watched").read_text().splitlines() if x.startswith("exec ")), None)
         pid = next((int(x.split()[1]) for x in Path(f"{tmp}/watched").read_text().splitlines() if x.startswith("pid ")), None)
         processes = [p for p in processes if p.loaded >= (begun or 0)]
@@ -447,6 +461,9 @@ def inside(request, command, base, trivially, added, load, processes, begun, sta
     often = "twice" if runs == 2 else "three times, because a recording failed"
     caveats = [f"It ran {often}: with nothing added ({seconds(base['seconds'])}, the cost above) and watched ({seconds(wall)}), which gives the shares.",
                f"The Mac's load was {load:.0f} on {os.cpu_count()} cores when it began. Other programs' work shows here as waiting for a core, and as slower code."]
+    if wall > 1.25 * base["seconds"]:
+        caveats.append(f"Watching made it {wall / base['seconds']:.1f} times as long. That time is where it switches, waits or calls most often, so the shares of those are too "
+                       "large. Compare them with each other, not with the cost.")
     if states is None:
         caveats.append(f"The kernel's own list of what each thread did wasn't recorded ({why_not}), so waiting for a core is worked out from totals and samples.")
     if run_.dead_end:

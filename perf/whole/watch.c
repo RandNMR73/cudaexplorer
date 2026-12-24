@@ -60,6 +60,7 @@ enum why { W_READY, W_TIMEOUT, W_TIMER, W_USER, W_CHILD, W_PORT, W_OTHER };
 #define WINDOW 24000        // small calls are summed over at most 1 ms
 #define FILE_SIZE (1ull << 30)
 #define CHUNK (64u << 10)
+#define LOG_AT 60000              // not the name of a kind of call but where this record is in memory, to know its page faults by
 #define THREADS 16384
 #define SEEN 1024
 #define NATIVE 28
@@ -1057,6 +1058,8 @@ static void hello(int how) {
     char name[1200] = "";
     proc_pidpath(getpid(), name, sizeof name);
     PUTS(t, R_INFO, name, strlen(name), born, r.ri_proc_start_abstime, getpid(), getppid(), how, t->tid, cpu(), now());
+    snprintf(name, sizeof name, "%llx", (unsigned long long)base);
+    PUTS(t, R_NAME, name, strlen(name), LOG_AT);
     if (how != 2) for (int i = 1; i < K_last; i++) PUTS(t, R_NAME, kind_name[i], strlen(kind_name[i]), i);
     task_out(t);
     t->busy = 0;

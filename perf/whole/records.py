@@ -11,6 +11,7 @@ from pathlib import Path
 TICK = 125 / 3 * 1e-9               # Apple silicon's clock runs at 24 MHz. backend.py refuses other Macs
 CHUNK = 64 << 10
 MAGIC = 0x4B4E554843
+LOG_AT, LOG_SIZE, PAGE = 60000, 1 << 30, 16384
 CALL, MANY, STACK, CODE, FD, SAMPLE, TASK, THREAD, NAME, WAKE, IMAGE, INFO, CHILD = range(1, 14)
 READY, TIMEOUT, TIMER, USER, PROC, PORT, OTHER = range(7)
 RUNNING = 1                         # TH_STATE_RUNNING
@@ -42,7 +43,7 @@ class Process:
         self.calls, self.many, self.samples = defaultdict(list), defaultdict(list), defaultdict(list)
         self.stacks, self.codes, self.fds, self.images, self.tasks, self.children = {}, {}, {}, [], [], []
         self.starts, self.stops, self.handles, self.creates, self.wakes = {}, {}, {}, {}, defaultdict(list)
-        self.kinds, self.looker, self.allocs, self.frees, self.named, self.dropped, self.bytes = {}, None, 0, 0, 0, 0, 0
+        self.kinds, self.looker, self.allocs, self.frees, self.named, self.dropped, self.bytes, self.log = {}, None, 0, 0, 0, 0, 0, 0
 
     def threads(self):
         return sorted((set(self.calls) | set(self.many) | set(self.samples) | set(self.starts) | {self.main}) - {self.looker, 0})
@@ -135,7 +136,11 @@ def _chunk(p, data, tid):
                 p.ended, p.dropped = t, w[j + 2]
                 p.allocs, p.frees, p.named = p.allocs + w[j + 5], p.frees + w[j + 6], p.named + w[j + 7]
         elif kind == NAME:
-            p.kinds[w[j]] = bytes(w[j + 1:i + words])[:extra].decode()
+            said = bytes(w[j + 1:i + words])[:extra].decode()
+            if w[j] == LOG_AT:
+                p.log = int(said, 16)
+            else:
+                p.kinds[w[j]] = said
         elif kind == IMAGE:
             p.images.append((w[j + 1], bytes(w[j + 3:i + words])[:extra].decode("utf-8", "replace")))
         elif kind == INFO:

@@ -11,8 +11,9 @@ from record import CAUSES
 from . import records as R
 
 FAULTS = {"Zero Fill": "first touch of fresh memory", "Copy On Write": "a shared page copied", "Page Cache Hit": "a page already in memory",
-          "Decompression": "a page unpacked", "Compressor Page In": "a page unpacked"}
-FROM_DISK = {"File Backed Page In", "Page In", "Non-Global Page In", "Swap In"}
+          "Decompress Memory": "a page unpacked"}
+FROM_DISK = {"File Backed Page In"}
+OURS = "this profiler"              # a page of our own record
 TRY = {
     "waiting for the answer": "Ask for several things at once, or for all of them in one request, instead of one after the other. If it is one slow answer, look at the other side",
     "connecting": "Keep the connection open and use it again",
@@ -156,7 +157,7 @@ def units(run) -> tuple:
                 states["ready"] = max(0.0, 1 - states["running"] - min(1.0, blocked / span))
             states["blocked"] = max(0.0, 1 - states["running"] - states["ready"])
             called[p, t] = f"{name} {'main thread' if t == p.main else f'thread {t}'}"
-            out.append({"id": called[p, t], "kind": "thread", "parent": name, "busy": min(1.0, work[p, t] / span), "share": min(1.0, work[p, t] / total),
+            out.append({"id": called[p, t], "kind": "thread", "parent": name, "busy": states["running"], "share": min(1.0, work[p, t] / total),
                         "causes": [{"id": i, "share": min(1.0, v / span)} for i, v in waits.most_common(4) if v / span >= 0.001], "source": "measured", "states": states})
         if len(out) > 300:
             break
@@ -238,16 +239,17 @@ def overheads(run, work, steps, by_item, item_line, base, wall, recorded) -> lis
     faults, cow, disk, packed = (sum(p.tasks[-1][i] - p.tasks[0][i] for p in run.all if p.tasks) for i in (1, 3, 2, 10))
     exact = [x for rows in run.states.faults.values() for x in rows] if recorded else []
     named = Counter()
-    for a, b, k in exact:
-        named[k] += 1
-    for k, n in named.most_common():
+    for _, _, k, _ in exact:
+        named[k] += k != OURS
+    for k, n in (+named).most_common():
         item = f"page faults: {FAULTS.get(k, k.lower())}"
         disk = k in FROM_DISK
-        out.append(row(item if not disk else "page faults: read from the disk", "seen", "every one, timed by the kernel", n, sum(b - a for a, b, x in exact if x == k),
+        out.append(row(item if not disk else "page faults: read from the disk", "seen", "every one, timed by the kernel", n, sum(b - a for a, b, x, _ in exact if x == k),
                        path("a page read from the disk" if disk else item), line("a page read from the disk" if disk else item), "measured"))
     t = on_path.get("page faults", 0.0)
+    ours = sum(p.bytes // R.PAGE for p in run.all)
     if not exact:
-        out.append(row("page faults", "estimated", f"{faults:,} in all: {cow:,} copied a page and {disk:,} read one from a file or the disk. The time is the kernel time of samples outside a system call",
+        out.append(row("page faults", "estimated", f"{faults:,} in all, about {min(ours, faults):,} of them this profiler's own: {cow:,} copied a page and {disk:,} read one from a file or the disk. The time is the kernel time of samples outside a system call",
                        faults, t, path("page faults"), line("page faults"), "sampled"))
     out.append(row("memory compression and swap", "seen" if not packed else "estimated", "pages of this program that had to be unpacked; how long that took isn't known" if packed else
                    "no page of this program had to be unpacked", packed, 0.0 if not packed else None, None, None, "measured"))
