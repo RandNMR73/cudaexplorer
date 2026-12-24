@@ -1,0 +1,223 @@
+{
+ "page by page, 320 KB": {
+  "about": "2,560 lines, the lines of one page in any order, then the next page",
+  "when": "2026-12-24 04:52",
+  "source": "020cb62060280e52",
+  "accesses": 384003,
+  "simulated": 384003,
+  "range": [
+   16.8,
+   25.0
+  ],
+  "cases": {
+   "cores 4 and 5": [
+    16.8,
+    20.3
+   ],
+   "cores 6 and 7": [
+    20.59,
+    25.0
+   ]
+  },
+  "latencies": {
+   "p_l2": [
+    18.2,
+    25.0
+   ]
+  }
+ },
+ "small and large in turn": {
+  "about": "a word of a 32 KB table, then a line of 512 KB, 4,096 of each",
+  "when": "2026-12-24 04:52",
+  "source": "a1ad51f29fd74fdd",
+  "accesses": 491523,
+  "simulated": 491523,
+  "range": [
+   11.44,
+   16.79
+  ],
+  "cases": {
+   "cores 4 and 5": [
+    11.44,
+    13.93
+   ],
+   "cores 6 and 7": [
+    13.65,
+    16.79
+   ]
+  },
+  "latencies": {
+   "p_l1d": [
+    4.0,
+    4.0
+   ],
+   "p_l2": [
+    18.2,
+    25.0
+   ]
+  }
+ },
+ "each line twice": {
+  "about": "6,144 lines, 768 KB in any order, two words of each",
+  "when": "2026-12-24 04:52",
+  "source": "2daea6c2702197b6",
+  "accesses": 491523,
+  "simulated": 491523,
+  "range": [
+   11.09,
+   14.5
+  ],
+  "cases": {
+   "cores 4 and 5": [
+    11.09,
+    12.15
+   ],
+   "cores 6 and 7": [
+    13.18,
+    14.5
+   ]
+  },
+  "latencies": {
+   "p_l1d": [
+    4.0,
+    4.0
+   ],
+   "p_l2": [
+    18.2,
+    25.0
+   ]
+  }
+ },
+ "thin over 700 pages": {
+  "about": "14,000 lines, 20 on each of 700 pages, in any order",
+  "when": "2026-12-24 04:55",
+  "source": "0aa97e8f84b46bdf",
+  "accesses": 840003,
+  "simulated": 840003,
+  "range": [
+   22.88,
+   29.7
+  ],
+  "cases": {
+   "cores 4 and 5": [
+    22.88,
+    25.0
+   ],
+   "cores 6 and 7": [
+    27.08,
+    29.7
+   ]
+  },
+  "latencies": {
+   "p_l1d": [
+    4.0,
+    4.0
+   ],
+   "p_l2": [
+    18.2,
+    25.0
+   ],
+   "p_tlb1": [
+    6.0,
+    6.0
+   ]
+  }
+ },
+ "every fifth line": {
+  "about": "24,576 lines, 3 MB, in steps of five lines, five times round",
+  "when": "2026-12-24 04:56",
+  "source": "57161268c36b09cb",
+  "accesses": 737283,
+  "simulated": 737283,
+  "range": [
+   18.27,
+   25.23
+  ],
+  "cases": {
+   "cores 4 and 5": [
+    18.27,
+    20.53
+   ],
+   "cores 6 and 7": [
+    22.47,
+    25.23
+   ]
+  },
+  "latencies": {
+   "p_l1d": [
+    4.0,
+    4.0
+   ],
+   "p_l2": [
+    18.2,
+    25.0
+   ],
+   "p_tlb1": [
+    6.0,
+    6.0
+   ]
+  }
+ },
+ "9 MB in any order": {
+  "about": "73,728 lines on 576 pages, over half of L2",
+  "when": "2026-12-24 04:59",
+  "source": "c04ecd68129c4f0f",
+  "accesses": 884739,
+  "simulated": 884739,
+  "range": [
+   22.54,
+   29.34
+  ],
+  "cases": {
+   "cores 4 and 5": [
+    22.54,
+    24.64
+   ],
+   "cores 6 and 7": [
+    26.74,
+    29.34
+   ]
+  },
+  "latencies": {
+   "p_l2": [
+    18.2,
+    25.0
+   ],
+   "p_tlb1": [
+    6.0,
+    6.0
+   ]
+  }
+ },
+ "12 MB by eight pages": {
+  "about": "98,304 lines, three quarters of L2, eight pages at a time",
+  "when": "2026-12-24 05:00",
+  "source": "e708712f9470de53",
+  "accesses": 983043,
+  "simulated": 983043,
+  "range": [
+   18.25,
+   25.05
+  ],
+  "cases": {
+   "cores 4 and 5": [
+    18.25,
+    20.35
+   ],
+   "cores 6 and 7": [
+    22.45,
+    25.05
+   ]
+  },
+  "latencies": {
+   "p_l2": [
+    18.2,
+    25.0
+   ],
+   "p_tlb1": [
+    6.0,
+    6.0
+   ]
+  }
+ }
+}
