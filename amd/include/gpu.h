@@ -15,13 +15,17 @@
 #define __launch_bounds__(...) __attribute__((launch_bounds(__VA_ARGS__)))
 typedef unsigned int uint;
 typedef __SIZE_TYPE__ size_t;
+#define GPU_CONSTANT
 #else
 #define GPU_DEVICE
+#define GPU_CONSTANT constant
 #endif
 
 GPU_FN uint gpu_local_id(uint d) { return d == 0 ? __builtin_amdgcn_workitem_id_x() : d == 1 ? __builtin_amdgcn_workitem_id_y() : d == 2 ? __builtin_amdgcn_workitem_id_z() : 0; }
 GPU_FN uint gpu_group_id(uint d) { return d == 0 ? __builtin_amdgcn_workgroup_id_x() : d == 1 ? __builtin_amdgcn_workgroup_id_y() : d == 2 ? __builtin_amdgcn_workgroup_id_z() : 0; }
 GPU_FN uint gpu_local_size(uint d) { return d == 0 ? __builtin_amdgcn_workgroup_size_x() : d == 1 ? __builtin_amdgcn_workgroup_size_y() : d == 2 ? __builtin_amdgcn_workgroup_size_z() : 1; }
+/* The size of a full group. gpu_local_size is this group's own, which is smaller for the last one when the grid isn't a whole number of groups. */
+GPU_FN uint gpu_full_size(uint d) { return d < 3 ? ((const GPU_CONSTANT unsigned short *)__builtin_amdgcn_implicitarg_ptr())[6 + d] : 1; }
 GPU_FN uint gpu_global_size(uint d) { return d == 0 ? __builtin_amdgcn_grid_size_x() : d == 1 ? __builtin_amdgcn_grid_size_y() : d == 2 ? __builtin_amdgcn_grid_size_z() : 1; }
 GPU_FN void gpu_barrier(void) {
   __builtin_amdgcn_fence(__ATOMIC_RELEASE, "workgroup");
@@ -78,8 +82,9 @@ __device__ __forceinline__ float rsqrtf(float x) { return __builtin_amdgcn_rsqf(
 #define get_group_id(d) gpu_group_id(d)
 #define get_local_size(d) gpu_local_size(d)
 #define get_global_size(d) gpu_global_size(d)
-#define get_global_id(d) (gpu_group_id(d) * gpu_local_size(d) + gpu_local_id(d))
-#define get_num_groups(d) (gpu_global_size(d) / gpu_local_size(d))
+#define get_enqueued_local_size(d) gpu_full_size(d)
+#define get_global_id(d) (gpu_group_id(d) * gpu_full_size(d) + gpu_local_id(d))
+#define get_num_groups(d) ((gpu_global_size(d) + gpu_full_size(d) - 1) / gpu_full_size(d))
 #define barrier(flags) gpu_barrier()
 #define work_group_barrier(...) gpu_barrier()
 #define atomic_add(p, v) GPU_ATOMIC(fetch_add, p, v, __MEMORY_SCOPE_DEVICE)
