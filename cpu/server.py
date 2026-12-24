@@ -210,6 +210,7 @@ def isa_api(call):
 
 API = {"state": api_state, "compile": api_compile, "model": api_model, "run": api_run, "steps": api_steps, "sweep": api_sweep, "lower": api_lower,
        "draft": api_draft, "drafted": api_drafted}
+API.update(part("cycles and memory", lambda: importlib.import_module("deep").api(build_args)) or {})      # the two close-up views
 def rtl(name):
     """A call of the RTL page. Its backend is loaded on the first one, so that a fault in it can't stop the other pages."""
     def call(body):

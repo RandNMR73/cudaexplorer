@@ -1,0 +1,1072 @@
+{
+"traceEvents": [
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 0,
+"args": {
+"name": "core 0"
+}
+},
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 1,
+"args": {
+"name": "core 1"
+}
+},
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 2,
+"args": {
+"name": "core 2"
+}
+},
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 3,
+"args": {
+"name": "core 3"
+}
+},
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 4,
+"args": {
+"name": "core 4"
+}
+},
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 5,
+"args": {
+"name": "core 5"
+}
+},
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 6,
+"args": {
+"name": "core 6"
+}
+},
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 7,
+"args": {
+"name": "core 7"
+}
+},
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 8,
+"args": {
+"name": "core 8"
+}
+},
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 9,
+"args": {
+"name": "core 9"
+}
+},
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 10,
+"args": {
+"name": "core 10"
+}
+},
+{
+"ph": "M",
+"name": "thread_name",
+"pid": 0,
+"tid": 11,
+"args": {
+"name": "core 11"
+}
+},
+{
+"ph": "X",
+"name": "layer 0",
+"pid": 0,
+"tid": 0,
+"ts": 0.0,
+"dur": 3.019
+},
+{
+"ph": "X",
+"name": "layer 1",
+"pid": 0,
+"tid": 0,
+"ts": 3.019,
+"dur": 4.026
+},
+{
+"ph": "X",
+"name": "layer 2",
+"pid": 0,
+"tid": 0,
+"ts": 7.045,
+"dur": 3.019
+},
+{
+"ph": "X",
+"name": "layer 3",
+"pid": 0,
+"tid": 0,
+"ts": 10.065,
+"dur": 4.026
+},
+{
+"ph": "X",
+"name": "layer 4",
+"pid": 0,
+"tid": 0,
+"ts": 14.091,
+"dur": 3.019
+},
+{
+"ph": "X",
+"name": "layer 5",
+"pid": 0,
+"tid": 0,
+"ts": 17.11,
+"dur": 4.026
+},
+{
+"ph": "X",
+"name": "layer 6",
+"pid": 0,
+"tid": 0,
+"ts": 21.136,
+"dur": 3.019
+},
+{
+"ph": "X",
+"name": "layer 7",
+"pid": 0,
+"tid": 0,
+"ts": 24.155,
+"dur": 4.026
+},
+{
+"ph": "X",
+"name": "layer 8",
+"pid": 0,
+"tid": 0,
+"ts": 28.181,
+"dur": 3.019
+},
+{
+"ph": "X",
+"name": "layer 9",
+"pid": 0,
+"tid": 0,
+"ts": 31.201,
+"dur": 4.026
+},
+{
+"ph": "X",
+"name": "layer 0",
+"pid": 0,
+"tid": 1,
+"ts": 0.0,
+"dur": 3.009
+},
+{
+"ph": "X",
+"name": "layer 1",
+"pid": 0,
+"tid": 1,
+"ts": 3.009,
+"dur": 4.012
+},
+{
+"ph": "X",
+"name": "layer 2",
+"pid": 0,
+"tid": 1,
+"ts": 7.021,
+"dur": 3.009
+},
+{
+"ph": "X",
+"name": "layer 3",
+"pid": 0,
+"tid": 1,
+"ts": 10.03,
+"dur": 4.012
+},
+{
+"ph": "X",
+"name": "layer 4",
+"pid": 0,
+"tid": 1,
+"ts": 14.042,
+"dur": 3.009
+},
+{
+"ph": "X",
+"name": "layer 5",
+"pid": 0,
+"tid": 1,
+"ts": 17.051,
+"dur": 4.012
+},
+{
+"ph": "X",
+"name": "layer 6",
+"pid": 0,
+"tid": 1,
+"ts": 21.063,
+"dur": 3.009
+},
+{
+"ph": "X",
+"name": "layer 7",
+"pid": 0,
+"tid": 1,
+"ts": 24.072,
+"dur": 4.012
+},
+{
+"ph": "X",
+"name": "layer 8",
+"pid": 0,
+"tid": 1,
+"ts": 28.084,
+"dur": 3.009
+},
+{
+"ph": "X",
+"name": "layer 9",
+"pid": 0,
+"tid": 1,
+"ts": 31.094,
+"dur": 4.012
+},
+{
+"ph": "X",
+"name": "layer 0",
+"pid": 0,
+"tid": 2,
+"ts": 0.0,
+"dur": 3.039
+},
+{
+"ph": "X",
+"name": "layer 1",
+"pid": 0,
+"tid": 2,
+"ts": 3.039,
+"dur": 4.052
+},
+{
+"ph": "X",
+"name": "layer 2",
+"pid": 0,
+"tid": 2,
+"ts": 7.091,
+"dur": 3.039
+},
+{
+"ph": "X",
+"name": "layer 3",
+"pid": 0,
+"tid": 2,
+"ts": 10.13,
+"dur": 4.052
+},
+{
+"ph": "X",
+"name": "layer 4",
+"pid": 0,
+"tid": 2,
+"ts": 14.182,
+"dur": 3.039
+},
+{
+"ph": "X",
+"name": "layer 5",
+"pid": 0,
+"tid": 2,
+"ts": 17.221,
+"dur": 4.052
+},
+{
+"ph": "X",
+"name": "layer 6",
+"pid": 0,
+"tid": 2,
+"ts": 21.273,
+"dur": 3.039
+},
+{
+"ph": "X",
+"name": "layer 7",
+"pid": 0,
+"tid": 2,
+"ts": 24.312,
+"dur": 4.052
+},
+{
+"ph": "X",
+"name": "layer 8",
+"pid": 0,
+"tid": 2,
+"ts": 28.365,
+"dur": 3.039
+},
+{
+"ph": "X",
+"name": "layer 9",
+"pid": 0,
+"tid": 2,
+"ts": 31.404,
+"dur": 4.052
+},
+{
+"ph": "X",
+"name": "layer 0",
+"pid": 0,
+"tid": 3,
+"ts": 0.0,
+"dur": 3.004
+},
+{
+"ph": "X",
+"name": "layer 1",
+"pid": 0,
+"tid": 3,
+"ts": 3.004,
+"dur": 4.006
+},
+{
+"ph": "X",
+"name": "layer 2",
+"pid": 0,
+"tid": 3,
+"ts": 7.01,
+"dur": 3.004
+},
+{
+"ph": "X",
+"name": "layer 3",
+"pid": 0,
+"tid": 3,
+"ts": 10.014,
+"dur": 4.006
+},
+{
+"ph": "X",
+"name": "layer 4",
+"pid": 0,
+"tid": 3,
+"ts": 14.02,
+"dur": 3.004
+},
+{
+"ph": "X",
+"name": "layer 5",
+"pid": 0,
+"tid": 3,
+"ts": 17.025,
+"dur": 4.006
+},
+{
+"ph": "X",
+"name": "layer 6",
+"pid": 0,
+"tid": 3,
+"ts": 21.03,
+"dur": 3.004
+},
+{
+"ph": "X",
+"name": "layer 7",
+"pid": 0,
+"tid": 3,
+"ts": 24.035,
+"dur": 4.006
+},
+{
+"ph": "X",
+"name": "layer 8",
+"pid": 0,
+"tid": 3,
+"ts": 28.041,
+"dur": 3.004
+},
+{
+"ph": "X",
+"name": "layer 9",
+"pid": 0,
+"tid": 3,
+"ts": 31.045,
+"dur": 4.006
+},
+{
+"ph": "X",
+"name": "layer 0",
+"pid": 0,
+"tid": 4,
+"ts": 0.0,
+"dur": 3.032
+},
+{
+"ph": "X",
+"name": "layer 1",
+"pid": 0,
+"tid": 4,
+"ts": 3.032,
+"dur": 4.043
+},
+{
+"ph": "X",
+"name": "layer 2",
+"pid": 0,
+"tid": 4,
+"ts": 7.075,
+"dur": 3.032
+},
+{
+"ph": "X",
+"name": "layer 3",
+"pid": 0,
+"tid": 4,
+"ts": 10.107,
+"dur": 4.043
+},
+{
+"ph": "X",
+"name": "layer 4",
+"pid": 0,
+"tid": 4,
+"ts": 14.15,
+"dur": 3.032
+},
+{
+"ph": "X",
+"name": "layer 5",
+"pid": 0,
+"tid": 4,
+"ts": 17.182,
+"dur": 4.043
+},
+{
+"ph": "X",
+"name": "layer 6",
+"pid": 0,
+"tid": 4,
+"ts": 21.225,
+"dur": 3.032
+},
+{
+"ph": "X",
+"name": "layer 7",
+"pid": 0,
+"tid": 4,
+"ts": 24.257,
+"dur": 4.043
+},
+{
+"ph": "X",
+"name": "layer 8",
+"pid": 0,
+"tid": 4,
+"ts": 28.3,
+"dur": 3.032
+},
+{
+"ph": "X",
+"name": "layer 9",
+"pid": 0,
+"tid": 4,
+"ts": 31.332,
+"dur": 4.043
+},
+{
+"ph": "X",
+"name": "layer 0",
+"pid": 0,
+"tid": 5,
+"ts": 0.0,
+"dur": 3.022
+},
+{
+"ph": "X",
+"name": "layer 1",
+"pid": 0,
+"tid": 5,
+"ts": 3.022,
+"dur": 4.029
+},
+{
+"ph": "X",
+"name": "layer 2",
+"pid": 0,
+"tid": 5,
+"ts": 7.051,
+"dur": 3.022
+},
+{
+"ph": "X",
+"name": "layer 3",
+"pid": 0,
+"tid": 5,
+"ts": 10.073,
+"dur": 4.029
+},
+{
+"ph": "X",
+"name": "layer 4",
+"pid": 0,
+"tid": 5,
+"ts": 14.102,
+"dur": 3.022
+},
+{
+"ph": "X",
+"name": "layer 5",
+"pid": 0,
+"tid": 5,
+"ts": 17.124,
+"dur": 4.029
+},
+{
+"ph": "X",
+"name": "layer 6",
+"pid": 0,
+"tid": 5,
+"ts": 21.154,
+"dur": 3.022
+},
+{
+"ph": "X",
+"name": "layer 7",
+"pid": 0,
+"tid": 5,
+"ts": 24.176,
+"dur": 4.029
+},
+{
+"ph": "X",
+"name": "layer 8",
+"pid": 0,
+"tid": 5,
+"ts": 28.205,
+"dur": 3.022
+},
+{
+"ph": "X",
+"name": "layer 9",
+"pid": 0,
+"tid": 5,
+"ts": 31.227,
+"dur": 4.029
+},
+{
+"ph": "X",
+"name": "layer 0",
+"pid": 0,
+"tid": 6,
+"ts": 0.0,
+"dur": 3.003
+},
+{
+"ph": "X",
+"name": "layer 1",
+"pid": 0,
+"tid": 6,
+"ts": 3.003,
+"dur": 4.005
+},
+{
+"ph": "X",
+"name": "layer 2",
+"pid": 0,
+"tid": 6,
+"ts": 7.008,
+"dur": 3.003
+},
+{
+"ph": "X",
+"name": "layer 3",
+"pid": 0,
+"tid": 6,
+"ts": 10.012,
+"dur": 4.005
+},
+{
+"ph": "X",
+"name": "layer 4",
+"pid": 0,
+"tid": 6,
+"ts": 14.016,
+"dur": 3.003
+},
+{
+"ph": "X",
+"name": "layer 5",
+"pid": 0,
+"tid": 6,
+"ts": 17.02,
+"dur": 4.005
+},
+{
+"ph": "X",
+"name": "layer 6",
+"pid": 0,
+"tid": 6,
+"ts": 21.024,
+"dur": 3.003
+},
+{
+"ph": "X",
+"name": "layer 7",
+"pid": 0,
+"tid": 6,
+"ts": 24.028,
+"dur": 4.005
+},
+{
+"ph": "X",
+"name": "layer 8",
+"pid": 0,
+"tid": 6,
+"ts": 28.032,
+"dur": 3.003
+},
+{
+"ph": "X",
+"name": "layer 9",
+"pid": 0,
+"tid": 6,
+"ts": 31.036,
+"dur": 4.005
+},
+{
+"ph": "X",
+"name": "layer 0",
+"pid": 0,
+"tid": 7,
+"ts": 0.0,
+"dur": 3.03
+},
+{
+"ph": "X",
+"name": "layer 1",
+"pid": 0,
+"tid": 7,
+"ts": 3.03,
+"dur": 4.041
+},
+{
+"ph": "X",
+"name": "layer 2",
+"pid": 0,
+"tid": 7,
+"ts": 7.071,
+"dur": 3.03
+},
+{
+"ph": "X",
+"name": "layer 3",
+"pid": 0,
+"tid": 7,
+"ts": 10.101,
+"dur": 4.041
+},
+{
+"ph": "X",
+"name": "layer 4",
+"pid": 0,
+"tid": 7,
+"ts": 14.142,
+"dur": 3.03
+},
+{
+"ph": "X",
+"name": "layer 5",
+"pid": 0,
+"tid": 7,
+"ts": 17.173,
+"dur": 4.041
+},
+{
+"ph": "X",
+"name": "layer 6",
+"pid": 0,
+"tid": 7,
+"ts": 21.213,
+"dur": 3.03
+},
+{
+"ph": "X",
+"name": "layer 7",
+"pid": 0,
+"tid": 7,
+"ts": 24.244,
+"dur": 4.041
+},
+{
+"ph": "X",
+"name": "layer 8",
+"pid": 0,
+"tid": 7,
+"ts": 28.284,
+"dur": 3.03
+},
+{
+"ph": "X",
+"name": "layer 9",
+"pid": 0,
+"tid": 7,
+"ts": 31.315,
+"dur": 4.041
+},
+{
+"ph": "X",
+"name": "layer 0",
+"pid": 0,
+"tid": 8,
+"ts": 0.0,
+"dur": 3.002
+},
+{
+"ph": "X",
+"name": "layer 1",
+"pid": 0,
+"tid": 8,
+"ts": 3.002,
+"dur": 4.003
+},
+{
+"ph": "X",
+"name": "layer 2",
+"pid": 0,
+"tid": 8,
+"ts": 7.005,
+"dur": 3.002
+},
+{
+"ph": "X",
+"name": "layer 3",
+"pid": 0,
+"tid": 8,
+"ts": 10.007,
+"dur": 4.003
+},
+{
+"ph": "X",
+"name": "layer 4",
+"pid": 0,
+"tid": 8,
+"ts": 14.01,
+"dur": 3.002
+},
+{
+"ph": "X",
+"name": "layer 5",
+"pid": 0,
+"tid": 8,
+"ts": 17.013,
+"dur": 4.003
+},
+{
+"ph": "X",
+"name": "layer 6",
+"pid": 0,
+"tid": 8,
+"ts": 21.016,
+"dur": 3.002
+},
+{
+"ph": "X",
+"name": "layer 7",
+"pid": 0,
+"tid": 8,
+"ts": 24.018,
+"dur": 4.003
+},
+{
+"ph": "X",
+"name": "layer 8",
+"pid": 0,
+"tid": 8,
+"ts": 28.021,
+"dur": 3.002
+},
+{
+"ph": "X",
+"name": "layer 9",
+"pid": 0,
+"tid": 8,
+"ts": 31.023,
+"dur": 4.003
+},
+{
+"ph": "X",
+"name": "layer 0",
+"pid": 0,
+"tid": 9,
+"ts": 0.0,
+"dur": 3.026
+},
+{
+"ph": "X",
+"name": "layer 1",
+"pid": 0,
+"tid": 9,
+"ts": 3.026,
+"dur": 4.035
+},
+{
+"ph": "X",
+"name": "layer 2",
+"pid": 0,
+"tid": 9,
+"ts": 7.061,
+"dur": 3.026
+},
+{
+"ph": "X",
+"name": "layer 3",
+"pid": 0,
+"tid": 9,
+"ts": 10.087,
+"dur": 4.035
+},
+{
+"ph": "X",
+"name": "layer 4",
+"pid": 0,
+"tid": 9,
+"ts": 14.121,
+"dur": 3.026
+},
+{
+"ph": "X",
+"name": "layer 5",
+"pid": 0,
+"tid": 9,
+"ts": 17.147,
+"dur": 4.035
+},
+{
+"ph": "X",
+"name": "layer 6",
+"pid": 0,
+"tid": 9,
+"ts": 21.182,
+"dur": 3.026
+},
+{
+"ph": "X",
+"name": "layer 7",
+"pid": 0,
+"tid": 9,
+"ts": 24.208,
+"dur": 4.035
+},
+{
+"ph": "X",
+"name": "layer 8",
+"pid": 0,
+"tid": 9,
+"ts": 28.243,
+"dur": 3.026
+},
+{
+"ph": "X",
+"name": "layer 9",
+"pid": 0,
+"tid": 9,
+"ts": 31.269,
+"dur": 4.035
+},
+{
+"ph": "X",
+"name": "layer 0",
+"pid": 0,
+"tid": 10,
+"ts": 0.0,
+"dur": 3.004
+},
+{
+"ph": "X",
+"name": "layer 1",
+"pid": 0,
+"tid": 10,
+"ts": 3.004,
+"dur": 4.006
+},
+{
+"ph": "X",
+"name": "layer 2",
+"pid": 0,
+"tid": 10,
+"ts": 7.01,
+"dur": 3.004
+},
+{
+"ph": "X",
+"name": "layer 3",
+"pid": 0,
+"tid": 10,
+"ts": 10.014,
+"dur": 4.006
+},
+{
+"ph": "X",
+"name": "layer 4",
+"pid": 0,
+"tid": 10,
+"ts": 14.02,
+"dur": 3.004
+},
+{
+"ph": "X",
+"name": "layer 5",
+"pid": 0,
+"tid": 10,
+"ts": 17.024,
+"dur": 4.006
+},
+{
+"ph": "X",
+"name": "layer 6",
+"pid": 0,
+"tid": 10,
+"ts": 21.029,
+"dur": 3.004
+},
+{
+"ph": "X",
+"name": "layer 7",
+"pid": 0,
+"tid": 10,
+"ts": 24.034,
+"dur": 4.006
+},
+{
+"ph": "X",
+"name": "layer 8",
+"pid": 0,
+"tid": 10,
+"ts": 28.039,
+"dur": 3.004
+},
+{
+"ph": "X",
+"name": "layer 9",
+"pid": 0,
+"tid": 10,
+"ts": 31.043,
+"dur": 4.006
+},
+{
+"ph": "X",
+"name": "layer 0",
+"pid": 0,
+"tid": 11,
+"ts": 0.0,
+"dur": 3.005
+},
+{
+"ph": "X",
+"name": "layer 1",
+"pid": 0,
+"tid": 11,
+"ts": 3.005,
+"dur": 4.007
+},
+{
+"ph": "X",
+"name": "layer 2",
+"pid": 0,
+"tid": 11,
+"ts": 7.013,
+"dur": 3.005
+},
+{
+"ph": "X",
+"name": "layer 3",
+"pid": 0,
+"tid": 11,
+"ts": 10.018,
+"dur": 4.007
+},
+{
+"ph": "X",
+"name": "layer 4",
+"pid": 0,
+"tid": 11,
+"ts": 14.025,
+"dur": 3.005
+},
+{
+"ph": "X",
+"name": "layer 5",
+"pid": 0,
+"tid": 11,
+"ts": 17.031,
+"dur": 4.007
+},
+{
+"ph": "X",
+"name": "layer 6",
+"pid": 0,
+"tid": 11,
+"ts": 21.038,
+"dur": 3.005
+},
+{
+"ph": "X",
+"name": "layer 7",
+"pid": 0,
+"tid": 11,
+"ts": 24.044,
+"dur": 4.007
+},
+{
+"ph": "X",
+"name": "layer 8",
+"pid": 0,
+"tid": 11,
+"ts": 28.051,
+"dur": 3.005
+},
+{
+"ph": "X",
+"name": "layer 9",
+"pid": 0,
+"tid": 11,
+"ts": 31.056,
+"dur": 4.007
+}
+]
+}

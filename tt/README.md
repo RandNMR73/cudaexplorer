@@ -83,6 +83,11 @@ keep, how far ttsim follows them, and the compute API calls that lead to them. A
 [shared format](../isa/FORMAT.md). **No time in it was measured:** they are the documentation's. Where the documentation, ttsim and tt-metal
 split a word differently, each has a form of its own. Not there yet: Blackhole's floating point, half precision and vector instructions.
 
+## A saved report, closely
+
+The page's **Reports** link opens tt-metal profiler reports: the core grid, one Tensix over time, and the networks. It works without ttsim and
+starts with recorded examples. As text: `python3 explorer.py tt grid`, `tt core` and `tt noc`. See [PERF_TT.md](../docs/PERF_TT.md#closer-views-of-a-report).
+
 ## The kernel
 
 Write `brisc`, `unpack`, `math` or `pack`: each runs on that RISC-V core, with nothing of TT-Metal in between.

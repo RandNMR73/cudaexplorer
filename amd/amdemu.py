@@ -234,8 +234,9 @@ def contents(arg, seed):
 
 # ---------------------------------------------------------------- a run
 
-def run(source, chip="gfx942", flags="-O3", lang="cl", kernel=None, inputs=None, data=None, keep=False, limit=LIMIT):
-    """Build, link and run one kernel. `data` gives a buffer's own bytes by name; `keep` returns every buffer's bytes afterwards."""
+def run(source, chip="gfx942", flags="-O3", lang="cl", kernel=None, inputs=None, data=None, keep=False, limit=LIMIT, trace=None):
+    """Build, link and run one kernel. `data` gives a buffer's own bytes by name; `keep` returns every buffer's bytes afterwards.
+    `trace`, (steps, addresses), also returns that many of each one by one, for amdtrace."""
     mine = amdcore.check(source, chip, flags, lang)
     gone = missing()
     if gone:
@@ -258,10 +259,10 @@ def run(source, chip="gfx942", flags="-O3", lang="cl", kernel=None, inputs=None,
         if code or done.returncode:
             raise Refused("The kernel didn't link: " + ((done.stderr or err).strip().splitlines() or ["no reason given"])[-1][:300])
         note = amdcore.tool(tmp, "llvm-readobj", "--notes", "kernel.o")
-        return execute(tmp, note, amdcore.metadata(note)[kernel], built, chip, kernel, source, inputs, data, keep, limit)
+        return execute(tmp, note, amdcore.metadata(note)[kernel], built, chip, kernel, source, inputs, data, keep, limit, trace)
 
 
-def run_object(obj, kernel, inputs=None, data=None, keep=False, limit=LIMIT):
+def run_object(obj, kernel, inputs=None, data=None, keep=False, limit=LIMIT, trace=None):
     """Run one kernel of a code object that amdobj read, in any language."""
     gone = missing()
     if gone:
@@ -272,10 +273,10 @@ def run_object(obj, kernel, inputs=None, data=None, keep=False, limit=LIMIT):
         raise Refused(f"The code calls {', '.join(obj['built']['missing'][:8])}, which isn't in the file, so it can't run. Link it with the library that has it, as its own build does.")
     with tempfile.TemporaryDirectory(prefix="amdx-run-") as tmp:
         Path(tmp, "kernel.so").write_bytes(obj["elf"])
-        return execute(tmp, obj["note"], obj["meta"][kernel], obj["built"], obj["chip"], kernel, "", inputs, data, keep, limit)
+        return execute(tmp, obj["note"], obj["meta"][kernel], obj["built"], obj["chip"], kernel, "", inputs, data, keep, limit, trace)
 
 
-def execute(tmp, note, meta, built, chip, kernel, source, inputs, data, keep, limit):
+def execute(tmp, note, meta, built, chip, kernel, source, inputs, data, keep, limit, trace=None):
     """Run kernel.so in tmp: lay out its memory, hand it to the emulator and read back what it did."""
     function = next(f for f in built["functions"] if f["name"] == kernel)
     rows = built["rows"][function["start"]:function["end"]]
@@ -293,6 +294,8 @@ def execute(tmp, note, meta, built, chip, kernel, source, inputs, data, keep, li
                 raise Refused(f"{a['name']} was given {len(a['before']):,} bytes and has {a['bytes']:,}.")
             Path(tmp, f"in{i}").write_bytes(a["before"])
             job += [f"load {a['at']} in{i}", f"buffer {a['at']} {a['bytes']}", f"save {a['at']} {a['bytes']} out{i}"]
+    if trace:
+        job.append(f"trace trace {trace[0]} {trace[1]}")
     Path(tmp, "job").write_text("\n".join(job) + "\n")
     try:
         ran = subprocess.run([str(driver()), "job"], cwd=tmp, capture_output=True, text=True, timeout=60)
@@ -303,6 +306,8 @@ def execute(tmp, note, meta, built, chip, kernel, source, inputs, data, keep, li
     except (ValueError, IndexError):
         raise Refused(f"The emulator stopped with no answer (code {ran.returncode}). {(ran.stderr.strip().splitlines() or [''])[-1][:300]}".strip()) from None
     if "why" in got:
+        if "unknown word: trace" in got["why"]:
+            raise Refused("The emulator was built before it could write down each step. Run python3 explorer.py amd-setup again; it only builds the part that changed.")
         raise Refused("The emulator refused: " + got["why"])
     for i, a in enumerate(p["args"]):
         if a["kind"] == "buffer":
@@ -312,7 +317,11 @@ def execute(tmp, note, meta, built, chip, kernel, source, inputs, data, keep, li
             a["first"] = array.array(a["letter"], after[:8 * struct.calcsize(a["letter"])]).tolist()
             if keep:
                 a["after"] = after
-    return shape(got, p, built, function, rows, chip, kernel)
+    out = shape(got, p, built, function, rows, chip, kernel)
+    if trace:
+        out["first"] = function["start"]
+        out["trace"] = {"steps": Path(tmp, "trace.steps").read_bytes(), "moves": Path(tmp, "trace.moves").read_bytes(), "born": got["born"], "left_out": got["moves_left_out"]}
+    return out
 
 
 @functools.cache
@@ -417,5 +426,5 @@ def signs(got):
 
 def answer(got):
     """The run without the parts only Python needs, for the page and for --json."""
-    out = {k: v for k, v in got.items() if k not in ("built", "vector", "each_wave", "at")}
+    out = {k: v for k, v in got.items() if k not in ("built", "vector", "each_wave", "at", "trace", "first")}
     return {**out, "at": {str(i): a for i, a in got["at"].items()}, "by_line": by_line(got), "signs": signs(got)}

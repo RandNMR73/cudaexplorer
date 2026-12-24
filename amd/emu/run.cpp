@@ -12,6 +12,8 @@
 //   save ADDRESS SIZE PATH write it back out afterwards
 //   buffer ADDRESS SIZE    memory the kernel may use; anything else it touches is reported
 //   limit N                stop after this many instructions, over all waves
+//   trace PATH STEPS ADDRESSES   also write down the first STEPS instructions one by one, in PATH.steps, and their memory accesses with at
+//                          most ADDRESSES addresses in all, in PATH.moves. amd/amdtrace.py reads both; the records are Step and Move below
 #include "embedded_schema.h"
 #include "rocjitsu/code/executable.h"
 #include "rocjitsu/config/config_loader.h"
@@ -39,6 +41,7 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <span>
 #include <sstream>
 #include <string>
 #include <unistd.h>
@@ -63,7 +66,13 @@ struct Job {
   struct Save { uint64_t at, size; std::string path; };
   std::vector<Save> save;
   std::vector<Range> buffers;
+  std::string trace;
+  uint64_t steps = 0, addresses = 0;
 };
+
+struct Step { uint32_t wave; int32_t pc; uint64_t lanes; };          // which wave, where from the kernel's start, and the lanes that were on
+struct Move { uint64_t step, lanes; uint32_t bytes; char space, how; uint16_t count; };      // then `count` addresses, for the lanes in order
+static_assert(sizeof(Step) == 16 && sizeof(Move) == 24);
 
 [[noreturn]] void fail(const std::string &why) {
   std::string out;
@@ -98,6 +107,7 @@ Job read(const char *path) {
     else if (word == "limit") in >> j.limit;
     else if (word == "load") { uint64_t at; in >> at; j.load.emplace_back(at, rest()); }
     else if (word == "save") { uint64_t at, n; in >> at >> n; j.save.push_back({at, n, rest()}); }
+    else if (word == "trace") in >> j.trace >> j.steps >> j.addresses;
     else if (word == "buffer") { Range r; in >> r.from >> r.size; j.buffers.push_back(r); }
     else fail("the job has an unknown word: " + word);
     if (in.fail() && !in.eof()) fail("the job has a bad line: " + line);
@@ -112,11 +122,16 @@ struct At {                      // one instruction, over the whole run
   bool store = false, atomic = false;
 };
 
-struct Wave { uint32_t group; uint64_t runs = 0; };
+struct Wave { uint32_t group; uint64_t runs = 0; uint32_t id = 0; uint64_t step = ~0ull; };
 
 class Counter final : public ExecutionPlugin {
 public:
-  explicit Counter(const Job &job) : ExecutionPlugin("kernel-explorer"), job_(job) {}
+  explicit Counter(const Job &job) : ExecutionPlugin("kernel-explorer"), job_(job) {
+    if (job.trace.empty()) return;
+    steps_.open(job.trace + ".steps", std::ios::binary);
+    moves_.open(job.trace + ".moves", std::ios::binary);
+    if (!steps_ || !moves_) fail("can't write the trace");
+  }
   bool requires_serial_hot_hooks() const override { return true; }
   bool observes_after_execute_instruction() const override { return false; }
   bool observes_vgpr_reads() const override { return false; }
@@ -132,10 +147,18 @@ public:
     At &a = at[pc - entry];
     a.runs++;
     a.lanes += std::popcount(wf.exec());
-    live_[&wf].runs++;
+    Wave &w = live_[&wf];
+    w.runs++;
+    if (total < job_.steps) {
+      const Step s{w.id, static_cast<int32_t>(pc - entry), wf.exec()};
+      steps_.write(reinterpret_cast<const char *>(&s), sizeof s);
+      w.step = total;
+    } else {
+      w.step = ~0ull;
+    }
     if (++total > job_.limit) { stopped = true; print(); _exit(0); }
   }
-  void onAmdgpuMemoryAccessRouted(const amdgpu::MemoryAccessObservation &m, const Instruction &, amdgpu::Wavefront &) override {
+  void onAmdgpuMemoryAccessRouted(const amdgpu::MemoryAccessObservation &m, const Instruction &, amdgpu::Wavefront &wf) override {
     At &a = at[m.pc - entry];
     a.moves++;
     a.store |= !m.is_load;
@@ -152,6 +175,7 @@ public:
       if (!allowed(from, each, m.is_load)) stray(m.pc - entry, from, each, lane, !m.is_load);
     };
     now_.clear();
+    if (!job_.trace.empty()) keep(m, s, live_[&wf].step);
     if (s == 's') { if (!m.addresses.empty()) one(m.addresses[0], 0); return; }
     const uint64_t lanes = m.request_lane_mask;
     for (size_t i = 0; i < m.addresses.size() && i < 64; i++)
@@ -159,7 +183,10 @@ public:
     for (size_t i = 0; i < m.secondary_addresses.size() && i < 64; i++)
       if (lanes >> i & 1) one(m.secondary_addresses[i], i);
   }
-  void onAmdgpuWavefrontDispatched(amdgpu::Wavefront &wf) override { live_[&wf] = {wf.wg_id()}; }
+  void onAmdgpuWavefrontDispatched(amdgpu::Wavefront &wf) override {
+    live_[&wf] = {wf.wg_id(), 0, static_cast<uint32_t>(born_.size())};
+    born_.push_back(wf.wg_id());
+  }
   void onAmdgpuWavefrontHalted(amdgpu::Wavefront &wf) override { end(wf); }
   void onAmdgpuWavefrontCancelled(amdgpu::Wavefront &wf) override {
     if (problem.empty()) {
@@ -192,7 +219,10 @@ public:
     }
     out += "}, \"waves\": [";
     for (size_t i = 0; i < done_.size(); i++) out += (i ? ", [" : "[") + std::to_string(done_[i].group) + ", " + std::to_string(done_[i].runs) + "]";
-    out += "], \"stray\": [" + stray_text_ + "]}";
+    out += "], \"born\": [";
+    for (size_t i = 0; i < born_.size(); i++) out += (i ? ", " : "") + std::to_string(born_[i]);
+    steps_.close(); moves_.close();
+    out += "], \"moves_left_out\": " + std::to_string(left_out_) + ", \"stray\": [" + stray_text_ + "]}";
     std::puts(out.c_str());
     std::fflush(stdout);
   }
@@ -210,6 +240,28 @@ private:
       if (from >= r.from && from + size <= r.from + r.size) return true;
     return false;
   }
+  void keep(const amdgpu::MemoryAccessObservation &m, char space, uint64_t step) {
+    if (step == ~0ull) return;
+    const char how = m.atomic_op != decltype(m.atomic_op){} ? 'a' : m.is_load ? 'r' : 'w';
+    auto put = [&](std::span<const uint64_t> from, uint64_t lanes, char sp) {
+      uint64_t got[64];
+      uint16_t n = 0;
+      uint64_t have = 0;
+      for (size_t i = 0; i < from.size() && i < 64; i++)
+        if (lanes >> i & 1) { got[n++] = from[i]; have |= 1ull << i; }
+      if (!n) return;
+      if (kept_ + n > job_.addresses) { left_out_++; return; }
+      kept_ += n;
+      const Move r{step, have, static_cast<uint32_t>(m.bytes_per_lane()), sp, how, n};
+      moves_.write(reinterpret_cast<const char *>(&r), sizeof r);
+      moves_.write(reinterpret_cast<const char *>(got), n * sizeof(uint64_t));
+    };
+    if (space == 's') return put(m.addresses, 1, 's');
+    put(m.addresses, m.request_lane_mask & ~m.scratch_lane_mask & ~m.flat_local_lane_mask, space);
+    put(m.addresses, m.request_lane_mask & m.flat_local_lane_mask, 'l');
+    put(m.addresses, m.request_lane_mask & m.scratch_lane_mask, 'p');
+    put(m.secondary_addresses, m.request_lane_mask, space);
+  }
   void stray(uint64_t pc, uint64_t at_, uint64_t size, uint64_t lane, bool store) {
     if (strays++ >= 20) return;
     stray_text_ += (stray_text_.empty() ? "[" : ", [") + std::to_string(pc) + ", " + std::to_string(at_) + ", " + std::to_string(size) + ", " + std::to_string(lane) + ", " + (store ? "true" : "false") + "]";
@@ -222,6 +274,9 @@ private:
   std::vector<Wave> done_;
   std::unordered_set<uint64_t> seen_, now_;
   std::string stray_text_;
+  std::ofstream steps_, moves_;
+  std::vector<uint32_t> born_;            // each wave's group, in the order they were launched: a wave's number is its place here
+  uint64_t kept_ = 0, left_out_ = 0;
 };
 
 } // namespace
