@@ -147,7 +147,7 @@ The map by address is checked on one real memory report, the one that belongs to
 That run was on one chip of a tray, and TT-NN files its tensors under the program's number for the chip (1) and its circular buffers under the tray's (0). The view reads both.
 Where several chips' buffers differ and the numbers don't settle whose they are, it says so and draws none. No recorded report tries that case.
 
-![The memory levels in a recorded matrix multiply](tt-memory.jpg)
+![L1 by address in a recorded operation, from its own memory report](tt-memory.jpg)
 
 ## The instruction atlas
 
