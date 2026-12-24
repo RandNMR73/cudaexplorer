@@ -65,7 +65,7 @@
 .cv-box { display: block; width: 100%; text-align: left; font: inherit; color: inherit; background: var(--chip); border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px; cursor: pointer; }
 .cv-box:hover { border-color: var(--accent); } .cv-box.used { border-color: var(--s1); } .cv-box.scratchpad, .cv-box.main { background: var(--bg); }
 .cv-name { font-size: 13px; } .cv-name b { margin-right: 6px; }
-.cv-box dl { display: flex; flex-wrap: wrap; gap: 1px 14px; margin: 3px 0 0; font-size: 12px; } .cv-box dt { color: var(--muted); } .cv-box dd { margin: 0 0 0 -9px; }
+.cv-box dl { display: flex; flex-wrap: wrap; gap: 1px 14px; margin: 3px 0 0; font-size: 12px; } .cv-box dl div { display: flex; gap: 5px; } .cv-box dt { color: var(--muted); } .cv-box dd { margin: 0; }
 .cv-f { border-bottom: 1px dotted transparent; } .cv-f.k-measured { border-bottom: 1px solid var(--ok); } .cv-f.k-documented { border-bottom-color: var(--muted); } .cv-f.k-modelled { border-bottom: 1px dashed var(--muted); } .cv-f.k-unknown { color: var(--muted); font-style: italic; }
 .cv-hit { padding: 5px 10px 0; font-size: 12px; color: var(--muted); } .cv-hit b { color: var(--fg); }
 .cv-why { display: flex; gap: 1px; height: 8px; margin-top: 3px; border-radius: 2px; overflow: hidden; } .cv-why.wide { width: 160px; height: 10px; margin: 0; } .cv-why i { min-width: 1px; }
