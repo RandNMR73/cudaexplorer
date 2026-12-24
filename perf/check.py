@@ -19,6 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import backends  # noqa: E402
+import depths  # noqa: E402
 import record  # noqa: E402
 
 TEMPLATE = '''"""{name}: explain why a program is slow on this hardware. See perf/ADDING_HARDWARE.md."""
@@ -26,6 +27,7 @@ from backends import Ready, Request
 
 TITLE = "{name}"
 SUFFIXES = ()           # the files it takes, such as (".cu",)
+# DEPTHS = [...]        # how deep it goes, for which processors: "How deep it goes" in perf/ADDING_HARDWARE.md
 
 
 def ready() -> Ready:
@@ -110,7 +112,7 @@ def missing(name) -> list[str]:
                 out.append(f"{attr}{want} is missing")
             elif len(inspect.signature(got).parameters) != (want != "()"):
                 out.append(f"{attr} must be {attr}{want}")
-        elif not isinstance(got, want) or not got:
+        elif not isinstance(got, want) or not got and not (attr == "SUFFIXES" and getattr(mod, "ASKED", ())):
             out.append(f"{attr} is missing or empty")
     if not out:
         if not isinstance(mod.ready(), backends.Ready):
@@ -124,6 +126,9 @@ def missing(name) -> list[str]:
             backends.languages(mod)
         except (KeyError, TypeError, ValueError) as err:
             out.append(str(err))
+        if not hasattr(mod, "DEPTHS"):
+            out.append("DEPTHS is missing, so `explorer.py hardware NAME` can't say how deep it goes: see perf/ADDING_HARDWARE.md")
+        out += depths.unbacked(name)
     out += unusable(mod)
     rows = cases(name)
     folder = backends.HERE / name / "planted"

@@ -8,6 +8,7 @@
     python3 explorer.py history [FILE]          saved answers, the newest first
     python3 explorer.py compare [A B]           two answers for the same work, by default the last two
     python3 explorer.py hardware                what this can explain here, and what the rest needs
+    python3 explorer.py hardware "EPYC 9654"    how deep it goes for any processor, known or not, and the next step
     python3 explorer.py next | optimize | try | attempts | goals | finish     from an answer to a faster program (docs/OPTIMIZE.md)
 
 Every record is kept in ~/.cache/kernel-explorer/records (or $KERNEL_EXPLORER_HOME/records). Agents use perf/mcp.py.
@@ -31,6 +32,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import backends  # noqa: E402
+import depths  # noqa: E402
 import energy  # noqa: E402
 import record  # noqa: E402
 
@@ -49,13 +51,14 @@ def hardware(only=None, suffix=None) -> list[dict]:
     """Every backend and whether it can run here. One that is broken is a row with an error. With a suffix, only those that take it are asked."""
     rows = []
     for name in [only] if only else backends.names():
-        row = {"name": name, "title": name, "suffixes": [], "ready": False, "why": "", "setup": "", "cost": "", "targets": [], "programs": False, "once": False, "runs": 1, "languages": []}
+        row = {"name": name, "title": name, "suffixes": [], "ready": False, "why": "", "setup": "", "cost": "", "targets": [], "programs": False, "once": False, "runs": 1, "languages": [], "asked": [], "depths": []}
         try:
             mod = backends.load(name)
-            row.update(title=mod.TITLE, suffixes=list(mod.SUFFIXES), programs=bool(getattr(mod, "PROGRAMS", False)), once=bool(getattr(mod, "ONCE", False)), runs=getattr(mod, "RUNS", 1), languages=backends.languages(mod))
+            row.update(title=mod.TITLE, suffixes=list(mod.SUFFIXES), programs=bool(getattr(mod, "PROGRAMS", False)), once=bool(getattr(mod, "ONCE", False)), runs=getattr(mod, "RUNS", 1), languages=backends.languages(mod), asked=list(getattr(mod, "ASKED", ())))
             if suffix is not None and suffix not in mod.SUFFIXES:
                 rows.append(row)
                 continue
+            row["depths"] = [{k: r[k] for k in ("depth", "state", "can", "cannot")} for r in depths.rows(mod)]
             state = mod.ready()
             row.update(ready=bool(state.ok), why=state.why, setup=state.setup, cost=state.cost)
             row["targets"] = [{k: t.get(k) for k in ("id", "name", "source")} for t in mod.targets()]
@@ -509,6 +512,20 @@ def answer_text(k, bold=lambda s: s) -> str:
     return "\n".join(out)
 
 
+def depth_text(d, bold=lambda s: s) -> str:
+    """How deep it goes for one processor: the sentence, each way in with what it can't say, and the next step."""
+    out = [bold(x) for x in wrap(d["says"])]
+    if d["what"] and d["known"]:
+        out += wrap(f"It is {d['what']}." if d["what"].startswith(("a ", "an ", "Apple's")) else f"Read by: {d['what']}.")
+    for w in d["ways"]:
+        out += [""] + [bold(x) for x in wrap(f"Depth {w['depth']}, {depths.DEPTHS[w['depth']]} (--on {w['backend']}): {depths.STATES[w['state']]}")]
+        out += columns([[k, text(w[v])] for k, v in (("needs", "needs"), ("says", "can"), ("not", "cannot"), ("do", "do")) if w.get(v)])
+    if d["inside"]:
+        out += [""] + wrap("Depth 5, " + depths.DEPTHS[5] + ": " + "; ".join(f"{c['name']}, {c['facts']} facts: {PROG} chips {c['id']}" for c in d["inside"][:4]))
+    out += [""] + [x for n in d["notes"] for x in wrap(n, "  - ")]
+    return "\n".join(out + [bold("To go deeper")] + wrap(d["next"], "  "))
+
+
 def compare_text(d, a, b, bold=lambda s: s) -> str:
     r, ma, mb = d["cost_ratio"], d["before"], d["after"]
     if ma["unit"] == "instructions":
@@ -630,6 +647,7 @@ def main(argv=None):
     c.add_argument("ids", nargs="*", metavar="A B", help="ids from `history`, or `last`; the last two of one function when left out")
     c.add_argument("--json", action="store_true")
     r = sub.add_parser("hardware", help="what can be explained here")
+    r.add_argument("name", nargs="*", metavar="NAME", help="any processor, known or not: how deep this goes for it, and the next step")
     r.add_argument("--json", action="store_true")
     import attempts
     attempts.add(sub)
@@ -665,6 +683,14 @@ def main(argv=None):
             return 0
         if args.verb in attempts.VERBS:
             return attempts.main(args, bold)
+        if args.name:
+            with quiet():
+                try:
+                    d = depths.look(" ".join(args.name))
+                except ValueError as err:
+                    raise Refused(str(err)) from None
+            print(json.dumps(d, indent=1) if args.json else depth_text(d, bold))
+            return 0
         with quiet():
             rows = hardware()
         if args.json:
@@ -674,8 +700,10 @@ def main(argv=None):
         for x in [] if args.json else rows:
             print("\n".join(wrap(f"{x['name']}: {x['title']}. {'Ready' if x['ready'] else 'Not ready'}{'.' if x['ready'] and not x['cost'] else ''}"
                                  + (f", but it costs money: {x['cost']}." if x["ready"] and x["cost"] else "") + (f" {x['why']} {x['setup']}" if not x["ready"] else ""), "", "  ")))
-            print("\n".join(columns([["takes", ", or ".join([" ".join(x["suffixes"])] * bool(x["suffixes"]) + ["any program with --run" + (" (runs it twice, or one time with --once)" if x["runs"] == 2 else "")] * x["programs"])]]
+            print("\n".join(columns([["takes", ", or ".join([" ".join(x["suffixes"])] * bool(x["suffixes"]) + [f"{' '.join(x['asked'])} with --on {x['name']}"] * bool(x["asked"]) + ["any program with --run" + (" (runs it twice, or one time with --once)" if x["runs"] == 2 else "")] * x["programs"])]]
                                     + [[s, ", ".join(y["name"] for y in x["languages"] if y["state"] == s)] for s in backends.STATES if any(y["state"] == s for y in x["languages"])] + [["target", f"{t['id']}  {t['name']} ({t['source']})"] for t in x["targets"]])))
+        if not args.json:
+            print(f"\nAny other processor, known here or not: {PROG} hardware NAME says how deep this goes for it and what to do next.")
         return 0
     except Refused as err:
         print("\n".join(textwrap.wrap(text(str(err)), WIDTH, break_long_words=False, break_on_hyphens=False)), file=sys.stderr)
