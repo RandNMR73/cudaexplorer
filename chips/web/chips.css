@@ -42,7 +42,7 @@ a.btn { text-decoration: none; }
 .curve { margin-top: 12px; max-width: 680px; }
 .curve h4 { font: 600 12.5px/1.3 var(--sans); margin: 0; }
 .curve .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: 12px; margin: 2px 0 4px; }
-.curve .legend i { display: inline-block; width: 14px; height: 2px; vertical-align: middle; margin-right: 5px; }
+.curve .legend i { display: inline-block; width: 14px; height: 0; vertical-align: middle; margin-right: 5px; }
 .curve svg { display: block; width: 100%; height: auto; overflow: visible; }
 .curve text { fill: var(--muted); font: 11px var(--sans); }
 .curve text.k2 { fill: var(--fg); }

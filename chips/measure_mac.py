@@ -123,7 +123,7 @@ class Chip:
         pts = [[p["x"], round((per or (lambda c: c))(p["cycles"]), 3)] for p in g["points"] if p["steady"]] if g else []
         if len(pts) > 1:
             left = len(g["points"]) - len(pts)
-            note = " ".join(x for x in (note, self.noise(key, g), f"{left} points that didn't hold still are left out." if left else "") if x)
+            note = " ".join(x for x in (note, self.noise(key, g), f"{left} point{'s' * (left > 1)} that didn't hold still {'are' if left > 1 else 'is'} left out." if left else "") if x)
             self.curves.append({"unit": unit, "name": name, "series": CORES[core] + " core", "x": x, "y": y, "points": pts, "kind": "measured", "source": d["again"], **self.mark(d), **({"note": note} if note else {})})
 
     def window(self, unit, name, key, core, what, note, each=1, find=step):

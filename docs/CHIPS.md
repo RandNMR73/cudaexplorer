@@ -2,6 +2,8 @@
 
 Two things for understanding a chip: a page of everything that is known about it, and a way to find out more.
 
+![The Apple M3's memory: load latency and read speed by size on both kinds of core, with a question being answered beside it](chips-m3.jpg)
+
 ## What a chip is made of
 
 Open `/chips/` in the explorer, or:

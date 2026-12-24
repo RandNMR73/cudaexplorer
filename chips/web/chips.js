@@ -22,9 +22,9 @@
   }
 
   /* ---------------- charts: one line a series, both axes logarithmic where the numbers span far */
-  function chart({ title, x, y, series, note }) {
+  function chart({ title, x, y, series, note, wide = 640 }) {
     const all = series.flatMap((s) => s.points), xs = all.map((p) => p[0]), ys = all.map((p) => p[1]);
-    const W = 640, H = 220, L = 48, R = 20, T = 12, B = 34, lx = Math.min(...xs) > 0 && Math.max(...xs) / Math.min(...xs) >= 32, ly = Math.min(...ys) > 0 && Math.max(...ys) / Math.min(...ys) >= 20;
+    const W = wide, H = 220, L = 48, R = 20, T = 12, B = 34, lx = Math.min(...xs) > 0 && Math.max(...xs) / Math.min(...xs) >= 32, ly = Math.min(...ys) > 0 && Math.max(...ys) / Math.min(...ys) >= 20;
     const fx = lx ? Math.log2 : (v) => v, fy = ly ? Math.log10 : (v) => v;
     const x0 = fx(Math.min(...xs)), x1 = fx(Math.max(...xs)) || 1, y0 = ly ? Math.floor(fy(Math.min(...ys)) * 2) / 2 : 0, y1 = fy(Math.max(...ys)) * (ly ? 1 : 1.08) || 1;
     const px = (v) => L + ((fx(v) - x0) / (x1 - x0 || 1)) * (W - L - R), py = (v) => H - B - ((fy(v) - y0) / (y1 - y0 || 1)) * (H - T - B);
@@ -32,15 +32,16 @@
     const nice = (top) => { const e = 10 ** Math.floor(Math.log10(top / 4 || 1)); return [1, 2, 5, 10].map((m) => m * e).find((s) => top / s <= 5); };
     const yt = []; if (ly) { for (let e = Math.floor(y0); e <= Math.ceil(y1); e++) for (const m of [1, 3]) { const v = m * 10 ** e; if (fy(v) >= y0 && fy(v) <= y1) yt.push(v); } } else for (let v = 0, s = nice(y1); v <= y1; v += s) yt.push(+v.toPrecision(6));
     for (const v of yt) svg.append(h("line", { x1: L, x2: W - R, y1: py(v), y2: py(v), stroke: "var(--grid)" }), h("text", { x: L - 8, y: py(v) + 4, "text-anchor": "end" }, num(v)));
-    const xt = []; if (lx) { const s = Math.max(1, Math.ceil((x1 - x0) / 7)); for (let e = Math.ceil(x0); e <= x1; e += s) xt.push(2 ** e); } else { const s = nice(x1 - x0) || 1; for (let v = Math.ceil(x0 / s) * s; v <= x1; v += s) xt.push(+v.toPrecision(6)); }
+    const xt = []; if (lx) { const s = Math.max(1, Math.ceil((x1 - x0) / (W / 90))); for (let e = Math.ceil(x0); e <= x1; e += s) xt.push(2 ** e); } else { const s = nice(x1 - x0) || 1; for (let v = Math.ceil(x0 / s) * s; v <= x1; v += s) xt.push(+v.toPrecision(6)); }
     for (const v of xt) svg.append(h("text", { x: px(v), y: H - 14, "text-anchor": "middle" }, say(v)));
+    const every = [...new Set(xs)].sort((a, b) => a - b);
     series.forEach((s, i) => {
       const c = COLORS[Math.min(i, 2)];
       if (s.band) svg.append(h("path", { d: s.band.map((p, j) => `${j ? "L" : "M"}${px(p[0])},${py(p[2])}`).join("") + [...s.band].reverse().map((p) => `L${px(p[0])},${py(p[1])}`).join("") + "Z", fill: c, opacity: 0.18 }));
-      svg.append(h("path", { d: s.points.map((p, j) => `${j ? "L" : "M"}${px(p[0])},${py(p[1])}`).join(""), fill: "none", stroke: c, "stroke-width": 2, "stroke-linejoin": "round" }));
+      svg.append(h("path", { d: s.points.map((p, j) => `${j && every.indexOf(p[0]) - every.indexOf(s.points[j - 1][0]) < 3 ? "L" : "M"}${px(p[0])},${py(p[1])}`).join(""), fill: "none", stroke: c, "stroke-width": 2, "stroke-linejoin": "round" }));
       if (s.points.length <= 40) for (const p of s.points) svg.append(h("circle", { cx: px(p[0]), cy: py(p[1]), r: 3.5, fill: s.loose?.has(p[0]) ? "var(--bg)" : c, stroke: s.loose?.has(p[0]) ? c : "var(--bg)", "stroke-width": 1.5 }));
     });
-    const every = [...new Set(xs)].sort((a, b) => a - b), mark = h("line", { y1: T, y2: H - B, stroke: "var(--muted)", "stroke-dasharray": "2 3", visibility: "hidden" });
+    const mark = h("line", { y1: T, y2: H - B, stroke: "var(--muted)", "stroke-dasharray": "2 3", visibility: "hidden" });
     svg.append(mark);
     const at = (s, v) => s.points.find((p) => p[0] === v);
     svg.addEventListener("pointermove", (e) => {
@@ -50,7 +51,7 @@
     });
     svg.addEventListener("pointerleave", (e) => { mark.setAttribute("visibility", "hidden"); KX.tip(e, null); });
     return h("div", { class: "curve" }, h("h4", {}, title),
-      h("div", { class: "legend" }, h("span", {}, `${y[0].toUpperCase() + y.slice(1)}${ly ? ", on a log scale" : ""}, by ${x}`), series.length > 1 && series.map((s, i) => h("span", {}, h("i", { style: `background:${COLORS[Math.min(i, 2)]}` }), s.name)), series.some((s) => s.loose?.size) && h("span", {}, "Hollow: didn't hold still")),
+      h("div", { class: "legend" }, h("span", {}, `${y[0].toUpperCase() + y.slice(1)}${ly ? ", on a log scale" : ""}, by ${x}`), series.length > 1 && series.map((s, i) => h("span", {}, h("i", { style: `border-top:2px solid ${COLORS[Math.min(i, 2)]}` }), s.name)), series.some((s) => s.loose?.size) && h("span", {}, "Hollow: didn't hold still")),
       svg, note && h("p", { class: "muted" }, note),
       h("details", {}, h("summary", {}, "Numbers"), h("table", { class: "t" }, h("thead", {}, h("tr", {}, h("th", {}, x), series.map((s) => h("th", {}, s.name || y)))), h("tbody", {}, every.map((v) => h("tr", {}, h("td", {}, say(v)), series.map((s) => h("td", {}, at(s, v) ? num(at(s, v)[1]) : "–"))))))));
   }
@@ -85,7 +86,7 @@
       return h("section", { class: "unit", id: "unit-" + u.id }, h("h3", {}, u.name, u.count > 1 && h("span", {}, `${num(u.count)}${u.parent ? ` in each ${name[u.parent].toLowerCase()}` : ""}`), u.count == null && h("span", {}, "How many isn't known")), u.about && h("p", {}, u.about),
         u.find && h("div", { class: "links" }, h("a", { href: `/atlas/#q=${encodeURIComponent(u.find)}`, target: "isa" }, "Its instructions")),
         mine.length > 0 && h("table", { class: "t" }, h("thead", {}, h("tr", {}, h("th", {}, "Fact"), h("th", {}, "Value"), h("th", {}, "Kind"), h("th", {}, "Source"))), h("tbody", {}, mine.map(row))),
-        groups.map((g) => chart({ title: g[0].name, x: g[0].x, y: g[0].y, series: g.map((c) => ({ name: c.series, points: c.points })), note: [KIND[g[0].kind], g[0].on, g[0].when, ...new Set(g.map((c) => c.note).filter(Boolean))].filter(Boolean).join(". ") + "." })));
+        groups.map((g) => chart({ title: g[0].name, x: g[0].x, y: g[0].y, series: g.map((c) => ({ name: c.series, points: c.points })), note: [[KIND[g[0].kind], g[0].on, g[0].when].filter(Boolean).join(", ") + ".", ...g.filter((c) => c.note).map((c) => (c.series ? c.series + ": " : "") + c.note)].join(" ") })));
     };
     const units = all.map(({ u }) => u).filter((u) => inside.has(u.id)).map(section).filter(Boolean);
     const whole = w.u ? null : section({ id: null, name: "Whole chip", count: 1 });
@@ -152,7 +153,7 @@
   }
   function result(d) {
     const cores = Object.entries(d.cores), x = d.sweep && (["size", "step"].includes(d.sweep.name) ? "bytes" : d.sweep.name), show = (v) => (x === "bytes" ? size(v) : v);
-    const body = d.sweep ? [chart({ title: "Cycles for one copy", x, y: "cycles", series: cores.map(([c, g]) => ({ name: CORE[c], points: g.points.map((p) => [p.x, p.cycles]), band: g.points.map((p) => [p.x, p.low, p.high]), loose: new Set(g.points.filter((p) => !p.steady).map((p) => p.x)) })), note: "The band holds 8 in 10 samples." }),
+    const body = d.sweep ? [chart({ title: "Cycles for one copy", wide: 380, x, y: "cycles", series: cores.map(([c, g]) => ({ name: CORE[c], points: g.points.map((p) => [p.x, p.cycles]), band: g.points.map((p) => [p.x, p.low, p.high]), loose: new Set(g.points.filter((p) => !p.steady).map((p) => p.x)) })), note: "The band holds 8 in 10 samples." }),
         ...cores.flatMap(([c, g]) => g.jumps.map((j) => h("p", {}, `${CORE[c]}: from ${show(j.from)} to ${show(j.to)} it goes from ${num(j.cycles[0])} to ${num(j.cycles[1])} cycles.`)))]
       : [h("div", { class: "big" }, cores.map(([c, g]) => h("div", {}, CORE[c], h("b", {}, `${g.points[0].cycles.toFixed(2)} cycles`), `${g.points[0].low.toFixed(2)} to ${g.points[0].high.toFixed(2)}`)))];
     return [...d.warnings.map((w) => h("p", { class: "warn" }, (d.trusted ? "" : "Don't trust this: ") + w[0].toUpperCase() + w.slice(1) + ".")), ...body,
