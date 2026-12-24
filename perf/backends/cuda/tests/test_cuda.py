@@ -207,6 +207,13 @@ class Stages(unittest.TestCase):
         self.assertAlmostEqual(rows["b"]["share"] * rows["b"]["causes"][0]["share"], 30 / 4000)
         self.assertEqual(rows["a"]["causes"], [])
 
+    def test_clocks_that_cannot_be_lined_up_leave_shares_and_claim_no_saving(self):
+        warps = [{**w, "cy": w["t_exit"], "t_entry": None, "t_exit": None} for w in self.WARPS]
+        ticks = [{**t, "at": t["t"], "t": None} for t in self.TICKS]
+        line = cuda_stages.timeline("k", ticks, warps, [], 2040, 4)
+        self.assertFalse(line.aligned)
+        self.assertEqual({r["saves"] for r in cuda_stages.explain(line)}, {None})
+
     def test_no_saving_is_claimed_when_some_warps_were_not_captured(self):
         self.assertIsNone(self.rows(launched=400)["b"]["saves"])
 

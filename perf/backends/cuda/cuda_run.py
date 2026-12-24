@@ -9,6 +9,7 @@ from pathlib import Path
 
 import cuda_explain as explain
 import cuda_plan
+import cuda_stages
 import cuda_studio
 import cuda_waits as waits
 
@@ -81,16 +82,18 @@ def attempt(f, *a, **k):
 def collect(job, gpu):
     """Every reply one answer needs, and why any is absent."""
     sampled = {"cta": job.blocks // 2, "warp": 0, "count": 1}
-    with ThreadPoolExecutor(4) as pool:
+    with ThreadPoolExecutor(5) as pool:
         run = pool.submit(attempt, job.call, "run", bench=True, gpu_type=gpu)
         timed = pool.submit(attempt, job.call, "ktime", gpu_type=gpu, summary_only=True)
         traced = pool.submit(attempt, job.call, "sass_trace", gpu_type=gpu, reads="memory", limit=1024, ring_bytes=1 << 18, max_bytes=8_000_000, warps=sampled)
         listed = pool.submit(attempt, job.call, "sass_provenance", max_bytes=8_000_000)
+        marked = pool.submit(attempt, cuda_stages.capture, job, gpu, lambda text: [numbers(r) for r in waits.table(text)]) if "__mark__(" in job.text else None
         out = {"run": run.result(), "lines": listed.result(), "ktime": timed.result(), "trace": traced.result()}
         got = out["ktime"][0]
         if got:
             asked = {k: pool.submit(attempt, job.studio.call, "ktime_query", run_id=got["run_id"], sql=q, limit=2000) for k, q in QUERIES.items()}
             out["tables"] = {k: v.result() for k, v in asked.items()}
+        out["stages"] = marked.result() if marked else (None, None)
     return out
 
 
@@ -141,7 +144,25 @@ def explain_replies(job, got, gpu):
             issue = min(1.0, ran["instructions"] * job.warps / waits.CARDS[gpu]["sms"] / (waits.SCHEDULERS * us * mhz))
             account["causes"] = {k: v for k, v in (("compute", issue * ran["lanes"]), ("divergence", issue * (1 - ran["lanes"]))) if v > 0}
             account["unexplained"] = 1 - issue
-    return {"bench": b, "launch": launch, "account": account, "ran": ran, "rows": listing, "sms": sms, "caveats": caveats}
+    marks, refused = got.get("stages") or (None, None)
+    stages = []
+    if marks:
+        line = cuda_stages.timeline(job.function, marks["ticks"], marks["warps"], marks["waits"], mhz, job.blocks)
+        stages = cuda_stages.explain(line)
+        caveats.append(f"The stages come from one warp of each of {len(marks['warps'])} blocks, in a build that notes the time at every mark"
+                       + (f" and took {marks['overhead']:.2f} times as long." if marks["overhead"] else ". What the notes cost is not known."))
+        if (marks["overhead"] or 1) > 1.1:
+            caveats.append("The marks are so close together that noting them slowed the kernel, so the stages' shares are rough.")
+        if not line.aligned:
+            caveats.append("The SMs' clocks could not be lined up, so each stage's share is of the warps' own lives, and what a faster stage would save isn't known.")
+        idle = cuda_stages.unfinished(marks["warps"]) if line.aligned else 0
+        if not sms and line.aligned and line.complete and idle > 0:       # the other tools refused this kernel; this much is still seen
+            account["causes"] = {**account["causes"], "imbalance": min(idle, account["unexplained"])}
+            account["unexplained"] = max(0.0, account["unexplained"] - idle)
+            account["facts"] = {**account["facts"], "late": idle}
+    elif refused:
+        caveats.append(f"The stages could not be timed. The studio said: {refused[:220]}")
+    return {"stages": stages, "bench": b, "launch": launch, "account": account, "ran": ran, "rows": listing, "sms": sms, "caveats": caveats}
 
 
 def limit(p, gpu):
@@ -213,8 +234,12 @@ def record(job, p, gpu, workload):
         answer = f"{job.function} takes {b['median_us']:.4g} us a launch and spends {top[1]:.0%} of it issuing useful instructions, so it is close to what the card can do."
     else:
         answer = f"{job.function} takes {b['median_us']:.4g} us a launch, and {top[1]:.0%} of that is {SAYS[top[0]][0]}" + (f", mostly from line {where}." if where else ".")
+    if p["stages"]:
+        big = max(p["stages"], key=lambda r: (r["saves"] or {"low": r["share"]})["low"])
+        answer += f" Its largest stage is {max(p['stages'], key=lambda r: r['share'])['name']} ({max(r['share'] for r in p['stages']):.0%} of the SMs' time)"
+        answer += f"; making {big['name']} twice as fast would shorten the launch by about {big['saves']['low']:.0%} (modelled)." if big["saves"] else "."
     return {
-        "format": 1, "backend": "cuda",
+        **({"stages": p["stages"]} if p["stages"] else {}), "format": 1, "backend": "cuda",
         "target": {"name": f"NVIDIA {gpu}", "detail": f"on Modal at {one['mhz']:.0f} MHz, built with {' '.join(job.build.get('nvcc_flags') or []) or 'default flags'}"},
         "subject": {"file": job.path.name, "function": job.function, "digest": job.digest},
         "workload": workload,
