@@ -20,7 +20,7 @@ from pathlib import Path
 
 PORT = 8770
 STATE = Path(os.environ.get("KERNEL_EXPLORER_HOME", Path.home() / ".cache/kernel-explorer")) / "state.json"
-PAGES = {"cpu": "/cpu/", "isa": "/atlas/", "gpu": "/ide/#p=scratch&t=guest_kernel", "amd": "/amd/", "tt": "/tt/", "rtl": "/rtl/", "chip": "/chip/"}
+PAGES = {"cpu": "/cpu/", "isa": "/atlas/", "gpu": "/ide/#p=scratch&t=guest_kernel", "amd": "/amd/", "tt": "/tt/", "rtl": "/rtl/", "chip": "/chip/", "embedded": "/embedded/"}
 VERBS = ("open", "start", "status", "stop", "restart")
 
 
@@ -80,7 +80,7 @@ def running():
 def outdated() -> bool:
     """Whether the explorer that is running started before its code last changed here, by an update or an edit."""
     root = Path(__file__).resolve().parents[1]
-    files = [root / "explorer.py", *(f for d in ("amd", "chip", "cpu", "isa", "lower", "perf", "rtl", "tt") for f in (root / d).rglob("*.py") if "tests" not in f.parts)]
+    files = [root / "explorer.py", *(f for d in ("amd", "chip", "cpu", "embedded", "isa", "lower", "perf", "rtl", "tt") for f in (root / d).rglob("*.py") if "tests" not in f.parts)]
     try:
         return max(f.stat().st_mtime for f in files) > STATE.stat().st_mtime
     except OSError:

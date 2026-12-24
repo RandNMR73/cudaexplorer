@@ -58,7 +58,6 @@ h3.sub { margin: 0; padding: 14px 12px 4px; font-size: 13px; } .t td.strong { fo
 .heldrows { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 0 12px; font-size: 12px; } .heldrows svg { width: 100%; height: 24px; background: var(--chip); border-radius: 2px; } .heldrows path { fill: var(--g1); }
 .lanebox { display: grid; gap: 2px; margin-top: 6px; } .lanebox i { height: 9px; border-radius: 2px; border: 1px solid var(--border); } .lanebox i.on { background: var(--g1); border-color: var(--g1); }
 
-@media (max-width: 1300px) { header.top h1 { position: absolute; clip-path: inset(50%); } }      /* its room goes to the menus */
 @media (max-width: 900px) {
   body { overflow: auto; } #main { display: block; } #cols { display: block; } .split { display: none; }
   .pane { height: 62vh; border-bottom: 1px solid var(--border); } header.top { overflow-x: auto; }
