@@ -76,7 +76,8 @@ def opened(body):
     if body.get("record"):
         cli = history()
         try:
-            return keep(view.open_record(cli.find(str(body["record"]))))
+            answer = cli.find(str(body["record"]))
+            return {**keep(view.open_record(answer)), "closer": [c for c in cli.closer(answer) if c["page"]]}
         except cli.Refused as err:
             raise Refused(str(err)) from None
     if body.get("path"):

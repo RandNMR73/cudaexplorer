@@ -13,6 +13,40 @@ should do so whenever it doesn't know.
 | `... why --on cpu --target recorded --run ./server` | adds the kernel's own recording: every switch, interrupt, move between cores and page fault, each with its time. Needs the full Xcode, takes much longer, and only one recording can run on a Mac at a time. If it can't be made the answer comes without it and says so. If it fails halfway the program is run a third time |
 | `... why --on cpu --once --run ./deploy` | starts the program one time, watched. How long it takes with nothing added is then unknown, so the time given includes this profiler's own cost. The rest of the answer is the same, but `compare` won't set it against an answer from two runs. Not with `--target recorded` |
 
+## The page
+
+`python3 explorer.py` starts the explorers; **Profiler** (`/profile/`) is the first. Every saved answer opens there, from its biggest bottleneck down to a line and its source.
+Each level adds up to the one above it: the causes to the whole run, the parts to their cause. Operating system, network, disk, locks, timers, start-up and this profiler always
+have a line, also at zero.
+
+**Run a program...** starts one from the page. Type the command and the folder (the one of the answer on screen, until you change it); the page shows the program it found, the exact words and how often it will run (once, unless you
+choose otherwise) before Run can be clicked. **Stop** ends what the page started and its children, nothing else. Closing the explorer does the same.
+
+- No shell reads the command: `|`, `>` and `&&` are refused, and `*` or `$HOME` reach the program as they are. Put such a line in a script.
+- Hardware that costs money isn't started from the page. It shows the command for a terminal, which asks first.
+- Only a click on Run starts anything: no link, no address, no saved answer. The server takes the call only from its own page (Host, Origin and the page's key), and only from the user
+  who started the explorer. Another user of this Mac gets no page and no key, so can't read the answers either.
+- The page asks macOS (`lsof`) whose connection it is. When the Mac is too busy to answer within ten seconds, the page says so and asks for a reload; it never opens unchecked.
+- What the program prints is kept in memory, the last 200 lines, until the next run. The answer, with the command in it, is kept in `~/.cache/kernel-explorer/records`.
+
+**Why is this line slow?** stands beside a hot line of C or C++. It asks the CPU profiler about that line's function ([PERF_CPU.md](PERF_CPU.md)) and opens the answer. The page first
+shows what that does: the file is built by itself and the function called again and again, or, for a line in `main`, the file run three or four times. That happens without your
+program's arguments, and it can't use the network, read your home folder or write outside a temporary folder. The profiler makes up small arguments, which hide what memory costs, so give the size
+your program works on (`n=1000000`) if you know it. The function and the file come from the saved answer, never from the click.
+
+**Look closer** lists the views that say more about the chosen cause: a loop cycle by cycle, the caches, and what other hardware offers. The ones a page here can open have a button, the
+others their command.
+
+**Since the version before** holds an answer against the newest one the same command gave in the same folder before its code changed, and only when both ran the same way (once, or
+twice). When the code hasn't changed it shows the run before, and calls the difference noise. One run on each side can't tell a change from noise, and it says so. With two or more
+on each side it says faster or slower only when the slowest of one side beats the fastest of the other.
+
+**What to try** puts doing less before doing it faster. For Python, [less.py](../perf/whole/less.py) reads the hot line for a search through a list with `in` inside a loop, text that grows
+with `+=`, `pop(0)` or `insert(0, ...)`, and sorting again each time round a loop. What the source can't prove, such as whether a name holds a list, is said as an if.
+
+`profiler/profile_view.py` works out what is shown, `profile_run.py` starts and stops programs, `profile_api.py` has the calls. `python3 profiler/tests/test_profile.py` tests
+the sums, what isn't known, and who may start a program.
+
 ## How the time is accounted for
 
 The program runs twice: once with nothing added, which gives the time, and once with a small library in it ([watch.c](../perf/whole/watch.c)), which gives the shares. With `--once` the second run gives both.
