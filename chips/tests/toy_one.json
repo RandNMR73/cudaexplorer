@@ -1,0 +1,13 @@
+{"id": "toy_one", "name": "Toy One", "maker": "Toys", "kind": "cpu", "page": "/cpu/", "about": "A made-up chip for the tests.",
+ "units": [
+  {"id": "core", "name": "Core", "parent": null, "count": 4, "about": "Runs one thread.", "find": "kind:divide"},
+  {"id": "l1", "name": "L1 cache", "parent": "core", "count": 1, "about": "The data used last."},
+  {"id": "dram", "name": "Memory", "parent": null, "count": null, "about": "Outside the chip."}],
+ "facts": [
+  {"unit": "core", "name": "Add, latency", "value": 1, "unit_of": "cycles", "kind": "modelled", "source": "https://example.com/model", "instructions": ["arm64/add"]},
+  {"unit": "l1", "name": "Size", "value": 65536, "unit_of": "bytes", "kind": "documented", "source": "https://example.com/toy"},
+  {"unit": "l1", "name": "Load latency", "value": 4.02, "unit_of": "cycles", "kind": "measured", "source": "python3 explorer.py ask 'ldr x0, [x1, x0]' --size 32K", "spread": [4, 4.1], "when": "2026-12-23", "on": "Toy One"},
+  {"unit": "dram", "name": "Size", "value": null, "kind": "unknown", "source": "nothing found", "note": "The maker doesn't say."}],
+ "curves": [
+  {"unit": "l1", "name": "Load latency by size", "series": "Big core", "x": "bytes", "y": "cycles", "points": [[16384, 4], [65536, 4.1], [131072, 17], [1048576, 300]], "kind": "modelled", "source": "made up"},
+  {"unit": "l1", "name": "Load latency by size", "series": "Small core", "x": "bytes", "y": "cycles", "points": [[16384, 3], [65536, 15], [1048576, 400]], "kind": "modelled", "source": "made up"}]}

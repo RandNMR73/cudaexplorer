@@ -1,0 +1,181 @@
+"""python3 -m unittest chips/tests/test_chips.py    no measuring needs a quiet Mac here; the page is tried in a headless Chrome when there is one."""
+import copy
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    sys.modules[name] = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sys.modules[name])
+    return sys.modules[name]
+
+
+cli = load("chips_cli", ROOT / "chips/cli.py")
+check = load("chips_check", ROOT / "chips/check.py")
+ask, book = cli.ask, cli.book
+TOY = json.loads((Path(__file__).parent / "toy_one.json").read_text())
+CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+
+
+class Facts(unittest.TestCase):
+    def test_every_file_here_keeps_to_the_format(self):
+        self.assertEqual({f.name: check.check(json.loads(f.read_text()), f.stem) for f in book.files()}, {f.name: [] for f in book.files()})
+
+    def test_the_toy_is_good_and_each_planted_fault_is_found(self):
+        self.assertEqual(check.check(TOY, "toy_one"), [])
+
+        def broken(change):
+            doc = copy.deepcopy(TOY)
+            change(doc)
+            return " ".join(check.check(doc, "toy_one"))
+        lat = next(i for i, f in enumerate(TOY["facts"]) if f["kind"] == "measured")
+        hole = next(i for i, f in enumerate(TOY["facts"]) if f["kind"] == "unknown")
+        for change, want in [
+            (lambda d: d["facts"][lat].update(on="Toy Two"), "must name this chip"),
+            (lambda d: d["facts"][lat].pop("spread"), "needs a spread"),
+            (lambda d: d["facts"][lat].update(spread=[9, 10]), "value between"),
+            (lambda d: d["facts"][lat].update(source=" "), "no source"),
+            (lambda d: d["facts"][lat].update(when="soon"), "must be a day"),
+            (lambda d: d["facts"][lat].update(kind="guessed"), "kind must be one of"),
+            (lambda d: d["facts"][lat].update(unit="nowhere"), "no unit nowhere"),
+            (lambda d: d["facts"][lat].update(value=True), "wrong type"),
+            (lambda d: d["facts"][hole].pop("note"), "why it isn't known"),
+            (lambda d: d["facts"][hole].update(value=0), "goes with the kind unknown"),
+            (lambda d: d["facts"].append(d["facts"][lat]), "2 times"),
+            (lambda d: d["units"][0].update(parent=d["units"][1]["id"]), "inside itself"),
+            (lambda d: d["units"][1].update(parent="gone"), "no unit gone"),
+            (lambda d: d["curves"][0]["points"].reverse(), "go up in x"),
+            (lambda d: d.update(id="other"), "must agree"),
+            (lambda d: d.update(extra=1), "doesn't have"),
+        ]:
+            self.assertIn(want, broken(change))
+
+    def test_parts_of_a_chip(self):
+        whole = book.part(TOY)
+        self.assertEqual(len(whole["facts"]), len(TOY["facts"]))
+        self.assertEqual({f["unit"] for f in book.part(TOY, unit="core")["facts"]}, {"core", "l1"})
+        self.assertEqual({f["kind"] for f in book.part(TOY, kind="unknown")["facts"]}, {"unknown"})
+        self.assertEqual([f["name"] for f in book.part(TOY, words="cache latency")["facts"]], ["Load latency"])
+        with self.assertRaisesRegex(book.Refused, "core"):
+            book.part(TOY, unit="gone")
+
+    def test_one_bad_file_leaves_the_others(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            shutil.copy(Path(__file__).parent / "toy_one.json", tmp)
+            Path(tmp, "bad.json").write_text("{")
+            was, book.HERE = book.HERE, Path(tmp)
+            try:
+                got = book.listing()
+                self.assertEqual(([c["id"] for c in got["chips"]], list(got["broken"])), (["toy_one"], ["bad.json"]))
+                self.assertEqual(book.find("Toy One")[0], "toy_one")
+                with self.assertRaisesRegex(book.Refused, "can't be read"):
+                    book.find("bad")
+            finally:
+                book.HERE = was
+
+
+class Questions(unittest.TestCase):
+    def test_ranges(self):
+        self.assertEqual(ask.values("1,2,4"), [1, 2, 4])
+        self.assertEqual(ask.values("16K..64K"), [16384, 24576, 32768, 49152, 65536])
+        self.assertEqual(ask.values("100..200:50"), [100, 150, 200])
+        self.assertEqual(ask.values("0..2:1"), [0, 1, 2])
+        for bad in ("8..4", "1..9999:1", "x", "1..5:0", "-3"):
+            with self.assertRaises(ask.Refused, msg=bad):
+                ask.values(bad)
+
+    def test_instructions_are_counted_through_repeats(self):
+        self.assertEqual(ask.length([".rept 3", "nop", ".rept 2", "nop", ".endr", ".endr", "1:", "add x1, x2, x3"]), 10)
+        with self.assertRaises(ask.Refused):
+            ask.length([".rept 3", "nop"])
+
+    def test_a_busy_mac_is_not_believed(self):
+        mac = {"cores": {"P": {"l1d": 1 << 17}}}
+        q = {"points": [{"memory": True, "size": 1 << 26}]}
+        good = {"P": {"points": [{"steady": True}] * 4}}
+        self.assertEqual(ask.judge(q, good, 0.1, {"P": 1.0}, mac), ([], []))
+        self.assertTrue(ask.judge(q, good, 0.9, {"P": 1.0}, mac)[0])
+        self.assertTrue(ask.judge(q, good, 0.4, {"P": 1.0}, mac)[1])
+        self.assertEqual(ask.judge({"points": [{"memory": True, "size": 16384}]}, good, 0.9, {"P": 1.0}, mac), ([], []))
+        self.assertTrue(ask.judge(q, good, 0.1, {"P": 1.4}, mac)[0])
+        self.assertTrue(ask.judge(q, {"P": {"points": [{"steady": False}] * 3 + [{"steady": True}]}}, 0.1, {"P": 1.0}, mac)[0])
+        self.assertFalse(ask.steady([[1, 1, 1, 1], [2, 2, 2, 2]]))
+        self.assertTrue(ask.steady([[1, 1, 1, 1.01], [1, 1, 1, 5]]))
+
+    @unittest.skipUnless(ask.here(), "needs an Apple silicon Mac")
+    def test_what_is_refused_says_why(self):
+        for k, want in [({"code": ""}, "Give the instructions"), ({"code": "add x16, x1, x2"}, "x16 is taken"), ({"code": "str x1, [sp]"}, "sp is taken"), ({"code": "svc #0"}, "isn't allowed"),
+                        ({"code": "add x4, x4, #{n}"}, "has no value"), ({"code": "nop", "sweep": "n=1,2"}, "changes nothing"), ({"code": "nop", "sweep": "n"}, "name=values"),
+                        ({"code": "nop", "size": "16K..64K", "step": "128,256"}, "one thing at a time"), ({"code": "addd x4, x5, x6"}, "assembler said"), ({"code": "nop", "copies": "x"}, "whole number"),
+                        ({"code": "nop", "size": "8G"}, "to 256M")]:
+            with self.assertRaisesRegex(cli.Refused, want, msg=str(k)):
+                cli.API["ask"](k)
+
+    @unittest.skipUnless(ask.here(), "needs an Apple silicon Mac")
+    def test_known_costs_come_out(self):
+        """On any Apple core an add takes 1 cycle and a double-precision multiply 4 on performance cores. These hold on a busy Mac too."""
+        got = cli.API["ask"]({"code": "add x4, x4, x5", "cores": "P", "anyway": True})
+        self.assertAlmostEqual(got["cores"]["P"]["points"][0]["cycles"], 1, delta=0.05)
+        self.assertEqual(got["kind"], "measured")
+        got = cli.API["ask"]({"code": "fmul d0, d0, d1", "cores": "P", "anyway": True})
+        self.assertAlmostEqual(got["cores"]["P"]["points"][0]["cycles"], 4, delta=0.2)
+        got = cli.API["ask"]({"code": ".rept {n}\nadd x4, x4, x5\n.endr", "sweep": "n=10..30:10", "copies": 4, "cores": "P", "anyway": True})
+        for p in got["cores"]["P"]["points"]:
+            self.assertAlmostEqual(p["cycles"], p["x"], delta=0.05 * p["x"])
+        with self.assertRaisesRegex(cli.Refused, "crashed"):
+            cli.API["ask"]({"code": "ldr x4, [x5]", "cores": "P"})
+
+    @unittest.skipUnless(ask.here(), "needs an Apple silicon Mac")
+    def test_the_command_it_gives_asks_the_same(self):
+        q = ask.question("add x4, x4, #{n}", "mov x4, #1", {"name": "n", "values": "0..64:8"}, None, None, 4, "P", {})
+        import shlex
+        words = shlex.split(ask.again(q))[3:]
+        self.assertEqual(words, ["add x4, x4, #{n}", "--setup", "mov x4, #1", "--sweep", "n=0..64:8", "--copies", "4", "--cores", "P"])
+
+
+class Terminal(unittest.TestCase):
+    def run_it(self, *argv):
+        r = subprocess.run([sys.executable, str(ROOT / "explorer.py"), *argv], capture_output=True, text=True)
+        return r.returncode, r.stdout, r.stderr
+
+    def test_chips(self):
+        code, out, _ = self.run_it("chips", "--json")
+        self.assertEqual((code, json.loads(out)["broken"]), (0, {}))
+        first = json.loads(out)["chips"][0]["id"]
+        self.assertIn("[", self.run_it("chips", first)[1])
+        self.assertIn("There is no chip nothing_like_it", self.run_it("chips", "nothing_like_it")[2])
+
+
+@unittest.skipUnless(Path(CHROME).exists() and shutil.which("node"), "needs Chrome and node")
+class Page(unittest.TestCase):
+    def test_the_page(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.environ["KERNEL_EXPLORER_HOME"] = tmp + "/home"
+            shutil.copy(Path(__file__).parent / "toy_one.json", tmp)
+            sys.path.insert(0, str(ROOT / "cpu"))
+            import server
+            server.chips.book.HERE = Path(tmp)
+            http, _ = server.make(0)
+            threading.Thread(target=http.serve_forever, daemon=True).start()
+            try:
+                shots = os.environ.get("PICTURES")
+                r = subprocess.run(["node", str(Path(__file__).parent / "page.mjs"), CHROME, f"http://127.0.0.1:{http.server_port}", tmp, *([shots] if shots else [])], capture_output=True, text=True, timeout=240)
+            finally:
+                http.shutdown()
+                http.server_close()
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr[-1500:])
+
+
+if __name__ == "__main__":
+    unittest.main()
