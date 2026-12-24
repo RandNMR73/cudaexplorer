@@ -92,10 +92,11 @@ class Listing(unittest.TestCase):
                                          ("ldr\tr3, [r1]", "adds\tr3, r3, #1", "str\tr3, [r2]", "adds\tr1, r1, #4", "subs\tr0, r0, #1", "bne\t.LBB0_1")]
         built = {"rows": rows, "loops": [{"start": 0, "end": 6}]}
         t = e.timing(b, built)
-        self.assertEqual((t["kind"], t["cycles"], t["most"], t["complete"]), ("documented", 9, 9, True))
+        self.assertEqual((t["kind"], t["cycles"], t["most"], t["complete"], t["text_cycles"]), ("documented", 9, 9, True, "9"))
         rows.insert(1, {"text": "bl\t__aeabi_fadd", "op": "bl", "line": 1, "vec": None})
         t = e.timing(b, {"rows": rows, "loops": [{"start": 0, "end": 7}]})
-        self.assertFalse(t["complete"])
+        self.assertEqual((t["complete"], t["most"], t["call_count"]), (False, None, 1))
+        self.assertTrue(t["text_cycles"].startswith("at least "), "a time without its calls is a lower bound")
         self.assertIn("__aeabi_fadd", t["text"])
 
     def test_borrowed_tables_say_so(self):
@@ -110,8 +111,35 @@ class Listing(unittest.TestCase):
         """LLVM 23's Cortex-M4 table starts a divide every cycle; Arm's manual says 2 to 12."""
         built = e.compile_kernel(EXAMPLES["divide"], "stm32f407")
         t, n = e.timing(e.board("stm32f407"), built), sum(r.get("op", "").startswith("udiv") for r in built["rows"][built["loops"][0]["start"]:built["loops"][0]["end"] + 1])
-        self.assertIn(f"miss {n} to {11 * n} cycles", t["low"][0]["text"])
+        self.assertEqual((t["cycles"], t["most"]), (round(t["model"] + n), round(t["model"] + 11 * n)), "the headline has Arm's 2 to 12 cycles in it")
+        self.assertIn("2 to 12 cycles each", t["low"][0]["text"])
+        t = e.timing(e.board("pico2"), e.compile_kernel(EXAMPLES["divide"], "pico2"))
+        self.assertEqual((t["most"], t["text_cycles"]), (None, f"at least {e.tidy(round(t['model']))}"))
         self.assertEqual(e.timing(e.board("stm32f407"), e.compile_kernel(SUM, "stm32f407"))["low"], [])
+
+    def test_elements(self):
+        """The compiler's own count of source iterations in one pass, and asking for it changes no code."""
+        for ident, factor in (("pico2-riscv", 1), ("pico", 4), ("pi5", 4)):
+            t = e.timing(e.board(ident), e.compile_kernel(EXAMPLES["divide"], ident))
+            self.assertEqual((t["elements"], t["each"]), (factor, round(t["cycles"] / factor, 2)))
+        self.assertEqual(e.compile_kernel(EXAMPLES["fir_float"], "pico")["loops"][0]["elements"], 64)
+        self.assertEqual(e.compile_kernel(SUM, "pico", "-O1")["loops"][0]["elements"], 1)
+        self.assertEqual([e.stands_for(d) for d in (0, 1, 2)], [1, 1, 1])
+        for ident, b in e.boards().items():
+            code = []
+            with tempfile.TemporaryDirectory() as tmp:
+                Path(tmp, "k.c").write_text(EXAMPLES["fir_q15"])
+                for more in ([], ["-fdebug-info-for-profiling"]):
+                    subprocess.run([*e.command(b, "c", b["build"]["opt"]), "-g1", *more, "-c", "k.c", "-o", "k.o"], cwd=tmp, check=True)
+                    subprocess.run([e.tool("llvm-objcopy"), "-O", "binary", "--only-section=.text*", "k.o", "k.bin"], cwd=tmp, check=True)
+                    code.append(Path(tmp, "k.bin").read_bytes())
+            self.assertTrue(code[0] and code[0] == code[1], ident)
+
+    def test_every_board_is_sorted(self):
+        rows = emapi.compare({"source": EXAMPLES["divide"], "lang": "c"})["rows"]
+        known = [r["timing"]["each"] for r in rows if r.get("timing") and r["timing"]["each_most"]]
+        self.assertEqual(known, sorted(known))
+        self.assertEqual([r["board"] for r in rows[len(known):]], ["pico2", "pico"], "lower bounds come last")
 
     def test_flash(self):
         got = e.compile_kernel(SUM, "stm32f407")["flash"]
@@ -173,6 +201,19 @@ class Emulator(unittest.TestCase):
         inside = sum(v for k, v in got["rows"]["kernel"].items() if any(r.get("at") == k for r in built["rows"][loop["start"]:loop["end"] + 1]))
         self.assertEqual(inside, 40 * loop["instructions"])
 
+    def test_elements_against_what_ran(self):
+        """Passes of each inner loop times the elements each does, against the source's own count at n = 64."""
+        for ident in e.boards():
+            for name, each in (("divide", 1), ("unaligned", 1), ("energy64", 1), ("fir_float", 16), ("fir_q15", 16)):
+                built = e.compile_kernel(EXAMPLES[name], ident)
+                got = emrun.share(EXAMPLES[name], ident, rows=True)
+                ran, total = got["rows"]["kernel"], 0
+                for x in built["loops"]:
+                    if x["inner"] and x["function"] == "kernel":
+                        passes = max(ran.get(r["at"], 0) for r in built["rows"][x["start"]:x["end"] + 1] if r.get("at") is not None)      # the last pass can leave before the closing branch
+                        total += passes * x["elements"]
+                self.assertEqual(total, each * got["n"], (ident, name))
+
     def test_wrong_results_are_found(self):
         source = SUM.replace("x[i] + 1", "x[i] + sizeof(void *)")
         self.assertFalse(emrun.run(source, "pico")["mac"]["ok"])
@@ -210,6 +251,12 @@ void kernel''').replace("for (size_t", f'''static const char path[] = "{secret}/
 
 
 class Helpers(unittest.TestCase):
+    def test_page_script_parses(self):
+        node = shutil.which("node", path="/opt/homebrew/bin:/usr/local/bin:/usr/bin")
+        if not node:
+            self.skipTest("no node")
+        self.assertEqual(subprocess.run([node, "--check", str(ROOT / "embedded/web/app.js")], capture_output=True).returncode, 0)
+
     def test_buffers_match_the_mac(self):
         """fill() here and in cpu/harness.h must make the same bits: the copy kernel's output on this Mac is the input."""
         for kind in ("float", "double", "int32_t", "uint8_t", "int64_t"):

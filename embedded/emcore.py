@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import functools
 import json
-import math
 import re
 import shutil
 import sys
@@ -151,7 +150,7 @@ def compile_kernel(source, board_id, flags=None, lang="c"):
         Path(tmp, file).write_text(source, encoding="utf-8")
         cmd = command(b, lang, flags)
         remarks = ["-Rpass=loop-vectorize|slp-vectorizer|loop-unroll", "-Rpass-missed=loop-vectorize", "-Rpass-analysis=loop-vectorize"] if b["simd"] else []
-        code, _, err = core._call([*cmd, *remarks, "-g1", "-fstack-usage", "-S", file, "-o", "kernel.s"], tmp, 30)
+        code, _, err = core._call([*cmd, *remarks, "-g1", "-fdebug-info-for-profiling", "-fstack-usage", "-S", file, "-o", "kernel.s"], tmp, 30)
         if code is None:
             raise Refused("The compiler took over 30 seconds, so it was stopped.")
         out = {"ok": code == 0, "board": board_id, "command": shown(b, flags), "arch": b["build"]["arch"], "plan": p, "problems": core._problems(err),
@@ -179,7 +178,7 @@ def reason(err):
 
 def parse(text, arch):
     """Rows of the listing by function, each with its source line, and the loops. Reads what Clang writes for ELF."""
-    rows, functions, files, line, fn, section, known = [], [], {}, None, None, ".text", set()
+    rows, functions, files, line, fn, section, copies = [], [], {}, None, None, ".text", 1
     known = set(re.findall(r"^\s*\.type\s+([\w.$]+),\s*[%@]function", text, re.M))
     comment = re.compile(r"(^|\s+)" + re.escape(COMMENT[arch]) + r"(\s.*)?$")
     for raw in text.splitlines():
@@ -196,6 +195,8 @@ def parse(text, arch):
         if m:
             mine = re.search(r"(^|/)kernel\.\w+$", files.get(m.group(1), "kernel.c"))
             line = int(m.group(2)) if mine and m.group(2) != "0" else None
+            m = re.search(r"\bdiscriminator (\d+)", bare)
+            copies = stands_for(int(m.group(1))) if m and line else 1
             continue
         m = re.match(r"\.section\s+([^,\s]+)", bare)
         if m or bare in (".text", ".data", ".bss"):
@@ -216,7 +217,7 @@ def parse(text, arch):
             continue
         op, _, args = bare.partition("\t") if "\t" in bare else bare.partition(" ")
         body = op + ("\t" + args.strip() if args.strip() else "")
-        rows.append({"text": body, "op": op, "line": line, "vec": core.vector_kind("arm64", body) if arch == "arm64" else None})
+        rows.append({"text": body, "op": op, "line": line, "does": copies, "vec": core.vector_kind("arm64", body) if arch == "arm64" else None})
     for i, f in enumerate(functions):
         f["end"] = functions[i + 1]["start"] if i + 1 < len(functions) else len(rows)
     goals = {target(r, arch) for r in rows if "text" in r}
@@ -228,6 +229,17 @@ def parse(text, arch):
     rows = [rows[i] for i in keep]
     functions = sorted((f for f in functions if f["end"] > f["start"]), key=lambda f: f["name"] != "kernel")
     return {"rows": rows, "functions": functions, "loops": loops(rows, functions, arch)}
+
+
+def stands_for(discriminator):
+    """How many passes of the source's loop one instruction does, after unrolling and vectorizing. The compiler writes it into the line table
+    for profilers (-fdebug-info-for-profiling, which changes no code); the packing is LLVM's, in DebugInfoMetadata.h."""
+    d = discriminator
+    d = d >> 1 if d & 1 else d >> (14 if d & 0x40 else 7)
+    if d & 1:
+        return 1
+    d >>= 1
+    return ((d >> 1) & 0xfe0 | d & 0x1f if d & 0x20 else d & 0x1f) or 1
 
 
 def nice(symbol):
@@ -267,6 +279,7 @@ def loops(rows, functions, arch):
             a["inner"] = not any(x is not a and a["start"] <= x["start"] and x["end"] <= a["end"] for x in got)
             body = [r for r in rows[a["start"]:a["end"] + 1] if "text" in r]
             a["instructions"], a["vector"] = len(body), sum(1 for r in body if r["vec"])
+            a["elements"] = max(r["does"] for r in body) if a["inner"] else None      # an outer loop's passes hold a number of inner ones that only running shows
             a["lines"] = sorted({r["line"] for r in body if r["line"]})
         out += got
     return sorted(out, key=lambda x: (x["function"] != "kernel", not x["inner"], -x["vector"], -x["instructions"]))
@@ -474,8 +487,27 @@ def timing(b, built, start=None, end=None):
         raise Refused("The model takes a loop of 1 to 600 instructions.")
     got = documented(b, part) if b["timing"]["by"] == "documented" else modelled(b, part)
     clock = value(b, "core", "clock")
+    headline(got, next((x.get("elements") for x in built["loops"] if (x["start"], x["end"]) == (start, end)), None))
     got.update(start=start, end=end, warn=b["timing"]["warn"], source=b["timing"]["source"], clock=clock)
     return got
+
+
+def headline(t, elements):
+    """The time to show first. It is never one that is known to be too low: `cycles` to `most` is put right with the maker's own numbers, and
+    where there are none `most` is None, for "at least". `model` keeps what LLVM's table or the plain sum said."""
+    t["model"], low, high = t["cycles"], t["cycles"], t["most"]
+    if t["low"]:
+        t["limit"] = None               # what LLVM's table said holds the loop up is wrong with it
+        low, high = round(low + sum(x["least"] for x in t["low"])), None if any(x["most"] is None for x in t["low"]) else round(high + sum(x["most"] for x in t["low"]))
+    if not t["complete"]:
+        high = None
+    t.update(cycles=low, most=high, elements=elements, each=None if not elements else round(low / elements, 2), each_most=None if not elements or high is None else round(high / elements, 2))
+    t["text_cycles"], t["text_each"] = span(low, high), span(t["each"], t["each_most"]) if elements else None
+
+
+def span(low, high):
+    """`28 to 68`, `at least 24` or `9`."""
+    return f"at least {tidy(low)}" if high is None else tidy(low) if tidy(low) == tidy(high) else f"{tidy(low)} to {tidy(high)}"
 
 
 def _table(name):
@@ -522,8 +554,8 @@ def documented(b, part):
     names = [f"{calls.count(c)} × {c}" if calls.count(c) > 1 else c for c in dict.fromkeys(calls)]
     text = f"Added up from {table['where']}."
     if names:
-        text += f" It leaves out what happens inside {', '.join(names)}: " + ("that routine's" if len(names) == 1 else "those routines'") + " time depends on the library, and is likely most of the loop's."
-    return {"kind": "documented", "cycles": low, "most": high, "complete": not calls, "calls": names, "rows": rows, "table": table["name"], "assumes": table["assumes"], "text": text,
+        text += f" The calls in one pass, whose time depends on the library: {', '.join(names)}."
+    return {"kind": "documented", "cycles": low, "most": high, "complete": not calls, "calls": names, "call_count": len(calls), "rows": rows, "low": [], "table": table["name"], "assumes": table["assumes"], "text": text,
             "instructions": len(rows), "ports": [], "timeline": []}
 
 
@@ -580,7 +612,7 @@ def modelled(b, part, iterations=100):
     if arch == "thumb":
         text += " A real core also refills its pipeline after a taken branch, which isn't in here."
     low = undercounted(b, part)
-    return {"low": low, "kind": "modelled", "cycles": round(cycles, 2), "most": round(cycles, 2), "complete": True, "calls": [], "ipc": round(s["IPC"], 2), "uops": round(s["TotaluOps"] / s["Iterations"], 1), "width": s["DispatchWidth"],
+    return {"low": low, "kind": "modelled", "cycles": round(cycles, 2), "most": round(cycles, 2), "complete": True, "calls": [], "call_count": 0, "ipc": round(s["IPC"], 2), "uops": round(s["TotaluOps"] / s["Iterations"], 1), "width": s["DispatchWidth"],
             "throughput": round(s["BlockRThroughput"], 2), "ports": [p for p in ports if p["use"] > 0.004], "limit": core.bottleneck(cycles, s, ports, {}), "rows": core._by_row(index, info, per), "timeline": steps,
             "table": b["timing"]["table"], "own": b["timing"]["own"], "instructions": count, "assumes": text,
             "text": f"{split} post-increment accesses are modelled as an access and an add, because llvm-mca charges the pointer update the load's whole latency." if split else ""}
@@ -593,12 +625,12 @@ def undercounted(b, part):
         n = sum(bool(re.fullmatch(x["op"], r.get("op", ""))) for _, r in part)
         if not n:
             continue
-        text = f"Too low: LLVM lets a {x['name']} start every {'cycle' if x['charged'] == 1 else str(x['charged']) + ' cycles'}, and this loop has {n}."
-        if x["most"]:
-            text += f" The maker's manual says {x['cycles']} to {x['most']} cycles each, so this can miss {n * (x['cycles'] - x['charged'])} to {n * (x['most'] - x['charged'])} cycles."
-        out.append({"text": text, "source": x["source"]})
+        text = f"LLVM's own figure is too low: it lets a {x['name']} start every {'cycle' if x['charged'] == 1 else str(x['charged']) + ' cycles'}, and this loop has {n}."
+        text += f" The maker's manual says {x['cycles']} to {x['most']} cycles each, which is used here." if x["most"] else " The maker's time for one wasn't found, so this is only a lower bound."
+        out.append({"text": text, "source": x["source"], "least": n * (x["cycles"] - x["charged"]) if x["most"] else 0, "most": n * (x["most"] - x["charged"]) if x["most"] else None})
     return out
 
 
 def tidy(x):
-    return f"{math.floor(x):,}" if x == math.floor(x) else f"{x:,.2f}"
+    x = round(x, 2) if x < 100 else round(x)
+    return f"{x:,.2f}".rstrip("0").rstrip(".")

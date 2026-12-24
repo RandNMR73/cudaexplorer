@@ -12,6 +12,7 @@ import emcore as e  # noqa: E402
 import emrun  # noqa: E402
 
 LOWERED = collections.OrderedDict()     # the last documents of forms, so going back to one is quick
+SHARES = collections.OrderedDict()
 LOCK = threading.Lock()
 
 
@@ -60,8 +61,22 @@ def run(body):
     return emrun.run(a["source"], a["board"], a["flags"], a["lang"], n)
 
 
+def share(body):
+    a = _args(body)
+    key = json.dumps(a, sort_keys=True)
+    with LOCK:
+        if key in SHARES:
+            return SHARES[key]
+    got = emrun.share(a["source"], a["board"], a["flags"], a["lang"])
+    with LOCK:
+        SHARES[key] = got
+        while len(SHARES) > 40:
+            SHARES.popitem(last=False)
+    return got
+
+
 def compare(body):
-    """The same kernel on every board, side by side: size, stack and the time of its main loop. Nothing runs."""
+    """The same kernel on every board, side by side: size, stack and the time of its main loop, sorted by the cycles an element takes. Nothing runs."""
     a, out = _args(body), []
     for ident, b in e.boards().items():
         row = {"board": ident, "name": b["name"], "core": b["core"], "clock": e.value(b, "core", "clock")}
@@ -70,11 +85,12 @@ def compare(body):
             if not built["ok"]:
                 raise e.Refused(built["problems"][0]["text"])
             row.update(memory=built["memory"], notes=[x["sort"] for x in built["notes"]], instructions=built["loops"][0]["instructions"] if built["loops"] else None, vector=bool(built["loops"] and built["loops"][0]["vector"]))
-            row["timing"] = {k: v for k, v in e.timing(b, built).items() if k in ("kind", "cycles", "most", "complete", "calls", "warn", "own", "table", "low")}
+            row["timing"] = {k: v for k, v in e.timing(b, built).items() if k in ("kind", "cycles", "most", "complete", "calls", "warn", "own", "table", "low", "model", "elements", "each", "each_most", "text_cycles", "text_each", "call_count")}
         except e.Refused as err:
             row["error"] = str(err)
         out.append(row)
-    return {"rows": out}
+    # Cheapest first. One with only a lower bound comes after those with a time, since its real place isn't known.
+    return {"rows": sorted(out, key=lambda r: (0, r["timing"]["each"] or 0) if (t := r.get("timing")) and t["each"] and t["each_most"] else (1, t["each"]) if t and t["each"] else (2, 0))}
 
 
 def lower(body):
@@ -94,4 +110,4 @@ def lower(body):
     return got
 
 
-API = {"state": state, "compile": compile_, "timing": timing, "run": run, "compare": compare, "lower": lower}
+API = {"state": state, "compile": compile_, "timing": timing, "run": run, "share": share, "compare": compare, "lower": lower}

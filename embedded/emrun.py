@@ -240,14 +240,29 @@ def run(source, board_id, flags=None, lang="c", n=None):
             check = core._compare(got, ref, p, size)
             check.update(tolerance=limit, ok=check["same"] or check["max"] is not None and check["max"] <= limit)
             out["reference"] = check
-        small = min(size, 64)
-        while small > 1 and sum(core.counts(p, small)[0]) > 512:
-            small //= 2
-        lengths = _link(b, flags, tmp, source, p, small, "kernel", lang)
-        at = symbols(tmp)
-        _, hits, cut = _go(b, tmp, program, inputs(lengths), 30, (at["__kernel"], at["__soft_end"]))
-        out["ran"] = count(b, tmp, at, hits, small, cut)
+        out["ran"] = _traced(b, flags, tmp, source, p, size, lang, program)
     return out
+
+
+def _traced(b, flags, tmp, source, p, size, lang, program):
+    """One run at a small size with every instruction counted."""
+    small = min(size, 64)
+    while small > 1 and sum(core.counts(p, small)[0]) > 512:
+        small //= 2
+    lengths = _link(b, flags, tmp, source, p, small, "kernel", lang)
+    kinds = [x["type"] for x in p["params"] if x["role"] == "buffer"]
+    at = symbols(tmp)
+    _, hits, cut = _go(b, tmp, program, b"".join(fill(k, c, i + 1) for i, (k, c) in enumerate(zip(kinds, lengths))), 30, (at["__kernel"], at["__soft_end"]))
+    return count(b, tmp, at, hits, small, cut)
+
+
+def share(source, board_id, flags=None, lang="c", rows=False):
+    """Only the counts, for how much of the work is in software routines. A second in QEMU, and nothing is compared with this Mac."""
+    b, p = e.board(board_id), core.plan(source)
+    program = emulator(b)
+    with ONE, tempfile.TemporaryDirectory(prefix="emb-") as tmp:
+        got = _traced(b, b["build"]["opt"] if flags is None else flags, tmp, source, p, fits(p, p["n"], b["emulator"]["room"] - 2 * STACK), lang, program)
+    return {k: got[k] for k in ("kind", "n", "cut", "kernel", "library", "note", *(("rows",) if rows else ()))}
 
 
 def count(b, tmp, at, hits, n, cut):

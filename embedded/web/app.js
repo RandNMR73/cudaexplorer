@@ -8,8 +8,6 @@
   const args = () => ({ source: S.ed.getValue(), lang: $("lang").value, board: $("board").value, flags: $("flags").value.trim() });
   const board = () => S.state.boards[$("board").value];
   const fact = (unit, name, b = board()) => b.facts.find((x) => x.unit === unit && x.name === name);
-  const plain = (x) => x.toLocaleString("en-US", { maximumFractionDigits: x < 100 ? 2 : 0 });
-  const span = (t) => plain(t.cycles) + (t.most !== t.cycles ? " to " + plain(t.most) : "");
   const loops = () => S.built?.loops || [];
 
   /* ---------------- build */
@@ -26,7 +24,7 @@
     } catch (e) { if (seq !== S.seq) return; S.error = e.message; S.problems = []; S.stale = !!S.built; }
     if (S.run && S.run.of !== of) S.run = null;
     if (S.all && S.all.of !== a.source + a.lang) S.all = null;
-    S.runError = null; S.busy = false; frame(); list(); problems(); draw(); forms();
+    S.runError = null; S.share = null; S.busy = false; frame(); list(); problems(); draw(); forms(); counts();
   }
   async function run() {
     if (S.running) return;
@@ -38,6 +36,19 @@
       try { S.run = { ...(await call("run", a)), of: JSON.stringify(a) }; } catch (e) { S.run = null; S.runError = e.message; }
     }
     S.running = false; $("run").disabled = false; draw();
+  }
+  /* Where a time leaves out calls, how much of the work they are: one short count in QEMU, asked for by itself. */
+  const soft = () => S.built && !S.stale && S.built.rows.some((r) => ["float", "divide", "long"].includes(r.soft)) && !S.state.cannot_run[$("board").value];
+  async function counts() {
+    if (!soft()) return;
+    const seq = S.seq;
+    let got; try { got = await call("share", args()); } catch (e) { return; }
+    if (seq !== S.seq) return;
+    S.share = got; frame(); draw();
+  }
+  function theirs() {
+    const x = S.share, of = x && x.library / (x.kernel + x.library);
+    return !x?.library ? "" : `${of > .5 ? "most of the work" : "part of the work"}: ${of > .99 && of < 1 ? "over 99" : Math.round(100 * of)}% of the instructions that ran in QEMU`;
   }
   /* The time of a loop other than the main one, asked for when it is chosen. */
   async function choose(i) {
@@ -63,7 +74,9 @@
     $("loop").replaceChildren(...(!b ? [] : !all.length ? [h("span", { class: "muted" }, "No loop to time")] : [
       all.length > 1 ? h("select", { class: "field", "aria-label": "Loop", onchange: (e) => choose(+e.target.value) }, all.map((l, i) => h("option", { value: i, selected: i === S.loop }, `Loop at line ${l.lines[0] ?? "?"}${l.function === "kernel" ? "" : " in " + l.function}`)))
         : h("span", {}, `Loop at line ${all[0].lines[0] ?? "?"}`),
-      ...(!t ? [h("span", { class: "muted" }, "Timing…")] : t.error ? [h("span", { class: "muted" }, "No time for it. See Cost.")] : [h("b", {}, `${span(t)} cycles an iteration`), kind(t.kind), !t.complete && h("span", { class: "muted" }, "without its calls")])].filter(Boolean)));
+      ...(!t ? [h("span", { class: "muted" }, "Timing…")] : t.error ? [h("span", { class: "muted" }, "No time for it. See Cost."), theirs() && h("span", { class: "calls" }, "Its software routines are " + theirs())]
+        : [h("b", {}, t.text_each ? `${t.text_each} cycles an element` : `${t.text_cycles} cycles a pass`), kind(t.kind), t.elements > 1 && h("span", { class: "muted" }, `${t.text_cycles} for a pass of ${t.elements}`),
+          !t.complete && h("span", { class: "calls", title: "Simulated in QEMU, with this explorer's own library" }, `plus ${t.call_count} call${t.call_count > 1 ? "s" : ""}` + (theirs() ? ", " + theirs() : ", not counted"))])].filter(Boolean)));
   }
   const mark = (go) => { const l = loops()[S.loop]; if (!S.list || !l) return; S.list.inside((i) => i >= l.start && i <= l.end); if (go) S.list.row(l.start).scrollIntoView({ block: "center" }); };
   function list() {
@@ -105,8 +118,10 @@
     else if (!t) add("Time", "Timing…");
     else if (t.error) add("Time", t.error);
     else {
-      add("Time", h("b", {}, `${span(t)} cycles`), ` an iteration, for ${t.instructions} instructions`, kind(t.kind), t.text && p(t.text), t.limit && p(t.limit.text), (t.low || []).map((x) => h("p", { style: "color:var(--warn)" }, x.text)), t.warn && p(t.warn), p(t.assumes));
-      if (t.ports.length) add("Busiest parts", t.ports.slice().sort((x, y) => y.use - x.use).slice(0, 5).map((x) => `${x.name}: ${num(x.use)}`).join(" · "), p("Cycles of work for each part of the core in one iteration."));
+      add("Time", h("b", {}, t.text_each ? `${t.text_each} cycles an element` : `${t.text_cycles} cycles a pass`), kind(t.kind), t.text_each && p(`One pass of the loop does ${t.elements} element${t.elements > 1 ? "s" : ""} in ${t.instructions} instructions, and takes ${t.text_cycles} cycles. An element is one pass of the innermost loop in your source.`),
+        t.low.map((x) => p(`LLVM's table alone gives ${num(t.model, 0)} cycles a pass. ${x.text}`)), t.text && p(t.text), t.limit && p(t.limit.text), t.warn && p(t.warn), p(t.assumes));
+      if (!t.complete) add("Calls", h("b", {}, theirs() ? `${t.call_count} calls a pass, ${theirs()}` : `${t.call_count} calls a pass, not in the time`), theirs() && kind("simulated"), p(theirs() ? "Counted in QEMU with this explorer's own library. A real board's library takes a different number." : "What they take depends on the library."));
+      if (t.ports.length && !t.low.length) add("Busiest parts", t.ports.slice().sort((x, y) => y.use - x.use).slice(0, 5).map((x) => `${x.name}: ${num(x.use)}`).join(" · "), p("Cycles of work for each part of the core in one iteration."));
     }
     for (const n of b.notes) add({ float: "Software floating point", divide: "Software divide", long: "64-bit maths", unaligned: "Unaligned data" }[n.sort] || "Watch", n.text, p(n.try));
     if (b.flash) add("Flash", b.flash.text, b.flash.wait && kind(b.flash.wait.kind), p("Source: " + (b.flash.wait ? b.flash.wait.source : b.flash.source)));
@@ -144,10 +159,10 @@
     if (!x) return { body: h("div", { class: "empty" }, h("b", {}, "The same kernel on every board"), h("button", { class: "btn", style: "margin-top:10px", onclick: compare }, "Build for all")) };
     if (x.busy) return { body: h("div", { class: "empty" }, h("b", {}, "Building for each board…")) };
     if (x.error) return { body: h("div", { class: "error" }, x.error) };
-    return { body: [table(["Board", "Core", "Main loop, cycles", "", "Code", "Stack", "In software"], x.rows.map((r) => { const t = r.timing, m = r.memory;
-      return h("tr", { class: r.board === $("board").value ? "me" : "", style: "cursor:pointer", onclick: () => { $("board").value = r.board; swap(); } }, h("td", {}, r.name), h("td", {}, r.core), h("td", {}, t ? span(t) + (t.complete ? "" : ", without its calls") : "None", !t && h("p", { class: "note", style: "margin:0;padding:0" }, r.error)),
-        h("td", {}, t && kind(t.kind), t?.low?.length > 0 && h("span", { style: "color:var(--warn)", title: t.low.map((x) => x.text).join(" ") }, " too low"), t && t.own === false && h("span", { class: "muted" }, ` with ${t.table}'s table`)), h("td", {}, m ? size(m.code + m.constants) : ""), h("td", {}, m?.stack.kernel ? size(m.stack.kernel.bytes) : ""), h("td", {}, (r.notes || []).map((n) => sorts[n]).join(", "))); })),
-      h("p", { class: "note" }, "Each board has its own usual flags. The compiler unrolls and vectorizes differently for each core, so one iteration isn't the same work everywhere. Nothing ran.")] };
+    return { body: [table(["Board", "Core", "Cycles an element", "Cycles a pass", "Elements a pass", "", "Code", "Stack", "In software"], x.rows.map((r) => { const t = r.timing, m = r.memory;
+      return h("tr", { class: r.board === $("board").value ? "me" : "", style: "cursor:pointer", onclick: () => { $("board").value = r.board; swap(); } }, h("td", {}, r.name), h("td", {}, r.core), h("td", {}, t ? h("b", {}, t.text_each || "–") : "None", !t && h("p", { class: "note", style: "margin:0;padding:0" }, r.error)),
+        h("td", {}, t && t.text_cycles), h("td", {}, t && (t.elements || "–")), h("td", {}, t && kind(t.kind), t && t.own === false && h("span", { class: "muted" }, ` with ${t.table}'s table`)), h("td", { class: "size" }, m ? size(m.code + m.constants) : ""), h("td", { class: "size" }, m?.stack.kernel ? size(m.stack.kernel.bytes) : ""), h("td", {}, (r.notes || []).map((n) => sorts[n]).join(", "))); })),
+      h("p", { class: "note" }, "Cheapest first. An element is one pass of the innermost loop in your source; the compiler does several in one pass of the machine code, and a different number for each core. “At least” leaves out calls to software routines, or an instruction whose time isn't known, so those rows come last. Each board has its own usual flags. Nothing ran.")] };
   }
 
   function chip() {

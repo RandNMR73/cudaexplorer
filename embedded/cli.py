@@ -25,7 +25,17 @@ def size(x):
 
 
 def part(x, whole):
-    return f"{x:,} B" + (f", {x / whole:.1%} of {size(whole)}" if whole else "")
+    return f"{x:,} B" + (f", {'under 0.01%' if x / whole < .0001 else format(x / whole, '.2%' if x / whole < .01 else '.1%')} of {size(whole)}" if whole else "")
+
+
+def calls(count, ran):
+    """What a time leaves out, and how much of the work it is when a run has shown that."""
+    text = f"That leaves out {count} call{'s' if count != 1 else ''} to software routines in each pass" if count else "The software routines"
+    if not ran or not ran["library"]:
+        return text + "."
+    part = ran["library"] / (ran["kernel"] + ran["library"])
+    most = "most of the work" if part > .5 else "part of the work"
+    return (text + f", {most}: " if count else text + f" are {most}: ") + f"{part:.0%} of the instructions that ran in QEMU were theirs (simulated, with this explorer's own library)."
 
 
 def show(b, out):
@@ -33,15 +43,19 @@ def show(b, out):
     print(f"{b['name']}: {b['core']} at {e.value(b, 'core', 'clock') / 1e6:,.0f} MHz   ({built['command']})")
     t = out.get("timing")
     if t:
-        span = e.tidy(t["cycles"]) + (f" to {e.tidy(t['most'])}" if t["most"] != t["cycles"] else "")
-        print(f"  {t['kind']:<11}{span} cycles an iteration of the main loop ({t['instructions']} instructions, line {out['loop']['lines'][0] if out['loop']['lines'] else '?'})" + ("" if t["complete"] else ", without its calls"))
-        print(f"  {'':<11}{t['text']}" if t["text"] and not t["complete"] else f"  {'':<11}{t['limit']['text']}" if t.get("limit") else f"  {'':<11}{t['text']}")
-        for x in t.get("low", ()):
-            print(f"  {'':<11}{x['text']}")
+        print(f"  {t['kind']:<11}" + (f"{t['text_each']} cycles an element: " if t["text_each"] else "") + f"{t['text_cycles']} for one pass of the loop at line {out['loop']['lines'][0] if out['loop']['lines'] else '?'}"
+              + (f", which does {t['elements']} element{'s' if t['elements'] > 1 else ''} in {t['instructions']} instructions" if t["elements"] else ""))
+        if not t["complete"]:
+            print(f"  {'':<11}" + calls(t["call_count"], (out.get("run") or {}).get("ran")))
+        if t["low"]:
+            print(f"  {'':<11}LLVM's table alone gives {e.tidy(t['model'])}.")
+        print(f"  {'':<11}{t['text']}" if t["text"] and not t["complete"] else f"  {'':<11}" + " ".join(x["text"] for x in t["low"]) if t["low"] else f"  {'':<11}{t['limit']['text']}" if t.get("limit") else f"  {'':<11}{t['text']}")
         if t["warn"]:
             print(f"  {'':<11}{t['warn']}")
     else:
         print(f"  {'no time':<11}{out['timing_error']}")
+        if out.get("run") and out["run"]["ran"]["library"]:
+            print(f"  {'':<11}" + calls(None, out["run"]["ran"]))
     print(f"  {'code':<11}{part(m['code'] + m['constants'], m['flash_size'])}" + (f", with {m['constants']} B of constants" if m["constants"] else ""))
     k = m["stack"].get("kernel")
     print(f"  {'stack':<11}{k['bytes'] if k else '?'} B in the kernel itself" + ("" if not k or k["fixed"] else ", and more that depends on the input"))
@@ -77,15 +91,15 @@ def one(args):
         if args.json:
             print(json.dumps(rows, indent=1))
             return 0
-        print(f"{'board':<14}{'core':<16}{'main loop, cycles':<46}{'code':>8}{'stack':>8}{'data':>10}  calls software for")
+        print(f"{'board':<14}{'core':<16}{'cycles an element':<20}{'cycles a pass':<16}{'does':>5}  {'from':<28}{'code':>8}{'stack':>8}{'data':>10}  calls software for")
         for r in rows:
             if "memory" not in r:
                 print(f"{r['board']:<14}{r['core']:<16}{r['error']}")
                 continue
             t, m = r.get("timing"), r["memory"]
-            said = (e.tidy(t["cycles"]) + (f" to {e.tidy(t['most'])}" if t["most"] != t["cycles"] else "") + f", {t['kind']}" + ("" if t["complete"] else ", without its calls") + (", too low" if t.get("low") else "") + (f" ({t['table']}'s table)" if t.get("own") is False else "")) if t else "none: it calls a routine" if "calls" in r["error"] else "none"
-            print(f"{r['board']:<14}{r['core']:<16}{said:<46}{m['code'] + m['constants']:>6} B{m['stack'].get('kernel', {}).get('bytes', 0):>6} B{size(m['buffers']):>10}  {', '.join(r['notes']) or '-'}")
-        print("\nCompilers unroll and vectorize differently for each core, so one iteration isn't the same work everywhere. Nothing ran.")
+            said = f"{t['text_each'] or '-':<20}{t['text_cycles']:<16}{t['elements'] or '-':>5}  " + f"{t['kind'] + (', ' + t['table'] + ' table' if t.get('own') is False else ''):<28}" if t else f"{'none: it calls a routine' if 'calls' in r['error'] else 'none':<71}"
+            print(f"{r['board']:<14}{r['core']:<16}{said}{m['code'] + m['constants']:>6} B{m['stack'].get('kernel', {}).get('bytes', 0):>6} B{size(m['buffers']):>10}  {', '.join(r['notes']) or '-'}")
+        print("\nAn element is one pass of the innermost loop in your source; `does` is how many of them one pass of the machine code does.\n'At least' leaves out calls to software routines, or an instruction whose time isn't known, so those rows come last. Nothing ran.")
         return 0
     b = e.board(args.board)
     built = e.compile_kernel(source, args.board, args.flags, lang)

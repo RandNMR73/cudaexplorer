@@ -30,11 +30,13 @@ It needs Homebrew's LLVM (`brew install llvm`). Running also needs QEMU (`brew i
 
 ## What each number is
 
-- **Modelled**: llvm-mca's estimate for one pass of a loop, from LLVM's table for the core. Nothing ran. Where LLVM borrows another core's
-  table, it says so. Where a table is known to be wrong, it says that too: LLVM 23 lets a Cortex-M4 divide start every cycle, and Arm's
-  manual says 2 to 12 cycles.
+- **Cycles an element** come first, since the compiler unrolls and vectorizes differently for each core. An element is one pass of the innermost
+  loop in your source. How many of them one pass of the machine code does is LLVM's own count, from its line table. "At least" means that something isn't in the time.
+- **Modelled**: llvm-mca's estimate, from LLVM's table for the core. Nothing ran. Where LLVM borrows another core's table, it says so. Where a
+  table is known to be too low, the time shown first is put right with the maker's number: LLVM 23 lets a Cortex-M4 divide start every cycle,
+  and Arm's manual says 2 to 12 cycles. Without such a number (the Cortex-M33), it says "at least".
 - **Documented**: cycles added up from the maker's manual, for cores that LLVM has no table for. A range means that a branch may or may not be
-  taken. Time inside a called routine isn't included, and the routine is named.
+  taken. Time inside a called routine isn't included, so the time is "at least", the calls are counted, and a short run in QEMU shows what share of the instructions is theirs.
 - **Flash**: the reads a loop needs, times what the maker says one wait costs. It is a range from nothing to the most, since whether the
   chip's cache or fetch-ahead hides a wait can't be known without the chip. For a Pico's flash the cost is a lower bound worked out from the start-up code's clock settings.
 - **Simulated**: run in QEMU without an operating system. It shows that the results match the same code on this Mac, how many instructions

@@ -18,7 +18,7 @@ source is `null` with the kind `unknown` and a note that says why. These are use
 | `fpu` | `none`, `single` or `double` |
 | `simd` | `true` when the compiler can vectorize for it |
 | `build` | `arch` (`arm64`, `thumb` or `riscv32`), `triple`, `flags` for the core, and `opt`, the usual optimization |
-| `timing` | `by` `llvm-mca` with `cpu`, the `table` LLVM really uses, and `own`: `false` when it is another core's. Or `by` `documented` with a `table` in `embedded/timing/`. `warn` is said beside each time. `low` lists instructions the table makes too cheap, with the maker's time |
+| `timing` | `by` `llvm-mca` with `cpu`, the `table` LLVM really uses, and `own`: `false` when it is another core's. Or `by` `documented` with a `table` in `embedded/timing/`. `warn` is said beside each time. `low` lists instructions the table makes too cheap, with the maker's time, which then goes into the time shown first; `null` makes it "at least" |
 | `code` | `runs` from `flash`, `ram` or `memory`; the sections that are the exception; and `fetch`: bytes a read, the name of the flash fact with its cost, and the unit of the cache in front, or `null` |
 | `emulator` | `null`, or QEMU's `program`, `machine`, `cpu`, where to put code and data, how much `room` there is for data, `exact` (is it this board?) and `says`, which tells a person what it really is |
 | `recording` | how a real board is recorded: `linux-perf` or `cycles.h` |
