@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
@@ -158,6 +159,33 @@ class Whole(unittest.TestCase):
             self.assertIn(o["seen"], ("seen", "estimated", "unseen"))
             self.assertTrue(o["seen"] != "unseen" or o["why"], o["name"])
         self.assertIn("this profiler", [o["name"] for o in rec["overheads"]])
+
+    def test_threads_that_start_at_the_same_moment_are_kept_apart(self):
+        """8 threads start 24 more each, all at once. Every one waits for the same lock, so every one must be there, with its own stack."""
+        src, exe = Path(self.tmp.name) / "crowd.c", Path(self.tmp.name) / "crowd"
+        src.write_text('''#include <pthread.h>
+#include <unistd.h>
+static pthread_mutex_t door = PTHREAD_MUTEX_INITIALIZER;
+static void *come(void *p) { pthread_mutex_lock(&door); pthread_mutex_unlock(&door); return 0; }
+static void *start(void *p) { pthread_t t[24]; for (int i = 0; i < 24; i++) pthread_create(&t[i], 0, come, 0); for (int i = 0; i < 24; i++) pthread_join(t[i], 0); return 0; }
+int main(void) { pthread_t t[8]; pthread_mutex_lock(&door); for (int i = 0; i < 8; i++) pthread_create(&t[i], 0, start, 0); usleep(300000); pthread_mutex_unlock(&door); for (int i = 0; i < 8; i++) pthread_join(t[i], 0); }''')
+        subprocess.run(["/usr/bin/clang", "-g", "-O1", str(src), "-o", str(exe)], check=True)
+        starter, library = explain.build()
+        for turn in range(3):                                   # one time in three they miss each other
+            logs = Path(self.tmp.name) / f"crowd-{turn}"
+            logs.mkdir()
+            subprocess.run([str(starter), "watched", str(logs / "start"), str(library), str(exe)], env=explain.watching(logs), check=True)
+            p, = R.folder(logs)
+            waited = {tid for tid, calls in p.calls.items() for c in calls if p.kinds[c.kind] == "mutex" and c.t1 - c.t0 > 0.05 and p.stacks[c.stack][0]}
+            self.assertEqual(len(waited - {0}), 192)
+
+    def test_a_thread_seen_only_inside_the_kernel(self):
+        p, clock = R.Process("none"), SimpleNamespace(at=lambda t: t)
+        p.samples[7] = [SimpleNamespace(t=t, user=0.0, system=t, stack=1) for t in (0.0, 0.5, 1.0)]
+        work = explain.Work(SimpleNamespace(clocks={(p, 7): clock}, states=None), {p: None})
+        work.in_call = work.faults = lambda *_: 0
+        work.thread(p, 7, [SimpleNamespace(a=0.0, b=1.0)])
+        self.assertEqual([(round(t, 6), cause, item) for t, cause, item, *_ in work.parts if t], [(1.0, "system", "other work in the kernel")])
 
     def test_the_path_covers_the_whole_run_once(self):
         starter, library = explain.build()
