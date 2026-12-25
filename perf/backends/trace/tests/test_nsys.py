@@ -84,6 +84,16 @@ class Reading(unittest.TestCase):
         v = timeline_view.open_file(PLANTED / "nsys_host.sqlite")
         self.assertAlmostEqual(v.chain[-1]["end"], 0.5)
 
+    def test_a_saved_answers_timeline_counts_no_idle_time_as_work(self):
+        """The GPU ran kernels 40% of the time. The other 60% is waiting, also where nobody knows for what."""
+        sys.path.insert(0, str(HERE.parents[3] / "timeline"))
+        import timeline_view
+        p = timeline_view.open_record({"record": why(PLANTED / "nsys_host.sqlite"), "request": {"file": "nsys_host.sqlite"}, "id": "x", "when": 0}).page()
+        work = {s["name"]: s["work"] for s in p["stages"]}
+        self.assertAlmostEqual(work.pop("scale"), 0.4, places=3)
+        self.assertEqual({n: v for n, v in work.items() if v > 1e-9}, {})
+        self.assertEqual(p["kind"], "GPU or stream")
+
     def test_a_version_without_a_table_or_a_column(self):
         def older(t):
             t.db.executescript("DROP TABLE OSRT_API; DROP TABLE TARGET_INFO_CUDA_DEVICE; DROP TABLE GPU_METRICS; DROP TABLE TARGET_INFO_SESSION_START_TIME;")

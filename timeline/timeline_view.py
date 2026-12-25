@@ -44,10 +44,11 @@ def from_record(kept) -> Trace:
         u = parent[s["unit"]]
         workers[s["unit"]] = u["parent"] or s["unit"]
         name = "" if s["name"] == trace_stages.BETWEEN else s["name"]
-        spans.append((s["unit"], name, s["start"], s["end"], WAIT if s["cause"] not in BUSY or name.lower().startswith("waiting") else WORK if name else GAP))
+        spans.append((s["unit"], name, s["start"], s["end"], WAIT if s["cause"] not in BUSY or name.lower().startswith(("waiting", "idle:")) else WORK if name else GAP))
     known, one = rec.get("timeline") or {}, parent[rec["spans"][0]["unit"]]
     kind = one["kind"]
     place = parent[one["parent"]]["kind"] if one["parent"] else kind
+    kind = " or ".join(dict.fromkeys(parent[w]["kind"] for w in workers))          # a GPU's idle time is on the GPU, and its work on its streams
     caveats = list(rec["caveats"])
     if not known:
         caveats.insert(0, "This answer doesn't say whether every unit is in its timeline, so what the run waited for isn't worked out.")

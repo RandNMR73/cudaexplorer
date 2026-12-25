@@ -143,25 +143,35 @@ Then `python3 explorer.py why memory.pickle`, and `python3 explorer.py flame las
 
 ## Grade
 
-The planted timelines are made up by `perf/backends/trace/planted/make.py`. They test the reading and the reasoning, not a machine.
+The planted timelines are made up by `make.py` and `ml_make.py` in `perf/backends/trace/planted/`. They test the reading and the reasoning, not a machine.
+The counter files, the Nsight Systems exports and the memory snapshots aren't in this grade, only in their own tests.
 
 ```
-NO  tuned even.txt                     want compute     got None        unexplained 99%   0.02 s 
+NO  tuned even.txt                     want compute     got None        unexplained 99%   0.17 s 
 ok  tuned gate.txt                     want sync        got sync        unexplained 31%   0.0 s 
-ok  tuned tail.json                    want imbalance   got imbalance   unexplained 30%   0.0 s 
+ok  tuned tail.json                    want imbalance   got imbalance   unexplained 30%   0.01 s 
 ok  tuned ramp.json                    want launch      got launch      unexplained 14%   0.0 s 
-NO  held  level.json                   want compute     got None        unexplained 99%   0.0 s 
-ok  held  layers.txt                   want sync        got sync        unexplained 17%   0.01 s 
+NO  held  level.json                   want compute     got None        unexplained 99%   0.01 s 
+ok  held  layers.txt                   want sync        got sync        unexplained 17%   0.03 s 
 ok  held  hub.json                     want sync        got sync        unexplained 36%   0.0 s 
-ok  held  heavy.txt                    want imbalance   got imbalance   unexplained 21%   0.0 s 
+ok  held  heavy.txt                    want imbalance   got imbalance   unexplained 21%   0.01 s 
 ok  held  stairs.json                  want imbalance   got imbalance   unexplained 37%   0.0 s 
 ok  held  late.txt                     want launch      got launch      unexplained 14%   0.0 s 
-FAIL  right main cause: 5 of 6
-FAIL  time explained: 0 of 6 at 95% or more
-pass  first answer: slowest 0.01 s
-FAIL  proof: 0 of 5 fixes won inside the predicted range
+ok  tuned torch_loader.json.gz         want waiting     got waiting     unexplained 40%   0.02 s 
+ok  tuned torch_ops.json.gz            want overhead    got overhead    unexplained 20%   0.28 s 
+ok  tuned torch_item.json.gz           want overhead    got overhead    unexplained 30%   0.09 s 
+ok  held  torch_comm.json.gz           want network     got network     unexplained 35%   0.01 s 
+ok  held  torch_copy.json.gz           want transfer    got transfer    unexplained 29%   0.01 s 
+ok  held  torch_single.json.gz         want overhead    got overhead    unexplained 25%   0.0 s 
+ok  held  torch_malloc.json.gz         want launch      got launch      unexplained 20%   0.02 s 
+ok  held  torch_file.json.gz           want storage     got storage     unexplained 39%   0.01 s 
+NO  held  torch_full.json.gz           want compute     got None        unexplained 100%  0.08 s 
+FAIL  right main cause: 10 of 12
+FAIL  time explained: 0 of 12 at 95% or more
+pass  first answer: slowest 0.08 s
+FAIL  proof: 0 of 10 fixes won inside the predicted range
 ```
 
-- The healthy one gets no cause, rather than `compute`: a timeline can't show that work is at the machine's limit. It raises no false alarm.
+- The healthy ones get no cause, rather than `compute`: a timeline can't show that work is at the machine's limit. They raise no false alarm.
 - At most the waiting and idle time can be explained, so 95% is out of reach whenever units do real work.
 - Proof isn't possible here: a saved timeline can't be run again.
