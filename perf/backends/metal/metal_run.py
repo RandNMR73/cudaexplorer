@@ -30,9 +30,32 @@ def _tool(command, timeout=60, **more):
 
 
 @lru_cache(None)
+def xcode() -> dict:
+    """The environment that picks an Xcode whose Metal compiler runs: the one chosen with xcode-select, else another in /Applications.
+
+    From Xcode 26 on the compiler is a separate download, and without it `xcrun -f metal` still names a file. So the compiler is asked for its version.
+    Another Xcode is chosen for this process alone, with DEVELOPER_DIR; nothing on the Mac is changed.
+    """
+    said = ""
+    folders = [None] + sorted(str(f) for f in Path("/Applications").glob("Xcode*.app/Contents/Developer"))
+    for folder in folders:
+        env = {**os.environ, **({"DEVELOPER_DIR": folder} if folder else {})}
+        try:
+            r = subprocess.run(["xcrun", "-sdk", "macosx", "metal", "--version"], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=120)
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        if not r.returncode and "Apple metal version" in r.stdout:
+            return env
+        said = said or r.stderr.strip()
+    if "Metal Toolchain" in said:
+        raise Unavailable("Xcode is here without its Metal compiler, which is a separate download: xcodebuild -downloadComponent MetalToolchain")
+    raise Unavailable("Apple's Metal compiler isn't here. It comes with Xcode; the command line tools alone don't have it.")
+
+
+@lru_cache(None)
 def find(tool) -> str:
     """Where Xcode keeps a tool."""
-    r = _tool(["xcrun", "-sdk", "macosx", "-f", tool])
+    r = _tool(["xcrun", "-sdk", "macosx", "-f", tool], env=xcode())
     if r.returncode or not r.stdout.strip():
         raise Unavailable(f"Xcode's {tool} isn't here. The command line tools alone don't have it.")
     return r.stdout.strip()
@@ -45,7 +68,7 @@ def version() -> str:
 
 @lru_cache(None)
 def sdk() -> str:
-    return _tool(["xcrun", "-sdk", "macosx", "--show-sdk-path"]).stdout.strip()
+    return _tool(["xcrun", "-sdk", "macosx", "--show-sdk-path"], env=xcode()).stdout.strip()
 
 
 def built(source, name, *flags) -> Path:
