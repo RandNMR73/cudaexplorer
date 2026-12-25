@@ -327,9 +327,18 @@ def checked(d) -> list:
 def compare(before, after) -> dict:
     """Two documents, point by point: the whole with the whole, and the loops in order when there are as many."""
     a, b = before["points"], after["points"]
-    pairs = [(a[0], b[0])]
-    if len(a) == len(b):
-        pairs += list(zip(a[1:], b[1:]))
+    report = before["from"] == after["from"] == "tt"        # operations side by side, with no point for the whole
+    if report:
+        left, pairs = list(a), []
+        for y in b:
+            x = next((x for x in left if x["name"] == y["name"]), None)
+            if x:
+                left.remove(x)
+                pairs.append((x, y))
+        if not pairs:
+            raise Refused("The two reports have no operation of the same name.")
+    else:
+        pairs = [(a[0], b[0])] + (list(zip(a[1:], b[1:])) if len(a) == len(b) else [])
     out = []
     for x, y in pairs:
         if x.get("unit") != y.get("unit"):
@@ -342,7 +351,7 @@ def compare(before, after) -> dict:
     if before.get("n") != after.get("n"):
         notes.append(f"They ran with different sizes: n = {before.get('n')}, and n = {after.get('n')}. A faster time may only mean less work.")
     if len(a) != len(b):
-        notes.append("They have different numbers of loops, so only the whole is compared.")
+        notes.append("They have different numbers of operations. Those of the same name are compared, in order." if report else "They have different numbers of loops, so only the whole is compared.")
     return {"before": before["id"], "after": after["id"], "titles": [before["title"], after["title"]], "points": out, "notes": notes}
 
 

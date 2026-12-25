@@ -16,6 +16,8 @@
   const side = (id) => (id === "arithmetic" ? "arithmetic" : D.chip.levels.some((x) => x.id === id) || /^move/.test(id || "") ? "memory" : "other");
   /* the colour of a point: what holds it, when something does */
   const holds = (p) => { const r = p.reading; return ["memory", "arithmetic"].includes(r.state) ? r.state : "other"; };
+  /* what a result opens on: the whole, or in a report of many operations the one that takes the most time and can be placed */
+  const first = () => (D.from === "tt" ? [...D.points].sort((a, b) => !!b.rate - !!a.rate || b.seconds - a.seconds)[0] : D.points[0]);
   const chosen = () => D.points.find((p) => p.id === on) || D.points[0];
 
   /* ---- the chart ---- */
@@ -123,7 +125,7 @@
   function details() {
     const p = chosen(), r = p.reading, list = (name, rows) => (rows.length ? [h("h3", {}, name), h("ul", {}, rows.map((x) => h("li", {}, x)))] : []);
     const sourced = (x) => { const c = x.ceiling_source.map((s) => (WORDS[s] || s).toLowerCase()).join(" and "); return `Count ${(WORDS[x.count] || x.count).toLowerCase()}, ceiling ${c || "not known"}` + (x.notes && x.notes.length ? ". " + x.notes.join(" ") : ""); };
-    $("side").replaceChildren(
+    $("side").replaceChildren(...[
       h("div", { class: "picked" }, h("h2", {}, cap(p.name)), h("p", {}, r.says)),
       ...(r.limits.length ? [h("h3", {}, "Its limits, closest first"), ...r.limits.map((x) => h("div", { class: "limit" }, h("div", { class: "row" }, h("b", {}, pct(x.share)), h("span", {}, cap(x.what))), h("div", { class: "bar" }, h("i", { class: side(x.id), style: `width:${100 * Math.min(1, x.share)}%` })), h("div", { class: "muted" }, sourced(x))))] : []),
       ...(r.steps.length ? [h("h3", {}, "What to go after, in order"), h("ol", {}, r.steps.map((s) => h("li", {}, h("b", {}, s.do), h("span", { class: "muted" }, (s.most ? `At most ${times(s.most)}` : "How much it gives isn't known") + (s.if ? (s.most ? ", if " : ", and only if ") + s.if : "."))))) ] : []),
@@ -132,7 +134,7 @@
         ...(p.whole_number ? [h("dt", {}, "Whole numbers"), h("dd", {}, `${p.whole_number.toLocaleString("en-US")} instructions, not counted as operations`)] : []),
         ...Object.entries(p.bytes || {}).flatMap(([k, b]) => [h("dt", {}, levelName(k)), h("dd", {}, b.read == null ? "Not known" : `${b.read.toLocaleString("en-US")} bytes read, ${(b.written || 0).toLocaleString("en-US")} written `, b.read == null ? null : kind(b.source))]))),
       D.chip.ceilings.length ? h("details", {}, h("summary", {}, `Ceilings of the ${D.chip.name}`), ceilings()) : null,
-      D.notes.length ? h("details", { open: true }, h("summary", {}, "Notes"), h("ul", {}, D.notes.map((x) => h("li", {}, x)))) : null);
+      D.notes.length ? h("details", { open: true }, h("summary", {}, "Notes"), h("ul", {}, D.notes.map((x) => h("li", {}, x)))) : null].filter(Boolean));
   }
   function ceilings() {
     const c = D.chip, rows = c.ceilings.filter((x) => x.cores === D.cores), scope = c.scopes.find((s) => s.id === D.cores);
@@ -161,13 +163,13 @@
     const p = chosen(), has = (id) => p.intensity[id], lim = p.reading.limits.find((x) => has(x.id)), all = D.chip.levels.map((x) => x.id).filter(has);
     level = lim ? lim.id : all[all.length - 1] || level || (D.chip.levels[0] || {}).id;
   }
-  const place = () => history.replaceState(null, "", "#" + [B ? "before=" + encodeURIComponent(B.id) : null, "id=" + encodeURIComponent(D.id), on !== D.points[0].id ? "at=" + on : null].filter(Boolean).join("&"));
+  const place = () => history.replaceState(null, "", "#" + [B ? "before=" + encodeURIComponent(B.id) : null, "id=" + encodeURIComponent(D.id), on !== first().id ? "at=" + on : null].filter(Boolean).join("&"));
   function fail(err) { $("say").replaceChildren(h("div", { class: "error", role: "alert" }, err.message)); }
   async function load(body, at, from) {
     const mine = ++turn; $("busy").hidden = false;
     try {
       const got = await call("make", body); if (mine !== turn) return;
-      D = got; B = C = null; on = at && D.points.some((p) => p.id === at) ? at : D.points[0].id; pickLevel();
+      D = got; B = C = null; on = at && D.points.some((p) => p.id === at) ? at : first().id; pickLevel();
       S = await call("state"); if (mine !== turn) return;
       menu(); draw(); place(); if (from) await before(from);
     } catch (err) { if (mine === turn) fail(err); } finally { if (mine === turn) $("busy").hidden = true; }

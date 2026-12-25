@@ -10,7 +10,7 @@
 | `from` | who counted: `cpu`, `cuda`, `amd`, `tt`, `points` (a file of yours) or `answer` (a saved answer of `why`) |
 | `cores` | the scope the ceilings are for, such as `P1`, `all8` or `chip` |
 | `chip` | `{id, name, kind, page, scopes, levels, ceilings, unknown}` |
-| `points` | a list of points. The first is the whole; the others are its loops, or a report's operations |
+| `points` | a list of points. The first is the whole and the others its loops. A Tenstorrent report has one for each operation, and none for the whole |
 | `log` | the time axis: `{id, name, start, seconds, rate, intensity, limit, what, share}` for each stretch, or empty |
 | `notes` | what to know before trusting it |
 

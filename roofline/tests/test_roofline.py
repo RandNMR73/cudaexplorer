@@ -239,6 +239,12 @@ class Kept(unittest.TestCase):
             with self.assertRaises(api.Refused):
                 api.find(bad)
 
+    def test_reports_are_compared_operation_by_operation(self):
+        d = api.make({"file": str(ROOT / "perf/backends/tt/tests/saved/blackhole_matmul")})
+        less = {**d, "points": d["points"][1:]}
+        got = api.compare(d, less)
+        self.assertEqual(([p["name"] for p in got["points"]], [p["faster"] for p in got["points"]]), (["MatmulDeviceOperation"], [1.0]))
+
     def test_text_and_data(self):
         a = api.make({"launch": "particles"})
         text = cli.show(a)
