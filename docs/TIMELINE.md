@@ -37,8 +37,7 @@ Drag across to zoom, W and S to zoom, A and D to move, 0 for the whole run, C fo
 ## The parts
 
 `timeline/timeline_view.py` turns a run into what is drawn, `timeline_api.py` has the page's calls and `cli.py` the command. The reasoning is
-`perf/backends/trace/trace_stages.py`'s, so `why` and this page can't disagree about the chain or the savings. `why` still lists a wait under the stage it was
-recorded in. A backend gets the page by filling `spans` in its record, and
+`perf/backends/trace/trace_stages.py`'s, so `why` and this page can't disagree. A backend gets the page by filling `spans` in its record, and
 `timeline` when its units share a clock and are all there ([FORMAT.md](../perf/FORMAT.md)).
 
     python3 timeline/tests/test_timeline.py
