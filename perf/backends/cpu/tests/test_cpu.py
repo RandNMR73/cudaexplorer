@@ -401,6 +401,25 @@ class Whole(unittest.TestCase):
         self.assertIn(5, [x["line"] for x in r["lines"]])
         self.assertTrue(r["causes"])
 
+    def test_a_loop_is_not_taken_for_the_one_beside_it(self):
+        """level.c: the vector loop and the one for leftover elements have the same lines, instructions and cycles. Only what they move differs."""
+        from backends import Request
+        from costs import chip, costs
+        s = source.subject(Request(HERE.parent / "planted/level.c", "level"))
+        with tempfile.TemporaryDirectory(prefix="perf-test-") as d:
+            b = source.build(s, Path(d), chip())
+            replay = source.choose_inputs(s, b, {}, chip())
+            prog, places = explain.Program(b, costs()), explain._places(replay, source.Lines(b.tmp / "probe.dSYM"))
+        n = next(p.value for p in s.params if p.role == "length")
+        vector, single = (next(r for r in prog.regions if r.loop and r.inner and any(o.data.endswith("x4") for o in r.ops) == v) for v in (True, False))
+        size, cycles = len(vector.ops), prog.analyse(vector).core
+        self.assertEqual((len(single.ops), prog.analyse(single).core), (size, cycles))
+        self.assertIs(explain._closed(s, prog, places, cycles / size, n / 4 * size), vector)
+        self.assertIs(explain._closed(s, prog, places, cycles / size, n * size), single)
+        self.assertIsNone(explain._closed(s, prog, places, cycles / size, n / 2 * size))        # some of both
+        prog.regions.append(vector)                                                             # two that fit
+        self.assertIsNone(explain._closed(s, prog, places, cycles / size, n / 4 * size))
+
     def test_samples_that_dont_fit_are_not_an_answer(self):
         def slower(*a, **k):
             rec = recorded(*a, **k)

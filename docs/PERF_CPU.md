@@ -99,6 +99,8 @@ lost most samples twice, or more of the time couldn't be checked than the first 
   says so if that fails too. Such a load also changes the program: threads that rarely run together rarely fight over a line.
 - Most of the wait is Xcode's recorder starting and saving. When a function is one loop whose instructions account for its exact cycles to within
   5%, nothing is left for a counter to explain, so nothing is recorded and the full answer takes a second or two. Pass `--record` to record anyway.
+  The loop also has to move the bytes a call moved: a vector loop and the one for its leftover elements have the same lines and can take the same
+  cycles an instruction. Until 25 December 2026 only the cycles were compared, so a vectorized loop could be called `scalar`, as `mix.c` was.
 - When five or more whole-number operations a turn hang on a counter that changes every cycle, a turn that should take 1 cycle takes 1.4 to 1.7
   here; with the same operations on values that don't change it takes 1. Fourteen such operations take only 1.96, so no number of units explains it, and
   no counter names it. That difference stays `unexplained`.

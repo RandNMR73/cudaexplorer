@@ -58,6 +58,7 @@
  {"file": "settle.c", "function": "settle", "cause": "dependency", "fixed": "settle_fixed.c", "held_out": false},
  {"file": "tone.c", "function": "tone", "cause": "dependency", "fixed": "tone_fixed.c", "held_out": false},
  {"file": "panel.c", "function": "panel", "cause": "compute", "held_out": false},
+ {"file": "level.c", "function": "level", "cause": "compute", "held_out": false},
  {"file": "shapes.c", "cause": "branch", "fixed": "shapes_fixed.c", "held_out": true},
  {"file": "arrange.c", "cause": "branch", "fixed": "arrange_fixed.c", "held_out": true},
  {"file": "inventory.c", "cause": "memory", "fixed": "inventory_fixed.c", "held_out": true},
