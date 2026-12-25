@@ -11,15 +11,17 @@ import subprocess
 import sys
 import tempfile
 import time
+import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 ROOT, PLANTED = HERE.parents[3], HERE / "planted"
 HOME = tempfile.mkdtemp(prefix="prove-test-")
 os.environ["KERNEL_EXPLORER_HOME"] = HOME                               # never the user's own state
 sys.path.insert(0, str(ROOT / "chip"))
-from chipsuite import stages                                            # noqa: E402
+from chipsuite import folder, stages, verilator                                            # noqa: E402
 
 PROVE = stages.find("prove")
 HAVE = all(stages.program(n) for n in ("yosys", "sby", "z3"))
@@ -34,8 +36,8 @@ def command(folder, *options):
     return [sys.executable, str(ROOT / "explorer.py"), "chip", "prove", str(folder), *options, "--json"]
 
 
-def ask(folder, *options):
-    got = subprocess.run(command(folder, *options), capture_output=True, text=True, cwd=ROOT)
+def ask(design, *options):
+    got = subprocess.run(command(design, *options), capture_output=True, text=True, cwd=ROOT)
     return json.loads(got.stdout)
 
 
@@ -348,6 +350,18 @@ class ByWayOfVerilator(unittest.TestCase, Made):
         self.assertEqual(got["status"], "unknown")
         self.assertIn(self.line("assign busy"), [m["line"] for m in got["messages"] if m["level"] == "error"])
         self.assertNotIn("proven", json.dumps(got["data"]["properties"]))
+
+    def test_a_net_that_was_never_declared(self):
+        got = ask(self.changed(".moving(few_moving));", ".moving(few_movin));"))
+        self.assertIn(self.line(".moving(few_moving));"), [m["line"] for m in got["messages"] if "implicitly declared" in m["text"]])
+        self.assertNotEqual(got["status"], "pass")
+
+    def test_without_verilator(self):
+        with mock.patch.object(verilator, "tool", lambda: types.SimpleNamespace(name="verilator", path=None)), mock.patch.dict(stages._tools, clear=True):
+            got = stages.run("prove", folder.Folder(self.PACKAGES))
+        self.assertEqual(got["status"], "unknown")
+        self.assertIn("brew install verilator", got["answer"])
+        self.assertIn(4, [m["line"] for m in got["messages"] if m["level"] == "error"])
 
     def test_the_way_on_is_a_block_that_can_be_read(self):
         """Abacus's top looks into another module by name, which can't become plain Verilog. Its chip can be read."""

@@ -408,6 +408,8 @@ class Properties(Work):
             (found or lost or [{}])[0].update({"help": asks("block", block, why)} if found or lost else {})
         elif found and found[0].get("line"):
             on = " Change that line, or move what it does out of the block that you want to prove."
+        if self.reader.how == "auto" and not any(t.name == "verilator" for t in self.job.stage.tools()):
+            on += " Verilator reads more than Yosys, and isn't installed: brew install verilator."
         return {"status": "unknown", "answer": f"Couldn't tell: {who}, so {'none of its ' + str(n) + ' properties was' if n > 1 else 'its property was not' if n else 'nothing was'} checked.{on}",
                 "messages": [*found, *lost], "printed": "" if err.found else err.said, "data": {"properties": [], "not_checked": [{"kind": p.kind, "file": p.file, "line": p.line, "text": p.text, "why": "the design can't be read"} for p in props],
                                                                                               "fitting": [], "readable": block},
