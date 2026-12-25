@@ -16,6 +16,7 @@ from . import bench, changed, foreign, recorder, running
 from . import store as S
 
 VERBS = ("record", "guard", "bisect")
+PATHS = 3000                        # in a difference; smaller ones are added up
 SLOWER, UNSURE = 3, 4               # exit codes: 1 stays for what couldn't run at all
 
 
@@ -183,6 +184,8 @@ def begin() -> str:
 def side(store, said, args) -> tuple:
     """(pieces, what to call them) for A or B: a version, two times with .. between, or runs by their ids."""
     q = {k: v for k, v in how(args).items() if k in ("program", "labels")}
+    if getattr(args, "exact", False):               # the page names a program whole
+        q["exact"] = True
     if ".." in said:
         a, b = said.split("..", 1)
         try:
@@ -230,11 +233,52 @@ def recorded_change(store, args) -> tuple:
     return d, changed.commits(d, a, b), (x, y), b[0]["program"]
 
 
+def paths_change(store, args, sides) -> dict | None:
+    """The difference as one flame, in the form of perf/flame.py's difference(), for the view that draws those. None when it is about single runs: paths are kept by time, not by run."""
+    trees, runs, done = [], [], True
+    for said, rows in zip(args.ids, sides):
+        q = {"program": rows[0]["program"], "exact": True, "labels": dict(args.label or [])}
+        if ".." in said:
+            a, b = said.split("..", 1)
+            q.update(version=args.version, since=moment(a) if a else None, until=moment(b) if b else None)
+        elif rows[0]["run"] in said.split(","):
+            return None
+        else:
+            q["version"] = rows[0]["version"]
+        trees.append(store.tree(**q))
+        runs.append(len({(p["owner"], p["run"]) for p in rows}))
+        done = done and all(p["facts"].get("complete") for p in rows)
+    if not all(trees):
+        return None
+    wholes = [sum(u + s for u, s, _ in t.values()) or 1 for t in trees]
+    by = [1 / 1e9 / n for n in runs] if done else [100 / w for w in wholes]
+    frames, stacks, values, rest = {}, [], [], [0.0, 0.0, 0.0]
+    table = {}
+    for i, t in enumerate(trees):
+        for path, (u, s, k) in t.items():           # matched by function and file, not by line: a change moves lines
+            r = table.setdefault(tuple((f[0], f[1]) for f in path), [path, 0.0, 0.0, 0.0])
+            v = (u + s) * by[i]
+            r[0] = path
+            r[1 + i] += v
+            r[3] += v * v / k if k else 0
+    for path, a, b, e in sorted(table.values(), key=lambda r: -max(r[1], r[2])):
+        if len(stacks) < PATHS:
+            stacks.append([frames.setdefault(f, len(frames)) for f in path])
+            values.append([len(stacks) - 1, a, b, 1.96 * e ** 0.5])
+        else:
+            rest = [rest[0] + a, rest[1] + b, rest[2] + e]
+    if any(rest):
+        stacks.append([frames.setdefault(("all smaller paths", "", 0, "part"), len(frames))])
+        values.append([len(stacks) - 1, rest[0], rest[1], 1.96 * rest[2] ** 0.5])
+    return {"format": 1, "id": "busy", "name": "Processor time per run" if done else "Share of the processor time", "unit": "s" if done else "%", "source": "sampled", "before": wholes[0] * by[0], "after": wholes[1] * by[1],
+            "frames": [list(f) for f in frames], "stacks": stacks, "values": values}
+
+
 def compare(args, bold) -> int | None:
     """`compare` between recorded runs; None leaves it to cli.py."""
     if len(args.ids) == 2 and all(Path(x).is_file() for x in args.ids):
         d = changed.compare(*([foreign.piece(foreign.read(x))] for x in args.ids))
-        print(json.dumps(d, indent=1) if args.json else changed.text(d, None, "the later one", bold, cli.wrap, cli.columns))
+        print(json.dumps(changed.brief(d)) if args.brief else json.dumps(d, indent=1) if args.json else changed.text(d, None, "the later one", bold, cli.wrap, cli.columns))
         return 0
     if not (args.program or args.version or args.label or any(".." in x for x in args.ids)):
         return None

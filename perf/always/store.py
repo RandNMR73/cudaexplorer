@@ -302,9 +302,15 @@ class Store:
     # --- looking ---
 
     @staticmethod
-    def which(program=None, version=None, labels=None, since=None, until=None, run=None) -> tuple:
-        """The WHERE of a search, over series s and a time t. A program matches by any part of its name, a version by its beginning."""
+    def which(program=None, version=None, labels=None, since=None, until=None, run=None, exact=False) -> tuple:
+        """The WHERE of a search, over series s and a time t. A program matches by any part of its name, a version by its beginning; with exact, both only as they are."""
         out, args = ["1"], []
+        if exact:
+            for sql, v in (("s.program = ?", program), ("s.version = ?", version)):
+                if v is not None:
+                    out.append(sql)
+                    args.append(v)
+            program = version = None
         for sql, v in (("instr(lower(s.program), lower(?))", program), ("substr(s.version, 1, length(?1)) = ?1".replace("?1", "?"), version)):
             if v:
                 out.append(sql)
