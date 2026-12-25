@@ -18,6 +18,7 @@ DEPTHS = [
      "proof": ["perf/backends/trace/tests/test_trace.py::Formats.test_any_chrome_trace", "perf/backends/trace/tests/test_samples.py::Samples.test_a_real_go_profile", "perf/backends/trace/tests/test_ml.py::Planted.test_every_answer_written_down_first_is_found", "perf/backends/trace/tests/test_counters.py::Planted.test_every_answer_written_down_first_is_found",
                "perf/backends/trace/tests/test_nsys.py::Planted.test_every_answer_written_down_first_is_found", "perf/backends/trace/tests/test_memory.py::Planted.test_every_answer_written_down_first_is_found"]},
 ]
+ENERGY_NEEDS = 'power readings in the timeline, with their times. This one holds only what ran when'
 
 
 def mine(path) -> bool | None:

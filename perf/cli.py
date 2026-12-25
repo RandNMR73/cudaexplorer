@@ -33,8 +33,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import backends  # noqa: E402
 import depths  # noqa: E402
-import energy  # noqa: E402
 import flame  # noqa: E402
+import energy  # noqa: E402
 import record  # noqa: E402
 
 PROG = "python3 explorer.py"
@@ -68,10 +68,10 @@ def hardware(only=None, suffix=None) -> list[dict]:
     """Every backend and whether it can run here. One that is broken is a row with an error. With a suffix, only those that take it are asked."""
     rows = []
     for name in [only] if only else backends.names():
-        row = {"name": name, "title": name, "suffixes": [], "ready": False, "why": "", "setup": "", "cost": "", "targets": [], "programs": False, "once": False, "runs": 1, "default": False, "flags": False, "languages": [], "asked": [], "depths": []}
+        row = {"name": name, "title": name, "suffixes": [], "ready": False, "why": "", "setup": "", "cost": "", "targets": [], "programs": False, "once": False, "runs": 1, "own_energy": False, "default": False, "flags": False, "languages": [], "asked": [], "depths": []}
         try:
             mod = backends.load(name)
-            row.update(title=mod.TITLE, suffixes=list(mod.SUFFIXES), programs=bool(getattr(mod, "PROGRAMS", False)), once=bool(getattr(mod, "ONCE", False)), runs=getattr(mod, "RUNS", 1), default=bool(getattr(mod, "DEFAULT", False)), flags=bool(getattr(mod, "FLAGS", False)), languages=backends.languages(mod), asked=list(getattr(mod, "ASKED", ())))
+            row.update(title=mod.TITLE, suffixes=list(mod.SUFFIXES), programs=bool(getattr(mod, "PROGRAMS", False)), once=bool(getattr(mod, "ONCE", False)), runs=getattr(mod, "RUNS", 1), own_energy=bool(getattr(mod, "OWN_ENERGY", False)), default=bool(getattr(mod, "DEFAULT", False)), flags=bool(getattr(mod, "FLAGS", False)), languages=backends.languages(mod), asked=list(getattr(mod, "ASKED", ())))
             if suffix is not None and suffix not in mod.SUFFIXES:
                 rows.append(row)
                 continue
@@ -346,7 +346,13 @@ def compare(a, b) -> dict:
         notes.append("The source is the same in both, so any difference comes from the build, the settings or noise.")
     if ma["source"] in ("measured", "sampled", "translated"):
         notes.append("These are two separate runs. Anything else the machine was doing is in the difference.")
-    return {"a": a["id"], "b": b["id"], "verdict": verdict, "cost_ratio": ratio, "source": ma["source"], "before": ma, "after": mb, "causes": causes,
+    used = None
+    if ra.get("energy") or rb.get("energy"):
+        used = energy.compare(ra.get("energy"), rb.get("energy"))
+        used["warning"] = None if count else energy.warning(ratio["value"], used)
+        if used["warning"]:
+            notes.insert(0, used["warning"])
+    return {"a": a["id"], "b": b["id"], "verdict": verdict, "energy": used, "cost_ratio": ratio, "source": ma["source"], "before": ma, "after": mb, "causes": causes,
             "notes": notes}
 
 
@@ -533,6 +539,22 @@ def overhead_lines(rows, most=10) -> list[str]:
     return out + [x for why, names in unseen.items() for x in wrap(f"Not seen: {', '.join(names)}. Why: {why}", "  ", "    ")]
 
 
+def energy_lines(k) -> list[str]:
+    """Where the energy went, by cause and by line, each beside its share of the time: the two differ, and that is what to look for."""
+    e, rec = k["record"]["energy"], k["record"]
+    total, out = e.get("joules"), []
+    if not total:
+        return out
+    time_, at = {c["id"]: c["share"] for c in rec["causes"]}, {(l["file"], l["line"]): l["share"] for l in rec["lines"]}
+    if e.get("causes"):
+        rows = [[f"  {c['id']}", energy.amount(c["joules"]), part(c["joules"] / total), part(time_.get(c["id"], 0.0)), c["kind"]] for c in e["causes"][:8]]
+        out += ["", *columns([["  by cause", "energy", "of it", "of the time", ""], *rows], right=(1, 2, 3))]
+    if e.get("lines"):
+        rows = [[f"  {text(Path(str(l['file'])).name)}:{l['line']}", energy.amount(l["joules"]), part(l["joules"] / total), part(at.get((l["file"], l["line"]), 0.0)), source_line(k, l)] for l in e["lines"][:5]]
+        out += ["", *columns([["  by line", "energy", "of it", "of the time", ""], *rows], right=(1, 2, 3))]
+    return out
+
+
 def limit_text(rec) -> str:
     m, l = rec["metric"], rec["limit"]
     if not l:
@@ -586,7 +608,7 @@ def answer_text(k, bold=lambda s: s) -> str:
         if got:
             out += ["", *flames.lines_text(got, bold)]
     if rec.get("energy"):
-        out += ["", bold("Energy")] + [x for said in energy.said(rec["energy"]) for x in wrap(said, "  ")]
+        out += ["", bold("Energy")] + [x for said in energy.said(rec["energy"]) for x in wrap(said, "  ")] + energy_lines(k)
     if rec.get("overheads"):
         out += ["", bold("Overhead, one by one")] + overhead_lines(rec["overheads"])
     if rec.get("stages"):
@@ -613,7 +635,10 @@ def answer_text(k, bold=lambda s: s) -> str:
     if look:
         out += ["", bold("Look closer")] + [x for c in look for x in wrap(f"{text(c['text'])}:", "  ") + [f"    {pasteable(text(c['command']), False)}"]]
     if k["id"] and flame_file(k["id"]).is_file():
-        out += ["", bold("By path of calls"), f"    {PROG} flame {k['id']} --width {' | '.join(w['id'] for w in flame_of(k)['widths'])}"]
+        import flames
+        with contextlib.suppress(Refused):          # a file of paths that can't be read costs the paths, not the answer
+            f = flame_of(k)
+            out += ["", bold("By path of calls"), *wrap(f"--width can be {', '.join(w['id'] for w in f['widths'])}:", "  "), f"    {pasteable(PROG, False)} flame {k['id']} --width {flames.chosen(f)['id']}"]
     more = [f"{len(rec[n])} {n if len(rec[n]) > 1 else n[:-1]}" for n in ("moves", "spans") if rec[n]]
     out += ["", (f"Saved as {k['id']}." if k["id"] else "Not saved.") + (f" It also holds {' and '.join(more)}: add --json." if more else "")]
     return "\n".join(out)
@@ -645,6 +670,13 @@ def compare_text(d, a, b, bold=lambda s: s) -> str:
     unit = text(ma["unit"])
     rows = [["", "before", "after", "change", ""], ["cost", num(ma["value"]), num(mb["value"]), f"{mb['value'] - ma['value']:+.3g}", f"{unit}, {d['source']}"]]
     rows += [["  " + ("this profiler" if c["id"] == "profiler" else c["id"]), num(c["before"]), num(c["after"]), f"{c['after'] - c['before']:+.3g}", ""] for c in d["causes"]]
+    e = d["energy"]
+    if e and e["ratio"]:
+        x, y = e["before"], e["after"]
+        rows.append(["energy", energy.amount(x["value"]), energy.amount(y["value"]), times(e["ratio"]["value"]), energy.SAY[x["source"]]])
+        said += {"less": " It uses less energy.", "more": " It uses more energy.", "unclear": f" {e['why']}"}[e["verdict"]]
+    elif e:
+        said += f" {e['why']}"
     return "\n".join([bold(x) for x in wrap(said)] + [""] + columns(rows, right=(1, 2, 3)) + [""] + [x for n in d["notes"] for x in wrap(n, "  - ")]
                      + [f"Compared {a['id']} with {b['id']}."])
 

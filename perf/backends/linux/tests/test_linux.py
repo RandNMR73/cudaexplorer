@@ -289,5 +289,19 @@ class Script(unittest.TestCase):
             self.assertNotIn(word, code)
 
 
+
+class Untested(unittest.TestCase):
+    def test_a_recording_that_does_not_say_it_is_made_up_is_marked_untested_first(self):
+        text = (HERE / "planted/graph.linuxlog").read_text()
+        kept = "".join(line for line in text.splitlines(True) if "made_up" not in line)
+        self.assertNotEqual(kept, text)
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "real.linuxlog"
+            p.write_text(kept)
+            rec = why(p)
+        self.assertTrue(rec["answer"].startswith("Untested: "), rec["answer"])
+        self.assertTrue(any("on a real Linux machine" in c for c in rec["caveats"]), rec["caveats"])
+
+
 if __name__ == "__main__":
     unittest.main()

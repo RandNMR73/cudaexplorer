@@ -100,7 +100,7 @@ def _add_whole(mod, file) -> None:
     mod.why = lambda request: more.why(request) if request.command else one(request)
     targets = mod.targets
     mod.targets = lambda: targets() + more.PROGRAM_TARGETS
-    mod.PROGRAMS, mod.ONCE, mod.RUNS, mod.DEFAULT = True, more.ONCE, more.RUNS, getattr(more, "DEFAULT", False)
+    mod.PROGRAMS, mod.ONCE, mod.RUNS, mod.DEFAULT, mod.OWN_ENERGY = True, more.ONCE, more.RUNS, getattr(more, "DEFAULT", False), getattr(more, "OWN_ENERGY", False)
 
 
 def settle(fits, path) -> list[str]:
@@ -146,6 +146,9 @@ def why(request: Request, name: str | None = None) -> dict:
     if request.command and not getattr(mod, "PROGRAMS", False):
         raise LookupError(f"{mod.TITLE} can't explain a whole running program yet. It takes {' '.join(mod.SUFFIXES)}.")
     rec = mod.why(request)
+    if "energy" not in rec and getattr(mod, "ENERGY_NEEDS", ""):
+        import energy
+        rec["energy"] = energy.unknown(mod.ENERGY_NEEDS)
     bad = record.problems(rec)
     if rec.get("backend") != name:
         bad.append(f"backend is {rec.get('backend')!r}, not {name!r}")

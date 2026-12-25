@@ -1070,19 +1070,33 @@ static void refresh(void) {
     }
     vm_deallocate(mach_task_self(), (vm_address_t)list, n * sizeof *list);
 }
+/* a thread's energy so far in nJ, by macOS's own count: all of it, and on performance cores. libproc's PROC_PIDTHREADCOUNTS isn't in the public headers
+   (xnu's proc_info_private.h): where it's missing both stay 0, and the answer has no energy by line. A running thread's count is fresh once it was stopped. */
+static void energy_of(uint64_t tid, uint64_t out[2]) {
+    struct { uint16_t n, a; uint32_t b; struct { uint64_t instructions, cycles, user, system, nj; } of[2]; } c;
+    memset(&c, 0, sizeof c);
+    out[0] = out[1] = 0;
+    int e = errno;
+    if (proc_pidinfo(getpid(), 34, tid, &c, sizeof c) == (int)sizeof c && c.n == 2) { out[0] = c.of[0].nj + c.of[1].nj; out[1] = c.of[0].nj; }
+    errno = e;
+}
+static uint64_t looker_tid;
 static void task_out(T *t) {
     task_events_info_data_t e;
     mach_msg_type_number_t n = TASK_EVENTS_INFO_COUNT;
     if (task_info(mach_task_self(), TASK_EVENTS_INFO, (task_info_t)&e, &n)) return;
     struct rusage_info_v6 r;
     memset(&r, 0, sizeof r);
+    uint64_t ours[2] = {0, 0};
+    if (looker_tid) energy_of(looker_tid, ours);
     proc_pid_rusage(getpid(), RUSAGE_INFO_V6, (rusage_info_t *)&r);
     task_vm_info_data_t v;
     mach_msg_type_number_t m = TASK_VM_INFO_COUNT;
     memset(&v, 0, sizeof v);
     task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&v, &m);
     PUT(t, R_TASK, now(), e.faults, e.pageins, e.cow_faults, e.syscalls_unix, e.syscalls_mach, e.csw, r.ri_runnable_time, r.ri_user_time, r.ri_system_time,
-        v.decompressions, r.ri_user_ptime + r.ri_system_ptime, r.ri_cycles, r.ri_pcycles, r.ri_diskio_bytesread, r.ri_diskio_byteswritten);
+        v.decompressions, r.ri_user_ptime + r.ri_system_ptime, r.ri_cycles, r.ri_pcycles, r.ri_diskio_bytesread, r.ri_diskio_byteswritten,
+        r.ri_energy_nj, r.ri_penergy_nj, ours[0]);
 }
 static void look_at(T *t, int k) {
     thread_extended_info_data_t x;
@@ -1117,15 +1131,18 @@ static void look_at(T *t, int k) {
         }
         if (o) python = python_frames(t, o, w + native, 1);
     }
+    uint64_t nj[2];
+    energy_of(known[k].tid, nj);
     thread_resume(known[k].port);
     uint64_t h = stack_out(t, w, native, python);
-    PUT(t, R_SAMPLE, at, known[k].tid, x.pth_user_time, x.pth_system_time, x.pth_run_state | (uint64_t)(uint32_t)x.pth_curpri << 32, h);
+    PUT(t, R_SAMPLE, at, known[k].tid, x.pth_user_time, x.pth_system_time, x.pth_run_state | (uint64_t)(uint32_t)x.pth_curpri << 32, h, nj[0], nj[1]);
 }
 static void *look(void *arg) {
     (void)arg;
     pthread_setname_np("perf-whole");
     pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
     looker = pthread_mach_thread_np(pthread_self());
+    pthread_threadid_np(0, &looker_tid);
     T *t = me();
     if (!t) return 0;
     t->busy = 1;
@@ -1217,6 +1234,7 @@ static void after_fork(void) {
     born = now();
     atomic_fetch_add(&generation, 1);
     base = 0;
+    looker_tid = 0;
     memset((void *)fds, 0, sizeof fds);
     memset((void *)waiting_on, 0, sizeof waiting_on);
     T *mine = pthread_getspecific(key);

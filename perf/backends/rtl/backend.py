@@ -5,6 +5,7 @@ from backends import Ready, Request
 
 TITLE = "RTL simulation"
 SUFFIXES = (".tva", ".matmul")            # a design that runs .c or .cpp files is named with --target, so ordinary C still goes to the CPU without asking
+ENERGY_NEEDS = "how often each wire changes, which a recording here already has, times the energy of each cell, which needs the design synthesised for a named process; until it is laid out the wires' own part is a guess"
 DEPTHS = [
     {"depth": 4, "names": r"\b(rtl|verilog|systemverilog|vortex|tiny(-| )?(gpu|tpu)?|open ?source (cpu|gpu|core)|own chip|custom chip|fpga|asic)\b", "state": "simulated", "can": "every cycle and every wait of a program on a design whose source you have",
      "cannot": "a chip whose source isn't public, or the clock a real one would reach", "do": "`python3 explorer.py hardware rtl` for the designs there are, then why FILE --on rtl --target ID", "next": "Describe your design as docs/PERF_RTL.md says",

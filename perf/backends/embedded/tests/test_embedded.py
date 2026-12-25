@@ -45,6 +45,16 @@ class MadeUp(unittest.TestCase):
             self.assertTrue(any("real hardware" in c for c in rec["caveats"]))
             self.assertTrue(all(a["predicted"] is None for a in rec["advice"]))
 
+    def test_a_meters_reading_is_used_and_nothing_is_said_without_one(self):
+        old = MADE / "pi3_hops.boardlog"
+        self.assertEqual(why(old)["energy"]["kind"], "unknown")
+        with tempfile.TemporaryDirectory() as d:
+            new = Path(d) / "pi3.boardlog"
+            new.write_text(old.read_text().replace("\nstat\n", "\nenergy 2.5 0.812 the whole board, from a USB meter\nstat\n", 1))
+            e = why(new)["energy"]
+        self.assertEqual((e["joules"], e["kind"], e["source"], e["covers"]), (2.5, "measured", "recorded", "the whole board, from a USB meter"))
+        self.assertAlmostEqual(e["watts"]["average"], 2.5 / 0.812)
+
     def test_pi3_waits_for_memory(self):
         rec = why(MADE / "pi3_hops.boardlog")
         got = shares(rec)

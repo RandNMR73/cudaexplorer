@@ -25,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import attempts  # noqa: E402
 import cli  # noqa: E402
 import closeups  # noqa: E402
+import energy  # noqa: E402
 import flames  # noqa: E402
 import record  # noqa: E402
 
@@ -43,7 +44,7 @@ HELP = ("Says why a function is slow on the hardware here, from evidence. Call e
         "To make a program faster: start_goal once, read `next` in its answer, change the code yourself, call try_change, and repeat until `stop` says so; then finish_goal gives the gain to report. "
         "To read what a compiler made of a file at any step, call forms. For what a chip is made of call chip, and to time a few instructions here call ask_chip. "
         "To design a chip from Verilog, call designs: it lists the stages from source to layout. Then run_stage, change one thing, run_stage again, and read since_last.")
-PARTS = ("summary", "target", "subject", "workload", "metric", "limit", "causes", "units", "moves", "spans", "stages", "operations", "overheads", "device_time", "counters", "series", "steps", "labels", "part", "lines", "advice", "caveats")
+PARTS = ("summary", "target", "subject", "workload", "metric", "limit", "causes", "units", "moves", "spans", "stages", "operations", "overheads", "device_time", "counters", "series", "steps", "labels", "part", "lines", "energy", "advice", "caveats")
 
 
 def tool(name, title, about, props, required=(), runs=False):
@@ -53,6 +54,7 @@ def tool(name, title, about, props, required=(), runs=False):
 
 
 STR, ID = {"type": "string"}, {"type": "string", "description": "a record's id from explain or history, or \"last\""}
+BY = {"type": "string", "enum": ["time", "energy"], "description": "time when left out. energy ranks and judges by joules, where they are known, and is refused where not"}
 TOOLS = [
     tool("hardware", "List hardware, or how deep it goes for one", "The kinds of hardware this can explain, whether each can run here, what it needs if not, what it costs, "
          "the files it takes and its targets. With name: how deep this goes for that processor, known here or not. `depth` is what works today (null for a name nobody here knows), each of `ways` says what it can and can't tell, whether it was ever checked on the real chip "
@@ -86,7 +88,7 @@ TOOLS = [
           "line": {"type": "integer", "minimum": 1, "description": "for longest: only this source line"},
           "cause": {**STR, "description": "for longest: only this cause"}}, ["id", "what"]),
     tool("compare", "Compare two records", "What changed between two saved records of the same work on the same machine; anything else is refused. "
-         "cost_ratio is B over A, so below 1 is faster. In causes, `profiler` is this profiler's own work, not the program's.", {"a": {**ID, "description": "the earlier record's id"}, "b": {**ID, "description": "the later record's id"}}, ["a", "b"]),
+         "cost_ratio is B over A, so below 1 is faster. In causes, `profiler` is this profiler's own work, not the program's. `energy` has the joules before and after, and a warning when one is faster but uses more.", {"a": {**ID, "description": "the earlier record's id"}, "b": {**ID, "description": "the later record's id"}}, ["a", "b"]),
     tool("flame", "Where memory and time went, by path of calls", "For a saved answer about a whole program, without running anything: the largest paths of calls, or lines, for one amount. width: peak is memory held at the peak moment, end is memory still held at exit "
          "(not always a leak), bytes and count are all allocations over the run (churn), time is the way from start to end and busy is processor time over all threads. Memory by calls is sampled: each row's `error` is its range, 19 times in 20. `memory` says what the whole "
          "footprint was made of, with what is unexplained. With against, what changed since an earlier answer.",
@@ -98,7 +100,7 @@ TOOLS = [
          {"file": {**STR, "description": "only this file, as an absolute path"}, "limit": {"type": "integer", "minimum": 1, "maximum": 200, "description": "20 when left out"}}),
     tool("next_steps", "What to fix next", "For a saved record, without running anything: the bottlenecks in order, each with its share of the time, where it is, the evidence, what to try, and `at_most`, the most that fixing it "
          "could save. at_most is arithmetic, not a prediction: a cause with 40% of the time can't save more than 40%. `aside` is time that no change to the program can save: this profiler's own, and other programs'. `lines` is the same for the costliest lines, all their causes together. `limits` is how near the hardware's least possible time it is, or \"not known\".",
-         {"id": ID}, ["id"]),
+         {"id": ID, "by": BY}, ["id"]),
     tool("start_goal", "Begin making a program faster", "Begins a record of attempts for one program or function: runs it as it is, checks that its results are right, times it several times and explains it. "
          "The answer has `next` (bottlenecks in order) and the goal's id. Then edit the code yourself and call try_change. Nothing here edits your files. "
          "Give file with function, or command with folder and safe_to_repeat. Always give one check: check, same_output or expected_file. Takes from seconds to minutes: a command runs about 14 times.",
@@ -118,9 +120,10 @@ TOOLS = [
           "inputs": {"type": "object", "additionalProperties": {"type": ["number", "string", "boolean"]}, "description": "with file: argument name to its value, or to an array's length"},
           "aim": {"type": "string", "enum": ["time", "memory"], "description": "with command: memory makes it a goal to hold less at the peak. The verdicts are then smaller and larger, and time is only noted. time when left out"},
           "runs": {"type": "integer", "minimum": 1, "maximum": 100, "description": "timings of each version; 5 for a command. 15 or more make a small gain clearer"},
+          "by": BY,
           "note": {**STR, "description": "what the goal is, in your words"}}, runs=True),
     tool("try_change", "Measure a change", "Call it after you edited the code, with one change at a time. It builds, checks the results, times the new code beside the best version so far, in turns, explains it, and keeps the attempt "
-         "whatever came of it. verdict: faster; slower; unclear (the difference is inside the noise, so it is not a gain); wrong (it broke: never a gain, however fast). Only a faster one becomes the new best; after any other, "
+         "whatever came of it. verdict: faster; slower; unclear (the difference is inside the noise, so it is not a gain); wrong (it broke: never a gain, however fast); for a goal by energy, less or more. `energy.warning` says when time and energy went opposite ways. Only a gain becomes the new best; after any other, "
          "put the files back from best_files before the next idea, unless you want to keep building on it. Code that was already tried is refused. The answer lists every attempt, what to do next, and `stop`.",
          {"note": {**STR, "description": "what you changed and why, in a few words. Kept, so that nobody tries it twice"},
           "cause": {**STR, "description": "the id of the bottleneck in next that this is meant to fix"},
@@ -215,7 +218,7 @@ def summary(k) -> dict:
     r = k["record"]
     return {"id": k["id"], "answer": r["answer"], **({"failed": r["failed"]} if r.get("failed") else {}), "main_cause": record.main_cause(r), "backend": r["backend"], "target": r["target"], "subject": r["subject"],
             "workload": r["workload"], "metric": r["metric"], "limit": r["limit"], "causes": r["causes"], "unexplained": r["unexplained"],
-            "lines": sorted(r["lines"], key=lambda l: -l["share"])[:5], "advice": r["advice"], **({"memory": m} if (m := flames.memory(k)) else {}), "caveats": r["caveats"],
+            "lines": sorted(r["lines"], key=lambda l: -l["share"])[:5], "advice": r["advice"], **({"memory": m} if (m := flames.memory(k)) else {}), "caveats": r["caveats"], "energy": energy.said(r["energy"]) if r.get("energy") else None,
             "in_record": {n: len(r.get(n, [])) for n in ("lines", "units", "moves", "spans", "stages", "operations", "overheads", "device_time", "counters", "series", "steps", "labels")}}
 
 
@@ -488,7 +491,7 @@ class Server:
     def do_next_steps(self, args):
         k = cli.find(args["id"])
         r = k["record"]
-        todo = attempts.plan(k)
+        todo = attempts.plan(k, by=args.get("by", "time"))
         return {"id": k["id"], "command": k["request"].get("command"), **todo, "limits": todo["limits"] or "not known", "caveats": r["caveats"]}
 
     def do_flame(self, args):
@@ -499,7 +502,7 @@ class Server:
     def do_start_goal(self, args):
         if ("file" in args) == ("command" in args):
             raise cli.Refused("Give either file, with function, or command.")
-        argv = ["optimize", "--brief", *(f"--{k}={args[k]}" for k in ("on", "target", "threads", "runs", "note", "flags") if k in args)]
+        argv = ["optimize", "--brief", *(f"--{k}={args[k]}" for k in ("on", "target", "threads", "runs", "note", "flags", "by") if k in args)]
         argv += [f"--{k}={shlex.join(self.words(args, k))}" for k in ("check", "build") if k in args]
         argv += ["--same-output"] * bool(args.get("same_output")) + ([f"--expect={args['expected_file']}"] if "expected_file" in args else [])
         argv += ["--memory"] * (args.get("aim") == "memory")
