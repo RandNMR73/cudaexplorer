@@ -101,8 +101,8 @@ def leaves(info, die, at=0, name="", deep=0):
         said = name + ("" if f["kind"] == "base" else f["name"])
         if t is not None and t.tag in dwarf.STRUCTS and t.tag != "union_type" and f["bytes"] and deep < 4 and info.size(t) == f["bytes"]:
             inner = leaves(info, t, at + f["at"], said + "." if f["kind"] != "base" else name, deep + 1)
-            if swift and len(inner) == 1 and inner[0]["name"].endswith("._value"):
-                inner = []                                  # Double and Int are structs of one value there
+            if len(inner) == 1 and f["kind"] != "base" and inner[0]["name"][len(said) + 1:][:1] in ("_", ""):
+                inner = []                                  # Swift's Double and std::atomic are structs of one value, with a name of the library's own
             if inner:
                 out += inner
                 continue
