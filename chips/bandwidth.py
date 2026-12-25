@@ -56,7 +56,7 @@ def answers(samples):
     out = {}
     for k, all_ in of.items():
         v = sorted(map(gbs, all_))
-        out[k] = {"gbs": v[-1], "middle": statistics.median(v), "low": v[0], "cycle": max(map(cycle, all_)), "n": len(v), "when": max(s["when"] for s in all_), "busy": statistics.median(s["busy"] for s in all_)}
+        out[k] = {"gbs": v[-1], "middle": statistics.median(v), "low": v[0], "cycle": max(map(cycle, all_)), "cycles": sorted(map(cycle, all_)), "n": len(v), "when": max(s["when"] for s in all_), "busy": statistics.median(s["busy"] for s in all_)}
     return out
 
 

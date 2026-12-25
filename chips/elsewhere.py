@@ -7,6 +7,7 @@ chips/tests/test_chips.py fails when a page says "not known" of something anothe
 from __future__ import annotations
 
 import json
+import statistics
 import sys
 from pathlib import Path
 
@@ -26,6 +27,11 @@ SAME = {("front", "Cost of a wrongly guessed branch"): ("core", "guess", "latenc
 
 LESS = {"Loads that fit in the window": 2}      # the page counts those between two loads, core/chips the two as well
 
+BY = "python3 chips/bandwidth.py"
+# facts about one core that bandwidth.py answers too, where the page's own question got no answer: the kind of core, where the data is, and what is done
+ALONE = {("e_l2", "Read by one core"): ("E", "l2", "read"), ("e_l2", "Written by one core"): ("E", "l2", "write"), ("memory", "Written by one efficiency core"): ("E", "memory", "write"),
+         ("memory", "Read by one efficiency core"): ("E", "memory", "read"), ("memory", "Read by one performance core"): ("P", "memory", "read"), ("memory", "Written by one performance core"): ("P", "memory", "write")}
+
 
 def other(id_, folder):
     f = ROOT / f"{folder}/chips/{id_}.json"
@@ -34,6 +40,9 @@ def other(id_, folder):
 
 def found(id_, unit, name):
     """The value another file has for this fact, or None. `unit` begins with the kind of core, as p_front."""
+    if (unit, name) in ALONE and len(got := bandwidth.answers(bandwidth.kept(id_)[1]).get((*ALONE[unit, name], 1), {}).get("cycles", ())) >= 5:
+        return {"value": round(statistics.median(got), 2), "unit": "bytes/cycle", "kind": "measured", "source": BY, "spread": [round(got[0], 2), round(got[-1], 2)], **days(id_, ALONE[unit, name]),
+                "note": f"In order, over {size(ALONE[unit, name])} of its own: the middle one of {len(got)} samples. Cycles are that core's own."}
     kind, _, rest = unit.partition("_")
     if (rest, name) not in SAME:
         return None
@@ -44,9 +53,18 @@ def found(id_, unit, name):
     return v
 
 
+def size(key):
+    n = bandwidth.SIZES[key[0]][key[1]]
+    return f"{n >> 20} MB" if n >= 1 << 20 else f"{n >> 10} KB"
+
+
+def days(id_, key):
+    return {"when": bandwidth.answers(bandwidth.kept(id_)[1])[(*key, 1)]["when"], "on": json.loads((HERE / f"{id_}.json").read_text(encoding="utf-8"))["name"]}
+
+
 def taken(f):
     """Whether this fact isn't the page's own: not known, or copied from another file here."""
-    return f["kind"] == "unknown" or f["source"].startswith(("python3 core/measure.py", "python3 cache/measure.py"))
+    return f["kind"] == "unknown" or f["source"].startswith(("python3 core/measure.py", "python3 cache/measure.py", BY))
 
 
 def contradictions(doc):
@@ -65,7 +83,7 @@ def fill(doc):
         v = found(doc["id"], f["unit"] or "", f["name"]) if taken(f) else None
         if not v:
             continue
-        folder, _, _, unit_of, _ = SAME[f["unit"].partition("_")[2], f["name"]]
+        folder, _, _, unit_of, _ = SAME.get((f["unit"].partition("_")[2], f["name"]), ("chips", None, None, "bytes/cycle", None))
         if v.get("value") is None:                          # not known there either, and it says what was tried
             f["note"], f["source"] = v.get("note") or v["source"], f"{folder}/chips/{doc['id']}.json"
             continue
@@ -86,16 +104,15 @@ def several(doc):
     """The rows of bandwidth.py: 1 to 4 cores of a kind at once."""
     _, samples = bandwidth.kept(doc["id"])
     rows = []
-    for (core, where, what, n), a in sorted(bandwidth.answers(samples).items(), key=lambda kv: (kv[0][0] == "E", *kv[0][1:])):
-        size = bandwidth.SIZES[core][where]
+    for (core, where, what, n), a in sorted(bandwidth.answers(samples).items(), key=lambda kv: (kv[0][0] == "E", kv[0][1], bandwidth.WHAT.index(kv[0][2]), kv[0][3])):
         kind = "" if WHERE[where] else {"P": "performance ", "E": "efficiency "}[core]
         rows.append({"unit": f"{core.lower()}_{WHERE[where]}" if WHERE[where] else "memory",
-                     "name": f"{SAYS[what]} by {n} {kind}core{'s' * (n > 1)} at once", "value": round(a["gbs"], 1), "unit_of": "GB/s", "kind": "measured",
-                     "source": "python3 chips/bandwidth.py", "spread": [round(a["low"], 1), round(a["gbs"], 1)], "when": a["when"], "on": doc["name"],
-                     "note": f"All of them together, each with {size >> 10:,} KB of its own, in order. The best of {a['n']} samples; the middle one is {a['middle']:.1f}. {a['cycle']:.1f} bytes in a cycle of each core."
+                     "name": f"{SAYS[what]} by {n} {kind}core{'s at once' * (n > 1)}", "value": round(a["gbs"], 1), "unit_of": "GB/s", "kind": "measured",
+                     "source": BY, "spread": [round(a["low"], 1), round(a["gbs"], 1)], "when": a["when"], "on": doc["name"],
+                     "note": ("All of them together, each with" if n > 1 else "With") + f" {size((core, where))} of its own, in order. The best of {a['n']} samples; the middle one is {a['middle']:.1f}. {a['cycle']:.1f} bytes in a cycle of {'each' if n > 1 else 'that'} core."
                              + (" A copy counts each byte once read and once written." if what == "copy" else "") + (f" The Mac was busy: load {a['busy']:.0f}." if a["busy"] > 8 else "")})
     if rows:
-        doc["facts"] = [f for f in doc["facts"] if f["source"] != "python3 chips/bandwidth.py"]
+        doc["facts"] = [f for f in doc["facts"] if f["source"] != BY or (f["unit"], f["name"]) in ALONE]
         for r in rows:                                      # after the last fact of its unit, so that the file keeps its order
             at = max((i for i, f in enumerate(doc["facts"]) if f["unit"] == r["unit"]), default=len(doc["facts"]) - 1)
             doc["facts"].insert(at + 1, r)
