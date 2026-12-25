@@ -12,6 +12,7 @@
   const count = (x) => (x == null ? "–" : x.toLocaleString("en-US"));
   const time = (s) => { if (s == null) return "–"; if (Math.abs(s) < 1e-12) return "0 ns"; for (const [u, by] of [["s", 1], ["ms", 1e3], ["µs", 1e6]]) if (s * by >= 1) return +(s * by).toPrecision(3) + " " + u; return +(s * 1e9).toPrecision(3) + " ns"; };
   const cost = (v, unit) => (unit === "s" || unit === "seconds" ? time(v) : `${v >= 1000 ? Math.round(v).toLocaleString("en-US") : +v.toPrecision(3)} ${unit}`);
+  const money = cost;
   const share = (x) => (A.metric.unit === "s" || A.metric.unit === "seconds" ? time(x * A.metric.value) : cost(x * A.metric.value, A.metric.unit));
   const when = (t) => new Date(t * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
   const range = (p) => { const s = (v) => pct(Math.abs(1 - v)); return p.high > 1 ? `between ${s(p.low)} faster and ${s(p.high)} slower` : p.low === p.high ? s(p.low) + " less time" : `${s(p.high)} to ${s(p.low)} less time`; };
@@ -42,7 +43,7 @@
     facts.push(["Total", h("span", {}, h("b", {}, cost(m.value, m.unit)), ` ${m.name}${spread}, ${m.samples} ${m.samples === 1 ? "run" : "samples"} `, kind(m.source), A.own.value < m.value ? h("span", {}, ` About ${cost(A.own.value, A.own.unit)} without this profiler `, kind(A.own.source)) : null)],
       ["Least possible", A.limits.length ? A.limits.slice(0, 1).map((l) => `${cost(l.value, l.unit)} for ${l.of}${l.gap ? `, so this takes ${l.gap < 1.1 ? "about that" : +l.gap.toPrecision(2) + " times as long"}` : ""}. Set by ${l.reason} (${l.source})${l.why ? `. ${l.why}` : ""}`) : "Not known for this work."]);
     if (A.memory) facts.push(["Memory", h("span", {}, h("b", {}, KXFlame.amount(A.memory.peak, "B")), ` at the peak, ${time(A.memory.at)} after the start `, kind(A.memory.source), A.memory.lines[0] && A.memory.lines[0].share >= .1 ? h("span", {}, " Most of it from ", place(A.memory.lines[0]), `, ${KXFlame.amount(A.memory.lines[0].amount, "B")}.`) : ".", " ", h("span", { class: "muted" }, A.memory.why))]);
-    if (A.energy !== undefined && A.program) facts.push(["Energy", energy()]);
+    if (A.energy) facts.push(["Energy", energy()]);
     return h("section", { "aria-label": "The biggest bottleneck" }, back ? h("p", { style: "margin-bottom:8px" }, h("button", { class: "link", onclick: () => open(back.id) }, `Back to ${back.title}`)) : null, A.flags.map((x) => h("p", { class: "warnline" }, x)),
       h("p", { class: "what" }, `${A.title} on ${A.target.name}, ${when(A.when)}`),
       h("p", { class: "lead" }, rich(A.answer)),
@@ -50,10 +51,19 @@
       h("dl", { class: "facts" }, facts.flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, b)])),
       A.caveats.length ? h("ul", { class: "notes", "aria-label": "Keep in mind" }, A.caveats.map((c) => h("li", {}, rich(c)))) : null);
   }
+  const joules = (v) => { if (v == null) return "Not known"; if (!v) return "0 J"; for (const [u, by] of [["J", 1], ["mJ", 1e3], ["µJ", 1e6]]) if (v * by >= 1) return +(v * by).toPrecision(3) + " " + u; return +(v * 1e9).toPrecision(3) + " nJ"; };
+  const sure = (k) => (k === "estimate" ? "maker's estimate" : k || "–");
   function energy() {
+    const e = A.energy, w = e.watts && e.watts.average;
+    return e.joules == null ? e.said[0] : h("span", {}, h("b", {}, joules(e.joules)), w == null ? "" : `, ${+w.toPrecision(3)} W on average`, e.watts && e.watts.peak != null ? `, ${+e.watts.peak.toPrecision(3)} W at most` : "", h("span", { class: "muted" }, ` (${sure(e.kind)})`));
+  }
+  function power() {
     const e = A.energy;
-    if (!e) return "Not known in this answer.";
-    return h("span", {}, h("b", {}, `${+(e.joules).toPrecision(3)} J`), e.fast == null ? "" : `, ${pct(e.fast / (e.joules || 1))} of it on the fast cores`, `; ${count(e.wakeups)} wake-ups by interrupts. `, h("span", { class: "muted" }, e.covers + "."));
+    if (!e) return section("Where the energy went", "", unknown("Not known: this answer has no energy in it."));
+    return section("Where the energy went", e.joules == null ? "" : `adds up to ${joules(e.joules)}`,
+      e.causes.length ? table(["Cause", "Of the energy", "Of the time", "Energy", "Kind"], e.causes.map((c) => [c.label, pct(c.share), c.time == null ? "–" : pct(c.time), joules(c.joules), sure(c.kind)]), [0, 4]) : null,
+      e.lines.length ? [h("h3", { style: "margin-top:12px" }, "Lines"), table(["Line", "Of the energy", "Of the time", "Energy", "Kind"], e.lines.map((l) => [place(l), pct(l.share), pct(l.time), joules(l.joules), sure(l.kind)]), [0, 4])] : null,
+      h("ul", { class: "notes" }, (e.joules == null ? e.said : e.said.slice(1)).map((t) => h("li", {}, t))));
   }
 
   function since() {
@@ -67,6 +77,8 @@
     const moved = c.causes.filter((x) => x.before || x.after).slice(0, short ? 4 : 30);
     return h("div", {}, h("div", { class: "since" }, h("b", { class: c.verdict }, word), h("span", {}, `${cost(c.before.value, c.before.unit)} before, ${cost(c.after.value, c.after.unit)} now${c.ratio ? `, ${+c.ratio.toPrecision(3)} times the cost` : ""}`),
       short && h("button", { class: "link", onclick: () => open(c.a) }, "Open the one before")), h("p", { class: "muted", style: "margin:3px 0 8px" }, c.said),
+      c.energy && c.energy.ratio ? h("p", { style: "margin:0 0 8px" }, `Energy: ${joules(c.energy.before.value)} before, ${joules(c.energy.after.value)} now, ${+c.energy.ratio.value.toPrecision(3)} times as much. `, h("span", { class: "muted" }, c.energy.why)) : null,
+      c.energy && c.energy.warning ? h("p", { class: "warnline" }, c.energy.warning) : null,
       table(["What moved most", "Before", "After", "Change"], moved.map((x) => [x.label, cost(x.before, c.before.unit), cost(x.after, c.after.unit), (x.after >= x.before ? "+" : "−") + cost(Math.abs(x.after - x.before), c.after.unit)])),
       short ? null : h("ul", { class: "notes" }, c.notes.map((n) => h("li", {}, n))));
   }
@@ -130,13 +142,17 @@
       !p.known ? null : h("div", {}, run ? "" : s.ended === "not known" ? "What ended the wait isn't known. " : `The wait was ended by ${s.ended}. `, s.by ? `${s.by} had held the run up until then and handed over to this one.` : ""));
   }
 
+  let by = "time";
   function advice() {
-    return section("What to do next, in order", A.program ? "parts of the program's own time, without this profiler's" : "",
-      A.next.slice(0, 8).map((n) => h("div", { class: "tip-row" }, h("b", {}, n.name || S.labels[n.id] || "Unexplained"), ` can save at most ${pct(n.at_most.saves)}, down to ${cost(n.at_most.cost, n.at_most.unit)}`,
+    const can = A.energy && A.energy.next.length, joule = can && by === "energy", from = joule ? A.energy : A;
+    const cost = (v, unit) => (unit === "J" ? joules(v) : money(v, unit));
+    return section("What to do next, in order", joule ? "parts of its energy" : A.program ? "parts of the program's own time, without this profiler's" : "",
+      can ? h("div", { class: "row", role: "group", "aria-label": "Rank by", style: "margin-bottom:8px" }, ["time", "energy"].map((x) => h("button", { class: "btn", "aria-pressed": String(x === by), onclick: () => { by = x; draw(); } }, `By ${x}`))) : null,
+      from.next.slice(0, 8).map((n) => h("div", { class: "tip-row" }, h("b", {}, n.name || S.labels[n.id] || "Unexplained"), ` can save at most ${pct(n.at_most.saves)}, down to ${cost(n.at_most.cost, n.at_most.unit)}`,
         n.where.length ? h("div", {}, n.where.slice(0, 3).flatMap((w) => [place(w), " ", slow(w), "  "])) : null, n.id === "unexplained" ? h("div", { class: "muted" }, n.evidence) : null,
         n.advice.map((a) => h("div", {}, told(a.try), h("div", { class: "muted" }, a.about ? `About ${a.about}. ` : "", gain(a), a.at_most || !a.why ? "" : " " + a.why))), n.tried.map((t) => h("div", { class: "muted" }, `Tried: ${t.note} (${t.verdict})`)))),
       A.memory && A.memory.advice.length && A.memory.problem ? h("div", { class: "tip-row" }, h("b", {}, "Memory"), h("div", {}, A.memory.why), A.memory.advice.map((a) => h("div", {}, a.try + ". ", h("span", { class: "muted" }, `Saves at most ${KXFlame.amount(a.at_most, "B")}.`)))) : null,
-      A.aside.map((x) => h("p", { class: "muted", style: "margin-top:8px" }, x.said)));
+      from.aside.map((x) => h("p", { class: "muted", style: "margin-top:8px" }, x.said)));
   }
 
   function attempts() {
@@ -250,7 +266,7 @@
 
   function draw() {
     const top = $("answer").scrollTop;
-    $("answer").replaceChildren(first(), since(), whole(), path(), memory(), advice(), attempts(), section("In a terminal", "", h("p", { class: "muted", style: "margin-bottom:6px" }, "This asks the same again. The page never starts a saved answer's program by itself."), h("pre", { class: "exact" }, A.again)));
+    $("answer").replaceChildren(first(), since(), whole(), power(), path(), memory(), advice(), attempts(), section("In a terminal", "", h("p", { class: "muted", style: "margin-bottom:6px" }, "This asks the same again. The page never starts a saved answer's program by itself."), h("pre", { class: "exact" }, A.again)));
     $("answer").scrollTop = top;
   }
   const fail = (e) => $("answer").prepend(h("div", { class: "error", role: "alert" }, rich(e.message)));

@@ -86,9 +86,13 @@ def opened(body):
     k = kept(body.get("id"))
     others = of_the_same(k)
     before = view.before(k, others)
+    try:
+        by_energy = ATTEMPTS.plan(k, by="energy")
+    except CLI.Refused:
+        by_energy = None
     plan = ATTEMPTS.plan(k)
     alike = [x for x in others if x["id"] != k["id"] and all(x["request"].get(n) == k["request"].get(n) for n in ("command", "folder", "file", "function")) and x["record"]["backend"] == k["record"]["backend"] and graph.has(CLI, x)]
-    return {**view.page(k, plan, ATTEMPTS.closeups.command), "memory": plan["memory"], "held": k["record"].get("memory"), "flame": graph.has(CLI, k), "flames": [{"id": x["id"], "when": x["when"]} for x in alike], "since": view.change(CLI, before, k, others) if before else None, "goals": ATTEMPTS.for_record(k)}
+    return {**view.page(k, plan, ATTEMPTS.closeups.command, by_energy), "memory": plan["memory"], "held": k["record"].get("memory"), "flame": graph.has(CLI, k), "flames": [{"id": x["id"], "when": x["when"]} for x in alike], "since": view.change(CLI, before, k, others) if before else None, "goals": ATTEMPTS.for_record(k)}
 
 
 def compared(body):

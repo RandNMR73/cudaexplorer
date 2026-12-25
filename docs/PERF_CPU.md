@@ -31,6 +31,9 @@ page-table miss about 7 cycles, a page walk about 32, a line from the second cac
 walks by a third, shared lines and locks by 30%, others by 5 to 15%), so a price is a range: time left over may still belong to the events that
 were counted, up to the top of their ranges. When the first two causes are closer than that, the answer names both and says so.
 
+Which line is slow is one question, which data is another. When a whole program waits for memory or its threads share lines, `python3 explorer.py data FILE` names the array, the struct and
+the field, and says what another layout would do: [LAYOUT.md](LAYOUT.md).
+
 `branch` is wrong guesses. `frontend` is the cycles in which no instruction arrived although the guesses were right, which is what many short jumps
 cost. A wrong guess leaves about 9.8 such cycles itself (measured with a loop of random branches); those stay with `branch`.
 
@@ -39,6 +42,21 @@ A function's cycles are taken on performance cores only, even when the system mo
 **The predicted range.** Low: the fewest cycles the same operations could take on this chip's units, and never more than the other causes leave;
 less two standard errors when there are few samples. For several threads it is in time, so it also leaves out what the threads lost to other
 programs and to efficiency cores. High: an assumption, that a fair try removes at least 40% of the cause.
+
+## Energy
+
+The total is macOS's own count for the thread, in nanojoules, performance and efficiency cores apart (`thread_selfcounts`, kind 6; it needs no rights). It is Apple's estimate, not a meter, and it
+covers the cores: not the memory chips, not the Mac's idle power. macOS adds it up only when a thread leaves its core, so a plain read is up to 2 ms of work late. The tool sleeps for a
+microsecond before each read, which brought the scatter of short windows from 38-146% down to 2-4%.
+
+Which cause and line it went to is **modelled**. `joules.c` runs small loops with one kind of work each, and ordinary C loops, and reads the count around them; `joules.py` fits a price to each kind
+of instruction, to a cycle, a line from the second cache or from memory, and a wrong guess. A loop is compared with a yardstick loop run just before and after it, so the clock and voltage of the moment
+cancel. An answer's shares are those prices times what the machine code and the counters say was done, and never more than the counted total; the rest is `unexplained`.
+
+One thing the prices can't see: arithmetic on numbers that change a lot costs more than on numbers that hardly change, for the same instruction. That is part of the error that is stated with every answer.
+A line needs 25 samples before its waiting is counted. A chip without prices gets the total and the command that measures them.
+
+**The error** is measured on ordinary loops that neither the prices nor the choice of what has a price ever saw (`x_` in `joules.c`), and is written in the prices file and in every answer. No prices are shipped until they were measured on a calm Mac: until then an answer has its total and says how to measure them.
 
 ## A busy Mac
 

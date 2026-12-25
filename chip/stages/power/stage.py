@@ -67,6 +67,9 @@ def run(job):
     if not o["assume"]:
         job.say("Following the simulated run through the gates…")
         rec, way, what = (activity.of_program if d.program else activity.of_bench)(job, s.names)
+        if other_size(s.gates["data"].get("given"), s.names.modules[s.top]["ports"], rec.bits, way):
+            raise Refused(f"Gates made {s.top} with {', '.join(f'{k}={v}' for k, v in s.gates['data']['given'].items())}, which isn't the size that was simulated, so the run can't say how often these gates "
+                          "switch. Assume how often the inputs change instead, or have Gates make the design's own size.", asks("assume", 0.1, "a common guess, and not a measurement"))
         wires = activity.Wires(flat, s.names, does, part("gates", "cells").compiled, rec, way, s.clock)
         if wires.bits and not any(v is not None for v in wires.trusted.values()):
             raise Refused("None of the design's registers could be found in the simulated run, so no switching could be matched.")
@@ -77,6 +80,11 @@ def run(job):
     job.say("Asking OpenSTA what each change costs…")
     found = energy.ask(job, s, period, flat, wires, first, last, o["assume"], WINDOWS, MOST_WORK)
     return told(job, s, period, said, flat, wires, what, first, last, found)
+
+
+def other_size(given, ports, bits, way) -> bool:
+    """Whether a block that Gates was asked to make with parameters of its own (`given`) has inputs of another width than in the simulated run."""
+    return bool(given) and any(bits.get(way + n, len(p["bits"])) != len(p["bits"]) for n, p in ports.items() if p["direction"] == "input")
 
 
 def fastest(s) -> float:

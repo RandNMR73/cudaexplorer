@@ -2,6 +2,7 @@
 
 The first line is `boardlog 1`. Then one fact a line: a word and its value. A microcontroller adds
     run flash|ram cold|warm CYCLES,  cache WHERE HITS ACCESSES,  pc ADDRESS SAMPLES,  too_long WHERE
+    energy JOULES SECONDS WHAT IT COVERS        from a meter on the board's supply
 and a Pi adds `stat` followed by perf's own CSV, once for each group of counters, and `report` followed by lines of
 `PERCENT|SYMBOL|FILE:LINE`. A line `made_up yes` marks a file written by hand to test this reader. Unknown lines are ignored,
 because a serial port brings a program's other output too.
@@ -48,6 +49,7 @@ class Log:
     report: list = field(default_factory=list)          # (share, symbol, file, line)
     caches: dict = field(default_factory=dict)
     throttled: list = field(default_factory=list)
+    energy: tuple = None                                # (joules, seconds, what it covers), from a meter on the board's supply
     too_long: bool = False
     ended: bool = False
 
@@ -88,6 +90,8 @@ def load(path) -> Log:
         elif word == "pc" and re.fullmatch(r"0x[0-9a-fA-F]+ \d+", rest):
             at, times = rest.split()
             log.pcs[int(at, 16)] = log.pcs.get(int(at, 16), 0) + int(times)
+        elif word == "energy" and (m := re.fullmatch(r"([\d.]+) ([\d.]+) (\S.*)", rest)) and log.energy is None:
+            log.energy = (float(m[1]), float(m[2]), m[3])
         elif word == "too_long":
             log.too_long = True
         elif word == "throttled" and re.match(r"0x[0-9a-fA-F]+", rest):
