@@ -186,7 +186,7 @@ def write():
             line1 = 64
             hit = sum(v < 4.4 for v in one[64])
             line1_ = measured(64, "bytes", f"half-{k}", None, f"One word of each of {l1 * 3 // 256:,} pieces of 128 bytes, half as many again as there would be places: {one[0][0]:.1f} cycles a load or more if all lie in first halves, "
-                              f"but 4.0 in {hit} of {len(one[64])} samples if every other page uses second halves. So each half has a place of its own. sysctl hw.cachelinesize says 128; that holds for L2.")
+                              f"but 4.0 in {hit} of {len(one[64])} samples if every other page uses second halves. So each half has a place of its own. sysctl hw.cachelinesize says 128; that holds for L2. Whether cores take 64 or 128 bytes from each other wasn't looked at: keep what threads write 128 bytes apart.")
         # ways: at the shortest step whose lines all fall into one set, the first count that doesn't fit is ways + 1
         ways = None
         for step in (8192, 16384):

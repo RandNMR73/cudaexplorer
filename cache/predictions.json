@@ -219,5 +219,67 @@
     6.0
    ]
   }
+ },
+ "records of 96 bytes": {
+  "about": "5,000 records, 469 KB in any order: the first word of each and the one 64 bytes on",
+  "when": "2026-12-24 19:18",
+  "source": "8f2c64c5e3fe9041",
+  "accesses": 500003,
+  "simulated": 500003,
+  "range": [
+   16.45,
+   22.62
+  ],
+  "cases": {
+   "cores 4 and 5": [
+    16.45,
+    18.45
+   ],
+   "cores 6 and 7": [
+    20.14,
+    22.62
+   ]
+  },
+  "latencies": {
+   "p_l1d": [
+    4.0,
+    4.0
+   ],
+   "p_l2": [
+    18.2,
+    25.0
+   ]
+  }
+ },
+ "four words of a line": {
+  "about": "3,000 pieces of 128 bytes, 375 KB in any order: words 0, 3, 9 and 14",
+  "when": "2026-12-24 22:52",
+  "source": "16326fa12b42a229",
+  "accesses": 480003,
+  "simulated": 480003,
+  "range": [
+   10.69,
+   14.5
+  ],
+  "cases": {
+   "cores 4 and 5": [
+    10.69,
+    12.15
+   ],
+   "cores 6 and 7": [
+    12.67,
+    14.5
+   ]
+  },
+  "latencies": {
+   "p_l1d": [
+    4.0,
+    4.0
+   ],
+   "p_l2": [
+    18.2,
+    25.0
+   ]
+  }
  }
 }

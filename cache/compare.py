@@ -1,6 +1,6 @@
 """The cache model against this Mac: planted loops run for real, beside what the model says they should take.
 
-    python3 cache/compare.py [NAME ...] [--json]     the loops that shaped the model: modelled and timed in one go
+    python3 cache/compare.py [NAME ...] [--json]     the loops that shaped the model: modelled and timed in one go. --model: only modelled, which a busy Mac doesn't disturb
     python3 cache/compare.py predict [NAME ...]      the ranges of the loops kept for testing, into cache/predictions.json. One that stands there is never changed
     python3 cache/compare.py time NAME ...           times loops that have a prediction, half a minute each, and keeps every call in cache/samples/ID-loops.jsonl
     python3 cache/compare.py report                  predictions beside timings, hits and misses
@@ -149,6 +149,12 @@ TEST = [
     ("every fifth line", "24,576 lines, 3 MB, in steps of five lines, five times round", chain(24576, 24576 * 16, 24576 * 30, "  for (uint32_t i = 0; i < 24576; i++) o[i] = i * 5 % 24576 * 16;")),
     ("9 MB in any order", "73,728 lines on 576 pages, over half of L2", chain(73728, 73728 * 16, 73728 * 12, *windows(73728, 576))),
     ("12 MB by eight pages", "98,304 lines, three quarters of L2, eight pages at a time", chain(98304, 98304 * 16, 98304 * 10, *windows(98304, 8))),
+    # These two came after "each line twice" had missed and the first cache's line had been measured as 64 bytes: they test that
+    ("records of 96 bytes", "5,000 records, 469 KB in any order: the first word of each and the one 64 bytes on", chain(
+        10000, 60000, 10000 * 50, "  static uint32_t a[5000]; for (uint32_t i = 0; i < 5000; i++) a[i] = i * 12;", "  mix(a, 5000);", "  for (uint32_t i = 0; i < 5000; i++) o[2 * i] = a[i], o[2 * i + 1] = a[i] + 8;")),
+    ("four words of a line", "3,000 pieces of 128 bytes, 375 KB in any order: words 0, 3, 9 and 14", chain(
+        12000, 48000, 12000 * 40, "  static uint32_t a[3000]; for (uint32_t i = 0; i < 3000; i++) a[i] = i * 16;", "  mix(a, 3000);",
+        "  for (uint32_t i = 0; i < 3000; i++) o[4 * i] = a[i], o[4 * i + 1] = a[i] + 3, o[4 * i + 2] = a[i] + 9, o[4 * i + 3] = a[i] + 14;")),
 ]
 PREDICTIONS = Path(__file__).resolve().parent / "predictions.json"
 KEPT = Path(__file__).resolve().parent / "samples" / "apple_m3-loops.jsonl"
@@ -226,9 +232,9 @@ def timed(source, accesses, tries=5):
     return run and {"measured": round(run["cycles"] / accesses, 2), "measured_ns": round(run["wall_ns"] / accesses, 2), "spread": round(run["spread"], 4)}
 
 
-def one(name, about, source):
+def one(name, about, source, clock=True):
     out = {"name": name, "about": about, **modelled(source)}
-    out.update(timed(source, out["accesses"]) or {"measured": None})
+    out.update(clock and timed(source, out["accesses"]) or {"measured": None})
     lo, hi = PREDICTED.get(name, out["modelled"])
     out["inside"] = out["measured"] and lo * .99 <= out["measured"] <= hi * 1.01
     return out
@@ -242,11 +248,11 @@ def main(args):
     for name, about, source in CASES + UNSEEN:
         if names and name not in names:
             continue
-        r = one(name, about, source)
+        r = one(name, about, source, "--model" not in args)
         rows.append(r)
         if "--json" not in args:
             ends = lambda v, f: f(v[0]) if v[1] - v[0] <= .01 * v[1] else f"{f(v[0])} to {f(v[1])}"  # noqa: E731
-            print(f"{name:<19}{about:<62}{ends(r['missed'], lambda v: f'{v * 100:.1f}'):>14}% missed   modelled {ends(r['modelled'], lambda v: f'{v:.2f}'):>14}   measured {r['measured'] or 0:>7.2f} cycles an access   {'inside' if r['inside'] else 'outside'}", flush=True)
+            print(f"{name:<19}{about:<62}{ends(r['missed'], lambda v: f'{v * 100:.1f}'):>14}% missed   modelled {ends(r['modelled'], lambda v: f'{v:.2f}'):>14}   measured {r['measured'] or 0:>7.2f} cycles an access   {'inside' if r['inside'] else 'outside' if r['measured'] else 'not timed'}", flush=True)
     if "--json" in args:
         print(json.dumps(rows, indent=1))
 
