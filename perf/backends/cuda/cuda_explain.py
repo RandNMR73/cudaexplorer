@@ -91,6 +91,8 @@ def owner(rows, at, reason):
 
 def levels(m):
     """How a wait for memory splits between the L2 cache and device memory: {cause: part}, and the words for it."""
+    if all(m.get(k) is None for k in ("dram_pct", "l1_hit_pct", "l2_hit_pct")):
+        return {"memory": 1.0}, "which level it waited for isn't known: there are no cache counters here"
     full = (m.get("dram_pct") or 0) / 100
     l1, l2 = (m.get("l1_hit_pct") or 0) / 100, (m.get("l2_hit_pct") or 0) / 100
     if full >= FULL:

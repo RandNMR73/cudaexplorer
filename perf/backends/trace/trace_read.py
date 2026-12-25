@@ -39,6 +39,8 @@ class Trace:
     aligned: bool = True                # whether times in two places can be compared
     complete: bool = True               # whether every worker of the run is in the file
     caveats: list = field(default_factory=list)
+    links: list | None = None           # what set the run's length, when the file says which work waited for which: [(worker, start, end)] from the first event to the last
+    answer: str = ""                    # what `why` says of it, when that isn't worked out from this trace
 
     def __post_init__(self):
         if not self.spans:
@@ -129,8 +131,8 @@ def ikp(doc: dict, summary: dict | None) -> Trace:
 
 
 def chrome(doc: dict) -> Trace:
-    """Any Chrome trace: each thread is a place. Its times are microseconds on one clock, by that format's rule."""
-    names, spans, open_, seen = {}, [], {}, set()
+    """Any Chrome trace: each thread is a place. A name that ends in a number after a hash (`step #12`) is one stage with its repeats. Its times are microseconds on one clock, by that format's rule."""
+    names, spans, open_, seen, flying, apart, links, counters = {}, [], {}, set(), {}, [], 0, set()
     for e in doc["traceEvents"]:
         key, ph = (e.get("pid"), e.get("tid")), e.get("ph")
         if ph == "M":
@@ -143,6 +145,24 @@ def chrome(doc: dict) -> Trace:
         elif ph == "E" and open_.get(key):
             name, a = open_[key].pop()
             spans.append((key, name, a, float(e["ts"])))
+        elif ph in ("b", "S"):                      # asynchronous: it belongs to an id, not to a thread, and may overlap anything
+            flying.setdefault(async_key(e), []).append(float(e["ts"]))
+        elif ph in ("e", "F") and flying.get(async_key(e)):
+            apart.append((async_key(e), flying[async_key(e)].pop(), float(e["ts"])))
+        elif ph == "s":
+            links += 1
+        elif ph == "C":
+            counters.add(str(e.get("name")))
+    lanes = {}                                      # those of one name and process that overlap get a row each
+    for (pid, _, _, name), a, b in sorted(apart, key=lambda x: (x[1], -x[2])):
+        ends = lanes.setdefault((pid, name), [])
+        i = next((i for i, end in enumerate(ends) if end <= a), len(ends))
+        ends[i:i + 1] = [b]
+        key = (pid, f"asynchronous {name}" + (f" {i + 1}" if i else ""))
+        names[key] = key[1]
+        spans.append((key, name, a, b))
+    more = [f"{links:,} links between spans are in the file. Which span waited for which isn't told by a link in general, so they aren't used."] if links else []
+    more += [f"The file also counts {', '.join(sorted(counters)[:4])}{' and more' if len(counters) > 4 else ''} over time. That isn't used here."] if counters else []
     ids = {}
     for key in dict.fromkeys(s[0] for s in spans):
         said = f"{names.get((key[0], None), f'process {key[0]}')} / {names.get(key, f'thread {key[1]}')}"
@@ -150,10 +170,17 @@ def chrome(doc: dict) -> Trace:
         seen.add(said)
     cards = doc.get("deviceProperties")
     return Trace("Chrome format", "", {i: i for i in ids.values()},
-                 [(ids[k], n, a * 1e-6, b * 1e-6, WAIT if WAITING.search(n.lower()) else WORK) for k, n, a, b in spans], "thread", "thread",
+                 [(ids[k], re.sub(r"(?<=\w)\s?#\d+$", "", n), a * 1e-6, b * 1e-6, WAIT if WAITING.search(n.lower()) else WORK) for k, n, a, b in spans], "thread", "thread",
                  str(cards[0].get("name", "")) if isinstance(cards, list) and cards and isinstance(cards[0], dict) else "",
                  caveats=["A span counts as waiting only when its name says so (wait, barrier, idle, stall or spin).",
-                          "Only what that tool recorded is here. A thread it left out can't be seen."])
+                          "Only what that tool recorded is here. A thread it left out can't be seen.", *more])
+
+
+def async_key(e):
+    """What the two ends of an asynchronous span share."""
+    ident = e.get("id2") if isinstance(e.get("id2"), dict) else {}
+    ident = ident.get("global", ident.get("local", e.get("id")))
+    return e.get("pid"), str(e.get("cat", "")), str(ident), str(e.get("name", ""))
 
 
 def mkprof(data: bytes) -> Trace:
@@ -222,6 +249,8 @@ def unzipped(path) -> bytes:
     if path.stat().st_size > MOST:
         raise NotATrace(f"{path.name} is over {MOST >> 20} MB, which is more than this reads. Record a shorter part of the run.")
     data = path.read_bytes()
+    if data.startswith(b"\x28\xb5\x2f\xfd"):
+        raise NotATrace(f"{path.name} is packed with Zstandard, which Python can't unpack by itself. Run `zstd -d {path.name}` and give the .json it writes.")
     if data.startswith(b"\x1f\x8b"):
         try:
             with gzip.open(io.BytesIO(data)) as f:
@@ -245,7 +274,15 @@ def events(data) -> list | None:
 def read(path, data=None) -> Trace:
     """The trace in a file, whichever tool wrote it."""
     path = Path(path)
-    data = unzipped(path) if data is None else data
+    if data is None:
+        import ml_nsys
+        if ml_nsys.is_one(path):
+            import ml_explain
+            try:
+                return ml_explain.trace(ml_nsys.read(path))
+            except ml_nsys.BadExport as err:
+                raise NotATrace(str(err)) from None
+        data = unzipped(path)
     stem = path.stem if path.suffix != ".gz" else Path(path.stem).stem
     if data.startswith(b"MKPROF"):
         return mkprof(data)
@@ -253,6 +290,12 @@ def read(path, data=None) -> Trace:
         if data.startswith(b"helion megakernel timeline"):
             return helion(data.decode())
         if data.lstrip()[:1] == b"{":
+            import ml_torch
+            if ml_torch.is_one(data):
+                import ml_explain
+                run = ml_torch.read(ml_torch.parse(data))
+                if run.work:
+                    return ml_explain.trace(run)
             doc = json.loads(data)
             if isinstance(doc.get("traceEvents"), list):
                 beside = path.with_name(stem + "_summary.json")
@@ -263,4 +306,7 @@ def read(path, data=None) -> Trace:
                 return chrome({"traceEvents": [e for e in got if isinstance(e, dict)]})
     except (ValueError, KeyError, TypeError, IndexError, AttributeError, OverflowError, RecursionError) as err:
         raise NotATrace(f"{path.name} is damaged: {type(err).__name__}: {err}") from None
+    import plain_pickle
+    if plain_pickle.is_one(data):
+        raise NotATrace(f"{path.name} is a pickle, which has no timeline. If it is PyTorch's memory snapshot, this explains it: `python3 explorer.py why {path.name}`")
     raise NotATrace(f"{path.name} isn't in a format this reads. docs/PERF_TRACE.md lists them, with what to run in each tool.")

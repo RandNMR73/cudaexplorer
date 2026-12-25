@@ -1,0 +1,15 @@
+{
+  "about": "Worked out by hand before the reader was written. The files are made up by counter_make.py. Shares are of the kernels' elapsed cycles (nsight_*), of the warp samples (nsight_source) or of the waves' cycles (rocprof_*). Counters are [kernel, name, value, unit].",
+  "nsight_details.csv": {"main": "memory", "causes": {"memory": 0.7938, "dependency": 0.0882, "compute": 0.098}, "unexplained": 0.02, "seconds": 0.001,
+    "counters": [["scale", "L1 hit rate", 20, "%"], ["scale", "L2 hit rate", 30, "%"], ["scale", "device memory, of its peak", 85, "%"], ["scale", "device memory traffic", 200e9, "B/s"], ["scale", "occupancy", 75, "%"]]},
+  "nsight_raw.csv": {"main": "launch", "causes": {"launch": 0.90, "imbalance": 0.02, "compute": 0.04}, "unexplained": 0.04, "seconds": 0.0001,
+    "counters": [["tiny", "SMs active, on average", 8, "%"]]},
+  "nsight_lanes.csv": {"main": "divergence", "causes": {"compute": 0.20, "divergence": 0.60}, "unexplained": 0.20, "seconds": 0.002,
+    "counters": [["branchy", "lanes at work, of 32", 8, "lanes"]]},
+  "nsight_full.csv": {"main": "compute", "causes": {"compute": 0.9405}, "unexplained": 0.0595, "seconds": 0.001, "counters": []},
+  "nsight_source.csv": {"main": "sync", "causes": {"sync": 0.80, "memory": 0.10, "compute": 0.10}, "unexplained": 0.0, "seconds": null, "lines": [["reduce.cu", 12, 0.85], ["reduce.cu", 15, 0.15]], "counters": []},
+  "rocprof_counters.csv": {"main": null, "causes": {"compute": 0.25}, "unexplained": 0.75, "seconds": 0.003,
+    "counters": [["scale", "L2 hit rate", 75, "%"], ["scale", "L1 hit rate", 50, "%"], ["scale", "device memory reads", 64e9, "B/s"], ["scale", "device memory writes", 32e9, "B/s"], ["sort", "LDS bank conflicts for each access", 0.5, ""]]},
+  "rocprof_wide.csv": {"main": null, "causes": {"compute": 0.25}, "unexplained": 0.75, "seconds": 0.003,
+    "counters": [["scale", "L2 hit rate", 75, "%"], ["scale", "L1 hit rate", 50, "%"], ["scale", "device memory reads", 64e9, "B/s"], ["scale", "device memory writes", 32e9, "B/s"], ["sort", "LDS bank conflicts for each access", 0.5, ""]]}
+}

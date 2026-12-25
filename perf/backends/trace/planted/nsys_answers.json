@@ -1,0 +1,9 @@
+{
+  "about": "Worked out by hand before ml_nsys.py was written. The files are made up by nsys_make.py. Shares are of the GPU's time over the explained part, averaged over GPUs. `idle` holds only idle time.",
+  "nsys_host.sqlite": {"recipe": "5 NVTX steps of 100 ms. 0-50 ms NVTX 'prepare batch', of which 0-30 in read(). 50-50.1 cudaLaunchKernel. The kernel runs 50.1-90.1 and the program stands in cudaDeviceSynchronize. Then nothing until 100.",
+    "main": "storage", "steps": 5, "step_ms": 100, "compute": 0.40, "copy_alone": 0.0, "idle": {"storage": 0.30, "launch": 0.001, "unexplained": 0.299}, "gpus": ["GPU 0"], "first": "ahead of time", "sm_active_mean": 32},
+  "nsys_copy.sqlite": {"recipe": "5 NVTX steps of 100 ms. cudaMemcpy stands 0-60 ms for a copy from pageable memory that runs 0.05-60. 60-60.01 cudaLaunchKernel, the kernel runs 60.01-100.",
+    "main": "transfer", "steps": 5, "step_ms": 100, "compute": 0.3999, "copy_alone": 0.5995, "idle": {"launch": 0.0006}, "gpus": ["GPU 0"], "first": "pinned"},
+  "nsys_two.sqlite": {"recipe": "Two processes, each with a CUDA device 0 that is GPU 3 for one and GPU 5 for the other, and with the same correlation numbers. 10 turns of 10 ms. The first: call 0-0.1, kernel 0.1-8.1, then nothing. The second: cudaMalloc 0-7.9, call 7.9-8, kernel 8-10.",
+    "main": "launch", "steps": 0, "step_ms": 100, "compute": 0.50, "copy_alone": 0.0, "idle": {"launch": 0.405, "unexplained": 0.095}, "gpus": ["GPU 3", "GPU 5"], "first": "cudaMalloc"}
+}
