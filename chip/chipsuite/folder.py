@@ -18,7 +18,7 @@ SHOWN = (*SOURCE, *HEADER, ".vlt", ".json", ".sdc", ".mem", ".hex", ".md", ".txt
 COUNTS = (*SOURCE, *HEADER, ".vlt", ".json", ".sdc", ".mem", ".hex", ".matmul", ".py")              # what makes a result out of date
 MOST_FILES, MOST_BYTES = 400, 900_000
 FIELDS = {"title": str, "about": str, "top": str, "files": list, "include": list, "defines": dict, "parameters": dict, "clock": str, "reset": str, "testbench": (str, dict),
-          "program": str, "process": str, "period_ns": (int, float), "stages": dict}
+          "program": str, "process": str, "period_ns": (int, float), "small": str, "stages": dict}
 KINDS = {str: "text", list: "a list", dict: "an object", int: "a number", float: "a number"}
 STARTER = {"counter.sv": """// Counts up while `on` is high, and starts again after LAST.
 module counter #(parameter int LAST = 9) (
@@ -216,6 +216,9 @@ class Folder:
         self.parameters, self.defines = dict(s.get("parameters", {})), dict(s.get("defines", {}))
         self.title, self.program = s.get("title") or self.path.name, s.get("program")
         self.process, self.period_ns = s.get("process"), s.get("period_ns")          # for the stages after Prove: which chip process, and the clock period aimed at
+        self.small = s.get("small")                                       # a block that slow stages can be tried on first
+        if self.small and not self.block(self.small)[0]:
+            self.fault("small should be a block of the design, with parameters it has if it needs any: grid (GRID=2).", line=self.where("small"))
         if self.program and not self.inside(self.program, True):
             self.fault(f"program: {self.program} is not in the design.", line=self.where("program"))
         if not self.files:
@@ -255,9 +258,23 @@ class Folder:
             h.update(n.encode() + b"\0" + hashed(data).encode())
         return h.hexdigest()[:16]
 
+    def block(self, text) -> tuple:
+        """(module, {parameter: value}) from "grid" or "grid (GRID=2, OVERLAP=0)". (None, why not) when the design has no such block."""
+        m = re.fullmatch(r"\s*([A-Za-z_]\w*)\s*(?:\((.*)\))?\s*", str(text))
+        known = {x["name"]: x["params"] for f in self.files for x in self.modules[f]}
+        if not m or m[1] not in known:
+            return None, f"There is no block {str(text).strip()}. There are: {', '.join(sorted(known))}."
+        given = {}
+        for piece in (m[2] or "").split(",") if (m[2] or "").strip() else []:
+            p = re.fullmatch(r"\s*([A-Za-z_]\w*)\s*=\s*([\w .+-]*?)\s*", piece)
+            if not p or p[1] not in known[m[1]]:
+                return None, f"{m[1]} has no parameter {(p[1] if p else piece.strip())}. " + (f"It has: {', '.join(known[m[1]])}." if known[m[1]] else "It has none.")
+            given[p[1]] = int(p[2]) if re.fullmatch(r"-?\d+", p[2]) else p[2]
+        return m[1], given
+
     def described(self) -> dict:
         return {"key": self.key, "path": str(self.path), "title": self.title, "about": self.settings.get("about", ""), "shipped": self.shipped, "top": self.top, "clock": self.clock,
-                "reset": self.reset, "reset_low": self.reset_low, "parameters": self.parameters, "testbench": self.bench_files, "testbench_top": self.bench_top, "program": self.program, "process": self.process, "period_ns": self.period_ns,
+                "reset": self.reset, "reset_low": self.reset_low, "parameters": self.parameters, "testbench": self.bench_files, "testbench_top": self.bench_top, "program": self.program, "process": self.process, "period_ns": self.period_ns, "small": self.small,
                 "guessed": self.guessed, "wrong": self.wrong, "digest": self.digest(), "ports": self.ports,
                 "files": [{"name": n, "kind": "testbench" if n in self.bench_files else "design" if n in self.files else "other",
                            "modules": [{"name": m["name"], "line": m["line"]} for m in self.modules.get(n, [])]} for n in self.names if n.endswith(SHOWN)]}

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import shutil
 import threading
@@ -15,7 +16,7 @@ from .process import Process
 
 HERE = Path(__file__).resolve().parent
 IO_SHARE = 0.2                                                          # of the clock's period, kept free for what is outside each input and output
-THREADS, LIMIT = 4, 3 * 3600
+THREADS, LIMIT = max(1, (os.cpu_count() or 2) // 2), 3 * 3600          # half of the cores, so that the computer stays usable. The layout is the same with any number
 STEPS = {"read": "Reading the gates", "floorplan": "Making the floorplan and its power grid", "place": "Placing the cells", "clock": "Building the clock tree",
          "global_route": "Planning the wires", "route": "Drawing the wires", "finish": "Filling the gaps between cells", "extract": "Working out each wire's resistance and capacitance"}
 FILES = {"route.def": "The finished layout, as DEF: each cell's place and each wire", "route.odb": "The same as OpenROAD's own database", "route.v": "The netlist after routing, with the cells the layout added, without fillers and taps",
@@ -69,9 +70,9 @@ def constraints(clock, period, kit) -> str:
     return "\n".join(out) + "\n"
 
 
-def lay_out(job, got, folder, clock, period, utilisation) -> dict:
+def lay_out(job, got, folder, clock, period, utilisation, first=lambda: "") -> dict:
     """Place and route what the Gates stage made (`got`, in `folder`), into job.out. Returns the record that is also in run.json. A finished run on the same netlist, with the same
-    settings, tools and process files, is copied instead of made again."""
+    settings, tools and process files, is copied instead of made again. `first` is called when it has to be made: it may refuse, and what it returns is said beside each step."""
     p = Process(got["data"]["process"])
     kit, top = p.kit, got["data"]["top"]
     rcx, rcx_name = p.rules()
@@ -91,7 +92,7 @@ def lay_out(job, got, folder, clock, period, utilisation) -> dict:
             return record
     except (OSError, ValueError, KeyError):
         pass
-    out = job.out
+    out, about = job.out, first()
     settings = {"before": p.path(kit.before) if kit.before else "", "tech": p.path(kit.tech), "cells": p.path(kit.cells), "netlist": folder / "gates.v", "top": top, "utilisation": f"{utilisation:g}",
                 "least": kit.least_um, "margin": kit.margin_um, "site": kit.site, "tracks": p.path(kit.tracks), "connect": p.path(kit.connect), "tap": p.path(kit.tap), "power": p.path(kit.power), "rc": p.path(kit.rc),
                 "signal": "-".join(kit.signal), "clocks": "-".join(kit.clock), "adjust": "0.2", "hor": kit.pins[0], "ver": kit.pins[1], "clock": clock or "", "threads": THREADS, "rcx": rcx,
@@ -101,10 +102,10 @@ def lay_out(job, got, folder, clock, period, utilisation) -> dict:
     (out / "settings.tcl").write_text("".join(f"set S({k}) {quoted(v)}\n" for k, v in settings.items()) + "".join(f"set S({k}) {words(v)}\n" for k, v in lists.items()))
     shutil.copyfile(HERE / "flow.tcl", out / "flow.tcl")
     began, over = time.time(), threading.Event()
-    watch = threading.Thread(target=follow, args=(job, out / "steps.txt", over), daemon=True)
+    watch = threading.Thread(target=follow, args=(job, out / "steps.txt", over, about), daemon=True)
     watch.start()
     try:
-        code, said = job.call([job.tool("openroad"), "-no_splash", "-exit", "flow.tcl"], LIMIT, cwd=out)
+        code, said = job.call([job.tool("openroad"), "-no_splash", "-exit", "flow.tcl"], LIMIT, cwd=out, env={"OMP_NUM_THREADS": str(THREADS)})
     finally:
         over.set()
         watch.join()
@@ -170,12 +171,12 @@ def finish(job, record):
     (job.out / "run.json").write_text(json.dumps(record, indent=1))
 
 
-def follow(job, file, over):
+def follow(job, file, over, about=""):
     """Say which step it is at, while OpenROAD runs."""
     while not over.wait(0.5):
         steps = read_steps(file)[0]
         if steps:
-            job.say(f"{STEPS[steps[-1]['step']]}… (step {len(steps)} of {len(STEPS)})")
+            job.say(f"{STEPS[steps[-1]['step']]}… (step {len(steps)} of {len(STEPS)}{about})")
 
 
 def read_steps(file) -> tuple[list, dict, tuple | None]:
@@ -218,6 +219,8 @@ def routed(job) -> tuple[dict, Path]:
         t.start()
         try:
             got = stages.run("layout", d, got["options"] if got else {}, made)
+        except Refused as err:
+            raise Refused(err.plain, for_layout(err.ask)) from None
         finally:
             over.set()
             t.join()
@@ -225,6 +228,14 @@ def routed(job) -> tuple[dict, Path]:
             raise Refused(f"The layout failed, so there is nothing to go on from: {got['answer']}")
     folder = stages.place(d, "layout")
     return json.loads((folder / "run.json").read_text()), folder
+
+
+def for_layout(ask):
+    """What Layout asks for, as another stage has to say it: an option of Layout, and not of its own."""
+    if not ask:
+        return ask
+    ask = {**ask, "other": for_layout(ask["other"])} if "other" in ask else ask
+    return ask if "stage" in ask or "option" not in ask else {**ask, "stage": "layout"}
 
 
 def gates_changed(design, got) -> bool:
