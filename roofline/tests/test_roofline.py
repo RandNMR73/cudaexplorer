@@ -206,6 +206,18 @@ class Sources(unittest.TestCase):
         self.assertAlmostEqual(p["reading"]["limits"][0]["seconds"] * 1e9 / 42368, 1, delta=0.002)
         self.assertEqual(next(x for x in d["points"] if x is not p)["ops_source"], "unknown")
 
+    def test_an_answer_is_counted_with_its_own_flags(self):
+        file, seen, was = PROGRAMS / "triad.c", {}, api._code
+        kept = {"id": "x", "file_sha256": None, "request": {"file": str(file), "function": "kernel", "flags": "-O2", "inputs": {"n": 64}}, "record": {"backend": "cpu"}}
+        asked = api.asked
+        try:
+            api.asked = lambda name, what, *a, **k: kept if (name, what) == ("answer", "find") else asked(name, what, *a, **k)
+            api._code = lambda text, name, r: seen.update(r)
+            api.make({"answer": "x"})
+        finally:
+            api._code, api.asked = was, asked
+        self.assertEqual((seen["flags"], seen["n"], seen["function"]), ("-O2", 64, "kernel"))
+
     def test_an_answer_in_cycles(self):
         rec = {"backend": "rtl", "metric": {"unit": "cycles", "value": 500, "source": "simulated"}, "limit": {"value": 200, "unit": "cycles", "reason": "issue", "source": "modelled"}, "moves": [{"from": "memory", "to": "core", "bytes": 64, "busy": 0.9, "limit": 1.0, "source": "simulated"}], "subject": {}}
         p = api.source("answer").points({"record": rec})["points"][0]
@@ -337,6 +349,30 @@ class HandWorked(unittest.TestCase):
             self.check(p, want)
             if not set_:
                 self.assertLess(p["beside"], 0.07 * sum(p["turns"].values()), file)          # at most the starting value, once for 16 multiply-adds; a constant that stays in a register takes no unit. Whether clang sets it afresh is clang's choice
+
+    def test_a_sum_in_order_waits_for_itself(self):
+        want = KNOWN["corrections"]["ordered"]
+        d = api.make({"file": str(PROGRAMS / "ordered.c"), "n": want["n"]})
+        self.check(d["points"][0], want)
+        got = {x["id"]: x for x in api.floors(d)["limits"]}
+        clock = d["ghz"] * 1e9
+        self.assertEqual(got["latency"]["kind"], "latency")
+        self.assertGreater(got["latency"]["least"] * clock, want["latency_cycles"][0])
+        self.assertLess(got["latency"]["least"] * clock, want["latency_cycles"][1])
+        self.assertAlmostEqual(got["latency"]["count"] / got["latency"]["rate"], got["latency"]["least"])
+        self.assertAlmostEqual(got["arithmetic"]["least"] * clock, want["arithmetic_cycles"], delta=0.05 * want["arithmetic_cycles"])
+        self.assertAlmostEqual(got["arithmetic"]["widest"] * clock, want["widest_cycles"], delta=0.05 * want["widest_cycles"])
+
+    def test_a_loop_that_branches_has_no_latency(self):
+        text = """#include <stddef.h>
+void kernel(size_t n, const int *restrict x, float *restrict out) {
+  float s = 1.0f;
+  for (size_t i = 0; i < n; i++) { if (x[i] & 1) { s = s * 1.5f + 1.0f; __asm__ volatile("" : "+w"(s)); } else { s = s / 3.0f; __asm__ volatile("nop" : "+w"(s)); } }
+  out[0] = s;
+}"""
+        got = api.floors(api.make({"source": text, "name": "branch.c", "n": 4096}))
+        self.assertNotIn("latency", [x["id"] for x in got["limits"]])
+        self.assertIn("without branches", next(x["why"] for x in got["unknown"] if x["id"] == "latency"))
 
     def test_three_loops(self):
         want = KNOWN["programs"]["three_loops"]

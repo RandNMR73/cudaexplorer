@@ -27,4 +27,6 @@
   "sums": {"n": 4096, "ops": 131072, "bytes": {"l1": 32768, "l2": 0, "mem": 0}, "at_least": 0.7,
     "how": "Written before its first run: p = p + t * 0.25 sixteen times, eight vectors at once, sets only its starting value afresh, once a vector. It should pass 0.7 of the ceiling. It reached 0.87."},
   "polynomial_held": {"n": 4096, "ops": 131072, "bytes": {"l1": 32768, "l2": 0, "mem": 0}, "at_least": 0.55,
-    "how": "Written before its first run: the polynomial with its constant as an argument, so the compiler copies it from a register. A whole copy never reaches a unit. It should pass 0.55 and take clearly fewer cycles than polynomial_wide. It reached 0.62, in 1.27 times fewer cycles."}}}
+    "how": "Written before its first run: the polynomial with its constant as an argument, so the compiler copies it from a register. A whole copy never reaches a unit. It should pass 0.55 and take clearly fewer cycles than polynomial_wide. It reached 0.62, in 1.27 times fewer cycles."},
+  "ordered": {"n": 4096, "ops": 4096, "bytes": {"l1": 16388, "l2": 0, "mem": 0}, "latency_cycles": [9250, 10890], "arithmetic_cycles": 1024, "widest_cycles": 256,
+    "how": "Written before its first run: a sum in order is one chain of 4,096 additions of 2.66 cycles each (measured, perf/backends/cpu/costs), 10,890 cycles, less the turns that may overlap with what follows. Four scalar additions a cycle would take 1,024 cycles, four vectors of four 256. The chain came to 10,031 cycles, and the call took 10,742."}}}

@@ -50,12 +50,19 @@ ceilings that follow a core's clock. `source` is `measured`, `published` or `mod
 | Field | What |
 | --- | --- |
 | `unit`, `time`, `time_source` | seconds (`s`) or `cycles`, and how long the point took, or null |
-| `limits` | the closest first: `{id, kind, what, least, count, count_source, rate, rate_source, ceilings, certain, possible, notes}`. `kind` is `arithmetic`, `bandwidth` or `whole` (the answer's own limit) |
+| `limits` | the closest first: `{id, kind, what, least, count, count_source, rate, rate_source, ceilings, certain, possible, notes}`. `kind` is `arithmetic`, `bandwidth`, `latency` or `whole` (the answer's own limit) |
+| `widest` | on the limit `arithmetic`: the least time of the same operations with the chip's widest instructions of each type, or null. `least` is for the instructions as they are, so scalar code can be near `least` and far from this |
 | `possible` | false when the limit is longer than the run itself, so the count or the rate is wrong. Never aim at one of these |
 | `least`, `least_by` | the longest of the possible limits: the target |
 | `certain_least`, `certain_by` | the same among limits whose count and rate were both counted or measured, or null |
-| `unknown` | `{id, kind, why}` for each limit that couldn't be worked out. Latency is always here |
+| `unknown` | `{id, kind, why}` for each limit that couldn't be worked out. On hardware other than a processor latency is always here |
 | `at_least` | true when the recording was cut: the real limits are higher |
+
+Two limits come from beside the roofline, for one call of a C or C++ function (`sources/chains.py`):
+
+- `latency`: turns of the innermost loops, counted, times the longest chain from one turn to the next, modelled with latencies measured on this chip. Turns that may
+  overlap with what comes after the loop are left out. If less than 90% of the executed instructions are in loops without branches inside, it is in `unknown`.
+- `whole_number`: whole-number arithmetic in ordinary registers, counted, at the chip's measured rate for additions.
 
 ## Points of your own
 

@@ -268,7 +268,7 @@ def _answer(r):
         if backend == "cpu" and not req.get("command") and file.suffix in C and file.is_file():
             if old.get("file_sha256") and hashlib.sha256(file.read_bytes()).hexdigest() != old["file_sha256"]:
                 raise Refused(f"{file.name} changed since that answer. For the file as it is now: {PROG} {file.name}")
-            same = {"file": str(file), "function": req.get("function"), "n": (req.get("inputs") or {}).get("n")}
+            same = {"file": str(file), "function": req.get("function"), "n": (req.get("inputs") or {}).get("n"), "flags": req.get("flags")}
             return make({**same, **{k: v for k, v in r.items() if k != "answer"}})
     except Refused as err:
         why = str(err)
@@ -339,20 +339,48 @@ def floors(doc, point=None) -> dict:
         least = (x.get("range") or [x["seconds"]])[0]
         out.append({"id": x["id"], "kind": kind, "what": x["what"], "least": x["seconds"], "count": count, "count_source": x["count"], "rate": count / x["seconds"] if count and x["seconds"] and unit == "s" else None,
                     "rate_source": x["ceiling_source"], "ceilings": x["ceiling"], "certain": x["certain"], "possible": not T or least <= T * reading.OVER, "notes": x.get("notes") or []})
+        if x["id"] == "arithmetic":
+            out[-1]["widest"] = _widest(p, chip, doc["cores"], doc.get("ghz"))
+    also, clock = p.get("also") or {}, doc.get("ghz") or next((s.get("ghz") for s in chip["scopes"] if s["id"] == doc["cores"]), None)
+    chains, plain = also.get("latency") or {}, also.get("whole")
+    if clock and unit == "s":
+        for ident, kind, x, count, source in (("latency", "latency", chains, chains.get("turns"), "counted"), ("whole_number", "arithmetic", plain or {}, (plain or {}).get("count"), "counted")):
+            if not x.get("cycles"):
+                continue
+            least = x["cycles"] / clock / 1e9
+            top = x["loops"][0] if ident == "latency" else None
+            what = (f"waiting for the turn before: {top['chain']:.3g} cycles a turn" + (f" in the loop at line {top['line']}" if top["line"] else "")) if top else "whole-number arithmetic in ordinary registers"
+            notes = ["Loads are taken to hit the first cache. A chain of loads from further away takes longer than this."] if top else ["Multiplications and divisions are taken to be as fast as additions, and they are slower."]
+            out.append({"id": ident, "kind": kind, "what": what, "least": least, "count": count, "count_source": source, "rate": count / least, "rate_source": ["modelled"], "ceilings": [], "certain": False,
+                        "possible": not T or least <= T * reading.OVER, "notes": notes + [f"From {x['from']}."]})
+        out.sort(key=lambda x: -x["least"])
     have = {x["id"] for x in out}
     if "arithmetic" not in have:
-        unknown.append({"id": "arithmetic", "kind": "arithmetic", "why": "The run has no time, so its limits aren't compared with one." if not T and total else "How many operations it does isn't known." if p.get("ops_source") == "unknown" else "It does no arithmetic on data." if not total else "The chip's rate for this arithmetic isn't known."})
+        unknown.append({"id": "arithmetic", "kind": "arithmetic", "why": "The run has no time, so its limits aren't compared with one." if not T and total else "How many operations it does isn't known." if p.get("ops_source") == "unknown" else "It does no arithmetic on data" + (", only whole-number arithmetic in ordinary registers." if plain else ".") if not total else "The chip's rate for this arithmetic isn't known."})
     for level in [x["id"] for x in chip["levels"]] or []:
         b = (p.get("bytes") or {}).get(level)
         if level not in have:
             unknown.append({"id": level, "kind": "bandwidth", "why": f"What went through {ceilings.level_said(chip, level)} isn't known." if not b or b.get("read") is None else f"Nothing went through {ceilings.level_said(chip, level)}." if not b["read"] + (b.get("written") or 0)
                             else "The run has no time, so its limits aren't compared with one." if not T else f"The bandwidth of {ceilings.level_said(chip, level)} isn't known."})
-    unknown.append({"id": "latency", "kind": "latency", "why": "The counts say how many loads there were, not which of them needed the one before. So no least time from latency is given, and code that chases pointers may be at its limit while every ceiling here is far away."})
+    if "latency" not in have:
+        unknown.append({"id": "latency", "kind": "latency", "why": chains.get("why") or ("Its loops don't wait long for their own last turn, or end too soon for that to matter." if "cycles" in chains and clock else "The counts here don't say which work needed the work before it, so no least time from latency is given.")})
     held = [x for x in out if x["possible"]]
     best = max(held, key=lambda x: x["least"], default=None)
     sure = max((x for x in held if x["certain"]), key=lambda x: x["least"], default=None)
     return {"id": doc["id"], "point": p["id"], "name": p["name"], "on": doc["on"], "cores": doc["cores"], "unit": unit, "time": T, "time_source": p.get("time"), "least": best and best["least"], "least_by": best and best["id"],
             "certain_least": sure and sure["least"], "certain_by": sure and sure["id"], "limits": out, "unknown": unknown, "at_least": bool(p.get("at_least")), "notes": doc["notes"]}
+
+
+def _widest(p, chip, cores, ghz):
+    """The least time of the same operations with this chip's widest instructions of each type, or None where a rate isn't known."""
+    ghz, seconds = ghz or next((s.get("ghz") for s in chip["scopes"] if s["id"] == cores), None), 0.0
+    for key, n in (p.get("ops") or {}).items():
+        type_, _, how = key.split(".")
+        got = ceilings.pick(chip, cores, type=type_, how=how)
+        if not got:
+            return None
+        seconds += n / max(reading._clocked(c, ghz) for c in got)
+    return seconds or None
 
 
 # ---------------------------------------------------------------- two attempts

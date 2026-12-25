@@ -29,6 +29,9 @@ import memory  # noqa: E402
 _spec = importlib.util.spec_from_file_location("roofline_arm_ops", HERE / "arm_ops.py")
 arm_ops = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(arm_ops)
+_spec = importlib.util.spec_from_file_location("roofline_chains", HERE / "chains.py")
+chains = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(chains)
 
 SECONDS = 20                        # the counted call and the one before it, together
 MOST_REGIONS = 24
@@ -497,6 +500,11 @@ def points(source, function=None, lang="c", compiler="clang", flags="-O3", n=Non
     label = p.get("function") if called else function or "kernel"
     sec = lambda ns: ns / 1e9 if ns is not None else None  # noqa: E731
     out = [_point("whole", label, f_line(text, label), whole, sec(whole_ns), whole_cycles, sim, below, "measured" if timed else "unknown", outside(whole["calls"]), together(others))]
+    if not threads:
+        ran = Counter()
+        for r in run["regions"]:
+            ran.update({int(k): v for k, v in r["did"]["blocks"].items()})
+        out[0]["also"] = chains.least(built, every, ran, whole["instructions"], out[0]["calls"], arm_ops.whole_number)
     if loops:
         ticks = [r[0] for r in got["time"]["regions"]] if timed else None
         for k, x in enumerate([None, *loops]):

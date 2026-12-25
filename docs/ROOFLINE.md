@@ -20,7 +20,7 @@ time over the real one, and one over the share is the most that is left without 
 
 - **75% or more** of a ceiling: that ceiling limits it. Under memory, move fewer bytes. Under arithmetic, use better instructions.
 - **40 to 75%**: the ceiling is close, and something else takes time too.
-- **Less**: no ceiling explains the time. It waits: for earlier results, for memory's latency, for branches. A roofline can't say which. `explorer.py cycles` and `why` can.
+- **Less**: no ceiling explains the time. It waits: for earlier results, for memory's latency, for branches. A roofline can't say which. `explorer.py cycles` and `why` can. For a C function, `floors` (`roofline/FORMAT.md`) also gives the least time its chains of dependent work take: a sum in order, for one, is held by those and not by arithmetic or memory.
 - **Above 100%**: can't be, so a count or a ceiling is wrong. It says so and gives no share.
 
 On the chart, up is faster and right is more arithmetic for each byte. **Bytes counted at** chooses the level. A point is held to that level's slanted line only, because each level has its own bytes.
