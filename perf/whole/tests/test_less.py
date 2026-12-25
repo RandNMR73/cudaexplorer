@@ -72,6 +72,58 @@ class Less(unittest.TestCase):
                 "def f(rows):\n for row in rows:\n  row.sort() # HOT\n",                        # another list each time
                 "def f(a):\n for w in a:\n  xs = g(w)\n  xs.sort() # HOT\n", "def f(a, np, xs):\n for w in a:\n  np.sort(xs) # HOT\n")
 
+    # A program, the words that must be in what is said about its line marked HOT, and the program after doing just that
+    FOLLOWED = [
+        ("def f(items, b):\n out = []\n for x in items:\n  if x in b: # HOT\n   out.append(x)\n return out", "make a set of it once, before the loop",
+         "def f(items, b):\n out = []\n s = set(b)\n for x in items:\n  if x in s:\n   out.append(x)\n return out"),
+        ("def f(items, b):\n seen = []\n for x in items:\n  if x not in seen: # HOT\n   seen.append(x)\n return seen", "keep a set beside it, made from it before the loop, and add each new item to both",
+         "def f(items, b):\n seen = []\n s = set(seen)\n for x in items:\n  if x not in s:\n   seen.append(x)\n   s.add(x)\n return seen"),
+        ("def f(items, b):\n seen = list(b)\n for x in items:\n  if x not in seen: # HOT\n   seen += [x]\n return seen", "keep a set beside it, made from it before the loop, and add each new item to both",
+         "def f(items, b):\n seen = list(b)\n s = set(seen)\n for x in items:\n  if x not in s:\n   seen += [x]\n   s.add(x)\n return seen"),
+        ("def f(items, b):\n t = 'ab'\n for x in items:\n  t += str(x) # HOT\n return t", "a list that starts with what t holds, and join them once after the loop",
+         "def f(items, b):\n t = 'ab'\n p = [t]\n for x in items:\n  p.append(str(x))\n t = ''.join(p)\n return t"),
+        ("def f(items, b):\n t = b'ab'\n for x in items:\n  t += str(x).encode() # HOT\n return t", "a bytearray that starts with what t holds, and turn it into bytes once after the loop",
+         "def f(items, b):\n t = b'ab'\n p = bytearray(t)\n for x in items:\n  p += str(x).encode()\n t = bytes(p)\n return t"),
+        ("def f(items, b):\n q = list(items)\n out = []\n while q:\n  out.append(q.pop(0)) # HOT\n  if len(out) == 5: q.append(9)\n return out, q", "deque and popleft()",
+         "def f(items, b):\n from collections import deque\n q = deque(items)\n out = []\n while q:\n  out.append(q.popleft())\n  if len(out) == 5: q.append(9)\n return out, list(q)"),
+        ("def f(items, b):\n q = []\n for x in items:\n  q.insert(0, x) # HOT\n return q", "deque and appendleft()",
+         "def f(items, b):\n from collections import deque\n q = deque()\n for x in items:\n  q.appendleft(x)\n return list(q)"),
+        ("def f(items, b):\n out = []\n for x in items:\n  out.append(sorted(b)[x % len(b)]) # HOT\n return out", "sort once before the loop and use that list",
+         "def f(items, b):\n out = []\n s = sorted(b)\n for x in items:\n  out.append(s[x % len(b)])\n return out"),
+        ("def f(items, b):\n h, out = [], []\n for x in items:\n  h.append(x)\n  out.append(sorted(h)[len(h) // 2]) # HOT\n return h, out", "keep a sorted copy beside it, made before the loop",
+         "def f(items, b):\n import bisect\n h, out = [], []\n s = sorted(h)\n for x in items:\n  h.append(x)\n  bisect.insort(s, x)\n  out.append(s[len(h) // 2])\n return h, out"),
+        ("def f(items, b):\n h, out = list(b), []\n for x in items:\n  h.append(x)\n  h.sort() # HOT\n  out.append(h[-1])\n return h, out", "sort it once before the loop, and put each new item in its place with bisect.insort",
+         "def f(items, b):\n import bisect\n h, out = list(b), []\n h.sort()\n for x in items:\n  bisect.insort(h, x)\n  out.append(h[-1])\n return h, out"),
+    ]
+
+    def test_doing_what_it_says_keeps_the_result(self):
+        inputs = [([], [3]), ([5, 3, 5, 1, 3, 3, 9, 1], [3, 1]), ([1, 1, 1], [2]), (list(range(20, 0, -3)) * 2, [8, 8, 2, 5])]
+        for before, words, after in self.FOLLOWED:
+            with self.subTest(before):
+                self.yes(words, before)
+                old, new = {}, {}
+                exec(before, old)
+                exec(after, new)
+                for items, b in inputs:
+                    self.assertEqual(old["f"](list(items), list(b)), new["f"](list(items), list(b)))
+
+    def test_nothing_is_said_that_would_change_the_result(self):
+        self.no("def f(a, seen):\n for w in a:\n  if w in seen: seen.remove(w) # HOT\n",               # a set forgets how often it had w
+                "def f(a, g):\n for w in a:\n  b = g(w)\n  if w in b: pass # HOT\n",                  # another list each time
+                "def f(a, b):\n for w in a:\n  if w in b[w]: pass # HOT\n", "def f(a, g):\n for w in a:\n  if w in g(): pass # HOT\n",
+                "def f(a, b):\n for w in a:\n  b[0] = w\n  if w in b: pass # HOT\n",
+                "s = ''\nfor w in a:\n  s += w # HOT\n  if len(s) > 80:\n   print(s)\n   s = ''\n",       # it is read, and begun again
+                "def f(a):\n s = ''\n for w in a:\n  s += w # HOT\n  if w == 'x': return s\n",
+                "def f(a, xs):\n for w in a:\n  y = sorted(xs, key=lambda p: abs(p - w))[0] # HOT\n",         # another order each time
+                "def f(a, xs, d):\n for w in a:\n  d[w] = 1\n  y = sorted(xs, key=d.get) # HOT\n",
+                "def f(a, d):\n for w in a:\n  d[w] += 1\n  y = sorted(d.values())[0] # HOT\n",
+                "def f(a, xs):\n for w in a:\n  y = sorted(xs) # HOT\n  y.pop()\n",                          # each turn uses its copy up
+                "def f(a, xs):\n for w in a:\n  for p in xs: p.v += w\n  xs.sort(key=len) # HOT\n",
+                "def f(a, xs):\n for w in a:\n  xs.append(w)\n  print(xs[-1])\n  xs.sort() # HOT\n",           # it looks before it is in order
+                "def f(a, xs):\n for w in a:\n  if w: xs.sort() # HOT\n",
+                "def f(a, xs):\n for w in a:\n  xs.append(w)\n  xs.sort(reverse=True) # HOT\n",               # insort only goes up
+                "def f(a, xs):\n for w in a:\n  xs.pop()\n  y = sorted(xs) # HOT\n")
+
     def test_no_guess_when_the_source_cannot_be_read(self):
         with tempfile.TemporaryDirectory() as tmp:
             bad, other = Path(tmp) / "bad.py", Path(tmp) / "a.js"

@@ -35,9 +35,9 @@
     const facts = [];
     const whose = A.program ? "the program's own time" : "the time";
     if (f) {
-      facts.push(["Biggest", h("span", {}, h("b", {}, f.name), `, ${pct(f.most.saves)} of ${whose} `, kind(f.source))], ["Where", f.file ? h("span", {}, place(f), " ", slow(f)) : "Not known: no line stands out in this answer."], ["Why", f.why],
-        ["Fixing it could save", h("span", {}, h("b", {}, `at most ${pct(f.most.saves)}`), `, which leaves ${cost(f.most.cost, f.most.unit)}. That is all the time it takes; a real fix saves less.`)],
-        ["What to try", f.tip ? h("span", {}, told(f.tip.try), " ", h("span", { class: "muted" }, gain(f.tip) + (f.tip.predicted && 1 - f.tip.predicted.low > f.most.saves + .01 ? " That is more than this cause's own time, so it counts on others going with it." : ""))) : "Not known: this answer has no advice for it."]);
+      facts.push(["Biggest", h("span", {}, h("b", {}, f.name), `, ${pct(f.share)} of ${whose} `, kind(f.source))], ["Where", f.file ? h("span", {}, place(f), " ", slow(f)) : "Not known: no line stands out in this answer."], ["Why", f.why],
+        ["Fixing it could save", h("span", {}, h("b", {}, `at most ${pct(f.most.saves)}`), `, which leaves ${cost(f.most.cost, f.most.unit)}. ${f.most.saves > f.share + .005 ? `It takes ${pct(f.share)} itself; more is possible only if the change makes the rest quicker too.` : "That is all the time it takes; a real fix saves less."}`)],
+        ["What to try", f.tip ? h("span", {}, told(f.tip.try), " ", h("span", { class: "muted" }, gain(f.tip))) : "Not known: this answer has no advice for it."]);
     } else facts.push(["Biggest", "Not known: more is unexplained than any one cause explains."]);
     facts.push(["Total", h("span", {}, h("b", {}, cost(m.value, m.unit)), ` ${m.name}${spread}, ${m.samples} ${m.samples === 1 ? "run" : "samples"} `, kind(m.source), A.own.value < m.value ? h("span", {}, ` About ${cost(A.own.value, A.own.unit)} without this profiler `, kind(A.own.source)) : null)],
       ["Least possible", A.limits.length ? A.limits.slice(0, 1).map((l) => `${cost(l.value, l.unit)} for ${l.of}${l.gap ? `, so this takes ${l.gap < 1.1 ? "about that" : +l.gap.toPrecision(2) + " times as long"}` : ""}. Set by ${l.reason} (${l.source})${l.why ? `. ${l.why}` : ""}`) : "Not known for this work."]);
@@ -131,7 +131,7 @@
 
   function advice() {
     return section("What to do next, in order", A.program ? "parts of the program's own time, without this profiler's" : "",
-      A.next.slice(0, 8).map((n) => h("div", { class: "tip-row" }, h("b", {}, n.name || S.labels[n.id] || "Unexplained"), ` can save at most ${pct(n.at_most.saves)}, down to ${cost(n.at_most.cost, n.at_most.unit)}`,
+      A.next.slice(0, 8).map((n) => h("div", { class: "tip-row" }, h("b", {}, n.name || S.labels[n.id] || "Unexplained"), ` can save at most ${pct(n.at_most.saves)}, down to ${cost(n.at_most.cost, n.at_most.unit)}${n.at_most.saves > n.alone + .005 ? `. It takes ${pct(n.alone)} itself; the rest would have to become quicker with it` : ""}`,
         n.where.length ? h("div", {}, n.where.slice(0, 3).flatMap((w) => [place(w), " ", slow(w), "  "])) : null, n.id === "unexplained" ? h("div", { class: "muted" }, n.evidence) : null,
         n.advice.map((a) => h("div", {}, told(a.try), h("div", { class: "muted" }, a.about ? `About ${a.about}. ` : "", gain(a), a.at_most || !a.why ? "" : " " + a.why))), n.tried.map((t) => h("div", { class: "muted" }, `Tried: ${t.note} (${t.verdict})`)))),
       A.aside.map((x) => h("p", { class: "muted", style: "margin-top:8px" }, x.said)));
@@ -368,7 +368,7 @@
   /* ---------------- help, keys, start */
   function about() {
     $("about").replaceChildren(h("div", { class: "help" }, h("h2", {}, "Program profiler"), h("p", {}, "Every answer of `why`: whole programs and single functions, on any hardware here. From the top: the biggest bottleneck, what changed since the run before, all the time by cause, the path through the run, and what to try. Each level adds up to the one above it."),
-      h("h3", {}, "Words"), h("dl", {}, [["Held up", "The part of the run in which nothing else moved forward because of this."], ["At most", "Arithmetic: something can't save more time than it takes. It is no prediction, and a part of the program's own time, without this profiler's."], ["Predicted", "The profiler's own guess of a gain. Nobody has tried it."], ["Unexplained", "Time no evidence gives a name. It is never spread over the causes."], ["Measured, Sampled, …", "Where a number comes from. A modelled one is computed, not measured."]].flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, b)])),
+      h("h3", {}, "Words"), h("dl", {}, [["Held up", "The part of the run in which nothing else moved forward because of this."], ["At most", "Arithmetic: something can't save more time than it takes, unless the change makes the rest quicker too, and then that is said. It is no prediction, and a part of the program's own time, without this profiler's."], ["Predicted", "The profiler's own guess of a gain. Nobody has tried it."], ["Unexplained", "Time no evidence gives a name. It is never spread over the causes."], ["Measured, Sampled, …", "Where a number comes from. A modelled one is computed, not measured."]].flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, b)])),
       h("h3", {}, "Keys"), h("dl", {}, [["⌘K", "all commands"], ["[ and ]", "the piece of the path before and after"], ["1 to 5", "the tabs on the right"], ["?", "this help"]].flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, b)])), h("div", { class: "row", style: "margin-top:16px" }, h("button", { class: "btn", onclick: () => $("about").close() }, "Close"))));
     $("about").showModal();
   }

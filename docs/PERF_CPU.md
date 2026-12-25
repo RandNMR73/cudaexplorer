@@ -192,6 +192,9 @@ exit 1
 
 Changed since, and not graded: how the replay covers a program whose costly loop comes after a long preparation. Before, such a loop could get the rate of
 the preparation, or no cause at all: `at = next[at]` through 32 MB, after a shuffle of 8 million numbers, was 91% `unexplained`.
+A long chain of steps in code without a loop, or inside one long turn, is now `dependency`. It was `compute` before: 4,000 lines of `x = x * K + 1` got "96%
+useful work, at the limit", and the same steps in four separate chains took a quarter of the cycles. `settle.c`, `tone.c` and `panel.c` (healthy) were
+planted for it, and were written and tried while fixing it, so they are tuned.
 Also how samples are checked. The check was left out when over 10% of a thread's cycles were on efficiency cores, and at a load of 224 to 258 `maze.c` was
 given the wrong cause with nothing `unexplained`. Mixing another program's work into kept recordings gave the same wrong answer, and now doesn't.
 

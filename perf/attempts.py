@@ -107,6 +107,8 @@ def steps(kept, tried=(), metric=None) -> list[dict]:
 
     `at_most` is arithmetic and no prediction: a cause with 40% of the time can't save more than 40%, and less when the backend says that less of
     it is on the path from start to end. A cause made of several parts has a ceiling for each, and advice about one part has that part's.
+    `alone` is that arithmetic. A change can also make the rest quicker, as when a loop without its chain becomes vector: where a prediction says so,
+    `at_most` goes as far as the prediction does, so the two never disagree. The order is by `alone`, which is what is known.
     `metric` is the cost to count from, when it was timed more often than the answer was.
     """
     rec, rows = kept["record"], []
@@ -118,12 +120,13 @@ def steps(kept, tried=(), metric=None) -> list[dict]:
         known = [a["at_most"]["saves"] for a in advice if a["at_most"]]
         most = min(c["share"], max(known)) if known and not c.get("parts") else c["share"]         # without parts, less than the share means that the rest overlaps other work
         where = places(kept, c)
+        reach = max([most, *(1 - a["predicted"]["low"] for a in advice if a["predicted"])])
         rows.append({"id": c["id"], "name": c.get("detail"), "share": c["share"], "source": c["source"], "evidence": c["evidence"], "where": where,
                      "unit": None if c.get("cut") else unit_of(rec["units"], c["id"]),
                      "parts": [{"name": p["name"], "source": p["source"], "at_most": at_most(p["share"], f["metric"])} for p in c.get("parts") or [] if p["share"] >= 0.01],
-                     "advice": advice, "at_most": at_most(most, f["metric"]), "closer": closeups.closer(kept, c["id"], where) if most >= 0.05 else [],
+                     "advice": advice, "alone": most, "at_most": at_most(reach if reach > most + 0.005 else most, f["metric"]), "closer": closeups.closer(kept, c["id"], where) if most >= 0.05 else [],
                      "tried": [{"n": a["n"], "note": a["note"], "verdict": a["verdict"]} for a in tried if a["cause"] == c["id"]]})
-    return sorted(rows, key=lambda r: -r["at_most"]["saves"])
+    return sorted(rows, key=lambda r: -r["alone"])
 
 
 def advised(a, cause, rec, f) -> dict | None:
@@ -940,11 +943,12 @@ def cost(m) -> str:
 
 def steps_text(todo, caveats=(), bold=lambda s: s) -> list[str]:
     rows, spots, left = todo["next"], todo["lines"], todo["limits"]
-    out = [bold("What to do next"), "  The most is arithmetic, not a prediction: a cause can't save more than the time it has."]
+    out = [bold("What to do next"), *cli.wrap("The most is arithmetic, not a prediction: a cause can't save more than the time it has, unless the change also makes the rest quicker.", "  ")]
     for i, r in enumerate(rows[:6], 1):
         m = r["at_most"]
-        out += ["", *cli.wrap(f"{r['id']}: {cli.part(r['share'])} of the time" + (f" ({r['source']})" if r["source"] else "") + (f", {cli.part(m['saves'])} on the path from start to end" if m["saves"] < r["share"] - 0.005 else "") + f". The most it can save is {cli.part(m['saves'])}: from here to {cli.num(m['cost'])} {m['unit']}"
-                              + (f", {cli.times(m['times'])} as fast." if m["times"] else "."), f"  {i}. ")]
+        out += ["", *cli.wrap(f"{r['id']}: {cli.part(r['share'])} of the time" + (f" ({r['source']})" if r["source"] else "") + (f", {cli.part(r['alone'])} on the path from start to end" if r["alone"] < r["share"] - 0.005 else "") + f". The most it can save is {cli.part(m['saves'])}: from here to {cli.num(m['cost'])} {m['unit']}"
+                              + (f", {cli.times(m['times'])} as fast." if m["times"] else ".")
+                              + (f" That is more than its own {cli.part(r['alone'])}: the change could make the rest quicker too." if m["saves"] > r["alone"] + 0.005 else ""), f"  {i}. ")]
         out += cli.wrap((f"{r['name']}: " if r["name"] else "") + r["evidence"], "     ")
         if r["where"]:
             out += cli.columns([["   at", f"{cli.text(Path(str(w['file'])).name)}:{w['line']}", cli.part(w["share"]), w["text"] or ""] for w in r["where"]], right=(2,))

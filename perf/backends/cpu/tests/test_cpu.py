@@ -43,6 +43,22 @@ class Pipeline(unittest.TestCase):
             r = hot(name)
             self.assertAlmostEqual(sum(r.parts.values()), r.core, places=6)
 
+    def straight(self, code, loop=False):
+        ops = [pipeline.decode(4 * i, *x) for i, x in enumerate(code)]
+        return pipeline.analyse(pipeline.Region("f", ops, 0, 4 * len(ops) - 4, loop), COSTS)
+
+    def test_a_chain_without_a_loop_is_waiting(self):
+        one = self.straight([("fmadd", "s0, s0, s1, s2")] * 2000)
+        four = self.straight([("fmadd", f"s{i % 4}, s{i % 4}, s8, s9") for i in range(2000)])
+        self.assertGreater(one.parts["dependency"], 0.8 * one.core)
+        self.assertLess(four.core, 0.3 * one.core)
+        turns = self.straight([("ldr", "s0, [x0], #0x4")] + [("fmadd", "s0, s0, s1, s2")] * 600 + [("str", "s0, [x1], #0x4"), ("b.ne", "0x0")], True)      # each turn starts fresh, and is long
+        self.assertGreater(turns.parts["dependency"], 0.8 * turns.core)
+
+    def test_separate_steps_without_a_loop_are_work(self):
+        r = self.straight([x for i in range(500) for x in (("ldr", f"s{i % 8}, [x0, #{4 * i:#x}]"), ("fmul", f"s{i % 8}, s{i % 8}, s9"), ("str", f"s{i % 8}, [x1, #{4 * i:#x}]"))])
+        self.assertGreater(r.parts["compute"], 0.99 * r.core)
+
     def test_bytes(self):
         for name, text, want in (("ldp", "q2, q3, [x9, #-0x20]", 32), ("ldrb", "w1, [x0], #0x1", 1), ("str", "s0, [x1]", 4), ("ld1.4s", "{ v0, v1 }, [x0]", 32), ("ldrsw", "x14, [x10]", 4)):
             self.assertEqual(pipeline.moved(pipeline.decode(0, name, text)), want, name)
@@ -95,6 +111,9 @@ class Causes(unittest.TestCase):
             lines = Lines()
 
             def analyse(self, r):
+                return r
+
+            def apart(self, r):
                 return r
         r = hot("blend")
         g = explain.Group(("blend", 0, 1), {1: (r, 10)}, Counter({**dict.fromkeys(explain.EVENTS, 0), "FIXED_INSTRUCTIONS": 10**6, "FIXED_CYCLES": cycles, **counts}), cycles)

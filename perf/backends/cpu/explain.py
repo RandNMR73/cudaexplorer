@@ -145,6 +145,12 @@ class Program:
             self.done[id(r)] = pipeline.analyse(r, self.costs, words)
         return self.done[id(r)]
 
+    def apart(self, r):
+        """A function's code outside its loops, as if no call waited for the one before."""
+        if ("apart", id(r)) not in self.done:
+            self.done["apart", id(r)] = pipeline.analyse(replace(r), self.costs, again=False)
+        return self.done["apart", id(r)]
+
 
 def _steps(rec, micros, threads, prog, slide):
     """Counted steps by thread, without those another program shared. The exact counts of each thread say when that happened. Where the steps
@@ -242,6 +248,12 @@ def _explain(g, prog, places, costs, locks, missed=()):
     rs = [(r, n) for r, n in rs if r.core > 0]
     if not rs or not ins:
         return
+    if any(not r.loop for r, _ in rs):                  # whether one call waits for the last isn't in the function's code: take what fits the time better
+        def each(rs):
+            return sum(n for _, n in rs) / sum(n * len(r.ops) / r.core for r, n in rs)
+        free = [(r if r.loop else prog.apart(r), n) for r, n in rs]
+        if abs(c - each(free)) < abs(c - each(rs)):
+            rs = free
     work = [(r, n * len(r.ops) / r.core) for r, n in rs]
     whole = sum(w for _, w in work)
     core, ideal, volume, blind, instead, soft, seen = Counter(), 0.0, 0.0, 0.0, 0.0, 0.0, Counter()
@@ -321,23 +333,23 @@ def _explain(g, prog, places, costs, locks, missed=()):
 
 SAY = {
     "compute": ("useful work at the width of the core", "", ""),
-    "scalar": ("work on one element at a time that could be vector", "Let the compiler vectorize it: remove what its report names, or work in fixed blocks and look for the exit after each block.",
+    "scalar": ("work on one element at a time that could be vector", "Let the compiler vectorize it: remove what its report names, or work in fixed blocks and look for the exit after each block, without reading past the end.",
                "One vector instruction does several of these."),
-    "dependency": ("each step waits for the one before", "Keep several independent running results and combine them at the end, or restructure the chain.",
+    "dependency": ("each step waits for the one before", "Keep several independent running results and combine them at the end, where the steps may be done in another order (rounding can change the last digits), or restructure the chain.",
                    "The execution units sit idle while one long chain finishes."),
-    "divide": ("dividing, which the core can't pipeline", "Multiply by a reciprocal worked out once, outside the loop, where the rounding allows it.", "A multiply is several times quicker and there are more units for it."),
-    "store_order": ("loading what was only just stored", "Keep the value in a local variable instead of memory.", "A register is ready sooner than a store that has to be read back."),
-    "branch": ("mispredicted branches", "Make the choice without a branch: a mask, a conditional move, or an index that moves on by 0 or 1; or sort the data first.", "The processor can't guess this branch from its past."),
+    "divide": ("dividing, which the core can't pipeline", "Where the divisor stays the same, multiply by its reciprocal, worked out once before the loop, if a difference in the last digit is allowed.", "A multiply is several times quicker and there are more units for it."),
+    "store_order": ("loading what was only just stored", "Keep the value in a local variable instead of memory, if nothing else reads or writes that memory in between.", "A register is ready sooner than a store that has to be read back."),
+    "branch": ("mispredicted branches", "Make the choice without a branch: a mask, a conditional move, or an index that moves on by 0 or 1. Sorting the data first also helps, where its order doesn't matter.", "The processor can't guess this branch from its past."),
     "frontend": ("instructions that arrived late", "Make fewer jumps: turn short choices into arithmetic or conditional moves, or keep the common path in one line.",
                  "The branches are guessed right, but each jump leaves a gap in the supply of instructions."),
     "system": ("the operating system's own work", "Ask it for less: reuse memory instead of taking fresh pages, and make fewer, larger calls.", "A page costs the system about a thousand cycles the first time it is touched."),
     "tlb": ("looking up where pages are", "Put the data that is used together next to each other, so it covers fewer pages.", "It touches more pages than the processor keeps addresses for."),
     "l1_miss": ("waiting for the second cache", "Work on blocks that fit in the first cache, or make each element smaller.", "The data being reused is larger than the first cache."),
-    "memory": ("waiting for main memory", "Go through the data in the order it is stored, or finish one block that fits in cache before the next.", "Lines are fetched from memory again and again."),
+    "memory": ("waiting for main memory", "Go through the data in the order it is stored, where the result doesn't depend on the order, or finish one block that fits in cache before the next.", "Lines are fetched from memory again and again."),
     "sharing": ("cores taking one cache line from each other", "Give each thread's data its own 128-byte line, or count locally and combine at the end.", "Different bytes, same line: only one core can hold it for writing."),
-    "sync": ("locks and shared atomics", "Work out each thread's part privately and combine once at the end.", "The threads take turns instead of running together."),
+    "sync": ("locks and shared atomics", "Work out each thread's part privately and combine once at the end, if no thread needs the others' results before that.", "The threads take turns instead of running together."),
     "imbalance": ("threads that finished early and waited", "Hand out small pieces of work as threads become free, instead of equal ranges at the start.", "Equal ranges here aren't equal work."),
-    "occupancy": ("one thread running while others could", "Run more of the serial part in parallel.", "Cores stand idle during the serial part."),
+    "occupancy": ("one thread running while others could", "Run more of the serial part in parallel, as far as its steps don't need each other.", "Cores stand idle during the serial part."),
 }
 
 
@@ -356,7 +368,7 @@ def _advice(causes, ideal, detail, instead=0.0, clock=1.0, samples=0):
         low, high = max(0.01, rough * clock * min(0.9 * ideal, (1 - chipcosts.SPREAD.get(c["id"], 0.1)) * (1 - s))), 1 - 0.4 * s
         if c["id"] == "divide" and instead:         # a remainder has no cheap reciprocal: the general replacement costs this much
             high = min(1.0, max(high, 1 - s + 1.2 * instead))
-            do = "Avoid the division: a power of two and a mask, a multiply and a shift when the numbers are small, or one reciprocal in floating point."
+            do = "Avoid the division: a power of two and a mask for numbers that are never negative, a multiply and a shift when the numbers are small enough for it to be exact, or one reciprocal in floating point."
         out.append({"cause": c["id"], "try": do, "predicted": {"low": round(low, 3), "high": round(high, 3)}, "why": because + (" " + detail[c["id"]] if c["id"] in detail else "")})
     return out[:3]
 

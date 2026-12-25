@@ -258,6 +258,15 @@ class WhatAFixCanSave(unittest.TestCase):
         a = launch["advice"][0]
         self.assertEqual((a["about"], round(a["at_most"]["saves"], 6), a["predicted"]), ("starting a process", 0.24, None))
 
+    def test_no_prediction_goes_past_the_most(self):
+        advice = [{"cause": "dependency", "try": "Several totals", "predicted": {"low": 0.32, "high": 0.94}, "why": "It leaves the rest"}]
+        p = attempts.plan(program({"dependency": 0.5, "compute": 0.3, "scalar": 0.2}, advice=advice))
+        top = p["next"][0]
+        self.assertEqual((top["id"], round(top["alone"], 6), round(top["at_most"]["saves"], 6)), ("dependency", 0.5, 0.68))
+        self.assertEqual([r["alone"] for r in p["next"][1:3]], [r["at_most"]["saves"] for r in p["next"][1:3]])
+        self.assertIn("The most it can save is 68%", " ".join(" ".join(attempts.steps_text(p)).split()))
+        self.assertIn("more than its own 50%", " ".join(" ".join(attempts.steps_text(p)).split()))
+
     def test_the_path_and_not_the_share(self):
         k = program({"storage": 0.6, "compute": 0.4}, advice=[{"cause": "storage", "try": "Read less", "predicted": None, "at_most": 0.15, "why": "The rest is behind other work"}])
         rows = attempts.plan(k)["next"]

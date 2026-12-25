@@ -18,10 +18,10 @@ FUNCTIONS = Path(__file__).resolve().parent.parent / "backends" / "cpu" / "backe
 TRY = {
     "waiting for the answer": "Ask for several things at once, or for all of them in one request, instead of one after the other. If it is one slow answer, look at the other side",
     "connecting": "Keep the connection open and use it again",
-    "finding the name": "Look the name up once and keep the answer, or keep the connection open",
+    "finding the name": "Look the name up once and keep the answer for as long as it is valid, or keep the connection open",
     "sending": "Send less, or send it while other work goes on",
     "waiting for somebody to connect": "Nothing here is slow: it waited for a caller",
-    "a forced write to the disk": "Force once for a group of writes, such as one transaction for many rows, instead of after each",
+    "a forced write to the disk": "Force once for a group of writes, such as one transaction for many rows, instead of after each, if a crash may lose the last group",
     "reading a file": "Read in larger pieces, or start the read before the data is needed",
     "writing a file": "Write in larger pieces, or from another thread",
     "opening and looking up files": "Open each file once and keep it, and look for fewer files",
