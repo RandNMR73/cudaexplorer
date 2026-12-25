@@ -156,6 +156,13 @@ class Apple(unittest.TestCase):
         self.assertEqual(v["disagreements"], [])
 
 
+class WrongFile(unittest.TestCase):
+    def test_it_says_how_to_make_a_right_one(self):
+        for text in ('{"some": "json"}', "not json at all"):
+            with self.assertRaisesRegex(forensic.Refused, r"python3 \S.*/explorer\.py forensics --save reading\.json"):
+                forensic_api.opened({"text": text, "name": "x"})
+
+
 class Nvidia(unittest.TestCase):
     def test_l4(self):
         v = judged(probe(fake_nvidia.l4()))

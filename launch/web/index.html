@@ -3,18 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Launch</title>
+<title>CUDA launch</title>
 <link rel="stylesheet" href="studio_tokens.css">
 <link rel="stylesheet" href="shell.css">
 <link rel="stylesheet" href="launch.css">
 </head>
 <body>
 <header class="top">
-  <h1>Launch</h1>
-  <nav class="kinds" aria-label="Hardware"><a href="/profile/">Profiler</a><a href="/cpu/">CPU</a><a href="/ide/#p=scratch&amp;t=guest_kernel">GPU</a><a href="/amd/">AMD</a><a href="/tt/">Tenstorrent</a><a href="/rtl/">RTL</a><a href="/chip/">Chip</a><a href="/embedded/">Embedded</a><a href="/timeline/">Timeline</a><a href="/launch/" aria-current="page">Launch</a></nav>
+  <h1>CUDA launch</h1>
+  <nav class="kinds" aria-label="Pages"></nav>
   <span class="grow"></span>
   <select class="field" id="pick" aria-label="Launch shown"></select>
-  <button class="btn main" id="open">Open a file…</button><input type="file" id="file" accept=".json,.gz" hidden>
+  <button class="btn" id="record">Record your own…</button>
+  <button class="btn" id="open">Open a file…</button><input type="file" id="file" accept=".json,.gz" hidden>
   <button class="btn quiet" id="commands" title="Commands">⌘K</button>
   <button class="btn quiet" id="help" aria-label="Help">?</button>
 </header>

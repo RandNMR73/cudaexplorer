@@ -1,2 +1,3 @@
+# matmul M K N: C (M x N) = A (M x K) x B (K x N). A and B are int8, C is int32.
 # 9 rows on a grid of 8: the second tile has one row of work.
 matmul 9 64 65

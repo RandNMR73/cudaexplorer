@@ -182,10 +182,10 @@
   {
    "unit": null,
    "name": "On in H200 SXM5",
-   "value": 5120,
+   "value": 6144,
    "unit_of": "bits of memory bus",
    "kind": "documented",
-   "source": "https://en.wikipedia.org/wiki/List_of_Nvidia_graphics_processing_units"
+   "source": "https://en.wikipedia.org/wiki/Hopper_(microarchitecture)"
   },
   {
    "unit": null,

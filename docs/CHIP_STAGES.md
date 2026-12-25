@@ -24,7 +24,7 @@ TOOL = "Yosys and a chip process's cell files"
 SHOWS = "The cells the design becomes, and their area."            # one plain sentence; all a person sees while the tool is missing
 PROVES = "Yosys can turn this design into these cells."            # needed once there is a run()
 PROVES_NOT = "The area leaves out wires and empty space, and nothing here was measured on a chip."
-OPTIONS = {"flat": {"default": False, "about": "one piece instead of a block for each module"}}       # optional; "values" lists what is allowed
+OPTIONS = {"flat": {"label": "One piece", "default": False, "about": "one piece instead of a block for each module"}}       # optional; "values" lists what is allowed
 
 def tools():                        # quick, and never installs or downloads
     return [program("yosys", "brew install yosys")]
@@ -57,7 +57,9 @@ their folder. Without `run`, or while a path is missing, the stage says which to
 | `job.tool(name)` | the path that `tools()` found |
 | `job.earlier("gates")` | `(result, folder)` of another stage for these same files. When it hasn't run, failed, or the files changed since, this refuses and says to run it first |
 
-`raise Refused("a sentence")` for what a person can put right. Any other exception is a bug: it goes to the log.
+`raise Refused("a sentence", asks(...))` for what a person can put right. `asks` says what would do it, and the page leads there; the command line gets the words to type. So keep `NAME=VALUE` out of the
+sentence: `asks("period_ns", 3.6, "twice the slowest path", always="period_ns")` opens Options at that field and offers 3.6 as a suggestion, with its reason; `asks(stage="gates")` offers to run Gates first;
+`asks("top", "grid", "why", stage="gates")` offers to run Gates with that. `other=asks(...)` is a second way, and `do="Lay out all 9,000 cells"` the words on a button. A message of a result can carry the same as its `help`. Any other exception is a bug: it goes to the log.
 
 A design's folder can hold somebody else's code. Reading it with a tool is fine; running it (a testbench, a script) is only for a stage that says so with
 `RUNS_CODE = True`, as Simulate does: the page then warns of it, and an agent has to ask for it in so many words.

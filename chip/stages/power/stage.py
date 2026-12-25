@@ -6,7 +6,7 @@ import json
 import re
 from collections import defaultdict
 
-from chipsuite import Refused, stages
+from chipsuite import Refused, asks, stages
 from chipsuite.stages import program
 
 from . import activity, energy
@@ -30,12 +30,12 @@ def part(stage, name):
 
 
 OPTIONS = {
-    "period_ns": {"default": 0.0, "about": "the clock's period in ns. 0: the layout's, or chip.json's, or the fastest the design can run at"},
-    "wires": {"default": "auto", "values": ["auto", "guessed", "routed"],
+    "period_ns": {"label": "Clock period, ns", "default": 0.0, "about": "how long a clock cycle lasts. 0: as in the layout, or as chip.json says, or the shortest the design can have"},
+    "wires": {"label": "Wires", "default": "auto", "values": ["auto", "guessed", "routed"],
               "about": "auto: the wires of the Layout stage if it has run on these gates, a guess otherwise. guessed: before any layout. routed: with the layout, which is made now if there is none"},
-    "first": {"default": 0, "about": "the first cycle of the run to count"},
-    "last": {"default": 0, "about": "the cycle to stop before. 0: the end of the run"},
-    "assume": {"default": 0.0, "about": "instead of a simulated run: how often each input changes in a cycle, such as 0.1. OpenSTA then guesses the rest, and the result says so"},
+    "first": {"label": "First cycle", "default": 0, "about": "the first cycle of the run to count"},
+    "last": {"label": "Last cycle", "default": 0, "about": "the cycle to stop before. 0: the end of the run"},
+    "assume": {"label": "Assume changes", "default": 0.0, "about": "instead of a simulated run: how often each input changes in a cycle, such as 0.1. OpenSTA then guesses the rest, and the result says so"},
 }
 WINDOWS, MOST_WORK = 60, 1_500_000                                      # moments of the run looked at one by one, and cells times moments
 KINDS = {"clock": "Clock", "register": "Registers", "logic": "Logic", "memory": "Memories built from registers", "leakage": "Leakage"}
@@ -49,7 +49,7 @@ def run(job):
     d, o = job.design, job.options
     d.check()
     if not 0 <= o["assume"] <= 2:
-        raise Refused("assume should be from 0 to 2 changes a cycle.")
+        raise Refused("The changes assumed should be 0 to 2 a cycle.", asks("assume"))
     netlist = part("timing", "netlist")
     s = part("timing", "sta").Setup(job)
     if not s.clock:
@@ -67,6 +67,9 @@ def run(job):
     if not o["assume"]:
         job.say("Following the simulated run through the gates…")
         rec, way, what = (activity.of_program if d.program else activity.of_bench)(job, s.names)
+        if other_size(s.gates["data"].get("given"), s.names.modules[s.top]["ports"], rec.bits, way):
+            raise Refused(f"Gates made {s.top} with {', '.join(f'{k}={v}' for k, v in s.gates['data']['given'].items())}, which isn't the size that was simulated, so the run can't say how often these gates "
+                          "switch. Assume how often the inputs change instead, or have Gates make the design's own size.", asks("assume", 0.1, "a common guess, and not a measurement"))
         wires = activity.Wires(flat, s.names, does, part("gates", "cells").compiled, rec, way, s.clock)
         if wires.bits and not any(v is not None for v in wires.trusted.values()):
             raise Refused("None of the design's registers could be found in the simulated run, so no switching could be matched.")
@@ -79,10 +82,15 @@ def run(job):
     return told(job, s, period, said, flat, wires, what, first, last, found)
 
 
+def other_size(given, ports, bits, way) -> bool:
+    """Whether a block that Gates was asked to make with parameters of its own (`given`) has inputs of another width than in the simulated run."""
+    return bool(given) and any(bits.get(way + n, len(p["bits"])) != len(p["bits"]) for n, p in ports.items() if p["direction"] == "input")
+
+
 def fastest(s) -> float:
     ns = part("timing", "paths").fastest(s)
     if not ns:
-        raise Refused("Watts need a clock's period, nobody said one, and no path in the design limits it. Give period_ns in chip.json, or period_ns= for one run.")
+        raise Refused("Watts need a clock's period, nobody said one, and no path in the design limits it.", asks("period_ns", always="period_ns"))
     return round(ns, 4)
 
 
@@ -91,7 +99,7 @@ def window(o, wires) -> tuple:
         return 0, 0
     first, last = o["first"], o["last"] or wires.n
     if not 0 <= first < last <= wires.n or last - first < 2:
-        raise Refused(f"The run has cycles 0 to {wires.n}: give a first and a last at least two apart.")
+        raise Refused(f"The run has cycles 0 to {wires.n}: give a first and a last at least two apart.", asks("last"))
     return first, last
 
 
