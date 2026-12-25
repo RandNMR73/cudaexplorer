@@ -315,7 +315,9 @@ def element(info, die):
 
 def group_of(names, name, kind, die, size, how, place, function, header=0):
     info = names.info
-    e = die if die is None or die.tag in dwarf.STRUCTS else element(info, die)
+    e = element(info, die) if die is not None else None
+    if die is not None and die.tag in dwarf.STRUCTS and (e is None or e.tag not in dwarf.STRUCTS):
+        e = die                                             # a struct around an array of plain values is worth its own name
     g = {"name": name, "kind": kind, "how": how, "file": place[0], "line": place[1], "function": function, "bytes": size, "header": header, "die": None, "fields": [], "stride": 0, "type": None}
     if e is not None and e.tag in dwarf.STRUCTS and e.tag != "union_type":
         lv = names.leaves(e)
