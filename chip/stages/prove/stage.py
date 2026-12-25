@@ -2,15 +2,17 @@
 rules.py has the ready-made rules, sva.py what is read of SystemVerilog's assertions, proof.py what each answer means."""
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
+import time
 from pathlib import Path
 
-from chipsuite import Refused, asks, folder, verilator
+from chipsuite import Refused, asks, folder, verilator, verilog
 from chipsuite.stages import program
 
-from . import equal, hints, rules, sva
+from . import equal, hints, route, rules, sva
 from .net import HIDDEN, Net
 from .proof import Item, Proof
 from .solve import Solver
@@ -29,6 +31,7 @@ OPTIONS = {
     "induction": {"label": "Depth of a proof", "default": 8, "about": "how many cycles a proof may lean on"},
     "rules": {"label": "Ready-made rules", "default": "", "about": "ready-made rules, with ; between them: handshake(out_valid, out_ready, out_data)"},
     "against": {"label": "Compare with", "default": "", "about": "a file or folder with another version: are its outputs the same?"},
+    "reader": {"label": "Reader", "default": "auto", "values": ["auto", "yosys", "verilator"], "about": "who reads the Verilog: Yosys, and Verilator when Yosys can't"},
     "block": {"label": "Block", "default": "", "about": "the module to look at, when it isn't the top"},
 }
 WORDS = {"proven": "Proven", "held": "No failure so far", "fails": "Fails", "reached": "Reached", "unreached": "Not reached so far", "never": "Can never happen", "unknown": "Couldn't tell"}
@@ -37,7 +40,8 @@ SAID = re.compile(r"^(?:Warning: )?(?P<file>[^\s:][^:\n]*):(?P<line>\d+): (?P<le
 
 
 def tools():
-    return [program("yosys", "brew install yosys"), program("sby", "https://github.com/YosysHQ/sby", ("--version",)), program("z3", "brew install z3")]
+    return [program("yosys", "brew install yosys"), program("sby", "https://github.com/YosysHQ/sby", ("--version",)), program("z3", "brew install z3"),
+            *(t for t in [verilator.tool()] if t.path)]                 # only for what Yosys can't read
 
 
 def run(job):
@@ -76,24 +80,56 @@ def settled(job) -> dict:
     return o
 
 
+def where_(m, d) -> str:
+    """file:line: of a message, short."""
+    if not m.get("file"):
+        return ""
+    try:
+        file = Path(m["file"]).resolve().relative_to(d.path)
+    except ValueError:
+        file = m["file"]
+    return f"{file}:{m['line']}: "
+
+
+def header_files(folders) -> list:
+    return [f for p in dict.fromkeys(folders) for f in sorted({*Path(p).glob("*.svh"), *Path(p).glob("*.vh")}) if f.is_file() and f.stat().st_size < 900_000][:200]
+
+
 def headers(folders) -> list:
     """The texts of the files there that others may include."""
-    return [f.read_text(errors="replace") for p in dict.fromkeys(folders) for f in sorted({*Path(p).glob("*.svh"), *Path(p).glob("*.vh")}) if f.is_file() and f.stat().st_size < 900_000][:200]
+    return [f.read_text(errors="replace") for f in header_files(folders)]
+
+
+def included(texts, known) -> dict:
+    """Those of the `known` files, name -> text, that these texts include, and what those include. Any other file that is included is read as well."""
+    out, todo = {}, [(n, t) for n, t in texts.items()]
+    by = {}
+    for n in known:
+        by.setdefault(Path(n).name, n)
+    while todo:
+        name, text = todo.pop()
+        for m in re.finditer(r'^[^\n/]*`include\s+["<]([^">\n]+)[">]', text, re.M):
+            n = by.get(Path(m[1]).name) or next((str(p / m[1]) for p in (Path(name).parent, *{Path(k).parent for k in known}) if (p / m[1]).is_file()), None)
+            if n and n not in out:
+                out[n] = known.get(n) or Path(n).read_text(errors="replace")
+                todo.append((n, out[n]))
+    return out
 
 
 class Broken(Exception):
-    """Yosys can't read the design. `found` are its messages."""
+    """The design can't be read. `found` are the messages, and `both` says that Verilator was asked too."""
 
-    def __init__(self, found, said):
+    def __init__(self, found, said, both=False):
         super().__init__(found[0]["text"] if found else "Yosys stopped")
-        self.found, self.said = found, said
+        self.found, self.said, self.both = found, said, both
 
 
 # --- from files to a net
 
 class Reader:
-    def __init__(self, job):
-        self.job, self.count = job, 0
+    def __init__(self, job, how="auto"):
+        self.job, self.how, self.count = job, how, 0
+        self.routed = {}                                                # module -> why Yosys couldn't read it, for those that Verilator read
 
     def yosys(self, script, name) -> str:
         file = self.job.out / "read" / f"{name}.ys"
@@ -105,31 +141,86 @@ class Reader:
         return said if code == 0 else f"\0{said}"
 
     def read(self, files, top, parameters=None, defines=None, includes=(), small_memories=False) -> tuple:
-        """(the net, every property found in the text, Yosys's warnings). `files` are paths."""
+        """(the net, every property found in the text, warnings). `files` are paths. Yosys reads them when it can; otherwise Verilator does (route.py)."""
         self.count += 1
         room = self.job.out / "read" / f"v{self.count}"
         room.mkdir(parents=True)
         texts = {str(f): Path(f).read_text(errors="replace") for f in files}
-        copies, props = sva.read(texts, headers(includes))
-        back = {}
-        for n, (f, text) in enumerate(copies.items()):
-            copy = room / f"{n}_{Path(f).name}"
-            copy.write_text(text)
-            back[str(copy)] = f
-        quoted = lambda p: '"' + str(p) + '"'                           # noqa: E731
         odd = [str(p) for p in (*includes, room) if '"' in str(p) or "\n" in str(p)]
         if odd:
             raise Refused(f"Yosys can't take a folder with a quotation mark in its name: {odd[0]}.")
-        where = " ".join(f"-I {quoted(p)}" for p in dict.fromkeys([*includes, *(Path(f).parent for f in files)]))
+        where, quoted = list(dict.fromkeys([*includes, *(Path(f).parent for f in files)])), lambda p: '"' + str(p) + '"'
         given = " ".join(f"-D{k}={v}" if str(v) else f"-D{k}" for k, v in (defines or {}).items())
         params = " ".join(f"-chparam {k} {v if isinstance(v, int) else quoted(v)}" for k, v in (parameters or {}).items())
-        out = room / "net.json"
-        said = self.yosys("\n".join([*(f"read_verilog -sv -formal {where} {given} {quoted(c)}" for c in back), f"hierarchy -check -top {top} {params}", "proc", "flatten", "memory_collect",
-                                     "memory_map -formal" if small_memories else "", f"write_json {quoted(out)}", ""]), f"v{self.count}")
+        after = ["proc", "flatten", "memory_collect", "memory_map -formal" if small_memories else ""]
+        broken = None
+        if self.how != "verilator":
+            copies, props = sva.read(texts, headers(includes))
+            back = self.copies(room, copies)
+            try:
+                net, warned = self.netlist(room, [f"read_verilog -sv -formal {' '.join(f'-I {quoted(p)}' for p in where)} {given} {quoted(c)}" for c in back] + [f"hierarchy -check -top {top} {params}", *after], back)
+                self.back = back
+                return Net(net), props, warned
+            except Broken as err:
+                broken = err
+                if self.how == "yosys":
+                    raise
+        self.job.say(f"{'Yosys cannot read all of this SystemVerilog, so ' if broken else ''}Verilator reads {top}…")
+        try:
+            return self.through(room / "plain", texts, top, parameters, defines, where, after, broken)
+        except route.Unread as err:
+            raise Broken([m for m in err.found if m["text"]] or (broken.found if broken else []), err.said or (broken.said if broken else ""), bool(err.found)) from None
+
+    def through(self, room, texts, top, parameters, defines, where, after, broken):
+        """The same by way of Verilator and plain Verilog."""
+        room.mkdir()
+        inside = {str(f): f.read_text(errors="replace") for f in header_files(where) if str(f) not in texts}
+        copies, props = sva.read(texts, list(inside.values()), every=True)
+        used = included(texts, inside)
+        out = {n: route.sent(t, [(k, p) for k, p in enumerate(props) if p.file == n]) for n, t in copies.items()}
+        back = self.copies(room, out)
+        names = {v: k for k, v in back.items()}
+        try:
+            got, kept, told = route.plain(self.job, room, [names[n] for n in out], top, parameters, defines, where)
+        except route.Unread as err:
+            for m in err.found:
+                m["file"] = back.get(m["file"], m["file"])
+            raise
+        (room / "plain.v").write_text(got.text)
+        try:
+            doc, _ = self.netlist(room, [f"read_verilog -sv -formal \"{room / 'plain.v'}\"", f"hierarchy -check -top {top}", *after], {}, got, back)
+        except Broken as err:
+            raise route.Unread(err.found, err.said) from None
+        self.back = back
+        self.routed[top] = broken.found[0] if broken and broken.found else {"text": "", "file": None, "line": None}
+        module = next(m for m in doc["modules"].values() if rules.number(m.get("attributes", {}).get("top", 0)))
+        there = {int(m[1]) for n, c in module["cells"].items() if c["type"] == "$check" and (m := route.CAME.search(n))}
+        for k, p in enumerate(props):
+            if not p.why_not and (k in got.lost or k in kept and k not in there):
+                p.why_not = got.lost.get(k, "it got lost on the way through Verilator, which had to read this design")
+        props += route.stray(out, used)
+        (self.job.out / "plain.v").write_text(got.text)
+        return Net(doc), props, [{"level": "warning", "file": back.get(m["file"], m["file"]), "line": m["line"], "text": "implicitly declared: " + m["text"]} for m in told if m["code"] == "IMPLICIT"]
+
+    def copies(self, room, texts) -> dict:
+        """The files written down, as {path of the copy: the design's own}."""
+        back = {}
+        for n, (f, text) in enumerate(texts.items()):
+            copy = room / f"{n}_{Path(f).name}"
+            copy.write_text(text)
+            back[str(copy)] = f
+        return back
+
+    def netlist(self, room, script, back, plain=None, was=None) -> tuple:
+        """(Yosys's JSON of the flat design, its warnings), with every line in the files that `back` knows; or Broken."""
+        said = self.yosys("\n".join([*script, f'write_json "{room / "net.json"}"', ""]), f"{room.parent.name}-{room.name}")
         found = []
         for m in SAID.finditer(said):
-            f = back.get(m["file"], m["file"])
-            found.append({"level": "error" if m["level"] == "ERROR" else "warning", "file": f, "line": int(m["line"]), "text": m["text"].strip().replace("\\", "")})
+            f, line = back.get(m["file"], m["file"]), int(m["line"])
+            if plain:
+                at = plain.origin(line, 1, line + 1, 1)
+                f, line = (was.get(at[0], at[0]), at[1]) if at else (None, None)
+            found.append({"level": "error" if m["level"] == "ERROR" else "warning", "file": f, "line": line, "text": m["text"].strip().replace("\\", "")})
         if said.startswith("\0"):
             errors = [m for m in found if m["level"] == "error"]
             if not errors:
@@ -138,8 +229,11 @@ class Reader:
             for m in errors:
                 m["text"] = f"Yosys can't read this: {m['text']}"
             raise Broken(errors, said[-4000:])
-        self.back = back
-        return Net.load(out), props, [m for m in found if m["level"] == "warning"]
+        doc = json.loads((room / "net.json").read_text())
+        if plain:
+            for m in doc["modules"].values():
+                route.lines_back(m, plain, "plain.v")
+        return doc, [m for m in found if m["level"] == "warning"]
 
     def add(self, net, verilog) -> Net:
         """The net with the modules of `verilog` that its cells name put in."""
@@ -170,7 +264,7 @@ class Work:
     """What both kinds of question share: the reset, the clock, the solver and the runs to show."""
 
     def __init__(self, job, o, top):
-        self.job, self.d, self.o, self.top, self.reader = job, job.design, o, top, Reader(job)
+        self.job, self.d, self.o, self.top, self.reader = job, job.design, o, top, Reader(job, o["reader"])
         self.messages, self.views, self.outputs, self.caveats, self.shown = [], [], [], [], 0
         self.own_top = top == self.d.top
 
@@ -231,7 +325,19 @@ class Work:
                 out.append({"name": n, "bits": run.signals[n][0], "value": str(v), "was": None if not cycle or run.value(n, cycle - 1) is None else str(run.value(n, cycle - 1))})
         return out
 
+    def about_reading(self):
+        """Which way the design was read, when it wasn't the usual one."""
+        for top, why in self.reader.routed.items():
+            said = why["text"].replace("Yosys can't read this: ", "").replace("\n", " ")
+            first = f" ({where_(why, self.d)}{said})" if said else ""
+            self.caveats.append(f"Yosys's own reader doesn't know all of this SystemVerilog{first}, so Verilator read {top}, and Yosys was given what it understood, as plain Verilog. The assertions went the same way, "
+                                "each with a number, and were counted again at the end. Lines are followed through that." if why["text"] else f"Verilator read {top}, as asked.")
+            break
+        if self.reader.routed:
+            self.outputs.append({"file": "plain.v", "about": "The design as Verilator read it, in the plain Verilog that Yosys was given"})
+
     def about_time(self):
+        self.about_reading()
         if self.clock is None:
             self.caveats.append("There is no clock in it, so one step is every case there is.")
         elif self.reset:
@@ -286,13 +392,58 @@ class Properties(Work):
         return self.result(items, props, ways, warnings)
 
     def unread(self, err):
+        """Nobody can read it. Every property is named as not checked, and the way on is a block that can be read."""
         texts = {str(f): Path(f).read_text(errors="replace") for f in self.d.sources()}
-        _, props = sva.read(texts, headers(self.d.includes()))
-        n = len(props)
+        inside = {str(f): f.read_text(errors="replace") for f in header_files([*self.d.includes(), *(Path(f).parent for f in texts)]) if str(f) not in texts}
+        copies, props = sva.read(texts, list(inside.values()), every=True)
+        props += route.stray(copies, included(texts, inside))
+        n, found = len(props), list(err.found)
         lost = [{"level": "warning", "file": p.file, "line": p.line, "text": f"Not checked: {p.text}", "code": "not checked"} for p in props]
-        return {"status": "unknown", "answer": f"Couldn't tell: Yosys can't read the design, so {'none of its ' + str(n) + ' properties was' if n > 1 else 'its property was not' if n else 'nothing was'} checked.",
-                "messages": [*err.found, *lost], "printed": "" if err.found else err.said, "data": {"properties": [], "fitting": []},
-                "caveats": ["Yosys reads less of SystemVerilog than Verilator does, so a design can pass Check and still stop here."]}
+        who = f"{self.top} can't be read, neither by Yosys nor by way of Verilator" if err.both else "Yosys can't read the design"
+        block, holds = self.readable(props)
+        on = ""
+        if block:
+            why = f"it can be read{', and has ' + str(holds) + ' of the properties' if holds else ''}"
+            on = f" The block {block} can be read, so prove that by itself."
+            (found or lost or [{}])[0].update({"help": asks("block", block, why)} if found or lost else {})
+        elif found and found[0].get("line"):
+            on = " Change that line, or move what it does out of the block that you want to prove."
+        return {"status": "unknown", "answer": f"Couldn't tell: {who}, so {'none of its ' + str(n) + ' properties was' if n > 1 else 'its property was not' if n else 'nothing was'} checked.{on}",
+                "messages": [*found, *lost], "printed": "" if err.found else err.said, "data": {"properties": [], "not_checked": [{"kind": p.kind, "file": p.file, "line": p.line, "text": p.text, "why": "the design can't be read"} for p in props],
+                                                                                              "fitting": [], "readable": block},
+                "caveats": ["Yosys reads less of SystemVerilog than Verilator does. What only Verilator reads has to become plain Verilog for it, so a design can pass Check and still stop here."]}
+
+    def readable(self, props) -> tuple:
+        """(a block of this design that can be read by itself, how many of the properties it has with what is in it): the one with the most, and of those the largest."""
+        mods = {m["name"]: {**m, "file": str(f)} for f in self.d.sources() for m in verilog.modules(Path(f).read_text(errors="replace"))}
+
+        def below(name):
+            out, todo = set(), [name]
+            while todo:
+                at = todo.pop()
+                if at not in out:
+                    out.add(at)
+                    todo += [u for u in mods if u != at and u in mods[at]["uses"]]
+            return out
+        ranks, first = [], {}
+        for n in mods:
+            first.setdefault(mods[n]["file"], []).append((mods[n]["line"], n))
+        home = lambda p: next((n for line, n in sorted(first.get(p.file, []), reverse=True) if line <= p.line), None)     # noqa: E731
+        for n in mods:
+            if n != self.top and (self.top not in mods or n in below(self.top)):
+                has = below(n)
+                ranks.append((sum(home(p) in has for p in props), len(has), n))
+        ends = time.monotonic() + 40
+        for holds, _, n in sorted(ranks, reverse=True)[:8]:
+            if time.monotonic() > ends:
+                break
+            try:
+                self.job.say(f"Looking for a block that can be read: {n}…")
+                self.reader.read(self.d.sources(), n, {}, self.d.defines, self.d.includes())
+                return n, holds
+            except (Broken, Refused):
+                continue
+        return None, 0
 
     def found(self, net, props, warnings) -> list:
         """An Item for each property, once for each copy of its module, and the Yosys cells taken out. Props get `copies`."""
@@ -300,14 +451,17 @@ class Properties(Work):
         for p in props:
             p.copies = 0
         doubtful = {(w["file"], w["line"]) for w in warnings if "implicitly declared" in w["text"]}
-        n = 0
+        n, turns = 0, {}
         for name, c in [(n, c) for n, c in net.cells.items() if c["type"] == "$check"]:
             del net.cells[name]
             kind, w = c["parameters"]["FLAVOR"].strip(), c["connections"]
             m = re.match(r"(.*):(\d+)\.(\d+)", c["attributes"].get("src", "").split("|")[0])
             file, line, column = (back.get(m[1], m[1]), int(m[2]), int(m[3])) if m else (None, None, 0)
             near = [p for p in props if p.file == file and p.at[0] == line and p.at[1] >= column]
-            p = min(near, key=lambda p: p.at[1], default=None)
+            tag = route.CAME.search(name)
+            p = props[int(tag[1])] if tag else min(near, key=lambda p: p.at[1], default=None)
+            if tag:                                                     # on that way each is an assert, and its number says what it was
+                kind, file = p.kind, p.file
             where = net.inside(name)
             if p is None:                                               # from a macro, or a file that is included
                 p = sva.Prop({"live": "assert", "fair": "assume"}.get(kind, kind), file, line, f"{kind} at {Path(file).name if file else '?'}:{line}", at=(line, column))
@@ -322,6 +476,11 @@ class Properties(Work):
             n += 1
             p.copies += 1
             items.append(Item(f"kx_p{n}", kind, p.label or p.text, w["A"][0], w["EN"][0], "design", p.text, p.file, p.line, where, p.note))
+            if tag:
+                turns.setdefault((int(tag[1]), where), []).append((int(tag[2]), items[-1]))
+        for some in turns.values():                                     # a loop was written out: say which turn, or a failure wouldn't tell which of them it is
+            for k, (_, i) in enumerate(sorted(some, key=lambda x: x[0]) if len(some) > 1 else [], 1):
+                i.title += f", turn {k} of {len(some)}"
         return items
 
     def from_rules(self, net, checkers) -> list:
@@ -500,7 +659,7 @@ class Versions(Work):
             nets = [self.read(d.sources(), self.top, d.parameters if self.own_top else {}, d.defines, d.includes())]
             nets.append(self.read(files, top, parameters, defines, includes))
         except Broken as err:
-            return {"status": "unknown", "answer": f"Couldn't tell: Yosys can't read the {'second' if self.reader.count > 1 and 'nets' in locals() and len(nets) else 'first'} version.", "messages": err.found, "printed": "" if err.found else err.said}
+            return {"status": "unknown", "answer": f"Couldn't tell: {'this stage can' + chr(39) + 't read, with Yosys or by way of Verilator,' if err.both else 'Yosys can' + chr(39) + 't read'} the {'second' if self.reader.count > 1 and 'nets' in locals() and len(nets) else 'first'} version.", "messages": err.found, "printed": "" if err.found else err.said}
         both, outs, notes = equal.pair(*nets)
         self.caveats += notes
         assumed = [r for r in rules.wanted(self.o["rules"])]
@@ -555,7 +714,6 @@ class Versions(Work):
             return f.sources(), name, f.parameters if name == f.top else {}, f.defines, f.includes(), f.title
         if not where.is_file():
             raise Refused(f"There is no file or folder {where}.")
-        from chipsuite import verilog
         has = [m["name"] for m in verilog.modules(where.read_text(errors="replace"))]
         if not has:
             raise Refused(f"{where.name} has no module.")

@@ -57,7 +57,7 @@ class Made:
 
     def answers(self, got):
         self.assertIn("data", got, got)
-        return {p["title"]: (p["answer"], p["cycle"]) for p in got["data"]["properties"]}
+        return {p["title"] + (f" in {p['where']}" if p["where"] else ""): (p["answer"], p["cycle"]) for p in got["data"]["properties"]}
 
 
 @unittest.skipUnless(HAVE, "Needs Yosys, SBY and Z3.")
@@ -275,6 +275,107 @@ endmodule"""
             for n, (answer, cycle) in self.answers(ask(d, "cycles=70", f"rules=always({rule[0]})")).items():
                 right = first.get(n if n in checks else "rule")
                 self.assertEqual((answer, cycle), ("proven", None) if right is None else ("fails", right), f"{n} in {d / 'd.sv'}")
+
+
+@unittest.skipUnless(HAVE and shutil.which("verilator", path="/opt/homebrew/bin:/usr/local/bin:" + os.environ.get("PATH", "")), "Needs Yosys, SBY, Z3 and Verilator.")
+class ByWayOfVerilator(unittest.TestCase, Made):
+    """Designs that Yosys's own reader refuses, here for an import in a module's header."""
+    PACKAGES = PLANTED / "packages"
+
+    def changed(self, was, now, file="chip.sv"):
+        d = Path(tempfile.mkdtemp(dir=HOME)) / "d"
+        shutil.copytree(self.PACKAGES, d)
+        text = (d / file).read_text()
+        self.assertEqual(text.count(was), 1)
+        (d / file).write_text(text.replace(was, now))
+        return d
+
+    def line(self, words, file="chip.sv"):
+        return next(n for n, t in enumerate((self.PACKAGES / file).read_text().splitlines(), 1) if words in t)
+
+    def test_what_holds(self):
+        got = ask(self.PACKAGES)
+        have = self.answers(got)
+        self.assertEqual({k for k, v in have.items() if v[0] != "proven"}, {"finishes"})
+        self.assertEqual(have["finishes"][0], "reached")
+        self.assertEqual(len([k for k in have if re.fullmatch(r"in_step, turn \d of 4 in u_many", k)]), 4)        # each unit of each of the two sizes
+        self.assertEqual(len([k for k in have if re.fullmatch(r"in_step, turn \d of 3 in u_few", k)]), 3)
+        self.assertIn("Verilator read", " ".join(got["caveats"]))
+        self.assertIn("chip.sv:4", " ".join(got["caveats"]))
+        self.assertIn("plain.v", [o["file"] for o in got["outputs"]])
+
+    def test_what_is_lost_is_told(self):
+        got = ask(self.PACKAGES)
+        self.assertEqual(got["status"], "unknown")                      # two can't be checked, so it never passes
+        lost = {(Path(m["file"]).name, m["line"]) for m in got["messages"] if m.get("code") == "not checked" and m["level"] == "warning"}
+        self.assertEqual(lost, {("chip.sv", self.line("in_function:")), ("checks.svh", 1)})
+        never = [m["line"] for m in got["messages"] if m.get("code") == "not checked" and m["level"] == "info"]
+        self.assertEqual(never, [self.line("never_built:"), self.line("not_taken:")])
+
+    def test_a_unit_that_takes_from_the_wrong_neighbour(self):
+        got = ask(self.changed("i == 0 ? in : out[i-1]", "i == 0 ? in : i == 3 ? out[1] : out[i-1]"))
+        self.assertEqual({k: v for k, v in self.answers(got).items() if v[0] == "fails"}, {"in_step, turn 4 of 4 in u_many": ("fails", 5)})
+        m = got["messages"][0]
+        self.assertEqual((got["status"], Path(m["file"]).name, m["line"]), ("fail", "chip.sv", self.line("in_step:")))
+        self.assertTrue(got["views"][0]["href"].startswith("/rtl/#r="))
+
+    def test_macros_from_an_included_file(self):
+        first = (self.PACKAGES / "chip.sv").read_text().splitlines()[:2]
+        d = self.changed("\n".join(first), '`include "macros.svh"\n')
+        (d / "macros.svh").write_text("\n".join(first) + "\n")
+        have = self.answers(ask(d))
+        self.assertEqual((have["in_range"], have["idle_is_empty"], have["assert (small_enough(count))"]), (("proven", None),) * 3)
+
+    def test_a_count_too_far(self):
+        got = ask(self.changed("if (count == 4) state", "if (count == 5) state"))
+        self.assertEqual({(m["line"], m["cycle"]) for m in got["messages"] if m["level"] == "error"}, {(self.line("in_range,"), 7), (self.line("`NOW(small"), 7)})
+
+    def test_versions(self):
+        d = self.changed("i == 0 ? in : out[i-1]", "i == 0 ? in : i == 3 ? out[1] : out[i-1]")        # no output shows it
+        self.assertEqual(ask(self.PACKAGES, f"against={d}")["status"], "pass")
+        d = self.changed("if (!many_moving) state", "if (!few_moving) state")
+        self.assertEqual(ask(self.PACKAGES, f"against={d}")["status"], "fail")
+
+    def test_the_same_answers_as_yosys_alone(self):
+        for name in ("forms", "late", "clash", "fifo_wrong"):
+            one, two = (ask(PLANTED / name, f"reader={r}") for r in ("yosys", "verilator"))
+            self.assertEqual(self.answers(one), self.answers(two), name)
+            key = lambda g: sorted((m["level"], m["line"] or 0, m["code"], m.get("cycle", 0)) for m in g["messages"])        # noqa: E731
+            self.assertEqual(key(one), key(two), name)
+
+    def test_a_mistake_is_at_its_line(self):
+        got = ask(self.changed("assign busy = state != IDLE;", "assign busy = stat != IDLE;"))
+        self.assertEqual(got["status"], "unknown")
+        self.assertIn(self.line("assign busy"), [m["line"] for m in got["messages"] if m["level"] == "error"])
+        self.assertNotIn("proven", json.dumps(got["data"]["properties"]))
+
+    def test_the_way_on_is_a_block_that_can_be_read(self):
+        """Abacus's top looks into another module by name, which can't become plain Verilog. Its chip can be read."""
+        abacus = ROOT / "perf" / "backends" / "rtl" / "designs" / "abacus"
+        got = ask(abacus, "block=abacus")
+        self.assertEqual((got["status"], got["data"]["readable"]), ("unknown", "chip"))
+        self.assertEqual(got["messages"][0]["help"]["value"], "chip")
+        got = ask(abacus)                                               # its chip.json names that block
+        self.assertNotIn("can't be read", got["answer"])
+        self.assertTrue(got["data"]["fitting"])
+
+    def test_a_planted_fault_in_abacus_itself(self):
+        text = "\n  kept: assert property (@(posedge clk) disable iff (rst) step |=> wave[0]);\n  crossed: assert property (@(posedge clk) disable iff (rst) moving == (wave != 0));\nendmodule"
+        for fault in (False, True):
+            d = Path(tempfile.mkdtemp(dir=HOME)) / "d"
+            shutil.copytree(ROOT / "perf" / "backends" / "rtl" / "designs" / "abacus", d)
+            grid = (d / "grid.sv").read_text().rstrip()
+            self.assertTrue(grid.endswith("endmodule"))
+            grid = grid[:-len("\nendmodule")] + text + "\n"
+            if fault:
+                self.assertEqual(grid.count("{wave[2*GRID-3:0], step}"), 1)
+                grid = grid.replace("{wave[2*GRID-3:0], step}", "{wave[2*GRID-3:0], step && !last}")
+            (d / "grid.sv").write_text(grid)
+            line = next(n for n, t in enumerate(grid.splitlines(), 1) if "kept:" in t)
+            got = ask(d, "block=grid")
+            want = {"kept": ("fails", 2), "crossed": ("proven", None)} if fault else {"kept": ("proven", None), "crossed": ("proven", None)}
+            self.assertEqual(self.answers(got), want, got["answer"])
+            self.assertEqual([(Path(m["file"]).name, m["line"]) for m in got["messages"] if m["level"] == "error"], [("grid.sv", line)] if fault else [])
 
 
 @unittest.skipUnless(HAVE, "Needs Yosys, SBY and Z3.")
