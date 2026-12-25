@@ -1,7 +1,7 @@
 /* job.js: one job on many devices: a grid of devices by steps, a map of them, the links between them, and the timeline of those that matter. */
 "use strict";
 (() => {
-  const { $, h, call, store, tip } = KX;
+  const { $, h, call, store, tip, me, command } = KX, MAKE = `python3 ${me} job FOLDER`;
   const LEFT = 74, TOP = 20;
   const GRID = [["own", "own time in the step"], ["wait", "waiting for a late rank"], ["compute", "computing"], ["moving", "moving data"], ["input", "waiting for a batch"], ["host", "the host's work"], ["copy", "copies"], ["idle", "nothing recorded"]];
   const MAP = [["caused", "how long others waited for it"], ["compute", "computing"], ["wait", "waiting for a late rank"], ["moving", "moving data"], ["unsplit", "exchanging, not split"], ["input", "waiting for a batch"], ["host", "the host's work"], ["copy", "copies"], ["idle", "nothing recorded"], ["memory", "most memory used"], ["remote", "memory on another node"]];
@@ -274,7 +274,7 @@
   $("all").addEventListener("click", () => { range = [0, count()]; later(); });
   $("help").addEventListener("click", () => $("about").showModal());
   $("about").append(h("h2", {}, "One job on many devices"), h("p", {}, "Each row of the grid is a device and each column a step. A device that holds up the others has a row in the strong colour. Click a cell for the timeline of that step."),
-    h("p", {}, "Make a job from a folder with one recording for each process or device: python3 explorer.py job FOLDER"), h("form", { method: "dialog" }, h("button", { class: "btn main" }, "Close")));
+    h("p", {}, "Make a job from a folder with one recording for each process or device:"), command(MAKE), h("form", { method: "dialog" }, h("button", { class: "btn main" }, "Close")));
   KX.splitter($("divide"), { get: () => store.get("job.w", 0.66), set: (f) => { store.set("job.w", f); $("main").style.setProperty("--w", 100 * f + "%"); later(); }, min: 0.3, max: 0.85 });
   KX.tabs($("views"), [["grid", "Devices by step"], ["map", "Map"], ["links", "Links"]], (id) => { view = id; if (J) setView(id); }, "job.view");
   KX.tabs($("tabs"), [["fix", "What to fix"], ["time", "Time"], ["talk", "Exchanges"], ["ranks", "Ranks"], ["notes", "Keep in mind"]], details, "job.tab");
@@ -286,6 +286,6 @@
     $("pick").addEventListener("change", (e) => open(e.target.value ? { example: e.target.value } : { path }));
     const want = s.examples.find((x) => x.id === p.get("example")) || s.examples[0];
     if (path) open({ path }); else if (want) { $("pick").value = want.id; open({ example: want.id }); }
-    else $("say").replaceChildren(h("p", { class: "empty" }, "Make a job from a folder of recordings: python3 explorer.py job FOLDER"));
+    else $("say").replaceChildren(h("p", { class: "empty" }, "Make a job from a folder of recordings:"), command(MAKE));
   })();
 })();
