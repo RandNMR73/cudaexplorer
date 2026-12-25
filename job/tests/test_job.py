@@ -357,5 +357,21 @@ class Scaling(unittest.TestCase):
             view.curve(jobs[:1])
 
 
+class Agent(unittest.TestCase):
+    def test_the_tool(self):
+        """What an agent gets for a job: the answer, small, and a plain refusal for what isn't there."""
+        import io
+        import mcp
+        tool = mcp.Server(io.StringIO(), io.StringIO())
+        planted = HERE.parents[1] / "perf/backends/job/planted"
+        got = tool.do_job({"folder": str(planted / "machine.job")})
+        self.assertLess(len(json.dumps(got)), 16000)
+        self.assertIn("node1", got["answer"])
+        self.assertTrue(got["made_up"])
+        for args in ({}, {"folder": "machine.job"}, {"folder": str(planted / "none.job")}, {"folder": str(planted), "sizes": []}):
+            with self.subTest(args), self.assertRaises(mcp.cli.Refused):
+                tool.do_job(args)
+
+
 if __name__ == "__main__":
     unittest.main()
