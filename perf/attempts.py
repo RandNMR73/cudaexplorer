@@ -555,7 +555,7 @@ def judge(old, new, beside) -> tuple[str, str, dict | None]:
 
 def spent(goal, old, new, beside, ratio, level=None) -> dict:
     """What a change did to the energy, judged as the time is: {metric, against, ratio, verdict, why, warning}. `level` is what was counted for the new and the
-    old version when both ran at one clock: the verdict is then from that, not from what a model made of it."""
+    old version when both ran at one clock: the verdict is then from that, not from what was worked out from it."""
     out = {"metric": new, "against": old, "ratio": None, "verdict": "unknown", "why": "The energy of one of the two isn't known.", "warning": None}
     if old and new:
         verdict, out["why"], out["ratio"] = judge(*(level[::-1] if level else (old, new)), beside)

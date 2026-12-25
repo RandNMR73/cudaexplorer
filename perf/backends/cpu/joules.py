@@ -30,6 +30,8 @@ import pipeline  # noqa: E402
 
 VERSION = 3
 APART = 0.1                         # how far all loops together may be from what they were in the other sittings, held against the yardstick, before a sitting is refused
+MODES = 0.15                        # at 2.17 GHz in Low Power Mode, five functions cost 5 to 14% less than the curve says, which is measured while the clock is on its way up
+STEP = 0.05                          # clocks further apart than this part are another clock
 ORDINARY = 3                        # how much more an ordinary loop (t_) counts in the fit than one that does a single thing: they are what gets explained
 TICK = 1e9 / 24e6                   # ns
 SAY = {"cycle": "a cycle, whatever is done in it", "inst": "handing on one instruction", "int": "whole-number arithmetic", "imul": "a whole-number multiply", "sdiv": "a whole-number division",
@@ -171,7 +173,8 @@ def agree(each, known=None) -> float | None:
 def by_clock(texts) -> tuple:
     """([[GHz, the yardstick's nJ a cycle, how often]], how far off that is): a faster clock needs a higher voltage, so the same work costs more, and near the
     top much more. The shape comes from all loops that stay near the core, each held against itself. The error is of the x_ loops, which the shape
-    never saw, and only clocks at which those ran are kept: nine in ten of their readings, at any clock and in any sitting, were nearer than that to the loop's own middle."""
+    never saw, and only clocks at which those ran are kept: taken from another clock to the usual one, nine in ten of their readings came nearer than that to
+    what the loop costs there. None when they were hardly seen at another clock."""
     at, own = defaultdict(list), defaultdict(list)
     for i, text in enumerate(texts):
         for r in (x.split() for x in text.splitlines() if x[:1] in "PABCD" and len(x.split()) == 12):
@@ -196,9 +199,10 @@ def by_clock(texts) -> tuple:
     clock = [[b, round(level * math.exp(shape[b] - shape[top]), 4), sum(v[1] for k, v in learn.items() if k[1] == b)] for b in sorted({k[1] for k in learn}) if not tried or min(tried) <= b <= max(tried)]
     far = []
     for name in {k[0] for k in cells if k[0][:2] == "x_"}:
-        mine = [v - shape[b] for (n, b, _), (v, _) in cells.items() if n == name and b in {k[1] for k in learn}]
-        far += [abs(math.exp(m - statistics.median(mine)) - 1) for m in mine if len(mine) > 1]
-    return clock, sorted(far)[int(0.9 * len(far))] if far else None
+        mine = [(b, v - shape[b]) for (n, b, _), (v, _) in cells.items() if n == name and b in {k[1] for k in learn}]
+        here = [v for b, v in mine if abs(b / top - 1) <= STEP]
+        far += [abs(math.exp(v - statistics.median(here)) - 1) for b, v in mine if here and abs(b / top - 1) > STEP]
+    return clock, sorted(far)[int(0.9 * len(far))] if len(far) >= 5 else None
 
 
 # --- fitting ---

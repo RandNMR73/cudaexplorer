@@ -76,8 +76,8 @@ class EnergyTest(unittest.TestCase):
 
     def test_at_one_clock_the_counts_are_compared_not_the_model(self):
         wide = {"joules": 10.0, "low": 8.0, "high": 12.0, "hz": 3e9, "kind": "modelled"}
-        self.assertEqual(energy.compare(*self.two((10.0, 3.6e9), (9.0, 3.65e9), steady=wide))["verdict"], "less")
-        self.assertEqual(energy.compare(*self.two((10.0, 3.6e9), (9.7, 3.6e9), steady=wide))["verdict"], "unclear")       # a repeat can differ that much
+        self.assertEqual(energy.compare(*self.two((10.0, 3.6e9), (8.5, 3.65e9), steady=wide))["verdict"], "less")
+        self.assertEqual(energy.compare(*self.two((10.0, 3.6e9), (9.3, 3.6e9), steady=wide))["verdict"], "unclear")       # a repeat can differ that much
         self.assertEqual(energy.compare(*self.two((10.0, 3.6e9), (9.0, 2.2e9), steady=wide))["verdict"], "unclear")
 
 

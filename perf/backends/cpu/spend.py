@@ -37,13 +37,14 @@ def needs() -> str:
 
 def steady(used) -> dict | None:
     """The energy of a call at one clock, so that two runs can be compared: each sample times what a cycle costs at that clock over what it costs at its own.
-    The range covers how far held-back loops came out from themselves when taken from one clock to another, over all sittings, not only the spread of this run.
+    The range covers how far held-back loops came out from themselves when taken from one clock to another, over all sittings, and Low Power Mode, not only the spread of this run.
     None without prices, or when a sample ran at a clock the prices were never measured near."""
     p = joules.prices()
     if not p or not p["clock"] or p["error"].get("clock") is None or any(not p["clock"][0][0] - 0.15 <= hz / 1e9 <= p["clock"][-1][0] + 0.3 for _, hz in used["each"]):
         return None
+    wide = max(p["error"]["clock"], joules.MODES)
     got = sorted(j * joules.yardstick(p, p["hz"]) / joules.yardstick(p, hz) for j, hz in used["each"])
-    return {"joules": statistics.median(got), "low": got[0] * (1 - p["error"]["clock"]), "high": got[-1] * (1 + p["error"]["clock"]), "hz": p["hz"], "kind": "modelled"}
+    return {"joules": statistics.median(got), "low": got[0] * (1 - wide), "high": got[-1] * (1 + wide), "hz": p["hz"], "kind": "modelled"}
 
 
 def per_thread(text) -> dict:

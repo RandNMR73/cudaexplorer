@@ -16,7 +16,7 @@ LISTS = {"causes": ("id",), "lines": ("file", "line"), "units": ("id",), "stages
 CLOCK = 0.5                         # how much the clock alone was seen to change the energy of the same work, on the one chip where it was tried (an Apple M3)
 EVEN = 0.02                         # how far apart numbers that say the same thing may be
 NEAR = 0.03                         # clocks this near to each other count as one
-AGAIN = 0.05                        # how far apart the same work came out at one clock when it was run again hours later, on the same chip
+AGAIN = 0.1                         # how far apart the same work can come out at about one clock when it is run again later: 4% was seen at 3.6 GHz, 7% at 2.1 with and without Low Power Mode
 
 
 def kind(e) -> str:
