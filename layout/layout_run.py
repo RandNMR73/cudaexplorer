@@ -973,7 +973,7 @@ def finish(doc):
 
 def _notes(doc, scale):
     out = [f"Every load and store of the program's own code was recorded: {doc['accesses']:,}. It ran {doc['slower']:g} times as long as without." if doc["stride"] == 1 else
-           f"The program made {doc['accesses']:,} loads and stores. One stretch of a million in {doc['stride']} was kept, {doc['recorded']:,} in all, evenly over the run. Shares are given with twice their standard error. It ran {doc['slower']:g} times as long as without."]
+           f"The program made {doc['accesses']:,} loads and stores. One stretch of a million in {doc['stride']} was kept, {doc['recorded']:,} in all, evenly over the run. Counts of misses are of what was kept, and shares are given with twice their standard error. --room 64 keeps more. It ran {doc['slower']:g} times as long as without."]
     if doc["cut"]:
         out.append("Recording stopped before the program's end.")
     if doc["misses"]["unsure"] > 0.05 * max(1, doc["misses"]["l2"]):

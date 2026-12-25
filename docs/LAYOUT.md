@@ -25,7 +25,11 @@ The program is built twice with your flags. One build runs as it is and is timed
 - **What if.** The same accesses are played again with the fields in another order, split into hot and cold, an array for each field, each element or each thread's fields on lines of their own, or rows and columns swapped. A change is advised only when the whole program's waiting falls by 5% or more. What was tried and turned down is listed too.
 - **Lives.** For each place that makes blocks: how many, how many at once, how long they live, how much was never read.
 
-A long run is sampled: one stretch of a million accesses in 2, 4, 8 and so on, evenly over the run, with twice the standard error beside each share. `--room` sets how many stretches are kept.
+A long run is sampled: one stretch of a million accesses in 2, 4, 8 and so on, evenly over the run, with twice the standard error beside each share. `--room` sets how many stretches are kept (16). Counts of misses are of what was kept.
+
+What a sample costs, against a full recording of six of the planted programs: with 6 stretches kept, misses per access were off by at most 3.5%; with 3, by up to 15%, and of `goods.c` by 14% where the stated error was 6%, since three stretches are too few to judge an error by. The part of a line that is used comes out too high (30% for 17% at worst). The advice was the same each time. A change's misses are predicted less well too: `heat.cpp` exactly from a full recording, 19% too high from half of one.
+
+Recording makes a program 5 to 27 times as slow (planted programs, an M3 that was also doing other work).
 
 ## Loops in parallel
 
@@ -49,3 +53,19 @@ From the addresses of the few warps that were traced: how much of each 32-byte s
 ## How it is checked
 
 `layout/tests/test_layout.py` holds offsets against clang's `-fdump-record-layouts`, and the player's misses against `cache/model.py`. `layout/check.py` runs programs whose answers were written down first (`layout/planted/cases.json`); with `--fixed` it also makes the advised change, records it again beside the prediction, and times both in turns.
+
+| Program | Change | First-cache misses predicted, recorded with the change made | Cycles after, of before (middle of 9 pairs) |
+|---|---|---|---|
+| `lookup.c` | split | 3,054,458, 3,054,457 | 0.41 |
+| `counters.c` | fields on lines of their own | 5, 5 | 0.32 |
+| `column.c` | loops swapped | 262,399, 262,208 | 0.37 |
+| `together.c` | an array for each field, which it advises against | 5,826,586, 5,826,324 | 2.28 |
+| `letters.cpp` | elements on lines of their own | 38, 37 | 0.82 |
+| `tree.c` | split, with a pool | 2,652,426, 2,965,698 | 0.77 |
+| `goods.c` | order | 1,896,156, 1,896,157 | 0.81 |
+| `heat.cpp` | loops swapped | 702,755, 702,755 (all recorded) | 0.59 |
+| `workers.c` | elements on lines of their own | 11, 11 | 0.78 |
+
+The misses on both sides are modelled, from two recordings, so this checks the prediction of a change and not the cache model. The cycles are measured. An earlier `tree.c` split without a pool gained nothing (1.03), which is why the advice asks for one.
+
+Nine programs were held out. On their first run 3 of 5 answers and then, on a second set, 3 of 4 were as written down; the faults they showed are fixed and all pass now.

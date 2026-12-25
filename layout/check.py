@@ -109,8 +109,9 @@ def main():
             goal = [t for t in doc["tried"] if t["id"] in (c.get("answer") or c.get("worse"))]
             goal = min(goal, key=lambda t: (t["id"] != (c.get("answer") or c["worse"])[0])) if goal else None
             if goal:
-                said, real = goal["all_l1_misses"][1], after["misses"]["l1"]
-                print(f"      {goal['id']}: first-cache misses {goal['all_l1_misses'][0]:,}; predicted {said:,}, recorded with the change made {real:,} ({(said / max(real, 1) - 1) * 100:+.1f}%)"
+                kept = [d["recorded"] / d["accesses"] for d in (doc, after)]      # a sampled run counts only what it kept
+                said, real = round(goal["all_l1_misses"][1] / kept[0]), round(after["misses"]["l1"] / kept[1])
+                print(f"      {goal['id']}: first-cache misses {goal['all_l1_misses'][0] / kept[0]:,.0f}; predicted {said:,}, recorded with the change made {real:,} ({(said / max(real, 1) - 1) * 100:+.1f}%{', both sampled' if min(kept) < 1 else ''})"
                       + (f"; lines taken {goal['taken'][0]:,}, predicted {goal['taken'][1]:,}, recorded {after['misses']['taken']:,}" if goal["taken"][0] else ""))
             mid, lo, hi = race(PLANTED / c["file"], PLANTED / c["fixed"])
             good = (mid < 0.95) == c["faster"]
