@@ -74,44 +74,8 @@ class View:
         return self.rows[self.index[path]]["name"] if path in self.index else ""
 
     def caused(self) -> dict:
-        """path -> how much of the run others stood still for it, averaged over the places. Waiting is recorded in the stage where a worker stood, which after a
-        barrier is often the next one. Here each wait goes to the stage that the worker which ended it was working in meanwhile, and the time a place stood
-        empty after its last worker goes to what the last place to finish still did."""
-        if not self.whole:
-            return {}
-        t, out = self.trace, defaultdict(float)
-
-        def blame(w, a, b, last):
-            """{path: part of a..b} by what worker w worked on then; what is left over goes to the piece it ended with."""
-            got = defaultdict(float)
-            for c, d, path, state in self.segs[w]:
-                if state == WORK and d > a and c < b:
-                    got[path] += (min(b, d) - max(a, c)) / (b - a)
-            got[last] += max(0.0, 1 - sum(got.values()))
-            return got
-        went = {p: defaultdict(lambda: defaultdict(float)) for p in self.places}        # place -> the stage it waited in -> the stage that caused it: seconds
-        for w, ss in self.segs.items():
-            for a, b, path, state in ss:
-                if state == WAIT and b > a:
-                    got = self.releases.of(w, a, b)
-                    if got:
-                        x, k = got[1][0]
-                        for p, part in blame(x, a, got[0], self.segs[x][k][2]).items():
-                            went[t.workers[w]][path][p] += part * (got[0] - a)
-                        went[t.workers[w]][path][path] += b - got[0]
-                    else:
-                        went[t.workers[w]][path][path] += b - a
-        end = max(self.segs, key=lambda w: self.segs[w][-1][1])
-        for place, got in self.places.items():
-            for (state, path), v in got.items():
-                if state == WAIT and v > 0:
-                    of = went[place][path]
-                    for p, x in of.items():
-                        out[p] += v * x / sum(of.values())
-                elif state == "after" and v > 0:
-                    for p, x in blame(end, t.length - v, t.length, self.segs[end][-1][2]).items():
-                        out[p] += v * x
-        return {p: v / len(self.places) / t.length for p, v in out.items()}
+        """path -> how much of the run others stood still for it. `explorer.py why` uses the same function."""
+        return trace_stages.caused(self.trace, self.segs, self.places, self.releases) if self.whole else {}
 
     def by_stage(self) -> list[dict]:
         """The chain's time by stage and state, the most first."""
@@ -133,8 +97,7 @@ class View:
         each = lambda *k: sum(v for g in self.places.values() for (s, _), v in g.items() if s in k) / len(self.places) / t.length       # noqa: E731
         waited, alone = each(WAIT, "after"), True
         if len(self.places) > 1 and waited >= 0.3:                   # then the waiting is the news, not what the chain worked on
-            held = sorted(self.caused().items(), key=lambda x: (-round(x[1], 3), self.index.get(x[0], -1)))
-            held = [(p, v) for p, v in held if p in self.index]
+            held = trace_stages.waited_for(self.caused(), self.rows)
             done = " or already done" if each("after") >= 0.05 else ""
             said += f"The average {t.place} was working {each(WORK):.0%} of the time and waiting for others{done} {waited:.0%} of it. "
             if held and held[0][1] >= 0.02:

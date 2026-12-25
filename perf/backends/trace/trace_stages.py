@@ -125,13 +125,14 @@ class Releases:
     def __init__(self, trace: Trace, segs: dict):
         self.trace, self.segs = trace, segs
         self.ends = sorted((b, w, i) for w, ss in segs.items() for i, (_, b, _, state) in enumerate(ss) if state == WORK)
+        self.times = [e[0] for e in self.ends]
         self.left = defaultdict(list)
         for w, ss in segs.items():
             self.left[trace.workers[w]].append((ss[-1][1], w))
 
     def of(self, w, a, b) -> tuple[float, list] | None:
         """(when, [(worker, its segment)]) for a wait of worker w from a to b, or None when nobody else finished anything during it."""
-        i = bisect.bisect_right(self.ends, (b, "\U0010ffff"))
+        i = bisect.bisect_right(self.times, b)
         got = []
         while i and self.ends[i - 1][0] > a and (not got or self.ends[i - 1][0] == got[0][0]):
             i -= 1
@@ -143,6 +144,51 @@ class Releases:
         """The worker that had w's place before it, as (when it left, its name), or None."""
         start = self.segs[w][0][0]
         return max((x for x in self.left[self.trace.workers[w]] if x[0] <= start and x[1] != w), default=None)
+
+
+def caused(trace: Trace, segs: dict, places: dict, releases: Releases) -> dict:
+    """path -> how much of the run others stood still for it, averaged over the places. Waiting is recorded in the stage where a worker stood, which after a
+    barrier is often the next one. Here each wait goes to the stage that the worker which ended it was working in meanwhile, and the time a place stood
+    empty after its last worker goes to what the last place to finish still did. Only for a trace whose places share a clock and that holds them all."""
+    out = defaultdict(float)
+
+    def blame(w, a, b, last):
+        """{path: part of a..b} by what worker w worked on then; what is left over goes to the piece it ended with."""
+        got = defaultdict(float)
+        for c, d, path, state in segs[w]:
+            if state == WORK and d > a and c < b:
+                got[path] += (min(b, d) - max(a, c)) / (b - a)
+        got[last] += max(0.0, 1 - sum(got.values()))
+        return got
+    went = {p: defaultdict(lambda: defaultdict(float)) for p in places}        # place -> the stage it waited in -> the stage that caused it: seconds
+    for w, ss in segs.items():
+        for a, b, path, state in ss:
+            if state == WAIT and b > a:
+                got = releases.of(w, a, b)
+                if got:
+                    x, k = got[1][0]
+                    for p, part in blame(x, a, got[0], segs[x][k][2]).items():
+                        went[trace.workers[w]][path][p] += part * (got[0] - a)
+                    went[trace.workers[w]][path][path] += b - got[0]
+                else:
+                    went[trace.workers[w]][path][path] += b - a
+    end = max(segs, key=lambda w: segs[w][-1][1])
+    for place, got in places.items():
+        for (state, path), v in got.items():
+            if state == WAIT and v > 0:
+                of = went[place][path]
+                for p, x in of.items():
+                    out[p] += v * x / sum(of.values())
+            elif state == "after" and v > 0:
+                for p, x in blame(end, trace.length - v, trace.length, segs[end][-1][2]).items():
+                    out[p] += v * x
+    return {p: v / len(places) / trace.length for p, v in out.items()}
+
+
+def waited_for(held: dict, rows: list) -> list:
+    """`caused` as [(path, share)] for the stages in `rows`, the most waited for first."""
+    at = {r["path"]: i for i, r in enumerate(rows)}
+    return sorted(((p, v) for p, v in held.items() if p in at), key=lambda x: (-round(x[1], 3), at[x[0]]))
 
 
 def chain(trace: Trace, segs: dict, releases: Releases) -> list[dict]:
@@ -215,7 +261,7 @@ def explain(trace: Trace, path) -> dict:
     segs = segments(trace)
     places = per_place(trace, segs)
     rows, n, total = stages(trace, segs, places), len(places), trace.length
-    place, many = trace.place, trace.place if len(places) == 1 else trace.place + "s"
+    place, many = trace.place, trace.place if len(places) == 1 else trace.place + ("es" if trace.place.endswith("s") else "s")
 
     def share(*states):
         return sum(v for g in places.values() for (state, _), v in g.items() if state in states) / n / total
@@ -231,9 +277,14 @@ def explain(trace: Trace, path) -> dict:
     late, early = late + tail, early - tail
     causes = []
     if waits > 0:
-        most = max(rows, key=lambda r: own(r["path"], WAIT))
+        held = waited_for(caused(trace, segs, places, Releases(trace, segs)), rows) if whole else []
+        if held:                # the stage they waited for, which after a barrier isn't the one the wait is recorded in
+            where = f". They stood still the most for {next(r['name'] for r in rows if r['path'] == held[0][0])}, {held[0][1]:.1%} of the run counting the time they were already done"
+        else:
+            most = max(rows, key=lambda r: own(r["path"], WAIT))
+            where = f", most of it recorded in {most['name']} ({own(most['path'], WAIT):.1%} of the run), and the file doesn't show which stage caused it"
         causes.append({"id": "sync", "share": waits, "source": "recorded", "evidence": f"for this part of the run every {trace.kind} in the {place} was in "
-                       f"a wait, most of it in {most['name']} ({own(most['path'], WAIT):.1%} of the run); averaged over {n} {many}"})
+                       f"a wait, averaged over {n} {many}{where}"})
     if whole and early > 1e-9:
         causes.append({"id": "imbalance", "share": early, "source": "recorded", "detail": f"{many} with nothing left to do",
                        "evidence": f"averaged over {n} {many}, the time a {place} stood empty after its first {trace.kind} began"})

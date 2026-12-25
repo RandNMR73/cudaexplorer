@@ -4,6 +4,7 @@ import copy
 import json
 import os
 import random
+import re
 import sys
 import tempfile
 import unittest
@@ -90,6 +91,33 @@ class Chain(unittest.TestCase):
         self.assertEqual(got["load"], 0.2)                              # 4 of 20 place-seconds
         self.assertEqual(got["mix"], 0.15)                              # a was done after 7, and mix ran on to 10
         self.assertNotIn("rest", got)
+
+    def test_why_and_the_page_name_the_same_stage(self):
+        """b's wait is recorded in mix and was for a's load: 4 of 20 place-seconds, worked out by hand. Then the planted files, where the page's headline names a stage."""
+        import trace_stages
+
+        def evidence(t, f):
+            return next((c["evidence"] for c in trace_stages.explain(t, f)["causes"] if c["id"] == "sync"), "")
+        self.assertIn("stood still the most for load, 20.0% of the run", evidence(made(TWO), PLANTED / "layers.txt"))
+        self.assertIn("recorded in mix (20.0% of the run), and the file doesn't show which", evidence(made(TWO, complete=False), PLANTED / "layers.txt"))
+        seen = 0
+        for f in sorted([*PLANTED.glob("*.txt"), *PLANTED.glob("*.json")]):
+            try:
+                v = view.open_file(f)
+            except (view.Refused, view.NotATrace):
+                continue                                    # the answers file is in the same folder
+            page, why = (re.search(r"the most for (.+?), (\d+)", x) for x in (v.answer, evidence(v.trace, f)))
+            if page and why:
+                seen += 1
+                self.assertEqual(page[1], why[1], f.name)
+                self.assertAlmostEqual(float(page[2]), float(why[2]), delta=1, msg=f.name)
+        self.assertGreaterEqual(seen, 1)
+
+    def test_a_place_called_process_has_a_plural(self):
+        import trace_stages
+        said = json.dumps(trace_stages.explain(made(TWO, place="process"), PLANTED / "layers.txt"))
+        self.assertIn("The processes spent", said)
+        self.assertNotIn("processs", said)
 
     def test_no_stage_saves_more_than_it_takes_and_holds_up(self):
         for f in sorted(PLANTED.glob("*.txt")):
