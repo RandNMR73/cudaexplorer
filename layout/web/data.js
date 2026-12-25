@@ -10,7 +10,7 @@
   const KIND = { measured: "Measured", recorded: "Recorded", modelled: "Modelled", translated: "Read from the build" };
   const kind = (k) => h("span", { class: "kind " + k }, KIND[k] || k);
   const meter = (x) => h("span", { class: "meter", "aria-hidden": "true" }, h("i", { style: `width:${Math.max(0, Math.min(1, x)) * 100}%` }));
-  const head = (cols) => h("thead", {}, h("tr", {}, cols.map((c) => h("th", { scope: "col" }, Array.isArray(c) ? [c[0], h("br"), kind(c[1])] : c))));
+  const head = (cols) => h("thead", {}, h("tr", {}, cols.map((c) => h("th", { scope: "col", class: c.left ? "left" : null }, c.left ? c.left : Array.isArray(c) ? [c[0], h("br"), kind(c[1])] : c))));
   const table = (cols, rows) => h("div", { class: "wrap" }, h("table", { class: "t" }, head(cols), h("tbody", {}, rows)));
   const row = (cells, i) => h("tr", i == null ? {} : { tabindex: 0, "data-i": i, class: i === at ? "on" : "", "aria-selected": i === at, onclick: () => choose(i), onkeydown: (e) => {
     if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(i); }
@@ -58,9 +58,10 @@
 
   const source = (file, line) => { const t = (D.source_lines || {})[file]; return t && line ? (t[line - 1] || "").trim() : ""; };
   const spot = (x) => x.file && x.line ? `${x.file}:${x.line}` : "";
-  const todo = (list) => list.length ? h("ul", { class: "todo" }, list.map((n) => h("li", { class: n.id === "failed" ? "stop" : "" }, h("b", {}, n.try), n.why, " ", n.at_most != null && n.source === "modelled" ? h("p", {}, `At most ${part(n.at_most)} of the program's time.`) : null, n.at_most != null && n.source === "measured" ? h("p", {}, `At most ${part(n.at_most)} of the script's time.`) : null, (n.careful || []).slice(0, 3).map((c) => h("p", {}, "Careful: " + c)), h("p", {}, kind(n.source)))))
+  const text = (s) => String(s || "").split(/`([^`]*)`/).map((x, i) => i % 2 ? h("code", {}, x) : x);
+  const todo = (list) => list.length ? h("ul", { class: "todo" }, list.map((n) => h("li", { class: n.id === "failed" ? "stop" : "" }, h("b", {}, text(n.try)), h("span", {}, text(n.why)), " ", n.at_most != null && n.source === "modelled" ? h("p", {}, `At most ${part(n.at_most)} of the program's time.`) : null, n.at_most != null && n.source === "measured" ? h("p", {}, `At most ${part(n.at_most)} of the script's time.`) : null, (n.careful || []).slice(0, 3).map((c) => h("p", {}, "Careful: " + c)), h("p", {}, kind(n.source)))))
     : h("p", { class: "note" }, "Nothing to change was found.");
-  const notes = () => [h("h3", {}, "Good to know"), h("ul", { class: "plainlist muted" }, D.notes.map((n) => h("li", {}, n)))];
+  const notes = () => [h("h3", {}, "Good to know"), h("ul", { class: "plainlist muted" }, D.notes.map((n) => h("li", {}, text(n))))];
 
   /* The left side of each kind of answer, and its closer look */
   const VIEW = {
@@ -69,7 +70,7 @@
       items: () => D.objects.filter((o) => o.accesses),
       left(items) {
         return [h("h3", {}, "What to try"), todo(D.next), h("h3", {}, "Data, by its share of the waiting"),
-          table(["", ["Of the waiting", "modelled"], ["Of a line used", "recorded"], ["First-cache misses", "modelled"], ["Accesses", "recorded"]], items.slice(0, 24).map((o, i) => row([[o.name, h("span", { class: "sub" }, [o.type !== o.name && o.type, bytes(o.peak_bytes), spot(o)].filter(Boolean).join(", "))],
+          table(["", ["Of the waiting", "modelled"], ["Of a line used", "recorded"], ["First-cache misses", "modelled"], ["Accesses", "recorded"]], items.slice(0, 24).map((o, i) => row([[o.name, h("span", { class: "sub" }, [o.type !== o.name && o.type, o.peak_bytes ? bytes(o.peak_bytes) : "what has no name of its own", spot(o)].filter(Boolean).join(", "))],
             [part(o.wait), meter(o.wait)], part(o.line_use), whole(o.l1_misses), whole(o.accesses)], i))),
           ...(D.fights.length ? [h("h3", {}, "Lines that threads take from each other"), table(["One side", "The other", ["Times taken", "modelled"], "Same bytes"], D.fights.slice(0, 10).map((f) => row([side(f.mine), side(f.theirs), whole(f.times), f.false ? "no: false sharing" : "yes"])))] : []),
           ...turned(), ...notes()];
@@ -80,14 +81,14 @@
         return [h("h2", {}, o.name), h("p", { class: "note" }, [o.type && o.type !== o.name ? `${o.type}. ` : "", o.elements > 1 ? `${whole(o.elements)} of ${o.element} bytes each. ` : `${bytes(o.bytes)}. `, o.kind === "heap" ? `Made in ${o.function || "?"}, ${spot(o) || "by a library"}. ` : `${o.kind === "stack" ? "On the stack" : "Global"}, ${spot(o)}. `, `Known by ${o.how}.`]),
           ...(o.fields.length ? [T.length ? h("div", { class: "pickers", role: "group", "aria-label": "Layout drawn" }, h("button", { class: "btn", "aria-pressed": String(now), onclick: () => { shape = "now"; close(); } }, "As it is"), T.map((x, i) => h("button", { class: "btn", "aria-pressed": String(x === t), title: x.what, onclick: () => { shape = i; close(); } }, ({ order: "Reordered", split: "Split", arrays: "An array each", pad: "Lines of its own", apart: "Apart" }[x.id] || x.id) + (T.filter((y) => y.id === x.id).length > 1 ? " " + (T.slice(0, i).filter((y) => y.id === x.id).length + 1) : "")))) : null,
             ...(now ? [drawing(o.fields, o.element, { top, again: o.elements > 1 && o.element < 128, mark: field })] : [h("p", { class: "note" }, kind("modelled"), ` ${t.what[0].toUpperCase() + t.what.slice(1)}. The program's waiting would be ${part(t.waiting)} of what it is: ${t.verdict === "no difference" ? "no real difference" : t.verdict}.` + (t.changeable ? "" : " It can't be changed safely: " + t.against.filter((a) => a.stops).map((a) => a.why).join(" "))),
-              ...t.parts.filter((p) => p.fields.length).slice(0, 12).flatMap((p) => [h("h3", {}, `${p.name}, ${p.bytes} bytes`), drawing(p.fields.map((f) => ({ ...by.get(f.name), ...f })), p.bytes, { top, again: o.elements > 1 && p.bytes < 128, mark: field })])]), scale(true)] : [drawing(plainLine(o), 128, { top: 1 }), h("p", { class: "note" }, `One cache line of it. ${part(o.line_use)} of each line fetched is used.`)]),
+              ...t.parts.filter((p) => p.fields.length).slice(0, 12).flatMap((p) => [h("h3", {}, `${p.name}, ${p.bytes} bytes`), drawing(p.fields.map((f) => ({ ...by.get(f.name), ...f })), p.bytes, { top, again: o.elements > 1 && p.bytes < 128, mark: field })])]), scale(true)] : !(o.elements > 1 && o.line_use) ? [] : [drawing(plainLine(o), 128, { top: 1 }), h("p", { class: "note" }, `One cache line of it. ${part(o.line_use)} of each line fetched is used.`)]),
           ...(o.fields.length ? [h("h3", {}, "Fields"), table(["", ["Reads", "recorded"], ["Writes", "recorded"], ["Of the waiting", "modelled"], "At byte"], o.fields.map((f) => { const r = row([[f.name, h("span", { class: "sub" }, `${f.type}, ${says(uses(f), top)}`)], whole(f.reads), whole(f.writes), part(f.wait), f.at]); if (f.name === field) r.classList.add("on"); return r; }))] : []),
           ...(o.together.length ? [h("h3", {}, "Used together"), table(["Fields one visit uses", ["Of the visits", "recorded"]], o.together.slice(0, 6).map((t) => row([t.fields.join(", ") || "only padding", [part(t.share), meter(t.share)]])))] : []),
-          ...(o.places.length ? [h("h3", {}, "Lines of code"), table(["", ["Of the waiting", "modelled"], ["Step", "recorded"], ["Accesses", "recorded"]], o.places.map((p) => row([{ wide: [spot(p) || p.function || "a library", h("span", { class: "sub" }, h("code", {}, source(p.file, p.line)))] }, part(p.wait), p.step, whole(p.accesses)])))] : []),
+          ...(o.places.length ? [h("h3", {}, "Lines of code"), table(["", ["Of the waiting", "modelled"], ["Step", "recorded"], ["Accesses", "recorded"]], o.places.map((p) => row([{ wide: [spot(p) || p.function || "a library", p.fields.length ? h("span", { class: "sub" }, `${p.writes ? "writes" : "reads"} ${p.fields.join(", ")}`) : null, h("span", { class: "sub" }, h("code", {}, source(p.file, p.line)))].filter(Boolean) }, part(p.wait), p.step, whole(p.accesses)])))] : []),
           h("h3", {}, "Its life"), table(["", ["", "recorded"]], life.map((x) => row(x)))];
       } },
     arrays: {
-      lead: () => [`${time(D.seconds)} in all with the checks, ${time(D.plain_seconds)} without. Python ${D.python}, NumPy ${D.numpy}.`],
+      lead: () => [`The script's lines took ${time(D.seconds)}, checks included. A whole run without them, starting Python too, takes ${time(D.plain_seconds)}. Python ${D.python}, NumPy ${D.numpy}.`],
       items: () => D.sites,
       left: (items) => [h("h3", {}, "What to try"), todo(D.next), h("h3", {}, "Operations, the slowest first"), table(["", ["Of the time", "measured"], ["Times", "measured"], "Of a line used", ["Copied", "measured"]], items.slice(0, 30).map((s, i) => row([{ wide: [h("code", {}, s.text), h("span", { class: "sub" }, `line ${s.line}`)] }, [part(s.share), meter(s.share)], whole(s.times), part(s.line_use), s.copied ? bytes(s.copied) : "–"], i))), ...notes()],
       right(s) {
@@ -122,7 +123,7 @@
     loop: {
       lead: () => [`${whole(D.turns)} turns in ${whole(D.entries)} ${D.entries === 1 ? "time" : "times"}. True for the inputs that ran, not for every input.`],
       items: () => [],
-      left: () => [...[["In the way", D.stops], ["To take care of", D.needs]].filter(([, l]) => l.length).flatMap(([t, l]) => [h("h3", {}, t), table(["", "What", "From"], l.map((s) => row([s.what, { wide: (s.how ? s.how[0].toUpperCase() + s.how.slice(1) + ". " : "") + s.why[0].toUpperCase() + s.why.slice(1) + "." }, s.source === "recorded" ? kind("recorded") : "The source"])))]),
+      left: () => [...[["In the way", D.stops], ["To take care of", D.needs]].filter(([, l]) => l.length).flatMap(([t, l]) => [h("h3", {}, t), table(["", { left: "What" }, "From"], l.map((s) => row([s.what, { wide: (s.how ? s.how[0].toUpperCase() + s.how.slice(1) + ". " : "") + s.why[0].toUpperCase() + s.why.slice(1) + "." }, s.source === "recorded" ? kind("recorded") : "The source"])))]),
         ...(D.next.length ? [h("h3", {}, "Next"), h("ul", { class: "plainlist" }, D.next.map((n) => h("li", {}, n)))] : []), ...notes()],
       right: () => { const t = (D.source_lines || {})[D.file] || []; return [h("h2", {}, `${D.file}:${D.line}`), h("pre", { class: "code note", style: "max-width:none;overflow-x:auto;color:var(--fg)" }, t.slice(D.line - 1, D.last_line).join("\n") || "The source isn't here any more.")]; } },
   };
@@ -140,7 +141,7 @@
     D = got.doc; ID = got.id; at = 0; shape = "now"; field = null;
     const v = VIEW[D.kind];
     document.title = got.title + " · Data";
-    $("say").replaceChildren(h("p", { class: "lead" }, D.answer || `${D.structs.length} struct${D.structs.length === 1 ? "" : "s"}, ${D.structs.filter((s) => s.better && s.changeable).length} with a better order.`), h("p", { class: "muted" }, v.lead()));
+    $("say").replaceChildren(h("p", { class: "lead" }, D.answer ? text(D.answer) : `${D.structs.length} struct${D.structs.length === 1 ? "" : "s"}, ${D.structs.filter((s) => s.better && s.changeable).length} with a better order.`), h("p", { class: "muted" }, v.lead()));
     $("out").replaceChildren(...(D.failed ? [h("p", { class: "warnline" }, D.failed.says || "The program failed.")] : []), ...v.left(v.items()).filter(Boolean)); $("out").scrollTop = 0; close();
     if (location.hash.slice(1) !== ID) history.replaceState(null, "", "#" + ID);
     list();

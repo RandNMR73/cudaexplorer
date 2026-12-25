@@ -57,10 +57,12 @@
 .form .ex button:hover { background: var(--chip); }
 .form .ex small { display: block; color: var(--muted); font-size: 12px; }
 @media (max-width: 900px) {
-  body { overflow: auto; }
-  #main { grid-template-columns: minmax(0, 1fr); }
+  html, body { height: auto; }
+  body { overflow: visible; }
+  #main { display: block; }
   #divide { display: none; }
   .pane { overflow: visible; }
   .body { overflow: visible; }
   #right { border-top: 1px solid var(--border); }
 }
+.body .t th.left, .body .t td.long { text-align: left; }

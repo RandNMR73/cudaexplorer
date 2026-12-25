@@ -178,12 +178,12 @@ def launch(run):
         answer = "The traced warps never touched device memory."
     elif worst["aos"] and worst["used"] < 0.6:
         used = [f["name"] for f in worst["fields"] if f["reads"] + f["writes"]]
-        answer = f"The kernel uses {worst['used'] * 100:.0f}% of the sectors it fetches of {worst['name']}: elements are {worst['element']} bytes apart and it touches only {', '.join(used[:4])} of each."
+        answer = f"The kernel uses {math.floor(worst['used'] * 100 + 0.5)}% of the sectors it fetches of {worst['name']}: elements are {worst['element']} bytes apart and it touches only {', '.join(used[:4])} of each."
     elif worst["used"] < 0.6:
-        answer = f"The kernel uses {worst['used'] * 100:.0f}% of the sectors it fetches of {worst['name']}, which it touches here and there, not as an array of structs."
+        answer = f"The kernel uses {math.floor(worst['used'] * 100 + 0.5)}% of the sectors it fetches of {worst['name']}, which it touches here and there, not as an array of structs."
     else:
         least = min(o["used"] for o in out)
-        answer = "The layout is fine for this kernel: it uses " + ("all of every sector it fetches." if least == 1 else f"{least * 100:.0f}% or more of the sectors it fetches of every array.")
+        answer = "The layout is fine for this kernel: it uses " + ("all of every sector it fetches." if least == 1 else f"{math.floor(least * 100 + 0.5)}% or more of the sectors it fetches of every array.")
     nxt = [{"try": f"Give {t['what'].split(': ')[1]} of {t['name']} an array of its own.", "why": f"Modelled: L1 fetches {t['bytes'][1]:,} bytes for the traced warps instead of {t['bytes'][0]:,}.", "at_most": None, "predicted": None, "source": "modelled", "object": t["name"], "id": "arrays", "careful": ["The host fills this array, so its code has to change too."]} for t in advice]
     return {"kind": "launch", "format": 1, "source": "measured", "gpu": run["gpu"], "file": run["file"], "function": run["function"], "made": run["made"], "answer": answer, "arrays": out,
             "spaces": [{"name": k, "accesses": m["accesses"], "bytes": len(m["bytes"]), "sector_use": round(len(m["bytes"]) / (len(m["sectors"]) * SECTOR), 4), "line_use": round(len(m["bytes"]) / (len(m["lines"]) * LINE), 4)} for k, m in spaces.items()],

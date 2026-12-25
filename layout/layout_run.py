@@ -11,6 +11,7 @@ import collections
 import functools
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -451,7 +452,7 @@ def layouts(names, i, g, fields_used, visits, fights, walks):
                     where[f["at"] + b] = (0, at[f["at"]] + b)
             fought = [g["fields"][k]["name"] for k in sorted(by) if k < len(g["fields"])]
             if len(line_of) > 1:
-                out.append({"id": "apart", "what": f"put {' and '.join(fought)} of {g['type']} on lines of their own (alignas(128) on each)", "plan": remap(i, g, where, [size], align=128), "bytes": size, "fields": fought, "parts": drawn(g, where, [size], [g["type"]])})
+                out.append({"id": "apart", "what": f"put {' and '.join(fought)} of {_kind(g)} on lines of their own (alignas(128) on each)", "plan": remap(i, g, where, [size], align=128), "bytes": size, "fields": fought, "parts": drawn(g, where, [size], [g["type"]])})
     if g["die"] is None:
         big = g["bytes"]
         steps = collections.Counter()
@@ -490,7 +491,7 @@ def layouts(names, i, g, fields_used, visits, fights, walks):
         for f in flds:
             for b in range(f["bytes"]):
                 where[f["at"] + b] = (0, at[f["at"]] + b)
-        out.append({"id": "order", "what": f"order the fields of {g['type']} as {', '.join(f['name'] for f in some)}", "order": [f["name"] for f in some], "plan": remap(i, g, where, [size]), "bytes": size, "parts": drawn(g, where, [size], [g["type"]])})
+        out.append({"id": "order", "what": f"order the fields of {_kind(g)} as {', '.join(f['name'] for f in some)}", "order": [f["name"] for f in some], "plan": remap(i, g, where, [size]), "bytes": size, "parts": drawn(g, where, [size], [g["type"]])})
     many = g["elements"] >= 2                                   # arrays can become arrays side by side; a thing on its own needs a pointer to its cold part
     cuts = []
     for least in (0.05, 0.2, 0.5):                              # a loop that fills every field once shouldn't make them all hot, so more than one cut is tried
@@ -506,16 +507,16 @@ def layouts(names, i, g, fields_used, visits, fights, walks):
             part, at = (0, a) if f in hot else (1, c)
             for b in range(f["bytes"]):
                 where[f["at"] + b] = (part, at[f["at"]] + b)
-        out.append({"id": "split", "what": f"keep {', '.join(f['name'] for f in hot)} in {g['type']} and move {_some([f['name'] for f in cold])} " + ("to a second array" if many else "behind a pointer"),
+        out.append({"id": "split", "what": f"keep {', '.join(f['name'] for f in hot)} in {_kind(g)} and move {_some([f['name'] for f in cold])} " + ("to a second array" if many else "behind a pointer"),
                     "hot": [f["name"] for f in hot], "cold": [f["name"] for f in cold], "plan": remap(i, g, where, [na, nc], -1 if many else a["pointer"]), "bytes": na,
-                    "parts": drawn(g, where, [na, nc], [g["type"], "the second array" if many else "behind the pointer"])})
+                    "parts": drawn(g, where, [na, nc], [_kind(g), "the second array" if many else "behind the pointer"])})
     if many and sum(1 for f in flds if f["bytes"]) >= 2 and not any(f["fixed"] for f in flds):
         parts, where = [f for f in flds if f["bytes"]], [(0, 0)] * T
         for k, f in enumerate(parts):
             for b in range(f["bytes"]):
                 where[f["at"] + b] = (k, b)
         if len(parts) <= 64:
-            out.append({"id": "arrays", "what": f"an array for each field of {g['type']} instead of an array of structs", "plan": remap(i, g, where, [f["bytes"] for f in parts]), "parts": drawn(g, where, [f["bytes"] for f in parts], [f["name"] for f in parts]), "bytes": T - sum(h["bytes"] for h in shapes.holes(flds, T))})
+            out.append({"id": "arrays", "what": f"an array for each field of {_kind(g)} instead of an array of structs", "plan": remap(i, g, where, [f["bytes"] for f in parts]), "parts": drawn(g, where, [f["bytes"] for f in parts], [f["name"] for f in parts]), "bytes": T - sum(h["bytes"] for h in shapes.holes(flds, T))})
     return out
 
 
@@ -890,8 +891,13 @@ def advise(names, lib, folder, groups, plan, got, doc, in_field, visits, fights,
 
 # ---------------------------------------------------------------- in words
 
+def _kind(g):
+    """What to call its struct: one without a name goes by the variable's."""
+    return g["name"] if str(g["type"]).startswith("(the type of") else g["type"]
+
+
 def percent(x):
-    return "under 1%" if 0 < x < 0.01 else f"{x * 100:.0f}%"
+    return "under 1%" if 0 < x < 0.01 else f"{math.floor(x * 100 + 0.5)}%"      # a half goes up, as on the page
 
 
 def size(n):
@@ -921,6 +927,8 @@ def finish(doc):
         why = f"Modelled: the program's waiting for memory falls to {percent(a['waiting'])} of what it is, "
         if a["taken"][1] < a["taken"][0] * 0.5:
             why += f"and a line is taken from another thread {a['taken'][1]:,} times instead of {a['taken'][0]:,}."
+        elif a["memory"][1] * a["l1_misses"][0] < a["memory"][0] * a["l1_misses"][1]:      # say the one that changes more
+            why += f"and {a['name']} is fetched from main memory {a['memory'][1]:,} times instead of {a['memory'][0]:,}."
         else:
             why += f"and {a['name']} is fetched into the first cache {a['l1_misses'][1]:,} times instead of {a['l1_misses'][0]:,}."
         stops = [s for s in a["against"] if s["stops"]]
