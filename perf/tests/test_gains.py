@@ -42,6 +42,16 @@ class Arithmetic(unittest.TestCase):
         self.assertAlmostEqual(x["high"] - 2.0, 2.920 / math.sqrt(3))
         self.assertIsNone(causal.spread([1.0])["low"])
 
+    def test_a_disturbed_run_is_made_again_and_its_time_isnt_looked_at(self):
+        def c(ready, seconds):
+            return {"runnable": 100 + ready, "cpu_user": 90, "cpu_system": 10, "p_user": 90, "p_system": 10, "seconds": seconds}
+        some = iter([c(50, 1), c(0, 9), c(20, 2), c(2, 5)])
+        best = []
+        got, _, n = causal.calm(lambda: (next(some), None), best)
+        self.assertEqual((got["seconds"], n, best), (9, 3, [0.0]))        # the calmest, though it took longest
+        self.assertEqual(causal.calm(lambda: (next(some), None), best)[2], 1)
+        self.assertAlmostEqual(causal.disturbed({**c(0, 1), "p_user": 40}), 0.5)
+
     def test_latency_is_littles_law(self):
         # 2 inside on average for 1000 ticks, 10 came: 2 * 1000 / 10 = 200 ticks each
         e = [{"ticks": 1000, "visits": 10, "inside": 2000}]
@@ -94,6 +104,16 @@ class Laws(unittest.TestCase):
         self.assertEqual(scaling.fit_power(self.SIZES, [2.0] * 5)["power"], 0)
         self.assertIsNone(scaling.fit_power(self.SIZES[:3], [1, 2, 3]))
         self.assertIsNone(scaling.fit_power([1000, 1100, 1200, 1300], [1, 2, 3, 4]))      # too narrow to tell
+
+    def test_a_cost_from_few_samples_counts_for_less(self):
+        dice, off = random.Random(5), 0
+        for _ in range(30):
+            true = [2 * (n / 1000) ** 2 for n in self.SIZES]                  # samples: 2 at the smallest size, 512 at the largest
+            looks = [max(0, round(dice.gauss(t, math.sqrt(t)))) for t in true]
+            costs = [k if k >= scaling.FEW else 0.0 for k in looks]
+            f = scaling.fit_power(self.SIZES, costs, [math.sqrt(1 / max(1, k) + 0.03 ** 2) for k in looks])
+            off += f is not None and not f["low"] <= 2 <= f["high"]
+        self.assertLessEqual(off, 7)            # about 3 of 30 are to be expected from a 90% range
 
     def test_noise_widens_the_range_and_words_say_so(self):
         dice = random.Random(3)
@@ -206,7 +226,7 @@ class Command(unittest.TestCase):
 
     def test_nothing_runs_without_leave(self):
         with mock.patch.object(causal, "experiment", side_effect=AssertionError), mock.patch.object(scaling, "sweep", side_effect=AssertionError):
-            for argv, word in ((("causal", "--run", "/bin/ls"), "up to 72 times"), (("scaling", "--threads", "1..8", "--run", "/bin/ls", "{n}"), "48 times"), (("sweep", "b=1,2", "--run", "/bin/ls", "{b}"), "12 times")):
+            for argv, word in ((("causal", "--run", "/bin/ls"), "up to 214 times"), (("scaling", "--threads", "1..8", "--run", "/bin/ls", "{n}"), "48 times"), (("sweep", "b=1,2", "--run", "/bin/ls", "{b}"), "10 times")):
                 code, _, err = self.ask(*argv)
                 self.assertEqual(code, 1)
                 self.assertIn(word, " ".join(err.split()))

@@ -141,7 +141,7 @@ def causal(args) -> dict:
     if not 1 <= args.most <= MOST_LINES or not 2 <= args.blocks <= MOST_BLOCKS or not 1 <= args.seconds <= 3600:
         raise Refused(f"--most goes from 1 to {MOST_LINES}, --blocks from 2 to {MOST_BLOCKS} and --seconds from 1 to 3600.")
     lines = len(args.line or []) or args.most
-    harmless(args, f"up to {2 + args.blocks * (lines * len(speeds) + 2)} times" if args.goal == "total" else f"again and again for about {args.seconds} seconds")
+    harmless(args, f"up to {1 + engine.TRIES * (1 + args.blocks * (lines * len(speeds) + 2))} times" if args.goal == "total" else f"again and again for about {args.seconds} seconds")
     got = engine.experiment(command, args.goal, args.at or "", "function" if args.functions else "line", tuple(args.line or ()), args.most, speeds, args.blocks, args.seconds, progress)
     return save("causal", args.run, str(Path.cwd()), sha, got)
 
@@ -171,7 +171,8 @@ def swept(args) -> dict:
         raise Refused("At most 64 threads.")
     command, sha = program(args.run)
     engine.filled(command, env, name, values[0])
-    harmless(args, f"{(args.runs + 1) * len(values)} times: {args.runs + 1} for each of {', '.join(map(str, values))}")
+    more = {"threads": 1, "size": engine.LOOKS, "setting": 0}[kind]
+    harmless(args, f"{'up to ' if kind == 'size' else ''}{(args.runs + more) * len(values)} times: {args.runs + more} for each of {', '.join(map(str, values))}")
     got = engine.sweep(command, kind, name, values, env, args.runs, args.bytes or 0, progress)
     return save("sweep" if kind == "setting" else "scaling", args.run, str(Path.cwd()), sha, {**got, "env": env})
 

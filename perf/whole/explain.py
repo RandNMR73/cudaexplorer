@@ -247,7 +247,7 @@ class Work:
             return 0.0
         i, j = bisect_right(rows, (a, 1 << 62)) - 1, bisect_left(rows, (b,))
         lo, hi = rows[max(0, i)], rows[min(len(rows) - 1, j)]
-        return max(0, hi[7] - lo[7]) * R.TICK
+        return R.in_line(*(hi[i] - lo[i] for i in (7, 8, 9))) * R.TICK
 
     def faults(self, p, gaps):
         rows = p.tasks
@@ -420,7 +420,7 @@ def failed(base) -> list:
 
 def outside(request, command, base, load, runs) -> dict:
     """A program that refuses the library: only the kernel's totals for the whole process."""
-    wall, cpu, line = base["seconds"], (base["cpu_user"] + base["cpu_system"]) * R.TICK, base["runnable"] * R.TICK
+    wall, cpu, line = base["seconds"], (base["cpu_user"] + base["cpu_system"]) * R.TICK, R.in_line(base["runnable"], base["cpu_user"], base["cpu_system"]) * R.TICK
     ran, line = min(1.0, cpu / wall), min(line / wall, max(0.0, 1 - cpu / wall))
     user = ran * base["cpu_user"] / max(1, base["cpu_user"] + base["cpu_system"])
     causes = [("compute", user, "code that ran outside the kernel; what it did can't be seen"), ("system", ran - user + line, f"{seconds((ran - user) * wall)} in the kernel and "

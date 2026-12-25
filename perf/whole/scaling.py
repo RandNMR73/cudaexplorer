@@ -23,8 +23,10 @@ from .causal import Failed, spread
 from .names import Names
 
 REPEATS = 5
+LOOKS, ENOUGH = 10, 1.0                         # a short run is watched up to so many times, until so many seconds of processor time were seen
 MOST = 24                                       # values of the setting
 KINDS = ("threads", "size", "setting")
+FEW = 5                                         # samples: with fewer, what a function costs isn't known
 STEEP = 1.5                                     # a function that grows at least like this power is called out
 F90 = {1: 39.86, 2: 8.53, 3: 5.54, 4: 4.54, 5: 4.06, 6: 3.78, 7: 3.59, 8: 3.46, 10: 3.29, 15: 3.07, 20: 2.97}      # F distribution, 90%, one parameter
 
@@ -77,7 +79,8 @@ def counted(tools, command, tmp, env) -> dict:
     if "cpu_user" not in c:
         raise Failed("macOS gave no counts for this program.")
     fast = (c["p_user"] + c["p_system"]) * R.TICK
-    return {"seconds": c["seconds"], "cpu": (c["cpu_user"] + c["cpu_system"]) * R.TICK, "kernel": c["cpu_system"] * R.TICK, "fast": fast, "ready": c["runnable"] * R.TICK, "instructions": c["instructions"],
+    return {"seconds": c["seconds"], "cpu": (c["cpu_user"] + c["cpu_system"]) * R.TICK, "kernel": c["cpu_system"] * R.TICK, "fast": fast, "ready": R.in_line(c["runnable"], c["cpu_user"], c["cpu_system"]) * R.TICK,      # macOS counts a running thread as ready too
+             "instructions": c["instructions"],
             "fast_instructions": c.get("p_instructions", 0), "cycles": c["cycles"], "bytes": c.get("peak_bytes", 0), "faults": c["minor_faults"] + c["major_faults"]}
 
 
@@ -85,9 +88,21 @@ def middle(rows) -> dict:
     return {k: statistics.median(r[k] for r in rows) for k in rows[0]}
 
 
-def functions_of(tools, command, tmp, env) -> Counter:
-    """Processor time by the innermost function of the person's own code, in any language `why` can name: {(file, function): (seconds, line)}. From the
-    watching library, over every process the program starts."""
+def functions_of(tools, command, tmp, env) -> dict:
+    """Processor time of one run by the innermost function of the person's own code, in any language `why` can name: {(file, function): (seconds, line, looks)}.
+    From the watching library, over every process the program starts. `looks` is how many samples it rests on, over as many runs as a short program needs."""
+    time, seen, lines, runs = Counter(), Counter(), defaultdict(Counter), 0
+    while runs < LOOKS and sum(time.values()) < ENOUGH:
+        for k, line, used in looks_of(tools, command, tmp, env):
+            time[k] += used
+            seen[k] += used > 0
+            lines[k][line] += used
+        runs += 1
+    return {k: (t / runs, lines[k].most_common(1)[0][0], seen[k]) for k, t in time.items()}
+
+
+def looks_of(tools, command, tmp, env):
+    """Every sample of one watched run: (function, line, processor time since the sample before)."""
     _, watch = explain.build()
     logs = Path(tmp) / "logs"
     logs.mkdir()
@@ -99,18 +114,15 @@ def functions_of(tools, command, tmp, env) -> Counter:
             for s in p.stacks.values():
                 names[p].add(s)
         Names.resolve(names.values())
-        time, lines = Counter(), defaultdict(Counter)
+        out = []
         for p in processes:
             for tid in p.threads():
                 rows = p.samples.get(tid, ())
                 for a, b in zip(rows, rows[1:]):
                     used = b.user + b.system - a.user - a.system
                     who = names[p].line(p.stacks.get(b.stack, ((), ())))
-                    k = (who[0], who[2]) if who else None
-                    time[k] += max(0.0, used)
-                    if who:
-                        lines[k][who[1]] += max(0.0, used)
-        return {k: (t, lines[k].most_common(1)[0][0] if k else None) for k, t in time.items()}
+                    out.append(((who[0], who[2]), who[1], max(0.0, used)) if who else (None, None, max(0.0, used)))
+        return out
     finally:
         shutil.rmtree(logs, ignore_errors=True)
 
@@ -139,10 +151,12 @@ def least(columns, y) -> tuple[list[float], float]:
     return best, score(best)
 
 
-def fit_power(sizes, costs) -> dict | None:
+def fit_power(sizes, costs, errors=None) -> dict | None:
     """cost = fixed + b * n^power, by relative error: {power, low, high, fixed, factor}. The range holds every power that fits not clearly worse than the
-    best one (F, 90%). It needs four sizes: three numbers are fitted."""
+    best one (F, 90%). It needs four sizes: three numbers are fitted. `errors` are the costs' own relative errors where they are known, as for samples: a
+    cost that rests on few of them then counts for less, and the range is no narrower than those errors allow (chi squared, 90%)."""
     pairs = [(n, c) for n, c in zip(sizes, costs) if c > 0]
+    sure = [e for c, e in zip(costs, errors) if c > 0] if errors else [1.0] * len(pairs)
     if len(pairs) < 4 or pairs[-1][0] < 4 * pairs[0][0]:
         return None
     free, top = len(pairs) - 3, pairs[-1][0]
@@ -151,10 +165,10 @@ def fit_power(sizes, costs) -> dict | None:
     rows = []
     for i in range(0, 401):
         p = i / 100
-        f, bad = least([[1 / c for _, c in pairs], [(n / top) ** p / c for n, c in pairs]], [1.0] * len(pairs))
+        f, bad = least([[1 / c / e for (_, c), e in zip(pairs, sure)], [(n / top) ** p / c / e for (n, c), e in zip(pairs, sure)]], [1 / e for e in sure])
         rows.append((bad, p, f))
     bad, p, f = min(rows, key=lambda r: r[0])
-    allowed = max(bad, 1e-9) * (1 + next(v for k, v in sorted(F90.items(), reverse=True) if k <= free) / free)
+    allowed = max(bad, 1e-9) * (1 + next(v for k, v in sorted(F90.items(), reverse=True) if k <= free) / free) if not errors else bad + 2.71 * max(1.0, bad / free)
     fits = [r[1] for r in rows if r[0] <= allowed]
     return {"power": p, "low": min(fits), "high": max(fits), "fixed": f[0], "factor": f[1], "at": top}
 
@@ -335,7 +349,7 @@ def sweep(command, kind="setting", name="n", values=(), env=None, repeats=REPEAT
                 rows[v].append(counted(tools, ready[v][0], tmp, ready[v][1]))
                 done += 1
         looks, functions = {}, {}
-        for v in values:
+        for v in values if kind != "setting" else ():
             say(done, repeats * len(values) + len(values), "runs")
             done += 1
             if kind == "threads":
@@ -353,7 +367,7 @@ def sweep(command, kind="setting", name="n", values=(), env=None, repeats=REPEAT
     for v in values:
         m = middle(rows[v])
         points.append({"n": v, "seconds": {**spread([r["seconds"] for r in rows[v]]), "source": "measured"}, "counts": m})
-    out = {"over": kind, "name": name, "work": "fixed" if kind != "size" else "per_n", "points": points, "fit": None, "bend": None, "stops": [], "grows": [], "machine": has, "cores": cores, "runs": repeats * len(values) + len(values),
+    out = {"over": kind, "name": name, "work": "fixed" if kind != "size" else "per_n", "points": points, "fit": None, "bend": None, "stops": [], "grows": [], "machine": has, "cores": cores, "runs": done,
            "load": {"before": load, "after": after}, "reliable": max(load, after) <= cores, "source": "measured"}
     return {"threads": of_threads, "size": of_size, "setting": of_setting}[kind](out, looks or functions, start, each)
 
@@ -417,13 +431,14 @@ def of_size(out, functions, start, each) -> dict:
     for k, take in (("instructions", lambda p: p["counts"]["instructions"]), ("seconds", lambda p: max(1e-9, p["counts"]["seconds"] - start)), ("bytes", lambda p: p["counts"]["bytes"])):
         laws[k] = fit_power(ns, [take(p) for p in points])
     out["fit"] = {"law": "power", **laws, "source": "modelled"}
-    total = {n: sum(t for t, _ in functions[n].values()) or 1 for n in ns}
+    total = {n: sum(f[0] for f in functions[n].values()) or 1 for n in ns}
     top = ns[-1]
-    for k, (t, line) in functions[top].items():
+    for k, (t, line, _) in functions[top].items():
         if not k:
             continue
-        costs = [functions[n].get(k, (0.0, 0))[0] for n in ns]
-        fit = fit_power(ns, costs)
+        mine = [functions[n].get(k, (0.0, 0, 0)) for n in ns]
+        costs = [t_ if looks >= FEW else 0.0 for t_, _, looks in mine]
+        fit = fit_power(ns, costs, [math.sqrt(1 / max(1, looks) + 0.03 ** 2) for *_, looks in mine])       # samples scatter by the root of their number; 3% is what one run differs from another
         share = t / total[top]
         if share < 0.03 and not (fit and fit["low"] > STEEP):
             continue
@@ -441,7 +456,7 @@ def of_size(out, functions, start, each) -> dict:
         out["answer"] += f" {steep['function']} at {Path(steep['file']).name}:{steep['line']} grows {steep['words']} and is {steep['share']:.0%} of the time at {top:,}."
     said = common(out)
     if any(g["fit"] is None for g in out["grows"]):
-        said.append("Functions seen at fewer than four of the sizes have no law.")
+        said.append(f"Functions seen {FEW} times or more at fewer than four of the sizes have no law. Larger sizes help.")
     said.append("The laws hold for the sizes that were run. What a function takes at ten times the largest is modelled from its law, not measured.")
     said.append("Memory is the most the program held at once, its libraries included.")
     out["caveats"] = said

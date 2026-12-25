@@ -30,6 +30,7 @@ RUNNING, LOCK, THREAD, OTHER = range(4)
 EVENT, BEGIN, FINISH = 1, 2, 3                  # kinds of marks, as coz.h numbers them
 SPEEDS = (25, 50, 75)                           # per cent faster. 50 is twice as fast
 BLOCKS = 5                                      # each speed of each line is run this often, and compared with a run beside it
+TRIES, NEAR = 3, 0.03                           # a run that other programs disturbed is made again, at most so often; so near the calmest one counts as calm
 MILLISECOND = 24000                             # ticks
 INSTRUCTIONS = 80_000                           # the most addresses to name: asking takes about a second for each 5000
 T90 = {1: 6.314, 2: 2.920, 3: 2.353, 4: 2.132, 5: 2.015, 6: 1.943, 7: 1.895, 8: 1.860, 9: 1.833, 10: 1.812, 12: 1.782, 15: 1.753, 20: 1.725, 30: 1.697, 60: 1.671}
@@ -313,6 +314,27 @@ def named(row, want) -> bool:
 
 # --- experiments ---
 
+def disturbed(c) -> float:
+    """How much of a run's processor time was lost to other programs: time threads stood ready without a core, and time on the efficient cores. From the kernel's
+    counts and not from how long the run took, so choosing by it favours no answer. macOS counts a running thread as ready too."""
+    cpu = c.get("cpu_user", 0) + c.get("cpu_system", 0)
+    return (R.in_line(c["runnable"], cpu, 0) + max(0, cpu - c["p_user"] - c["p_system"])) / cpu if cpu else 0.0
+
+
+def calm(go, best) -> tuple:
+    """The least disturbed of up to TRIES runs: (counts, what `go` gave, how often it ran). `best` holds the calmest one of this same version so far; a run
+    near it is taken at once."""
+    got = []
+    for _ in range(TRIES):
+        c, x = go()
+        got.append((disturbed(c), len(got), c, x))
+        if best and got[-1][0] <= min(best) + NEAR:
+            break
+    least = min(got)
+    best.append(least[0])
+    return least[2], least[3], len(got)
+
+
 def spread(values) -> dict:
     """The mean, and a range that holds the true one 9 times in 10 if the runs scatter as noise does (Student's t)."""
     n, mean = len(values), statistics.fmean(values)
@@ -322,23 +344,25 @@ def spread(values) -> dict:
     return {"value": mean, "low": mean - wide, "high": mean + wide, "samples": n}
 
 
-def whole_runs(tools, command, tmp, code, rows, by, speeds, blocks, say) -> tuple[list, list]:
+def whole_runs(tools, command, tmp, code, rows, by, speeds, blocks, say) -> tuple[list, list, int]:
     """Total time: one run for each line and speed, in blocks. Each block has every pair once and two runs without any speed-up, all in a mixed order, and
     a gain is taken inside a block, so that a slow drift of the machine is in both sides."""
     table, number = code.numbered(by)
     plan, gains, bases, dice = [(r["key"], s) for r in rows for s in speeds], defaultdict(list), [], random.Random(7)
+    best, runs = defaultdict(list), 0
     for b in range(blocks):
         order, got = [*plan, (None, 0), (None, 0)], defaultdict(list)
         dice.shuffle(order)
         for i, (k, s) in enumerate(order):
             say(b * len(order) + i, blocks * len(order), "runs")
-            c, _ = run(tools, command, tmp, "e", mode=TOTAL, table=table, line=number[k] if k else 0, faster=s, seed=b * 1000 + i + 1)
+            c, _, n = calm(lambda: run(tools, command, tmp, "e", mode=TOTAL, table=table, line=number[k] if k else 0, faster=s, seed=b * 1000 + i + 1), best[k, s])      # noqa: B023 - called at once
+            runs += n
             got[k, s].append(c["seconds"] - c["held"])
         base = statistics.fmean(got[None, 0])
         bases += got[None, 0]
         for k, s in plan:
             gains[k, s].append(1 - got[k, s][0] / base)
-    return [{**r, "curve": [{"faster": s, "gain": spread(gains[r["key"], s])} for s in speeds]} for r in rows], bases
+    return [{**r, "curve": [{"faster": s, "gain": spread(gains[r["key"], s])} for s in speeds]} for r in rows], bases, runs
 
 
 def goal_of(points, kind, want) -> dict:
@@ -467,17 +491,18 @@ def experiment(command, goal="total", at="", by="line", wanted=(), most=4, speed
     """Everything: look once, try the lines, and judge. `goal` is total, rate (visits to a mark) or latency (begin to end), and `at` the mark's name."""
     tools, load, cores = build(), os.getloadavg()[0], os.cpu_count()
     with tempfile.TemporaryDirectory(prefix="perf-causal-") as tmp:
-        alone = explain.plain(tools[0], command, tmp)["seconds"]
+        first, _, runs = calm(lambda: (explain.plain(tools[0], command, tmp), None), [])
+        alone = first["seconds"]
         _, log = run(tools, command, tmp, "look", mode=OBSERVE)
-        seen, runs, name = look(log), 2, None
+        seen, runs, name = look(log), runs + 1, None
         if not any(seen["code"].time):
             raise Failed(python_words(log) or "No line of your own code was seen. Build the program with -g (Rust: debug = 1), and let it run for a tenth of a second or more.")
         if goal != "total":
             name = goal_of(log.points, goal, at)["name"]
         rows = candidates(seen, by, most, wanted)
         if goal == "total":
-            rows, bases = whole_runs(tools, command, tmp, seen["code"], rows, by, speeds, blocks, say)
-            runs += blocks * (len(rows) * len(speeds) + 2)
+            rows, bases, more = whole_runs(tools, command, tmp, seen["code"], rows, by, speeds, blocks, say)
+            runs += more
             baseline = {**spread(bases), "unit": "s"}
         else:
             (table, number), some, spent = seen["code"].numbered(by), [], 0.0

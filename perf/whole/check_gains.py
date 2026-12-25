@@ -40,13 +40,14 @@ def line_of(file, mark) -> int:
 
 
 def real(before, after, tmp) -> dict:
-    """The gain of the changed program: pairs in turn, whose order alternates, with nothing loaded into them."""
+    """The gain of the changed program: pairs in turn, whose order alternates, with nothing loaded into them. A disturbed run is made again, by the same rule
+    as in the experiments."""
     starter, _ = causal.build()
-    gains = []
+    gains, best = [], {before: [], after: []}
     for i in range(PAIRS):
         got = {}
         for exe in ((before, after) if i % 2 else (after, before)):
-            got[exe] = explain.plain(starter, [str(exe)], tmp)["seconds"]
+            got[exe] = causal.calm(lambda: (explain.plain(starter, [str(exe)], tmp), None), best[exe])[0]["seconds"]      # noqa: B023 - called at once
         gains.append(1 - got[after] / got[before])
     return causal.spread(gains)
 

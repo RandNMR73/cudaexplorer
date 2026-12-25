@@ -134,7 +134,7 @@ TOOLS = [
           "offset": {"type": "integer", "minimum": 0}, "limit": {"type": "integer", "minimum": 1, "maximum": 400}}, ["view"], runs=True),
     tool("what_if", "What a faster line would gain", "Finds by experiment how much shorter the whole run gets when a line is made faster: every other thread is held while the line runs, and the held time is taken off. Use it for a program with "
          "several threads, where the hottest line is often not the one that limits it. Each row has the line's curve of gains with ranges, its rank by gain and by time, and agrees=false where time spent misleads. next_steps uses the "
-         "result by itself afterwards. Runs the program up to about 70 times. If reliable is false the machine was busy: say so. Lines of compiled code only, built with -g; a Python program is refused with the reason.",
+         "result by itself afterwards. Runs the program about 70 times, and up to three times as often on a busy machine. If reliable is false the machine was busy: say so. Lines of compiled code only, built with -g; a Python program is refused with the reason.",
          {"command": {"type": "array", "items": STR, "minItems": 1, "description": "the program and its arguments. No shell"}, "folder": {**STR, "description": "the absolute path of the folder to run it in"},
           "safe_to_repeat": {"type": "boolean", "description": "true: running it many times does no harm. Anything else is refused"},
           "goal": {"type": "string", "enum": ["total", "rate", "latency"], "description": "total, when left out: the whole run. rate: the time for each visit to a mark. latency: from a region's begin to its end"},

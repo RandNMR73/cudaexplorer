@@ -35,6 +35,7 @@ What has to be right, and what is done about it (`perf/whole/causal.c`):
 | A thread that waits for a clock, a disk or a network | It pays in full afterwards, because that wait didn't get shorter. |
 | All threads owe the same | Nobody is held: the clock is moved instead. |
 | Order | Every line at every speed runs once in each block, with two runs without any change, all mixed. A gain is taken inside its block, so a slow drift of the Mac is in both sides. |
+| Other programs | A run in which threads stood ready without a core, or ran on the efficient cores, clearly more than in the calmest run of the same kind is made again, up to three times in all, and the calmest is kept. It goes by the kernel's counts and never by how long the run took. |
 | Range | Student's t over the blocks for `total`; drawing the experiments again 400 times (bootstrap) for `rate` and `latency`. It holds the true value 9 times in 10 if runs scatter as noise does. |
 
 "Time spent misleads" (`agrees: false`) means that the line's share of the time, times how much faster it was made, lies outside the measured range by more than a
