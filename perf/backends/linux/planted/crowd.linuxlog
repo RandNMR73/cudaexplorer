@@ -1,0 +1,35 @@
+linuxlog 1
+made_up yes
+arch ppc64le
+cpu cpu POWER10 (made up)
+cores 32
+kernel 6.4.0
+program crowd
+load 0.2
+paranoid 1
+exit 0
+wall 4.00
+user 7.90
+system 0.10
+minor_faults 420
+major_faults 0
+energy_state refused
+watched
+moment 80 running
+thread 80 80 1000000000 3000000000 crowd-0
+thread 80 80 1000000000 3000000000 crowd-1
+thread 80 80 1000000000 3000000000 crowd-2
+thread 80 80 1000000000 3000000000 crowd-3
+thread 80 80 1000000000 3000000000 crowd-4
+thread 80 80 1000000000 3000000000 crowd-5
+thread 80 80 1000000000 3000000000 crowd-6
+thread 80 80 1000000000 3000000000 crowd-7
+counts
+4000000000,ns,duration_time,4000000000,100.00,,
+8000.00,msec,task-clock,8000000000,100.00,2.000,CPUs utilized
+37,,context-switches,2000000000,100.00,18.500,/sec
+9000000000,,cycles,2000000000,100.00,,
+12000000000,,instructions,2000000000,100.00,1.33,insn per cycle
+functions cycles
+lines
+end

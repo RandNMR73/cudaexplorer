@@ -19,13 +19,35 @@ def drift() -> float:
     return (c.mach_continuous_time() - c.mach_absolute_time()) * 125 / 3 * 1e-9
 
 
-def place(p, native, file, line, name) -> int:
-    """A stack of ours with a line in it, in the shape a Python line has."""
-    code = hash((file, line, name)) & (1 << 62) - 1
-    p.codes[code] = (file, name, line, b"", 0)
-    key = hash((native, code)) & (1 << 63) - 1
-    p.stacks[key] = (native, ((code, 0),))
+def place(p, native, *lines) -> int:
+    """A stack of ours with lines (file, line, function) in it, the innermost first, in the shape Python's lines have."""
+    codes = []
+    for file, line, name in lines:
+        codes.append(hash((file, line, name)) & (1 << 62) - 1)
+        p.codes[codes[-1]] = (file, name, line, b"", 0)
+    key = hash((native, *codes)) & (1 << 63) - 1
+    p.stacks[key] = (native, tuple((c, 0) for c in codes))
     return key
+
+
+def objects(head, sampled) -> list:
+    """V8's tree of what is held as [(lines, bytes, variance)], the innermost line first."""
+    out, todo = [], [(head, ())]
+    while todo:
+        n, above = todo.pop()
+        f = n["callFrame"]
+        mine = above
+        if f["functionName"] != "(root)" and spot(f) != OURS:
+            mine = ((spot(f), f["lineNumber"] + 1, f["functionName"] or "(top of the file)"), *above)
+        size = n["selfSize"]
+        if size and mine:
+            out.append((mine, size, size * sampled))        # as many hits as gaps fit in it, each worth one gap
+        todo += [(c, mine) for c in n["children"]]
+    return out
+
+
+def spot(f) -> str:
+    return f["url"][7:] if f["url"].startswith("file://") else f["url"]
 
 
 def node(processes, folder) -> None:
@@ -40,9 +62,10 @@ def node(processes, folder) -> None:
         p = next((p for p in processes if p.pid == got["pid"] and p.loaded <= start <= (p.ended or p.last)), None)
         if not p:
             continue
-        p.ours += [(start, got["ready"] * 1e-9 - apart), (end, p.ended or p.last)]
+        p.ours += [(start, got["ready"] * 1e-9 - apart), (end, p.ended or p.last), *((a * 1e-9 - apart, b * 1e-9 - apart) for a, b in got.get("pauses", ()))]
         wakes = [(w[0] * 1e-9 - apart, *w[1:]) for w in got["wakes"]]
         lines = Profile(got["profile"]) if got["profile"] else None
+        p.jsheap = [(t * 1e-9 - apart, objects(head, got["sampled"])) for t, head in got.get("heaps", ())]
         calls = p.calls.get(p.main, [])
         asked = None                                    # the line of the call after this one, when that one goes on with the same wait
         for i, c in reversed(list(enumerate(calls))):
@@ -55,7 +78,7 @@ def node(processes, folder) -> None:
             named = [w for w in some if w[2]]
             if named or again:
                 w = again or min(named, key=lambda w: 0 if w[1] in ASKS else 2 if w[1] in LATE else 1)
-                c.stack, asked = place(p, native, w[2], w[3], w[4]), w
+                c.stack, asked = place(p, native, tuple(w[2:5])), w
             elif lines:
                 at = lines.at(c.t0, c.t1)
                 if at:
@@ -79,7 +102,7 @@ class Profile:
         self.kept = {}
 
     def at(self, a, b):
-        """(file, line, function) of the person's code at the sample nearest the middle of a stretch, or None."""
+        """The lines (file, line, function) at the sample nearest the middle of a stretch, the innermost first, or None when none is the person's."""
         i, j = bisect_left(self.times, a), bisect_left(self.times, b)
         if i >= j:
             return None
@@ -88,15 +111,16 @@ class Profile:
 
     def line(self, node):
         if node not in self.kept:
-            n, leaf, out = self.nodes.get(node), True, None
-            while n and not out:
+            n, leaf, out, own = self.nodes.get(node), True, [], False
+            while n:
                 f = n["callFrame"]
-                file = f["url"][7:] if f["url"].startswith("file://") else f["url"]
-                if file.startswith("/") and "/node_modules/" not in file and file != OURS:
+                file = spot(f)
+                if (file.startswith("/") or file.startswith("node:")) and file != OURS:
+                    own = own or not file.startswith("node:") and "/node_modules/" not in file
                     ticks = n.get("positionTicks") if leaf else None        # of a function further out only its first line is known
-                    out = file, max(ticks, key=lambda x: x["ticks"])["line"] if ticks else f["lineNumber"] + 1, f["functionName"]
+                    out.append((file, max(ticks, key=lambda x: x["ticks"])["line"] if ticks else f["lineNumber"] + 1, f["functionName"] or "(top of the file)"))
                 n, leaf = self.nodes.get(self.up.get(n["id"])), False
-            self.kept[node] = out
+            self.kept[node] = out if own else None
         return self.kept[node]
 
 
