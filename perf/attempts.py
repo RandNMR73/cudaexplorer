@@ -444,7 +444,7 @@ def once(goal, argv, where, out, most=None) -> dict:
             clock.daemon = True
             clock.start()
         try:
-            held = flames.peak_of(p.pid) if goal["subject"]["command"] else None        # waits for its end, without a timeout: with one, Python looks only now and then
+            held = flames.peak_of(p.pid) if goal["subject"].get("command") else None        # waits for its end, without a timeout: with one, Python looks only now and then
             took = time.perf_counter() - begun
             code = p.wait()
             took = took if held else time.perf_counter() - begun
