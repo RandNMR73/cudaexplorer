@@ -5,6 +5,7 @@ Needs a Mac with an Apple chip and clang; skipped elsewhere. It uses no network 
 import dis
 import os
 import shutil
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -124,13 +125,14 @@ class Whole(unittest.TestCase):
         exe = Path(self.tmp.name) / "hog"
         exe.with_suffix(".c").write_text(HOG)
         subprocess.run(["/usr/bin/clang", "-g", "-O2", str(exe.with_suffix(".c")), "-o", str(exe)], check=True)
-        one, two = (self.why(exe, n)["energy"] for n in (300, 600))
-        for e in (one, two):
+        pairs = [[self.why(exe, n)["energy"] for n in (300, 600)] for _ in range(3)]          # other programs change which cores it gets, so the middle of three
+        for e in (e for pair in pairs for e in pair):
             self.assertEqual(energy.kind(e), "estimate")
             self.assertAlmostEqual(sum(c["joules"] for c in e["causes"]) + e["unexplained"], e["joules"], delta=e["joules"] * 0.005)
             self.assertLess(e["unexplained"], 0.3 * e["joules"])
             self.assertEqual((Path(e["lines"][0]["file"]).name, e["lines"][0]["line"]), ("hog.c", HOG[:HOG.index("/* hog */")].count("\n") + 1))
-        self.assertTrue(1.5 < two["joules"] / one["joules"] < 2.7, (one["joules"], two["joules"]))        # other programs change which cores it gets
+        one, two = (statistics.median(pair[i]["joules"] for pair in pairs) for i in (0, 1))
+        self.assertTrue(1.6 < two / one < 2.5, [[e["joules"] for e in pair] for pair in pairs])
 
     def test_once_explains_a_program_that_fails(self):
         rec = self.why(self.exe, "fail", options={"once": True})
