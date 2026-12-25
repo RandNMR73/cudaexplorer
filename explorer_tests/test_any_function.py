@@ -56,7 +56,7 @@ class AnyFunction(unittest.TestCase):
         got = core.compile_kernel(C, function="rms")
         self.assertTrue(got["ok"], got["problems"])
         self.assertEqual((got["functions"][0]["name"], got["loops"][0]["function"], got["loops"][0]["lines"]), ("rms", "rms", [6]))
-        self.assertIn("Made up: len = 256", got["plan"]["says"])
+        self.assertIn("Made up: len = 4096", got["plan"]["says"])
         json.dumps(got)
 
     def test_a_kernel_is_read_as_before(self):

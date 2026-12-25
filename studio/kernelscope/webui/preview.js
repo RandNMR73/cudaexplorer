@@ -647,6 +647,7 @@
   }
   function ask() {
     pressSpent = true;                  // the press that asked is answered: nothing it sent later asks again
+    if (window.StudioRecorded) { StudioRecorded.ask(); return; }     // this fork's recording has no accounts to offer (studio.js)
     if (waitingForWelcome || (dlg && dlg.open) || (line() && KLine.isOpen())) return;
     // the whole wait counts from the press that asked (a control's own ask() is that press's too)
     const now = performance.now();

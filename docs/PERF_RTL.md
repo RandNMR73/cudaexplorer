@@ -24,7 +24,7 @@ Needs [Verilator](https://verilator.org) 5 or later (`brew install verilator`) a
 
 `--json` gives data. `python3 explorer.py why FILE` gives the usual [answer](PERF.md) for the same run, and agents have the tool `look`.
 
-The page is at `/rtl/` in the explorer. Click a line or an instruction to go to its longest wait; click a wait to see its signals; click in the
+The page is at `/rtl/` in the explorer, and opens on a recorded run (`perf/backends/rtl/example`: `horner.tva` on the tiny core), so nothing has to be built to look around. Click a line or an instruction to go to its longest wait; click a wait to see its signals; click in the
 signals to choose the instruction that waits there. **?** lists the keys. It loads only the cycles around what is on screen: in
 a run of 746,000 cycles a jump to any place took about 0.1 seconds or less, after one first reading of 4 seconds.
 

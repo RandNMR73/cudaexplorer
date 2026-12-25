@@ -294,10 +294,11 @@
   $("flags").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.metaKey) e.target.blur(); });
   $("build").onclick = build; $("run").onclick = run; $("steps").onclick = () => enter();
   const about = () => {
-    $("about").replaceChildren(h("div", { class: "help" }, h("h2", {}, "Embedded explorer"),
+    $("about").replaceChildren(h("div", { class: "help" }, h("h2", {}, "Small boards"),
       h("p", {}, "Paste any C or C++ function and choose a board. You don't need to own it: the code is built for that chip here, and QEMU can run it. Sizes and inputs that the file doesn't give are made up, and the line above the source says which."),
       h("h3", {}, "Where the numbers come from"), h("dl", {}, h("dt", {}, kind("modelled")), h("dd", {}, "Estimated from LLVM's timing table for the core. Some cores borrow another core's table, and it says so."), h("dt", {}, kind("documented")), h("dd", {}, "Added up from the maker's manual, for cores LLVM has no table for."), h("dt", {}, kind("simulated")), h("dd", {}, "Run in QEMU: results and instruction counts, never a time.")),
-      h("h3", {}, "On a real board"), h("p", {}, "embedded/record/ has a script for a Pi and a header for a microcontroller. They write a recording, and python3 explorer.py perf why FILE.boardlog explains it."),
+      h("h3", {}, "On a real board"), h("p", {}, "embedded/record/ has a script for a Pi and a header for a microcontroller. They write a recording, and this explains it:"),
+      KX.command(KX.me + " perf why FILE.boardlog"),
       h("h3", {}, "The //@ lines"), h("p", {}, "Set the size with //@ n = 256 and a buffer's length with //@ x = n + 16. Add void reference(…) to check the output."),
       h("h3", {}, "Keys"), h("dl", {}, [["⌘↵", "Build"], ["⇧⌘↵", "Simulate"], ["⌘K", "Commands"], ["1 to 6", "Results tabs"], ["Esc", "Leave the compiler steps"], ["?", "This help"]].flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
       h("form", { method: "dialog", style: "margin-top:16px;text-align:right" }, h("button", { class: "btn" }, "Close"))));
@@ -306,7 +307,7 @@
   $("help").onclick = about;
   const open = KX.palette(() => [...(L.on ? [...view.commands(), ["Back to the listing", () => leave(), "esc"]] : [["Show the compiler steps", () => enter()]]), ["Build", build, "⌘↵"], ["Simulate", run, "⇧⌘↵"], ["Build for every board", () => { leave(); pickTab("all"); compare(); }],
     ...TABS.map(([id, l], i) => ["Show " + l.toLowerCase(), () => { leave(); pickTab(id); }, String(i + 1)]), ...Object.values(boards).map((b) => ["Build for " + b.name, () => { $("board").value = b.id; swap(); }]), ...examples.map((x) => ["Open example " + x.id, () => load(x.source, "c", x.id)]),
-    ["Switch light and dark", KX.flip], ["Reset the layout", () => { Object.assign(lay, { a: .46, top: .56 }); apply(); }], ["Open the CPU explorer", () => (location.href = "/cpu/")], ["Help", about, "?"]]);
+    ["Switch light and dark", KX.flip], ["Reset the layout", () => { Object.assign(lay, { a: .46, top: .56 }); apply(); }], ["Help", about, "?"]]);
   $("commands").onclick = open;
   KX.keys({ "mod+enter": build, "mod+shift+enter": run, "mod+k": open, "?": about, "shift+?": about, ...Object.fromEntries(TABS.map(([id], i) => [String(i + 1), () => L.on || pickTab(id)])) });
 

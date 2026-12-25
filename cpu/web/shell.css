@@ -30,11 +30,10 @@ select.field { padding: 0 4px 0 8px; }
 /* header */
 header.top { display: flex; align-items: center; gap: 8px; padding: 0 10px 0 16px; background: var(--panel); border-bottom: 1px solid var(--border); min-width: 0; }
 header.top h1 { font: 600 13px/1 var(--sans); margin: 0 6px 0 0; white-space: nowrap; }
-/* The links to the other pages. However many there are, none is cut off: short of room they take a second line of their own. The 1px
-   gaps show the border's colour between links, side by side or stacked. */
-.kinds { display: flex; flex-wrap: wrap; gap: 1px; min-width: 0; border: 1px solid var(--border); border-radius: var(--r1); overflow: hidden; background: var(--border); }
+/* The links to the other pages. However many there are, none is cut off: short of room they take a second line of their own. */
+.kinds { display: flex; flex-wrap: wrap; gap: 1px; min-width: 0; border: 1px solid var(--border); border-radius: var(--r1); overflow: hidden; }
 header.top > .kinds { flex: 0 1 auto; } header.top > :not(.kinds, .grow) { flex-shrink: 0; }
-.kinds a { flex: 1 0 auto; text-align: center; padding: 0 11px; height: 26px; line-height: 26px; color: var(--muted); background: var(--panel); text-decoration: none; font-weight: 500; }
+.kinds a { flex: none; padding: 0 10px; height: 26px; line-height: 26px; color: var(--muted); background: var(--panel); box-shadow: 0 0 0 1px var(--border); text-decoration: none; font-weight: 500; }
 .kinds a:hover { color: var(--fg); background: var(--chip); }
 .kinds a[aria-current] { color: var(--fg); background: var(--chip); font-weight: 600; }
 .kinds a:focus-visible { outline-offset: -2px; }
@@ -44,6 +43,12 @@ header.top > .kinds { flex: 0 1 auto; } header.top > :not(.kinds, .grow) { flex-
   header.top:has(.kinds)::after { content: ""; order: 1; flex-basis: 100%; }
   header.top:has(.kinds) > :not(h1, .kinds) { order: 2; }
   header.top > .kinds { max-width: calc(100% - 140px); }
+}
+@media (max-width: 1000px) {                    /* the bar marks the page you are on, so its name needn't stand beside it */
+  header.top > h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  header.top:has(.kinds) { padding-left: 10px; }
+  header.top > .kinds { max-width: 100%; }
+  .kinds a { padding: 0 8px; font-size: 12px; height: 24px; line-height: 24px; }
 }
 
 /* panes */
@@ -159,3 +164,4 @@ dialog::backdrop { background: rgba(0,0,0,.4); }
 .asm .mc .args { white-space: pre; }
 .asm .mc .fnname { padding: 5px 10px 1px; color: var(--muted); font: 11.5px/17px var(--sans); } .asm .mc .fnname b { color: var(--fg); font-weight: 600; }
 .btn.deep[aria-pressed="true"] { color: var(--fg); background: var(--chip); }
+.command { display: flex; align-items: center; gap: 8px; margin: 8px 0; } .command code { flex: 1; min-width: 0; padding: 6px 9px; border-radius: var(--r1); background: var(--chip); font: 12px/1.45 var(--code); overflow-wrap: anywhere; } .command .btn { flex: none; }

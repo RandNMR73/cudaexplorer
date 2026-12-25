@@ -27,9 +27,21 @@ def entries(file, start=0, end=None):
     return a
 
 
+def after(rows, x, column) -> int:
+    """bisect_right by one column. Its own key= came with Python 3.10, and the explorer runs on 3.9."""
+    lo, hi = 0, len(rows)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if x < rows[mid][column]:
+            hi = mid
+        else:
+            lo = mid + 1
+    return lo
+
+
 def between(segments, lo, hi) -> list:
     """The waits that touch the cycles from lo up to hi, from a list in order."""
-    return segments[bisect_right(segments, lo, key=lambda x: x[1]):bisect_right(segments, hi - 1, key=lambda x: x[0])]
+    return segments[after(segments, lo, 1):after(segments, hi - 1, 0)]
 
 
 class Account:
@@ -46,8 +58,8 @@ class Account:
 
     def around(self, start, end) -> tuple:
         """The nearest saved state at or before `start`, and where in the recording a reading up to `end` may stop."""
-        first = max(0, bisect_right(self.saved, start, key=lambda x: x[0]) - 1)
-        last = bisect_right(self.saved, end, key=lambda x: x[0])
+        first = max(0, after(self.saved, start, 0) - 1)
+        last = after(self.saved, end, 0)
         return self.saved[first], self.saved[last][1] if last < len(self.saved) else None
 
 

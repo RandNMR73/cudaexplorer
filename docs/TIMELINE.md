@@ -21,10 +21,11 @@ A file is read on this computer and sent nowhere.
 | Each stage's time, waiting and longest piece | the file |
 | **What ended a wait**: the last work another worker finished during it | worked out from the times. No format records who released whom |
 | **What the others waited for**: the pieces of work that ended the most waiting | the same guess, added up over every wait |
+| **Others waited for it**, for each stage: how much of the run the others stood still for it. After a barrier the file has the wait in the next stage; here it counts for the one that caused it | the same guess, over every wait |
 | **What set the run's length**: from the last to finish back in time, going on at each wait to the work that ended it. It covers the run once, with no hole | the same guess |
 | What a stage twice as fast would save | modelled, by replaying the run |
 
-The last four are left out, with the reason, when the SMs' clocks can't be compared (`.mkprof`) or when not every worker is known to be in the file.
+The last five are left out, with the reason, when the SMs' clocks can't be compared (`.mkprof`) or when not every worker is known to be in the file.
 With the times alone, a worker that finished by chance just before a wait ended can't be told from the one that ended it.
 
 Above 400,000 pieces only the longest are drawn, and the page says so. The numbers use all of them.
@@ -36,7 +37,8 @@ Drag across to zoom, W and S to zoom, A and D to move, 0 for the whole run, C fo
 ## The parts
 
 `timeline/timeline_view.py` turns a run into what is drawn, `timeline_api.py` has the page's calls and `cli.py` the command. The reasoning is
-`perf/backends/trace/trace_stages.py`'s, so `why` and this page can't disagree. A backend gets the page by filling `spans` in its record, and
+`perf/backends/trace/trace_stages.py`'s, so `why` and this page can't disagree about the chain or the savings. `why` still lists a wait under the stage it was
+recorded in. A backend gets the page by filling `spans` in its record, and
 `timeline` when its units share a clock and are all there ([FORMAT.md](../perf/FORMAT.md)).
 
     python3 timeline/tests/test_timeline.py

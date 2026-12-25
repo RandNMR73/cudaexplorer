@@ -13,7 +13,7 @@ import sys
 import core
 
 CALLS = core.HERE.parent / "calls"
-FIT = 32 << 10                      # made-up inputs fit the first cache of every chip here
+FIT, MOST = 48 << 10, 4096          # made-up inputs: what fits a first cache and the longest loop, by the rule `explorer.py why` has (perf/backends/cpu/source.py), so both answer for one n
 BARE_FIT = 64 << 10                 # what an emulated machine should fill and print
 
 
@@ -30,7 +30,7 @@ def _target(target, lang):
     same = {"arm64": "arm-native", "x86_64": "x86-v3"}.get(arch, target)
     compiler = "clang" if "clang" in core.tools()["compilers"] else "apple-clang"
     cmd, flags, _, _ = core._base(compiler, same, lang)
-    return {"command": [*cmd, *flags, "-fno-exceptions"], "key": (compiler, same, lang), "small": FIT}
+    return {"command": [*cmd, *flags, "-fno-exceptions"], "key": (compiler, same, lang), "small": FIT, "most": MOST}
 
 
 def plan(source, target, lang, function):

@@ -83,6 +83,28 @@ class Chain(unittest.TestCase):
         self.assertEqual([(b["worker"], b["stage"], round(b["held"] / 1e9, 6), b["waits"], round(b["median"] / 1e9, 6)) for b in got], [(v.number["slow"], "load", 12, 2, 4)])
         self.assertEqual(View(made(TWO, aligned=False), "t").blockers(5), [])
 
+    def test_a_wait_counts_for_the_stage_that_caused_it(self):
+        """a loads for 6 while b, which is quicker, waits 4 of them; the wait is recorded in b's next stage, mix. The run is 10 long, on two places."""
+        v = View(made(TWO), "t")
+        got = {v.name(p): round(x, 6) for p, x in v.caused().items()}
+        self.assertEqual(got["load"], 0.2)                              # 4 of 20 place-seconds
+        self.assertEqual(got["mix"], 0.15)                              # a was done after 7, and mix ran on to 10
+        self.assertNotIn("rest", got)
+
+    def test_no_stage_saves_more_than_it_takes_and_holds_up(self):
+        for f in sorted(PLANTED.glob("*.txt")):
+            v = view.open_file(f)
+            if not v.whole:
+                continue
+            for s in v.page()["stages"]:
+                for most in [(s.get("saves") or {}).get("high", 0)]:
+                    self.assertLessEqual(most, s["work"] + s["held"] + 1e-6, f"{f.name}: {s['name']}")
+
+    def test_the_headline_starts_with_the_waiting_where_most_of_the_time_is_that(self):
+        said = view.open_file(PLANTED / "layers.txt").answer
+        self.assertRegex(said, r"working 17% of the time and waiting for others.* 83% of it")
+        self.assertLess(said.index("waiting"), said.index("none of them") if "none of them" in said else len(said))
+
     def test_nothing_is_said_when_the_file_cannot_show_it(self):
         for how, why in (({"aligned": False}, "own start"), ({"complete": False}, "not every")):
             v = View(made(TWO, **how), "t")

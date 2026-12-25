@@ -21,6 +21,30 @@ from pathlib import Path
 PORT = 8770
 STATE = Path(os.environ.get("KERNEL_EXPLORER_HOME", Path.home() / ".cache/kernel-explorer")) / "state.json"
 PAGES = {"profile": "/profile/", "cpu": "/cpu/", "isa": "/atlas/", "chips": "/chips/", "gpu": "/ide/#p=scratch&t=guest_kernel", "amd": "/amd/", "tt": "/tt/", "rtl": "/rtl/", "chip": "/chip/", "embedded": "/embedded/", "forensics": "/forensics/", "timeline": "/timeline/", "launch": "/launch/"}
+# What each page is called, in the bar, in its title and in `status --json`, and what it is for. The bar keeps this order.
+CALLED = {
+    "profile": ("Profiler", "Where a program's time went, and why a line is slow"),
+    "cpu": ("CPU", "C, C++ or Python, built and run on ARM and x86"),
+    "gpu": ("NVIDIA GPU", "CUDA beside its machine code: a recorded example, or your own studio"),
+    "amd": ("AMD GPU", "OpenCL C or HIP beside its AMD assembly"),
+    "tt": ("Tenstorrent", "Tensix kernels, on Wormhole and Blackhole"),
+    "embedded": ("Small boards", "The same for a Raspberry Pi or a microcontroller"),
+    "rtl": ("Hardware", "A slow line, followed into the design of the hardware"),
+    "chip": ("Chip designer", "Change a small matrix accelerator and run it"),
+    "timeline": ("Timeline", "Every core, thread or SM, from start to end of a run"),
+    "launch": ("CUDA launch", "One launch of a CUDA kernel, in seven views"),
+    "isa": ("Instructions", "What each instruction does, bit by bit"),
+    "chips": ("Chip facts", "What a chip is made of, and how fast its parts are"),
+    "forensics": ("Chip forensics", "Which die a chip is, and which of its parts are switched off"),
+}
+
+
+def pages() -> list:
+    """[{id, name, about, path}] of every page, in the bar's order. One without a name yet is called by its id, so it is never left out."""
+    ids = [k for k in CALLED if k in PAGES] + [k for k in PAGES if k not in CALLED]
+    return [{"id": k, "name": CALLED.get(k, (k.capitalize(), ""))[0], "about": CALLED.get(k, ("", ""))[1], "path": PAGES[k]} for k in ids]
+
+
 VERBS = ("open", "start", "status", "stop", "restart")
 
 
@@ -128,7 +152,7 @@ def add(sub):
     o.add_argument("--amd", action="store_true", help="in the AMD GPU explorer instead, as .cl and .hip files are anyway")
     sub.add_parser("start", help="start it in the background and print where it is")
     st = sub.add_parser("status")
-    st.add_argument("--json", action="store_true", help="for other programs: {running, url, pages, outdated}")
+    st.add_argument("--json", action="store_true", help="for other programs: {running, url, pages, names, about, outdated}")
     sub.add_parser("stop")
     sub.add_parser("restart", help="stop it and start it again, on the same port, after an update")
 
@@ -163,7 +187,7 @@ def do(args) -> int:
         return 0
     url = f"http://127.0.0.1:{json.loads(STATE.read_text())['port']}" if pid else None
     if args.verb == "status" and args.json:
-        print(json.dumps({"running": bool(pid), "url": url, "pages": PAGES, "outdated": bool(pid) and outdated()}))
+        print(json.dumps({"running": bool(pid), "url": url, "pages": PAGES, "names": {p["id"]: p["name"] for p in pages()}, "about": {p["id"]: p["about"] for p in pages()}, "outdated": bool(pid) and outdated()}))
         return 0
     if not pid:
         print("Not running.")

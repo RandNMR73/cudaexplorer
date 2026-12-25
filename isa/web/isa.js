@@ -57,7 +57,7 @@
       const [form, line] = await Promise.all([S.form && S.form.id === id && S.form.set === S.page.set ? S.form : call("form", { set: S.page.set, id }), w.x ? (S.line && S.line.code === w.x && S.line.form === id ? S.line : call("change", { set: S.page.set, code: w.x, form: id }).catch((e) => ({ bad: e.message }))) : null]);
       if (seq !== S.seq) return;
       S.form = form; S.line = line && line.form === id ? line : form.line;
-      document.title = `${S.page.id}, instruction atlas`;
+      document.title = `${S.page.id} · Instructions`;
       $("main").classList.remove("alone");
       mark(); drawDetail();
     } catch (e) { if (seq === S.seq) fail(e.message); }
@@ -76,8 +76,8 @@
     const l = got.line, n = got.total, from = Object.values(got.times_from || {});
     S.hits = [...(l && l.id ? [{ set: l.set, id: l.id, form: l.form, code: l.code, say: l.say, line: l.text, match: 1 }, ...(l.others || []).map((x) => ({ ...x, line: x.text, match: 1, say: x.say || "The same bytes here" }))] : []), ...got.hits];
     S.at = 0;
-    $("found").replaceChildren(l ? "One line, taken apart" : n ? h("span", {}, h("b", {}, n.toLocaleString("en-US")), n === 1 ? " instruction, " : " instructions, ", h("b", {}, got.forms.toLocaleString("en-US")), got.forms === 1 ? " form" : " forms", n > got.hits.length && `. The first ${got.hits.length} are shown`, from.length > 0 && h("span", { title: Object.entries(got.times_from).map(([s, v]) => `${name(s)}: ${v} times`).join("\n") }, `, by ${[...new Set(from)].join(" and ")} times`))
-      : h("span", {}, got.said || "Nothing matches.", (got.near || []).length > 0 && [" Close: ", ...got.near.map((x) => [link(x, () => search(x), "code"), " "])].flat()));
+    $("found").replaceChildren(got.without ? h("div", {}, "Nothing has all of these words. Without ", h("b", {}, got.without.join(" and ")), ":") : "", l ? "One line, taken apart" : n ? h("span", {}, h("b", {}, n.toLocaleString("en-US")), n === 1 ? " instruction, " : " instructions, ", h("b", {}, got.forms.toLocaleString("en-US")), got.forms === 1 ? " form" : " forms", n > got.hits.length && `. The first ${got.hits.length} are shown`, from.length > 0 && h("span", { title: Object.entries(got.times_from).map(([s, v]) => `${name(s)}: ${v} times`).join("\n") }, `, by ${[...new Set(from)].join(" and ")} times`))
+      : h("span", {}, got.said || "Nothing matches.", !(got.near || []).length && !got.said && " Try what it does, such as square root.", (got.near || []).length > 0 && [" Close: ", ...got.near.map((x) => [link(x, () => search(x), "code"), " "])].flat()));
     $("hits").replaceChildren(...S.hits.map((x, i) => h("li", { role: "option", id: "hit-" + i, onclick: () => { S.at = i; pick(); } },
       h("div", { class: "n" }, h("b", {}, x.line || x.id), h("span", {}, name(x.set)), h("span", {}, x.line ? "" : x.match === 1 ? "1 form" : `${x.match} forms`)), h("p", {}, x.why ? x.why + ". " : "", x.say || ""))));
     mark();
@@ -106,9 +106,9 @@
 
   /* ---------------- the start page */
   function start() {
-    document.title = "Instruction atlas";
+    document.title = "Instructions";
     $("main").classList.add("alone");
-    const sets = about.sets.filter((s) => !S.set || s.id === S.set), rows = [...new Set(sets.flatMap((s) => Object.keys(s.counts)))], kinds = [...new Set(sets.flatMap((s) => s.kinds || []))];
+    const sets = about.sets.filter((s) => !S.set || s.id === S.set), rows = [...new Set(sets.flatMap((s) => Object.keys(s.counts)))], kinds = [...new Set(sets.flatMap((s) => s.kinds || []))].filter((k) => !["nothing", "other"].includes(k.toLowerCase()));
     const by = (s) => Object.values(s.sources).map((x) => h("li", {}, x.url ? h("a", { href: x.url, target: "_blank", rel: "noreferrer" }, x.title) : x.title, h("span", { class: "muted" }, x.version ? `, ${x.version}` : "", x.detail ? `. ${x.detail}` : "")));
     $("page").replaceChildren(h("div", { class: "body" }, h("div", { class: "start" }, h("h2", {}, "Look up an instruction"),
       h("p", { class: "muted" }, "Its forms, its bits, what it reads and writes, how long it takes, and where each of those comes from."),
@@ -117,15 +117,15 @@
       h("h3", {}, "Covered"), h("div", { class: "wide" }, h("table", { class: "t" }, h("thead", {}, h("tr", {}, h("th", {}), sets.map((s) => h("th", {}, s.title)))), h("tbody", {}, rows.map((r) => h("tr", {}, h("td", {}, r), sets.map((s) => h("td", {}, s.counts[r] == null ? "–" : s.counts[r].toLocaleString("en-US")))))))),
       sets.map((s) => [h("h3", {}, s.title), h("p", {}, s.about || ""), h("ul", { class: "from" }, by(s), (s.caveats || []).map((c) => h("li", {}, c)))]).flat(),
       Object.entries(about.broken).map(([k, v]) => h("p", { class: "said" }, `${k} doesn't load: ${v}`)),
-      homes().length > 0 && h("p", {}, homes().map(([at, title]) => [h("a", { href: at }, `${title} explorer`), "  "]).flat()),
-      h("h3", {}, "From a performance answer"), h("p", {}, link("Look up the costliest lines of the last one", () => to({ record: "last" })), h("span", { class: "muted" }, ", from python3 explorer.py why")))));
+      homes().length > 0 && h("p", {}, homes().map(([at, title]) => [h("a", { href: at }, `Your own code for ${title}`), "  "]).flat()),
+      h("h3", {}, "From a performance answer"), h("p", {}, link("Look up the costliest lines of the last one", () => to({ record: "last" })), h("span", { class: "muted" }, ", from ", KX.me, " why")))));
   }
 
   /* The costliest lines of a saved answer, with the instructions each becomes. */
   async function record(id, seq) {
     $("main").classList.add("alone");
     S.page = S.form = null;
-    document.title = "Instruction atlas";
+    document.title = "Instructions";
     $("page").replaceChildren(h("div", { class: "start" }, h("p", { class: "muted" }, "Building the file to find its costliest lines…")));
     const got = await call("record", { id });
     if (seq !== S.seq) return;
@@ -306,7 +306,7 @@
   const forms = (by) => { const all = [...document.querySelectorAll(".forms tbody tr[data-op]")]; if (!S.page || !all.length) return step(by); const i = all.findIndex((r) => r.classList.contains("on")); all[Math.max(0, Math.min(all.length - 1, i + by))].click(); };
   const help = () => {
     const states = [...new Set(about.sets.flatMap((s) => (s.states || []).map((x) => x.title || x.id)))].slice(0, 6).join(", ");
-    $("about").replaceChildren(h("div", { class: "help" }, h("h2", {}, "Instruction atlas"), h("p", {}, "Search by name, by what an instruction does, or by a property. Paste a line of assembly or its bytes to take it apart."),
+    $("about").replaceChildren(h("div", { class: "help" }, h("h2", {}, "Instructions"), h("p", {}, "Search by name, by what an instruction does, or by a property. Paste a line of assembly or its bytes to take it apart."),
       h("h3", {}, "Properties you can type"), h("dl", {}, [["reads flags, writes flags", `What it touches. Some names: ${states}`], ["latency>4, every<1, uops>1", "Times, from the best source each set has. Add measured, documented or modelled to choose"], ["needs NAME", "An extension"], ["on this computer, not on this computer", "Whether this chip runs it"], ["unit:NAME, issued by NAME, chip:NAME, note:VERDICT", "Where it runs and what is said of it, for sets that say"], ["width 256, from memory, to memory", "Shape"], ["kind:divide", "A group from the start page"], ["disagrees", "A stated time is far from the measured one"], [about.sets.slice(0, 2).map((s) => "isa:" + s.id).join(", "), "Only one set"]].flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
       h("h3", {}, "Where times come from"), h("dl", {}, [["measured", "Timed on that chip."], ["documented", "The vendor's own statement. Nobody here checked it."], ["modelled", "From a tool's table or a calculation. Nothing ran."], ["simulated", "From a simulator of the chip."]].flatMap(([k, v]) => [h("dt", {}, kind(k)), h("dd", {}, v)])),
       h("h3", {}, "Keys"), h("dl", {}, [["/", "Search"], ["↑ ↓, Enter", "Move through results and open one"], ["J, K", "Next and previous form"], ["← →, Enter", "Move along the bits and flip one"], ["⌘[", "Back, which also undoes a change"], ["⌘K", "Commands"], ["?", "This help"]].flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
@@ -316,7 +316,7 @@
   $("help").onclick = help;
   const toSearch = () => { $("q").focus(); $("q").select(); };
   const palette = KX.palette(() => [["Search", toSearch, "/"], ["Edit the instruction", () => $("line")?.focus()], ["Go to the bits", () => $("detail").querySelector(".bit[tabindex='0']")?.focus()], ["Next form", () => forms(1), "J"], ["Previous form", () => forms(-1), "K"],
-    ["Copy a link to this", () => navigator.clipboard.writeText(location.href)], ["Copy the bytes", () => S.line && navigator.clipboard.writeText(S.line.code)], ["Search all sets", () => setSet("")], ...about.sets.map((s) => [`Search ${s.title} only`, () => setSet(s.id)]), ["Look up the costliest lines of the last performance answer", () => to({ record: "last" })], ["Start page", () => search("")], ["Switch light and dark", KX.flip], ...homes().map(([at, title]) => [`Open the ${title} explorer`, () => (location.href = at)]), ["Help", help, "?"]]);
+    ["Copy a link to this", () => navigator.clipboard.writeText(location.href)], ["Copy the bytes", () => S.line && navigator.clipboard.writeText(S.line.code)], ["Search all sets", () => setSet("")], ...about.sets.map((s) => [`Search ${s.title} only`, () => setSet(s.id)]), ["Look up the costliest lines of the last performance answer", () => to({ record: "last" })], ["Start page", () => search("")], ["Switch light and dark", KX.flip], ["Help", help, "?"]]);
   $("commands").onclick = palette;
   KX.keys({ "/": toSearch, j: () => forms(1), k: () => forms(-1), "mod+k": palette, "?": help, "shift+?": help });
   window.addEventListener("popstate", show);

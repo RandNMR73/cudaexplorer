@@ -4,6 +4,7 @@
  "maker": "AMD",
  "kind": "gpu",
  "page": "/amd/",
+ "die": "die-navi48",
  "units": [
   {"id": "chip", "name": "AMD Radeon RX 9070 XT", "parent": null, "count": null, "about": "The whole graphics chip."},
   {"id": "sa", "name": "Shader array", "parent": "chip", "count": null, "about": "A group of WGPs that share one L1."},

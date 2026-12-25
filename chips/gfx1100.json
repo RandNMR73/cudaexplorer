@@ -4,6 +4,7 @@
  "maker": "AMD",
  "kind": "gpu",
  "page": "/amd/",
+ "die": "die-navi31",
  "units": [
   {"id": "chip", "name": "AMD Radeon RX 7900 XTX", "parent": null, "count": null, "about": "The whole graphics chip."},
   {"id": "se", "name": "Shader engine", "parent": "chip", "count": 6, "about": "A block of work-group processors with its own graphics front end."},

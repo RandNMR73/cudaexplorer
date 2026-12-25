@@ -199,7 +199,7 @@
   const st = S.state.status;
   if (!st.ready) {
     $("build").disabled = $("run").disabled = true;
-    $("out").replaceChildren(h("div", { class: "empty" }, h("b", {}, "One step left"), st.missing.length ? `This needs ${st.missing.join(", and ")}.` : "Run python3 explorer.py tt-setup in a terminal, then reload. It fetches ttsim's source from Tenstorrent's GitHub and builds it here, in about a minute."));
+    $("out").replaceChildren(h("div", { class: "empty" }, h("b", {}, "One step left"), st.missing.length ? `This needs ${st.missing.join(", and ")}.` : ["Run this in a terminal, then reload. It fetches ttsim's source from Tenstorrent's GitHub and builds it here, in about a minute.", KX.command(KX.me + " tt-setup")]));
     return;
   }
   const setup = store.get("tt.setup", {});
@@ -225,7 +225,7 @@
   $("flags").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.metaKey) e.target.blur(); });
   $("build").onclick = build; $("run").onclick = run;
   const about = () => {
-    $("about").replaceChildren(h("div", { class: "help" }, h("h2", {}, "Tenstorrent explorer"),
+    $("about").replaceChildren(h("div", { class: "help" }, h("h2", {}, "Tenstorrent"),
       h("p", {}, "Write functions called brisc, unpack, math or pack. Each runs on that RISC-V core of one Tensix tile, with nothing of TT-Metal in between. TTI_ macros push Tensix instructions."),
       h("h3", {}, "How far to trust it"), h("p", {}, `ttsim ${S.state.audit.ttsim.tag} is Tenstorrent's own simulator. It lacks some instructions, refuses some modes and doesn't model some hardware bugs. Most instructions were checked by running the pseudocode in Tenstorrent's documentation beside ttsim on random inputs. A few, such as UNPACR and PACR, were only read and say "Not compared". Nothing was checked on a real chip.`),
       h("h3", {}, "The //@ lines"), h("p", {}, "//@ x: f32[32] = -4 .. 4 makes an input called X, and //@ out y: f32[32] a result called Y. Types are f32, i32, u32, u16 and u8."),
@@ -237,8 +237,8 @@
   $("help").onclick = about;
   const open = KX.palette(() => [["Build", build, "⌘↵"], ["Simulate", run, "⇧⌘↵"], ...TABS.map(([id, l], i) => ["Show " + l.toLowerCase(), () => pickTab(id), String(i + 1)]),
     ...Object.entries(S.state.chips).map(([id, c]) => ["Build for " + c.label, () => { $("chip").value = id; build(); }]), ...examples.map((x) => ["Open example " + x.id, () => load(x.source, "c", x.id)]),
-    ["Look up an instruction", () => window.open("/atlas/", "isa")], ["Switch light and dark", KX.flip], ["Reset the layout", () => { Object.assign(lay, { a: .46, top: .6 }); apply(); }], ["Open the CPU explorer", () => (location.href = "/cpu/")],
-    ["Open the GPU explorer", () => (location.href = "/ide/#p=scratch&t=guest_kernel")], ["Open the AMD GPU explorer", () => (location.href = "/amd/")], ["Help", about, "?"]]);
+    ["Look up an instruction", () => window.open("/atlas/", "isa")], ["Switch light and dark", KX.flip], ["Reset the layout", () => { Object.assign(lay, { a: .46, top: .6 }); apply(); }], 
+    ["Help", about, "?"]]);
   $("commands").onclick = open;
   KX.keys({ "mod+enter": build, "mod+shift+enter": run, "mod+k": open, "?": about, "shift+?": about, ...Object.fromEntries(TABS.map(([id], i) => [String(i + 1), () => pickTab(id)])) });
 

@@ -573,7 +573,7 @@
   $("flags").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.metaKey) e.target.blur(); });
   $("build").onclick = build; $("steps").onclick = () => (L.on ? leave() : enter());
   const about = () => {
-    $("about").replaceChildren(h("div", { class: "help" }, h("h2", {}, "AMD GPU explorer"),
+    $("about").replaceChildren(h("div", { class: "help" }, h("h2", {}, "AMD GPU"),
       h("p", {}, "Write a kernel in OpenCL C or HIP. It is built for the GPU you choose by the Clang in Homebrew's LLVM, with nothing of ROCm. gpu.h goes in front of your source: it has the work-item functions, barriers, atomics and the usual maths."),
       h("h3", {}, "How far to trust it"), h("p", {}, "The assembly, bytes, registers and waves are the compiler's own, for a build of this source with these flags. ROCm's compiler is a different version and may choose differently. Nothing runs on a GPU here, so there are no times."),
       h("h3", {}, "Run"), h("p", {}, "AMD's emulator, rocjitsu, runs the kernel on made-up numbers and counts what each instruction did. Set a buffer's length, a value, the grid or the group above the results."),
@@ -591,8 +591,8 @@
   const rerun = () => { if (L.on || !S.built) return; pickTab("run"); go_run(); };
   const open = KX.palette(() => [["Build", build, "⌘↵"], ["Run in the emulator", () => { leave(); rerun(); }, "R"], ["Write a run down step by step", () => { leave(); retrace(); }, "T"], [L.on ? "Back to the kernel" : "Compiler steps", steps, "S"], ...(L.on ? L.view.commands() : []), ...TABS.map(([id, l], i) => ["Show " + l.toLowerCase(), () => { leave(); pickTab(id); }, String(i + 1)]),
     ...Object.entries(chips).map(([id, c]) => ["Build for " + c.label, () => { $("chip").value = id; build(); }]), ...examples.map((x) => ["Open example " + x.id, () => load(x.source, x.lang, x.id)]),
-    ["Switch light and dark", KX.flip], ["Reset the layout", () => { Object.assign(lay, { a: .42, top: .6 }); apply(); }], ["Open the CPU explorer", () => (location.href = "/cpu/")],
-    ["Open the GPU explorer", () => (location.href = "/ide/#p=scratch&t=guest_kernel")], ["Open the Tenstorrent explorer", () => (location.href = "/tt/")], ["Help", about, "?"]]);
+    ["Switch light and dark", KX.flip], ["Reset the layout", () => { Object.assign(lay, { a: .42, top: .6 }); apply(); }], 
+    ["Help", about, "?"]]);
   $("commands").onclick = open;
   KX.keys({ "mod+enter": build, "mod+k": open, s: steps, r: rerun, t: retrace, "?": about, "shift+?": about, ...Object.fromEntries(TABS.map(([id], i) => [String(i + 1), () => { if (!L.on) pickTab(id); }])) });
 
