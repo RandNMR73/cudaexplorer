@@ -59,8 +59,16 @@ def build():
     return out / "start", out / "watch.dylib"
 
 
+def waited(runnable, user, system):
+    """Ready without a core. macOS's count of runnable time has the running in it: 1.501 s for a thread that ran for 1.500 s and stood in line for 0.001 s (Apple M3, macOS 15.8)."""
+    return max(0, runnable - user - system)
+
+
 def counted(file) -> dict:
-    return {k: int(v) for k, v in (x.split() for x in Path(file).read_text().splitlines() if len(x.split()) == 2)}
+    c = {k: int(v) for k, v in (x.split() for x in Path(file).read_text().splitlines() if len(x.split()) == 2)}
+    if "runnable" in c:
+        c["runnable"] = waited(c["runnable"], c.get("cpu_user", 0), c.get("cpu_system", 0))
+    return c
 
 
 SAID = collections.deque(maxlen=3)       # the last lines the program printed, when they pass through here
@@ -292,7 +300,7 @@ class Work:
             return 0.0
         i, j = bisect_right(rows, (a, 1 << 62)) - 1, bisect_left(rows, (b,))
         lo, hi = rows[max(0, i)], rows[min(len(rows) - 1, j)]
-        return max(0, hi[7] - lo[7]) * R.TICK
+        return max(0, waited(hi[7], hi[8], hi[9]) - waited(lo[7], lo[8], lo[9])) * R.TICK
 
     def faults(self, p, gaps):
         rows = p.tasks
