@@ -44,7 +44,7 @@ were counted, up to the top of their ranges. When the first two causes are close
 The counter of page walks also counts those that the core began after a wrong guess and threw away. Nobody waited for them, so no more walks are priced than
 first-level misses of finished instructions. When a program follows pointers, the load and its misses are one wait, and share what time there is.
 
-`branch` is wrong guesses. `frontend` is the cycles in which no instruction arrived although the guesses were right, which is what many short jumps
+`branch` is wrong guesses, with the time to undo what was started after them. `frontend` is the cycles in which no instruction arrived although the guesses were right, which is what many short jumps
 cost. A wrong guess leaves about 9.8 such cycles itself (measured with a loop of random branches); those stay with `branch`.
 
 A function's cycles are taken on performance cores only, even when the system moves the thread: macOS counts the two kinds of core apart.
@@ -113,18 +113,22 @@ expected cause and none crashed. These programs were used to develop the tool, s
 | `triangle.c` | right, but "Not reliable" | 0.0% | 8 to 11 | its threads were kept off the cores for 28% of their time |
 | `tree.c` (not one of the 40) | **miss**: wrong cause in runs 2 and 3. Expected memory; memory and page look-ups took 36 and 36%, 33 and 35%, 28 and 38%, "too close to say" every time | 4.6%, 8.1%, 5.3% | 9, 9 to 8, 6 to 8 | most steps of the search probably need both, and the prices aren't known well enough to rank them |
 
-Changed since that run, on 24 December, and not run again on the 40. All of it was measured on a busy Mac (load 40 to 75), by counts of cycles and events:
+Changed since that run, on 24 December, and not run again on the 40. All of it was measured on a busy Mac (load 40 to 90), by counts of cycles and events:
 
 - `stations.c`: the calibration's chase through 1,000 pages nearly filled the first cache, so lines that had been pushed out made a first-level page miss look
   like 7.1 cycles. With 400 pages and short tries it is 6.0, the same six times. One run now names page look-ups alone: 51%, and 38% for the step before.
-- `tree.c`: 78 page walks were counted for every 1,000 instructions, but only 14 first-level misses by instructions that finished. The rest followed wrong
-  guesses. In a chase without wrong guesses the two counters agree (0.81 and 0.80 a step). One run now names memory: 39%, and 12% for page look-ups. **More is
-  unexplained than before, 19%**: the walks nobody waited for had been hiding it. The Mac was busy, and other programs take room in the second cache that the
-  replay thinks is free, which may be part of it; that isn't shown.
-- `differ.c` stays as it is. The model says 1.0 cycles a turn. The same call on the same data took 1.08 to 1.43, most often 1.25, so the time is in how the core hands
+- `tree.c`: three things. 78 page walks were counted for every 1,000 instructions, but only 14 first-level misses by instructions that finished: the rest followed
+  wrong guesses, and in a chase without wrong guesses the two counters agree (0.81 and 0.80 a step). With that alone memory came first, but 19% was unexplained.
+  Undoing a wrong guess took 17 to 18 cycles in three runs (`MAP_REWIND`), where the price, from a small loop, has about 5: the more was started after the guess, the more
+  there is to undo. That is now counted, as `branch`. And samples that ended in the few instructions around the loop got no memory time, though the loop had run
+  in each of them; they now count with it. One run at load 78 to 89 then gave memory 53%, wrong guesses 19%, page look-ups 14% and 0.3% unexplained. The waits
+  that were counted come to a little more than the time there is, so they share it: the 0.3% says that they are enough, not that each is exact.
+- `differ.c` stays as it is. The model says 1.0 cycles a turn. The same call on the same data took 1.08 to 1.43, most often 1.25. A guess: the time is in how the core hands
   ready instructions to its units, which differs from call to call. Nothing counted here shows that, and no cause in the format means it.
-- `grades.c` stays as it is. With marks in a short repeating order each path costs 1.04, 1.53 or 2.03 cycles, and the last has two jumps, where the model has one jump a
-  turn. That probably explains most of the gap. Proving it needs the count of jumps taken, and the three counters that could hold it are in use.
+- `grades.c` stays as it is. With marks in a short repeating order each path costs 1.04, 1.53 or 2.03 cycles, where the model has about 1.1 for the mix, so the gap is
+  probably in how quickly instructions arrive. Counting the jumps taken was tried and dropped: a program that touches few pages can do without the page counter that is
+  in the way, but the jump counter gave 1.0 a turn where the code has 2, and explained nothing. No counter here shows a cycle in which only some of the
+  instructions arrived.
 
 Two programs had a gap on a busy Mac only. Load is the likely reason, not a proven one: how samples are checked also changed between the two commits.
 

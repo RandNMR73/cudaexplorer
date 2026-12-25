@@ -18,7 +18,7 @@ import pipeline
 import source
 from source import Refused
 
-EVENTS = ("BRANCH_MISPRED_NONSPEC", "L1D_CACHE_MISS_LD_NONSPEC", "L1D_TLB_MISS_NONSPEC", "L2_TLB_MISS_DATA", "MAP_DISPATCH_BUBBLE", "L1D_CACHE_MISS_LD")
+EVENTS = ("BRANCH_MISPRED_NONSPEC", "L1D_CACHE_MISS_LD_NONSPEC", "L1D_TLB_MISS_NONSPEC", "L2_TLB_MISS_DATA", "MAP_DISPATCH_BUBBLE", "L1D_CACHE_MISS_LD", "MAP_REWIND")
 ORDER = ("compute", "scalar", "dependency", "divide", "store_order", "branch", "frontend", "tlb", "l1_miss", "memory", "sharing", "sync", "system", "imbalance", "occupancy")
 
 
@@ -119,7 +119,7 @@ class Program:
             if o and not f.startswith(("perf_", "__", "0x")):
                 self.regions += pipeline.regions(f, o)
         self.costs, self.remarks = costs, built.remarks
-        self.done = {}
+        self.done, self.beside = {}, {}
 
     def find(self, pc):
         """(innermost region, outermost loop or its function) at an address, or None outside the program."""
@@ -129,7 +129,8 @@ class Program:
         inner = min(inside, key=lambda r: (r.hi - r.lo, not r.loop))
         loops = [r for r in inside if r.loop]
         if not loops:
-            return inner, (inner.function, inner.lo, inner.hi)
+            key = inner.function, inner.lo, inner.hi
+            return inner, self.beside.get(key, key)
         lo, hi, grown = inner.lo, inner.hi, True
         while grown:                                # loops can overlap without one holding the other
             near = [r for r in self.regions if r.loop and r.function == inner.function and r.lo <= hi and lo <= r.hi]
@@ -180,13 +181,14 @@ def _steps(rec, micros, threads, prog, slide):
             for _, _, d in keep:
                 d["FIXED_CYCLES"] *= want * ins / cyc
         by[tid] = keep
+    prog.beside = _beside([here for steps in by.values() for _, b, _ in steps if b.pc and (here := prog.find(b.pc - slide))])
     groups, outside = {}, Group(("outside",))
     for tid, steps in by.items():
         mix = Counter()
         for a, b, d in steps:
             here = prog.find(b.pc - slide) if b.pc else None
             g = groups.setdefault(here[1], Group(here[1])) if here else outside
-            if here:
+            if here and (here[0].loop or here[0].lo == here[1][1]):
                 g.regions[id(here[0])] = (here[0], g.regions.get(id(here[0]), (0, 0))[1] + 1)
             g.counts.update(d)
             g.cycles += d["FIXED_CYCLES"]
@@ -199,6 +201,19 @@ def _steps(rec, micros, threads, prog, slide):
     for g in groups.values():
         g.unchecked /= g.cycles
     return groups, dropped / total if total else 0
+
+
+def _beside(found) -> dict:
+    """A function's few instructions around its only loop, as keys of groups: {theirs: the loop's}. One pass over them is far shorter than a step, so
+    a step that ends there, often in a wait for what the loop loaded last, has counted the loop."""
+    loops, out = defaultdict(set), {}
+    for r, key in found:
+        if r.loop:
+            loops[r.function].add((key, len(r.ops)))
+    for r, key in found:
+        if not r.loop and len({k for k, _ in loops[r.function]}) == 1 and len(r.ops) <= max(n for _, n in loops[r.function]) and not any(o.name in ("bl", "blr") for o in r.ops):
+            out[key] = next(iter(loops[r.function]))[0]
+    return out
 
 
 def _places(text, probe_lines):
@@ -285,7 +300,10 @@ def _explain(g, prog, places, costs, locks, missed=()):
     # the second level's counter has no form for finished instructions only: it also counts what the core fetched after a wrong guess and threw
     # away, which nobody waited for. A finished access that missed there also missed in the first level, so there are no more of them than that
     near, walks = per["L1D_TLB_MISS_NONSPEC"] * costs["tlb"], min(per["L2_TLB_MISS_DATA"], per["L1D_TLB_MISS_NONSPEC"]) * costs["walk"]
-    waits = Counter(branch=per["BRANCH_MISPRED_NONSPEC"] * wrong, tlb=near + walks)
+    # undoing a wrong guess takes longer the more had been started after it. The price has the few cycles of a loop with little under way in it;
+    # what the counter saw beyond those is added
+    undo = max(0.0, per["MAP_REWIND"] - per["BRANCH_MISPRED_NONSPEC"] * costs["rewind"]) if "rewind" in costs else 0.0
+    waits = Counter(branch=per["BRANCH_MISPRED_NONSPEC"] * wrong + undo, tlb=near + walks)
     spread = ev["_spread"] = dict(chipcosts.SPREAD, tlb=(near * chipcosts.SPREAD["tlb"] + walks * chipcosts.SPREAD["walk"]) / (near + walks) if near + walks else 0.0)
     # cycles in which the front end had nothing to hand on, beyond those that follow a wrong guess
     waits["frontend"] = max(0.0, per["MAP_DISPATCH_BUBBLE"] - per["BRANCH_MISPRED_NONSPEC"] * costs.get("refill", costs["mispredict"]))

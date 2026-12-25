@@ -170,7 +170,7 @@ class Causes(unittest.TestCase):
             a, b = (collect.Sample((2 * i + k) * 10**6, 1, "main", 4, True, 64, ()) for k in (0, 1))
             return a, b, {"FIXED_CYCLES": each(i), "FIXED_INSTRUCTIONS": 1000}
         t = explain.Thread(1, 0, 10**9, 1e9, **thread)
-        rec, prog = mock.Mock(steps=lambda micros: [step(i) for i in range(100)]), mock.Mock(find=lambda pc: (None, ("walk", 0, 1)))
+        rec, prog = mock.Mock(steps=lambda micros: [step(i) for i in range(100)]), mock.Mock(find=lambda pc: (pipeline.Region("walk", [], 0, 1, True), ("walk", 0, 1)))
         groups, dropped = explain._steps(rec, 1000, {1: t}, prog, 0)
         return t, groups["walk", 0, 1], dropped
 
@@ -191,6 +191,22 @@ class Causes(unittest.TestCase):
                 got = explain._per_thread(t, {g.key: g}, COSTS, False)
                 self.assertGreaterEqual(got["unexplained"] / 1e9, least)
                 self.assertAlmostEqual(sum(got.values()), 1e9, delta=1)
+
+    def test_the_few_instructions_around_a_loop_belong_to_it(self):
+        op = pipeline.decode(0, "add", "x0, x0, #0x1")
+        loop, rest, long = (pipeline.Region("walk", [op] * n, 0, 4 * n, is_loop) for n, is_loop in ((20, True), (8, False), (300, False)))
+        other = pipeline.Region("walk", [op] * 20, 900, 980, True)
+        at = lambda r: (r, (r.function, r.lo, r.hi))  # noqa: E731
+        self.assertEqual(explain._beside([at(loop), at(rest)]), {at(rest)[1]: at(loop)[1]})
+        self.assertEqual(explain._beside([at(loop), at(long)]), {})                 # enough of it to be work of its own
+        self.assertEqual(explain._beside([at(loop), at(other), at(rest)]), {})      # whose it is can't be told
+        self.assertEqual(explain._beside([at(rest)]), {})
+
+    def test_undoing_a_wrong_guess_is_the_branchs(self):
+        n = dict(BRANCH_MISPRED_NONSPEC=20000)
+        little, much = self.split(3 * 10**6, MAP_REWIND=int(20000 * COSTS["rewind"]), **n), self.split(3 * 10**6, MAP_REWIND=20000 * 18, **n)
+        self.assertAlmostEqual(little["branch"], self.split(3 * 10**6, **n)["branch"], places=3)
+        self.assertAlmostEqual(much["branch"] - little["branch"], 20000 * (18 - COSTS["rewind"]) / 3e6, delta=0.006)
 
     def test_never_more_than_all_of_it(self):
         self.assertLessEqual(sum(self.split(3 * 10**5, BRANCH_MISPRED_NONSPEC=10**5, L2_TLB_MISS_DATA=10**5).values()), 1.0001)
