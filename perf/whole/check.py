@@ -85,6 +85,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     cases = [c for c in json.loads((PLANTED / "cases.json").read_text()) if (c["file"] in a.only if a.only else c["held_out"] == a.held_out)]
     rows = []
+    backends.load("cpu")                        # it puts the folders on the path that a whole program's advice needs
     with tempfile.TemporaryDirectory(prefix="perf-planted-") as tmp:
         tmp = Path(tmp)
         server = subprocess.Popen([sys.executable, str(PLANTED / "server.py"), str(tmp / "ports")])

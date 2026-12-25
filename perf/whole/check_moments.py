@@ -3,7 +3,7 @@
     python3 perf/whole/check_moments.py                 the ones for tuning
     python3 perf/whole/check_moments.py --held-out      the others
     python3 perf/whole/check_moments.py --only million.c
-    python3 perf/whole/check_moments.py --label-cost    what one label costs, with and without the profiler
+    python3 perf/whole/check_moments.py --cost          what one label and one lock cost, with and without the profiler, and how much longer whole programs take
     --json FILE   also write every row, as it came out
 
 A slow call that only waited for a core is this Mac's doing, not a planted reason: it is counted apart and never as right. The number of slow calls is judged only when there were none of those.
@@ -25,7 +25,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[0] = str(HERE.parent)
 import backends  # noqa: E402
 import record  # noqa: E402
-from whole import explain  # noqa: E402
+from whole import check, explain  # noqa: E402
 
 PLANTED = HERE / "planted/moments"
 LABELS = HERE.parent / "labels"
@@ -111,43 +111,72 @@ def log_size(command, tmp) -> int:
     return sum(f.stat().st_blocks * 512 for f in logs.rglob("*") if f.is_file())
 
 
-def label_cost(tmp):
-    """What one label costs: the planted million of them, against the same loop built without labels."""
-    src = PLANTED / "million.c"
-    for name, more in (("with", []), ("without", ["-DPERF_LABELS_OFF"])):
-        subprocess.run(["/usr/bin/clang", "-O2", *more, "-I", str(LABELS), str(src), "-o", str(tmp / name)], check=True)
+LOCK = r"""
+#include <mach/mach_time.h>
+#include <pthread.h>
+#include <stdio.h>
+static pthread_mutex_t m = PTHREAD_MUTEX_INITIALIZER;
+int main(void) {
+    mach_timebase_info_data_t b;
+    mach_timebase_info(&b);
+    uint64_t t0 = mach_absolute_time();
+    for (int i = 0; i < 2000000; i++) { pthread_mutex_lock(&m); pthread_mutex_unlock(&m); }
+    printf("%.3f ns each\\n", (double)(mach_absolute_time() - t0) * b.numer / b.denom / 2000000);
+}
+"""
+
+
+def each_costs(tmp, title, programs) -> dict:
+    """Nanoseconds a turn of a loop takes, for {what it is called: (program, the recorder's setting or None without it)}. Ten rounds in alternating order, after two to warm up."""
     _, library = explain.build()
-    rows = {"without": [], "with": [], "watched": [], "watched, labels off": []}
+    rows = {name: [] for name in programs}
     for i in range(12):
         for name in list(rows)[:: 1 if i % 2 else -1]:
+            exe, moments = programs[name]
             env = dict(os.environ)
-            if name.startswith("watched"):
-                (tmp / f"log{i}{len(name)}").mkdir()
-                env.update(PERF_WHOLE_DIR=str(tmp / f"log{i}{len(name)}"), DYLD_INSERT_LIBRARIES=str(library), PERF_WHOLE_MOMENTS="0" if "off" in name else "1")
-            got = subprocess.run([str(tmp / ("without" if name == "without" else "with"))], env=env, capture_output=True, text=True, check=True).stdout
+            if moments is not None:
+                logs = Path(tempfile.mkdtemp(dir=tmp))
+                env.update(PERF_WHOLE_DIR=str(logs), DYLD_INSERT_LIBRARIES=str(library), PERF_WHOLE_MOMENTS=moments)
+            got = subprocess.run([str(exe)], env=env, capture_output=True, text=True, check=True).stdout
             if i > 1:
                 rows[name].append(float(re.search(r"([\d.]+) ns each", got)[1]))
-    base = statistics.median(rows["without"])
+    base = statistics.median(next(iter(rows.values())))
+    print(title)
     for name, v in rows.items():
         v.sort()
-        print(f"{name:<20} {statistics.median(v):7.2f} ns a turn ({v[0]:.2f} to {v[-1]:.2f}), {statistics.median(v) - base:+.2f} ns for a label")
+        print(f"    {name:<34} {statistics.median(v):7.2f} ns ({v[0]:.2f} to {v[-1]:.2f}), {statistics.median(v) - base:+.2f}", flush=True)
     return {k: {"median": statistics.median(v), "low": v[0], "high": v[-1]} for k, v in rows.items()}
+
+
+def costs(tmp) -> dict:
+    """One label (the planted million of them, against the same loop built without), one free lock taken and let go, and whole programs from start to end."""
+    for name, src, more in (("with", PLANTED / "million.c", []), ("without", PLANTED / "million.c", ["-DPERF_LABELS_OFF"]), ("lock", tmp / "lock.c", [])):
+        (tmp / "lock.c").write_text(LOCK)
+        subprocess.run(["/usr/bin/clang", "-O2", *more, "-I", str(LABELS), str(src), "-o", str(tmp / name)], check=True)
+    out = {"label": each_costs(tmp, "one label", {"no labels in the build": (tmp / "without", None), "labels, no profiler": (tmp / "with", None), "labels, watched": (tmp / "with", "1"), "labels, watched, labels off": (tmp / "with", "0")}),
+           "lock": each_costs(tmp, "one free lock, taken and let go", {"no profiler": (tmp / "lock", None), "watched": (tmp / "lock", "1"), "watched, locks held not followed": (tmp / "lock", "0")}), "programs": {}}
+    print("whole programs, watched against alone, five pairs")
+    for file in ("million.c", "two_reasons.cpp", "one_lock.rs", "steps.py"):
+        got = out["programs"][file] = check.cost(make(file, tmp), tmp)
+        print(f"    {file:<18} {got['plain'] * 1e3:8.1f} ms alone, {got['ratio']:.3f} times as long watched ({got['low']:.3f} to {got['high']:.3f})", flush=True)
+    return out
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--held-out", action="store_true")
     ap.add_argument("--only", action="append")
-    ap.add_argument("--label-cost", action="store_true")
+    ap.add_argument("--cost", action="store_true")
     ap.add_argument("--json", metavar="FILE")
     a = ap.parse_args(argv)
     cases = [c for c in json.loads((PLANTED / "cases.json").read_text()) if (c["file"] in a.only if a.only else c["held_out"] == a.held_out)]
     rows, right, judged = [], 0, 0
     with tempfile.TemporaryDirectory(prefix="perf-moments-") as tmp:
         tmp = Path(tmp)
-        if a.label_cost:
+        backends.load("cpu")                    # it puts the folders on the path that a whole program's advice needs
+        if a.cost:
             print(f"load {os.getloadavg()[0]:.1f}")
-            rows = label_cost(tmp)
+            rows = costs(tmp)
             cases = []
         for c in cases:
             load, t0 = os.getloadavg()[0], time.time()
@@ -166,7 +195,7 @@ def main(argv=None) -> int:
             print(f"{c['file']:<24} load {load:.1f}, {rows[-1]['took']} s", flush=True)
             for what, (ok, saw) in got.items():
                 print(f"    {'yes' if ok else 'can not tell' if ok is None else 'NO '}  {what}: {saw}", flush=True)
-    if not a.label_cost:
+    if not a.cost:
         print(f"{'held out' if a.held_out else 'tuning'}: {right} of {judged} right")
     if a.json:
         Path(a.json).write_text(json.dumps(rows, indent=1))

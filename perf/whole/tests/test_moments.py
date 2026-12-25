@@ -17,6 +17,7 @@ import record  # noqa: E402
 from whole import each, explain, locks  # noqa: E402
 from whole import moments as W  # noqa: E402
 
+backends.load("cpu")                # it puts the folders on the path that a whole program's advice needs
 LABELS = HERE.parents[1] / "labels"
 NVTX = r'''
 // What NVIDIA's header does (nvtx3/nvtxDetail/nvtxInit.h), and no more: it loads the library that the variable names and lets it fill in its tables.
