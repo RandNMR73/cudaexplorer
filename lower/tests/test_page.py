@@ -160,9 +160,10 @@ class PageTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.doc = toy()
-        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-            page(tmp)
-            cls.got = visit(tmp)
+        tmp = tempfile.mkdtemp()
+        cls.addClassCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        page(tmp)
+        cls.got = visit(tmp)
 
     def test_the_document_is_a_valid_one_of_real_size(self):
         self.assertEqual(lowering.problems(self.doc), [])
