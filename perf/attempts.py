@@ -36,6 +36,7 @@ import backends
 import cli
 import closeups
 import energy
+import flames
 import record
 from cli import Refused
 
@@ -49,6 +50,8 @@ DIFF_BYTES = 200_000
 OLD = 14 * 86400                # copies of a goal nobody touched for this long are removed; what was tried is kept
 SKIP = {".git", ".hg", ".svn", "__pycache__", ".DS_Store"}
 UNSURE = "The hardware's own answer says it isn't reliable this time, usually because the machine is busy. Try again with --again when it is calmer."
+PEAK = "peak memory"
+BETTER, WORSE = ("faster", "smaller"), ("slower", "larger")            # verdicts: of a goal about time, and of one about memory
 EXACT = ("modelled", "simulated")               # the same code gives the same number
 
 
@@ -68,15 +71,19 @@ def plan(kept, tried=(), metric=None, by="time") -> dict:
     """What to do about a saved answer. The command, the agent tools and the page all show this, so they can't disagree:
 
     `metric`, the program's own cost; `next`, its bottlenecks in order (see steps); `aside`, time that no change to the program can save;
-    `lines`, the costliest ones; and `limits`, how near the least possible is.
+    `lines`, the costliest ones; `limits`, how near the least possible is; and `memory`, the peak and what holds it, or None when it isn't known.
+    For a goal about peak memory (`metric` in bytes), `next` is the lines that hold it.
     """
+    memory = flames.memory(kept)
+    if metric and metric["name"] == PEAK:
+        return {"metric": metric, "next": flames.steps(kept, tried, metric), "aside": [], "lines": [], "limits": [], "memory": memory}
     if by == "energy":
         kept = by_energy(kept)
     f, idle = fixable(kept["record"], metric), (kept["record"].get("energy") or {}).get("idle") if by == "energy" else None
     if idle and idle["joules"]:
         f["aside"].append({"id": "idle", "share": idle["joules"] / kept["record"]["metric"]["value"], "cost": idle["joules"], "unit": "J",
                            "said": f"{energy.amount(idle['joules'])} is idle power: {idle['why']}. Only taking less time, or doing it on hardware with less of it, saves that."})
-    return {"by": by, "metric": f["metric"], "next": steps(kept, tried, metric), "aside": f["aside"], "lines": lines(kept, metric), "limits": limits(kept["record"], f["metric"])}
+    return {"by": by, "metric": f["metric"], "next": steps(kept, tried, metric), "aside": f["aside"], "lines": lines(kept, metric), "limits": limits(kept["record"], f["metric"]), "memory": memory}
 
 
 def fixable(rec, metric=None) -> dict:
@@ -455,9 +462,11 @@ def once(goal, argv, where, out, most=None) -> dict:
             clock.daemon = True
             clock.start()
         try:
-            joules = finished(p.pid)
-            code = p.wait()         # without a timeout: with one, Python looks only now and then
+            held = flames.peak_of(p.pid) if goal["subject"].get("command") else None        # waits for its end, without a timeout: with one, Python looks only now and then
             took = time.perf_counter() - begun
+            joules = finished(p.pid)
+            code = p.wait()
+            took = took if held else time.perf_counter() - begun
         except BaseException:
             end()
             p.wait()
@@ -467,7 +476,7 @@ def once(goal, argv, where, out, most=None) -> dict:
                 clock.cancel()
         after = resource.getrusage(resource.RUSAGE_CHILDREN)
     said = tail(f"{out}.err") or tail(out)
-    return {"seconds": took, "processor": after.ru_utime + after.ru_stime - used.ru_utime - used.ru_stime, "joules": joules, "code": code, "late": bool(late), "said": said}
+    return {"seconds": took, "processor": after.ru_utime + after.ru_stime - used.ru_utime - used.ru_stime, "memory": held, "joules": joules, "code": code, "late": bool(late), "said": said}
 
 
 def finished(pid) -> float | None:
@@ -504,9 +513,12 @@ def spread(values) -> tuple[float, float, float]:
     return statistics.median(v), v[cut], v[n - 1 - cut]
 
 
-def seconds_metric(runs) -> dict:
-    mid, low, high = spread([r["seconds"] for r in runs])
-    return {"name": "wall time", "unit": "s", "value": mid, "low": low, "high": high, "samples": len(runs), "source": "measured"}
+def metric_of(runs, aim="time") -> dict | None:
+    """The cost of some runs: their time, or the most memory each held. None when a run's memory isn't known."""
+    if aim == "memory" and any(not r["memory"] for r in runs):
+        return None
+    mid, low, high = spread([r["memory" if aim == "memory" else "seconds"] for r in runs])
+    return {"name": PEAK if aim == "memory" else "wall time", "unit": "B" if aim == "memory" else "s", "value": mid, "low": low, "high": high, "samples": len(runs), "source": "measured"}
 
 
 def joules_metric(runs) -> dict | None:
@@ -538,7 +550,7 @@ def judge(old, new, beside) -> tuple[str, str, dict | None]:
     least = REAL if beside else REAL_ALONE
     if abs(1 - r["value"]) < least:
         return "unclear", f"The difference is under {least:.0%}, too small to trust" + ("." if beside else " when the other version was timed earlier."), r
-    return ("faster" if r["value"] < 1 else "slower"), ("Timed beside the other version." if beside else "Timed against the other version's earlier time."), r
+    return (BETTER if r["value"] < 1 else WORSE)[new["name"] == PEAK], ("Timed beside the other version." if beside else "Timed against the other version's earlier time."), r
 
 
 def spent(goal, old, new, beside, ratio, level=None) -> dict:
@@ -596,7 +608,7 @@ class Timing:
     def __init__(self, goal, row, ref=None):
         self.goal, self.row, self.ref = goal, row, ref
         self.dir = home() / goal["id"]
-        self.new, self.old, self.kept, self.notes, self.processor, self.wrong, self.unsure = None, None, None, [], None, None, False
+        self.new, self.old, self.kept, self.notes, self.processor, self.wrong, self.unsure, self.other = None, None, None, [], None, None, False, []
         self.joules, self.joules_old, self.level = None, None, None
 
     def program(self):
@@ -628,11 +640,16 @@ class Timing:
             for which in ("new", "old") if i % 2 else ("old", "new"):
                 if which == "new" or self.ref:
                     go(which, i)
-        self.new, self.joules, self.joules_old = seconds_metric(got["new"]), joules_metric(got["new"]), joules_metric(got["old"])
+        self.new = metric_of(got["new"], g.get("aim"))
+        if not self.new:
+            raise Failed("The most memory it held isn't known here, so a goal can't be about it.")
+        both = [got["new"], got["old"]] if self.ref else [got["new"]]
+        self.other = [metric_of(x, "time" if g.get("aim") == "memory" else "memory") for x in both]
+        self.joules, self.joules_old = joules_metric(got["new"]), joules_metric(got["old"])
         self.processor = {"after": statistics.median(r["processor"] for r in got["new"])}
         if self.ref:
-            self.old, self.processor["before"] = seconds_metric(got["old"]), statistics.median(r["processor"] for r in got["old"])
-        if self.new["value"] < 0.03:
+            self.old, self.processor["before"] = metric_of(got["old"], g.get("aim")), statistics.median(r["processor"] for r in got["old"])
+        if self.new["unit"] == "s" and self.new["value"] < 0.03:
             self.notes.append("The program takes under 30 ms, so much of the time is starting it. Give it more work for a clearer answer.")
 
     def function(self):
@@ -758,7 +775,7 @@ def build(goal):
 # --- the loop ---
 
 def start(what=None, command=None, folder=None, on=None, target=None, threads=None, inputs=None, build_with=None, check=None, same_output=False, expect=None,
-          runs=None, one=False, repeat=False, note="", flags=None, by="time") -> dict:
+          runs=None, one=False, repeat=False, note="", flags=None, aim="time", by="time") -> dict:
     """Begin a goal: run the program as it is, check it, explain it, and keep a copy to time later versions against."""
     if bool(what) == bool(command):
         raise Refused(f"Name a function or a whole program: `{cli.PROG} optimize FILE:FUNCTION` or `{cli.PROG} optimize --run COMMAND`")
@@ -768,6 +785,10 @@ def start(what=None, command=None, folder=None, on=None, target=None, threads=No
     if what and not check:
         raise Refused("A function has no output to compare, so give --check 'COMMAND': a test that exits with 0 when its results are right.")
     file, function = cli.split(what) if what else (None, None)
+    if aim == "memory" and by == "energy":
+        raise Refused("A goal is about one thing: give --memory or --by energy, not both. The other is still kept for each attempt.")
+    if aim == "memory" and (not command or one):
+        raise Refused("A goal about memory needs a whole program that may run many times: --memory --repeat --run COMMAND.")
     if command and one == repeat:
         raise Refused("Say whether the program may run many times. --repeat: yes, it has no side effects that matter, and it is timed well. "
                       "--once: no, it sends, writes, deletes or charges; each attempt then starts it one time, and no gain can be told from noise.")
@@ -793,7 +814,7 @@ def start(what=None, command=None, folder=None, on=None, target=None, threads=No
     now = time.time()
     goal = {"format": 1, "id": time.strftime("%Y%m%d-%H%M%S-", time.localtime(now)) + secrets.token_hex(2), "when": now, "status": "open", "note": note,
             "subject": {"file": file, "function": function, "command": list(command) if command else None, "folder": str(root)}, "on": on, "target": target, "threads": threads,
-            "inputs": dict(inputs or {}), "flags": flags, "build": build_with, "runs": 1 if one else runs or (RUNS if command else RUNS_FUNCTION), "once": one, "by": by,
+            "inputs": dict(inputs or {}), "flags": flags, "aim": aim, "build": build_with, "runs": 1 if one else runs or (RUNS if command else RUNS_FUNCTION), "once": one, "by": by,
             "check": {"kind": "command" if check else "same_output" if same_output else "expected", "command": check, "file": str(Path(expect).resolve()) if expect else None},
             "copies": False, "writes": [], "baseline": None, "attempts": [], "best": 0, "final": None}
     row = row_of(goal)
@@ -869,7 +890,7 @@ def attempt(goal, note, cause=None, again=False) -> dict:
             raise Refused(f"This is the same code as {what}. Nothing was run. Change something, or add --again if the change is outside {goal['subject']['folder']}.")
         a = {"n": len(goal["attempts"]) + 1, "when": time.time(), "note": note.strip(), "cause": cause, "change": change(goal, now), "metric": None,
              "against": {"n": goal["best"], "metric": best["metric"], "side_by_side": False}, "ratio": None, "causes": [], "shares": [], "unexplained": None,
-             "energy": None, "check": {"passed": None, "said": "Not run."}, "verdict": "wrong", "why": "", "record": None, "notes": [], "processor": None, "code": code}
+             "energy": None, "check": {"passed": None, "said": "Not run."}, "verdict": "wrong", "why": "", "record": None, "notes": [], "processor": None, "other": [], "code": code}
         ref = d / f"v{goal['best']}"
         t = Timing(goal, row, ref if goal["copies"] and ref.is_dir() else None)
         built = now
@@ -880,7 +901,7 @@ def attempt(goal, note, cause=None, again=False) -> dict:
             t.run()
             a["check"] = verify(goal, t)
             old = t.old or best["metric"]
-            a.update(metric=t.new, against={"n": goal["best"], "metric": old, "side_by_side": bool(t.old)}, shares=t.shares(), processor=t.processor, record=t.kept["id"] if t.kept else None,
+            a.update(metric=t.new, against={"n": goal["best"], "metric": old, "side_by_side": bool(t.old)}, shares=t.shares(), processor=t.processor, other=t.other, record=t.kept["id"] if t.kept else None,
                      unexplained=t.kept["record"]["unexplained"] if t.kept else None)
             a["verdict"], a["why"], a["ratio"] = judge(old, t.new, bool(t.old))
             a["energy"] = spent(goal, t.joules_old or best_joules(best), t.joules, bool(t.joules_old), a["ratio"], t.level)
@@ -889,7 +910,8 @@ def attempt(goal, note, cause=None, again=False) -> dict:
             decide(goal, a)
             if t.unsure:
                 a.update(verdict="unclear", why=UNSURE)
-            a["causes"] = shifts(best.get("shares") or best["causes"], old["value"], a["shares"], t.new["value"])
+            a["causes"] = shifts(best.get("shares") or best["causes"], old["value"], a["shares"], t.new["value"]) if t.new["name"] != PEAK else []       # they are shares of the time
+            t.notes += traded(t.other)
             if t.old and not 0.5 <= t.old["value"] / best["metric"]["value"] <= 2:
                 t.notes.append(f"The other version took {cli.num(t.old['value'])} {t.old['unit']} now and {cli.num(best['metric']['value'])} before: the machine is in another state, or the copy uses files from outside it.")
             if not a["check"]["passed"]:
@@ -913,6 +935,17 @@ def attempt(goal, note, cause=None, again=False) -> dict:
         goal["attempts"].append(a)
         write(goal)
     return goal
+
+
+def traded(other) -> list[str]:
+    """What a change did to the thing the goal isn't about: memory for a goal about time, and time for one about memory. `other` is (after, before)."""
+    if len(other) < 2 or None in other:
+        return []
+    verdict, _, r = judge(other[1], other[0], True)
+    if verdict == "unclear":
+        return []
+    what = "It holds {} the memory at its peak" if other[0]["name"] == PEAK else "It takes {} the time"
+    return [f"{what.format(cli.times(r['value']))}: {cost(other[0])} against {cost(other[1])}."]
 
 
 def best_joules(v) -> dict | None:
@@ -1002,7 +1035,7 @@ def view(goal) -> dict:
     best = version(goal, goal["best"])
     k = kept_of(best)
     by, missing = goal.get("by", "time"), None
-    todo = {"next": [], "aside": [], "lines": [], "limits": []}
+    todo = {"next": [], "aside": [], "lines": [], "limits": [], "memory": None}
     if k:
         try:
             todo = plan(k, goal["attempts"], best_joules(best) if by == "energy" else best["metric"], by)
@@ -1016,7 +1049,7 @@ def view(goal) -> dict:
     first, last = best_joules(goal["baseline"]), best_joules(goal["final"] or best)
     used = goal["final"]["energy"] if goal["final"] and goal["final"].get("energy") else spent(goal, first, last, False, total) if goal["best"] else None
     copy = home() / goal["id"] / f"v{goal['best']}"
-    return {**goal, "by": by, "total": total, "total_energy": used, "ranked_by_time": missing, **{i: todo[i] for i in ("next", "aside", "lines", "limits")}, "stop": stop(goal, todo["limits"]), "best_files": str(copy) if copy.is_dir() else None}
+    return {**goal, "by": by, "total": total, "total_energy": used, "ranked_by_time": missing, **{i: todo[i] for i in ("next", "aside", "lines", "limits", "memory")}, "stop": stop(goal, todo["limits"]), "best_files": str(copy) if copy.is_dir() else None}
 
 
 def brief(v) -> dict:
@@ -1024,16 +1057,16 @@ def brief(v) -> dict:
     def short(a):
         return {k: a[k] for k in ("n", "note", "cause", "verdict", "why", "ratio", "metric", "record")} | {"energy": {i: a["energy"][i] for i in ("verdict", "ratio", "warning")} if a.get("energy") else None} | {"files": a["change"]["files"][:10]}
     b = v["baseline"]
-    return {"goal": v["id"], "by": v["by"], "total_energy": v["total_energy"], "ranked_by_time": v["ranked_by_time"], "status": v["status"], "subject": v["subject"], "check": {k: v["check"][k] for k in ("kind", "command")}, "once": v["once"],
+    return {"goal": v["id"], "by": v["by"], "total_energy": v["total_energy"], "ranked_by_time": v["ranked_by_time"], "status": v["status"], "subject": v["subject"], "aim": v.get("aim", "time"), "check": {k: v["check"][k] for k in ("kind", "command")}, "once": v["once"],
             "baseline": {k: b[k] for k in ("metric", "record", "notes")}, "attempts": [short(a) for a in v["attempts"]], "best": v["best"], "best_files": v["best_files"], "total": v["total"],
             "total_is": "timed side by side" if v["final"] and v["final"]["against"]["side_by_side"] else "from separate runs; finish times the two side by side", "final": v["final"],
-            "next": v["next"][:5], "aside": v["aside"], "lines": v["lines"], "limits": v["limits"][:3] or "not known", "stop": v["stop"], "caveats": (kept_of(version(v, v["best"])) or {"record": {"caveats": []}})["record"]["caveats"][:4]}
+            "next": v["next"][:5], "aside": v["aside"], "lines": v["lines"], "limits": v["limits"][:3] or "not known", "memory": v["memory"], "stop": v["stop"], "caveats": (kept_of(version(v, v["best"])) or {"record": {"caveats": []}})["record"]["caveats"][:4]}
 
 
 # --- text ---
 
-GAIN = ("faster", "less")
-VERDICT = {"less": "less energy", "more": "more energy", "faster": "faster", "slower": "slower", "unclear": "no clear difference", "wrong": "wrong results"}
+GAIN = (*BETTER, "less")
+VERDICT = {"less": "less energy", "more": "more energy", "faster": "faster", "slower": "slower", "smaller": "less memory", "larger": "more memory", "unclear": "no clear difference", "wrong": "wrong results"}
 
 
 def title(goal) -> str:
@@ -1042,16 +1075,19 @@ def title(goal) -> str:
 
 
 def cost(m) -> str:
+    if m and m["unit"] == "B":
+        return flames.F.amount(m["value"], "B") + (f" ({flames.F.amount(m['low'], 'B')} to {flames.F.amount(m['high'], 'B')})" if m["low"] != m["high"] else "")
     return "-" if not m else f"{cli.num(m['value'])} {cli.text(m['unit'])}" + (f" ({cli.num(m['low'])} to {cli.num(m['high'])})" if m["low"] != m["high"] else "")
 
 
 def steps_text(todo, caveats=(), bold=lambda s: s) -> list[str]:
-    rows, spots, left = todo["next"], todo["lines"], todo["limits"]
-    what = todo.get("by", "time")
-    out = [bold("What to do next"), "  The most is arithmetic, not a prediction: a cause can't save more than the " + what + " it has."]
+    rows, spots, left, held = todo["next"], todo["lines"], todo["limits"], todo["metric"]["name"] == PEAK if "metric" in todo else todo.get("aim") == "memory"
+    what = "peak memory" if held else todo.get("by", "time")
+    num = (lambda v: flames.F.amount(v, "B")) if held else cli.num
+    out = [bold("What to do next"), "  The most is arithmetic, not a prediction: a cause can't save more than the " + ("memory it holds." if held else what + " it has.")]
     for i, r in enumerate(rows[:6], 1):
         m = r["at_most"]
-        out += ["", *cli.wrap(f"{r['id']}: {cli.part(r['share'])} of the {what}" + (f" ({r['source']})" if r["source"] else "") + (f", {cli.part(m['saves'])} on the path from start to end" if m["saves"] < r["share"] - 0.005 else "") + f". The most it can save is {cli.part(m['saves'])}: from here to {cli.num(m['cost'])} {m['unit']}"
+        out += ["", *cli.wrap(f"{r['id']}: {cli.part(r['share'])} of the {what}" + (f" ({r['source']})" if r["source"] else "") + (f", {cli.part(m['saves'])} on the path from start to end" if m["saves"] < r["share"] - 0.005 else "") + f". The most it can save is {cli.part(m['saves'])}: from here to {num(m['cost'])}{'' if held else ' ' + m['unit']}"
                               + (f", {cli.times(m['times'])} as fast." if m["times"] and what == "time" else "."), f"  {i}. ")]
         out += cli.wrap((f"{r['name']}: " if r["name"] else "") + r["evidence"], "     ")
         if r["where"]:
@@ -1071,15 +1107,26 @@ def steps_text(todo, caveats=(), bold=lambda s: s) -> list[str]:
             out.append("       " + cli.pasteable(cli.text(closeups.command(c)), False))         # in one piece, to copy
         for t in r["tried"]:
             out += cli.wrap(f"Tried in attempt {t['n']}: {t['note']}. Result: {VERDICT[t['verdict']]}.", "     ")
+    if todo.get("memory"):
+        out += ["", *memory_text(todo["memory"], bold)]
     if todo["aside"]:
         out += ["", "  Not the program's, so not in the list:"] + [x for a in todo["aside"] for x in cli.wrap(a["said"], "  - ")]
     if spots:
         out += ["", "  The costliest lines, all causes together. A better line can save up to this much:"]
         out += cli.columns([[f"  {cli.text(Path(str(l['file'])).name)}:{l['line']}", cli.part(l["share"]), f"to {cli.num(l['at_most']['cost'])} {l['at_most']['unit']}", l["text"] or ", ".join(l["causes"][:3])] for l in spots], right=(1,))
+    if held:
+        return out + (["", bold("Keep in mind")] + [x for c in caveats for x in cli.wrap(c, "  - ")] if caveats else [])
     out += ["", bold("How much is left")]
     out += [x for l in left for x in cli.wrap(f"For {l['of']} the least is {cli.num(l['value'])} {l['unit']} ({l['source']}): {l['reason']}. "
                                               + (l["why"] if l["gap"] is None else f"That limit is above the cost, so it is wrong." if l["gap"] < 0.9 else f"Now it is {cli.times(l['gap'])} that."), "  ", "    ")] or [f"  Not known: this hardware gives no limit for this work{' in energy' * (what == 'energy')}."]
     return out + (["", bold("Keep in mind")] + [x for c in caveats for x in cli.wrap(c, "  - ")] if caveats else [])
+
+
+def memory_text(m, bold) -> list[str]:
+    out = flames.lines_text(m, bold)
+    for a in m["advice"][:3] if m["problem"] else []:
+        out += cli.wrap(f"Try: {a['try']}. It can save at most {flames.F.amount(a['at_most'], 'B')}.", "  ")
+    return out
 
 
 def energy_of(a) -> str:
@@ -1096,7 +1143,7 @@ def goal_text(v, bold=lambda s: s) -> str:
         q = e["ratio"]
         said = f"{title(v)} uses {cli.times(q['value'])} the first energy, between {cli.times(q['low'])} and {cli.times(q['high'])}" + (f", in {cli.times(r['value'])} the time" if r else "") + f". {f['why'] if f else 'The two were run at different times until you finish.'}"
     elif f:
-        said = f"{title(v)} is {'faster' if f['verdict'] == 'faster' else VERDICT[f['verdict']]}: {cli.times(r['value'])} the first cost, between {cli.times(r['low'])} and {cli.times(r['high'])}. {f['why']}" if r else f"{title(v)}: {f['why']}"
+        said = f"{title(v)} {'holds' if f['verdict'] in ('smaller', 'larger') else 'is'} {VERDICT[f['verdict']]}: {cli.times(r['value'])} the first cost, between {cli.times(r['low'])} and {cli.times(r['high'])}. {f['why']}" if r else f"{title(v)}: {f['why']}"
     elif n and r:
         said = f"{title(v)} is at {cli.times(r['value'])} its first cost, with attempt {n}. The two were timed at different times until you finish."
     else:
@@ -1111,7 +1158,7 @@ def goal_text(v, bold=lambda s: s) -> str:
     first = best_joules(v["baseline"])
     rows = [["", "", "cost", "beside", "energy", ""], ["0", "first version", cost(v["baseline"]["metric"]), "", energy.amount(first["value"]) if first else "-", v["baseline"]["metric"]["source"]]]
     for a in v["attempts"]:
-        ratio = f"{cli.times(a['ratio']['value'])} of {a['against']['n']}'s {cli.num(a['against']['metric']['value'])}" if a["ratio"] else ""
+        ratio = f"{cli.times(a['ratio']['value'])} of {a['against']['n']}'s {cost({**a['against']['metric'], 'low': 0, 'high': 0}) if a['metric']['unit'] == 'B' else cli.num(a['against']['metric']['value'])}" if a["ratio"] else ""
         rows.append([f"{a['n']}{'*' if a['n'] == n else ''}", VERDICT[a["verdict"]], cost(a["metric"]), ratio, energy_of(a), a["note"] + ("" if a["verdict"] in GAIN else f". {a['why']}")])
     out += ["", bold("Attempts")] + cli.columns(rows) + (["  * the best so far"] if n else [])
     if v["attempts"] and v["attempts"][-1]["causes"]:
@@ -1159,6 +1206,7 @@ def add(sub):
     o.add_argument("--build", type=words, metavar="COMMAND", help="run before each attempt, in the folder, without a shell")
     o.add_argument("--repeat", action="store_true", help="with --run, or a FILE without a function: the program may run many times")
     o.add_argument("--once", action="store_true", help="with --run: start the program one time for each attempt, because it has side effects. A gain can't then be told from noise")
+    o.add_argument("--memory", action="store_true", help="with --run: the goal is to hold less memory at the peak, not to be faster. The time is still kept")
     o.add_argument("--runs", type=int, metavar="N", help=f"timings of each version: {RUNS} for a program, {RUNS_FUNCTION} for a function. More make a small gain clearer")
     o.add_argument("--folder", help="what belongs to the program; the file's own folder, or the current one with --run")
     o.add_argument("--by", choices=("time", "energy"), default="time", help="what to make smaller. The other one is watched too, and a change that trades one for the other is said")
@@ -1200,7 +1248,7 @@ def main(args, bold) -> int:
             print("\n".join(cli.columns([[g["id"], g["status"], f"{len(g['attempts'])} tried", title(g)] for g in every])) or f"There is no goal yet. Begin one: {cli.pasteable(cli.PROG, False)} optimize FILE:FUNCTION --check 'COMMAND'")
         return 0
     if args.verb == "optimize":
-        g = start(args.what, args.run, args.folder, args.on, args.target, args.threads, dict(args.set or []), args.build, args.check, args.same_output, args.expect, args.runs, args.once, args.repeat, args.note, args.flags, args.by)
+        g = start(args.what, args.run, args.folder, args.on, args.target, args.threads, dict(args.set or []), args.build, args.check, args.same_output, args.expect, args.runs, args.once, args.repeat, args.note, args.flags, "memory" if args.memory else "time", args.by)
     elif args.verb == "try":
         g = attempt(find(args.goal), args.note, args.cause, args.again)
     elif args.verb == "finish":

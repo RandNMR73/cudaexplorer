@@ -13,6 +13,8 @@ CHUNK = 64 << 10
 MAGIC = 0x4B4E554843
 LOG_AT, LOG_SIZE, PAGE = 60000, 1 << 30, 16384
 CALL, MANY, STACK, CODE, FD, SAMPLE, TASK, THREAD, NAME, WAKE, IMAGE, INFO, CHILD, GO = range(1, 15)
+ALLOC, FREE, MAP, UNMAP, HELD, REGIONS, HEAP, GOHEAP = range(32, 40)      # memory.h
+NATIVE = PYTHON = 48                 # the most calls watch.c keeps of a stack
 READY, TIMEOUT, TIMER, USER, PROC, PORT, OTHER = range(7)
 RUNNING = 1                         # TH_STATE_RUNNING
 
@@ -44,6 +46,8 @@ class Process:
         self.stacks, self.codes, self.fds, self.images, self.tasks, self.children = {}, {}, {}, [], [], []
         self.starts, self.stops, self.handles, self.creates, self.wakes = {}, {}, {}, {}, defaultdict(list)
         self.kinds, self.looker, self.allocs, self.frees, self.named, self.dropped, self.bytes, self.log = {}, None, 0, 0, 0, 0, 0, 0
+        self.events, self.held, self.regions, self.heap, self.before = [], [], {}, [0, 0, 0, 0], 0        # for memory.py
+        self.goheap, self.jsheap, self.jslook = defaultdict(list), [], {}
         self.ender, self.parked, self.ours = 0, [], []         # what goroutines waited in; stretches that were our own work
 
     def last_thread(self):
@@ -171,6 +175,18 @@ def _chunk(p, data, tid):
         elif kind == GO:
             pairs = w[j + 1:i + words].tolist()
             p.parked.append((w[j] * TICK, list(zip(pairs[::2], pairs[1::2]))))
+        elif kind in (ALLOC, FREE, MAP, UNMAP):
+            p.events.append((w[j], kind in (ALLOC, MAP), kind, *w[j + 1:i + words]))
+        elif kind == HELD:
+            p.held.append((w[j] * TICK, *w[j + 1:i + words]))
+        elif kind == REGIONS:
+            row = p.regions.setdefault(w[j], [w[j + 1] & (1 << 63) - 1, w[j + 1] >> 63, []])
+            row[2] += [tuple(w[k:k + 4]) for k in range(j + 2, i + words, 4)]
+        elif kind == GOHEAP:
+            p.goheap[w[j]].append(w[j + 1:i + words].tolist())
+        elif kind == HEAP:
+            p.heap = [a + b for a, b in zip(p.heap, w[j:j + 4])]
+            p.before += w[j + 4] if words > 5 else 0
         elif kind == CHILD:
             p.children.append((w[j] * TICK, w[j + 1] * TICK, w[j + 2], w[j + 3], bytes(w[j + 4:i + words])[:extra].decode("utf-8", "replace"), tid))
         i += words
