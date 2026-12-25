@@ -115,7 +115,7 @@ def variables(at):
     declared = {n["id"] for n in walk(node) if n.get("kind") in ("VarDecl", "BindingDecl")}
     in_step = {id(n) for n in walk(step)} if step else set()
     static = {n["id"] for n in walk(at["tree"]) if n.get("kind") == "VarDecl" and n.get("storageClass") in ("static", "extern")}
-    held = set()                                            # its address is taken, so it is in memory and the recording has it
+    held = set(keep_in_memory(at))                          # in memory, so the recording has it
     for n in walk(at["tree"]):
         if n.get("kind") == "UnaryOperator" and n.get("opcode") == "&" and kids(n) and variable(kids(n)[0]):
             held.add(variable(kids(n)[0])[0])
@@ -199,6 +199,62 @@ def _steady(at, use):
     return bool(re.match(r"\s*(\+\+|--)?\s*[\w.]+\s*(\+\+|--|[+-]=\s*[\w.]+\s*[;,)])?", s) and re.match(r"\s*((\+\+|--)\s*[\w.]+|[\w.]+\s*(\+\+|--|[+-]=\s*\d+))", s))
 
 
+def keep_in_memory(at):
+    """Names of what the loop uses from outside it that isn't a plain local number or pointer: arrays, structs, globals and statics. The marked source hands their addresses to a function the
+    compiler can't see into, so they are in memory whenever a turn begins, and the recording has them."""
+    inside = {n["id"] for n in walk(at["node"]) if n.get("kind") in ("VarDecl", "BindingDecl")}
+    local = {n["id"]: n for n in walk(at["tree"]) if n.get("kind") in ("VarDecl", "ParmVarDecl")}
+    out = {}
+    for n in walk(at["node"]):
+        d = n.get("referencedDecl") or {}
+        if n.get("kind") != "DeclRefExpr" or d.get("kind") != "VarDecl" or d["id"] in inside:
+            continue
+        kind = d.get("type") or {}
+        said = kind.get("desugaredQualType") or kind.get("qualType") or ""
+        plain = d["id"] in local and local[d["id"]].get("storageClass") not in ("static", "extern")
+        if "&" in said or "register" in said or plain and not ("[" in said or not re.fullmatch(r"(const |volatile |unsigned |signed |long |short |enum [\w:]+|[\w:]+_t|_?[Bb]ool|int|char|float|double|short|long|unsigned|\s)+", said) and "*" not in said):
+            continue
+        out[d["id"]] = d.get("name")
+    return out
+
+
+ASSIGN = r"(\+=|-=|\*=|\|=|&=|\^=|\+\+|--)"
+FAMILY = {"+=": "+", "-=": "+", "++": "+", "--": "+", "*=": "*", "|=": "|", "&=": "&", "^=": "^"}
+
+
+def adds(row, col):
+    """The operator, when the statement at a column of a line does nothing but add to a place: `x[k] += …;`, `x++;`. None when its result is used, as in `y[n++] = …`, or in doubt."""
+    row, start, i, depth = shapes.bare_text(row), 0, 0, 0
+    while i < len(row):
+        head = re.match(r"\s*(?:(?:for|if|while|switch)\s*(?=\()|else\b|do\b|[{}])", row[i:]) if i == start else None
+        if head:
+            i += head.end()
+            if row[i:i + 1] == "(":
+                while i < len(row):
+                    depth += {"(": 1, ")": -1}.get(row[i], 0)
+                    i += 1
+                    if not depth:
+                        break
+            if col - 1 < i:
+                return None                                 # in the head of a loop or a condition
+            start = i
+            continue
+        if row[i] in ";{}":
+            if start <= col - 1 <= i:
+                break
+            start = i + 1
+        i += 1
+    s = row[start:i].strip()
+    place = r"[A-Za-z_]\w*(?:\s*(?:\.|->)\s*\w+|\[(?:[^\[\]]|\[[^\[\]]*\])*\])*"
+    m = re.fullmatch(rf"(\+\+|--)\s*({place})()()", s) or re.fullmatch(rf"()({place})\s*{ASSIGN}(.*)", s, re.S) or re.fullmatch(rf"()\(?\*\s*({place})\)?\s*{ASSIGN}(.*)", s, re.S)
+    if not m:
+        return None
+    op, name = m[1] or m[3], re.match(r"\w+", m[2])[0]
+    if op in ("++", "--") and m[4].strip() or re.search(rf"\b{re.escape(name)}\b", m[4]):
+        return None
+    return FAMILY[op]
+
+
 def leaves_early(at):
     """Where the loop may be left before its last turn: [(what, line)]."""
     out = []
@@ -248,7 +304,8 @@ def marked(at):
     for n in walk(node):
         if n.get("kind") == "ReturnStmt" and spot(n) is not None:
             puts += [(spot(n), "{ layout_mark(3); "), (close(spot(n, True)), " }")]
-    puts += [(at["begin"], "{ layout_mark(1); "), (last, " layout_mark(3); }")]
+    keeps = "".join(f"layout_keep((const volatile void *)&{n}); " for n in dict.fromkeys(keep_in_memory(at).values()))
+    puts += [(at["begin"], "{ " + keeps + "layout_mark(1); "), (last, " layout_mark(3); }")]
     out, was = [], 0
     for i, x in sorted(puts, key=lambda p: (p[0], p[1].startswith(" "), )):
         out += [text[was:i], x.encode()]
@@ -273,8 +330,9 @@ def loop(paths, line, args=(), flags=(), room=32, seconds=run.SECONDS):
     folder = Path(at["path"]).parent
     with tempfile.TemporaryDirectory(prefix="layout-") as tmp:
         src, hood = Path(tmp) / Path(at["path"]).name, Path(tmp) / "mark.h"
-        hood.write_text('#ifdef __cplusplus\nextern "C"\n#endif\nvoid layout_mark(int);\n')
-        src.write_text(f'#line 1 "{at["path"]}"\n' + marked(at))
+        hood.write_text('#ifdef __cplusplus\nextern "C"\n#endif\nvoid layout_mark(int);\n#ifdef __cplusplus\nextern "C"\n#endif\nvoid layout_keep(const volatile void *);\n')
+        text = marked(at)
+        src.write_text(f'#line 1 "{at["path"]}"\n' + text)
         os.mkdir(f"{tmp}/build")
         prog = run.build([str(src), *paths[1:]], [*flags, f"-I{folder}", "-include", str(hood)], f"{tmp}/build/program", True, lib)
         info = dwarf.read(f"{prog}.dSYM/Contents/Resources/DWARF/program")
@@ -283,10 +341,11 @@ def loop(paths, line, args=(), flags=(), room=32, seconds=run.SECONDS):
         code, _, err, took = run.run_it([*run.fence(paths, args, tmp), prog, *args], str(folder), {"LAYOUT_OUT": out, "LAYOUT_ROOM": str(room), "LAYOUT_SECONDS": str(seconds * 4)}, seconds * 20)
         if not Path(out, "about.txt").exists():
             raise Refused("The recording has no end: the program " + (f"stopped with {code}. {err.strip()[-300:]}" if code is not None else "didn't finish."))
-        about = run._about(Path(out, "about.txt").read_text())
+        about = {**run._about(Path(out, "about.txt").read_text()), "program": prog}
         if about["stride"] > 1:
             raise Refused(f"The program makes {about['total']:,} loads and stores, more than can be kept whole, and a loop can't be judged from pieces. Give it less to do, or --room {min(256, room * 4)} (16 MB of memory each).")
         names = run.Names(info, paths)
+        names.texts[at["path"]] = text.splitlines()         # columns in the debug information are those of the marked source
         groups, plan = run.naming(names, lib, out, about)
         got = run.play(lib, out, [*plan, "L 1"])
     if not got["loop"] or not got["loop"][0][0]:
@@ -305,16 +364,17 @@ def judged(at, line, names, groups, got, named, early, called, about, code, args
         o = groups[g]
         if o["kind"] == "stack" and o["file"] == at["path"] and o["line"] and first <= o["line"] <= last:
             continue                                        # declared in the loop, so each turn has its own
-        place = lambda pc: next(((q[0], q[1]) for _, q in names.info.chain(TEXT + pc - 4) if q[0] in names.ours and q[1]), (None, None))  # noqa: E731
+        place = lambda pc: next((q for _, q in names.info.chain(TEXT + pc - 4) if q[0] in names.ours and q[1]), (None, None, 0))  # noqa: E731
         name = o["name"] + (f".{o['fields'][f]['name']}" if f < len(o["fields"]) else "")
-        d = per.setdefault((name, o["id_"]), {"name": name, "type": o["type"], "needs": None, "copies": 0, "changes_only": True})
+        d = per.setdefault((name, o["id_"]), {"name": name, "type": o["type"], "needs": None, "copies": 0, "changes_only": True, "ops": []})
         if kind == 1:
-            fa, la = place(a)
-            fb, lb = place(b)
+            _, la, _ = place(a)
+            fb, lb, col = place(b)
             row = (texts.get(str(fb)) or [""] * ((lb or 1)))[(lb or 1) - 1] if lb else ""
-            adds = la == lb and bool(re.search(r"(\+=|-=|\|=|&=|\^=|\*=|\+\+|--|fetch_(add|sub|or|and|xor))", row))
+            op = adds(row, col) if la == lb else None
             e = {"times": times, "nearest": lo, "farthest": hi, "from_turn": x, "to_turn": y, "wrote_line": la, "read_line": lb, "file": fb and Path(fb).name, "element": elem if o["elements"] > 1 else None}
-            d["changes_only"] = d["changes_only"] and adds
+            d["ops"] = sorted({*d["ops"], op or "?"})
+            d["changes_only"] = len(d["ops"]) == 1 and op is not None
             if not d["needs"] or times > d["needs"]["times"]:
                 d["needs"] = {**e, "times": times + (d["needs"] or {"times": 0})["times"], "nearest": min(lo, (d["needs"] or e)["nearest"]), "farthest": max(hi, (d["needs"] or e)["farthest"])}
             else:
@@ -328,7 +388,7 @@ def judged(at, line, names, groups, got, named, early, called, about, code, args
     stops += [{"what": w, "why": f"line {l} leaves the loop early, so whether a turn runs depends on those before it", "source": "read from the source"} for w, l in early]
     own_functions = {names.info.called(f).name for _, _, f in names.info.functions if names.info.called(f) is not None}
     stops += [{"what": c, "why": f"line {l}: it keeps something from one call to the next, or reads in order", "source": "read from the source"} for c, l in called.items() if c in STATE]
-    needs = [{"what": d["name"], "how": "atomic or a copy for each thread, added up at the end", "why": f"different turns add to the same place, {d['needs']['times']:,} times", "source": "recorded"} for d in memory if d["needs"] and d["changes_only"]]
+    needs = [{"what": d["name"], "how": "atomic or a copy for each thread, added up at the end", "why": f"different turns only change the same place with {d['ops'][0]}, {d['needs']['times']:,} times", "source": "recorded"} for d in memory if d["needs"] and d["changes_only"]]
     needs += [{"what": v["name"], "how": f"reduction ({v['op']})", "why": v["why"], "source": "read from the source"} for v in named if v["kind"] == "sum"]
     needs += [{"what": d["name"], "how": "a copy for each thread", "why": f"later turns write over it, {d['copies']:,} times, but none reads what an earlier one left", "source": "recorded"} for d in memory if not d["needs"]]
     needs += [{"what": v["name"], "how": "a copy for each thread", "why": v["why"], "source": "read from the source"} for v in named if v["kind"] == "own"]

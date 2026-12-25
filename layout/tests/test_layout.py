@@ -149,17 +149,31 @@ def write_recording(folder, accesses):
 @unittest.skipUnless(MAC, "recording works on a Mac with an Apple chip")
 class Loops(unittest.TestCase):
     def test_as_written_down(self):
-        rows = (PLANTED / "loops.c").read_text().splitlines()
-        for name, want in CASES["loops"].items():
+        self.hold("loops")
+
+    def test_held_out(self):
+        self.hold("loops_held")
+
+    def test_what_only_adds(self):
+        """Whether a statement's result is used decides whether its turns may change places."""
+        for row, word, want in (("  for (int i = 0; i < N; i++) t[i] = t[i - 7] + 1;", "t[i -", None), ("for (;;) counts[keys[i]]++;", "++;", "+"), ("  x[k] += y;", "+=", "+"), ("  y[n++] = 3;", "++", None), ("return n++;", "n++", None), ("  if (a) { s.n -= 2; }", "s.n", "+"),
+                                ("x[i] += x[i - 1];", "+=", None), ("x *= 3;", "x", "*"), ("  ++n;", "++", "+"), ("for (int i = 0; i < 3; i++) f(i);", "i++", None), ("*p += 1;", "+=", "+"), ("total = total + 1;", "total", None), ("if (n++ > 3) f();", "n++", None)):
+            with self.subTest(row):
+                self.assertEqual(layout_loop.adds(row, row.index(word) + 1), want)
+
+    def hold(self, key):
+        file = PLANTED / CASES[key]["file"]
+        rows = file.read_text().splitlines()
+        for name, want in CASES[key].items():
             if name in ("file", "about"):
                 continue
             line = next(i for i, x in enumerate(rows, 1) if f"/* {name} */" in x)
             with self.subTest(name):
-                d = layout_loop.loop([str(PLANTED / "loops.c")], line)
+                d = layout_loop.loop([str(file)], line)
                 self.assertEqual(d["verdict"], want["verdict"], d["answer"])
                 for k in ("stops", "needs"):
-                    self.assertEqual(sorted({x["what"] for x in d[k]}), sorted(want.get(k, [])), (k, d[k]))
-                if "apart" in want:
+                    self.assertEqual(sorted({x["what"] for x in d[k]} - set(want.get("right_too", []))), sorted(want.get(k, [])), (k, d[k]))
+                if want.get("apart"):
                     m = next(x for x in d["memory"] if x["name"] == want["stops"][0])
                     self.assertEqual((m["needs"]["nearest"], m["needs"]["farthest"]), (want["apart"],) * 2)
                 self.assertTrue(any("inputs that ran" in n for n in d["notes"]))
@@ -187,6 +201,34 @@ class Programs(unittest.TestCase):
             f = Path(d) / name
             f.write_text(text)
             return run.use([str(f)], runs=1, **more)
+
+    def test_every_load_is_seen(self):
+        """What a program reads is known from its source: three fields of 3,000 structs on the heap, and 1,000 numbers on the stack, 8 bytes each. Vector loads and stack arrays were once left out."""
+        n, m = 3000, 1000
+        for name, text in {
+            "x.c": f"#include <stdio.h>\n#include <stdlib.h>\ntypedef struct {{ double x, y, z; }} P;\n__attribute__((noinline)) static double f(const P *p, const int *k) {{ double w[{m}], s = 0; for (int i = 0; i < {m}; i++) w[i] = k[0] + i;\n for (int i = 0; i < {n}; i++) s += p[i].x * p[i].y + p[i].z;\n k++; for (int i = 0; i < {m}; i++) s += w[i] * k[0]; return s; }}\n"
+                   f"int main(int c, char **v) {{ int k[2] = {{c, c + 1}}; P *p = malloc({n} * sizeof *p); for (int i = 0; i < {n}; i++) p[i] = (P){{i, c, i}}; printf(\"%g\\n\", f(p, k)); }}\n",
+            "x.rs": f"#[derive(Clone)] struct P {{ x: f64, y: f64, z: f64 }}\n#[inline(never)] fn f(p: &[P], k: f64) -> f64 {{ let mut w = [0f64; {m}]; for i in 0..{m} {{ w[i] = k + i as f64; }} std::hint::black_box(&mut w);\n let mut s = 0.0; for q in p {{ s += q.x * q.y + q.z; }}\n for v in w.iter() {{ s += v * k; }} s }}\n"
+                    f"fn main() {{ let k = std::env::args().count() as f64; let p: Vec<P> = (0..{n}).map(|i| P {{ x: i as f64, y: k, z: i as f64 }}).collect(); println!(\"{{}}\", f(&p, k)); }}\n",
+            "x.swift": f"struct P {{ var x: Double; var y: Double; var z: Double }}\n@inline(never) func f(_ p: UnsafeMutablePointer<P>) -> Double {{ var s = 0.0\n for i in 0..<{n} {{ s += p[i].x * p[i].y + p[i].z }}\n return s }}\n"
+                       f"let p = UnsafeMutablePointer<P>.allocate(capacity: {n})\nfor i in 0..<{n} {{ p[i] = P(x: Double(i), y: Double(CommandLine.arguments.count), z: 1) }}\nprint(f(p))\n"}.items():
+            with self.subTest(name):
+                got = {}
+                shaped = run.shaped
+                run.shaped = lambda names, lib, folder, about, plain, took, whatif, groups, plan, g: got.update(groups=groups, play=g) or shaped(names, lib, folder, about, plain, took, whatif, groups, plan, g)
+                try:
+                    d = self.program(text, name, whatif=False)
+                finally:
+                    run.shaped = shaped
+                read = {}
+                for g, f, t, pc, times, writes, size, *_ in got["play"]["tally"]:
+                    if not writes:
+                        read[g] = read.get(g, 0) + size
+                structs = [i for i, g in enumerate(got["groups"]) if g["stride"] == 24 and g["kind"] == "heap"]
+                self.assertEqual(sum(read.get(i, 0) for i in structs), n * 24, [(o["name"], o["type"], o["accesses"]) for o in d["objects"]])
+                if name != "x.swift":
+                    stack = [i for i, g in enumerate(got["groups"]) if g["kind"] == "stack" and g["bytes"] == m * 8]
+                    self.assertGreaterEqual(sum(read.get(i, 0) for i in stack), m * 8, [(o["name"], o["kind"], o["accesses"]) for o in d["objects"]])
 
     def test_a_program_that_fails_is_not_explained(self):
         d = self.program('#include <stdio.h>\n#include <stdlib.h>\nstatic int big[1 << 20];\nint main(void) { long s = 0; for (int k = 0; k < 9; k++) for (int i = 0; i < 1 << 20; i += 64) s += big[i]++; fprintf(stderr, "no such file %ld\\n", s); return 3; }\n')

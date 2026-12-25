@@ -159,15 +159,26 @@ static void many(u64 a, u64 n, int w, u64 pc) { while (n) { u64 k = 128 - (a & 1
 
 /* ---- the hooks */
 #define PC ((u64)__builtin_return_address(0))
-#define RW(n) void __tsan_read##n(void *a) { seen((u64)a, n, 0, 0, PC); } void __tsan_write##n(void *a) { seen((u64)a, n, 1, 0, PC); } \
-  void __tsan_unaligned_read##n(void *a) { seen((u64)a, n, 0, 0, PC); } void __tsan_unaligned_write##n(void *a) { seen((u64)a, n, 1, 0, PC); } \
-  void __tsan_read_write##n(void *a) { seen((u64)a, n, 0, 0, PC); seen((u64)a, n, 1, 0, PC); } void __tsan_unaligned_read_write##n(void *a) { seen((u64)a, n, 0, 0, PC); seen((u64)a, n, 1, 0, PC); } \
-  void __tsan_volatile_read##n(void *a) { seen((u64)a, n, 0, 0, PC); } void __tsan_volatile_write##n(void *a) { seen((u64)a, n, 1, 0, PC); } \
-  void __tsan_unaligned_volatile_read##n(void *a) { seen((u64)a, n, 0, 0, PC); } void __tsan_unaligned_volatile_write##n(void *a) { seen((u64)a, n, 1, 0, PC); }
+/* The compiler calls two sets of hooks before a load or store. ThreadSanitizer's leave out an access to the stack when nobody else is given its very address; the coverage ones leave out nothing.
+   In C and C++ the coverage pass comes first, and being handed every address there makes the first set complete: those record. In Rust and Swift it comes after, so there (-DCOVERAGE) the coverage hooks do. */
+#ifdef COVERAGE
+#define TS(a, n, w)
+#define CV(a, n, w) seen((u64)(a), n, w, 0, PC);
+#else
+#define TS(a, n, w) seen((u64)(a), n, w, 0, PC);
+#define CV(a, n, w)
+#endif
+#define RW(n) void __tsan_read##n(void *a) { TS(a, n, 0) } void __tsan_write##n(void *a) { TS(a, n, 1) } \
+  void __tsan_unaligned_read##n(void *a) { TS(a, n, 0) } void __tsan_unaligned_write##n(void *a) { TS(a, n, 1) } \
+  void __tsan_read_write##n(void *a) { TS(a, n, 0) TS(a, n, 1) } void __tsan_unaligned_read_write##n(void *a) { TS(a, n, 0) TS(a, n, 1) } \
+  void __tsan_volatile_read##n(void *a) { TS(a, n, 0) } void __tsan_volatile_write##n(void *a) { TS(a, n, 1) } \
+  void __tsan_unaligned_volatile_read##n(void *a) { TS(a, n, 0) } void __tsan_unaligned_volatile_write##n(void *a) { TS(a, n, 1) }
+#define COV(n) void __sanitizer_cov_load##n(void *a) { CV(a, n, 0) } void __sanitizer_cov_store##n(void *a) { CV(a, n, 1) }
+COV(1) COV(2) COV(4) COV(8) COV(16)
 RW(1) RW(2) RW(4) RW(8) RW(16)
 void __tsan_read_range(void *a, u64 n) { many((u64)a, n, 0, PC); } void __tsan_write_range(void *a, u64 n) { many((u64)a, n, 1, PC); }
 void __tsan_init(void) { if (!me) hello(); }
-void __tsan_vptr_update(void **a, void *b) { seen((u64)a, 8, 1, 0, PC); } void __tsan_vptr_read(void **a) { seen((u64)a, 8, 0, 0, PC); }
+void __tsan_vptr_update(void **a, void *b) { TS(a, 8, 1) } void __tsan_vptr_read(void **a) { TS(a, 8, 0) }
 void __tsan_external_read(void *a, void *c, void *tag) {} void __tsan_external_write(void *a, void *c, void *tag) {}      /* Swift's: a whole struct is about to be used */
 void __tsan_ignore_thread_begin(void) {} void __tsan_ignore_thread_end(void) {}
 void *__tsan_memcpy(void *d, const void *s, size_t n) { many((u64)s, n, 0, PC); many((u64)d, n, 1, PC); return memcpy(d, s, n); }
@@ -190,6 +201,7 @@ void layout_mark(int kind) {
   if (kind == 1) event((u64)__builtin_frame_address(0) + 16, 0, 0, MARK, t->id);
   seen((u64)kind, 1, 0, 0, PC);
 }
+void layout_keep(const volatile void *x) { __asm__ volatile("" : : "r"(x) : "memory"); }
 #define S __ATOMIC_SEQ_CST
 #define OP(b, T, name) T __tsan_atomic##b##_##name(volatile T *a, T v, int o) { seen((u64)a, b / 8, 1, 1, PC); return __atomic_##name(a, v, S); }
 #define AT(b, T) \

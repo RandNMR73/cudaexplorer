@@ -29,7 +29,9 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 STORE = Path(os.environ.get("KERNEL_EXPLORER_HOME", Path.home() / ".cache/kernel-explorer"))
 TEXT = 0x100000000                          # where a Mac program's code begins before it is moved
-HOOKS = ["-fsanitize=thread", "-mllvm", "-tsan-instrument-read-before-write=1", "-fno-omit-frame-pointer"]
+WIDE = "-enable-interleaved-mem-accesses=false"      # a load of several fields at once is wider than 16 bytes, and the compiler's hooks leave those out without a word
+HOOKS = ["-fsanitize=thread", "-mllvm", "-tsan-instrument-read-before-write=1", "-mllvm", WIDE, "-fsanitize-coverage=func,trace-loads,trace-stores", "-fno-omit-frame-pointer"]      # why both: watch.c
+COVER = ["-sanitizer-coverage-trace-loads", "-sanitizer-coverage-trace-stores"]
 SECONDS = 60
 PADDING, HEADER, POINTER, MOST = 63, 255, 254, 62
 KEYS = ("n", "writes", "bytes", "l1", "l2", "follow1", "follow2", "tlb", "walk", "unsure", "taken", "apart", "atomics")
@@ -80,6 +82,7 @@ def tools():
         out.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=out) as tmp:
             for cmd, name in ((["-dynamiclib", "-fno-omit-frame-pointer", HERE / "watch.c", "-install_name", "@rpath/watch.dylib"], "watch.dylib"),
+                              (["-dynamiclib", "-fno-omit-frame-pointer", "-DCOVERAGE", HERE / "watch.c", "-install_name", "@rpath/watch_all.dylib"], "watch_all.dylib"),
                               (["-dynamiclib", HERE / "cycles.c", "-install_name", "@rpath/cycles.dylib"], "cycles.dylib"), ([HERE / "replay.c"], "replay")):
                 r = sh(["clang", "-O2", "-w", *cmd, "-o", f"{tmp}/{name}"])
                 if r.returncode:
@@ -91,7 +94,7 @@ def tools():
 def build(paths, flags, out, watched, lib):
     """The program, with the recorder or plain. Both get the same flags."""
     ext = {Path(p).suffix for p in paths}
-    link = [str(lib / ("watch.dylib" if watched else "cycles.dylib")), f"-Wl,-rpath,{lib}"]
+    link = [str(lib / (("watch.dylib" if ext <= {*C, *CPP} else "watch_all.dylib") if watched else "cycles.dylib")), f"-Wl,-rpath,{lib}"]
     flags = list(flags)
     run = lambda cmd, name: _built(sh([str(x) for x in cmd], Path(paths[0]).parent), name)  # noqa: E731
     if ext <= {*C, *CPP}:
@@ -106,15 +109,15 @@ def build(paths, flags, out, watched, lib):
         run(["clang++" if plus else "clang", *objects, *link, *linkf, "-o", out], Path(paths[0]).name)
     elif ext <= {*RUST}:
         env = dict(os.environ, RUSTC_BOOTSTRAP="1")
-        cmd = ["rustc", "-O", "-g", "--edition", "2021", "-Awarnings", "-Cforce-frame-pointers=yes", *(["-Zsanitizer=thread", "-Zexternal-clangrt", "-Cunsafe-allow-abi-mismatch=sanitizer"] if watched else []),
+        cmd = ["rustc", "-O", "-g", "--edition", "2021", "-Awarnings", "-Csplit-debuginfo=packed", "-Cforce-frame-pointers=yes", *(["-Zsanitizer=thread", "-Zexternal-clangrt", "-Cunsafe-allow-abi-mismatch=sanitizer", f"-Cllvm-args={WIDE}", "-Cpasses=sancov-module", "-Cllvm-args=-sanitizer-coverage-level=1", *[f"-Cllvm-args={x}" for x in COVER]] if watched else []),
                *[x for a in link for x in ("-C", f"link-arg={a}")], *flags, "-o", out, paths[0]]
         _built(sh(cmd, Path(paths[0]).parent, env=env), Path(paths[0]).name)
     elif ext <= {*SWIFT}:
-        run(["swiftc", "-O", "-g", "-gdwarf-types", "-suppress-warnings", *(["-sanitize=thread"] if watched else []), "-wmo", "-module-name", "program", *flags, "-c", *paths, "-o", f"{out}.o"], Path(paths[0]).name)
+        run(["swiftc", "-O", "-g", "-gdwarf-types", "-suppress-warnings", *(["-sanitize=thread", "-sanitize-coverage=func", *[y for x in (WIDE, *COVER) for y in ("-Xllvm", x)]] if watched else []), "-wmo", "-module-name", "program", *flags, "-c", *paths, "-o", f"{out}.o"], Path(paths[0]).name)
         run(["swiftc", f"{out}.o", link[0], "-Xlinker", "-rpath", "-Xlinker", str(lib), "-o", out], Path(paths[0]).name)
     else:
         raise Refused("Give C and C++ files, or a Rust file, or Swift files, not a mix.")
-    if watched:
+    if watched and not ext <= {*RUST}:                      # rustc has done it: it takes its object files away
         r = sh(["dsymutil", out])
         if r.returncode:
             raise Refused("dsymutil couldn't collect the debug information: " + r.stderr.strip()[:200])
@@ -193,6 +196,8 @@ class Names:
         self.whole = shapes.read_texts(paths, info)
         self.texts = {k: v.splitlines() for k, v in self.whole.items()}
         self.ours = set(self.texts)
+        chain, whole = info.chain, functools.lru_cache(None)(lambda f: next((o for o in self.ours if f and not f.startswith("/") and o.endswith("/" + f)), f))     # rustc writes some paths short
+        info.chain = functools.lru_cache(None)(lambda pc: [(n, (whole(f), line, col)) for n, (f, line, col) in chain(pc)])
         self.structs = {}
         for d in info.every:
             if d.tag in ("structure_type", "class_type") and not d.a.get("declaration") and info.size(d):
@@ -254,10 +259,12 @@ class Names:
         s = row[max(cut.rfind(";"), cut.rfind("{"), -1) + 1:]
         s = s.split(";")[0]
         m = re.search(r"([A-Za-z_][\w.\->]*)(?:\[[^\]]*\])?\s*=[^=]", s) or re.search(r"(?:vector|deque|array|unique_ptr|shared_ptr)\s*<.*>\s+(\w+)", s)
-        if m:
-            var = re.split(r"\.|->", m[1])[-1]
+        let = re.findall(r"\b(?:let|var)\s+(?:mut\s+)?(\w+)\b(?![^;]*;)", cut) if str(file).endswith((".rs", ".swift")) else []
+        if let or m:
+            var = let[-1] if let else re.split(r"\.|->", m[1])[-1]
         if not kind:
-            for pattern, says in ((r"\bnew\s+(?:\([^)]*\)\s*)?((?:struct\s+)?[A-Za-z_][\w:]*(?:<[^;()]*>)?)", "the `new` that made it"), (r"sizeof\s*\(\s*((?:struct\s+)?[A-Za-z_][\w: ]*?)\s*\)", "the sizeof where it was asked for")):
+            for pattern, says in ((r"\bnew\s+(?:\([^)]*\)\s*)?((?:struct\s+)?[A-Za-z_][\w:]*(?:<[^;()]*>)?)", "the `new` that made it"), (r"sizeof\s*\(\s*((?:struct\s+)?[A-Za-z_][\w: ]*?)\s*\)", "the sizeof where it was asked for"),
+                                  (r"\b(?:Unsafe\w*Pointer|(?:Contiguous)?Array)<\s*([\w.]+)\s*>", "the type of the container"), (r"(?::\s*|=\s*)\[\s*([A-Z][\w.]*)\s*\]", "the type of the container")):
                 m = re.search(pattern, s)
                 if m and (self.struct(m[1]) or m[1].strip() in PLAIN):
                     kind, how = m[1].strip(), says
@@ -546,7 +553,7 @@ def use(paths, args=(), flags=(), room=16, every=1, seconds=SECONDS, runs=3, wha
         code2, said2, err2, took2 = run_it([*guard, prog["watched"], *args], cwd, {"LAYOUT_OUT": out, "LAYOUT_ROOM": str(room), "LAYOUT_STRIDE": str(every), "LAYOUT_SECONDS": str(seconds * 4)}, seconds * 20)
         if not Path(out, "about.txt").exists():
             raise Refused(f"The recording has no end: the program " + (f"stopped with {code2}. {err2.strip()[-300:]}" if code2 is not None else "didn't finish.") + " It must end by returning from main or by exit().")
-        about = _about(Path(out, "about.txt").read_text())
+        about = {**_about(Path(out, "about.txt").read_text()), "program": prog["watched"]}
         names = Names(info, paths)
         doc = explain(names, lib, out, about, plain, took2, whatif)
         doc.update(files=[Path(p).name for p in paths], paths=paths, args=list(args), flags=list(flags), failed=failed, same_output=None if about["cut"] else said == said2, took=round(time.time() - began, 2))
@@ -570,6 +577,18 @@ def _about(text):
 def explain(names, lib, folder, about, plain, took, whatif):
     groups, plan = naming(names, lib, folder, about)
     return shaped(names, lib, folder, about, plain, took, whatif, groups, plan, play(lib, folder, plan))
+
+
+def statics(program, has):
+    """[(address, bytes, name)] of the variables in a program's symbol table that the debug information didn't name."""
+    rows = [x.split(None, 2) for x in sh(["nm", "-n", program]).stdout.splitlines()] if program else []
+    rows = [(int(a, 16), k, n) for a, k, n in (r for r in rows if len(r) == 3 and re.fullmatch("[0-9a-f]+", r[0]))]
+    out = []
+    for (at, kind, name), after in zip(rows, [*rows[1:], None]):
+        bytes_ = after[0] - at if after else 8              # nothing says how large the last one is
+        if kind in "bdBD" and at not in has and 0 < bytes_ <= 1 << 20 and re.fullmatch(r"_[A-Za-z]\w*(\.\w+)?", name) and not re.match(r"_(Z|R|\$|swift|dyld|tsan|sancov|ltmp)", name):
+            out.append((at, bytes_, name[1:]))
+    return out
 
 
 def naming(names, lib, folder, about):
@@ -606,7 +625,7 @@ def naming(names, lib, folder, about):
                 sizes[s] += k
             size, how = (sizes.most_common(1)[0][0] if sizes else 1), "the size of most accesses"
             said = f"{size}-byte values"
-        header = hi % size if die is not None and hi % size in (8, 16) and hi > size and hi % size < size else 0
+        header = hi % size if die is not None and hi % size in (8, 16, 32) and hi > size and hi % size < size else 0
 
         def make():
             who = var or (f"{info.path_of(die) if die is not None else said} made" if place[1] else "a block a library made")
@@ -617,19 +636,26 @@ def naming(names, lib, folder, about):
         i = add(("heap", place[:2], die.at if die is not None else said, var), make)
         groups[i]["bytes"] = max(groups[i]["bytes"], hi)
         plan.append(f"S {stack} {i}")
+    has = set()
     for d in info.every:
         if d.tag not in ("variable", "formal_parameter") or not isinstance(d.a.get("location"), str):
             continue
         named = info.called(d)
-        m = re.match(r"DW_OP_addr (0x[0-9a-f]+)$", d.a["location"].strip())
+        m = re.match(r"DW_OP_addr (0x[0-9a-f]+)(?:, DW_OP_plus_uconst (0x[0-9a-f]+))?$", d.a["location"].strip())           # the second: small statics that the compiler put together
         t = info.of(d) or info.of(named)
         size = info.size(t)
         if not size or named is None:
             continue
         place = (named.a.get("decl_file"), named.a.get("decl_line"), 0)
         if m and int(m[1], 16) >= TEXT:
-            i = add(("global", int(m[1], 16)), lambda: group_of(names, named.name, "global", t, size, "its declaration", place, None))
-            plan.append(f"V {int(m[1], 16) + slide} {size} {i}")
+            where = int(m[1], 16) + int(m[2] or "0", 16)
+            has.add(where)
+            i = add(("global", where), lambda: group_of(names, named.name, "global", t, size, "its declaration", place, None))
+            plan.append(f"V {where + slide} {size} {i}")
+    for where, size, name in statics(about.get("program"), has):        # dsymutil leaves out a static of a function that was inlined everywhere; the symbol table has it
+        g = {"name": name.split(".")[-1], "kind": "global", "how": "the symbol table", "file": None, "line": None, "function": name.split(".")[0] if "." in name else None, "bytes": size, "header": 0, "die": None, "fields": [], "stride": size if size in (1, 2, 4, 8) else 1, "type": None}
+        i = add(("symbol", where), lambda: g)
+        plan.append(f"V {where + slide} {size} {i}")
     for lo, hi, f in info.functions:
         frame = "fp" if "29" in str(f.a.get("frame_base", "")) else "sp"
         todo = list(f.kids)
@@ -639,11 +665,13 @@ def naming(names, lib, folder, about):
                 todo += d.kids
             if d.tag not in ("variable", "formal_parameter"):
                 continue
-            m = re.search(r"DW_OP_(fbreg|breg31 WSP|breg29 W29)\s*([+-]?\d+)(?!.*DW_OP_deref)", str(d.a.get("location", "")))
+            m = re.search(r"DW_OP_(fbreg|breg31 WSP|breg29 W29)\s*([+-]?\d+)(?!.*DW_OP_(?:deref|stack_value))", str(d.a.get("location", "")))
             named = info.called(d)
             t = info.of(d) or info.of(named)
             if not m or named is None or not info.size(t):
                 continue
+            if names.ours and str(named.a.get("decl_file") or "").startswith("/") and named.a["decl_file"] not in names.ours:
+                continue                                    # a library's own variable, inlined here: often another name for a part of one of yours
             base = 1 if m[1].startswith("breg29") or m[1] == "fbreg" and frame == "fp" else 0
             g = add(("stack", lo, named.name, int(m[2])), lambda: group_of(names, named.name, "stack", t, info.size(t), "its declaration", (named.a.get("decl_file"), named.a.get("decl_line"), 0), info.path_of(info.called(f) or f)))
             plan.append(f"F {lo - TEXT} {hi - TEXT} {base} {m[2]} {info.size(t)} {g}")
@@ -917,7 +945,7 @@ def _notes(doc, scale):
     out += ["The addresses are recorded. What a cache holds, what is waited for and what another layout would do is modelled, without a look at the hardware's counters.",
             "Waits overlap in a real core, so the share of the program's time is an upper end. The order of the data by its share of the waiting is what to go by.",
             "Not seen: what library functions touch by themselves (memcpy, memmove and memset are), and values that stay in registers.",
-            "The recorded build is the program's own source and flags with a call before each load and store. That keeps the compiler from a few of its rewrites, so a plain build may touch memory a little less."]
+            "The recorded build is the program's own source and flags with a call before each load and store. That keeps the compiler from a few of its rewrites, such as loading several fields at once, so a plain build may touch memory a little less."]
     if len(doc["threads"]) > 1:
         out.append("How often a line is taken depends on how the threads happen to interleave, and recording slows them. Which thread touches which bytes doesn't depend on it.")
     if not doc["chip"]["own"]:
