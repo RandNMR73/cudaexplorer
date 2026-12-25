@@ -56,7 +56,13 @@ def op_kernel(name, kind, first, step):
 """
 
 
-MEMORY = """
+MEMORY = f"""
+kernel void one_step(device uint *out [[buffer(0)]], constant K &k [[buffer(1)]], uint i [[thread_position_in_grid]]) {{
+    const float b = k.b, c = k.c; float v = float(i) * 1e-7f + b;
+    for (uint t = 0; t < {STEPS * TURNS}; t++) v = fma(v, b, c);
+    if (v == float(k.z + 12345)) out[i & 1023] = 1;
+}}
+""" + """
 kernel void empty(uint i [[thread_position_in_grid]]) {}
 kernel void chase(device const uint *ring [[buffer(0)]], device uint *out [[buffer(1)]], constant uint2 &k [[buffer(2)]], uint i [[thread_position_in_grid]]) {
     uint at = k.y;
@@ -150,6 +156,7 @@ def jobs():
     for name, *_ in OPS:
         out.append((f"op/{name}", lambda b, n=name: b.time(f"op_{n}", 1 << 19 if n not in ("float", "half", "int") else 1 << 20, {"0": {"buffer": "out"}, "1": R.raw(CONST)})))
         out.append((f"latency/{name}", lambda b, n=name: b.time(f"op_{n}", 32, {"0": {"buffer": "out"}, "1": R.raw(CONST)}, group=32, copies=1, samples=41)))
+    out.append(("loop", lambda b: b.time("one_step", 1 << 19, {"0": {"buffer": "out"}, "1": R.raw(CONST)})))
     out.append(("launch/1", lambda b: b.time("empty", 1, {}, samples=101)))
     for n in (1 << 16, 1 << 20, 1 << 22):
         out.append((f"launch/{n}", lambda b, n=n: b.time("empty", n, {}, samples=41)))
@@ -205,6 +212,7 @@ def costs(kept) -> dict:
         each = (middle(got[f"op/{name}"]) - empty * n) / (n * STEPS * TURNS)
         price[name] = max(0.0, (each - sum(price[k] * c for k, c in with_.items())) / many)
         latency[name] = max(0.0, middle(got[f"latency/{name}"]) - middle(got["launch/1"])) / (STEPS * TURNS)
+    price["turn"] = max(0.0, (middle(got["loop"]) - empty * (1 << 19)) / ((1 << 19) * STEPS * TURNS) - price["float"] - 2 * price["int"])      # beside its counter and comparison
     small = got[f"read/{8 * KB}"]
     price["device"] = middle(small) / small[0]["bytes"]
     price["store"] = middle(got[f"write/{8 * KB}"]) / got[f"write/{8 * KB}"][0]["bytes"]
@@ -308,6 +316,9 @@ def chip(kept) -> dict:
         rows = [max(0.0, r["ratio"] - middle(got["launch/1"])) / (STEPS * TURNS) * cycles for r in got[f"latency/{op}"]]
         fact("alu", f"{SAYS[op]}: one step after another", round(chain, 2), "cycles", round(min(rows), 2), round(max(rows), 2),
              f"One SIMD group alone, each step waiting for the last. A step has {many} of them" + (f" and {', '.join(f'{w} {k}' for k, w in with_.items())}." if with_ else "."))
+    fact("alu", "A turn of a loop, beside its counter and comparison", round(c["price"]["turn"] * cycles * cores, 5), "cycles of a core for one lane", *[
+        round(max(0.0, (f(r["ratio"] for r in got["loop"]) - empty * (1 << 19)) / ((1 << 19) * STEPS * TURNS) - c["price"]["float"] - 2 * c["price"]["int"]) * cycles * cores, 5) for f in (min, max)],
+         "A loop with one multiply-add a turn and a fixed number of turns, less those operations at their best.")
     us = spread("launch/1", lambda x: x * 1e6, "seconds")
     fact("front", "An empty dispatch of one thread", us[0], "microseconds", us[1], us[2], "From Metal's GPU start to its GPU end of a command buffer. The clock moves it.")
     trip = [(r["encode"] + r["queue"] + r["seconds"] + r["notify"]) * 1e6 for r in got["launch/1"]]

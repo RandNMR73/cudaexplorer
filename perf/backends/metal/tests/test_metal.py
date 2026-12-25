@@ -132,7 +132,7 @@ class Plans(unittest.TestCase):
         self.assertEqual(masks[0], 4095)
 
 
-PRICE = {"float": 1.0, "half": 1.0, "int": 1.0, "mul": 1.0, "convert": 1.0, "idiv": 8.0, "fdiv": 4.0, "sqrt": 4.0, "rsqrt": 4.0, "sin": 8.0, "exp": 8.0, "exp2": 4.0, "log2": 4.0,
+PRICE = {"turn": 1.0, "float": 1.0, "half": 1.0, "int": 1.0, "mul": 1.0, "convert": 1.0, "idiv": 8.0, "fdiv": 4.0, "sqrt": 4.0, "rsqrt": 4.0, "sin": 8.0, "exp": 8.0, "exp2": 4.0, "log2": 4.0,
          "device": 0.1, "store": 0.1, "group": 0.1, "atomic": 1.0, "barrier": 1.0, "simd": 1.0}
 
 

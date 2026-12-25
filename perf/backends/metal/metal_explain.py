@@ -215,6 +215,9 @@ def arithmetic(lab, price):
                 each = price.get(p, price["int"]) * A.lanes(o)
             key = (p, o.file, o.line)
             out[key] = out.get(key, 0.0) + times * each
+        if b.name in lab.k.loops and price.get("turn"):
+            at = next(((o.file, o.line) for o in reversed(b.ops) if o.line), (None, None))
+            out[("turn", *at)] = out.get(("turn", *at), 0.0) + times * price["turn"]
     return out
 
 
