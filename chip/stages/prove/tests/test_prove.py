@@ -1,6 +1,7 @@
 """Prove's answers on small designs whose right answer is known. Each planted bug must be found where it is, and what is right must be proven.
 
-    python3 chip/stages/prove/tests/test_prove.py            a few minutes; needs Yosys, SBY and Z3"""
+    python3 chip/stages/prove/tests/test_prove.py            a few minutes; needs Yosys, SBY and Z3
+    python3 chip/stages/prove/tests/test_prove.py Planted.test_versions     one of them. Each takes under a minute by itself, so where turns are short, run them one by one"""
 import json
 import os
 import random
@@ -338,12 +339,23 @@ class ByWayOfVerilator(unittest.TestCase, Made):
         d = self.changed("if (!many_moving) state", "if (!few_moving) state")
         self.assertEqual(ask(self.PACKAGES, f"against={d}")["status"], "fail")
 
-    def test_the_same_answers_as_yosys_alone(self):
-        for name in ("forms", "late", "clash", "fifo_wrong"):
-            one, two = (ask(PLANTED / name, f"reader={r}") for r in ("yosys", "verilator"))
-            self.assertEqual(self.answers(one), self.answers(two), name)
-            key = lambda g: sorted((m["level"], m["line"] or 0, m["code"], m.get("cycle", 0)) for m in g["messages"])        # noqa: E731
-            self.assertEqual(key(one), key(two), name)
+    def same(self, name):
+        one, two = (ask(PLANTED / name, f"reader={r}") for r in ("yosys", "verilator"))
+        self.assertEqual(self.answers(one), self.answers(two), name)
+        key = lambda g: sorted((m["level"], m["line"] or 0, m["code"], m.get("cycle", 0)) for m in g["messages"])        # noqa: E731
+        self.assertEqual(key(one), key(two), name)
+
+    def test_the_same_answers_as_yosys_for_forms(self):
+        self.same("forms")
+
+    def test_the_same_answers_as_yosys_for_late(self):
+        self.same("late")
+
+    def test_the_same_answers_as_yosys_for_clash(self):
+        self.same("clash")
+
+    def test_the_same_answers_as_yosys_for_the_wrong_fifo(self):
+        self.same("fifo_wrong")
 
     def test_a_mistake_is_at_its_line(self):
         got = ask(self.changed("assign busy = state != IDLE;", "assign busy = stat != IDLE;"))
@@ -369,9 +381,16 @@ class ByWayOfVerilator(unittest.TestCase, Made):
         got = ask(abacus, "block=abacus")
         self.assertEqual((got["status"], got["data"]["readable"]), ("unknown", "chip"))
         self.assertEqual(got["messages"][0]["help"]["value"], "chip")
-        got = ask(abacus)                                               # its chip.json names that block
+        got = ask(abacus)                                               # its chip.json names that block. Its counts are loaded from commands, so there is no range to suggest
         self.assertNotIn("can't be read", got["answer"])
-        self.assertTrue(got["data"]["fitting"])
+        self.assertEqual((got["data"]["fitting"], got["data"]["broken"], [m["level"] for m in got["messages"]]), ([], [], ["info"]))
+        self.assertIn("Nothing in it suggests", got["answer"])
+        (d := Path(tempfile.mkdtemp(dir=HOME)) / "d", shutil.copytree(abacus, d))
+        file, text = d / Path(got["messages"][0]["file"]).name, got["data"]["example"]
+        self.assertIn("(posedge clk) disable iff (rst)", text)          # what it shows can be put there as it is
+        was = file.read_text().rstrip()
+        file.write_text(was[:was.rindex("endmodule")] + text + "\nendmodule\n")
+        self.assertEqual([x["title"] for x in ask(d, "cycles=3")["data"]["properties"]], ["my_rule"])
 
     def test_a_planted_fault_in_abacus_itself(self):
         text = "\n  kept: assert property (@(posedge clk) disable iff (rst) step |=> wave[0]);\n  crossed: assert property (@(posedge clk) disable iff (rst) moving == (wave != 0));\nendmodule"
@@ -390,6 +409,59 @@ class ByWayOfVerilator(unittest.TestCase, Made):
             want = {"kept": ("fails", 2), "crossed": ("proven", None)} if fault else {"kept": ("proven", None), "crossed": ("proven", None)}
             self.assertEqual(self.answers(got), want, got["answer"])
             self.assertEqual([(Path(m["file"]).name, m["line"]) for m in got["messages"] if m["level"] == "error"], [("grid.sv", line)] if fault else [])
+
+
+@unittest.skipUnless(HAVE, "Needs Yosys, SBY and Z3.")
+class Suggestions(unittest.TestCase, Made):
+    """What the stage offers by itself: only what the design seems to promise, and never told as a fault."""
+    COUNTER = "module d(input logic clk, rst, on, input logic [3:0] by, output logic [3:0] n);\n  always_ff @(posedge clk) if (rst) n <= 0; else if (on) n <= %s;\nendmodule\n"
+
+    def ways(self, got, part="fitting"):
+        return [w["rule"] for w in got["data"][part]]
+
+    def test_the_fifo_keeps_its_own(self):
+        got = ask(ROOT / "chip" / "designs" / "fifo")
+        into, out = "in_valid && in_ready", "out_valid && out_ready"
+        self.assertEqual(self.ways(got), ["assume handshake(in_valid, in_ready, in_data)", "guess handshake(out_valid, out_ready, out_data)", f"guess fifo({into}, {out}, 8, count)",
+                                          f"guess order({into}, in_data, {out}, out_data, 8)", "guess written(words, out_valid)", "guess range(count, 0, 8)"])
+        self.assertEqual(self.ways(got, "broken"), [])
+        self.assertLess(got["data"]["tried_seconds"], 30)
+
+    def test_a_fifo_with_a_fault(self):
+        """What breaks when it is tried isn't hidden: here it is the fault. The cycles are the same as when the rules are checked in the whole design."""
+        got = ask(PLANTED / "fifo_wrong", "cycles=8")
+        broken = {w["rule"]: w["cycle"] for w in got["data"]["broken"]}
+        self.assertEqual(broken["guess fifo(in_valid && in_ready, out_valid && out_ready, 4, count)"], 5)
+        self.assertEqual(broken["guess range(count, 0, 4)"], 6)
+        self.assertFalse(set(broken) & set(self.ways(got)))
+
+    def test_which_counters_get_a_range(self):
+        for becomes, want in (("n == 9 ? 0 : n + 1", ["guess range(n, 0, 9)"]), ("n < 9 ? n + 1 : n", ["guess range(n, 0, 9)"]), ("n >= 9 ? 0 : n + 1", ["guess range(n, 0, 9)"]), ("n == 0 ? 12 : n - 1", ["guess range(n, 0, 12)"]),
+                              ("n + 1", []), ("by", []), ("n == 9 ? by : n + 1", []), ("n == 9 ? 0 : n + by", []), ("by < 7 ? by : n", [])):
+            got = ask(self.design(self.COUNTER % becomes))
+            self.assertEqual((self.ways(got), self.ways(got, "broken")), (want, []), becomes)
+
+    def test_a_counter_that_goes_one_too_far(self):
+        d = self.design(self.COUNTER % "n > 9 ? 0 : n + 1")             # meant to go from 0 to 9
+        got = ask(d)
+        self.assertEqual(self.ways(got, "broken"), ["guess range(n, 0, 9)"])
+        self.assertIn("n = 10", got["data"]["broken"][0]["how"])
+        cycle = got["data"]["broken"][0]["cycle"]
+        got = ask(d, "rules=range(n, 0, 9)")                            # somebody means it: then it is a fault
+        self.assertEqual((got["status"], got["messages"][0]["level"], got["messages"][0]["cycle"]), ("fail", "error", cycle))
+        got = ask(d, "rules=guess range(n, 0, 9)")                      # nobody has said so
+        self.assertEqual((got["status"], [m["level"] for m in got["messages"]], got["messages"][0]["cycle"]), ("unknown", ["info"], cycle))
+        self.assertIn("guess", got["answer"])
+        self.assertTrue(got["views"])
+        got = ask(d, "rules=guess range(n, 0, 9); range(n, 0, 10)")     # one that holds doesn't make the other pass
+        self.assertEqual(got["status"], "unknown")
+        self.assertEqual(ask(d, "rules=guess range(n, 0, 10)")["status"], "pass")
+
+    def test_a_fault_beside_a_wrong_guess(self):
+        d = self.design((self.COUNTER % "n > 9 ? 0 : n + 1").replace("endmodule", "  low: assert property (@(posedge clk) disable iff (rst) n <= 5);\nendmodule"))
+        got = ask(d, "rules=guess range(n, 0, 9)")
+        self.assertEqual((got["status"], [m["level"] for m in got["messages"]]), ("fail", ["error", "info"]))
+        self.assertIn("1 of 1 fails: low", got["answer"])
 
 
 @unittest.skipUnless(HAVE, "Needs Yosys, SBY and Z3.")

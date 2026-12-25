@@ -2,6 +2,7 @@
 rules.py has the ready-made rules, sva.py what is read of SystemVerilog's assertions, proof.py what each answer means."""
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 import re
@@ -16,14 +17,14 @@ from . import equal, hints, route, rules, sva
 from .net import HIDDEN, Net
 from .proof import Item, Proof
 from .solve import Solver
-from .trace import EDGE
+from .trace import EDGE, Run
 
 TITLE = "Prove"
 ORDER = 40
 TOOL = "Yosys and SBY, with Z3"
 SHOWS = "For each property, that it holds in every possible run, or the shortest run that breaks it."
 PROVES = "What is called proven holds in every run of any length, for every input that keeps to the assumptions named beside it."
-PROVES_NOT = ("What only held for some cycles isn't proven. Nothing is said about what no property asks, about timing, or about X: every signal is 0 or 1 here. It is the design as Yosys reads it, "
+PROVES_NOT = ("What only held for some cycles isn't proven. Nothing is said about what no property asks, about timing, or about X: every signal is 0 or 1 here. It is the design as its reader understood it: Yosys, or Verilator where Yosys can't, "
               "with one clock.")
 OPTIONS = {
     "cycles": {"label": "Cycles", "default": 20, "about": "how many cycles after the reset to look at, one by one"},
@@ -35,6 +36,7 @@ OPTIONS = {
     "block": {"label": "Block", "default": "", "about": "the module to look at, when it isn't the top"},
 }
 WORDS = {"proven": "Proven", "held": "No failure so far", "fails": "Fails", "reached": "Reached", "unreached": "Not reached so far", "never": "Can never happen", "unknown": "Couldn't tell"}
+TRY_CYCLES, TRY_SECONDS = 20, 8                                          # how far a suggestion is tried before it is offered, and how long all of them may take
 MOST_RECORDINGS = 4                                                     # the RTL views keep 12 in all, and other runs want some
 SAID = re.compile(r"^(?:Warning: )?(?P<file>[^\s:][^:\n]*):(?P<line>\d+): (?P<level>ERROR|Warning): (?P<text>.*)", re.M)
 
@@ -293,7 +295,7 @@ class Work:
     def record(self, item, run, title, answer, cycle, level="error"):
         """Keep a run: as a VCD among the outputs, and in the RTL views, which open at the cycle that matters."""
         self.shown += 1
-        name = f"{'start' if level == 'info' else 'run' if item.kind == 'cover' else 'failure'}-{self.shown}.vcd"
+        name = f"{'start' if level == 'info' else 'guess' if item.guess and item.answer == 'fails' else 'run' if item.kind == 'cover' else 'failure'}-{self.shown}.vcd"
         keep = set(self.net.shown()) | {n for n in run.signals if re.search(r"\[\d+\]$", n)}
         paths = run.write(self.job.out / name, self.clock_name, self.top, keep)
         self.outputs.append({"file": name, "about": title})
@@ -360,22 +362,14 @@ class Properties(Work):
             return self.unread(err)
         self.begin(net)
         items = self.found(net, props, warnings)
-        ways = rules.fitting(net, self.reset)
-        checkers = [rules.Checker(n, r, net, d.parameters) for n, r in enumerate(wanted)]
-        if checkers:
-            text = "\n".join(c.verilog(self.edge or "posedge") for c in checkers)
-            for c in checkers:
-                c.tie(net, self.clock, self.reset_on if self.reset else "0")
-            for i in items:                                             # Yosys numbers every bit anew and drops what nothing uses, so the properties go through it as cells
-                net.check(i.name, i.kind, i.a, i.en)
-            net = self.net = self.reader.add(net, text)
-            for i in items:
-                w = net.cells.pop(i.name)["connections"]
-                i.a, i.en = w["A"][0], w["EN"][0]
+        asked = {rules.bare(r[0]) for r in wanted}
+        ways = [w for w in rules.fitting(net, self.reset) if rules.bare(w["rule"]) not in asked]
+        ways, broken = self.tried(net, items, wanted, ways)
+        self.broken = [w for w in broken if rules.bare(w["rule"]) not in asked]
+        if wanted:
+            net, items, text = self.with_rules(net, items, wanted)
             (job.out / "rules.sv").write_text(text)
             self.outputs.append({"file": "rules.sv", "about": "the ready-made rules as Verilog, tied to the design's signals"})
-            self.begin(net)
-            items += self.from_rules(net, checkers)
         self.time()
         for i in items:                                                 # what is judged only counts after the reset; an assumption always does
             if i.kind != "assume":
@@ -390,6 +384,81 @@ class Properties(Work):
             p.nothing_reaches()
             p.what_it_rests_on()
         return self.result(items, props, ways, warnings)
+
+    def with_rules(self, net, items, wanted) -> tuple:
+        """(the net with these rules in it, the items with theirs, the rules as Verilog)."""
+        checkers = [rules.Checker(n, r, net, self.d.parameters) for n, r in enumerate(wanted)]
+        text = "\n".join(c.verilog(self.edge or "posedge") for c in checkers)
+        for c in checkers:
+            c.tie(net, self.clock, self.reset_on if self.reset else "0")
+        for i in items:                                                 # Yosys numbers every bit anew and drops what nothing uses, so the properties go through it as cells
+            net.check(i.name, i.kind, i.a, i.en)
+        net = self.reader.add(net, text)
+        for i in items:
+            w = net.cells.pop(i.name)["connections"]
+            i.a, i.en = w["A"][0], w["EN"][0]
+        self.begin(net)
+        return net, [*items, *self.from_rules(net, checkers)], text
+
+    def tried(self, net, items, wanted, ways) -> tuple:
+        """(the suggestions that are worth offering, those that a run breaks at once). Each is tried for a few cycles, under the assumptions that this run has."""
+        each = [x for w in ways if not w["rule"].startswith("assume ") for x in ([w["tighter"]] if "tighter" in w else []) + [w]]
+        some = []
+        for w in each:
+            try:
+                rule = rules.wanted(w["rule"])[0]
+                rules.Checker(0, rule, net, self.d.parameters)
+                some.append((w, rule))
+            except Refused:                                             # such as `written` for a memory that starts with contents
+                w["no"] = True
+        self.trying = 0.0
+        if some:
+            self.job.say("Trying what could be suggested…")
+            began, t = time.monotonic(), Properties(self.job, self.o, self.top)
+            t.reader = self.reader
+            assumed = [r for r in wanted if r[1] == "assume"]
+            t.begin(net.copy())
+            small, things, _ = t.with_rules(t.net, [dataclasses.replace(i) for i in items if i.kind == "assume"], [*assumed, *(r for _, r in some)])
+            t.cycles = min(t.cycles, TRY_CYCLES)
+            t.time()
+            checks = [i for i in things if i.kind == "assert"]
+            for i in checks:
+                i.en = small.both(i.en, t.live)
+            held = [i for i in things if i.kind == "assume"] + t.start
+            solver, groups = Solver(self.job, TRY_SECONDS, "tried"), {}
+            for i in checks:                                            # what leans on a memory is far slower, so each of those is asked by itself, after all the others
+                n = int(re.match(r"kx_r(\d+)_", i.name)[1]) - len(assumed)
+                groups.setdefault(n, []).append(i)
+            slow = {n for n, them in groups.items() if small.only([b for i in them for b in (i.a, i.en)]).memories()}
+            turns = [[n for n in groups if n not in slow], *([n] for n in groups if n in slow)]
+            for k, turn in enumerate(turns):
+                if not turn:
+                    continue
+                them = [i for n in turn for i in groups[n]]
+                part = small.only([b for i in [*them, *held] for b in (i.a, i.en)])
+                got = Proof(part, [*them, *held], solver, self.job.say, t.cycles, 1, t.after, t.age, t.live).ask("bmc", t.after + t.cycles, them, seconds=max(2, solver.left() / (len(turns) - k)))
+                for n in turn if got.conflict is None else []:
+                    w = some[n][0]
+                    w["tried"] = max(0, got.done - t.after)
+                    for i in groups[n]:
+                        if got.failed.get(i.name, 1e9) < w.get("cycle", 1e9):
+                            w["cycle"], file = got.failed[i.name], got.traces.get(i.name)
+                            seen = t.values(i, Run(file), w["cycle"]) if file and file.exists() else []
+                            w["how"] = " ".join(x for x in (f"Not so in cycle {w['cycle']}: {i.title}.", i.why, "There " + ", ".join(f"{v['name']} = {v['value']}" for v in seen[:4]) + "." if seen else "") if x)
+            self.trying = round(time.monotonic() - began, 1)
+        good, broken = [], []
+        for w in ways:
+            less = w.pop("tighter", None)
+            if less and "cycle" not in less and less.get("tried"):
+                w = less                                                # it holds as far as was looked, and says more
+            elif less and "cycle" in less:
+                broken.append(less)
+            if not w.pop("no", False):
+                (broken if "cycle" in w else good).append(w)
+        for w in good:
+            if "tried" in w:
+                w["why"] += f". No run breaks it in the first {w['tried']} cycles" if w["tried"] else ". Not tried: that takes too long"
+        return good, broken
 
     def unread(self, err):
         """Nobody can read it. Every property is named as not checked, and the way on is a block that can be read."""
@@ -495,18 +564,37 @@ class Properties(Work):
             first = next((s for s in checkers[k].ports.values() if isinstance(s, str)), None)
             src = re.match(r"(.*):(\d+)\.", net.names.get(first, {}).get("attributes", {}).get("src", "").split("|")[0]) if first else None
             items.append(Item(f"kx_r{k}_{label[4:]}", checkers[k].kind, title, c["connections"]["A"][0], c["connections"]["EN"][0], "rule", checkers[k].text,
-                              self.reader.back.get(src[1]) if src else None, int(src[2]) if src else None, why=why))
+                              self.reader.back.get(src[1]) if src else None, int(src[2]) if src else None, why=why, guess=checkers[k].guess))
         return sorted(items, key=lambda i: i.name)
 
     def nothing(self, props, ways):
         lost = [m for p in props if (m := self.not_checked(p))]
-        some = f" {len(ways)} ready-made rules fit its signals: choose one below, or write an assert." if ways else " Write an assert, or give a ready-made rule."
+        n, example, where = len(ways), "", ""
+        some = f" {n} ready-made rule{'s fit' if n > 1 else ' fits'} its signals: choose one below, or write an assert." if ways else " Nothing in it suggests a ready-made rule either, so write down one thing that should always be true."
+        if self.broken:
+            some += f" {len(self.broken)} other{'s' * (len(self.broken) > 1)} looked likely, but a run breaks {'them' if len(self.broken) > 1 else 'it'}."
+        if not ways:
+            example, where = self.example()
+            self.messages.append({"level": "info", "file": where, "line": None, "code": "example", "text": f"An assert looks like this. Put it before the endmodule of {self.top}, and say what you mean instead of this comparison: {example}", "more": "Or give a ready-made rule, such as range(SIGNAL, LOW, HIGH)."})
         self.messages += lost
         return {"status": "unknown", "answer": ("None of its properties could be checked." if lost else "There is nothing to prove yet: no assert and no cover.") + some, "messages": self.messages,
-                "tables": self.offered(ways), "data": {"properties": [], "fitting": ways, "signals": self.pickable(), "forms": rules.FORM}}
+                "tables": self.offered(ways), "data": {"properties": [], "fitting": ways, "broken": self.broken, "tried_seconds": self.trying, "example": example, "signals": self.pickable(), "forms": rules.FORM}}
+
+    def example(self) -> tuple:
+        """(an assert with this design's own clock, reset and a signal, the file it belongs in). Only its form is meant: nobody knows what the design should do."""
+        shown = {n: w for n, w in self.net.shown().items() if "." not in n and n not in (self.clock_name, self.reset)}
+        held = {tuple(c["connections"]["Q"]) for c in self.net.registers().values()}
+        name = min(shown, key=lambda n: (tuple(shown[n]) not in held, not 1 < len(shown[n]) <= 16, len(n) < 3, len(n)), default="signal")
+        low = "!" if self.reset and self.d.reset_low else ""
+        when = f"@({'negedge' if self.edge == 'negedge' else 'posedge'} {self.clock_name}) " if self.clock is not None else ""
+        test = f"{name} <= {min(100, (1 << len(shown[name])) - 2)}" if len(shown.get(name, [])) > 1 else name
+        text = f"my_rule: assert property ({when}{f'disable iff ({low}{self.reset}) ' if self.reset else ''}{test});" if when else f"always_comb my_rule: assert ({test});"
+        file = next((str(f) for f in self.d.sources() for m in verilog.modules(Path(f).read_text(errors="replace")) if m["name"] == self.top), None)
+        return text, file
 
     def offered(self, ways):
-        return [{"title": "Ready-made rules that fit", "columns": ["Rule", "Why"], "rows": [[w["rule"], w["why"]] for w in ways], "source": "counted"}] if ways else []
+        return ([{"title": "Ready-made rules that fit", "columns": ["Rule", "Why"], "rows": [[w["rule"], w["why"]] for w in ways], "source": "counted"}] if ways else []) + (
+            [{"title": "Looked likely, but a run breaks it", "columns": ["Rule", "What breaks it"], "rows": [[w["rule"], w["how"]] for w in self.broken], "source": "counted"}] if self.broken else [])
 
     def pickable(self) -> list:
         return [{"name": n, "bits": len(w)} for n, w in sorted(self.net.shown().items(), key=lambda x: (x[0].count("."), x[0]))][:400]
@@ -522,7 +610,8 @@ class Properties(Work):
 
     def result(self, items, props, ways, warnings):
         p = self.proof
-        judged = [i for i in items if i.kind != "assume"]
+        wrong = [i for i in items if i.guess and i.answer == "fails"]   # a guess of the stage's own that was wrong says nothing about the design
+        judged = [i for i in items if i.kind != "assume" and i not in wrong]
         lost = [m for q in props if (m := self.not_checked(q))]
         unread = [q for q in props if q.why_not]
         loose = [q for q in unread if q.kind == "assume"]
@@ -530,6 +619,7 @@ class Properties(Work):
         judged.sort(key=lambda i: (order[i.answer], i.cycle or 0))
         for i in judged:
             self.messages.append(self.message(i, loose))
+        self.messages += [self.message(i, loose) for i in sorted(wrong, key=lambda i: i.cycle)]
         if p.conflict is not None:
             which = [i for i in p.conflicting]
             self.messages.insert(0, {"level": "error", "file": next((i.file for i in which if i.file), None), "line": next((i.line for i in which if i.file), None), "code": "assumptions",
@@ -543,7 +633,7 @@ class Properties(Work):
         self.messages += [{**w, "text": w["text"][:300]} for w in warnings if "implicitly declared" in w["text"] or "multiple conflicting drivers" in w["text"]]
         fails = [i for i in judged if i.answer in ("fails", "never")]
         good = [i for i in judged if i.answer in ("proven", "reached")]
-        status = "fail" if fails else "pass" if len(good) == len(judged) and p.conflict is None and not unread and not any(i.empty for i in judged) and p.unsure == "" else "unknown"
+        status = "fail" if fails else "pass" if len(good) == len(judged) and not wrong and p.conflict is None and not unread and not any(i.empty for i in judged) and p.unsure == "" else "unknown"
         self.about_time()
         mine = [i for i in items if i.kind == "assume"]
         if mine and p.conflict is None:
@@ -552,16 +642,16 @@ class Properties(Work):
             self.caveats.append("An assumption couldn't be read and was left out. A proof still stands without it, but a failure may be one that it would have excluded.")
         count = lambda *a: sum(i.answer in a for i in judged)           # noqa: E731
         numbers = [{"name": n, "value": v, "source": "proven" if a == "proven" else "counted"} for n, a, v in
-                   (("Proven", "proven", count("proven")), ("Fail", "", count("fails")), (f"No failure in {self.depth(judged)} cycles, not proven", "", count("held")), ("Reached", "", count("reached")),
+                   (("Proven", "proven", count("proven")), ("Fail", "", count("fails")), ("Guesses that were wrong", "", len(wrong)), (f"No failure in {self.depth(judged)} cycles, not proven", "", count("held")), ("Reached", "", count("reached")),
                     ("Never possible", "proven", count("never")), ("Not reached", "", count("unreached")), ("Couldn't tell", "", count("unknown") + len(unread))) if v]
         proven = [i for i in judged if i.answer == "proven"]
         used = lambda a: "Not worked out" if any(i.rests is None for i in proven) else ", ".join(i.title for i in proven if a in i.rests) or "No proof"      # noqa: E731
         rows = [[self.place(a), used(a) if proven else "Nothing is proven"] for a in mine]
-        return {"status": status, "answer": self.answer(judged, unread), "messages": self.messages, "numbers": numbers, "views": self.views, "outputs": self.outputs, "caveats": self.caveats,
+        return {"status": status, "answer": self.answer(judged, unread, wrong), "messages": self.messages, "numbers": numbers, "views": self.views, "outputs": self.outputs, "caveats": self.caveats,
                 "tables": [*([{"title": "What was assumed", "columns": ["Assumption", "Needed for the proof of"], "rows": rows, "source": "counted"}] if mine else []), *self.offered([w for w in ways if w["rule"].replace(" ", "") not in {i.text.replace(" ", "") for i in items}])],
                 "printed": p.unsure if p.unsure not in ("", "assumptions") else "",
-                "data": {"properties": [self.data(i) for i in [*judged, *mine]], "not_checked": [{"kind": q.kind, "file": q.file, "line": q.line, "text": q.text, "why": q.why_not} for q in unread],
-                         "fitting": ways, "signals": self.pickable(), "forms": rules.FORM, "cycles": self.cycles, "reset_cycles": self.after, "clock": self.clock_name}}
+                "data": {"properties": [self.data(i) for i in [*judged, *wrong, *mine]], "not_checked": [{"kind": q.kind, "file": q.file, "line": q.line, "text": q.text, "why": q.why_not} for q in unread],
+                         "fitting": ways, "broken": self.broken, "tried_seconds": self.trying, "signals": self.pickable(), "forms": rules.FORM, "cycles": self.cycles, "reset_cycles": self.after, "clock": self.clock_name}}
 
     def name(self, i) -> str:
         return i.title + (f" in {i.where}" if i.where else "") + (f" ({Path(i.file).name}:{i.line})" if i.file and i.origin == "design" else "")
@@ -570,7 +660,7 @@ class Properties(Work):
         text = (f"{i.where}: " if i.where else "") + (i.title if i.origin == "design" else f"{i.title} [{i.text}]")
         return {"text": text[:140], "file": i.file, "line": i.line} if i.file else text[:140]
 
-    def answer(self, judged, unread) -> str:
+    def answer(self, judged, unread, wrong=()) -> str:
         p, n = self.proof, lambda *a: sum(i.answer in a for i in judged)
         if p.conflict is not None and not n("fails"):
             return "The assumptions contradict each other, so nothing here is proven."
@@ -588,8 +678,12 @@ class Properties(Work):
             out.append(f"{lost} couldn't be checked")
         if any(i.empty for i in judged):
             out.append("at least one was never put to the test")
-        text = "; ".join(out) + "."
-        return "The proven one holds in every run." if text == "1 is proven." else text[0].upper() + text[1:]
+        text = "; ".join(out) + "." if out else ""
+        text = "The proven one holds in every run." if text == "1 is proven." else text[:1].upper() + text[1:]
+        if wrong:
+            text += (f" {len(wrong)} suggested rule{'s don' if len(wrong) > 1 else ' doesn'}'t hold. {'They were guesses' if len(wrong) > 1 else 'It was a guess'} of this stage, so that is only a fault in the design "
+                     f"if you meant {'one of them' if len(wrong) > 1 else 'it'}.")
+        return text.strip()
 
     def depth(self, judged):
         return min((i.depth for i in judged if i.answer == "held"), default=self.cycles)
@@ -617,11 +711,13 @@ class Properties(Work):
         level = {"fails": "error", "never": "error", "proven": "warning" if i.empty else "info", "reached": "info"}.get(i.answer, "warning")
         title = f"{i.title}{' in ' + i.where if i.where else ''}"
         m = {"level": level, "file": i.file, "line": i.line, "code": WORDS[i.answer].lower(), "text": f"{WORDS[i.answer]}: {title}. {self.detail(i)}"}
+        if i.guess and i.answer == "fails":
+            m.update(level="info", code="wrong guess", text=f"A guess that was wrong: {title}. Cycle {i.cycle} breaks it. This stage suggested the rule, so it only matters if you meant it. Then press I meant this, or give the rule without the word guess.")
         more = [i.note, i.text if i.origin == "rule" else ""]
         if i.answer == "fails":
             m["cycle"] = i.cycle
             if i.run:
-                self.record(i, i.run, f"{title}, broken in cycle {i.cycle}"[:160], f"Broken in cycle {i.cycle}, the earliest there is: {title}.", i.cycle)
+                self.record(i, i.run, f"{title}, broken in cycle {i.cycle}"[:160], f"{'A guess that was wrong: broken' if i.guess else 'Broken'} in cycle {i.cycle}, the earliest there is: {title}.", i.cycle)
                 i.values = self.values(i, i.run, i.cycle)
                 more.append("There: " + ", ".join(f"{v['name']} = {v['value']}" for v in i.values[:8]))
             if loose:
@@ -644,7 +740,7 @@ class Properties(Work):
     def data(self, i) -> dict:
         inside = Path(i.file).resolve() if i.file else None
         file = str(inside.relative_to(self.d.path)) if inside and inside.is_relative_to(self.d.path) else i.file
-        return {"answer": i.answer if i.kind != "assume" else "assumed", "words": WORDS.get(i.answer) if i.kind != "assume" else "Assumed", "kind": i.kind, "title": i.title, "text": i.text, "from": i.origin, "file": file, "line": i.line,
+        return {"answer": i.answer if i.kind != "assume" else "assumed", "words": WORDS.get(i.answer) if i.kind != "assume" else "Assumed", "kind": i.kind, "title": i.title, "text": i.text, "from": i.origin, "guess": i.guess, "file": file, "line": i.line,
                 "where": i.where, "detail": self.detail(i) if i.kind != "assume" else "", "cycle": i.cycle, "depth": i.depth, "condition_came_up": None if i.empty is None else not i.empty,
                 "rests_on": None if i.rests is None else [self.name(a) for a in i.rests], "helped_by": [h.replace("kx_rule", "rule") for h in i.helped], "values": getattr(i, "values", []), "state": getattr(i, "state", None),
                 "hint": self.hints.get(i.name, ""), "run": getattr(i, "file_of_run", None)}

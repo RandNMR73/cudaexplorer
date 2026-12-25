@@ -45,8 +45,17 @@ helps is proven too, and is named beside the answer. More `induction` cycles can
 `order` and `written` find what is wrong, but on a right design they often end at *no failure in N cycles*: a proof needs to know what the memory holds, and the
 stage doesn't guess rules about that.
 
-Put `assume` in front to promise it about the inputs instead: `assume handshake(in_valid, in_ready, in_data)`. Without any rule, the stage lists the ones that fit
-the design's signals.
+Put `assume` in front to promise it about the inputs instead: `assume handshake(in_valid, in_ready, in_data)`. 
+
+### What it suggests
+
+The stage suggests rules that fit the design's signals. It suggests a range only for a counter that the design keeps down itself: one that is only set to numbers and
+stepped, and whose next value depends on a comparison with the limit. A register that is loaded from an input, or from another signal, gets none. Each suggestion is
+first tried for 20 cycles, for at most 8 seconds in all, and one that a run breaks isn't offered. It is listed apart with what breaks it, because it can still be a real
+fault: a counter that is compared with `<= 4` and gets to 5, or a FIFO that takes a word too many.
+
+A suggestion has `guess` before it: `guess range(count, 0, 8)`. When it breaks, that is told as a guess that was wrong, not as an error, and the stage neither passes nor
+fails on it. Leave out `guess`, or press *I meant this*, and it counts like your own. When nothing fits, the stage says so and shows how to write an assert.
 
 ## Two versions of a block
 
@@ -96,7 +105,7 @@ Gates' way leaves assertions out, as they make no gates. Here each one goes alon
 - Asynchronous resets act at the clock edge.
 - Not that something happens at last, only that nothing wrong happens.
 - Big multipliers and memories can take more time than there is. Prove the blocks around them, with smaller parameters.
-- It is the design as Yosys reads it, before gates and layout.
+- It is the design as its reader understood it (Yosys, or Verilator where Yosys can't), before gates and layout.
 
 ## How it is checked
 
