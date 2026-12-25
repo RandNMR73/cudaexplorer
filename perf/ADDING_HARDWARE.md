@@ -6,6 +6,7 @@ and you change no file outside it.
     python3 perf/check.py --new NAME      # makes perf/backends/NAME/
     python3 perf/check.py NAME            # lists what is still missing; run it until it says "complete"
     python3 perf/check.py NAME --grade    # runs your planted programs and grades the backend
+    python3 perf/check.py NAME --grade --answers FILE    # the same with programs from elsewhere; FILE is like cases.json and lies beside them
 
 ## What you write
 

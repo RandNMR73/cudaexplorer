@@ -54,7 +54,7 @@ def languages(mod) -> list[dict]:
 def planted(folder, case) -> Request:
     """The request for one row of cases.json: a file and function, or with `run` a whole program started in that folder."""
     run = tuple(str(folder / x[2:]) if x.startswith("./") else x for x in case.get("run", ()))
-    return Request(path=folder / case["file"], function=case.get("function"), threads=case.get("threads"), command=run)
+    return Request(path=folder / case["file"], function=case.get("function"), threads=case.get("threads"), inputs=dict(case.get("inputs") or {}), command=run)
 
 
 def names() -> list[str]:

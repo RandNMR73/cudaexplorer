@@ -114,6 +114,25 @@ class NewHardwareTest(unittest.TestCase):
         self.assertFalse(got["proof"]["ok"])
         self.assertTrue(got["time explained"]["ok"])
 
+    def test_other_programs_with_their_own_answers(self):
+        (check.new("toy") / "backend.py").write_text(TOY + "\n\ndef prove(slow, fixed, case):\n    assert slow.parent == fixed.parent and slow.is_file()\n    return {'ratio': 0.5, 'low': 0.4, 'high': 0.6}\n")
+        far = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, far)
+        for f in ("a.toy", "b.toy"):
+            (far / f).touch()
+        file, saved = far / "answers.json", far / "saved.json"
+        file.write_text(json.dumps([{"file": "a.toy", "cause": "dependency", "fixed": "b.toy"}, {"file": "b.toy", "cause": "compute"}]))
+        with unittest.mock.patch("sys.stdout", io.StringIO()) as said:
+            self.assertEqual(check.main(["toy", "--grade", "--answers", str(file), "--save", str(saved)]), 1)
+        self.assertIn("1 of 2", said.getvalue())            # both count, though neither says it is held out
+        self.assertIn("0.500 of the cost", said.getvalue())
+        self.assertEqual([r["got"] for r in json.loads(saved.read_text())["rows"]], ["dependency", "dependency"])
+        for rows, wrong in (([{"file": "a.toy", "cause": "magic", "fixed": "b.toy"}], "not a cause"), ([{"file": "c.toy", "cause": "compute"}], "no file c.toy"),
+                            ([{"file": "a.toy", "cause": "sync"}], "no fixed version"), ([], "not empty")):
+            file.write_text(json.dumps(rows))
+            with self.assertRaisesRegex(SystemExit, wrong):
+                check.grade("toy", say=lambda *_: None, answered=file)
+
     def test_it_asks_before_spending(self):
         (check.new("toy") / "backend.py").write_text(TOY.replace('COST = ""', 'COST = "a dollar"'))
         with self.assertRaises(PermissionError):
