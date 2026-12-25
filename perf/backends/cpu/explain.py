@@ -594,7 +594,8 @@ def _why(s, request) -> dict:
             threads, groups, rec, part = _only(s, prog, threads, groups, rec, slide)
             cost, rough = sum(t.cpu for t in threads.values()) / 1e9, min(1.0, 2 / len(rec.samples) ** 0.5)
             metric = {"name": f"{s.function}'s time on a core in the whole run", "unit": "seconds", "value": cost, "low": cost * (1 - rough), "high": cost * (1 + rough), "samples": len(rec.samples), "source": "sampled"}
-            caveats.insert(0, f"Explained in {s.program[0].name + "'s" if s.program else "the program's own"} run, with its real arguments and data: {s.function} took {part:.0%} of the {span / 1e9:.2f} s run's time on a core. "
+            whose = f"{s.program[0].name}'s" if s.program else "the program's own"
+            caveats.insert(0, f"Explained in {whose} run, with its real arguments and data: {s.function} took {part:.0%} of the {span / 1e9:.2f} s run's time on a core. "
                               "To see it with other sizes, give one of its arguments a value.")
         here = list(at[1] if at[0] == s.path.name else f"{at[0]}:{at[1]}" for at in sorted(missed) if at[0] in s.names)
         blind = f"The replay of its addresses didn't reach line{'s' * (len(here) > 1)} {', '.join(map(str, here[:4]))}, so cache misses there are in the unexplained part." if here else ""
