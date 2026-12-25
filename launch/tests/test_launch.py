@@ -79,6 +79,14 @@ class Views(Home):
         self.assertIn("At 56 registers or fewer, 36 would fit", said["registers"])
         self.assertTrue(said["slots"].startswith("Modelled: "))
 
+    def test_shared_memory_is_never_said_to_waste_memory(self):
+        own, near = [0, ALL, ["shared", "r", 4, [16 + 4 * i for i in range(32)]]], [1, ALL, ["global", "r", 4, [4096 + 4 * i for i in range(32)]]]
+        for steps, says in (([own], "touched only shared memory"), ([own, near], "Every load and store outside shared memory used nearly all it touched.")):
+            run = view.sound(made(trace=[{"warp": 0, "total": len(steps), "lost": 0, "steps": steps}]))
+            self.assertIn(says, {g["view"]: g["headline"] for g in view.glance(run)}["memory"])
+            self.assertEqual([f["name"] for f in view.instruction(run, 0)["facts"] if f["view"] == "memory"], ["Addresses"])
+        self.assertEqual([r["row"] for r in view.brief(view.view(run, "memory"), 1)["instructions"]], [1])
+
     def test_every_number_has_a_source(self):
         for run in [view.sound(made())] + [api.example(k) for k in api.EXAMPLES]:
             for name in view.VIEWS:

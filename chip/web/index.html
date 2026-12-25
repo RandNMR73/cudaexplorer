@@ -3,41 +3,37 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chip designer</title>
+<title>Chip design</title>
 <link rel="stylesheet" href="studio_tokens.css">
 <link rel="stylesheet" href="shell.css">
-<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="suite.css">
 </head>
 <body>
 <header class="top">
   <h1>Kernel explorer</h1>
   <nav class="kinds" aria-label="Hardware"><a href="/profile/">Profiler</a><a href="/cpu/">CPU</a><a href="/ide/#p=scratch&amp;t=guest_kernel">GPU</a><a href="/amd/">AMD</a><a href="/tt/">Tenstorrent</a><a href="/rtl/">RTL</a><a href="/chip/" aria-current="page">Chip</a><a href="/embedded/">Embedded</a><a href="/timeline/">Timeline</a><a href="/launch/">Launch</a></nav>
   <span class="grow"></span>
-  <button class="btn main" id="run" disabled>Run <kbd>⌘↵</kbd></button>
+  <select class="field" id="pick" aria-label="Design"></select>
+  <button class="btn" id="more">New or open…</button>
+  <button class="btn" id="save" disabled>Save <kbd>⌘S</kbd></button>
   <button class="btn quiet" id="commands" title="Commands">⌘K</button>
   <button class="btn quiet" id="help" aria-label="Help">?</button>
 </header>
 <main id="main">
-  <form class="pane" id="design" aria-label="Design">
-    <div class="head"><h2>Work</h2></div>
-    <div class="group"><div id="work"></div><p class="muted" id="workinfo"></p></div>
-    <div class="head"><h2>Chip</h2><span class="grow"></span><button class="btn quiet" type="button" id="reset" title="Every parameter back to its default">Reset</button></div>
-    <div class="body"><div class="group" id="params"></div>
-      <div class="group" id="made"></div></div>
-  </form>
-  <div id="right">
-    <section id="sum" aria-label="Answer" aria-live="polite"></section>
-    <div id="top">
-      <section class="pane" aria-label="The chip"><div class="head"><h2>How busy each part was</h2><span class="grow"></span><span id="scale" class="muted"></span></div>
-        <div class="body" id="chip"></div></section>
-      <section class="pane" aria-label="Reasons"><div class="head"><h2>What the grid did in each cycle</h2></div><div class="body" id="why"></div></section>
-    </div>
-    <div class="split row" id="s1" aria-label="Resize the two halves"></div>
-    <section class="pane" aria-label="More"><div class="head"><div id="tabs" class="tabs"></div><span class="grow"></span><span id="tools"></span></div><div class="body" id="out" role="tabpanel"></div></section>
+  <nav id="row" aria-label="Stages"></nav>
+  <div id="note" role="status" hidden></div>
+  <div id="cols">
+    <section class="pane" id="files" aria-label="Files"><div class="head"><h2>Files</h2><span class="grow"></span><button class="btn quiet" id="newfile" title="New file" aria-label="New file">+</button></div><div class="body" id="list"></div></section>
+    <section class="pane" id="code" aria-label="Source"><div class="head"><h2 id="file">Source</h2><span class="muted" id="fileinfo"></span></div><div class="body" id="editor"><div class="empty">Loading…</div></div></section>
+    <div class="split col" id="s1" aria-label="Resize source and results"></div>
+    <section class="pane" id="panel" aria-label="Stage"><div class="head"><h2 id="stage"></h2><span class="muted" id="with"></span><span class="grow"></span><button class="btn" id="stop" hidden>Stop</button><button class="btn main" id="run" disabled></button></div>
+      <div class="body" id="out"></div></section>
   </div>
 </main>
 <dialog id="about" aria-label="Help"></dialog>
+<dialog id="open" aria-label="New or open"></dialog>
+<script src="/ide/monaco_loader.js"></script>
 <script src="shell.js"></script>
-<script src="app.js"></script>
+<script src="suite.js"></script>
 </body>
 </html>

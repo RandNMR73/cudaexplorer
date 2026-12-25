@@ -63,10 +63,15 @@ gives the same to a page. Trees are large (90 MB for the tiny design), so a docu
 selection, and names every other in `missing` with its id. When a form in between is left out, `from` names the nearest one before it.
 
 Trees and C++ come from a second run of Verilator with the same settings as the simulator, so they are marked `rebuilt`. The C++ is a program that
-imitates the design; a chip is made from gates, which need Yosys. That isn't installed, and `missing` says so.
+imitates the design; a chip is made from gates, which need Yosys. This view doesn't run it, and `missing` says so.
 
 For Vortex the trees pass 100 MB each once the design is flattened, and 500 MB later. They are written out up to that point (38 passes), and each
 later pass is named without its tree. Vortex's first document takes 2 to 5 minutes and the tiny design's 10 seconds; after that, about a second.
+
+## A testbench's run
+
+[The chip design suite](CHIP_SUITE.md) opens the run of an ordinary testbench here. It has every signal by cycle and what the testbench reported, but no reasons for waits: nobody has said
+what that design's signals mean. **Simulate** can't repeat such a run from here, and says so; run it again in the suite. `python3 explorer.py rtl signals last 10 40` works on it as on any other.
 
 ## Change a design and compare
 
