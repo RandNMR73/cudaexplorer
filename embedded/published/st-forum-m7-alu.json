@@ -1,0 +1,49 @@
+{
+ "title": "Weird instruction throughput on STM32F756",
+ "author": "a user of ST's community forum",
+ "source": "https://community.st.com/stm32-mcus-products-25/weird-instruction-throughput-on-stm32f756-61607",
+ "weak": true,
+ "core": "cortex-m7",
+ "arch": "thumb",
+ "measured_on": "STM32F756, both caches on",
+ "method": "Eight sums side by side in a C loop, with the counter read before and after. The compiled loop isn't shown: a count down and a branch are assumed. Given here for one turn of eight.",
+ "blind": "The code was read first, with the results held back. The predictions were committed before anybody here read a result.",
+ "sequences": [
+  {
+   "name": "Eight adds",
+   "code": [
+    "add r0, r8",
+    "add r1, r8",
+    "add r2, r8",
+    "add r3, r8",
+    "add r4, r8",
+    "add r5, r8",
+    "add r6, r8",
+    "add r7, r8",
+    "subs r9, r9, #1",
+    "bne 1f"
+   ],
+   "predicted": 5.0,
+   "published": 5.52,
+   "said": "0.69 cycles an add, by the author and by another user. How the loop was compiled isn't shown."
+  },
+  {
+   "name": "Eight ors",
+   "code": [
+    "orr r0, r8",
+    "orr r1, r8",
+    "orr r2, r8",
+    "orr r3, r8",
+    "orr r4, r8",
+    "orr r5, r8",
+    "orr r6, r8",
+    "orr r7, r8",
+    "subs r9, r9, #1",
+    "bne 1f"
+   ],
+   "predicted": 5.0,
+   "published": 6,
+   "said": "0.75 cycles an or, by another user. The author had 2.25 at first, and never learned why."
+  }
+ ]
+}

@@ -7,8 +7,15 @@
 #include "calibrate.c"
 #undef main
 #define KEEP __attribute__((noinline, used)) static
-KEEP u64 ref(void *a) {                     /* the yardstick: run beside every other loop, so that the clock and the voltage of the moment cancel */
-  double x = 0.37, k = 3.99; LOOP(__asm__ volatile(R8("fmov d2,#1.0\nfsub d2,d2,%d0\nfmul d2,d2,%d0\nfmul %d0,d2,%d1\nadd x9,x9,#1\n") : "+w"(x) : "w"(k) : "v2", "x9");)
+KEEP u64 ref(void *a) {                     /* the yardstick: run beside every other loop, so that the clock and the voltage of the moment cancel. All of it is written out,
+                                               since two compilers' versions of the same C differed by a quarter in energy */
+  u64 it = 0;
+  while (now() < until) {
+    __asm__ volatile("mov x9,#0x51ec\nmovk x9,#0x1eb8,lsl #16\nmovk x9,#0xeb85,lsl #32\nmovk x9,#0x400f,lsl #48\nfmov d1,x9\nfmov d0,#0.375\nmov w10,#4096\n.p2align 6\n"
+       "1:\n" R8("fmov d2,#1.0\nfsub d2,d2,d0\nfmul d2,d2,d0\nfmul d0,d2,d1\nadd x9,x9,#1\n") "subs w10,w10,#1\nb.ne 1b\n" ::: "v0", "v1", "v2", "x9", "x10", "cc");
+    it += N0;
+  }
+  return it;
 }
 KEEP u64 e_nop(void *a) { LOOP(__asm__ volatile(R8("nop\nnop\nnop\nnop\n"));) }
 KEEP u64 e_wait(void *a) { double x = 1.7; LOOP(__asm__ volatile(R8("fsqrt %d0,%d0\nfadd %d0,%d0,%d0\n") : "+w"(x));) }

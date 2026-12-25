@@ -328,18 +328,26 @@ def _advice(causes, ideal, detail, instead=0.0, clock=1.0, samples=0):
     return out[:3]
 
 
-def _closed(s, prog, places, exact):
+REPLAYED = 3        # calls the replay looks at: see call.c
+
+
+def _closed(s, prog, places, exact, each):
     """The function's one loop, when its own instructions account for its exact cycles to within 5%: then no wait is left for a counter
-    to explain. None when there are other loops that matter, or time over."""
-    whole = sum(v["n"] for v in places.values())
+    to explain. None when there are other loops that matter, or time over.
+    A vectorized loop and the one for its leftover elements have the same lines, and can take the same cycles an instruction. So a loop also has
+    to move the bytes that a call moved in the `each` instructions a call took. If more than one still fits, or none does, the counters decide."""
+    whole, moved = (sum(v[k] for v in places.values()) for k in ("n", "bytes"))
+    fit = []
     for r in prog.regions:
         if r.loop and r.inner and r.function == s.function:
             mine = {x for o in r.ops if (x := prog.lines.find(o.addr))}
             if whole and sum(places[k]["n"] for k in mine if k in places) > 0.98 * whole:
+                if abs(each / len(r.ops) * sum(map(pipeline.moved, r.ops)) * REPLAYED / moved - 1) > 0.05:
+                    continue
                 r = prog.analyse(r)
                 if r.core and abs(exact / (r.core / len(r.ops)) - 1) <= 0.05:
-                    return r
-    return None
+                    fit.append(r)
+    return fit[0] if len(fit) == 1 else None
 
 
 @dataclass
@@ -363,15 +371,15 @@ class Run:
 
 
 def _timed(b, args):
-    """(cycles a call on performance cores, sorted; cycles an instruction there; did it run there at all; the energy of a call, or None). The system may move the thread at
-    any time, but it counts the two kinds of core apart, and a call takes the same instructions on both."""
+    """(cycles a call on performance cores, sorted; cycles an instruction there; did it run there at all; the energy of a call, or None;
+    instructions a call). The system may move the thread at any time, but it counts the two kinds of core apart, and a call takes the same instructions on both."""
     for _ in range(3):
         said = source.run(b, b.run, args, 15)
         rows = [list(map(int, x.split()[2:])) for x in said.splitlines() if x.startswith("@perf sample")]
-        fast = [r for r in rows if r[2] > 0.2 * (r[2] + r[4])]
+        fast, each = [r for r in rows if r[2] > 0.2 * (r[2] + r[4])], statistics.median((r[2] + r[4]) / r[0] for r in rows)
         if len(fast) >= min(3, len(rows)):
-            return sorted((r[2] + r[4]) / r[0] * r[3] / r[2] for r in fast), statistics.median(r[3] / r[2] for r in fast), True, spend.per_call(said)
-    return sorted((r[3] + r[5]) / r[0] for r in rows), statistics.median((r[3] + r[5]) / (r[2] + r[4]) for r in rows), False, None
+            return sorted((r[2] + r[4]) / r[0] * r[3] / r[2] for r in fast), statistics.median(r[3] / r[2] for r in fast), True, spend.per_call(said), each
+    return sorted((r[3] + r[5]) / r[0] for r in rows), statistics.median((r[3] + r[5]) / (r[2] + r[4]) for r in rows), False, None, each
 
 
 def _said(out):
@@ -385,7 +393,7 @@ def _function(s, b, costs, chip, request, lap) -> Run:
         raise Refused("It can't be watched while it runs. Give a file with a main.")
     replay = source.choose_inputs(s, b, request.inputs, chip)
     lap("choose inputs")
-    cyc, exact, fast, used = _timed(b, s.args("time", 0, 9))
+    cyc, exact, fast, used, each = _timed(b, s.args("time", 0, 9))
     metric = {"name": "one call", "unit": "cycles", "value": statistics.median(cyc), "low": cyc[0], "high": cyc[-1], "samples": len(cyc), "source": "measured"}
     lap("timed run")
     prog = Program(b, costs)
@@ -403,7 +411,7 @@ def _function(s, b, costs, chip, request, lap) -> Run:
         ins = v[2] + v[4]
         slide = int(re.search(r"^@perf image (\d+)", rec.out, re.M)[1])
         return {v[0]: Thread(v[0], *span, span[1] - span[0], ins, int(ins * exact), 0)}, slide, metric
-    alone = None if request.options.get("record") or not fast else _closed(s, prog, places, exact)
+    alone = None if request.options.get("record") or not fast else _closed(s, prog, places, exact, each)
     lap("read the code")
     return Run(source.sandboxed(b.tmp, b.run, *s.args("count", 450)), b.tmp, prog, 500, metric, threads, exact=exact, alone=alone, places=places, lines=lines, used=used,
                unsure="" if fast else "it only ever ran on efficiency cores, and the causes are worked out for performance cores")
@@ -778,8 +786,9 @@ def _energy(s, groups, prog, sampled, order, main, rec, used, run) -> dict:
     if s.function:
         if not used:
             return {"energy": energy.unknown("a calmer Mac: too few of the timed calls stayed on a performance core for the energy of a call to be told")}
+        at_one = spend.steady(used)
         shares = spend.share(used["joules"], used["hz"], used["seconds"] * used["hz"], groups, prog, sampled, s.path.name)
-        return {"energy": energy.of(used["joules"], used["seconds"], "estimate", "measured", spend.COVERS.format("one call"), low=used["low"], high=used["high"], steady=spend.steady(used),
+        return {"energy": energy.of(used["joules"], used["seconds"], "estimate", "measured", spend.COVERS.format("one call"), low=used["low"], high=used["high"], steady=at_one, steady_needs=None if at_one else spend.needs(),
                                     clock={"hz": used["hz"], "most": None, "kind": "measured"}, **shares)}
     each = spend.per_thread(rec.out)
     total, ticks = sum(e["joules"] for e in each.values()), sum(e["ticks"] for e in each.values())
