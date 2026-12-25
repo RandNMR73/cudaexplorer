@@ -18,6 +18,7 @@ extern void perf_call(void **, const double *, const size_t *);
 extern void *perf_address(void);
 extern const char perf_kinds[];               /* one letter a buffer: f float, d double, i whole number, c text; capitals are written to */
 extern const int perf_sizes[], perf_buffers, perf_scalars;
+extern const int perf_fields[][5];            /* s: an array of structs. Which buffer, then the place, kind, size and count of the numbers in each */
 #define ROOM (1ull << 30)
 #define UNDER (64ull << 20)
 static char *buf[32], *kept[32]; static size_t len[32]; static double num[32]; static size_t range_;
@@ -25,6 +26,17 @@ static u64 now(void) { return clock_gettime_nsec_np(CLOCK_UPTIME_RAW); }
 static void perf_fill(int i, size_t n) {
   uint32_t s = (uint32_t)(i + 1) * 2654435761u + 1; const int z = perf_sizes[i]; const char k = perf_kinds[i] | 32;
   u64 top = range_ ? range_ : 1;
+  if (k == 's') {
+    for (size_t j = 0; j < n; j++) for (int f = 0; perf_fields[f][0] >= 0; f++) if (perf_fields[f][0] == i) for (int q = 0; q < perf_fields[f][4]; q++) {
+      const int w = perf_fields[f][3], c = perf_fields[f][2] | 32; char *at = buf[i] + j * z + perf_fields[f][1] + q * w;
+      s ^= s << 13; s ^= s >> 17; s ^= s << 5;
+      if (c == 'f') { float v = 0.5f + (float)(s >> 9) / 8388608.0f; memcpy(at, &v, 4); }
+      else if (c == 'd') { double v = 0.5 + (double)(s >> 9) / 8388608.0; memcpy(at, &v, 8); }
+      else if (c == 'c') *at = q + 1 < perf_fields[f][4] ? 'a' + s % 26 : 0;
+      else { u64 v = w == 1 ? s % 2 : w == 2 ? s % (top < 32767 ? top : 32767) : s % top; memcpy(at, &v, w); }
+    }
+    return;
+  }
   for (size_t j = 0; j < n; j++) {
     s ^= s << 13; s ^= s >> 17; s ^= s << 5;
     if (k == 'f') ((float *)buf[i])[j] = 0.5f + (float)(s >> 9) / 8388608.0f;

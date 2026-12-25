@@ -14,6 +14,16 @@ file isn't changed.
   didn't give are made up, and the answer's first sentence says so, with the amount of data. In the record: `workload.made_up`, `workload.bytes`.
   When a real run was tried first, the answer says why it wasn't used.
 
+- **The `main` is in another file:** when exactly one program of the project calls the function itself, that program is run. With several, none is,
+  and the answer names them.
+
+**Other files.** A function that needs names from other files gets the files that define them, found through their text and symbol tables. They come from
+the project's `compile_commands.json`, each with its own flags, or from the folder the file is in. The answer lists them.
+
+**Structs.** Made-up arguments can be structs (by value, reference or pointer), arrays of structs, and `std::vector` and `std::span` of numbers or of
+plain structs. Each number in them can be given by name: `--set im.width=640`. Pointers to anything but numbers stay null, single bits, unions'
+other members and enums stay 0, and the answer lists what was left at 0. A function that follows such a pointer stops, and you're told so.
+
 A function that the compiler would merge into its callers is kept apart for this, and the answer says that too.
 
 ## Where the numbers come from
@@ -84,9 +94,11 @@ lost most samples twice, or more of the time couldn't be checked than the first 
 - Time in system libraries is `unexplained`, except for locks. Time in the kernel is `system`.
 - A program is run three times in a sandbox (four when samples were lost): recorded, plain, and with its addresses watched. It can't write outside a temporary folder, use the
   network or read your home folder, so a program that needs its data files will fail.
-- A function's arguments must be numbers or pointers to numbers. For others, give a file with a `main` that calls it.
+- Classes with virtual functions, linked data such as lists and trees, strings, maps and callbacks can't be made up as arguments. For those, the function needs a `main` that calls it.
+- Of a project, only its own source files are linked: not libraries it needs, generated files that don't exist yet, or assembly. A program gets no arguments
+  on its command line.
 - Made-up sizes fit in the first cache, though the function may reach more data by itself. Give your own (`n=1000000`) to see what memory costs.
-- Not covered: x86, Python, C++ templates and methods, OpenMP, Grand Central Dispatch, and programs with several source files.
+- Not covered: x86, Python, C++ templates by themselves (a function that uses one works), methods without a program that calls them, OpenMP and Grand Central Dispatch.
 
 ## Changed since the runs below, and not graded
 

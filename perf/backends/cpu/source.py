@@ -19,6 +19,7 @@ from functools import lru_cache
 from pathlib import Path
 from types import SimpleNamespace
 
+import made
 import project
 
 HERE = Path(__file__).resolve().parent
@@ -67,6 +68,9 @@ class Param:
     out: bool = False
     ref: bool = False
     value: float | None = None  # what it was given; a buffer's is its length
+    at: tuple | None = None     # (blob, place) when it is written into a struct
+    end: Param | None = None      # this length is kept as the end of that buffer, as std::vector does
+    fields: list = field(default_factory=list)      # (place, kind, size, count) in each element, when those are structs
 
 
 @dataclass
@@ -76,6 +80,8 @@ class Subject:
     flags: list
     params: list = field(default_factory=list)
     returns: str = "void"
+    blobs: list = field(default_factory=list)       # the arguments that are structs
+    passed: list = field(default_factory=list)      # the arguments in order: a parameter, or the number of a blob
     made_up: list = field(default_factory=list)
     range: int = 1
     bytes: int = 0              # what one call reaches
@@ -199,48 +205,175 @@ def signature(path, function, compiler, flags):
             for part in x.get("inner") or []:
                 if part.get("kind") == "BinaryOperator" and part.get("opcode") in ("<", "<=", ">", ">=", "!="):
                     bounds |= {y["referencedDecl"]["id"] for y in _walk(part) if y.get("kind") == "DeclRefExpr" and y.get("referencedDecl", {}).get("kind") == "ParmVarDecl"}
-    out = []
+    fields = {y.get("name") for x in _walk(d) if x.get("kind") in ("ForStmt", "WhileStmt", "DoStmt") for part in x.get("inner") or []
+              if part.get("kind") == "BinaryOperator" and part.get("opcode") in ("<", "<=", ">", ">=", "!=") for y in _walk(part) if y.get("kind") == "MemberExpr"}
+    out, blobs, passed, seen = [], [], [], {}
+
+    def plain(t):
+        if t not in seen:
+            seen[t] = _plain(t, path, compiler, flags)
+        return seen[t]
+    types = [x["type"].get("desugaredQualType") or x["type"]["qualType"] for x in parms]
+    known = _layouts(path, compiler, flags, types, plain)
     for i, x in enumerate(parms):
-        t = x["type"].get("desugaredQualType") or x["type"]["qualType"]
-        name = x.get("name") or f"argument{i + 1}"
+        t, name = types[i], x.get("name") or f"argument{i + 1}"
         if t.rstrip(" restrict_").endswith("*") or re.search(r"\*\s*(const|restrict|__restrict)?\s*(__restrict|restrict)?$", t):
-            inner = t[:t.rindex("*")].strip()
-            bare = _plain(inner, path, compiler, flags)
-            if bare not in KINDS:
-                raise Refused(f"{function}'s argument {name} is a {t}, which can't be made up. Give a file with a main that calls it.")
+            inner, how = t[:t.rindex("*")].strip(), "pointer"
+        else:
+            inner, how = t.removesuffix("&").strip(), "ref" if t.endswith("&") else "value"
+        bare = plain(inner)
+        if bare in KINDS and how == "pointer":
             k, size = KINDS[bare]
             out.append(Param(name, bare, "buffer", k, size, "const" not in inner))
-        elif (bare := _plain(t, path, compiler, flags)) in KINDS:
+            passed.append(out[-1])
+        elif bare in KINDS:
             k, size = KINDS[bare]
             length = k not in "fd" and size >= 2 and (x["id"] in bounds or bool(SIZE.search(name)))
-            out.append(Param(name, bare, "length" if length else "scalar", k, size, ref=t.endswith("&") and "const" not in t))
+            out.append(Param(name, bare, "length" if length else "scalar", k, size, ref=how == "ref" and "const" not in t))
+            passed.append(out[-1])
+        elif how == "pointer" and _indexed(d, x["id"]) and (p := _elements(name, inner, known, plain)):
+            out.append(p)
+            passed.append(p)
+        elif not t.endswith("&&") and (made_ := _struct(name, inner, how, len(blobs), known, plain, fields)):
+            blobs.append(made_[0])
+            passed.append(len(blobs) - 1)
+            out += made_[1]
         else:
             raise Refused(f"{function}'s argument {name} is a {t}, which can't be made up. Give a file with a main that calls it.")
+    if sum(p.role == "buffer" for p in out) > 32 or sum(p.role != "buffer" for p in out) > 32:
+        raise Refused(f"{function} takes more numbers and arrays than can be made up. Give a file with a main that calls it.")
     ret = d["type"]["qualType"].split("(")[0].strip()
-    return out, ret, d
+    return out, ret, d, blobs, passed
+
+
+def _layouts(path, compiler, flags, types, plain):
+    """How Clang lays out the structs among these types."""
+    want = []
+    for t in types:
+        t = re.sub(r"\b(const|volatile|restrict|__restrict)\b", "", t).strip().rstrip("&* ").strip()
+        v = made.vector(t)
+        t = v[1].removeprefix("const ").strip() if v else t
+        if plain(t) not in KINDS and "(" not in t and "*" not in t and t != "void":
+            want.append(t)
+    if not want:
+        return {}
+    with tempfile.TemporaryDirectory(prefix="perf-") as tmp:
+        f = Path(tmp) / f"types{path.suffix}"
+        f.write_text(f'#define main perf_their_main\n#include "{path}"\nint perf_sizes[] = {{{", ".join(f"sizeof({t})" for t in want)}}};\n')
+        _, out, _ = call([compiler, "-fsyntax-only", "-w", *flags, f"-I{path.parent}", "-Xclang", "-fdump-record-layouts", f], cwd=path.parent)
+    return made.layouts(out)
+
+
+def _indexed(d, ident):
+    """Does the function treat this pointer as an array?"""
+    def its(node):
+        while node.get("kind") in ("ImplicitCastExpr", "ParenExpr") and node.get("inner"):
+            node = node["inner"][0]
+        return node.get("kind") == "DeclRefExpr" and node.get("referencedDecl", {}).get("id") == ident
+    return any(x.get("kind") == "ArraySubscriptExpr" or x.get("opcode") in ("++", "--", "+", "-", "+=", "-=") for x in _walk(d) if any(its(y) for y in x.get("inner") or []))
+
+
+def _elements(name, t, known, plain):
+    """An array of structs, or None."""
+    got = made.members(t, known, plain, KINDS)
+    if not got:
+        return None
+    return Param(name, re.sub(r"\bconst\b", "", t).strip(), "buffer", "s", known[made.bare(t)][0], "const" not in t, fields=[(at, *KINDS[e], n) for _, at, what, e, n in got if what == "number"])
+
+
+def _struct(name, t, how, blob, known, plain, loops):
+    """(blob, the numbers and arrays in it) of one struct, vector or span; None when it can't be made up."""
+    kind, const = re.sub(r"^const\s+|\s+const$", "", t), bool(re.search(r"^const\b|\bconst$", t))
+    out = []
+
+    def many(at, what, e, label, element=None):
+        n = Param(f"{label}.size", "unsigned long", "length", "i", 8, at=(blob, at + 8))
+        if element:
+            element.name, element.at = label, (blob, at)
+        b = element or Param(label, e, "buffer", *KINDS[e], not const, at=(blob, at))
+        if what == "vector":
+            n.end = b
+        out.extend((b, n))
+    if v := made.vector(t):
+        e = plain(v[1])
+        element = None if e in KINDS else _elements(name, v[1], known, plain)
+        if e not in KINDS and not element:
+            return None
+        many(0, v[0], e, name, element)
+        return made.Blob(kind, 24 if v[0] == "vector" else 16, how), out
+    got = made.members(t, known, plain, KINDS)
+    if got is None or len(got) > made.MOST:
+        return None
+    b = made.Blob(kind, known[made.bare(t)][0], how)
+    for field_, at, what, e, n in got:
+        label = f"{name}.{field_}"
+        if what in ("vector", "span"):
+            many(at, what, e, label)
+        elif what == "pointer":
+            e, _, c = e.partition(" const")
+            out.append(Param(label, e, "buffer", *KINDS[e], not c and " const" not in t, at=(blob, at)))
+        elif what == "number" and n == 1:
+            k, size = KINDS[e]
+            last = field_.split(".")[-1]
+            length = k not in "fd" and size >= 2 and (last in loops or bool(made.SIZE.search(last)))
+            out.append(Param(label, e, "length" if length else "scalar", k, size, at=(blob, at)))
+        elif what == "number":
+            b.fixed.append((at, *KINDS[e], n))
+            b.made_up.append(f"the contents of {label}")
+        else:
+            b.made_up.append(f"{label} = 0")
+    return b, out
 
 
 def adapter(s: Subject) -> str:
-    kinds, sizes, args, decl, b, k = "", [], [], [], 0, 0
-    for p in s.params:
-        if p.role == "buffer":
-            kinds += p.kind.upper() if p.out else p.kind
-            sizes.append(p.size)
-            args.append(f"({p.type} *)b[{b}]")
-            b += 1
+    cpp = s.compiler == "clang++"
+    bufs, nums = [p for p in s.params if p.role == "buffer"], [p for p in s.params if p.role != "buffer"]
+    args, decl, once = [], [], []
+    for x in s.passed:
+        if isinstance(x, int):
+            b = s.blobs[x]
+            args.append(f"({b.type} *)perf_o{x}" if b.how == "pointer" else f"*({b.type} *)perf_o{x}")
+        elif x.role == "buffer":
+            args.append(f"({x.type} *)b[{bufs.index(x)}]")
         else:
-            if p.ref:
-                decl.append(f"{p.type} r{k} = ({p.type})s[{k}];")
-            args.append(f"r{k}" if p.ref else f"({p.type})s[{k}]")
-            k += 1
-    c = 'extern "C" ' if s.compiler == "clang++" else ""
+            k = nums.index(x)
+            if x.ref:
+                decl.append(f"{x.type} r{k} = ({x.type})s[{k}];")
+            args.append(f"r{k}" if x.ref else f"({x.type})s[{k}]")
+
+    def put(p, kind, value):
+        decl.append(f"{{ {kind} v = {value}; __builtin_memcpy(perf_o{p.at[0]} + {p.at[1]}, &v, sizeof v); }}")
+    for i, p in enumerate(bufs):
+        if p.at:
+            put(p, "char *", f"(char *)b[{i}]")
+    for k, p in enumerate(nums):
+        if p.end is not None:                       # a vector keeps where its data ends, and where its room does
+            put(p, "char *", f"(char *)b[{[x is p.end for x in bufs].index(True)}] + (size_t)s[{k}] * {p.end.size}")
+            decl.append(f"__builtin_memcpy(perf_o{p.at[0]} + {p.at[1] + 8}, perf_o{p.at[0]} + {p.at[1]}, 8);")
+        elif p.at:
+            put(p, p.type, f"({p.type})s[{k}]")
+    spell = {kind_size: t for t, kind_size in reversed(KINDS.items())}
+    for i, b in enumerate(s.blobs):
+        for at, kind, size, n in b.fixed:
+            t = spell[kind, size]
+            value = f"j + 1 < {n} ? 'a' + j % 26 : 0" if kind == "c" else f"0.5 + j / {n}.0" if kind in "fd" else "1 + j % 7"
+            once.append(f"for (int j = 0; j < {n}; j++) {{ {t} v = ({t})({value}); __builtin_memcpy(perf_o{i} + {at} + j * {size}, &v, {size}); }}")
+    if once:
+        decl.insert(0, f"static int ready; if (!ready) {{ ready = 1; {' '.join(once)} }}")
+    kinds = "".join(p.kind.upper() if p.out else p.kind for p in bufs)
+    table = [f"{{{i}, {at}, {ord(k)}, {size}, {n}}}" for i, p in enumerate(bufs) for at, k, size, n in p.fields]
+    room = "\n".join(f"static char perf_o{i}[{b.size}] __attribute__((aligned(64)));" for i, b in enumerate(s.blobs))
+    c = 'extern "C" ' if cpp else ""
     void = s.returns == "void"
     # the pointer is volatile, so the call can't be folded into the loop around it
     # these are made first because Python 3.9 takes no backslash inside an f-string's braces
     opening = 'extern "C" {' if c else ""
-    blank = [re.sub(r"[bs]\[(\d+)\]", "0", x) for x in args]
-    blank = ", ".join(a if not a.startswith("r") else f"*({p.type} *)0" for a, p in zip(blank, s.params))
+    blank = [a if a.startswith("*") else re.sub(r"[bs]\[(\d+)\]", "0", a) for a in args]
+    blank = ", ".join(a if not re.match(r"r\d", a) else f"*({x.type} *)0" for a, x in zip(blank, s.passed))
     sink = "" if void else f"static __typeof__(perf_f({blank})) volatile perf_sink;"
+    # a struct can't be stored in a volatile one in C++, and a reference can't be volatile
+    plain = _bare(s.returns) in KINDS or _bare(s.returns) in NAMED or s.returns.endswith("*") or not cpp
+    keep = "" if void else "perf_sink = " if plain else "(void)"
     return f"""#define main perf_their_main
 #include "{s.path}"
 #undef main
@@ -248,14 +381,16 @@ def adapter(s: Subject) -> str:
 {c}void perf_call(void **b, const double *s, const size_t *len);
 {c}void *perf_address(void);
 static __typeof__(&{s.function}) volatile perf_f = &{s.function};
-{sink}
-void perf_call(void **b, const double *s, const size_t *len) {{ (void)b; (void)s; (void)len; {' '.join(decl)} {'' if void else 'perf_sink = '}perf_f({', '.join(args)}); }}
+{room}
+{sink if plain else ''}
+void perf_call(void **b, const double *s, const size_t *len) {{ (void)b; (void)s; (void)len; {' '.join(decl)} {keep}perf_f({', '.join(args)}); }}
 void *perf_address(void) {{ return (void *)&{s.function}; }}
 {opening}
-extern const char perf_kinds[]; extern const int perf_sizes[], perf_buffers, perf_scalars;
+extern const char perf_kinds[]; extern const int perf_sizes[], perf_buffers, perf_scalars, perf_fields[][5];
 const char perf_kinds[] = "{kinds}";
-const int perf_sizes[] = {{{', '.join(map(str, sizes + [0]))}}};
-const int perf_buffers = {b}, perf_scalars = {k};
+const int perf_sizes[] = {{{', '.join(str(p.size) for p in bufs + [Param('', '', '', size=0)])}}};
+const int perf_fields[][5] = {{{', '.join(table + ['{-1, 0, 0, 0, 0}'])}}};
+const int perf_buffers = {len(bufs)}, perf_scalars = {len(nums)};
 {'}' if c else ''}
 """
 
@@ -455,6 +590,7 @@ def choose_inputs(s: Subject, b: Built, given: dict, chip):
     if unknown:
         raise Refused(f"{s.function} has no argument called {unknown[0]}. It has {', '.join(p.name for p in s.params)}.")
     lens = [p for p in s.params if p.role == "length" and p.name not in given]
+    s.made_up += [x for b in s.blobs for x in b.made_up]
     s.sized = bool(lens) and not any(p.role == "length" and p.name in given for p in s.params)
     for p in s.params:
         if p.name in given:
@@ -600,7 +736,7 @@ def subject(request, alone=False) -> Subject:
     if s.within:
         s.symbol = declared(path, s.function, s.compiler, flags).get("mangledName", "_" + s.function).removeprefix("_")
     elif s.function:
-        s.params, s.returns, _ = signature(path, s.function, s.compiler, flags)
+        s.params, s.returns, _, s.blobs, s.passed = signature(path, s.function, s.compiler, flags)
     return s
 
 
