@@ -41,6 +41,7 @@
     } else facts.push(["Biggest", "Not known: more is unexplained than any one cause explains."]);
     facts.push(["Total", h("span", {}, h("b", {}, cost(m.value, m.unit)), ` ${m.name}${spread}, ${m.samples} ${m.samples === 1 ? "run" : "samples"} `, kind(m.source), A.own.value < m.value ? h("span", {}, ` About ${cost(A.own.value, A.own.unit)} without this profiler `, kind(A.own.source)) : null)],
       ["Least possible", A.limits.length ? A.limits.slice(0, 1).map((l) => `${cost(l.value, l.unit)} for ${l.of}${l.gap ? `, so this takes ${l.gap < 1.1 ? "about that" : +l.gap.toPrecision(2) + " times as long"}` : ""}. Set by ${l.reason} (${l.source})${l.why ? `. ${l.why}` : ""}`) : "Not known for this work."]);
+    if (A.memory) facts.push(["Memory", h("span", {}, h("b", {}, KXFlame.amount(A.memory.peak, "B")), ` at the peak, ${time(A.memory.at)} after the start `, kind(A.memory.source), A.memory.lines[0] && A.memory.lines[0].share >= .1 ? h("span", {}, " Most of it from ", place(A.memory.lines[0]), `, ${KXFlame.amount(A.memory.lines[0].amount, "B")}.`) : ".", " ", h("span", { class: "muted" }, A.memory.why))]);
     if (A.energy !== undefined && A.program) facts.push(["Energy", energy()]);
     return h("section", { "aria-label": "The biggest bottleneck" }, back ? h("p", { style: "margin-bottom:8px" }, h("button", { class: "link", onclick: () => open(back.id) }, `Back to ${back.title}`)) : null, A.flags.map((x) => h("p", { class: "warnline" }, x)),
       h("p", { class: "what" }, `${A.title} on ${A.target.name}, ${when(A.when)}`),
@@ -134,6 +135,7 @@
       A.next.slice(0, 8).map((n) => h("div", { class: "tip-row" }, h("b", {}, n.name || S.labels[n.id] || "Unexplained"), ` can save at most ${pct(n.at_most.saves)}, down to ${cost(n.at_most.cost, n.at_most.unit)}`,
         n.where.length ? h("div", {}, n.where.slice(0, 3).flatMap((w) => [place(w), " ", slow(w), "  "])) : null, n.id === "unexplained" ? h("div", { class: "muted" }, n.evidence) : null,
         n.advice.map((a) => h("div", {}, told(a.try), h("div", { class: "muted" }, a.about ? `About ${a.about}. ` : "", gain(a), a.at_most || !a.why ? "" : " " + a.why))), n.tried.map((t) => h("div", { class: "muted" }, `Tried: ${t.note} (${t.verdict})`)))),
+      A.memory && A.memory.advice.length && A.memory.problem ? h("div", { class: "tip-row" }, h("b", {}, "Memory"), h("div", {}, A.memory.why), A.memory.advice.map((a) => h("div", {}, a.try + ". ", h("span", { class: "muted" }, `Saves at most ${KXFlame.amount(a.at_most, "B")}.`)))) : null,
       A.aside.map((x) => h("p", { class: "muted", style: "margin-top:8px" }, x.said)));
   }
 
@@ -141,6 +143,13 @@
     if (!A.goals.length) return section("What was tried", "", unknown("Nothing is recorded for this one. Attempts, with whether the results were still right, will be listed here, the failed ones too."));
     return section("What was tried", "", A.goals.map((g) => h("div", {}, h("p", {}, `${g.note || g.id}. ${g.stop ? g.stop.said : ""}`), table(["Attempt", "Verdict", "Cost", "Results", "Why"], g.attempts.map((x) => [x.note || String(x.n), x.verdict,
       x.ratio ? `${+x.ratio.value.toPrecision(3)}×` : "–", x.check.passed == null ? "Not checked" : x.check.passed ? "Right" : "Wrong", x.why]), [0, 1, 3, 4], "words"))));
+  }
+
+  /* The flame graph is made once for an answer, so that drawing the rest again keeps where it was zoomed. */
+  function memory() {
+    if (!A.program) return "";
+    if (!A.flame) return section("Memory and time by path of calls", "", unknown("Not known in this answer: it is from before the profiler kept paths of calls, or from hardware that doesn't. Run it again to have them."));
+    return A.graph ||= KXFlame.make(A.id, { held: A.held, others: A.flames, source, when });
   }
 
   /* ---------------- the right side */
@@ -240,7 +249,7 @@
 
   function draw() {
     const top = $("answer").scrollTop;
-    $("answer").replaceChildren(first(), since(), whole(), path(), advice(), attempts(), section("In a terminal", "", h("p", { class: "muted", style: "margin-bottom:6px" }, "This asks the same again. The page never starts a saved answer's program by itself."), h("pre", { class: "exact" }, A.again)));
+    $("answer").replaceChildren(first(), since(), whole(), path(), memory(), advice(), attempts(), section("In a terminal", "", h("p", { class: "muted", style: "margin-bottom:6px" }, "This asks the same again. The page never starts a saved answer's program by itself."), h("pre", { class: "exact" }, A.again)));
     $("answer").scrollTop = top;
   }
   const fail = (e) => $("answer").prepend(h("div", { class: "error", role: "alert" }, e.message));
@@ -371,8 +380,8 @@
   /* ---------------- help, keys, start */
   function about() {
     $("about").replaceChildren(h("div", { class: "help" }, h("h2", {}, "Program profiler"), h("p", {}, "Every answer of `why`: whole programs and single functions, on any hardware here. From the top: the biggest bottleneck, what changed since the run before, all the time by cause, the path through the run, and what to try. Each level adds up to the one above it."),
-      h("h3", {}, "Words"), h("dl", {}, [["Held up", "The part of the run in which nothing else moved forward because of this."], ["At most", "Arithmetic: something can't save more time than it takes. It is no prediction, and a part of the program's own time, without this profiler's."], ["Predicted", "The profiler's own guess of a gain. Nobody has tried it."], ["Unexplained", "Time no evidence gives a name. It is never spread over the causes."], ["Measured, Sampled, …", "Where a number comes from. A modelled one is computed, not measured."]].flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, b)])),
-      h("h3", {}, "Keys"), h("dl", {}, [["⌘K", "all commands"], ["[ and ]", "the piece of the path before and after"], ["1 to 5", "the tabs on the right"], ["?", "this help"]].flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, b)])), h("div", { class: "row", style: "margin-top:16px" }, h("button", { class: "btn", onclick: () => $("about").close() }, "Close"))));
+      h("h3", {}, "Words"), h("dl", {}, [["Held up", "The part of the run in which nothing else moved forward because of this."], ["At most", "Arithmetic: something can't save more time than it takes. It is no prediction, and a part of the program's own time, without this profiler's."], ["Predicted", "The profiler's own guess of a gain. Nobody has tried it."], ["Footprint", "What macOS counts as a program's memory: what it wrote to and hasn't given back. Files it only reads are not in it."], ["Still held at exit", "Memory nobody gave back before the end. It can be a leak, or something the program used until then."], ["Unexplained", "Time no evidence gives a name. It is never spread over the causes."], ["Measured, Sampled, …", "Where a number comes from. A modelled one is computed, not measured."]].flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, b)])),
+      h("h3", {}, "Keys"), h("dl", {}, [["⌘K", "all commands"], ["[ and ]", "the piece of the path before and after"], ["1 to 5", "the tabs on the right"], ["Arrows, Enter, Escape", "in the graph of paths: move, zoom in, zoom out"], ["?", "this help"]].flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, b)])), h("div", { class: "row", style: "margin-top:16px" }, h("button", { class: "btn", onclick: () => $("about").close() }, "Close"))));
     $("about").showModal();
   }
   const palette = KX.palette(() => [["Run a program…", runner], ...TABS.map(([id, t], i) => ["Show " + t, () => tabs(id), String(i + 1)]), ["Switch light and dark", KX.flip], ["Help", about, "?"], ...(S ? S.answers.slice(0, 60).map((r) => [`Open ${r.title}, ${when(r.when)}`, () => open(r.id)]) : [])]);
