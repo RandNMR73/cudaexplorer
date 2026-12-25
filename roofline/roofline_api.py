@@ -337,7 +337,7 @@ def floors(doc, point=None) -> dict:
         kind = "arithmetic" if x["id"] == "arithmetic" else "bandwidth" if x["id"] in (p.get("bytes") or {}) or x["id"].startswith("move") else "whole"
         count = total if kind == "arithmetic" else x.get("bytes")
         least = (x.get("range") or [x["seconds"]])[0]
-        out.append({"id": x["id"], "kind": kind, "what": x["what"], "least": x["seconds"], "count": count, "count_source": x["count"], "rate": count / x["seconds"] if count and x["seconds"] and unit == "s" else None,
+        out.append({"id": x["id"], "kind": kind, "what": x["what"], "least": x["seconds"], "least_range": x.get("range"), "count": count, "count_source": x["count"], "rate": count / x["seconds"] if count and x["seconds"] and unit == "s" else None,
                     "rate_source": x["ceiling_source"], "ceilings": x["ceiling"], "certain": x["certain"], "possible": not T or least <= T * reading.OVER, "notes": x.get("notes") or []})
         if x["id"] == "arithmetic":
             out[-1]["widest"] = _widest(p, chip, doc["cores"], doc.get("ghz"))

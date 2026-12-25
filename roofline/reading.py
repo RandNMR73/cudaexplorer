@@ -73,8 +73,11 @@ def limits(point, chip, cores, ghz=None) -> list:
             type_, form, how = _parts(kinds[0][0])
             what = f"arithmetic: {roof.said({'type': type_, 'form': form, 'how': how})}" + (", and others" if len(kinds) > 1 and kinds[1][1] > 0.1 * kinds[0][1] else "")
             ceil = [c for c in chip["ceilings"] if c["id"] in used]
+            loose = max([c["value"] / c["range"][0] for c in ceil if c.get("range")], default=1)
+            if loose > 1:
+                notes = [*notes, f"The runs that measured this ceiling differ by {loose - 1:.0%}, and the best one is used."]
             out.append({"id": "arithmetic", "what": what, "seconds": sec, "certain": point.get("ops_source") in ("counted", "measured") and not point.get("at_least") and all(c["source"] == "measured" for c in ceil), "notes": notes,
-                        "count": point.get("ops_source"), "ceiling": used, "ceiling_source": sorted({c["source"] for c in ceil})})
+                        **({"range": [sec, sec * loose], "loose": loose} if loose > 1 else {}), "count": point.get("ops_source"), "ceiling": used, "ceiling_source": sorted({c["source"] for c in ceil})})
     for level, b in (point.get("bytes") or {}).items():
         if b.get("read") is None or not b["read"] + (b["written"] or 0):
             continue
@@ -84,8 +87,13 @@ def limits(point, chip, cores, ghz=None) -> list:
         rate, total = _clocked(c, ghz), b["read"] + b["written"]
         one = {"id": level, "what": f"the bandwidth of {roof.level_said(chip, level)}", "seconds": total / rate, "bytes": total, "certain": b["source"] in ("counted", "measured") and c["source"] == "measured",
                "notes": [], "count": b["source"], "ceiling": c.get("between") or [c["id"]], "ceiling_source": [c["source"]], "rate": rate}
-        if b.get("range"):
-            one["range"] = [x / rate for x in b["range"]]
+        loose = c["value"] / c["range"][0] if c.get("range") else 1         # how much lower the roof was in its worst run
+        if b.get("range") or loose > 1:
+            low, high = b.get("range") or [total, total]
+            one["range"] = [low / rate, high / rate * loose]
+        if loose > 1:
+            one["loose"] = loose
+            one["notes"].append(f"The runs that measured this ceiling differ by {loose - 1:.0%}, and the best one is used.")
         out.append(one)
     out += [dict(x, notes=x.get("notes", [])) for x in point.get("own") or []]
     for x in out:
@@ -274,7 +282,7 @@ def read(point, chip, cores, ghz=None) -> dict:
         state = "waits"
         says = f"No ceiling is near: the closest, {top['what']}, explains {_pct(share)} of the time. Most of it is waiting (for earlier results, for memory's latency, or for branches guessed wrong), and that comes before any ceiling." + (f" At most {_times(1 / share)} without changing the work." if share >= 0.01 else "")
     if top.get("share_range") and top["share_range"][1] > 1.1 * top["share_range"][0] and not over:
-        says += f" Between {_pct(top['share_range'][0])} and {_pct(min(1, top['share_range'][1]))}, by which lines the cache keeps."
+        says += f" Between {_pct(top['share_range'][0])} and {_pct(min(1, top['share_range'][1]))}, by {' and '.join((['which lines the cache keeps'] if (point['bytes'].get(top['id']) or {}).get('range') else []) + (['which run measured the ceiling'] if top.get('loose') else [])) or 'what is not known'}."
     second = next((x for x in ls if x is not top and x["share"] >= 0.7 * top["share"] and x["share"] > 0.4), None)
     if second and not over:
         says += f" {second['what'][:1].upper()}{second['what'][1:]} is close behind, at {_pct(second['share'])}: lifting only one of them gives at most {_times(top['share'] / second['share'])}."

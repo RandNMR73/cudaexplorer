@@ -252,6 +252,36 @@ class Sources(unittest.TestCase):
         self.assertEqual((p["ops"], p["ops_source"], p["bytes"]["l1"]), ({"f32.vector.fma": 2048}, "simulated", {"read": 8192, "written": 4096, "source": "simulated"}))
 
 
+class Repeats(unittest.TestCase):
+    """A roof whose runs disagree carries their range, and so does every limit that rests on it."""
+
+    def made(self, runs):
+        import tempfile
+        a = {"kind": "bytes", "cores": "P", "threads": 4, "level": "mem", "mix": "read", "size": 1, "tries": len(runs),
+             "runs": [{"second": v, "middle": v, "cycle": 10.0, "cycle_middle": 10.0, "cycle_low": 10.0, "cycle_high": 10.0, "ghz": 3.6, "samples": 9, "of": 9, "nj": None, "when": "2026-12-25", "load": 1.0} for v in runs]}
+        was = ceilings.MEASURED
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "apple_m3.json").write_text(json.dumps({"p_cores": 4, "e_cores": 4, "answers": {"P4.mem.read": a}}))
+            ceilings.MEASURED = Path(tmp)
+            try:
+                return ceilings.load("apple_m3")
+            finally:
+                ceilings.MEASURED = was
+
+    def test_runs_that_agree(self):
+        c = next(x for x in self.made([99e9, 100e9])["ceilings"] if x["id"] == "P4.mem.read")
+        self.assertEqual((c["value"], c["runs"], "range" in c), (100e9, 2, False))
+
+    def test_runs_that_do_not(self):
+        chip = self.made([100e9, 80e9, 90e9])
+        c = next(x for x in chip["ceilings"] if x["id"] == "P4.mem.read")
+        self.assertEqual((c["value"], c["range"]), (100e9, [80e9, 100e9]))
+        x = next(x for x in reading.limits(point(1.0, {}, mem=40e9), chip, "P4") if x["id"] == "mem")
+        self.assertAlmostEqual(x["seconds"], 0.4)
+        self.assertEqual([round(v, 6) for v in x["range"]], [0.4, 0.5])
+        self.assertIn("differ by 25%", x["notes"][0])
+
+
 class Floors(unittest.TestCase):
     """What the rest of the profiler calls: roofline_api.floors."""
 

@@ -51,6 +51,7 @@ ceilings that follow a core's clock. `source` is `measured`, `published` or `mod
 | --- | --- |
 | `unit`, `time`, `time_source` | seconds (`s`) or `cycles`, and how long the point took, or null |
 | `limits` | the closest first: `{id, kind, what, least, count, count_source, rate, rate_source, ceilings, certain, possible, notes}`. `kind` is `arithmetic`, `bandwidth`, `latency` or `whole` (the answer's own limit) |
+| `least_range` | on a limit whose count or rate isn't one number: the least time at its lowest and its highest, or null. `least` uses the best run of the ceiling |
 | `widest` | on the limit `arithmetic`: the least time of the same operations with the chip's widest instructions of each type, or null. `least` is for the instructions as they are, so scalar code can be near `least` and far from this. On `whole_number` it is null: which of that is work on data, and which finds addresses and counts turns, isn't told apart |
 | `possible` | false when the limit is longer than the run itself, so the count or the rate is wrong. Never aim at one of these |
 | `least`, `least_by` | the longest of the possible limits: the target |

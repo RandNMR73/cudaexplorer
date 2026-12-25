@@ -3,7 +3,10 @@ a second each level gives in each mix of reads and writes. One performance core,
 
     python3 roofline/measure_mac.py             what isn't measured yet, a few seconds a question
     python3 roofline/measure_mac.py --turn      about 40 seconds of it, saved; ends with 1 when nothing is left
-    python3 roofline/measure_mac.py --again ID  that question afresh (add, or a part of an id)
+    python3 roofline/measure_mac.py --again ID  one more run of that question (an id, or a part of one)
+
+Every question is run three times, the others in between, and all runs are kept. A roof is the best of them, since nothing makes a core do more than it can. Where the
+runs differ by more than 3%, the roof carries their range (ceilings.py).
 
 One core's rates are counted in its own cycles, so a busy Mac hardly changes them. Several cores need the Mac to themselves: a sample counts only when
 every thread had its core at least 90% of the time, and what never got such a sample isn't written down as a ceiling.
@@ -23,6 +26,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "measured"
 KB, MB = 1 << 10, 1 << 20
+RUNS, TRIES = 3, 9                  # runs of each question, and how often to try for them
 
 # id: (type, scalar or vector, what is done, instruction, operations each does). Twenty-four results in flight, so that no instruction waits for another.
 ARITHMETIC = {
@@ -99,6 +103,7 @@ static void *work(void *x) {
 }
 int main(int argc, char **argv) {
   threads = atoi(argv[1]); slow = atoi(argv[2]); samples = atoi(argv[3]); window = strtoull(argv[4], 0, 10) * 1000; bytes = strtoull(argv[5], 0, 10);
+  if (slow) pthread_set_qos_class_self_np(QOS_CLASS_BACKGROUND, 0);      /* who waits for a thread lends it its own priority, and that took it to a fast core */
   pthread_t t[64];
   for (int i = 0; i < threads; i++) pthread_create(&t[i], 0, work, (void *)(intptr_t)i);
   for (int i = 0; i < threads; i++) pthread_join(t[i], 0);
@@ -193,8 +198,8 @@ def ask(q):
         share = min(r[2] / r[1] for r in rows)
         good.append({"share": share, "second": sum(r[0] * each / r[1] for r in rows) * 1e9, "cycle": sum(r[0] * each / max(1, r[3] + r[4]) for r in rows),
                      "ghz": statistics.mean((r[3] + r[4]) / max(1, r[2]) for r in rows), "nj": rows[0][5] / (rows[0][0] * each) if len(rows) == 1 else None})
-    if not good:
-        return {"refused": "No sample ran on this kind of core."}
+    if len(good) < 3:
+        return {"refused": "Fewer than three samples stayed on this kind of core."}
     alone = [g for g in good if g["share"] >= 0.9]
     if threads > 1 or about.get("level") == "mem":
         if len(alone) < 3:
@@ -219,16 +224,18 @@ def main(argv=None):
     kept = json.loads(file.read_text()) if file.is_file() else {"chip": ident, "name": name, "p_cores": int(say("hw.perflevel0.physicalcpu") or 0), "e_cores": int(say("hw.perflevel1.physicalcpu") or 0),
                                                               "how": "python3 roofline/measure_mac.py", "answers": {}}
     again = argv[argv.index("--again") + 1] if "--again" in argv else None
-    left = [q for q in questions(kept["p_cores"], kept["e_cores"]) if again and again in q[0] or not again and "second" not in kept["answers"].get(q[0], {})]
+    have = lambda q: kept["answers"].get(q[0], {})  # noqa: E731
+    left = [q for q in questions(kept["p_cores"], kept["e_cores"]) if again and again in q[0] or not again and len(have(q).get("runs", [])) < RUNS and have(q).get("tries", 0) < TRIES]
+    left.sort(key=lambda q: have(q).get("tries", 0))        # all of them once before any of them twice, so that the runs of one lie apart
     start = time.time()
     for q in left:
         if "--turn" in argv and time.time() - start > 40:
             return 0
-        old, got = kept["answers"].get(q[0]), ask(q)
-        if "refused" in got and old and "second" in old:
-            print(q[0], got["refused"], "The older answer stays.", flush=True)
-            continue
-        kept["answers"][q[0]] = {**q[1], **{k: float(f"{v:.5g}") if isinstance(v, float) else v for k, v in got.items()}, "when": datetime.date.today().isoformat(), "load": round(os.getloadavg()[0], 1)}
+        old, got = have(q), ask(q)
+        runs, tries = old.get("runs", []), old.get("tries", 0) + 1
+        if "refused" not in got:
+            runs = [*runs, {**{k: float(f"{v:.5g}") if isinstance(v, float) else v for k, v in got.items()}, "when": datetime.datetime.now().isoformat(timespec="minutes"), "load": round(os.getloadavg()[0], 1)}]
+        kept["answers"][q[0]] = {**q[1], "tries": tries, "runs": runs, **({} if runs else {"refused": got["refused"]})}
         kept["answers"] = dict(sorted(kept["answers"].items()))
         file.write_text(json.dumps(kept, indent=0) + "\n")
         print(q[0], got.get("refused") or f"{got['cycle']:.2f} a cycle, {got['second'] / 1e9:.1f} G a second, {got['samples']} of {got['of']} samples", flush=True)

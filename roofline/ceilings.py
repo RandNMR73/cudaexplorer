@@ -81,6 +81,7 @@ def _source(f):
 
 # ---------------------------------------------------------------- Apple's chips
 
+AGREE = 1.03                        # runs further apart than this give the roof a range
 LANES = {"f64": 2, "f32": 4, "f16": 8, "i32": 4, "i16": 8, "i8": 16, "i64": 2}
 
 
@@ -91,7 +92,7 @@ def _mac(chip):
     count = {u["id"]: u.get("count") for u in chip["units"]}
     p, e = p or count.get("p_core") or 0, e or count.get("e_core") or 0
     clock = {k: _fact(chip, f"{k.lower()}_core", "Clock while measuring") for k in "PE"}
-    ghz = {k: max([v["value"] if v else 0] + [a.get("ghz") or 0 for a in kept["answers"].values() if a.get("cores") == k and a.get("threads") == 1]) for k, v in clock.items()}
+    ghz = {k: max([v["value"] if v else 0] + [r["ghz"] for a in kept["answers"].values() if a.get("cores") == k and a.get("threads") == 1 for r in a.get("runs", [])]) for k, v in clock.items()}
     scopes = [{"id": "P1", "name": "one performance core", "ghz": ghz["P"], "cores": 1}]
     if e:
         scopes.append({"id": "E1", "name": "one efficiency core", "ghz": ghz["E"], "cores": 1})
@@ -100,17 +101,26 @@ def _mac(chip):
         scopes += [{"id": f"E{e}", "name": f"all {e} efficiency cores", "ghz": ghz["E"], "cores": e}, {"id": f"all{p + e}", "name": f"all {p + e} cores", "ghz": None, "cores": p + e}]
     for ident, a in kept["answers"].items():
         scope = ident.split(".")[0]
-        if "second" not in a:
+        if not a.get("runs"):
             unknown.append({"id": ident, "why": a.get("refused", "Not measured yet.")})
             continue
-        when = f"measured on this chip on {a['when']}: python3 roofline/measure_mac.py --again {ident}"
         one = a["threads"] == 1
         core_bound = one and a.get("level") != "mem" and a.get("form") != "unit"          # it follows the core's clock, so it is kept per cycle
-        value = a["cycle"] * ghz[a["cores"]] * 1e9 if core_bound else a["second"]
-        note = f"{a['cycle']:.3g} a cycle at {ghz[a['cores']]:.2f} GHz" if core_bound else f"the best of {a['samples']} samples; the middle one was {a['middle'] / 1e9:.3g} G a second"
-        more = {"cycle": a["cycle"]} if core_bound else {}
-        if a.get("nj"):
-            more["joules"] = a["nj"] * 1e-9
+        by, scale = ("cycle", ghz[a["cores"]] * 1e9) if core_bound else ("second", 1)
+        runs = sorted(a["runs"], key=lambda r: r[by])
+        best, n = runs[-1], len(runs)
+        value = best[by] * scale
+        when = f"measured on this chip, {n} run{'s' if n > 1 else ''}, the best on {best['when'][:10]}: python3 roofline/measure_mac.py --again {ident}"
+        note = f"{best['cycle']:.3g} a cycle at {ghz[a['cores']]:.2f} GHz" if core_bound else f"at {best['ghz']:.2f} GHz"
+        more = {"cycle": best["cycle"]} if core_bound else {}
+        more["runs"] = n
+        if value > AGREE * runs[0][by] * scale:
+            more["range"] = [runs[0][by] * scale, value]
+            note += f"; its {n} runs gave {runs[0][by] * scale / 1e9:,.4g} to {value / 1e9:,.4g} G a second"
+        else:
+            note += f"; {n} runs agree within {100 * (value / (runs[0][by] * scale) - 1):.1f}%" if n > 1 else "; one run"
+        if best.get("nj"):
+            more["joules"] = best["nj"] * 1e-9
         if a["kind"] == "arithmetic":
             out.append(_ceiling("arithmetic", value, "measured", when, cores=scope, type=a["type"], form=a["form"], how=a["how"], each=a["each"], note=note, **more))
         else:
@@ -142,13 +152,13 @@ def _mac(chip):
         for c in [c for c in out if c["cores"] == f"{k}1" and n and c.get("cycle") and (c["kind"] == "arithmetic" or c["level"] == "l1")]:
             ident = c["id"].replace(f"{k}1.", f"{scope}.", 1)
             if ident not in have:
-                out.append({**{x: v for x, v in c.items() if x != "joules"}, "id": ident, "cores": scope, "value": c["value"] * n, "source": "modelled", "from": f"{n} times one core's: {c['id']}", "note": "The clock may fall when all of them work"})
+                out.append({**{x: v for x, v in c.items() if x not in ("joules", "runs", "range")}, **({"range": [v * n for v in c["range"]]} if "range" in c else {}), "id": ident, "cores": scope, "value": c["value"] * n, "source": "modelled", "from": f"{n} times one core's: {c['id']}", "note": "The clock may fall when all of them work"})
     if e:
         by = {c["id"]: c for c in out}
         for c in [c for c in out if c["cores"] == f"P{p}"]:
             other, ident = by.get(c["id"].replace(f"P{p}.", f"E{e}.", 1)), c["id"].replace(f"P{p}.", f"all{p + e}.", 1)
             if other and ident not in have and (c["kind"] == "arithmetic" or c["level"] == "l1"):
-                out.append({**{x: v for x, v in c.items() if x not in ("cycle", "joules")}, "id": ident, "cores": f"all{p + e}", "value": c["value"] + other["value"], "source": "modelled", "from": f"{c['id']} and {other['id']} together", "note": ""})
+                out.append({**{x: v for x, v in c.items() if x not in ("cycle", "joules", "runs", "range")}, "id": ident, "cores": f"all{p + e}", "value": c["value"] + other["value"], "source": "modelled", "from": f"{c['id']} and {other['id']} together", "note": ""})
     apple = re.search(r"Apple states (\d+)", whole.get("note", ""))
     if apple:
         out.append(_ceiling("bytes", int(apple[1]) * 1e9, "published", f"Apple, as cache/chips/{chip['id']}.json quotes it", cores=f"all{p + e}" if e else f"P{p}", level="mem", mix="read", note="for the whole chip, the graphics cores with it"))
@@ -318,5 +328,6 @@ def bandwidth(chip, cores, level, read=None, written=None):
         return a
     t = (x - below) / (above - below)
     mixed = lambda k: 1 / ((1 - t) / a[k] + t / b[k])  # noqa: E731
+    low = lambda c: (c.get("range") or [c["value"]])[0]  # noqa: E731
     far = above - below > 0.5                               # only pure reads and pure writes are known: together they may do better than either
-    return {**(a if t < 0.5 else b), **({"source": "modelled"} if far else {}), "value": mixed("value"), **({"cycle": mixed("cycle")} if "cycle" in a and "cycle" in b else {}), "between": [a["id"], b["id"]]}
+    return {**(a if t < 0.5 else b), **({"source": "modelled"} if far else {}), "value": mixed("value"), **({"range": [1 / ((1 - t) / low(a) + t / low(b)), mixed("value")]} if "range" in a or "range" in b else {}), **({"cycle": mixed("cycle")} if "cycle" in a and "cycle" in b else {}), "between": [a["id"], b["id"]]}
