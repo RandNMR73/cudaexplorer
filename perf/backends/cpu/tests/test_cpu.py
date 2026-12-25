@@ -220,6 +220,20 @@ class Causes(unittest.TestCase):
         self.assertGreater(dropped, 0.2)
         self.assertEqual(g.unchecked, 0)
 
+    def test_the_recorders_own_instructions_are_not_the_programs(self):
+        t = explain.Thread(1, 0, 10**9, 1e9, 130000, 10**6, 0)
+        samples = [collect.Sample(i * 10**6, 1, "main", 4, True, 64, ()) for i in range(100)]
+        rec = mock.Mock(samples=samples, steps=lambda micros: [(a, b, {"FIXED_CYCLES": 10000, "FIXED_INSTRUCTIONS": 1300}) for a, b in zip(samples, samples[1:])])
+        prog = mock.Mock(find=lambda pc: (pipeline.Region("walk", [], 0, 1, True), ("walk", 0, 1)))
+        extra = explain._recorders(rec, {1: t}, 100000)
+        self.assertEqual(extra, 300)
+        groups, _ = explain._steps(rec, 1000, {1: t}, prog, 0, extra)
+        g = groups["walk", 0, 1]
+        self.assertAlmostEqual(g.counts["FIXED_CYCLES"] / g.counts["FIXED_INSTRUCTIONS"], 10, delta=0.01)
+        self.assertEqual(g.unchecked, 0)
+        for threads, plain in (({1: t}, 0), ({1: t}, 200000), ({1: t, 2: t}, 100000)):       # not known, fewer than before, several threads
+            self.assertEqual(explain._recorders(rec, threads, plain), 0)
+
     def test_steps_that_dont_fit_the_exact_counts_are_unexplained(self):
         for name, each, thread, least in (("they disagree", lambda i: 2000, {"cyc": 5 * 10**6, "cyc_e": 0}, 0.59),
                                           ("it hardly ran on these cores", lambda i: 5000, {"cyc": 5 * 10**6, "cyc_e": 48 * 10**5, "ins_e": 960000}, 1.0)):
@@ -231,6 +245,27 @@ class Causes(unittest.TestCase):
                 got = explain._per_thread(t, {g.key: g}, COSTS, False)
                 self.assertGreaterEqual(got["unexplained"] / 1e9, least)
                 self.assertAlmostEqual(sum(got.values()), 1e9, delta=1)
+
+    def test_loops_that_take_turns_faster_than_the_samples_get_their_own_counts(self):
+        def loops(entered):
+            groups, places, lines = {}, {}, {}
+            for f, at, size, steps in (("slow", 0, 4, 60), ("quick", 100, 8, 40)):       # both move 16 bytes a turn
+                ops = [pipeline.decode(at, "ldr", "q0, [x0], #0x10"), *(pipeline.decode(at + 4 * i, "add", "x9, x9, #0x1") for i in range(1, size))]
+                lines[at], places[f] = f, Counter(bytes=16 * 100 * explain.REPLAYED)     # a hundred turns a call
+                groups[f] = explain.Group((f,), {0: (pipeline.Region(f, ops, at, at + 4 * size - 4, True), steps)}, Counter(FIXED_INSTRUCTIONS=1000 * steps, FIXED_CYCLES=800 * steps, MISSES=5 * steps),
+                                          800.0 * steps, steps=steps, entered=round(entered * steps))
+            return groups, mock.Mock(lines=mock.Mock(find=lines.get)), places
+        rate = lambda g: g.counts["FIXED_CYCLES"] / g.counts["FIXED_INSTRUCTIONS"]  # noqa: E731
+        groups, prog, places = loops(0.5)
+        explain._unblend(groups, prog, places, 1200)
+        self.assertAlmostEqual(rate(groups["slow"]), 0.8 * 0.6 / (1 / 3))
+        self.assertAlmostEqual(rate(groups["quick"]), 0.8 * 0.4 / (2 / 3))
+        self.assertEqual([round(sum(g.counts[k] for g in groups.values())) for k in ("FIXED_INSTRUCTIONS", "FIXED_CYCLES", "MISSES")], [100000, 80000, 500])
+        for name, entered, each in (("one after the other", 0.02, 1200), ("something else ran too", 0.5, 1500), ("a whole program", 0.5, 0)):
+            with self.subTest(name):
+                groups, prog, places = loops(entered)
+                explain._unblend(groups, prog, places, each)
+                self.assertEqual([rate(g) for g in groups.values()], [0.8, 0.8])
 
     def test_the_few_instructions_around_a_loop_belong_to_it(self):
         op = pipeline.decode(0, "add", "x0, x0, #0x1")
