@@ -278,10 +278,10 @@ def hardware(name, target=None, only=(), room=ROOM) -> dict:
 
 
 NOT_HERE = [
-    {"title": "Gates", "why": "Turning the design into gates needs a synthesis tool, and Yosys isn't installed.",
-     "how": "brew install yosys, with your agreement: it was not installed here. Yosys reads only a part of SystemVerilog, so a design such as Vortex may also need sv2v or a plugin."},
+    {"title": "Gates", "why": "This document stops at the simulator's program. Turning a design into gates is a stage of the chip design suite, and needs Yosys.",
+     "how": "python3 explorer.py chip gates FOLDER, for a folder with the design's files. Yosys reads only a part of SystemVerilog, so a large design such as Vortex may need more preparation."},
     {"title": "Standard cells, placement and wires", "why": "They need gates first, a factory's cell library and a layout tool. Area, clock speed and power come only from there.",
-     "how": "Yosys, then OpenROAD with an open library such as SKY130 or ASAP7. None is installed."}]
+     "how": "python3 explorer.py chip stages says which of these stages work on this computer."}]
 
 
 def marked_lines(text, marker) -> list:

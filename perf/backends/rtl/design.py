@@ -294,6 +294,9 @@ def load(name, folder=None) -> Design:
     """The checked description, or Wrong with every fault in it. The name is one in designs/, or the path of any folder with a design.py;
     +NAME=VALUE,... after it gives its parameters other values."""
     import record
+    if str(name).startswith("waves:"):                                  # a testbench's recording, which carries its own signals
+        from . import waves
+        return waves.described(name)
     full, (name, values) = name, split(name)
     if folder is None and "/" in name:
         folder = Path(name).resolve()
