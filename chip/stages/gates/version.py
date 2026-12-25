@@ -5,7 +5,7 @@ import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from chipsuite import Refused
+from chipsuite import Refused, asks
 from chipsuite.verilog import bare
 
 from . import depth, flow, trace
@@ -269,7 +269,7 @@ class Version:
         if bits > MOST_BITS:
             m = max(built, key=lambda m: m["bits"])
             least = bits * self.lib.smallest_register().area
-            raise Refused(f"Its memories have {bits:,} bits, most of them in {m['name']}. Built from registers they would need at least {least:,.0f} µm², and hours of work here. Leave them whole: memories=auto.")
+            raise Refused(f"Its memories have {bits:,} bits, most of them in {m['name']}. Built from registers they would need at least {least:,.0f} µm², and hours of work here. Leave them whole.", asks("memories", "auto"))
         return built, [m for m in found if m not in built]
 
     def least(self, m) -> float:
@@ -293,7 +293,7 @@ class Version:
         """The blocks inside one another, each with what is in it alone (own) and with those inside it (all)."""
         self.copies[mod] += 1
         if sum(self.copies.values()) > 50_000:
-            raise Refused("The design has over 50,000 blocks. Look at a part of it: top=NAME.")
+            raise Refused("The design has over 50,000 blocks. Look at a part of it.", asks("top"))
         own = {"cells": 0, **{k: 0.0 for k in KINDS}}
         inside = []
         for g in self.nets[mod].gates:
