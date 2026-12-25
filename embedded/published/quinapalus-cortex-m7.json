@@ -8,6 +8,7 @@
  "measured_on": "STM32H730 at 480 MHz, both caches on",
  "method": "Four and fourteen copies of the sequence were timed with SysTick, and the difference divided by ten, averaged over a thousand runs.",
  "blind": "The code was read first, with the results held back. The predictions were committed before anybody here read a result.",
+ "used": "The M7's times for 64-bit floats, divides, roots, multiply-then-add and chained adds were corrected from this page afterwards.",
  "sequences": [
   {
    "code": [

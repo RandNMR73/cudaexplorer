@@ -26,6 +26,7 @@ ASKED = [  # board, first, second, the answer, and words of the reason that deci
     ("pico2", "adds r0, r1, r2", "adds r3, r4, r5", "apart", "The rule for adds"),
     ("pico2", "subs r0, r0, #1", "bne 1f", "open", "only after a short instruction"),
     ("teensy41", "ldr r0, [r1]", "str r0, [r2]", "together", "ready in the same cycle"),
+    ("teensy41", "adds r0, r1, r2", "adcs r3, r4, r5", "apart", "the flags from the first"),
     ("teensy41", "vldr d0, [r0]", "adds r1, r2, r3", "apart", "The rule for vldr"),
     ("pico", "adds r0, r0, #1", "adds r1, r1, #1", "apart", "one instruction a cycle"),
     ("pico2-riscv", "add a0, a1, a2", "add a3, a4, a5", "apart", "one instruction a cycle")]
@@ -61,7 +62,7 @@ class Pairing(unittest.TestCase):
         arm, thumb = ({w["id"]: "" for w in e.inside(e.board(i))["work"]} for i in ("pi3", "teensy41"))
         for text, arch, want in (("add x0, x1, x2, lsl #3", "arm64", ("shifted", ["x1", "x2"], ["x0"])), ("stp x0, x1, [sp, #-16]!", "arm64", ("store", ["x0", "x1", "sp"], ["sp"])), ("fmadd d0, d1, d2, d0", "arm64", ("fmadd", ["v1", "v2", "v0"], ["v0"])),
                                  ("b.eq 1f", "arm64", ("branch", ["flags"], [])), ("cbz w3, 1f", "arm64", ("branch", ["x3"], [])), ("adds r0, #1", "thumb", ("int", ["r0"], ["r0", "flags"])), ("ldmia r0!, {r1-r3}", "thumb", ("load", ["r0"], ["r1", "r2", "r3", "r0"])),
-                                 ("vadd.f64 d0, d1, d2", "thumb", ("fp64", ["v2", "v3", "v4", "v5"], ["v0", "v1"])), ("umull r0, r1, r2, r3", "thumb", ("mul", ["r2", "r3"], ["r0", "r1"])), ("bls 1f", "thumb", ("branch", ["flags"], [])), ("bic r0, r1", "thumb", ("int", ["r1", "r0"], ["r0"]))):
+                                 ("vadd.f64 d0, d1, d2", "thumb", ("fadd64", ["v2", "v3", "v4", "v5"], ["v0", "v1"])), ("umull r0, r1, r2, r3", "thumb", ("mul", ["r2", "r3"], ["r0", "r1"])), ("adcs r0, r1", "thumb", ("carry", ["r1", "r0", "flags"], ["r0", "flags"])), ("vmla.f32 s0, s1, s2", "thumb", ("fmla", ["v1", "v2", "v0"], ["v0"])), ("vsqrt.f64 d0, d1", "thumb", ("fsqrt64", ["v2", "v3"], ["v0", "v1"])), ("bls 1f", "thumb", ("branch", ["flags"], [])), ("bic r0, r1", "thumb", ("int", ["r1", "r0"], ["r0"]))):
             with self.subTest(text):
                 got = pairing.read(text, arch, arm if arch == "arm64" else thumb)
                 self.assertEqual((got["class"], got["uses"], got["defs"]), want)
@@ -72,7 +73,7 @@ class Pairing(unittest.TestCase):
             json.dumps(got)
             self.assertEqual(got["pairs"] is not None, b["core"] in ("cortex-a53", "cortex-m33", "cortex-m7"), ident)
             for f in [f["latency"] for f in got["feeds"]] + [f["late"] for f in got["late"]]:
-                self.assertTrue(f["source"].startswith("https://") and f["kind"] == "documented", ident)
+                self.assertTrue(f["source"].startswith("https://") and f["kind"] in ("documented", "modelled") and f["note"], ident)
 
     def test_the_command(self):
         def run(*a):
@@ -85,17 +86,23 @@ class Pairing(unittest.TestCase):
         self.assertTrue(re.search(r"^int +[#.?] ", run("teensy41").stdout, re.M))
 
     def test_verdicts(self):
-        for predicted, said, more, want in ((2, 2, {}, "hit"), (2, 3, {}, "miss"), (2, 3, {"slower": ["x"]}, "limit"), (2, 1, {"slower": ["x"]}, "miss"), (2, 1, {"faster": ["x"]}, "limit"), (None, 1, {}, None), (2, None, {}, None)):
+        for predicted, said, more, want in ((2, 2, {}, "hit"), (2, 3, {}, "miss"), (2, 3, {"slower": ["x"]}, "limit"), (2, 1, {"slower": ["x"]}, "miss"), (2, 1, {"faster": ["x"]}, "limit"), (2, 1, {"faster": ["x"], "other_reason": True}, "miss"), (None, 1, {}, None), (2, None, {}, None)):
             self.assertEqual(published.verdict({"predicted": predicted, "published": said, **more}), want, (predicted, said, more))
 
     def test_what_others_published(self):
-        """Every row counts, the misses too. If a change to the model or the data moves a prediction, this names it: note it in the docs, and leave the file as it is."""
+        """Every row counts, the misses too. If a change to the model or the data moves a prediction, this names it: leave the prediction as it is, and say in the file's `used` what was corrected from it."""
         for d in published.compared():
             self.assertTrue(d["source"].startswith("http") and d["author"] and d["method"] and d["blind"], d["id"])
             self.assertEqual(sum(d["counts"].values()) + d["without"], len(d["rows"]))
             for r in d["rows"]:
                 self.assertTrue(r["verdict"] or r["why"] or r["said"], r)
-                self.assertEqual(published.predict(d["core"], "arm64" if d["core"] == "cortex-a53" else "thumb", r["code"])["cycles"], r["predicted"], (d["id"], r["code"]))
+                now = r["now"] if d["used"] else published.predict(d["core"], "arm64" if d["core"] == "cortex-a53" else "thumb", r["code"])["cycles"]
+                if not d["used"]:
+                    self.assertEqual(now, r["predicted"], (d["id"], r["code"]))
+                elif r["verdict"] == "hit":                             # a correction never spoils what was right
+                    self.assertEqual(now, r["published"], (d["id"], r["code"]))
+        fixed = next(d for d in published.compared("cortex-m7") if d["used"])["rows"]
+        self.assertEqual(sum(r["published"] is not None and r["now"] is not None and abs(r["now"] - r["published"]) > published.NEAR for r in fixed), 9)
 
     def test_no_time_for_a_program_of_yours(self):
         """The in-order cores are drawn only: no board's chip file asks for programs to be followed through it."""
