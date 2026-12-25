@@ -5,7 +5,7 @@
   if (/[#&]w=/.test(location.hash)) return location.replace("abacus.html" + location.hash);       // links to a run of the accelerator, from before it had a page of its own
   const { $, h, call, store } = KX;
   KX.theme();
-  const S = { designs: [], d: null, stages: [], stage: store.get("suite.stage", "write"), ed: null, marks: null, models: new Map(), file: null, jobs: {}, options: {}, errors: {}, drawn: 0 };
+  const S = { designs: [], d: null, stages: [], stage: store.get("suite.stage", "write"), ed: null, marks: null, models: new Map(), file: null, jobs: {}, options: {}, opened: {}, errors: {}, drawn: 0 };
   const WRITE = { id: "write", title: "Write", ready: true, write: true };
   const all = () => [WRITE, ...S.stages], now = () => all().find((s) => s.id === S.stage) || WRITE;
   const plural = (n, w) => `${n.toLocaleString("en-US")} ${w}${n === 1 ? "" : "s"}`, sentence = (s) => s[0].toUpperCase() + s.slice(1);
@@ -102,18 +102,33 @@
   }
 
   /* ---------------- a design */
-  function address() { history.replaceState(null, "", `#d=${S.d.key}&s=${S.stage}` + (S.file ? `&f=${encodeURIComponent(S.file)}` : "")); }
+  /* Another stage or another design is a step that Back undoes; another file isn't. */
+  function address(step) { history[step ? "pushState" : "replaceState"](null, "", `#d=${S.d.key}&s=${now().id}` + (S.file ? `&f=${encodeURIComponent(S.file)}` : "")); }
+  async function arrive() {
+    const want = new URLSearchParams(location.hash.slice(1)), d = want.get("d"), f = want.get("f");
+    if (want.has("w")) return location.replace("abacus.html" + location.hash);
+    if (d && d !== S.d.key) {
+      if (!S.designs.some((x) => x.key === d)) { address(); return note("That design isn't on this computer's list. Open its folder.", true); }
+      if (!leave()) return address();
+      S.stage = want.get("s") || S.stage;
+      return choose(d, f);
+    }
+    if ((want.get("s") || "write") !== now().id) stage(want.get("s") || "write", true);
+    if (f && f !== S.file && S.d.files.some((x) => x.name === f)) await show(f);
+    address();
+  }
   function take(got, same) { S.d = got.design; S.stages = got.stages; for (const [id, job] of Object.entries(got.running)) if (!S.jobs[id]) follow(id, job); row(); files(); marks(); if (!same || seen() !== same) panel(); }
   /* What the panel shows. Coming back to the page redraws it only when this changed, so that a selection, an open part or a click on a drawing isn't lost. */
-  const seen = () => { const s = now(); return JSON.stringify([S.d.key, S.d.digest, s.id, s.ready, s.result?.when, s.result?.stale, S.jobs[s.id]?.job, S.errors[s.id]]); };
+  const seen = () => { const s = now(); return JSON.stringify([S.d.key, S.d.digest, s.id, s.ready, s.result?.when, s.result?.stale, S.jobs[s.id]?.job, S.errors[s.id]?.text]); };
   async function open(got, file) {
-    S.models.forEach((m) => m.text.dispose()); S.models.clear(); S.file = null; S.jobs = {}; S.errors = {};
+    S.models.forEach((m) => m.text.dispose()); S.models.clear(); S.file = null; S.jobs = {}; S.errors = {}; S.options = {}; S.opened = {};
     S.ed.setModel(null); S.d = got.design; note(); take(got);
     if (![...$("pick").options].some((o) => o.value === S.d.key)) await list();
     $("pick").value = S.d.key; store.set("suite.design", S.d.key);
     const names = S.d.files.map((f) => f.name), first = names.includes(file) ? file : S.d.files.find((f) => f.modules.some((m) => m.name === S.d.top))?.name || names[0];
     if (first) await show(first);
   }
+  const another = (key) => { history.pushState(null, "", location.hash); return choose(key); };
   const leave = () => !unsaved().length || confirm(`${unsaved().join(", ")} ${unsaved().length > 1 ? "have" : "has"} changes that aren't saved. Drop them?`);
   async function list() { S.designs = (await call("designs")).designs; $("pick").replaceChildren(...S.designs.map((d) => h("option", { value: d.key, title: d.path }, d.title))); }
   async function choose(key, file) { try { await open(await call("open", { design: key }), file); } catch (e) { note(e.message, true); } }
@@ -146,7 +161,12 @@
       return h("button", { type: "button", class: !s.ready && "away", "aria-current": s.id === now().id && "step", onclick: () => stage(s.id) }, h("b", {}, `${i + 1} ${s.title}`), h("span", { class: state, title: text }, text));
     }));
   }
-  function stage(id) { S.stage = id; store.set("suite.stage", id); address(); row(); panel(); }
+  function stage(id, arrived) {
+    const step = !arrived && id !== now().id;
+    S.stage = id; S.stage = now().id; store.set("suite.stage", S.stage); if (!arrived) address(step); row(); panel(); inView();
+  }
+  /* In a narrow window everything is in one column, and what was chosen has to be seen. */
+  function inView() { const at = $(now().write ? "files" : "panel"), top = at.getBoundingClientRect().top; if (innerWidth <= 800 && (top < 0 || top > innerHeight * 0.6)) at.scrollIntoView({ block: "start" }); }
   function button() {
     const s = now(), b = $("run");
     b.hidden = !!s.write || !s.ready; b.disabled = !!S.jobs[s.id];
@@ -158,8 +178,26 @@
     if (!s || s.write || !s.ready || S.jobs[id] || !await saveAll()) return;
     if (options) S.options[id] = { ...S.options[id], ...options };
     delete S.errors[id];
-    try { follow(id, (await call("start", { design: S.d.key, stage: id, options: S.options[id] || {} })).job); } catch (e) { S.errors[id] = e.message; }
+    let over = null;
+    try {
+      const got = await call("start", { design: S.d.key, stage: id, options: S.options[id] || {} });
+      if (got.job) over = follow(id, got.job); else fail(id, got.refused, got.ask);
+    } catch (e) { fail(id, e.message); }
     row(); panel();
+    return over;
+  }
+  /* What stopped a stage, and what would help: an option to fill in, whose place is then opened, or a stage to run first. */
+  function fail(id, text, ask) { S.errors[id] = { text, ask }; if (ask?.option && !ask.stage) { S.opened[id] = true; S.goTo = id + " " + ask.option; } }
+  /* Another stage first, and then the one that asked for it. If that one doesn't pass the page stays with it, since it says why. */
+  async function first(id, then, options) {
+    const key = S.d.key;
+    stage(id);
+    let r = await run(id, options);
+    const ask = !r && S.d.key === key && S.errors[id]?.ask;                   // that one may need another first, too. A design's own code runs only from a button that says so
+    if (ask?.stage && !ask.option && !ask.look && !S.stages.find((s) => s.id === ask.stage)?.runs_code) r = await first(ask.stage, id);
+    if (!r || S.d.key !== key || r.status === "fail") return null;
+    if (now().id === id) stage(then);
+    return run(then);
   }
   async function follow(id, job) {
     const key = S.d.key, mine = S.jobs[id] = { job, said: "Starting…" };
@@ -171,9 +209,9 @@
       if (got.state === "running") { mine.said = got.said; mine.seconds = got.seconds; if (now().id === id && $("saying")) $("saying").textContent = saying(mine); continue; }
       delete S.jobs[id];
       if (got.state === "done") S.stages.find((s) => s.id === id).result = got.result;
-      else S.errors[id] = got.state === "stopped" ? "Stopped. Nothing was kept of that run." : got.error;
+      else if (got.state === "stopped") fail(id, "Stopped. Nothing was kept of that run."); else fail(id, got.error, got.ask);
       row(); files(); marks(); if (now().id === id) panel();
-      return;
+      return got.result;
     }
   }
   const saying = (j) => `${j.said}${j.seconds > 3 ? ` ${Math.round(j.seconds)} s` : ""}`;
@@ -181,6 +219,18 @@
   /* ---------------- what a stage found */
   const link = (m) => m.inside ?? true;
   const place = (m) => [m.file, m.line].filter(Boolean).join(":");
+  const label = (s, k) => s.options?.[k]?.label || k;
+  /* The ways on from a refusal or a message, as buttons. What a stage suggests is only that, and says where it is from. */
+  function ways(s, ask) {
+    if (!ask) return null;
+    const other = ask.stage && S.stages.find((x) => x.id === ask.stage), it = other || s, name = ask.option && label(it, ask.option), out = [], some = "value" in ask;
+    const runs = [it, s].some((x) => x.runs_code) ? h("p", { class: "muted" }, "This runs the design's own code on this computer. Run only code you trust.") : null;
+    if (other && ask.look) out.push(h("button", { class: "btn main", onclick: () => stage(other.id) }, `Show ${other.title}`));
+    else if (other && !ask.option) out.push(h("button", { class: "btn main", onclick: () => first(other.id, s.id) }, `Run ${other.title}, then ${s.title}`));
+    else if (some) out.push(h("button", { class: "btn main", onclick: () => (other ? first(other.id, s.id, { [ask.option]: ask.value }) : run(s.id, { [ask.option]: ask.value })) }, other ? `Run ${other.title} on ${ask.value}, then ${s.title}` : `Use ${ask.value}`));
+    if (ask.option) out.push(h("button", { class: "btn", onclick: () => { S.opened[it.id] = true; S.goTo = it.id + " " + ask.option; if (other) stage(it.id); else panel(); } }, other ? `Choose another in ${other.title}` : some ? "Choose another" : `Set ${name}`));
+    return h("div", { class: "ways" }, h("div", { class: "acts" }, out), some ? h("p", { class: "muted" }, `A suggestion for ${name}${ask.why ? `: ${ask.why}` : ""}.`) : null, runs);
+  }
   function message(m) {
     const inner = [h("span", { class: "lv " + m.level }, sentence(m.level)), h("span", {}, m.text), h("small", {}, h("span", { class: "code" }, place(m)), "cycle" in m ? `, cycle ${m.cycle.toLocaleString("en-US")}` : "", m.code ? `  ${m.code}` : "", m.more ? h("div", {}, m.more) : null)];
     return link(m) && m.file ? h("button", { type: "button", title: "Go to the line", onclick: () => goTo(m.file, m.line, m.column) }, inner) : h("div", {}, inner);
@@ -191,7 +241,7 @@
     const out = [h("div", { class: `said ${r.status}`, role: "status" }, r.answer)];
     if (r.stale) out.push(h("p", { class: "muted" }, "The files have changed since this ran. Run it again to be sure."));
     if (r.views.length) out.push(h("div", { class: "acts" }, r.views.map((v) => h("a", { class: "btn", href: v.href, target: v.href.split("/")[1] }, v.title))));
-    if (r.messages.length) out.push(h("div", { class: "msgs" }, r.messages.slice(0, 300).map(message)));
+    if (r.messages.length) out.push(h("div", { class: "msgs" }, r.messages.slice(0, 300).map(message)), ...r.messages.filter((m) => m.help?.option || m.help?.stage).slice(0, 1).map((m) => ways(s, m.help)));
     if (r.messages.length > 300) out.push(h("p", { class: "muted" }, `And ${r.messages.length - 300} more, in python3 explorer.py chip result ${s.id}.`));
     if (s.view) { const host = h("div", {}); out.push(host); drawing(s, r, host); }
     if (r.numbers.length) out.push(h("div", { class: "wrap" }, h("table", { class: "t" }, h("tbody", {}, r.numbers.map((n) => h("tr", {}, h("td", {}, n.name), h("td", { class: "n" }, h("b", {}, cell(n.value)), n.unit ? " " + n.unit : ""), h("td", { class: "muted" }, SOURCE[n.source] + (n.basis ? `: ${n.basis}` : ""))))))));
@@ -213,10 +263,10 @@
     const known = Object.entries(s.options || {});
     if (!known.length) return null;
     const set = S.options[s.id] ||= {};
-    return h("details", {}, h("summary", {}, "Options"), h("div", { class: "opt" }, known.flatMap(([k, o]) => {
-      const v = set[k] ?? o.default, put = (x) => { set[k] = x; };
-      return [h("label", { for: "o-" + k }, k), typeof o.default === "boolean" ? h("input", { id: "o-" + k, type: "checkbox", checked: v, onchange: (e) => put(e.target.checked) })
-        : o.values ? h("select", { class: "field", id: "o-" + k, onchange: (e) => put(e.target.value) }, o.values.map((x) => h("option", { selected: x === v }, x))) : h("input", { class: "field", id: "o-" + k, value: v, oninput: (e) => put(e.target.value) }), h("small", {}, o.about)];
+    return h("details", { open: !!S.opened[s.id], ontoggle: (e) => { S.opened[s.id] = e.target.open; } }, h("summary", {}, "Options"), h("div", { class: "opt", onkeydown: (e) => { if (e.key === "Enter" && e.target.matches("input:not([type=checkbox])")) run(s.id); } }, known.flatMap(([k, o]) => {
+      const v = set[k] ?? o.default, put = (x) => { if (x === "") delete set[k]; else set[k] = x; };
+      return [h("label", { for: "o-" + k }, o.label || k), typeof o.default === "boolean" ? h("input", { id: "o-" + k, type: "checkbox", checked: v, onchange: (e) => put(e.target.checked) })
+        : o.values ? h("select", { class: "field", id: "o-" + k, onchange: (e) => put(e.target.value) }, o.values.map((x) => h("option", { value: x, selected: x === v }, x || "as chip.json says"))) : h("input", { class: "field", id: "o-" + k, value: v, oninput: (e) => put(e.target.value) }), h("small", {}, o.about)];
     })));
   }
   function writing() {
@@ -232,7 +282,10 @@
     const s = now(), r = s.result, job = S.jobs[s.id], out = [], at = s.id === S.shown ? $("out").scrollTop : 0;
     S.shown = s.id;
     $("stage").textContent = s.write ? S.d.title : s.title; $("with").textContent = s.write ? "" : s.tool;
-    if (S.errors[s.id]) out.push(h("div", { class: "error", role: "alert" }, S.errors[s.id]));
+    $("cols").classList.toggle("writing", !!s.write);
+    const e = S.errors[s.id];
+    if (e) out.push(h("div", { class: "error", role: "alert" }, e.text), ways(s, e.ask));
+    if (e?.ask?.option && !e.ask.stage) out.push(options(s));                 // beside what asks for it, and not below an older result
     if (job) out.push(h("div", { class: "said none", id: "saying", role: "status" }, saying(job)), h("div", { class: "busy" }));
     if (s.write) out.push(...writing());
     else if (!s.ready) {
@@ -240,10 +293,12 @@
       const gone = s.tools.filter((t) => !t.path);
       if (gone.length) out.push(h("dl", {}, gone.flatMap((t) => [h("dt", {}, t.name), h("dd", { class: "code" }, t.get)])), h("p", { class: "muted" }, "Nothing is installed from here."));
     } else if (r && !job) out.push(...found(s, r));
-    else if (!job) out.push(h("div", { class: "said none" }, "It hasn't run on this design yet."), h("p", {}, s.shows), h("p", { class: "muted" }, `What a pass shows: ${s.proves} ${s.proves_not}`),
+    else if (!job) out.push(e ? null : h("div", { class: "said none" }, "It hasn't run on this design yet."), h("p", {}, s.shows), h("p", { class: "muted" }, `What a pass shows: ${s.proves} ${s.proves_not}`),
       s.runs_code ? h("p", { class: "muted" }, "This runs the design's own code on this computer. Run only code you trust.") : null);
-    if (s.ready && !s.write) out.push(options(s));
+    if (s.ready && !s.write && !(e?.ask?.option && !e.ask.stage)) out.push(options(s));
     $("out").replaceChildren(...out.flat().filter(Boolean)); $("out").scrollTop = at;
+    const [of, k] = (S.goTo || "").split(" "), field = of === s.id && $("o-" + k);
+    if (field && !(unsaved().length && $("editor").contains(document.activeElement))) { S.goTo = null; field.focus(); field.select?.(); field.scrollIntoView({ block: "nearest" }); }
     button();
   }
 
@@ -281,16 +336,17 @@
   for (const id of ["about", "open"]) $(id).addEventListener("click", (e) => { if (e.target === $(id)) $(id).close(); });
   const drop = async () => { if (!S.d.shipped && leave()) { try { await call("forget", { design: S.d.key }); await list(); await choose(S.designs[0].key); } catch (e) { note(e.message, true); } } };
   const commands = () => [["Save this file", () => save(), "⌘S"], ...S.stages.filter((s) => s.ready).map((s) => [`Run ${s.title}`, () => { stage(s.id); run(s.id); }, s.id === now().id ? "⌘↵" : ""]), ...all().map((s) => [`Show ${s.title}`, () => stage(s.id)]), ["New or open a design", dialog], ["New file", newFile],
-    ...(S.d?.shipped ? [] : [["Take this design off the list (its files stay)", drop]]), ...S.designs.map((d) => [`Design: ${d.title}`, () => leave() && choose(d.key)]), ...(S.d?.files || []).map((f) => [`File: ${f.name}`, () => show(f.name, true)]),
+    ...(S.d?.shipped ? [] : [["Take this design off the list (its files stay)", drop]]), ...S.designs.map((d) => [`Design: ${d.title}`, () => leave() && another(d.key)]), ...(S.d?.files || []).map((f) => [`File: ${f.name}`, () => show(f.name, true)]),
     ["Abacus: change a small accelerator's parameters", () => { location.href = "abacus.html"; }], ["Switch between light and dark", KX.flip], ["Help", help, "?"]];
   const palette = KX.palette(commands);
   $("run").onclick = () => run(); $("stop").onclick = () => S.jobs[now().id] && call("stop", { job: S.jobs[now().id].job }); $("save").onclick = saveAll; $("more").onclick = dialog; $("newfile").onclick = newFile; $("help").onclick = help; $("commands").onclick = palette;
-  $("pick").onchange = () => { if (leave()) choose($("pick").value); else $("pick").value = S.d.key; };
+  $("pick").onchange = () => { if (leave()) another($("pick").value); else $("pick").value = S.d.key; };
   KX.keys({ "mod+s": () => save(), "mod+enter": () => run(), "mod+k": palette, "?": help, "shift+?": help });
   let part = store.get("suite.cols", 0.54);
   KX.splitter($("s1"), { get: () => part, set: (v) => { part = v; store.set("suite.cols", v); $("cols").style.setProperty("--a", v + "fr"); $("cols").style.setProperty("--b", 1 - v + "fr"); } });
   addEventListener("beforeunload", (e) => { if (unsaved().length) e.preventDefault(); });
   addEventListener("focus", refresh);
+  addEventListener("hashchange", () => S.d && arrive());
 
   try {
     const [ed] = await Promise.all([KX.editor($("editor"), { onChange: () => S.d && S.file && (files(), marks()), onLine: () => {} }), list()]);

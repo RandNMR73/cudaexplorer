@@ -8,7 +8,7 @@ import re
 import shutil
 from pathlib import Path
 
-from chipsuite import Refused, verilator, verilog
+from chipsuite import Refused, asks, verilator, verilog
 from chipsuite.stages import program
 
 TITLE = "Simulate"
@@ -18,7 +18,7 @@ SHOWS = "Whether the testbench passes, each check that failed at its line and cy
 PROVES = "In this one run, with these inputs, no check of the testbench failed."
 PROVES_NOT = "It says nothing about inputs the testbench didn't try, or about clock speed. The cycles are simulated, not measured."
 RUNS_CODE = True                                                        # the page and the agent tools say so before a run
-OPTIONS = {"seconds": {"default": 60, "about": "the longest the run may take, not counting the build"}}
+OPTIONS = {"seconds": {"label": "Seconds at most", "default": 60, "about": "the longest the run may take, not counting the build"}}
 HERE = Path(__file__).resolve().parent
 RECORDING = 80_000_000                                                  # bytes of VCD. The run goes on without it after that
 REPORT = re.compile(r"\[[^\]]*\] %(?P<level>Error|Fatal|Warning|Info): (?P<file>.+?):(?P<line>\d+): (?P<text>.*)")
@@ -39,7 +39,7 @@ def run(job):
         raise Refused("Say in chip.json which module of the testbench is its top.")
     seconds = job.options["seconds"]
     if not 1 <= seconds <= 3600:
-        raise Refused("seconds can be 1 to 3600.")
+        raise Refused("A run can take 1 to 3600 seconds.", asks("seconds"))
     args, lost = verilator.given(d, bench=True)
     sim, broken = built(job, args)
     if broken:

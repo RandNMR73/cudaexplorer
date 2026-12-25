@@ -1,7 +1,11 @@
 """The calls of the RTL page (rtl/web). Each takes and gives plain JSON; what a person got wrong comes back as Refused, in words."""
 from __future__ import annotations
 
+import gzip
+import json
+import os
 import re
+import shutil
 import threading
 from pathlib import Path
 
@@ -81,8 +85,34 @@ def run(body):
         RUNNING.release()
 
 
+EXAMPLE = Path(__file__).parent / "example"            # one run of planted/horner.tva on the tiny core, as `rtl run` kept it
+
+
+def example() -> str:
+    """The id of the run that comes with the explorer, put beside the person's own so that everything reads it as one of those.
+    It is dated long ago: when old runs are cleared it goes first."""
+    note = json.loads(gzip.decompress((EXAMPLE / "run.json.gz").read_bytes()))
+    into = build.home() / "runs" / note["id"]
+    if not (into / "run.json").exists():
+        into.parent.mkdir(parents=True, exist_ok=True)
+        tmp = into.parent / f".{note['id']}.{os.getpid()}.{threading.get_ident()}"
+        tmp.mkdir()
+        try:
+            for name in ("record.bin", "run.json"):
+                (tmp / name).write_bytes(gzip.decompress((EXAMPLE / f"{name}.gz").read_bytes()))
+            os.utime(tmp, (1, 1))
+            os.replace(tmp, into)
+        except OSError:
+            if not (into / "run.json").exists():            # another page put it there at the same moment
+                raise
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+    return note["id"]
+
+
 def reopen(body):
-    return opened(explain.kept(text(body, "id")))
+    ident = text(body, "id")
+    return {**opened(explain.kept(example())), "example": True} if ident == "example" else opened(explain.kept(ident))
 
 
 def rows(body):

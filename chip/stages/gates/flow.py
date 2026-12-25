@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from chipsuite import Refused
+from chipsuite import Refused, asks
 
 from . import reader
 
@@ -59,7 +59,7 @@ def yosys(job, name, lines, seconds):
     script.write_text("\n".join(lines) + "\n")
     code, said = job.call([job.tool("yosys"), "-Q", "-T", "-s", script], seconds)
     if code is None:
-        raise Refused(f"Yosys took over {seconds // 60} minutes and was stopped. Try a smaller block, with top=, or smaller parameters.")
+        raise Refused(f"Yosys took over {seconds // 60} minutes and was stopped. Try a smaller block, or smaller parameters.", asks("top"))
     return code, said
 
 

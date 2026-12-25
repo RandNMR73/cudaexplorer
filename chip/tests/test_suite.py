@@ -20,7 +20,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[2]
 PLANTED = ROOT / "chip/tests/planted"
 sys.path[:0] = [str(ROOT / "chip"), str(ROOT / "cpu")]
-from chipsuite import Refused, api, folder, stages, verilator, verilog  # noqa: E402
+from chipsuite import Refused, api, asks, folder, stages, verilator, verilog  # noqa: E402
 
 HERE = verilator.tool().path
 STAGE = '''from chipsuite import Refused
@@ -60,6 +60,46 @@ class Case(unittest.TestCase):
         stages._tools.clear()
         self.addCleanup(stages._loaded.clear)
         self.addCleanup(stages._tools.clear)
+
+
+class WaysOn(Case):
+    """What a refusal says to a person at the page, to one at a terminal, and to the page itself."""
+
+    def test_a_refusal_has_the_words_for_each(self):
+        err = Refused("Which clock period?", asks("period_ns", 3.6, "twice the slowest path", always="period_ns"))
+        self.assertEqual((err.plain, str(err)), ("Which clock period?", "Which clock period? Give period_ns=3.6 (twice the slowest path), or period_ns in chip.json."))
+        self.assertEqual(str(Refused("Too large.", asks("top", stage="gates"))), "Too large. Run Gates with top=NAME.")
+        self.assertEqual((str(Refused("Run Gates first.", asks(stage="gates"))), str(Refused("No.")), Refused("No.").ask), ("Run Gates first.", "No.", None))
+
+    def test_the_page_is_told_what_would_help(self):
+        self.stage('''raise Refused("Which one?", __import__("chipsuite").asks("n", 3))''')
+        self.stage("job.earlier('tried')", name="after")
+        d = self.design(a_DOT_sv="module a; endmodule")
+        folder.add(str(d.path))
+        for stage, want in (("tried", ("Which one?", {"option": "n", "value": 3})), ("after", ("Run Try first: this stage goes on from what it makes.", {"stage": "tried"}))):
+            job = api.run({"design": d.key, "stage": stage})["job"]
+            while (got := stages.look(job))["state"] == "running":
+                time.sleep(0.02)
+            self.assertEqual((got["error"], got["ask"]), want)
+        got = api.run({"design": d.key, "stage": "tried", "options": {"n": 9}})
+        self.assertEqual((got["refused"], got["ask"]), ("n can't be 9. It can be: 1, 2, 3.", {"option": "n"}))
+
+    def test_every_option_has_a_plain_name(self):
+        for s in stages.every():
+            for k, o in s.get("OPTIONS", {}).items():
+                self.assertTrue(o.get("label"), f"{s.id}: {k}")
+                self.assertNotRegex(o["label"] + o["about"], r"_ns|=NAME")
+
+    def test_the_examples_say_how_fast_they_should_be(self):
+        self.assertEqual([folder.Folder(p).period_ns for p in folder.SHIPPED], [4, 20])
+
+    def test_layout_offers_the_largest_block_without_a_memory(self):
+        block = lambda title, cells, *inside: {"title": title, "all": {"cells": cells}, "inside": list(inside)}                 # noqa: E731
+        layout = stages.find("layout").module
+        tree = block("chip", 900, block("grid (GRID=8)", 700, block("unit", 10)), block("pad", 5), block("control", 90))
+        self.assertEqual(layout.without_memories({"blocks": tree, "memories": [{"whole": True, "module": "pad"}, {"whole": False, "module": "grid"}]}), ("grid", 700))
+        self.assertEqual(layout.without_memories({"blocks": block("chip", 9), "memories": [{"whole": True, "module": "chip"}]}), (None, 0))
+        self.assertEqual(layout.without_memories({"blocks": tree, "memories": [{"whole": True}]}), (None, 0))                  # a result from before Gates said where
 
 
 class Reading(Case):
@@ -268,9 +308,13 @@ class Server(Case):
         self.assertEqual(self.ask("/chip/api/open", {"design": f.key}, **good)[0], 422)       # not on the list
         folder.add(f.path)
         self.assertEqual(self.ask("/chip/api/open", {"design": f.key}, **good)[0], 200)
-        for name, body in (("read", {"file": "../x.sv"}), ("read", {"file": 3}), ("save", {"file": "a.sv", "text": 3, "was": None}), ("output", {"stage": "../..", "file": "x"}), ("start", {"stage": "nothing"}),
+        for name, body in (("read", {"file": "../x.sv"}), ("read", {"file": 3}), ("save", {"file": "a.sv", "text": 3, "was": None}), ("output", {"stage": "../..", "file": "x"}),
                            ("start", {"stage": "check", "options": []}), ("job", {"job": "x"}), ("add", {"path": "/"}), ("add", {"path": "x"})):
             self.assertEqual(self.ask("/chip/api/" + name, {"design": f.key, **body}, **good)[0], 422, (name, body))
+        for stage in ("nothing", "../..", "../chipsuite"):                                    # an answer the page can show, and nothing started
+            code, got = self.ask("/chip/api/start", {"design": f.key, "stage": stage}, **good)
+            self.assertEqual((code, sorted(json.loads(got))), (200, ["ask", "refused"]), stage)
+            self.assertTrue(json.loads(got)["refused"], stage)
         for path in ("/chip/stages/check/stage.py", "/chip/stages/../chipsuite/api.py", "/chip/stages/..%2fx/view.js", "/chip/stages/check/view.js"):
             self.assertEqual(self.ask(path)[0], 404, path)
         for page in ("/chip/", "/chip/abacus.html", "/chip/suite.js"):

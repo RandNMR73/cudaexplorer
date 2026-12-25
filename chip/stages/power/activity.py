@@ -18,7 +18,7 @@ import sys
 from collections import defaultdict, deque
 from pathlib import Path
 
-from chipsuite import Refused, verilator
+from chipsuite import Refused, asks, verilator
 from chipsuite.verilog import bare, closed
 
 
@@ -88,7 +88,7 @@ def of_bench(job, names) -> tuple:
     got, _ = job.earlier("simulate")
     folder = build.home() / "runs" / str(got["data"].get("recording"))
     if not (folder / "run.json").is_file():
-        raise Refused("The recording of the simulated run is gone: only the newest are kept. Run Simulate again.")
+        raise Refused("The recording of the simulated run is gone: only the newest are kept. Run Simulate again.", asks(stage="simulate"))
     note = json.loads((folder / "run.json").read_text())
     if not note.get("clock"):
         raise Refused("The simulated run was recorded without a clock, so there are no cycles to count changes in. Name the clock in chip.json and run Simulate again.")
