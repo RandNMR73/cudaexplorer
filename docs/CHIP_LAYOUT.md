@@ -7,6 +7,10 @@ capacitance.
     python3 explorer.py chip layout FOLDER period_ns=4 utilisation=60          another clock, and a tighter floorplan
     python3 explorer.py chip gates FOLDER process=asap7                        the process is chosen there, and Layout goes on from it
 
+**How long.** OpenROAD gets half of the computer's cores. Timed with 4 threads on a Mac with 8 cores, in sky130hd: 890 cells 42 seconds, 3,128 cells 137 seconds, 12,722 cells seven and a half minutes; 41,491 cells
+weren't done after ten minutes. So a block of over 5,000 cells isn't started at once: the stage says how large it is and roughly how long it takes, offers a smaller one (one of the design's blocks, or what
+chip.json calls `small`), and goes on when asked with `large=true`.
+
 It needs OpenROAD (tried with commit 5081f51) and the process's folder from OpenROAD-flow-scripts, which the Gates stage describes. Scripts of the process are run from there. None is copied here.
 
 ## On the page

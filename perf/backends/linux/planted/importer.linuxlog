@@ -1,0 +1,23 @@
+linuxlog 1
+made_up yes
+arch s390x
+cpu machine 3931
+cores 4
+kernel 5.14.0
+program importer
+load 0.2
+paranoid 1
+exit 0
+wall 8.00
+user 1.20
+system 0.50
+minor_faults 420
+major_faults 0
+no_perf perf isn't installed
+energy_state refused
+watched
+moment 35 running
+moment 112 D:folio_wait_bit_common
+moment 13 D:io_schedule
+thread 160 35 1700000000 20000000 importer
+end
