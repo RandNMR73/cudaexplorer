@@ -1,0 +1,8 @@
+[
+ {"file": "sharing.c", "over": "threads", "values": [1, 2, 4], "top_stop": "slower_work", "fixed_top_stop": null,
+  "why": "Every thread writes a counter of its own, and the counters share one cache line. The instructions stay the same and each takes longer, so slower_work must lead at 4 threads. With -DFIXED each has its line: 4 threads must be at least 3 times as fast as 1."},
+ {"file": "serial.c", "over": "threads", "values": [1, 2, 3, 4], "top_stop": "serial", "where": "prepare",
+  "why": "A round prepares alone and then shares the work, so the serial part must lead at 4 threads and name `prepare`."},
+ {"file": "quadratic.c", "over": "size", "values": [2000, 4000, 8000, 16000, 32000], "powers": {"seen": [1.85, 2.15], "mix": [0.85, 1.15]}, "steep": ["seen"], "fixed_steep": [],
+  "why": "`seen` looks through all it has for each new word: n * n / 2 steps. `mix` does the same for each word. With -DFIXED nothing may be called steep."}
+]

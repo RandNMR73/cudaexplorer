@@ -1,0 +1,10 @@
+[
+ {"file": "pipeline.c", "why": "The second thread needs 1.3 ms for an item, the first 1.0. Its line `read` is the hottest and nobody waits for it. Parse 50% faster: 0.95 ms, so the first thread's 1.0 decides.",
+  "most_time": "read", "gains": {"read": {"25": 0.0, "50": 0.0, "75": 0.0}, "parse": {"25": 0.135, "50": 0.231, "75": 0.231}, "store": {"25": 0.115, "50": 0.231, "75": 0.231}}, "fix": {"read": 50, "parse": 25, "store": 50}},
+ {"file": "locked.c", "why": "An item is 0.5 ms alone and 0.5 ms inside the lock. Three threads need the lock for 1.5 ms a round and 1.0 ms is one thread's round, so the lock decides. Inside 50% faster: 0.75 ms for the lock, 0.75 for a thread.",
+  "most_time": null, "gains": {"alone": {"25": 0.0, "50": 0.0, "75": 0.0}, "inside": {"25": 0.25, "50": 0.5, "75": 0.583}}, "fix": {"alone": 50, "inside": 50}},
+ {"file": "serial.c", "why": "A round is 150 ms alone and 100 ms with three threads. The work has twice the time of the preparing and less to gain.",
+  "most_time": "work", "gains": {"prepare": {"25": 0.15, "50": 0.3, "75": 0.45}, "work": {"25": 0.1, "50": 0.2, "75": 0.3}}, "fix": {"prepare": 50, "work": 50}},
+ {"file": "alone.c", "why": "One thread: 50%, 30% and 20% of the time.", "most_time": "first",
+  "gains": {"first": {"25": 0.125, "50": 0.25, "75": 0.375}, "second": {"25": 0.075, "50": 0.15, "75": 0.225}, "third": {"25": 0.05, "50": 0.1, "75": 0.15}}, "fix": {"first": 50, "second": 50}}
+]

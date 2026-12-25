@@ -37,6 +37,7 @@ import cli
 import closeups
 import energy
 import flames
+import gains
 import record
 from cli import Refused
 
@@ -73,8 +74,10 @@ def plan(kept, tried=(), metric=None, by="time") -> dict:
     `metric`, the program's own cost; `next`, its bottlenecks in order (see steps); `aside`, time that no change to the program can save;
     `lines`, the costliest ones; `limits`, how near the least possible is; and `memory`, the peak and what holds it, or None when it isn't known.
     For a goal about peak memory (`metric` in bytes), `next` is the lines that hold it.
+    When an experiment made lines of this same program faster (gains.py), its gains stand beside the shares and decide the order, because with several
+    threads the time a line takes isn't the time it would save.
     """
-    memory = flames.memory(kept)
+    memory, tests = flames.memory(kept), gains.about(kept) if by == "time" else None
     if metric and metric["name"] == PEAK:
         return {"metric": metric, "next": flames.steps(kept, tried, metric), "aside": [], "lines": [], "limits": [], "memory": memory}
     if by == "energy":
@@ -83,7 +86,21 @@ def plan(kept, tried=(), metric=None, by="time") -> dict:
     if idle and idle["joules"]:
         f["aside"].append({"id": "idle", "share": idle["joules"] / kept["record"]["metric"]["value"], "cost": idle["joules"], "unit": "J",
                            "said": f"{energy.amount(idle['joules'])} is idle power: {idle['why']}. Only taking less time, or doing it on hardware with less of it, saves that."})
-    return {"by": by, "metric": f["metric"], "next": steps(kept, tried, metric), "aside": f["aside"], "lines": lines(kept, metric), "limits": limits(kept["record"], f["metric"]), "memory": memory}
+    return {"by": by, "metric": f["metric"], "next": by_experiment(steps(kept, tried, metric), tests), "aside": f["aside"], "lines": by_experiment(lines(kept, metric), tests), "limits": limits(kept["record"], f["metric"]), "memory": memory,
+            "experiment": tests and {"id": tests["id"], "when": tests["when"], "answer": tests["result"]["answer"], "reliable": tests["result"]["reliable"]}}
+
+
+def by_experiment(rows, tests) -> list[dict]:
+    """Bottlenecks or lines with what an experiment found for them, sorted by it. A bottleneck takes the word on the line that holds most of it, when that
+    is at least half of it. One made on a busy machine is shown and doesn't change the order."""
+    for r in rows:
+        spot = r if "line" in r else next((w for w in r["where"][:1] if w["share"] >= 0.5 * r["share"]), None)
+        r["experiment"] = gains.tried(tests, spot["file"], spot["line"]) if spot else None
+
+    def worth(r):
+        x = r["experiment"]
+        return max(0.0, x["value"]) if x and x["reliable"] else r["at_most"]["saves"]
+    return sorted(rows, key=lambda r: -worth(r))
 
 
 def fixable(rec, metric=None) -> dict:
@@ -1105,6 +1122,8 @@ def steps_text(todo, caveats=(), bold=lambda s: s) -> list[str]:
         for c in r["closer"][:2]:
             out += cli.wrap(f"Look closer: {c['shows']} {c['source'][0].upper()}{c['source'][1:]}. {c.get('ask', '')}", "     ")
             out.append("       " + cli.pasteable(cli.text(closeups.command(c)), False))         # in one piece, to copy
+        if r.get("experiment"):
+            out += cli.wrap(gains.said(r["experiment"]), "     ")
         for t in r["tried"]:
             out += cli.wrap(f"Tried in attempt {t['n']}: {t['note']}. Result: {VERDICT[t['verdict']]}.", "     ")
     if todo.get("memory"):
@@ -1114,6 +1133,7 @@ def steps_text(todo, caveats=(), bold=lambda s: s) -> list[str]:
     if spots:
         out += ["", "  The costliest lines, all causes together. A better line can save up to this much:"]
         out += cli.columns([[f"  {cli.text(Path(str(l['file'])).name)}:{l['line']}", cli.part(l["share"]), f"to {cli.num(l['at_most']['cost'])} {l['at_most']['unit']}", l["text"] or ", ".join(l["causes"][:3])] for l in spots], right=(1,))
+        out += [x for l in spots if l.get("experiment") for x in cli.wrap(f"{Path(str(l['file'])).name}:{l['line']}: {gains.said(l['experiment'])}", "  ")]
     if held:
         return out + (["", bold("Keep in mind")] + [x for c in caveats for x in cli.wrap(c, "  - ")] if caveats else [])
     out += ["", bold("How much is left")]

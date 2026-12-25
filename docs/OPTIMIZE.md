@@ -7,6 +7,7 @@ change the code; these commands never do. The same loop is in the agent tools of
 | --- | --- | --- |
 | `why` | `explain` | what limits it now ([PERF.md](PERF.md)) |
 | `next [ID]` | `next_steps` | for a saved answer: the bottlenecks in order, and the most each could save. Runs nothing |
+| `causal` | `what_if` | for a program with several threads, by experiment: what a faster line would really gain. `next` then uses it ([PERF_CAUSAL.md](PERF_CAUSAL.md)) |
 | `optimize` | `start_goal` | begin: check the results, time the first version, explain it |
 | `try 'WHAT YOU CHANGED'` | `try_change` | build, check, time it beside the best version so far, explain it, keep the attempt |
 | `attempts`, `goals` | `goal` | everything tried, also what failed, and whether to stop. Runs nothing |
