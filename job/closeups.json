@@ -1,4 +1,4 @@
-{"for": ["job"],
+{"for": ["manydevices"],
  "views": [
   {"id": "job", "about": "One job on many GPUs, chips or processes, from a .job file, which `python3 explorer.py job FOLDER` makes from a recording of each: which rank holds up the others and why, exchanges split into moving and waiting, slow links, and what to fix first.", "source": "recorded; waiting and savings are worked out from the times", "run": ["explorer.py", "job"], "text": ["--text"], "takes": {"file": ""}, "suffixes": [".job"],
    "options": {"ranks": {"type": "string", "about": "with step: what these ranks did in it, such as 0,7. Ask for data"}, "step": {"type": "integer", "about": "with ranks: the step to show"}}, "causes": ["imbalance", "network", "transfer", "waiting", "overhead", "sync"]}

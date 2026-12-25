@@ -368,6 +368,7 @@ class Agent(unittest.TestCase):
         self.assertLess(len(json.dumps(got)), 16000)
         self.assertIn("node1", got["answer"])
         self.assertTrue(got["made_up"])
+        self.assertIn("job/job", mcp.closeups.views(), "the close-up is offered: its `for` names a backend that exists")
         for args in ({}, {"folder": "machine.job"}, {"folder": str(planted / "none.job")}, {"folder": str(planted), "sizes": []}):
             with self.subTest(args), self.assertRaises(mcp.cli.Refused):
                 tool.do_job(args)
