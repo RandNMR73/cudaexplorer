@@ -181,6 +181,7 @@ static T *me(void) {
 static void *(*py_this)(void);
 static uint8_t *py_runtime;
 static void *py_code_type;
+#define CODE_HEAD 192               // the part of a code object that is read to tell which it is
 static int py;                      // 0 none, 9, 11, 12, 13...
 static uint64_t po_frame, po_prev, po_exec, po_instr, po_file, po_name, po_table, po_first, po_code, po_bytes_size, po_bytes, po_ascii, po_length;
 
@@ -208,6 +209,7 @@ static void python_look(void) {
     } else if (minor == 9) {
         po_frame = 24; po_prev = 24; po_exec = 32; po_instr = 104; po_file = 104; po_name = 112; po_table = 120; po_first = 40; po_code = 0;
     } else return;
+    if (po_file > CODE_HEAD - 8 || po_name > CODE_HEAD - 8 || po_table > CODE_HEAD - 8 || po_first > CODE_HEAD - 8) return;
     py_code_type = type;
     py_this = f;
     __sync_synchronize();
@@ -244,6 +246,21 @@ static void code_out(T *t, uint64_t id, uintptr_t code) {
     PUTS(t, R_CODE, buf, n, id, *(int32_t *)(code + po_first), len[0], len[1], len[2], py);
 }
 
+// Which code this is. Its address isn't enough: when a module has been imported its code is freed, and the next one can lie in the same place and begin at line 1
+// too, with its file's name and its tables where the last ones were. So the name's text counts as well, and what the code is made of. Neither changes while it lives.
+static uint64_t code_id(uintptr_t code, uintptr_t head, int safe) {
+    uint64_t id = mix(code, *(int32_t *)(head + po_first)), n = 0, text[64];
+    for (int at = 16; at < 48; at += 8) id = mix(id, word(head + at));
+    id = mix(mix(id, word(head + po_name)), word(head + po_table));
+    uintptr_t file = word(head + po_file);
+    if (!file || (safe ? !peek(file + po_length, &n, 8) : (n = word(file + po_length), 0))) return id;
+    size_t most = n < sizeof text ? n : sizeof text;            // of a long path the end, which is what differs
+    text[most / 8 < 64 ? most / 8 : 63] = 0;
+    if (safe ? !peek(file + po_ascii + n - most, text, most) : (memcpy(text, (void *)(file + po_ascii + n - most), most), 0)) return id;
+    for (size_t i = 0; i < (most + 7) / 8; i++) id = mix(id, text[i]);
+    return mix(id, n);
+}
+
 // The innermost Python frames of a thread as pairs (code, place in it). `safe` reads another thread's memory through the kernel.
 static int python_frames(T *t, T *owner, uint64_t *out, int safe) {
     if (!py) return 0;
@@ -257,11 +274,11 @@ static int python_frames(T *t, T *owner, uint64_t *out, int safe) {
         uint8_t copy[128];
         uintptr_t at = f;
         if (safe) { if (!peek(f, copy, sizeof copy)) break; at = (uintptr_t)copy; }
-        uintptr_t code = word(at + po_exec) & ~3ull, type = 0;
-        if (code && (safe ? peek(code + 8, &type, 8) : (type = word(code + 8), 1)) && type == (uintptr_t)py_code_type) {
-            int32_t first = 0;
-            if (safe ? !peek(code + po_first, &first, 4) : (first = *(int32_t *)(code + po_first), 0)) break;
-            uint64_t id = mix(code, first), off = py == 9 ? *(uint32_t *)(at + po_instr) : word(at + po_instr) - (code + po_code);
+        uintptr_t code = word(at + po_exec) & ~3ull, head = code;
+        uint8_t copied[CODE_HEAD];
+        if (code && safe) head = peek(code, copied, sizeof copied) ? (uintptr_t)copied : 0;
+        if (head && word(head + 8) == (uintptr_t)py_code_type) {
+            uint64_t id = code_id(code, head, safe), off = py == 9 ? *(uint32_t *)(at + po_instr) : word(at + po_instr) - (code + po_code);
             out[n * 2] = id;
             out[n * 2 + 1] = off;
             code_out(t, id, code);
