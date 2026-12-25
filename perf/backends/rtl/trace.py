@@ -27,9 +27,18 @@ def entries(file, start=0, end=None):
     return a
 
 
+def place(seq, value, key) -> int:
+    """bisect_right with a key, which Python 3.9 doesn't have."""
+    lo, hi = 0, len(seq)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        lo, hi = (lo, mid) if value < key(seq[mid]) else (mid + 1, hi)
+    return lo
+
+
 def between(segments, lo, hi) -> list:
     """The waits that touch the cycles from lo up to hi, from a list in order."""
-    return segments[bisect_right(segments, lo, key=lambda x: x[1]):bisect_right(segments, hi - 1, key=lambda x: x[0])]
+    return segments[place(segments, lo, lambda x: x[1]):place(segments, hi - 1, lambda x: x[0])]
 
 
 class Account:
@@ -46,8 +55,8 @@ class Account:
 
     def around(self, start, end) -> tuple:
         """The nearest saved state at or before `start`, and where in the recording a reading up to `end` may stop."""
-        first = max(0, bisect_right(self.saved, start, key=lambda x: x[0]) - 1)
-        last = bisect_right(self.saved, end, key=lambda x: x[0])
+        first = max(0, place(self.saved, start, lambda x: x[0]) - 1)
+        last = place(self.saved, end, lambda x: x[0])
         return self.saved[first], self.saved[last][1] if last < len(self.saved) else None
 
 

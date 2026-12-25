@@ -23,6 +23,7 @@ PLANTED = ROOT / "perf/backends/cuda/planted"
 EXAMPLES = {            # id: (file, title, what it shows)
     "choose": (HERE / "examples/choose.json.gz", "Four filters behind a switch", "Three of four lanes are off in each loop. Recorded on an L4, 2026-12-23"),
     "particles": (HERE / "examples/particles.json.gz", "One field of a large struct", "Each load fetches 8 times what it uses. Recorded on an L4, 2026-12-23"),
+    "blend": (HERE / "examples/blend.json.gz", "A blur with barriers", "Every view works on it, Slots too. Recorded on an L4, 2026-12-24"),
     "wide104": (HERE / "examples/wide104.json.gz", "104 values alive at once", "148 registers leave room for 8 of 48 warps. Recorded on an L4, 2026-12-23"),
     "gemm": (ROOT / "gpu/tests/sgemm_tiled.json", "A matrix multiply, never launched here", "Real compiled code with its scheduling, so only Units and Slots have anything to show")}
 OPEN: collections.OrderedDict = collections.OrderedDict()
