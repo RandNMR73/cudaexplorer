@@ -7,7 +7,7 @@ import re
 import shutil
 from pathlib import Path
 
-from chipsuite import Refused, folder, verilator
+from chipsuite import Refused, asks, folder, verilator
 from chipsuite.stages import program
 
 from . import equal, hints, rules, sva
@@ -24,12 +24,12 @@ PROVES = "What is called proven holds in every run of any length, for every inpu
 PROVES_NOT = ("What only held for some cycles isn't proven. Nothing is said about what no property asks, about timing, or about X: every signal is 0 or 1 here. It is the design as Yosys reads it, "
               "with one clock.")
 OPTIONS = {
-    "cycles": {"default": 20, "about": "how many cycles after the reset to look at, one by one"},
-    "seconds": {"default": 120, "about": "the longest all of it may take"},
-    "induction": {"default": 8, "about": "how many cycles a proof may lean on"},
-    "rules": {"default": "", "about": "ready-made rules, with ; between them: handshake(out_valid, out_ready, out_data)"},
-    "against": {"default": "", "about": "a file or folder with another version: are its outputs the same?"},
-    "block": {"default": "", "about": "the module to look at, when it isn't the top"},
+    "cycles": {"label": "Cycles", "default": 20, "about": "how many cycles after the reset to look at, one by one"},
+    "seconds": {"label": "Seconds at most", "default": 120, "about": "the longest all of it may take"},
+    "induction": {"label": "Depth of a proof", "default": 8, "about": "how many cycles a proof may lean on"},
+    "rules": {"label": "Ready-made rules", "default": "", "about": "ready-made rules, with ; between them: handshake(out_valid, out_ready, out_data)"},
+    "against": {"label": "Compare with", "default": "", "about": "a file or folder with another version: are its outputs the same?"},
+    "block": {"label": "Block", "default": "", "about": "the module to look at, when it isn't the top"},
 }
 WORDS = {"proven": "Proven", "held": "No failure so far", "fails": "Fails", "reached": "Reached", "unreached": "Not reached so far", "never": "Can never happen", "unknown": "Couldn't tell"}
 MOST_RECORDINGS = 4                                                     # the RTL views keep 12 in all, and other runs want some
@@ -71,7 +71,7 @@ def settled(job) -> dict:
             o[k] = v
     for k, low, high in (("cycles", 1, 2000), ("seconds", 5, 7200), ("induction", 1, 200), ("reset_cycles", 1, 100)):
         if isinstance(o[k], bool) or not isinstance(o[k], int) or not low <= o[k] <= high:
-            raise Refused(f"{k} can be {low} to {high}.")
+            raise Refused(f"{OPTIONS[k]['label'] if k in OPTIONS else k} can be {low} to {high}.", asks(k) if k in OPTIONS else None)
     o["rules"] = ";".join([*([extra] if isinstance(extra, str) else extra), o["rules"]])
     return o
 
@@ -159,10 +159,10 @@ def clock_of(net) -> tuple:
         return None, None, None
     names = sorted({f"{'' if up else 'the falling edge of '}{net.name_of(b)}" for b, up in all_})
     if len(all_) > 1:
-        raise Refused(f"Something in this design changes on {', and something on '.join(names[:4])}. A proof here needs one clock and one edge. Prove a block with a single clock by itself: block=NAME.")
+        raise Refused(f"Something in this design changes on {', and something on '.join(names[:4])}. A proof here needs one clock and one edge. Prove a block with a single clock by itself.", asks("block"))
     (bit, up), = all_
     if not any(bit in p["bits"] for p in net.ports.values() if p["direction"] == "input"):
-        raise Refused(f"The clock {names[0]} is made inside the design. A proof here needs a clock that comes in as an input, so prove the block behind it by itself: block=NAME.")
+        raise Refused(f"The clock {names[0]} is made inside the design. A proof here needs a clock that comes in as an input, so prove the block behind it by itself.", asks("block"))
     return bit, "posedge" if up else "negedge", net.name_of(bit)
 
 

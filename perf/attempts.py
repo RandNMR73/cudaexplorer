@@ -38,6 +38,7 @@ import record
 from cli import Refused
 
 VERBS = ("next", "optimize", "try", "attempts", "goals", "finish")
+AGENT = False           # an agent asks through mcp.py: what is said then names its tools, not commands
 RUNS, RUNS_FUNCTION = 5, 3      # timings of each version; a function's own answer already holds many samples
 REAL, REAL_ALONE = 0.02, 0.10   # the least gain that counts: timed beside the other version, and against a time from earlier
 NEAR = 1.1                      # this close to the least possible is near enough to stop
@@ -251,12 +252,12 @@ def find(name=None) -> dict:
         if len(live) > 1:
             raise Refused(f"Several goals are open. Name one: {', '.join(g['id'] + ' (' + title(g) + ')' for g in live[:8])}.")
         if not every:
-            raise Refused(f"There is no goal yet. Begin one: `{cli.PROG} optimize FILE:FUNCTION --check 'COMMAND'`")
+            raise Refused("There is no goal yet. Begin one with the tool start_goal." if AGENT else f"There is no goal yet. Begin one: `{cli.PROG} optimize FILE:FUNCTION --check 'COMMAND'`")
         return (live or every)[0]
     hits = [d for d in home().glob("*/") if name in d.name]
     got = load(hits[0]) if len(hits) == 1 else None
     if not got:
-        raise Refused(f"{'More than one' if len(hits) > 1 else 'No'} goal matches {name!r}. `{cli.PROG} goals` lists them.")
+        raise Refused(f"{'More than one' if len(hits) > 1 else 'No'} goal matches {name!r}. {'The tool goal with list=true' if AGENT else f'`{cli.PROG} goals`'} lists them.")
     return got
 
 
@@ -728,7 +729,7 @@ def start(what=None, command=None, folder=None, on=None, target=None, threads=No
         raise Refused("Say whether the program may run many times. --repeat: yes, it has no side effects that matter, and it is timed well. "
                       "--once: no, it sends, writes, deletes or charges; each attempt then starts it one time, and no gain can be told from noise.")
     if file and not function and not repeat:
-        raise Refused(f"Name the function: `{cli.PROG} optimize {what}:FUNCTION` Without one the whole file may be run as a program, many times: say --repeat if that does no harm.")
+        raise Refused("Give function: which one of the file to make faster. Or give safe_to_repeat=true if the whole file may be run as a program, many times." if AGENT else f"Name the function: `{cli.PROG} optimize {what}:FUNCTION` Without one the whole file may be run as a program, many times: say --repeat if that does no harm.")
     if command and flags:
         raise Refused("--flags goes with a source file. A program is built by --build, so its flags belong there.")
     if file and one:
@@ -807,7 +808,7 @@ def version(goal, n):
 def attempt(goal, note, cause=None, again=False) -> dict:
     """Build, run, check, time and explain the folder as it is now, and keep the result whatever it is."""
     if goal["status"] != "open":
-        raise Refused(f"Goal {goal['id']} is finished. Begin a new one with `{cli.PROG} optimize`")
+        raise Refused(f"Goal {goal['id']} is finished. Begin a new one with {'the tool start_goal' if AGENT else f'`{cli.PROG} optimize`'}.")
     if not note.strip():
         raise Refused("Say in a few words what you changed. It is how the next one knows what was tried.")
     if cause and cause not in (*record.CAUSES, "unexplained"):
@@ -1127,6 +1128,8 @@ def add(sub):
 
 
 def main(args, bold) -> int:
+    global AGENT
+    AGENT = AGENT or getattr(args, "brief", False)
     if args.verb == "next":
         k = cli.find(args.id)
         todo = plan(k)

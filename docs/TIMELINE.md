@@ -21,10 +21,11 @@ A file is read on this computer and sent nowhere.
 | Each stage's time, waiting and longest piece | the file |
 | **What ended a wait**: the last work another worker finished during it | worked out from the times. Some formats can record who released whom (a Chrome trace's flow events do); this doesn't read it |
 | **What the others waited for**: the pieces of work that ended the most waiting | the same guess, added up over every wait |
+| **Others waited for it**, for each stage: how much of the run the others stood still for it. After a barrier the file has the wait in the next stage; here it counts for the one that caused it | the same guess, over every wait |
 | **What set the run's length**: from the last to finish back in time, going on at each wait to the work that ended it. It covers the run once, with no hole | the same guess |
 | What a stage twice as fast would save | modelled, by replaying the run |
 
-The last four are left out, with the reason, when the SMs' clocks can't be compared (`.mkprof`) or when not every worker is known to be in the file.
+The last five are left out, with the reason, when the SMs' clocks can't be compared (`.mkprof`) or when not every worker is known to be in the file.
 With the times alone, a worker that finished by chance just before a wait ended can't be told from the one that ended it.
 
 Above 400,000 pieces only the longest are drawn, and the page says so. The numbers use all of them.

@@ -102,7 +102,7 @@
     tree.replaceChildren(h("ul", {}, h("li", {}, h("button", { style: "--deep:0", "aria-current": String(!w.u), onclick: () => to({ u: "" }) }, "Whole chip", h("span", {}, got.length))),
       all.map(({ u, deep }) => { const n = got.filter((f) => f.unit === u.id).length; return h("li", {}, h("button", { style: `--deep:${deep}`, class: filtered && !n ? "none" : "", "aria-current": String(w.u === u.id), title: u.about, onclick: () => to({ u: u.id }) }, u.name, u.count > 1 && h("small", { class: "muted" }, `× ${u.count}`), h("span", {}, n || ""))); }),
       secs.map((s, i) => h("li", { class: i ? "" : "first" }, h("button", { style: "--deep:0", class: s.rows.length ? "" : "none", "aria-current": String(w.u === s.id), onclick: () => to({ u: s.id }) }, s.name, h("span", {}, s.rows.length || ""))))));
-    const kinds = Object.keys(KIND).map((k) => [k, doc.facts.filter((f) => f.kind === k).length]).filter(([, n]) => n);
+    const has = [...doc.facts, ...doc.sections.flatMap((s) => s.rows.flatMap((r) => r.facts))], kinds = Object.keys(KIND).map((k) => [k, has.filter((f) => f.kind === k).length]).filter(([, n]) => n);
     const section = (u) => {
       const mine = got.filter((f) => f.unit === u.id), curves = lines.filter((c) => c.unit === u.id);
       if ((filtered || u.id === null) && !mine.length && !curves.length) return null;
@@ -117,15 +117,15 @@
     if (whole) units.unshift(whole);
     units.push(...secs.filter((s) => s.rows.length && (!w.u || w.u === s.id)).map((s) => parts(s, filtered)));
     const chip = (c) => h("a", { href: ROOT + encodeURIComponent(c.id) }, c.name);
-    facts.replaceChildren(h("div", { class: "about" }, h("h2", {}, doc.name), h("p", {}, `${doc.maker}. ${kinds.map(([k, n]) => `${n} ${KIND[k].toLowerCase()}`).join(", ")}.`), doc.about && h("p", {}, doc.about),
-        doc.die && h("p", {}, "Made from: ", chip(doc.die), "."), doc.made_from_it?.length > 0 && h("p", {}, "Made from this die: ", doc.made_from_it.flatMap((c, i) => [i ? ", " : "", chip(c)]), "."),
+    facts.replaceChildren(h("div", { class: "about" }, h("h2", {}, doc.name), h("p", {}, `${doc.maker}. ` + (kinds.length ? kinds.map(([k, n]) => `${n} ${KIND[k].toLowerCase()}`).join(", ") + "." : "No facts yet.")), doc.about && h("p", {}, doc.about),
+        doc.die && h("p", {}, "Made from: ", chip(doc.die), ". The die has everything that is on the silicon. The chip that is sold can have some of it switched off, so its counts can be lower."), doc.made_from_it?.length > 0 && h("p", {}, "This is the whole piece of silicon. Made from this die: ", doc.made_from_it.flatMap((c, i) => [i ? ", " : "", chip(c)]), ", where some of it can be switched off."),
         doc.notes?.length > 0 && h("details", {}, h("summary", {}, "Notes on the sources"), doc.notes.map((n) => h("p", {}, n)))),
       ...(units.length ? units : [h("div", { class: "empty" }, h("b", {}, "Nothing matches"), "Try fewer words or all kinds of facts. ", h("button", { class: "link", onclick: () => to({ q: "", k: "", u: "" }) }, "Show everything"))]));
   }
 
   function list() {
-    facts.replaceChildren(h("div", { class: "chips" }, about.chips.length ? h("table", { class: "t" }, h("thead", {}, h("tr", {}, ["Chip", "Maker", "Units", "Facts"].map((x) => h("th", {}, x)))),
-      h("tbody", {}, about.chips.map((c) => h("tr", {}, h("td", {}, h("a", { href: ROOT + encodeURIComponent(c.id) }, c.name), about.here?.id === c.id && h("small", { class: "muted" }, " in this Mac")), h("td", {}, c.maker), h("td", {}, c.units), h("td", {}, Object.entries(c.facts).map(([k, n]) => `${n} ${KIND[k].toLowerCase()}`).join(", ")))))) : h("div", { class: "empty" }, h("b", {}, "No chips yet"), "chips/FORMAT.md says how to add one."),
+    facts.replaceChildren(h("div", { class: "chips" }, h("p", {}, "What each chip is made of, and how big, how fast and how many of each part. Every number says whether it was measured, documented or modelled, and where it comes from.", about.here && " For the chip in this Mac you can also measure the cost of any instruction."), about.chips.length ? h("table", { class: "t" }, h("thead", {}, h("tr", {}, ["Chip", "Maker", "Parts", "Facts"].map((x) => h("th", {}, x)))),
+      h("tbody", {}, about.chips.map((c) => h("tr", {}, h("td", {}, h("a", { href: ROOT + encodeURIComponent(c.id) }, c.name), about.here?.id === c.id && h("small", { class: "muted" }, " in this Mac"), c.die_of && h("small", { class: "muted die" }, c.die_of.length ? `The silicon of the ${c.die_of.join(" and ")}, with nothing switched off` : "A piece of silicon, with nothing switched off")), h("td", {}, c.maker), h("td", {}, c.units + c.levels + c.parts), h("td", {}, Object.entries(c.facts).map(([k, n]) => `${n} ${KIND[k].toLowerCase()}`).join(", ")))))) : h("div", { class: "empty" }, h("b", {}, "No chips yet"), "chips/FORMAT.md says how to add one."),
       Object.entries(about.broken).map(([f, why]) => h("div", { class: "error" }, `${f} can't be read: ${why}`))));
   }
 
@@ -188,6 +188,15 @@
       h("p", { class: "muted" }, `Measured on this ${d.chip}, ${cores.map(([c, g]) => `${CORE[c].toLowerCase()} at ${g.ghz} GHz`).join(", ")}. Other programs kept ${Math.round(d.busy * 100)}% of the cores busy.`), h("p", { class: "code" }, d.again)];
   }
 
+  function help() {
+    const row = (t, d) => [h("dt", {}, t), h("dd", {}, d)];
+    $("about").replaceChildren(h("div", { class: "help" }, h("h2", {}, "Chip facts"), h("p", {}, "Choose a chip, then a part of it on the left. Each fact has its value, how it is known and its source. Search for words such as latency or L2, or keep one kind of fact."),
+      h("h3", {}, "How a fact is known"), h("dl", {}, row("Measured", "It was run on that chip on the day shown. Under it: the lowest and highest it came out."), row("Documented", "A maker's manual or someone's published measurement says so."), row("Modelled", "Worked out, not observed."), row("Not known", "Nobody says. The reason is there.")),
+      about.here && [h("h3", {}, "Ask this chip"), h("p", {}, "On the page of the chip in this Mac you can write a few instructions and measure what they cost. It takes a few seconds and costs nothing.")],
+      h("h3", {}, "Keys"), h("dl", {}, row("/", "Search this chip"), row("⌘K", "Commands"), row("?", "This help"))));
+    $("about").showModal();
+  }
+
   /* ---------------- start */
   try { about = await call("about"); } catch (err) { facts.replaceChildren(h("div", { class: "error" }, err.message)); return; }
   $("chip").append(h("option", { value: "" }, "All chips"), ...about.chips.map((c) => h("option", { value: c.id }, c.name)));
@@ -196,9 +205,10 @@
   $("kind").addEventListener("change", () => to({ k: $("kind").value }));
   $("q").addEventListener("input", () => to({ q: $("q").value.trim() }, true));
   addEventListener("popstate", show); addEventListener("hashchange", show);
-  const palette = KX.palette(() => [...about.chips.map((c) => ["Open " + c.name, () => to({ id: c.id, u: "", q: "", k: "" })]), ...(doc ? [...doc.units, ...doc.sections].map((u) => ["Go to " + u.name, () => to({ u: u.id })]) : []), ["Switch light and dark", KX.flip]]);
+  const palette = KX.palette(() => [...about.chips.map((c) => ["Open " + c.name, () => to({ id: c.id, u: "", q: "", k: "" })]), ...(doc ? [...doc.units, ...doc.sections].map((u) => ["Go to " + u.name, () => to({ u: u.id })]) : []), ["Switch light and dark", KX.flip], ["Help", help, "?"]]);
+  $("help").addEventListener("click", help);
   $("commands").addEventListener("click", palette);
-  KX.keys({ "mod+k": palette, "/": () => !$("q").hidden && $("q").focus() });
+  KX.keys({ "mod+k": palette, "/": () => !$("q").hidden && $("q").focus(), "?": help, "shift+?": help });
   if (about.here) askForm();
   show();
 })();

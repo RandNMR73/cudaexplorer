@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import array
 import ast
+import contextlib
 import json
 import math
 import operator
@@ -284,20 +285,68 @@ def check_flags(text):
     return flags
 
 
+class Stopped(Refused):
+    pass
+
+
+MINE, RUNS = threading.local(), {}              # the run this thread works for, and by a run's name its process and whether it was told to stop
+
+
+@contextlib.contextmanager
+def stoppable(name):
+    """What _call() starts inside this can be ended by stop(name)."""
+    MINE.run = RUNS[name] = run = {"proc": None, "stop": False}
+    try:
+        yield
+        if run["stop"]:
+            raise Stopped("Stopped.")
+    except Refused as err:
+        raise err if not run["stop"] or isinstance(err, Stopped) else Stopped("Stopped.") from None
+    finally:
+        MINE.run = None
+        if RUNS.get(name) is run:
+            del RUNS[name]
+
+
+def stop(name):
+    run = RUNS.get(name)
+    if run:
+        run["stop"] = True
+        _end(run["proc"])
+    return bool(run)
+
+
+def _end(proc):
+    if proc:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+
+
 def _call(cmd, cwd, timeout, limit=4_000_000):
     """Run a command in its own process group, and end the whole group at the time limit."""
+    run = getattr(MINE, "run", None)
+    if run and run["stop"]:
+        raise Stopped("Stopped.")
     env = {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": str(cwd), "TMPDIR": str(cwd), "LC_ALL": "C"}
     proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                             stderr=subprocess.PIPE, start_new_session=True)
+    if run:
+        run["proc"] = proc
+        if run["stop"]:                         # it came while this was starting
+            _end(proc)
     try:
         out, err = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
-        try:
-            os.killpg(proc.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
+        _end(proc)
         proc.communicate()
         return None, "", ""
+    finally:
+        if run:
+            run["proc"] = None
+    if run and run["stop"]:
+        raise Stopped("Stopped.")
     return proc.returncode, out[:limit].decode("utf-8", "replace"), err[:limit].decode("utf-8", "replace")
 
 

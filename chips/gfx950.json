@@ -4,6 +4,7 @@
  "maker": "AMD",
  "kind": "gpu",
  "page": "/amd/",
+ "die": "die-mi350",
  "units": [
   {"id": "chip", "name": "AMD Instinct MI355X", "parent": null, "count": null, "about": "The whole accelerator package."},
   {"id": "xcd", "name": "Accelerator complex die (XCD)", "parent": "chip", "count": 8, "about": "A compute die with its own CUs and L2 cache."},

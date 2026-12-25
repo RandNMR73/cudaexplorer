@@ -5,7 +5,7 @@ import json
 import re
 from collections import defaultdict
 
-from chipsuite import stages
+from chipsuite import asks, stages
 from chipsuite.stages import program
 
 from . import netlist, paths, sta
@@ -46,6 +46,11 @@ def mhz(ns):
     return round(1000 / ns, 1 if ns > 10 else 0)
 
 
+def twice(ns):
+    """A period to begin with: easy to meet, and with room for the wires."""
+    return float(f"{2 * ns:.2g}") if ns else None
+
+
 def told(job, s, period, f):
     d, basis = job.design, s.basis
     messages, caveats, tables = [], [], []
@@ -62,7 +67,7 @@ def told(job, s, period, f):
         say("error" if f["unclocked"] else "warning", "NOCLOCK", f"No clock: {s.no_clock}. " + (f"{count(len(f['unclocked']), 'register')} can't be checked at all." if f["unclocked"] else
             "The design has no registers, so there is only the delay from its inputs to its outputs.") + (" Name it in chip.json: \"clock\": \"clk\"." if f["unclocked"] else ""))
     elif not given:
-        say("warning", "NOPERIOD", "Nobody said how fast the clock should be, so nothing here passes or fails. Give period_ns in chip.json, or period_ns= for one run.")
+        say("warning", "NOPERIOD", "Nobody said how fast the clock should be, so nothing here passes or fails.", help=asks("period_ns", twice(f["fastest"]), "twice the shortest it can have", always="period_ns"))
     if clocked and f["unclocked"]:
         by = defaultdict(list)
         for c in f["unclocked"]:

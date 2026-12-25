@@ -4,6 +4,7 @@
  "maker": "Tenstorrent",
  "kind": "accelerator",
  "page": "/tt/",
+ "die": "die-blackhole",
  "units": [
   {
    "id": "tensix",

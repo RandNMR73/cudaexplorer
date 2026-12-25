@@ -486,6 +486,15 @@ class Client:
 
 
 class AgentTest(Front):
+    def test_what_an_agent_is_told_names_its_tools(self):
+        c = Client(self)
+        c.greet()
+        for said, tool in ((c.tool("goal"), "start_goal"), (c.tool("try_change", note="x"), "start_goal"), (c.tool("finish_goal"), "start_goal"),
+                           (c.tool("goal", goal="zz"), "list=true"), (c.tool("start_goal", file=str(self.file), check=["true"]), "safe_to_repeat=true")):
+            self.assertIn(tool, said)
+            self.assertNotIn("optimize", said)
+            self.assertNotIn("explorer.py", said)
+
     def test_a_whole_visit(self):
         c = Client(self)
         self.assertEqual(c.greet()["protocolVersion"], "2025-11-25")
