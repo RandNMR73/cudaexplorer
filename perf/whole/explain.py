@@ -462,11 +462,6 @@ def windowed(request, command, starter, library, load) -> dict:
         return rec
 
 
-def waited(runnable, user, system):
-    """Ready without a core. macOS's count of runnable time has the running in it: 1.001 s for a thread that ran for 0.944 s of one second (Apple M3, macOS 15.8)."""
-    return max(0, runnable - user - system)
-
-
 def counted_between(root) -> dict:
     """The kernel's counts for the window, in the shape `plain` gives for a whole run."""
     x, y = root[0].tasks[0], root[-1].tasks[-1]
