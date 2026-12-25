@@ -93,6 +93,22 @@ class VerdictTest(unittest.TestCase):
         self.assertEqual(attempts.judge(count, {**count, "value": 0.1, "low": 0.1, "high": 0.1}, True)[0], "unclear")
         self.assertEqual(attempts.judge({**M, "value": 0, "low": 0, "high": 0}, M, True)[2], None)
 
+    def test_instructions_stand_beside_the_cost_and_decide_nothing(self):
+        def run(seconds, ran):
+            return {"seconds": seconds, "memory": None, "instructions": ran}
+        old, new = attempts.metric_of([run(1.0, 1000), run(1.01, 1001), run(0.99, 1000)]), attempts.metric_of([run(1.0, 500), run(1.01, 502), run(0.99, 501)])
+        self.assertEqual(old["instructions"]["value"], 1000)
+        w = attempts.work(old, new)
+        self.assertEqual((w["ratio"], w["clear"]), (0.501, True))
+        self.assertEqual(attempts.judge(old, new, True)[0], "unclear")                  # half the instructions in the same time is no gain
+        slow = attempts.metric_of([run(2.0, 500), run(2.01, 502), run(1.99, 501)])
+        self.assertEqual(attempts.judge(old, slow, True)[0], "slower")
+        self.assertFalse(attempts.work(old, attempts.metric_of([run(1, 1001)] * 3))["clear"])
+        self.assertIsNone(attempts.work(old, attempts.metric_of([run(1.0, None)] * 3)))
+        self.assertIsNone(attempts.work(old, None))
+        self.assertEqual(attempts.joined([old, new])["instructions"]["low"], 501)
+        self.assertNotIn("instructions", attempts.joined([old, attempts.metric_of([run(1.0, None)])]))
+
     def test_the_spread(self):
         self.assertEqual(attempts.spread([3, 1, 2]), (2, 1, 3))
         self.assertEqual(attempts.spread([5, 1, 2, 3, 4]), (3, 1, 5))
@@ -328,6 +344,9 @@ class ProgramTest(Loop):
         self.assertIn("boom", a["why"])
         self.prog.write_text(PROGRAM.replace("0.25", "0"))
         g = self.go("try", "no wait")
+        if sys.platform == "darwin":
+            self.assertGreater(g["attempts"][2]["instructions"]["before"], 1e6)
+            self.assertIn("instructions", self.run_cli("attempts")[1])
         self.assertEqual((g["attempts"][2]["verdict"], g["attempts"][2]["change"]["files"]), ("faster", ["prog.py"]), g["attempts"][2])
 
     def test_side_effects_happen_once(self):

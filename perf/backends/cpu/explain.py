@@ -359,14 +359,15 @@ class Run:
 
 
 def _timed(b, args):
-    """(cycles a call on performance cores, sorted; cycles an instruction there; did it run there at all). The system may move the thread at
+    """(cycles a call on performance cores, sorted; cycles an instruction there; did it run there at all; instructions a call, sorted). The system may move the thread at
     any time, but it counts the two kinds of core apart, and a call takes the same instructions on both."""
     for _ in range(3):
         rows = [list(map(int, x.split()[2:])) for x in source.run(b, b.run, args, 15).splitlines() if x.startswith("@perf sample")]
+        ran = sorted((r[2] + r[4]) / r[0] for r in rows)
         fast = [r for r in rows if r[2] > 0.2 * (r[2] + r[4])]
         if len(fast) >= min(3, len(rows)):
-            return sorted((r[2] + r[4]) / r[0] * r[3] / r[2] for r in fast), statistics.median(r[3] / r[2] for r in fast), True
-    return sorted((r[3] + r[5]) / r[0] for r in rows), statistics.median((r[3] + r[5]) / (r[2] + r[4]) for r in rows), False
+            return sorted((r[2] + r[4]) / r[0] * r[3] / r[2] for r in fast), statistics.median(r[3] / r[2] for r in fast), True, ran
+    return sorted((r[3] + r[5]) / r[0] for r in rows), statistics.median((r[3] + r[5]) / (r[2] + r[4]) for r in rows), False, ran
 
 
 def _said(out):
@@ -380,8 +381,9 @@ def _function(s, b, costs, chip, request, lap) -> Run:
         raise Refused("It can't be watched while it runs. Give a file with a main.")
     replay = source.choose_inputs(s, b, request.inputs, chip)
     lap("choose inputs")
-    cyc, exact, fast = _timed(b, s.args("time", 0, 9))
-    metric = {"name": "one call", "unit": "cycles", "value": statistics.median(cyc), "low": cyc[0], "high": cyc[-1], "samples": len(cyc), "source": "measured"}
+    cyc, exact, fast, ran = _timed(b, s.args("time", 0, 9))
+    metric = {"name": "one call", "unit": "cycles", "value": statistics.median(cyc), "low": cyc[0], "high": cyc[-1], "samples": len(cyc), "source": "measured",
+              "instructions": {"value": statistics.median(ran), "low": ran[0], "high": ran[-1], "source": "measured", "of": "one call"}}
     lap("timed run")
     prog = Program(b, costs)
     lines = source.Lines(b.tmp / "probe.dSYM")

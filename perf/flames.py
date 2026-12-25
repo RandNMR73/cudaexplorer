@@ -139,13 +139,17 @@ def steps(k, tried=(), metric=None) -> list[dict]:
 # --- a program's own peak, without the profiler ---
 
 def peak_of(pid) -> int | None:
-    """The most memory a child of ours held, from the kernel, once it has ended and before its end is collected. /usr/bin/time -l prints the same number. Its own children are not in it."""
+    return counts_of(pid)[0]
+
+
+def counts_of(pid) -> tuple:
+    """(the most memory a child of ours held, the instructions it ran), from the kernel, once it has ended and before its end is collected. /usr/bin/time -l prints the same numbers. Its own children are not in them."""
     if sys.platform != "darwin":
-        return None
+        return None, None
     c, info, use = ctypes.CDLL(None), (ctypes.c_uint64 * 32)(), (ctypes.c_uint64 * 64)()
     if c.waitid(1, pid, info, 0x24) or c.proc_pid_rusage(pid, 4, use):          # P_PID, WEXITED | WNOWAIT; RUSAGE_INFO_V4
-        return None
-    return use[30] or None                                                      # ri_lifetime_max_phys_footprint
+        return None, None
+    return use[30] or None, use[31] or None                                     # ri_lifetime_max_phys_footprint, ri_instructions
 
 
 # --- text ---

@@ -110,6 +110,10 @@ Three things to see here. Attempt 1 took 2.28 s against the first version's 1.74
 machine had changed. Attempt 2 was as fast as the third and is no gain, because it printed another number. And the fix was not the backend's
 general advice (move the loop to compiled code) but what its line and cause pointed at.
 
+**Instructions, beside the time.** On a Mac, a C or C++ function and a program also get the processor's own count of the instructions they ran, as a column beside the time (for a program: its first
+process, starting it included). It hardly changes from run to run, so on a busy machine, where the time says "no clear difference", it still shows whether a change did anything. It never decides a
+verdict: fewer instructions can take longer, and only the time counts as proof.
+
 An agent does the same with `start_goal {"command": ["python3", "visits.py"], "folder": "/path/to/copy", "on": "cpu", "safe_to_repeat": true, "same_output": true}`,
 then `try_change {"note": "a set in place of the list", "cause": "overhead"}` after its edit, then `finish_goal {}`.
 

@@ -71,6 +71,9 @@ def problems(rec) -> list[str]:
     m = rec["metric"]
     if need("metric", m, "name", "unit", "value", "low", "high", "samples", "source"):
         source("metric", m)
+        if "instructions" in m and need("metric.instructions", m["instructions"], "value", "low", "high", "source", "of"):
+            num("metric.instructions.value", m["instructions"]["value"], 0)
+            source("metric.instructions", m["instructions"])
         lo, v, hi = (num(f"metric.{k}", m[k]) for k in ("low", "value", "high"))
         if not lo <= v <= hi:
             bad.append("metric needs low <= value <= high")
