@@ -139,7 +139,7 @@ def intended(body) -> dict:
     line = next((x for x in view.deeper(k) if (x["file"], x["line"]) == (body.get("file"), body.get("line"))), None)
     if not line:
         raise Refused("This answer names no C or C++ function at that line.")
-    return run.plan_function(line["file"], line["function"], body.get("sizes"), hardware(), k["when"])
+    return run.plan_function(line["file"], line["function"], body.get("sizes"), hardware(), k["when"], body.get("flags"))
 
 
 def planned(body):

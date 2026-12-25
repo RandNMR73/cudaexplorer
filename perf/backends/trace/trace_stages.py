@@ -91,7 +91,7 @@ def in_order(trace: Trace, segs: dict) -> tuple[list, dict]:
 def replay(trace: Trace, segs: dict, stage: tuple | None, factor: float, wide: bool, ready=None) -> float:
     """How long the run would take if the work in `stage`, and in what is inside it, took `factor` of its time.
 
-    The file doesn't say who released whom. A wait is taken to end when the last other worker to finish a piece of work before it did so
+    Who released whom isn't read from the file. A wait is taken to end when the last other worker to finish a piece of work before it did so
     (`wide` false), or when every piece of work that had finished by then has (`wide` true, as at a barrier for everyone). A wait during
     which nobody finished anything keeps its length. A worker that took over a place starts when the one before it has left.
     """
@@ -233,7 +233,7 @@ def explain(trace: Trace, path) -> dict:
     if waits > 0:
         most = max(rows, key=lambda r: own(r["path"], WAIT))
         causes.append({"id": "sync", "share": waits, "source": "recorded", "evidence": f"for this part of the run every {trace.kind} in the {place} was in "
-                       f"a wait, most of it in {most['name']} ({own(most['path'], WAIT):.1%} of the run); averaged over {n} {many}"})
+                       f"a wait, the largest part in {most['name']} ({own(most['path'], WAIT):.1%} of the run); averaged over {n} {many}"})
     if whole and early > 1e-9:
         causes.append({"id": "imbalance", "share": early, "source": "recorded", "detail": f"{many} with nothing left to do",
                        "evidence": f"averaged over {n} {many}, the time a {place} stood empty after its first {trace.kind} began"})
@@ -255,13 +255,13 @@ def explain(trace: Trace, path) -> dict:
                "It says when each stage ran, not why it took that long: time spent working is under unexplained.",
                "Taking the stamps costs time itself, and the file doesn't say how much.", *trace.caveats]
     if whole:
-        caveats.append("The file doesn't say who released each wait. What a faster stage would save is worked out twice, as if the last to finish before "
+        caveats.append("Who released each wait isn't read from the file. What a faster stage would save is worked out twice, as if the last to finish before "
                        "the wait released it and as if everyone who had finished did. The range is those two answers.")
     spans, dropped = kept_spans(trace)
     caveats += dropped
     path = Path(path)
     lead = max(rows, key=lambda r: own(r["path"], WORK), default=None)
-    said = f"The {many} spent {work:.0%} of the time working" + (f", most of it in {lead['name']} ({own(lead['path'], WORK):.0%})" if lead else "")
+    said = f"The {many} spent {work:.0%} of the time working" + (f", {'most of it' if own(lead['path'], WORK) >= work / 2 else 'the largest part'} in {lead['name']} ({own(lead['path'], WORK):.0%})" if lead else "")
     said += f", {waits:.0%} waiting" if any(s[4] == WAIT for s in trace.spans) else " (it marks no waits)"
     said += f" and {gaps:.0%} between stages" if gaps >= 0.005 else ""
     # of an outer stage and one inside it that save the same, the inner one says more

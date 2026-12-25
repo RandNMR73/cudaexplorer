@@ -108,7 +108,7 @@ def plan(body, rows) -> dict:
             "times": "once" if once or row["runs"] == 1 else "twice" if how == "twice" else "twice, or three times if the recording fails"}
 
 
-def plan_function(file, function, sizes, rows, since) -> dict:
+def plan_function(file, function, sizes, rows, since, flags=None) -> dict:
     """The same for one function of a file, which says why its lines are slow. The profiler builds it and calls it; the person's program isn't run."""
     path, row = Path(file), next((r for r in rows if r["name"] == "cpu" and Path(file).suffix in r["suffixes"]), None)
     if not row:
@@ -122,7 +122,9 @@ def plan_function(file, function, sizes, rows, since) -> dict:
     whole = function == "main"
     if whole and got:
         raise Refused("main takes no sizes here. Leave them out.")
-    argv = ["why", "--on", "cpu", *(x for w in got for x in ("--set", w)), f"{path}:{function}"]
+    if flags is not None and (not isinstance(flags, str) or len(flags) > 4000 or not flags.isprintable()):
+        raise Refused("The flags must be one line, such as -O2 -std=c++17.")
+    argv = ["why", "--on", "cpu", *([f"--flags={flags.strip()}"] if flags and flags.strip() else []), *(x for w in got for x in ("--set", w)), f"{path}:{function}"]
     notes = ["The file has changed since this answer. This looks at it as it is now."] if path.stat().st_mtime > since else []
     if not whole and not got:
         notes.append("The profiler makes up the arguments, small enough for the fastest cache. If your program works on more data, give its size below, or this can't show what memory costs.")

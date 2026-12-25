@@ -510,7 +510,7 @@ def bench(args):
     import anyfn
     import deep
     args.file, function = deep.parts(args.file)
-    source = Path(args.file).read_text()
+    source = core.near(args.file)
     if args.file.endswith(".py"):
         return bench_python(args, source)
     lang = deep.language(args.file)

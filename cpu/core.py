@@ -20,6 +20,7 @@ import shutil
 import signal
 import statistics
 import subprocess
+import sys
 import tempfile
 import threading
 from pathlib import Path
@@ -300,6 +301,24 @@ def _call(cmd, cwd, timeout, limit=4_000_000):
     return proc.returncode, out[:limit].decode("utf-8", "replace"), err[:limit].decode("utf-8", "replace")
 
 
+EXTRA: list = []                    # what a file on this computer needs to be built, see near(). Empty for what a page sends
+
+
+def near(file):
+    """The text of a file on this computer. Builds then find the headers beside it, and what its project says of it in compile_commands.json (perf/backends/cpu/flags.py)."""
+    text, path = Path(file).read_text(encoding="utf-8"), Path(file).resolve()
+    EXTRA[:] = ["-iquote", str(path.parent)]
+    more = str(HERE.parent / "perf/backends/cpu")
+    if more not in sys.path:
+        sys.path.append(more)
+    import flags as project
+    found = project.database(path)
+    entry = found and next((e for e in found[1] if project.same(e["file"], path)), None)
+    if entry:
+        EXTRA.extend(f for f in project.flags_of(entry)[0] if not f.startswith(("-O", "-m")))       # those two are the view's own choice
+    return text
+
+
 def _base(compiler, target, lang):
     t = tools()
     tool = t["compilers"].get(compiler)
@@ -319,7 +338,8 @@ def _base(compiler, target, lang):
     elif t["sdk"] and tool["kind"] == "clang":            # GCC's fixed headers only fit the SDK it was built with
         cmd += ["-isysroot", t["sdk"]]
     if lang == "c++":
-        cmd += ["-x", "c++", "-Drestrict=__restrict"]       # C's word, which C++ lacks: the C examples build as C++ too
+        cmd += ["-x", "c++", "-std=gnu++20", "-Drestrict=__restrict"]       # C's word, which C++ lacks: the C examples build as C++ too
+    cmd += [f for f in EXTRA if not f.startswith("-std=") or ("++" in f) == (lang == "c++")]
     return cmd, flags, tool, goal
 
 

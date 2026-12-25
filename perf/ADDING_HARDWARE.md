@@ -21,6 +21,7 @@ and you change no file outside it.
 | `PROGRAMS` | `True` once `why` also takes `request.command`: a whole program, in any language, run as the person would run it. See below |
 | `ONCE` | `True` when `why` starts a command only one time, always or when `request.options["once"]` is set. Without it `--once` is refused, so that nobody's program sends or charges twice by surprise |
 | `RUNS` | `2` when `why` normally starts a command twice, so that `hardware` can say so |
+| `FLAGS` | `True` when `why` takes the compiler's flags in `request.options["flags"]`, and `request.options["record"]`. Without it `--flags` and `--record` are refused rather than ignored |
 | `LANGUAGES` | what you know of each source language: `[{"name": "Rust", "state": "proven", "note": ""}]`. `state` is `proven` (a planted program in it passes the grade), `untested` or `no`, with a note that says why not |
 | `prove(slow, fixed, case)` | optional, needed for the grade: an interleaved A/B of two files, as `{ratio, low, high}`, new cost over old |
 | `closer(kept)` | optional: where a saved answer's work can be seen more closely, as `[{text, command, page}]`, `page` being an address in the explorer or `None`. It prints and runs nothing; `cuda` has one |

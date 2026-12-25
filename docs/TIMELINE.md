@@ -19,7 +19,7 @@ A file is read on this computer and sent nowhere.
 | | From |
 | --- | --- |
 | Each stage's time, waiting and longest piece | the file |
-| **What ended a wait**: the last work another worker finished during it | worked out from the times. No format records who released whom |
+| **What ended a wait**: the last work another worker finished during it | worked out from the times. Some formats can record who released whom (a Chrome trace's flow events do); this doesn't read it |
 | **What the others waited for**: the pieces of work that ended the most waiting | the same guess, added up over every wait |
 | **What set the run's length**: from the last to finish back in time, going on at each wait to the work that ended it. It covers the run once, with no hole | the same guess |
 | What a stage twice as fast would save | modelled, by replaying the run |

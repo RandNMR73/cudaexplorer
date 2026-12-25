@@ -662,7 +662,7 @@ def _build_mac(p):
     clang = "clang" if "clang" in core.tools()["compilers"] else "apple-clang"
     lang, ext = p["lang"], "cpp" if p["lang"] == "c++" else "c"
     cmd, tflags, _, _ = core._base(clang, "arm-native", lang)
-    plain_ = [x for x in cmd if x not in ("-x", "c++") and not x.startswith("-D")]
+    plain_ = [x for x in cmd if x not in ("-x", "c++", *core.EXTRA) and not x.startswith(("-D", "-std="))]
     watch = ["-fsanitize-coverage=trace-pc-guard,trace-loads,trace-stores"]
     with tempfile.TemporaryDirectory(prefix="emb-") as tmp:
         source = re.sub(r'section\s*\(\s*"[^"]*"\s*\)', "used", p["source"])          # a chip's RAM section has a name that a Mac program can't have

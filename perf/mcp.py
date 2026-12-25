@@ -65,6 +65,7 @@ TOOLS = [
           "on": {**STR, "description": "a name from hardware, needed when more than one takes the file"},
           "target": {**STR, "description": "a target id from hardware"},
           "threads": {"type": "integer", "minimum": 1, "description": "how many run in parallel"},
+          "flags": {**STR, "description": "with a C or C++ file: the compiler's flags, such as -O2 -std=c++17 -I/path/include. They come after those of the project's compile_commands.json, if it has one, which is found by itself"},
           "inputs": {"type": "object", "additionalProperties": {"type": ["number", "string", "boolean"]},
                      "description": "argument name to its value, or to an array's length"}}, runs=True),
     tool("read_record", "Read part of a record", "One part of a saved record, so the whole need not be loaded. Lists come in pages; next_offset says where to go on.",
@@ -101,6 +102,7 @@ TOOLS = [
           "build": {"type": "array", "items": STR, "minItems": 1, "description": "a command that builds the program, such as [\"make\"]. Run before every attempt"},
           "on": {**STR, "description": "a name from hardware; needed with command"}, "target": {**STR, "description": "a target id from hardware"},
           "threads": {"type": "integer", "minimum": 1, "description": "with file: how many run in parallel"},
+          "flags": {**STR, "description": "with a C or C++ file: the compiler's flags, such as -O2 -std=c++17 -I/path/include. They come after those of the project's compile_commands.json, if it has one, which is found by itself"},
           "inputs": {"type": "object", "additionalProperties": {"type": ["number", "string", "boolean"]}, "description": "with file: argument name to its value, or to an array's length"},
           "runs": {"type": "integer", "minimum": 1, "maximum": 100, "description": "timings of each version; 5 for a command. 15 or more make a small gain clearer"},
           "note": {**STR, "description": "what the goal is, in your words"}}, runs=True),
@@ -196,7 +198,7 @@ def check(schema, args):
 def summary(k) -> dict:
     """The answer with enough to act on, and how much more the record holds."""
     r = k["record"]
-    return {"id": k["id"], "answer": r["answer"], "main_cause": record.main_cause(r), "backend": r["backend"], "target": r["target"], "subject": r["subject"],
+    return {"id": k["id"], "answer": r["answer"], **({"failed": r["failed"]} if r.get("failed") else {}), "main_cause": record.main_cause(r), "backend": r["backend"], "target": r["target"], "subject": r["subject"],
             "workload": r["workload"], "metric": r["metric"], "limit": r["limit"], "causes": r["causes"], "unexplained": r["unexplained"],
             "lines": sorted(r["lines"], key=lambda l: -l["share"])[:5], "advice": r["advice"], "caveats": r["caveats"],
             "in_record": {n: len(r.get(n, [])) for n in ("lines", "units", "moves", "spans", "stages", "operations", "overheads")}}
@@ -333,7 +335,7 @@ class Server:
             check(spec["inputSchema"], args)
             got, bad = json.dumps(getattr(self, "do_" + spec["name"])(args), ensure_ascii=False, separators=(",", ":")), False
         except cli.Refused as err:
-            got, bad = str(err), True
+            got, bad = cli.pasteable(str(err)), True
         except Exception as err:  # noqa: BLE001
             got, bad = f"The tool failed: {type(err).__name__}: {err}", True
         self.reply(mid, modern, {"content": [{"type": "text", "text": got}], "isError": bad})
@@ -395,7 +397,7 @@ class Server:
 
     def do_explain(self, args):
         argv = ["why", "--kept"]
-        for k in ("on", "target", "threads"):
+        for k in ("on", "target", "threads", "flags"):
             if k in args:
                 argv.append(f"--{k}={args[k]}")
         argv += self.settings(args)
@@ -404,8 +406,8 @@ class Server:
         if args.get("once") and "command" not in args:
             raise cli.Refused("once goes with command.")
         if "command" in args:
-            if not all(isinstance(x, str) for x in args["command"]) or "on" not in args or "inputs" in args or "function" in args:
-                raise cli.Refused("With command, give on as well, words only in command, and no inputs or function.")
+            if not all(isinstance(x, str) for x in args["command"]) or "on" not in args or {"inputs", "function", "flags"} & set(args):
+                raise cli.Refused("With command, give on as well, words only in command, and no inputs, function or flags.")
             if not Path(args.get("folder", "")).is_absolute() or not Path(args["folder"]).is_dir():
                 raise cli.Refused("With command, give folder: the absolute path of the folder to run it in.")
             return summary(self.run(argv + ["--once"] * bool(args.get("once")) + ["--run", *args["command"]], folder=args["folder"]))
@@ -443,7 +445,7 @@ class Server:
     def do_start_goal(self, args):
         if ("file" in args) == ("command" in args):
             raise cli.Refused("Give either file, with function, or command.")
-        argv = ["optimize", "--brief", *(f"--{k}={args[k]}" for k in ("on", "target", "threads", "runs", "note") if k in args)]
+        argv = ["optimize", "--brief", *(f"--{k}={args[k]}" for k in ("on", "target", "threads", "runs", "note", "flags") if k in args)]
         argv += [f"--{k}={shlex.join(self.words(args, k))}" for k in ("check", "build") if k in args]
         argv += ["--same-output"] * bool(args.get("same_output")) + ([f"--expect={args['expected_file']}"] if "expected_file" in args else [])
         folder = args.get("folder")
@@ -451,8 +453,8 @@ class Server:
             raise cli.Refused("folder must be the absolute path of a folder that exists.")
         argv += [f"--folder={folder}"] if folder else []
         if "command" in args:
-            if not {"on", "folder", "safe_to_repeat"} <= set(args) or {"function", "inputs", "threads"} & set(args):
-                raise cli.Refused("With command, give on, folder and safe_to_repeat as well, and no function, inputs or threads.")
+            if not {"on", "folder", "safe_to_repeat"} <= set(args) or {"function", "inputs", "threads", "flags"} & set(args):
+                raise cli.Refused("With command, give on, folder and safe_to_repeat as well, and no function, inputs, threads or flags. Its build command has its flags.")
             return self.run([*argv, "--repeat" if args["safe_to_repeat"] else "--once", "--run", *self.words(args, "command")], folder=folder)
         if not Path(args["file"]).is_file():
             raise cli.Refused(f"There is no file {Path(args['file']).absolute()}. Give its absolute path.")

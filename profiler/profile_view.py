@@ -8,6 +8,7 @@ import re
 import shlex
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[1]
 LABELS = {"compute": "Calculating", "scalar": "One at a time where many would fit", "dependency": "Waiting for the previous result", "l1_miss": "First-level cache misses",
           "l2_miss": "Second-level cache misses", "memory": "Memory", "tlb": "Address lookups", "branch": "Wrongly guessed branches", "frontend": "Fetching instructions",
           "divide": "Long operations such as division", "store_order": "Loads behind an earlier store", "sync": "Locks and signals", "sharing": "Cores fighting over a line",
@@ -197,13 +198,15 @@ def links(k, known) -> list[dict]:
 def again(k) -> str:
     """The command that asks the same thing again, for a terminal."""
     r, rec = k["request"], k["record"]
-    words = ["python3", "explorer.py", "why", "--on", rec["backend"]] + (["--target", r["target"]] if r.get("target") else []) + (["--threads", str(r["threads"])] if r.get("threads") else [])
+    words = ["python3", str(ROOT / "explorer.py"), "why", "--on", rec["backend"]] + (["--target", r["target"]] if r.get("target") else []) + (["--threads", str(r["threads"])] if r.get("threads") else [])
     if is_program(k):
         words += (["--once"] if r.get("once") else []) + ["--run", *r["command"]]
     else:
+        words += [f"--flags={r['flags']}"] if r.get("flags") else []
         words += [x for n, v in (r.get("inputs") or {}).items() for x in ("--set", f"{n}={str(v).lower() if isinstance(v, bool) else v}")]
         words.append(str(r.get("file") or rec["subject"]["file"]) + (f":{r['function']}" if r.get("function") else ""))
-    return shlex.join(map(str, words))
+    there = f"cd {shlex.quote(r['folder'])} && " if is_program(k) and r.get("folder") else ""          # its paths may begin there
+    return there + shlex.join(map(str, words))
 
 
 def flags(rec) -> list[str]:

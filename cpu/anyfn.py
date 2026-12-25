@@ -39,7 +39,7 @@ def plan(source, target, lang, function):
     c = callplan()
     p = c.plan(source, _target(target, lang), lang, function)
     scaled = p["said_n"] or p["free"] or any(x["is_size"] for x in p["numbers"]) or any(re.search(r"\bn\b", v) for v in p["given"].values())
-    unit = p["source"].rstrip() + "\n" + (CALLS / "em.h").read_text() + "\n".join(x for x in c.adapter(p, lang).splitlines() if not x.startswith("#include"))
+    unit = "#define main em_users_main\n#line 1\n" + p["source"].rstrip() + "\n" + (CALLS / "em.h").read_text() + "\n".join(x for x in c.adapter(p, lang).splitlines() if not x.startswith("#include"))
     return {"params": [], "n": p["n"], "flops": p["flops"], "tolerance": p["tolerance"], "reference": p["reference"], "unknown": p["unknown"], "call": p, "scaled": bool(scaled), "several": not scaled or sum(x["is_size"] or x["name"] == "n" for x in p["numbers"]) > 1, "function": p["function"],
             "symbol": p["symbol"], "source": p["source"], "unit": unit + "\n", "says": p["says"], "functions": p["functions"], "line": p["line"]}
 

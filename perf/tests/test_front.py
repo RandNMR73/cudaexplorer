@@ -4,6 +4,7 @@ import io
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -136,6 +137,45 @@ class CommandTest(Front):
             self.assertEqual(code, 1)
             self.assertIn(said, " ".join(err.split()))
         self.assertIn("any program with --run", self.run_cli("hardware")[1])
+
+    def test_flags_reach_the_backend_or_are_refused(self):
+        code, _, err = self.run_cli("why", "--flags=-O2", f"{self.file}:sum")
+        self.assertEqual((code, self.ran()), (1, False))
+        self.assertIn("takes no --flags", err)
+        self.toy(text=TOY % {"ok": True, "cost": ""} + PROGRAM + "FLAGS = True\n_all = why\ndef why(r):\n    pathlib.Path(__file__).with_name('got').write_text(repr(r.options))\n    return _all(r)\n")
+        self.assertEqual(self.run_cli("why", "--flags=-O2 -std=c++17", "--record", f"{self.file}:sum")[0], 0)
+        self.assertEqual((self.hw / "toy/got").read_text(), "{'flags': '-O2 -std=c++17', 'record': True}")
+        self.assertEqual(cli.find("last")["request"]["flags"], "-O2 -std=c++17")
+        self.assertIn("run as it was built", " ".join(self.run_cli("why", "--on", "toy", "--flags=-O2", "--run", sys.executable)[2].split()))
+        seen, server = [], mcp.Server.__new__(mcp.Server)
+        server.run = lambda argv, folder=None: seen.append(argv) or cli.find("last")
+        server.do_explain({"file": str(self.file), "function": "sum", "flags": "-O2 -std=c++17"})
+        self.assertIn("--flags=-O2 -std=c++17", seen[0])
+        with self.assertRaisesRegex(cli.Refused, "flags"):
+            server.do_explain({"on": "toy", "command": ["x"], "folder": str(self.dir), "flags": "-O2"})
+
+    def test_a_program_that_failed_is_not_a_success(self):
+        self.toy(text=TOY % {"ok": True, "cost": ""} + PROGRAM + "_all = why\ndef why(r):\n    return {**_all(r), 'failed': {'code': 3, 'said': 'no data'}, 'answer': 'x failed: it ended with an error, code 3.'}\n")
+        code, out, _ = self.run_cli("why", "--on", "toy", "--run", sys.executable)
+        self.assertEqual((code, out.splitlines()[0]), (1, "x failed: it ended with an error, code 3."))
+        self.assertEqual(self.run_cli("why", "--on", "toy", "--json", "--run", sys.executable)[0], 1)
+        self.assertEqual(self.run_cli("why", "--last")[0], 0)              # reading it again works
+        self.assertEqual(self.run_cli("why", "--kept", "--on", "toy", "--run", sys.executable)[0], 0)      # for the page and the agent, which read `failed`
+        self.assertEqual(mcp.summary(cli.find("last"))["failed"], {"code": 3, "said": "no data"})
+        self.assertTrue(record.problems({**cli.find("last")["record"], "failed": {"code": "3"}}))
+
+    def test_a_command_in_a_text_can_be_pasted(self):
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.dir)                                              # in the project's own folder the short form works, and is shown
+        full = f"python3 {shlex.quote(str(cli.ROOT / 'explorer.py'))} why '/a folder/x.c:f' --flags='{'-O2 ' * 40}'"
+        lines = cli.wrap(f"Look closer: `{full.replace(str(cli.ROOT) + '/', '')}`. Then go on.", "  - ")
+        self.assertIn("        " + full, lines)                        # whole, on one line, however long
+        self.assertEqual((lines[0], lines[-1]), ("  - Look closer:", "    Then go on."))
+        for t in ("python3 explorer.py why x", "python3 perf/cli.py why x"):
+            self.assertIn(str(cli.ROOT), cli.pasteable(t))
+        for t in ("python3 mine.py", "python3 other/mine.py", "python3 -X importtime", "Python3 explorer.py", f"python3 {cli.ROOT}/explorer.py why"):
+            self.assertEqual(cli.pasteable(t), t)
+        self.assertEqual(cli.pasteable({"a": ["python3 explorer.py", 1]}), {"a": [f"python3 {shlex.quote(str(cli.ROOT / 'explorer.py'))}", 1]})
 
     def test_a_program_that_must_start_only_once(self):
         self.toy(text=TOY % {"ok": True, "cost": ""} + PROGRAM)
