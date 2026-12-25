@@ -140,13 +140,18 @@ class Lab:
             if plan.grid == plan.most:
                 break
             grid, size = list(plan.grid), dict(plan.size)
-            plan.grid = [min(m, g * 4 if plan.dims == 1 else g * 2) for g, m in zip(plan.grid, plan.most)]
-            more = plan.threads / (grid[0] * grid[1] * grid[2])
-            # work can grow faster than the grid when a length is its size, so the last step's growth is used again
-            rate = took / steps[-2][1] if len(steps) > 1 and steps[-2][1] > 0 else more ** 2
-            likely, counting = took * max(rate, more), self.seconds_counting * max(rate, more)
-            too_big = any(plan.bytes_of(a) > 256 << 20 for a in plan.buffers)
-            if likely > MOST and not plan.given or likely > 0.2 or counting > 0.5 or too_big:
+            for by in (4, 2) if plan.dims == 1 else (2,):
+                plan.grid, plan.size = [min(m, g * by) for g, m in zip(grid, plan.most)], dict(size)
+                more = plan.threads / (grid[0] * grid[1] * grid[2])
+                # work can grow faster than the grid when a length is its size, so the last step's growth is used again. More than its cube is a jump, such as a
+                # branch that the smallest grids never took, and not a rate. The copy that counts always runs first, and it ends every loop
+                rate = min(took / steps[-2][1], more ** 3) if len(steps) > 1 and steps[-2][1] > 0 else more ** 2
+                likely, counting = took * max(rate, more), self.seconds_counting * max(rate, more)
+                too_big = any(plan.bytes_of(a) > 256 << 20 for a in plan.buffers)
+                fits = not (likely > MOST and not plan.given or likely > 0.2 or counting > 0.5 or too_big)
+                if fits:
+                    break
+            if not fits:
                 plan.grid, plan.size, self.short = grid, size, True
                 self.count()
                 break

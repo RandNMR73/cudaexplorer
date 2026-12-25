@@ -55,6 +55,8 @@ the record says which.
 **The predicted range** is an assumption: at best the whole cause goes and half of the rest with it, at worst 40% of the cause. "At best" was first the cause and 15% of the rest. The fixes of the
 tuning cases often did better than that, because they removed other work too, so it was widened before any held-out case was run.
 
+What the chip can do was measured the same way: [chips/m3-gpu.json](../chips/m3-gpu.json), or `python3 explorer.py chips m3-gpu`.
+
 ## Made-up inputs
 
 A `.metal` file doesn't say how it is started. Whole numbers become the number of threads (in two dimensions the width, or the height when the name says so), fractions 0.5, buffers random values, and
@@ -84,12 +86,35 @@ third of a second, because the count changes only every 8 to 25 ms.
 
 ## Limits
 
+- Memory shares split at 1 MB, which stays in the M3's shared cache. Another chip's caches may be smaller.
+- If the Xcode chosen with `xcode-select` lacks the Metal compiler, as Xcode 26 does until it is downloaded, another Xcode in /Applications is used for this process alone.
 - No textures, ray tracing or indirect arguments in kernels, and none that uses buffers 28 to 30. Function constants need their defaults.
 - An access whose buffer can't be worked out, such as a pointer kept in memory, isn't switched off. The answer says how many there were.
 - The changed copies are compiled anew, so Apple's compiler may treat them differently. When the copy with masks is over 15% slower than your kernel, the answer says so.
-- Only the M3's costs were measured. On another chip the arithmetic is unexplained until you run `metal_facts.py --turn`.
+- Only the M3's costs were measured. On another chip the arithmetic is unexplained until you run `metal_facts.py --turn` until it ends with 0.
 
 ## How well it does
 
-23 planted programs with one known cause each were written before anything was measured: 11 for tuning and 12 held out. **They haven't been graded yet**, because the measurements wait for a quiet Mac.
-Until then, take the causes as untested. Run it yourself with `python3 perf/check.py metal --grade`.
+23 planted programs with one known cause each were written before anything was measured: 11 to tune with and 12 held out. They were graded once, on an M3 on 25 December 2026. **The grade is not
+passed.** Run it yourself with `python3 perf/check.py metal --grade`.
+
+| Check | Held-out result | Needed |
+| --- | --- | --- |
+| Right main cause | 9 of 12 | 11, and every healthy one (both were right) |
+| 95% of the time explained | 11 of 12 | all |
+| Answer within 10 s | the slowest took 2.3 s | all |
+| The fix won inside the predicted range | 6 of 10 | all |
+
+| Missed | Expected | Said | Why |
+| --- | --- | --- | --- |
+| `rays` (and `checker`, a tuning case) | `divergence` | `compute`, with divergence at 47% | Half of the lanes were idle, so the two shares are nearly equal. The fix took 47% off, as the divergence share says, but it isn't the largest share |
+| `relay` | `sync` | `occupancy`, and `memory` in a second run | It takes 0.06 ms, and leaving its 64 barriers out saved only 18%. The planted fix gave no measurable gain either, so the planted kernel is weak |
+| `tail` | `imbalance` | `occupancy`, 25% unexplained | A fault: the grid stopped growing at 4,096 threads, before the uneven part showed. **Mended after the grade**, and right since, but it no longer counts as held out |
+
+Two more were named right, but their fixes didn't show it: `tickets` got no faster, and `columns` only 10%, because its fixed version still reads 64 MB from memory. No expected answer was changed.
+
+So trust `memory`, `l1_miss`, `occupancy`, `divide` and `compute` most, with these numbers behind them, and look at the shares rather than only the first cause when two are close. A dispatch under
+0.1 ms gives unsure shares.
+
+**A fault in Apple's compiler** (Metal 32023.368) was found on the way. Where two branches meet and each leaves another constant, a SIMD group's lanes were all added to one side. The counting copy now
+avoids that pattern, and counts that can't be right are refused.
