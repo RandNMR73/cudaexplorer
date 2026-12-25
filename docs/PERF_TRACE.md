@@ -103,6 +103,21 @@ Written from the SQLite schema in the Analysis Guide of Nsight Systems v2026.6. 
 **Never tried on a real export:** none was found in public. The planted files (`planted/nsys_make.py`, answers first in `planted/nsys_answers.json`) follow the documented schema, so they show that the reasoning
 holds and not that every version's file reads.
 
+## PyTorch's memory snapshot
+
+    torch.cuda.memory._record_memory_history(max_entries=100000)       # at the start of the program
+    torch.cuda.memory._dump_snapshot("memory.pickle")                  # at the end, or when memory runs out
+
+Then `python3 explorer.py why memory.pickle`, and `python3 explorer.py flame last --by line` for the graph's data.
+
+- **At the peak and at the end**: what tensors held, by the program's own line. The history is a ring, so what was held before it begins is worked out from the blocks at the end and the frees.
+- **When memory ran out**: full, or enough free memory in pieces that are too small, or a large enough piece that belongs to another stream or pool.
+- **What keeps growing**: a line that leaves memory behind in nearly every rise and fall of the whole. At least 5 are needed, and each must free 4 times what is left, so a large leak in few steps is missed.
+- **It says nothing about time**, and only PyTorch's own allocator is in it.
+- **Safe to open.** The file is a pickle, which can run code when Python's own reader opens it. `plain_pickle.py` knows only the instructions that build plain data and stops at any other.
+
+**Never tried on a real snapshot.** The planted ones (`planted/memory_make.py`, answers first in `planted/memory_answers.json`) follow PyTorch's source on its main branch in December 2026.
+
 ## Timelines
 
 - **Working time stays unexplained.** A timeline says when a stage ran, not what limited it.

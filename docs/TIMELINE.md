@@ -9,7 +9,7 @@ Solid is work, striped is waiting, a thin line is time between stages. A row wit
 
 ## What it opens
 
-- Helion's timeline, Intra-Kernel Profiler's trace (choose its `_summary.json` with it), Megakernels' `.mkprof` 1.2, PyTorch's profiler and any other Chrome trace: see [PERF_TRACE.md](PERF_TRACE.md).
+- Helion's timeline, Intra-Kernel Profiler's trace (choose its `_summary.json` with it), Megakernels' `.mkprof` 1.2, PyTorch's profiler, Nsight Systems' SQLite export and any other Chrome trace: see [PERF_TRACE.md](PERF_TRACE.md).
 - Any saved answer of `why` that kept its times, on any hardware. A CUDA kernel with `__mark__("name");` before each stage keeps every stage of one warp in each block.
 
 A file is read on this computer and sent nowhere.

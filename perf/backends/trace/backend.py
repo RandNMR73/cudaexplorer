@@ -11,7 +11,7 @@ if str(HERE) not in sys.path:
 from backends import Ready, Request  # noqa: E402
 
 TITLE = "A timeline or profile another tool saved"
-SUFFIXES = (".mkprof", ".json", ".txt", ".gz", ".pb", ".pprof", ".folded", ".collapsed", ".cpuprofile", ".speedscope", ".callgrind", ".csv", ".sqlite")
+SUFFIXES = (".mkprof", ".json", ".txt", ".gz", ".pb", ".pprof", ".folded", ".collapsed", ".cpuprofile", ".speedscope", ".callgrind", ".csv", ".sqlite", ".pkl", ".pickle")
 DEPTHS = [
     {"depth": 2, "names": r".", "state": "recorded", "can": "which stages took the time, who waited, and the hot functions and lines, from a file a maker's tool saved", "cannot": "why the work itself is slow: a timeline or a list of samples doesn't hold it",
      "do": "python3 explorer.py why FILE --on trace; docs/PERF_TRACE.md lists the formats and what to run in each tool", "next": "If the tool can also export counters or stall reasons, a backend can read those: perf/ADDING_HARDWARE.md",
@@ -46,6 +46,13 @@ def why(request: Request) -> dict:
     if ml_nsys.is_one(request.path):
         return recorded_program(request.path, None)
     data = trace_read.unzipped(request.path)
+    import plain_pickle
+    if plain_pickle.is_one(data):
+        import ml_memory
+        try:
+            return ml_memory.explain(data, request.path)
+        except ml_memory.NotASnapshot as err:
+            raise trace_read.NotATrace(str(err)) from None
     got = recorded_program(request.path, data)
     if got is not None:
         return got

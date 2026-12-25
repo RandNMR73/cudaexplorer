@@ -474,7 +474,7 @@ def series_lines(rows, most=12) -> list[str]:
 def counter_lines(rows, most=24) -> list[str]:
     """What the hardware counted, with the counters each number came from."""
     def shown(v, unit):
-        return f"{num(v / 1e9)} GB/s" if unit == "B/s" else f"{num(v)}%" if unit == "%" else f"{num(v)} {unit}".strip()
+        return f"{num(v / 1e9)} GB/s" if unit == "B/s" else f"{num(v)}%" if unit == "%" else amount(v, unit)
     out = columns([[text(r["name"]), text(r["of"])[:40], shown(r["value"], r["unit"]), text(r["said"])] for r in rows[:most]], right=(2,))
     return out + ([f"  and {len(rows) - most} more: add --json."] if len(rows) > most else [])
 
@@ -525,15 +525,16 @@ def answer_text(k, bold=lambda s: s) -> str:
     given = ", ".join(f"{text(n)}={text(v)}" for n, v in rec["workload"]["inputs"].items()) if isinstance(rec["workload"]["inputs"], dict) else rec["workload"]["inputs"]
     machine = text(rec["target"]["name"]) + (f", {text(rec['target']['detail'])}" if rec["target"]["detail"] else "")
     out += columns([["What", f"{where(k)} on {machine}"],
-                    ["Cost", f"{num(m['value'])} {text(m['unit'])} ({text(m['name'])}; {spread}{count}{m['source']})"],
+                    ["Cost", f"{amount(m['value'], 'B') if m['unit'] == 'B' else num(m['value']) + ' ' + text(m['unit'])} ({text(m['name'])}; {spread}{count}{m['source']})"],
                     ["Limit", limit_text(rec)],
                     ["Inputs", (given or "none") + (" (made up by the tool)" if rec["workload"]["generated"] else "")]])
-    out += ["", bold("Where the time went")]
-    rows = [[c["id"], part(c["share"]), "#" * round(c["share"] * 20), c["source"],
-             (f"{text(c['detail'])}: " if c.get("detail") else "") + text(c["evidence"])] for c in sorted(rec["causes"], key=lambda c: -c["share"])]
-    known = [f"{text(r['name'])} {part(r['share'])}" for r in rec.get("device_time") or [] if r["cause"] is None and r["share"] >= 0.005]
-    out += columns(rows + [["unexplained", part(rec["unexplained"]), "#" * round(rec["unexplained"] * 20), "",
-                            ("no evidence says why: " + ", ".join(known) if known else "no evidence says where this went") if rec["unexplained"] else ""]], right=(1,))
+    if m["unit"] != "B":                                         # a recording of memory says nothing about time
+        out += ["", bold("Where the time went")]
+        rows = [[c["id"], part(c["share"]), "#" * round(c["share"] * 20), c["source"],
+                 (f"{text(c['detail'])}: " if c.get("detail") else "") + text(c["evidence"])] for c in sorted(rec["causes"], key=lambda c: -c["share"])]
+        known = [f"{text(r['name'])} {part(r['share'])}" for r in rec.get("device_time") or [] if r["cause"] is None and r["share"] >= 0.005]
+        out += columns(rows + [["unexplained", part(rec["unexplained"]), "#" * round(rec["unexplained"] * 20), "",
+                                ("no evidence says why: " + ", ".join(known) if known else "no evidence says where this went") if rec["unexplained"] else ""]], right=(1,))
     if rec.get("device_time"):
         out += ["", bold("What the accelerator did")] + device_lines(rec["device_time"])
     if rec["lines"]:
@@ -575,7 +576,7 @@ def answer_text(k, bold=lambda s: s) -> str:
     if look:
         out += ["", bold("Look closer")] + [x for c in look for x in wrap(f"{text(c['text'])}:", "  ") + [f"    {text(c['command'])}"]]
     if k["id"] and flame_file(k["id"]).is_file():
-        out += ["", bold("By path of calls"), f"    {PROG} flame {k['id']} --width peak | end | bytes | count | time | busy"]
+        out += ["", bold("By path of calls"), f"    {PROG} flame {k['id']} --width {' | '.join(w['id'] for w in flame_of(k)['widths'])}"]
     more = [f"{len(rec[n])} {n if len(rec[n]) > 1 else n[:-1]}" for n in ("moves", "spans") if rec[n]]
     out += ["", (f"Saved as {k['id']}." if k["id"] else "Not saved.") + (f" It also holds {' and '.join(more)}: add --json." if more else "")]
     return "\n".join(out)
