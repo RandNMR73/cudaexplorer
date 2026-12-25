@@ -37,8 +37,8 @@ class Pipeline(unittest.TestCase):
         self.assertGreater(r.parts["compute"], 0.9 * r.core)
 
     def test_dividing_is_named(self):
-        p = hot("scale").parts
-        self.assertGreater(p["divide"], 3 * p["compute"])
+        r = hot("scale")
+        self.assertGreater(r.parts["divide"], 0.7 * r.core)
 
     def test_parts_add_up(self):
         for name in ("average", "blend", "scale"):
@@ -48,6 +48,13 @@ class Pipeline(unittest.TestCase):
     def straight(self, code, loop=False):
         ops = [pipeline.decode(4 * i, *x) for i, x in enumerate(code)]
         return pipeline.analyse(pipeline.Region("f", ops, 0, 4 * len(ops) - 4, loop), COSTS)
+
+    def test_loads_and_stores_share_a_limit(self):
+        loads, stores = [("ldr", f"q{i}, [x0, #{16 * i}]") for i in range(8)], [("str", f"q{i}, [x1, #{16 * i}]") for i in range(4)]
+        both = self.straight(loads + stores + [("b.ne", "0x0")], True)
+        self.assertGreater(both.core, 1.05 * max(self.straight(x + [("b.ne", "0x0")], True).core for x in (loads, stores)))
+        self.assertAlmostEqual(both.core, 12 / COSTS["ports"]["moves"], delta=0.1)
+        self.assertLessEqual(pipeline.least(both, COSTS), both.core)
 
     def test_a_chain_without_a_loop_is_waiting(self):
         one = self.straight([("fmadd", "s0, s0, s1, s2")] * 2000)

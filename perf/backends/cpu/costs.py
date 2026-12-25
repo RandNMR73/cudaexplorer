@@ -13,7 +13,7 @@ from pathlib import Path
 import collect
 
 HERE = Path(__file__).resolve().parent
-VERSION = 3
+VERSION = 4
 
 
 def _sysctl(name, default=""):
@@ -51,7 +51,7 @@ def measure(ms=25, rounds=3) -> dict:
         "lat": {"int": c["lat_add"] / 8, "mul": c["lat_mul"] / 8, "fadd": c["lat_fadd"] / 8, "fmul": c["lat_fmul"] / 8, "fma": c["lat_fmadd"] / 8,
                 "vint": c["lat_vadd"] / 8, "fdiv64": c["lat_fdiv"] / 8, "fdiv32": c["lat_fdivs"] / 8, "fsqrt": c["lat_fsqrt"] / 8, "sdiv": c["lat_sdiv"] / 8,
                 "load": c["near_lines"] - 1, "forward": c["lat_forward"] / 8 - 1, "forward_low": max(0.0, min(c["lat_forward_one"], c["lat_forward"] / 8) - 1)},
-        "ports": {"int": 8 / c["thr_add"], "fp": 8 / c["thr_vfadd"], "load": 8 / c["thr_load"], "store": 8 / c["thr_store"], "width": 34 / c["thr_nop"],
+        "ports": {"int": 8 / c["thr_add"], "fp": 8 / c["thr_vfadd"], "load": 8 / c["thr_load"], "store": 8 / c["thr_store"], "moves": 12 / c["thr_both"], "width": 34 / c["thr_nop"],
                   "fdiv": 8 / c["thr_vfdiv"], "sdiv": 8 / c["thr_sdiv"]},
         "mispredict": (c["br_random"] - c["br_steady"]) / 0.5,
         "l2": (c["chase_1M"] - c["near_lines"]) / 0.875, "l2_far": c["chase_8M"] - c["near_lines"], "memory": c["chase_64M"] - c["near_lines"],

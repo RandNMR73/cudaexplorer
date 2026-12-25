@@ -42,6 +42,8 @@ static u64 thr_vfadd(void *a) { LOOP(__asm__ volatile(V8("fadd", "4s") ::: VC);)
 static u64 thr_vfdiv(void *a) { LOOP(__asm__ volatile("fmov v16.4s,#1.5\nfmov v17.4s,#1.25\n" V8("fdiv", "4s") ::: VC, "v16", "v17");) }
 static u64 thr_load(void *a) { LOOP(__asm__ volatile("ldr q0,[%0]\nldr q1,[%0,#16]\nldr q2,[%0,#32]\nldr q3,[%0,#48]\nldr q4,[%0,#64]\nldr q5,[%0,#80]\nldr q6,[%0,#96]\nldr q7,[%0,#112]\n" :: "r"(a) : VC);) }
 static u64 thr_store(void *a) { LOOP(__asm__ volatile("str q0,[%0]\nstr q0,[%0,#16]\nstr q0,[%0,#32]\nstr q0,[%0,#48]\nstr q0,[%0,#64]\nstr q0,[%0,#80]\nstr q0,[%0,#96]\nstr q0,[%0,#112]\n" :: "r"(a) : "memory");) }
+/* eight loads and four stores: each kind has units of its own, but they share the ones that work out addresses */
+static u64 thr_both(void *a) { LOOP(__asm__ volatile("ldr q0,[%0]\nstr q16,[%0,#2048]\nldr q1,[%0,#16]\nldr q2,[%0,#32]\nstr q17,[%0,#2064]\nldr q3,[%0,#48]\nldr q4,[%0,#64]\nstr q18,[%0,#2080]\nldr q5,[%0,#80]\nldr q6,[%0,#96]\nstr q19,[%0,#2096]\nldr q7,[%0,#112]\n" :: "r"(a) : VC, "memory");) }
 static u64 thr_nop(void *a) { LOOP(__asm__ volatile(R8("nop\nnop\nnop\nnop\n"));) }
 static u64 thr_sdiv(void *a) { LOOP(__asm__ volatile("mov x1,#7777\nmov x2,#7\nsdiv x9,x1,x2\nsdiv x10,x1,x2\nsdiv x11,x1,x2\nsdiv x12,x1,x2\nsdiv x13,x1,x2\nsdiv x14,x1,x2\nsdiv x15,x1,x2\nsdiv x16,x1,x2\n" ::: "x1", "x2", "x9", "x10", "x11", "x12", "x13", "x14", "x15", "x16");) }
 /* one conditional branch an iteration, on a fresh random bit or on a constant one; the same instructions otherwise */
@@ -144,7 +146,7 @@ int main(int c, char **v) {
   SET("core") {
     ONE(lat_add, 0) ONE(lat_mul, 0) ONE(lat_fadd, 0) ONE(lat_fmul, 0) ONE(lat_fmadd, 0) ONE(lat_vfadd, 0) ONE(lat_vfmla, 0) ONE(lat_vadd, 0)
     ONE(lat_fdiv, 0) ONE(lat_fdivs, 0) ONE(lat_fsqrt, 0) ONE(lat_sdiv, 0) ONE(lat_forward, 0) ONE(lat_forward_one, 0) ONE(thr_atomic, 0)
-    ONE(thr_add, 0) ONE(thr_vfadd, 0) ONE(thr_vfdiv, 0) ONE(thr_load, small) ONE(thr_store, small) ONE(thr_nop, 0) ONE(thr_sdiv, 0)
+    ONE(thr_add, 0) ONE(thr_vfadd, 0) ONE(thr_vfdiv, 0) ONE(thr_load, small) ONE(thr_store, small) ONE(thr_both, small) ONE(thr_nop, 0) ONE(thr_sdiv, 0)
     ONE(br_random, 0) ONE(br_steady, 0) ONE(lock_alone, small)
   }
   /* small enough for the first cache whatever the pages: only the look-up differs */

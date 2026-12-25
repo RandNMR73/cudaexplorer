@@ -50,6 +50,9 @@ cost. A wrong guess leaves about 9.8 such cycles itself (measured with a loop of
 
 A function's cycles are taken on performance cores only, even when the system moves the thread: macOS counts the two kinds of core apart.
 
+Loads and stores have units of their own but also a limit together: calibrated with eight loads and four stores a turn, 3.84 a cycle, where the
+units alone would allow 4.9. Loads and stores in pairs can take longer still (four of each took 2.7 cycles, and the model says 2.1); that is not modelled.
+
 **The predicted range.** Low: the fewest cycles the same operations could take on this chip's units, and never more than the other causes leave;
 less two standard errors when there are few samples. For several threads it is in time, so it also leaves out what the threads lost to other
 programs and to efficiency cores. High: an assumption, that a fair try removes at least 40% of the cause in the one loop that has most of it. For

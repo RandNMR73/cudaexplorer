@@ -156,7 +156,8 @@ def simulate(ops, costs, carried=True, without=(), turns=48, handed="forward", c
     which leaves only the widths: the two differ when one turn is longer than the core can look ahead. `handed` is the
     price of loading what was just stored: this has no single cost, so `forward_low` gives the other end of its range."""
     lat = dict(costs["lat"], zero=0, atomic=costs["atomic"])
-    ports = {"int": costs["ports"]["int"], "fp": costs["ports"]["fp"], "load": costs["ports"]["load"], "store": costs["ports"]["store"], "imul": 2,
+    ports = {"int": costs["ports"]["int"], "fp": costs["ports"]["fp"], "load": costs["ports"]["load"], "store": costs["ports"]["store"],
+             "moves": costs["ports"]["moves"], "imul": 2,
              "branch": 2, "fdiv": costs["ports"]["fdiv"], "sdiv": costs["ports"]["sdiv"], "atomic": 1 / costs.get("atomic_next", costs["atomic"])}
     if "atomic" in without:
         lat["atomic"], ports["atomic"] = lat["int"], ports["store"]
@@ -195,9 +196,9 @@ def simulate(ops, costs, carried=True, without=(), turns=48, handed="forward", c
                 cost = 0 if "forward" in without else lat.get(handed, lat["forward"])
             if op.kind == "atomic" and place in stored and chained and "atomic" not in without:
                 t = max(t, stored[place] - 1)       # two locked operations on one place take turns; on two places they overlap
-            if op.kind in ports and not fused:
-                cap, need, c = ports[op.kind], op.slots, int(t)
-                u = used[op.kind]
+            for kind in () if fused else (op.kind, "moves") if op.kind in ("load", "store") else (op.kind,) if op.kind in ports else ():
+                cap, need, c = ports[kind], op.slots, int(t)
+                u = used[kind]
                 if cap >= 1:
                     while u[c] + 1 > cap and u[c] > 0 and cap - u[c] < 0.5:
                         c += 1
@@ -340,7 +341,7 @@ def least(r, costs) -> float:
     fp += (whole if lanes > 1 else 0) - min(times, adds)
     wholes = len(work) if lanes == 1 else 0
     loads, stores = (sum(moved(o) for o in r.ops if o.kind == k and "sp" not in o.mem and not fixed_place(o, r)) / 16 for k in ("load", "store"))
-    got = max(fp / ports["fp"], loads / ports["load"], stores / ports["store"], wholes / ports["int"], (fp + loads + stores) / ports["width"])
+    got = max(fp / ports["fp"], loads / ports["load"], stores / ports["store"], (loads + stores) / ports["moves"], wholes / ports["int"], (fp + loads + stores) / ports["width"])
     return min(got, r.ideal) if got else r.ideal
 
 
