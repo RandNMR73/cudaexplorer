@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import shlex
 import sys
 import zlib
 from collections import Counter
@@ -94,10 +95,14 @@ CHECKED = {
     "slots": COMPARED}
 
 
+ME = "python3 " + shlex.quote(str(ROOT / "explorer.py"))
+MAKE = f"Such a file comes from this command, which costs 2 to 4 cents and asks first: {ME} launch take KERNEL.cu -o FILE"
+
+
 def sound(run, name="This file") -> dict:
     """The run, if it is one that `take` saved."""
     if not isinstance(run, dict) or run.get("look") != 1:
-        raise Refused(f"{name} is not a recorded launch. Record one with: python3 explorer.py launch take KERNEL.cu")
+        raise Refused(f"{name} is not a recorded launch. {MAKE}")
     rows = run.get("rows")
     if not isinstance(rows, dict) or not all(str(k).isdigit() and isinstance(v, list) and len(v) == 2 and isinstance(v[1], str) for k, v in rows.items()):
         raise Refused(f"{name} has no listing of the kernel, so it isn't whole.")
@@ -352,5 +357,5 @@ def load(data, name="This file") -> dict:
                 raise Refused(f"{name} is larger than any recorded launch.")
         return sound(json.loads(data.decode("utf-8")), name)
     except (zlib.error, UnicodeDecodeError, ValueError, RecursionError):
-        raise Refused(f"{name} can't be read as a recorded launch.") from None
+        raise Refused(f"{name} can't be read as a recorded launch. {MAKE}") from None
 

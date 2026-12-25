@@ -21,7 +21,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import Refused, past
+from . import Refused, asks, past
 from .folder import Folder, home
 
 OWN = Path.home() / ".local/share/chip-tools"                            # tools that no package manager has are put here
@@ -258,9 +258,9 @@ class Job:
         """What another stage found for these same files, and the folder of its outputs. Refused, with what to do, when it hasn't run or the files changed since."""
         s, got = find(stage), kept(self.design, stage)
         if not got or got["stale"]:
-            raise Refused(f"Run {s.get('TITLE')} first" + (": the files have changed since its last run." if got else ": this stage goes on from what it makes."))
+            raise Refused(f"Run {s.get('TITLE')} first" + (": the files have changed since its last run." if got else ": this stage goes on from what it makes."), asks(stage=stage))
         if got["status"] == "fail":
-            raise Refused(f"{s.get('TITLE')} failed, so there is nothing to go on from. Fix that first.")
+            raise Refused(f"{s.get('TITLE')} failed, so there is nothing to go on from. Fix that first.", {**asks(stage=stage), "look": True})
         return got, place(self.design, stage)
 
 
@@ -277,6 +277,11 @@ def kept(design, stage) -> dict | None:
     return {**got, "stale": got["digest"] != design.digest()}
 
 
+def named(stage, option) -> str:
+    """An option as the page calls it."""
+    return stage.get("OPTIONS", {}).get(option, {}).get("label") or option
+
+
 def options_for(stage, asked) -> dict:
     known = stage.get("OPTIONS", {})
     out = {k: o["default"] for k, o in known.items()}
@@ -287,9 +292,9 @@ def options_for(stage, asked) -> dict:
         try:
             v = v if isinstance(v, kind) and not isinstance(v, bool) or kind is bool and isinstance(v, bool) else {"true": True, "false": False}[str(v).lower()] if kind is bool else kind(v)
         except (ValueError, KeyError, TypeError):
-            raise Refused(f"{k} can't be {v!r}.") from None
+            raise Refused(f"{named(stage, k)} can't be {v!r}.", asks(k)) from None
         if known[k].get("values") and v not in known[k]["values"]:
-            raise Refused(f"{k} can't be {v}. It can be: {', '.join(map(str, known[k]['values']))}.")
+            raise Refused(f"{named(stage, k)} can't be {v}. It can be: {', '.join(map(str, known[k]['values']))}.", asks(k))
         out[k] = v
     return out
 
@@ -385,7 +390,7 @@ def start(ident, design, asked=None) -> str:
         except Stopped:
             state = "stopped"
         except Refused as err:
-            entry["error"], state = str(err), "refused"
+            entry["error"], entry["ask"], state = err.plain, err.ask, "refused"
         except Exception as err:                                        # noqa: BLE001  the page is told, and the log has the rest
             print(f"chip stage {ident}: {type(err).__name__}: {err}", file=sys.stderr, flush=True)
             entry["error"], state = "This stage hit a bug. The explorer's log has the details.", "refused"
@@ -398,7 +403,7 @@ def look(key) -> dict:
     e = RUNNING.get(key)
     if not e:
         raise Refused("That run is gone. Run the stage again.")
-    return {"state": e["state"], "said": e["job"].said if e["job"] else "Starting…", "seconds": round(time.time() - e["began"], 1), **{k: e[k] for k in ("result", "error") if k in e}}
+    return {"state": e["state"], "said": e["job"].said if e["job"] else "Starting…", "seconds": round(time.time() - e["began"], 1), **{k: e[k] for k in ("result", "error", "ask") if e.get(k)}}
 
 
 def stop(key) -> dict:

@@ -287,7 +287,7 @@ SAY = {
     "compute": ("useful work at the width of the core", "", ""),
     "scalar": ("work on one element at a time that could be vector", "Let the compiler vectorize it: remove what its report names, or work in fixed blocks and look for the exit after each block.",
                "One vector instruction does several of these."),
-    "dependency": ("each step waits for the one before", "Keep several independent running results and combine them at the end, or restructure the chain.",
+    "dependency": ("a chain in which each step waits for the one before", "Keep several independent running results and combine them at the end, or restructure the chain.",
                    "The execution units sit idle while one long chain finishes."),
     "divide": ("dividing, which the core can't pipeline", "Multiply by a reciprocal worked out once, outside the loop, where the rounding allows it.", "A multiply is several times quicker and there are more units for it."),
     "store_order": ("loading what was only just stored", "Keep the value in a local variable instead of memory.", "A register is ready sooner than a store that has to be read back."),
@@ -535,6 +535,7 @@ def why(request) -> dict:
         out = _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveats, dropped, locks, request.threads is not None, one, unsure, before)
         if blind and out["unexplained"] > 0.05:
             out["answer"] += " " + blind
+        out["caveats"] += s.notes
         lap("work out")
         out["target"]["took"] = took
         return out
@@ -741,9 +742,9 @@ def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveat
     name = s.function or s.path.name
     where = f" (line {shown[0]['line']})" if shown else ""
     if not causes or causes[0]["share"] <= unexplained:
-        answer = f"Most of {name}'s time isn't explained by what can be measured here."
+        answer = f"{'Most' if unexplained >= 0.5 else 'The largest part'} of {name}'s time isn't explained by what can be measured here: {unexplained:.0%}."
     elif main_id == "compute":
-        answer = f"{name} is mostly doing useful work{where}: {causes[0]['share']:.0%} of the time is at the core's own width."
+        answer = f"{name} is {'mostly doing useful work' if causes[0]['share'] >= 0.5 else 'doing useful work more than waiting for any one thing'}{where}: {causes[0]['share']:.0%} of the time is at the core's own width."
     else:
         answer = f"{name} spends {causes[0]['share']:.0%} of its time on {SAY[main_id][0]}{where}."
     if len(causes) > 1 and causes[0]["share"] > unexplained:

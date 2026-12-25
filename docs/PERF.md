@@ -5,28 +5,38 @@ folder there ([how to add one](../perf/ADDING_HARDWARE.md)) appears in all three
 
 ## The command
 
+From any folder: `python3 /path/to/cudaexplorer/explorer.py why FILE`. What it prints has that path already, so it can be pasted as it is.
+
     python3 explorer.py hardware                  what can be explained here, and what the rest needs
     python3 explorer.py why FILE:FUNCTION         run it and say what limits it
-    python3 explorer.py why --on cpu --run COMMAND...   a whole program in any language; it can run it twice: see --once
+    python3 explorer.py why train.py              a Python file, run as a whole program
+    python3 explorer.py why --run COMMAND...      a whole program with its arguments; it can run it twice: see --once
     python3 explorer.py why --last                the newest answer again; nothing runs
     python3 explorer.py history [FILE]            saved answers, with their ids
     python3 explorer.py compare                   the last two answers for one function, or name two ids
     python3 explorer.py next [ID]                 the bottlenecks in order, and the most each could save; nothing runs
     python3 explorer.py optimize | try | attempts | finish     change the code and prove each gain (OPTIMIZE.md)
 
-Whole programs on this Mac, with every overhead by name: [PERF_WHOLE.md](PERF_WHOLE.md).
+Whole programs on this Mac, with every overhead by name: [PERF_WHOLE.md](PERF_WHOLE.md). `hardware` lists the languages that were tried. For a program that macOS
+protects, such as `/bin/sh`, there are only totals.
 
 The first line is the answer. Below it: the cost and how far it is from the least possible, the causes as shares of the time with what is
 unexplained, the costliest lines, the units when there is more than one, what to try with its predicted range, and what to keep in mind.
 
 | Option of `why` | |
 | --- | --- |
-| `--on BACKEND` | the hardware, when more than one takes the file. If only one of them is ready and free, that one is used |
+| `--on BACKEND` | the hardware, when more than one takes the file. If only one of them is ready and free, that one is used. A whole program runs on this computer unless this says otherwise |
 | `--target ID` | a chip or build that `hardware` lists |
 | `--threads N` | how many run in parallel |
 | `--set name=value` | an argument's value, or an array's length; repeatable |
+| `--flags='-O2 -std=c++17'` | for a C or C++ file: the compiler's flags. A nearby `compile_commands.json` is used by itself; yours come after its flags ([more](PERF_CPU.md#flags)) |
+| `--record` | for a C or C++ function: record the counters even when nothing is left for them to explain |
 | `--once` | with `--run`: start the program one time only. For anything that sends, writes, deletes or charges ([why](PERF_WHOLE.md)) |
 | `--json` | the whole record ([its format](../perf/FORMAT.md)), alone on stdout |
+
+A program that ends with an error is told as that: its exit code, the last it said and, for a file run on its own, the data it couldn't open, with a command that runs
+it beside its data. `why` then exits with 1. With `--once` it still says where the time went until then. Every command an answer prints has full paths, so it works from
+any folder.
 
 Every number says where it comes from: `measured`, `sampled`, `translated`, `modelled`, `simulated` or `recorded`. A modelled one is not a measurement.
 
