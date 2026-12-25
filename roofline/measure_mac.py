@@ -3,6 +3,7 @@ a second each level gives in each mix of reads and writes. One performance core,
 
     python3 roofline/measure_mac.py             what isn't measured yet, a few seconds a question
     python3 roofline/measure_mac.py --turn      about 40 seconds of it, saved; ends with 1 when nothing is left
+    python3 roofline/measure_mac.py --minutes N --into FILE    the same for at most N minutes, into a file of its own that starts empty: for a time when nothing else runs
     python3 roofline/measure_mac.py --again ID  one more run of that question (an id, or a part of one)
 
 Every question is run three times, the others in between, and all runs are kept. A roof is the best of them, since nothing makes a core do more than it can. Where the
@@ -220,26 +221,31 @@ def main(argv=None):
     if not name.startswith("Apple"):
         raise SystemExit("This measures Apple chips only.")
     ident = name.lower().replace(" ", "_")
-    file = OUT / f"{ident}.json"
+    file = Path(argv[argv.index("--into") + 1]) if "--into" in argv else OUT / f"{ident}.json"
+    most = float(argv[argv.index("--minutes") + 1]) * 60 if "--minutes" in argv else 40 if "--turn" in argv else None
     kept = json.loads(file.read_text()) if file.is_file() else {"chip": ident, "name": name, "p_cores": int(say("hw.perflevel0.physicalcpu") or 0), "e_cores": int(say("hw.perflevel1.physicalcpu") or 0),
                                                               "how": "python3 roofline/measure_mac.py", "answers": {}}
     again = argv[argv.index("--again") + 1] if "--again" in argv else None
     have = lambda q: kept["answers"].get(q[0], {})  # noqa: E731
     left = [q for q in questions(kept["p_cores"], kept["e_cores"]) if again and again in q[0] or not again and len(have(q).get("runs", [])) < RUNS and have(q).get("tries", 0) < TRIES]
     left.sort(key=lambda q: have(q).get("tries", 0))        # all of them once before any of them twice, so that the runs of one lie apart
-    start = time.time()
-    for q in left:
-        if "--turn" in argv and time.time() - start > 40:
-            return 0
+    start, whole = time.time(), list(left)
+    while left and "--minutes" in argv and len(whole) < RUNS * len(left):     # the rounds that --turn makes one after another
+        whole += left
+    for q in whole:
+        if most and time.time() - start > most:
+            break
         old, got = have(q), ask(q)
         runs, tries = old.get("runs", []), old.get("tries", 0) + 1
         if "refused" not in got:
             runs = [*runs, {**{k: float(f"{v:.5g}") if isinstance(v, float) else v for k, v in got.items()}, "when": datetime.datetime.now().isoformat(timespec="minutes"), "load": round(os.getloadavg()[0], 1)}]
         kept["answers"][q[0]] = {**q[1], "tries": tries, "runs": runs, **({} if runs else {"refused": got["refused"]})}
         kept["answers"] = dict(sorted(kept["answers"].items()))
-        file.write_text(json.dumps(kept, indent=0) + "\n")
+        part = file.with_suffix(".part")                    # it may be stopped at any moment
+        part.write_text(json.dumps(kept, indent=0) + "\n")
+        part.replace(file)
         print(q[0], got.get("refused") or f"{got['cycle']:.2f} a cycle, {got['second'] / 1e9:.1f} G a second, {got['samples']} of {got['of']} samples", flush=True)
-    return 1 if "--turn" in argv and not again else 0
+    return 1 if "--turn" in argv and not left else 0
 
 
 if __name__ == "__main__":
