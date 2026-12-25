@@ -1,0 +1,34 @@
+linuxlog 1
+made_up yes
+arch x86_64
+cpu model_name Made-up Xeon
+cpu vendor_id GenuineIntel
+cores 16
+kernel 6.12.0
+program clerk
+load 0.2
+paranoid 1
+exit 0
+wall 3.00
+user 0.20
+system 0.05
+minor_faults 420
+major_faults 0
+energy_state refused
+watched
+moment 5 running
+moment 55 hrtimer_nanosleep
+thread 60 5 250000000 0 clerk
+counts
+3000000000,ns,duration_time,3000000000,100.00,,
+250.00,msec,task-clock,250000000,100.00,0.083,CPUs utilized
+37,,context-switches,2000000000,100.00,18.500,/sec
+40000,,made_up_event_0,2000000000,100.00,40.0,%  tma_retiring
+25000,,made_up_event_1,2000000000,100.00,25.0,%  tma_frontend_bound
+10000,,made_up_event_2,2000000000,100.00,10.0,%  tma_bad_speculation
+25000,,made_up_event_3,2000000000,100.00,25.0,%  tma_backend_bound
+,,,,,15.0,%  tma_memory_bound
+,,,,,10.0,%  tma_core_bound
+functions cycles
+lines
+end

@@ -243,13 +243,13 @@ def record_of(note, file=None) -> dict:
 
     top = causes[0]
     worst = next((x["line"] for x in sorted(lines, key=lambda x: -x["share"] * next((c["share"] for c in x["causes"] if c["id"] == top["id"]), 0))), None)
-    where = f", mostly at line {worst}: {written(worst)[:60].rstrip(' ;{')}" if worst else ""
+    where = f", more at line {worst} than at any other: {written(worst)[:60].rstrip(' ;{')}" if worst else ""
     if top["id"] == "compute" and top["share"] > unexplained:
         answer = f"{'Most' if top['share'] >= 0.5 else 'The largest part'} of the time is useful work: {top['share']:.0%} of the {s['kind']}-cycles start some."
         rest = next((c for c in causes[1:] if c["share"] >= 0.05), None)
         answer += f" The largest loss is {rest['id']}, {rest['share']:.0%}: {rest['detail']}." if rest else ""
     else:
-        answer = f"{top['share']:.0%} of the {s['kind']}-cycles go to {top['id']} ({top['detail']}){where}."
+        answer = f"{top['share']:.0%} of the {s['kind']}-cycles go to {top['id']} ({top['detail']}){where}." + (f" More of them, {unexplained:.0%}, are unexplained." if unexplained > top["share"] else "")
     advice = []
     for c in causes:
         if c["id"] != "compute" and c["share"] >= 0.05 and c["id"] in d.get("ADVICE", {}):

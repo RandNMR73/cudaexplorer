@@ -4,6 +4,7 @@ import io
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -131,12 +132,70 @@ class CommandTest(Front):
         self.assertEqual(code, 0, err)
         self.assertEqual(record.problems(json.loads(out)), [])
         self.assertEqual(cli.find("last")["request"]["command"], [sys.executable, "--last", "it's"])
+        script = self.dir / "slow.py"
+        script.write_text("print(1)")
+        self.toy(text=TOY % {"ok": True, "cost": ""} + PROGRAM + "DEFAULT = True\n")
+        self.toy("other", text=TOY % {"ok": True, "cost": ""} + PROGRAM)
+        self.assertEqual(self.run_cli("why", "--run", sys.executable)[0], 0)                       # with two that could, the one for this computer
+        code, _, err = self.run_cli("why", script)
+        self.assertEqual((code, cli.find("last")["request"]["command"]), (0, ["python3", str(script)]), err)
+        for args, said in (([f"{script}:f"], "explained as a whole program"), (["--set", "n=1", script], "--set goes with a function")):
+            code, _, err = self.run_cli("why", *args)
+            self.assertEqual(code, 1)
+            self.assertIn(said, " ".join(err.split()))
+        plain = self.dir / "plain"
+        plain.write_text("x")
+        os.chdir(self.dir)
+        self.addCleanup(os.chdir, PERF.parent)
+        self.assertIn("why --run python3 slow.py -v", " ".join(self.run_cli("why", "--run", "slow.py", "-v")[2].split()))
+        self.toy(text=TOY % {"ok": True, "cost": ""} + PROGRAM)
+        self.assertIn("Say which hardware", " ".join(self.run_cli("why", "--run", sys.executable)[2].split()))
+        self.toy("other")
         for args, said in ((["--run"], "Give --run last"), (["--set", "n=1", "--run", "x"], "Give --run last"), (["--run", "no-such-program"], "no program no-such-program"),
                            (["--on", "other", "--run", sys.executable], "These can: toy")):
             code, _, err = self.run_cli("why", *args)
             self.assertEqual(code, 1)
             self.assertIn(said, " ".join(err.split()))
         self.assertIn("any program with --run", self.run_cli("hardware")[1])
+
+    def test_flags_reach_the_backend_or_are_refused(self):
+        code, _, err = self.run_cli("why", "--flags=-O2", f"{self.file}:sum")
+        self.assertEqual((code, self.ran()), (1, False))
+        self.assertIn("takes no --flags", err)
+        self.toy(text=TOY % {"ok": True, "cost": ""} + PROGRAM + "FLAGS = True\n_all = why\ndef why(r):\n    pathlib.Path(__file__).with_name('got').write_text(repr(r.options))\n    return _all(r)\n")
+        self.assertEqual(self.run_cli("why", "--flags=-O2 -std=c++17", "--record", f"{self.file}:sum")[0], 0)
+        self.assertEqual((self.hw / "toy/got").read_text(), "{'flags': '-O2 -std=c++17', 'record': True}")
+        self.assertEqual(cli.find("last")["request"]["flags"], "-O2 -std=c++17")
+        self.assertIn("run as it was built", " ".join(self.run_cli("why", "--on", "toy", "--flags=-O2", "--run", sys.executable)[2].split()))
+        seen, server = [], mcp.Server.__new__(mcp.Server)
+        server.run = lambda argv, folder=None: seen.append(argv) or cli.find("last")
+        server.do_explain({"file": str(self.file), "function": "sum", "flags": "-O2 -std=c++17"})
+        self.assertIn("--flags=-O2 -std=c++17", seen[0])
+        with self.assertRaisesRegex(cli.Refused, "flags"):
+            server.do_explain({"on": "toy", "command": ["x"], "folder": str(self.dir), "flags": "-O2"})
+
+    def test_a_program_that_failed_is_not_a_success(self):
+        self.toy(text=TOY % {"ok": True, "cost": ""} + PROGRAM + "_all = why\ndef why(r):\n    return {**_all(r), 'failed': {'code': 3, 'said': 'no data'}, 'answer': 'x failed: it ended with an error, code 3.'}\n")
+        code, out, _ = self.run_cli("why", "--on", "toy", "--run", sys.executable)
+        self.assertEqual((code, out.splitlines()[0]), (1, "x failed: it ended with an error, code 3."))
+        self.assertEqual(self.run_cli("why", "--on", "toy", "--json", "--run", sys.executable)[0], 1)
+        self.assertEqual(self.run_cli("why", "--last")[0], 0)              # reading it again works
+        self.assertEqual(self.run_cli("why", "--kept", "--on", "toy", "--run", sys.executable)[0], 0)      # for the page and the agent, which read `failed`
+        self.assertEqual(mcp.summary(cli.find("last"))["failed"], {"code": 3, "said": "no data"})
+        self.assertTrue(record.problems({**cli.find("last")["record"], "failed": {"code": "3"}}))
+
+    def test_a_command_in_a_text_can_be_pasted(self):
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.dir)                                              # in the project's own folder the short form works, and is shown
+        full = f"python3 {shlex.quote(str(cli.ROOT / 'explorer.py'))} why '/a folder/x.c:f' --flags='{'-O2 ' * 40}'"
+        lines = cli.wrap(f"Look closer: `{full.replace(str(cli.ROOT) + '/', '')}`. Then go on.", "  - ")
+        self.assertIn("        " + full, lines)                        # whole, on one line, however long
+        self.assertEqual((lines[0], lines[-1]), ("  - Look closer:", "    Then go on."))
+        for t in ("python3 explorer.py why x", "python3 perf/cli.py why x"):
+            self.assertIn(str(cli.ROOT), cli.pasteable(t))
+        for t in ("python3 mine.py", "python3 other/mine.py", "python3 -X importtime", "Python3 explorer.py", f"python3 {cli.ROOT}/explorer.py why"):
+            self.assertEqual(cli.pasteable(t), t)
+        self.assertEqual(cli.pasteable({"a": ["python3 explorer.py", 1]}), {"a": [f"python3 {shlex.quote(str(cli.ROOT / 'explorer.py'))}", 1]})
 
     def test_a_program_that_must_start_only_once(self):
         self.toy(text=TOY % {"ok": True, "cost": ""} + PROGRAM)
@@ -191,10 +250,12 @@ class CommandTest(Front):
         self.assertIn("noise from a program", got.stderr)
 
     def test_errors_say_what_to_do(self):
+        odd = self.dir / "a.odd"
+        odd.write_text("x")
         for args, want in ((["why"], "Name a file"), (["why", "none.toy:f"], "There is no file none.toy"), (["why", self.dir], "is a folder"),
                            (["why", f"{self.file}:nope"], "It has: sum"), (["why", f"{self.file}:crash"], "python3 perf/check.py toy"),
                            (["why", self.file, "--on", "moon"], "one of: toy"), (["why", self.file, "--target", "x"], "one of: t1"),
-                           (["why", self.file, "--threads", "0"], "from 1"), (["why", self.cli], "toy takes .toy"),
+                           (["why", self.file, "--threads", "0"], "from 1"), (["why", odd], "toy takes .toy"), (["why", self.cli], "can explain a whole running program yet"),
                            (["why", "--last"], "Nothing is saved yet"), (["compare", "a"], "Name two"), (["compare", "a", "b"], "No saved record")):
             code, out, err = self.run_cli(*args)
             self.assertEqual((code, out), (1, ""), args)
@@ -310,9 +371,32 @@ class CommandTest(Front):
         got = subprocess.run([sys.executable, PERF.parent / "explorer.py", "why", "none.toy"], capture_output=True, text=True, cwd=self.dir)
         self.assertEqual(got.returncode, 1)
         self.assertRegex(got.stderr, "no file none.toy")
+        explorer = f"python3 {shlex.quote(str(PERF.parent / 'explorer.py'))}"
         got = subprocess.run([sys.executable, PERF.parent / "explorer.py", "--help"], capture_output=True, text=True, cwd=self.dir)
+        self.assertLess(got.stdout.index(f"{explorer} why train.py"), 700)                 # the commonest task first, and it works from here
+        self.assertNotIn("python3 explorer.py", got.stdout)
+        for word in ("launch", "forensics", "isa", "compare", "optimize"):
+            self.assertIn(f"{explorer} {word}", got.stdout.replace("history | compare", f"history\n{explorer} compare"))
         self.assertIn("bench", got.stdout)
         self.assertIn("why FILE", got.stdout)
+
+
+    def test_a_command_there_is_not(self):
+        def ask(*words):
+            got = subprocess.run([sys.executable, PERF.parent / "explorer.py", *words], capture_output=True, text=True, cwd=self.dir)
+            self.assertEqual(got.returncode, 1)
+            return got.stderr
+        self.assertRegex(ask("wyh"), r"no command wyh. Did you mean: python3 .*/explorer\.py'? why\n")
+        self.assertIn("why sum.toy:sum", ask("sum.toy:sum"))
+
+    def test_every_command_is_in_the_help(self):
+        got = subprocess.run([sys.executable, "-c", "import sys; sys.path[:0] = ['.', 'cpu']; import argparse, explorer, cli\n"
+                              "def names(self, a=None): print(' '.join(self._subparsers._group_actions[0].choices)); raise SystemExit\n"
+                              "argparse.ArgumentParser.parse_args = names\nprint(' '.join(explorer.commands()), flush=True)\ncli.main([])"],
+                             capture_output=True, text=True, cwd=PERF.parent, timeout=60)
+        self.assertEqual(got.returncode, 0, got.stderr)
+        named, there = (set(x.split()) for x in got.stdout.splitlines())
+        self.assertEqual(there - named, set())
 
 
 class Client:
@@ -363,7 +447,7 @@ class AgentTest(Front):
         c = Client(self)
         self.assertEqual(c.greet()["protocolVersion"], "2025-11-25")
         tools = c.ask("tools/list")["result"]["tools"]
-        self.assertEqual([t["name"] for t in tools], ["hardware", "explain", "read_record", "look", "compare", "history", "next_steps", "start_goal", "try_change", "goal", "finish_goal", "close_up", "what_if", "sweep", "forms", "instruction", "find_instructions", "chip", "ask_chip",
+        self.assertEqual([t["name"] for t in tools], ["hardware", "explain", "read_record", "look", "compare", "flame", "history", "next_steps", "start_goal", "try_change", "goal", "finish_goal", "close_up", "what_if", "sweep", "forms", "instruction", "find_instructions", "chip", "ask_chip",
                                                    "designs", "run_stage", "stage_job", "stage_result", "compare_runs", "change_design"])
         self.assertEqual(c.ask("ping")["result"], {})
         self.assertEqual(c.tool("hardware")["hardware"][0]["title"], "Toy chip")
@@ -380,6 +464,32 @@ class AgentTest(Front):
         b = c.tool("explain", file=str(self.file), function="sum", inputs={"n": 64})
         self.assertEqual(c.tool("compare", a=a["id"], b=b["id"])["verdict"], "faster")
         self.assertEqual(len(c.tool("history", file=str(self.file))["records"]), 2)
+
+    def test_paths_of_calls(self):
+        """The command and the tool give the same rows, from a file beside the record, and a difference only for the same command."""
+        FLAME = """import flame as F
+def paths(big):
+    m = F.Maker()
+    a, b = m.stack([("main", "/x/a.toy", 9, "own"), ("load", "/x/a.toy", 3, "own")]), m.stack([("main", "/x/a.toy", 9, "own"), ("save", "/x/a.toy", 7, "own")])
+    m.width("peak", "Held at the peak", "B", "simulated", {a: (big, 1e6), b: (2e6, 0.0)})
+    m.width("time", "Time", "s", "simulated", {a: (1.0, 0.0), b: (3.0, 0.0)})
+    return m.done()
+"""
+        self.toy(text=(FLAME + TOY % {"ok": True, "cost": ""}).replace('return {"format": 1,', 'return {"flame": paths(4e6 if "quick" in source else 9e6), "format": 1,'))
+        c = Client(self)
+        c.greet()
+        a = c.tool("explain", file=str(self.file), function="sum")
+        self.assertNotIn("flame", json.loads(self.run_cli("why", "--id", a["id"], "--json")[1]))
+        got = c.tool("flame", id=a["id"], width="peak", by="line")
+        self.assertEqual([(r["line"], r["amount"], r["error"]) for r in got["rows"]], [(3, 9e6, 1960), (7, 2e6, 0)])
+        self.assertEqual(c.tool("flame", id=a["id"], width="time", by="line", limit=1)["rows"][0]["line"], 7)
+        self.assertIn("load", self.run_cli("flame", a["id"], "--width", "peak")[1])
+        self.assertIn("This answer has no busy. It has: peak", c.tool("flame", id=a["id"], width="busy"))
+        self.file.write_text(SOURCE.replace("slow", "quick"))
+        b = c.tool("explain", file=str(self.file), function="sum")
+        told = json.dumps(c.tool("flame", id=b["id"], width="peak", against=a["id"]))
+        self.assertIn("load", told)
+        self.assertNotIn("save", told)                                      # it didn't change
 
     def test_each_tool_runs_its_own_program(self):
         """run() takes the program by name only: once it was passed by place, and became the folder to run in."""

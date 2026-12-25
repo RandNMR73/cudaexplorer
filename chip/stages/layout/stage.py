@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import Counter
 
-from chipsuite import Refused
+from chipsuite import Refused, asks
 from chipsuite.stages import program
 
 from . import findings
@@ -22,9 +22,12 @@ SHOWS = "The floorplan, where each cell sits, the clock tree, the wires, and whe
 PROVES = "OpenROAD can place these cells and join them with wires in this area, and this is one way."
 PROVES_NOT = ("It isn't a chip that could be made as it is: only the router's own rules were checked here, there are no pads around it, and times are estimates for one corner. "
               "Layout checks holds it to the process's rules, as far as they are at hand.")
+LARGE = 5000                                                            # cells from which a person is asked first
+MEASURED = ((890, 42), (3128, 137), (12722, 450))                       # cells and seconds, sky130hd, 4 threads of an 8-core Mac. 41,491 cells weren't done after ten minutes
 OPTIONS = {
-    "period_ns": {"default": 0.0, "about": "the clock's period to aim for, in ns. 0: chip.json's period_ns"},
-    "utilisation": {"default": 45.0, "about": "how much of the area the cells fill at first, in percent. Less leaves the wires more room. The process comes from Gates: run that with process=NAME"},
+    "period_ns": {"label": "Clock period, ns", "default": 0.0, "about": "how long a clock cycle should last. 0: as chip.json says"},
+    "utilisation": {"label": "Filled, percent", "default": 45.0, "about": "how much of the area the cells fill at first, in percent. Less leaves the wires more room. The process is the one Gates used"},
+    "large": {"label": "Large block", "default": False, "about": f"lay out a block of over {LARGE:,} cells, which takes many minutes"},
 }
 
 
@@ -37,25 +40,84 @@ def run(job):
     d.check()
     got, folder = job.earlier("gates")
     if not 1 <= o["utilisation"] <= 100:
-        raise Refused("utilisation should be from 1 to 100 percent.")
+        raise Refused("The cells can fill 1 to 100 percent of the area.", asks("utilisation", 45))
     whole = [m["name"] for m in got["data"].get("memories", []) if m["whole"]]
     if whole:
-        raise Refused(f"{', '.join(whole)}: a memory that Gates left whole is a block of its own, and there is no layout of one here. Build it from registers, with memories=registers in Gates, or lay out a block "
-                      "without it, with top=NAME.")
+        raise Refused(f"{', '.join(whole)}: a memory that Gates left whole is a block of its own, and there is no layout of one here. Lay out a block without it, or, if it is small, have Gates build it from registers.",
+                      smaller(d, got["data"], *without_memories(got["data"])))
     period = o["period_ns"] or d.period_ns
     if d.clock and not period:
         slow = max((p["ps"] for p in got["data"].get("paths", []) if "ps" in p), default=None)
-        raise Refused("Which clock period is it to aim for? Give period_ns=, or period_ns in chip.json." + (f" Without wires the slowest path takes {slow / 1000:.2f} ns, and wires add to that." if slow else ""))
+        raise Refused("Which clock period is it to aim for?" + (f" Without wires the slowest path takes {slow / 1000:.2f} ns, and wires add to that." if slow else ""),
+                      asks("period_ns", float(f"{slow / 500:.2g}") if slow else None, "twice the slowest path" if slow else "", always="period_ns"))
     if d.clock and not 0.001 <= period <= 1e6:
-        raise Refused("period_ns should be from 0.001 to a million.")
+        raise Refused("The clock period should be from 0.001 to a million ns.", asks("period_ns"))
     try:
-        record = runs.lay_out(job, got, folder, d.clock, period, o["utilisation"])
+        record = runs.lay_out(job, got, folder, d.clock, period, o["utilisation"], lambda: ready(d, got["data"], o["large"]))
     except runs.Failed as err:
         return failed(job, err)
     runs.finish(job, record)
     job.say("Following each cell to its line…")
     g = Drawing(job, record, Process(record["process"]), folder)
     return told(job, record, g, g.write())
+
+
+def ready(d, data, large) -> str:
+    """Before OpenROAD starts: what to say beside each step. A block that takes many minutes has to be asked for."""
+    cells = data["blocks"]["all"]["cells"]
+    if cells <= LARGE or large:
+        return f"; {cells:,} cells, usually {lasts(cells)} in all"
+    anyway = asks("large", True, do=f"Lay out all {cells:,} cells")
+    way = smaller(d, data, *next(((n, c) for c, n in sorted(blocks(data), reverse=True) if c <= LARGE), (None, 0)))
+    raise Refused(f"This block has {cells:,} cells, and laying it out takes {lasts(cells)}, with half of this computer's cores busy. It can be stopped at any time, but then nothing is kept.",
+                  {**way, "other": anyway} if "value" in way else anyway)
+
+
+def lasts(cells) -> str:
+    """Roughly how long OpenROAD takes, from the runs that were timed."""
+    most, took = MEASURED[-1]
+    if cells > most:
+        return f"over ten minutes, perhaps {round(cells * took / most / 60 / 5) * 5 or 5}"
+    (a, s), (b, t) = next(((p, q) for p, q in zip(MEASURED, MEASURED[1:]) if cells <= q[0]))
+    seconds = cells * s / a if cells < a else s + (cells - a) * (t - s) / (b - a)
+    return "under a minute" if seconds < 50 else "about a minute" if seconds < 90 else f"about {round(seconds / 60)} minutes"
+
+
+def smaller(d, data, name, cells) -> dict:
+    """Gates on a smaller block: first the one that chip.json calls small, when this one isn't it or is no larger, and then `name`, a block found in the design."""
+    name = name and (name if d.block(name)[0] else name.split(" (")[0])     # with the parameters it has in the design, when they can be given to it
+    found = asks("top", name, f"the largest block that can be laid out, {cells:,} cells, {lasts(cells)}" if name else "", stage="gates")
+    top, given = d.block(d.small) if d.small else (None, {})
+    if not top or (top, given) == (data["top"], data.get("given") or {}) or name and cells <= LARGE:
+        return found
+    way = asks("top", d.small, "chip.json names it as the one to try first", stage="gates")
+    return {**way, "other": found} if name else way
+
+
+def blocks(data) -> list:
+    """(cells, title) of every block below the top."""
+    found, todo = [], list((data.get("blocks") or {}).get("inside", []))
+    while todo:
+        b = todo.pop()
+        found.append((b["all"]["cells"], b["title"]))
+        todo += b["inside"]
+    return found
+
+
+def without_memories(data) -> tuple:
+    """(title, cells) of the largest block with no memory left whole in it or below it, or (None, 0)."""
+    has, found = {m.get("module") for m in data["memories"] if m["whole"]}, []
+
+    def walk(b) -> bool:
+        name = b["title"].split(" (")[0]
+        clean = not any([walk(x) for x in b["inside"]] + [name in has])
+        if clean:
+            found.append((b["all"]["cells"], b["title"]))
+        return not clean
+    if None not in has and data.get("blocks"):
+        walk(data["blocks"])
+    cells, name = max(found, default=(0, None))
+    return name, cells
 
 
 def failed(job, err):
@@ -101,7 +163,7 @@ def told(job, record, g, drawn):
             if f"{kind}_slack_ns.route" in f:
                 numbers.append(est(about, round(f[f"{kind}_slack_ns.route"], 3), "ns", real))
         if f.get("setup_slack_ns.route", 0) < 0:
-            messages.append({"level": "warning", "code": "SLOW", "text": f"The clock is too fast for this layout: at {clock['period_ns']:g} ns the slowest path is {-f['setup_slack_ns.route']:.3f} ns late. Timing and power shows which one."})
+            messages.append({"level": "warning", "code": "SLOW", "text": f"The clock is too fast for this layout: at {clock['period_ns']:g} ns the slowest path is {-f['setup_slack_ns.route']:.3f} ns late. Timing shows which one."})
         if f.get("hold_slack_ns.route", 0) < 0:
             messages.append({"level": "error", "code": "HOLD", "text": f"A signal arrives {-f['hold_slack_ns.route']:.3f} ns too early for the register it goes to (hold). No slower clock helps against that."})
     else:

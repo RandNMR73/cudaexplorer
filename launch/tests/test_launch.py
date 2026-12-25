@@ -244,6 +244,16 @@ class Answers(Home):
 
 
 class Page(Home):
+    def test_it_opens_on_a_run_that_fills_every_view(self):
+        first = next(iter(api.EXAMPLES))
+        self.assertEqual([g["view"] for g in view.glance(api.example(first)) if g["missing"]], [], first)
+        self.assertIn(f"example={first}", (ROOT / "launch/web/launch.js").read_text())
+
+    def test_a_wrong_file_says_how_to_make_a_right_one(self):
+        for data in (b"not a launch", b"{}"):
+            with self.assertRaisesRegex(view.Refused, r"costs 2 to 4 cents and asks first: python3 \S.*/explorer\.py launch take KERNEL\.cu -o FILE"):
+                view.sound(view.load(data))
+
     def test_its_calls(self):
         s = api.API["state"]({})
         self.assertEqual((len(s["examples"]), s["kept"]), (len(api.EXAMPLES), []))

@@ -40,6 +40,21 @@ A function's cycles are taken on performance cores only, even when the system mo
 less two standard errors when there are few samples. For several threads it is in time, so it also leaves out what the threads lost to other
 programs and to efficiency cores. High: an assumption, that a fair try removes at least 40% of the cause.
 
+## Energy
+
+The total is macOS's own count for the thread, in nanojoules, performance and efficiency cores apart (`thread_selfcounts`, kind 6; it needs no rights). It is Apple's estimate, not a meter, and it
+covers the cores: not the memory chips, not the Mac's idle power. macOS adds it up only when a thread leaves its core, so a plain read is up to 2 ms of work late. The tool sleeps for a
+microsecond before each read, which brought the scatter of short windows from 38-146% down to 2-4%.
+
+Which cause and line it went to is **modelled**. `joules.c` runs small loops with one kind of work each, and ordinary C loops, and reads the count around them; `joules.py` fits a price to each kind
+of instruction, to a cycle, a line from the second cache or from memory, and a wrong guess. A loop is compared with a yardstick loop run just before and after it, so the clock and voltage of the moment
+cancel. An answer's shares are those prices times what the machine code and the counters say was done, and never more than the counted total; the rest is `unexplained`.
+
+One thing the prices can't see: arithmetic on numbers that change a lot costs more than on numbers that hardly change, for the same instruction. That is part of the error that is stated with every answer.
+A line needs 25 samples before its waiting is counted. A chip without prices gets the total and the command that measures them.
+
+**The error** is measured on ordinary loops that neither the prices nor the choice of what has a price ever saw (`x_` in `joules.c`), and is written in the prices file and in every answer. No prices are shipped until they were measured on a calm Mac: until then an answer has its total and says how to measure them.
+
 ## A busy Mac
 
 Every record has `target.load`, before and after, and `target.reliable`. The answer starts with "Not reliable" when the threads were kept off the cores
@@ -65,7 +80,7 @@ lost most samples twice, or more of the time couldn't be checked than the first 
 - On a very busy Mac (a load of 40 or more on 8 cores) Xcode's recorder loses samples, sometimes all of them. The tool then records once more, and
   says so if that fails too. Such a load also changes the program: threads that rarely run together rarely fight over a line.
 - Most of the wait is Xcode's recorder starting and saving. When a function is one loop whose instructions account for its exact cycles to within
-  5%, nothing is left for a counter to explain, so nothing is recorded and the full answer takes a second or two. Pass the option `record` to record anyway.
+  5%, nothing is left for a counter to explain, so nothing is recorded and the full answer takes a second or two. Pass `--record` to record anyway.
 - When five or more whole-number operations a turn hang on a counter that changes every cycle, a turn that should take 1 cycle takes 1.4 to 1.7
   here; with the same operations on values that don't change it takes 1. Fourteen such operations take only 1.96, so no number of units explains it, and
   no counter names it. That difference stays `unexplained`.
@@ -73,10 +88,18 @@ lost most samples twice, or more of the time couldn't be checked than the first 
   shorter window don't change that. The addresses are replayed during the export.
 - Time in system libraries is `unexplained`, except for locks. Time in the kernel is `system`.
 - A program is run three times in a sandbox (four when samples were lost): recorded, plain, and with its addresses watched. It can't write outside a temporary folder, use the
-  network or read your home folder, so a program that needs its data files will fail.
+  network or read your home folder, so a program that needs its data files fails; the answer names the file and prints a command that runs it with `why --run`, beside its data.
 - A function's arguments must be numbers or pointers to numbers. For others, give a file with a `main` that calls it.
 - Made-up sizes fit in the first cache. Give your own (`n=1000000`) to see what memory costs.
-- Not covered: x86, Python, C++ templates and methods, OpenMP, Grand Central Dispatch, and programs with several source files.
+- Not covered on their own: x86, Python, C++ templates and methods (time spent in them is seen when a function or `main` that calls them is explained), OpenMP, Grand Central Dispatch, and programs with several source files.
+
+## Flags
+
+- A `compile_commands.json` in the file's folder or one above it, or in a build folder there (`build`, `out`, `cmake-build-*` and the like), is used when it lists the
+  file. The search ends at the folder with `.git`. Only flags that change what the code means or how it is optimized are taken; the answer names what it left out.
+- `--flags='...'` comes after those, so yours win. Relative places are looked up from the folder you are in, then from the file's.
+- With no `-O`, it is `-O3`, and the answer says so when the project's own flags have none. With no `-std`, a C++ file gets the newest of C++20, C++14 and C++98 that it compiles with.
+- The close-up views build the same file with its project's flags too, but choose `-O` and the processor themselves.
 
 ## Known gaps
 

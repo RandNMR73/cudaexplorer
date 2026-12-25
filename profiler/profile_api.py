@@ -11,6 +11,7 @@ import threading
 import time
 from pathlib import Path
 
+import profile_flame as graph
 import profile_gain
 import profile_run as run
 import profile_view as view
@@ -25,8 +26,8 @@ LOCK = threading.Lock()
 
 
 def ours():
-    """(perf/cli.py, perf/attempts.py): the saved answers, and what to do next and what was tried. Both are the command's too, so the page and the command can't disagree.
-    Loaded once, before the server answers anything: it has another module called cli, and attempts.py must get perf's."""
+    """(perf/cli.py, perf/attempts.py, perf/flames.py): the saved answers, and what to do next and what was tried. Both are the command's too, so the page and the command can't disagree.
+    Loaded once, before the server answers anything: it has another module called cli, and the other two must get perf's."""
     sys.path.append(str(ROOT / "perf"))
     spec = importlib.util.spec_from_file_location("profile_history", ROOT / "perf/cli.py")
     cli = importlib.util.module_from_spec(spec)
@@ -34,7 +35,7 @@ def ours():
     other = sys.modules.get("cli")
     sys.modules["cli"] = cli
     try:
-        return cli, importlib.import_module("attempts")
+        return cli, importlib.import_module("attempts"), importlib.import_module("flames")
     finally:
         if other:
             sys.modules["cli"] = other
@@ -42,7 +43,7 @@ def ours():
             del sys.modules["cli"]
 
 
-CLI, ATTEMPTS = ours()
+CLI, ATTEMPTS, FLAMES = ours()
 
 
 def kept(ident) -> dict:
@@ -62,7 +63,7 @@ def rows() -> tuple[list, int]:
         if str(f) not in ROWS:
             k = CLI.read(f)
             ROWS[str(f)] = k and {"id": k["id"], "when": k["when"], "title": view.title(k), "program": view.is_program(k), "backend": k["record"]["backend"],
-                                  "target": k["record"]["target"]["name"], "metric": k["record"]["metric"], "main": view.LABELS.get(CLI.record.main_cause(k["record"])),
+                                  "target": k["record"]["target"]["name"], "metric": k["record"]["metric"], "main": "Ended with an error" if k["record"].get("failed") else view.LABELS.get(CLI.record.main_cause(k["record"])),
                                   "unsure": k["record"]["target"].get("reliable") is False or bool(view.busy(k["record"])), "same": json.dumps([CLI.subject(k), k["request"].get("command"), k["request"].get("folder")])}
         if ROWS[str(f)]:
             out.append(ROWS[str(f)])
@@ -86,7 +87,13 @@ def opened(body):
     k = kept(body.get("id"))
     others = of_the_same(k)
     before = view.before(k, others)
-    return {**view.page(k, ATTEMPTS.plan(k), ATTEMPTS.closeups.command), "since": view.change(CLI, before, k, others) if before else None, "goals": ATTEMPTS.for_record(k)}
+    try:
+        by_energy = ATTEMPTS.plan(k, by="energy")
+    except CLI.Refused:
+        by_energy = None
+    plan = ATTEMPTS.plan(k)
+    alike = [x for x in others if x["id"] != k["id"] and all(x["request"].get(n) == k["request"].get(n) for n in ("command", "folder", "file", "function")) and x["record"]["backend"] == k["record"]["backend"] and graph.has(CLI, x)]
+    return {**view.page(k, plan, ATTEMPTS.closeups.command, by_energy), "memory": plan["memory"], "held": k["record"].get("memory"), "flame": graph.has(CLI, k), "flames": [{"id": x["id"], "when": x["when"]} for x in alike], "since": view.change(CLI, before, k, others) if before else None, "goals": ATTEMPTS.for_record(k)}
 
 
 def compared(body):
@@ -94,10 +101,18 @@ def compared(body):
     return view.change(CLI, a, b, list({x["id"]: x for x in of_the_same(a) + of_the_same(b)}.values()))
 
 
+def flame(body):
+    return graph.data(CLI, kept(body.get("id")))
+
+
+def flame_change(body):
+    return graph.change(CLI, FLAMES, kept(body.get("a")), kept(body.get("b")), body.get("width"))
+
+
 def source(body):
     """One file the answer names, with whether it is still the one that ran. No other file is read."""
     k, name = kept(body.get("id")), body.get("file")
-    if name not in view.files_of(k):
+    if name not in view.files_of(k) and name not in graph.files(CLI, k):
         raise Refused("This answer doesn't name that file.")
     path = view.where_is(name, k)
     if not path.is_absolute():
@@ -135,12 +150,12 @@ def programs(_):
 def intended(body) -> dict:
     """What a click would start: the command that was typed, or, with `of`, a hot line of a saved answer. Of the line only its place counts: the function comes from the answer."""
     if "of" not in body:
-        return run.plan(body, hardware())
+        return run.plan(body, hardware(), CLI.RUN_BY)
     k = kept(body["of"])
     line = next((x for x in view.deeper(k) if (x["file"], x["line"]) == (body.get("file"), body.get("line"))), None)
     if not line:
         raise Refused("This answer names no C or C++ function at that line.")
-    return run.plan_function(line["file"], line["function"], body.get("sizes"), hardware(), k["when"])
+    return run.plan_function(line["file"], line["function"], body.get("sizes"), hardware(), k["when"], body.get("flags"))
 
 
 def planned(body):
@@ -174,4 +189,4 @@ def experiment(body):
 
 
 started.guarded = stopped.guarded = True
-API = {"state": state, "open": opened, "compare": compared, "source": source, "programs": programs, "plan": planned, "run": started, "job": job, "stop": stopped, "experiments": experiments, "experiment": experiment}
+API = {"state": state, "open": opened, "compare": compared, "flame": flame, "flame_change": flame_change, "source": source, "programs": programs, "plan": planned, "run": started, "job": job, "stop": stopped, "experiments": experiments, "experiment": experiment}
