@@ -197,6 +197,28 @@ No loop fills the load or the store queue in the model, because a load there is 
 | `deep/collide.c` | 1.00 | 1.87 | loads that push each other out of the cache; 3.16 in another run. With `--real` 1.26, since only the reuse is modelled and not the sets |
 | `deep/twice.c` | 1.00 | 2.20 | half of its loads miss the first cache |
 
+**Against loops with branches that go both ways.** `core/tests/branchy/run.py show` compares them, with the branches of one call recorded. A call has 4,096 turns, whose outcomes the core can remember from one call to the next, or 200,000, which it can't. In cycles a turn:
+
+| Loop | | Model, 4,096 | Measured | Off | Model, 200,000 | Measured | Off |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `above` | half of its turns add | 2.00 | 2.86 | −30% (−65%) | 9.23 | 9.82 | −6% (−11%) |
+| `rare` | one turn in 64 does more | 1.37 | 1.53 | −10% (−19%) | 1.39 | 1.48 | −6% (−15%) |
+| `ladder` | five ways, by up to four branches | 3.94 | 4.47 | −12% (−54%) | 14.29 | 12.15 | +18% (+11%) |
+| `pack` | stores in half of its turns | 2.00 | 2.87 | −30% (−65%) | 9.25 | 9.77 | −5% (−10%) |
+| `bits` | a loop of up to 6 turns in the loop | 5.97 | 6.47 | −8% (−54%) | 19.25 | 19.12 | +1% (−5%) |
+| `gcds` | divisions, until one leaves nothing | 7.13 | 7.42 | −4% (−4%) | 43.20 | 46.19 | −6% (−9%) |
+| `words` | two branches that know of each other | 2.53 | 1.69 | +49% (+1%) | 4.43 | 3.27 | +36% (+15%) |
+| `steps` | a chain in one way and none in the other | 2.02 | 2.67 | −24% (−24%) | 9.49 | 11.79 | −20% (−24%) |
+| `clip` | three ways | 1.98 | 2.16 | −8% | 7.06 | 6.54 | +8% |
+| `zeros` | a branch behind a branch | 1.95 | 1.91 | +2% | 6.84 | 6.55 | +4% |
+| `every` | the other way every 8 turns, nothing random | 1.99 | 2.01 | −1% | 2.09 | 2.00 | +4% |
+| `digits` | a loop of 1 to 3 turns in the loop | 6.26 | 5.06 | +24% | 9.03 | 8.46 | +7% |
+
+In brackets: the first model's, committed before any of them was timed. It took a branch that is guessed right as free, and was up to 65% too quick where the outcomes are learned.
+An experiment of its own (`core/measure.py show turning`) showed why: a branch that has lately gone the other way is followed a cycle later, for about ten turns, though it is guessed right. With that rule, which comes from the experiment and not from these loops, half of the first 16 are within 11% instead of 15%.
+The last four loops were written after that and predicted before they were timed. Seven of those eight times are within 9%.
+**`words` isn't explained**: the real core is a third quicker than the rule says. Which branches are guessed wrong is modelled throughout, never recorded.
+
 What it leaves out:
 
 - Every load hits the first cache and every branch is guessed right, unless you ask for **Real places and branches** or **Wrong guess**. A load that steps evenly is taken as fetched ahead.

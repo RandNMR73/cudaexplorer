@@ -37,6 +37,10 @@ python3 chips/bandwidth.py                 # how much 1 to 4 cores of a kind rea
 python3 chips/elsewhere.py                 # put that in, and whatever core/chips or cache/chips knows and this page doesn't
 ```
 
+On the M3, reading scales with the cores as long as each stays in its own L1: 173 GB/s for one performance core and 669 for four. **Writing doesn't**: one writes 103 GB/s into its own L1, and four together 91. Efficiency cores do scale, from 25 to 87.
+Four performance cores write about as fast into L1 as into the L2 they share (69), so the writes may be passing through it. That is a guess; nothing here watched where they go. From memory, one performance core already reads 64 GB/s and three read 67.
+These are the best samples, taken while other programs ran. A sample counts only when no thread strayed to the other kind of core, and with four cores few do.
+
 `chips/tests/test_chips.py` fails when a page says "not known" of something another file here has a value for.
 
 ## Ask the chip
