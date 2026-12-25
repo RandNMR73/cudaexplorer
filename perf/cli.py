@@ -50,10 +50,10 @@ def hardware(only=None, suffix=None) -> list[dict]:
     """Every backend and whether it can run here. One that is broken is a row with an error. With a suffix, only those that take it are asked."""
     rows = []
     for name in [only] if only else backends.names():
-        row = {"name": name, "title": name, "suffixes": [], "ready": False, "why": "", "setup": "", "cost": "", "targets": [], "programs": False, "once": False, "runs": 1, "window": False, "languages": []}
+        row = {"name": name, "title": name, "suffixes": [], "ready": False, "why": "", "setup": "", "cost": "", "targets": [], "programs": False, "once": False, "runs": 1, "window": False, "attach": False, "languages": []}
         try:
             mod = backends.load(name)
-            row.update(title=mod.TITLE, suffixes=list(mod.SUFFIXES), programs=bool(getattr(mod, "PROGRAMS", False)), once=bool(getattr(mod, "ONCE", False)), runs=getattr(mod, "RUNS", 1), window=bool(getattr(mod, "WINDOW", False)), languages=backends.languages(mod))
+            row.update(title=mod.TITLE, suffixes=list(mod.SUFFIXES), programs=bool(getattr(mod, "PROGRAMS", False)), once=bool(getattr(mod, "ONCE", False)), runs=getattr(mod, "RUNS", 1), window=bool(getattr(mod, "WINDOW", False)), attach=bool(getattr(mod, "ATTACH", False)), languages=backends.languages(mod))
             if suffix is not None and suffix not in mod.SUFFIXES:
                 rows.append(row)
                 continue
@@ -122,7 +122,7 @@ def quiet():
         os.close(keep)
 
 
-def explain(row, path, function=None, target=None, threads=None, inputs=None, may_spend=False, command=(), once=False, keep=True, window=None, running=None) -> dict:
+def explain(row, path, function=None, target=None, threads=None, inputs=None, may_spend=False, command=(), once=False, keep=True, window=None, running=None, attach=None) -> dict:
     """Run a backend and save what it says. `may_spend` is only ever a person's answer to the question in `ask_person`."""
     title = row["title"]
     if row["cost"] and not may_spend:
@@ -134,9 +134,11 @@ def explain(row, path, function=None, target=None, threads=None, inputs=None, ma
         raise Refused("--threads needs a number from 1.")
     if window and not row.get("window"):
         raise Refused(f"{title} can't record a window of a run yet. Nothing was run.")
+    if attach and not row.get("attach"):
+        raise Refused(f"{title} can't look into a program that is running already.")
     path = Path(path).resolve() if path else None
     before = sha(path) if path else None
-    ask = backends.Request(path=path, function=function, target=target, inputs=dict(inputs or {}), threads=threads, may_spend=may_spend, command=tuple(command), options={**({"once": True} if once else {}), **({"window": tuple(window)} if window else {})})
+    ask = backends.Request(path=path, function=function, target=target, inputs=dict(inputs or {}), threads=threads, may_spend=may_spend, command=tuple(command), options={**({"once": True} if once else {}), **({"window": tuple(window)} if window else {}), **({"attach": tuple(attach)} if attach else {})})
     try:
         rec = backends.why(ask, row["name"])
         drawn = rec.pop("flame", None)            # kept beside the record: it is large, and few who read an answer need it
@@ -145,7 +147,9 @@ def explain(row, path, function=None, target=None, threads=None, inputs=None, ma
         if isinstance(err, OURS):
             said = f"it failed with {type(err).__name__}: {said}. That is a fault in the tool, not in your file: python3 perf/check.py {row['name']}"
         raise Refused(said if said.startswith(title) else f"{title}: {said}") from err
-    request = {"file": str(path) if path else None, "command": list(command), "folder": str(Path.cwd()) if command else None, "function": function, "target": target, "threads": threads, "inputs": ask.inputs, **({"once": True} if once else {}), **({"window": list(window)} if window else {})}
+    request = {"file": str(path) if path else None, "command": list(command), "folder": str(Path.cwd()) if command else None, "function": function, "target": target, "threads": threads, "inputs": ask.inputs, **({"once": True} if once else {}), **({"window": list(window)} if window else {}), **({"attached": attach[1]} if attach else {})}
+    if attach:
+        request["command"], request["folder"] = [ask.options.get("program") or str(attach[0])], None         # so that two looks at one program can be compared, whatever its number was
     if running is not None and ask.options.get("running"):
         running.append(ask.options["running"])
     return save(rec, request, before, drawn) if keep else {"id": None, "when": time.time(), "request": request, "file_sha256": before, "record": rec}
@@ -270,6 +274,9 @@ def shares_of(rec) -> dict:
     return {**out, **({"profiler": ours} if ours else {}), "unexplained": rec["unexplained"] if rec["unexplained"] > 1e-9 else 0.0}          # less is only rounding
 
 
+FIXED = ("length of the window", "time it was watched")         # costs that somebody chose, not the program
+
+
 def compare(a, b) -> dict:
     """What changed from A to B, or Refused when they aren't the same work on the same machine, counted the same way."""
     ra, rb = a["record"], b["record"]
@@ -303,7 +310,10 @@ def compare(a, b) -> dict:
     causes = [{"id": i, "before": shares[0].get(i, 0) * ma["value"], "after": shares[1].get(i, 0) * mb["value"]} for i in shares[0] | shares[1]]
     causes.sort(key=lambda c: -abs(c["after"] - c["before"]))
     notes = ["The cost is a count of instructions, not a time, so it can't say which is faster."] if count else []
-    if lone:
+    fixed = ma["name"].startswith(FIXED)
+    if fixed:
+        notes.append("Each was watched for a fixed time, so its length says nothing about speed. What can differ is how the time was spent.")
+    elif lone:
         notes.append(f"One of them ran only one time, so the noise isn't known. {PROG} optimize times both versions side by side.")
     if ra["target"]["detail"] != rb["target"]["detail"]:
         notes.append(f"The build or machine details differ: {text(ra['target']['detail'])}; then {text(rb['target']['detail'])}.")
@@ -549,6 +559,8 @@ def compare_text(d, a, b, bold=lambda s: s) -> str:
     r, ma, mb = d["cost_ratio"], d["before"], d["after"]
     if ma["unit"] == "instructions":
         said = f"Whether {where(b)} is faster isn't known. It ran {times(r['value'])} the instructions." if r["value"] else f"Whether {where(b)} is faster isn't known."
+    elif ma["name"].startswith(FIXED):
+        said = f"How {where(b)} spent the time that was watched, before and after. Which is faster isn't known."
     elif d["verdict"] == "unclear":
         said = f"No clear difference for {where(b)}: " + ("the two runs' spreads overlap." if min(ma["samples"], mb["samples"]) > 1 else f"{times(r['value'])} the cost, from too few runs to know the noise." if r["value"] else "the cost is too small.")
     else:
@@ -606,6 +618,15 @@ def ask_person(row) -> bool:
 
 
 def why(args, bold):
+    if args.watch is not None and args.pid is None:
+        raise Refused(f"--for goes with --pid: {PROG} why --pid NUMBER --for 10")
+    if args.pid is not None:
+        if args.run is not None or args.what or args.last or args.id or args.set or args.window or args.once or args.stop_after or args.target or args.threads:
+            raise Refused(f"--pid looks at a program that runs already, so it goes with --for and --on only: {PROG} why --pid {args.pid} --for 10")
+        with quiet():
+            row = choose_for_program(args.on or "cpu")
+            show(args, explain(row, None, command=[f"process {args.pid}"], attach=(args.pid, args.watch or 5.0)), bold)
+        return 0
     if args.run is not None:
         if not args.run or args.what or args.last or args.id or args.set:
             raise Refused(f"Give --run last, with the command after it: {PROG} why --on HARDWARE --run ./program its arguments")
@@ -624,7 +645,8 @@ def why(args, bold):
             k = explain(row, found, None, args.target, args.threads, None, yes, args.run, args.once, window=args.window, running=running)
         if running:
             show(args, k, bold)
-            return wait_for(running[0], args.stop_after)
+            code = wait_for(running[0], args.stop_after)
+            return 0 if args.kept else code            # whoever asked for the id reads our code as ours, not the program's
     elif args.window or args.stop_after:
         raise Refused(f"--window goes with a whole program, before --run: {PROG} why --on HARDWARE --window 60:90 --run ./program its arguments")
     elif args.once:
@@ -656,6 +678,8 @@ def show(args, k, bold):
 
 def wait_for(proc, stop) -> int:
     """The program goes on after its window. It is the person's: stay with it until it ends, or end it when they asked for that."""
+    if proc.poll() is not None:
+        return proc.returncode if not stop else 0
     if stop:
         proc.terminate()
         with contextlib.suppress(subprocess.TimeoutExpired):
@@ -670,6 +694,19 @@ def wait_for(proc, stop) -> int:
         proc.terminate()
         raise
     return 0 if stop else code
+
+
+def a_pid(s) -> int:
+    if not s.isdecimal() or not 1 < int(s) < 1 << 31:
+        raise argparse.ArgumentTypeError(f"{s!r} should be the number of a process, as ps or Activity Monitor shows it")
+    return int(s)
+
+
+def some_seconds(s) -> float:
+    with contextlib.suppress(ValueError):
+        if 1 <= float(s) <= 300:
+            return float(s)
+    raise argparse.ArgumentTypeError(f"{s!r} should be a number of seconds from 1 to 300")
 
 
 def a_window(s) -> tuple:
@@ -698,6 +735,8 @@ def main(argv=None):
     w.add_argument("--window", type=a_window, metavar="A:B", help="with --run: record only from A to B seconds after the start, such as 60:90, of a run of any length. It starts one time, and "
                    "goes on after the window until it ends by itself")
     w.add_argument("--stop-after", action="store_true", help="with --window: stop the program when the window has been recorded")
+    w.add_argument("--pid", type=a_pid, metavar="NUMBER", help="a program of yours that is running already: look at it from outside for some seconds and leave it running")
+    w.add_argument("--for", dest="watch", type=some_seconds, metavar="SECONDS", help="with --pid: how long to look, 5 when left out, at most 300")
     w.add_argument("--kept", action="store_true", help=argparse.SUPPRESS)       # the record with its id, for mcp.py
     h = sub.add_parser("history", help="saved answers, the newest first")
     h.add_argument("file", nargs="?")

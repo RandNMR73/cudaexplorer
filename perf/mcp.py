@@ -61,6 +61,12 @@ TOOLS = [
           "command": {"type": "array", "items": STR, "minItems": 1, "description": "instead of file: a whole program in any language and its arguments, run as it is. Needs on. Where hardware says runs: 2, this runs the program twice unless once is true"},
           "once": {"type": "boolean", "description": "with command: start it one time only. Set it for anything with side effects: a program that sends, writes, deletes, installs, "
                                                      "deploys or charges, or when you don't know. The answer then has no time without the profiler, and all the rest"},
+          "window": {"type": "array", "items": {"type": "number", "minimum": 0}, "minItems": 2, "maxItems": 2, "description": "with command: record only from the first to the second of these seconds "
+                     "after the start, at most 300 apart, of a run of any length, such as [60, 90] for a training job or a server. It starts one time. Only where hardware says window: true"},
+          "stop_after": {"type": "boolean", "description": "with window: stop the program once the window is recorded. Without it this answers only when the program ends by itself, so set it for a server"},
+          "pid": {"type": "integer", "minimum": 2, "description": "instead of file or command: a program of this user that is running already. Looked at from outside and left running. Only where hardware says "
+                  "attach: true. Says where its busiest thread stood, not what held it up; Python functions don't show"},
+          "seconds": {"type": "number", "minimum": 1, "maximum": 300, "description": "with pid: how long to look, 5 when left out"},
           "folder": {**STR, "description": "with command: the absolute path of the folder to run it in"},
           "function": {**STR, "description": "the function to explain; the hardware chooses when left out"},
           "on": {**STR, "description": "a name from hardware, needed when more than one takes the file"},
@@ -409,14 +415,25 @@ class Server:
                 argv.append(f"--{k}={args[k]}")
         argv += self.settings(args)
         if ("file" in args) == ("command" in args):
-            raise cli.Refused("Give either file or command.")
+            raise cli.Refused("Give one of file, command or pid.")
         if args.get("once") and "command" not in args:
             raise cli.Refused("once goes with command.")
+        if ("window" in args or args.get("stop_after")) and ("command" not in args or "window" not in args):
+            raise cli.Refused("window goes with command, and stop_after with window.")
+        if "pid" in args:
+            if set(args) - {"pid", "seconds", "on"}:
+                raise cli.Refused("With pid, give only seconds and on.")
+            return summary(self.run(argv + [f"--pid={args['pid']}"] + ([f"--for={args['seconds']:g}"] if "seconds" in args else [])))
+        if "seconds" in args:
+            raise cli.Refused("seconds goes with pid.")
         if "command" in args:
             if not all(isinstance(x, str) for x in args["command"]) or "on" not in args or "inputs" in args or "function" in args:
                 raise cli.Refused("With command, give on as well, words only in command, and no inputs or function.")
             if not Path(args.get("folder", "")).is_absolute() or not Path(args["folder"]).is_dir():
                 raise cli.Refused("With command, give folder: the absolute path of the folder to run it in.")
+            if "window" in args:
+                argv.append("--window={:g}:{:g}".format(*args["window"]))
+                argv += ["--stop-after"] * bool(args.get("stop_after"))
             return summary(self.run(argv + ["--once"] * bool(args.get("once")) + ["--run", *args["command"]], folder=args["folder"]))
         if not Path(args["file"]).is_file():
             raise cli.Refused(f"There is no file {Path(args['file']).absolute()}. Give its absolute path.")

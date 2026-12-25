@@ -292,6 +292,7 @@ static int look_at(int k) {
 
 // --- which threads there are ---
 
+static void python_is(uintptr_t self, uintptr_t state) { for (int k = 0; k < count; k++) if (known[k].self == self) known[k].python = state; }
 static void refresh(void) {
     thread_act_array_t list;
     mach_msg_type_number_t n;
@@ -314,31 +315,7 @@ static void refresh(void) {
         count++;
     }
     vm_deallocate(mach_task_self(), (vm_address_t)list, n * sizeof *list);
-    if (!py) return;
-    // Python's own list of its threads
-    static void *(*interp_head)(void), *(*thread_head)(void *);
-    static int (*ready)(void);
-    uintptr_t main = main_self, interp = 0, t = 0;
-    if (po_interps) {
-        if (!peek((uintptr_t)py_runtime + po_interps, &interp, 8) || !interp || !peek(interp + po_threads, &t, 8)) return;
-    } else {
-        if (!interp_head) {
-            ready = dlsym(RTLD_DEFAULT, "Py_IsInitialized");
-            thread_head = dlsym(RTLD_DEFAULT, "PyInterpreterState_ThreadHead");
-            interp_head = dlsym(RTLD_DEFAULT, "PyInterpreterState_Head");
-        }
-        if (!ready || !interp_head || !thread_head || !ready() || !(interp = (uintptr_t)interp_head()) || !peek(interp, &t, 8)) return;
-        t = (uintptr_t)thread_head((void *)interp);
-    }
-    for (int i = 0; t && i < KNOWN; i++) {
-        uintptr_t self = 0;
-        if (!po_thread) {                       // older ones don't say where a thread's number is: it is where the main thread's is found
-            uintptr_t all[50];
-            if (peek(t, all, sizeof all)) for (int j = 3; j < 50 && !po_thread; j++) if (all[j] == main) po_thread = j * 8;
-        }
-        if (po_thread && peek(t + po_thread, &self, 8)) for (int k = 0; k < count; k++) if (known[k].self == self) known[k].python = t;
-        if (!peek(t + po_next, &t, 8)) break;
-    }
+    if (py) python_threads(main_self, python_is);
 }
 
 static void *look(void *arg) {

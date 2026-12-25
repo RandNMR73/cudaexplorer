@@ -68,3 +68,31 @@ static size_t code_text(uintptr_t code, uint8_t *buf, size_t size, uint64_t len[
     }
     return n;
 }
+
+// Every thread Python knows: its pthread_t and where Python keeps its calls. `main` is the main thread's pthread_t. For a reader that can't ask the threads themselves.
+static void python_threads(uintptr_t main, void (*each)(uintptr_t self, uintptr_t state)) {
+    static void *(*interp_head)(void), *(*thread_head)(void *);
+    static int (*ready)(void);
+    uintptr_t interp = 0, t = 0;
+    if (!py) return;
+    if (po_interps) {
+        if (!peek((uintptr_t)py_runtime + po_interps, &interp, 8) || !interp || !peek(interp + po_threads, &t, 8)) return;
+    } else {
+        if (!interp_head) {
+            ready = (int (*)(void))dlsym(RTLD_DEFAULT, "Py_IsInitialized");
+            thread_head = (void *(*)(void *))dlsym(RTLD_DEFAULT, "PyInterpreterState_ThreadHead");
+            interp_head = (void *(*)(void))dlsym(RTLD_DEFAULT, "PyInterpreterState_Head");
+        }
+        if (!ready || !interp_head || !thread_head || !ready() || !(interp = (uintptr_t)interp_head()) || !peek(interp, &t, 8)) return;
+        t = (uintptr_t)thread_head((void *)interp);
+    }
+    for (int i = 0; t && i < 4096; i++) {
+        uintptr_t self = 0;
+        if (!po_thread) {                       // older ones don't say where a thread's number is: it is where the main thread's is found
+            uintptr_t all[50];
+            if (peek(t, all, sizeof all)) for (int j = 3; j < 50 && !po_thread; j++) if (all[j] == main) po_thread = j * 8;
+        }
+        if (po_thread && peek(t + po_thread, &self, 8) && self) each(self, t);
+        if (!peek(t + po_next, &t, 8)) break;
+    }
+}

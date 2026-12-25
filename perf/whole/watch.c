@@ -106,6 +106,7 @@ static char folder[1024];
 static _Atomic uint32_t waiting_on[4096];       // how many threads wait at an address, so that a wake is written only when it matters
 static _Atomic uint32_t fds[8192];              // our number for what a descriptor is now; 0 is not known yet
 static uint8_t fd_kind[8192];
+static uintptr_t main_self;
 static uint64_t from, until, main_tid;          // with a window: nothing is recorded before `from` or after `until`. 0 is no window
 static volatile int waiting;                    // the window hasn't opened yet
 static uint64_t born, looks;                    // when we were loaded; the thread that looks at the others
@@ -990,7 +991,8 @@ static void w__os_log_impl(void *a, void *b, uint8_t c, const char *d, uint8_t *
 // --- looking at every thread ---
 
 #define KNOWN 1024
-static struct { mach_port_t port; uint64_t tid, used; int state; T *t; } known[KNOWN];
+static struct { mach_port_t port; uint64_t tid, used; int state; T *t; uintptr_t self, python; } known[KNOWN];
+static int64_t handle_to_self;
 static int count;
 static mach_port_t looker;
 
@@ -999,6 +1001,7 @@ static T *of(uint64_t tid) {
     for (uint32_t i = 0; i < n && i < THREADS; i++) if (all[i].used && all[i].tid == tid && all[i].generation == generation) return &all[i];
     return 0;
 }
+static void python_is(uintptr_t self, uintptr_t state) { for (int k = 0; k < count; k++) if (known[k].self == self) known[k].python = state; }
 static void refresh(void) {
     thread_act_array_t list;
     mach_msg_type_number_t n;
@@ -1015,9 +1018,12 @@ static void refresh(void) {
         known[count].used = ~0ull;
         known[count].state = -1;
         known[count].t = 0;
+        known[count].self = id.thread_handle + handle_to_self;
+        known[count].python = 0;
         count++;
     }
     vm_deallocate(mach_task_self(), (vm_address_t)list, n * sizeof *list);
+    if (until) python_threads(main_self, python_is);        // with a window a thread may never call anything of ours
 }
 static void task_out(T *t) {
     task_events_info_data_t e;
@@ -1064,6 +1070,8 @@ static void look_at(T *t, int k) {
             if (two[0] <= f) break;
             f = two[0];
         }
+        T by_list = {.python = (void *)known[k].python};
+        if ((!o || !o->python) && known[k].python) o = &by_list;
         if (o) python = python_frames(t, o, w + native, 1);
     }
     thread_resume(known[k].port);
@@ -1089,6 +1097,9 @@ static void *look(void *arg) {
     if (!t) return 0;
     t->busy = 1;
     looks = t->tid;
+    thread_identifier_info_data_t id;
+    mach_msg_type_number_t c = THREAD_IDENTIFIER_INFO_COUNT;
+    if (!thread_info(looker, THREAD_IDENTIFIER_INFO, (thread_info_t)&id, &c)) handle_to_self = (int64_t)(uintptr_t)pthread_self() - (int64_t)id.thread_handle;
     PUT(t, R_THREAD, now(), 3, 0, (uint64_t)pthread_self(), 0);
     count = 0;
     uint64_t next = now();
@@ -1183,6 +1194,7 @@ static void before_fork(void) { T *t = on ? me() : 0; if (t) t->forking = 1; }
 static void fork_done(void) { T *t = on ? me() : 0; if (t) t->forking = 0; }
 static void after_fork(void) {
     pthread_threadid_np(0, &main_tid);
+    main_self = (uintptr_t)pthread_self();
     if (waiting) { start_thread(wait_for_window); return; }
     if (!on) return;
     on = 0;
@@ -1226,6 +1238,7 @@ __attribute__((constructor)) static void first(void) {
     if (!f || strlen(f) > 1000) return;
     strlcpy(folder, f, sizeof folder);
     pthread_threadid_np(0, &main_tid);
+    main_self = (uintptr_t)pthread_self();
     const char *w = getenv("PERF_WHOLE_WINDOW");    // two times by the Mac's own clock
     if (w && sscanf(w, "%llu %llu", &from, &until) != 2) from = until = 0;
     if (until && now() >= until) return;

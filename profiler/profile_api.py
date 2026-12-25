@@ -139,7 +139,7 @@ def hardware() -> list:
 
 
 def programs(_):
-    return {"hardware": [{**{k: r[k] for k in ("name", "title", "ready", "cost", "once", "runs")}, "recorded": any(t["id"] == "recorded" for t in r["targets"])} for r in hardware() if r["programs"]]}
+    return {"hardware": [{**{k: r[k] for k in ("name", "title", "ready", "cost", "once", "runs", "window")}, "recorded": any(t["id"] == "recorded" for t in r["targets"])} for r in hardware() if r["programs"]]}
 
 
 def intended(body) -> dict:

@@ -280,7 +280,7 @@
   /* ---------------- running a program */
   const D = $("run");
   let P = null, hardware = null, follow = 0;
-  const typed = { command: "", folder: "", on: "", how: "once" };
+  const typed = { command: "", folder: "", on: "", how: "once", from: "60", to: "90", stop: false };
   async function runner() {
     if (!D.open) D.showModal();
     if (S.job && ["running", "stopping"].includes(S.job.state)) return watch(S.job);
@@ -294,11 +294,16 @@
     command.value = typed.command; folder.value = typed.folder || A?.folder || S.home;           // where the answer on screen ran, until a person types another
     const on = h("select", { class: "field", id: "on" }, hardware.map((r) => h("option", { value: r.name, selected: r.name === typed.on }, r.title + (r.cost ? ", costs money" : r.ready ? "" : ", not ready here"))));
     const how = h("fieldset", {}), exact = h("div", { "aria-live": "polite" }), go = h("button", { class: "btn main", type: "button", id: "go", disabled: true }, "Run");
+    const second = (k, name) => h("input", { class: "field sec", type: "number", min: "0", step: "any", "aria-label": name, value: typed[k], oninput: (e) => { typed[k] = e.target.value; look(); } });
+    const part = h("div", { class: "part" }, h("span", {}, "From second ", second("from", "First second"), " to ", second("to", "Last second"), " after the start, at most 300 long."),
+      h("label", { class: "r" }, h("input", { type: "checkbox", checked: typed.stop, onchange: (e) => { typed.stop = e.target.checked; look(); } }), "Stop the program after that. Otherwise it runs to its own end."));
     const ways = () => {
       const r = hardware.find((x) => x.name === typed.on), all = [["once", r.runs === 1 ? "Once. This hardware never needs a second run." : "Once, watched. How long it takes without the profiler then isn't known."], ...(r.runs > 1 ? [["twice", "Twice: once alone for the true time, once watched. Everything it sends, writes, deletes or charges happens twice."]] : []),
+        ...(r.window ? [["window", "Once, recording only a part: for a long run, such as a training job or a server."]] : []),
         ...(r.recorded ? [["recorded", "Twice, with macOS's own recording of every switch and page fault. Slower, and a third run if the recording fails."]] : [])];
       if (!all.some(([v]) => v === typed.how)) typed.how = "once";
-      how.replaceChildren(h("legend", {}, "How often it runs"), ...all.map(([v, t]) => h("label", { class: "r" }, h("input", { type: "radio", name: "how", value: v, checked: v === typed.how, onchange: () => { typed.how = v; look(); } }), t)));
+      how.replaceChildren(h("legend", {}, "How often it runs"), ...all.map(([v, t]) => h("label", { class: "r" }, h("input", { type: "radio", name: "how", value: v, checked: v === typed.how, onchange: () => { typed.how = v; part.hidden = v !== "window"; look(); } }), t)), part);
+      part.hidden = typed.how !== "window";
     };
     const asks = () => ({ ...typed, folder: folder.value });
     let timer, seq = 0;

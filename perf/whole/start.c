@@ -69,6 +69,7 @@ static int plain(const char *out, char **cmd) {
     struct rusage u;
     while (wait4(pid, &st, 0, &u) < 0 && errno == EINTR) {}
     FILE *f = fopen(out, "w");
+    if (!f && want) return WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st);      // the window was read long ago, and its folder is gone
     if (!f) return perror(out), 1;
 #define V(n, v) fprintf(f, "%s %llu\n", n, (unsigned long long)(v))
     V("pid", pid); V("start", t0); V("end", t1);

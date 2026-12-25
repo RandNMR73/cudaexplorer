@@ -12,6 +12,7 @@ SUFFIXES = ()                       # no single files: they are for perf/backend
 PROGRAMS = True
 RUNS = 2
 WINDOW = True                       # can record seconds A to B of a run, with --window
+ATTACH = True                       # can look at a program that is running already, with --pid
 ONCE = True                         # with --once; twice without it, or three times when a recording fails
 PROGRAM_TARGETS = [{"id": "recorded", "name": "this Mac, for --run: adds the kernel's own recording of every thread and page fault. Slower, and one at a time", "source": "measured"}]
 
@@ -32,4 +33,7 @@ def why(request: Request) -> dict:
     if not request.command:
         raise ValueError("Only whole programs can be explained on this processor yet: python3 explorer.py why --on cpu --run COMMAND")
     from whole import explain
+    if request.options.get("attach"):
+        from whole import attach
+        return attach.why(request)
     return explain.why(request)

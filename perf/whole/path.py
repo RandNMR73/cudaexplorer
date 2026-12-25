@@ -28,7 +28,8 @@ STOPPED_IN = {"__psynch_cvwait": "cond", "__psynch_mutexwait": "mutex", "__psync
               "kevent": "kevent", "kevent64": "kevent", "kevent_id": "kevent", "kevent_qos": "kevent", "__select": "select", "__pselect": "select", "select": "select", "poll": "poll", "read": "read", "__read_nocancel": "read",
               "readv": "readv", "write": "write", "__write_nocancel": "write", "recvfrom": "recv", "__recvfrom": "recv", "__recvfrom_nocancel": "recv", "recvmsg": "recv", "__sendto": "send", "__accept": "accept", "accept": "accept",
               "connect": "connect", "__connect": "connect", "__wait4": "waitpid", "wait4": "waitpid", "__wait4_nocancel": "waitpid", "mach_msg_trap": "message", "mach_msg2_trap": "message", "fsync": "fsync"}
-IDLE = {"__workq_kernreturn"}               # a thread macOS keeps for later work: it waits for nothing
+STOPPED_IN = {k.lstrip("_"): v for k, v in STOPPED_IN.items()}               # names.py drops the underscores
+IDLE = {"workq_kernreturn"}                 # a thread macOS keeps for later work: it waits for nothing
 
 
 class Clock:
@@ -126,14 +127,15 @@ class Run:
 
         def stood(i, a, b):
             f = n.functions(p.stacks[rows[i].stack]) if rows[i].stack in p.stacks else []
-            if rows[i].state == R.RUNNING or b - a < 0.003 or not f or f[0] in IDLE:
+            if rows[i].state == R.RUNNING or b - a < 0.003 or not f or f[0].lstrip("_") in IDLE:
                 return []
             c = R.Call()
             c.t0, c.t1, c.why, c.errno, c.a, c.b, c.bytes, c.cpu, c.stack, c.tid, c.open = a, b, R.OTHER, 0, 0, 0, 0, used[i], rows[i].stack, tid, True
-            c.kind = STOPPED_IN.get(f[0], "a call")
+            c.kind = STOPPED_IN.get(f[0].lstrip("_"), "a call")
             p.kinds.setdefault(c.kind, c.kind)
             return [c]
-        moved = [i for i in range(1, len(rows)) if used[i] > used[i - 1]]
+        # stopping a thread to look at it costs it some microseconds: a thread that stands in the same place with no more than that hasn't moved
+        moved = [i for i in range(1, len(rows)) if used[i] - used[i - 1] > (2e-4 if rows[i].stack == rows[i - 1].stack else 0)]
         first = rows[moved[0]].t if moved else end
         first = min(first, calls[0].t0 if calls else end)
         out = stood(0, begin, first) if rows[0].t - begin < 0.02 else []                # else it began inside the window
@@ -144,7 +146,7 @@ class Run:
 
     def busiest(self, p, tid, a, b):
         """The thread, of any process, that computed most between two times and isn't in a wait of its own at the end of it. None when they all rested."""
-        best, who = 0.1 * (b - a), None
+        best, who = 0.02 * (b - a), None         # on a busy Mac a thread that wants to work all the time gets little
         for (q, x), clock in self.clocks.items():
             if (q, x) == (p, tid):
                 continue

@@ -407,8 +407,7 @@ def windowed(request, command, starter, library, load) -> dict:
             if proc.poll() is None:
                 proc.terminate()                            # the starter passes it on
             raise
-        if proc.poll() is None:
-            request.options["running"] = proc
+        request.options["running"] = proc
         return rec
 
 
