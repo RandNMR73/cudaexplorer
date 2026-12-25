@@ -89,7 +89,9 @@ TOOLS = [
          {"id": ID, "width": {"type": "string", "enum": list(flames.ORDER), "description": "peak when left out"},
           "by": {"type": "string", "enum": list(flames.BY), "description": "path: whole ways down to the allocation, outermost first; line: your own line that asked, whatever led there; function: everything under each function"},
           "find": {**STR, "description": "only paths with this text in a function or file"}, "at": {"type": "number", "description": "instead of width: memory held this many seconds after the start"},
-          "against": {**STR, "description": "an earlier answer's id, of the same command: what changed from it to id"}, "limit": {"type": "integer", "minimum": 1, "maximum": 200, "description": "rows, 10 when left out"}}, ["id"]),
+          "against": {**STR, "description": "an earlier answer's id, of the same command: what changed from it to id"}, "limit": {"type": "integer", "minimum": 1, "maximum": 200, "description": "rows, 10 when left out"},
+          "fold": {"type": "array", "items": STR, "maxItems": 20, "description": "charge these to whoever called them: library (all libraries), system, or part of a library's name. Totals stay the same"},
+          "hide": {"type": "array", "items": STR, "maxItems": 20, "description": "leave out every path through these functions, by whole name. `hidden` says how much that was; total and shares are without it"}}, ["id"]),
     tool("history", "List saved records", "Saved answers, the newest first.",
          {"file": {**STR, "description": "only this file, as an absolute path"}, "limit": {"type": "integer", "minimum": 1, "maximum": 200, "description": "20 when left out"}}),
     tool("next_steps", "What to fix next", "For a saved record, without running anything: the bottlenecks in order, each with its share of the time, where it is, the evidence, what to try, and `at_most`, the most that fixing it "
@@ -452,7 +454,8 @@ class Server:
         return {"id": k["id"], "command": k["request"].get("command"), **todo, "limits": todo["limits"] or "not known", "caveats": r["caveats"]}
 
     def do_flame(self, args):
-        got = flames.answer(cli.find(args["id"]), args.get("width"), args.get("by", "path"), args.get("find", ""), args.get("at"), args.get("limit", 10), cli.find(args["against"]) if "against" in args else None)
+        got = flames.answer(cli.find(args["id"]), args.get("width"), args.get("by", "path"), args.get("find", ""), args.get("at"), args.get("limit", 10), cli.find(args["against"]) if "against" in args else None,
+                            *(self.words(args, x) if args.get(x) else () for x in ("fold", "hide")))
         got.pop("difference", None)
         return got
 

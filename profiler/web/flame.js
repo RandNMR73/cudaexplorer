@@ -37,7 +37,7 @@ window.KXFlame = (() => {
   }
 
   function make(id, { record, held, others, source, when }) {
-    let F = null, D = null, width = null, against = "", upside = false, find = "", asTable = false, moment = null, root = null, top = null, on = null, spots = new Map(), seq = 0;
+    let F = null, D = null, width = null, against = "", upside = false, find = "", asTable = false, moment = null, root = null, top = null, on = null, spots = new Map(), seq = 0, charge = "", hidden = [];
     const said = h("p", { class: "muted" }), tools = h("div", { class: "tools" }), chart = h("div", { class: "fover" }), graph = h("div", { class: "flame", role: "tree", tabindex: -1 }), detail = h("div", { class: "step fsaid", "aria-live": "polite" }), rows = h("div"), made = h("div"), crumbs = h("div", { class: "fcrumbs" }), legend = h("div", { class: "legend" });
     const box = h("section", { "aria-label": "Paths of calls" }, h("h2", {}, "Memory and time by path of calls"), h("p", { class: "muted" }, "Opening…"));
     const unit = () => (D || W()).unit, W = () => F.widths.find((w) => w.id === width);
@@ -59,12 +59,21 @@ window.KXFlame = (() => {
       search.value = find;
       const flip = h("button", { class: "btn", "aria-pressed": upside, title: "Begin with the calls that did it, and show who called them", onclick: () => { upside = !upside; flip.setAttribute("aria-pressed", upside); again(); } }, "Upside down");
       const table = h("button", { class: "btn", "aria-pressed": asTable, onclick: () => { asTable = !asTable; table.setAttribute("aria-pressed", asTable); list(); } }, "Table");
-      tools.replaceChildren(pick, ...[versus, search, flip, table].filter(Boolean));
+      const libs = h("select", { class: "field", "aria-label": "Whether libraries have boxes of their own", onchange: (e) => reshape([e.target.value, hidden]) }, [["", "Libraries shown"], ["library", "Libraries charged to their caller"], ["library system", "Libraries and macOS charged to their caller"]].map(([v, t]) => h("option", { value: v, selected: v === charge }, t)));
+      const back = hidden.map((n) => h("button", { class: "btn", title: "Show it again", onclick: () => reshape([charge, hidden.filter((x) => x !== n)]) }, `Hidden: ${n.length > 40 ? n.slice(0, 39) + "…" : n} ×`));
+      tools.replaceChildren(pick, ...[versus, search, libs, flip, table, ...back].filter(Boolean));
+    }
+    /* The same recording read another way: libraries charged to their callers, or a function left out. The server works it out, as for the command. */
+    const how = () => ({ fold: charge ? charge.split(" ") : [], hide: hidden });
+    async function reshape(next) {
+      const was = [charge, hidden], mine = ++seq;
+      [charge, hidden] = next;
+      try { const got = await call("flame", { id, ...how() }); if (mine !== seq) return; F = got; bar(); await change(); } catch (e) { if (mine === seq) { [charge, hidden] = was; bar(); said.textContent = e.message; } }
     }
     async function change() {
       const mine = ++seq;
       if (!against) { D = null; return again(); }
-      try { const got = await call("flame_change", { a: against, b: id, width }); if (mine === seq) { D = got; again(); } } catch (e) { if (mine === seq) { D = null; against = ""; bar(); again(); said.textContent = e.message; } }
+      try { const got = await call("flame_change", { a: against, b: id, width, ...how() }); if (mine === seq) { D = got; again(); } } catch (e) { if (mine === seq) { D = null; against = ""; bar(); again(); said.textContent = e.message; } }
     }
     function again() {
       const w = now();
@@ -82,7 +91,7 @@ window.KXFlame = (() => {
     }
     function draw() {
       const w = now(), wide = Math.max(280, graph.parentElement?.clientWidth || box.clientWidth - 36 || 700);
-      said.replaceChildren(h("b", {}, D ? `${w.name}: ${amount(D.before, w.unit)} before, ${amount(D.after, w.unit)} now (${signed(D.after - D.before, w.unit)}) ` : `${w.name}: ${amount(w.total, w.unit)} `), kind(w.source), " ", w.said || "",
+      said.replaceChildren(h("b", {}, D ? `${w.name}: ${amount(D.before, w.unit)} before, ${amount(D.after, w.unit)} now (${signed(D.after - D.before, w.unit)}) ` : `${w.name}: ${amount(w.total, w.unit)} `), kind(w.source), " ", w.said || "", !D && w.hidden ? ` Left out, and not in the total or the shares: ${amount(w.hidden, w.unit)} on paths through what is hidden.` : "",
         moment != null && !D ? h("button", { class: "link", onclick: () => { moment = null; again(); } }, " Back to the peak") : "");
       const key = (c, t) => h("span", {}, h("i", { class: "fkey " + c }), t);
       legend.replaceChildren(...(D ? [key("less far", "Less than before"), key("same", "No clear change"), key("more far", "More than before"), h("span", { class: "muted" }, "A box is as wide as the larger of the two.")] : [key("own", "Your code"), key("other", "Libraries and the system"), key("part", "Not from a call")]));
@@ -117,7 +126,8 @@ window.KXFlame = (() => {
       if (!n) return detail.replaceChildren(h("span", { class: "muted" }, "Point at a box for its numbers. Click it, or press Enter, to zoom in. Arrow keys move between boxes, and Escape zooms out."));
       const u = unit(), self = D ? null : n.self;
       detail.replaceChildren(h("b", {}, words(n)), h("div", { class: "muted" }, { own: "Your code", library: "A library", system: "macOS", part: "Not from a call: a kind of its own" }[n.kind], self != null && n.list.length ? `. ${amount(self, u)} in it alone, the rest in what it ${upside ? "was called from" : "calls"}` : "", "."),
-        h("div", { class: "row", style: "margin:4px 0 0" }, n !== top ? h("button", { class: "btn small", onclick: () => zoom(n) }, "Zoom here") : null, top !== root ? h("button", { class: "btn small", onclick: () => zoom(top.up) }, "Zoom out") : null, n.file && n.line && n.kind === "own" ? h("button", { class: "btn small", onclick: () => source(n.file, n.line) }, `Open ${base(n.file)}:${n.line}`) : null));
+        h("div", { class: "row", style: "margin:4px 0 0" }, n !== top ? h("button", { class: "btn small", onclick: () => zoom(n) }, "Zoom here") : null, top !== root ? h("button", { class: "btn small", onclick: () => zoom(top.up) }, "Zoom out") : null, n.file && n.line && n.kind === "own" ? h("button", { class: "btn small", onclick: () => source(n.file, n.line) }, `Open ${base(n.file)}:${n.line}`) : null,
+          n.kind !== "part" ? h("button", { class: "btn small", title: "Leave out every path through this function", onclick: () => reshape([charge, [...hidden, n.name]]) }, "Hide this function") : null));
     }
     function choose(n, focus) {
       const e = spots.get(n);

@@ -9,6 +9,7 @@ perf/flame.py says what a flame holds. This says what to do about it.
 from __future__ import annotations
 
 import ctypes
+import difflib
 import sys
 from pathlib import Path
 
@@ -30,11 +31,21 @@ def chosen(f, ident=None) -> dict:
     return have[ident] if ident else next((have[i] for i in ORDER if i in have), f["widths"][0])
 
 
-def answer(k, ident=None, by="path", find="", at=None, most=10, against=None) -> dict:
-    """The largest rows of one width as data. `at`: seconds after the start, for memory held at that moment. `against`: an earlier saved answer."""
+def read(k, fold=(), hide=()) -> dict:
+    """A saved answer's flame, with some calls charged to their callers and some functions left out (flame.reshaped)."""
     f = cli.flame_of(k)
+    try:
+        return F.reshaped(f, fold, hide) if fold or hide else f
+    except KeyError as err:
+        near = difflib.get_close_matches(err.args[0], dict.fromkeys(x[0] for x in f["frames"]), 3, 0.4)
+        raise Refused(f"Nothing in this answer matches {err.args[0]}." + (f" Close to it: {', '.join(near)}." if near else "") + " Hide takes a function's whole name; fold takes library, system or part of a library's name.") from None
+
+
+def answer(k, ident=None, by="path", find="", at=None, most=10, against=None, fold=(), hide=()) -> dict:
+    """The largest rows of one width as data. `at`: seconds after the start, for memory held at that moment. `against`: an earlier saved answer."""
+    f = read(k, fold, hide)
     if against:
-        return changed(k, f, against, ident, most)
+        return changed(k, f, against, ident, most, fold, hide)
     w = chosen(f, ident)
     values, when, total = w["values"], None, w["total"]
     if at is not None:
@@ -44,12 +55,12 @@ def answer(k, ident=None, by="path", find="", at=None, most=10, against=None) ->
         values, when, total, w = m["values"], m["t"], m["total"], {**w, "id": "moment", "name": f"Held {m['t']:.3g} s after the start", "unit": "B", "source": "sampled", "said": "The nearest moment that was kept."}
     rows = F.biggest(f, values, by, most, find)
     left = sum(v for _, v, _ in values) - sum(r["amount"] for r in rows)
-    return {"id": k["id"], "width": w["id"], "name": w["name"], "unit": w["unit"], "source": w["source"], "total": total, "at": when, "said": w["said"], "by": by, "rows": rows,
+    return {"id": k["id"], "width": w["id"], "name": w["name"], "unit": w["unit"], "source": w["source"], "total": total, "at": when, "said": w["said"], **({"folded": list(fold)} if fold else {}), **({"hidden": {"functions": list(hide), "amount": m["hidden"] if when is not None else w["hidden"]}} if hide else {}), "by": by, "rows": rows,
             "not_shown": None if by == "function" or find else F.rounded(max(0.0, left)), "error_is": "the true amount is within it 19 times in 20",
             "widths": [{"id": x["id"], "name": x["name"], "unit": x["unit"], "total": x["total"]} for x in f["widths"]], "memory": k["record"].get("memory")}
 
 
-def changed(k, f, before, ident, most=10) -> dict:
+def changed(k, f, before, ident, most=10, fold=(), hide=()) -> dict:
     """One width in two answers for the same work."""
     a, b = before["request"], k["request"]
     if before["id"] == k["id"]:
@@ -57,6 +68,9 @@ def changed(k, f, before, ident, most=10) -> dict:
     if any((a.get(n) or None) != (b.get(n) or None) for n in ("command", "file", "function")) or before["record"]["backend"] != k["record"]["backend"]:
         raise Refused("These two aren't the same program on the same hardware, so their paths can't be compared.")
     old = cli.flame_of(before)
+    have = {x[0] for x in old["frames"]}                 # a function that only one of the two has is no mistake
+    words = " ".join(f"{x[0]} {x[1]}".lower() for x in old["frames"] if x[3] in ("library", "system"))
+    old = F.reshaped(old, [x for x in fold if x in ("library", "system") or x.lower() in words], [x for x in hide if x in have]) if fold or hide else old
     w = chosen(f, ident)
     chosen(old, w["id"])
     d = F.difference(old, f, w["id"])
@@ -152,7 +166,12 @@ def text(got, bold=lambda s: s) -> str:
             d = r["after"] - r["before"]
             out += [f"  {'+' if d > 0 else '-'}{amount(abs(d))}" + ("" if r["sure"] else "  (inside the sampling error)") + f"   from {amount(r['before'])} to {amount(r['after'])}", *path_text(r["path"])]
         return "\n".join(out + [""] + [f"Compared {got['a']} with {got['b']}, two separate runs."])
-    out = [bold(f"{got['name']}: {amount(got['total'])} ({got['source']})"), *cli.wrap(got["said"], "  "), ""]
+    out = [bold(f"{got['name']}: {amount(got['total'])} ({got['source']})"), *cli.wrap(got["said"], "  ")]
+    if got.get("folded"):
+        out += cli.wrap(f"Charged to whoever called it: {', '.join(got['folded'])}.", "  ")
+    if got.get("hidden"):
+        out += cli.wrap(f"Left out, and not in the total or the shares: {amount(got['hidden']['amount'])} on paths through {', '.join(got['hidden']['functions'])}.", "  ")
+    out.append("")
     if got["by"] == "path":
         for r in got["rows"]:
             out += [f"  {cli.part(r['share']):>5}  {amount(r['amount'])}" + (f" +- {amount(r['error'])}" if r["error"] else ""), *path_text(r["path"])]
@@ -161,7 +180,7 @@ def text(got, bold=lambda s: s) -> str:
     if got["not_shown"]:
         out += ["", f"  {amount(got['not_shown'])} more is in smaller rows."]
     out += ["", "Other widths: " + ", ".join(f"{w['id']} ({w['name'].lower()}, {F.amount(w['total'], w['unit'])})" for w in got["widths"] if w["id"] != got["width"]) + "."]
-    return "\n".join(out + [f"From the answer {got['id']}. {cli.PROG} flame ID --width peak --by line; add --json for the data."])
+    return "\n".join(out + [f"From the answer {got['id']}. {cli.pasteable(cli.PROG, False)} flame {got['id']} --width {got['width'] if got['width'] != 'moment' else 'peak'} --by line; add --json for the data."])
 
 
 def path_text(path, most=8) -> list[str]:
@@ -179,6 +198,8 @@ def add(sub):
     p.add_argument("--width", metavar="NAME", help="peak (memory held at the peak), end (still held at exit), bytes and count (allocated over the run), time, or busy (processor time)")
     p.add_argument("--by", choices=BY, default="path", help="path: whole ways down; line: your line that asked; function: all that happened under each")
     p.add_argument("--find", default="", metavar="TEXT", help="only paths with this in a function or file")
+    p.add_argument("--fold", action="append", default=[], metavar="NAME", help="charge a library's part to whoever called it: library, system, or part of a library's name; repeatable")
+    p.add_argument("--hide", action="append", default=[], metavar="FUNCTION", help="leave out every path through this function, and say how much that was; repeatable")
     p.add_argument("--at", type=float, metavar="SECONDS", help="memory held at this time after the start")
     p.add_argument("--against", metavar="ID", help="an earlier answer: what changed from it to this one")
     p.add_argument("-n", type=int, default=10, help="how many rows (10)")
@@ -188,7 +209,7 @@ def add(sub):
 def main(args, bold) -> int:
     import json
     k = cli.find(args.id)
-    got = answer(k, args.width, args.by, args.find, args.at, max(1, args.n), cli.find(args.against) if args.against else None)
+    got = answer(k, args.width, args.by, args.find, args.at, max(1, args.n), cli.find(args.against) if args.against else None, args.fold, args.hide)
     got.pop("difference", None)
     print(json.dumps(got, indent=1) if args.json else text(got, bold))
     return 0

@@ -60,6 +60,8 @@ Every answer has them: `python3 explorer.py flame [ID]` prints the largest paths
 | `busy` | processor time over all threads |
 
 `--by line` adds up by the line of yours that asked, `--by function` by every function on the way, `--at SECONDS` shows another moment, `--against ID` what changed since an earlier run of the same command.
+`--fold NAME` charges a library's part to whoever called it, so that your own functions show all they cost: `library` for all of them, `system` for macOS, or part of a library's name. Totals stay the
+same. `--hide FUNCTION` leaves out every path through a function; the answer says how much that was, and the total and shares are without it. Neither changes what is saved.
 On the page: click a box to zoom in, click a moment in the graph over time to see what held the memory then, **Upside down** starts from the calls that allocate, and **Table** has the same numbers.
 
 **How it is known.** The library hears of every `malloc` and `free` and every mapping, through macOS's own hooks, and counts them exactly. It keeps the calls of a sample: a block is taken with a chance that grows
