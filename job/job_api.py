@@ -17,7 +17,7 @@ from job_file import Job, Refused  # noqa: E402
 OPEN: collections.OrderedDict = collections.OrderedDict()
 LOCK = threading.Lock()
 EXAMPLES = HERE.parent / "perf/backends/job/planted"
-TITLES = {"slow": "One slow device of eight", "link": "One slow link in a ring", "input": "One rank waits for its batches", "chips": "A real training step on four TPU chips"}
+TITLES = {"slow": "One slow device of eight", "link": "One slow link in a ring", "machine": "One slow machine of two", "uneven": "Another rank late in each step", "many": "64 GPUs on 8 machines"}
 
 
 def keep(path, ident=None) -> dict:

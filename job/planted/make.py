@@ -37,6 +37,11 @@ class Job:
         self.now[rank] = a + int(ns * self.r.gauss(1, self.noise))
         self.rows[rank].append(["i", a, self.now[rank], "batch"])
 
+    def host(self, rank, ns):
+        a = self.now[rank]
+        self.now[rank] = a + int(ns * self.r.gauss(1, self.noise))
+        self.rows[rank].append(["h", a, self.now[rank], "logging"])
+
     def together(self, op, group, size, ns):
         """Everyone leaves when the data has moved, which begins when the last one is there."""
         ranks = self.groups[group]
@@ -103,8 +108,8 @@ def write_log(j, folder, skip=()):
             if x[0] == "w":
                 out.append(["w", t(x[1]), t(x[2]), x[3]])
                 items += x[4] or 0
-            elif x[0] == "i":
-                out.append(["i", t(x[1]), t(x[2]), x[3], 0])
+            elif x[0] in "ih":
+                out.append([x[0], t(x[1]), t(x[2]), x[3], 0])
             elif x[0] == "c":
                 out.append(["c", x[1], t(x[2]), t(x[3]), x[4], x[5], x[6], None])
             else:
@@ -188,6 +193,58 @@ def grid(slow, by):
     return step
 
 
+def many_slow(slow, by, items=1.0):
+    def step(j, s):
+        for r in range(j.n):
+            j.input(r, MS)
+        for _ in range(4):
+            for r in range(j.n):
+                j.work(r, 8 * MS * (by * items if r in slow else 1), items=int(32 * items) if r in slow else 32)
+            j.together("all_reduce", "world", 25_000_000, 1.5 * MS)
+    return step
+
+
+def stages(slow, ms):
+    def step(j, s):
+        for r in range(j.n):
+            if r:
+                j.send(r - 1, r, 8_000_000, 0.8 * MS)
+            if r == slow and ms:
+                j.input(r, ms * MS)
+            j.work(r, 10 * MS, items=32)
+    return step
+
+
+def slow_group(host, by):
+    def step(j, s):
+        for _ in range(3):
+            for r in range(j.n):
+                j.work(r, 5 * MS, items=32)
+            for h in range(j.n // j.per_host):
+                j.together("all_gather", f"row{h}", 40_000_000, 1 * MS * (by if h == host else 1))
+        for c in range(j.per_host):
+            j.together("all_reduce", f"column{c}", 50_000_000, 2 * MS)
+    return step
+
+
+def busy_host(ms):
+    def step(j, s):
+        for _ in range(2):
+            for r in range(j.n):
+                j.work(r, 6 * MS, items=8)
+            if ms:
+                j.host(0, ms * MS)
+            j.ring(40_000_000, lambda a, b: 2 * MS)
+    return step
+
+
+def lottery(by):
+    def step(j, s):
+        lucky = set(random.Random(s).sample(range(j.n), j.n // 4)) if by > 1 else set(range(j.n))
+        many_slow(lucky, 1, by if by > 1 else 1.125)(j, s)                       # without the fault: the same items, shared out evenly
+    return step
+
+
 def with_grid(j):
     for h in range(j.n // j.per_host):
         j.group(f"row{h}", range(h * j.per_host, (h + 1) * j.per_host))
@@ -226,6 +283,22 @@ def case(name, broken=True):
         return run(with_grid(Job(64, seed=12, steps=8)), grid(37, 1.4 if f else 1))
     if name == "b3":
         return run(Job(8, seed=13), simple(input_ms=25 if f else 0))
+    if name == "d1":
+        return run(Job(16, seed=21), many_slow(range(8, 16), 1.3 if f else 1))
+    if name == "d2":
+        return run(Job(16, seed=22), many_slow((3, 11), 1, 1.5 if f else 1))
+    if name == "d3":
+        return run(Job(5, seed=23), stages(3, 12 if f else 0))
+    if name == "d4":
+        j, r = with_grid(Job(64, seed=24)), random.Random(24)
+        j.clock.update({h: (r.randrange(-40 * MS, 40 * MS), r.uniform(-3e-5, 3e-5)) for h in range(1, 8)})
+        return run(j, grid(None, 1))
+    if name == "d5":
+        return run(with_grid(Job(64, seed=25)), slow_group(5, 4 if f else 1))
+    if name == "d6":
+        return run(Job(6, seed=26), busy_host(15 if f else 0))
+    if name == "d7":
+        return run(Job(32, seed=27, steps=16), lottery(1.5 if f else 1))
     raise SystemExit(f"There is no case {name}.")
 
 

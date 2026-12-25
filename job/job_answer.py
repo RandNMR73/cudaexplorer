@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import statistics
 import sys
 from collections import Counter, defaultdict
@@ -77,24 +78,44 @@ def average(job) -> dict:
 def lateness(job) -> dict:
     """For each step seen in detail: whose own time was longest, and what the step could lose. Without its slowest rank a step still lasts as long as the second one's own time,
     and with the work evened out as long as the average one's: neither can be beaten by fixing only that."""
-    rows = []
+    rows, n = [], len(job["devices"])
+    normal = {(x[0], x[1]): (x[2], x[3]) for x in (job.get("steady") or {}).get("usual", [])}
+    chance = math.sqrt(2 * math.log(n)) + 1.5 if n >= 8 else 0.0          # the last of many healthy ranks is this many spreads behind the middle one, about, by chance alone
     for s in job["steps"]:
         if s[9] < 2:
             continue
         own, second, mean = s[6], s[8], s[5] / s[9]
-        length = s[3] / s[2]
-        rows.append({"loop": s[0], "step": s[1], "rank": s[7], "over_mean": own - mean, "length": length, "without_it": max(0, length - second), "evened": max(0, length - mean)})
+        length, (usual, spread) = s[10], normal.get((s[0], s[1]), (mean, 0.0))         # the slowest rank's own step: the longest can be one that only waited
+        rows.append({"loop": s[0], "step": s[1], "rank": s[7], "over_mean": own - mean, "late": own - usual > max(LATE * length, chance * spread), "length": length, "without_it": max(0, length - second), "evened": max(0, length - mean)})
     ends = innocent(job, rows)
-    late = [r for r in rows if r["over_mean"] > LATE * r["length"] and r["rank"] not in ends]
+    late = [r for r in rows if r["late"] and r["rank"] not in ends]
     who = Counter(r["rank"] for r in late)
     top = who.most_common(1)[0] if who else None
+    all_of = steady_ranks(job, ends)
+    if len(all_of) > 1 and late and sum(r["rank"] in all_of for r in late) >= 0.7 * len(late) and len(late) >= 0.5 * len(rows) and top[1] < 0.9 * len(late):
+        return {"steps": rows, "late": len(late), "of": len(rows), "who": who.most_common(8), "pattern": "always", "all_of": all_of}
     pattern = "none" if len(late) < 0.25 * len(rows) or not late else "too few steps" if len(rows) < 3 else "always" if top[1] >= 0.7 * len(late) and top[1] >= 0.5 * len(rows) else "changes"
-    return {"steps": rows, "late": len(late), "of": len(rows), "who": who.most_common(8), "pattern": pattern}
+    return {"steps": rows, "late": len(late), "of": len(rows), "who": who.most_common(8), "pattern": pattern, "all_of": []}
+
+
+def extra_work(job, rank) -> float:
+    """How much more a rank did than the middle one, over the run. Doing that much less of one rank's work can't shorten the run by more. 0 when it did no more."""
+    busy = lambda d: sum(d[k] for k in ("compute", "input", "host", "copy", "idle"))            # noqa: E731
+    return max(0.0, busy(next(d for d in job["devices"] if d["rank"] == rank)) - statistics.median(map(busy, job["devices"])))
+
+
+def steady_ranks(job, ends) -> list:
+    return [r for r in (job.get("steady") or {}).get("ranks", []) if r not in ends]
+
+
+def members(x) -> list:
+    """The ranks of a pair or a group in `pairs`."""
+    return [int(r) for r in x["who"].split(">")] if x["what"] == "pair" else list(one.ranks_in(json.loads(x["who"]))) if x["who"].startswith("[") else []
 
 
 def innocent(job, rows) -> set:
     """Ranks whose steps are long only because of a slow link they are at the end of: they do no more of anything else than the rank in the middle."""
-    slow = {int(r) for x in slow_links(transfers(job)) if x["what"] == "pair" for r in x["who"].split(">")}
+    slow = {r for x in slow_links(transfers(job)) for r in members(x)}
     usual = statistics.median(r["length"] for r in rows) if rows else 0
     busy = lambda d: sum(d[k] for k in ("compute", "input", "host", "copy")) / max(1, d["steps"])          # noqa: E731
     base = statistics.median(map(busy, job["devices"]))
@@ -221,8 +242,9 @@ def findings(job) -> list:
     wall, chain, d = job["chain"]["wall"] or 1, job["chain"], job["devices"]
     avg, late, out = average(job), lateness(job), []
     saves = dict(chain["saves"])
-    # What steps could lose, as a part of the run: ranks that work one after the other have steps that add up to less than the run
-    length = (sum(r["length"] for r in late["steps"]) or 1) * max(1.0, wall / (sum(s[3] / s[2] for s in job["steps"]) or wall))
+    # What the steps seen in detail lose stands for all steps, and is a part of the run and not of the steps
+    longer = (sum(r["length"] for r in late["steps"]) or 1) * (sum(s[3] for s in job["steps"]) or 1) / (sum(s[3] for s in job["steps"] if s[9]) or 1) / wall
+    length = (sum(r["length"] for r in late["steps"]) or 1) / longer
     without = lambda rank: sum(r["without_it"] for r in late["steps"] if r["rank"] == rank) / length           # noqa: E731
     missing = count(job["missing"])
     who = late["who"][0][0] if late["pattern"] == "always" else None
@@ -234,11 +256,14 @@ def findings(job) -> list:
         out.append({"id": "missing", "cause": None, "title": f"{missing:,} of {job['world']:,} ranks {'is' if missing == 1 else 'are'} missing", "ranks": [], "share": None, "at_most": None, "why": None, "source": job["source"], "sure": True,
                     "said": f"There is no recording of rank{'s' if missing > 1 else ''} {said_ranks(one.ranks_in(job['missing']))}. If {'one of them' if missing > 1 else 'it'} was the last to arrive, that can't be seen: the time it cost looks like moving data here.",
                     "try": "Record those ranks too. Look first at their machines: a rank that died or was stopped writes no recording."})
-    ends = {r for x in links for r in x["who"].split(">")} if links and links[0]["what"] == "pair" else set()
+    if late["all_of"]:
+        out.append(several(job, late, avg, missing, longer))
+        who = None
+    ends = {r for x in links for r in members(x)}
     w = why_late(job, who) if who is not None else None
-    if who is not None and str(who) in ends and w.get("more", 0) < 0.3 * without(who) * length / len(late["steps"]):
+    if who is not None and who in ends and w.get("more", 0) < 0.3 * without(who) * length / len(late["steps"]):
         who = None                                          # it does no more than the others: its link is the reason
-    gain = 0 if who is None else min(saves.get(who, 0) / wall, without(who) or 1.0)
+    gain = 0 if who is None else min(saves.get(who, 0) / wall, without(who) or 1.0, extra_work(job, who) / wall or 1.0)
     if who is not None and gain >= SMALL:
         x = next(x for x in d if x["rank"] == who)
         steps = next((n for r, n in late["who"] if r == who), 0)
@@ -246,9 +271,9 @@ def findings(job) -> list:
         out.append({"id": "late", "cause": "imbalance", "title": f"Rank {who} holds up the others", "ranks": [who], "share": avg["wait"], "at_most": gain, "why": w["why"], "source": "recorded", "sure": w.get("sure", True) and not missing,
                     "said": f"Rank {who}{place(x)} is the last to arrive {often}, and it is the same one throughout. {w['said']} The others wait for it for {pct(sum(y['caused'] for y in d if y['rank'] == who) / sum(y['length'] for y in d))} of all devices' time."
                             + (" A missing rank could be later still." if missing else ""), "try": TRY[w["why"]]})
-    elif late["pattern"] in ("changes", "too few steps") or avg["wait"] > 2 * LATE:
+    elif not late["all_of"] and (late["pattern"] in ("changes", "too few steps") or avg["wait"] > 2 * LATE):
         gain = max(sum(r["evened"] for r in late["steps"]), sum(r["without_it"] for r in late["steps"])) / length
-        if gain >= SMALL and not (ends and {str(r) for r, _ in late["who"]} <= ends):          # the ranks at the ends of a slow link are late because of it
+        if gain >= SMALL and not (ends and {r for r, _ in late["who"]} <= ends):          # the ranks at the ends of a slow link are late because of it
             top = ", ".join(f"rank {r} ({n})" for r, n in late["who"][:4])
             out.append({"id": "uneven", "cause": "imbalance", "title": "A different rank is late each time" if late["pattern"] == "changes" else "The ranks don't arrive together", "ranks": [r for r, _ in late["who"][:4]], "share": avg["wait"], "at_most": gain, "why": "changes", "source": "recorded",
                         "sure": not missing and late["pattern"] == "changes", "said": (f"In {late['late']} of {late['of']} steps a rank is late, most often {top}. " if top else "") + f"So no one device is to blame: the work differs from step to step, or something disturbs one at a time. Waiting is {pct(avg['wait'])} of all devices' time.",
@@ -260,6 +285,7 @@ def findings(job) -> list:
                     "said": f"{a} moves {size(x['speed'])} a second, and the {x['alike'] - 1} others that do the same move {size(x['usual'])}" + (f" (the link can do {size(x['limit'])})" if x["limit"] else "") + ".",
                     "try": "Check that link: its width and speed, errors that make it send again, and whether other traffic shares it. On NVIDIA: nvidia-smi nvlink -s and -e, or ibstat."})
     o = overlap(job)
+    o["at_most"] = max(0.0, o["at_most"] - sum(f["at_most"] for f in out if f["id"] == "link"))         # what a slow link adds is that finding's
     if o["moving"] >= SMALL:
         top = max(by_operation(job), key=lambda x: x["moving"], default=None)
         out.append({"id": "overlap", "cause": "network" if any(x["link"] == "between machines" for x in job["ops"]) else "transfer", "title": "Data moves while nothing is computed", "ranks": [], "share": avg["moving"], "at_most": o["at_most"], "why": None, "source": "recorded", "sure": not missing,
@@ -279,6 +305,21 @@ def findings(job) -> list:
                     "said": f"{pct(n)} of the chain is time in which nothing was recorded, neither on the device nor on its host.", "try": "Record the host too (Python functions, system calls), or look at one rank with: python3 explorer.py why --on cpu --run"})
     a, b = [f for f in out if f["at_most"] is None], sorted((f for f in out if f["at_most"] is not None and f["at_most"] >= SMALL), key=lambda f: -f["at_most"])
     return a + b
+
+
+def several(job, late, avg, missing, longer) -> dict:
+    """The finding for ranks that are slow together."""
+    ranks = late["all_of"]
+    of = [x for x in job["devices"] if x["rank"] in set(ranks)]
+    whys = [why_late(job, r) for r in ranks[:16]]
+    w = whys[0] if len({x["why"] for x in whys}) == 1 else {"why": "unknown", "said": "They are not late for the same reason: " + ", ".join(f"rank {r}: {x['why'].replace('_', ' ')}" for r, x in list(zip(ranks, whys))[:4]) + ".", "sure": False}
+    hosts = {x["host"] for x in of}
+    host = of[0]["host"] if len(hosts) == 1 and of[0]["host"] and len(of) > 1 and len({x["host"] for x in job["devices"]}) > 1 else None
+    whole = host and len(of) == sum(x["host"] == host for x in job["devices"])
+    title = f"All {len(of)} ranks on {host} hold up the others" if whole else f"Ranks {said_ranks(ranks)} hold up the others"
+    return {"id": "late", "cause": "imbalance", "title": title, "ranks": ranks, "share": avg["wait"], "at_most": min(1.0, job["steady"]["without"] * longer), "why": w["why"], "source": "recorded", "sure": w.get("sure", True) and not missing,
+            "said": f"These {len(of)} of {job['n']:,} ranks take longer than the one in the middle in nearly every step, and the last to arrive is one of them in most. Rank {ranks[0]}: {w['said']}"
+                    + (f" They are all on {host}, so look for what those have in common there." if host else "") + (" A missing rank could be later still." if missing else ""), "try": ("Check that machine: its power and cooling, its processors' clocks, and what else runs on it. " if whole else "") + TRY[w["why"]]}
 
 
 def place(x) -> str:
@@ -349,8 +390,11 @@ def to_record(job, name, digest) -> dict:
     kinds = [("imbalance", ("wait",), "waiting for the last rank"), ("network" if wide else "transfer", ("moving", "unsplit") if wide else ("moving", "unsplit", "copy"), "moving data between devices"), ("waiting", ("input",), "the next batch"), ("overhead", ("host",), "the host's work while the device waits")]
     kinds += [("transfer", ("copy",), "copies between host and device")] if wide else []
     causes = []
-    for ident, of, detail in kinds:
-        share = sum(avg[k] for k in of)
+    ends = innocent(job, lateness(job)["steps"])
+    behind = min(avg["wait"], sum(x["caused"] for x in d if x["rank"] in ends) / (sum(x["length"] for x in d) or 1))        # waiting for ranks that a slow link held up is the link's
+    for i, (ident, of, detail) in enumerate(kinds):
+        share = sum(avg[k] for k in of) + (-behind if i == 0 else behind if i == 1 else 0)
+        detail += ", and waiting behind a slow link" if i == 1 and behind > 0.0005 else ""
         if share > 0.0005:
             f = next((f for f in found if f["cause"] == ident), None)
             causes.append({"id": ident, "share": min(1.0, share), "source": "recorded", "detail": detail, "evidence": f["said"] if f else f"{pct(share)} of all devices' time, added up over {job['n']:,} ranks"})

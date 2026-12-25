@@ -55,7 +55,7 @@ class Planted(unittest.TestCase):
                 if want["pattern"] != "any":
                     self.assertEqual(late["pattern"], want["pattern"])
                 who = [f for f in found if f["id"] == "late"]
-                self.assertEqual([f["ranks"][0] for f in who], [] if want["late"] is None else [want["late"]])
+                self.assertEqual([f["ranks"] if len(f["ranks"]) > 1 else f["ranks"][0] for f in who], [] if want["late"] is None else [want["late"]])
                 if who:
                     self.assertEqual(who[0]["why"], want["why"])
                 self.assertEqual(found[0]["id"] if found and found[0]["id"] in ("missing", want["first"]) or want["first"] else None, want["first"])
@@ -79,6 +79,13 @@ class Planted(unittest.TestCase):
             self.assertEqual(record.problems(rec), [], name)
             self.assertIn("MADE UP", rec["target"]["detail"])
             self.assertTrue(any("MADE UP" in c for c in rec["caveats"]))
+
+    def test_the_backends_cases(self):
+        """What the record says to fix first has the planted cause. The shared grade compares shares of all devices' time instead, where computing stays unexplained, so it fails here."""
+        here = HERE.parents[1] / "perf/backends/job/planted"
+        for c in json.loads((here / "cases.json").read_text()):
+            rec = answer.to_record(job_file.Job(here / c["file"]).doc, c["file"], "0" * 16)
+            self.assertEqual(rec["advice"][0]["cause"], c["cause"], c["file"])
 
     def test_clock_of_a7(self):
         """The planted offset and drift come back, and the true error is inside the one that is shown."""

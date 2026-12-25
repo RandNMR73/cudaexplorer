@@ -273,12 +273,13 @@ def second(args):
             loop, length = d["loops"][s[0]], s[3] - s[2]
             kept = s[1] % p.every == 0
             wait = min(per[s[0], s[1]][0], s[5]) if kept else 0
-            y = out["steps"].setdefault((loop, s[1]), [0, 0, 0, 0, -1, -1, -1, 0, math.inf])    # n, sum and most of the length, sum of own, most own, whose, second own, kept, least own
+            y = out["steps"].setdefault((loop, s[1]), [0, 0, 0, 0, -1, -1, -1, 0, 0])    # n, sum and most of the length, sum of own, most own, whose, second own, kept, and the length for the one with the most own
             y[0], y[1], y[2] = y[0] + 1, y[1] + length, max(y[2], length)
             if kept:
                 detail += length
                 own = length - wait
-                y[3], y[7], y[8] = y[3] + own, y[7] + 1, min(y[8], own)
+                y[3], y[7] = y[3] + own, y[7] + 1
+                y[8] = length if (own, -p.rank) > (y[4], -y[5]) else y[8]
                 (y[4], _, y[5]), (y[6], _, _) = sorted([(y[4], -y[5], y[5]), (y[6], 1, -1), (own, -p.rank, p.rank)], reverse=True)[:2]
                 i = at.get((loop, s[1]))
                 if i is not None:
@@ -305,7 +306,8 @@ def add_up(total, got):
             total["steps"][k] = y
             continue
         (a, _, ra), (b, _, _) = sorted([(x[4], -x[5], x[5]), (x[6], 1, -1), (y[4], -y[5], y[5]), (y[6], 1, -1)], reverse=True)[:2]
-        total["steps"][k] = [x[0] + y[0], x[1] + y[1], max(x[2], y[2]), x[3] + y[3], a, ra, b, x[7] + y[7], min(x[8], y[8])]
+        long = x[8] if (x[4], -x[5]) > (y[4], -y[5]) else y[8]
+        total["steps"][k] = [x[0] + y[0], x[1] + y[1], max(x[2], y[2]), x[3] + y[3], a, ra, b, x[7] + y[7], long]
     for k, y in got["ops"].items():
         x = total["ops"].get(k)
         total["ops"][k] = y if x is None else {m: parts.merge(x[m], y[m]) for m in y}
@@ -505,6 +507,7 @@ def merge(files, extra=None, jobs=1) -> dict:
            "steps_from": sorted({x for r in rows for x in r["from"]}), "notes": sorted_notes(rows)}
     out["chain"] = chain(loader, shared, clocks, out["devices"])
     out["compare"] = compare_work(loader, out)
+    out["steady"] = steady(out)
     out["when"] = segments(loader, clocks, out)
     out["files"], out["clocks"] = {str(k): by[k]["file"] for k in ranks}, {"of": {str(k): c for k, c in clocks.of.items()}, "to": clocks.to}
     return out
@@ -583,6 +586,44 @@ def compare_work(loader, job) -> dict:
                 rows.append([name, w["count"], base[name]["count"], w["total"] / w["count"], base[name]["total"] / base[name]["count"], w["total"]])
         out[str(r)] = sorted(rows, key=lambda x: -x[5])[:24]
     return {"middle": middle, "work": out}
+
+
+def steady(job) -> dict:
+    """The ranks whose own time is above the middle one's in most steps: one slow device, or all of a slow machine, where the last to arrive is another one of them each time. And what the
+    steps would lose if none of them were slow: down to the longest own time among the rest."""
+    cols, n = len(job["columns"]["steps"]), len(job["devices"])
+    if cols < 3 or n < 3:
+        return {}
+    own = array("f", job["grid"]["own"])
+    length = {(s[0], s[1]): s[10] / 1e3 for s in job["steps"]}
+    long, seen, middles, usual = [0] * n, [0] * n, [], []
+    for c in range(cols):
+        v = own[c::cols]
+        some = sorted(x for x in v if x == x)
+        if not some:
+            middles.append(None)
+            continue
+        mid = some[(len(some) - 1) // 2]
+        spread = 1.4826 * sorted(abs(x - mid) for x in some)[(len(some) - 1) // 2]
+        usual.append([job["columns"]["loops"][c], job["columns"]["steps"][c], mid * 1e3, spread * 1e3])
+        limit = mid + 0.02 * length[job["columns"]["loops"][c], job["columns"]["steps"][c]]
+        middles.append(limit)
+        for i, x in enumerate(v):
+            if x == x:
+                seen[i] += 1
+                long[i] += x > limit
+    slow = {i for i in range(n) if seen[i] >= 3 and long[i] >= 0.7 * seen[i]}
+    if not slow:
+        return {"ranks": [], "without": 0.0, "usual": usual}
+    lost = total = 0.0
+    for c in range(cols):
+        if middles[c] is None:
+            continue
+        rest = max((x for i, x in enumerate(own[c::cols]) if x == x and i not in slow), default=0.0)
+        t = length[job["columns"]["loops"][c], job["columns"]["steps"][c]]
+        total += t
+        lost += max(0.0, t - rest)
+    return {"ranks": [job["devices"][i]["rank"] for i in sorted(slow)], "without": lost / (total or 1), "usual": usual}
 
 
 def segments(loader, clocks, job) -> dict:
