@@ -1,2 +1,2 @@
-# C (M x N) = A (M x K) x B (K x N). A and B are int8, C is int32.
+# matmul M K N: C (M x N) = A (M x K) x B (K x N). A and B are int8, C is int32.
 matmul 64 64 64

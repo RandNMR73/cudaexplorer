@@ -361,9 +361,13 @@ class Server(Case):
         self.assertEqual(self.ask("/chip/api/open", {"design": f.key}, **good)[0], 422)       # not on the list
         folder.add(f.path)
         self.assertEqual(self.ask("/chip/api/open", {"design": f.key}, **good)[0], 200)
-        for name, body in (("read", {"file": "../x.sv"}), ("read", {"file": 3}), ("save", {"file": "a.sv", "text": 3, "was": None}), ("output", {"stage": "../..", "file": "x"}), ("start", {"stage": "nothing"}),
+        for name, body in (("read", {"file": "../x.sv"}), ("read", {"file": 3}), ("save", {"file": "a.sv", "text": 3, "was": None}), ("output", {"stage": "../..", "file": "x"}),
                            ("start", {"stage": "check", "options": []}), ("job", {"job": "x"}), ("add", {"path": "/"}), ("add", {"path": "x"})):
             self.assertEqual(self.ask("/chip/api/" + name, {"design": f.key, **body}, **good)[0], 422, (name, body))
+        for stage in ("nothing", "../..", "../chipsuite"):                                    # an answer the page can show, and nothing started
+            code, got = self.ask("/chip/api/start", {"design": f.key, "stage": stage}, **good)
+            self.assertEqual((code, sorted(json.loads(got))), (200, ["ask", "refused"]), stage)
+            self.assertTrue(json.loads(got)["refused"], stage)
         for path in ("/chip/stages/check/stage.py", "/chip/stages/../chipsuite/api.py", "/chip/stages/..%2fx/view.js", "/chip/stages/check/view.js"):
             self.assertEqual(self.ask(path)[0], 404, path)
         for page in ("/chip/", "/chip/abacus.html", "/chip/suite.js"):

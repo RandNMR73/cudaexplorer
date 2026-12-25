@@ -136,11 +136,11 @@ def finish(rec, vgprs=None):
             rec["advice"].append({"cause": c["id"], "try": TRY[c["id"]], "predicted": None, "why": c["evidence"]})
     top = max(rec["causes"], key=lambda c: c["share"], default=None)
     if top is None or rec["unexplained"] > top["share"]:
-        rec["answer"] = f"The recording can't say what most of {rec['subject']['function']}'s time went to: {rec['unexplained']:.0%} is unexplained."
+        rec["answer"] = f"The recording can't say why {rec['subject']['function']} takes the time it does: {rec['unexplained']:.0%} of it is unexplained" + (f", more than the {top['share']:.0%} of the largest cause." if top else ".")
     elif top["id"] == "compute":
-        rec["answer"] = f"{rec['subject']['function']} is mostly working: {top['share']:.0%} of its waves' time went to issuing instructions or to units that were busy with them."
+        rec["answer"] = f"{rec['subject']['function']} {'is mostly working' if top['share'] >= 0.5 else 'does more useful work than any one kind of waiting'}: {top['share']:.0%} of its waves' time went to issuing instructions or to units that were busy with them."
     else:
-        rec["answer"] = f"{rec['subject']['function']} mostly waits, {top['share']:.0%} of its waves' time, and most of that for {top['detail']}."
+        rec["answer"] = f"{rec['subject']['function']}'s waves lose the most time to {top['detail']}: {top['share']:.0%}."
     if vgprs and vgprs > 64 and any(c["id"] == "memory" and c["share"] > 0.3 for c in rec["causes"]):
         rec["caveats"].append(f"It uses {vgprs} vector registers. Fewer may let more waves share a SIMD and hide the waiting: python3 explorer.py amd FILE shows where the steps are.")
     if any(c["id"] == "memory" for c in rec["causes"]):

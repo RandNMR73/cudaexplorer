@@ -141,6 +141,10 @@ def n2(x):
     return "–" if x is None else f"{x:.2f}".rstrip("0").rstrip(".") if isinstance(x, float) else str(x)
 
 
+def without(d):
+    return f"Nothing has all of these words, so this is without {' and '.join('“' + w + '”' for w in d['without'])}."
+
+
 def of(b, what):
     """One number of a brief row, with ≤ or ≥ where it is a bound."""
     return "–" if not b or b.get(what) is None else {"most": "≤", "least": "≥"}.get(b.get("bound", {}).get(what), "") + n2(b[what])
@@ -321,7 +325,8 @@ def say(d):
         say_code(d.get("code", []), d.get("near", []), out)
     elif d["is"] == "search":
         out += [d["said"]] if d.get("said") else []
-        out.append(f"{d['total']} instructions, {d['forms']} forms" + (f" (the first {len(d['hits'])})" if d["total"] > len(d["hits"]) else "") if d["total"] else f"Nothing matches {d['query']}." + (f" Close: {', '.join(d['near'])}." if d.get("near") else ""))
+        out += [without(d)] if d.get("without") else []
+        out.append(f"{d['total']} instructions, {d['forms']} forms" + (f" (the first {len(d['hits'])})" if d["total"] > len(d["hits"]) else "") if d["total"] else f"Nothing matches {d['query']}." + (f" Close: {', '.join(d['near'])}." if d.get("near") else " Search by what it does instead, such as: square root"))
         if d.get("times_from"):
             out.append("Times are " + ", ".join(f"{v} for {engine.one(k).title}" for k, v in d["times_from"].items()) + ".")
         if d["hits"]:
@@ -373,7 +378,7 @@ def main(argv=None):
         got = answer(a)
         got = short(got) if a.short else got
         print(json.dumps(got, ensure_ascii=False) if a.json else say(got))
-        return 0
+        return 1 if got["is"] == "search" and not got["hits"] and "line" not in got else 0           # as grep does: nothing was found
     except Refused as err:
         raise SystemExit(str(err)) from err
     except ValueError as err:
