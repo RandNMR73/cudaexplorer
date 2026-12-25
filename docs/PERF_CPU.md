@@ -52,7 +52,8 @@ A function's cycles are taken on performance cores only, even when the system mo
 
 **The predicted range.** Low: the fewest cycles the same operations could take on this chip's units, and never more than the other causes leave;
 less two standard errors when there are few samples. For several threads it is in time, so it also leaves out what the threads lost to other
-programs and to efficiency cores. High: an assumption, that a fair try removes at least 40% of the cause.
+programs and to efficiency cores. High: an assumption, that a fair try removes at least 40% of the cause in the one loop that has most of it. For
+`sharing`, `sync`, `imbalance` and `system`, which belong to the threads or the system and not to a loop, it is 40% of the whole cause.
 
 ## A busy Mac
 

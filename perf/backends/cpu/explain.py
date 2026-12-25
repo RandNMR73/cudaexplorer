@@ -382,7 +382,20 @@ SAY = {
 }
 
 
-def _advice(causes, ideal, detail, instead=0.0, clock=1.0, samples=0, spread=chipcosts.SPREAD):
+ONE_PLACE = ("scalar", "dependency", "divide", "store_order", "branch", "frontend", "tlb", "l1_miss", "memory")       # put right loop by loop; the others belong to the threads or the system
+
+
+def _one_place(groups) -> dict:
+    """For each cause, the part of it in the loop (with those inside it) that has most of it."""
+    out = {}
+    for cause in ONE_PLACE:
+        parts = [g.split.get(cause, 0) * g.cycles for g in groups.values()]
+        if sum(parts) > 0:
+            out[cause] = max(parts) / sum(parts)
+    return out
+
+
+def _advice(causes, ideal, detail, instead=0.0, clock=1.0, samples=0, spread=chipcosts.SPREAD, one_place=None):
     out = []
     for c in causes:
         if c["id"] == "compute" or c["share"] < 0.05:
@@ -390,15 +403,16 @@ def _advice(causes, ideal, detail, instead=0.0, clock=1.0, samples=0, spread=chi
         _, do, because = SAY[c["id"]]
         s = c["share"]
         # low: the fewest cycles the same operations could take on this chip's units (known to 10%), and never more than what the other causes
-        # leave, which is as uncertain as this cause's price. high: an assumption, that a fair try removes at least 40% of this cause
+        # leave, which is as uncertain as this cause's price. high: an assumption, that a fair try removes at least 40% of this cause in the place
+        # that has most of it: a change to one loop leaves the others as they are
         # `clock` is the part of the measured time that a run nobody disturbed would take. Shares counted from few samples are uncertain by
         # themselves: two standard errors
         rough = max(0.5, 1 - 2 / samples ** 0.5) if samples else 1.0
-        low, high = max(0.01, rough * clock * min(0.9 * ideal, (1 - spread.get(c["id"], 0.1)) * (1 - s))), 1 - 0.4 * s
+        low, high = max(0.0, rough * clock * min(0.9 * ideal, (1 - spread.get(c["id"], 0.1)) * (1 - s))), 1 - 0.4 * s * (one_place or {}).get(c["id"], 1.0)
         if c["id"] == "divide" and instead:         # a remainder has no cheap reciprocal: the general replacement costs this much
             high = min(1.0, max(high, 1 - s + 1.2 * instead))
             do = "Avoid the division: a power of two and a mask for numbers that are never negative, a multiply and a shift when the numbers are small enough for it to be exact, or one reciprocal in floating point."
-        out.append({"cause": c["id"], "try": do, "predicted": {"low": round(low, 3), "high": round(high, 3)}, "why": because + (" " + detail[c["id"]] if c["id"] in detail else "")})
+        out.append({"cause": c["id"], "try": do, "predicted": {"low": float(f"{low:.3g}"), "high": round(high, 3)}, "why": because + (" " + detail[c["id"]] if c["id"] in detail else "")})
     return out[:3]
 
 
@@ -912,7 +926,7 @@ def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveat
     return {"format": 1, "backend": "cpu", "target": {"name": chip["name"], "detail": f"macOS {chip['os']}, {s.compiler} {' '.join(s.flags)}", "load": [round(before, 1), round(os.getloadavg()[0], 1)], "reliable": not unsure},
             "subject": {"file": str(s.path), "function": s.function or "main", "digest": s.digest},
             "workload": {"inputs": {p.name: p.value if p.role == "scalar" and p.kind in "fd" else int(p.value) for p in s.params}, "generated": bool(s.made_up), "made_up": s.made_up, "bytes": s.bytes if alone else None},
-            "metric": metric, "limit": limit, "causes": causes, "unexplained": unexplained, "units": units, "lines": shown, "advice": _advice(causes, ideal, detail, sum(g.instead * g.cycles / cycles for g in groups.values()), clock if workers else 1.0, 0 if one else n, spread), "moves": moves, "spans": spans,
+            "metric": metric, "limit": limit, "causes": causes, "unexplained": unexplained, "units": units, "lines": shown, "advice": _advice(causes, ideal, detail, sum(g.instead * g.cycles / cycles for g in groups.values()), clock if workers else 1.0, 0 if one else n, spread, _one_place(groups)), "moves": moves, "spans": spans,
             "caveats": caveats, "answer": answer}
 
 

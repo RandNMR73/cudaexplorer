@@ -94,6 +94,20 @@ class Advice(unittest.TestCase):
         a = explain._advice([{"id": "sync", "share": 0.9}], 1.0, {}, clock=0.5)
         self.assertAlmostEqual(a[0]["predicted"]["low"], 0.035)
 
+    def test_the_low_end_is_worked_out_however_small(self):
+        a = explain._advice([{"id": "memory", "share": 0.95}], 0.004, {})
+        self.assertAlmostEqual(a[0]["predicted"]["low"], 0.0036)
+
+    def test_the_high_end_is_for_a_change_to_one_place(self):
+        half = [explain.Group((f, 0, 8), {}, Counter(), 100.0) for f in "ab"]
+        half[0].split, half[1].split = {"branch": 0.6, "sharing": 0.2}, {"branch": 0.2, "sharing": 0.2}
+        part = explain._one_place({g.key: g for g in half})
+        self.assertEqual(sorted(part), ["branch"])                          # threads that share a line are put right in the data, once
+        self.assertAlmostEqual(part["branch"], 0.75)
+        a = explain._advice([{"id": "branch", "share": 0.4}, {"id": "sharing", "share": 0.2}], 0.1, {}, one_place=part)
+        self.assertAlmostEqual(a[0]["predicted"]["high"], 1 - 0.4 * 0.3)
+        self.assertAlmostEqual(a[1]["predicted"]["high"], 1 - 0.4 * 0.2)
+
 
 class Samples(unittest.TestCase):
     def test_only_neighbours_on_one_core_count(self):
