@@ -156,11 +156,10 @@ static T *me(void) {
             uint32_t no = 0;
             if (atomic_compare_exchange_strong(&all[i].used, &no, 1)) { t = &all[i]; break; }
         }
-        if (!t) {
-            n = atomic_fetch_add(&made, 1);
-            if (n >= THREADS) return 0;
-            t = &all[n];
-            atomic_store(&t->used, 1);
+        while (!t) {                                            // a new one, which another thread that starts now can have taken first, by the lines above
+            uint32_t no = 0;
+            if ((n = atomic_fetch_add(&made, 1)) >= THREADS) return 0;
+            if (atomic_compare_exchange_strong(&all[n].used, &no, 1)) t = &all[n];
         }
     }
     uint32_t g = generation;

@@ -59,6 +59,11 @@ def build():
     return out / "start", out / "watch.dylib"
 
 
+def waited(runnable, user, system):
+    """Ready without a core. macOS's count of runnable time has the running in it: 1.501 s for a thread that ran for 1.500 s and stood in line for 0.001 s (Apple M3, macOS 15.8)."""
+    return max(0, runnable - user - system)
+
+
 def counted(file) -> dict:
     c = {k: int(v) for k, v in (x.split() for x in Path(file).read_text().splitlines() if len(x.split()) == 2)}
     if "runnable" in c:
@@ -273,7 +278,7 @@ class Work:
                 self.parts.append(((rest - fault_time) * t / whole, "system", "other work in the kernel", "sampled", p, tid, s, None))
 
         whole = sum(user.values())
-        for s, t in user.items():
+        for s, t in user.items() if whole else ():                       # every sample can have been in the kernel
             cause, item = self.kind(p, s)
             self.parts.append((in_user * t / whole, cause, item, "sampled", p, tid, s, None))
         if not whole and in_user:
