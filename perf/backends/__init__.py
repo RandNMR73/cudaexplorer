@@ -103,8 +103,20 @@ def _add_whole(mod, file) -> None:
     mod.PROGRAMS, mod.ONCE, mod.RUNS = True, more.ONCE, more.RUNS
 
 
+def settle(fits, path) -> list[str]:
+    """Of several backends that take a suffix, the one that knows the file by what is in it (`mine(path)`), else those that don't say it isn't theirs."""
+    says = {}
+    for n in fits:
+        try:
+            says[n] = getattr(load(n), "mine", lambda _: None)(Path(path))
+        except Exception:  # noqa: BLE001 - a file that can't be read is refused later, with a reason
+            says[n] = None
+    sure = [n for n in fits if says[n]]
+    return sure if len(sure) == 1 else [n for n in fits if says[n] is not False]
+
+
 def for_file(path) -> list[str]:
-    """The backends that take this file, by its suffix."""
+    """The backends that take this file, by its suffix, and by what is in it where several do."""
     out = []
     for n in names():
         try:
@@ -112,7 +124,7 @@ def for_file(path) -> list[str]:
                 out.append(n)
         except Exception:  # noqa: BLE001 - a half-written backend must not break the others
             continue
-    return out
+    return settle(out, path) if len(out) > 1 else out
 
 
 def why(request: Request, name: str | None = None) -> dict:

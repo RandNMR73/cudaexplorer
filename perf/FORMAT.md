@@ -33,6 +33,7 @@ to try. It is JSON:
 | `caveats` | plain sentences: a busy machine, a counter that was not available, a model that stands in for the real chip |
 | `energy` | optional: joules, watts and where they went. See "Energy and power" |
 | `device_time` | optional list of `{name, share, cause, source}`: what an accelerator did at every moment of the run, averaged over them when there are several. The shares add up to 1, `cause` is `null` where nothing says why |
+| `counters` | optional list of `{name, of, value, unit, said, source}`: what the hardware counted, such as a hit rate or bytes a second. `of` is the kernel or part it belongs to, `said` the hardware's own counters it came from |
 | `series` | optional list of `{name, unit, source, said, least, most, mean, count, points}`: a number followed over the run, such as memory in use, power or how busy a part was. `points` is `[[seconds, value]]`, thinned with the least and most of each stretch kept; the other numbers use every reading. `said` names the counter it came from |
 | `part`, `steps` | optional: which part of a job on many devices this is, and its steps. See "Parts of a job" |
 | `answer` | one sentence for a person who reads nothing else |

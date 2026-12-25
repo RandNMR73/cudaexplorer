@@ -22,7 +22,7 @@ FIELDS = {"format": int, "backend": str, "target": dict, "subject": dict, "workl
           "causes": list, "unexplained": (int, float), "units": list, "lines": list, "advice": list, "moves": list, "spans": list, "caveats": list, "answer": str}
 
 
-OPTIONAL = {"timeline": dict, "stages": list, "operations": list, "overheads": list, "energy": dict, "part": dict, "steps": list, "device_time": list, "series": list}
+OPTIONAL = {"timeline": dict, "stages": list, "operations": list, "overheads": list, "energy": dict, "part": dict, "steps": list, "device_time": list, "series": list, "counters": list}
 OURS = "this profiler"                          # in a cause's `parts`, the profiler's own time: never something a fix can save
 NO_CORE = "ready, but no core was free"         # and time in which others had the cores
 WATCHED = "while watched"                       # how a metric's name ends when the profiler's own time is in it
@@ -219,6 +219,13 @@ def problems(rec) -> list[str]:
                 bad.append(f"{w}.cause {d['cause']!r} is unknown")
     if rec.get("device_time") and abs(did - 1) > 0.005:
         bad.append(f"device_time adds up to {did:.3f}, not 1")
+    for i, x in enumerate(rec.get("counters", [])):
+        w = f"counters[{i}]"
+        if need(w, x, "name", "of", "value", "unit", "said", "source"):
+            source(w, x)
+            num(f"{w}.value", x["value"], -math.inf)
+            if not x["said"]:
+                bad.append(f"{w} doesn't say which counter it came from")
     for i, x in enumerate(rec.get("series", [])):
         w = f"series[{i}]"
         if need(w, x, "name", "unit", "source", "said", "least", "most", "mean", "count", "points"):

@@ -85,6 +85,9 @@ def choose(path, on=None) -> dict:
             known = "; ".join(f"{r['name']} takes {' '.join(r['suffixes'])}" for r in rows if r["suffixes"])
             raise Refused(f"No hardware here takes {suffix or 'a file with no suffix'}: {known or 'none loads'}."
                           + (f" Not loading: {', '.join(broken)}. See {PROG} hardware." if broken else ""))
+        if len(fits) > 1:
+            left = backends.settle([r["name"] for r in fits], path)
+            fits = [r for r in fits if r["name"] in left] or fits
         free = [r for r in fits if r["ready"] and not r["cost"]]
         if len(fits) > 1 and len(free) != 1:
             raise Refused(f"More than one kind of hardware takes {Path(path).name}. Choose with --on: {', '.join(r['name'] for r in free or fits)}.")
@@ -445,6 +448,14 @@ def series_lines(rows, most=12) -> list[str]:
     return columns(out, right=(1, 2, 3)) + ([f"  and {len(rows) - most} more: add --json."] if len(rows) > most else [])
 
 
+def counter_lines(rows, most=24) -> list[str]:
+    """What the hardware counted, with the counters each number came from."""
+    def shown(v, unit):
+        return f"{num(v / 1e9)} GB/s" if unit == "B/s" else f"{num(v)}%" if unit == "%" else f"{num(v)} {unit}".strip()
+    out = columns([[text(r["name"]), text(r["of"])[:40], shown(r["value"], r["unit"]), text(r["said"])] for r in rows[:most]], right=(2,))
+    return out + ([f"  and {len(rows) - most} more: add --json."] if len(rows) > most else [])
+
+
 def overhead_lines(rows, most=10) -> list[str]:
     """The kinds of overhead that cost most, and then every kind that can't be seen, with the reason."""
     known = sorted((o for o in rows if o["seen"] != "unseen"), key=lambda o: (-(o["blocking"] or 0), -(o["seconds"] or 0), -(o["count"] or 0)))
@@ -514,6 +525,8 @@ def answer_text(k, bold=lambda s: s) -> str:
         out += ["", bold("Overhead, one by one")] + overhead_lines(rec["overheads"])
     if rec.get("stages"):
         out += ["", bold("Stages")] + stage_lines(rec["stages"])
+    if rec.get("counters"):
+        out += ["", bold("Counters")] + counter_lines(rec["counters"])
     if rec.get("series"):
         out += ["", bold("Over time")] + series_lines(rec["series"])
     if len(rec["units"]) > 1:

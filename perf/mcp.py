@@ -40,7 +40,7 @@ HELP = ("Says why a function is slow on the hardware here, from evidence. Call e
         "number as a measurement, and always pass on `unexplained` and the caveats. "
         "To make a program faster: start_goal once, read `next` in its answer, change the code yourself, call try_change, and repeat until `stop` says so; then finish_goal gives the gain to report. "
         "To read what a compiler made of a file at any step, call forms. For what a chip is made of call chip, and to time a few instructions here call ask_chip.")
-PARTS = ("summary", "target", "subject", "workload", "metric", "limit", "causes", "units", "moves", "spans", "stages", "operations", "overheads", "device_time", "series", "steps", "labels", "part", "lines", "advice", "caveats")
+PARTS = ("summary", "target", "subject", "workload", "metric", "limit", "causes", "units", "moves", "spans", "stages", "operations", "overheads", "device_time", "counters", "series", "steps", "labels", "part", "lines", "advice", "caveats")
 
 
 def tool(name, title, about, props, required=(), runs=False):
@@ -201,7 +201,7 @@ def summary(k) -> dict:
     return {"id": k["id"], "answer": r["answer"], "main_cause": record.main_cause(r), "backend": r["backend"], "target": r["target"], "subject": r["subject"],
             "workload": r["workload"], "metric": r["metric"], "limit": r["limit"], "causes": r["causes"], "unexplained": r["unexplained"],
             "lines": sorted(r["lines"], key=lambda l: -l["share"])[:5], "advice": r["advice"], "caveats": r["caveats"],
-            "in_record": {n: len(r.get(n, [])) for n in ("lines", "units", "moves", "spans", "stages", "operations", "overheads", "device_time", "series", "steps", "labels")}}
+            "in_record": {n: len(r.get(n, [])) for n in ("lines", "units", "moves", "spans", "stages", "operations", "overheads", "device_time", "counters", "series", "steps", "labels")}}
 
 
 def read_part(args) -> dict:

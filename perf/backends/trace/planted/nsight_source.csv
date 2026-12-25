@@ -1,0 +1,8 @@
+"File Path","/home/ann/src/reduce.cu"
+"Function Name","void reduce<float>(const float *, float *, int)"
+"Line No","Source","Address","Source","Warp Stall Sampling (All Samples)","Warp Stall Sampling (Not-issued Samples)","# Samples","Instructions Executed","Thread Instructions Executed","stall_barrier","stall_long_sb","stall_selected","stall_barrier (Not Issued)","stall_long_sb (Not Issued)","stall_selected (Not Issued)"
+"12","__syncthreads();","-","-","850","800","850","50","1600","800","0","50","800","0","0"
+"","","0x100","BAR.SYNC.DEFER_BLOCKING 0x0","850","800","850","50","1600","800","0","50","800","0","0"
+"15","s += a[i];","-","-","150","100","150","50","1600","0","100","50","0","100","0"
+"","","0x110","LDG.E R2, [R4]","0","0","0","25","800","0","0","0","0","0","0"
+"","","0x120","FADD R1, R1, R2","150","100","150","25","800","0","100","50","0","100","0"

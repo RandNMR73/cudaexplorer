@@ -38,7 +38,7 @@ get a cause, and the rest is unexplained. Folders and labels in the file are lef
 | Intel GPU | `unitrace --output-format json --chrome-kernel-logging PROGRAM`, then the `PROGRAM.PID.json` it writes. Its default is protobuf, which isn't read |
 | anything ONNX Runtime drives | `SessionOptions.enable_profiling = True` |
 
-Not read: Zstandard files (`zstd -d` first), Perfetto's protobuf, NVIDIA Nsight files, Instruments' `.trace`, `perf.data` (use `perf script`, or [linux_record.sh](PERF_LINUX.md)), VTune's folders.
+Not read: Zstandard files (`zstd -d` first), Perfetto's protobuf, NVIDIA's own `.ncu-rep` (export it, see above) and `.nsys-rep`, Instruments' `.trace`, `perf.data` (use `perf script`, or [linux_record.sh](PERF_LINUX.md)), VTune's folders.
 
 ## PyTorch's profiler
 
@@ -67,6 +67,23 @@ A file without GPU work is read as any other Chrome trace.
 
 The planted files are made up by `planted/ml_make.py`, with the answers first in `planted/ml_answers.json`. The reader was also run on real public traces that are
 not in this repository (`tests/data` of [HolisticTraceAnalysis](https://github.com/facebookresearch/HolisticTraceAnalysis)). Nobody has written down their right answers, so they show that the files are read, not that the causes are right.
+
+## Counter files
+
+    ncu -i report.ncu-rep --csv --page details --print-details all > details.csv
+    ncu -i report.ncu-rep --csv --page source --print-source cuda,sass > source.csv        # stalls by line; build with -lineinfo
+    ncu -i report.ncu-rep --csv --page raw > raw.csv
+    rocprofv3 --pmc SQ_WAVE_CYCLES SQ_ACTIVE_INST_ANY SQ_WAIT_ANY TCC_HIT_sum TCC_MISS_sum --output-format csv -- PROGRAM
+
+Then `python3 explorer.py why details.csv`. Read from exports of 2021 to 2026, and rocprof's long table (`…_counter_collection.csv`) and wide one (`pmc_perf.csv`). `--print-source` needs a
+Nsight Compute of 2025.
+
+- **By kernel**: hit rates, memory traffic, occupancy, stall reasons. Each number names the counters it came from.
+- **NVIDIA's time** splits into SMs without work, instructions issued, lanes that sat out, and waiting by stall reason. Without the table of stalls, Nsight's own sentence about the largest one is used,
+  and the rest is unexplained. A stall in `short_scoreboard` names no cause here: only the source page shows the instruction behind it.
+- **Waiting for memory** splits between L1, L2 and device memory by hit rates and an L4's latencies. That part is modelled.
+- **The source page alone** gives shares of warp samples, not of time, so nothing is said about what a fix saves.
+- **AMD's counters** say how long waves waited, not for what. The formulas are rocprof-compute's.
 
 ## Timelines
 

@@ -11,12 +11,21 @@ if str(HERE) not in sys.path:
 from backends import Ready, Request  # noqa: E402
 
 TITLE = "A timeline or profile another tool saved"
-SUFFIXES = (".mkprof", ".json", ".txt", ".gz", ".pb", ".pprof", ".folded", ".collapsed", ".cpuprofile", ".speedscope", ".callgrind")
+SUFFIXES = (".mkprof", ".json", ".txt", ".gz", ".pb", ".pprof", ".folded", ".collapsed", ".cpuprofile", ".speedscope", ".callgrind", ".csv")
 DEPTHS = [
     {"depth": 2, "names": r".", "state": "recorded", "can": "which stages took the time, who waited, and the hot functions and lines, from a file a maker's tool saved", "cannot": "why the work itself is slow: a timeline or a list of samples doesn't hold it",
      "do": "python3 explorer.py why FILE --on trace; docs/PERF_TRACE.md lists the formats and what to run in each tool", "next": "If the tool can also export counters or stall reasons, a backend can read those: perf/ADDING_HARDWARE.md",
-     "proof": ["perf/backends/trace/tests/test_trace.py::Formats.test_any_chrome_trace", "perf/backends/trace/tests/test_samples.py::Samples.test_a_real_go_profile", "perf/backends/trace/tests/test_ml.py::Planted.test_every_answer_written_down_first_is_found"]},
+     "proof": ["perf/backends/trace/tests/test_trace.py::Formats.test_any_chrome_trace", "perf/backends/trace/tests/test_samples.py::Samples.test_a_real_go_profile", "perf/backends/trace/tests/test_ml.py::Planted.test_every_answer_written_down_first_is_found", "perf/backends/trace/tests/test_counters.py::Planted.test_every_answer_written_down_first_is_found"]},
 ]
+
+
+def mine(path) -> bool | None:
+    """A .csv is also what Tenstorrent's reports are, so it is taken only when its first lines are counters."""
+    import ml_counters
+    if path.suffix.lower() != ".csv":
+        return None
+    with path.open("rb") as f:
+        return ml_counters.is_one(f.read(20000))
 
 
 def ready() -> Ready:
@@ -37,6 +46,14 @@ def why(request: Request) -> dict:
     got = recorded_program(request.path, data)
     if got is not None:
         return got
+    import ml_counters
+    if ml_counters.is_one(data):
+        try:
+            return ml_counters.explain(ml_counters.read(request.path, data), request.path)
+        except ml_counters.BadCounters as err:
+            raise trace_read.NotATrace(str(err)) from None
+    if data[:5000].count(b"Hitcount") or b"Instruction_Comment" in data[:5000]:
+        raise trace_read.NotATrace(f"{request.path.name} is a thread trace or samples of rocprofv3. The AMD reader takes it: python3 explorer.py why {request.path.name} --on amd")
     samples = trace_samples.read(request.path, data)
     return trace_samples.explain(samples, request.path) if samples else trace_stages.explain(trace_read.read(request.path, data), request.path)
 

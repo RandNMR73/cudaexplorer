@@ -386,7 +386,7 @@ def advice(s: Sums) -> list:
         v, (_, path) = kernels[0]
         whole = work((KERNEL,))
         row = {"cause": "compute", "predicted": None, "at_most": v, "try": f"Look into the kernel {path[-1]}" + (f", started by {path[-2]}" if len(path) > 1 else "") + ". This file says how long it ran and not what limited it: Nsight Compute's or "
-               "rocprofv3's counters do.", "why": f"Kernels take {pct(whole)} of the path that sets the run's length, and this one is the largest. Making the kernel instant would save at most its own part."}
+               "rocprofv3's counters do, and `why` reads their exports.", "why": f"Kernels take {pct(whole)} of the path that sets the run's length, and this one is the largest. Making the kernel instant would save at most its own part."}
         if v >= 0.01:
             out.append(row)
             out.sort(key=lambda a: -a["at_most"])

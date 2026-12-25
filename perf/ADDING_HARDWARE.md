@@ -20,6 +20,7 @@ and you change no file outside it.
 | `why(request)` | the record in [FORMAT.md](FORMAT.md) |
 | `DEPTHS` | how deep it goes, for which processors, and the tests that back it. See "How deep it goes" |
 | `ASKED` | optional: files it takes only when named with `--on`, for a suffix that belongs to other hardware |
+| `mine(path)` | optional: `True` or `False` when what is in a file shows whether it is yours, for a suffix that other hardware takes too, and `None` when it doesn't |
 | `PROGRAMS` | `True` once `why` also takes `request.command`: a whole program, in any language, run as the person would run it. See below |
 | `ONCE` | `True` when `why` starts a command only one time, always or when `request.options["once"]` is set. Without it `--once` is refused, so that nobody's program sends or charges twice by surprise |
 | `RUNS` | `2` when `why` normally starts a command twice, so that `hardware` can say so |
