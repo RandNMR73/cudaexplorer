@@ -18,6 +18,7 @@ run in Tenstorrent's simulator) and NVIDIA GPUs (the recorded example, or your o
     python3 explorer.py why FILE[:FUNCTION]   say what limits a function on any hardware in perf/backends (docs/PERF.md)
                                               the page /profile/ shows every saved answer, and runs programs (docs/PERF_WHOLE.md)
     python3 explorer.py next | optimize | try | attempts | goals | finish    make it faster step by step, each gain checked and timed (docs/OPTIMIZE.md)
+    python3 explorer.py causal | scaling | sweep | experiments    what a faster line, more threads, larger input or another setting would change (docs/PERF_CAUSAL.md)
     python3 explorer.py timeline FILE         every SM, warp or thread over time, what ended each wait, and what set the run's length (docs/TIMELINE.md)
     python3 explorer.py launch FILE [VIEW]    inside one launch of a CUDA kernel: warps, lanes, memory, caches, registers, units, slots (docs/LAUNCH.md)
     python3 explorer.py history | compare | hardware    its saved answers, two of them side by side, and what it can run on
@@ -36,7 +37,7 @@ and is what the AMD and Tenstorrent ones build with.
 import sys
 from pathlib import Path
 
-FOLDER = {"why": "perf", "history": "perf", "compare": "perf", "hardware": "perf", "next": "perf", "optimize": "perf", "try": "perf", "attempts": "perf", "goals": "perf", "finish": "perf", "lower": "lower", "isa": "isa", "chips": "chips", "ask": "chips", "rtl": "perf", "chip": "perf", "embedded": "embedded", "forensics": "forensics", "timeline": "timeline", "launch": "launch"}.get((sys.argv[1:2] or [""])[0], "cpu")
+FOLDER = {"why": "perf", "history": "perf", "compare": "perf", "hardware": "perf", "next": "perf", "optimize": "perf", "try": "perf", "attempts": "perf", "goals": "perf", "finish": "perf", "causal": "perf", "scaling": "perf", "sweep": "perf", "experiments": "perf", "lower": "lower", "isa": "isa", "chips": "chips", "ask": "chips", "rtl": "perf", "chip": "perf", "embedded": "embedded", "forensics": "forensics", "timeline": "timeline", "launch": "launch"}.get((sys.argv[1:2] or [""])[0], "cpu")
 sys.path.insert(0, str(Path(__file__).resolve().parent / FOLDER))       # whose cli.py answers
 
 if FOLDER == "cpu":
@@ -58,6 +59,8 @@ elif sys.argv[1:2] in (["rtl"], ["chip"]):
 
     def main():
         return importlib.import_module("perf_backend_rtl." + {"rtl": "cli"}.get(sys.argv[1], sys.argv[1])).main(sys.argv[2:] or ["--help"])
+elif sys.argv[1:2] in (["causal"], ["scaling"], ["sweep"], ["experiments"]):
+    from gains import main
 elif FOLDER == "cpu" and control.verb(sys.argv[1:]) in control.VERBS:
     main = control.main                                                 # starting and stopping needs none of the explorers
 else:

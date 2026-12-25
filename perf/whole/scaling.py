@@ -170,7 +170,7 @@ def words_of(fit) -> str:
     if fit["high"] - fit["low"] > 1:
         return f"somewhere from n^{fit['low']:.1f} to n^{fit['high']:.1f}"
     p = fit["power"]
-    return "not with n" if p < 0.15 else "like n, or n log n" if 0.9 <= p <= 1.2 else "like n squared" if 1.85 <= p <= 2.15 else "like n cubed" if 2.85 <= p <= 3.15 else f"like n^{p:.1f}"
+    return "not with n" if p < 0.15 else "like n, or n log n" if 0.9 <= p <= 1.2 else "like n squared" if 1.85 <= p <= 2.15 else "like n cubed" if 2.85 <= p <= 3.15 else f"like n^{p:.1f}, often a mix of parts that grow differently" if 1.2 < p < 1.85 else f"like n^{p:.1f}"
 
 
 def fit_usl(ns, seconds) -> dict | None:

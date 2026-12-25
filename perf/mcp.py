@@ -32,6 +32,7 @@ LEGACY = ("2025-11-25", "2025-06-18", "2024-11-05")
 META = "io.modelcontextprotocol/"
 SERVER = {"name": "perf-explorer", "version": "1.0.0"}
 RUN = [sys.executable, str(Path(__file__).resolve().parent / "cli.py")]
+GAINS = [sys.executable, str(Path(__file__).resolve().parent / "gains.py")]
 ATLAS = [sys.executable, str(Path(__file__).resolve().parents[1] / "isa/cli.py")]          # finds every instruction set itself
 CHIPS = [sys.executable, str(Path(__file__).resolve().parents[1] / "chips/cli.py")]       # finds every chip itself
 FORMS = [sys.executable, str(Path(__file__).resolve().parents[1] / "lower/cli.py")]
@@ -39,7 +40,7 @@ HELP = ("Says why a function is slow on the hardware here, from evidence. Call e
         "you need. Every number has a source: measured, sampled, translated, modelled, simulated or recorded; never report a modelled "
         "number as a measurement, and always pass on `unexplained` and the caveats. "
         "To make a program faster: start_goal once, read `next` in its answer, change the code yourself, call try_change, and repeat until `stop` says so; then finish_goal gives the gain to report. "
-        "To read what a compiler made of a file at any step, call forms. For what a chip is made of call chip, and to time a few instructions here call ask_chip.")
+        "To read what a compiler made of a file at any step, call forms. When a program has several threads, call what_if before you change it: the time a line takes isn't the time it would save. For what a chip is made of call chip, and to time a few instructions here call ask_chip.")
 PARTS = ("summary", "target", "subject", "workload", "metric", "limit", "causes", "units", "moves", "spans", "stages", "operations", "overheads", "lines", "advice", "caveats")
 
 
@@ -129,6 +130,23 @@ TOOLS = [
           "options": {"type": "object", "description": "the view's own options. " + closeups.options()},
           "part": {**STR, "description": "instead of text: one place in the view's data, such as levels/0/lines. Empty for an outline of it all"},
           "offset": {"type": "integer", "minimum": 0}, "limit": {"type": "integer", "minimum": 1, "maximum": 400}}, ["view"], runs=True),
+    tool("what_if", "What a faster line would gain", "Finds by experiment how much shorter the whole run gets when a line is made faster: every other thread is held while the line runs, and the held time is taken off. Use it for a program with "
+         "several threads, where the hottest line is often not the one that limits it. Each row has the line's curve of gains with ranges, its rank by gain and by time, and agrees=false where time spent misleads. next_steps uses the "
+         "result by itself afterwards. Runs the program up to about 70 times. If reliable is false the machine was busy: say so. Lines of compiled code only, built with -g; a Python program is refused with the reason.",
+         {"command": {"type": "array", "items": STR, "minItems": 1, "description": "the program and its arguments. No shell"}, "folder": {**STR, "description": "the absolute path of the folder to run it in"},
+          "safe_to_repeat": {"type": "boolean", "description": "true: running it many times does no harm. Anything else is refused"},
+          "goal": {"type": "string", "enum": ["total", "rate", "latency"], "description": "total, when left out: the whole run. rate: the time for each visit to a mark. latency: from a region's begin to its end"},
+          "at": {**STR, "description": "the mark's or region's name, for rate and latency"},
+          "lines": {"type": "array", "items": STR, "description": "FILE:LINE or function names to try; the hottest ones when left out"},
+          "blocks": {"type": "integer", "minimum": 2, "maximum": 50, "description": "runs of each line at each speed; 5 when left out. More make the ranges narrower"}}, ["command", "folder", "safe_to_repeat"], runs=True),
+    tool("sweep", "Run over threads, sizes or a setting", "Runs a program for several values of one thing and reads the curve. over=threads: how much faster more threads make it, where each thread's time went, and what stops it. over=size: how time and "
+         "memory grow, and which functions grow fastest, which finds code that is quadratic by accident. over=setting: the best value, and where the curve bends. {n} in the command, or in env, stands for the value.",
+         {"command": {"type": "array", "items": STR, "minItems": 1, "description": "the program and its arguments, with {n} where the value goes. No shell"}, "folder": {**STR, "description": "the absolute path of the folder to run it in"},
+          "safe_to_repeat": {"type": "boolean", "description": "true: running it many times does no harm. Anything else is refused"},
+          "over": {"type": "string", "enum": ["threads", "size", "setting"]}, "values": {**STR, "description": "1..8, 1000..64000 (doubling), 100..800:50 (steps of 50) or 1,2,4"},
+          "env": {"type": "object", "additionalProperties": {"type": "string"}, "description": "variables to set, such as {\"OMP_NUM_THREADS\": \"{n}\"}"},
+          "runs": {"type": "integer", "minimum": 2, "maximum": 50, "description": "runs of each value; 5 when left out"},
+          "bytes": {"type": "integer", "minimum": 1, "description": "how many bytes one unit of the setting works on, to compare with the caches"}}, ["command", "folder", "safe_to_repeat", "over", "values"], runs=True),
     tool("forms", "Read what the compiler made", "Every form a source file takes on its way to the hardware (syntax tree, intermediate representations, assembly and so on) "
          "and what each compiler pass changed. Call it with the file alone for the names, then with a form, and a pass if you want the form as it stood then. "
          "Text comes in pages of lines; next_offset says where to go on.",
@@ -321,7 +339,7 @@ class Server:
             if mid in self.open:
                 raise Bad(-32600, "That id is still in use.")
             self.open[mid] = True
-        if name in ("start_goal", "try_change", "finish_goal", "explain", "hardware", "forms", "close_up", "instruction", "find_instructions", "chip", "ask_chip"):
+        if name in ("what_if", "sweep", "start_goal", "try_change", "finish_goal", "explain", "hardware", "forms", "close_up", "instruction", "find_instructions", "chip", "ask_chip"):
             self.jobs.put((mid, modern, spec, args))
         else:
             self.call(mid, modern, spec, args)
@@ -479,6 +497,24 @@ class Server:
 
     def do_finish_goal(self, args):
         return self.run(["finish", "--brief", *["--drop"] * bool(args.get("drop")), *(["--", args["goal"]] if "goal" in args else [])])
+
+    def experiment(self, argv, args):
+        if not args["safe_to_repeat"]:
+            raise cli.Refused("This runs the program many times. Nothing was run, because safe_to_repeat is false.")
+        if not Path(args["folder"]).is_absolute() or not Path(args["folder"]).is_dir():
+            raise cli.Refused("folder must be the absolute path of a folder that exists.")
+        k = self.run([*argv, "--repeat", "--json", "--run", *self.words(args, "command")], folder=args["folder"], program=GAINS)
+        return {"id": k["id"], "kind": k["kind"], "command": k["request"]["command"], **k["result"]}
+
+    def do_what_if(self, args):
+        return self.experiment(["causal", *(f"--{k}={args[k]}" for k in ("goal", "at", "blocks") if k in args), *(f"--line={x}" for x in (self.words(args, "lines") if args.get("lines") else []))], args)
+
+    def do_sweep(self, args):
+        env = args.get("env", {})
+        if not all(isinstance(v, str) for v in env.values()):
+            raise cli.Refused("env: each variable needs a text value, such as \"{n}\".")
+        head = ["sweep", f"n={args['values']}"] if args["over"] == "setting" else ["scaling", f"--{args['over']}={args['values']}"]
+        return self.experiment([*head, *(f"--env={k}={v}" for k, v in env.items()), *(f"--{k}={args[k]}" for k in ("runs", "bytes") if k in args)], args)
 
     def do_forms(self, args):
         if not Path(args["file"]).is_file():

@@ -33,6 +33,7 @@ from pathlib import Path
 import backends
 import cli
 import closeups
+import gains
 import record
 from cli import Refused
 
@@ -55,10 +56,25 @@ def plan(kept, tried=(), metric=None) -> dict:
     """What to do about a saved answer. The command, the agent tools and the page all show this, so they can't disagree:
 
     `metric`, the program's own cost; `next`, its bottlenecks in order (see steps); `aside`, time that no change to the program can save;
-    `lines`, the costliest ones; and `limits`, how near the least possible is.
+    `lines`, the costliest ones; and `limits`, how near the least possible is. When an experiment made lines of this same program faster (gains.py),
+    its gains stand beside the shares and decide the order, because with several threads the time a line takes isn't the time it would save.
     """
-    f = fixable(kept["record"], metric)
-    return {"metric": f["metric"], "next": steps(kept, tried, metric), "aside": f["aside"], "lines": lines(kept, metric), "limits": limits(kept["record"], f["metric"])}
+    f, tests = fixable(kept["record"], metric), gains.about(kept)
+    return {"metric": f["metric"], "next": by_experiment(steps(kept, tried, metric), tests), "aside": f["aside"], "lines": by_experiment(lines(kept, metric), tests), "limits": limits(kept["record"], f["metric"]),
+            "experiment": tests and {"id": tests["id"], "when": tests["when"], "answer": tests["result"]["answer"], "reliable": tests["result"]["reliable"]}}
+
+
+def by_experiment(rows, tests) -> list[dict]:
+    """Bottlenecks or lines with what an experiment found for them, sorted by it. A bottleneck takes the word on the line that holds most of it, when that
+    is at least half of it. One made on a busy machine is shown and doesn't change the order."""
+    for r in rows:
+        spot = r if "line" in r else next((w for w in r["where"][:1] if w["share"] >= 0.5 * r["share"]), None)
+        r["experiment"] = gains.tried(tests, spot["file"], spot["line"]) if spot else None
+
+    def worth(r):
+        x = r["experiment"]
+        return max(0.0, x["value"]) if x and x["reliable"] else r["at_most"]["saves"]
+    return sorted(rows, key=lambda r: -worth(r))
 
 
 def fixable(rec, metric=None) -> dict:
@@ -961,6 +977,8 @@ def steps_text(todo, caveats=(), bold=lambda s: s) -> list[str]:
         for c in r["closer"][:2]:
             out += cli.wrap(f"Look closer: {c['shows']} {c['source'][0].upper()}{c['source'][1:]}. {c.get('ask', '')}", "     ")
             out.append("       " + cli.text(closeups.command(c)))         # in one piece, to copy
+        if r.get("experiment"):
+            out += cli.wrap(gains.said(r["experiment"]), "     ")
         for t in r["tried"]:
             out += cli.wrap(f"Tried in attempt {t['n']}: {t['note']}. Result: {VERDICT[t['verdict']]}.", "     ")
     if todo["aside"]:
@@ -968,6 +986,7 @@ def steps_text(todo, caveats=(), bold=lambda s: s) -> list[str]:
     if spots:
         out += ["", "  The costliest lines, all causes together. A better line can save up to this much:"]
         out += cli.columns([[f"  {cli.text(Path(str(l['file'])).name)}:{l['line']}", cli.part(l["share"]), f"to {cli.num(l['at_most']['cost'])} {l['at_most']['unit']}", l["text"] or ", ".join(l["causes"][:3])] for l in spots], right=(1,))
+        out += [x for l in spots if l.get("experiment") for x in cli.wrap(f"{Path(str(l['file'])).name}:{l['line']}: {gains.said(l['experiment'])}", "  ")]
     out += ["", bold("How much is left")]
     out += [x for l in left for x in cli.wrap(f"For {l['of']} the least is {cli.num(l['value'])} {l['unit']} ({l['source']}): {l['reason']}. "
                                               + (l["why"] if l["gap"] is None else f"That limit is above the cost, so it is wrong." if l["gap"] < 0.9 else f"Now it is {cli.times(l['gap'])} that."), "  ", "    ")] or ["  Not known: this hardware gives no limit for this work."]

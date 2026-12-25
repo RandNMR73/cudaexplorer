@@ -11,6 +11,7 @@ import threading
 import time
 from pathlib import Path
 
+import profile_gain
 import profile_run as run
 import profile_view as view
 from profile_run import Refused
@@ -164,5 +165,13 @@ def stopped(body):
     return j.public()
 
 
+def experiments(body):
+    return profile_gain.listed(ATTEMPTS.gains, kept(body["id"]) if body.get("id") else None)
+
+
+def experiment(body):
+    return profile_gain.one(ATTEMPTS.gains, body.get("id"))
+
+
 started.guarded = stopped.guarded = True
-API = {"state": state, "open": opened, "compare": compared, "source": source, "programs": programs, "plan": planned, "run": started, "job": job, "stop": stopped}
+API = {"state": state, "open": opened, "compare": compared, "source": source, "programs": programs, "plan": planned, "run": started, "job": job, "stop": stopped, "experiments": experiments, "experiment": experiment}
