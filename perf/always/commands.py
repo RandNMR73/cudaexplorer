@@ -274,13 +274,21 @@ def paths_change(store, args, sides) -> dict | None:
             "frames": [list(f) for f in frames], "stacks": stacks, "values": values}
 
 
+def recorded_versions(ids) -> bool:
+    """Whether both are versions in the history, named without --program."""
+    if len(ids) != 2 or not (S.home() / "history.db").is_file():
+        return False
+    with S.Store() as store:
+        return all(store.pieces(version=x, limit=1) for x in ids)
+
+
 def compare(args, bold) -> int | None:
     """`compare` between recorded runs; None leaves it to cli.py."""
     if len(args.ids) == 2 and all(Path(x).is_file() for x in args.ids):
         d = changed.compare(*([foreign.piece(foreign.read(x))] for x in args.ids))
         print(json.dumps(changed.brief(d)) if args.brief else json.dumps(d, indent=1) if args.json else changed.text(d, None, "the later one", bold, cli.wrap, cli.columns))
         return 0
-    if not (args.program or args.version or args.label or any(".." in x for x in args.ids)):
+    if not (args.brief or args.program or args.version or args.label or any(".." in x for x in args.ids) or recorded_versions(args.ids)):
         return None
     if args.since or args.until:
         raise cli.Refused("For times, give both ranges as A and B, such as 14d..7d 7d..")
@@ -320,7 +328,7 @@ def record(args, bold) -> int:
     if args.kept:
         with cli.quiet():
             code, got = recorder.record(args.run, args.version, dict(args.label or []), say=say)
-        print(json.dumps({**got, "exit": code}))
+        print(json.dumps(small(got, code)))
         return code
     code, got = recorder.record(args.run, args.version, dict(args.label or []), say=say)
     if args.json:
@@ -335,6 +343,16 @@ def record(args, bold) -> int:
             + (f" The recorder used {percent_text(c['time'])} of the program's processor time" + (f" and {percent_text(c['instructions'])} of its instructions" if "instructions" in c else "") + ", measured." if "time" in c else ""))
         say(f"See it: {cli.PROG} history --top --program {shlex.quote(got['program'])}")
     return code
+
+
+def small(got, code) -> dict:
+    """What was recorded, for an agent."""
+    w = got["whole"]
+    out = {"id": got["id"], "program": got["program"], "version": got["version"], "exit": code, "seconds": got["wall"] / 1e9, "processor_seconds": (w.get("user", 0) + w.get("system", 0)) / 1e9, "instructions": w.get("instructions"),
+           "source": "measured", "recorders_share": got["cost"], "stopped": got["stopped"]}
+    if not got["seen"]:
+        out["note"] = "Only totals were kept: the program ended before the first look, or macOS doesn't let the recorder into it."
+    return {k: changed.few(v) for k, v in out.items()}
 
 
 def words(s) -> list | None:
