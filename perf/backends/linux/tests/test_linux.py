@@ -84,6 +84,14 @@ class Reader(unittest.TestCase):
         self.assertNotIn("memory", [c["id"] for c in rec["causes"]])
         self.assertGreater(rec["unexplained"], 0.8)
 
+    def test_a_program_that_failed_says_so_first(self):
+        t = (HERE / "planted/adder.linuxlog").read_text().replace("made_up", "#", 1)
+        rec = why(self.text(t.replace("\nexit 0\n", "\nexit 139\n")))
+        self.assertEqual(rec["failed"], {"code": 139, "said": ""})
+        self.assertIn("The program failed: it ended with exit code 139.", rec["answer"])
+        for odd in ("0", "0.5", "1e29", "-3", "nan", "x"):
+            self.assertNotIn("failed", why(self.text(t.replace("\nexit 0\n", f"\nexit {odd}\n"))), odd)
+
     def test_energy(self):
         def of(line, seconds="4.00", state="yes"):
             t = (HERE / "planted/graph.linuxlog").read_text()

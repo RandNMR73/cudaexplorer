@@ -67,6 +67,8 @@ def record(log, request, path) -> dict:
     if fake:
         caveats.insert(0, MADE_UP)
     machine, detail = _machine(log)
+    code = int(log.number("exit") or 0)
+    code = code if code < 256 else 0                    # a shell knows no other
     lines = [{"file": f, "line": n, "share": min(1.0, s * on_core), "causes": [], "source": "recorded", "function": fn} for s, f, n, fn in sorted(log.lines, reverse=True)[:60]]
     rec = {"format": 1, "backend": "linux", "target": {"name": machine, "detail": detail},
            "subject": {"file": log.facts.get("program", log.name), "function": log.facts.get("program", ""), "digest": hashlib.sha256(Path(path).read_bytes()).hexdigest()},
@@ -74,7 +76,8 @@ def record(log, request, path) -> dict:
            "metric": {"name": "time of one run", "unit": "ms", "value": wall, "low": wall, "high": wall, "samples": 1, "source": "recorded"}, "limit": None,
            "causes": causes, "unexplained": left, "units": _units(log, wall), "moves": [], "spans": [], "stages": _stages(log, on_core), "lines": lines,
            "advice": [{"cause": c["id"], "try": TRY[c["id"]][0], "predicted": None, "at_most": c["share"], "why": TRY[c["id"]][1]} for c in causes if c["id"] in TRY and c["share"] >= 0.05][:3],
-           "energy": _energy(log, wall / 1e3), "caveats": caveats, "answer": (MADE_UP + " " if fake else "") + _answer(log, causes, left, clues)}
+           "energy": _energy(log, wall / 1e3), "caveats": caveats, "answer": (MADE_UP + " " if fake else "") + (f"The program failed: it ended with exit code {code}. " if code else "") + _answer(log, causes, left, clues),
+           **({"failed": {"code": code, "said": ""}} if code else {})}
     return rec
 
 

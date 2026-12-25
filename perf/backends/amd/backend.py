@@ -10,10 +10,10 @@ TITLE = "AMD GPU"
 SUFFIXES = (".cl", ".hip", ".hsaco")       # and with `--on amd`, so nobody else's files are taken: a saved rocprofv3 .csv or code.json, and all that amdobj reads
 DEPTHS = [
     {"depth": 4, "names": r"\b(instinct|mi ?[23]\d\d[ax]?|rx ?[79]\d{3}|gfx(9|10|11|12)\w*|cdna|rdna|radeon)\b", "state": "untested", "can": "causes by instruction and line, from files rocprofv3 wrote on the card",
-     "cannot": "no cause was ever checked against a card here", "do": "record with rocprofv3 there (docs/PERF_AMD.md), then python3 explorer.py why FILE --on amd", "next": "One rocprofv3 recording with PC sampling from that card, of a program whose trouble is known",
+     "cannot": "no cause was ever checked against a card here", "do": "record with rocprofv3 there (docs/PERF_AMD.md), then `python3 explorer.py why FILE --on amd`", "next": "One rocprofv3 recording with PC sampling from that card, of a program whose trouble is known",
      "proof": ["perf/backends/amd/tests/test_amd.py::Amd.test_real_samples_with_reasons"]},
     {"depth": 3, "names": r"\b(mi ?[23]\d\d[ax]?|rx ?(79|90)\d\d|gfx(90a|942|950|1100|1201))\b", "state": "simulated", "can": "what a kernel does and how many instructions run, in AMD's emulator", "cannot": "any time",
-     "do": "python3 explorer.py why KERNEL.cl --on amd --target gfx942", "next": "A recording from a card", "proof": ["perf/backends/amd/tests/test_amd.py::Amd.test_a_kernel_in_the_emulator_explains_no_time"]},
+     "do": "`python3 explorer.py why KERNEL.cl --on amd --target gfx942`", "next": "A recording from a card", "proof": ["perf/backends/amd/tests/test_amd.py::Amd.test_a_kernel_in_the_emulator_explains_no_time"]},
 ]
 # PROGRAMS stays unset: a whole program needs a real card and AMD's Linux driver, and nobody here has run one. docs/PERF_AMD.md says how it would go.
 NOT_GRADED = "Its planted programs run in the emulator with the right results and the right sign, but the emulator has no times, so no cause was ever graded on a card."
