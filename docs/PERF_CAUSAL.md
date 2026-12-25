@@ -112,5 +112,5 @@ Other tools with a number of something on one axis can use the same shape: `fit_
 
 `perf/whole/planted_gains` holds programs with a known answer: a pipeline whose hottest line nobody waits for, a lock held too long, a serial part, one thread,
 false sharing, and a loop that is quadratic by accident. What each must show was worked out by hand and written down before the first run.
-`python3 perf/whole/check_gains.py` runs the experiments, then really makes the lines faster (`-DFASTER_name=50`), times both versions, and prints every hit and miss.
+`python3 perf/whole/check_gains.py` runs the experiments, then really makes the lines faster (`-DFASTER_name=50`), times both versions, and prints every hit and miss; `--scaling` does the same for threads and sizes.
 Run it on a calm Mac. `perf/tests/test_gains.py` checks everything that doesn't depend on time.

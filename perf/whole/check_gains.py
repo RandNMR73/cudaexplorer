@@ -2,6 +2,7 @@
 
     python3 perf/whole/check_gains.py                 every planted program (planted_gains/cases.json)
     python3 perf/whole/check_gains.py --only alone.c  one (repeatable)
+    python3 perf/whole/check_gains.py --scaling       threads and sizes instead (planted_gains/scaling.json)
     --json FILE   also write every row, as it came out
 
 The expected gains in cases.json were worked out by hand from the lengths of the work, before anything ran. A row is a hit when the prediction is within
@@ -21,16 +22,16 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path[0] = str(HERE.parent)
-from whole import causal, explain  # noqa: E402
+from whole import causal, explain, scaling  # noqa: E402
 
 PLANTED = HERE / "planted_gains"
 HIT = 0.05
 PAIRS = 7
 
 
-def make(file, out, name="now", **faster) -> Path:
+def make(file, out, name="now", fixed=False, **faster) -> Path:
     exe = Path(out) / f"{Path(file).stem}-{name}"
-    subprocess.run(["/usr/bin/clang", "-O2", "-g", *(f"-DFASTER_{k}={v}" for k, v in faster.items()), str(PLANTED / file), "-o", str(exe)], check=True, capture_output=True)
+    subprocess.run(["/usr/bin/clang", "-O2", "-g", *["-DFIXED"] * fixed, *(f"-DFASTER_{k}={v}" for k, v in faster.items()), str(PLANTED / file), "-o", str(exe)], check=True, capture_output=True)
     return exe
 
 
@@ -72,6 +73,35 @@ def one(case, tmp) -> dict:
             "first": first, "first_ok": first in tied, "answer": x["answer"], "overhead": x["baseline"]["value"] / x["alone"]}
 
 
+def swept(case, tmp) -> dict:
+    """One curve and, where there is one, that of the repaired program, each held against what was written down: a list of (what, came out, right)."""
+    def ask(exe):
+        return scaling.sweep([str(exe), "{n}"], case["over"], values=case["values"])
+
+    def steep(x):
+        return sorted(g["function"] for g in x["grows"] if g["steep"])
+    x, said = ask(make(case["file"], tmp)), []
+    if case["over"] == "threads":
+        top = x["stops"][0] if x["stops"] else {"id": None, "share": 0, "where": None}
+        said.append((f"what stops it most is {case['top_stop']}", f"{top['id']} {top['share']:.0%}", top["id"] == case["top_stop"]))
+        if case.get("where"):
+            at = top["where"] and top["where"]["function"]
+            said.append((f"the line is in {case['where']}", str(at), at == case["where"]))
+    else:
+        for name, (low, high) in case["powers"].items():
+            fit = next((g["fit"] for g in x["grows"] if g["function"] == name), None)
+            said.append((f"{name} grows with a power from {low} to {high}", f"{fit['power']:.2f} ({fit['low']:.2f} to {fit['high']:.2f})" if fit else "not seen", bool(fit) and low <= fit["power"] <= high))
+        said.append((f"steep: {', '.join(case['steep']) or 'none'}", ", ".join(steep(x)) or "none", steep(x) == case["steep"]))
+    if "fixed_top_stop" in case or "fixed_steep" in case:
+        y = ask(make(case["file"], tmp, "fixed", True))
+        if case["over"] == "threads":
+            v = y["points"][-1]["speedup"]["value"]
+            said.append((f"repaired, {case['values'][-1]} threads are at least 3 times as fast as one", f"{v:.2f}", v >= 3))
+        else:
+            said.append((f"repaired, steep: {', '.join(case['fixed_steep']) or 'none'}", ", ".join(steep(y)) or "none", steep(y) == case["fixed_steep"]))
+    return {"file": case["file"], "load": x["load"], "reliable": x["reliable"], "answer": x["answer"], "said": said}
+
+
 def show(v) -> str:
     return f"{100 * v['value']:5.1f}% ({100 * v['low']:.1f} to {100 * v['high']:.1f})" if v else "-"
 
@@ -79,9 +109,25 @@ def show(v) -> str:
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--only", action="append")
+    ap.add_argument("--scaling", action="store_true")
     ap.add_argument("--json", metavar="FILE")
     a = ap.parse_args(argv)
     out = []
+    if a.scaling:
+        for case in json.loads((PLANTED / "scaling.json").read_text()):
+            if a.only and case["file"] not in a.only:
+                continue
+            with tempfile.TemporaryDirectory(prefix="perf-gains-") as tmp:
+                got = swept(case, tmp)
+            out.append(got)
+            print(f"{got['file']}  load {got['load']['before']:.1f} to {got['load']['after']:.1f}{'' if got['reliable'] else '  NOT RELIABLE: the Mac was busy'}\n  {got['answer']}")
+            for want, came, right in got["said"]:
+                print(f"  {'hit ' if right else 'MISS'}  expected: {want}; came out: {came}", flush=True)
+        every = [r for g in out for *_, r in g["said"]]
+        print(f"as expected: {sum(every)} of {len(every)}")
+        if a.json:
+            Path(a.json).write_text(json.dumps(out, indent=1))
+        return 0
     for case in json.loads((PLANTED / "cases.json").read_text()):
         if a.only and case["file"] not in a.only:
             continue

@@ -13,6 +13,8 @@ should do so whenever it doesn't know.
 | `... why --on cpu --target recorded --run ./server` | adds the kernel's own recording: every switch, interrupt, move between cores and page fault, each with its time. Needs the full Xcode, takes much longer, and only one recording can run on a Mac at a time. If it can't be made the answer comes without it and says so. If it fails halfway the program is run a third time |
 | `... why --on cpu --once --run ./deploy` | starts the program one time, watched. How long it takes with nothing added is then unknown, so the time given includes this profiler's own cost. The rest of the answer is the same, but `compare` won't set it against an answer from two runs. Not with `--target recorded` |
 
+With several threads, time spent isn't time you would save: [PERF_CAUSAL.md](PERF_CAUSAL.md) finds that out by experiment.
+
 ## The page
 
 `python3 explorer.py` starts the explorers; **Profiler** (`/profile/`) is the first. Every saved answer opens there, from its biggest bottleneck down to a line and its source.
