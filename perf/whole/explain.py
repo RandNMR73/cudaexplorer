@@ -19,7 +19,10 @@ from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
 from pathlib import Path
 
+import flame as F
+
 from . import advice as A
+from . import memory as M
 from . import others
 from . import path as P
 from . import power
@@ -42,7 +45,7 @@ class Failed(Exception):
 
 def build():
     """The library and the starter, built once for this version of their source."""
-    key = hashlib.sha256((HERE / "watch.c").read_bytes() + (HERE / "start.c").read_bytes()).hexdigest()[:16]
+    key = hashlib.sha256((HERE / "watch.c").read_bytes() + (HERE / "memory.h").read_bytes() + (HERE / "start.c").read_bytes()).hexdigest()[:16]
     out = CACHE / key
     if not (out / "start").exists():
         out.mkdir(parents=True, exist_ok=True)
@@ -266,7 +269,7 @@ class Work:
                 self.parts.append(((rest - fault_time) * t / whole, "system", "other work in the kernel", "sampled", p, tid, s, None))
 
         whole = sum(user.values())
-        for s, t in user.items():
+        for s, t in user.items() if whole else ():                       # every sample can have been in the kernel
             cause, item = self.kind(p, s)
             self.parts.append((in_user * t / whole, cause, item, "sampled", p, tid, s, None))
         if not whole and in_user:
@@ -334,7 +337,7 @@ class Work:
             return "overhead", "memory allocation"
         if any(f in GC or f.startswith(("runtime.gc", "v8::internal::Heap::CollectGarbage", "v8::internal::MarkCompact")) for f in functions):
             return "overhead", "garbage collection"
-        if any(b == "dyld" for b in near) or any(f in ("dlopen", "dlopen_from") for f in functions):
+        if next((b for b in near if not b.startswith("libsystem_")), "") == "dyld" or any(f in ("dlopen", "dlopen_from") for f in functions):
             return "launch", "loading libraries"
         python = any("ython" in os.path.basename(i[1]) for i in n.images)
         if python:
@@ -546,6 +549,7 @@ def inside(request, command, base, trivially, added, load, processes, begun, sta
         explained = 1.0
     unexplained = 1 - explained if 1 - explained > 1e-9 else 0.0            # less is only rounding
     operations = A.operations(run_, names, at, steps, wall)
+    flame, memory = drawn(run_, names, parts, by_item, wall)
     lines = [{"file": f, "line": n, "share": min(1.0, sum(c.values()) / wall), "source": "sampled" if set(c) & {"compute", "overhead", "unexplained"} else "measured",
               "causes": [{"id": i, "share": min(1.0, v / sum(c.values()))} for i, v in c.most_common(4) if i in A.CAUSES], **({"function": name} if (name := inside_of[f, n].most_common(1)[0][0]) else {})}
              for (f, n), c in sorted(by_line.items(), key=lambda x: -sum(x[1].values()))[:20] if sum(c.values()) > 0]
@@ -583,7 +587,36 @@ def inside(request, command, base, trivially, added, load, processes, begun, sta
             "metric": {"name": "wall time while watched" if once else "wall time", "unit": "s", "value": base["seconds"], "low": base["seconds"], "high": base["seconds"], "samples": 1,
                        "source": "measured"}, "limit": None, "causes": causes, "unexplained": unexplained, "units": units, "moves": [], "spans": spans,
             "timeline": {"aligned": True, "complete": False, "path": True}, **power.of(base, once, run_, work, at, base["around"]), "operations": operations, "overheads": overheads,
-            "lines": lines, "advice": A.advise(ranked, item_line, wall, item_function, crowded), "caveats": caveats, "answer": answer}
+            "lines": lines, "advice": A.advise(ranked, item_line, wall, item_function, crowded), "caveats": caveats, "answer": answer,
+            **({"memory": memory} if memory else {}), "flame": flame}
+
+
+def drawn(run, names, parts, by_item, wall) -> tuple:
+    """(flame, the record's memory): where the time went, and the memory, by the calls that led there."""
+    maker, paths = F.Maker(), {}
+
+    def path(p, stack):
+        if (p, stack) not in paths:
+            paths[p, stack] = M.frames_of(names[p], p.stacks[stack], plumbing=False)
+        return paths[p, stack]
+    time, on = defaultdict(lambda: [0.0, 0.0]), defaultdict(lambda: [0.0, 0.0])
+    for t, cause, item, _, p, _, stack, _ in parts:
+        if t > 0:
+            rows = path(p, stack) if stack in p.stacks else []
+            time[maker.stack([*rows, *([(item, "", 0, "part")] if cause != "compute" or not rows else [])])][0] += t
+    missing = wall - sum(v for v, _ in time.values())
+    if missing > 0.001 * wall:
+        time[maker.stack([("unexplained", "", 0, "part")])][0] += missing
+    for p in run.all:
+        for rows in p.samples.values():
+            for x, y in zip(rows, rows[1:]):
+                used = max(0.0, y.user - x.user) + max(0.0, y.system - x.system)
+                if used and x.stack in p.stacks:
+                    on[maker.stack(path(p, x.stack))][0] += used
+    memory = M.explain(run.all, names, maker, run.start)
+    maker.width("time", "Time, start to end", "s", "sampled", time, "The path from the program's start to its end, waiting included. It adds up to the wall time while watched.", total=wall)
+    maker.width("busy", "Processor time, all threads", "s", "sampled", on, "Time on a core, over every thread: more than the wall time when several ran at once.")
+    return maker.done(), memory
 
 
 def functools_line(names):

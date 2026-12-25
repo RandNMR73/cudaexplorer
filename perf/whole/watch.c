@@ -13,6 +13,7 @@
 #include <fcntl.h>
 #include <libproc.h>
 #include <mach-o/dyld.h>
+#include <mach-o/dyld_images.h>
 #include <mach/mach.h>
 #include <mach/mach_time.h>
 #include <netdb.h>
@@ -66,8 +67,8 @@ enum why { W_READY, W_TIMEOUT, W_TIMER, W_USER, W_CHILD, W_PORT, W_OTHER };
 #define LOG_AT 60000              // not the name of a kind of call but where this record is in memory, to know its page faults by
 #define THREADS 16384
 #define SEEN 1024
-#define NATIVE 28
-#define PYTHON 30
+#define NATIVE 48
+#define PYTHON 48
 #define ALLOC_EVERY 61
 
 typedef struct { uint64_t key, a, bytes, spent, first, last, stack; uint32_t n, failed; uint16_t kind; } Many;
@@ -84,6 +85,10 @@ typedef struct {
     uint64_t last_key, last_stack;
     uint64_t instead;           // the stack of whoever a call waited for, when that isn't this thread
     uint32_t live;
+    int64_t until;              // memory.h: bytes until the next allocation that is written down, and what they were drawn with
+    uint64_t mean, dice, took[2], bytes[2];
+    int inside;                 // in Python's allocator, whose own calls to malloc don't count again
+    int forking;
     Many many[16];
     uint32_t seen[SEEN], code[256];
 } T;
@@ -99,7 +104,7 @@ static char folder[1024];
 static _Atomic uint32_t waiting_on[4096];       // how many threads wait at an address, so that a wake is written only when it matters
 static _Atomic uint32_t fds[8192];              // our number for what a descriptor is now; 0 is not known yet
 static uint8_t fd_kind[8192];
-static uint64_t born;
+static uint64_t born, looks;                    // when we were loaded; the thread that looks at the others
 
 static inline uint64_t now(void) { return mach_absolute_time(); }
 static inline uint64_t cpu(void) { return clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID); }
@@ -147,11 +152,10 @@ static T *me(void) {
             uint32_t no = 0;
             if (atomic_compare_exchange_strong(&all[i].used, &no, 1)) { t = &all[i]; break; }
         }
-        if (!t) {
-            n = atomic_fetch_add(&made, 1);
-            if (n >= THREADS) return 0;
-            t = &all[n];
-            atomic_store(&t->used, 1);
+        while (!t) {                                            // a new one, which another thread that starts now can have taken first, by the lines above
+            uint32_t no = 0;
+            if ((n = atomic_fetch_add(&made, 1)) >= THREADS) return 0;
+            if (atomic_compare_exchange_strong(&all[n].used, &no, 1)) t = &all[n];
         }
     }
     uint32_t g = generation;
@@ -163,6 +167,8 @@ static T *me(void) {
     t->python = 0;
     t->last_key = 0;
     t->left = ALLOC_EVERY;
+    t->until = t->mean = t->inside = t->forking = 0;
+    t->took[0] = t->took[1] = t->bytes[0] = t->bytes[1] = 0;
     pthread_threadid_np(0, &t->tid);
     t->high = (uintptr_t)pthread_get_stackaddr_np(pthread_self());
     t->low = t->high - pthread_get_stacksize_np(pthread_self());
@@ -316,6 +322,7 @@ static uint64_t stack_of(T *t, void *frame) {
 // --- Go. Its threads wait for all goroutines together, so the thread's own stack says nothing about who waited ---
 
 static uintptr_t go_all, go_count, go_sleep, go_sleep_end;      // runtime.allgptr, runtime.allglen, time.Sleep
+static uintptr_t go_buckets, go_rate, go_off;                   // for memory.h: runtime.mbuckets, runtime.MemProfileRate, runtime.disableMemoryProfiling
 
 static void go_look(const struct mach_header *h, intptr_t slide) {
     if (go_all || h->magic != MH_MAGIC_64 || h->filetype != MH_EXECUTE) return;
@@ -339,6 +346,9 @@ static void go_look(const struct mach_header *h, intptr_t slide) {
         if (!strcmp(x, "runtime.allgptr")) all_ = s[i].n_value + slide;
         else if (!strcmp(x, "runtime.allglen")) count_ = s[i].n_value + slide;
         else if (!strcmp(x, "time.Sleep")) sleep_ = s[i].n_value + slide;
+        else if (!strcmp(x, "runtime.mbuckets")) go_buckets = s[i].n_value + slide;
+        else if (!strcmp(x, "runtime.MemProfileRate")) go_rate = s[i].n_value + slide;
+        else if (!strcmp(x, "runtime.disableMemoryProfiling")) go_off = s[i].n_value + slide;
     }
     for (uint32_t i = 0; i < tab->nsyms && sleep_; i++) if (!(s[i].n_type & N_STAB) && s[i].n_value + slide > sleep_ && s[i].n_value + slide < end) end = s[i].n_value + slide;
     go_sleep = sleep_; go_sleep_end = end; go_count = count_;
@@ -445,6 +455,8 @@ static void out(T *t, int kind, uint64_t t0, uint64_t a, uint64_t b, uint64_t by
     errno = e;
 }
 #define FRAME __builtin_frame_address(0)
+
+#include "memory.h"
 
 // --- descriptors ---
 
@@ -907,6 +919,7 @@ static void thread_gone(void *p) {
     t->busy = 1;
     flush(t);
     PUT(t, R_THREAD, now(), 2, 0, (uint64_t)pthread_self(), cpu(), t->allocs, t->frees, t->named);
+    heap_out(t, t);
     t->python = 0;
     t->tid = 0;
     t->allocs = t->frees = t->named = 0;
@@ -1132,6 +1145,7 @@ static void *look(void *arg) {
     T *t = me();
     if (!t) return 0;
     t->busy = 1;
+    looks = t->tid;
     PUT(t, R_THREAD, now(), 3, 0, (uint64_t)pthread_self(), 0);
     count = 0;
     uint64_t next = now();
@@ -1139,6 +1153,7 @@ static void *look(void *arg) {
         if (i % 8 == 0) refresh();
         for (int k = count - 1; k >= 0; k--) look_at(t, k);
         if (i % 4 == 0) task_out(t);
+        memory_look(t, 0);
         next += 48000;              // 2 ms
         uint64_t n = now();
         if (next < n) next = n + 24000;
@@ -1157,7 +1172,8 @@ static void image(const struct mach_header *h, intptr_t slide) {
     t->busy = 1;
     PUTS(t, R_IMAGE, d.dli_fname, strlen(d.dli_fname), now(), (uint64_t)h, slide);
     go_look(h, slide);
-    if (!py && strstr(d.dli_fname, "ython")) python_look();
+    go_memory();
+    if (!py && strstr(d.dli_fname, "ython")) { python_look(); python_memory(); }
     t->busy = b;
 }
 static int open_file(void) {
@@ -1188,6 +1204,14 @@ static void hello(int how) {
     task_out(t);
     t->busy = 0;
 }
+static void loader(void) {                       // it isn't in its own list of images
+    task_dyld_info_data_t d;
+    mach_msg_type_number_t n = TASK_DYLD_INFO_COUNT;
+    if (!task_info(mach_task_self(), TASK_DYLD_INFO, (task_info_t)&d, &n) && me()) {
+        uint64_t at = (uint64_t)((const struct dyld_all_image_infos *)d.all_image_info_addr)->dyldImageLoadAddress;
+        PUTS(me(), R_IMAGE, "/usr/lib/dyld", 13, now(), at, 0);
+    }
+}
 static void start_looking(void) {
     sigset_t most, had;
     sigfillset(&most);
@@ -1200,6 +1224,9 @@ static void start_looking(void) {
     pthread_attr_destroy(&a);
     pthread_sigmask(SIG_SETMASK, &had, 0);
 }
+// Until after_fork the child's log is still the parent's, in the same place: what it wrote would land on the parent's records.
+static void before_fork(void) { T *t = on ? me() : 0; if (t) t->forking = 1; }
+static void fork_done(void) { T *t = on ? me() : 0; if (t) t->forking = 0; }
 static void after_fork(void) {
     if (!on) return;
     on = 0;
@@ -1212,8 +1239,10 @@ static void after_fork(void) {
     T *mine = pthread_getspecific(key);
     for (uint32_t i = 0; i < made && i < THREADS; i++) if (&all[i] != mine) all[i].used = 0;
     if (!open_file()) return;
+    memory_start(1);
     on = 1;
     hello(2);
+    loader();
     for (uint32_t i = 0; i < _dyld_image_count(); i++) image(_dyld_get_image_header(i), _dyld_get_image_vmaddr_slide(i));
     start_looking();
 }
@@ -1225,9 +1254,10 @@ static void ending(void) {
     uint64_t at = now(), a = 0, f = 0, n = 0;
     uint32_t m = made;
     for (uint32_t i = 0; i < m && i < THREADS; i++)
-        if (all[i].used && all[i].generation == generation) { a += all[i].allocs; f += all[i].frees; n += all[i].named; if (&all[i] != t) flush(&all[i]); }
+        if (all[i].used && all[i].generation == generation) { a += all[i].allocs; f += all[i].frees; n += all[i].named; if (&all[i] != t) flush(&all[i]); heap_out(t, &all[i]); }
     flush(t);
     task_out(t);
+    memory_look(t, 1);
     PUT(t, R_THREAD, at, 4, dropped, now(), cpu(), a, f, n);
     t->busy = 0;
 }
@@ -1240,14 +1270,18 @@ __attribute__((constructor)) static void first(void) {
     const char *f = getenv("PERF_WHOLE_DIR");
     if (!f || strlen(f) > 1000) return;
     strlcpy(folder, f, sizeof folder);
-    all = mmap(0, sizeof(T) * THREADS, PROT_READ | PROT_WRITE, MAP_ANON | MAP_PRIVATE, -1, 0);
-    if (all == MAP_FAILED || pthread_key_create(&key, thread_gone) || !open_file()) return;
+    all = ours(sizeof(T) * THREADS, 0);
+    if (!all || pthread_key_create(&key, thread_gone) || !open_file()) return;
     generation = 1;
+    memory_start(0);
     on = 1;
     hello(1);
+    loader();
     _dyld_register_func_for_add_image(image);
     python_look();
-    pthread_atfork(0, 0, after_fork);
+    python_memory();
+    memory_on();
+    pthread_atfork(before_fork, fork_done, after_fork);
     start_looking();
 }
 

@@ -1,0 +1,37 @@
+linuxlog 1
+made_up yes
+arch x86_64
+cpu model_name Made-up EPYC
+cpu vendor_id AuthenticAMD
+cores 32
+kernel 6.9.0
+program sorter
+load 0.2
+paranoid 1
+exit 0
+wall 2.00
+user 1.97
+system 0.02
+minor_faults 420
+major_faults 0
+energy_state refused
+watched
+moment 40 running
+thread 40 40 1990000000 2000000 sorter
+counts
+2000000000,ns,duration_time,2000000000,100.00,,
+1990.00,msec,task-clock,1990000000,100.00,0.995,CPUs utilized
+37,,context-switches,2000000000,100.00,18.500,/sec
+28000,,made_up_event_0,2000000000,100.00,28.0,%  retiring
+12000,,made_up_event_1,2000000000,100.00,12.0,%  frontend_bound
+52000,,made_up_event_2,2000000000,100.00,52.0,%  bad_speculation
+8000,,made_up_event_3,2000000000,100.00,8.0,%  backend_bound
+,,,,,2.0,%  backend_bound_memory
+,,,,,6.0,%  backend_bound_cpu
+,,,,,51.0,%  bad_speculation_mispredicts
+,,,,,1.0,%  bad_speculation_pipeline_restarts
+functions cycles
+83.00%|sorter|sorter|[.] pick
+lines
+80.10%|sorter.c:9|[.] pick
+end

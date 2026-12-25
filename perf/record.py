@@ -20,7 +20,7 @@ FIELDS = {"format": int, "backend": str, "target": dict, "subject": dict, "workl
           "causes": list, "unexplained": (int, float), "units": list, "lines": list, "advice": list, "moves": list, "spans": list, "caveats": list, "answer": str}
 
 
-OPTIONAL = {"timeline": dict, "stages": list, "operations": list, "overheads": list, "energy": dict, "failed": dict}
+OPTIONAL = {"timeline": dict, "stages": list, "operations": list, "overheads": list, "energy": dict, "failed": dict, "memory": dict}
 OURS = "this profiler"                          # in a cause's `parts`, the profiler's own time: never something a fix can save
 NO_CORE = "ready, but no core was free"         # and time in which others had the cores
 WATCHED = "while watched"                       # how a metric's name ends when the profiler's own time is in it
@@ -171,6 +171,16 @@ def problems(rec) -> list[str]:
                     bad.append(f"{w}.seconds needs median <= p99 <= longest")
     if "energy" in rec:
         bad += energy.problems(rec["energy"], rec)
+    m = rec.get("memory")
+    if isinstance(m, dict) and need("memory", m, "unit", "source", "physical", "allocated", "allocations", "notes"):
+        source("memory", m)
+        for k in ("allocated", "allocations", "physical"):
+            num(f"memory.{k}", m[k])
+        for k in ("peak", "end"):
+            if k in m and need(f"memory.{k}", m[k], "footprint", "program", "error", "parts"):
+                whole = num(f"memory.{k}.footprint", m[k]["footprint"])
+                if abs(sum(x["bytes"] for x in m[k]["parts"]) - whole) > 1e-3 * whole + 100:
+                    bad.append(f"memory.{k}.parts must add up to the footprint, with a part named unexplained for the rest")
     if isinstance(rec.get("failed"), dict) and need("failed", rec["failed"], "code", "said"):
         num("failed.code", rec["failed"]["code"], 1)
     for i, o in enumerate(rec.get("overheads", [])):

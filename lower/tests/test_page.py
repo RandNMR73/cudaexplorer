@@ -143,11 +143,14 @@ def visit(folder) -> dict:
     threading.Thread(target=server.serve_forever, daemon=True).start()
     browser = subprocess.Popen([BROWSER, "--headless=new", f"--user-data-dir={folder}/profile", "--no-first-run", "--disable-extensions", "--window-size=1400,900",
                                 f"http://127.0.0.1:{server.server_port}/"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    keeper = subprocess.Popen([str(ROOT / "isa/tests/keep.sh"), f"{folder}/profile"], stdin=subprocess.PIPE, start_new_session=True)      # ends the browser even when this test is killed
     try:
         return said.get(timeout=90)
     finally:
+        keeper.stdin.close()
         browser.terminate()
         browser.wait(20)
+        keeper.wait(20)
         server.shutdown()
         server.server_close()
 
@@ -157,9 +160,10 @@ class PageTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.doc = toy()
-        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-            page(tmp)
-            cls.got = visit(tmp)
+        tmp = tempfile.mkdtemp()
+        cls.addClassCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        page(tmp)
+        cls.got = visit(tmp)
 
     def test_the_document_is_a_valid_one_of_real_size(self):
         self.assertEqual(lowering.problems(self.doc), [])

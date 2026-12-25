@@ -3,6 +3,7 @@ Without Verilator, only what needs no tool runs.
 
     python3 chip/tests/test_suite.py
 """
+import importlib
 import json
 import os
 import shutil
@@ -97,9 +98,61 @@ class WaysOn(Case):
         block = lambda title, cells, *inside: {"title": title, "all": {"cells": cells}, "inside": list(inside)}                 # noqa: E731
         layout = stages.find("layout").module
         tree = block("chip", 900, block("grid (GRID=8)", 700, block("unit", 10)), block("pad", 5), block("control", 90))
-        self.assertEqual(layout.without_memories({"blocks": tree, "memories": [{"whole": True, "module": "pad"}, {"whole": False, "module": "grid"}]}), ("grid", 700))
+        self.assertEqual(layout.without_memories({"blocks": tree, "memories": [{"whole": True, "module": "pad"}, {"whole": False, "module": "grid"}]}), ("grid (GRID=8)", 700))
         self.assertEqual(layout.without_memories({"blocks": block("chip", 9), "memories": [{"whole": True, "module": "chip"}]}), (None, 0))
         self.assertEqual(layout.without_memories({"blocks": tree, "memories": [{"whole": True}]}), (None, 0))                  # a result from before Gates said where
+
+    def test_layout_says_how_long_a_large_block_takes_and_offers_a_small_one(self):
+        layout, d = stages.find("layout").module, folder.Folder(folder.SHIPPED[1])
+        block = lambda title, cells, *inside: {"title": title, "all": {"cells": cells}, "inside": list(inside)}                 # noqa: E731
+        data = lambda cells, *inside: {"top": "grid", "blocks": block("grid", cells, *inside)}                                 # noqa: E731
+        with self.assertRaises(Refused) as got:
+            layout.ready(d, data(41491), False)
+        self.assertEqual(got.exception.plain, "This block has 41,491 cells, and laying it out takes over ten minutes, perhaps 25, with half of this computer's cores busy. "
+                         "It can be stopped at any time, but then nothing is kept.")
+        ask = got.exception.ask
+        self.assertEqual((ask["stage"], ask["value"], ask["other"]), ("gates", "grid (GRID=2)", {"option": "large", "value": True, "do": "Lay out all 41,491 cells"}))
+        self.assertIn("Run Gates with top='grid (GRID=2)'", str(got.exception))
+        self.assertTrue(str(got.exception).endswith("Or: Give large=true."))
+        self.assertEqual(layout.ready(d, data(41491), True), "; 41,491 cells, usually over ten minutes, perhaps 25 in all")
+        self.assertEqual([layout.lasts(n) for n in (200, 890, 3128, 12722)], ["under a minute", "under a minute", "about 2 minutes", "about 8 minutes"])
+        with self.assertRaises(Refused) as got:                            # a block of the design that is small enough comes before the one chip.json names
+            layout.ready(d, data(9000, block("memory", 6000), block("chip", 4000)), False)
+        self.assertEqual(got.exception.ask["value"], "chip")
+        small = {**data(9000), "given": {"GRID": 2}}
+        with self.assertRaises(Refused) as got:                            # it is the small one already
+            layout.ready(d, small, False)
+        self.assertEqual(got.exception.ask["option"], "large")
+
+    def test_another_stage_says_that_it_is_layout_that_asks(self):
+        stages.find("layout")
+        f = importlib.import_module("chip_stage_layout.run").for_layout
+        self.assertEqual(f({"option": "period_ns"}), {"option": "period_ns", "stage": "layout"})
+        self.assertEqual(f({"option": "top", "stage": "gates", "other": {"option": "large"}}), {"option": "top", "stage": "gates", "other": {"option": "large", "stage": "layout"}})
+        self.assertEqual((f(None), f({"stage": "gates"})), (None, {"stage": "gates"}))
+
+    def test_openroad_gets_half_of_the_cores(self):
+        stages.find("layout")
+        self.assertEqual(importlib.import_module("chip_stage_layout.run").THREADS, max(1, os.cpu_count() // 2))
+
+    def test_power_does_not_take_the_run_of_another_size(self):
+        other = stages.find("power").module.other_size
+        ports = {"a": {"direction": "input", "bits": [2, 3]}, "q": {"direction": "output", "bits": [4]}}
+        self.assertEqual([other({"N": 2}, ports, {"dut.a": n}, "dut.") for n in (8, 2)] + [other({}, ports, {"dut.a": 8}, "dut.")], [True, False, False])
+
+    def test_power_reads_names_with_brackets(self):
+        stages.find("power")
+        file = self.tmp / "run.json"
+        file.write_text('Warning: a thing\n[\n{"name": "u1/a\\[1\\]$_DFF_", "internal": 1e-6, "switching": 2e-6, "leakage": 3e-9}\n]\n')
+        self.assertEqual(importlib.import_module("chip_stage_power.energy").table(file), {"u1/a[1]$_DFF_": (1e-6, 2e-6, 3e-9)})
+
+    def test_a_block_can_have_other_parameters(self):
+        d = folder.Folder(folder.SHIPPED[1])
+        self.assertEqual((d.small, d.block("grid"), d.block("grid(GRID=2, OVERLAP=0)")), ("grid (GRID=2)", ("grid", {}), ("grid", {"GRID": 2, "OVERLAP": 0})))
+        for text, why in (("nobody", "There is no block nobody"), ("grid (GRIT=2)", "grid has no parameter GRIT"), ("grid (GRID=$(x))", "grid has no parameter"), ("grid; x", "There is no block")):
+            self.assertIn(why, d.block(text)[1])
+            self.assertIsNone(d.block(text)[0])
+        self.assertIn("small should be", self.design(a_DOT_sv="module a; endmodule", chip_DOT_json='{"small": "b"}').wrong[0]["text"])
 
 
 class Reading(Case):

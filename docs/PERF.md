@@ -8,6 +8,7 @@ folder there ([how to add one](../perf/ADDING_HARDWARE.md)) appears in all three
 From any folder: `python3 /path/to/cudaexplorer/explorer.py why FILE`. What it prints has that path already, so it can be pasted as it is.
 
     python3 explorer.py hardware                  what can be explained here, and what the rest needs
+    python3 explorer.py hardware "EPYC 9654"      how deep it goes for any processor, known here or not, and the next step
     python3 explorer.py why FILE:FUNCTION         run it and say what limits it
     python3 explorer.py why train.py              a Python file, run as a whole program
     python3 explorer.py why --run COMMAND...      a whole program with its arguments; it can run it twice: see --once
@@ -17,7 +18,8 @@ From any folder: `python3 /path/to/cudaexplorer/explorer.py why FILE`. What it p
     python3 explorer.py next [ID]                 the bottlenecks in order, and the most each could save; nothing runs
     python3 explorer.py optimize | try | attempts | finish     change the code and prove each gain (OPTIMIZE.md)
 
-Whole programs on this Mac, with every overhead by name: [PERF_WHOLE.md](PERF_WHOLE.md). `hardware` lists the languages that were tried. For a program that macOS
+Any Linux machine, whatever its processor: [PERF_LINUX.md](PERF_LINUX.md). A file from another tool: [PERF_TRACE.md](PERF_TRACE.md). A chip nobody here has:
+[PERF_MODEL.md](PERF_MODEL.md). Whole programs on this Mac, with every overhead by name: [PERF_WHOLE.md](PERF_WHOLE.md). `hardware` lists the languages that were tried. For a program that macOS
 protects, such as `/bin/sh`, there are only totals.
 The GPU of this Mac, for `.metal` files and programs that use Metal: [PERF_METAL.md](PERF_METAL.md).
 
@@ -60,11 +62,12 @@ For Claude Code: `claude mcp add perf -- python3 /path/to/perf/mcp.py`.
 
 | Tool | |
 | --- | --- |
-| `hardware` | what there is, whether it is ready, its cost and its targets |
+| `hardware` | what there is, whether it is ready, its cost and its targets; with `name`, how deep it goes for any processor and the next step |
 | `explain` | runs a function and gives a summary with the record's id |
 | `read_record` | one part of a record, in pages, and for one unit if asked |
 | `look` | single cycles of a record, for hardware that keeps them, such as [RTL](PERF_RTL.md): pipeline rows and signals |
 | `compare` | what changed between two records |
+| `flame` | memory and time in a whole program, by path of calls, by line or by function, and what changed since an earlier answer |
 | `history` | saved records |
 | `next_steps` | a record's bottlenecks in order, with the most each could save |
 | `start_goal`, `try_change`, `goal`, `finish_goal` | make it faster and prove it: [OPTIMIZE.md](OPTIMIZE.md) |

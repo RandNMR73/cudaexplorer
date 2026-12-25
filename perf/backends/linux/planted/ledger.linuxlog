@@ -1,0 +1,24 @@
+linuxlog 1
+made_up yes
+arch riscv64
+cpu isa rv64gcv
+cpu uarch made,up-core
+cores 8
+kernel 6.6.0
+program ledger
+load 0.2
+paranoid 1
+exit 0
+wall 6.00
+user 1.10
+system 0.10
+minor_faults 420
+major_faults 0
+no_perf perf isn't installed
+energy_state refused
+watched
+moment 25 running
+moment 95 futex_wait_queue
+thread 120 13 600000000 10000000 ledger
+thread 120 13 600000000 10000000 ledger
+end
