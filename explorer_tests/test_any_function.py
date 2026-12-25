@@ -113,7 +113,8 @@ class AnyFunction(unittest.TestCase):
 
     def test_the_memory_map_names_its_buffers(self):
         got = memory.trace(C, function="near")
-        self.assertEqual([(a["name"], a["reads"], a["bytes"]) for a in got["arrays"]], [("p", 512, 3072)])
+        n = 4096                                     # made up, the same size that `why` starts from: two reads and twelve bytes for each element
+        self.assertEqual([(a["name"], a["reads"], a["bytes"]) for a in got["arrays"]], [("p", 2 * n, 12 * n)])
         self.assertEqual([r["array"] for r in got["rows"]], ["p"] * len(got["rows"]))
         self.assertFalse(any("em_" in x for x in got["notes"]))
         self.assertEqual({a["name"] for a in memory.trace(CPP, lang="c++", warm=True)["arrays"]}, {"a", "b"})
