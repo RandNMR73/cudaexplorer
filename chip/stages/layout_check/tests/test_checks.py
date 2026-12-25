@@ -108,6 +108,13 @@ class Checks(unittest.TestCase):
         self.assertEqual((r["status"], r["messages"][0]["code"]), ("fail", "LOGIC"))
         self.assertTrue(r["data"]["logic"]["open"])
 
+    def test_inputs_that_do_the_same_may_be_swapped_and_no_others(self):
+        """OpenROAD swaps the A and B of an AND when that is faster. In an a21oi, !((A1 & A2) | B1), A1 and A2 may be swapped, and A1 and B1 may not."""
+        cell = r"(sky130_fd_sc_hd__(?:a21oi|a21o|o21a|o21ai|a21boi)_\d+ [^;]*?\.)A1(\([^)]*\)[^;]*?\.)%s(\()"
+        swap = lambda other: lambda s: re.sub(cell % other, rf"\1{other}\2A1\3", s, count=1)                                     # noqa: E731
+        self.assertEqual(self.again(**{"route.v": swap("A2")})["data"]["logic"]["status"], "pass")
+        self.assertEqual(self.again(**{"route.v": swap("B1")})["data"]["logic"]["status"], "fail")
+
     def test_the_routers_patches_reach_the_layout_file(self):
         """OpenROAD adds a patch to a piece of metal that would be too small, and loses it when wires are extracted. A DEF written after that breaks the rule for the least area (m1.6 to m4.4)
         without a word from OpenROAD. So the DEF is written before, and this is what it would be without the patches."""

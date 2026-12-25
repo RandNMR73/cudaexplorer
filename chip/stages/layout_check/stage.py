@@ -145,16 +145,20 @@ def same(job, p, klayout, scripts, layout, top, m, tmp) -> dict:
     pins = [q for q in m.d.pins if q[2] != "INOUT" and q[3] in METAL[p.kit.name]]
     (tmp / "ports.json").write_text(json.dumps([[q[0], f"{METAL[p.kit.name][q[3]]}/{PORTS[p.kit.name][1]}", (q[4] + q[6]) / 2 / m.u, (q[5] + q[7]) / 2 / m.u] for q in pins]))
     reached = read(klayout, tmp, "ports", job.out / "wiring.lvsdb", tmp / "ports.json", what="Reading the ports")
+    # A cell with nothing in it in the library's circuits, such as the diode against charge, is dropped by KLayout on both sides: no wire to it is compared, and the result says so
+    kinds = {c[0].lower() for c in got["circuits"] if c[0]}
+    idle = {*p.kit.fill, p.kit.env["TAP_CELL_NAME"]}
+    empty = {n for n, c in m.d.cells.items() if c[0].lower() not in kinds and c[0] not in idle}
     lost = []
     for q in pins:
-        want = {c for c, _ in m.d.nets.get(q[1], ([],))[0] if c in m.d.cells}
+        want = {c for c, _ in m.d.nets.get(q[1], ([],))[0] if c in m.d.cells} - empty
         # A cell without inputs gives a constant: inside it, its output is power or ground itself
         constant = any("input" not in p.library.cells[m.d.cells[c][0]].pins.values() for c in want if m.d.cells[c][0] in p.library.cells)
         for name, cells in (reached["wires"].get(x, ["", []]) for x in reached["ports"].get(q[0], [None])):
             have = {m.cell(at) for at in cells}
             if have != want and not (constant and re.search(r"\b(VSS|VDD|VGND|VPWR)\b", name)):
                 lost.append({"port": q[0], "net": q[1], "box": [v / m.u for v in q[4:]], "missing": sorted(want - have), "extra": sorted(str(c) for c in have - want)})
-    return {**got, "match": "Netlists match" in said and not lost, "ports": len({q[0] for q in pins}), "lost": lost}
+    return {**got, "match": "Netlists match" in said and not lost, "ports": len({q[0] for q in pins}), "lost": lost, "empty": len(empty), "empty_kinds": sorted({m.d.cells[n][0] for n in empty})}
 
 
 def apart(names) -> dict:
@@ -308,6 +312,8 @@ def told(job, record, p, layout, found, wiring, logical, m) -> dict:
             for x in items:
                 w.writerow([kind, x["rule"], x["text"], *(x["box"] or [""] * 4), x.get("cell") or "", " ".join(x["nets"])])
     caveats = []
+    if wiring and wiring["empty"]:
+        caveats.append(f"The wires to {wiring['empty']:,} cells weren't compared, since the library's circuits have nothing in them: {', '.join(map(short, wiring['empty_kinds']))}.")
     if n > len(marks):
         caveats.append(f"Only the first {len(marks):,} places are listed.")
     if not wiring:
@@ -333,5 +339,5 @@ def told(job, record, p, layout, found, wiring, logical, m) -> dict:
     answer = (", ".join(parts[:-1]) + ", and " + parts[-1] if len(parts) > 1 else parts[0]) + "." + (" The transistor layers weren't checked." if found["left_out"] else "")
     every = [{k: x[k] for k in ("rule", "text", "box", "nets")} for x in [*differ, *marks] if x["box"]]
     return {"status": "fail" if bad else "pass" if wiring and logical["status"] == "pass" else "unknown", "answer": answer, "messages": messages, "numbers": numbers, "tables": tables, "outputs": outputs, "caveats": caveats,
-            "data": {"marks": every[:3000], "rules": {r: plain(r, a)[0] for r, a in found["rules"]}, "by_rule": dict(per), "by_owner": dict(by), "wiring": wiring and {"match": wiring["match"], "differ": differ[:1000]}, "logic": logical,
+            "data": {"marks": every[:3000], "rules": {r: plain(r, a)[0] for r, a in found["rules"]}, "by_rule": dict(per), "by_owner": dict(by), "wiring": wiring and {"match": wiring["match"], "ports": wiring["ports"], "not_compared": wiring["empty"], "differ": differ[:1000]}, "logic": logical,
                      "process": record["process"], "corner": record["corner"], "basis": basis, "transistors": not found["left_out"], "layout": record["identity"]}}
