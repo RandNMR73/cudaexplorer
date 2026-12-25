@@ -5,9 +5,11 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -65,6 +67,43 @@ class Real(unittest.TestCase):
         for name, words in (("heat healthy", ("60", "0", "0")), ("heat uneven", ("60", "2", "200")), ("heat slower", ("60", "1", "-200"))):
             with self.subTest(name):
                 self.heat(name, *words)
+
+    def ends(self, argv, seconds, all_of_it=True, **env):
+        """The program's exit code, when it and everything it started end in time. Nothing is left running either way."""
+        p = subprocess.Popen(argv, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={**os.environ, "TINY_MPI_N": "4", "JOB_LOGS": str(self.at / "ends"), **env})
+        try:
+            code = p.wait(seconds)
+            for _ in range(100 if all_of_it else 0):
+                try:
+                    os.killpg(p.pid, 0)
+                except (ProcessLookupError, PermissionError):
+                    return code
+                time.sleep(0.1)
+            if all_of_it:
+                self.fail(f"{argv} left processes behind")
+            return code
+        except subprocess.TimeoutExpired:
+            self.fail(f"{argv} hung for {seconds} s")
+        finally:
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                pass
+
+    @unittest.skipUnless(CC, "no C compiler")
+    def test_never_hangs(self):
+        heat = str(self.at / "heat")
+        with self.subTest("the shell gives rank 0 a child that isn't its own, as it does with the reader of a pipe"):       # hung for hours on 2026-12-25
+            self.assertEqual(self.ends(["/bin/sh", "-c", f"sleep 60 & exec '{heat}' 5 0 0"], 20, all_of_it=False), 0)
+        with self.subTest("the recorder can't write its logs"):
+            self.assertEqual(self.ends([heat, "5", "0", "0"], 20, JOB_LOGS="/nowhere/at/all"), 0)
+        with self.subTest("a rank dies"):
+            p = subprocess.Popen([heat, "10000000", "0", "0"], start_new_session=True, stdout=subprocess.DEVNULL, env={**os.environ, "TINY_MPI_N": "4", "TINY_MPI_SECONDS": "4", "JOB_LOGS": str(self.at / "dies")})
+            time.sleep(1)
+            child = subprocess.run(["pgrep", "-P", str(p.pid)], capture_output=True, text=True, timeout=10).stdout.split()
+            self.assertEqual(len(child), 3)
+            os.kill(int(child[0]), signal.SIGKILL)
+            self.assertLess(p.wait(20), 0)
 
     def test_train(self):
         for name, words in (("train healthy", ()), ("train input", ("--slow-input", "1")), ("train missing", ())):

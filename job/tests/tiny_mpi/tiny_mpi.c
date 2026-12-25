@@ -33,11 +33,13 @@ int PMPI_Init(int *a, char ***b) {
   S = mmap(NULL, sizeof *S, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANON, -1, 0);
   if (S == MAP_FAILED) no("shared memory");
   for (int i = 1; i < n; i++) { pid_t p = fork(); if (p < 0) no("more processes"); if (p == 0) { me = i; break; } others[i] = p; }
+  const char *limit = getenv("TINY_MPI_SECONDS");
+  alarm(limit ? (unsigned)atoi(limit) : 60);                 /* in every process: when one dies the others would wait for it for ever */
   meet();
   return 0;
 }
 int PMPI_Init_thread(int *a, char ***b, int want, int *got) { *got = want; return PMPI_Init(a, b); }
-int PMPI_Finalize(void) { meet(); if (me) { fflush(NULL); _exit(0); } for (int i = 1; i < n; i++) waitpid(others[i], NULL, 0); return 0; }
+int PMPI_Finalize(void) { meet(); if (me) { fflush(NULL); _exit(0); } /* its own processes only: a shell can give it others, such as the reader of its output */ for (int i = 1; i < n; i++) waitpid(others[i], NULL, 0); return 0; }
 int PMPI_Comm_rank(MPI_Comm c, int *r) { (void)c; *r = me; return 0; }
 int PMPI_Comm_size(MPI_Comm c, int *s) { (void)c; *s = n; return 0; }
 int MPI_Comm_rank(MPI_Comm c, int *r) { return PMPI_Comm_rank(c, r); }
