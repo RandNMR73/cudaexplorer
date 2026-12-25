@@ -305,7 +305,7 @@ int main(void) { pthread_t t[8]; pthread_mutex_lock(&door); for (int i = 0; i < 
 
     def test_a_thread_seen_only_inside_the_kernel(self):
         p, clock = R.Process("none"), SimpleNamespace(at=lambda t: t)
-        p.samples[7] = [SimpleNamespace(t=t, user=0.0, system=t, stack=1) for t in (0.0, 0.5, 1.0)]
+        p.samples[7] = [SimpleNamespace(t=t, user=0.0, system=t, state=R.RUNNING, stack=1) for t in (0.0, 0.5, 1.0)]
         work = explain.Work(SimpleNamespace(clocks={(p, 7): clock}, states=None), {p: None})
         work.in_call = work.faults = lambda *_: 0
         work.thread(p, 7, [SimpleNamespace(a=0.0, b=1.0)])
