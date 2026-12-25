@@ -18,6 +18,7 @@ os.environ["KERNEL_EXPLORER_HOME"] = HOME.name             # before anything rea
 sys.path[:0] = [str(ROOT / "cpu"), str(ROOT / "profiler"), str(ROOT / "perf")]
 import callers  # noqa: E402
 import flame  # noqa: E402
+import parts  # noqa: E402
 import profile_api as api  # noqa: E402
 import profile_run as run  # noqa: E402
 import profile_view as view  # noqa: E402
@@ -397,6 +398,31 @@ class Server(unittest.TestCase):
         save(program("20260102-000003-cccc", when=999))
         self.assertFalse(self.ask("open", {"id": "20260102-000003-cccc"})[1]["flame"])
         self.assertEqual(self.ask("flame", {"id": "20260102-000003-cccc"})[0], 422)
+
+    def test_labels_and_locks(self):
+        """What the page draws comes from the record, a file only a lock names can be opened, and an answer without them says so."""
+        other = HERE / "locks.c"
+        other.write_text("int table;\n")
+        t = None
+        for ns in [10 ** 6] * 195 + [9 * 10 ** 6] * 5:
+            t = parts.add(t, ns)
+        slow = {"over": 1.6e-3, "count": 5, "looked_at": 5, "few": False, "extra": .04, "both": 0, "source": "measured", "ordinary": None, "examples": [], "groups": [
+            {"count": 5, "reason": "waiting for a lock", "cause": "sync", "seconds": 8e-3, "part": 1.0, "file": str(SCRIPT), "line": 2, "by": {"lock": "table", "thread": "p 1 thread 7", "file": str(other), "line": 1, "seconds": .04}, "detail": None, "source": "measured"}]}
+        row = {"name": "table", "kind": "lock", "waited": t, "held": t, "busy": .5, "taken_at": [], "held_by": [{"file": str(other), "line": 1, "threads": ["p 1 thread 7"], "seconds": .04, "while": []}], "waiters": [], "woken_by": [],
+               "handed_over": 0.0, "holder_unseen": 0.0, "over_time": [0.0, .04], "source": "measured"}
+        k = save(program("20260102-000004-dddd", labels=[{"name": "request", "kind": "region", "from": "program", "file": str(SCRIPT), "line": 1, "count": 200, "time": t, "waits": [], "slow": slow, "source": "measured"}],
+                         locks={"rows": [row], "chains": [], "orders": [], "system": {"locks": 0, "waited": 0.0}}))
+        self.assertEqual(record.problems(k["record"]), [])
+        opened = self.ask("open", {"id": k["id"]})[1]
+        self.assertTrue(opened["marks"])
+        self.assertEqual([(m["kind"], m["name"]) for m in opened["moments"]], [("lock", "table"), ("slow", "request")])
+        got = self.ask("moments", {"id": k["id"]})[1]
+        self.assertEqual(sum(b[2] for b in got["labels"][0]["boxes"]), 200)
+        self.assertEqual(sum(b[2] for b in got["labels"][0]["boxes"] if b[0] >= slow["over"]), 5)
+        self.assertEqual((got["labels"][0]["full"]["reasons"][0]["count"], got["locks"]["times"]), (5, [[0.0, .04]]))
+        self.assertEqual(self.ask("source", {"id": k["id"], "file": str(other)})[0], 200)
+        save(program("20260102-000005-eeee"))
+        self.assertFalse(self.ask("open", {"id": "20260102-000005-eeee"})[1]["marks"])
 
     def test_a_changed_file_is_said(self):
         k = save(program("20260101-000000-bbbb", when=1))
