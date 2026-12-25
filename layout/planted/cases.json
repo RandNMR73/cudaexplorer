@@ -1,0 +1,22 @@
+{"about": "What each program is planted with, written before the tool ran on it. `answer` is the way out the tool must name (null: it must recommend nothing), `data` and `fields` what it must blame, `worse` a change it must have tried and turned down. `fixed`: the same program with that change really made, to hold the prediction against. `set` tuned: used while the tool was made. held: written afterwards and run once.",
+ "structs": {"file": "holes.c",
+  "Sensor": {"bytes": 40, "holes": [[1, 7], [17, 3], [25, 7]], "better": 24, "changeable": true},
+  "Tight": {"bytes": 24, "holes": [[23, 1]], "better": null, "changeable": true},
+  "Header": {"bytes": 24, "holes": [[1, 3], [9, 7]], "better": 16, "changeable": false},
+  "Wire": {"bytes": 7, "holes": [], "better": null, "changeable": false},
+  "Port": {"bytes": 12, "holes": [[5, 3]], "better": null, "changeable": false},
+  "Pair": {"bytes": 24, "holes": [[2, 6], [18, 6]], "better": 16, "changeable": true},
+  "Bits": {"bytes": 24, "holes": [[3, 5], [17, 7]], "better": 16, "changeable": true},
+  "Tail": {"bytes": 24, "holes": [[1, 7], [17, 3]], "better": 16, "changeable": true}},
+ "programs": [
+  {"file": "lookup.c", "set": "tuned", "data": "players", "type": "Player", "fields": ["score"], "answer": ["split", "arrays"], "fixed": "lookup_fixed.c", "faster": true},
+  {"file": "counters.c", "set": "tuned", "data": "stats", "fields": ["found", "missed"], "threads": ["finder", "misser"], "answer": ["apart"], "fixed": "counters_fixed.c", "faster": true, "sharing": true},
+  {"file": "column.c", "set": "tuned", "data": "table", "fields": [], "answer": ["turn"], "fixed": "column_fixed.c", "faster": true},
+  {"file": "together.c", "set": "tuned", "data": "bodies", "type": "Body", "fields": ["x", "y", "z", "vx", "vy", "vz", "mass", "charge"], "answer": null, "worse": ["arrays"], "fixed": "together_split.c", "faster": false},
+  {"file": "letters.cpp", "set": "tuned", "data": "slots", "type": "Slot", "fields": ["vowels", "others"], "threads": ["count"], "answer": ["pad"], "fixed": "letters_fixed.cpp", "faster": true, "sharing": true},
+  {"file": "tree.c", "set": "tuned", "data": "n", "type": "Node", "fields": ["key", "left", "right"], "answer": ["split"], "fixed": "tree_fixed.c", "faster": true},
+  {"file": "goods.c", "set": "tuned", "data": "goods", "type": "Good", "fields": ["price", "stock"], "answer": ["order", "split"], "fixed": "goods_fixed.c", "faster": true},
+  {"file": "healthy.c", "set": "tuned", "data": null, "answer": null},
+  {"file": "scratch.c", "set": "tuned", "data": null, "answer": null, "says": ["reuse", "unread"]},
+  {"file": "points.rs", "set": "tuned", "data": "points", "type": "Point", "fields": ["height"], "answer": ["split", "arrays"]}
+ ]}
