@@ -181,7 +181,7 @@
     for (const e of $("out").querySelectorAll("tr[data-row]")) e.classList.toggle("on", +e.dataset.row === row);
     const e = row == null ? null : $("i" + row);
     $("code").setAttribute("aria-activedescendant", e ? e.id : "");
-    if (e && scroll) e.scrollIntoView({ block: "nearest" });
+    if (e && scroll) KX.show(e);
   }
   async function choose(r) {
     row = r; mark(true); address();
@@ -205,7 +205,7 @@
     try {
       const x = await call("open", body);
       L = x; got = {}; row = null; sm = zoom = null; warps = null; answered = "l1";
-      document.title = `${L.title}: launch`;
+      document.title = `${L.title} · CUDA launch`;
       if (want.row != null && L.listing.some((r) => r[0] === want.row)) row = want.row;
       const r = row;
       $("find").value = ""; listing(); choose(r);
@@ -221,7 +221,7 @@
   }
   function follow() {
     const q = new URLSearchParams(location.hash.slice(1)), id = q.get("launch") ? "launch=" + q.get("launch") : q.get("example") ? "example=" + q.get("example") : null, want = { view: q.get("view"), row: /^\d+$/.test(q.get("row") || "") ? +q.get("row") : null };
-    return open(q.get("answer") ? { answer: q.get("answer") } : { key: id || "example=choose" }, want);
+    return open(q.get("answer") ? { answer: q.get("answer") } : { key: id || "example=blend" }, want);
   }
   function file(list) {
     const f = list[0];
@@ -232,19 +232,25 @@
     r.readAsDataURL(f);
   }
 
+  const own = () => [h("p", {}, "This page only reads recordings. To record a launch of your own kernel, run this in a terminal. It runs the kernel on an NVIDIA L4 in your own Modal account, costs 2 to 4 cents, and asks before it starts. The recording then opens here."), KX.command(`${KX.me} launch take KERNEL.cu`)];
+  function record() {
+    $("about").className = "help";
+    $("about").replaceChildren(h("h2", {}, "Record your own kernel"), ...own(), h("p", { style: "margin-top:12px" }, h("button", { class: "btn", onclick: () => $("about").close() }, "Close")));
+    $("about").showModal();
+  }
   function help() {
     $("about").className = "help";
-    $("about").replaceChildren(h("h2", {}, "Launch"), h("p", {}, "One launch of a CUDA kernel was recorded once. The seven views read that recording: they run nothing and cost nothing."),
+    $("about").replaceChildren(h("h2", {}, "CUDA launch"), h("p", {}, "One launch of a CUDA kernel was recorded once. The seven views read that recording: they run nothing and cost nothing."),
       h("dl", {}, [["1 to 8", "Go to a view"], ["Up and down", "The instruction before and after, in the list"], ["Drag across an SM", "Zoom to that part"], ["Esc", "Choose no instruction"], ["⌘K", "All commands"]].flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, b)])),
       h("h3", {}, "Where a number comes from"), h("div", {}, Object.keys(L ? L.kinds : {}).map((k) => h("p", {}, kind(k)))),
-      h("h3", {}, "Record your own"), h("p", {}, "In a terminal: python3 explorer.py launch take KERNEL.cu. It runs on an L4 in your Modal workspace, costs 2 to 4 cents, and asks first. Nothing on this page can spend money."),
+      h("h3", {}, "Record your own"), ...own(),
       h("p", { style: "margin-top:12px" }, h("button", { class: "btn", onclick: () => $("about").close() }, "Close")));
     $("about").showModal();
   }
-  const palette = KX.palette(() => [...NAMES.map(([id, t], i) => [t, () => pickTab(id), String(i + 1)]), ["Open a file", () => $("file").click()], ...S.examples.map((e) => ["Example: " + e.title, () => open({ key: e.key })]), ["Light or dark", KX.flip], ["Help", help, "?"]]);
+  const palette = KX.palette(() => [...NAMES.map(([id, t], i) => [t, () => pickTab(id), String(i + 1)]), ["Open a file", () => $("file").click()], ["Record your own kernel", record], ...S.examples.map((e) => ["Example: " + e.title, () => open({ key: e.key })]), ["Switch light and dark", KX.flip], ["Help", help, "?"]]);
   const pickTab = KX.tabs($("tabs"), NAMES, (id) => { tab = id; show(); }, "launch.tab");
   $("commands").addEventListener("click", palette); $("help").addEventListener("click", help);
-  $("open").addEventListener("click", () => $("file").click());
+  $("record").addEventListener("click", record); $("open").addEventListener("click", () => $("file").click());
   $("file").addEventListener("change", () => { file($("file").files); $("file").value = ""; });
   $("pick").addEventListener("change", () => open({ key: $("pick").value }, { view: tab }));
   $("find").addEventListener("input", listing);

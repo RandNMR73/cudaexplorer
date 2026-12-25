@@ -26,7 +26,7 @@ def serve(port, browser):
         raise SystemExit(f"Port {port} is taken. Choose another with --port.") from err
     server.write_state(httpd.server_port, key)
     url = f"http://127.0.0.1:{httpd.server_port}"
-    print(f"Program profiler: {url}/profile/\nCPU explorer: {url}/cpu/\nAMD GPU explorer: {url}/amd/\nTenstorrent explorer: {url}/tt/\nRTL explorer: {url}/rtl/\nChip designer: {url}/chip/\nRaspberry Pi and microcontrollers: {url}/embedded/\nChip forensics: {url}/forensics/\nGPU explorer, recorded example: {url}/ide/#p=scratch&t=guest_kernel", flush=True)
+    print("\n".join(f"{p['name']}: {url}{p['path']}" for p in control.pages()), flush=True)
     if browser:
         webbrowser.open(url + "/cpu/")
     signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))
@@ -510,7 +510,7 @@ def bench(args):
     import anyfn
     import deep
     args.file, function = deep.parts(args.file)
-    source = Path(args.file).read_text()
+    source = core.near(args.file)
     if args.file.endswith(".py"):
         return bench_python(args, source)
     lang = deep.language(args.file)
@@ -593,9 +593,7 @@ def amd_place(args):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="explorer.py", description="Kernel explorers for CPU, NVIDIA and AMD GPUs, and Tenstorrent, on this computer.",
-                                     epilog="Also: lower FILE, every form it takes on the way to the hardware (lower FILE --help); why FILE[:FUNCTION], history, compare and hardware, which say what limits a function. See docs/PERF.md; rtl, which follows one through a hardware design. See docs/PERF_RTL.md. "
-                                            "And isa, which looks up any instruction. See isa/FORMAT.md.")
+    parser = argparse.ArgumentParser(prog="explorer.py", description="Kernel explorers for CPU, NVIDIA and AMD GPUs, and Tenstorrent, on this computer.")
     control.options(parser)
     sub = parser.add_subparsers(dest="verb")
     control.add(sub)

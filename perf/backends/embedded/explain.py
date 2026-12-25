@@ -76,11 +76,11 @@ def _metric(values):
 def _answer(causes, left, extra):
     slow = next((c for c in causes if c["id"] != "compute"), None)
     top = causes[0] if causes else None
-    if not top or left > max(0.5, top["share"]):
+    if not top or left > top["share"]:
         text = f"This recording doesn't say why: {left:.0%} of the time is unexplained."
         return text + (f" It does show {slow['share']:.0%} going to {slow['detail']}." if slow and slow["share"] >= 0.05 else "")
     if top["id"] == "compute":
-        text = f"Mostly useful work: {top['share']:.0%} of the time is {top['detail']}."
+        text = f"{'Mostly useful work' if top['share'] >= 0.5 else 'The largest part is useful work'}: {top['share']:.0%} of the time is {top['detail']}."
         return text + (f" The rest is led by {slow['detail']}, {slow['share']:.0%}." if slow and slow["share"] >= 0.05 else "")
     return f"{top['share']:.0%} of the time goes to {top['detail']}." + (f" {left:.0%} is unexplained." if left >= 0.05 else "")
 

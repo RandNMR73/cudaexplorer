@@ -9,6 +9,9 @@ Your own Verilog, from the first line to a layout, one stage at a time. Each sta
     python3 explorer.py chip simulate ~/designs/counter     run its testbench
     python3 explorer.py chip open ~/designs/counter         the page
 
+On the page, a stage that can't go on offers what would help: the stage it needs first, as a button that then goes on by itself, or the field it needs, open and ready to type in. A value beside it is a suggestion,
+and says where it is from. Back and Forward go through the stages and designs you looked at, and an address opens the same stage again.
+
 `--json` gives data. The exit code is 0 for a pass, 1 for a fail, 2 when it settled nothing or couldn't run. `python3 explorer.py chip --help` has every command. The page is at `/chip/` in the explorer.
 
 ## The stages

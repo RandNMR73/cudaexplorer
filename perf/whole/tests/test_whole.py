@@ -101,7 +101,12 @@ class Whole(unittest.TestCase):
         self.assertTrue(1.5 < two["joules"] / one["joules"] < 2.7, (one["joules"], two["joules"]))        # other programs change which cores it gets
 
     def test_once_explains_a_program_that_fails(self):
-        self.assertIn("code 3", " ".join(self.why(self.exe, "fail", options={"once": True})["caveats"]))
+        rec = self.why(self.exe, "fail", options={"once": True})
+        self.assertIn("code 3", " ".join(rec["caveats"]))
+        self.assertTrue(rec["answer"].startswith("lock failed: it ended with an error, code 3."), rec["answer"])
+        self.assertEqual(rec["failed"]["code"], 3)
+        with self.assertRaisesRegex(explain.Failed, "lock failed.*code 3.*--once --run"):
+            self.why(self.exe, "fail")
 
     @unittest.skipUnless(shutil.which("node"), "needs Node")
     def test_a_wait_in_javascript_has_the_line_that_asked(self):

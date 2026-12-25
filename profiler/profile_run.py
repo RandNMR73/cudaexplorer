@@ -45,7 +45,7 @@ def environment() -> dict:
 def words(command) -> list[str]:
     """The words of a typed command. Quotes work as in a shell; nothing else of a shell does."""
     if not isinstance(command, str) or not command.strip():
-        raise Refused("Type the command to run, such as python3 train.py")
+        raise Refused("Type what to run, such as python3 train.py, or a C, C++ or Python file")
     if len(command) > 20_000 or any(c in command.strip() for c in "\0\n\r"):
         raise Refused("The command must be one line.")
     try:
@@ -75,9 +75,26 @@ def found(name, folder) -> str:
     return os.path.abspath(got)
 
 
-def plan(body, rows) -> dict:
-    """What a run would do, exactly. Starts nothing."""
+def a_file(word, folder) -> tuple:
+    """(the file, the function) of a first word that is FILE or FILE:FUNCTION, else (None, None)."""
+    for name, function in [(word, ""), *((word[:m.start()], word[m.end():]) for m in re.finditer(":", word))]:
+        path = folder / os.path.expanduser(name)
+        if path.is_file():
+            return path, function or None
+    return None, None
+
+
+def plan(body, rows, run_by=None) -> dict:
+    """What a run would do, exactly. Starts nothing. `run_by` says what runs a script: {suffix: program}."""
     got, folder = words(body.get("command")), place(body.get("folder"))
+    file, function = a_file(got[0], folder)
+    if file and any(file.suffix in r["suffixes"] for r in rows if r["name"] == "cpu"):              # source to look into, not a program to start
+        return plan_function(str(file), function, shlex.join(got[1:]), rows, float("inf"), body.get("flags"))
+    by = (run_by or {}).get(file.suffix.lower()) if file else None
+    if by and function:
+        raise Refused(f"{file.name} is explained as a whole program, and the answer names its functions and lines. Leave out :{function}")
+    if by:
+        got = [by, *got]
     row = next((r for r in rows if r["name"] == body.get("on") and r["programs"]), None)
     if not row:
         raise Refused("Choose the hardware the program runs on.")
@@ -108,7 +125,7 @@ def plan(body, rows) -> dict:
             "times": "once" if once or row["runs"] == 1 else "twice" if how == "twice" else "twice, or three times if the recording fails"}
 
 
-def plan_function(file, function, sizes, rows, since) -> dict:
+def plan_function(file, function, sizes, rows, since, flags=None) -> dict:
     """The same for one function of a file, which says why its lines are slow. The profiler builds it and calls it; the person's program isn't run."""
     path, row = Path(file), next((r for r in rows if r["name"] == "cpu" and Path(file).suffix in r["suffixes"]), None)
     if not row:
@@ -122,15 +139,19 @@ def plan_function(file, function, sizes, rows, since) -> dict:
     whole = function == "main"
     if whole and got:
         raise Refused("main takes no sizes here. Leave them out.")
-    argv = ["why", "--on", "cpu", *(x for w in got for x in ("--set", w)), f"{path}:{function}"]
+    if flags is not None and (not isinstance(flags, str) or len(flags) > 4000 or not flags.isprintable()):
+        raise Refused("The flags must be one line, such as -O2 -std=c++17.")
+    named = f"{path}:{function}" if function else str(path)
+    argv = ["why", "--on", "cpu", *([f"--flags={flags.strip()}"] if flags and flags.strip() else []), *(x for w in got for x in ("--set", w)), named]
     notes = ["The file has changed since this answer. This looks at it as it is now."] if path.stat().st_mtime > since else []
-    if not whole and not got:
-        notes.append("The profiler makes up the arguments, small enough for the fastest cache. If your program works on more data, give its size below, or this can't show what memory costs.")
+    if function and not whole and not got:
+        notes.append("The profiler makes up the arguments, small enough for the fastest cache. If your program works on more data, give its size, or this can't show what memory costs.")
     why = "" if row["ready"] else f"{row['title']} can't run here: {row['why']} {row['setup']}".strip()
-    return {"program": f"{path}:{function}", "shown": shlex.join(["why", *argv[3:]]), "folder": str(path.parent), "argv": argv, "notes": notes, "why": why, "free": not why,
+    return {"program": named, "shown": shlex.join(["why", *argv[3:]]), "folder": str(path.parent), "argv": argv, "notes": notes, "why": why, "free": not why,
             "what": (f"Builds {path.name} by itself and runs its main three or four times, without the arguments your program had." if whole else
+                     f"Builds {path.name} by itself and runs it, or calls its function again and again when it has no main, for some seconds." if not function else
                      f"Builds {path.name} by itself and calls {function} again and again for some seconds.") + " It can't use the network, read your home folder or write outside a temporary folder.",
-            "terminal": f"python3 {shlex.quote(str(CLI.parents[1] / 'explorer.py'))} {shlex.join(argv)}", "times": "three or four times" if whole else "again and again"}
+            "terminal": f"python3 {shlex.quote(str(CLI.parents[1] / 'explorer.py'))} {shlex.join(argv)}", "times": "three or four times" if whole else "again and again" if function else "several times"}
 
 
 class Job:
