@@ -1,0 +1,6 @@
+[
+  {"file": "total.c", "function": "total", "cause": "dependency", "fixed": "total_fixed.c", "held_out": false},
+  {"file": "shade.c", "function": "shade", "cause": "compute", "held_out": false},
+  {"file": "ratio.c", "function": "ratio", "cause": "divide", "fixed": "ratio_fixed.c", "held_out": true},
+  {"file": "smooth.c", "function": "smooth", "cause": "dependency", "fixed": "smooth_fixed.c", "held_out": true}
+]

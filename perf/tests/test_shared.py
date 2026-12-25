@@ -29,6 +29,8 @@ TITLE, SUFFIXES = "Toy", (".toy",)
 COST = ""
 def ready(): return Ready(True, cost=COST)
 def targets(): return [{"id": "t", "name": "Toy", "source": "simulated"}]
+DEPTHS = [{"depth": 3, "names": "toy", "state": "simulated", "can": "all", "cannot": "its time", "do": "ask", "next": "build one",
+           "proof": ["perf/tests/test_shared.py::NewHardwareTest.test_a_folder_is_all_it_takes"]}]
 def why(request):
     import json
     return json.loads(%r)

@@ -1,0 +1,37 @@
+linuxlog 1
+made_up yes
+arch x86_64
+cpu model_name Made-up Xeon
+cpu vendor_id GenuineIntel
+cores 16
+kernel 6.12.0
+program browser
+load 0.2
+paranoid 1
+exit 0
+wall 3.00
+user 2.95
+system 0.04
+minor_faults 420
+major_faults 0
+energy_state refused
+watched
+moment 60 running
+thread 60 60 2985000000 3000000 browser
+counts
+3000000000,ns,duration_time,3000000000,100.00,,
+2990.00,msec,task-clock,2990000000,100.00,0.997,CPUs utilized
+37,,context-switches,2000000000,100.00,18.500,/sec
+22000,,made_up_event_0,2000000000,100.00,22.0,%  tma_retiring
+61000,,made_up_event_1,2000000000,100.00,61.0,%  tma_frontend_bound
+6000,,made_up_event_2,2000000000,100.00,6.0,%  tma_bad_speculation
+11000,,made_up_event_3,2000000000,100.00,11.0,%  tma_backend_bound
+,,,,,5.0,%  tma_memory_bound
+,,,,,6.0,%  tma_core_bound
+,,,,,5.0,%  tma_branch_mispredicts
+,,,,,1.0,%  tma_machine_clears
+functions cycles
+12.00%|browser|browser|[.] render
+9.00%|browser|browser|[.] style
+lines
+end
