@@ -21,7 +21,7 @@ FIELDS = {"format": int, "backend": str, "target": dict, "subject": dict, "workl
           "causes": list, "unexplained": (int, float), "units": list, "lines": list, "advice": list, "moves": list, "spans": list, "caveats": list, "answer": str}
 
 
-OPTIONAL = {"timeline": dict, "stages": list, "operations": list, "overheads": list, "energy": dict, "part": dict, "steps": list}
+OPTIONAL = {"timeline": dict, "stages": list, "operations": list, "overheads": list, "energy": dict, "part": dict, "steps": list, "rest": str}
 OURS = "this profiler"                          # in a cause's `parts`, the profiler's own time: never something a fix can save
 NO_CORE = "ready, but no core was free"         # and time in which others had the cores
 WATCHED = "while watched"                       # how a metric's name ends when the profiler's own time is in it

@@ -444,8 +444,8 @@ def to_record(job, name, digest) -> dict:
             "subject": {"file": name, "function": "", "digest": digest}, "workload": {"inputs": {"ranks": job["world"], "steps": len(job["steps"])}, "generated": job["made_up"]},
             "metric": {"name": "time for one step", "unit": "s", "value": value, "low": lengths[0], "high": lengths[-1], "samples": len(lengths), "source": source},
             "limit": {"value": min(value, statistics.fmean(own) * efficiency(job).get("balance", 1) if own else value), "unit": "s", "source": "modelled", "reason": "the same work shared out evenly, with nobody waiting; exchanges take as long as now"} if own else None,
-            "causes": causes, "unexplained": max(0.0, 1 - sum(c["share"] for c in causes)), "units": units, "moves": moves, "spans": spans[:20000], "timeline": {"aligned": bool(spans), "complete": False}, "lines": [], "operations": operations,
-            "advice": [{"cause": f["cause"], "try": f"{f['title']}. {f['try']}", "predicted": None, "at_most": min(1.0, f["at_most"]), "why": f["said"]} for f in found if f["cause"] and f["at_most"] is not None],
+            "rest": "Computing on the devices. A job's recordings don't say what limits it: explain one rank's own recording for that.", "causes": causes, "unexplained": max(0.0, 1 - sum(c["share"] for c in causes)), "units": units, "moves": moves, "spans": spans[:20000], "timeline": {"aligned": bool(spans), "complete": False}, "lines": [], "operations": operations,
+            "advice": [{"cause": f["cause"], "try": f"{f['title']}. {f['try']}", "predicted": None, "at_most": min(1.0, f["at_most"]), "chain": True, "why": f["said"]} for f in found if f["cause"] and f["at_most"] is not None],
             "caveats": [f["said"] for f in found if f["at_most"] is None] + remarks(job), "answer": headline(job, found)}
 
 
