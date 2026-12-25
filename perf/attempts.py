@@ -553,14 +553,15 @@ def judge(old, new, beside) -> tuple[str, str, dict | None]:
     return (BETTER if r["value"] < 1 else WORSE)[new["name"] == PEAK], ("Timed beside the other version." if beside else "Timed against the other version's earlier time."), r
 
 
-def spent(goal, old, new, beside, ratio) -> dict:
-    """What a change did to the energy, judged as the time is: {metric, against, ratio, verdict, why, warning}."""
+def spent(goal, old, new, beside, ratio, level=None) -> dict:
+    """What a change did to the energy, judged as the time is: {metric, against, ratio, verdict, why, warning}. `level` is what was counted for the new and the
+    old version when both ran at one clock: the verdict is then from that, not from what was worked out from it."""
     out = {"metric": new, "against": old, "ratio": None, "verdict": "unknown", "why": "The energy of one of the two isn't known.", "warning": None}
     if old and new:
-        verdict, out["why"], out["ratio"] = judge(old, new, beside)
+        verdict, out["why"], out["ratio"] = judge(*(level[::-1] if level else (old, new)), beside)
         out["verdict"] = {"faster": "less", "slower": "more"}.get(verdict, verdict)
         if not beside and "GHz" not in new["name"] and out["verdict"] in ("less", "more") and abs(1 - out["ratio"]["value"]) < energy.CLOCK:
-            out.update(verdict="unclear", why=f"The difference is under {energy.CLOCK:.0%}. The other version was run earlier, and another clock alone can change the energy that much.")
+            out.update(verdict="unclear", why=f"The difference is under {energy.CLOCK:.0%}. The other version was run earlier, and another clock alone can change the energy that much." + (f" To take both to one clock it needs {new['needs']}." if new.get("needs") else ""))
         out["warning"] = energy.warning(ratio and ratio["value"], out)
     return out
 
@@ -608,7 +609,7 @@ class Timing:
         self.goal, self.row, self.ref = goal, row, ref
         self.dir = home() / goal["id"]
         self.new, self.old, self.kept, self.notes, self.processor, self.wrong, self.unsure, self.other = None, None, None, [], None, None, False, []
-        self.joules, self.joules_old = None, None
+        self.joules, self.joules_old, self.level = None, None, None
 
     def program(self):
         """Time the command. Each version runs once more at first, untimed: a new program's first start is slower."""
@@ -665,11 +666,11 @@ class Timing:
             sure = k["record"]["target"].get("reliable") is not False
             self.kept = self.kept or k
             new, old = k["record"]["metric"], None
-            used, used_old = energy.metric(k["record"].get("energy"), True), None
+            used, used_old = k["record"].get("energy"), None
             if copy:
                 try:
                     k = explain(g, self.row, copy, keep=False)
-                    old, used_old = k["record"]["metric"], energy.metric(k["record"].get("energy"), True)
+                    old, used_old = k["record"]["metric"], k["record"].get("energy")
                     sure = sure and k["record"]["target"].get("reliable") is not False
                 except Refused as err:
                     self.notes.append(f"The copy of the other version can't be run, so the two weren't timed side by side. {err}")
@@ -685,8 +686,14 @@ class Timing:
         used = good if enough else good + bad
         self.new, self.old = joined([n for n, _ in used]), joined([o for _, o in used]) if copy else None
         counts = [(n, o) for sure, n, o in power if sure or not enough]
-        self.joules = joined([n for n, _ in counts]) if all(n for n, _ in counts) else None
-        self.joules_old = joined([o for _, o in counts]) if copy and all(o for _, o in counts) else None
+
+        def cost(rows, steady):
+            rows = [energy.metric(e, steady) for e in rows]
+            return joined(rows) if all(rows) and len({m["name"] for m in rows}) == 1 else None
+        self.joules = cost([n for n, _ in counts], True)
+        self.joules_old = cost([o for _, o in counts], True) if copy else None
+        if copy and all(energy.near(n, o) for n, o in counts):         # the same clock, so what was counted says more than the same taken to another one
+            self.level = cost([n for n, _ in counts], False), cost([o for _, o in counts], False)
 
     def run(self):
         s = self.goal["subject"]
@@ -897,7 +904,7 @@ def attempt(goal, note, cause=None, again=False) -> dict:
             a.update(metric=t.new, against={"n": goal["best"], "metric": old, "side_by_side": bool(t.old)}, shares=t.shares(), processor=t.processor, other=t.other, record=t.kept["id"] if t.kept else None,
                      unexplained=t.kept["record"]["unexplained"] if t.kept else None)
             a["verdict"], a["why"], a["ratio"] = judge(old, t.new, bool(t.old))
-            a["energy"] = spent(goal, t.joules_old or best_joules(best), t.joules, bool(t.joules_old), a["ratio"])
+            a["energy"] = spent(goal, t.joules_old or best_joules(best), t.joules, bool(t.joules_old), a["ratio"], t.level)
             if a["energy"]["warning"]:
                 t.notes.insert(0, a["energy"]["warning"])
             decide(goal, a)
@@ -976,7 +983,7 @@ def finish(goal, drop=False) -> dict:
             seen = verify(goal, t)
             old = t.old or goal["baseline"]["metric"]
             verdict, why, ratio = judge(old, t.new, bool(t.old))
-            used = spent(goal, t.joules_old or best_joules(goal["baseline"]), t.joules, bool(t.joules_old), ratio)
+            used = spent(goal, t.joules_old or best_joules(goal["baseline"]), t.joules, bool(t.joules_old), ratio, t.level)
             if used["warning"]:
                 t.notes.insert(0, used["warning"])
             if goal.get("by") == "energy":

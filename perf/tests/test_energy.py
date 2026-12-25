@@ -65,6 +65,21 @@ class EnergyTest(unittest.TestCase):
     def test_a_shared_part_can_be_more_than_the_total(self):
         self.assertEqual(self.check(full(parts=[{"name": "memory", "joules": 40.0, "kind": "estimate", "shared": True}])), [])
 
+    def two(self, a, b, **more):
+        """The verdict on 10 J at a clock against 7 J at another."""
+        return [energy.of(j, 1.0, "estimate", "measured", "the cores", low=j * 0.999, high=j * 1.001, clock={"hz": hz, "most": None, "kind": "measured"}, **more) for j, hz in (a, b)]
+
+    def test_two_clocks_without_prices_say_what_is_missing(self):
+        got = energy.compare(*self.two((10.0, 3.6e9), (7.0, 2.2e9), steady_needs="this chip's prices"))
+        self.assertEqual(got["verdict"], "unclear")
+        self.assertIn("To take both to one clock it needs this chip's prices.", got["why"])
+
+    def test_at_one_clock_the_counts_are_compared_not_the_model(self):
+        wide = {"joules": 10.0, "low": 8.0, "high": 12.0, "hz": 3e9, "kind": "modelled"}
+        self.assertEqual(energy.compare(*self.two((10.0, 3.6e9), (8.5, 3.65e9), steady=wide))["verdict"], "less")
+        self.assertEqual(energy.compare(*self.two((10.0, 3.6e9), (9.3, 3.6e9), steady=wide))["verdict"], "unclear")       # a repeat can differ that much
+        self.assertEqual(energy.compare(*self.two((10.0, 3.6e9), (9.0, 2.2e9), steady=wide))["verdict"], "unclear")
+
 
 if __name__ == "__main__":
     unittest.main()
