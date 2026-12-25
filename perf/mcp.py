@@ -571,6 +571,7 @@ def main():
     inp, out = os.fdopen(os.dup(0), encoding="utf-8", errors="replace"), os.fdopen(os.dup(1), "w", encoding="utf-8")
     os.dup2(os.open(os.devnull, os.O_RDONLY), 0)
     os.dup2(2, 1)
+    attempts.AGENT = True
 
     def stop(*_):
         raise SystemExit(0)
