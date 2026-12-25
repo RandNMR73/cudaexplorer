@@ -106,6 +106,11 @@ def ago(t) -> str:
     return time.strftime("%Y-%m-%d %H:%M", time.localtime(t))
 
 
+def short(v) -> str:
+    """A whole commit id is for programs; twelve letters of it are enough here, and --version takes them."""
+    return v[:12] + v[40:] if re.match(r"[0-9a-f]{40}", v) else v
+
+
 def percent_text(v) -> str:
     return f"{v:.2%}" if v < 0.01 else f"{v:.1%}"
 
@@ -169,9 +174,9 @@ def history(args, bold) -> int | None:
     elif not got["versions"]:
         print("Nothing recorded fits. " + begin())
     else:
-        print("\n".join(cli.columns([["program", "version", "runs", "usual time", "last", "labels"]] + [[g["program"], g["version"] or "-", str(g["runs"]), changed.amount(g["seconds"], "s") if g["seconds"] else "-", ago(g["last"]),
+        print("\n".join(cli.columns([["program", "version", "runs", "usual time", "last", "labels"]] + [[g["program"], short(g["version"]) or "-", str(g["runs"]), changed.amount(g["seconds"], "s") if g["seconds"] else "-", ago(g["last"]),
                                                                                        ", ".join(f"{k}={v}" for k, v in g["labels"].items())] for g in got["versions"]], right=(2, 3))))
-        print(f"  {got['size'] / 1e6:.1f} MB of at most {got['limit'] / 1e6:.0f}." + (f" {got['more']} more: narrow it with --program or --since." if got["more"] else ""))
+        print(f"  {got['size'] / 2 ** 20:.1f} MB of at most {got['limit'] / 2 ** 20:.0f}." + (f" {got['more']} more: narrow it with --program or --since." if got["more"] else ""))
     return 0
 
 

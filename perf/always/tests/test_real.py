@@ -11,6 +11,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
 EXPLORER = ROOT.parent / "explorer.py"
 PLANTED = ROOT / "always/planted"
 SAID = json.loads((PLANTED / "answers.json").read_text())["real"]
@@ -49,7 +50,12 @@ class Real(unittest.TestCase):
         print(f"  the recorder's own part: {said[1]}% of the time, {said[2]}% of the instructions", file=sys.stderr)
         self.assertLessEqual(float(said[1]) / 100, SAID["recorder's cost"]["time at most"])
         self.assertLessEqual(float(said[2]) / 100, SAID["recorder's cost"]["instructions at most"])
-        # the kernel's own count for the program, against the sum of the samples
+        # one thread can't run and wait for more than the time there was, however busy the Mac is
+        from always.store import Store
+        with Store(self.tmp / "home/history.db") as s:
+            facts = s.pieces()[0]["facts"]
+        w = facts["whole"]
+        self.assertLessEqual(w["user"] + w["system"] + w["ready"], 1.03 * facts["wall"], facts)
         run = json.loads(self.ask("history", "--runs", "--json").stdout)["versions"][0]
         self.assertEqual((run["program"], run["version"], run["labels"], run["runs"]), ("split", "one", {"size": "8"}, 1))
 

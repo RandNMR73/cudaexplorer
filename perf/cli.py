@@ -772,7 +772,7 @@ def why(args, bold):
             raise Refused(f"{row['title']} doesn't promise to start a program only once, so --once is refused. Nothing was run.")
         if args.stop_after and not args.window:
             raise Refused("--stop-after goes with --window A:B. Nothing was run.")
-        if not args.kept and row["runs"] == 2 and not args.once:
+        if not args.kept and row["runs"] == 2 and not args.once and not args.window:
             print(pasteable(f"Starting {shlex.join(args.run)} twice, once alone and once watched. With --once before --run it starts one time.", False), file=sys.stderr)
         yes = bool(row["cost"]) and not args.json and not args.kept and ask_person(row)
         running = []

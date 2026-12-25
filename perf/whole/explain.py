@@ -60,7 +60,10 @@ def build():
 
 
 def counted(file) -> dict:
-    return {k: int(v) for k, v in (x.split() for x in Path(file).read_text().splitlines() if len(x.split()) == 2)}
+    c = {k: int(v) for k, v in (x.split() for x in Path(file).read_text().splitlines() if len(x.split()) == 2)}
+    if "runnable" in c:
+        c["runnable"] = waited(c["runnable"], c.get("cpu_user", 0), c.get("cpu_system", 0))
+    return c
 
 
 SAID = collections.deque(maxlen=3)       # the last lines the program printed, when they pass through here
@@ -293,7 +296,7 @@ class Work:
             return 0.0
         i, j = bisect_right(rows, (a, 1 << 62)) - 1, bisect_left(rows, (b,))
         lo, hi = rows[max(0, i)], rows[min(len(rows) - 1, j)]
-        return max(0, hi[7] - lo[7]) * R.TICK
+        return max(0, waited(hi[7], hi[8], hi[9]) - waited(lo[7], lo[8], lo[9])) * R.TICK
 
     def faults(self, p, gaps):
         rows = p.tasks
@@ -454,12 +457,17 @@ def windowed(request, command, starter, library, load) -> dict:
         return rec
 
 
+def waited(runnable, user, system):
+    """Ready without a core. macOS's count of runnable time has the running in it: 1.001 s for a thread that ran for 0.944 s of one second (Apple M3, macOS 15.8)."""
+    return max(0, runnable - user - system)
+
+
 def counted_between(root) -> dict:
     """The kernel's counts for the window, in the shape `plain` gives for a whole run."""
     x, y = root[0].tasks[0], root[-1].tasks[-1]
-    d = [q - p for p, q in zip(x, y)] if len(root) == 1 else list(y)
-    return {"seconds": y[0] - x[0], "minor_faults": d[1], "major_faults": d[2], "chosen_switches": d[6], "forced_switches": None, "runnable": d[7], "cpu_user": d[8], "cpu_system": d[9],
-            "p_user": d[11], "p_system": 0, "cycles": d[12], "p_cycles": d[13]}
+    d = [q - p if q >= p else q for p, q in zip(x, y)]                      # a program that becomes another one keeps most counts, and begins the rest again
+    return {"seconds": y[0] - x[0], "minor_faults": d[1], "major_faults": d[2], "chosen_switches": d[6], "forced_switches": None, "runnable": waited(d[7], d[8], d[9]), "cpu_user": d[8], "cpu_system": d[9],
+            "p_user": d[11], "p_system": 0, "cycles": d[12], "p_cycles": d[13], "energy_nj": d[16], "p_energy_nj": d[17], "interrupt_wakeups": None, "around": []}
 
 
 def answer(request, command, base, cost, added, load, logs, begun, pid, states, why_not, runs) -> dict:
@@ -652,7 +660,7 @@ def inside(request, command, base, trivially, added, load, processes, begun, sta
             "subject": subject(request, command), "workload": {"inputs": {"command": " ".join(command), **({"window": f"{window[0]:g} to {window[1]:g} s"} if window else {})}, "generated": False},
             "metric": {"name": "length of the window, while watched" if window else "wall time while watched" if once else "wall time", "unit": "s", "value": base["seconds"], "low": base["seconds"], "high": base["seconds"], "samples": 1,
                        "source": "measured"}, "limit": None, "causes": causes, "unexplained": unexplained, "units": units, "moves": [], "spans": spans,
-            "timeline": {"aligned": True, "complete": False, "path": True}, **power.of(base, once, run_, work, at, base["around"]), "operations": operations, "overheads": overheads,
+            "timeline": {"aligned": True, "complete": False, "path": True}, **power.of(base, once, run_, work, at, base["around"], bool(window)), "operations": operations, "overheads": overheads,
             "lines": lines, "advice": A.advise(ranked, item_line, wall, item_function, crowded), "caveats": caveats, "answer": answer,
             **({"memory": memory} if memory else {}), "flame": flame}
 

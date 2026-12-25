@@ -134,6 +134,23 @@ class Verdicts(unittest.TestCase):
         self.assertEqual(d["work"]["verdict"], "slower")
         self.assertIn("more work", " ".join(d["notes"]))
 
+    def test_heat(self):
+        """Written first: heat on one side only spoils the times, heat on both with the same clock doesn't, and without a known clock it does. A lower clock spoils them with no word of heat."""
+        def two(first, then, clock=1.0, known=True):
+            m = Mac(6)
+            a, b = [m.run(heat=first) for _ in range(20)], [m.run(heat=then, change={"parse": 1.75}) for _ in range(20)]
+            for p in b:
+                p["facts"]["whole"]["cycles"] = round(p["facts"]["whole"]["cycles"] * clock)
+            for p in [*a, *b]:
+                if not known:
+                    del p["facts"]["whole"]["cycles"]
+            return changed.compare(a, b)
+        self.assertEqual(two(1, 1)["verdict"], "slower")
+        self.assertEqual(two(0, 1)["verdict"], changed.UNSURE)
+        self.assertIn("heat pressure in 0% of the runs before and 100% after", two(0, 1)["why"])
+        self.assertEqual(two(1, 1, known=False)["verdict"], changed.UNSURE)
+        self.assertIn("GHz", two(0, 0, clock=0.8)["why"])
+
 
 if __name__ == "__main__":
     unittest.main()

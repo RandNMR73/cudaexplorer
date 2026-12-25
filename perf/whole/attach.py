@@ -46,7 +46,9 @@ def usage(pid) -> dict | None:
     if ctypes.CDLL(None, use_errno=True).proc_pid_rusage(pid, 6, ctypes.byref(u)):
         return None
     tick = 125 / 3 * 1e-9
-    return {k: u.v[i] * tick if k in ("user", "system", "ready") else u.v[i] for k, i in FIELDS.items()}
+    out = {k: u.v[i] * tick if k in ("user", "system", "ready") else u.v[i] for k, i in FIELDS.items()}
+    out["ready"] = max(0.0, out["ready"] - out["user"] - out["system"])         # the kernel's count has the running in it
+    return out
 
 
 def parse(text) -> tuple:

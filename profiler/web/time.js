@@ -26,7 +26,7 @@
   function draw() {
     const all = P.versions.filter((v) => v.points.some((p) => p[by]));
     const other = by === "seconds" ? "instructions" : "seconds";
-    const pick = h("div", { class: "tools" }, [["seconds", "Time"], ["instructions", "Instructions"]].map(([k, t]) => h("button", { class: "btn", "aria-pressed": k === by, onclick: () => { by = k; store.set("time.by", k); draw(); chart.querySelector(`[aria-pressed="true"]`).focus(); } }, t)));
+    const pick = h("div", { class: "tools" }, [["seconds", "Time"], ["instructions", "Instructions"]].map(([k, t]) => h("button", { class: "btn", "aria-pressed": String(k === by), onclick: () => { by = k; store.set("time.by", k); draw(); chart.querySelector(`[aria-pressed="true"]`).focus(); } }, t)));
     const rows = table(["Version", "Runs", "Usual time", "Usual instructions", "Last run"], [...P.versions].reverse().map((v) => [h("span", { title: v.version }, short(v.version)), v.runs, value(v.seconds, "s"), v.instructions ? count(v.instructions) : "–", day(v.last)]), [0]);
     if (!all.length) {
       const why = P.versions.some((v) => v.points.some((p) => p[other])) ? `No run has its ${by === "seconds" ? "time" : "instructions"} counted.` : "These recordings are still going on, were stopped, or came from another profiler's files. None is a whole run, so there is no time per run to draw. The comparison below still shows where the time went.";
@@ -43,8 +43,8 @@
     all.forEach((v, i) => {
       const x0 = left + i * room, mid = x0 + room / 2, got = v.points.filter((p) => p[by]), span = Math.min(room - 14, 90), on = v.version === a || v.version === b;
       const said = `${short(v.version)}: usually ${value(v[by], by)} over ${got.length} ${got.length === 1 ? "run" : "runs"}, from ${value(Math.min(...got.map((p) => p[by])), by)} to ${value(Math.max(...got.map((p) => p[by])), by)}. Last ${day(v.last)}`;
-      const choose = () => { if (!v.version) return; b = v.version; a = P.versions.filter((q) => q.version && q.last <= v.last && q.version !== b).pop()?.version || a; ask(); };
-      kids.push(h("g", { class: "col" + (on ? " on" : ""), role: "button", tabindex: 0, "aria-label": said + ". Compare it with the version before", onclick: choose, onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(); } }, onmousemove: (e) => tip(e, said), onmouseleave: () => tip() },
+      const choose = () => { if (!v.version) return; b = v.version; a = P.versions.filter((q) => q.version && q.last <= v.last && q.version !== b).pop()?.version || a; ask(); chart.querySelector(`[data-i="${i}"]`)?.focus(); };
+      kids.push(h("g", { class: "col" + (on ? " on" : ""), "data-i": i, role: "button", tabindex: 0, "aria-label": said + ". Compare it with the version before", onclick: choose, onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(); } }, onmousemove: (e) => tip(e, said), onmouseleave: () => tip() },
         h("rect", { x: x0 + 1, y: 2, width: Math.max(1, room - 2), height: tall - 4, rx: 4 }), got.map((p, k) => h("circle", { cx: got.length > 1 ? mid - span / 2 + span * k / (got.length - 1) : mid, cy: y(p[by]), r: 4 })),
         h("line", { class: "mid", x1: mid - Math.max(5, span / 2), x2: mid + Math.max(5, span / 2), y1: y(v[by]), y2: y(v[by]) }),
         i % every && !on ? null : h("text", { x: mid, y: tall - 7, "text-anchor": "middle", class: on ? "on" : "" }, letters < short(v.version).length && every === 1 ? short(v.version).slice(0, Math.max(3, letters)) : short(v.version).slice(0, 12))));
@@ -74,7 +74,7 @@
     const files = d.functions.map((f) => [f.name, f.lines[0] && f.file ? `${base(f.file)}:${f.lines[0].line}` : base(f.file || ""), value(f.before, f.unit), value(f.after, f.unit), `${f.of_all > 0 ? "+" : "−"}${pct(Math.abs(f.of_all))}`]);
     change.replaceChildren(section("What changed", tools, h("p", { class: "verdict" }, d.said), h("p", { class: "muted" }, `${d.runs[0]} runs or hours before, ${d.runs[1]} after, ${d.turns ? "taken in turns" : "from different moments"}.`),
       both.length ? table(["", "Before", "After", "Ratio", "Between", "Source"], both, [0, 5]) : null,
-      shown.length ? [h("h3", {}, sure.length ? "Functions that explain it" : "Largest differences, not certain"), table(["Function", "Where", "Before", "After", "Of everything"], files.filter((_, i) => shown.includes(d.functions[i])), [0, 1])] : d.functions.length ? h("p", { class: "muted" }, "No single function's change stands out from the noise.") : null,
+      shown.length ? [h("h3", {}, sure.length ? d.verdict === "can't tell" ? "Functions that changed" : "Functions that explain it" : "Largest differences, not certain"), table(["Function", "Where", "Before", "After", "Of everything"], files.filter((_, i) => shown.includes(d.functions[i])), [0, 1])] : d.functions.length ? h("p", { class: "muted" }, "No single function's change stands out from the noise.") : null,
       d.commits?.likely.length ? [h("h3", {}, "Commits that touched it"), h("ul", { class: "notes" }, d.commits.likely.map((c) => h("li", {}, h("code", {}, c.commit.slice(0, 10)), ` ${c.subject} (${c.source})`)))] : null,
       d.notes.length || d.conditions.length ? h("ul", { class: "notes" }, [...d.notes, ...d.conditions.map((c) => `Spoils the times: ${c}.`)].map((n) => h("li", {}, n))) : null));
     if (d.paths) change.append(KXFlame.make("over time", { given: { title: "What changed, by path of calls", difference: d.paths, note: "The grey boxes changed less than chance in the samples allows. How much two runs of the same version differ isn't in that, so trust the verdict above first." + (/\.\./.test(a + b) ? " Older paths are kept by the hour or day, so a path near the edge of a time can count on both sides." : "") } }));
@@ -101,7 +101,6 @@
     await ask();
   }
 
-  $("theme").onclick = KX.flip;
   KX.theme();
   $("program").onchange = (e) => open(e.target.value).catch((x) => change.replaceChildren(failed(x)));
   let was = 0;
@@ -114,7 +113,7 @@
     }
     $("program").hidden = false;
     $("program").replaceChildren(...S.programs.map((p) => h("option", { value: p.program }, `${p.program}, ${p.runs} ${p.runs === 1 ? "run" : "runs"}`)));
-    $("answer").replaceChildren(live, chart, change, top, h("section", {}, h("p", { class: "muted" }, `The history takes ${(S.size / 1e6).toFixed(1)} MB of at most ${(S.limit / 1e6).toFixed(0)} MB, all on this computer. The oldest detail is thinned first.`)));
+    $("answer").replaceChildren(live, chart, change, top, h("section", {}, h("p", { class: "muted" }, `The history takes ${(S.size / 2 ** 20).toFixed(1)} MB of at most ${(S.limit / 2 ** 20).toFixed(0)} MB, all on this computer. The oldest detail is thinned first.`)));
     going();
     const asked = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
     await open(S.programs.some((p) => p.program === asked.program) ? asked.program : S.programs[0].program, asked);

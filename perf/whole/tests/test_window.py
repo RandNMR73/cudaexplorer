@@ -49,6 +49,27 @@ class Window(unittest.TestCase):
                         self.assertIn(case["line_in"], names)
                     self.assertFalse(set(names) & set(case["not_in"]), names)
 
+    def test_energy(self):
+        """Works for 2 s, rests for 2 s. Written first: the window in the rest has under a tenth of the energy of the one in the work, so what came before a window isn't in it; and the lines
+        hold no more than the total."""
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "rest.py").write_text("import time\ndef work():\n    t = time.time()\n    while time.time() - t < 2:\n        sum(range(2000))\nwork()\ntime.sleep(2)\n")
+            joules = []
+            for window in ("0.5:1.5", "2.6:3.6"):
+                got = subprocess.run([sys.executable, str(ROOT / "cli.py"), "why", "--on", "cpu", "--window", window, "--json", "--run", "python3", "rest.py"], cwd=tmp, env=dict(os.environ, KERNEL_EXPLORER_HOME=f"{tmp}/home"),
+                                     capture_output=True, text=True, timeout=120)
+                self.assertEqual(got.returncode, 0, got.stderr[-2000:])
+                r = json.loads(got.stdout)
+                stood = next(x["seconds"] for x in r["overheads"] if x["name"] == "waiting for a free core")
+                self.assertLess(stood, 1 - (0.5 if window[0] == "0" and os.getloadavg()[0] < os.cpu_count() else 0))      # a thread that runs isn't waiting for a core
+                e = r["energy"]
+                self.assertLessEqual(sum(x["joules"] for x in e.get("lines", [])), e["joules"] * 1.001)
+                self.assertLessEqual(sum(x["joules"] for x in e.get("causes", [])), e["joules"] * 1.001)
+                joules.append(e["joules"])
+            print("  joules in the work and in the rest:", joules, file=sys.stderr)
+            self.assertGreater(joules[0], 0)
+            self.assertLess(joules[1], 0.1 * joules[0], joules)
+
 
 if __name__ == "__main__":
     unittest.main()

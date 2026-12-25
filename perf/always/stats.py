@@ -146,7 +146,9 @@ def judge(a, b, paired=False, kind="beside", limit=0.0, alpha=SURE, least=None) 
     elif hi < 1 and r["value"] <= 1 / (1 + least):
         out["verdict"], out["why"] = "faster", "The whole range is below 1."
     elif lo > 1 or hi < 1:
-        out["why"] = f"There is a difference of about {abs(r['value'] - 1):.2%}, which is under the {least:.1%} that counts."
+        more = abs(r["value"] - 1)
+        out["why"] = (f"The times differ by about {more:.1%}, more than chance. But the runs are from different moments, when the state of the computer alone can do that, so under {least:.0%} gives no verdict. "
+                      "guard and bisect run both versions in turns and can tell." if kind == "alone" else f"There is a difference of about {more:.2%}, too small to count: under {least:.1%}.")
     else:
         out["why"] = f"The difference is inside the noise. If there is one, it is under {max(out['within'], 0.0001):.2%}."
     return out

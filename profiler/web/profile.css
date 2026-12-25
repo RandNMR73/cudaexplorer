@@ -1,6 +1,7 @@
 /* The program profiler page. Frames, tables and tabs are shell.css's. A cause keeps its colour everywhere on the page. */
 :root { --c0: #338ced; --c1: #e76624; --c2: #00a888; --c3: #d28e05; --c4: #e24d8b; --c5: #0aac23; --c6: #9887ef; --c7: #eb6263; --c8: #7d828a; --c9: #a8825f; }
 :root[data-theme="light"] { --c0: #257de0; --c1: #f47230; --c2: #00b894; --c3: #f2a600; --c4: #ee7fac; --c5: #008a17; --c6: #6a4ce2; --c7: #ec4647; --c8: #8c9097; --c9: #94704e; }
+header.top a.btn { color: var(--fg); text-decoration: none; }
 #main { grid-template-columns: minmax(0, var(--w, 60%)) 1px minmax(0, 1fr); }
 #pick { max-width: 340px; }
 #answer > section { padding: 14px 18px 16px; border-bottom: 1px solid var(--border); }
@@ -60,7 +61,7 @@
 #run h2 { font-size: 15px; }
 :is(#run, #start) label { display: grid; gap: 4px; font-weight: 600; } :is(#run, #start) label.r { display: flex; gap: 8px; font-weight: 400; align-items: baseline; }
 :is(#run, #start) fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 5px; } :is(#run, #start) legend { font-weight: 600; margin-bottom: 4px; }
-:is(#run, #start) .field { width: 100%; height: 32px; } #command { font-family: var(--code); } :is(#run, #start) [hidden] { display: none; } .hint { font-weight: 400; } #run .part { padding: 2px 0 2px 24px; } #run .field.sec { width: 84px; display: inline-block; }
+:is(#run, #start) .field { width: 100%; height: 32px; } #command { font-family: var(--code); } :is(#run, #start) [hidden] { display: none; } .hint { font-weight: 400; } :is(#run, #start) .part { padding: 2px 0 2px 24px; } :is(#run, #start) .field.sec { width: 84px; display: inline-block; }
 .btn.small { height: 22px; padding: 0 8px; font-size: 12px; }
 .exact { background: var(--bg); border: 1px solid var(--border); border-radius: var(--r1); padding: 9px 11px; font: 12px/1.5 var(--code); overflow-wrap: anywhere; white-space: pre-wrap; margin: 0; }
 .output { height: 240px; overflow: auto; }

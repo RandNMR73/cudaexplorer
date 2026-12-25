@@ -180,7 +180,7 @@ def record(command, version=None, labels=None, window=WINDOW, say=lambda s: prin
     me = {"id": ident, "pid": os.getpid(), "began": running.began(os.getpid()), "command": list(command), "folder": str(Path.cwd()), "since": int(time.time()), "program": about["program"], "version": about["version"], "about": about}
     state.with_suffix(".new").write_text(json.dumps(me), encoding="utf-8")
     os.replace(state.with_suffix(".new"), state)
-    say(f"Recording {about['program']}{' ' + about['version'] if about['version'] else ''} until it ends. In another terminal, explorer.py status shows it and explorer.py record --stop {ident} ends the recording only.")
+    say(f"Recording {about['program']}{' ' + about['version'] if about['version'] else ''} until it ends. In another terminal, python3 explorer.py status shows it and python3 explorer.py record --stop {ident} ends the recording only.")
     loads, heats, symbols, seen, began = [os.getloadavg()[0]], [advice.heat() or 0], Symbols(), [], time.time()
     proc = subprocess.Popen([str(starter), "plain", str(box.folder / "whole"), *command], env=box.environment(library, window))
     had = {s: signal.signal(s, h) for s, h in ((signal.SIGINT, lambda *_: None), (signal.SIGTERM, lambda *_: proc.poll() is None and proc.terminate()))}       # the program decides what they mean
@@ -251,7 +251,7 @@ def stop(ident=None) -> list:
     """End a recording and leave its program running. All of them when none is named."""
     rows = [r for r in running.live() if ident is None or r["id"] == ident or r["id"].endswith(ident)]
     if ident and not rows:
-        raise Refused(f"No recording {ident} is going on. explorer.py status lists them.")
+        raise Refused(f"No recording {ident} is going on. python3 explorer.py status lists them.")
     for r in rows:
         (running.folder() / r["id"] / "stopped").touch()
     return rows

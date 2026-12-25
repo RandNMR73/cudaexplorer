@@ -36,6 +36,8 @@ class Window:
             for k in TIMES:
                 if not (i >= 2 and k == "user"):            # the recorder's own time is in ns already
                     v[k] = v[k] * num // max(1, den)
+            if i < 2:
+                v["ready"] = max(0, v["ready"] - v["user"] - v["system"])     # the kernel's count has the running in it
             sets.append(v)
             at += 80
         self.first, self.last, self.ours_first, self.ours_last = sets

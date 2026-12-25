@@ -33,7 +33,8 @@ minute (later an hour or a day), not to a run, so `--function` also lists a run 
 Minutes are merged into hours after 3 hours, and hours into days after 14 days. Over the limit (200 MB, or `KERNEL_EXPLORER_HISTORY_MB`) the oldest detail goes first: minutes, hours, small paths, then the
 oldest paths and lines. The sums stay. Every computer's runs keep their owner, and all sums are whole numbers, so merging gives the same history in every order.
 
-To put a job on many devices in, call `always.store.Store.put(run, start, program, version, labels, amounts, facts, paths, spots)`.
+To put a job on many devices in, call `always.store.Store.put(run, start, program, version, labels, amounts, facts, paths, spots)`. For a whole run give `facts`
+`{"complete": True, "wall": ns, "whole": {"user": ns, "system": ns, "instructions": n}}`: its time and instructions are then compared.
 
 ## Slower, faster, or can't tell
 
@@ -41,6 +42,7 @@ To put a job on many devices in, call `always.store.Store.put(run, start, progra
 - `guard` and `bisect` run the versions in turns, in random order, so a Mac that warms up slows both. Runs from different moments need a clearer difference.
 - Load, heat and slow cores are noted with each run. When they differ, or are too much, the times are called spoiled and give no verdict. The count of instructions still tells more work from less, and is called
   that, not slower.
+- Heat acts through the clock, which is measured for every run. So heat spoils the times when only one side had it, or when the clock isn't known; a clock that differs by more than 5% spoils them on its own.
 - Rare slow runs are tested by themselves: the usual run can be as fast as ever. It takes many runs: a slow run in 15 is found nearly always with 250 on a side, about half the time with 150.
 - A change that only moves time between functions is reported as that.
 

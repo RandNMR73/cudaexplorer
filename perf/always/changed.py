@@ -62,8 +62,9 @@ def spoiled(a, b, turns) -> list:
         if wait and wait > 0.1 and not turns:
             out.append(f"the runs {name} were ready but had no core for {wait:.0%} of their time")
     hot = [sum(1 for p in rows if p["facts"].get("heat")) / max(1, len(rows)) for rows, _ in sides]
-    if max(hot) > 0 and (not turns or abs(hot[0] - hot[1]) > 0.2):
-        out.append(f"heat held the chip back in {hot[0]:.0%} of the runs before and {hot[1]:.0%} after")
+    known = all(middle(rows, clock) for rows, _ in sides)       # heat slows a run through the clock, and that is measured and compared below
+    if abs(hot[0] - hot[1]) > 0.2 or (max(hot) > 0 and not turns and not known):
+        out.append(f"macOS reported heat pressure in {hot[0]:.0%} of the runs before and {hot[1]:.0%} after")
     for f, most, said in ((fast, 0.1, "{:.0%} of the work ran on fast cores before and {:.0%} after"), (clock, 0.05, "the cores ran at {:.2f} GHz before and {:.2f} GHz after")):
         x, y = middle(a, f), middle(b, f)
         if x and y and (abs(x - y) > most if f is fast else abs(y / x - 1) > most):

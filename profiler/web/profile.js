@@ -329,8 +329,8 @@
       h("label", { class: "r" }, h("input", { type: "checkbox", checked: typed.stop, onchange: (e) => { typed.stop = e.target.checked; look(); } }), "Stop the program after that. Otherwise it runs to its own end."));
     const ways = () => {
       const r = hardware.find((x) => x.name === typed.on), all = [["once", r.runs === 1 ? "Once. This hardware never needs a second run." : "Once, watched. How long it takes without the profiler then isn't known."], ...(r.runs > 1 ? [["twice", "Twice: once alone for the true time, once watched. Everything it sends, writes, deletes or charges happens twice."]] : []),
-        ...(r.window ? [["window", "Once, recording only a part: for a long run, such as a training job or a server."]] : []),
-        ...(r.recorded ? [["recorded", "Twice, with macOS's own recording of every switch and page fault. Slower, and a third run if the recording fails."]] : [])];
+        ...(r.recorded ? [["recorded", "Twice, with macOS's own recording of every switch and page fault. Slower, and a third run if the recording fails."]] : []),
+        ...(r.window ? [["window", "Once, recording only a part: for a long run, such as a training job or a server."]] : [])];
       if (!all.some(([v]) => v === typed.how)) typed.how = "once";
       how.replaceChildren(h("legend", {}, "How often it runs"), ...all.map(([v, t]) => h("label", { class: "r" }, h("input", { type: "radio", name: "how", value: v, checked: v === typed.how, onchange: () => { typed.how = v; part.hidden = v !== "window"; look(); } }), t)), part);
       part.hidden = typed.how !== "window";

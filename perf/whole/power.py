@@ -47,11 +47,11 @@ def grown(p, i, first) -> float:
     return max(0.0, (rows[-1][i] - (0 if first else rows[0][i])) * 1e-9) if rows else 0.0
 
 
-def split(run, work, at):
+def split(run, work, at, window=False):
     """({process: joules it used itself}, {process: joules of ours}, rows): rows are (process, joules, cause, line or None)."""
     whole, ours, rows = {}, {}, []
     for p in run.all:
-        used, mine = grown(p, 16, p is run.by_pid[p.pid][0]), max([t[18] for t in p.tasks if len(t) > 18], default=0) * 1e-9
+        used, mine = grown(p, 16, p is run.by_pid[p.pid][0] and not window), grown(p, 18, not window)      # a window's first counts are from its beginning
         for _, _, j, user, stack, _ in seen(p):
             cause, item = work.kind(p, stack)
             if item == A.OURS:
@@ -84,12 +84,12 @@ def peak(run, scale):
     return max(got.values(), default=0.0) / length * scale or None
 
 
-def of(base, once, run, work, at, around=()) -> dict:
+def of(base, once, run, work, at, around=(), window=False) -> dict:
     """The record's `energy`, or {} when macOS counts none. `base` holds the counts of the run with nothing added, `around` the parts of the whole Mac during it."""
     if not base.get("energy_nj"):
         return {}
     alone = base["energy_nj"] * 1e-9
-    whole, ours, rows = split(run, work, at)
+    whole, ours, rows = split(run, work, at, window)
     first = run.all[0]
     mine = [p for p in run.all if p.pid == first.pid]           # a program that becomes another one is still the process that was measured
     seen_whole, there = sum(whole[p] for p in mine), sum(ours[p] for p in mine) if once else 0.0

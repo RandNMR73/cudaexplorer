@@ -204,7 +204,7 @@ def do(args) -> int:
         print(json.dumps({"recordings": recordings, "running": bool(pid), "url": url, "pages": PAGES, "names": {p["id"]: p["name"] for p in pages()}, "about": {p["id"]: p["about"] for p in pages()}, "outdated": bool(pid) and outdated()}))
         return 0
     for r in recordings:
-        print(f"Recording {r['program']} for {(time.time() - r['since']) / 60:.0f} minutes. To end the recording only: explorer.py record --stop {r['id']}")
+        print(f"Recording {r['program']} for {(time.time() - r['since']) / 60:.0f} minutes. To end the recording only: python3 explorer.py record --stop {r['id']}")
     if not pid:
         print("Not running.")
         return 1 if args.verb == "status" else 0
