@@ -353,19 +353,40 @@ def floors(doc, point=None) -> dict:
             notes = ["Loads are taken to hit the first cache. A chain of loads from further away takes longer than this."] if top else ["Multiplications and divisions are taken to be as fast as additions, and they are slower."]
             out.append({"id": ident, "kind": kind, "what": what, "least": least, "count": count, "count_source": source, "rate": count / least, "rate_source": ["modelled"], "ceilings": [], "certain": False,
                         "possible": not T or least <= T * reading.OVER, "notes": notes + [f"From {x['from']}."]})
+            if ident == "whole_number":
+                out[-1]["widest"] = None                    # which of it is work on data that vectors could do isn't told apart
         out.sort(key=lambda x: -x["least"])
-    have = {x["id"] for x in out}
-    if "arithmetic" not in have:
-        unknown.append({"id": "arithmetic", "kind": "arithmetic", "why": "The run has no time, so its limits aren't compared with one." if not T and total else "How many operations it does isn't known." if p.get("ops_source") == "unknown" else "It does no arithmetic on data" + (", only whole-number arithmetic in ordinary registers." if plain else ".") if not total else "The chip's rate for this arithmetic isn't known."})
-    for level in [x["id"] for x in chip["levels"]] or []:
-        b = (p.get("bytes") or {}).get(level)
-        if level not in have:
-            unknown.append({"id": level, "kind": "bandwidth", "why": f"What went through {ceilings.level_said(chip, level)} isn't known." if not b or b.get("read") is None else f"Nothing went through {ceilings.level_said(chip, level)}." if not b["read"] + (b.get("written") or 0)
-                            else "The run has no time, so its limits aren't compared with one." if not T else f"The bandwidth of {ceilings.level_said(chip, level)} isn't known."})
-    if "latency" not in have:
-        unknown.append({"id": "latency", "kind": "latency", "why": chains.get("why") or ("Its loops don't wait long for their own last turn, or end too soon for that to matter." if "cycles" in chains and clock else "The counts here don't say which work needed the work before it, so no least time from latency is given.")})
     held = [x for x in out if x["possible"]]
     best = max(held, key=lambda x: x["least"], default=None)
+    have = {x["id"] for x in out}
+
+    def lack(ident, kind, why, nothing=False, source=None):
+        unknown.append({"id": ident, "kind": kind, "why": why, "nothing": nothing, "source": source if nothing else None})
+    if "arithmetic" not in have:
+        known = p.get("ops_source") in ("counted", "measured") and not p.get("at_least") and not p.get("calls")
+        if p.get("ops_source") == "unknown":
+            lack("arithmetic", "arithmetic", "How many operations it does isn't known.")
+        elif total:
+            lack("arithmetic", "arithmetic", "The run has no time, so its limits aren't compared with one." if not T else "The chip's rate for this arithmetic isn't known.")
+        elif plain or p.get("whole_number"):
+            lack("arithmetic", "arithmetic", "It does whole-number arithmetic in ordinary registers only, and which of that is work on data and which finds addresses and counts turns isn't told apart.")
+        else:
+            lack("arithmetic", "arithmetic", "It does no arithmetic on data." if known else "No arithmetic was seen, but not all of its work was counted.", known, p["ops_source"])
+    for level in [x["id"] for x in chip["levels"]]:
+        if level in have:
+            continue
+        b, said = (p.get("bytes") or {}).get(level), ceilings.level_said(chip, level)
+        if not b or b.get("read") is None:
+            lack(level, "bandwidth", f"What went through {said} isn't known.")
+        elif not b["read"] + (b.get("written") or 0):
+            whole = not p.get("at_least") and not p.get("calls") and not b.get("range")
+            lack(level, "bandwidth", f"Nothing went through {said}." if whole else f"Nothing was seen to go through {said}, but not all of its work was counted.", whole, b["source"])
+        else:
+            lack(level, "bandwidth", "The run has no time, so its limits aren't compared with one." if not T else f"The bandwidth of {said} isn't known.")
+    if "latency" not in have:
+        short = bool(clock and unit == "s" and best and chains.get("most") is not None and chains["most"] / clock / 1e9 < best["least"])
+        lack("latency", "latency", "Even if all its work outside its loops waited for the work before it, that would take less than its longest limit." if short else chains.get("why")
+             or ("Its loops end too soon to say how long they wait for their own last turn." if "cycles" in chains else "The counts here don't say which work needed the work before it, so no least time from latency is given."), short, "modelled")
     sure = max((x for x in held if x["certain"]), key=lambda x: x["least"], default=None)
     return {"id": doc["id"], "point": p["id"], "name": p["name"], "on": doc["on"], "cores": doc["cores"], "unit": unit, "time": T, "time_source": p.get("time"), "least": best and best["least"], "least_by": best and best["id"],
             "certain_least": sure and sure["least"], "certain_by": sure and sure["id"], "limits": out, "unknown": unknown, "at_least": bool(p.get("at_least")), "notes": doc["notes"]}

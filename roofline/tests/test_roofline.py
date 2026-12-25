@@ -265,6 +265,7 @@ class Floors(unittest.TestCase):
         self.assertLess(got["least"], got["time"])
         self.assertIn("latency", [x["id"] for x in got["unknown"]])
         self.assertTrue(all(x["why"] for x in got["unknown"]))
+        self.assertFalse(any(x["nothing"] for x in got["unknown"]))
 
     def test_an_impossible_limit_is_never_the_target(self):
         p = point(1.0, {"f32.vector.fma": 50e9}, mem=20e9)
@@ -372,7 +373,15 @@ void kernel(size_t n, const int *restrict x, float *restrict out) {
 }"""
         got = api.floors(api.make({"source": text, "name": "branch.c", "n": 4096}))
         self.assertNotIn("latency", [x["id"] for x in got["limits"]])
-        self.assertIn("without branches", next(x["why"] for x in got["unknown"] if x["id"] == "latency"))
+        gone = {x["id"]: x for x in got["unknown"]}
+        self.assertIn("without branches", gone["latency"]["why"])
+        self.assertFalse(gone["latency"]["nothing"])
+        self.assertTrue(gone["mem"]["nothing"])
+
+    def test_none_and_not_known_are_told_apart(self):
+        got = api.floors(api.make({"source": "#include <stddef.h>\nvoid kernel(size_t n, const float *restrict x, float *restrict y) { for (size_t i = 0; i < n; i++) y[i] = x[i] * x[i] + 3.0f; }\n", "name": "square.c", "n": 4096}))
+        self.assertEqual({x["id"]: x["nothing"] for x in got["unknown"]}, {"l2": True, "mem": True} | ({} if "latency" in {x["id"] for x in got["limits"]} else {"latency": True}))
+        self.assertIsNone(next(x["widest"] for x in got["limits"] if x["id"] == "whole_number"))
 
     def test_three_loops(self):
         want = KNOWN["programs"]["three_loops"]
