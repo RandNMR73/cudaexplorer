@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en" data-key="%KEY%" data-api="/job/api/" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job</title>
+<link rel="stylesheet" href="studio_tokens.css">
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="job.css">
+</head>
+<body>
+<header class="top">
+  <h1>Job</h1>
+  <nav class="kinds" aria-label="Hardware"><a href="/profile/">Profiler</a><a href="/cpu/">CPU</a><a href="/ide/#p=scratch&amp;t=guest_kernel">GPU</a><a href="/amd/">AMD</a><a href="/tt/">Tenstorrent</a><a href="/rtl/">RTL</a><a href="/chip/">Chip</a><a href="/embedded/">Embedded</a><a href="/timeline/">Timeline</a><a href="/launch/">Launch</a><a href="/job/" aria-current="page">Job</a></nav>
+  <span class="grow"></span>
+  <select class="field" id="pick" aria-label="Example"></select>
+  <button class="btn quiet" id="help" aria-label="Help">?</button>
+</header>
+<main id="main">
+  <section class="pane" id="left" aria-label="Devices">
+    <div class="say" id="say"><p class="empty">Opening…</p></div>
+    <div class="head tools" id="tools" hidden>
+      <div class="tabs" id="views"></div>
+      <label class="muted" for="measure">Colour</label><select class="field" id="measure"></select>
+      <button class="btn" id="all" hidden>All devices</button>
+      <span class="grow"></span><span class="scale" id="scale"></span>
+    </div>
+    <div class="body" id="stage"><canvas id="plot" tabindex="0" role="application" aria-label="Devices. Arrow keys move, Enter opens the timeline of the step."></canvas><p class="empty" id="none" hidden></p></div>
+    <div class="head" id="lineshead" hidden><strong id="linestitle"></strong><span class="grow"></span><span class="legend" id="legend"></span></div>
+    <div id="linesbox" hidden><canvas id="lines" aria-label="Timeline of the ranks that matter"></canvas></div>
+  </section>
+  <div class="split col" id="divide" aria-label="Width of the details"></div>
+  <section class="pane" id="right" aria-label="Details">
+    <div class="head"><div class="tabs" id="tabs"></div></div>
+    <div class="body" id="out"></div>
+  </section>
+</main>
+<dialog id="about" aria-label="Help"></dialog>
+<script src="shell.js"></script>
+<script src="job.js"></script>
+</body>
+</html>

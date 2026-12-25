@@ -100,10 +100,10 @@ def main(argv=None):
             return 0
         if len(a.what) > 1:
             raise Refused("Give one folder, or one .job file.")
-        path = Path(a.what[0]) if a.what else None
+        path, kept = Path(a.what[0]) if a.what else None, None
         if path and path.is_dir():
             path = join(path, jobs, say)
-            record(path)
+            kept = record(path)
         elif path and not path.is_file():
             raise Refused(f"There is no {path}.")
         elif path and path.suffix != ".job":
@@ -119,7 +119,7 @@ def main(argv=None):
             if not path:
                 raise Refused("Say which folder of recordings, or which .job file.")
             job = Job(path)
-            print(json.dumps(view.small(job.doc)) if a.json else view.show(job.doc, path.stem))
+            print(json.dumps({**view.small(job.doc), "record": kept, "file": str(path.resolve())}) if a.json else view.show(job.doc, path.stem))
             return 0
     except (Refused, OSError, ValueError) as err:
         raise SystemExit(str(err)) from None

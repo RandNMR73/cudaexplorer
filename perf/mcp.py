@@ -35,6 +35,7 @@ RUN = [sys.executable, str(Path(__file__).resolve().parent / "cli.py")]
 ATLAS = [sys.executable, str(Path(__file__).resolve().parents[1] / "isa/cli.py")]          # finds every instruction set itself
 CHIPS = [sys.executable, str(Path(__file__).resolve().parents[1] / "chips/cli.py")]       # finds every chip itself
 FORMS = [sys.executable, str(Path(__file__).resolve().parents[1] / "lower/cli.py")]
+JOB = [sys.executable, str(Path(__file__).resolve().parents[1] / "job/cli.py")]
 HELP = ("Says why a function is slow on the hardware here, from evidence. Call explain with an absolute path, then read_record for the parts "
         "you need. Every number has a source: measured, sampled, translated, modelled, simulated or recorded; never report a modelled "
         "number as a measurement, and always pass on `unexplained` and the caveats. "
@@ -118,6 +119,11 @@ TOOLS = [
     tool("finish_goal", "End a goal", "Times the first version and the best one side by side, checks the results again, and ends the goal. `final` is the gain to report, with its range. The folder must hold the best version. "
          "Takes as long as start_goal.",
          {"goal": {**STR, "description": "the goal's id; the open one when left out"}, "drop": {"type": "boolean", "description": "true: end it without running anything, and with no final gain"}}, runs=True),
+    tool("job", "Explain a job on many devices", "Joins the recordings of one job on many GPUs, chips or processes (PyTorch's profiler, Nsight Systems' SQLite export, rocprof, XProf, this profiler's own marks): "
+         "which rank holds up the others and why, exchanges split into moving data and waiting, slow links, the longest chain, and what to fix first with the most it could save. Runs nothing. It writes small summaries into a folder `parts` "
+         "beside the recordings. The answer has a record's id for next_steps, and `file`, which close_up's job/job takes.",
+         {"folder": {**STR, "description": "absolute path of the folder with one recording for each process or device"},
+          "sizes": {"type": "array", "items": STR, "minItems": 2, "maxItems": 32, "description": "instead of folder: absolute paths of .job files of the same job at different sizes, for speedup and efficiency"}}, runs=True),
     tool("close_up", "Look closer at one bottleneck", "Shows what the hardware does with one file, closer than explain: next_steps names the view that says more about a bottleneck, in `closer`, "
          "with the arguments to use here. The answer is a page of text and `source`, which says whether it is measured, recorded, simulated or modelled: say so when you repeat a number. "
          "For more, go on at next_offset, or give part for the data behind it. Costs nothing and changes no file. Some views build the function and run one call of it here with made-up inputs, never the whole program. The views: " + closeups.menu(),
@@ -383,6 +389,14 @@ class Server:
 
     def do_hardware(self, _):
         return {"hardware": self.run(["hardware", "--json"])}
+
+    def do_job(self, args):
+        if ("folder" in args) == ("sizes" in args):
+            raise cli.Refused("Give either folder or sizes.")
+        for p in args.get("sizes", [args.get("folder")]):
+            if not Path(p).is_absolute() or not Path(p).exists():
+                raise cli.Refused(f"There is no {p}. Give an absolute path.")
+        return self.run(["scale", *args["sizes"], "--json"] if "sizes" in args else ["--json", "--", args["folder"]], program=JOB)
 
     @staticmethod
     def settings(args) -> list:
