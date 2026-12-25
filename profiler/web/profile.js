@@ -411,6 +411,6 @@
   try {
     await refresh(); side();
     if (S.job && ["running", "stopping"].includes(S.job.state)) { $("new").textContent = "Running…"; }
-    if (asked()) await open(asked(), true); else await start();
+    if (asked()) await open(asked(), true); else { await start(); if (working()) watch(S.job); }
   } catch (e) { $("answer").replaceChildren(); fail(e); }
 })();

@@ -639,7 +639,10 @@ def ask_person(row) -> bool:
 
 def as_program(what, on=None) -> list | None:
     """The command that runs a file which is a program and not a function to look into: a Python file, for example, or something built. None for all others."""
-    path, function = split(what)
+    try:
+        path, function = split(what)
+    except Refused:                     # said by whoever needs the file, after what is wrong with the options
+        return None
     suffix = path.suffix.lower()
     by = RUN_BY.get(suffix)
     if not by and (suffix or not os.access(path, os.X_OK)):

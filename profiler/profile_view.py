@@ -284,7 +284,7 @@ def change(cli, a, b, runs) -> dict:
         if a["record"]["metric"]["name"] != b["record"]["metric"]["name"] and is_program(a) and is_program(b):
             err = "One was started once and only watched, the other also alone, so their times mean different things. Run both the same way."
             return {"possible": False, "a": a["id"], "b": b["id"], "why": err}
-        return {"possible": False, "a": a["id"], "b": b["id"], "why": str(err).split(" Run both the same way:")[0]}
+        return {"possible": False, "a": a["id"], "b": b["id"], "why": "They have " + str(err).split(" Run both the same way:")[0].removeprefix("These two can't be compared: ")}
 
     def like(k):
         """The costs of k and of every other answer to the same question about the same code."""
