@@ -80,11 +80,11 @@ For Claude Code: `claude mcp add perf -- python3 /path/to/perf/mcp.py`.
 `close_up` answers with a page of text and its source; `part` gives the data behind it, one place at a time. Its views are found in each hardware folder's
 `closeups.json`; `perf/closeups.py` says how to add one. Only the options named there get through, so nothing that costs money can be reached.
 
-`query` (Python 3.11 or later) puts a saved answer, or a timeline file named with `--trace`, in a database in memory for one question. Without a question it lists the tables
+`query` (Python 3.11 or later) puts a saved answer, or a timeline file named with `--timeline`, in a database in memory for one question. Without a question it lists the tables
 and their columns. It can only read: SQLite refuses everything else, so a question can't write, open another file or load code. It is stopped after 5 seconds and gives at most
 200 rows (2,000 with `--limit`), each text cut to 500 characters, and says when it left something out. Which spans of two units overlapped most, for example:
 
-    python3 explorer.py query --trace run.json 'SELECT a.name, b.name, sum(min(a.end, b.end) - max(a.start, b.start)) AS s FROM spans a JOIN spans b
+    python3 explorer.py query --timeline run.json 'SELECT a.name, b.name, sum(min(a.end, b.end) - max(a.start, b.start)) AS s FROM spans a JOIN spans b
         ON a.unit < b.unit AND a.start < b.end AND b.start < a.end GROUP BY 1, 2 ORDER BY s DESC LIMIT 10'
 
 No argument approves a cost. An agent is told the cost and that a person has to run it. This stops an agent that asks; it is not a wall

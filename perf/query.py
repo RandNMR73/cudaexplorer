@@ -3,7 +3,7 @@
     python3 explorer.py query                                      the tables of the newest answer, with how many rows each has
     python3 explorer.py query 'SELECT name, sum(blocking) FROM operations GROUP BY name ORDER BY 2 DESC'
     python3 explorer.py query --id ID SQL                          another answer
-    python3 explorer.py query --trace FILE SQL                     a timeline another tool saved (docs/PERF_TRACE.md)
+    python3 explorer.py query --timeline FILE SQL                     a timeline another tool saved (docs/PERF_TRACE.md)
 
 The rows are put in a database in memory that lasts for this one question. Its values are the record's own (perf/FORMAT.md): times are seconds from the start of the
 run, shares are of the whole cost, and `source` says how a number is known. SQLite itself refuses anything but reading, so a question can't change the answer, open
@@ -171,13 +171,13 @@ def add(sub):
     p = sub.add_parser("query", help="one question in SQL about a saved answer or a timeline file. Only reads")
     p.add_argument("sql", nargs="?", metavar="SQL", help="one SELECT. Without it: the tables")
     p.add_argument("--id", default="last", help="a saved answer; the newest when left out")
-    p.add_argument("--trace", metavar="FILE", help="a timeline another tool saved, instead of an answer")
+    p.add_argument("--timeline", metavar="FILE", help="a timeline another tool saved, instead of an answer")
     p.add_argument("--limit", type=int, default=ROWS, help=f"the most rows, up to 2000 ({ROWS})")
     p.add_argument("--json", action="store_true")
 
 
 def main(args, bold) -> int:
-    got = answer(args.sql, args.id, args.trace, max(1, min(2000, args.limit)))
+    got = answer(args.sql, args.id, args.timeline, max(1, min(2000, args.limit)))
     if args.json:
         print(json.dumps(got))
     elif "tables" in got:

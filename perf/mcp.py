@@ -100,7 +100,7 @@ TOOLS = [
           "hide": {"type": "array", "items": STR, "maxItems": 20, "description": "leave out every path through these functions, by whole name. `hidden` says how much that was; total and shares are without it"}}, ["id"]),
     tool("query", "Ask a saved record or a timeline your own question", "One read-only SQL SELECT (SQLite) over a saved record, or over a timeline file another tool saved, for what the other tools don't answer: adding up, grouping, "
          "what overlapped with what. Call it without sql first: it lists the tables, their columns and how many rows each has. Runs nothing. It is stopped after 5 seconds.",
-         {"id": {**STR, "description": "a saved record's id"}, "trace": {**STR, "description": "instead of id: absolute path of a timeline file (Chrome trace, Helion, Intra-Kernel Profiler, .mkprof)"},
+         {"id": {**STR, "description": "a saved record's id"}, "timeline": {**STR, "description": "instead of id: absolute path of a timeline file (Chrome's format, Helion, Intra-Kernel Profiler, .mkprof)"},
           "sql": {**STR, "description": "one SELECT, or WITH ... SELECT"}, "limit": {"type": "integer", "minimum": 1, "maximum": 2000, "description": "rows, 200 when left out"}}),
     tool("history", "List saved records", "Saved answers, the newest first.",
          {"file": {**STR, "description": "only this file, as an absolute path"}, "limit": {"type": "integer", "minimum": 1, "maximum": 200, "description": "20 when left out"}}),
@@ -501,11 +501,11 @@ class Server:
         return {"id": k["id"], "command": k["request"].get("command"), **todo, "limits": todo["limits"] or "not known", "caveats": r["caveats"]}
 
     def do_query(self, args):
-        if ("id" in args) == ("trace" in args):
-            raise cli.Refused("Give either id or trace.")
-        if "trace" in args and not Path(args["trace"]).is_absolute():
-            raise cli.Refused("Give trace as an absolute path.")
-        return self.run(["query", "--json", *(f"--{k}={args[k]}" for k in ("id", "trace", "limit") if k in args), *(["--", args["sql"]] if args.get("sql") else [])])
+        if ("id" in args) == ("timeline" in args):
+            raise cli.Refused("Give either id or timeline.")
+        if "timeline" in args and not Path(args["timeline"]).is_absolute():
+            raise cli.Refused("Give timeline as an absolute path.")
+        return self.run(["query", "--json", *(f"--{k}={args[k]}" for k in ("id", "timeline", "limit") if k in args), *(["--", args["sql"]] if args.get("sql") else [])])
 
     def do_flame(self, args):
         got = flames.answer(cli.find(args["id"]), args.get("width"), args.get("by", "path"), args.get("find", ""), args.get("at"), args.get("limit", 10), cli.find(args["against"]) if "against" in args else None,
