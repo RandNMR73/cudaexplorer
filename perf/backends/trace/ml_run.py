@@ -47,6 +47,11 @@ class Work:
     call: Event | None = None           # the call that started it
 
 
+def is_step(e) -> bool:
+    """Whether a label marks one turn of the program's loop."""
+    return e.name.startswith("ProfilerStep#") or "step" in e.args
+
+
 class Thread:
     """One host thread's events, each inside the one that was running when it began."""
 

@@ -38,7 +38,7 @@ get a cause, and the rest is unexplained. Folders and labels in the file are lef
 | Intel GPU | `unitrace --output-format json --chrome-kernel-logging PROGRAM`, then the `PROGRAM.PID.json` it writes. Its default is protobuf, which isn't read |
 | anything ONNX Runtime drives | `SessionOptions.enable_profiling = True` |
 
-Not read: Zstandard files (`zstd -d` first), Perfetto's protobuf, NVIDIA's own `.ncu-rep` (export it, see above) and `.nsys-rep`, Instruments' `.trace`, `perf.data` (use `perf script`, or [linux_record.sh](PERF_LINUX.md)), VTune's folders.
+Not read: Zstandard files (`zstd -d` first), Perfetto's protobuf, NVIDIA's own `.ncu-rep` and `.nsys-rep` (export them, see below), Instruments' `.trace`, `perf.data` (use `perf script`, or [linux_record.sh](PERF_LINUX.md)), VTune's folders.
 
 ## PyTorch's profiler
 
@@ -84,6 +84,24 @@ Nsight Compute of 2025.
 - **Waiting for memory** splits between L1, L2 and device memory by hit rates and an L4's latencies. That part is modelled.
 - **The source page alone** gives shares of warp samples, not of time, so nothing is said about what a fix saves.
 - **AMD's counters** say how long waves waited, not for what. The formulas are rocprof-compute's.
+
+## Nsight Systems
+
+    nsys profile --trace=cuda,nvtx,osrt --gpu-metrics-devices=all -o run python train.py       # metrics are optional
+    nsys export --type sqlite run.nsys-rep
+    python3 explorer.py why run.sqlite
+
+Written from the SQLite schema in the Analysis Guide of Nsight Systems v2026.6. The file is opened read-only.
+
+- **Idle time** is explained as for PyTorch: by the CUDA call, system call or NVTX range the host was in when the GPU had nothing to do. Host work with none of these stays unexplained.
+- **Steps** are the NVTX ranges called step, iteration, batch or frame. Without them the whole run is one.
+- **Copies** say whether the host's memory was pinned. The time only a copy ran is `transfer`.
+- **Hardware samples** (SM activity, memory, links) are averaged over the explained part, straight from `GPU_METRICS`. When the file doesn't say which card is which CUDA device, every card's are shown.
+- **CUDA's device numbers belong to a process.** Two processes that each used their device 0 are told apart when the file has the table for it.
+- Up to 3 million events. `.nsys-rep` itself is a closed format and isn't read.
+
+**Never tried on a real export:** none was found in public. The planted files (`planted/nsys_make.py`, answers first in `planted/nsys_answers.json`) follow the documented schema, so they show that the reasoning
+holds and not that every version's file reads.
 
 ## Timelines
 

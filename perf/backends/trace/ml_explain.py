@@ -9,7 +9,7 @@ from pathlib import Path
 
 import ml_account
 from ml_account import OURS, Host, own_frame
-from ml_run import CALL, COPY, FILL, KERNEL, LABEL, PYTHON, TALK, Run, number, short
+from ml_run import CALL, COPY, FILL, KERNEL, LABEL, PYTHON, TALK, Run, is_step, number, short
 import parts  # noqa: E402  perf/parts.py
 
 MOST_SPANS, MOST_STAGES, MOST_POINTS = 20_000, 400, 400
@@ -297,7 +297,7 @@ def after_reading_back(s: Sums) -> tuple[float, Counter, int]:
 
 
 def advice(s: Sums) -> list:
-    """What to try, the most that could be saved first. `at_most` is the time on the chain: without that part, the rest of the chain is still there."""
+    """What to try, the most that could be saved first (a kernel comes after the largest wait when the GPU computed less than half the time). `at_most` is the time on the chain: without that part, the rest of the chain is still there."""
     Who, out = ml_account.Who, []
 
     def on(test):
@@ -322,6 +322,7 @@ def advice(s: Sums) -> list:
         def test(k, c=cause, n=name):
             return k.what == n and k.cause == c
         add(cause, on(test), idle(test), try_, "The program got its next batch too late." + (f" It was in {most_of(test)}." if any(k.file for k in s.idle if test(k)) else ""))
+    torch = s.run.tool.startswith("PyTorch")            # the words for a fix: PyTorch's own, or CUDA's
     back, asked, calls = after_reading_back(s)
     steps = max(1, len(s.run.steps))
 
@@ -346,13 +347,14 @@ def advice(s: Sums) -> list:
     slow = sorted(((v, k) for k, v in s.path.items() if isinstance(k, Who) and calls_(k)), key=lambda x: -x[0])
     if slow:
         name = slow[0][1].name
-        do = ("Keep memory instead of asking the driver for it: PyTorch's caching allocator does when nothing calls torch.cuda.empty_cache() and sizes repeat." if "alloc" in name.lower() or "Free" in name else
-              "Start fewer and larger kernels: torch.compile, fused optimizers, or a CUDA graph for a part that never changes." if "aunch" in name else f"See why the program calls {name} here, and move it before the loop.")
+        do = ((f"Keep memory instead of asking the driver for it with {name}: PyTorch's caching allocator does when nothing calls torch.cuda.empty_cache() and sizes repeat." if torch else
+               f"Keep memory instead of asking the driver for it with {name}: allocate once before the loop, or use cudaMallocAsync and its pool.") if "alloc" in name.lower() or "Free" in name else
+              f"Start fewer and larger kernels: {'torch.compile, fused optimizers, or ' if torch else ''}a CUDA graph for a part that never changes." if "aunch" in name else f"See why the program calls {name} here, and move it before the loop.")
         row = next((r for r in driver_calls(s) if r["name"] == name), None)
         one = ""
         if row and row["count"] > 1 and row["longest"] > 0.5 * row["total"]:
             one = f"One of the {row['count']:,} calls of {name} took {ms(row['longest'])} of their {ms(row['total'])}."
-            do = f"Record later steps first: a single {name} took most of this time, as the first use of a kernel does while its code is loaded. torch.profiler.schedule(wait=…, warmup=…, active=…) leaves the first steps out."
+            do = f"Record later steps first: a single {name} took most of this time, as the first use of a kernel does while its code is loaded. " + ("torch.profiler.schedule(wait=…, warmup=…, active=…) leaves the first steps out." if torch else "nsys profile --delay leaves the first seconds out.")
         add("launch", on(calls_), idle(calls_), do, one + (" " if one else "") + f"The host was inside calls to the GPU's driver while the GPU had nothing to do: {most_of(calls_) or name}.")
     for cause, do in (("storage", "Read files ahead of time, in another thread or process."), ("network", "Fetch from the network ahead of time, in another thread or process."),
                       ("sync", "Look at what this waited for: another thread, or the GPU itself."), ("waiting", "Look at what this waited for: a timer or another process."), ("system", "Look at what this system call does here.")):
@@ -365,8 +367,9 @@ def advice(s: Sums) -> list:
             if w.kind == COPY:
                 copies[w.name] += s.alone[id(w)]
         name = copies.most_common(1)[0][0] if copies else "copies"
-        do = ("Copy from pinned memory without waiting: pin_memory=True in the data loader and .to(device, non_blocking=True), so that the copy runs while the last step still computes." if "Pageable" in name and "HtoD" in name else
-              "Copy to the host less often, or into pinned memory with non_blocking=True, and wait for it once." if "DtoH" in name else "Copy while the GPU computes, on a stream of its own, or copy less.")
+        pinned = "pin_memory=True in the data loader and .to(device, non_blocking=True)" if torch else "cudaMallocHost for the host's side and cudaMemcpyAsync on a stream of its own"
+        do = (f"Copy from pinned memory without waiting: {pinned}, so that the copy runs while the last step still computes." if "Pageable" in name and "HtoD" in name else
+              f"Copy to the host less often, or into pinned memory {'with non_blocking=True' if torch else 'with cudaMemcpyAsync'}, and wait for it once." if "DtoH" in name else "Copy while the GPU computes, on a stream of its own, or copy less.")
         add("transfer", work((COPY, FILL)), s.states[COPY], do, f"The GPU ran no kernel while it copied, mostly in {name}.".replace(" The GPU stood idle for it", ""))
         if out and out[-1]["cause"] == "transfer":
             out[-1]["why"] = f"For {pct(s.states[COPY])} of the run the GPU copied and ran no kernel, mostly in {name}."
@@ -388,8 +391,10 @@ def advice(s: Sums) -> list:
         row = {"cause": "compute", "predicted": None, "at_most": v, "try": f"Look into the kernel {path[-1]}" + (f", started by {path[-2]}" if len(path) > 1 else "") + ". This file says how long it ran and not what limited it: Nsight Compute's or "
                "rocprofv3's counters do, and `why` reads their exports.", "why": f"Kernels take {pct(whole)} of the path that sets the run's length, and this one is the largest. Making the kernel instant would save at most its own part."}
         if v >= 0.01:
-            out.append(row)
-            out.sort(key=lambda a: -a["at_most"])
+            # an instant kernel is no goal, and a wait can go away: while the GPU computes less than half the time, a wait worth having comes first
+            after = 1 if out and out[0]["at_most"] >= 0.1 and s.states[KERNEL] < 0.5 else 0
+            at = next((i for i, a in enumerate(out) if i >= after and a["at_most"] < v), len(out))
+            out.insert(at, row)
     return out[:8]
 
 
@@ -401,7 +406,7 @@ def labels(run: Run) -> list:
             if e.kind != LABEL or e.end <= run.begin or e.start >= run.end:
                 continue
             name, _ = number(e.name)
-            key = name if e.name.startswith("ProfilerStep#") else e.name
+            key = name if is_step(e) else e.name
             r = by.setdefault(key, {"name": key, "kind": "region", "from": e.args.get("from", "record_function"), "file": None, "line": None, "count": 0, "time": None, "waits": [], "slow": None, "source": SOURCE})
             r["count"] += 1
             r["time"] = parts.add(r["time"], e.end - e.start)
@@ -450,7 +455,8 @@ def series(run: Run) -> list:
         points = [(t, v) for t, v in x["points"] if run.begin <= t <= run.end]
         if points:
             v = [p[1] for p in points]
-            out.append({"name": x["name"], "unit": x["unit"], "source": SOURCE, "said": x["said"], "least": min(v), "most": max(v), "mean": sum(v) / len(v), "count": len(v),
+            least, most, mean, count = x.get("all") or (min(v), max(v), sum(v) / len(v), len(v))
+            out.append({"name": x["name"], "unit": x["unit"], "source": SOURCE, "said": x["said"], "least": least, "most": most, "mean": mean, "count": count,
                         "points": [[(t - run.begin) * 1e-9, y] for t, y in thinned(points)]})
     return out
 
@@ -471,9 +477,12 @@ def answer(s: Sums, tips) -> str:
         v = kinds[what, cause]
         out += {"queued": f" For {pct(v)} it had work in its queue that didn't begin, and the file doesn't say why.", "unlinked": f" For {pct(v)} the file doesn't link the next work to the call that started it.",
                 "start": f" For {pct(v)} it was only starting its next kernel: the kernels are very short.", "recorder": f" For {pct(v)} the profiler that recorded this held it up.",
-                "unseen": f" For {pct(v)} it waited for the host, which was doing something the file doesn't show: record with with_stack=True.",
+                "unseen": f" For {pct(v)} it waited for the host, which was doing something the file doesn't show: record with {'with_stack=True' if s.run.tool.startswith('PyTorch') else 'NVTX ranges and --trace=osrt'}.",
                 "label": f" For {pct(v)} it waited for the host, in {who.name}.", "data": f" For {pct(v)} it waited for the next batch: {said(who)}."}.get(
                     what, f" For {pct(v)} it waited for the host, which was busy with {kind_said(what, cause)}, most of it in {said(who)}.")
+        blank = sum(v for k, v in s.idle.items() if k.what == "unseen")
+        if what != "unseen" and blank >= 0.05:
+            out += f" For another {pct(blank)} it waited for the host, and the file doesn't show what that was doing."
     if s.overlap is not None and s.talk >= 0.05:
         out += f" Kernels ran beside {pct(s.overlap)} of the time in collectives."
     if tips:
@@ -482,6 +491,14 @@ def answer(s: Sums, tips) -> str:
     if odd:
         out += f" Step {odd[0]} took {ms(odd[1])} and the usual one {ms(odd[2])}: {odd[3]}, by {ms(odd[4])}."
     return out
+
+
+def digest(path) -> str:
+    out = hashlib.sha256()
+    with path.open("rb") as f:
+        for part in iter(lambda: f.read(1 << 20), b""):
+            out.update(part)
+    return out.hexdigest()
 
 
 def explain(run: Run, path) -> dict:
@@ -551,9 +568,10 @@ def explain(run: Run, path) -> dict:
         out = max(0, (run.whole[1] - run.whole[0]) - s.length)
         caveats.append(f"Explained are the {len(run.steps)} steps, from the start of the first." + (f" The rest of the file, {ms(out)}, is the profiler's own start and stop or lies outside the steps." if out > 0.001 * s.length else ""))
     elif run.cut == "work":
-        caveats.append("The file marks no steps, so this goes from the first call that started work to the end of the last work. Call prof.step() once a step to have each one compared.")
+        caveats.append("The file marks no steps, so this goes from the first call that started work to the end of the last work. " + ("Call prof.step() once a step" if run.tool.startswith("PyTorch") else "Put an NVTX range called `step` around each turn of the loop") + " to have each one compared.")
     if not run.has.get("python"):
-        caveats.append("Python wasn't recorded (with_stack=True does it), so the host's time outside operators has no line.")
+        caveats.append("Python wasn't recorded (with_stack=True does it), so the host's time outside operators has no line." if run.tool.startswith("PyTorch") else
+                       "The host is known by its CUDA calls, NVTX ranges and system calls. What it computed in between has no name here, and nothing has a line of source.")
     if run.grain > 1:
         caveats.append("The file's times are whole microseconds, so a gap of one or two microseconds may be rounding.")
     if unlinked:
@@ -563,7 +581,7 @@ def explain(run: Run, path) -> dict:
     if dropped:
         caveats.append(f"{dropped:,} smaller stages are left out.")
     rec = {"format": 1, "backend": "trace", "target": {"name": next((run.machines[g] for g in s.gpus if run.machines.get(g)), None) or "a GPU the file doesn't name", "detail": ", ".join(x for x in (run.tool, run.detail, f"{s.n} GPUs" if s.n > 1 else "") if x)},
-           "subject": {"file": path.name, "function": "", "digest": hashlib.sha256(path.read_bytes()).hexdigest()}, "workload": {"inputs": "whatever the recorded run used", "generated": False},
+           "subject": {"file": path.name, "function": "", "digest": digest(path)}, "workload": {"inputs": "whatever the recorded run used", "generated": False},
            "metric": metric, "limit": None, "causes": causes, "unexplained": unexplained, "device_time": device_time(s), "units": units, "moves": moves, "spans": sorted(spans, key=lambda x: (x["start"], -x["end"])),
            "timeline": {"aligned": True, "complete": False}, "stages": rows, "operations": operations(s), "overheads": overheads(s), "lines": lines(s), "labels": labels(run),
            "steps": [{"step": n, "start": at(a), "end": at(b), "from": "program", "source": SOURCE, "name": name} for name, n, a, b in run.steps],
@@ -592,7 +610,7 @@ def trace(run: Run):
     for t in s.host.order:
         for e in t.events:
             waits = e.kind == CALL and ml_account.SYNC.search(e.name) or e.kind == LABEL and "MultiProcess" in e.name
-            on(t.name, t.name, "ProfilerStep" if e.name.startswith("ProfilerStep#") else f"{ml_account.base(e.name.split('(')[0])}{e.name[len(e.name.split('(')[0]):]}" if e.kind == PYTHON else e.name, e.start, e.end, WAIT if waits else WORK)
+            on(t.name, t.name, (number(e.name)[0] or e.name) if is_step(e) else f"{ml_account.base(e.name.split('(')[0])}{e.name[len(e.name.split('(')[0]):]}" if e.kind == PYTHON else e.name, e.start, e.end, WAIT if waits else WORK)
     links, after = [], None
     for a, b, what, e in reversed(s.chain):
         after = e.thread.name if e is not None else after if isinstance(what, ml_account.Who) and after else s.host.main.name if isinstance(what, ml_account.Who) else f"GPU {what.gpu} stream {what.stream}"

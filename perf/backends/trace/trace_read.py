@@ -274,7 +274,15 @@ def events(data) -> list | None:
 def read(path, data=None) -> Trace:
     """The trace in a file, whichever tool wrote it."""
     path = Path(path)
-    data = unzipped(path) if data is None else data
+    if data is None:
+        import ml_nsys
+        if ml_nsys.is_one(path):
+            import ml_explain
+            try:
+                return ml_explain.trace(ml_nsys.read(path))
+            except ml_nsys.BadExport as err:
+                raise NotATrace(str(err)) from None
+        data = unzipped(path)
     stem = path.stem if path.suffix != ".gz" else Path(path.stem).stem
     if data.startswith(b"MKPROF"):
         return mkprof(data)

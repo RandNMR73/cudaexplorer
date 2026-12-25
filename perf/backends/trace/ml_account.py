@@ -15,7 +15,7 @@ import bisect
 import re
 from collections import defaultdict, namedtuple
 
-from ml_run import CALL, COPY, FILL, KERNEL, LABEL, OP, PYTHON, SYSTEM, TALK, Run, short
+from ml_run import CALL, COPY, FILL, KERNEL, LABEL, OP, PYTHON, SYSTEM, TALK, Run, short, is_step
 
 LAG = 10_000                    # ns from a call to its kernel, or between two kernels in the queue, that is normal. In the real traces read so far 99% were under 14,000
 OURS = "this profiler"          # the name FORMAT.md gives the recorder's own time
@@ -77,7 +77,7 @@ class Host:
         for w in run.work:
             if w.call is not None:
                 starts[w.call.thread.key] += 1
-        labelled = {t.key for t in run.threads.values() if any(e.kind == LABEL and e.name.startswith("ProfilerStep#") for e in t.events)} if run.steps else set()
+        labelled = {t.key for t in run.threads.values() if isinstance(t.key, (int, tuple)) and any(e.kind == LABEL and is_step(e) for e in t.events)} if run.steps else set()
         self.order = sorted(run.threads.values(), key=lambda t: (t.key not in labelled, -starts[t.key], str(t.key)))
         self.order = [t for t in self.order if t.key in labelled or starts[t.key]] or self.order[:1]
         self.main = self.order[0] if self.order else None
@@ -116,7 +116,7 @@ class Host:
             return Who("system", "system", e.name, file, line)
         if any(u.kind == PYTHON for u in ups):
             return Who("overhead", "python", f"Python in {at[2]}" if at else "Python in a library", file, line)
-        label = next((u.name for u in ups if u.kind == LABEL and not u.name.startswith("ProfilerStep#")), None)
+        label = next((u.name for u in ups if u.kind == LABEL and not is_step(u)), None)
         return Who(None, "label", f"the program's own part {label!r}, with nothing finer recorded", None, None) if label else None
 
     def late(self, thread, lo, hi):
@@ -343,7 +343,7 @@ def operator(call):
         if u.kind == OP:
             op = u
             shaped = shaped or (u if u.args.get("Input Dims") else None)
-        elif u.kind == LABEL and not u.name.startswith("ProfilerStep#"):
+        elif u.kind == LABEL and not is_step(u):
             label = u
     return op, label, shaped
 

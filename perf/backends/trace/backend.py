@@ -11,7 +11,7 @@ if str(HERE) not in sys.path:
 from backends import Ready, Request  # noqa: E402
 
 TITLE = "A timeline or profile another tool saved"
-SUFFIXES = (".mkprof", ".json", ".txt", ".gz", ".pb", ".pprof", ".folded", ".collapsed", ".cpuprofile", ".speedscope", ".callgrind", ".csv")
+SUFFIXES = (".mkprof", ".json", ".txt", ".gz", ".pb", ".pprof", ".folded", ".collapsed", ".cpuprofile", ".speedscope", ".callgrind", ".csv", ".sqlite")
 DEPTHS = [
     {"depth": 2, "names": r".", "state": "recorded", "can": "which stages took the time, who waited, and the hot functions and lines, from a file a maker's tool saved", "cannot": "why the work itself is slow: a timeline or a list of samples doesn't hold it",
      "do": "python3 explorer.py why FILE --on trace; docs/PERF_TRACE.md lists the formats and what to run in each tool", "next": "If the tool can also export counters or stall reasons, a backend can read those: perf/ADDING_HARDWARE.md",
@@ -42,6 +42,9 @@ def why(request: Request) -> dict:
     import trace_stages
     if request.inputs or request.threads or request.function:
         raise ValueError("A saved recording has already run, so it takes no function, inputs or threads.")
+    import ml_nsys
+    if ml_nsys.is_one(request.path):
+        return recorded_program(request.path, None)
     data = trace_read.unzipped(request.path)
     got = recorded_program(request.path, data)
     if got is not None:
@@ -63,15 +66,18 @@ def recorded_program(path, data) -> dict | None:
     import gc
 
     import ml_explain
+    import ml_nsys
     import ml_torch
     import trace_read
-    if not ml_torch.is_one(data):
+    if data is not None and not ml_torch.is_one(data):
         return None
     on = gc.isenabled()
     gc.disable()            # millions of small objects, none of them garbage: looking through them again and again takes most of the time
     try:
-        run = ml_torch.read(ml_torch.parse(data))
+        run = ml_nsys.read(path) if data is None else ml_torch.read(ml_torch.parse(data))
         return ml_explain.explain(run, path) if run.work else None
+    except ml_nsys.BadExport as err:
+        raise trace_read.NotATrace(str(err)) from None
     except (ValueError, KeyError, TypeError, AttributeError, ArithmeticError, RecursionError) as err:
         raise trace_read.NotATrace(f"{Path(path).name} is damaged: {type(err).__name__}: {err}") from err
     finally:
