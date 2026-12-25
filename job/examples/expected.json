@@ -1,0 +1,8 @@
+{"about": "Written on 2026-12-24, before either program was run once. These jobs are real: several processes on one computer that exchange data. The faults are put in on purpose. On a busy computer the healthy ones may show a late rank here and there, but not always the same.",
+ "jobs": {
+  "heat healthy":  {"run": "TINY_MPI_N=4 heat 60 0 0", "late": null},
+  "heat uneven":   {"run": "TINY_MPI_N=4 heat 60 2 200", "late": 2, "why": "more_work", "say": "rank 2 has 3 times the rows, and says so"},
+  "heat slower":   {"run": "TINY_MPI_N=4 heat 60 1 -200", "late": 1, "why": "slower", "say": "rank 1 goes over its rows 3 times, and says it has as many as the others"},
+  "train healthy": {"run": "train.py --ranks 4", "late": null},
+  "train input":   {"run": "train.py --ranks 4 --slow-input 1", "late": 1, "why": "input", "say": "rank 1 sleeps 25 ms for each batch"},
+  "train missing": {"run": "train.py --ranks 4, then the log of rank 3 is deleted", "late": null, "missing": [3]}}}

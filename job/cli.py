@@ -20,6 +20,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 import job_file  # noqa: E402
+import job_links  # noqa: E402
 import job_merge as merge  # noqa: E402
 import job_part  # noqa: E402
 import job_view as view  # noqa: E402
@@ -51,6 +52,8 @@ def join(what, jobs, say) -> Path:
                 raise ValueError("it must be an object")
         except ValueError as err:
             raise Refused(f"job.json can't be read: {err}") from None
+    if "links" not in extra:                    # what capture.sh kept of the machine, in this folder or the one above
+        extra["links"] = next((got for f in (what / "topology", what.resolve().parent / "topology") if f.is_dir() and (got := job_links.limits(f))), {})
     parts, bad = merge.gather(files, out, jobs, say)
     if not parts:
         raise Refused("None of these files is a recording of a part of a job. " + " ".join(bad[:4]))
