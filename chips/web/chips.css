@@ -87,4 +87,10 @@ a.btn { text-decoration: none; }
   .unit td .k { white-space: nowrap; font-size: 12px; } .unit td .k::before { margin-right: 4px; }
   .unit, .about { padding-left: 12px; padding-right: 12px; }
 }
-@media (max-width: 820px) { #main.asks { grid-template-columns: 150px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 40%); } #main.asks #ask { grid-column: 1 / -1; border-top: 1px solid var(--border); border-left: 0; } }
+/* narrower: the columns of a table of parts are as wide as their longest word, so none is broken */
+@media (max-width: 1000px) {
+  .unit table.t.wide { table-layout: auto; } .unit table.wide > * > tr:not(.more) > :is(td, th) { overflow-wrap: normal; padding-inline: 6px; }
+  .unit table.wide > tbody > tr:not(.more) > td > .k { display: inline-block; position: relative; padding-left: 11px; white-space: normal; } .unit table.wide > tbody > tr:not(.more) > td > .k::before { position: absolute; left: 0; top: .5em; }
+  .unit .more > td { padding-left: 8px; } .unit .more th:nth-child(1) { width: 30%; }
+}
+@media (max-width: 1000px) { #main.asks { grid-template-columns: 150px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 40%); } #main.asks #ask { grid-column: 1 / -1; border-top: 1px solid var(--border); border-left: 0; } }

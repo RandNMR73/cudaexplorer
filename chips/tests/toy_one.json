@@ -22,4 +22,4 @@
   {"id": "rob", "core": "big", "stage": "middle", "name": "Retire queue", "kind_of": "queue", "next": [], "size": {"value": 100, "unit": "groups", "kind": "documented", "by": "A. Reader", "source": "https://example.com/toy",
    "others": [{"value": 98, "unit": "groups", "kind": "measured", "source": "made up", "spread": [97, 99], "when": "2026-12-23", "on": "Toy One"}]}, "about": "Holds what isn't gone yet."},
   {"id": "fuse", "core": "small", "stage": "front", "name": "Joined pairs", "kind_of": "rule", "cases": [{"text": "cmp + b.eq", "says": "joined", "kind": "documented", "source": "https://example.com/toy"}], "about": "Two that go as one."}],
- "work": [{"id": "int", "core": "big", "name": "Add", "latency": {"value": 1, "unit": "cycles", "kind": "documented", "source": "https://example.com/toy"}}]}
+ "work": [{"id": "int", "core": "big", "name": "Add", "latency": {"value": 1, "unit": "cycles", "kind": "documented", "source": "https://example.com/toy", "on": "Toy Two, same core"}}]}

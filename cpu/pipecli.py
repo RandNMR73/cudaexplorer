@@ -6,19 +6,22 @@ from pathlib import Path
 
 import core
 import deep
+import deepcli
 
 STAGES = (("front", "Front end"), ("middle", "Middle"), ("back", "Back end"), ("end", "End"))
 VALUES = (("count", "how many"), ("size", "holds"), ("width", "a cycle"), ("packs", "each packs"), ("latency", "cycles"), ("rate", "each starts"), ("jumps", "taken jumps among them"), ("shared_by", "shared by"))
 
 
-def said(f):
+def said(f, chip, short=True):
+    """A value, how it is known, and the chip it is about if that isn't `chip`."""
     if f.get("value") is None:
         return "not known"
     v = f["value"]
-    return f"{'weak source: ' if f.get('weak') else ''}{'at least ' if f.get('least') else 'at most ' if f.get('most') else ''}{f'{v:,.2f}'.rstrip('0').rstrip('.') if isinstance(v, float) else f'{v:,}' if isinstance(v, int) else v}{' ' + f['unit'] if f.get('unit') else ''} ({'model' if f['kind'] == 'modelled' else f['kind'][0]})"
+    return f"{'weak source: ' if f.get('weak') else ''}{'at least ' if f.get('least') else 'at most ' if f.get('most') else ''}{f'{v:,.2f}'.rstrip('0').rstrip('.') if isinstance(v, float) else f'{v:,}' if isinstance(v, int) else v}{' ' + f['unit'] if f.get('unit') else ''} ({', '.join(x for x in ('model' if f['kind'] == 'modelled' else f['kind'][0], deepcli.elsewhere(f, chip, short)) if x)})"
 
 
 def chip_(got, which):
+    name = got["name"]
     for c in got["cores"]:
         if which and c["id"] != which:
             continue
@@ -28,19 +31,20 @@ def chip_(got, which):
             if parts:
                 print(f"  {name}")
             for p in parts:
-                print(f"    {p['id']:<15}{p['name'][:34]:<35}{', '.join(f'{n} {said(p[k])}' for k, n in VALUES if isinstance(p.get(k), dict))}{'  takes ' + ', '.join(p['takes']) if p['kind_of'] == 'unit' else ''}")
+                print(f"    {p['id']:<15}{p['name'][:34]:<35}{', '.join(f'{n} {said(p[k], name)}' for k, n in VALUES if isinstance(p.get(k), dict))}{'  takes ' + ', '.join(p['takes']) if p['kind_of'] == 'unit' else ''}")
 
 
 def part_(got, id_):
     p = next((p for p in got["pipeline"] if p["id"] == id_), None)
     if not p:
         raise core.Refused(f"{got['name']} has no part {id_}. It has: {', '.join(p['id'] for p in got['pipeline'])}.")
+    name = got["name"]
     print(f"{p['name']}. {p['about']}")
     for k, n in VALUES:
         if isinstance(p.get(k), dict):
             for f in (p[k], *p[k].get("others", [])):
                 s = f.get("spread")
-                print(f"  {n:<13}{said(f):<34}{f['kind']}{' by ' + f['by'] if f.get('by') else ''}{f', {s[0]:g} to {s[1]:g}' if s and s[0] != s[1] else ''}. {f['source']}")
+                print(f"  {n:<13}{said(f, name, False):<34}  {f['kind']}{' by ' + f['by'] if f.get('by') else ''}{f', {s[0]:g} to {s[1]:g}' if s and s[0] != s[1] else ''}. {f['source']}")
                 if f.get("note"):
                     print(f"  {'':<13}{f['note']}")
     for c in p.get("cases", []):

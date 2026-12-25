@@ -121,9 +121,13 @@ def say_chip(doc, out):
     out += [f"{doc['name']} ({doc['maker']})" + (f"\n{doc['about']}" if doc.get("about") else ""), ""]
     kids = {}
 
+    def where(f):
+        on = book.elsewhere(f, doc["name"])
+        return f"  ({on})" if on else ""
+
     def say(unit, pad):
         for f in [f for f in doc["facts"] if f["unit"] == unit]:
-            out.append(f"{pad}{f['name']}: {amount(f)}" + (f" ({n2(f['spread'][0])} to {n2(f['spread'][1])})" if f.get("spread") else "") + f"  [{f['kind']}{', weak source' if f.get('weak') else ''}]" + (f"  {f['note']}" if f["value"] is None and f.get("note") else ""))
+            out.append(f"{pad}{f['name']}: {amount(f)}{where(f)}" + (f" ({n2(f['spread'][0])} to {n2(f['spread'][1])})" if f.get("spread") else "") + f"  [{f['kind']}{', weak source' if f.get('weak') else ''}]" + (f"  {f['note']}" if f["value"] is None and f.get("note") else ""))
         for c in [c for c in doc.get("curves", []) if c["unit"] == unit]:
             out.append(f"{pad}{c['name']}" + (f", {c['series']}" if c.get("series") else "") + f": {len(c['points'])} points, {c['x']} to {c['y']}  [{c['kind']}]  (--json has them)")
 
@@ -144,8 +148,8 @@ def say_chip(doc, out):
         for r in s["rows"]:
             out.append(f"  {r['name']} [{r['id']}]" + (f", {r['what']}" if r["what"] else "") + (f", then {', '.join(r['next'])}" if r["next"] else ""))
             for f in r["facts"]:
-                out.append(f"    {f['name']}: " + (f"{f['bound']} " if f.get("bound") else "") + amount(f) + (f" ({n2(f['spread'][0])} to {n2(f['spread'][1])})" if f.get("spread") else "") + f"  [{f['kind']}]"
-                           + (f"  {f['note']}" if f["value"] is None and f["note"] else ""))
+                out.append(f"    {f['name']}: " + (f"{f['bound']} " if f.get("bound") else "") + amount(f) + where(f) + (f" ({n2(f['spread'][0])} to {n2(f['spread'][1])})" if f.get("spread") else "") + f"  [{f['kind']}]"
+                           + (f"  {f['note']}" if f["note"] and (f["value"] is None or "Worked out from" in f["note"]) else ""))
     out += ["", "--json has every source, date and note."]
 
 

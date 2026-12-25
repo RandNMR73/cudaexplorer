@@ -74,6 +74,12 @@ def settled(f, levels):
     return one
 
 
+def elsewhere(f, name, short=False):
+    """The chip a number is about when it isn't the one called `name`, else "". Short: up to the first comma. KX.elsewhere in cpu/web/shell.js is the same rule."""
+    on = f.get("on") or ""
+    return "" if name.lower() in on.lower() else on.partition(",")[0] if short else on
+
+
 def told(name, v):
     """A value of a level or a part as facts: itself, then every other value there is for it."""
     if not isinstance(v, dict):

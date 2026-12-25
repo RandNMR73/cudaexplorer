@@ -188,7 +188,7 @@ def _record(built, p, sites, asm, lang, compiler, flags, given, raw=0):
 
 # ---------------------------------------------------------------- what it says
 
-def trace(source, compiler="clang", target="arm-native", flags="-O3", lang="c", n=None, start=0, count=1000, warm=False, function=None, raw=0):
+def trace(source, compiler="clang", target="arm-native", flags="-O3", lang="c", n=None, start=0, count=1000, warm=False, function=None, raw=0, chip=None):
     """The memory map of one call at size n. With `raw`, also its first accesses in full, as (map, accesses in the layout of Raw in memtrace.h, the row of each site)."""
     goal = core.TARGETS.get(target)
     if not goal:
@@ -213,7 +213,7 @@ def trace(source, compiler="clang", target="arm-native", flags="-O3", lang="c", 
     if called:
         import anyfn
         buffers, lengths = anyfn.blocks(p, got["blocks"])
-        says, p = anyfn.sized(p, n)["says"], {**p, "params": buffers}
+        says, p = anyfn.said(p, n, chip), {**p, "params": buffers}
     shaped = _shape(got, built, p, n, sites, unseen, box, lengths, warm, called or "kernel")
     if called:
         shaped["says"] = says

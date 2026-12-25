@@ -19,7 +19,7 @@ One file a chip: `chips/ID.json`. The page at `/chips/`, `python3 explorer.py ch
 | `value` | A number, text, or null when it isn't known. A number needs `unit_of`, unless it is a plain count |
 | `kind` of a fact | `measured`, `documented`, `modelled` or `unknown` |
 | `source` | A link, a file in this repository, or the command that measured it |
-| `spread`, `when`, `on` | For what was measured: the lowest and highest it came out, the day, and the chip it ran on. Where the day wasn't kept, `when` is `before` and a day. `spread` may be null if `note` says why |
+| `spread`, `when`, `on` | For what was measured: the lowest and highest it came out, the day, and the chip it ran on. Where the day wasn't kept, `when` is `before` and a day. `spread` may be null if `note` says why. In `memory`, `pipeline` and `work` a documented number may have `on` too, when it is about another chip with the same core: every page and command shows it beside the number |
 | `level` | Optional. `LEVEL.FIELD`, such as `p_l2.latency`, where a memory level states the same thing: its value and source are then shown here too, and this one's own goes into the note |
 | `note` | What a reader should know. An unknown fact says here why it isn't known |
 
