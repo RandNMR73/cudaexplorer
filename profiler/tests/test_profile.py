@@ -440,6 +440,16 @@ class Server(unittest.TestCase):
         self.assertFalse(self.ask("open", {"id": "20260102-000003-cccc"})[1]["flame"])
         self.assertEqual(self.ask("flame", {"id": "20260102-000003-cccc"})[0], 422)
 
+    def test_what_a_recording_holds_reaches_the_page(self):
+        """Counters, readings over time and what the accelerator did, all of them; a reading's points stay behind, since the page draws none."""
+        counter = {"name": "L2 hit rate", "of": "scale", "value": 40.0, "unit": "%", "said": "lts__hit", "source": "recorded"}
+        row = {"name": "power", "unit": "W", "source": "recorded", "said": "a sensor", "least": 1, "most": 3, "mean": 2, "count": 2}
+        did = [{"name": "kernels", "share": 1.0, "cause": None, "source": "recorded"}]
+        k = save(program("20260102-000004-dddd", when=998, counters=[counter], series=[{**row, "points": [[0, 1], [1, 3]]}], device_time=did))
+        got = self.ask("open", {"id": k["id"]})[1]
+        self.assertEqual((got["counters"], got["series"], got["device_time"]), ([counter], [row], did))
+        self.assertEqual(got["advice"], k["record"]["advice"])
+
     def test_a_changed_file_is_said(self):
         k = save(program("20260101-000000-bbbb", when=1))
         self.assertTrue(self.ask("source", {"id": k["id"], "file": str(SCRIPT)})[1]["changed"])

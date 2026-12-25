@@ -114,6 +114,16 @@ class Reading(unittest.TestCase):
     def test_shares_of_samples_promise_no_time(self):
         self.assertFalse([a for a in why(PLANTED / "nsight_source.csv")["advice"] if "at_most" in a])
 
+    def test_a_timeline_is_offered_only_for_files_that_have_one(self):
+        """A table of counters has no times, so the command for the timeline would only fail on it."""
+        import closeups
+        for name, views in (("nsight_full.csv", 0), ("nsys_host.sqlite", 1), ("torch_loader.json.gz", 1)):
+            kept = {"record": why(PLANTED / name), "request": {"file": str(PLANTED / name)}}
+            cause = max(kept["record"]["causes"], key=lambda c: c["share"])["id"]
+            self.assertLessEqual(len(closeups.closer(kept, cause, [])), views, name)
+            if cause in closeups.views()["timeline/run"]["causes"]:
+                self.assertEqual(len(closeups.closer(kept, cause, [])), views, name)
+
     def test_long_names_that_look_alike_stay_apart(self):
         head = "Dispatch_ID,Kernel_Name,SQ_WAVES,Start_Timestamp,End_Timestamp\n"
         rec = self.of(head + "".join(f'{i},"void f<{"x" * 200}{i}>(int)",5,{i}0,{i}9\n' for i in range(1, 4)))

@@ -288,7 +288,8 @@ def page(k, plan, command, by_energy=None) -> dict:
             "flags": flags(rec), "caveats": [c for c in rec["caveats"] if c not in flags(rec)], "groups": found, "absent": not_looked_at(k),
             "first": bottleneck(k, plan), "path": way, "lines": sorted(rec["lines"], key=lambda x: -x["share"]), "links": links(k, way["known"]),
             "next": ranked(plan["next"], command), "deeper": deeper(k), "aside": plan["aside"], "limits": plan["limits"], "own": plan["metric"],
-                  **{n: rec.get(n) for n in ("operations", "overheads", "stages", "units", "moves")}, "energy": power(k, by_energy, command)})
+                  **{n: rec.get(n) for n in ("operations", "overheads", "stages", "units", "moves", "device_time", "counters", "advice")},
+                  "series": [{n: v for n, v in s.items() if n != "points"} for s in rec.get("series") or []], "energy": power(k, by_energy, command)})
 
 
 # --- two answers ---
