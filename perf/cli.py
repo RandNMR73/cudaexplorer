@@ -148,6 +148,9 @@ def explain(row, path, function=None, target=None, threads=None, inputs=None, ma
             said = f"it failed with {type(err).__name__}: {said}. That is a fault in the tool, not in your file: python3 perf/check.py {row['name']}"
         raise Refused(said if said.startswith(title) else f"{title}: {said}") from err
     request = {"file": str(path) if path else None, "command": list(command), "folder": str(Path.cwd()) if command else None, "function": function, "target": target, "threads": threads, "inputs": ask.inputs, **({"once": True} if once else {}), **({"window": list(window)} if window else {}), **({"attached": attach[1]} if attach else {})}
+    if command or path:
+        from always import recorder
+        request.update({k: v for k, v in recorder.version_of(Path.cwd() if command else path.parent).items() if k in ("version", "commit")})
     if attach:
         request["command"], request["folder"] = [ask.options.get("program") or str(attach[0])], None         # so that two looks at one program can be compared, whatever its number was
     if running is not None and ask.options.get("running"):
@@ -572,10 +575,26 @@ def compare_text(d, a, b, bold=lambda s: s) -> str:
                      + [f"Compared {a['id']} with {b['id']}."])
 
 
-def history_rows(path=None, limit=20) -> list[dict]:
+def found(path=None, labels=None, **how):
+    """The saved answers that fit, the newest first. With a search it comes from the history's index (perf/always/store.py)."""
+    if not any(how.values()) and not labels:
+        yield from saved(path)
+        return
+    from always import store
+    if labels:                      # only recorded runs have those
+        return
+    with store.Store() as s:
+        ids = s.answers(read, folder(), file=str(Path(path).resolve()) if path else None, **how)
+    for i in ids:
+        k = read(folder() / f"{i}.json")
+        if k:
+            yield k
+
+
+def history_rows(path=None, limit=20, **how) -> list[dict]:
     import attempts
     out = []
-    for k in saved(path):
+    for k in found(path, **how):
         if len(out) >= limit:
             break
         r = k["record"]
@@ -749,8 +768,10 @@ def main(argv=None):
     r.add_argument("--json", action="store_true")
     import attempts
     import flames
+    from always import commands
     attempts.add(sub)
     flames.add(sub)
+    commands.add(sub, h, c)
     args = ap.parse_args(argv)
     colour = sys.stdout.isatty() and not os.environ.get("NO_COLOR") and os.environ.get("TERM") != "dumb"
 
@@ -765,7 +786,10 @@ def main(argv=None):
         if args.verb == "why":
             return why(args, bold)
         if args.verb == "history":
-            rows = history_rows(args.file, args.n)
+            done = commands.history(args, bold)
+            if done is not None:
+                return done
+            rows = history_rows(args.file, args.n, **commands.how(args), function=args.function)
             if args.json:
                 print(json.dumps(rows, indent=1))
             elif not rows:
@@ -774,7 +798,12 @@ def main(argv=None):
                 print("\n".join(columns([[x["id"], x["title"], text(x["backend"]), f"{num(x['cost'])} {text(x['unit'])}",
                                           x["source"], x["main_cause"] or "unexplained"] for x in rows], right=(3,))))
             return 0
+        if args.verb in commands.VERBS:
+            return commands.main(args, bold)
         if args.verb == "compare":
+            done = commands.compare(args, bold)
+            if done is not None:
+                return done
             if len(args.ids) not in (0, 2):
                 raise Refused(f"Name two records, or none for the last two. {PROG} history lists them.")
             a, b = map(find, args.ids) if args.ids else last_two()
@@ -797,7 +826,7 @@ def main(argv=None):
             print("\n".join(columns([["takes", ", or ".join([" ".join(x["suffixes"])] * bool(x["suffixes"]) + ["any program with --run" + (" (runs it twice, or one time with --once)" if x["runs"] == 2 else "")] * x["programs"])]]
                                     + [[s, ", ".join(y["name"] for y in x["languages"] if y["state"] == s)] for s in backends.STATES if any(y["state"] == s for y in x["languages"])] + [["target", f"{t['id']}  {t['name']} ({t['source']})"] for t in x["targets"]])))
         return 0
-    except Refused as err:
+    except (Refused, commands.S.Refused) as err:
         print("\n".join(textwrap.wrap(text(str(err)), WIDTH, break_long_words=False, break_on_hyphens=False)), file=sys.stderr)
         return 1
     except KeyboardInterrupt:

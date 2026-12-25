@@ -237,9 +237,9 @@ def text(d, git_=None, name="It", bold=lambda s: s, wrap=None, columns=None) -> 
         out += columns(table, right=(2, 3, 4))
     elif d["functions"]:
         out += ["", *wrap("No single function's change stands out from the noise.")]
-    if git_:
+    if git_ and (sure or git_["likely"]) and (git_["between"] or git_["uncommitted"]):
         out += ["", bold("Commits")]
-        out += [x for c in git_["likely"] for x in wrap(f"{c['commit'][:12]} {c['subject']} ({c['source']})", "  ")] or wrap(f"None of the {git_['between']} commits between touches these lines.", "  ")
+        out += [x for c in git_["likely"] for x in wrap(f"{c['commit'][:12]} {c['subject']} ({c['source']})", "  ")] or (wrap(f"None of the {git_['between']} commits between touches these lines.", "  ") if git_["between"] else [])
         if git_["uncommitted"]:
             out += wrap("The later version also has changes that aren't committed.", "  ")
     if d["notes"] or d["conditions"]:

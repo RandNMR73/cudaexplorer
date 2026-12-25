@@ -1,0 +1,19 @@
+{
+  "written": "2026-12-24, before any of these tests had run",
+  "generated": {
+    "noise": "each run: a common slow drift, 3% spread, and in 1 of 20 runs a pause of 5 to 30%; both versions from the same source of numbers",
+    "nothing changed": {"comparisons": 2000, "false alarms at most": 0.015, "why": "the main test is wrong at most 1 time in 100 by design and the test for rare slow runs 1 in 200"},
+    "functions, nothing changed": {"comparisons": 500, "one or more functions wrongly called sure, at most": 0.03, "why": "1 in 100 by design, more by chance over 500"},
+    "5% in one function": {"say": "slower", "in at least": 0.9, "ratio between": [1.03, 1.07], "function": "parse", "others named": 0.03},
+    "moved": {"say": "can't tell", "moved": true, "up": "render", "down": "parse"},
+    "rare": {"say": "slower", "by": "rare", "how": "1 run in 15 takes three times as long, 150 runs on each side", "in at least": 0.8},
+    "busy": {"say": "can't tell", "how": "a clear 30% change measured with a load of 30 on 8 cores, at different moments"}
+  },
+  "history": {"runs": 5000, "size at most MB": 40, "a search takes at most s": 1.0, "with a limit of 4 MB": "stays under it and keeps the newest run's lines"},
+  "real": {
+    "split.c": {"heavy": 0.75, "light": 0.25, "within": 0.05},
+    "recorder's cost": {"instructions at most": 0.01, "time at most": 0.01},
+    "git": {"commits": 12, "bad": 8, "doesn't build": 5, "function": "parse", "how": "the 8th change makes parse do 6% more of the whole program's work; all others change something harmless"},
+    "guard": {"bad commit against the one before": 3, "good commit against the one before": 0}
+  }
+}
