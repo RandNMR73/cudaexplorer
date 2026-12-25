@@ -64,16 +64,26 @@
     off.getContext("2d").putImageData(img, 0, 0);
     g.imageSmoothingEnabled = false;
     g.drawImage(off, box.x, box.y, box.w, box.h);
+    if (tall < 4) {                                   // rows thinner than the eye sees: the strong cells get 4 pixels, while they are few enough to mean something
+      const strong = [];
+      for (let i = 0; i < worst.length; i++) if (inside(worst[i], e) > 0.5) strong.push(i);
+      if (strong.length < worst.length * 0.03) for (const i of strong) { g.fillStyle = css(shade(inside(worst[i], e))); g.fillRect(box.x + ((i % iw) * box.w) / iw, box.y + ((Math.floor(i / iw) + 0.5) * box.h) / ih - 2, box.w / iw + 0.5, 4); }
+    }
     if (tall >= 6 && wide >= 6) { g.fillStyle = getComputedStyle(document.body).backgroundColor; for (let r = 1; r < rows; r++) g.fillRect(box.x, box.y + r * tall - 0.5, box.w, 1); for (let c = 1; c < cols; c++) g.fillRect(box.x + c * wide - 0.5, box.y, 1, box.h); }
     g.fillStyle = ink.muted; g.textAlign = "right";
     const each = Math.max(1, Math.ceil(13 / tall));
-    for (let r = 0; r < rows; r += each) g.fillText(`rank ${D().rank[order[r0 + r]]}`, LEFT - 8, box.y + (r + 0.5) * tall);
+    const rowY = (r) => box.y + (r + 0.5) * tall, named = [];              // the rows the findings name keep their label at any size
+    for (const f of J.findings) for (const x of f.ranks.slice(0, 8)) { const r = order.indexOf(D().rank.indexOf(x)) - r0; if (r >= 0 && r < rows && named.every((o) => Math.abs(rowY(o) - rowY(r)) >= 12)) named.push(r); }
+    for (let r = 0; r < rows; r += each) if (named.every((o) => Math.abs(rowY(o) - rowY(r)) >= 12)) g.fillText(`rank ${D().rank[order[r0 + r]]}`, LEFT - 8, rowY(r));
+    g.fillStyle = ink.fg;
+    for (const r of named) g.fillText(`rank ${D().rank[order[r0 + r]]}`, LEFT - 8, rowY(r));
+    g.fillStyle = ink.muted;
     g.textAlign = "center";
     const gap = Math.max(1, Math.ceil(46 / wide));
     for (let c = 0; c < cols; c += gap) g.fillText(J.columns.steps[c], box.x + (c + 0.5) * wide, 10);
     const [cr, cc] = cursor;
     if (cr >= r0 && cr < r1) { g.strokeStyle = ink.fg; g.lineWidth = 1.5; g.strokeRect(box.x + cc * wide, box.y + (cr - r0) * tall, Math.max(3, wide), Math.max(3, tall)); }
-    cells = [{ box, tall, wide, rows, cols }];
+    cells = [{ box, tall, wide, rows, cols, named }];
     scale(e[0], e[1], (x) => span(x * 1000));
   }
 
@@ -135,7 +145,8 @@
   /* ---- the ranks that matter, over one step ---- */
   function drawLines() {
     const show = lines && lines.ranks.some((r) => r.pieces.length);
-    $("lineshead").hidden = $("linesbox").hidden = !show;
+    $("lineshead").hidden = !show && !(lines && lines.why && lines.why.length);          // why there is none is said where it would be
+    $("linesbox").hidden = $("legend").hidden = !show;
     if (!show) return;
     const rows = lines.ranks.filter((r) => r.pieces.length), w = $("left").clientWidth, tall = 20, t = rows.length * (tall + 5) + 24;
     sized(lc, l, w, t);
@@ -167,7 +178,7 @@
     let got;
     try { got = await call("lines", { id: J.id, loop, step, ranks }); } catch (e) { got = { ranks: [], why: [e.message] }; }
     setLines(got, `Step ${step}: the ranks that matter`);
-    if (got.why && got.why.length && !got.ranks.length) $("say").querySelector(".muted").textContent = got.why[0];
+    if (got.why && got.why.length && !got.ranks.length) setLines(got, `Step ${step}: ${got.why[0]}`);
   }
   function setLines(x, title) { lines = x; $("linestitle").textContent = title; later(); }
 
@@ -177,7 +188,7 @@
     if (view === "grid") {
       const c = cells[0];
       if (!c || !c.box) return null;
-      const col = Math.floor((x - c.box.x) / c.wide), row = Math.floor((y - c.box.y) / c.tall);
+      const col = Math.floor((x - c.box.x) / c.wide), at = Math.floor((y - c.box.y) / c.tall), near = c.tall < 4 && c.named.find((r) => Math.abs((r + 0.5) * c.tall - (y - c.box.y)) <= 4), row = near === false || near === undefined ? at : near;          // a thin row that is drawn thicker is also hit that way
       return col >= 0 && col < c.cols && row >= 0 && row < c.rows ? { row: row + range[0], col } : null;
     }
     const hit = cells.find((c) => x >= c[0] && x < c[0] + c[2] && y >= c[1] && y < c[1] + c[2]);
@@ -231,7 +242,7 @@
     ranks: () => { const d = D(), some = order.slice().sort((a, b) => d.caused[b] - d.caused[a] || a - b).slice(0, 200); return [h("p", { class: "muted", style: "padding:10px 16px" }, count() > 200 ? `The 200 the others waited for longest, of ${n0(count())}.` : "The ones the others waited for longest come first."), table(["Rank", "Device", "Host", "Others waited", "Computing", "Waiting", "Moving", "Input", "Memory"], some.map((i) => ({ i, cells: [d.rank[i], d.device[i] || "–", d.node[i] || "–", span(d.caused[i]), part(d.compute[i]), part(d.wait[i]), part(d.moving[i] + d.unsplit[i]), part(d.input[i]), d.memory[i] == null ? "–" : size(d.memory[i])] })), (r) => goRank(d.rank[r.i]))]; },
     notes: () => [h("ul", {}, J.keep_in_mind.map((x) => h("li", {}, x)))],
   };
-  function who(text) { if (!text.startsWith("[")) return text; const all = JSON.parse(text).flatMap(([a, n, s]) => (n === 1 ? [a] : s === 1 ? [`${a}–${a + n - 1}`] : [`${a}, ${a + s}, … ${a + (n - 1) * s}`])); return all.slice(0, 6).join(", ") + (all.length > 6 ? " …" : ""); }
+  function who(text) { if (!text.startsWith("[")) return text.replace(/^named (.*)$/, "group “$1”"); const all = JSON.parse(text).flatMap(([a, n, s]) => (n === 1 ? [a] : s === 1 ? [`${a}–${a + n - 1}`] : [`${a}, ${a + s}, … ${a + (n - 1) * s}`])); return all.slice(0, 6).join(", ") + (all.length > 6 ? " …" : ""); }
   function details(id) { tab = id; if (J) $("out").replaceChildren(...TABS[id]().filter(Boolean)); }
 
   function setView(id) {
