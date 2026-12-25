@@ -225,6 +225,20 @@ class Plan(unittest.TestCase):
         with self.assertRaises(run.Refused):
             run.plan_function(str(SCRIPT), "f", "", ROWS, 1)
 
+    def test_a_file_is_looked_into_and_a_script_is_run(self):
+        c, py = HERE / "dot.c", HERE / "slow.py"
+        c.write_text("double dot(double *a, int n) { return a[n - 1]; }\n")
+        py.write_text("print(1)\n")
+        got = self.plan("dot.c:dot n=1000", flags="-O2")
+        self.assertEqual(got["argv"], ["why", "--on", "cpu", "--flags=-O2", "--set", "n=1000", f"{c}:dot"])
+        self.assertIn("calls dot again and again", got["what"])
+        self.assertEqual(self.plan("dot.c")["argv"][-1], str(c))
+        self.assertEqual(self.plan("./no.c:dot".replace("no", "dot"))["argv"][-1], f"{c}:dot")
+        got = run.plan({"command": "slow.py --fast", "folder": str(HERE), "on": "cpu"}, ROWS, {".py": Path(sys.executable).name if run.shutil.which(Path(sys.executable).name) else sys.executable})
+        self.assertEqual((got["argv"][-2:], got["times"], "what" in got), (["slow.py", "--fast"], "once", False))
+        with self.assertRaisesRegex(run.Refused, "whole program"):
+            run.plan({"command": "slow.py:f", "folder": str(HERE), "on": "cpu"}, ROWS, {".py": "python3"})
+
     def test_a_missing_program_or_folder_is_said(self):
         for body in ({"command": "no-such-program-here"}, {"command": sys.executable, "folder": "/no/such"}, {"command": sys.executable, "folder": "work"}):
             with self.assertRaises(run.Refused):
@@ -417,6 +431,15 @@ class Page(unittest.TestCase):
         self.assertEqual(len(re.findall(r"^    starts\(go, exact, asks\);", self.JS, re.M)), len(forms))      # a form that forgets this has a dead Run button
         self.assertEqual(len(forms), 2)
         self.assertNotRegex(self.JS, r"typed\.\w+ = (asked|new URL|A\.|store)")              # nothing fills the form in but the person
+
+    def test_it_opens_on_the_form_and_not_on_somebody_elses_answer(self):
+        self.assertIn("if (asked()) await open(asked(), true); else { await start();", self.JS)
+        self.assertNotIn("S.answers[0]", self.JS)
+
+    def test_a_page_names_our_commands_in_full(self):
+        shell = (ROOT / "cpu/web/shell.js").read_text()
+        self.assertIn("dataset.me", shell)
+        self.assertIn(".map(pasteable)", shell)
 
     def test_the_command_stays_out_of_the_browsers_storage(self):
         self.assertEqual(set(re.findall(r'store\.set\("([\w.]+)"', self.JS)), {"profile.w"})

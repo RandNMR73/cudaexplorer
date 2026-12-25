@@ -1,0 +1,10 @@
+{
+  "title": "FIFO",
+  "about": "A small queue with a testbench. A design to copy.",
+  "top": "fifo",
+  "clock": "clk",
+  "reset": "rst",
+  "parameters": {"DEPTH": 8},
+  "testbench": "fifo_tb.sv",
+  "period_ns": 4
+}

@@ -35,7 +35,7 @@ def opened(body):
     try:
         return forensic.verdict(forensic_read.parse(str(body.get("text", ""))))
     except json.JSONDecodeError:
-        raise forensic.Refused("This file is neither a reading nor a Tenstorrent cluster descriptor.") from None
+        raise forensic.Refused(f"This file is neither a reading nor a Tenstorrent cluster descriptor. {forensic.MAKE}") from None
 
 
 API = {"state": state, "die": one, "open": opened}

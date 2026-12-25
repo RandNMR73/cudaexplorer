@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import shlex
 import sys
 import zlib
 from collections import Counter
@@ -94,10 +95,14 @@ CHECKED = {
     "slots": COMPARED}
 
 
+ME = "python3 " + shlex.quote(str(ROOT / "explorer.py"))
+MAKE = f"Such a file comes from this command, which costs 2 to 4 cents and asks first: {ME} launch take KERNEL.cu -o FILE"
+
+
 def sound(run, name="This file") -> dict:
     """The run, if it is one that `take` saved."""
     if not isinstance(run, dict) or run.get("look") != 1:
-        raise Refused(f"{name} is not a recorded launch. Record one with: python3 explorer.py launch take KERNEL.cu")
+        raise Refused(f"{name} is not a recorded launch. {MAKE}")
     rows = run.get("rows")
     if not isinstance(rows, dict) or not all(str(k).isdigit() and isinstance(v, list) and len(v) == 2 and isinstance(v[1], str) for k, v in rows.items()):
         raise Refused(f"{name} has no listing of the kernel, so it isn't whole.")
@@ -158,11 +163,14 @@ def head_memory(run, v):
     rows = v["instructions"]
     if not rows:
         return "The traced warps touched no memory."
-    worst = max(rows, key=lambda r: (r["sectors"] - r["sectors_needed"]) * r["runs"])
+    moved = [r for r in rows if r["used"] is not None]
+    if not moved:
+        return "The traced warps touched only shared memory, which isn't a cache, so no lines or sectors moved."
+    worst = max(moved, key=lambda r: (r["sectors"] - r["sectors_needed"]) * r["runs"])
     fought = sum(p["written_and_shared"] for p in v["places"])
     tail = f" {fought:,} cache lines are written by one traced warp and touched by another." if fought else ""
     if worst["used"] > 0.9:
-        return "Every load and store used nearly all it touched." + tail
+        return f"Every load and store{' outside shared memory' if len(moved) < len(rows) else ''} used nearly all it touched." + tail
     return f"{at(worst['line'], worst['text'])[:1].upper()}{at(worst['line'], worst['text'])[1:]} moves {worst['sectors'] / worst['sectors_needed']:.3g} times the memory it needs: its lanes' addresses are {worst['pattern']}." + tail
 
 
@@ -287,7 +295,8 @@ def instruction(run, row) -> dict:
     for x in v.get("instructions", []):
         if x["row"] == row:
             say("memory", "Addresses", f"{x['bytes']} bytes a lane, {x['pattern']}", "measured", "in the traced warps")
-            say("memory", "Memory it needed", f"{share(x['used'])} of the {x['sectors']:.3g} sectors it touched", "measured", "sectors are 32 bytes")
+            if x["used"] is not None:
+                say("memory", "Memory it needed", f"{share(x['used'])} of the {x['sectors']:.3g} sectors it touched", "measured", "sectors are 32 bytes")
     v = view(run, "caches")
     for lv in v.get("levels", []):
         for x in lv["instructions"]:
@@ -314,7 +323,7 @@ def lines(run) -> list:
     return [[int(k), *run["rows"][k]] for k in sorted(run["rows"], key=int)]
 
 
-ORDER = {("lanes", "instructions"): lambda r: r["on"], ("caches", "instructions"): lambda r: -r["misses"], ("memory", "instructions"): lambda r: r["used"]}
+ORDER = {("lanes", "instructions"): lambda r: r["on"], ("caches", "instructions"): lambda r: -r["misses"], ("memory", "instructions"): lambda r: 2 if r["used"] is None else r["used"]}
 
 
 def brief(v, most=40) -> dict:
@@ -348,5 +357,5 @@ def load(data, name="This file") -> dict:
                 raise Refused(f"{name} is larger than any recorded launch.")
         return sound(json.loads(data.decode("utf-8")), name)
     except (zlib.error, UnicodeDecodeError, ValueError, RecursionError):
-        raise Refused(f"{name} can't be read as a recorded launch.") from None
+        raise Refused(f"{name} can't be read as a recorded launch. {MAKE}") from None
 

@@ -4,6 +4,7 @@ The reading and the reasoning are perf/backends/trace's, so this page, `explorer
 """
 from __future__ import annotations
 
+import bisect
 import re
 import statistics
 import sys
@@ -72,6 +73,10 @@ class View:
     def name(self, path):
         return self.rows[self.index[path]]["name"] if path in self.index else ""
 
+    def caused(self) -> dict:
+        """path -> how much of the run others stood still for it. `explorer.py why` uses the same function."""
+        return trace_stages.caused(self.trace, self.segs, self.places, self.releases) if self.whole else {}
+
     def by_stage(self) -> list[dict]:
         """The chain's time by stage and state, the most first."""
         got = defaultdict(float)
@@ -89,15 +94,23 @@ class View:
         work = [r for r in rows if r["state"] == WORK]
         idle = sum(r["share"] for r in rows if r["state"] != WORK)
         said = f"The run took {span(t.length * 1e9)}. "
+        each = lambda *k: sum(v for g in self.places.values() for (s, _), v in g.items() if s in k) / len(self.places) / t.length       # noqa: E731
+        waited, alone = each(WAIT, "after"), True
+        if len(self.places) > 1 and waited >= 0.3:                   # then the waiting is the news, not what the chain worked on
+            held = trace_stages.waited_for(self.caused(), self.rows)
+            done = " or already done" if each("after") >= 0.05 else ""
+            said += f"The average {t.place} was working {each(WORK):.0%} of the time and waiting for others{done} {waited:.0%} of it. "
+            if held and held[0][1] >= 0.02:
+                alone = len(held) < 3 or held[0][1] >= 1.5 * held[2][1]
+                said += f"They waited the most for {self.name(held[0][0])}, {held[0][1]:.0%} of the run" + (". " if alone else ", but no stage stands out: in each one the others wait for its slowest worker. ")
         if len(work) > 2 and work[0]["share"] < 0.2 and work[0]["share"] < 1.5 * work[2]["share"]:
-            said += f"The chain that set its length runs through {len({r['stage'] for r in work})} stages, and none of them stands out: the largest, {work[0]['stage']}, is {work[0]['share']:.0%}"
+            said += f"The chain that set its length runs through {len({r['stage'] for r in work})} stages" + (f", and none of them stands out: the largest, {work[0]['stage']}, is {work[0]['share']:.0%}" if alone else "")
         elif work:
             said += f"Of the chain that set its length, {work[0]['share']:.0%} was work in {work[0]['stage']}"
             said += f" and {work[1]['share']:.0%} in {work[1]['stage']}" if len(work) > 1 and work[1]["share"] >= 0.05 else ""
         said += f"; for {idle:.0%} of it nothing on the chain was working." if idle >= 0.01 and work else "." if work else f"No {t.kind} was working on the chain that set its length."
-        if len(self.places) > 1:
-            each = sum(v for g in self.places.values() for (s, _), v in g.items() if s == WORK) / len(self.places) / t.length
-            said += f" The average {t.place} was working {each:.0%} of the time."
+        if len(self.places) > 1 and waited < 0.3:
+            said += f" The average {t.place} was working {each(WORK):.0%} of the time."
         return said
 
     def lanes(self) -> list[dict]:
@@ -137,15 +150,26 @@ class View:
                            "first": got["before", ()] * 1e9, "last": (total - got["after", ()]) * 1e9, "workers": sum(map(len, lanes))})
         size = defaultdict(list)
         for w, spans in trace_stages.paths(t).items():
+            stood = defaultdict(list)                       # path -> [(end of a wait in it, all waited in it by then)]: a piece took what it worked, not what it waited
+            for a, b, path, state in self.segs[w]:
+                if state == WAIT:
+                    for k in range(1, len(path) + 1):
+                        stood[path[:k]].append((b, (stood[path[:k]] or [(0, 0.0)])[-1][1] + b - a))
             for a, b, path, state in spans:
                 if state == WORK and path in self.index:
-                    size[path].append((b - a, a, w))
-        stages = []
+                    ends = stood.get(path) or []
+                    by = lambda x: (ends[bisect.bisect_right(ends, (x + 1e-15, float("inf"))) - 1][1] if ends and ends[0][0] <= x + 1e-15 else 0.0)       # noqa: B023,E731
+                    size[path].append((b - a - by(b) + by(a), a, w))
+        stages, caused = [], self.caused()
+        # a process that lived for a moment says nothing about the rest of the run: shares are then of the time the processes were there
+        there = 0.0 if t.place != "process" else sum(1 - (g["before", ()] + g["after", ()]) / total for g in self.places.values()) / len(self.places)
+        scale = 1 / there if there else 1.0
         for r in self.rows:
             each = size.get(r["path"], [])
             wait = next((c["share"] for c in r["causes"]), 0.0) * r["share"]
+            held = sum(v for p, v in caused.items() if p[:len(r["path"])] == r["path"])
             most = max(each, default=None)
-            stages.append({"name": r["name"], "parent": self.index.get(r["path"][:-1]), "share": r["share"], "wait": wait, "saves": r["saves"], "count": len(each),
+            stages.append({"name": r["name"], "parent": self.index.get(r["path"][:-1]), "share": min(1.0, r["share"] * scale), "wait": min(1.0, wait * scale), "work": min(1.0, (r["share"] - wait) * scale), "held": held if self.whole else None, "saves": r["saves"], "count": len(each),
                            "median": statistics.median(x[0] for x in each) * 1e9 if each else None,
                            "longest": {"ns": most[0] * 1e9, "start": most[1] * 1e9, "worker": self.number[most[2]]} if most else None})
         caveats = list(t.caveats)
@@ -153,7 +177,7 @@ class View:
             caveats.insert(0, f"Of {number:,} pieces, the {MOST_DRAWN:,} longest are drawn. The numbers use all of them.")
         return {"title": self.title, "tool": t.tool, "name": t.name, "machine": t.machine, "detail": t.detail, "made": self.made, "source": self.source, "ns": total * 1e9,
                 "runs": [x * 1e9 for x in t.runs[:200]], "aligned": t.aligned, "complete": t.complete, "kind": t.kind, "place": t.place, "answer": self.answer,
-                "stages": stages, "workers": [{"name": w, "place": t.workers[w]} for w in self.names], "places": places, "waits": self.waits(40), "blockers": self.blockers(15),
+                "stages": stages, "lived": bool(there), "workers": [{"name": w, "place": t.workers[w]} for w in self.names], "places": places, "waits": self.waits(40), "blockers": self.blockers(15),
                 "chain": self.chain and {"by": self.by_stage(), "steps": [[self.number[s["worker"]], s["start"] * 1e9, s["end"] * 1e9, self.index.get(s["path"], -1),
                                                                            {**STATES, "before": 2}[s["state"]], s["by"]] for s in self.chain]},
                 "caveats": caveats, "pieces": number}

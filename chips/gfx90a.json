@@ -4,6 +4,7 @@
  "maker": "AMD",
  "kind": "gpu",
  "page": "/amd/",
+ "die": "die-mi200",
  "units": [
   {"id": "chip", "name": "AMD Instinct MI250X", "parent": null, "count": null, "about": "The whole accelerator package."},
   {"id": "gcd", "name": "Graphics compute die (GCD)", "parent": "chip", "count": 2, "about": "One of the two GPU dies; each appears as its own GPU."},

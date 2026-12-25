@@ -28,7 +28,7 @@
   }
   function show(got) {
     S.data = got; S.error = null; S.rows = S.sigs = S.sel = S.rule = S.cause = null; S.cur = 0; S.top = 0; S.extra = []; S.stale = false;
-    history.replaceState(null, "", "#r=" + got.run.id);
+    history.replaceState(null, "", got.example ? location.pathname : "#r=" + got.run.id);
     const r = got.run;
     if (S.ed.getValue() !== r.source) { S.quiet = true; S.ed.setValue(r.source); S.quiet = false; }
     const has = (id, v) => [...$(id).options].some((o) => o.value === v);
@@ -44,6 +44,8 @@
     summary(); listing(); heat(); legend(); size();
     const top = got.record.causes.find((c) => c.id !== "compute") || got.record.causes[0];
     if (top) pickCause(top.id);
+    else if (r.code.length) { const first = r.code.find((c) => c.level === "error") || r.code[0]; pick({ pc: first.pc, line: first.line }, true); }        // a testbench's run has reports and no causes
+    else pick({ unit: r.units[0].name }, false);
   }
 
   function summary() {
@@ -56,10 +58,10 @@
       const r = d.run, c = d.record;
       out.push(h("div", { class: "answer" }, c.answer));
       if (r.wrong) out.push(h("div", { class: "error" }, r.wrong));
-      out.push(h("div", { class: "row" }, kind("simulated"), h("span", { class: "muted" }, `${n0(r.cycles)} cycles${r.done ? "" : ", not finished"}`),
+      out.push(h("div", { class: "row" }, kind("simulated"), d.example && h("span", {}, h("b", {}, "A recorded example."), " Change the program or choose another, then Simulate."), h("span", { class: "muted" }, `${n0(r.cycles)} cycles${r.done ? "" : ", not finished"}`),
         ...c.causes.filter((x) => x.share >= 0.005).map((x) => h("button", { class: "btn cause", "aria-pressed": String(S.cause === x.id), title: x.detail, onclick: () => pickCause(x.id) }, x.id, h("b", {}, `${(x.share * 100).toFixed(x.share < 0.1 ? 1 : 0)}%`))),
         c.unexplained > 0 && h("span", { class: "muted" }, `unexplained ${(c.unexplained * 100).toFixed(1)}%`)));
-    } else if (S.state && !S.error) out.push(h("div", {}, S.state.ready ? "Choose a design and an example, then simulate it." : S.state.why));
+    } else if (S.state && !S.error) out.push(h("div", {}, S.state.ready ? "Choose a design and an example, then simulate it. What the program does and where it waits appears below." : S.state.why));
     out.push(h("div", { class: "muted" }, "Exact for this hardware design in simulation, not a measurement of a chip. NVIDIA's and Apple's designs aren't public, so those chips can't be shown here."));
     $("sum").replaceChildren(...out);
     $("srcinfo").textContent = S.stale ? "Changed since this run" : d ? d.run.name : "";
@@ -128,7 +130,7 @@
     S.list.mark(line);
     code.forEach((c, i) => S.list.row(i).classList.toggle("cur", S.sel?.pc === c.pc));
     const at = code.findIndex((c) => c.pc === S.sel?.pc);
-    if (at >= 0) S.list.row(at).scrollIntoView({ block: "nearest" });
+    if (at >= 0) KX.show(S.list.row(at));
     if (see) reveal();
     say(); draw();
   }
@@ -438,9 +440,9 @@
   const HELP = [["Click a line or an instruction", "go to its longest wait"], ["Click a wait", "show the signals behind it"], ["← →", "one cycle, ten with ⇧"], ["↑ ↓", "the instruction before or after"], ["N, P", "the next or previous wait for the same cause"],
     ["+ −", "zoom, also ⌘ and scroll"], ["F", "bring the chosen wait into view"], ["Home, End, Page Up, Page Down", "move through the run"], ["⌘↵", "simulate"], ["⌘K", "every command"]];
   function help() {
-    $("about").replaceChildren(h("div", { class: "help" }, h("h2", {}, "RTL explorer"),
+    $("about").replaceChildren(h("div", { class: "help" }, h("h2", {}, "Hardware"),
       h("p", {}, "Runs a program on a hardware design's own source, in simulation, and shows each instruction's way through it and the signals that made it wait."),
-      h("p", { class: "muted" }, "Only designs with public source can be here. NVIDIA's and Apple's aren't public, and nothing here guesses at them. docs/PERF_RTL.md says how to add a design."),
+      h("p", { class: "muted" }, "Only designs with public source can be here. NVIDIA's and Apple's aren't public, and nothing here guesses at them. To add a design, see ", h("a", { href: "https://github.com/RandNMR73/cudaexplorer/blob/main/docs/PERF_RTL.md", target: "_blank", rel: "noreferrer" }, "docs/PERF_RTL.md"), "."),
       h("h3", {}, "In the timeline"), h("dl", {}, HELP.flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
       design() && h("h3", {}, design().title), design() && h("p", { class: "muted" }, design().about)));
     $("about").showModal();
@@ -450,11 +452,11 @@
     const d = design();
     $("example").replaceChildren(...(d?.examples || []).map((e) => h("option", {}, e.name)));
     if (pickFirst && d?.examples.length) example();
-    if (d && !d.fetched) { S.error = `${d.title}'s source isn't here yet. Get it with: python3 explorer.py rtl setup ${d.name}`; } else S.error = null;
+    if (d && !d.fetched) { S.error = `${d.title}'s source isn't here yet. Get it with: ${KX.me} rtl setup ${d.name}`; } else S.error = null;
     summary();
   }
   function example() { const e = design()?.examples.find((q) => q.name === $("example").value) || (run()?.name === $("example").value && run()); if (e) { S.ed.setValue(e.source); S.ed.setScrollTop(0); } }
-  const commands = () => [["Simulate", simulate, "⌘↵"], ["Switch between light and dark", KX.flip], ["Help", help, "?"], ...(S.data?.record.causes || []).map((c) => [`Longest wait: ${c.id}`, () => pickCause(c.id)]),
+  const commands = () => [["Simulate", simulate, "⌘↵"], ["Switch light and dark", KX.flip], ["Help", help, "?"], ...(S.data?.record.causes || []).map((c) => [`Longest wait: ${c.id}`, () => pickCause(c.id)]),
     ...S.state.designs.filter((d) => d.ok).flatMap((d) => d.targets.map((t) => [`Design: ${t.name}`, () => { $("target").value = t.id; examples(true); }]))];
   const palette = KX.palette(commands);
   $("run").onclick = simulate; $("help").onclick = help; $("commands").onclick = palette;
@@ -476,5 +478,6 @@
   const want = new URLSearchParams(location.hash.slice(1)).get("r");
   examples(!want);
   if (want) try { show(await call("open", { id: want })); } catch (e) { S.error = e.message; examples(true); S.error = e.message; summary(); }
+  else try { show(await call("open", { id: "example" })); } catch (e) { S.error = e.message; }         // a run that comes with the explorer: every pane has something to read before anything is simulated
   summary();
 })();

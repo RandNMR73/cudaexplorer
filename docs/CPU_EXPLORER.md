@@ -102,7 +102,7 @@ Any C or C++ function works as it stands, `static` and namespaced ones too:
     python3 explorer.py bench image.cpp            # the only function, or the one called kernel
 
 On the page, a list above the source has the file's functions. What the function needs is made up from its types: numbers that look like a size get `n`, structs and
-pointers inside them are filled, and a buffer gets the length that one watched call on this Mac touches. **The first line of every result says what was made up.** A `//@` line
+pointers inside them are filled, and a buffer gets the length that one watched call on this Mac touches. `n` is 4,096, or less where the data would pass 48 KB, which is what `why` uses too for most functions. **The first line of every result says what was made up.** A `//@` line
 sets any of it by name, as below. A result, and everything the function wrote, is what gets compared: with `reference`, if there is one that takes the same, with the other side, and with an
 emulator's run.
 

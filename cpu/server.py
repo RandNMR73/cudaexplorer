@@ -7,15 +7,19 @@ for the command line.
 from __future__ import annotations
 
 import collections
+import contextlib
 import hashlib
 import hmac
+import html
 import http.server
 import importlib
 import importlib.util
 import json
 import mimetypes
 import os
+import re
 import secrets
+import shlex
 import sys
 import threading
 import urllib.parse
@@ -30,6 +34,7 @@ import pycore
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "cpu/web"
+ME = "python3 " + shlex.quote(str(ROOT / "explorer.py"))          # commands on a page start with this, so they work from any folder
 WEBUI = ROOT / "studio/kernelscope/webui"
 STATE = control.STATE
 SHARED = {"studio_tokens.css": WEBUI, "shell.css": WEB, "shell.js": WEB, "lower.css": ROOT / "lower/web", "lower.js": ROOT / "lower/web"}     # files every page loads, and where each is kept
@@ -78,6 +83,8 @@ sys.path.append(str(ROOT / "launch"))
 launch = part("launch", lambda: importlib.import_module("launch_api"))
 sys.path.append(str(ROOT / "profiler"))
 profile = part("profile", lambda: importlib.import_module("profile_api"))
+sys.path.append(str(ROOT / "gpu"))
+studio_here = part("gpu", lambda: importlib.import_module("studio_here"))
 forensics = part("forensics", lambda: importlib.import_module("forensic_api"))
 sys.path.append(str(ROOT / "lower"))
 import providers  # noqa: E402
@@ -232,7 +239,19 @@ def own_refusal(mod, call):
     return go
 
 
-API = {"state": api_state, "compile": api_compile, "model": api_model, "run": api_run, "steps": api_steps, "sweep": api_sweep, "lower": api_lower,
+def stoppable(name, call):
+    def go(body):
+        with core.stoppable(f"cpu {name} {text(body, 'token', '')}"):
+            return call(body)
+    return go
+
+
+def api_stop(body):
+    """Ends what this page has running: the process, not only the waiting for it."""
+    return {"stopped": [x for x in ("run", "steps", "sweep") if core.stop(f"cpu {x} {text(body, 'token', '')}")]}
+
+
+API = {"stop": api_stop, "state": api_state, "compile": api_compile, "model": api_model, "run": stoppable("run", api_run), "steps": stoppable("steps", api_steps), "sweep": stoppable("sweep", api_sweep), "lower": api_lower,
        "draft": api_draft, "drafted": api_drafted, **across.API}
 API.update(part("cycles and memory", lambda: importlib.import_module("deep").api(build_args)) or {})      # the two close-up views
 def rtl(name):
@@ -250,21 +269,54 @@ def rtl(name):
     return call
 
 
+def suite(name):
+    """A call of the chip design suite, loaded on the first one, for the same reason."""
+    def call(body):
+        if str(ROOT / "chip") not in sys.path:
+            sys.path.append(str(ROOT / "chip"))
+        api = importlib.import_module("chipsuite.api")
+        try:
+            return api.API[name](body)
+        except api.Refused as err:
+            raise core.Refused(str(err)) from err
+    call.guarded = name in ("add", "create", "forget", "save", "start", "stop")      # it writes files, or starts and stops the person's own program
+    return call
+
+
 PAGES = {"cpu": (WEB, API), "tt": (ROOT / "tt/web", {**(ttapi.API if ttapi else {}), "draft": api_draft, "drafted": api_drafted}),
          "amd": (ROOT / "amd/web", {**(amdapi.API if amdapi else {}), "draft": api_draft, "drafted": api_drafted}),
          "embedded": (ROOT / "embedded/web", {**(emapi.API if emapi else {}), "draft": api_draft, "drafted": api_drafted}),
          "rtl": (ROOT / "rtl/web", {n: rtl(n) for n in ("state", "run", "open", "rows", "signals", "longest")}),
-         "chip": (ROOT / "chip/web", {n: rtl("chip_" + n) for n in ("state", "run", "stops")}),
+         "chip": (ROOT / "chip/web", {**{n: rtl("chip_" + n) for n in ("state", "run", "stops")},
+                  **{n: suite(n) for n in ("designs", "open", "read", "save", "add", "create", "forget", "start", "job", "stop", "output")}}),
          "forensics": (ROOT / "forensics/web", {name: own_refusal(forensics.forensic, call) for name, call in (forensics.API if forensics else {}).items()}),
          "profile": (ROOT / "profiler/web", {**api_of(profile), "draft": api_draft}),
          "timeline": (ROOT / "timeline/web", api_of(timeline)), "launch": (ROOT / "launch/web", api_of(launch)),
          "atlas": (ROOT / "isa/web", api_of(isa)), "chips": (ROOT / "chips/web", api_of(chips))}
 
 
+ME = "python3 " + shlex.quote(str(ROOT / "explorer.py"))          # commands on a page start with this, so they work from any folder
+BAR = re.compile(r'<nav class="kinds"[^>]*>.*?</nav>', re.S)
+
+
+def with_bar(data: bytes, here: str, first=True) -> bytes:
+    """A page with the links to all of them, made here from control.CALLED so that no page can miss one or name it otherwise. `here` is its folder in the address."""
+    name = next((p["name"] for p in control.pages() if first and p["path"].split("/")[1] == here), None)
+    links = "".join(f'<a href="{html.escape(p["path"])}" title="{html.escape(p["about"])}"' + (' aria-current="page"' if p["path"].split("/")[1] == here else "") + f'>{html.escape(p["name"])}</a>' for p in control.pages())
+    page = BAR.sub(lambda _: f'<nav class="kinds" aria-label="Pages">{links}</nav>', data.decode(), count=1)
+    if name:                                            # a page's own first screen is headed as the bar calls it
+        page = re.sub(r"<(title|h1)>[^<]*</\1>", lambda m: f"<{m[1]}>{html.escape(name)}</{m[1]}>", page)
+    return page.encode()
+
+
 class Handler(recorded.Handler):
     """/cpu/ here; everything else is the recorded GPU explorer's handler."""
     key = ""
-    more = b' data-explorers="1"'                     # studio.js then links back to the other explorers
+
+    @property
+    def more(self):
+        """For studio.js on the GPU page: that the other pages are here, and the key to ask about the person's own studio, for this user alone."""
+        return b' data-explorers="1"' + (b"" if callers.refusal(self.client_address[1], self.server.server_port) else b' data-explorer-key="%s"' % self.key.encode())
 
     def send_page(self, data, kind):
         self.send_response(200)
@@ -290,7 +342,11 @@ class Handler(recorded.Handler):
             self.send_header("Content-Length", "0")
             self.end_headers()
             return None
+        if path == "/pages.json" and self.command in ("GET", "HEAD"):            # the GPU page is upstream's, and draws its own bar from this
+            return self.reply(200, json.dumps(control.pages()).encode())
         page, _, rel = urllib.parse.unquote(path).lstrip("/").partition("/")
+        if page == "gpu" and rel.startswith("api/"):                  # the GPU page itself is at /ide/
+            return self.api(api_of(studio_here).get(rel.removeprefix("api/")), rel)
         if page in PAGES and path == "/" + page:
             self.send_response(302)                     # relative links need the slash
             self.send_header("Location", path + "/")
@@ -303,6 +359,8 @@ class Handler(recorded.Handler):
         if page in PAGES and self.command in ("GET", "HEAD"):
             rel = "index.html" if not rel or page == "atlas" and "/" in rel or page == "chips" and "." not in rel else rel        # /atlas/SET/ID and /chips/ID are places on the page
             base = SHARED.get(rel, PAGES[page][0])
+            if page == "chip" and re.fullmatch(r"stages/[a-z0-9_]+/view\.(js|css)", rel):
+                base = ROOT / "chip"                    # a stage's own drawing is kept with the stage
             file = (base / rel).resolve()
             if not file.is_relative_to(base) or not file.is_file():
                 return self.reply(404, b'{"error":"No such file."}')
@@ -316,23 +374,33 @@ class Handler(recorded.Handler):
                     self.send_header("Cache-Control", "no-store")
                     self.end_headers()
                     return self.wfile.write(why.encode()) if self.command != "HEAD" else None
-                data = data.replace(b"%KEY%", self.key.encode())
+                data = with_bar(data.replace(b'data-key="%KEY%"', b'data-me="%s" data-key="%%KEY%%"' % html.escape(ME).encode()).replace(b"%KEY%", self.key.encode()), page, file.name == "index.html")
             return self.send_page(data, mimetypes.guess_type(file.name)[0] or "application/octet-stream")
         return super().answer()
+
+    def refuse(self, body, code=403):
+        """Refuse a call. What it sent is read first, up to a size: a connection closed on unread bytes is reset, and the page would then say
+        that the server stopped instead of why."""
+        size = self.headers.get("Content-Length") or "0"
+        if size.isdigit() and int(size) <= 1 << 20:
+            self.connection.settimeout(2)
+            with contextlib.suppress(OSError):
+                self.rfile.read(int(size))
+        return self.reply(code, body)
 
     def api(self, call, name, most=MAX_BODY):
         origin = self.headers.get("Origin")
         same = origin in (None, f"http://{self.headers.get('Host')}")
         self.close_connection = True                    # until the body is read: what is left of it would be taken for the next request
         if not same or not hmac.compare_digest((self.headers.get("X-Explorer-Key") or "").encode(), self.key.encode()):
-            return self.reply(403, b'{"error":"This page lost its key. Reload it."}')
+            return self.refuse(b'{"error":"This page lost its key. Reload it."}')
         # A call that starts or stops a program of the person's: from a page of ours, never without an Origin, and by this user, not another one of this computer
         if getattr(call, "guarded", False) and (origin is None or self.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin"):
-            return self.reply(403, b'{"error":"Only this page, opened by you on this computer, can start or stop a program."}')
+            return self.refuse(b'{"error":"Only this page, opened by you on this computer, can start or stop a program."}')
         if getattr(call, "guarded", False) and (why := callers.refusal(self.client_address[1], self.server.server_port)):
-            return self.reply(403, json.dumps({"error": why}).encode())
+            return self.refuse(json.dumps({"error": why}).encode())
         if self.command != "POST" or not call:
-            return self.reply(404, b'{"error":"Unknown call."}')
+            return self.refuse(b'{"error":"Unknown call."}', 404)
         try:
             size = int(self.headers.get("Content-Length") or 0)
             if not 0 <= size <= most:
