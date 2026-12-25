@@ -286,9 +286,11 @@ def memory(run) -> dict:
     rows = []
     for r, o in sorted(by.items()):
         step, n = o["next"].most_common(1)[0] if o["next"] else (None, 0)
+        moved = o["space"] != "shared"          # shared memory isn't a cache: no lines or sectors move, so there is nothing to waste
         rows.append({"row": r, "line": line_of(run, r)[0], "text": line_of(run, r)[1], "space": o["space"], "how": {"r": "read", "w": "write", "a": "atomic"}[o["how"]], "bytes": o["bytes"], "runs": o["runs"],
-                     "pattern": o["patterns"].most_common(1)[0][0], "lines": round(o["lines"] / o["runs"], 2), "sectors": round(o["sectors"] / o["runs"], 2), "sectors_needed": round(o["need"] / o["runs"], 2),
-                     "used": round(min(1.0, o["need"] / o["sectors"]), 4), "next": step if n * 2 > sum(o["next"].values()) else None})
+                     "pattern": o["patterns"].most_common(1)[0][0], "lines": round(o["lines"] / o["runs"], 2) if moved else None, "sectors": round(o["sectors"] / o["runs"], 2) if moved else None,
+                     "sectors_needed": round(o["need"] / o["runs"], 2) if moved else None,
+                     "used": round(min(1.0, o["need"] / o["sectors"]), 4) if moved else None, "next": step if n * 2 > sum(o["next"].values()) else None})
     for x in sorted(touched):          # addresses of one array lie close together. The addresses themselves are left out: they mean nothing to a reader
         if not places or x * LINE - places[-1]["end"] > 1 << 20:
             places.append({"start": x * LINE, "end": 0, "lines": 0, "shared": 0, "fought": 0})
@@ -300,7 +302,8 @@ def memory(run) -> dict:
     return {"source": "measured", "line_bytes": LINE, "sector_bytes": SECTOR, "instructions": rows,
             "places": [{"name": f"region {i + 1}", "span": p["end"] - p["start"], "lines": p["lines"], "shared": p["shared"], "written_and_shared": p["fought"]} for i, p in enumerate(places)],
             "notes": [*notes, "Needed is the fewest 32-byte sectors that could hold the bytes the lanes asked for. Whether an access hit a cache isn't known: that needs hardware counters, which Modal's cards "
-                              "don't give.", "Regions are addresses less than 1 MiB apart, so two arrays that touch are one."]}
+                              "don't give.", "Regions are addresses less than 1 MiB apart, so two arrays that touch are one.",
+                      *(["Shared memory isn't a cache, so its loads and stores move no lines or sectors and none are counted for them."] if any(r["space"] == "shared" for r in rows) else [])]}
 
 
 def levels(run) -> tuple:
@@ -440,8 +443,8 @@ def say_lanes(v):
 
 def say_memory(v):
     for r in v["instructions"]:
-        print(f"  {'line ' + str(r['line']) if r['line'] else 'no line':<9}{r['how']:<7}{r['bytes']:>2} bytes a lane, {r['space']}, {r['pattern']}; {r['sectors']:.3g} sectors in {r['lines']:.3g} lines where {r['sectors_needed']:.3g} would do "
-              f"({r['used']:.0%} used), {r['runs']:,} times" + (f", then {r['next']:+,} bytes" if r["next"] is not None else "") + f"  #{r['row']} {r['text']}")
+        print(f"  {'line ' + str(r['line']) if r['line'] else 'no line':<9}{r['how']:<7}{r['bytes']:>2} bytes a lane, {r['space']}, {r['pattern']}; " + ("" if r["used"] is None else f"{r['sectors']:.3g} sectors in {r['lines']:.3g} lines where {r['sectors_needed']:.3g} would do ({r['used']:.0%} used), ")
+              + f"{r['runs']:,} times" + (f", then {r['next']:+,} bytes" if r["next"] is not None else "") + f"  #{r['row']} {r['text']}")
     for p in v["places"]:
         print(f"  {p['name']}: {p['lines']:,} lines over {p['span']:,} bytes; {p['shared']:,} touched by more than one of these warps, {p['written_and_shared']:,} of them written")
 
