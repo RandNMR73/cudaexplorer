@@ -1,6 +1,7 @@
 """What changed between two sets of runs, and which functions, lines and commits explain it. stats.py gives the verdicts; this decides what may be compared at all."""
 from __future__ import annotations
 
+import math
 import os
 import statistics
 from collections import defaultdict
@@ -146,6 +147,14 @@ def functions(a, b, turns, out) -> list:
             table[k] = ([e.get(k, 0.0) for e in sides[0]], [e.get(k, 0.0) for e in sides[1]])
     whole = max(statistics.fmean(sum(e.values()) for e in side) for side in sides)
     got = stats.each(table, turns, least=MIN_SHARE * whole)
+    if not got:                                     # one or two on a side: only the error of the samples themselves is known, never how much two runs differ
+        n = [sum(p["facts"].get("samples") or p["amounts"].get("looks") or 0 for p, _ in side) for side in rows]
+        for k, (x, y) in table.items():
+            x, y = statistics.fmean(x), statistics.fmean(y)
+            error = 1.96 * math.sqrt(sum((v / whole) * max(0.0, 1 - v / whole) / m for v, m in zip((x, y), n))) * whole if all(n) else None
+            if error is not None and abs(y - x) > 1.5 * error:
+                got[k] = {"before": x, "after": y, "change": y - x, "error": error, "sure": False}
+        out["notes"].append("There are too few runs or profiles on a side to know how much two of the same version differ. The differences below are larger than chance in the samples alone would give, no more.")
     listed = []
     for (name, file, kind), c in sorted(got.items(), key=lambda x: -abs(x[1]["change"])):
         if abs(c["change"]) < MIN_SHARE * whole and not c["sure"] or len(listed) >= 12:
@@ -228,8 +237,10 @@ def text(d, git_=None, name="It", bold=lambda s: s, wrap=None, columns=None) -> 
     if len(rows) > 1:
         out += columns(rows, right=(1, 2, 3)) + [f"  {d['runs'][0]} runs before and {d['runs'][1]} after, {'taken in turns' if d['turns'] else 'from different moments'}."]
     sure = [f for f in d["functions"] if f["sure"]]
-    if sure:
-        out += ["", bold("Where the change is")]
+    few = not sure and d["functions"] and min(d["runs"]) < 3
+    if sure or few:
+        out += ["", bold("Largest differences, not certain" if few else "Where the change is")]
+        sure = sure or d["functions"][:8]
         table = []
         for f in sure:
             at = f"{Path(f['file']).name}:{f['lines'][0]['line']}" if f["file"] and f["lines"] else Path(f["file"]).name if f["file"] else ""

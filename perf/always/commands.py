@@ -12,7 +12,7 @@ from pathlib import Path
 
 import cli
 
-from . import bench, changed, recorder, running
+from . import bench, changed, foreign, recorder, running
 from . import store as S
 
 VERBS = ("record", "guard", "bisect")
@@ -71,6 +71,9 @@ def add(sub, history, compare):
     history.add_argument("--function", help="only what this function had a part in")
     history.add_argument("--runs", action="store_true", help="recorded runs instead of answers: which programs and versions there are")
     history.add_argument("--top", action="store_true", help="the functions that took most time in the recorded runs that fit")
+    history.add_argument("--read", nargs="+", metavar="FILE", help="put other profilers' files in: pprof, perf script, collapsed stacks, speedscope, .cpuprofile, Callgrind. --program, --version and "
+                         "--label say what they are of")
+    history.add_argument("--each", type=float, metavar="MS", help="with --read: the time one sample stands for, for files that only count samples")
     history.add_argument("--give", metavar="FILE", help="write the recorded history to a file for another computer")
     history.add_argument("--take", nargs="+", metavar="FILE", help="merge files from other computers, in any order")
     for name, about in (("guard", "exit with 3 when this folder's version is slower than an earlier commit"), ("bisect", "find the commit that made a program slower")):
@@ -126,7 +129,7 @@ def runs_data(store, args, function=None, limit=20) -> dict:
 
 def history(args, bold) -> int | None:
     """The parts of `history` that aren't about saved answers; None leaves it to cli.py."""
-    if not (args.runs or args.top or args.give or args.take):
+    if not (args.runs or args.top or args.give or args.take or args.read):
         return None
     with S.Store() as store:
         if args.take:
@@ -134,6 +137,11 @@ def history(args, bold) -> int | None:
             for f in args.take:
                 total.update(store.take(f))
             print(json.dumps(total) if args.json else f"Merged: {total['new']} new computers, {total['newer']} with newer runs, {total['known']} already here.")
+            return 0
+        if args.read:
+            new, old = foreign.put(store, args.read, args.program, args.version or "", dict(args.label or []), args.each)
+            store.thin()
+            print(json.dumps({"new": new, "known": old}) if args.json else f"{new} profiles put in, {old} were here already. See them: {cli.PROG} history --runs")
             return 0
         if args.give:
             store.give(args.give)
@@ -221,6 +229,10 @@ def recorded_change(store, args) -> tuple:
 
 def compare(args, bold) -> int | None:
     """`compare` between recorded runs; None leaves it to cli.py."""
+    if len(args.ids) == 2 and all(Path(x).is_file() for x in args.ids):
+        d = changed.compare(*([foreign.piece(foreign.read(x))] for x in args.ids))
+        print(json.dumps(d, indent=1) if args.json else changed.text(d, None, "the later one", bold, cli.wrap, cli.columns))
+        return 0
     if not (args.program or args.version or args.label or any(".." in x for x in args.ids)):
         return None
     if args.since or args.until:
