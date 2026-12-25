@@ -80,6 +80,11 @@ class Subject:
     notes: list = field(default_factory=list)       # about its flags, for the caveats
 
     @property
+    def alone(self):
+        """A function that is called on its own, not inside its program's run (`within`, where a Subject has it)."""
+        return bool(self.function) and not getattr(self, "within", False)
+
+    @property
     def digest(self):
         return hashlib.sha256(self.path.read_bytes()).hexdigest()[:16]
 
@@ -374,7 +379,7 @@ def run(b: Built, exe, args=(), timeout=20, watch="") -> str:
     code, out, err = call(sandboxed(b.tmp, exe, *args), cwd=b.tmp, timeout=timeout, **({"env": {**os.environ, "PERF_PROBE_WATCH": watch}} if watch else {}))
     if code is None:
         raise Refused(f"It ran for over {timeout} seconds, so it was stopped.")
-    if code == 65 and b.about and b.about.function:
+    if code == 65 and b.about and b.about.alone:
         raise Refused("It needs more data than this can make up. Give smaller sizes.")
     if code:
         raise Failed(failure(b, code, out, err))
@@ -391,7 +396,7 @@ def failure(b, code, out, err) -> str:
     if said:
         text += f" The last it said: {' / '.join(said)[:400]}"
         text += "" if text.endswith((".", "!", "?")) else "."
-    if not s or s.function:
+    if not s or s.alone:
         return text
     hidden, missing = opened(b)
     if hidden:
@@ -539,8 +544,8 @@ def subject(request) -> Subject:
     path = Path(request.path).resolve()
     if not path.is_file():
         raise Refused(f"There is no file {path}.")
-    import flags as project
-    flags, notes = project.choose(path, request.options.get("flags"))
+    import flags as building
+    flags, notes = building.choose(path, request.options.get("flags"))
     s = Subject(path, request.function, flags, notes=notes)
     if s.function == "main":
         s.function = None

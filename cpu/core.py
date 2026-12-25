@@ -311,11 +311,11 @@ def near(file):
     more = str(HERE.parent / "perf/backends/cpu")
     if more not in sys.path:
         sys.path.append(more)
-    import flags as project
-    found = project.database(path)
-    entry = found and next((e for e in found[1] if project.same(e["file"], path)), None)
+    import flags as building
+    found = building.database(path)
+    entry = found and next((e for e in found[1] if building.same(e["file"], path)), None)
     if entry:
-        EXTRA.extend(f for f in project.flags_of(entry)[0] if not f.startswith(("-O", "-m")))       # those two are the view's own choice
+        EXTRA.extend(f for f in building.flags_of(entry)[0] if not f.startswith(("-O", "-m")))       # those two are the view's own choice
     return text
 
 
