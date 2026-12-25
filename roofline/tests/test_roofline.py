@@ -256,7 +256,6 @@ class Repeats(unittest.TestCase):
     """A roof whose runs disagree carries their range, and so does every limit that rests on it."""
 
     def made(self, runs):
-        import tempfile
         a = {"kind": "bytes", "cores": "P", "threads": 4, "level": "mem", "mix": "read", "size": 1, "tries": len(runs),
              "runs": [{"second": v, "middle": v, "cycle": 10.0, "cycle_middle": 10.0, "cycle_low": 10.0, "cycle_high": 10.0, "ghz": 3.6, "samples": 9, "of": 9, "nj": None, "when": "2026-12-25", "load": 1.0} for v in runs]}
         was = ceilings.MEASURED
