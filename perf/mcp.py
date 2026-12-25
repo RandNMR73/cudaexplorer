@@ -25,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import attempts  # noqa: E402
 import cli  # noqa: E402
 import closeups  # noqa: E402
+import flames  # noqa: E402
 import record  # noqa: E402
 
 MODERN = ("2026-07-28",)
@@ -83,6 +84,13 @@ TOOLS = [
           "cause": {**STR, "description": "for longest: only this cause"}}, ["id", "what"]),
     tool("compare", "Compare two records", "What changed between two saved records of the same work on the same machine; anything else is refused. "
          "cost_ratio is B over A, so below 1 is faster. In causes, `profiler` is this profiler's own work, not the program's.", {"a": {**ID, "description": "the earlier record's id"}, "b": {**ID, "description": "the later record's id"}}, ["a", "b"]),
+    tool("flame", "Where memory and time went, by path of calls", "For a saved answer about a whole program, without running anything: the largest paths of calls, or lines, for one amount. width: peak is memory held at the peak moment, end is memory still held at exit "
+         "(not always a leak), bytes and count are all allocations over the run (churn), time is the way from start to end and busy is processor time over all threads. Memory by calls is sampled: each row's `error` is its range, 19 times in 20. `memory` says what the whole "
+         "footprint was made of, with what is unexplained. With against, what changed since an earlier answer.",
+         {"id": ID, "width": {"type": "string", "enum": list(flames.ORDER), "description": "peak when left out"},
+          "by": {"type": "string", "enum": list(flames.BY), "description": "path: whole ways down to the allocation, outermost first; line: your own line that asked, whatever led there; function: everything under each function"},
+          "find": {**STR, "description": "only paths with this text in a function or file"}, "at": {"type": "number", "description": "instead of width: memory held this many seconds after the start"},
+          "against": {**STR, "description": "an earlier answer's id, of the same command: what changed from it to id"}, "limit": {"type": "integer", "minimum": 1, "maximum": 200, "description": "rows, 10 when left out"}}, ["id"]),
     tool("history", "List saved records", "Saved answers, the newest first.",
          {"file": {**STR, "description": "only this file, as an absolute path"}, "limit": {"type": "integer", "minimum": 1, "maximum": 200, "description": "20 when left out"}}),
     tool("next_steps", "What to fix next", "For a saved record, without running anything: the bottlenecks in order, each with its share of the time, where it is, the evidence, what to try, and `at_most`, the most that fixing it "
@@ -104,6 +112,7 @@ TOOLS = [
           "on": {**STR, "description": "a name from hardware; needed with command"}, "target": {**STR, "description": "a target id from hardware"},
           "threads": {"type": "integer", "minimum": 1, "description": "with file: how many run in parallel"},
           "inputs": {"type": "object", "additionalProperties": {"type": ["number", "string", "boolean"]}, "description": "with file: argument name to its value, or to an array's length"},
+          "aim": {"type": "string", "enum": ["time", "memory"], "description": "with command: memory makes it a goal to hold less at the peak. The verdicts are then smaller and larger, and time is only noted. time when left out"},
           "runs": {"type": "integer", "minimum": 1, "maximum": 100, "description": "timings of each version; 5 for a command. 15 or more make a small gain clearer"},
           "note": {**STR, "description": "what the goal is, in your words"}}, runs=True),
     tool("try_change", "Measure a change", "Call it after you edited the code, with one change at a time. It builds, checks the results, times the new code beside the best version so far, in turns, explains it, and keeps the attempt "
@@ -169,7 +178,7 @@ if Path(CHIPS[1]).exists():
               "cores": {"type": "string", "enum": ["P", "E", "PE"]},
               "anyway": {"type": "boolean", "description": "answer even on a busy Mac; the answer then says it can't be trusted"}}, ["code"], runs=True),
     ]
-KINDS = {"boolean": bool, "string": str, "integer": int, "object": dict, "array": list}
+KINDS = {"number": (int, float), "boolean": bool, "string": str, "integer": int, "object": dict, "array": list}
 
 
 class Bad(Exception):
@@ -200,7 +209,7 @@ def summary(k) -> dict:
     r = k["record"]
     return {"id": k["id"], "answer": r["answer"], "main_cause": record.main_cause(r), "backend": r["backend"], "target": r["target"], "subject": r["subject"],
             "workload": r["workload"], "metric": r["metric"], "limit": r["limit"], "causes": r["causes"], "unexplained": r["unexplained"],
-            "lines": sorted(r["lines"], key=lambda l: -l["share"])[:5], "advice": r["advice"], "caveats": r["caveats"],
+            "lines": sorted(r["lines"], key=lambda l: -l["share"])[:5], "advice": r["advice"], **({"memory": m} if (m := flames.memory(k)) else {}), "caveats": r["caveats"],
             "in_record": {n: len(r.get(n, [])) for n in ("lines", "units", "moves", "spans", "stages", "operations", "overheads", "device_time", "counters", "series", "steps", "labels")}}
 
 
@@ -444,12 +453,18 @@ class Server:
         todo = attempts.plan(k)
         return {"id": k["id"], "command": k["request"].get("command"), **todo, "limits": todo["limits"] or "not known", "caveats": r["caveats"]}
 
+    def do_flame(self, args):
+        got = flames.answer(cli.find(args["id"]), args.get("width"), args.get("by", "path"), args.get("find", ""), args.get("at"), args.get("limit", 10), cli.find(args["against"]) if "against" in args else None)
+        got.pop("difference", None)
+        return got
+
     def do_start_goal(self, args):
         if ("file" in args) == ("command" in args):
             raise cli.Refused("Give either file, with function, or command.")
         argv = ["optimize", "--brief", *(f"--{k}={args[k]}" for k in ("on", "target", "threads", "runs", "note") if k in args)]
         argv += [f"--{k}={shlex.join(self.words(args, k))}" for k in ("check", "build") if k in args]
         argv += ["--same-output"] * bool(args.get("same_output")) + ([f"--expect={args['expected_file']}"] if "expected_file" in args else [])
+        argv += ["--memory"] * (args.get("aim") == "memory")
         folder = args.get("folder")
         if folder is not None and not (Path(folder).is_absolute() and Path(folder).is_dir()):
             raise cli.Refused("folder must be the absolute path of a folder that exists.")
