@@ -353,7 +353,7 @@ def oldest():
 
 class OldPython(unittest.TestCase):
     """Bolt runs explorer.py on the Mac's own Python, 3.9. Newer syntax in one file once took its whole page down."""
-    PARTS = ("amd", "calls", "chip", "cpu", "embedded", "isa", "lower", "perf", "rtl", "tt", "studio/recorded")
+    PARTS = ("amd", "calls", "chip", "cpu", "embedded", "gpu", "isa", "launch", "lower", "perf", "rtl", "tt", "studio/recorded")
 
     def test_starting_needs_no_explorer(self):
         with tempfile.TemporaryDirectory() as d:
@@ -383,7 +383,7 @@ class OldPython(unittest.TestCase):
                 for page in json.loads(go("status", "--json").stdout)["pages"].values():
                     with urllib.request.urlopen(f"http://127.0.0.1:{port}{page.split('#')[0]}", timeout=60) as r:
                         self.assertEqual(r.status, 200, page)
-                for page in ("cpu", "tt", "amd", "rtl", "chip", "atlas", "embedded"):
+                for page in ("cpu", "tt", "amd", "rtl", "chip", "atlas", "embedded", "launch"):
                     call = {"atlas": "find"}.get(page, "state")
                     req = urllib.request.Request(f"http://127.0.0.1:{port}/{page}/api/{call}", b'{"q": "add"}', {"Content-Type": "application/json", "X-Explorer-Key": key})
                     with urllib.request.urlopen(req, timeout=60) as r:
@@ -459,14 +459,11 @@ class Background(unittest.TestCase):
 
 
 class Server(unittest.TestCase):
-    def test_every_page_lists_the_same_hardware(self):
+    def test_every_page_has_a_place_for_the_bar(self):
+        """Its links come from the server (explorer_tests/test_pages.py looks at them)."""
         root = Path(__file__).resolve().parents[1]
-        bars = {str(p.relative_to(root)): re.findall(r'href="(/[a-z]+/)', nav[1])
-                for p in sorted(root.glob("*/web/*.html")) if (nav := re.search(r'<nav class="kinds"[^>]*>(.*?)</nav>', p.read_text(), re.S))}
-        self.assertGreater(len(bars), 7)
-        self.assertEqual([p for p in (str(p.relative_to(root)) for p in sorted(root.glob("*/web/index.html"))) if p not in bars], [], "without the bar there is no way back to the other explorers")
-        for page, links in bars.items():
-            self.assertEqual(links, bars["cpu/web/index.html"], page)
+        without = [str(p.relative_to(root)) for p in sorted(root.glob("*/web/*.html")) if not re.search(r'<nav class="kinds"[^>]*>.*?</nav>', p.read_text(), re.S)]
+        self.assertEqual(without, [], "without the bar there is no way back to the other pages")
 
     @classmethod
     def setUpClass(cls):
@@ -489,7 +486,7 @@ class Server(unittest.TestCase):
                 return err.code, err.read()
 
     def test_pages(self):
-        for page in ("/cpu/", "/tt/", "/amd/", "/rtl/", "/chip/", "/embedded/", "/forensics/"):
+        for page in ("/profile/", "/cpu/", "/timeline/", "/tt/", "/amd/", "/rtl/", "/chip/", "/embedded/", "/forensics/", "/launch/"):
             code, got = self.ask(page)
             self.assertEqual(code, 200)
             self.assertIn(self.key.encode(), got)

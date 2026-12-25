@@ -4,6 +4,7 @@
  "maker": "AMD",
  "kind": "cpu",
  "page": "/cpu/",
+ "die": "die-zen4ccd",
  "about": "A server and desktop core from 2022. Nothing here was measured on this Mac: each number says who published it.",
  "isa": "x86",
  "units": [
@@ -45,6 +46,71 @@
     "kind": "documented",
     "source": "https://en.wikipedia.org/wiki/Zen_4",
     "note": "By Wikipedia."
+   },
+   "ways": {
+    "value": 8,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/57647_1.00_Software%20Optimization%20Guide%20for%20the%20AMD%20Zen4%20Microarchitecture.zip",
+    "note": "By AMD, in its optimization guide 57647, page 16."
+   }
+  },
+  {
+   "id": "itlb1",
+   "name": "First instruction TLB",
+   "kind": "tlb",
+   "next": "itlb2",
+   "about": "Where pages of code are.",
+   "holds": "instructions",
+   "size": {
+    "value": 64,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/57647_1.00_Software%20Optimization%20Guide%20for%20the%20AMD%20Zen4%20Microarchitecture.zip",
+    "note": "By AMD, in its optimization guide 57647, page 19."
+   },
+   "line": {
+    "value": 4,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/57647_1.00_Software%20Optimization%20Guide%20for%20the%20AMD%20Zen4%20Microarchitecture.zip",
+    "note": "By AMD, in its optimization guide 57647, page 19."
+   },
+   "ways": {
+    "value": "full",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/57647_1.00_Software%20Optimization%20Guide%20for%20the%20AMD%20Zen4%20Microarchitecture.zip",
+    "note": "By AMD, in its optimization guide 57647, page 19."
+   }
+  },
+  {
+   "id": "itlb2",
+   "name": "Second instruction TLB",
+   "kind": "tlb",
+   "next": null,
+   "about": "A larger one behind it, for code alone.",
+   "holds": "instructions",
+   "size": {
+    "value": 512,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/57647_1.00_Software%20Optimization%20Guide%20for%20the%20AMD%20Zen4%20Microarchitecture.zip",
+    "note": "By AMD, in its optimization guide 57647, page 19."
+   },
+   "line": {
+    "value": 4,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/57647_1.00_Software%20Optimization%20Guide%20for%20the%20AMD%20Zen4%20Microarchitecture.zip",
+    "note": "By AMD, in its optimization guide 57647, page 19."
+   },
+   "ways": {
+    "value": 8,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/57647_1.00_Software%20Optimization%20Guide%20for%20the%20AMD%20Zen4%20Microarchitecture.zip",
+    "note": "By AMD, in its optimization guide 57647, page 19."
    }
   },
   {
@@ -66,6 +132,13 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/amds-zen-4-part-2-memory-subsystem-and-conclusion",
     "note": "By Chips and Cheese."
+   },
+   "ways": {
+    "value": "full",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/57647_1.00_Software%20Optimization%20Guide%20for%20the%20AMD%20Zen4%20Microarchitecture.zip",
+    "note": "By AMD, in its optimization guide 57647, page 19."
    }
   },
   {
@@ -94,6 +167,13 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/amds-zen-4-part-2-memory-subsystem-and-conclusion",
     "note": "By Chips and Cheese. 7 to 8, on top of the first."
+   },
+   "ways": {
+    "value": 24,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/57647_1.00_Software%20Optimization%20Guide%20for%20the%20AMD%20Zen4%20Microarchitecture.zip",
+    "note": "By AMD, in its optimization guide 57647, page 19."
    }
   },
   {
@@ -124,11 +204,11 @@
     "note": "By Wikipedia."
    },
    "ways": {
-    "value": null,
+    "value": 8,
     "unit": "",
-    "kind": "unknown",
-    "source": "https://en.wikipedia.org/wiki/Zen_4",
-    "note": "None of the pages read for this file gives it."
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/57647_1.00_Software%20Optimization%20Guide%20for%20the%20AMD%20Zen4%20Microarchitecture.zip",
+    "note": "By AMD, in its optimization guide 57647, page 16."
    },
    "latency": {
     "value": 4,
@@ -222,11 +302,11 @@
     "note": "By Wikipedia."
    },
    "inclusive": {
-    "value": "exclusive",
+    "value": "victim",
     "unit": "",
     "kind": "documented",
-    "source": "https://chipsandcheese.com/p/amds-zen-4-part-2-memory-subsystem-and-conclusion",
-    "note": "By Chips and Cheese. They call it a victim cache, filled only with lines dropped from the second."
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/57647_1.00_Software%20Optimization%20Guide%20for%20the%20AMD%20Zen4%20Microarchitecture.zip",
+    "note": "By AMD, in its optimization guide 57647, page 18. Lines dropped by the second cache fill it. A line also stays here after code is fetched from it, or when several cores read it."
    },
    "bandwidth": {
     "value": 27,
@@ -240,7 +320,14 @@
     "unit": "ns",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/amds-zen-4-part-2-memory-subsystem-and-conclusion",
-    "note": "By Chips and Cheese. 8 to 9, as they measured."
+    "note": "By Chips and Cheese. 8 to 9, as they measured. AMD's guide gives 50 cycles on average."
+   },
+   "ways": {
+    "value": 16,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/57647_1.00_Software%20Optimization%20Guide%20for%20the%20AMD%20Zen4%20Microarchitecture.zip",
+    "note": "By AMD, in its optimization guide 57647, page 18."
    }
   },
   {
@@ -287,9 +374,9 @@
     "value": 1536,
     "unit": "entries",
     "kind": "documented",
-    "source": "https://en.wikipedia.org/wiki/Zen_4",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/57647_1.00_Software%20Optimization%20Guide%20for%20the%20AMD%20Zen4%20Microarchitecture.zip",
     "by": "Wikipedia",
-    "note": "Given as 1.5K. Chips and Cheese call that number unverified.",
+    "note": "By AMD, in its optimization guide 57647, page 21.",
     "others": [
      {
       "value": 3072,
@@ -316,28 +403,19 @@
    "kind_of": "table",
    "about": "A larger and slower one behind the first.",
    "size": {
-    "value": 8192,
+    "value": 7680,
     "unit": "entries",
     "kind": "documented",
-    "source": "https://chipsandcheese.com/p/amds-zen-4-part-1-frontend-and-execution-engine",
-    "by": "Chips and Cheese",
-    "others": [
-     {
-      "value": 7168,
-      "unit": "entries",
-      "kind": "documented",
-      "source": "https://en.wikipedia.org/wiki/Zen_4",
-      "by": "Wikipedia",
-      "note": "Given as 7K."
-     }
-    ]
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/57647_1.00_Software%20Optimization%20Guide%20for%20the%20AMD%20Zen4%20Microarchitecture.zip",
+    "note": "By AMD, in its optimization guide 57647, page 21. Chips and Cheese give 8,192."
    },
    "latency": {
     "value": 1,
     "unit": "cycles more than the first",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/amds-zen-4-part-1-frontend-and-execution-engine",
-    "by": "Chips and Cheese"
+    "by": "Chips and Cheese",
+    "note": "As Chips and Cheese measured it. AMD's guide says 3 cycles are lost when this one corrects the first."
    }
   },
   {
@@ -366,7 +444,7 @@
     "kind": "documented",
     "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86ScheduleZnver4.td",
     "by": "AMD, as LLVM's table quotes its optimization guide",
-    "note": "Given as 6.75K, in 64 sets of 8 ways."
+    "note": "Given as 6.75K. By AMD's guide, page 26: 64 sets of 12 ways, with up to 9 ops in each."
    },
    "width": {
     "value": 9,
@@ -655,28 +733,11 @@
     "done"
    ],
    "size": {
-    "value": 72,
+    "value": 88,
     "unit": "loads",
     "kind": "documented",
-    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86ScheduleZnver4.td",
-    "by": "AMD, as LLVM's table quotes its optimization guide",
-    "others": [
-     {
-      "value": 88,
-      "unit": "loads",
-      "kind": "documented",
-      "source": "https://en.wikipedia.org/wiki/Zen_4",
-      "by": "Wikipedia"
-     },
-     {
-      "value": 136,
-      "unit": "loads",
-      "kind": "documented",
-      "source": "https://chipsandcheese.com/p/amds-zen-4-part-2-memory-subsystem-and-conclusion",
-      "by": "Chips and Cheese",
-      "note": "Measured. It counts loads that are done and not yet retired too."
-     }
-    ]
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/57647_1.00_Software%20Optimization%20Guide%20for%20the%20AMD%20Zen4%20Microarchitecture.zip",
+    "note": "By AMD, in its optimization guide 57647, page 39. Loads that are done and wait to retire. Another 48 can still be waiting for their data. LLVM's table says 72."
    },
    "next": [
     "agu"
@@ -829,7 +890,8 @@
     "unit": "unit",
     "kind": "documented",
     "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86ScheduleZnver4.td",
-    "by": "AMD, as LLVM's table quotes its optimization guide"
+    "by": "AMD, as LLVM's table quotes its optimization guide",
+    "note": "It does nothing else. Whole-number unit 0 takes branches too, so two can start in a cycle (AMD's guide, page 33)."
    },
    "rate": {
     "value": 1,
@@ -924,11 +986,11 @@
    "kind_of": "width",
    "about": "Makes results final, in program order.",
    "width": {
-    "value": 9,
+    "value": 8,
     "unit": "ops a cycle",
     "kind": "documented",
-    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86ScheduleZnver4.td",
-    "by": "AMD, as LLVM's table quotes its optimization guide"
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/57647_1.00_Software%20Optimization%20Guide%20for%20the%20AMD%20Zen4%20Microarchitecture.zip",
+    "note": "By AMD, in its optimization guide 57647, page 34. It counts places in the retire queue, and one place can hold more than one op. LLVM's table says 9."
    },
    "takes": [
     "all"

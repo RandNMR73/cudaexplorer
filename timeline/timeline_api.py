@@ -52,7 +52,7 @@ def state(_):
         spans = k["record"].get("spans") or []
         if len(spans) > 1:
             rows.append({"id": k["id"], "file": Path(k["record"]["subject"]["file"]).name, "function": k["record"]["subject"]["function"], "backend": k["record"]["backend"],
-                         "target": k["record"]["target"]["name"], "when": k["when"], "spans": len(spans)})
+                         "target": k["record"]["target"]["name"], "when": k["when"], "spans": len(spans), "ns": max(s["end"] for s in spans) * 1e9})
         if len(rows) == 30:
             break
     return {"examples": [{"id": k, "title": t, "what": w, "made": m} for k, (_, t, w, m) in EXAMPLES.items()], "records": rows}
@@ -76,7 +76,8 @@ def opened(body):
     if body.get("record"):
         cli = history()
         try:
-            return keep(view.open_record(cli.find(str(body["record"]))))
+            answer = cli.find(str(body["record"]))
+            return {**keep(view.open_record(answer)), "closer": [c for c in cli.closer(answer) if c["page"]]}
         except cli.Refused as err:
             raise Refused(str(err)) from None
     if body.get("path"):

@@ -5,32 +5,44 @@ folder there ([how to add one](../perf/ADDING_HARDWARE.md)) appears in all three
 
 ## The command
 
+From any folder: `python3 /path/to/cudaexplorer/explorer.py why FILE`. What it prints has that path already, so it can be pasted as it is.
+
     python3 explorer.py hardware                  what can be explained here, and what the rest needs
     python3 explorer.py why FILE:FUNCTION         run it and say what limits it
-    python3 explorer.py why --on cpu --run COMMAND...   a whole program in any language; it can run it twice: see --once
+    python3 explorer.py why train.py              a Python file, run as a whole program
+    python3 explorer.py why --run COMMAND...      a whole program with its arguments; it can run it twice: see --once
     python3 explorer.py why --last                the newest answer again; nothing runs
     python3 explorer.py history [FILE]            saved answers, with their ids
     python3 explorer.py compare                   the last two answers for one function, or name two ids
+    python3 explorer.py next [ID]                 the bottlenecks in order, and the most each could save; nothing runs
+    python3 explorer.py optimize | try | attempts | finish     change the code and prove each gain (OPTIMIZE.md)
 
-Whole programs on this Mac, with every overhead by name: [PERF_WHOLE.md](PERF_WHOLE.md).
+Whole programs on this Mac, with every overhead by name: [PERF_WHOLE.md](PERF_WHOLE.md). `hardware` lists the languages that were tried. For a program that macOS
+protects, such as `/bin/sh`, there are only totals.
 
 The first line is the answer. Below it: the cost and how far it is from the least possible, the causes as shares of the time with what is
 unexplained, the costliest lines, the units when there is more than one, what to try with its predicted range, and what to keep in mind.
 
 | Option of `why` | |
 | --- | --- |
-| `--on BACKEND` | the hardware, when more than one takes the file. If only one of them is ready and free, that one is used |
+| `--on BACKEND` | the hardware, when more than one takes the file. If only one of them is ready and free, that one is used. A whole program runs on this computer unless this says otherwise |
 | `--target ID` | a chip or build that `hardware` lists |
 | `--threads N` | how many run in parallel |
 | `--set name=value` | an argument's value, or an array's length; repeatable |
+| `--flags='-O2 -std=c++17'` | for a C or C++ file: the compiler's flags. A nearby `compile_commands.json` is used by itself; yours come after its flags ([more](PERF_CPU.md#flags)) |
+| `--record` | for a C or C++ function: record the counters even when nothing is left for them to explain |
 | `--once` | with `--run`: start the program one time only. For anything that sends, writes, deletes or charges ([why](PERF_WHOLE.md)) |
 | `--json` | the whole record ([its format](../perf/FORMAT.md)), alone on stdout |
+
+A program that ends with an error is told as that: its exit code, the last it said and, for a file run on its own, the data it couldn't open, with a command that runs
+it beside its data. `why` then exits with 1. With `--once` it still says where the time went until then. Every command an answer prints has full paths, so it works from
+any folder.
 
 Every number says where it comes from: `measured`, `sampled`, `translated`, `modelled`, `simulated` or `recorded`. A modelled one is not a measurement.
 
 `compare` takes two records of the same function, inputs, machine and kind of number, and refuses anything else. The code may have changed; that
 is what it is for. Two copies of a file count as the same when they have the same name. When the two runs' spreads overlap it says there is no
-clear difference. They are separate runs, so on a busy machine run each again before believing a small one.
+clear difference. This profiler's own work has a row of its own, so it never looks like a change in the program. They are separate runs, so on a busy machine run each again before believing a small one.
 
 Records are JSON files in `~/.cache/kernel-explorer/records`, or `$KERNEL_EXPLORER_HOME/records`, readable only by you. Nothing removes old ones;
 delete any you like. They hold paths, function names and results, and not the source.
@@ -53,12 +65,25 @@ For Claude Code: `claude mcp add perf -- python3 /path/to/perf/mcp.py`.
 | `look` | single cycles of a record, for hardware that keeps them, such as [RTL](PERF_RTL.md): pipeline rows and signals |
 | `compare` | what changed between two records |
 | `history` | saved records |
+| `next_steps` | a record's bottlenecks in order, with the most each could save |
+| `start_goal`, `try_change`, `goal`, `finish_goal` | make it faster and prove it: [OPTIMIZE.md](OPTIMIZE.md) |
 | `instruction`, `find_instructions` | an instruction's forms, bits and times, or a search for one. From every [instruction set](../isa/ADDING_AN_ISA.md) in the project |
+| `close_up` | one bottleneck closely: a loop cycle by cycle, a core, the caches, the network on the chip, waves, warps, a timeline. `next_steps` names the view and its arguments |
 | `forms` | every form the compiler took a file through, one form or pass at a time, in pages ([lower/ADDING.md](../lower/ADDING.md)) |
+| `designs`, `run_stage`, `stage_job`, `stage_result`, `compare_runs`, `change_design` | design a chip from Verilog, stage by stage: [CHIP_SUITE.md](CHIP_SUITE.md#the-agent-tools) |
+
+`close_up` answers with a page of text and its source; `part` gives the data behind it, one place at a time. Its views are found in each hardware folder's
+`closeups.json`; `perf/closeups.py` says how to add one. Only the options named there get through, so nothing that costs money can be reached.
 
 No argument approves a cost. An agent is told the cost and that a person has to run it. This stops an agent that asks; it is not a wall
 against one that has a terminal of its own. Explanations run one at a time, each in its own process, and can be cancelled.
 The server answers revision 2026-07-28 of the protocol, which has no handshake, and 2025-11-25, 2025-06-18 and 2024-11-05, which begin with `initialize`.
+
+## On a page
+
+**Profiler**, first in every explorer's bar (`/profile/`), opens every saved answer: the biggest bottleneck, where it is, why, the most that fixing it could save and what to
+try; what changed since the run before; all the time by cause, with what is unexplained; the run over time; and the calls and lines behind each cause. What a backend doesn't
+give is shown as "Not known". It can also run a whole program: see [PERF_WHOLE.md](PERF_WHOLE.md#the-page). `/profile/#id=ID` opens one answer and runs nothing.
 
 ## In Neovim
 
@@ -91,5 +116,6 @@ Optional settings, with what they are when left out:
 ## Tests
 
     python3 perf/tests/test_front.py
+    python3 perf/tests/test_attempts.py
 
 It makes a toy kind of hardware in a temporary folder, so it needs no real one and no network. The editor part is skipped without `nvim`.

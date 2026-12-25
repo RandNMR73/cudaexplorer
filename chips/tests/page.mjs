@@ -4,9 +4,9 @@ import { js, until, picture, send, click, end } from "../../isa/tests/drive.mjs"
 const base = process.argv[3], go = (at) => send("Page.navigate", { url: `${base}/chips/${at}` });
 const change = (sel, v, ev = "change") => js(`(() => { const e = $(${JSON.stringify(sel)}); e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event(${JSON.stringify(ev)}, {bubbles: true})); return 1; })()`);
 await go("");
-await until("the list has the chip", "$('.chips tbody').innerText", /Toy One\s+Toys\s+3\s+1 measured, 2 documented, 1 modelled, 1 not known/);
+await until("the list has the chip", "$('.chips tbody').innerText", /Toy One\s+Toys\s+8\s+2 measured, 8 documented, 2 modelled, 2 not known/);
 await until("chips stand before dies", "[...document.querySelectorAll('.chips tbody a')].map((a) => a.textContent).join()", "Toy One,Toy die");
-await until("the bar leads back to the explorers", "$('nav.kinds a').getAttribute('href') + ($('nav.kinds').offsetWidth > 100)", "/cpu/true");
+await until("the bar leads back to the explorers", "[...document.querySelectorAll('nav.kinds a')].slice(0, 2).map(a => a.getAttribute('href')).join(' ') + ($('nav.kinds').offsetWidth > 100)", "/profile/ /cpu/true");
 await click('.chips a[href="/chips/toy_one"]');
 await until("a link opens it", "$('.about h2')?.textContent", "Toy One");
 await go("toy_one");
@@ -23,7 +23,7 @@ await until("a row is closed at first", "document.getElementById('row-memory-l1d
 await js("(document.querySelector('[aria-controls=\"row-memory-l1d\"]').click(), 1)");
 await until("it opens to every value and its source", "document.getElementById('row-memory-l1d').innerText", /Ways\s+Not known\s+Nobody says\.[^]*Holds all that the levels above hold\s+no\s+Modelled/);
 await until("every value for one part is there", "(document.querySelector('[aria-controls=\"row-pipeline:big-rob\"]').click(), document.getElementById('row-pipeline:big-rob').innerText)", /By A\. Reader\.\s+100 groups[^]*98 groups\s+97 to 99\s+Measured/);
-await until("the die and the chip lead to each other", "$('.about').innerText", /Made from: Toy die\./);
+await until("the die and the chip lead to each other", "$('.about').innerText", /Made from: Toy die\. The die has everything that is on the silicon/);
 await picture("chip");
 await go("toy_one#u=%2Bpipeline%3Abig");
 await until("a list can be opened alone", "[...document.querySelectorAll('.unit h3')].map((x) => x.innerText).join()", "From fetch to retire, Big core");

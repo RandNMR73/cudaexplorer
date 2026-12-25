@@ -1,7 +1,7 @@
 /* Fades a picture. */
 #include <stdint.h>
 struct Picture { uint8_t *pixels; long size; int percent; };
-static struct Picture shown;
+struct Picture shown;
 void fade(uint8_t *pixels, long size, int percent) {
   shown.pixels = pixels;
   shown.size = size;

@@ -14,6 +14,7 @@ import sys
 import tempfile
 import threading
 import unittest
+import unittest.mock
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -174,6 +175,13 @@ class Times(unittest.TestCase):
             self.assertEqual([(x[0], x[1]) for x in measure.against(planted, self.costs) if not x[-1]], [(op, what)])
             self.assertTrue(all(x[0] == op for x in measure.compare(self.saved["forms"], planted)))
             self.assertTrue(measure.compare(self.saved["forms"], planted))
+
+    def test_only_a_running_grade_is_waited_for(self):
+        for command, want in (("/usr/bin/python3 perf/check.py cpu --grade", True), ("/opt/Python.app/Contents/MacOS/Python -I /Users/a b/perf/check.py cpu --grade", True),
+                              ("/opt/Python.app/Contents/MacOS/Python /a b/queue.py python3 /c/perf/check.py cpu --grade", False), ("/bin/zsh -c python3 perf/check.py cpu --grade", False),
+                              ("/usr/bin/python3 perf/check.py cpu", False), ("vim perf/check.py --grade", False)):
+            with unittest.mock.patch.object(measure.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "/sbin/launchd\n" + command + "\n")):
+                self.assertEqual(measure.busy(), want, command)
 
     def test_a_second_run_finds_the_same(self):
         """A few forms timed again now. Skipped on another chip."""

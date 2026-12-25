@@ -1,0 +1,4 @@
+{"for": ["trace"],
+ "views": [
+  {"id": "run", "about": "Every worker over time in a recorded trace (Helion, Megakernels, Chrome and others): its stages and waits, what ended each wait, and the chain that set the run's length.", "source": "recorded; what ended a wait is worked out from the times", "run": ["explorer.py", "timeline"], "text": ["--text"], "takes": {"file": "", "name": ""}, "causes": ["waiting", "imbalance", "sync", "dependency", "compute", "launch", "memory", "transfer"]}
+ ]}

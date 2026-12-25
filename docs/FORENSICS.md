@@ -11,7 +11,7 @@ are off in this one, and which products it could be.
     python3 explorer.py forensics FILE.yaml      # a Tenstorrent card: the file tt-umd's `topology -f FILE.yaml` writes
     python3 forensics/nvidia_probe.py > FILE     # on Linux with an NVIDIA GPU: one file, copy it alone
 
-The page is at `/forensics/` when `python3 explorer.py` runs, and behind "Which chip is this?" on the CPU page. Its floor grid is a diagram of counts and groups, not of the silicon. A hollow red
+The page is at `/forensics/` when `python3 explorer.py` runs, and in every page's bar. Its floor grid is a diagram of counts and groups, not of the silicon. A hollow red
 square is off and the hardware said which; a dashed one is off, but only the number is known, so it is drawn last.
 
 ## What each statement rests on

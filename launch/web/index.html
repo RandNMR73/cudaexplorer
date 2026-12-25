@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en" data-key="%KEY%" data-api="/launch/api/" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CUDA launch</title>
+<link rel="stylesheet" href="studio_tokens.css">
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="launch.css">
+</head>
+<body>
+<header class="top">
+  <h1>CUDA launch</h1>
+  <nav class="kinds" aria-label="Pages"></nav>
+  <span class="grow"></span>
+  <select class="field" id="pick" aria-label="Launch shown"></select>
+  <button class="btn" id="record">Record your own…</button>
+  <button class="btn" id="open">Open a file…</button><input type="file" id="file" accept=".json,.gz" hidden>
+  <button class="btn quiet" id="commands" title="Commands">⌘K</button>
+  <button class="btn quiet" id="help" aria-label="Help">?</button>
+</header>
+<main id="main">
+  <section class="pane" id="left" aria-label="Views of the launch">
+    <div class="busy" id="busy" hidden></div>
+    <div class="say" id="say"><p class="empty">Opening…</p></div>
+    <div class="head"><div class="tabs" id="tabs" aria-label="Views"></div></div>
+    <div class="body" id="out" role="tabpanel"></div>
+  </section>
+  <div class="split col" id="divide" aria-label="Width of the instructions"></div>
+  <section class="pane" id="right" aria-label="Instructions">
+    <div class="picked" id="picked" aria-live="polite"></div>
+    <div class="head"><h2>Instructions</h2><span class="grow"></span><input class="field" id="find" type="search" placeholder="Find, such as LDG or line 5" aria-label="Find an instruction"></div>
+    <div class="body" id="code" tabindex="0" role="listbox" aria-label="The kernel's instructions. Up and down choose one."></div>
+  </section>
+</main>
+<dialog id="about" aria-label="Help"></dialog>
+<script src="shell.js"></script>
+<script src="launch.js"></script>
+</body>
+</html>

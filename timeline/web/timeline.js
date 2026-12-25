@@ -4,24 +4,24 @@
   const { $, h, call, store, tip } = KX;
   const WORK = 0, WAIT = 1, GAP = 2, SIX = 6;          // a piece is six numbers: start, end, stage, state, worker, its number in that worker
   const LABEL = 118, RULER = 24, STATE = ["working", "waiting", "between stages"];
-  let T = null, rows = [], tall = 0, from = 0, to = 1, picked = null, hover = null, focus = -1, showChain = false, order = "name", tab = "stages", colours = [], ink = {}, queued = false, stripes = {};
+  let T = null, rows = [], tall = 0, from = 0, to = 1, picked = null, hover = null, focus = -1, showChain = false, order = "name", tab = "stages", colours = [], lined = [], ink = {}, queued = false, stripes = {};
   const plot = $("plot"), map = $("map"), host = $("scroll"), g = plot.getContext("2d"), m = map.getContext("2d");
   const span = (ns) => { for (const [u, one] of [["s", 1e9], ["ms", 1e6], ["µs", 1e3]]) if (ns >= one) return +(ns / one).toPrecision(ns / one >= 100 ? 4 : 3) + " " + u; return +ns.toPrecision(3) + " ns"; };
   const part = (x) => (x > 0 && x < 0.001 ? "<0.1%" : (100 * x).toFixed(x < 0.0995 ? 1 : 0) + "%");
   const saves = (s) => (!s ? "–" : Math.round(100 * s.low) === Math.round(100 * s.high) ? Math.round(100 * s.low) + "%" : `${Math.round(100 * s.low)}–${Math.round(100 * s.high)}%`);
-  const worker = (i) => T.workers[i], stage = (i) => (i < 0 ? "no stage" : T.stages[i].name);
+  const plural = (n, w) => (n === 1 ? w : /s$/.test(w) ? w + "es" : w + "s"), worker = (i) => T.workers[i], stage = (i) => (i < 0 ? "no stage" : T.stages[i].name);
   const alone = () => T.workers.length === T.places.length;
   const whose = (i) => (alone() || worker(i).name === worker(i).place ? worker(i).place : `${worker(i).name} on ${worker(i).place}`);
 
-  /* colours: the eight stages with the most time have their own, the others share grey, and names and pointing tell those apart */
+  /* colours: the eight stages with the most time have their own. The next eight have the same with a thin line along them, and only what is left shares grey */
   function paint() {
     const css = getComputedStyle(document.documentElement), v = (n) => css.getPropertyValue(n).trim();
     ink = { fg: v("--fg"), muted: v("--muted"), bg: v("--bg"), panel: v("--panel"), border: v("--border"), gap: v("--gap"), accent: v("--accent"), warn: v("--warn"), grid: v("--grid"), sans: v("--sans") || "sans-serif", all: Array.from({ length: 9 }, (_, i) => v("--c" + i)) };
     stripes = {};
     if (!T) return;
     const near = (i) => Math.round(T.stages[i].share * 1000), leaf = T.stages.map((_, i) => i).sort((a, b) => near(b) - near(a) || a - b).filter((i) => !T.stages.some((s) => s.parent === i && s.share > 0.9 * T.stages[i].share));
-    const big = leaf.slice(0, 8);
-    colours = T.stages.map((_, i) => ink.all[big.includes(i) ? big.indexOf(i) : 8]);
+    const big = leaf.slice(0, 16), at = T.stages.map((_, i) => big.indexOf(i));
+    colours = at.map((k) => ink.all[k < 0 ? 8 : k % 8]); lined = at.map((k) => k >= 8);
   }
   const colour = (s) => (s < 0 ? ink.gap : colours[s]);
   function striped(c) {
@@ -97,7 +97,7 @@
   function bar(x, w, s, state, y, t, split) {
     g.globalAlpha = lit(s) ? 1 : 0.13;
     if (state === GAP || s < 0) { g.fillStyle = ink.gap; g.fillRect(x, y + t / 2 - 0.75, w, 1.5); }
-    else { g.fillStyle = state === WAIT ? striped(colour(s)) : colour(s); g.fillRect(x, y, split ? w - 1 : w, t > 5 ? t - 1 : t - 0.5); }
+    else { g.fillStyle = state === WAIT ? striped(colour(s)) : colour(s); g.fillRect(x, y, split ? w - 1 : w, t > 5 ? t - 1 : t - 0.5); if (lined[s] && t > 5) { g.fillStyle = ink.bg; g.fillRect(x, y + t - 5, split ? w - 1 : w, 1.5); } }
     g.globalAlpha = 1;
   }
   function placeOf(w) {                                       // where a worker's lane is drawn
@@ -241,7 +241,7 @@
 
   const row = (on, act, ...cells) => h("tr", { tabindex: 0, class: on ? "on" : "", onclick: act, onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); act(); } } }, cells.map((c) => h("td", {}, c)));
   const table = (heads, body, extra = "") => h("div", { class: "wrap" }, h("table", { class: "t " + extra }, h("thead", {}, h("tr", {}, heads.map((x) => h("th", { scope: "col" }, x)))), h("tbody", {}, body)));
-  const sw = (i, state) => h("i", { class: "sw" + (state === WAIT ? " wait" : state === GAP ? " gap" : ""), style: state ? "" : `background:${colour(i)}` });
+  const sw = (i, state) => h("i", { class: "sw" + (state === WAIT ? " wait" : state === GAP ? " gap" : ""), style: state ? "" : `background:${lined[i] ? `linear-gradient(${colour(i)} 0 6px, var(--bg) 6px 8px, ${colour(i)} 8px)` : colour(i)}` });
   function inView() {
     const got = new Map(); let all = 0;
     for (const p of T.places) for (const l of p.lanes) for (let i = first(l, from); i * SIX < l.length && l[i * SIX] < to; i++) {
@@ -256,9 +256,9 @@
     const out = $("out");
     if (tab === "stages") {
       const near = to - from < T.ns * 0.999 ? inView() : null, depth = (i) => (T.stages[i].parent == null ? 0 : 1 + depth(T.stages[i].parent));
-      out.replaceChildren(T.stages.length ? table(["Stage", "Time", ...(near ? ["In view"] : []), "Waiting", "If twice as fast"], T.stages.map((s, i) => row(focus === i, () => highlight(i),
-        [h("span", { style: `padding-left:${depth(i) * 14}px` }), sw(i, WORK), s.name], part(s.share), ...(near ? [part(near(i))] : []), s.wait ? part(s.wait) : "–", s.saves ? "saves " + saves(s.saves) : "–"))) : h("p", { class: "note" }, "This file names no stages."),
-      h("p", { class: "note" }, `Time and waiting are shares of the whole run, averaged over ${T.places.length} ${T.place}${T.places.length === 1 ? "" : "s"}. ` + (near ? "In view is the share of what is shown now. " : "") + (T.stages.some((s) => s.saves) ? "What a faster stage would save is modelled by replaying the run, not measured." : "What a faster stage would save can't be worked out for this file.")));
+      out.replaceChildren(T.stages.length ? table(["Stage", "Working", ...(near ? ["In view"] : []), "Others waited for it", "If twice as fast"], T.stages.map((s, i) => row(focus === i, () => highlight(i),
+        [h("span", { style: `padding-left:${depth(i) * 14}px` }), sw(i, WORK), s.name], part(s.work), ...(near ? [part(near(i))] : []), s.held ? part(s.held) : "–", s.saves ? "saves " + saves(s.saves) : "–"))) : h("p", { class: "note" }, "This file names no stages."),
+      h("p", { class: "note" }, (T.lived ? `Shares are of the time the ${T.places.length} ${plural(T.places.length, T.place)} lived, so one that ended early doesn't count as idle. ` : `Shares are of the whole run, averaged over ${T.places.length} ${plural(T.places.length, T.place)}. `) + (T.stages.some((s) => s.held) ? `A wait counts for the stage that kept the others waiting, not for the one they waited in. ` : "") + (near ? "In view is the share of what is shown now. " : "") + (T.stages.some((s) => s.saves) ? "What a faster stage would save is modelled by replaying the run, not measured." : "What a faster stage would save can't be worked out for this file.")));
     } else if (tab === "waits") {
       const held = T.blockers.length ? [table(["What the others waited for", "Took", "Held up"], T.blockers.map((b) => row(picked && picked.worker === b.worker && picked.piece === b.piece, () => { const p = find(b.worker, b.piece); if (p) { pick(p, true); panel(); } },
         [h("b", {}, b.stage || "work"), h("div", { class: "muted" }, whose(b.worker))], [span(b.end - b.start), h("div", { class: "muted" }, "median " + span(b.median))], [span(b.held), h("div", { class: "muted" }, `in ${b.waits.toLocaleString("en-US")} wait${b.waits === 1 ? "" : "s"}`)])), "left"),
@@ -298,10 +298,11 @@
       const t = /^([\d.]+)-([\d.]+)$/.exec(q.get("t") || "");
       from = 0; to = T.ns;
       $("tools").hidden = false; $("chain").disabled = !T.chain; $("chain").title = T.chain ? "Outline the chain of work that set the run's length (C)" : T.answer;
-      const who = [T.tool === T.machine ? "" : T.tool, T.machine, T.detail].filter(Boolean).join(", "), many = (n, w) => `${n.toLocaleString("en-US")} ${w}${n === 1 ? "" : "s"}`;
+      const who = [T.tool === T.machine ? "" : T.tool, T.machine, T.detail].filter(Boolean).join(", "), many = (n, w) => `${n.toLocaleString("en-US")} ${plural(n, w)}`;
       $("say").replaceChildren(h("p", { class: "lead" }, T.answer), h("p", { class: "muted" }, T.made ? h("span", { class: "madeup" }, "Made up, to show the page. ") : null, `${T.title}. ${who}. ${many(T.places.length, T.place)}` + (alone() ? "" : `, ${many(T.workers.length, T.kind)}`) + (T.runs.length > 1 ? `. The middle one of ${T.runs.length} runs, which took ${span(Math.min(...T.runs))} to ${span(Math.max(...T.runs))}` : "") + "."),
-        T.aligned ? "" : h("p", { class: "warnline" }, `Each row starts at its own zero, because this file doesn't line the ${T.place}s up. Compare lengths between rows, not positions.`));
-      document.title = `${T.title}: timeline`;
+        ...(T.closer || []).map((c) => h("p", { class: "muted" }, h("a", { href: c.page }, "Look inside a launch"), ` ${c.text}.`)),
+        T.aligned ? "" : h("p", { class: "warnline" }, `Each row starts at its own zero, because this file doesn't line the ${plural(2, T.place)} up. Compare lengths between rows, not positions.`));
+      document.title = `${T.title} · Timeline`;
       paint(); layout(); legend(); detail(); chainButton(); panel(); host.scrollTop = 0;
       if (t) view(+t[1], +t[2], true);
       address(); choices();
@@ -309,11 +310,16 @@
     $("busy").hidden = true;
   }
   let S = { examples: [], records: [] };
+  /* a saved answer's name: what ran, where, how long and when; to the second where two would read alike */
+  function saved(r) {
+    const say = (r, more) => `${r.file}${r.function ? ":" + r.function : ""} on ${r.target}, ${r.ns ? span(r.ns) + ", " : ""}${new Date(r.when * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", ...more })}`;
+    return say(r, S.records.some((x) => x !== r && say(x) === say(r)) ? { second: "2-digit" } : {});
+  }
   function choices() {
     const now = T ? new URLSearchParams(T.link).toString() : "", o = (v, text) => h("option", { value: v, selected: v === now }, text);
     const known = [...S.examples.map((e) => "example=" + e.id), ...S.records.map((r) => "record=" + r.id)].includes(now);
     $("pick").replaceChildren(...(T && !known ? [o(now, T.title)] : []), h("optgroup", { label: "Examples" }, S.examples.map((e) => o("example=" + e.id, e.title + (e.made ? " (made up)" : " (real)")))),
-      ...(S.records.length ? [h("optgroup", { label: "Your saved answers" }, S.records.map((r) => o("record=" + r.id, `${r.file}${r.function ? ":" + r.function : ""}, ${new Date(r.when * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}`)))] : []));
+      ...(S.records.length ? [h("optgroup", { label: "Your saved answers" }, S.records.map((r) => o("record=" + r.id, saved(r))))] : []));
   }
   const follow = (q) => open(q.get("open") ? { id: q.get("open") } : q.get("record") ? { record: q.get("record") } : { example: q.get("example") || "layers" }, q.get("open") || q.get("record") ? q : { example: q.get("example") || "layers", ...(q.get("t") ? { t: q.get("t") } : {}) });
   async function files(list) {
@@ -371,7 +377,7 @@
   $("open").addEventListener("click", () => $("file").click());
   $("file").addEventListener("change", () => { files($("file").files).catch((err) => { $("busy").hidden = true; $("say").prepend(h("p", { class: "error" }, String(err))); }); $("file").value = ""; });
   const has = (f) => () => { if (T) f(); };
-  const palette = KX.palette(() => [["Open a file", () => $("file").click()], ["Whole run", has(whole), "0"], ["What set the run's length", has(toggleChain), "C"], ["Go to the longest wait", has(() => { const w = T.waits[0]; if (w) pick(find(w.worker, w.piece), true); })], ...S.examples.map((e) => ["Example: " + e.title, () => follow(new URLSearchParams("example=" + e.id))]), ["Light or dark", KX.flip], ["Help", help, "?"]]);
+  const palette = KX.palette(() => [["Open a file", () => $("file").click()], ["Whole run", has(whole), "0"], ["What set the run's length", has(toggleChain), "C"], ["Go to the longest wait", has(() => { const w = T.waits[0]; if (w) pick(find(w.worker, w.piece), true); })], ...S.examples.map((e) => ["Example: " + e.title, () => follow(new URLSearchParams("example=" + e.id))]), ["Switch light and dark", KX.flip], ["Help", help, "?"]]);
   $("commands").addEventListener("click", palette);
   KX.keys({ "mod+k": palette, "?": help, "shift+?": help, w: has(() => zoom(0.7)), s: has(() => zoom(1.43)), a: has(() => pan(-0.2)), d: has(() => pan(0.2)), 0: has(whole), c: toggleChain, "[": has(() => step(-1)), "]": has(() => step(1)), escape: has(() => pick(null)) });
   host.addEventListener("keydown", (e) => { const f = { Enter: () => picked && pick(picked, true), ArrowLeft: () => pan(-0.2), ArrowRight: () => pan(0.2), "+": () => zoom(0.7), "=": () => zoom(0.7), "-": () => zoom(1.43) }[e.key]; if (f && T) { e.preventDefault(); f(); } });
