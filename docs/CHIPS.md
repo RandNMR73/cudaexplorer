@@ -38,8 +38,9 @@ python3 chips/elsewhere.py                 # put that in, and whatever core/chip
 ```
 
 On the M3, reading scales with the cores as long as each stays in its own L1: 173 GB/s for one performance core and 669 for four. **Writing doesn't**: one writes 103 GB/s into its own L1, and four together 91. Efficiency cores do scale, from 25 to 87.
-Four performance cores write about as fast into L1 as into the L2 they share (69), so the writes may be passing through it. That is a guess; nothing here watched where they go. From memory, one performance core already reads 64 GB/s and three read 67.
-These are the best samples, taken while other programs ran. A sample counts only when no thread strayed to the other kind of core, and with four cores few do.
+**Why isn't known.** The writes don't simply go on to L2: that takes 69 GB/s, and four cores that copy inside L1 write up to 245. The loop that only writes stores the same values again and again into 64 KB, the copy into 32 KB.
+From memory, one performance core already reads 64 GB/s and four read 69. Apple states 100 for the whole chip; four cores that copy came to 92.
+These are the best samples, taken while other programs ran; the page gives the spread and the middle one too. A sample counts only when no thread strayed to the other kind of core. Of 4,052 taken 947 did, and only those are kept in `chips/samples/`.
 
 `chips/tests/test_chips.py` fails when a page says "not known" of something another file here has a value for.
 
