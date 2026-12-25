@@ -41,7 +41,8 @@ load waits for the one before, the addresses come from a table of random numbers
 | | Performance core | Efficiency core | Kind |
 | --- | --- | --- | --- |
 | L1 data | 128 KB | 64 KB | documented: `sysctl` |
-| its placing | 128 sets of 8 | 64 sets of 8 | measured: 8 lines 16 KB (8 KB) apart fit, 9 don't |
+| its line | 64 bytes | 64 bytes | measured; `sysctl` says 128, which holds for L2 |
+| its placing | 256 sets of 8 | 128 sets of 8 | measured: 8 lines 16 KB (8 KB) apart fit, 9 don't |
 | its latency | 4.0 cycles | 4.0 cycles | measured |
 | read by one core | 47.6 bytes a cycle | 30.8 | measured |
 | L2, shared by four cores | 16 MB | 4 MB | documented: `sysctl` |
@@ -51,7 +52,7 @@ load waits for the one before, the addresses come from a table of random numbers
 | first TLB | 160 pages | 192 pages | measured |
 | second TLB | 3,136 pages | 2,112 pages | measured by the instruction atlas; it agrees with what is seen here |
 | system cache | not known | not known | neither documented nor visible: past L2 the latency climbs, without a step |
-| memory | 116 cycles a page at a time, 368 in any order | 278 in any order | measured, 48 MB, finding the page included. Efficiency core: the lowest of an older round |
+| memory | 116 cycles a page at a time, 368 in any order | 145 a page at a time, 271 in any order | measured, finding the page included: 48 MB, and 24 MB from an efficiency core, where only six samples each lie between 141 and 179, and 149 and 388 |
 
 ### L2 has no one latency
 
@@ -76,11 +77,28 @@ difference, on 17 samples.
 
 That is 6 to 7.4 cycles for each page the first TLB lacks. The model counts 6.0, measured on its own.
 
-**It hardly depends on how full L2 is, up to 12 of its 16 MB**: a page at a time, 18.2 cycles at 1 MB and 18.7 at 12 MB on cores 4 and 5. From 14 MB on the samples spread out, up to memory's own latency.
+**It hardly depends on how full L2 is, up to 12 of its 16 MB**: a page at a time, 18.2 / 22.4 cycles at 1 MB and
+19.1 / 23.2 at 12 MB; in any order within 128 pages, 19.9 / 24.7 and 21.7 / 26.4. From 14 MB on the samples spread out, up to memory's own latency.
 The curves are on the page and in the chip's file.
 
 **Not explained:** why a page at a time is 2 cycles quicker; the 1 cycle or so a missing page costs beyond 6; and what happens from 2,048 pages on, where single samples lie anywhere from 25 to 200 cycles
 although the second TLB should still hold them. Nothing was fitted to close these gaps.
+
+### The first caches work in lines of 64 bytes
+
+A prediction that failed led to this. macOS reports one line size, 128 bytes, and the model used it for every cache. But a loop that reads two words of each line, 64 bytes apart, took half as long again as
+predicted. `half-p` and `half-e` ask why, with 20 samples a case:
+
+| | Performance core | Efficiency core |
+| --- | --- | --- |
+| two words of a line, 8 or 56 bytes apart | 12.1 / 14.6 cycles a load | 10.4 to 11.0 |
+| 64 or 120 bytes apart | 19.9 / 24.8 | 16.9 to 17.1 |
+| the same, the second word 256 (128) lines later | 20.0 / 24.5 | 16.7 to 17.0 |
+| 1.5 times as many first halves as there would be places for 128 bytes | 12.3 at least | 14.3 at least |
+| the same count, half of them second halves | 4.0 in 10 of 20 samples | 4.0 in 18 of 20 |
+
+So 64 bytes come at a time, and each half has a place of its own. On a performance core the last row scatters, 4 cycles or 8 to 18. So does 96 KB read the plain way, which fits by any account: 4 cycles in 11 of 20
+samples and 10 to 14 in the rest. Why isn't known. Whether cores take 64 or 128 bytes from each other wasn't looked at: keep what threads write 128 bytes apart.
 
 ### Two things worth knowing when you write a loop
 
@@ -102,42 +120,68 @@ found, missed, why, and cycles. The random draw is always the same one, so an an
 
     python3 cache/compare.py [NAME] [--json]
 
-Loops made to hit one level each, run for real on a performance core. Each load needs the one before, except where it says otherwise. The model's figure is each level's answers times its
-measured latency, and 6 cycles for every page the first TLB lacks. No figure was fitted to these loops.
+Each load needs the one before, except where it says otherwise. The model's figure is each level's answers times its measured latency, and 6 cycles for every page the first TLB lacks. No figure was
+fitted to these loops. Measured is the middle call of those that stayed on one core, about 100 to 250 a group (21 and 23 for the last of the seven). Inside means between the two ends, give or take 1%.
 
-### Three loops predicted first
+### Seven loops predicted first
 
-The model's range was written down and committed (d2ca2ed) before any of them had run. Inside means between the ends, give or take 1%.
+    python3 cache/compare.py predict | time NAME ... | report
 
-| Loop | Predicted | Measured | |
-| --- | --- | --- | --- |
-| 1,408 lines, eleven for each set of eight | 10.82 to 17.50 | 11.69 | inside |
-| 24,576 words in 192 KB, any line may come next | 8.74 to 8.87 | 10.34 | **17% above** |
-| 3 MB: 192 pages for a first TLB of 160 | 18.52 to 18.53 | 22.71 | **23% above** |
+The ranges stand in `cache/predictions.json`, committed (91f1186) before any of these had run. `time` refuses a loop that has no prediction. Every call is in `cache/samples/apple_m3-loops.jsonl`. Cycles an access:
 
-**One of three fell inside.** In the two misses the rule hardly matters, so the range is narrow, and the chip is slower than both ends. One likely part of it: L2's 17.5 cycles were measured a page at
-a time, and in any order it answers in 18 to 20. The rest isn't explained.
+| Loop | Cores 4 and 5: predicted | measured | | Cores 6 and 7: predicted | measured | |
+| --- | --- | --- | --- | --- | --- | --- |
+| 320 KB, page by page | 16.80 to 20.30 | 18.04 | inside | 20.59 to 25.00 | 22.17 | inside |
+| a word of 32 KB and a line of 512 KB in turn | 11.44 to 13.93 | 11.41 | inside, within the 1% | 13.65 to 16.79 | 13.55 | inside, within the 1% |
+| 768 KB, two words of each line | 11.09 to 12.15 | 18.53 | **52% above** | 13.18 to 14.50 | 22.81 | **57% above** |
+| 14,000 lines on 700 pages | 22.88 to 25.00 | 25.14 | inside, within the 1% | 27.08 to 29.70 | 29.57 | inside |
+| 3 MB, every fifth line | 18.27 to 20.53 | 20.14 | inside | 22.47 to 25.23 | 24.84 | inside |
+| 9 MB in any order | 22.54 to 24.64 | 26.30 | **7% above** | 26.74 to 29.34 | 32.49 | **11% above** |
+| 12 MB, eight pages at a time | 18.25 to 20.35 | 27.44 | **35% above** | 22.45 to 25.05 | 30.73 | **23% above** |
 
-### The others
+**Four of seven fell inside, on both groups of cores.** The third found the line size wrong, see above. The last two use more than half of L2, and their calls scatter: something the model lacks. The Mac's load rose
+from under 8 to 23 while the last one ran, and all four cores share L2, so other programs may be part of it. That wasn't tested. Measured by itself on a
+quiet Mac, L2 with 12 MB in use answers in 19 to 22 cycles on cores 4 and 5, so fill alone doesn't explain the misses.
 
-| Loop | Modelled | Measured | |
+### Two more, for the corrected line
+
+Predicted with lines of 64 bytes and committed (9df2814) before they ran:
+
+| Loop | Cores 4 and 5: predicted | measured | | Cores 6 and 7: predicted | measured | |
+| --- | --- | --- | --- | --- | --- | --- |
+| 5,000 records of 96 bytes, two words 64 bytes apart | 16.45 to 18.45 | 17.23 | inside | 20.14 to 22.62 | 21.03 | inside |
+| 3,000 pieces of 128 bytes, four words of each | 10.69 to 12.15 | 12.13 | inside | 12.67 to 14.50 | 14.34 | inside |
+
+All nine have run now, so none can be proof again. A new claim needs a new loop.
+
+### The older loops
+
+These shaped the model, so they show how it fits, not that it is right. The model's column was worked out anew with today's figures; the measured one is from 2026-12-23: the quickest run on a performance core,
+on a busy Mac, without the core's number. The three below the line were predicted before they ran, with the figures of that day: one fell inside (10.82 to 17.50), two took 17% and 23% longer than predicted
+(8.74 to 8.87, 18.52 to 18.53). Those misses led to the measurements above.
+
+| Loop | Modelled today | Measured | |
 | --- | --- | --- | --- |
 | fits L1, 112 KB | 4.00 | 4.02 | |
 | exactly L1, 128 KB | 4.00 | 4.23 | 4.01 in an earlier round |
-| 32 of the 128 sets have nine lines for eight places | 4.82 to 7.68 | 6.21 | inside |
-| every set has nine | 7.00 to 17.50 | 9.14 | inside |
-| twelve lines, all for one set | 12.07 to 17.50 | **11.63** | below; 10.64 in an earlier round |
-| twice L1, 256 KB | 14.92 to 17.50 | 14.75 | 1.1% below; 17.31 in an earlier round |
-| fits L2, 4 MB | 19.76 | **24.37** | 23% above, as the 3 MB loop |
-| over L2, 24 MB | 221 to 364 | 364 | at the strict end. The middle of nine runs is 433 |
-| 32 MB read in order | 74 to 94 | **1.60** | nothing waits: fetched ahead, and many loads at once |
-| two threads, one line | 10.75 | **2.10** | 0.34 ns an access, as without sharing |
+| 32 of the 128 sets in use have nine lines for eight places | 4.86 to 9.73 | 6.21 | inside |
+| every set in use has nine | 7.16 to 25.00 | 9.14 | inside |
+| twelve lines, all for one set | 12.49 to 25.00 | **11.63** | 7% below; 10.64 in an earlier round |
+| 256 KB in any order | 15.50 to 25.00 | 14.75 | 5% below; 17.31 in an earlier round |
+| fits L2, 4 MB | 20.45 to 27.26 | 24.37 | inside; 23% above the old figure |
+| over L2, 24 MB | 77 to 368 | 364 | inside, at the dear end. The middle of nine runs is 433 |
+| 32 MB read in order | 30 to 100 | **1.60** | nothing waits: fetched ahead, and many loads at once |
+| two threads, one line | 11.10 to 14.50 | **2.10** | 0.34 ns an access, as without sharing |
 | two threads, two lines | 4.00 | 1.71 | nothing waits |
+| *predicted 2026-12-23:* eleven lines for each set of eight | not worked out again | 11.69 | |
+| 24,576 words in 192 KB, any line may come next | not worked out again | 10.34 | |
+| 3 MB in any order | not worked out again | 22.71 | |
 
-Cycles an access, in the quickest run that stayed on a performance core, with the caches as the call before left them. The Mac was busy, and the middle run is often 5 to 20% slower than the quickest.
-What it comes to:
+What it all comes to:
 
-- **What hits L1 is right**, and so is the direction of everything else. Beyond that, expect the chip to be a fifth slower than the figure, or a little quicker where lines fight for one set.
+- **What hits L1 is right**, and up to half of L2 the chip fell inside the range in all six loops predicted with the right line size.
+- **With more than half of L2 in use, expect more than the range says**: 7 to 35% in two loops.
+- **The range is wide**, because it holds two kinds of core place and every order of visiting. Knowing the core halves it.
 - **The sum of the waits isn't a run time.** Loads that don't wait for each other overlap, and even steps are fetched ahead.
 - **False sharing is shown where it can happen, not what it costs.** The model hands the line over at every access. A core seems to get many turns before it goes.
 

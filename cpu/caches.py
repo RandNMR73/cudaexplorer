@@ -135,7 +135,7 @@ def _waits(levels, other, specs):
 
 
 WAIT = ("This is not a run time. Lines read in order are fetched ahead, and loads that don't wait for each other overlap: 32 MB read in order took an Apple M3 1.6 cycles an access "
-        "where this sum says 74 to 94. For loads that each need the one before it comes closer, but don't lean on it: of seven loops predicted before they first ran on an M3, four fell inside their range "
+        "where this sum says 30 to 100. For loads that each need the one before it comes closer, but don't lean on it: of seven loops predicted before they first ran on an M3, four fell inside their range "
         "and three took longer, 7 to 35% with more than half of L2 in use and 52 to 57% where the size of the first cache's line was wrong, which has been corrected since. What a line taken by another core costs isn't in it.")
 SHARING = ("This shows where threads can take a line from each other, not what it costs. The model hands the line over at every access. A core may get many turns first: on an Apple M3 "
            "two threads adding to one line took no longer than on two lines.")

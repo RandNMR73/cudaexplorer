@@ -1,4 +1,4 @@
-/* Sixteen lines 16 KB apart, read over and over. They fill 2 KB, but in a first cache of 128 sets they all want the same one, which has 8 places. */
+/* Sixteen lines 16 KB apart, read over and over. They fill 2 KB, but in a first cache of 128 KB with 8 places in each set they all want the same set. */
 #include <stddef.h>
 #include <stdint.h>
 //@ n = 1600
