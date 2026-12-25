@@ -13,6 +13,7 @@ PROGRAMS = True
 DEFAULT = True                      # any program of this computer can run here, so `why --run` takes this one when no hardware is named
 RUNS = 2
 ONCE = True                         # with --once; twice without it, or three times when a recording fails
+OWN_ENERGY = True                   # macOS counts the energy of the processor cores for each process
 PROGRAM_TARGETS = [{"id": "recorded", "name": "this Mac, for --run: adds the kernel's own recording of every thread and page fault. Slower, and one at a time", "source": "measured"}]
 
 

@@ -147,6 +147,23 @@ class EndTest(loop.Loop):
         for want in ("It ended short of the limit. What holds it: the adder", "not tried (vectors): the toy has none", "isn't known, because this isn't"):
             self.assertIn(want, out)
 
+    def test_no_gain_is_timed_once_more(self):
+        self.begin()
+        self.file.write_text(front.SOURCE + "// idea\n")
+        self.go("try", "an idea")
+        self.assertIn("doesn't hold the best version, the first one", self.refused("finish", *loop.WHY))
+        self.file.write_text(front.SOURCE)
+        g = self.go("finish", *loop.WHY)
+        self.assertEqual((g["final"], g["end"]["how"], g["reach"]["now"]["cost"]), (None, "explained", 10))
+
+    def test_other_goals_have_no_limit(self):
+        self.gain()
+        g = attempts.goals()[0]
+        for k, x in (("aim", "memory"), ("by", "energy")):
+            other = {**g, k: x}
+            self.assertIsNone(attempts.reach_of(other))
+            self.assertEqual((attempts.done(other, None), attempts.stop(other, None)["stop"]), (None, False))
+
     def test_a_person_can_always_stop(self):
         self.gain()
         g = self.go("finish", "--as-is")

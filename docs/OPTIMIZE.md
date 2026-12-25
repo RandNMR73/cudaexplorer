@@ -45,6 +45,29 @@ All take `--json`.
 For a program, both versions run in turns, after one untimed start each, so that a change in the machine's load hits both. The range holds the
 median with at least 93% confidence; with five timings it is the fastest to the slowest. On a busy machine ranges are wide and small gains stay unclear: use `--runs 15`, or `try --again` later.
 
+## A goal about memory
+
+`--memory` with `--repeat --run` makes the goal to hold less at the peak:
+
+       python3 explorer.py optimize --on cpu --memory --same-output --repeat --run python3 report.py
+
+Each version runs alone several times and the kernel's own highest count of its memory is compared, the number `/usr/bin/time -l` calls the peak footprint. What the program's child processes hold
+isn't in it. The verdicts are `smaller` and `larger`, by the same rules, and `next` lists the lines that held most at the peak. A goal about time notes a change in memory, and one about memory a change in time,
+when it is clear, so that a gain in one that costs the other doesn't go unseen.
+
+## Energy
+
+Where the energy is known, every attempt has it beside the time, and a change that is faster but uses more energy is said so in as many words, and the other way round. `compare` does the same for two answers.
+
+    python3 explorer.py next --by energy                                 the same answer, ranked by the joules each cause and line has
+    python3 explorer.py optimize sum.c:average --check 'make test' --by energy      a goal about joules: `less` is then the verdict that counts, and time is watched
+
+A program's energy is counted at every timing where the hardware can do that for one process (`OWN_ENERGY`; on a Mac, the processor cores). Not when the program leaves over 2% of its
+work to processes it starts, because their energy isn't in the count. Elsewhere it comes from the answer, so one number for each attempt and no verdict on a small difference.
+The same work costs more at a higher clock, up to twice as much on this Mac. A function's energy is therefore also given at one clock, and that is what is compared. A program's isn't, so against
+a version that ran earlier a difference under 50% isn't called one. Beside each other, in turns, both see the same clocks.
+An answer whose energy is only a total can't be ranked; `next --by energy` then says what is missing.
+
 ## How close to the limit
 
 The goal is the least time the hardware allows, unless you set a cost that is good enough with `--until`. That least time is the longest of three: for
@@ -79,6 +102,8 @@ It is marked as stated. Nobody checked it, so it doesn't end a goal by itself.
 | explained | short of the limit, `finish` asks for `--held-by`, `--evidence` (an attempt's number or a saved answer's id), and `--not-tried KIND='WHY'` for each kind of change that no attempt has: `algorithm`, `layout`, `vectors`, `threads`, `compiler` |
 | at a target | the cost you set with `--until`. The percent of the limit is still shown |
 | stopped | you can always stop: `finish --as-is` takes the last timing, `finish --drop` runs nothing. The goal then says that its gap isn't explained |
+
+Without a gain `finish` times the first version once more, unless the goal began with `--once`, so that the percentage is of now. A goal about memory or energy has no such limit and ends when you say.
 
 Several attempts in a row without a gain are no reason to stop. It then names the kinds of change that nobody tried yet.
 

@@ -17,6 +17,8 @@ HOME = tempfile.TemporaryDirectory()
 os.environ["KERNEL_EXPLORER_HOME"] = HOME.name             # before anything reads it: never the person's own answers
 sys.path[:0] = [str(ROOT / "cpu"), str(ROOT / "profiler"), str(ROOT / "perf")]
 import callers  # noqa: E402
+import energy  # noqa: E402
+import flame  # noqa: E402
 import profile_api as api  # noqa: E402
 import profile_run as run  # noqa: E402
 import profile_view as view  # noqa: E402
@@ -61,6 +63,33 @@ def save(k):
 
 def page(k):
     return view.page(k, api.ATTEMPTS.plan(k), api.ATTEMPTS.closeups.command)
+
+
+class EnergyTest(unittest.TestCase):
+    ONE = dict(kind="estimate", source="measured", covers="the cores", causes=[{"id": "compute", "joules": 6.0, "kind": "modelled"}], idle={"joules": 1.0, "kind": "modelled", "why": "awake"},
+               lines=[{"file": str(SCRIPT), "line": 2, "joules": 5.0, "kind": "modelled"}], model={"name": "toy", "error": .1, "tested": "nothing"})
+
+    def test_it_stands_beside_the_time(self):
+        k = save(program("20260101-000001-eeee", energy=energy.of(10.0, 2.0, **self.ONE)))
+        e = api.opened({"id": k["id"]})["energy"]
+        self.assertAlmostEqual(sum(c["share"] for c in e["causes"]), 1)
+        self.assertEqual([(c["id"], c["time"]) for c in e["causes"]], [("compute", .2), ("idle", None), ("unexplained", .1)])
+        self.assertEqual((e["lines"][0]["share"], e["lines"][0]["time"], e["watts"]["average"]), (.5, .5, 5.0))
+        self.assertEqual((e["next"][0]["id"], round(e["next"][0]["at_most"]["cost"], 6)), ("compute", 4.0))
+
+    def test_only_a_total_or_nothing(self):
+        for e, joules in ((energy.of(3.0, 1.0, "measured", "measured", "the board"), 3.0), (energy.unknown("a meter"), None), ({"joules": 1.0, "fast": .5, "wakeups": 1, "source": "measured", "covers": "x"}, 1.0)):
+            k = save(program("20260101-000001-eeef", energy=e))
+            got = api.opened({"id": k["id"]})["energy"]
+            self.assertEqual((got["joules"], got["causes"], got["next"]), (joules, [], []))
+            self.assertTrue(got["said"])
+        self.assertIsNone(page(program())["energy"])
+
+    def test_a_change_that_costs_more(self):
+        a = program("20260101-000001-aaaa", when=1, energy=energy.of(10.0, 2.0, **self.ONE))
+        b = program("20260101-000002-aaaa", when=2, value=1.0, digest="d2", energy=energy.of(15.0, 1.0, **self.ONE))
+        got = view.change(api.CLI, a, b, [a, b])
+        self.assertIn("less time but more energy", got["energy"]["warning"])
 
 
 class View(unittest.TestCase):
@@ -386,6 +415,30 @@ class Server(unittest.TestCase):
         for file in ("/etc/hosts", str(SCRIPT) + "/../job.py", "", None, ["a"]):
             self.assertEqual(self.ask("source", {"id": ident, "file": file})[0], 422)
         self.assertEqual(self.ask("open", {"id": "../../state"})[0], 422)
+
+    def test_the_flame_graph(self):
+        """Its data comes from its own file, a comparison is only made of the same command, and it opens the person's own files and no other."""
+        extra = HERE / "helper.py"
+        extra.write_text("x = 1\n")
+        os.utime(extra, (1, 1))
+        for ident, held in (("20260102-000001-aaaa", 9e6), ("20260102-000002-bbbb", 4e6)):
+            k = save(program(ident, when=1000 + held / -1e6))
+            m = flame.Maker()
+            m.width("peak", "Held at the peak", "B", "sampled", {m.stack([("load", str(extra), 1, "own")]): (held, 1.0), m.stack([("read", "/etc/hosts", 1, "library")]): (5.0, 0.0)})
+            api.CLI.write_new(api.CLI.flame_file(k["id"]), m.done())
+        self.assertEqual(self.ask("flame", {"id": "20260102-000001-aaaa"})[1]["widths"][0]["id"], "peak")
+        got = self.ask("open", {"id": "20260102-000002-bbbb"})[1]
+        self.assertTrue(got["flame"])
+        self.assertEqual([x["id"] for x in got["flames"]], ["20260102-000001-aaaa"])
+        code, d = self.ask("flame_change", {"a": "20260102-000002-bbbb", "b": "20260102-000001-aaaa", "width": "peak"})
+        self.assertEqual((code, d["a"], d["before"] > d["after"]), (200, "20260102-000001-aaaa", True))
+        self.assertEqual(self.ask("source", {"id": "20260102-000001-aaaa", "file": str(extra)})[1]["name"], "helper.py")
+        self.assertEqual(self.ask("source", {"id": "20260102-000001-aaaa", "file": "/etc/hosts"})[0], 422)
+        for body in ({"a": "20260102-000001-aaaa", "b": "20260102-000001-aaaa", "width": "peak"}, {"a": "20260102-000001-aaaa", "b": "20260102-000002-bbbb", "width": "joy"}, {"a": "20260102-000001-aaaa", "b": "20260102-000002-bbbb"}):
+            self.assertEqual(self.ask("flame_change", body)[0], 422, body)
+        save(program("20260102-000003-cccc", when=999))
+        self.assertFalse(self.ask("open", {"id": "20260102-000003-cccc"})[1]["flame"])
+        self.assertEqual(self.ask("flame", {"id": "20260102-000003-cccc"})[0], 422)
 
     def test_a_changed_file_is_said(self):
         k = save(program("20260101-000000-bbbb", when=1))

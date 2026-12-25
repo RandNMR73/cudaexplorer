@@ -8,6 +8,10 @@ import json
 import math
 import re
 import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import energy  # noqa: E402
 
 SOURCES = ("measured", "sampled", "translated", "modelled", "simulated", "recorded")
 CAUSES = ("compute", "scalar", "dependency", "l1_miss", "l2_miss", "memory", "tlb", "branch", "frontend", "divide", "store_order",
@@ -16,7 +20,7 @@ FIELDS = {"format": int, "backend": str, "target": dict, "subject": dict, "workl
           "causes": list, "unexplained": (int, float), "units": list, "lines": list, "advice": list, "moves": list, "spans": list, "caveats": list, "answer": str}
 
 
-OPTIONAL = {"timeline": dict, "stages": list, "operations": list, "overheads": list, "energy": dict, "failed": dict}
+OPTIONAL = {"timeline": dict, "stages": list, "operations": list, "overheads": list, "energy": dict, "failed": dict, "memory": dict}
 OURS = "this profiler"                          # in a cause's `parts`, the profiler's own time: never something a fix can save
 NO_CORE = "ready, but no core was free"         # and time in which others had the cores
 WATCHED = "while watched"                       # how a metric's name ends when the profiler's own time is in it
@@ -167,13 +171,18 @@ def problems(rec) -> list[str]:
                 known = [num(f"{w}.seconds.{k}", t[k]) for k in ("median", "p99", "longest") if t[k] is not None]
                 if known != sorted(known):
                     bad.append(f"{w}.seconds needs median <= p99 <= longest")
-    e = rec.get("energy")
-    if isinstance(e, dict) and need("energy", e, "joules", "fast", "wakeups", "source", "covers"):
-        joules = num("energy.joules", e["joules"])
-        if e["fast"] is not None:
-            num("energy.fast", e["fast"], 0, joules * 1.001)
-        num("energy.wakeups", e["wakeups"])
-        source("energy", e)
+    if "energy" in rec:
+        bad += energy.problems(rec["energy"], rec)
+    m = rec.get("memory")
+    if isinstance(m, dict) and need("memory", m, "unit", "source", "physical", "allocated", "allocations", "notes"):
+        source("memory", m)
+        for k in ("allocated", "allocations", "physical"):
+            num(f"memory.{k}", m[k])
+        for k in ("peak", "end"):
+            if k in m and need(f"memory.{k}", m[k], "footprint", "program", "error", "parts"):
+                whole = num(f"memory.{k}.footprint", m[k]["footprint"])
+                if abs(sum(x["bytes"] for x in m[k]["parts"]) - whole) > 1e-3 * whole + 100:
+                    bad.append(f"memory.{k}.parts must add up to the footprint, with a part named unexplained for the rest")
     if isinstance(rec.get("failed"), dict) and need("failed", rec["failed"], "code", "said"):
         num("failed.code", rec["failed"]["code"], 1)
     for i, o in enumerate(rec.get("overheads", [])):

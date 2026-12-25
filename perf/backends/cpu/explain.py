@@ -14,8 +14,11 @@ from pathlib import Path
 
 import collect
 import costs as chipcosts
+import energy
+import joules
 import pipeline
 import source
+import spend
 from source import Refused
 
 EVENTS = ("BRANCH_MISPRED_NONSPEC", "L1D_CACHE_MISS_LD_NONSPEC", "L1D_TLB_MISS_NONSPEC", "L2_TLB_MISS_DATA", "MAP_DISPATCH_BUBBLE", "L1D_CACHE_MISS_LD")
@@ -264,7 +267,7 @@ def _explain(g, prog, places, costs, locks, missed=()):
         ev["memory"] = f"{1000 * far:.1f} lines from memory for every 1,000 instructions (replayed addresses)"
         ev["l1_miss"] = f"{1000 * l2:.1f} lines from the second cache for every 1,000 instructions (replayed addresses)"
         ev["sharing"] = f"{seen['false'] / (seen['n'] or 1):.0%} of its loads and stores are to a line that cores keep taking from each other, at other bytes of it"
-        ev["_far"] = far
+        ev["_far"], ev["_l2"] = far, l2
     ev["branch"] = f"{1000 * per['BRANCH_MISPRED_NONSPEC']:.1f} mispredicted branches for every 1,000 instructions, at {wrong:.0f} cycles each"
     ev["tlb"] = f"{1000 * per['L1D_TLB_MISS_NONSPEC']:.1f} first-level and {1000 * per['L2_TLB_MISS_DATA']:.1f} second-level page-table misses for every 1,000 instructions"
     if not seen["bytes"] or blind > 0.05 * volume:  # misses were counted, but nothing says which level served them
@@ -353,20 +356,22 @@ class Run:
     alone: object = None            # the one loop that explains `exact` by itself, if there is one: then nothing is recorded
     replay: object = None           # () -> text of the address replay, to run once the program has ended
     again: object = None            # (lines) -> places, from a second replay that looks at nothing before the program gets to these lines
+    used: dict = None               # the energy of one call: see spend.per_call
     places: dict = field(default_factory=dict)
     lines: object = None            # the replay's own line table
     unsure: str = ""                # why the answer can't be relied on, if that is known before anything is recorded
 
 
 def _timed(b, args):
-    """(cycles a call on performance cores, sorted; cycles an instruction there; did it run there at all). The system may move the thread at
+    """(cycles a call on performance cores, sorted; cycles an instruction there; did it run there at all; the energy of a call, or None). The system may move the thread at
     any time, but it counts the two kinds of core apart, and a call takes the same instructions on both."""
     for _ in range(3):
-        rows = [list(map(int, x.split()[2:])) for x in source.run(b, b.run, args, 15).splitlines() if x.startswith("@perf sample")]
+        said = source.run(b, b.run, args, 15)
+        rows = [list(map(int, x.split()[2:])) for x in said.splitlines() if x.startswith("@perf sample")]
         fast = [r for r in rows if r[2] > 0.2 * (r[2] + r[4])]
         if len(fast) >= min(3, len(rows)):
-            return sorted((r[2] + r[4]) / r[0] * r[3] / r[2] for r in fast), statistics.median(r[3] / r[2] for r in fast), True
-    return sorted((r[3] + r[5]) / r[0] for r in rows), statistics.median((r[3] + r[5]) / (r[2] + r[4]) for r in rows), False
+            return sorted((r[2] + r[4]) / r[0] * r[3] / r[2] for r in fast), statistics.median(r[3] / r[2] for r in fast), True, spend.per_call(said)
+    return sorted((r[3] + r[5]) / r[0] for r in rows), statistics.median((r[3] + r[5]) / (r[2] + r[4]) for r in rows), False, None
 
 
 def _said(out):
@@ -380,7 +385,7 @@ def _function(s, b, costs, chip, request, lap) -> Run:
         raise Refused("It can't be watched while it runs. Give a file with a main.")
     replay = source.choose_inputs(s, b, request.inputs, chip)
     lap("choose inputs")
-    cyc, exact, fast = _timed(b, s.args("time", 0, 9))
+    cyc, exact, fast, used = _timed(b, s.args("time", 0, 9))
     metric = {"name": "one call", "unit": "cycles", "value": statistics.median(cyc), "low": cyc[0], "high": cyc[-1], "samples": len(cyc), "source": "measured"}
     lap("timed run")
     prog = Program(b, costs)
@@ -400,7 +405,7 @@ def _function(s, b, costs, chip, request, lap) -> Run:
         return {v[0]: Thread(v[0], *span, span[1] - span[0], ins, int(ins * exact), 0)}, slide, metric
     alone = None if request.options.get("record") or not fast else _closed(s, prog, places, exact)
     lap("read the code")
-    return Run(source.sandboxed(b.tmp, b.run, *s.args("count", 450)), b.tmp, prog, 500, metric, threads, exact=exact, alone=alone, places=places, lines=lines,
+    return Run(source.sandboxed(b.tmp, b.run, *s.args("count", 450)), b.tmp, prog, 500, metric, threads, exact=exact, alone=alone, places=places, lines=lines, used=used,
                unsure="" if fast else "it only ever ran on efficiency cores, and the causes are worked out for performance cores")
 
 
@@ -532,7 +537,7 @@ def why(request) -> dict:
         blind = f"The replay of its addresses didn't reach line{'s' * (len(here) > 1)} {', '.join(map(str, here[:4]))}, so cache misses there are in the unexplained part." if here else ""
         if blind:
             caveats.insert(0, blind)
-        out = _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveats, dropped, locks, request.threads is not None, one, unsure, before)
+        out = _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveats, dropped, locks, request.threads is not None, one, unsure, before, run.used)
         if blind and out["unexplained"] > 0.05:
             out["answer"] += " " + blind
         out["caveats"] += s.notes
@@ -569,7 +574,7 @@ def _per_thread(t, groups, costs, locks):
     return got
 
 
-def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveats, dropped, locks, threads_asked=False, one=None, unsure="", before=0.0):
+def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveats, dropped, locks, threads_asked=False, one=None, unsure="", before=0.0, used=None):
     start, end = min(t.start for t in threads.values()), max(t.end for t in threads.values())
     order = sorted(threads.values(), key=lambda t: t.start)
     main, workers = order[0], order[1:]
@@ -650,11 +655,13 @@ def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveat
     clock = 1.0 if s.function else whole / (whole + lost) * sum(map(undisturbed, order)) / max(1, sum(t.cyc for t in order))
     clock = min(1.0, clock)
     lines, units, spans, moves = Counter(), [], [], []
-    owner = {}
+    owner, sampled = {}, defaultdict(Counter)
     for x in rec.samples:
         if x.tid in threads and x.pc:
             at = prog.lines.find(x.pc - slide)
             here = prog.find(x.pc - slide)
+            if at and here:
+                sampled[here[1]][at] += 1
             if at and here and at[0] == s.path.name:
                 lines[at] += 1
                 owner.setdefault(at, here[1])
@@ -665,6 +672,7 @@ def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveat
             if at and at[0] == s.path.name:
                 lines[at] += 1
                 owner.setdefault(at, (one.function, one.lo, one.hi))
+                sampled[one.function, one.lo, one.hi][at] += 100        # not samples: they can't be too few
         n = len(one.ops)
 
     def small(split):
@@ -761,8 +769,27 @@ def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveat
     return {"format": 1, "backend": "cpu", "target": {"name": chip["name"], "detail": f"macOS {chip['os']}, {s.compiler} {' '.join(s.flags)}", "load": [round(before, 1), round(os.getloadavg()[0], 1)], "reliable": not unsure},
             "subject": {"file": str(s.path), "function": s.function or "main", "digest": s.digest},
             "workload": {"inputs": {p.name: p.value if p.role == "scalar" and p.kind in "fd" else int(p.value) for p in s.params}, "generated": bool(s.made_up)},
-            "metric": metric, "limit": limit, "causes": causes, "unexplained": unexplained, "units": units, "lines": shown, "advice": _advice(causes, ideal, detail, sum(g.instead * g.cycles / cycles for g in groups.values()), clock if workers else 1.0, 0 if one else n), "moves": moves, "spans": spans,
+            "metric": metric, "limit": limit, "causes": causes, "unexplained": unexplained, "units": units, "lines": shown, "advice": _advice(causes, ideal, detail, sum(g.instead * g.cycles / cycles for g in groups.values()), clock if workers else 1.0, 0 if one else n), "moves": moves, "spans": spans, **_energy(s, groups, prog, sampled, order, main, rec, used, run),
             "caveats": caveats, "answer": answer}
+
+
+def _energy(s, groups, prog, sampled, order, main, rec, used, run) -> dict:
+    """The record's `energy`: a call's from the timed samples, a program's from what each thread used."""
+    if s.function:
+        if not used:
+            return {"energy": energy.unknown("a calmer Mac: too few of the timed calls stayed on a performance core for the energy of a call to be told")}
+        shares = spend.share(used["joules"], used["hz"], used["seconds"] * used["hz"], groups, prog, sampled, s.path.name)
+        return {"energy": energy.of(used["joules"], used["seconds"], "estimate", "measured", spend.COVERS.format("one call"), low=used["low"], high=used["high"], steady=spend.steady(used),
+                                    clock={"hz": used["hz"], "most": None, "kind": "measured"}, **shares)}
+    each = spend.per_thread(rec.out)
+    total, ticks = sum(e["joules"] for e in each.values()), sum(e["ticks"] for e in each.values())
+    if not total or not ticks:
+        return {}
+    fast, cycles = sum(e["fast"] for e in each.values()), sum(e["cycles"] for e in each.values())
+    hz = cycles / (ticks * joules.TICK) * 1e9
+    shares = spend.share(total, hz, cycles * total / fast if fast else 0, groups, prog, sampled, s.path.name)
+    units = [{"id": "main" if t is main else f"thread {i}", "joules": each[t.tid]["joules"], "kind": "estimate"} for i, t in enumerate(order) if t.tid in each]
+    return {"energy": energy.of(total, run / 1e9, "estimate", "measured", spend.COVERS.format("the program's threads"), units=units, fast=fast, clock={"hz": hz, "most": None, "kind": "measured"} if cycles else None, **shares)}
 
 
 def prove(slow, fixed, case, pairs=7) -> dict:
