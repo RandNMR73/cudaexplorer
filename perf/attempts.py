@@ -42,7 +42,6 @@ from cli import Refused
 VERBS = ("next", "optimize", "try", "attempts", "goals", "finish")
 RUNS, RUNS_FUNCTION = 5, 3      # timings of each version; a function's own answer already holds many samples
 REAL, REAL_ALONE = 0.02, 0.10   # the least gain that counts: timed beside the other version, and against a time from earlier
-CLOCK = 0.25                    # how much the energy of the same work changes with the clock, so between two times it was run
 NEAR = 1.1                      # this close to the least possible is near enough to stop
 STUCK = 3                       # so many right attempts in a row without a gain
 COPY_BYTES, COPY_FILES = 200 << 20, 20_000      # a folder larger than this isn't copied
@@ -548,8 +547,8 @@ def spent(goal, old, new, beside, ratio) -> dict:
     if old and new:
         verdict, out["why"], out["ratio"] = judge(old, new, beside)
         out["verdict"] = {"faster": "less", "slower": "more"}.get(verdict, verdict)
-        if not beside and out["verdict"] in ("less", "more") and abs(1 - out["ratio"]["value"]) < CLOCK:
-            out.update(verdict="unclear", why=f"The difference is under {CLOCK:.0%}. The other version was run earlier, and another clock alone can change the energy that much.")
+        if not beside and "GHz" not in new["name"] and out["verdict"] in ("less", "more") and abs(1 - out["ratio"]["value"]) < energy.CLOCK:
+            out.update(verdict="unclear", why=f"The difference is under {energy.CLOCK:.0%}. The other version was run earlier, and another clock alone can change the energy that much.")
         out["warning"] = energy.warning(ratio and ratio["value"], out)
     return out
 
@@ -649,11 +648,11 @@ class Timing:
             sure = k["record"]["target"].get("reliable") is not False
             self.kept = self.kept or k
             new, old = k["record"]["metric"], None
-            used, used_old = energy.metric(k["record"].get("energy")), None
+            used, used_old = energy.metric(k["record"].get("energy"), True), None
             if copy:
                 try:
                     k = explain(g, self.row, copy, keep=False)
-                    old, used_old = k["record"]["metric"], energy.metric(k["record"].get("energy"))
+                    old, used_old = k["record"]["metric"], energy.metric(k["record"].get("energy"), True)
                     sure = sure and k["record"]["target"].get("reliable") is not False
                 except Refused as err:
                     self.notes.append(f"The copy of the other version can't be run, so the two weren't timed side by side. {err}")
@@ -689,7 +688,7 @@ class Timing:
         else:
             self.function()
         if self.kept and (self.goal["once"] or s["command"] and not self.row.get("own_energy")):       # another device's energy is in its answer, and the process's own would be only the processor's
-            self.joules, self.joules_old = energy.metric(self.kept["record"].get("energy")), None
+            self.joules, self.joules_old = energy.metric(self.kept["record"].get("energy"), True), None
         busy = os.getloadavg()[0]
         if busy > (os.cpu_count() or 1):
             self.notes.append(f"The machine was busy (load {busy:.0f} on {os.cpu_count()} cores), which hides small gains.")

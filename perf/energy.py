@@ -13,6 +13,7 @@ KINDS = ("measured", "estimate", "modelled", "unknown")
 SAY = {"measured": "measured", "estimate": "the maker's own estimate", "modelled": "modelled", "unknown": "not known"}
 FROM = {"measured": "measured", "sampled": "measured", "translated": "measured", "recorded": "measured"}       # for a record from before `kind`
 LISTS = {"causes": ("id",), "lines": ("file", "line"), "units": ("id",), "stages": ("name",)}
+CLOCK = 0.5                         # how much the clock alone was seen to change the energy of the same work, on the one chip where it was tried (an Apple M3)
 EVEN = 0.02                         # how far apart numbers that say the same thing may be
 
 
@@ -44,17 +45,22 @@ def unknown(needs, covers="") -> dict:
     return {"joules": None, "kind": "unknown", "source": None, "covers": covers, "needs": needs}
 
 
-def metric(e) -> dict | None:
-    """An `energy` as a cost, in the shape of a record's `metric`, so that what compares times can compare energy. None when it isn't known."""
+def metric(e, steady=False) -> dict | None:
+    """An `energy` as a cost, in the shape of a record's `metric`, so that what compares times can compare energy. None when it isn't known.
+    With `steady`, the energy at one clock where it is given: that is the one to hold against another run's."""
     if not e or e.get("joules") is None:
         return None
+    s = e.get("steady") if steady else None
+    if s:
+        return {"name": f"energy at {s['hz'] / 1e9:.2f} GHz", "unit": "J", "value": s["joules"], "low": s["low"], "high": s["high"], "samples": 3, "source": s["kind"]}
     ranged = "low" in e and "high" in e
     return {"name": "energy", "unit": "J", "value": e["joules"], "low": e["low"] if ranged else e["joules"], "high": e["high"] if ranged else e["joules"], "samples": 3 if ranged else 1, "source": kind(e)}
 
 
 def compare(a, b) -> dict:
     """What happened to the energy from one record's `energy` to another's: before, after, ratio, verdict (less, more, unclear, unknown) and why."""
-    x, y = metric(a), metric(b)
+    one = bool(a and b and a.get("steady") and b.get("steady") and a["steady"]["hz"] == b["steady"]["hz"])
+    x, y = metric(a, one), metric(b, one)
     out = {"before": x, "after": y, "ratio": None, "verdict": "unknown"}
     if not x or not y:
         needs = next((e["needs"] for e in (a, b) if e and e.get("needs")), None)
@@ -67,13 +73,15 @@ def compare(a, b) -> dict:
     if min(x["samples"], y["samples"]) < 3:
         return {**out, "verdict": "unclear", "why": "Each energy is from one run, so the noise isn't known."}
     c, d = ((e.get("clock") or {}).get("hz") for e in (a, b))
-    if c and d and abs(c / d - 1) > EVEN:               # a faster clock needs a higher voltage, so the same work costs more: about in proportion, on the chips measured so far
+    if c and d and not one and abs(c / d - 1) > EVEN:               # a faster clock needs a higher voltage, so the same work costs more: about in proportion, on the chips measured so far
         out["at_one_clock"] = r["value"] * c / d
         if min(r["low"], r["low"] * c / d) <= 1 <= max(r["high"], r["high"] * c / d):
             return {**out, "verdict": "unclear", "why": f"The clock was {c / 1e9:.3g} GHz, then {d / 1e9:.3g}, which alone changes the energy of the same work by about as much."}
+        if abs(1 - r["value"]) < CLOCK:
+            return {**out, "verdict": "unclear", "why": f"The clock was {c / 1e9:.3g} GHz, then {d / 1e9:.3g}. That alone can change the energy of the same work by up to {CLOCK:.0%}."}
     if r["low"] <= 1 <= r["high"] or abs(1 - r["value"]) < EVEN:
         return {**out, "verdict": "unclear", "why": "The difference in energy is inside the noise."}
-    return {**out, "verdict": "less" if r["value"] < 1 else "more", "why": "The energies of the two don't overlap."}
+    return {**out, "verdict": "less" if r["value"] < 1 else "more", "why": "The energies of the two don't overlap" + (f", both taken to {a['steady']['hz'] / 1e9:.3g} GHz." if one else ".")}
 
 
 def warning(ratio, got) -> str | None:
@@ -141,6 +149,9 @@ def said(e) -> list[str]:
     c = e.get("clock")
     if c:
         out.append(f"The clock was {c['hz'] / 1e9:.3g} GHz" + (f" of at most {c['most'] / 1e9:.3g}" if c["most"] else "") + ".")
+    s = e.get("steady")
+    if s:
+        out.append(f"Taken to {s['hz'] / 1e9:.3g} GHz, to compare with other runs, it is {amount(s['joules'])} ({amount(s['low'])} to {amount(s['high'])}).")
     if e.get("throttle"):
         out.append(f"The hardware held its clock back: {', '.join(e['throttle'])}.")
     m = e.get("model")
@@ -190,6 +201,11 @@ def problems(e, rec=None) -> list[str]:
     if "low" in e or "high" in e:
         if not num("low", e.get("low")) <= total * 1.000001 or not total <= num("high", e.get("high")) * 1.000001:
             bad.append("energy needs low <= joules <= high")
+    s = e.get("steady")
+    if s is not None and has("steady", s, "joules", "low", "high", "hz", "kind"):
+        trust("steady", s)
+        if not num("steady.low", s["low"]) <= num("steady.joules", s["joules"]) <= num("steady.high", s["high"]) or not num("steady.hz", s["hz"]):
+            bad.append("energy.steady needs low <= joules <= high and a clock")
     seconds = num("seconds", e["seconds"]) if e.get("seconds") is not None else 0
     w = e.get("watts")
     if w is not None and has("watts", w, "average", "peak"):

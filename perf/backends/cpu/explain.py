@@ -778,7 +778,7 @@ def _energy(s, groups, prog, sampled, order, main, rec, used, run) -> dict:
         if not used:
             return {"energy": energy.unknown("a calmer Mac: too few of the timed calls stayed on a performance core for the energy of a call to be told")}
         shares = spend.share(used["joules"], used["hz"], used["seconds"] * used["hz"], groups, prog, sampled, s.path.name)
-        return {"energy": energy.of(used["joules"], used["seconds"], "estimate", "measured", spend.COVERS.format("one call"), low=used["low"], high=used["high"],
+        return {"energy": energy.of(used["joules"], used["seconds"], "estimate", "measured", spend.COVERS.format("one call"), low=used["low"], high=used["high"], steady=spend.steady(used),
                                     clock={"hz": used["hz"], "most": None, "kind": "measured"}, **shares)}
     each = spend.per_thread(rec.out)
     total, ticks = sum(e["joules"] for e in each.values()), sum(e["ticks"] for e in each.values())

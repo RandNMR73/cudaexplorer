@@ -94,9 +94,20 @@ def measure(seconds=50) -> str:
     out, end = [], time.time() + seconds
     with tempfile.TemporaryDirectory(prefix="perf-joules-") as tmp:
         exe = build(tmp)
-        while time.time() < end or not out:
+        while time.time() < end - 0.25 * seconds or not out:
             out.append(subprocess.run([str(exe), "14", "all"], capture_output=True, text=True, timeout=120).stdout)
+        out += ramp(exe, end)
     return "".join(out)
+
+
+def ramp(exe, end) -> list:
+    """The yardstick in short bursts after a rest: the clock is then still on its way up, so it is seen at the lower ones too."""
+    out = []
+    while time.time() < end:
+        i = len(out)
+        time.sleep((0.005, 0.03, 0.1)[i % 3])
+        out.append(subprocess.run([str(exe), ("0.5", "1", "2", "4")[i % 4], "e_nop"], capture_output=True, text=True, timeout=60).stdout)
+    return out
 
 
 def build(tmp) -> Path:
@@ -123,7 +134,7 @@ def contents() -> dict:
 
 # --- fitting ---
 
-def fit(got, mix) -> dict:
+def fit(got, mix, clock=()) -> dict:
     """Prices that are never negative and miss the loops by the least, in parts of each loop's energy. In units of the yardstick's energy a cycle, so
     that the clock and voltage of the moment cancel; `ref` turns them into nJ."""
     seen = defaultdict(list)
@@ -159,17 +170,18 @@ def fit(got, mix) -> dict:
     off = {k: sum(v * price.get(n, 0) for n, v in p["x"].items()) / p["y"] - 1 for k, p in points.items()}
     learnt, seen_, tested = ([abs(v) for k, v in off.items() if test(k)] for test in (lambda k: not held(k), lambda k: held(k) and k[:2] != "x_", lambda k: k[:2] == "x_"))
     return {"version": VERSION, "chip": chipcosts.chip()["name"], "macos": chipcosts.chip()["os"], "price": {k: round(v, 5) for k, v in price.items()}, "ref": statistics.median(r["ref"] for r in got),
-            "hz": statistics.median(r["hz"] for r in got), "clock": by_clock(got), "fitted_on": len(learnt), "tested_on": len(tested),
+            "hz": statistics.median(r["hz"] for r in got), "clock": list(clock), "fitted_on": len(learnt), "tested_on": len(tested),
             "error": {"fitted": statistics.mean(learnt), "held": statistics.mean(tested) if tested else None, "held_most": max(tested, default=None), "chosen": statistics.mean(seen_) if seen_ else None},
             "off": {k: round(v, 3) for k, v in off.items()}, "spread": {k: round(p["spread"], 3) for k, p in points.items()}}
 
 
-def by_clock(got) -> list:
-    """[[GHz, the yardstick's nJ a cycle, how often]]: a faster clock needs a higher voltage, so each cycle costs more."""
+def by_clock(text) -> list:
+    """[[GHz, the yardstick's nJ a cycle, how often]]: a faster clock needs a higher voltage, so each cycle costs more, and near the top much more."""
     at = defaultdict(list)
-    for r in got:
-        at[round(r["hz"] / 2e8) / 5].append(r["ref"])
-    return [[k, round(statistics.median(v), 4), len(v)] for k, v in sorted(at.items()) if len(v) >= 5]
+    for r in (x.split() for x in text.splitlines() if x[:1] in "PABCD" and len(x.split()) == 12):
+        if r[1] == "ref" and int(r[5]) > 3e5 and int(r[4]) > 0.95 * (int(r[4]) + int(r[6])) and int(r[8]):
+            at[round(int(r[5]) / (int(r[10]) * TICK) * 10) / 10].append(int(r[8]) / int(r[5]))
+    return [[k, round(statistics.median(v), 4), len(v)] for k, v in sorted(at.items()) if len(v) >= 4]
 
 
 def memory(seconds=40) -> dict:
@@ -234,7 +246,7 @@ def main(argv) -> int:
     else:
         print(__doc__)
         return 2
-    said = json.dumps(fit(rows(text), contents()), indent=1)
+    said = json.dumps(fit(rows(text), contents(), by_clock(text)), indent=1)
     if "--keep" in argv:
         slug = re.sub(r"\W+", "_", chipcosts.chip()["name"].lower())
         collect.CACHE.parent.mkdir(parents=True, exist_ok=True)

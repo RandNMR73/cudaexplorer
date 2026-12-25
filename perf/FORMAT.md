@@ -80,6 +80,7 @@ earlier or simulated; the two are different questions.
 | `units`, `stages` | `[{id or name, joules, kind}]`, for the record's own units and stages. One with a `parent` is inside it and not added again |
 | `parts` | `[{name, joules, kind, shared}]`: parts of the machine, such as the memory or the fast cores. `shared: true` means that other programs' energy is in it, so it is not a part of `joules` |
 | `clock` | `{hz, most, kind}`: how fast it ran, and the most it can (`null` when not known) |
+| `steady` | `{joules, low, high, hz, kind}`: the same work at one agreed clock. A higher clock needs a higher voltage, so the same work can cost twice as much; `compare` and goals use this when both answers have it |
 | `throttle` | the reasons the hardware gave for holding the clock back: `[]` is none, `null` or left out is not known |
 | `model` | `{name, error, tested}` behind every `modelled` number: its error as a part of a total, and on what it was tested. Needed when a share is modelled |
 | `fast`, `wakeups` | for a processor: joules on its fast cores, and how often an interrupt woke a core for it |

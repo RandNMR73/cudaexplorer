@@ -53,7 +53,8 @@ Where the energy is known, every attempt has it beside the time, and a change th
 
 A program's energy is counted at every timing where the hardware can do that for one process (`OWN_ENERGY`; on a Mac, the processor cores). Not when the program leaves over 2% of its
 work to processes it starts, because their energy isn't in the count. Elsewhere it comes from the answer, so one number for each attempt and no verdict on a small difference.
-The same work costs more at a higher clock. So against a version that ran earlier, a difference under 25% isn't called one, and `compare` says when the clock alone explains it.
+The same work costs more at a higher clock, up to twice as much on this Mac. A function's energy is therefore also given at one clock, and that is what is compared. A program's isn't, so against
+a version that ran earlier a difference under 50% isn't called one. Beside each other, in turns, both see the same clocks.
 An answer whose energy is only a total can't be ranked; `next --by energy` then says what is missing.
 
 ## How much is left
