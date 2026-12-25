@@ -81,6 +81,11 @@ class NowTest(unittest.TestCase):
         got = self.now(unit="s", ghz=4.0, limits=[{**self.one, "widest": 0.25}], unknown=[])
         self.assertEqual((got["parts"][0]["least"], got["parts"][0]["unit"], got["parts"][0]["rate"]["value"]), (1e9, "cycles", 8.0))
 
+    def test_slow_instructions_that_cannot_matter(self):
+        chain = {**self.one, "id": "latency", "kind": "latency", "least": 2.0}
+        got = self.now(unit="cycles", limits=[self.one, chain], unknown=[{"id": "l1", "kind": "bandwidth", "why": "none", "nothing": True}])
+        self.assertEqual((got["unknown"], [p["id"] for p in got["parts"]]), ([], ["latency", "arithmetic", "bandwidth"]))
+
     def test_one_unknown_level_leaves_the_part_unknown(self):
         l1 = {**self.one, "id": "l1", "kind": "bandwidth"}
         self.assertEqual([u["id"] for u in self.now(unit="cycles", limits=[l1], unknown=[{"id": "mem", "kind": "bandwidth", "why": "?"}])["unknown"]], list(reach.PARTS))

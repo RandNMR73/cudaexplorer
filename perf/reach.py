@@ -51,24 +51,31 @@ def now(kept) -> dict:
     if own:
         parts.append({"id": "whole", "what": own["reason"], "least": own["value"], "unit": own["unit"], "count": None, "rate": None, "source": own["source"], "by": "the answer", "covers": own.get("covers") or []})
     got = counted(kept)
-    m, zero = rec["metric"]["unit"], {}
+    m, zero, slow = rec["metric"]["unit"], {}, []
+
+    def add(x, least, unit, note=""):
+        n = x.get("count")
+        parts.append({"id": x["kind"], "what": x["what"] + note, "least": least, "unit": unit, "by": "the counts", "source": x["count_source"],
+                      "count": n and {"value": n, "unit": {"arithmetic": "operations", "bandwidth": "bytes"}.get(x["kind"], "steps"), "source": x["count_source"]},
+                      "rate": n and least and {"value": n / least, "unit": unit, "source": " and ".join(x["rate_source"]), "from": ", ".join(x.get("ceilings") or [])}})
     for x in got.get("limits", []):
-        i, least, unit, n = x["kind"], x["least"], got["unit"], x.get("count")
+        i, least, unit = x["kind"], x["least"] if x["kind"] != "arithmetic" else x.get("widest") or x["least"], got["unit"]
         if i not in PARTS:
             continue
-        if i == "arithmetic":               # at the rate of the instructions it has, a loop without vectors would look finished
-            if not x.get("widest"):
-                why[i] = f"With the instructions as they are it takes at least {cli.num(least)} {unit}. What the widest instructions would take isn't known."
-                continue
-            least = x["widest"]
         if unit == "s" and m == "cycles" and got.get("ghz"):
             least, unit = least * got["ghz"] * 1e9, "cycles"
         if not x["possible"]:
             why[i] = f"The counts give {cli.num(least)} {unit} for {x['what']}, longer than the run itself, so a count or a rate is wrong."
             continue
-        parts.append({"id": i, "what": x["what"] + (", in the widest instructions" if i == "arithmetic" else ""), "least": least, "unit": unit, "by": "the counts", "source": x["count_source"],
-                      "count": n and {"value": n, "unit": {"arithmetic": "operations", "bandwidth": "bytes"}.get(i, "steps"), "source": x["count_source"]},
-                      "rate": n and least and {"value": n / least, "unit": unit, "source": " and ".join(x["rate_source"]), "from": ", ".join(x.get("ceilings") or [])}})
+        if i == "arithmetic" and not x.get("widest"):
+            slow.append((x, least, unit))
+        else:
+            add(x, least, unit, ", in the widest instructions" if i == "arithmetic" else "")
+    for x, least, unit in slow:             # at the rate of the instructions it has, a loop without vectors would look finished. It is safe when even so another limit is longer
+        if least <= max((p["least"] for p in parts if p["unit"] == unit), default=0):
+            add(x, least, unit, ", in the instructions as they are")
+        else:
+            why["arithmetic"] = f"In the instructions as they are, {x['what']} takes at least {cli.num(least)} {unit}. What the widest instructions would take isn't known."
     for x in got.get("unknown", []):
         if x.get("nothing"):
             zero[x["kind"]] = x.get("source") or "counted"
@@ -242,7 +249,7 @@ def fell(r) -> str | None:
     a, b = r["before"], r["now"]
     if not a:
         return None
-    return (f"The first version did more work: its limit was {cli.num(a['least'])} {a['unit']}, and now it is {cli.num(b['least'] or 0)} {b['unit']}."
+    return (f"The limit itself fell, because there is less work now or less of it waits for the rest: from {cli.num(a['least'])} {a['unit']}, set by {a['by']}, to {cli.num(b['least'] or 0)} {b['unit']}."
             + (f" It was at {pct(a['percent'])} of the old limit and is at {pct(b['percent'])} of the new one. A smaller percentage of a smaller limit is no step back." if a["percent"] is not None and b["percent"] is not None else ""))
 
 
