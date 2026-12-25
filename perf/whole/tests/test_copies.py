@@ -107,6 +107,18 @@ class Seen(unittest.TestCase):
         self.assertEqual(mine, 200 * (MB - 1))
         self.assertEqual(sum(v for (s, v, _), p in zip(rows, names) if any(f[2] == 7 and f[1].endswith("s.py") for f in p)), 0)
 
+    def test_a_librarys_copies_are_on_the_lines_that_asked(self):
+        (self.tmp / "site-packages").mkdir()
+        (self.tmp / "site-packages/helper.py").write_text("def tail(b): return b[1:]\n")
+        (self.tmp / "two.py").write_text("import sys\nsys.path.insert(0, sys.argv[1])\nimport helper\nsmall, big = bytes(1 << 20), bytes(3 << 20)\nfor i in range(100):\n    helper.tail(small)\n    helper.tail(big)\n")
+        rec, flame, o = self.why(sys.executable, self.tmp / "two.py", self.tmp / "site-packages")
+        self.assertEqual((Path(o["file"]).name, o["line"]), ("two.py", 7), o)
+        got = Counter()
+        for s, v, _ in next(w for w in flame["widths"] if w["id"] == "copied")["values"]:
+            for line in {f[2] for f in (flame["frames"][i] for i in flame["stacks"][s]) if f[1].endswith("two.py") and f[2] in (6, 7)}:
+                got[line] += v
+        self.assertEqual(got, {6: 100 * (MB - 1), 7: 100 * (3 * MB - 1)})
+
 
 if __name__ == "__main__":
     unittest.main()
