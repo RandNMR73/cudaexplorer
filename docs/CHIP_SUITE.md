@@ -51,6 +51,7 @@ A folder with `.sv` or `.v` files. That can be all: the top module is the one no
   "testbench": "fifo_tb.sv",
   "process": "sky130hd",
   "period_ns": 10,
+  "small": "fifo (DEPTH=4)",
   "stages": {"gates": {}}
 }
 ```
@@ -63,6 +64,7 @@ A folder with `.sv` or `.v` files. That can be all: the top module is the one no
 | `parameters` | values for the top module's parameters. A testbench gets those it has parameters of the same name for, and passes them on. Simulate says when one didn't reach the design |
 | `testbench` | a file, or `{"files": ["a_tb.sv", "model.sv"], "top": "a_tb"}` |
 | `process`, `period_ns` | for the stages after Prove: which chip process, and the clock period to aim for |
+| `small` | a block, with parameters if it needs any, that slow stages can be tried on first. Layout offers it before it starts on a large one |
 | `stages` | settings that only one stage has, by its id |
 | `program` | instead of a testbench, for a design with a `design.py` for [the RTL views](PERF_RTL.md): the program to run, as [Abacus](CHIP.md) has |
 
