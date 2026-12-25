@@ -302,6 +302,14 @@ class Floors(unittest.TestCase):
         got = api.floors(d)
         self.assertEqual(([x["possible"] for x in got["limits"]], got["least_by"], got["least"]), ([False, True], "arithmetic", 0.5))
 
+    def test_an_efficiency_core_has_no_latencies(self):
+        p = point(1.0, {"f32.scalar.add": 1e9}, l1=1e9) | {"also": {"latency": {"cycles": 1e9, "turns": 1e8, "most": 1.0, "loops": [{"chain": 10.0, "line": 3}], "from": "x"}, "whole": {"cycles": 1e8, "count": 7e8, "from": "x"}}}
+        chip = ceilings.load("apple_m3")
+        for cores, there in (("P1", True), ("E1", False)):
+            got = api.floors({"id": "x", "on": "x", "cores": cores, "notes": [], "chip": chip, "points": [{**p, "reading": reading.read(p, chip, cores)}]})
+            self.assertEqual(("latency" in {x["id"] for x in got["limits"]}, "whole_number" in {x["id"] for x in got["limits"]}), (there, there), cores)
+            self.assertEqual([x["nothing"] for x in got["unknown"] if x["id"] == "latency"], [] if there else [False], cores)
+
     def test_what_is_not_known_is_not_a_zero(self):
         p = point(1.0, {}, mem=5e9) | {"ops_source": "unknown"}
         d = {"id": "x", "on": "x", "cores": "P1", "notes": [], "chip": CHIP, "points": [{**p, "reading": reading.read(p, CHIP, "P1")}]}
@@ -386,6 +394,10 @@ class HandWorked(unittest.TestCase):
         self.check(d["points"][0], want)
         got = {x["id"]: x for x in api.floors(d)["limits"]}
         clock = d["ghz"] * 1e9
+        if d["cores"] == "E1":                              # a busy Mac timed it there: half as many units, and no latencies are known
+            self.assertNotIn("latency", got)
+            self.assertAlmostEqual(got["arithmetic"]["least"] * clock, 2 * want["arithmetic_cycles"], delta=0.1 * want["arithmetic_cycles"])
+            self.skipTest("The Mac was busy and timed this on an efficiency core, so the chain wasn't checked.")
         self.assertEqual(got["latency"]["kind"], "latency")
         self.assertGreater(got["latency"]["least"] * clock, want["latency_cycles"][0])
         self.assertLess(got["latency"]["least"] * clock, want["latency_cycles"][1])

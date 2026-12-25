@@ -65,6 +65,9 @@ Two limits come from beside the roofline, for one call of a C or C++ function (`
   overlap with what comes after the loop are left out. If less than 90% of the executed instructions are in loops without branches inside, it is in `unknown`.
 - `whole_number`: whole-number arithmetic in ordinary registers, counted, at the chip's measured rate for additions.
 
+Both rest on a performance core's costs. When the timed calls ran on an efficiency core (`cores` is `E1`, which happens on a busy Mac), `latency` is in `unknown` and
+`whole_number` is left out.
+
 ## Points of your own
 
 Counters of a card, or of a Linux machine, become a chart when written like this. `explorer.py roofline points.json` checks it and says what is wrong.

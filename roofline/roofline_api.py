@@ -343,7 +343,10 @@ def floors(doc, point=None) -> dict:
             out[-1]["widest"] = _widest(p, chip, doc["cores"], doc.get("ghz"))
     also, clock = p.get("also") or {}, doc.get("ghz") or next((s.get("ghz") for s in chip["scopes"] if s["id"] == doc["cores"]), None)
     chains, plain = also.get("latency") or {}, also.get("whole")
-    if clock and unit == "s":
+    fast = str(doc["cores"]).startswith("P")                # the latencies and rates behind both were measured on a performance core
+    if also and not fast:
+        chains = {"why": "This run was on an efficiency core, and the latencies of its instructions were only measured on a performance core."}
+    if clock and unit == "s" and fast:
         for ident, kind, x, count, source in (("latency", "latency", chains, chains.get("turns"), "counted"), ("whole_number", "arithmetic", plain or {}, (plain or {}).get("count"), "counted")):
             if not x.get("cycles"):
                 continue
