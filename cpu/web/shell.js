@@ -20,7 +20,6 @@ window.KX = (() => {
   }
   const key = document.documentElement.dataset.key;
   const base = document.documentElement.dataset.api;
-  const me = document.documentElement.dataset.me || "explorer.py";      // how a command to this explorer starts: with its whole path
   async function call(name, body) {
     let r;
     try {
