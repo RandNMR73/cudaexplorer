@@ -153,14 +153,27 @@ def go_rows(p, near):
         yield stack, size, 1 / -math.expm1(-max(1, size) / GO_MEAN), made, max(0, made - gone)
 
 
-def engine(p, names, t) -> tuple | None:
-    """What Go or a JavaScript engine held in its own heap near a time, from its own sampler: (whose, [(stack, bytes, variance)]). None when it has none."""
+def copy_near(copies, t, room) -> tuple:
+    """The copy of a JavaScript heap that tells most of a moment: (its time, its rows, whether the one on the other side of the moment tells something else).
+
+    Copies are rare, and what a program holds can come or go between two. Of the last before the moment and the first after it, the fuller one is nearer the truth,
+    as long as it fits into the memory the engine had then: an early copy of an almost empty heap would call everything made since garbage."""
+    copies = sorted(copies, key=lambda c: c[0])
+    size = lambda c: sum(v for _, v, _ in c[1])  # noqa: E731
+    sides = [c for c in ([c for c in copies if c[0] <= t][-1:] + [c for c in copies if c[0] > t][:1])]
+    fit = [c for c in sides if size(c) <= room] or [min(sides, key=size)]
+    best = max(fit, key=size)
+    return (*best, max(size(c) for c in sides) - min(size(c) for c in sides) > 0.1 * max(size(best), 1e6))
+
+
+def engine(p, names, t, room) -> tuple | None:
+    """What Go or a JavaScript engine held in its own heap near a time, from its own sampler: (whose, [(stack, bytes, variance)]). None when it has none. `room` is the memory its heap had."""
     near = min(p.goheap, key=lambda k: abs(k * R.TICK - t), default=None)
     if near is not None:
         return "Go", [(stack, n * size * up, n * size * size * (up * up - up)) for stack, size, up, _, n in go_rows(p, near) if n]
     if p.jsheap:
-        *some, last = sorted(p.jsheap, key=lambda h: h[0])
-        when, rows = last if t >= last[0] or not some else min(some, key=lambda h: abs(h[0] - t))        # the last copy is from the exit, when much has been let go
+        when, rows, unsure = copy_near(p.jsheap, t, room)
+        p.jslook[t] = (when, unsure)
         return "the JavaScript engine", [(others.place(p, (), *lines), v, var) for lines, v, var in rows]
     return None
 
@@ -183,7 +196,7 @@ def account(p, held, walk, names=None) -> tuple[dict, dict]:
     maps = sorted(maps)
     starts, images = [m[0] for m in maps], sorted(i[0] for i in p.images)
     malloc = arenas = mapped = 0.0
-    own_heap = engine(p, names, walk[0]) if names else None
+    own_heap = names and (p.goheap or p.jsheap)
     for a, size, bits, pages in walk[2]:
         own, tag = (pages & 0xFFFFFFFF) * PAGE, bits & 0xFF
         if not own or p.log <= a < p.log + R.LOG_SIZE or (bits >> 8 & 1 and bits >> 16 & 0xFF in (4, 5)):     # a file shared with others is not in the footprint
@@ -215,7 +228,7 @@ def account(p, held, walk, names=None) -> tuple[dict, dict]:
                 name = TAGS.get(tag) or ("graphics memory" if tag in GRAPHICS else DATA if 0x180000000 <= a < 0x300000000 or (i >= 0 and a - images[i] < 1 << 30) else f"memory macOS calls number {tag}")
                 parts[name] += own
     if own_heap:
-        whose, rows = own_heap
+        whose, rows = engine(p, names, walk[0], mapped)
         live = sum(v for _, v, _ in rows)
         for s, v, var in rows:
             by[s][0] += v
@@ -330,7 +343,7 @@ def explain(processes, names, maker, begun) -> dict | None:
                      {"id": "allocated", "name": "Asked for and not freed", "unit": "B", "source": "sampled", "points": levels(replays, last, begun)}]
     top = max(p.held[-1][6] for p in ps) if not many else None          # with several processes their peaks are at different times
     memory["kernel_peak"] = top
-    memory["notes"] = notes(memory, ps, replays, names, top)
+    memory["notes"] = notes(memory, ps, replays, names, top, begun)
     return memory
 
 
@@ -348,7 +361,7 @@ def thin(rows, most=600):
     return rows[::step] + ([rows[-1]] if rows and (len(rows) - 1) % step else [])
 
 
-def notes(memory, ps, replays, names, top) -> list[str]:
+def notes(memory, ps, replays, names, top, begun=0.0) -> list[str]:
     out = []
     peak = memory.get("peak")
     if peak and top and top > 1.05 * peak["footprint"]:
@@ -360,6 +373,9 @@ def notes(memory, ps, replays, names, top) -> list[str]:
     if any(os.path.basename(p.program) == "node" for p in ps):
         out.append("JavaScript objects are from V8's own sampler, " + ("in the main thread only: what is held, not what was allocated and dropped, so they are missing from the two widths that count allocations. A line is where its function begins. "
                    "A Buffer's bytes are counted, without the JavaScript line that asked." if any(p.jsheap for p in ps) else "which wrote nothing here: the program was stopped, or left without its exit event. They show as memory the engine mapped."))
+    for when, t in ((p.jslook[t][0], t) for p in ps for t in sorted(p.jslook) if p.jslook[t][1] and peak and abs(t - begun - peak["at"]) < 0.05):
+        out.append(f"The JavaScript objects at the peak are from a copy {seconds(abs(when - t))} {'after' if when > t else 'before'} it, and the copy on the other side of the peak held something else. Some of them may not have been there at the peak itself.")
+        break
     if any(p.goheap for p in ps):
         out.append("Go's objects are from Go's own heap sampler, which was switched on for this run. What is held includes garbage not collected yet.")
     elif any(names[p].go for p in ps):

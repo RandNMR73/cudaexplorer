@@ -33,7 +33,7 @@ class Many:
 
 
 class Sample:
-    __slots__ = ("t", "user", "system", "state", "stack")
+    __slots__ = ("t", "user", "system", "state", "stack", "joules")        # joules: the thread's count so far, or None
 
 
 class Process:
@@ -48,7 +48,7 @@ class Process:
         self.helpers = set()
         self.kinds, self.looker, self.allocs, self.frees, self.named, self.dropped, self.bytes, self.log = {}, None, 0, 0, 0, 0, 0, 0
         self.events, self.held, self.regions, self.heap, self.before = [], [], {}, [0, 0, 0, 0], 0        # for memory.py
-        self.goheap, self.jsheap = defaultdict(list), []
+        self.goheap, self.jsheap, self.jslook = defaultdict(list), [], {}
         from .moments import Raw            # late: it reads this file
         self.marks = Raw()                  # labels and locks
         self.ender, self.parked, self.ours = 0, [], []         # what goroutines waited in; stretches that were our own work
@@ -131,6 +131,7 @@ def _chunk(p, data, tid):
         elif kind == SAMPLE:
             s = Sample()
             s.t, s.user, s.system, s.state, s.stack = w[j] * TICK, w[j + 2] * 1e-9, w[j + 3] * 1e-9, w[j + 4] & 0xFFFFFFFF, w[j + 5]
+            s.joules = w[j + 6] * 1e-9 if words > 7 and w[j + 6] else None
             p.samples[w[j + 1]].append(s)
         elif kind == STACK:
             native, python = w[j + 1] & 0xFFFFFFFF, w[j + 1] >> 32
@@ -139,7 +140,7 @@ def _chunk(p, data, tid):
         elif kind == WAKE:
             p.wakes[w[j + 1]].append((w[j] * TICK, tid, w[j + 2]))
         elif kind == TASK:
-            p.tasks.append((w[j] * TICK,) + tuple(w[j + 1:j + 16]))
+            p.tasks.append((w[j] * TICK,) + tuple(w[j + 1:i + words]))
         elif kind == CODE:
             body = bytes(w[j + 6:i + words])[:extra]
             a, b, c = w[j + 2], w[j + 3], w[j + 4]

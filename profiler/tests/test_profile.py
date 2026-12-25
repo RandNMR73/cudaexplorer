@@ -17,6 +17,7 @@ HOME = tempfile.TemporaryDirectory()
 os.environ["KERNEL_EXPLORER_HOME"] = HOME.name             # before anything reads it: never the person's own answers
 sys.path[:0] = [str(ROOT / "cpu"), str(ROOT / "profiler"), str(ROOT / "perf")]
 import callers  # noqa: E402
+import energy  # noqa: E402
 import flame  # noqa: E402
 import parts  # noqa: E402
 import profile_api as api  # noqa: E402
@@ -63,6 +64,33 @@ def save(k):
 
 def page(k):
     return view.page(k, api.ATTEMPTS.plan(k), api.ATTEMPTS.closeups.command)
+
+
+class EnergyTest(unittest.TestCase):
+    ONE = dict(kind="estimate", source="measured", covers="the cores", causes=[{"id": "compute", "joules": 6.0, "kind": "modelled"}], idle={"joules": 1.0, "kind": "modelled", "why": "awake"},
+               lines=[{"file": str(SCRIPT), "line": 2, "joules": 5.0, "kind": "modelled"}], model={"name": "toy", "error": .1, "tested": "nothing"})
+
+    def test_it_stands_beside_the_time(self):
+        k = save(program("20260101-000001-eeee", energy=energy.of(10.0, 2.0, **self.ONE)))
+        e = api.opened({"id": k["id"]})["energy"]
+        self.assertAlmostEqual(sum(c["share"] for c in e["causes"]), 1)
+        self.assertEqual([(c["id"], c["time"]) for c in e["causes"]], [("compute", .2), ("idle", None), ("unexplained", .1)])
+        self.assertEqual((e["lines"][0]["share"], e["lines"][0]["time"], e["watts"]["average"]), (.5, .5, 5.0))
+        self.assertEqual((e["next"][0]["id"], round(e["next"][0]["at_most"]["cost"], 6)), ("compute", 4.0))
+
+    def test_only_a_total_or_nothing(self):
+        for e, joules in ((energy.of(3.0, 1.0, "measured", "measured", "the board"), 3.0), (energy.unknown("a meter"), None), ({"joules": 1.0, "fast": .5, "wakeups": 1, "source": "measured", "covers": "x"}, 1.0)):
+            k = save(program("20260101-000001-eeef", energy=e))
+            got = api.opened({"id": k["id"]})["energy"]
+            self.assertEqual((got["joules"], got["causes"], got["next"]), (joules, [], []))
+            self.assertTrue(got["said"])
+        self.assertIsNone(page(program())["energy"])
+
+    def test_a_change_that_costs_more(self):
+        a = program("20260101-000001-aaaa", when=1, energy=energy.of(10.0, 2.0, **self.ONE))
+        b = program("20260101-000002-aaaa", when=2, value=1.0, digest="d2", energy=energy.of(15.0, 1.0, **self.ONE))
+        got = view.change(api.CLI, a, b, [a, b])
+        self.assertIn("less time but more energy", got["energy"]["warning"])
 
 
 class View(unittest.TestCase):

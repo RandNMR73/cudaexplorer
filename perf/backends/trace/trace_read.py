@@ -7,11 +7,15 @@ projects' own code: Helion 44d8a87b, Intra-Kernel Profiler b7954c57 and Megakern
 from __future__ import annotations
 
 import gzip
+import io
 import json
+import math
 import re
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+MOST = 512 << 20                    # bytes of one file, unzipped
 WORK, WAIT, GAP = "work", "wait", "gap"
 WAITING = re.compile(r"(^|[^a-z])(wait|waiting|barrier|idle|stall|spin)([^a-z]|$)")
 
@@ -39,6 +43,8 @@ class Trace:
     def __post_init__(self):
         if not self.spans:
             raise NotATrace(f"This {self.tool} file holds no finished stage.")
+        if not all(math.isfinite(s[2]) and math.isfinite(s[3]) for s in self.spans):
+            raise NotATrace(f"This {self.tool} file holds a time that isn't a number.")
         first = min(s[2] for s in self.spans)
         self.spans = sorted(((w, n, a - first, b - first, k) for w, n, a, b, k in self.spans), key=lambda s: (s[2], -s[3]))
         self.length = max(s[3] for s in self.spans)
@@ -210,17 +216,37 @@ def mkprof(data: bytes) -> Trace:
     return Trace("Megakernels", "", workers, spans, "engine", detail=f"{gpus} GPU{'s' if gpus > 1 else ''}", aligned=False, caveats=notes)
 
 
-def read(path) -> Trace:
-    """The trace in a file, whichever tool wrote it."""
+def unzipped(path) -> bytes:
+    """A file's bytes, unzipped when it is gzipped. Not past MOST: a small file can unzip to more than the computer's memory."""
     path = Path(path)
+    if path.stat().st_size > MOST:
+        raise NotATrace(f"{path.name} is over {MOST >> 20} MB, which is more than this reads. Record a shorter part of the run.")
     data = path.read_bytes()
-    stem = path.stem
     if data.startswith(b"\x1f\x8b"):
         try:
-            data = gzip.decompress(data)
-        except (OSError, EOFError) as err:
+            with gzip.open(io.BytesIO(data)) as f:
+                data = f.read(MOST + 1)
+        except (OSError, EOFError, zlib.error) as err:
             raise NotATrace(f"{path.name} can't be unzipped: {err}") from None
-        stem = Path(stem).stem
+        if len(data) > MOST:
+            raise NotATrace(f"{path.name} unzips to over {MOST >> 20} MB, which is more than this reads. Record a shorter part of the run.")
+    return data
+
+
+def events(data) -> list | None:
+    """A Chrome trace written as a bare list, as ONNX Runtime does. That format lets a tool that was stopped leave out the last bracket."""
+    try:
+        got = json.loads(data)
+    except ValueError:
+        got = json.loads(data.rstrip().rstrip(b",") + b"]")
+    return got if any(isinstance(e, dict) and "ph" in e for e in got[:1000]) else None
+
+
+def read(path, data=None) -> Trace:
+    """The trace in a file, whichever tool wrote it."""
+    path = Path(path)
+    data = unzipped(path) if data is None else data
+    stem = path.stem if path.suffix != ".gz" else Path(path.stem).stem
     if data.startswith(b"MKPROF"):
         return mkprof(data)
     try:
@@ -231,6 +257,10 @@ def read(path) -> Trace:
             if isinstance(doc.get("traceEvents"), list):
                 beside = path.with_name(stem + "_summary.json")
                 return ikp(doc, json.loads(beside.read_bytes()) if beside.is_file() else None)
-    except (ValueError, KeyError, TypeError, IndexError, AttributeError) as err:
+        if data.lstrip()[:1] == b"[":
+            got = events(data)
+            if got is not None:
+                return chrome({"traceEvents": [e for e in got if isinstance(e, dict)]})
+    except (ValueError, KeyError, TypeError, IndexError, AttributeError, OverflowError, RecursionError) as err:
         raise NotATrace(f"{path.name} is damaged: {type(err).__name__}: {err}") from None
-    raise NotATrace(f"{path.name} isn't a Helion timeline, a Chrome trace or a .mkprof.")
+    raise NotATrace(f"{path.name} isn't in a format this reads. docs/PERF_TRACE.md lists them, with what to run in each tool.")

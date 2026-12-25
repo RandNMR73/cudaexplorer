@@ -42,6 +42,9 @@ static void perf_make(void) {
   }
 }
 static void perf_restore(void) { for (int i = 0; i < perf_buffers; i++) if (kept[i]) memcpy(buf[i], kept[i], len[i] * perf_sizes[i]); }
+/* {instructions, cycles, user and system ticks, nanojoules} on performance cores, then on efficiency cores (xnu's sys/resource_private.h). The energy is
+   only added up when a thread leaves its core, so it takes a short sleep first: without it, reads are up to 2 ms of work late */
+static void perf_joules(u64 c[10]) { usleep(1); if (thread_selfcounts(6, c, 10 * sizeof *c)) memset(c, 0, 10 * sizeof *c); }
 typedef struct { const char *mode; double ms; int samples; } Job;
 static void *perf_run(void *v) {
   Job *j = v; u64 tid, a[4], b[4], calls = 1, t;
@@ -52,11 +55,16 @@ static void *perf_run(void *v) {
   for (;;) { perf_restore(); t = now(); for (u64 c = 0; c < calls; c++) perf_call(p, num, len); t = now() - t; if (t > 500000 || calls > 1u << 24) break; calls *= 2; }
   if (!strcmp(j->mode, "time")) {
     for (int s = 0; s < j->samples; s++) {
-      perf_restore(); perf_call(p, num, len);
+      u64 e[10], f[10];
+      perf_restore(); perf_joules(e); perf_call(p, num, len);
       thread_selfcounts(2, a, sizeof a); t = now();
       for (u64 c = 0; c < calls; c++) perf_call(p, num, len);
       t = now() - t; thread_selfcounts(2, b, sizeof b);
+      perf_joules(f);
       printf("@perf sample %llu %llu %llu %llu %llu %llu\n", calls, t, b[0] - a[0], b[1] - a[1], b[2] - a[2], b[3] - a[3]);
+      printf("@perf joules %llu", calls + 1);
+      for (int i = 0; i < 10; i++) printf(" %llu", f[i] - e[i]);
+      printf("\n");
     }
     return 0;
   }

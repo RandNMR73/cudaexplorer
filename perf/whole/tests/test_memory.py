@@ -18,6 +18,7 @@ import backends  # noqa: E402
 import cli  # noqa: E402
 import flame as F  # noqa: E402
 import flames  # noqa: E402
+from whole import memory as M  # noqa: E402
 import record  # noqa: E402
 
 READY = backends.load("cpu").ready().ok
@@ -154,6 +155,32 @@ class Advice(unittest.TestCase):
     def tearDown(self):
         del os.environ["KERNEL_EXPLORER_HOME"]
         self.tmp.cleanup()
+
+    def test_which_copy_of_a_javascript_heap_tells_of_the_peak(self):
+        copy = lambda t, size: (t, [(("f",), size, 0.0)])  # noqa: E731
+        early, late, small = copy(1.0, 1 * MB), copy(3.0, 25 * MB), copy(3.0, 2 * MB)
+        pick = lambda copies, t, room: (lambda c: (c[0], c[2]))(M.copy_near(copies, t, room))  # noqa: E731
+        self.assertEqual(pick([early, late], 1.1, 40 * MB), (3.0, True))             # the nearest one is from before it was filled
+        self.assertEqual(pick([copy(1.0, 25 * MB), small], 2.9, 40 * MB), (1.0, True))  # and here the later one from after it was let go
+        self.assertEqual(pick([early, late], 1.1, 10 * MB), (1.0, True))             # more than the engine had can't have been there
+        self.assertEqual(pick([copy(1.0, 25 * MB), late], 2.0, 40 * MB)[1], False)
+        self.assertEqual(pick([early, late], 4.0, 40 * MB), (3.0, False))            # after the last copy there is only one side
+        self.assertEqual(pick([late], 1.0, 40 * MB), (3.0, False))
+
+    def test_a_copy_that_may_not_fit_the_peak_is_said(self):
+        class P:
+            program, how, goheap, jsheap = "/x/node", 0, {}, [1]
+        class Names:
+            go = False
+        told = {}
+        for unsure in (True, False):
+            p = P()
+            p.jslook = {101.5: (103.0, unsure)}
+            peak = {"footprint": 9e6, "program": 9e6, "at": 1.5, "parts": [{"name": "unexplained", "bytes": 0}]}
+            told[unsure] = [n for n in M.notes({"peak": peak}, [p], {}, {p: Names}, 0, 100.0) if "from a copy" in n]
+        self.assertEqual(told[False], [])
+        self.assertEqual(len(told[True]), 1)
+        self.assertIn("1.50 s after it", told[True][0])
 
     def test_memory_is_a_problem_only_when_there_is_little_left(self):
         small, large = flames.memory(self.kept(100 * MB)), flames.memory(self.kept(12 << 30))

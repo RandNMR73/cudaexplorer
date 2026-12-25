@@ -54,6 +54,19 @@ Each version runs alone several times and the kernel's own highest count of its 
 isn't in it. The verdicts are `smaller` and `larger`, by the same rules, and `next` lists the lines that held most at the peak. A goal about time notes a change in memory, and one about memory a change in time,
 when it is clear, so that a gain in one that costs the other doesn't go unseen.
 
+## Energy
+
+Where the energy is known, every attempt has it beside the time, and a change that is faster but uses more energy is said so in as many words, and the other way round. `compare` does the same for two answers.
+
+    python3 explorer.py next --by energy                                 the same answer, ranked by the joules each cause and line has
+    python3 explorer.py optimize sum.c:average --check 'make test' --by energy      a goal about joules: `less` is then the verdict that counts, and time is watched
+
+A program's energy is counted at every timing where the hardware can do that for one process (`OWN_ENERGY`; on a Mac, the processor cores). Not when the program leaves over 2% of its
+work to processes it starts, because their energy isn't in the count. Elsewhere it comes from the answer, so one number for each attempt and no verdict on a small difference.
+The same work costs more at a higher clock, up to twice as much on this Mac. A function's energy is therefore also given at one clock, and that is what is compared. A program's isn't, so against
+a version that ran earlier a difference under 50% isn't called one. Beside each other, in turns, both see the same clocks.
+An answer whose energy is only a total can't be ranked; `next --by energy` then says what is missing.
+
 ## How much is left
 
 If the hardware's answer has a known least cost, `next` and `attempts` show it with the gap and whether it is measured or modelled. If not, they

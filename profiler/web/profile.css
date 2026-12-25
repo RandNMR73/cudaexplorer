@@ -68,6 +68,7 @@
   #main { grid-template: minmax(0, 3fr) minmax(0, 2fr) / minmax(0, 1fr); } #divide { display: none; } #main:has(#start) { grid-template-rows: minmax(0, 4fr) minmax(0, 1fr); } #right { border-top: 1px solid var(--border); }
   #pick { max-width: 240px; } #answer > section { padding: 12px 12px 14px; } .t .why { display: none; }
 }
+.btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 
 /* the flame graph. Your code has the colour; everything else is grey. In a comparison: less is blue, more is orange, and grey is no clear change. */
 .fscroll { margin-top: 8px; max-height: 400px; overflow: hidden auto; }
@@ -86,7 +87,7 @@
 .fcrumbs { overflow-wrap: anywhere; margin-top: 4px; }
 .fover { margin-bottom: 8px; } .fover svg { display: block; width: 100%; cursor: crosshair; }
 .fover text { font: 11px var(--sans); fill: var(--muted); } .fover line.g { stroke: var(--grid); } .fover line.hair { stroke: var(--muted); } .fover line.at { stroke: var(--fg); stroke-width: 1.5; }
-.tools .btn[aria-pressed="true"] { background: var(--hit); border-color: var(--accent); }
+.tools .btn[aria-pressed="true"] { background: var(--hit); }
 .tools .field { height: 24px; max-width: 100%; }
 #answer details summary { cursor: pointer; margin-top: 10px; }
 /* labels, slow moments and locks (moments.js) */
