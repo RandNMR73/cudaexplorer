@@ -245,6 +245,23 @@ def lottery(by):
     return step
 
 
+def host_work(rank, ms):
+    def step(j, s):
+        for _ in range(4):
+            for r in range(j.n):
+                j.work(r, 8 * MS, items=32)
+                if r == rank and ms:
+                    j.host(r, ms * MS)
+            j.together("all_reduce", "world", 25_000_000, 1.5 * MS)
+    return step
+
+
+def throttled(rank, by, after):
+    def step(j, s):
+        simple(rank if s >= after else None, by)(j, s)
+    return step
+
+
 def with_grid(j):
     for h in range(j.n // j.per_host):
         j.group(f"row{h}", range(h * j.per_host, (h + 1) * j.per_host))
@@ -299,13 +316,27 @@ def case(name, broken=True):
         return run(Job(6, seed=26), busy_host(15 if f else 0))
     if name == "d7":
         return run(Job(32, seed=27, steps=16), lottery(1.5 if f else 1))
+    if name == "e1":
+        return run(Job(4, seed=31), simple(2, 1.25 if f else 1))
+    if name == "e2":
+        return run(Job(24, seed=32), simple(items=lambda j, s: {9: 45 if f else 32}))
+    if name == "e3":
+        return run(Job(8, seed=33), host_work(4, 9 if f else 0))
+    if name == "e4":
+        return run(Job(12, seed=34), ring((2, 3), 2.5 if f else 1))
+    if name == "e5":
+        return run(Job(8, seed=35, steps=20), throttled(1, 1.6 if f else 1, 10))
+    if name == "e6":
+        j = Job(16, seed=36)
+        j.clock[1] = (7 * MS, 0.0)
+        return run(j, simple(reduce_ms=4.5 if f else 0))
     raise SystemExit(f"There is no case {name}.")
 
 
 def write(name, folder):
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
-    (write_torch if name == "b2" else write_log)(case(name), folder, skip={3} if name == "a8" else ())
+    (write_torch if name == "b2" else write_log)(case(name), folder, skip={"a8": {3}, "e2": {5, 17}}.get(name, ()))
     if name == "a6":                    # what a link can do, as a person or job/capture.sh would write it down
         (folder / "job.json").write_text(json.dumps({"links": {"inside a machine": {"bytes_per_second": 25e9, "source": "made up"}}}))
 
