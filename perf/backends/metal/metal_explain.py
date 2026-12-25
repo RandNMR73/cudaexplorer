@@ -124,6 +124,9 @@ class Lab:
             raise Refused("The kernel reached further each time its buffers grew. Give their lengths with --set name=ELEMENTS.")
         self.seconds_counting = got["count"][0].gpu
         self.ran = {b: (w[4 * i] + (w[4 * i + 1] << 32), w[4 * i + 2] + (w[4 * i + 3] << 32)) for i, b in enumerate(self.layout["blocks"])}
+        width = self.pipes["own"]["width"]
+        if any(not s <= n <= s * width for n, s in self.ran.values()):      # it did happen: see `counting` in metal_air.py
+            raise Refused("The copy of the kernel that counts itself gave counts that can't be right, so Apple's compiler changed what it does. Nothing was concluded from them.")
         self.work = self.host.words(self.tag + "groups", groups)
         self.group = r["group"]
 
@@ -175,8 +178,16 @@ def measure(lab):
                 runs.append(lab.run(name))
         if "alike" in lab.pipes and lanes_used(lab) < 0.97:
             runs.append(lab.run("alike", "alike", near))
-    first, _ = lab.host.run(runs, samples=1, limit=0.4)
-    each = sum(s[0].gpu for s in first.values())
+    first, _ = lab.host.run(runs, samples=2, limit=0.4)
+    lab.copies = 4
+    for many in (16, 64):                       # four copies can't show that more than three quarters were free
+        alone, together = first["own"][-1].gpu if "own" in first else first[lab.main][-1].gpu, first["copies"][-1].gpu
+        if together > 1.5 * alone or alone * many / lab.copies > 0.2:
+            break
+        lab.copies = many
+        runs[2] = lab.run(lab.main, "copies", copies=many)
+        first.update(lab.host.run([runs[2]], samples=2, limit=0.4)[0])
+    each = sum(s[-1].gpu for s in first.values())
     samples = max(5, min(25, int(1.6 / max(each + 0.0004 * len(runs), 1e-6))))
     got, stopped = lab.host.run(runs, samples=samples, limit=0.4, budget=4.0, reference=lab.reference, warm=0.15)
     return got
@@ -235,14 +246,15 @@ def account(lab, got, price):
 
     width, cores = lab.pipes["own"]["width"], R.cores()
     # 1. how much of the machine had nothing to do
-    each = middle(got["copies"]) / 4
+    many = getattr(lab, "copies", 4)
+    each = middle(got["copies"]) / many
     empty = min(own, middle(got["empty"]))
     idle = max(0.0, 1 - each / own)
     work = [w for w in lab.work if w] or [1]
     uneven = max(work) / (sum(lab.work) / len(lab.work)) if sum(lab.work) else 1.0
     if idle > 0.05:
         cause = "imbalance" if uneven >= 1.5 and len(lab.work) > (cores or 1) else "occupancy"
-        put(cause, idle, "measured", f"four copies at once took {4 * each / own:.2f} times as long as one, so {idle:.0%} of the GPU's time was free; "
+        put(cause, idle, "measured", f"{many} copies at once took {many * each / own:.2f} times as long as one, so {idle:.0%} of the GPU's time was free; "
             + f"{len(lab.work):,} threadgroup{'s' if len(lab.work) != 1 else ''}, the longest with {uneven:.1f} times the mean number of operations")
     left = 1 - sum(shares.values())
     # 2. what goes away when one thing is switched off
@@ -435,11 +447,11 @@ def record(lab, got, used, before) -> dict:
         spans.append({"unit": unit, "name": name, "start": at, "end": at + took, "cause": cause, "source": "measured"})
         at += took
     top = causes[0] if causes else None
-    advice = []
+    advice, near = [], sum(shares.get(x, 0) for x in ("memory", "l1_miss"))
     for c in causes:
         _, try_, because = SAYS[c["id"]]
         if try_ and c["share"] > 0.05:
-            advice.append({"cause": c["id"], "try": try_, "predicted": {"low": round(0.85 * (1 - c["share"]), 3), "high": round(1 - 0.4 * c["share"], 3)}, "why": because})
+            advice.append({"cause": c["id"], "try": try_, "predicted": {"low": round(max(0.01, 0.5 * (1 - (near if c["id"] in ("memory", "l1_miss") else c["share"]))), 3), "high": round(1 - 0.4 * c["share"], 3)}, "why": because})
     ms = f"{value * 1e3:.3g} ms" if value > 1e-3 else f"{value * 1e6:.3g} us"
     if top and top["share"] > left:
         answer = f"{lab.k.function} takes {ms} a dispatch of {lab.plan.threads:,} threads; {top['share']:.0%} of it is {top['detail']}."

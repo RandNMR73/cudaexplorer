@@ -41,8 +41,8 @@ With no counter to read, every cause is an experiment. The kernel's AIR is rewri
 | `memory`, `l1_miss` | a copy in which each access goes through a mask that the host sets. The same instructions run with all accesses kept within 4 KB (the first cache), within 1 MB (the cache all cores share), and where they belong | measured |
 | the same for one line | only that line's access is kept near | measured |
 | `sync` | copies in which atomic operations are plain ones, or barriers are left out | measured |
-| `divergence` | when lanes are idle, a copy in which the 32 threads of a SIMD group go the same way | measured |
-| `imbalance`, `occupancy` | four copies at once. If they take less than four times as long, cores were free. The counts per threadgroup say whether the work was uneven | measured |
+| `divergence` | when lanes are idle, a copy in which the 32 threads of a SIMD group go the way of one of them, a different one from group to group | measured |
+| `imbalance`, `occupancy` | 4 copies at once, or 16 or 64 when four cost hardly more than one. If they take less than that many times as long, part of the GPU was free. The counts per threadgroup say whether the work was uneven | measured |
 | `launch` | an empty kernel of the same shape | measured |
 | `compute`, `divide` | the counts, times what each kind of operation costs on this chip | modelled |
 | the rest | `unexplained` | |
@@ -52,7 +52,8 @@ The GPU's clock moves between 338 and 1338 MHz with its load. So a loop of known
 **Lines.** Apple's tools export no time for a source line, so there is none here. A line's share of `memory` is measured by switching off its access. Its share of arithmetic is modelled, and
 the record says which.
 
-**The predicted range** is an assumption: at best the whole cause goes and a little more, at worst 40% of it.
+**The predicted range** is an assumption: at best the whole cause goes and half of the rest with it, at worst 40% of the cause. "At best" was first the cause and 15% of the rest. The fixes of the
+tuning cases often did better than that, because they removed other work too, so it was widened before any held-out case was run.
 
 ## Made-up inputs
 

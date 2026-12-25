@@ -127,8 +127,9 @@ class Plans(unittest.TestCase):
         p = plan.Plan(kernel("mixed"))
         b = p.bind({0: 4096})
         import base64
-        masks = struct.unpack("<5Q", base64.b64decode(b[str(A.LIMITS)]["bytes"]))
-        self.assertTrue(all(not (m + 1) & m for m in masks))
+        masks = struct.unpack("<7Q", base64.b64decode(b[str(A.LIMITS)]["bytes"]))
+        self.assertTrue(all(not (m + 1) & m for m in masks[:5]))
+        self.assertEqual(masks[5:], (1, 1))
         self.assertEqual(masks[0], 4095)
 
 
@@ -259,6 +260,11 @@ class Here(unittest.TestCase):
                 want += groups[-1]
             loop = next(iter(lab_.k.loops))
             self.assertEqual(lab_.ran[loop][0], want)
+            # half of the lanes take each branch, 200 turns each: a compiler fault once put them all on one side
+            both = explain.Lab(HERE.parent / "planted/checker.metal", None, {}, 4096, tmp, host)
+            both.plan.grid = [4096, 1, 1]
+            both.count()
+            self.assertEqual([both.ran[x] for x in both.k.loops], [(4096 * 100, 128 * 200)] * 2)
             # a SIMD group goes on for as long as its longest lane
             self.assertEqual(lab_.ran[loop][1], sum(max(groups[i:i + 32]) for i in range(0, 4096, 32)))
 

@@ -143,7 +143,8 @@ class Plan:
                 a = self.k.base(o.pointer)
                 full = self.bytes_of(a) if a else 1 << 62
                 rows.append(min(full, masks.get(o.site, full)) - 1)
-            out[str(A.LIMITS)] = R.raw(struct.pack(f"<{max(1, len(rows))}Q", *(rows or [0])))
+            rows += [1, 1]
+            out[str(A.LIMITS)] = R.raw(struct.pack(f"<{len(rows)}Q", *rows))
         return out
 
     def groups(self) -> dict:

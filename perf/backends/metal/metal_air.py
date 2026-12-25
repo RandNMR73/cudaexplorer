@@ -367,8 +367,8 @@ class Kernel:
         return f'{kind} noundef "air-buffer-no-alias" %{name}', kind, meta
 
     def _limits(self, n):
-        """The constant buffer the switches read: 64-bit numbers, a mask for each access."""
-        return self._buffer("kx_limits", LIMITS, CONSTANT, "i64", 8, 8 * max(1, n))
+        """The constant buffer the switches read: 64-bit numbers, a mask for each access, then 1 and 1 (see `counting`)."""
+        return self._buffer("kx_limits", LIMITS, CONSTANT, "i64", 8, 8 * (n + 2))
 
     def _masked(self, o, k, out):
         """The same access with its distance from the start of its buffer cut by a mask that the caller sets. Returns the new line, or None when the buffer isn't known."""
@@ -451,8 +451,12 @@ class Kernel:
                 for j in range(len(far)):
                     out += [f"  %kx_far{j} = alloca i64, align 8", f"  store i64 0, i64* %kx_far{j}, align 8"]
                 self._masks(out)
+                # Every lane adds 1, but the compiler mustn't know that it is the same for all. Where two branches meet it took "200 here, 0 there" for one number of the
+                # whole SIMD group and counted all lanes on one side (Metal 32023.368, planted/checker.metal). So a lane reads its 1 from a place that depends on the lane.
+                out += ["  %kx_f = call i1 @air.simd_is_first()", "  %kx_fz = zext i1 %kx_f to i64", f"  %kx_fi = add i64 %kx_fz, {len(self.sites)}",
+                        "  %kx_fp = getelementptr inbounds i64, i64 addrspace(2)* %kx_limits, i64 %kx_fi", "  %kx_fl = load i64, i64 addrspace(2)* %kx_fp, align 8", "  %kx_one = trunc i64 %kx_fl to i32"]
             x = b.name
-            out += [f"  %kx_1_{x} = load i32, i32* %kx_n_{x}, align 4", f"  %kx_2_{x} = add i32 %kx_1_{x}, 1", f"  store i32 %kx_2_{x}, i32* %kx_n_{x}, align 4",
+            out += [f"  %kx_1_{x} = load i32, i32* %kx_n_{x}, align 4", f"  %kx_2_{x} = add i32 %kx_1_{x}, %kx_one", f"  store i32 %kx_2_{x}, i32* %kx_n_{x}, align 4",
                     f"  %kx_3_{x} = call i1 @air.simd_is_first()", f"  %kx_4_{x} = zext i1 %kx_3_{x} to i32", f"  %kx_5_{x} = load i32, i32* %kx_s_{x}, align 4",
                     f"  %kx_6_{x} = add i32 %kx_5_{x}, %kx_4_{x}", f"  store i32 %kx_6_{x}, i32* %kx_s_{x}, align 4"]
             for o in ops:
@@ -518,7 +522,7 @@ class Kernel:
         """The text of a build whose memory accesses each go through a mask, so that a cause can be switched off without another build.
 
         `atomics=False` makes each atomic operation a plain load, operation and store; `barriers=False` leaves barriers out; `uniform=True` gives all lanes of
-        a SIMD group the same position, so that they all go the same way.
+        a SIMD group the position of one of them, so that they all go the same way. Which lane that is changes from group to group, so every kind of lane is met as often as before.
         """
         self._room()
         fuse = sorted(self.tainted)
@@ -530,6 +534,9 @@ class Kernel:
         if uniform and not positions:
             raise Cant("The threads of this kernel have no position to make alike.")
         names = {}
+
+        def turn(new, kind):
+            return [f"  {new}2 = lshr {kind} {new}1, 5", f"  {new}3 = mul {kind} {new}2, 13", f"  {new}4 = and {kind} {new}3, 31", f"  {new}5 = add {kind} {new}1, {new}4"]
 
         def swap(text):
             return re.sub(r"%[\w.$-]+", lambda m: names.get(m[0], m[0]), text) if names else text
@@ -543,11 +550,11 @@ class Kernel:
                         v, new = a["value"], f"%kx_same_{a['value'][1:]}"
                         if a["ir"].startswith("<"):
                             element, _ = type_of(a["ir"])
-                            out += [f"  {new}0 = extractelement {a['ir']} {v}, i32 0", f"  {new}1 = and {element} {new}0, -32", f"  {new} = insertelement {a['ir']} {v}, {element} {new}1, i32 0"]
+                            out += [f"  {new}0 = extractelement {a['ir']} {v}, i32 0", f"  {new}1 = and {element} {new}0, -32", *turn(new, element), f"  {new} = insertelement {a['ir']} {v}, {element} {new}5, i32 0"]
                         elif a["what"] == "thread_index_in_simdgroup":
                             out.append(f"  {new} = and {a['ir']} {v}, 0")
                         else:
-                            out.append(f"  {new} = and {a['ir']} {v}, -32")
+                            out += [f"  {new}1 = and {a['ir']} {v}, -32", *turn(new, a["ir"]), f"  {new} = add {a['ir']} {new}5, 0"]
                         names[v] = new
             for o in ops:
                 if o.kind.startswith("air.wg.barrier") and not barriers:

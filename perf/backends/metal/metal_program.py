@@ -266,7 +266,7 @@ def record(request, d, took, plain, used, before) -> dict:
             _, try_, because = SAYS[c["id"]]
             fixed = start_up / whole if c["id"] == "overhead" else 0.0      # starting the program stays
             room = max(0.0, c["share"] - fixed)
-            advice.append({"cause": c["id"], "try": try_, "why": because, "predicted": {"low": round(max(0.02, 0.85 * (1 - room)), 3), "high": round(1 - 0.4 * room, 3)}, "at_most": round(room, 3)})
+            advice.append({"cause": c["id"], "try": try_, "why": because, "predicted": {"low": round(max(0.01, 0.5 * (1 - room)), 3), "high": round(1 - 0.4 * room, 3)}, "at_most": round(room, 3)})
     top = causes[0] if causes else None
     name = Path(next((x for x in reversed(request.command) if Path(x).suffix), request.command[0])).name
     if top and top["share"] > left:
