@@ -6,7 +6,7 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from whole import advice, less  # noqa: E402
+from whole import advice, less, names  # noqa: E402
 
 WORK = "running Python code in the interpreter"
 
@@ -99,6 +99,15 @@ class Less(unittest.TestCase):
             at = Counter({(str(f), 3): 1.0})
             got = advice.advise([(7.0, "overhead", WORK), (2.0, "compute", "the program's own code")], {("overhead", WORK): at, ("compute", "the program's own code"): at}, 10.0)
             self.assertEqual([a["cause"] for a in got], ["overhead"])
+
+
+class Whose(unittest.TestCase):
+    def test_a_line_in_a_librarys_header_is_not_the_programs(self):
+        sdk = "Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/c++/v1/__string/constexpr_c_functions.h"
+        for f in (f"/Applications/Xcode.app/{sdk}", f"/Applications/Xcode-26.3.app/{sdk}", f"/Applications/Xcode-beta.app/{sdk}", "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/c++/v1/vector"):
+            self.assertRegex(f, names.LIBRARY_CODE)
+        for f in ("/work/x/v.cpp", "/work/x/Xcode/v.cpp", "/work/x/XcodeTools/include/v.h"):
+            self.assertNotRegex(f, names.LIBRARY_CODE)
 
 
 class Headline(unittest.TestCase):

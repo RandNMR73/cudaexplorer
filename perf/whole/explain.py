@@ -59,8 +59,16 @@ def build():
     return out / "start", out / "watch.dylib"
 
 
+def waited(runnable, user, system):
+    """Ready without a core. macOS's count of runnable time has the running in it: 1.501 s for a thread that ran for 1.500 s and stood in line for 0.001 s (Apple M3, macOS 15.8)."""
+    return max(0, runnable - user - system)
+
+
 def counted(file) -> dict:
-    return {k: int(v) for k, v in (x.split() for x in Path(file).read_text().splitlines() if len(x.split()) == 2)}
+    c = {k: int(v) for k, v in (x.split() for x in Path(file).read_text().splitlines() if len(x.split()) == 2)}
+    if "runnable" in c:
+        c["runnable"] = waited(c["runnable"], c.get("cpu_user", 0), c.get("cpu_system", 0))
+    return c
 
 
 SAID = collections.deque(maxlen=3)       # the last lines the program printed, when they pass through here
@@ -158,6 +166,7 @@ class Work:
         self.parts = []             # (seconds, cause, item, source, process, tid, stack or None, with)
         self.counts = Counter()
         self.unknown = Counter()
+        self.looked = {}            # (process, tid): the times of its samples
 
     def thread(self, p, tid, steps):
         run, names = self.run, self.names[p]
@@ -187,7 +196,7 @@ class Work:
                 exact = False
                 on = min(b - a, max(0.0, clock.at(b) - clock.at(a)))
                 off = (b - a) - on
-                line = min(off, self.runnable(p, a, b))
+                line = min(off, self.runnable(p, a, b), max(0.0, self.awake(p, tid, a, b) - on))
                 ran, ready, stopped = ran + on, ready + line, stopped + off - line
         how = "measured" if exact else "sampled"
         if ready:
@@ -285,6 +294,23 @@ class Work:
                 c[y.stack] += 1
         return c.most_common(1)[0][0] if c else None
 
+    def awake(self, p, tid, a, b):
+        """Seconds between two times in which the thread was running or ready, by the state each look saw. The kernel counts the time in line for the whole process only: without this, a thread
+        that sleeps is given what another one waited."""
+        rows = p.samples.get(tid) or ()
+        times = self.looked.get((p, tid))
+        if times is None:
+            times = self.looked[p, tid] = [s.t for s in rows]
+        i, got, at = bisect_right(times, a), 0.0, a
+        now = rows[max(0, i - 1)].state if rows else R.RUNNING
+        while at < b:
+            to = min(b, rows[i].t) if i < len(rows) else b
+            got += (to - at) * (now == R.RUNNING)       # on a core or in line for one
+            if i < len(rows):
+                now = rows[i].state
+            i, at = i + 1, to
+        return got
+
     def runnable(self, p, a, b):
         """Seconds the process's threads together stood ready without a core, between two times."""
         rows = p.tasks
@@ -292,7 +318,7 @@ class Work:
             return 0.0
         i, j = bisect_right(rows, (a, 1 << 62)) - 1, bisect_left(rows, (b,))
         lo, hi = rows[max(0, i)], rows[min(len(rows) - 1, j)]
-        return max(0, hi[7] - lo[7]) * R.TICK
+        return max(0, waited(hi[7], hi[8], hi[9]) - waited(lo[7], lo[8], lo[9])) * R.TICK
 
     def faults(self, p, gaps):
         rows = p.tasks
