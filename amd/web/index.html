@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AMD GPU explorer</title>
+<title>AMD GPU</title>
 <link rel="stylesheet" href="studio_tokens.css">
 <link rel="stylesheet" href="shell.css">
 <link rel="stylesheet" href="lower.css">
@@ -11,8 +11,8 @@
 </head>
 <body>
 <header class="top">
-  <h1>Kernel explorer</h1>
-  <nav class="kinds" aria-label="Hardware"><a href="/profile/">Profiler</a><a href="/cpu/">CPU</a><a href="/ide/#p=scratch&amp;t=guest_kernel">GPU</a><a href="/amd/" aria-current="page">AMD</a><a href="/tt/">Tenstorrent</a><a href="/rtl/">RTL</a><a href="/chip/">Chip</a><a href="/embedded/">Embedded</a><a href="/timeline/">Timeline</a><a href="/launch/">Launch</a><a href="/roofline/">Roofline</a></nav>
+  <h1>AMD GPU</h1>
+  <nav class="kinds" aria-label="Pages"></nav>
   <select class="field" id="example" aria-label="Example"></select>
   <select class="field" id="lang" aria-label="Language"></select>
   <select class="field" id="chip" aria-label="GPU"></select>
@@ -26,14 +26,14 @@
 <main id="main">
   <div id="cols">
     <section class="pane" aria-label="Source"><div class="head"><h2>Source</h2></div>
-      <div class="body" id="editor"><div class="empty">Loading…</div></div><div id="problems"></div></section>
+      <div class="body" id="editor"><div class="empty"><b>Loading the editor</b>On a busy computer this can take half a minute.</div></div><div id="problems"></div></section>
     <div class="split col" id="s1" aria-label="Resize source"></div>
     <section class="pane" aria-label="Assembly"><div class="head"><h2>Assembly</h2><select class="field" id="kernel" aria-label="Kernel"></select><span class="grow"></span><span class="muted" id="listinfo"></span></div>
-      <div id="warn"></div><div class="body" id="listing"></div></section>
+      <div id="warn"></div><div class="body" id="listing"><div class="empty">The listing appears here.</div></div></section>
   </div>
   <div class="split row" id="s2" aria-label="Resize results"></div>
   <section class="pane" aria-label="Results"><div class="head"><div class="tabs" id="tabs"></div><span class="grow"></span><span id="tabtools"></span></div>
-    <div class="body" id="out" role="tabpanel" tabindex="0"></div></section>
+    <div class="body" id="out" role="tabpanel" tabindex="0"><div class="empty">What a run finds out appears here.</div></div></section>
 </main>
 <main id="lower" hidden aria-label="Compiler steps"></main>
 <dialog id="about" aria-label="Help"></dialog>

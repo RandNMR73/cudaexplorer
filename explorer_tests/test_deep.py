@@ -13,6 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "cpu")]
+import anyfn  # noqa: E402
 import arm64  # noqa: E402
 import core  # noqa: E402
 import cycles  # noqa: E402
@@ -257,7 +258,7 @@ void kernel(size_t n, uint64_t *y) {
         source = (CASES / "named.c").read_text()
         got = memory.trace(source, compiler=CC, function="total_mass", n=4096)
         self.assertEqual(got["accesses"], 512)
-        self.assertEqual(memory.trace(source, compiler=CC, function="total_mass")["accesses"], 32)      # count = 256 made up, and it reads one float of eight
+        self.assertEqual(memory.trace(source, compiler=CC, function="total_mass")["accesses"], anyfn.MOST // 8)      # count is made up as large as fits, and it reads one float of eight
         self.assertEqual([(a["name"], a["used"] / a["fetched"]) for a in got["arrays"]], [("points", 0.125)])      # one float of eight
         self.assertRaises(core.Refused, memory.trace, source, compiler=CC, function="nothing_here")
 

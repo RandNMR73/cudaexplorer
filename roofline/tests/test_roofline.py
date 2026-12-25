@@ -128,10 +128,10 @@ class Reading(unittest.TestCase):
         self.assertEqual((got["faster"], got["says"]), (1.0, "The same number of cycles, within 3%."))
         self.assertIn("clock differed: 1.50 GHz before, 3.00 GHz now", got["changes"][0])
 
-    def test_copies_are_named_when_they_are_many(self):
+    def test_shuffles_are_named_when_they_are_many(self):
         p = point(1.0, {"f32.vector.fma": 50e9}, l1=1e9)
-        self.assertIn("copies", self.ids(self.read(p | {"beside": 50e9 / 8})))
-        self.assertNotIn("copies", self.ids(self.read(p | {"beside": 10})))
+        self.assertIn("shuffles", self.ids(self.read(p | {"beside": 50e9 / 8})))
+        self.assertNotIn("shuffles", self.ids(self.read(p | {"beside": 10})))
 
 
 class Ceilings(unittest.TestCase):
@@ -303,10 +303,11 @@ class HandWorked(unittest.TestCase):
 
     def test_a_polynomial(self):
         want = KNOWN["programs"]["polynomial"]
-        for file, copies in (("polynomial", True), ("polynomial_wide", True), ("sums", False)):
+        for file, set_ in (("polynomial", True), ("polynomial_wide", True), ("polynomial_held", False), ("sums", False)):
             p = self.counted(file, want["n"])["points"][0]
             self.check(p, want)
-            self.assertEqual(p["beside"] >= sum(p["turns"].values()), copies, file)          # a copy for each multiply-add, or none
+            if not set_:
+                self.assertLess(p["beside"], 0.02 * sum(p["turns"].values()), file)          # a constant that stays in a register takes no unit. Whether clang sets it afresh is clang's choice
 
     def test_three_loops(self):
         want = KNOWN["programs"]["three_loops"]

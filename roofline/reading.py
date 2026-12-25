@@ -154,8 +154,8 @@ def steps(point, chip, cores, ls, ghz=None) -> list:
                                 "if": "the loop is a matrix multiply. It is the only thing that unit was measured with here.", "lifts": "arithmetic"})
     did, other = sum((point.get("turns") or {}).values()), point.get("beside") or 0
     if did and other > 0.25 * did and near("arithmetic") and by["arithmetic"]["seconds"] < NEAR * T:
-        out.append({"id": "copies", "do": f"Fewer copies, shuffles and conversions between vector registers: {other:,.0f} beside {did:,.0f} instructions of arithmetic.", "most": _left(T, _least(ls)),
-                    "if": "they take the same units as the arithmetic. On an Apple M3 copies did, in a polynomial whose multiply-adds each needed a fresh copy of a constant: written so that each result stays where it is added up, it went from 48 to 87% of the ceiling.", "lifts": "arithmetic"})
+        out.append({"id": "shuffles", "do": f"Fewer shuffles, conversions and constants set in the loop: {other:,.0f} beside {did:,.0f} instructions of arithmetic.", "most": _left(T, _least(ls)),
+                    "if": "they take turns on the same units as the arithmetic. Most do on this core.", "lifts": "arithmetic"})
     for i, level in enumerate(levels):
         x = by.get(level)
         if not x or level in ("l1", "shared") or x["seconds"] < 0.2 * T or not near(level):
@@ -188,6 +188,8 @@ def steps(point, chip, cores, ls, ghz=None) -> list:
 
 
 def _times(x):
+    if x < 1.2:
+        return f"{x:.2f}x"
     return f"{x:.1f}x" if x < 10 else f"{x:.0f}x"
 
 

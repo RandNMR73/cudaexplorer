@@ -82,6 +82,6 @@ def ops(text):
 
 
 def beside(op, text):
-    """An instruction on vector or floating-point registers that does no operation and touches no memory: a copy, a shuffle, a conversion, a comparison."""
-    first = op.args[0] if op.args else ""
-    return bool(not op.mem and op.kind not in ("branch",) and re.match(r"(v\d+|[bhsdq]\d+)\b", first) and not ops(text))
+    """An instruction that takes a floating-point unit and does no operation: a shuffle, a conversion, a comparison, setting a constant. A whole copy of a
+    register and a zero aren't among them: they never reach a unit (cpu/arm64.py; measured on an M3, one copy for each multiply-add slows nothing)."""
+    return bool(op.kind == "fp" and not op.mem and not ops(text))

@@ -138,7 +138,7 @@
       ...list("Certain", r.certain), ...list("Not certain", r.uncertain),
       h("details", {}, h("summary", {}, "Counts"), h("dl", { class: "facts" }, ...Object.entries(p.ops || {}).flatMap(([k, v]) => [h("dt", {}, k.split(".").join(" ")), h("dd", {}, Math.round(v).toLocaleString("en-US") + " operations")]),
         ...(p.whole_number ? [h("dt", {}, "Whole numbers"), h("dd", {}, `${p.whole_number.toLocaleString("en-US")} instructions, not counted as operations`)] : []),
-        ...(p.beside ? [h("dt", {}, "Copies and the like"), h("dd", {}, `${p.beside.toLocaleString("en-US")} instructions on vector registers that do no operation`)] : []),
+        ...(p.beside ? [h("dt", {}, "Shuffles and the like"), h("dd", {}, `${p.beside.toLocaleString("en-US")} instructions that take a floating-point unit and do no operation`)] : []),
         ...Object.entries(p.bytes || {}).flatMap(([k, b]) => [h("dt", {}, levelName(k)), h("dd", {}, b.read == null ? "Not known" : `${b.read.toLocaleString("en-US")} bytes read, ${(b.written || 0).toLocaleString("en-US")} written `, b.read == null ? null : kind(b.source))]))),
       D.chip.ceilings.length ? h("details", {}, h("summary", {}, `Ceilings of the ${D.chip.name}`), ceilings()) : null,
       D.notes.length ? h("details", { open: true }, h("summary", {}, "Notes"), h("ul", {}, D.notes.map((x) => h("li", {}, rich(x))))) : null].filter(Boolean));
