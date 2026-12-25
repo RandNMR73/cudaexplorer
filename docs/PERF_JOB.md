@@ -31,7 +31,7 @@ Without it the limits come from the folder `topology` that `job/capture.sh` make
   whatever is closer than the clocks' error stays "not split". So do broadcast, reduce, gather and scatter.
 - **One clock.** Each exchange bounds how far two clocks are apart: a rank can't leave before another came. Offset and drift are fitted to the exits, and the error
   shown is the distance to those bounds, not a spread. A barrier in every step makes it small; with long exchanges only, it is as large as the shortest of them.
-- **Late.** A rank is late in a step when its own time (without waiting) is above the middle one's by 2% of the step, and by more than many healthy ranks scatter.
+- **Late.** A rank is late in a step when its own time (without waiting, and without exchanges that can't be split into waiting and moving) is above the middle one's by 2% of the step, and by more than many healthy ranks scatter.
   The same one in most steps is "always". Several slow at once, such as all of one machine, are found together.
 - **Why it is late.** Its input, its host's work, more items or kernels than the others, or slower at the same work. If the recording doesn't say how much work each rank
   had, it says that these can't be told apart. Ranks at the ends of a slow link aren't blamed for it.
@@ -52,7 +52,7 @@ SCALE_TABLE
 ## How it is tested
 
 `job/planted/answers.json` was written before the recordings it is about. They are **made up** by `job/planted/make.py`, and say so in every file, answer and page.
-Each saving is held against the same job without its fault. The file also says what came out wrong at first, and which cases the reasoning was changed on.
+Each saving is held against the same job without its fault. The file also says what came out wrong at first, and which cases the reasoning was changed on. A third set, `third_set.json`, was written last and run once, untouched: five of its six cases came out right, and the sixth showed a fault that is now fixed.
 `job/examples/` has two real jobs with faults put in, and `expected.json` was written before they first ran. Its answers for the C job were wrong at first and the profiler right: only one rank had a warm row, and rows of zeros are faster on that Mac. `first_run` there says what came out.
 
     /usr/bin/python3 job/tests/test_job.py       # a few seconds

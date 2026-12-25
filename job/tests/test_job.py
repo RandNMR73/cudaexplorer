@@ -25,7 +25,7 @@ import make  # noqa: E402
 import mark  # noqa: E402
 import record  # noqa: E402
 
-CASES = json.loads((HERE.parent / "planted/answers.json").read_text(encoding="utf-8"))["cases"]
+CASES = {k: v for f in ("answers", "third_set") for k, v in json.loads((HERE.parent / f"planted/{f}.json").read_text(encoding="utf-8"))["cases"].items()}
 MADE = {}
 
 

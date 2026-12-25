@@ -68,5 +68,6 @@
    "first": "overlap",
    "say": "16 healthy GPUs on 2 machines whose clocks are 7 ms apart; a third of each step is moving data"
   }
- }
+ },
+ "since": "e4 showed a fault in the reasoning: exchange time that can't be split into waiting and moving counted as a rank's own time, so a machine whose clock nothing ties looked late. It is left out now, and e4 comes out right. All six are ordinary tests from here on, and no longer blind ones."
 }

@@ -246,6 +246,7 @@ def second(args):
             exposed = r[7]
             seen = 0 if w is None else max(0, exposed - moving)         # the part of the waiting that nothing hid for certain
             per[r[2], r[3]][0] += seen
+            per[r[2], r[3]][1] += exposed if w is None else 0
             tot["wait"] += seen
             tot["maybe"] += 0 if w is None else min(exposed, w)
             tot["unsplit"] += exposed if w is None else 0
@@ -277,7 +278,7 @@ def second(args):
             y[0], y[1], y[2] = y[0] + 1, y[1] + length, max(y[2], length)
             if kept:
                 detail += length
-                own = length - wait
+                own = length - wait - (min(per[s[0], s[1]][1], s[5] - wait))          # an exchange that can't be split may be all waiting, so it is no sign that this rank is late
                 y[3], y[7] = y[3] + own, y[7] + 1
                 y[8] = length if (own, -p.rank) > (y[4], -y[5]) else y[8]
                 (y[4], _, y[5]), (y[6], _, _) = sorted([(y[4], -y[5], y[5]), (y[6], 1, -1), (own, -p.rank, p.rank)], reverse=True)[:2]
