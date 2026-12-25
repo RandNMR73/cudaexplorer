@@ -392,23 +392,28 @@ class ByWayOfVerilator(unittest.TestCase, Made):
         file.write_text(was[:was.rindex("endmodule")] + text + "\nendmodule\n")
         self.assertEqual([x["title"] for x in ask(d, "cycles=3")["data"]["properties"]], ["my_rule"])
 
-    def test_a_planted_fault_in_abacus_itself(self):
+    def in_abacus(self, fault):
         text = "\n  kept: assert property (@(posedge clk) disable iff (rst) step |=> wave[0]);\n  crossed: assert property (@(posedge clk) disable iff (rst) moving == (wave != 0));\nendmodule"
-        for fault in (False, True):
-            d = Path(tempfile.mkdtemp(dir=HOME)) / "d"
-            shutil.copytree(ROOT / "perf" / "backends" / "rtl" / "designs" / "abacus", d)
-            grid = (d / "grid.sv").read_text().rstrip()
-            self.assertTrue(grid.endswith("endmodule"))
-            grid = grid[:-len("\nendmodule")] + text + "\n"
-            if fault:
-                self.assertEqual(grid.count("{wave[2*GRID-3:0], step}"), 1)
-                grid = grid.replace("{wave[2*GRID-3:0], step}", "{wave[2*GRID-3:0], step && !last}")
-            (d / "grid.sv").write_text(grid)
-            line = next(n for n, t in enumerate(grid.splitlines(), 1) if "kept:" in t)
-            got = ask(d, "block=grid")
-            want = {"kept": ("fails", 2), "crossed": ("proven", None)} if fault else {"kept": ("proven", None), "crossed": ("proven", None)}
-            self.assertEqual(self.answers(got), want, got["answer"])
-            self.assertEqual([(Path(m["file"]).name, m["line"]) for m in got["messages"] if m["level"] == "error"], [("grid.sv", line)] if fault else [])
+        d = Path(tempfile.mkdtemp(dir=HOME)) / "d"
+        shutil.copytree(ROOT / "perf" / "backends" / "rtl" / "designs" / "abacus", d)
+        grid = (d / "grid.sv").read_text().rstrip()
+        self.assertTrue(grid.endswith("endmodule"))
+        grid = grid[:-len("\nendmodule")] + text + "\n"
+        if fault:
+            self.assertEqual(grid.count("{wave[2*GRID-3:0], step}"), 1)
+            grid = grid.replace("{wave[2*GRID-3:0], step}", "{wave[2*GRID-3:0], step && !last}")
+        (d / "grid.sv").write_text(grid)
+        line = next(n for n, t in enumerate(grid.splitlines(), 1) if "kept:" in t)
+        got = ask(d, "block=grid")
+        want = {"kept": ("fails", 2), "crossed": ("proven", None)} if fault else {"kept": ("proven", None), "crossed": ("proven", None)}
+        self.assertEqual(self.answers(got), want, got["answer"])
+        self.assertEqual([(Path(m["file"]).name, m["line"]) for m in got["messages"] if m["level"] == "error"], [("grid.sv", line)] if fault else [])
+
+    def test_two_properties_that_hold_in_abacus(self):
+        self.in_abacus(False)
+
+    def test_a_planted_fault_in_abacus(self):
+        self.in_abacus(True)
 
 
 @unittest.skipUnless(HAVE, "Needs Yosys, SBY and Z3.")
