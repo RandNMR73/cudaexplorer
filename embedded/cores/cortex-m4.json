@@ -6,7 +6,8 @@
   {
    "id": "core",
    "name": "Cortex-M4",
-   "about": "An in-order core with three stages: fetch, decode, execute."
+   "about": "An in-order core with three stages: fetch, decode, execute.",
+   "order": "in"
   }
  ],
  "pipeline": [
@@ -564,7 +565,23 @@
     "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
     "note": "One instruction at a time, each taking the 1 cycle of the table."
    },
-   "example": "add r0, r1, r2, lsl #3"
+   "example": "add r0, r1, r2, lsl #3",
+   "feeds": [
+    {
+     "to": [
+      "load",
+      "store"
+     ],
+     "as": "address",
+     "latency": {
+      "value": 2,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+      "note": "Arm 100166_0001, section 3.3.3: 1 cycle lost when an address comes from the calculation just before."
+     }
+    }
+   ]
   },
   {
    "id": "shift",
@@ -886,7 +903,14 @@
     "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
     "note": "1 / 3 cycles."
    },
-   "example": "vfma.f32 s0, s1, s2"
+   "example": "vfma.f32 s0, s1, s2",
+   "late": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.cse.scu.edu/~dlewis/book3/docs/Cortex-M4%20Proc%20Tech%20Ref%20Manual.pdf",
+    "note": "Arm 100166_0001, table 7-1, notes: a multiply-add wants the number it adds to 1 cycle later."
+   }
   },
   {
    "id": "fdiv",

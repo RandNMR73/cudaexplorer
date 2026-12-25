@@ -576,7 +576,8 @@
   {
    "id": "core",
    "name": "Cortex-A53",
-   "about": "In order, two instructions wide, eight steps from fetch to finish for integer work."
+   "about": "In order, two instructions wide, eight steps from fetch to finish for integer work.",
+   "order": "in"
   }
  ],
  "pipeline": [
@@ -869,7 +870,23 @@
      "says": "joined",
      "kind": "documented",
      "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
-     "note": "Chips and Cheese: plain integer work pairs. GCC's table agrees."
+     "note": "Chips and Cheese: plain integer work pairs. GCC's table agrees.",
+     "first": [
+      "int",
+      "shift",
+      "shifted",
+      "flags",
+      "move",
+      "bits"
+     ],
+     "second": [
+      "int",
+      "shift",
+      "shifted",
+      "flags",
+      "move",
+      "bits"
+     ]
     },
     {
      "text": "add x0, x1, x2 + add x3, x0, x4",
@@ -890,91 +907,230 @@
      "says": "joined",
      "kind": "documented",
      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
-     "note": "GCC lets a branch go in either slot, and flags reach it with a bypass of 0 cycles."
+     "note": "GCC lets a branch go in either slot, and flags reach it with a bypass of 0 cycles.",
+     "first": [
+      "int",
+      "shift",
+      "shifted",
+      "flags",
+      "move",
+      "bits"
+     ],
+     "second": [
+      "branch"
+     ]
     },
     {
      "text": "add x0, x1, x2 + str x0, [x3]",
      "says": "joined",
      "kind": "documented",
      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
-     "note": "GCC's bypass from ALU to stored data is 0 cycles. This doesn't hold when the result is the address."
+     "note": "GCC's bypass from ALU to stored data is 0 cycles. This doesn't hold when the result is the address.",
+     "first": [
+      "int",
+      "shift",
+      "shifted",
+      "flags",
+      "move",
+      "bits"
+     ],
+     "second": [
+      "store"
+     ],
+     "second_like": "^st(r|ur)[bh]?\\s+[wx]"
     },
     {
      "text": "ldr x0, [x1] + add x2, x3, x4",
      "says": "joined",
      "kind": "documented",
      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
-     "note": "GCC lets a single load use either slot, and the add the other."
+     "note": "GCC lets a single load use either slot, and the add the other.",
+     "first": [
+      "load"
+     ],
+     "second": [
+      "int",
+      "shift",
+      "shifted",
+      "flags",
+      "move",
+      "bits"
+     ],
+     "both": true,
+     "first_like": "^ld(r|ur)(s?[bhw])?\\s+[wx]"
     },
     {
      "text": "ldr x0, [x1] + ldr x2, [x3]",
      "says": "kept",
      "kind": "documented",
      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
-     "note": "There is one address unit, so two loads, two stores or one of each never start together. Chips and Cheese measured the same."
+     "note": "There is one address unit, so two loads, two stores or one of each never start together. Chips and Cheese measured the same.",
+     "first": [
+      "load",
+      "store"
+     ],
+     "second": [
+      "load",
+      "store"
+     ]
     },
     {
      "text": "ldp x0, x1, [x2] + add x3, x4, x5",
      "says": "kept",
      "kind": "documented",
      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
-     "note": "GCC gives a pair load both slots in its first cycle."
+     "note": "GCC gives a pair load both slots in its first cycle.",
+     "first": [
+      "load"
+     ],
+     "first_like": "^ldp\\b",
+     "second": [
+      "all"
+     ]
     },
     {
      "text": "ldr q0, [x1] + add x3, x4, x5",
      "says": "kept",
      "kind": "documented",
      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
-     "note": "GCC gives a 128-bit load both slots in its first cycle."
+     "note": "GCC gives a 128-bit load both slots in its first cycle.",
+     "first": [
+      "load"
+     ],
+     "first_like": "^ld(r|ur)\\s+q",
+     "second": [
+      "all"
+     ]
     },
     {
      "text": "mul x0, x1, x2 + mul x3, x4, x5",
      "says": "kept",
      "kind": "documented",
      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
-     "note": "There is one integer multiplier."
+     "note": "There is one integer multiplier.",
+     "first": [
+      "mul"
+     ],
+     "second": [
+      "mul"
+     ]
     },
     {
      "text": "mul x0, x1, x2 + b label",
      "says": "kept",
      "kind": "documented",
      "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
-     "note": "Measured by Chips and Cheese, about 0.7 instructions a cycle when mixed. GCC's table would let the two pair."
+     "note": "Measured by Chips and Cheese, about 0.7 instructions a cycle when mixed. GCC's table would let the two pair.",
+     "first": [
+      "mul"
+     ],
+     "second": [
+      "branch"
+     ],
+     "only": "by one measurement, against GCC's table"
     },
     {
      "text": "b.eq label + cbz x0, label",
      "says": "kept",
      "kind": "documented",
      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
-     "note": "There is one branch unit."
+     "note": "There is one branch unit.",
+     "first": [
+      "branch",
+      "jump"
+     ],
+     "second": [
+      "branch",
+      "jump"
+     ]
     },
     {
      "text": "fadd d0, d1, d2 + fmul d3, d4, d5",
      "says": "joined",
      "kind": "documented",
      "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
-     "note": "Chips and Cheese: scalar floating-point adds and multiplies pair. GCC has two 64-bit halves for this."
+     "note": "Chips and Cheese: scalar floating-point adds and multiplies pair. GCC has two 64-bit halves for this.",
+     "first": [
+      "fp",
+      "fmul",
+      "fmadd"
+     ],
+     "second": [
+      "fp",
+      "fmul",
+      "fmadd"
+     ],
+     "first_like": "\\s[sd]\\d",
+     "second_like": "\\s[sd]\\d"
     },
     {
      "text": "fadd v0.4s, v1.4s, v2.4s + fadd v3.4s, v4.4s, v5.4s",
      "says": "kept",
      "kind": "documented",
      "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
-     "note": "A 128-bit instruction uses both 64-bit halves. GCC says the same."
+     "note": "A 128-bit instruction uses both 64-bit halves. GCC says the same.",
+     "first": [
+      "simd",
+      "vmul",
+      "fp",
+      "fmul",
+      "fmadd"
+     ],
+     "second": [
+      "simd",
+      "vmul",
+      "fp",
+      "fmul",
+      "fmadd"
+     ],
+     "first_like": "\\.(16b|8h|4s|2d)\\b",
+     "second_like": "\\.(16b|8h|4s|2d)\\b"
     },
     {
      "text": "fadd v0.4s, v1.4s, v2.4s + fadd d3, d4, d5",
      "says": "kept",
      "kind": "documented",
      "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
-     "note": "Chips and Cheese: a 128-bit instruction doesn't start beside a scalar floating-point one."
+     "note": "Chips and Cheese: a 128-bit instruction doesn't start beside a scalar floating-point one.",
+     "first": [
+      "simd",
+      "vmul",
+      "fp",
+      "fmul",
+      "fmadd"
+     ],
+     "second": [
+      "fp",
+      "fmul",
+      "fmadd"
+     ],
+     "first_like": "\\.(16b|8h|4s|2d)\\b",
+     "second_like": "\\s[sd]\\d",
+     "both": true
     },
     {
      "text": "fadd v0.4s, v1.4s, v2.4s + add x0, x1, x2",
      "says": "unknown",
      "kind": "unknown",
      "source": "https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important",
-     "note": "The sources disagree: Chips and Cheese says 128-bit instructions don't pair, GCC only asks that they go first of the two."
+     "note": "The sources disagree: Chips and Cheese says 128-bit instructions don't pair, GCC only asks that they go first of the two.",
+     "first": [
+      "simd",
+      "vmul",
+      "fp",
+      "fmul",
+      "fmadd"
+     ],
+     "second": [
+      "int",
+      "shift",
+      "shifted",
+      "flags",
+      "move",
+      "bits"
+     ],
+     "first_like": "\\.(16b|8h|4s|2d)\\b",
+     "both": true
     },
     {
      "text": "add x0, x1, x2 + add x0, x3, x4",
@@ -988,7 +1144,13 @@
      "says": "kept",
      "kind": "documented",
      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
-     "note": "There is one divider, and GCC lets a divide start only as the first of a pair."
+     "note": "There is one divider, and GCC lets a divide start only as the first of a pair.",
+     "first": [
+      "all"
+     ],
+     "second": [
+      "div"
+     ]
     }
    ],
    "about": "Two neighbours start in the same cycle when the second doesn't need the first one's result and both find a free unit."
@@ -1707,7 +1869,94 @@
     "by": "LLVM",
     "note": "As llvm-mca 23.1.8 reports it."
    },
-   "example": "add x0, x1, x2"
+   "example": "add x0, x1, x2",
+   "feeds": [
+    {
+     "to": [
+      "int",
+      "flags",
+      "move",
+      "bits"
+     ],
+     "latency": {
+      "value": 1,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "Bypass from ALU to ALU."
+     }
+    },
+    {
+     "to": [
+      "shifted"
+     ],
+     "latency": {
+      "value": 1,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "1 when only the plain input waits, 2 for the one to be shifted. The lower one is kept here."
+     }
+    },
+    {
+     "to": [
+      "shift"
+     ],
+     "latency": {
+      "value": 2,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "Bypass from ALU to shift."
+     }
+    },
+    {
+     "to": [
+      "store"
+     ],
+     "as": "data",
+     "latency": {
+      "value": 0,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "Bypass from ALU to stored data."
+     }
+    },
+    {
+     "to": [
+      "load",
+      "store"
+     ],
+     "as": "address",
+     "latency": {
+      "value": 3,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "No bypass is listed, so the full latency."
+     }
+    },
+    {
+     "to": [
+      "branch",
+      "jump"
+     ],
+     "latency": {
+      "value": 0,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "Bypass from ALU to branch."
+     }
+    }
+   ]
   },
   {
    "id": "shift",
@@ -1729,7 +1978,82 @@
     "by": "LLVM",
     "note": "As llvm-mca 23.1.8 reports it. GCC lets shifts by a register start only one a cycle."
    },
-   "example": "lsl x0, x1, #3"
+   "example": "lsl x0, x1, #3",
+   "feeds": [
+    {
+     "to": [
+      "int",
+      "flags",
+      "move",
+      "bits"
+     ],
+     "latency": {
+      "value": 0,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "Bypass from shift to plain ALU work."
+     }
+    },
+    {
+     "to": [
+      "shift",
+      "shifted"
+     ],
+     "latency": {
+      "value": 1,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "Bypass from shift to shift."
+     }
+    },
+    {
+     "to": [
+      "store"
+     ],
+     "as": "data",
+     "latency": {
+      "value": 0,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "Bypass from shift to stored data."
+     }
+    },
+    {
+     "to": [
+      "load",
+      "store"
+     ],
+     "as": "address",
+     "latency": {
+      "value": 2,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "No bypass is listed, so the full latency."
+     }
+    },
+    {
+     "to": [
+      "branch",
+      "jump"
+     ],
+     "latency": {
+      "value": 0,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "Bypass from shift to branch."
+     }
+    }
+   ]
   },
   {
    "id": "shifted",
@@ -1751,7 +2075,94 @@
     "by": "LLVM",
     "note": "As llvm-mca 23.1.8 reports it."
    },
-   "example": "add x0, x1, x2, lsl #3"
+   "example": "add x0, x1, x2, lsl #3",
+   "feeds": [
+    {
+     "to": [
+      "int",
+      "flags",
+      "move",
+      "bits"
+     ],
+     "latency": {
+      "value": 1,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "Bypass from ALU to ALU."
+     }
+    },
+    {
+     "to": [
+      "shifted"
+     ],
+     "latency": {
+      "value": 1,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "1 when only the plain input waits, 2 for the one to be shifted. The lower one is kept here."
+     }
+    },
+    {
+     "to": [
+      "shift"
+     ],
+     "latency": {
+      "value": 2,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "Bypass from ALU to shift."
+     }
+    },
+    {
+     "to": [
+      "store"
+     ],
+     "as": "data",
+     "latency": {
+      "value": 0,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "Bypass from ALU to stored data."
+     }
+    },
+    {
+     "to": [
+      "load",
+      "store"
+     ],
+     "as": "address",
+     "latency": {
+      "value": 3,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "No bypass is listed, so the full latency."
+     }
+    },
+    {
+     "to": [
+      "branch",
+      "jump"
+     ],
+     "latency": {
+      "value": 0,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "Bypass from ALU to branch."
+     }
+    }
+   ]
   },
   {
    "id": "flags",
@@ -1773,7 +2184,94 @@
     "by": "LLVM",
     "note": "A plain integer instruction in the table."
    },
-   "example": "cmp x0, x1"
+   "example": "cmp x0, x1",
+   "feeds": [
+    {
+     "to": [
+      "int",
+      "flags",
+      "move",
+      "bits"
+     ],
+     "latency": {
+      "value": 1,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "Bypass from ALU to ALU."
+     }
+    },
+    {
+     "to": [
+      "shifted"
+     ],
+     "latency": {
+      "value": 1,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "1 when only the plain input waits, 2 for the one to be shifted. The lower one is kept here."
+     }
+    },
+    {
+     "to": [
+      "shift"
+     ],
+     "latency": {
+      "value": 2,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "Bypass from ALU to shift."
+     }
+    },
+    {
+     "to": [
+      "store"
+     ],
+     "as": "data",
+     "latency": {
+      "value": 0,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "Bypass from ALU to stored data."
+     }
+    },
+    {
+     "to": [
+      "load",
+      "store"
+     ],
+     "as": "address",
+     "latency": {
+      "value": 3,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "No bypass is listed, so the full latency."
+     }
+    },
+    {
+     "to": [
+      "branch",
+      "jump"
+     ],
+     "latency": {
+      "value": 0,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "Bypass from ALU to branch."
+     }
+    }
+   ]
   },
   {
    "id": "move",
@@ -1795,7 +2293,94 @@
     "by": "Chips and Cheese",
     "note": "Chips and Cheese lists register copies among the instructions that pair."
    },
-   "example": "mov x0, x1"
+   "example": "mov x0, x1",
+   "feeds": [
+    {
+     "to": [
+      "int",
+      "flags",
+      "move",
+      "bits"
+     ],
+     "latency": {
+      "value": 1,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "Bypass from ALU to ALU."
+     }
+    },
+    {
+     "to": [
+      "shifted"
+     ],
+     "latency": {
+      "value": 1,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "1 when only the plain input waits, 2 for the one to be shifted. The lower one is kept here."
+     }
+    },
+    {
+     "to": [
+      "shift"
+     ],
+     "latency": {
+      "value": 2,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "Bypass from ALU to shift."
+     }
+    },
+    {
+     "to": [
+      "store"
+     ],
+     "as": "data",
+     "latency": {
+      "value": 0,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "Bypass from ALU to stored data."
+     }
+    },
+    {
+     "to": [
+      "load",
+      "store"
+     ],
+     "as": "address",
+     "latency": {
+      "value": 3,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "No bypass is listed, so the full latency."
+     }
+    },
+    {
+     "to": [
+      "branch",
+      "jump"
+     ],
+     "latency": {
+      "value": 0,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "Bypass from ALU to branch."
+     }
+    }
+   ]
   },
   {
    "id": "bits",
@@ -1817,7 +2402,94 @@
     "by": "LLVM",
     "note": "As llvm-mca 23.1.8 reports it."
    },
-   "example": "clz x0, x1"
+   "example": "clz x0, x1",
+   "feeds": [
+    {
+     "to": [
+      "int",
+      "flags",
+      "move",
+      "bits"
+     ],
+     "latency": {
+      "value": 1,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "Bypass from ALU to ALU."
+     }
+    },
+    {
+     "to": [
+      "shifted"
+     ],
+     "latency": {
+      "value": 1,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "1 when only the plain input waits, 2 for the one to be shifted. The lower one is kept here."
+     }
+    },
+    {
+     "to": [
+      "shift"
+     ],
+     "latency": {
+      "value": 2,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "Bypass from ALU to shift."
+     }
+    },
+    {
+     "to": [
+      "store"
+     ],
+     "as": "data",
+     "latency": {
+      "value": 0,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "Bypass from ALU to stored data."
+     }
+    },
+    {
+     "to": [
+      "load",
+      "store"
+     ],
+     "as": "address",
+     "latency": {
+      "value": 3,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "No bypass is listed, so the full latency."
+     }
+    },
+    {
+     "to": [
+      "branch",
+      "jump"
+     ],
+     "latency": {
+      "value": 0,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "Bypass from ALU to branch."
+     }
+    }
+   ]
   },
   {
    "id": "mul",
@@ -1849,7 +2521,74 @@
     "by": "LLVM",
     "note": "As llvm-mca 23.1.8 reports it."
    },
-   "example": "mul x0, x1, x2"
+   "example": "mul x0, x1, x2",
+   "late": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+    "by": "GCC",
+    "note": "4 to a number to multiply, 1 to the sum of the next multiply-add."
+   },
+   "feeds": [
+    {
+     "to": [
+      "int",
+      "flags",
+      "move",
+      "bits"
+     ],
+     "latency": {
+      "value": 2,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "Bypass from multiply to plain ALU work."
+     }
+    },
+    {
+     "to": [
+      "shift",
+      "shifted"
+     ],
+     "latency": {
+      "value": 3,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "Bypass from multiply to a shift."
+     }
+    },
+    {
+     "to": [
+      "store"
+     ],
+     "as": "data",
+     "latency": {
+      "value": 1,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "Bypass from multiply to stored data."
+     }
+    },
+    {
+     "to": [
+      "mul"
+     ],
+     "latency": {
+      "value": 4,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "No bypass is listed for a number to multiply, so the full latency."
+     }
+    }
+   ]
   },
   {
    "id": "div",
@@ -1929,7 +2668,68 @@
     "by": "Chips and Cheese",
     "note": "Measured by the author on the Cortex-A53 cores of an Amlogic S922X, not on a Raspberry Pi."
    },
-   "example": "ldr x0, [x1]"
+   "example": "ldr x0, [x1]",
+   "feeds": [
+    {
+     "to": [
+      "int",
+      "flags",
+      "move",
+      "bits"
+     ],
+     "latency": {
+      "value": 2,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "Bypass from a single load to plain ALU work. A pair load takes 3."
+     }
+    },
+    {
+     "to": [
+      "shift",
+      "shifted"
+     ],
+     "latency": {
+      "value": 3,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "Bypass from a single load to a shift."
+     }
+    },
+    {
+     "to": [
+      "store"
+     ],
+     "as": "data",
+     "latency": {
+      "value": 1,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "Bypass from load to stored data."
+     }
+    },
+    {
+     "to": [
+      "load",
+      "store"
+     ],
+     "as": "address",
+     "latency": {
+      "value": 3,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+      "by": "GCC",
+      "note": "Bypass from a load to the next address."
+     }
+    }
+   ]
   },
   {
    "id": "store",
@@ -2059,7 +2859,15 @@
     "by": "GCC",
     "note": "One in each half."
    },
-   "example": "fmadd d0, d1, d2, d3"
+   "example": "fmadd d0, d1, d2, d3",
+   "late": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/arm/cortex-a53.md",
+    "by": "GCC",
+    "note": "8 to a number to multiply, 4 to the sum of the next multiply-add."
+   }
   },
   {
    "id": "fdiv",
@@ -2185,7 +2993,7 @@
  "notes": [
   "Arm gives its optimization guide for this core only to chip makers. Pairing and latencies here come from GCC's and LLVM's tables and from measurements by Chips and Cheese and 7-cpu.com.",
   "Latencies count from one instruction's start to the start of one that uses its result, with the shortcut between units taken. The compilers' own tables show the longer time to the register file.",
-  "The core runs in order. The model in core/model.py lets the oldest ready instruction go first, so without a rule for order its answer for this core is a lower limit.",
+  "The core runs in order. core/model.py follows that, with the pairs and shortcuts sourced here. Where a source leaves a pair open the pair starts, so its answer is a lower limit. It hasn't been compared with a real board, so no page shows a time from it.",
   "The eight steps are given by Chips and Cheese, https://chipsandcheese.com/p/arms-cortex-a53-tiny-but-important.",
   "No document gives the cache sizes for the RP3A0 by name. They are those of the BCM2837, whose silicon it shares."
  ]

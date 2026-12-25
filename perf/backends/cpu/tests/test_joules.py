@@ -57,6 +57,68 @@ class FitTest(unittest.TestCase):
         self.assertEqual((joules.yardstick(p, 1e9), joules.yardstick(p, 9e9)), (0.30, 0.34))
 
 
+def sitting(yard=1.0, clocks=(3.0,), odd=1.0, seed=1):
+    """A sitting's raw lines. Work costs in proportion to the clock; `yard` is what the yardstick reads of what it should, `odd` what the x_ loops do at the first clock."""
+    rand, out = random.Random(seed), []
+    names = [f"e_{i}" for i in range(6)] + [f"x_{i}" for i in range(5)]
+    for ghz in clocks:
+        def line(name, each):
+            ins, cyc = 3 * 10 ** 7, 2 * 10 ** 7
+            nj = ins * each * ghz / 3 * rand.uniform(0.99, 1.01)
+            return f"P {name} 1 1000 {ins} {cyc} 0 0 {nj:.0f} 0 {cyc / ghz / joules.TICK:.0f} 0"
+        for _ in range(4):
+            for i, n in enumerate(names):
+                out += [line("ref", 0.3 * yard), line(n, 0.2 + i / 20 * (odd if n[0] == "x" and ghz == clocks[0] else 1)), line("ref", 0.3 * yard)]
+    return "\n".join(out) + "\n"
+
+
+class SittingTest(unittest.TestCase):
+    """What happened on 25 December 2026: another compiler's version of the yardstick read a quarter low, and nothing in its own sitting showed it."""
+
+    def test_sittings_that_agree(self):
+        self.assertLess(joules.agree([joules.units(sitting(seed=i)) for i in range(3)]), 0.02)
+        self.assertIsNone(joules.agree([joules.units(sitting())]))
+
+    def test_a_yardstick_that_reads_a_quarter_low_is_refused(self):
+        good, low = [joules.units(sitting(seed=i)) for i in range(2)], joules.units(sitting(0.75, seed=5))
+        for each, known in (([*good, low], None), ([good[0], low], None), ([low], good[0])):
+            with self.assertRaisesRegex(joules.Refused, "yardstick"):
+                joules.agree(each, known)
+
+    def test_the_command_refuses_it_and_keeps_nothing(self):
+        import contextlib
+        import io
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            files = [Path(d, f"{i}.txt") for i in range(3)]
+            for i, f in enumerate(files):
+                f.write_text(sitting(0.75 if i == 2 else 1.0, seed=i))
+            said = io.StringIO()
+            with mock.patch.object(joules.collect, "CACHE", Path(d, "kept", "x")), contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+                self.assertEqual(joules.main(["--fit", *map(str, files), "--keep"]), 1)
+            self.assertFalse(Path(d, "kept").exists())
+            self.assertIn("1.33x", said.getvalue())
+
+    def test_one_sitting_alone_makes_the_error_wider(self):
+        self.assertGreater(joules.off({"error": {"held": 0.05, "between": None}}), joules.off({"error": {"held": 0.05, "between": 0.02}}))
+        self.assertGreaterEqual(joules.off({"error": {"held": 0.0}}), joules.APART)
+
+    def test_the_clocks_curve_and_its_error(self):
+        clock, apart = joules.by_clock([sitting(clocks=(2.0, 3.0), seed=i) for i in range(2)])
+        self.assertAlmostEqual(clock[0][1] / clock[1][1], 2 / 3, delta=0.02)
+        self.assertLess(apart, 0.03)
+        self.assertGreater(joules.by_clock([sitting(clocks=(2.0, 3.0), odd=2)])[1], 0.1)
+
+    def test_a_cost_at_one_clock_is_no_surer_than_the_curve(self):
+        p = {"clock": [[2.0, 0.2, 9], [3.0, 0.3, 9]], "hz": 3e9, "ref": 0.3, "error": {"clock": 0.15}}
+        with mock.patch.object(joules, "prices", lambda: p):
+            got = spend.steady({"each": [(1.0, 2e9), (1.01, 2e9)]})
+            self.assertLessEqual(got["low"], 1.5 * 0.85)
+            self.assertGreaterEqual(got["high"], 1.515 * 1.15)
+            p["error"]["clock"] = None
+            self.assertIsNone(spend.steady({"each": [(1.0, 2e9)]}))
+
+
 class CountTest(unittest.TestCase):
     def line(self, calls, nj, fast=10 ** 6, slow=0):
         return f"@perf joules {calls} {fast} {fast * 2} 20000 0 {nj} {slow} {slow} 0 0 {slow // 10}"
