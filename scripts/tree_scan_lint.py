@@ -55,8 +55,17 @@ LISTING_WORDS = re.compile(r"glob\(|iterdir\(|(?<!ast\.)walk\(|listdir\(|scandir
 PARSERS = {("ast", "parse"), ("tokenize", "tokenize"), ("tokenize", "generate_tokens"), ("pkgutil", "walk_packages"),
            ("pkgutil", "iter_modules")}
 #: the tests the rules catch that are not scans of the tree: {repo-relative test id: why}
+#: these do scan the tree, but the explorers' tests are plain unittest files that must run without pytest, and are always run whole
+EXPLORERS = "a scan in a unittest file that runs without pytest, so it can't carry the mark"
 NOT_SCANS: dict = {
     # "extra-tests/<unit>/test_x.py::test_y": "why the rules catch it although it scans no tree",
+    "explorer_tests/test_explorers.py::OldPython::test_every_file_compiles": EXPLORERS,
+    "explorer_tests/test_explorers.py::Server::test_every_page_has_a_place_for_the_bar": EXPLORERS,
+    "explorer_tests/test_pages.py::Pages::test_commands_on_a_page_work_from_any_folder": EXPLORERS,
+    "explorer_tests/test_pages.py::Pages::test_a_box_on_a_page_has_room_round_its_words": EXPLORERS,
+    "isa/tests/test_isa.py::Neutral::test_the_shared_files_name_no_hardware": EXPLORERS,
+    "perf/tests/test_front.py::NeutralTest::test_the_front_names_no_hardware": EXPLORERS,
+    "perf/tests/test_paste.py::Written::test_every_command_in_our_texts_names_a_script_and_a_verb_that_exist": EXPLORERS,
 }
 
 

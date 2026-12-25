@@ -439,6 +439,16 @@ class EnergyTest(Loop):
         self.assertIn("less time but more energy", d["energy"]["warning"])
         self.assertEqual(self.go("finish")["final"]["energy"]["verdict"], "more")
 
+    def test_two_clocks(self):
+        """Against an earlier run, what is missing is said. Beside each other at one clock, the counts decide, though the model's ranges touch."""
+        def cost(v, wide=0.001, **more):
+            return {"name": "energy", "unit": "J", "value": v, "low": v * (1 - wide), "high": v * (1 + wide), "samples": 3, "source": "estimate", **more}
+        got = attempts.spent({}, cost(10.0), cost(7.0, needs="this chip's prices"), False, None)
+        self.assertEqual(got["verdict"], "unclear")
+        self.assertIn("To take both to one clock it needs this chip's prices.", got["why"])
+        self.assertEqual(attempts.spent({}, cost(10.0, 0.2), cost(8.0, 0.2), True, None)["verdict"], "unclear")
+        self.assertEqual(attempts.spent({}, cost(10.0, 0.2), cost(8.0, 0.2), True, None, (cost(8.0), cost(10.0)))["verdict"], "less")
+
     def test_a_goal_by_energy(self):
         self.energy(14.0)
         g = self.change("--by", "energy")

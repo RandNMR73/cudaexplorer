@@ -134,6 +134,14 @@ ALLOWED: dict[str, dict[str, int]] = {
     # the megakernel's recorded Warp Timeline names SASS rows in a warning by a hash sign and the row's index in
     # parentheses after each point, which has a tracker number's shape
     "studio/kernelscope/demos/starting/llama1b_b200_sass/recorded/sm_100a/captures.tar.xz": {"tracker number": 5},
+    # made-up values the explorers' tests check: a folder with a space in its name, and an id, serial and home that the
+    # recorder and the readers must take out or shorten
+    "cpu/isa/tests/test_isa.py": {"macOS home path": 1},
+    "forensics/tests/test_forensics.py": {"GPU UUID": 1},
+    "perf/backends/linux/tests/test_linux.py": {"home path": 5},
+    "perf/backends/trace/tests/test_samples.py": {"home path": 9},
+    # AMD's own published sample, kept as AMD published it (THIRD_PARTY_NOTICES.md)
+    "perf/backends/amd/tests/saved/amd_pc_sampling_stochastic.csv": {"home path": 84},
 }
 
 # Lines that may stay whatever they name, by file: {path: the sha256 of the line}. Any other line of the file is checked.

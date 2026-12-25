@@ -6,7 +6,8 @@
   {
    "id": "core",
    "name": "Cortex-M7",
-   "about": "An in-order core that can start two instructions a cycle."
+   "about": "An in-order core that can start two instructions a cycle.",
+   "order": "in"
   }
  ],
  "pipeline": [
@@ -191,7 +192,14 @@
      "says": "joined",
      "kind": "documented",
      "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
-     "note": "ARM DDI 0489D, section 1.1 names pairs of two loads."
+     "note": "ARM DDI 0489D, section 1.1 names pairs of two loads.",
+     "first": [
+      "load"
+     ],
+     "second": [
+      "load"
+     ],
+     "only": "when one word is odd and the other even"
     },
     {
      "text": "two loads of odd or of even words",
@@ -205,98 +213,216 @@
      "says": "joined",
      "kind": "documented",
      "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
-     "note": "ARM DDI 0489D, section 1.1 names pairs of a load and a store."
+     "note": "ARM DDI 0489D, section 1.1 names pairs of a load and a store.",
+     "first": [
+      "load"
+     ],
+     "second": [
+      "store"
+     ],
+     "both": true
     },
     {
      "text": "str r0, [r2] + str r1, [r3]",
      "says": "kept",
      "kind": "documented",
      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
-     "note": "Documented by jnk0le, measured on an STM32H743. There is one way out for stores."
+     "note": "Documented by jnk0le, measured on an STM32H743. There is one way out for stores.",
+     "first": [
+      "store"
+     ],
+     "second": [
+      "store"
+     ]
     },
     {
      "text": "adds r0, r1, r2 + adds r3, r4, r5",
      "says": "joined",
      "kind": "documented",
      "source": "https://www.arm.com/-/media/Arm%20Developer%20Community/PDF/Processor%20Datasheets/Arm-Cortex-M7-Processor-Datasheet.pdf",
-     "note": "Datasheet, pages 3 and 7: two adders and two shifters."
+     "note": "Datasheet, pages 3 and 7: two adders and two shifters.",
+     "first": [
+      "int",
+      "carry",
+      "shift",
+      "flags",
+      "move"
+     ],
+     "second": [
+      "int",
+      "carry",
+      "shift",
+      "flags",
+      "move"
+     ]
     },
     {
      "text": "mul r0, r1, r2 + adds r3, r4, r5",
      "says": "joined",
      "kind": "documented",
      "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
-     "note": "ARM DDI 0489D, table 3-3, DISDI: a switch stops pairs whose first instruction is a multiply, so they pair normally."
+     "note": "ARM DDI 0489D, table 3-3, DISDI: a switch stops pairs whose first instruction is a multiply, so they pair normally.",
+     "first": [
+      "mul"
+     ],
+     "second": [
+      "int",
+      "carry",
+      "flags",
+      "move"
+     ]
     },
     {
      "text": "mul r0, r1, r2 + mul r3, r4, r5",
      "says": "kept",
      "kind": "documented",
      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
-     "note": "Documented by jnk0le, measured on an STM32H743. There is one multiplier."
+     "note": "Documented by jnk0le, measured on an STM32H743. There is one multiplier.",
+     "first": [
+      "mul"
+     ],
+     "second": [
+      "mul"
+     ]
     },
     {
      "text": "mul r0, r1, r2 + str r3, [r4]",
      "says": "kept",
      "kind": "documented",
      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
-     "note": "Documented by jnk0le, measured on an STM32H743. They don't pair."
+     "note": "Documented by jnk0le, measured on an STM32H743. They don't pair.",
+     "first": [
+      "mul"
+     ],
+     "second": [
+      "store"
+     ]
     },
     {
      "text": "uxtb r0, r1 + ubfx r2, r3, #1, #4",
      "says": "kept",
      "kind": "documented",
      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
-     "note": "Documented by jnk0le, measured on an STM32H743. Bit-field, small-number and byte-swap instructions don't pair with each other."
+     "note": "Documented by jnk0le, measured on an STM32H743. Bit-field, small-number and byte-swap instructions don't pair with each other.",
+     "first": [
+      "bits"
+     ],
+     "second": [
+      "bits"
+     ]
     },
     {
      "text": "add r0, r1, r2, lsl #3 + add r3, r4, r5, lsl #3",
      "says": "kept",
      "kind": "documented",
      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
-     "note": "Documented by jnk0le, measured on an STM32H743. Only one of the two may shift its input."
+     "note": "Documented by jnk0le, measured on an STM32H743. Only one of the two may shift its input.",
+     "first": [
+      "intshift"
+     ],
+     "second": [
+      "intshift"
+     ]
     },
     {
      "text": "vadd.f32 s0, s1, s2 + adds r0, r1, r2",
      "says": "joined",
      "kind": "documented",
      "source": "https://www.arm.com/-/media/Arm%20Developer%20Community/PDF/Processor%20Datasheets/Arm-Cortex-M7-Processor-Datasheet.pdf",
-     "note": "Datasheet, page 7: float and whole-number instructions pair."
+     "note": "Datasheet, page 7: float and whole-number instructions pair.",
+     "first": [
+      "fp"
+     ],
+     "second": [
+      "int",
+      "carry",
+      "flags",
+      "move"
+     ],
+     "both": true
     },
     {
      "text": "vadd.f32 s0, s1, s2 + vmul.f32 s3, s4, s5",
      "says": "kept",
      "kind": "documented",
      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
-     "note": "Documented by jnk0le, measured on an STM32H743. Two float calculations don't pair."
+     "note": "Documented by jnk0le, measured on an STM32H743. Two float calculations don't pair.",
+     "first": [
+      "fp",
+      "fadd64",
+      "fp64"
+     ],
+     "second": [
+      "fp",
+      "fadd64",
+      "fp64"
+     ]
     },
     {
      "text": "vfma.f32 s0, s1, s2 + vldr s3, [r0]",
      "says": "kept",
      "kind": "documented",
      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
-     "note": "Documented by jnk0le, measured on an STM32H743. Except for the first multiply-add of a row."
+     "note": "Documented by jnk0le, measured on an STM32H743. Except for the first multiply-add of a row.",
+     "first": [
+      "fma",
+      "fmla"
+     ],
+     "second": [
+      "load"
+     ],
+     "second_like": "^vldr",
+     "only": "for the first multiply-add of a row"
     },
     {
      "text": "vldr d0, [r0] + anything",
      "says": "kept",
      "kind": "documented",
      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
-     "note": "Documented by jnk0le, measured on an STM32H743. 64-bit float loads and stores start alone."
+     "note": "Documented by jnk0le, measured on an STM32H743. 64-bit float loads and stores start alone.",
+     "first": [
+      "load",
+      "store"
+     ],
+     "first_like": "^v(ld|st)r\\S*\\s+d",
+     "second": [
+      "all"
+     ],
+     "both": true
     },
     {
      "text": "ldm, stm, push, pop + anything",
      "says": "kept",
      "kind": "documented",
      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
-     "note": "Documented by jnk0le, measured on an STM32H743. They start alone, and take one cycle for two registers."
+     "note": "Documented by jnk0le, measured on an STM32H743. They start alone, and take one cycle for two registers.",
+     "first": [
+      "load",
+      "store"
+     ],
+     "first_like": "^(ldm|stm|push|pop)",
+     "second": [
+      "all"
+     ],
+     "both": true
     },
     {
      "text": "subs r0, r0, #1 + bne",
      "says": "joined",
      "kind": "documented",
      "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
-     "note": "ARM DDI 0489D, table 3-3, DISISSCH1: a switch stops direct branches from being the second of a pair, so they are normally."
+     "note": "ARM DDI 0489D, table 3-3, DISISSCH1: a switch stops direct branches from being the second of a pair, so they are normally.",
+     "first": [
+      "int",
+      "carry",
+      "shift",
+      "flags",
+      "move"
+     ],
+     "second": [
+      "branch",
+      "jump"
+     ]
     }
    ]
   },
@@ -331,6 +457,7 @@
    "about": "Can work a stage early for simple adds, so that a second one that needs the result can start in the same cycle.",
    "takes": [
     "int",
+    "carry",
     "flags",
     "move",
     "bits",
@@ -365,6 +492,7 @@
    "about": "The second adder, one stage later.",
    "takes": [
     "int",
+    "carry",
     "flags",
     "move",
     "nop"
@@ -767,8 +895,11 @@
    "takes": [
     "fp",
     "fma",
+    "fmla",
+    "fadd64",
     "fp64",
-    "fma64"
+    "fma64",
+    "fmla64"
    ],
    "latency": {
     "value": 3,
@@ -799,7 +930,9 @@
    "about": "Holds the core until it is done, apart from one whole-number instruction beside it.",
    "takes": [
     "fdiv",
-    "fdiv64"
+    "fsqrt",
+    "fdiv64",
+    "fsqrt64"
    ],
    "latency": {
     "value": 16,
@@ -872,7 +1005,80 @@
     "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
     "by": "LLVM"
    },
-   "example": "adds r0, r1, r2"
+   "example": "adds r0, r1, r2",
+   "feeds": [
+    {
+     "to": [
+      "int",
+      "flags",
+      "move"
+     ],
+     "latency": {
+      "value": 0,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+      "by": "jnk0le",
+      "note": "A simple add, done early, feeds a late one in the same cycle. A longer chain may not go on like that, so a chain's time is a lower limit. Measured by jnk0le on an STM32H743."
+     },
+     "later": {
+      "value": 1,
+      "unit": "cycles",
+      "kind": "modelled",
+      "source": "https://www.quinapalus.com/cm7cycles.html",
+      "note": "An add that takes its input this early runs in the late adder, and its own result comes a cycle later. Worked out from chains: two adds, each feeding the next, take 2 cycles, and a load, an add and the next address take 3. No timing of three or more in a row, not part of a repeated chain, was found. So it isn't settled whether a third add starts one cycle after the first two or two: the model has one.",
+      "by": "Quinapalus"
+     }
+    },
+    {
+     "to": [
+      "branch"
+     ],
+     "latency": {
+      "value": 0,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+      "note": "ARM DDI 0489D, table 3-3, DISISSCH1: a switch stops direct branches from being the second of a pair, so they are normally. Read from that: a direct branch can be the second of a pair, so it doesn't wait for flags set beside it. It goes by its guess."
+     }
+    }
+   ]
+  },
+  {
+   "id": "carry",
+   "core": "core",
+   "name": "Add or subtract with carry",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+    "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time. The carry can't reach the next add in the same cycle, by jnk0le, so it is a cycle after the instruction that sets it.",
+    "by": "LLVM"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "per cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+    "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
+    "by": "LLVM"
+   },
+   "example": "adcs r0, r1, r2",
+   "feeds": [
+    {
+     "to": [
+      "branch"
+     ],
+     "latency": {
+      "value": 0,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+      "note": "ARM DDI 0489D, table 3-3, DISISSCH1: a switch stops direct branches from being the second of a pair, so they are normally. Read from that: a direct branch can be the second of a pair, so it doesn't wait for flags set beside it. It goes by its guess."
+     }
+    }
+   ]
   },
   {
    "id": "intshift",
@@ -894,7 +1100,15 @@
     "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
     "by": "LLVM"
    },
-   "example": "add r0, r1, r2, lsl #3"
+   "example": "add r0, r1, r2, lsl #3",
+   "late": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "modelled",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
+    "note": "Worked out from two chains of two: 3 cycles where one of them takes the other's result unshifted, 4 where both shift it. So the input that isn't shifted may come a cycle later.",
+    "by": "Quinapalus"
+   }
   },
   {
    "id": "shift",
@@ -916,7 +1130,21 @@
     "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
     "by": "LLVM"
    },
-   "example": "lsls r0, r1, #3"
+   "example": "lsls r0, r1, #3",
+   "feeds": [
+    {
+     "to": [
+      "branch"
+     ],
+     "latency": {
+      "value": 0,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+      "note": "ARM DDI 0489D, table 3-3, DISISSCH1: a switch stops direct branches from being the second of a pair, so they are normally. Read from that: a direct branch can be the second of a pair, so it doesn't wait for flags set beside it. It goes by its guess."
+     }
+    }
+   ]
   },
   {
    "id": "flags",
@@ -938,7 +1166,21 @@
     "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
     "by": "LLVM"
    },
-   "example": "cmp r0, r1"
+   "example": "cmp r0, r1",
+   "feeds": [
+    {
+     "to": [
+      "branch"
+     ],
+     "latency": {
+      "value": 0,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+      "note": "ARM DDI 0489D, table 3-3, DISISSCH1: a switch stops direct branches from being the second of a pair, so they are normally. Read from that: a direct branch can be the second of a pair, so it doesn't wait for flags set beside it. It goes by its guess."
+     }
+    }
+   ]
   },
   {
    "id": "move",
@@ -960,7 +1202,21 @@
     "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
     "by": "LLVM"
    },
-   "example": "mov r0, r1"
+   "example": "mov r0, r1",
+   "feeds": [
+    {
+     "to": [
+      "branch"
+     ],
+     "latency": {
+      "value": 0,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+      "note": "ARM DDI 0489D, table 3-3, DISISSCH1: a switch stops direct branches from being the second of a pair, so they are normally. Read from that: a direct branch can be the second of a pair, so it doesn't wait for flags set beside it. It goes by its guess."
+     }
+    }
+   ]
   },
   {
    "id": "bits",
@@ -982,7 +1238,21 @@
     "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
     "by": "LLVM"
    },
-   "example": "ubfx r0, r1, #2, #5"
+   "example": "ubfx r0, r1, #2, #5",
+   "feeds": [
+    {
+     "to": [
+      "branch"
+     ],
+     "latency": {
+      "value": 0,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
+      "note": "ARM DDI 0489D, table 3-3, DISISSCH1: a switch stops direct branches from being the second of a pair, so they are normally. Read from that: a direct branch can be the second of a pair, so it doesn't wait for flags set beside it. It goes by its guess."
+     }
+    }
+   ]
   },
   {
    "id": "simd",
@@ -1057,7 +1327,15 @@
     "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
     "note": "ARM DDI 0489D, section 1.2.1."
    },
-   "example": "mla r0, r1, r2, r3"
+   "example": "mla r0, r1, r2, r3",
+   "late": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+    "by": "jnk0le",
+    "note": "Sums run one a cycle. Measured by jnk0le on an STM32H743."
+   }
   },
   {
    "id": "div",
@@ -1151,7 +1429,77 @@
     "source": "https://documentation-service.arm.com/static/5e906da3c8052b1608760e3d",
     "note": "ARM DDI 0489D, section 1.2.3."
    },
-   "example": "ldr r0, [r1]"
+   "example": "ldr r0, [r1]",
+   "feeds": [
+    {
+     "to": [
+      "shift",
+      "intshift",
+      "mul"
+     ],
+     "latency": {
+      "value": 2,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+      "by": "jnk0le",
+      "note": "A value to be shifted or multiplied is wanted a stage earlier. Measured by jnk0le on an STM32H743."
+     }
+    },
+    {
+     "to": [
+      "load",
+      "store"
+     ],
+     "as": "address",
+     "latency": {
+      "value": 2,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+      "by": "jnk0le",
+      "note": "Measured by jnk0le on an STM32H743."
+     }
+    },
+    {
+     "to": [
+      "store"
+     ],
+     "as": "data",
+     "latency": {
+      "value": 0,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+      "by": "jnk0le",
+      "note": "A store takes the value in the same cycle. Measured by jnk0le on an STM32H743."
+     }
+    },
+    {
+     "to": [
+      "int",
+      "carry",
+      "flags",
+      "move"
+     ],
+     "latency": {
+      "value": 1,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+      "by": "jnk0le",
+      "note": "To the late adder. Measured by jnk0le on an STM32H743."
+     },
+     "later": {
+      "value": 1,
+      "unit": "cycles",
+      "kind": "modelled",
+      "source": "https://www.quinapalus.com/cm7cycles.html",
+      "note": "An add that takes its input this early runs in the late adder, and its own result comes a cycle later. Worked out from chains: two adds, each feeding the next, take 2 cycles, and a load, an add and the next address take 3.",
+      "by": "Quinapalus"
+     }
+    }
+   ]
   },
   {
    "id": "store",
@@ -1217,12 +1565,68 @@
     "note": " Measured by jnk0le on an STM32H743.",
     "by": "jnk0le"
    },
-   "example": "vadd.f32 s0, s1, s2"
+   "example": "vadd.f32 s0, s1, s2",
+   "feeds": [
+    {
+     "to": [
+      "store"
+     ],
+     "as": "data",
+     "latency": {
+      "value": 1,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+      "by": "jnk0le",
+      "note": "Measured by jnk0le on an STM32H743."
+     }
+    }
+   ]
+  },
+  {
+   "id": "fadd64",
+   "core": "core",
+   "name": "64-bit float add",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
+    "note": "One feeding the next: 4. Measured by Quinapalus on an STM32H730.",
+    "by": "Quinapalus"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
+    "note": "1 / 2 cycles.",
+    "by": "Quinapalus"
+   },
+   "example": "vadd.f64 d0, d1, d2",
+   "holds": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
+    "note": "One after another, unrelated: 2 each. Measured by Quinapalus on an STM32H730.",
+    "by": "Quinapalus",
+    "others": [
+     {
+      "value": 1,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://csrc.nist.gov/csrc/media/Presentations/2022/benchmarking-and-analysing-nist-pqc-lattice-based/images-media/session4-howe-benchmarking-analysing-pqc2022.pdf",
+      "by": "Howe and Westerbaan",
+      "note": "When both numbers have the same exponent: ten adds in a row took 10 cycles. With exponents from two ranges they took 19, and 16 on average with random numbers. Measured on four STM32 boards with a Cortex-M7."
+     }
+    ]
+   }
   },
   {
    "id": "fma",
    "core": "core",
-   "name": "Float multiply-add",
+   "name": "Float multiply-add, rounded once",
    "latency": {
     "value": 5,
     "unit": "cycles",
@@ -1249,20 +1653,66 @@
     "note": "With three sums side by side. Measured by jnk0le on an STM32H743.",
     "by": "jnk0le"
    },
-   "example": "vfma.f32 s0, s1, s2"
+   "example": "vfma.f32 s0, s1, s2",
+   "late": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+    "by": "jnk0le",
+    "note": "5 as a number to multiply, 3 as the number the next one adds to. Measured by jnk0le on an STM32H743."
+   }
+  },
+  {
+   "id": "fmla",
+   "core": "core",
+   "name": "Float multiply, then add",
+   "latency": {
+    "value": 6,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
+    "note": "One feeding the next as a number to multiply: 6. Measured by Quinapalus on an STM32H730.",
+    "by": "Quinapalus"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
+    "note": "By vfma, which has the same unit.",
+    "by": "Quinapalus"
+   },
+   "example": "vmla.f32 s0, s1, s2",
+   "late": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
+    "note": "6 as a number to multiply, 3 as the number the next one adds to. Measured by Quinapalus on an STM32H730.",
+    "by": "Quinapalus"
+   }
   },
   {
    "id": "fdiv",
    "core": "core",
-   "name": "Float divide, root",
+   "name": "Float divide",
    "latency": {
-    "value": 16,
+    "value": 18,
     "unit": "cycles",
     "kind": "documented",
-    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
-    "note": "32-bit divide. A root takes 14. Measured by jnk0le on an STM32H743.",
-    "by": "jnk0le",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
+    "note": "One feeding the next: 18. Measured by Quinapalus on an STM32H730.",
+    "by": "Quinapalus",
     "others": [
+     {
+      "value": 16,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+      "note": "32-bit divide. A root takes 14. Measured by jnk0le on an STM32H743.",
+      "by": "jnk0le"
+     },
      {
       "value": 16,
       "unit": "cycles",
@@ -1277,10 +1727,49 @@
     "value": 0.0625,
     "unit": "per cycle",
     "kind": "modelled",
-    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
-    "note": "1 / 16 cycles."
+    "source": "https://www.quinapalus.com/cm7cycles.html",
+    "note": "1 / 16 cycles.",
+    "by": "Quinapalus"
    },
-   "example": "vdiv.f32 s0, s1, s2"
+   "example": "vdiv.f32 s0, s1, s2",
+   "holds": {
+    "value": 16,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
+    "note": "One after another, unrelated: 16 each. Measured by Quinapalus on an STM32H730.",
+    "by": "Quinapalus"
+   }
+  },
+  {
+   "id": "fsqrt",
+   "core": "core",
+   "name": "Float root",
+   "latency": {
+    "value": 16,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
+    "note": "One feeding the next: 16. Measured by Quinapalus on an STM32H730.",
+    "by": "Quinapalus"
+   },
+   "rate": {
+    "value": 0.07142857142857142,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
+    "note": "1 / 14 cycles.",
+    "by": "Quinapalus"
+   },
+   "example": "vsqrt.f32 s0, s1",
+   "holds": {
+    "value": 14,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
+    "note": "One after another, unrelated: 14 each. Measured by Quinapalus on an STM32H730.",
+    "by": "Quinapalus"
+   }
   },
   {
    "id": "fp64",
@@ -1290,53 +1779,128 @@
     "value": 7,
     "unit": "cycles",
     "kind": "documented",
-    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
-    "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time. An add takes 4. jnk0le gives 3 for the wait after either, on top of the cycles they take.",
-    "by": "LLVM"
+    "source": "https://www.quinapalus.com/cm7cycles.html",
+    "note": "One feeding the next: 7. Measured by Quinapalus on an STM32H730.",
+    "by": "Quinapalus",
+    "others": [
+     {
+      "value": 7,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+      "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time. An add takes 4. jnk0le gives 3 for the wait after either, on top of the cycles they take.",
+      "by": "LLVM"
+     }
+    ]
    },
    "rate": {
     "value": 0.2,
     "unit": "per cycle",
-    "kind": "documented",
-    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
-    "note": "Multiply: one every 5 cycles. An add takes 1 or 2. Measured by jnk0le on an STM32H743.",
-    "by": "jnk0le"
+    "kind": "modelled",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
+    "note": "1 / 5 cycles.",
+    "by": "Quinapalus"
    },
-   "example": "vmul.f64 d0, d1, d2"
+   "example": "vmul.f64 d0, d1, d2",
+   "holds": {
+    "value": 5,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
+    "note": "One after another, unrelated: 5 each. A 64-bit add and a multiply: 7 for the two. Measured by Quinapalus on an STM32H730.",
+    "by": "Quinapalus"
+   }
   },
   {
    "id": "fma64",
    "core": "core",
-   "name": "64-bit float multiply-add",
+   "name": "64-bit float multiply-add, rounded once",
+   "latency": {
+    "value": 10,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
+    "note": "One feeding the next: 10, as the sum or as a number to multiply. Measured by Quinapalus on an STM32H730.",
+    "by": "Quinapalus",
+    "others": [
+     {
+      "value": 11,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
+      "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
+      "by": "LLVM"
+     }
+    ]
+   },
+   "rate": {
+    "value": 0.16666666666666666,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
+    "note": "1 / 6 cycles.",
+    "by": "Quinapalus"
+   },
+   "example": "vfma.f64 d0, d1, d2",
+   "holds": {
+    "value": 6,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+    "note": "7 for the first, 6 to 7 for the next ones. The lower number is taken, so a time from it is a lower limit. Measured by jnk0le on an STM32H743.",
+    "by": "jnk0le"
+   }
+  },
+  {
+   "id": "fmla64",
+   "core": "core",
+   "name": "64-bit float multiply, then add",
    "latency": {
     "value": 11,
     "unit": "cycles",
     "kind": "documented",
-    "source": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Target/ARM/ARMScheduleM7.td",
-    "note": "LLVM's table, read with llvm-mca 23.1.8, as Arm gives no time.",
-    "by": "LLVM"
+    "source": "https://www.quinapalus.com/cm7cycles.html",
+    "note": "One feeding the next: 11, as the sum or as a number to multiply. Measured by Quinapalus on an STM32H730.",
+    "by": "Quinapalus"
    },
    "rate": {
-    "value": 0.14285714285714285,
+    "value": 0.16666666666666666,
     "unit": "per cycle",
     "kind": "modelled",
-    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
-    "note": "1 / 7 cycles for the first, 6 to 7 for the next ones, by jnk0le."
+    "source": "https://www.quinapalus.com/cm7cycles.html",
+    "note": "1 / 6 cycles.",
+    "by": "Quinapalus"
    },
-   "example": "vfma.f64 d0, d1, d2"
+   "example": "vmla.f64 d0, d1, d2",
+   "holds": {
+    "value": 6,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+    "note": "7 for the first, 6 to 7 for the next ones. The lower number is taken, so a time from it is a lower limit. Measured by jnk0le on an STM32H743.",
+    "by": "jnk0le"
+   }
   },
   {
    "id": "fdiv64",
    "core": "core",
    "name": "64-bit float divide",
    "latency": {
-    "value": 30,
+    "value": 32,
     "unit": "cycles",
     "kind": "documented",
-    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
-    "note": " Measured by jnk0le on an STM32H743.",
-    "by": "jnk0le",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
+    "note": "One feeding the next: 32. Measured by Quinapalus on an STM32H730.",
+    "by": "Quinapalus",
     "others": [
+     {
+      "value": 30,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
+      "note": " Measured by jnk0le on an STM32H743.",
+      "by": "jnk0le"
+     },
      {
       "value": 30,
       "unit": "cycles",
@@ -1351,10 +1915,49 @@
     "value": 0.03333333333333333,
     "unit": "per cycle",
     "kind": "modelled",
-    "source": "https://github.com/jnk0le/random/blob/master/pipeline%20cycle%20test/doc/cortex_m7.md",
-    "note": "1 / 30 cycles."
+    "source": "https://www.quinapalus.com/cm7cycles.html",
+    "note": "1 / 30 cycles.",
+    "by": "Quinapalus"
    },
-   "example": "vdiv.f64 d0, d1, d2"
+   "example": "vdiv.f64 d0, d1, d2",
+   "holds": {
+    "value": 30,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
+    "note": "One after another, unrelated: 30 each. Measured by Quinapalus on an STM32H730.",
+    "by": "Quinapalus"
+   }
+  },
+  {
+   "id": "fsqrt64",
+   "core": "core",
+   "name": "64-bit float root",
+   "latency": {
+    "value": 30,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
+    "note": "One feeding the next: 30. Measured by Quinapalus on an STM32H730.",
+    "by": "Quinapalus"
+   },
+   "rate": {
+    "value": 0.03571428571428571,
+    "unit": "per cycle",
+    "kind": "modelled",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
+    "note": "1 / 28 cycles.",
+    "by": "Quinapalus"
+   },
+   "example": "vsqrt.f64 d0, d1",
+   "holds": {
+    "value": 28,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
+    "note": "One after another, unrelated: 28 each. Measured by Quinapalus on an STM32H730.",
+    "by": "Quinapalus"
+   }
   }
  ],
  "memory": [
@@ -1567,6 +2170,8 @@
  "notes": [
   "Arm publishes no cycle table for this core. What it does say comes first here, then jnk0le's measurements on an STM32H743, then LLVM's table.",
   "The core has no address translation, so it has no table for it.",
-  "How the caches pick the line to drop isn't published, so misses from the placement alone can't be told apart exactly."
+  "How the caches pick the line to drop isn't published, so misses from the placement alone can't be told apart exactly.",
+  "A 64-bit float add takes 1 cycle or 2, by how far apart the exponents of the two numbers are, so its time depends on your data. Ten in a row took 10 to 19 cycles: https://csrc.nist.gov/csrc/media/Presentations/2022/benchmarking-and-analysing-nist-pqc-lattice-based/images-media/session4-howe-benchmarking-analysing-pqc2022.pdf",
+  "A float multiply-add slows down the float instructions around it: mixed one by one with adds they took 2.5 cycles each, and with moves 2 each, by a user of Arm's forum on an STM32H7 (weak source). The model doesn't have this: https://community.arm.com/support-forums/f/architectures-and-processors-forum/9930/cortex-m7-vfma-usage"
  ]
 }

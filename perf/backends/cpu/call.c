@@ -94,7 +94,7 @@ int main(int argc, char **argv) {
   for (int i = 0; i < perf_buffers; i++) printf(" %llu %llu", probe_reach[i], probe_under[i]);
   printf("\n");
   probe_again();
-  for (int k = 0; k < 3; k++) perf_call(p, num, len);
+  for (int k = 0; k < 3; k++) perf_call(p, num, len);      /* explain.py: REPLAYED */
   return 0;
 #else
   for (int i = 0; i < perf_buffers; i++) if (perf_kinds[i] < 'a' && len[i]) { kept[i] = malloc(len[i] * perf_sizes[i]); memcpy(kept[i], buf[i], len[i] * perf_sizes[i]); }
