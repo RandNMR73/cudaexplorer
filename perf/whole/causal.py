@@ -190,7 +190,7 @@ class Code:
 
     def __init__(self, log):
         class Seen:
-            images, codes = log.images, {}
+            images, codes, program = log.images, {}, ""       # the program's own path is only needed to say whose memory it is
         self.names, self.short, stacks = Names(Seen), False, Counter()
         for e in log.events:
             if e[0] in (SAMPLE, WAIT):

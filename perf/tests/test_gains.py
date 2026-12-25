@@ -160,6 +160,12 @@ class Laws(unittest.TestCase):
         with self.assertRaises(causal.Failed):
             scaling.filled(["./p"], {}, "n", 4)
 
+    def test_a_log_can_be_named(self):
+        """What the shared code that names addresses asks of a process, a log of ours has too."""
+        log = mock.Mock(images=[], events=[(causal.SAMPLE, 1, 24000, (0x1000, 0x2000))])
+        code = causal.Code(log)
+        self.assertEqual(code.time[None], 24000)
+
     def test_lost_time_adds_up(self):
         one = {"seconds": 4.0, "cpu": 4.0, "fast": 4.0, "instructions": 4e9, "fast_instructions": 4e9, "ready": 0.0}
         four = {"seconds": 2.0, "cpu": 5.0, "fast": 5.0, "instructions": 4.4e9, "fast_instructions": 4.4e9, "ready": 0.2}

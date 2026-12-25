@@ -3,10 +3,13 @@
     python3 perf/whole/check_gains.py                 every planted program (planted_gains/cases.json)
     python3 perf/whole/check_gains.py --only alone.c  one (repeatable)
     python3 perf/whole/check_gains.py --scaling       threads and sizes instead (planted_gains/scaling.json)
-    --json FILE   also write every row, as it came out
+    --json FILE   also write every row, as it came out, after each program
 
 The expected gains in cases.json were worked out by hand from the lengths of the work, before anything ran. A row is a hit when the prediction is within
 5 points of the real gain (HIT, set before the first run). Both must be measured on a calm Mac: the load is printed with each program.
+
+What the result decides, written down on 2026-12-25 before the second comparison ran: the size of a gain may be shown only if at least 7 of the 9 real fixes are hits
+and that is more than time spent alone gets right. Otherwise an answer names the line and leaves the size out. The first comparison had 3 of 9, and time spent had 3 too.
 """
 from __future__ import annotations
 
@@ -107,6 +110,11 @@ def show(v) -> str:
     return f"{100 * v['value']:5.1f}% ({100 * v['low']:.1f} to {100 * v['high']:.1f})" if v else "-"
 
 
+def keep(file, out):
+    if file:
+        Path(file).write_text(json.dumps(out, indent=1))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--only", action="append")
@@ -121,13 +129,12 @@ def main(argv=None):
             with tempfile.TemporaryDirectory(prefix="perf-gains-") as tmp:
                 got = swept(case, tmp)
             out.append(got)
+            keep(a.json, out)
             print(f"{got['file']}  load {got['load']['before']:.1f} to {got['load']['after']:.1f}{'' if got['reliable'] else '  NOT RELIABLE: the Mac was busy'}\n  {got['answer']}")
             for want, came, right in got["said"]:
                 print(f"  {'hit ' if right else 'MISS'}  expected: {want}; came out: {came}", flush=True)
         every = [r for g in out for *_, r in g["said"]]
         print(f"as expected: {sum(every)} of {len(every)}")
-        if a.json:
-            Path(a.json).write_text(json.dumps(out, indent=1))
         return 0
     for case in json.loads((PLANTED / "cases.json").read_text()):
         if a.only and case["file"] not in a.only:
@@ -135,6 +142,7 @@ def main(argv=None):
         with tempfile.TemporaryDirectory(prefix="perf-gains-") as tmp:
             got = one(case, tmp)
         out.append(got)
+        keep(a.json, out)
         print(f"{got['file']}  load {got['load']['before']:.1f} to {got['load']['after']:.1f}{'' if got['reliable'] else '  NOT RELIABLE: the Mac was busy'}  with the library {got['overhead']:.2f} times as long")
         print(f"  hottest {got['hottest']} {'ok' if got['hottest_ok'] else 'WRONG'}, most to gain {got['first']} {'ok' if got['first_ok'] else 'WRONG'}\n  {got['answer']}")
         for r in got["rows"]:
@@ -142,8 +150,6 @@ def main(argv=None):
     tried = [r for g in out for r in g["rows"] if r["real"]]
     print(f"real fixes predicted within {HIT:.0%}: {sum(r['hit'] for r in tried)} of {len(tried)}; right line first: {sum(g['first_ok'] for g in out)} of {len(out)}; "
           f"by time spent alone: {sum(abs(r['promised'] - r['real']['value']) <= HIT for r in tried)} of {len(tried)}")
-    if a.json:
-        Path(a.json).write_text(json.dumps(out, indent=1))
     return 0
 
 
