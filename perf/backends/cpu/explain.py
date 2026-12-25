@@ -606,6 +606,7 @@ def _why(s, request) -> dict:
             out["workload"]["part"] = round(part, 4)
         if blind and out["unexplained"] > 0.05:
             out["answer"] += " " + blind
+        out["caveats"] += s.notes
         lap("work out")
         out["target"]["took"] = took
         return out
@@ -816,7 +817,6 @@ def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveat
             caveats.append(f"The system moved the threads between cores {jumps} times.")
     if threads_asked:
         caveats.append("The number of threads can't be set here: the program decides it, and a function runs on one.")
-    caveats += s.notes
     if s.files:
         caveats.append(f"Built with {len(s.files)} other file{'s' * (len(s.files) > 1)} of the project: {', '.join(f.name for f in s.files[:6])}{' and more' if len(s.files) > 6 else ''}.")
     if s.made_up:

@@ -87,7 +87,7 @@ class Projects(unittest.TestCase):
         self.write(maths_h=HEAD, lib__maths_c="#ifndef SCALE\n#error no SCALE\n#endif\n" + MATHS, src__sum_c=SUM, src__maths_c="float weigh(float x) { return x; }\n")
         inc = f"-I{self.dir}"
         db = [{"file": str(self.dir / "lib/maths.c"), "flags": ["-O1", "-DSCALE=2", inc]}, {"file": str(self.dir / "src/sum.c"), "flags": ["-O1", inc]}]
-        fake = types.SimpleNamespace(database=lambda path: (self.dir / "compile_commands.json", db))
+        fake = types.SimpleNamespace(database=lambda path: (self.dir / "compile_commands.json", db), flags_of=lambda e: (e["flags"], []))
         with mock.patch.dict(sys.modules, flags=fake):
             s = source.subject(Request(path=self.dir / "src/sum.c", function="sum", options={"flags": ["-O1", inc]}))
             (self.dir / "out").mkdir()

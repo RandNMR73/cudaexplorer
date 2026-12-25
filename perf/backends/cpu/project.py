@@ -21,7 +21,7 @@ def entries(path):
     except ImportError:
         known = None
     if known:
-        got = {Path(e["file"]).resolve(): list(e["flags"]) for e in known[1]}
+        got = {Path(e["file"]).resolve(): flags.flags_of(e)[0] for e in known[1]}
         return [(f, x) for f, x in got.items() if f.suffix.lower() in C + CPP and f.is_file()], True
     beside = sorted(x for x in path.parent.iterdir() if x.suffix.lower() in C + CPP and x.is_file())
     return [(x.resolve(), None) for x in beside[:400]], False
