@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 for at in (ROOT / "perf", ROOT / "perf/backends/trace"):
     if str(at) not in sys.path:
         sys.path.append(str(at))
+import record  # noqa: E402
 import trace_read  # noqa: E402
 import trace_stages  # noqa: E402
 from trace_read import GAP, WAIT, WORK, NotATrace, Trace  # noqa: E402
@@ -198,7 +199,7 @@ class View:
                 "stages": stages, "lived": bool(there), "workers": [{"name": w, "place": t.workers[w]} for w in self.names], "places": places, "waits": self.waits(40), "blockers": self.blockers(15),
                 "linked": bool(t.links), "chain": self.chain and {"by": self.by_stage(), "steps": [[self.number[s["worker"]], s["start"] * 1e9, s["end"] * 1e9, self.index.get(s["path"], -1),
                                                                            {**STATES, "before": 2}[s["state"]], s["by"]] for s in self.chain]},
-                "caveats": caveats, "pieces": number}
+                "caveats": [c for c in caveats if c != record.untried_in(caveats)], "untried": record.untried_in(caveats), "pieces": number}
 
     def waits(self, most) -> list[dict]:
         """The longest waits, each with what probably ended it."""

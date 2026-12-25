@@ -8,13 +8,14 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
+import record  # noqa: E402
 from backends import Ready, Request  # noqa: E402
 
 TITLE = "A timeline or profile another tool saved"
 SUFFIXES = (".mkprof", ".json", ".txt", ".gz", ".pb", ".pprof", ".folded", ".collapsed", ".cpuprofile", ".speedscope", ".callgrind", ".csv", ".sqlite", ".pkl", ".pickle")
 DEPTHS = [
     {"depth": 2, "names": r".", "state": "recorded", "can": "which stages took the time, who waited, why a GPU stood idle, what filled its memory, and the hot functions and lines, from a file a maker's tool saved", "cannot": "why the work itself is slow, unless the file holds counters (Nsight Compute's and rocprof's CSV): a timeline or a list of samples doesn't say",
-     "do": "`python3 explorer.py why FILE --on trace`; docs/PERF_TRACE.md lists the formats and what to run in each tool", "next": "If another tool can export counters or stall reasons, a backend can read those: perf/ADDING_HARDWARE.md",
+     "do": "`python3 explorer.py why FILE --on trace`; docs/PERF_TRACE.md lists the formats and what to run in each tool. The readers for Nsight Systems' export and PyTorch's memory snapshot have only been tried on made-up files", "next": "If another tool can export counters or stall reasons, a backend can read those: perf/ADDING_HARDWARE.md",
      "proof": ["perf/backends/trace/tests/test_trace.py::Formats.test_any_chrome_trace", "perf/backends/trace/tests/test_samples.py::Samples.test_a_real_go_profile", "perf/backends/trace/tests/test_ml.py::Planted.test_every_answer_written_down_first_is_found", "perf/backends/trace/tests/test_counters.py::Planted.test_every_answer_written_down_first_is_found",
                "perf/backends/trace/tests/test_nsys.py::Planted.test_every_answer_written_down_first_is_found", "perf/backends/trace/tests/test_memory.py::Planted.test_every_answer_written_down_first_is_found"]},
 ]
@@ -67,7 +68,13 @@ def why(request: Request) -> dict:
     if data[:5000].count(b"Hitcount") or b"Instruction_Comment" in data[:5000]:
         raise trace_read.NotATrace(f"{request.path.name} is a thread trace or samples of rocprofv3. The AMD reader takes it: python3 explorer.py why {request.path.name} --on amd")
     samples = trace_samples.read(request.path, data)
-    return trace_samples.explain(samples, request.path) if samples else trace_stages.explain(trace_read.read(request.path, data), request.path)
+    if samples:
+        return trace_samples.explain(samples, request.path)
+    rec = trace_stages.explain(trace_read.read(request.path, data), request.path)
+    import ml_torch
+    if ml_torch.is_one(data):                   # PyTorch without work on a GPU
+        rec["answer"] = record.unsaid(rec["unexplained"]) + rec["answer"]
+    return rec
 
 
 def recorded_program(path, data) -> dict | None:

@@ -16,6 +16,7 @@ from pathlib import Path
 import ml_account
 import plain_pickle
 import flame  # perf/flame.py
+import record
 
 SOURCE = "recorded"
 MOST = 5_000_000                    # entries and blocks walked: a crafted file can name one list many times
@@ -31,7 +32,7 @@ class NotASnapshot(ValueError):
 
 
 def size(v):
-    return re.sub(r"([KMG])B$", r"\1iB", flame.amount(v, "B"))
+    return flame.amount(v, "B")
 
 
 def whole(v):
@@ -330,7 +331,7 @@ def explain(data, path) -> dict:
     peak, name = a["peak"], f"GPU {c.number}"
     top = sorted(a["peak_by"].items(), key=lambda x: -x[1])
     words = f"PyTorch's tensors held {size(peak)} on {name} at the peak" + (f", {top[0][1] / peak:.0%} of it from {line(top[0][0])}" + (f" ({top[0][0][0]})" if top[0][0][1] else "") if top and peak else "") + "."
-    tips, caveats = [], ["This was recorded earlier (PyTorch's memory snapshot). Nothing was run.", "A snapshot says who held memory, and nothing about where time went: all of the time is unexplained here.",
+    tips, caveats = [], [record.untried("PyTorch's own viewer (pytorch.org/memory_viz)"), "This was recorded earlier (PyTorch's memory snapshot). Nothing was run.", "A snapshot says who held memory, and nothing about where time went: all of the time is unexplained here.",
                          "Only memory that PyTorch's allocator handed out is in it. CUDA's own memory, NCCL's and other libraries' isn't."]
 
     def tip(try_, why):

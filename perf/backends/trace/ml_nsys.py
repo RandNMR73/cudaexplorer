@@ -10,6 +10,7 @@ import sqlite3
 from collections import defaultdict
 from pathlib import Path
 
+import record  # perf/record.py
 from ml_run import CALL, COPY, FILL, KERNEL, LABEL, OP, SYSTEM, TALK, Event, Run, Thread, Work, number
 from ml_torch import TALKS, talks
 
@@ -74,7 +75,7 @@ def _read(t: Tables):
     size = sum(t.count(n) for n in ("CUPTI_ACTIVITY_KIND_KERNEL", "CUPTI_ACTIVITY_KIND_MEMCPY", "CUPTI_ACTIVITY_KIND_MEMSET", "CUPTI_ACTIVITY_KIND_RUNTIME", "NVTX_EVENTS", "OSRT_API"))
     if size > MOST:
         raise BadExport(f"{t.name} holds {size:,} events, and this reads up to {MOST:,}. Record a shorter part: nsys profile --delay 30 --duration 5, or --capture-range=nvtx.")
-    run, words = Run("Nsight Systems"), dict(t.rows("StringIds", "id", "value"))
+    run, words = Run("Nsight Systems", untried=record.untried("Nsight Systems itself")), dict(t.rows("StringIds", "id", "value"))
     pids = {p for (p,) in t.db.execute(" UNION ".join(f"SELECT DISTINCT globalPid / 16777216 % 16777216 FROM {n}" for n in ("CUPTI_ACTIVITY_KIND_KERNEL", "CUPTI_ACTIVITY_KIND_MEMCPY") if "globalPid" in t.has.get(n, ())) or "SELECT NULL")}
     real = {(pid, cuda): gpu for gpu, cuda, pid in t.rows("TARGET_INFO_CUDA_DEVICE", "gpuId", "cudaId", "pid") if gpu is not None}
     names = dict(t.rows("TARGET_INFO_GPU", "id", "name"))

@@ -72,6 +72,23 @@ class Planted(unittest.TestCase):
                 if "reads_back_per_step" in want:
                     self.assertIn(f"{want['reads_back_per_step']} times a step", rec["advice"][0]["why"])
 
+    def test_more_than_half_unexplained_is_the_first_sentence(self):
+        for name in ANSWERS:
+            if name.endswith(".gz"):
+                rec = why(PLANTED / name)
+                self.assertEqual("is unexplained" in rec["answer"].split(". ")[0], rec["unexplained"] > 0.5, name)
+        self.assertTrue(why(PLANTED / "torch_full.json.gz")["answer"].startswith("100% of the time is unexplained. "))
+        without = of([x("cpu_op", "aten::mm", 0, 90), x("cpu_op", "aten::add", 100, 50)])                 # PyTorch, and no GPU
+        self.assertGreater(without["unexplained"], 0.5)
+        self.assertIn("is unexplained", without["answer"].split(". ")[0])
+
+    def test_what_a_name_says_is_worked_out_once(self):
+        """Asked again for every event, this took most of the time on a real trace."""
+        many = [x("python_function", f"job.py({i % 3}): f{i % 3}", i * 10, 5) for i in range(3000)] + started("k", (30010, 5), 30020, 5, 1)
+        ml_account.loads_data.cache_clear()
+        of(many)
+        self.assertLess(ml_account.loads_data.cache_info().misses, 20)
+
     def test_the_time_adds_up(self):
         for name in ANSWERS:
             if name != "about":

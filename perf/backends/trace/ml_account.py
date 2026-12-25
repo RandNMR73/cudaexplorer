@@ -14,6 +14,7 @@ from __future__ import annotations
 import bisect
 import re
 from collections import defaultdict, namedtuple
+from functools import lru_cache
 
 from ml_run import CALL, COPY, FILL, KERNEL, LABEL, OP, PYTHON, SYSTEM, TALK, Run, short, is_step
 
@@ -41,10 +42,40 @@ STILL = (("storage", re.compile(r"'(read|readinto|readline|write|flush)' of '_io
          ("waiting", re.compile(r"<built-in function sleep>|method (poll|select|control) of|'(poll|control)' of 'select|^(__)?(poll|ppoll|select|pselect|epoll_wait|nanosleep|clock_nanosleep|usleep|sleep|waitpid|wait4)$")))
 
 
+# A trace has hundreds of thousands of events and a few thousand names, so what a name says is looked up once for each.
+once = lru_cache(maxsize=1 << 16)
+
+
+@once
+def loads_data(name) -> bool:
+    return bool(DATA.search(name))
+
+
+@once
+def runs_backward(name) -> bool:
+    return bool(BACKWARD.search(name))
+
+
+@once
+def is_library(file) -> bool:
+    return bool(LIBRARY.search(file))
+
+
+@once
+def stands_still(name):
+    """The cause of a function in which a thread stands still, or None."""
+    return next((cause for cause, says in STILL if says.search(name)), None)
+
+
+@once
+def framed(name):
+    m = FRAME.match(name)
+    return (m[1], int(m[2]), m[3]) if m else None
+
+
 def frame(e):
     """(file, line, function) of a Python event, or None for a built-in one. The line is where the function begins, except for one that was already running."""
-    m = FRAME.match(e.name)
-    return (m[1], int(m[2]), m[3]) if m else None
+    return framed(e.name)
 
 
 def base(file):
@@ -57,14 +88,14 @@ def own_frame(e):
     for u in e.ups():
         if u.kind == PYTHON:
             f = frame(u)
-            if f and not LIBRARY.search(f[0]):
+            if f and not is_library(f[0]):
                 return base(f[0]), f[1], f[2]
     if "Call stack" in e.args or e.up is not None:          # traces from before 2023 give operators their stack as text, the outermost first
         for u in e.ups():
             for part in reversed(str(u.args.get("Call stack", "")).split(";")):
-                m = FRAME.match(part.strip())
-                if m and not LIBRARY.search(m[1]):
-                    return base(m[1]), int(m[2]), m[3]
+                f = framed(part.strip())
+                if f and not is_library(f[0]):
+                    return base(f[0]), f[1], f[2]
     return None
 
 
@@ -94,7 +125,7 @@ class Host:
         ups = list(e.ups())
         at = own_frame(e)
         file, line = (at[0], at[1]) if at else (None, None)
-        data = [u for u in ups if u.kind in (LABEL, PYTHON) and DATA.search(u.name)]
+        data = [u for u in ups if u.kind in (LABEL, PYTHON) and loads_data(u.name)]
         if data:
             top = data[-1].name
             if any("SingleProcess" in u.name for u in data):
@@ -105,10 +136,10 @@ class Host:
         if e.kind == CALL:
             return Who("sync", "sync", f"standing in {e.name}", file, line) if SYNC.search(e.name) else Who("launch", "call", e.name, file, line)
         if e.kind in (SYSTEM, PYTHON):
-            for cause, says in STILL:
-                if says.search(e.name):
-                    return Who(cause, "system", e.name if e.kind == SYSTEM else re.sub(r"^<(built-in )?(method|function) '?([\w.]+)'?.*$", r"Python's \3", e.name), file, line)
-        if any(BACKWARD.search(u.name) for u in ups if u.kind == PYTHON) and e.kind == PYTHON:
+            cause = stands_still(e.name)
+            if cause:
+                return Who(cause, "system", e.name if e.kind == SYSTEM else re.sub(r"^<(built-in )?(method|function) '?([\w.]+)'?.*$", r"Python's \3", e.name), file, line)
+        if e.kind == PYTHON and any(runs_backward(u.name) for u in ups if u.kind == PYTHON):
             return None                             # it waits for the autograd engine's thread, which has the answer
         if e.kind == OP:
             return Who("overhead", "op", e.name.split("evaluate_function: ")[-1], file, line)

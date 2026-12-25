@@ -15,6 +15,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import record  # perf/record.py
 from ml_run import short
 
 SOURCE = "recorded"
@@ -496,7 +497,7 @@ def explain(got: Counts, path) -> dict:
         first += f" Fix first: {advice[0]['try'][0].lower() + advice[0]['try'][1:]}"
     return {"format": 1, "backend": "trace", "target": {"name": "a GPU the file doesn't name", "detail": got.tool}, "subject": {"file": path.name, "function": said[k] if len(kernels) == 1 else "", "digest": hashlib.sha256(path.read_bytes()).hexdigest()},
             "workload": {"inputs": "whatever the recorded run used", "generated": False}, "metric": {**metric, "value": value, "low": value, "high": value, "samples": max(1, len(got.launches)), "source": SOURCE if got.launches else "sampled"},
-            "limit": None, "causes": out, "unexplained": min(1.0, max(0.0, left)), "units": [], "moves": [], "spans": [], "stages": stages, "counters": counters, "lines": lines[:200], "advice": advice, "caveats": caveats, "answer": first}
+            "limit": None, "causes": out, "unexplained": min(1.0, max(0.0, left)), "units": [], "moves": [], "spans": [], "stages": stages, "counters": counters, "lines": lines[:200], "advice": advice, "caveats": caveats, "answer": record.unsaid(left, of) + first}
 
 
 WORDS = {"compute": "issuing instructions", "memory": "waiting for device memory", "l1_miss": "waiting for the L2 cache", "l2_miss": "waiting for device memory", "dependency": "waiting for earlier results", "sync": "barriers and atomics",

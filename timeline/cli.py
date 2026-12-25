@@ -17,7 +17,7 @@ SAID = {WORK: "working", WAIT: "waiting", "gap": "between stages", "before": "be
 
 def show(v, most=12) -> str:
     p = v.page()
-    lines = [v.answer, "", f"  {p['title']}: {len(p['places'])} x {p['place']}, {len(p['workers'])} x {p['kind']}, {p['pieces']:,} pieces, {span(p['ns'])}"
+    lines = [v.answer, *([p["untried"]] if p["untried"] else []), "", f"  {p['title']}: {len(p['places'])} x {p['place']}, {len(p['workers'])} x {p['kind']}, {p['pieces']:,} pieces, {span(p['ns'])}"
              + (" (MADE UP, for testing)" if p["made"] else f" ({p['source']} by {p['tool']})")]
     lines += ["", f"  {'Stage':<28}{'working':>9}{'waited for':>12}{'pieces':>8}{'median':>10}{'longest':>10}   halving it saves"]
     for s in sorted(p["stages"], key=lambda s: -s["share"])[:most]:

@@ -14,6 +14,7 @@ PERF = str(ROOT / "perf")
 if PERF not in sys.path:
     sys.path.append(PERF)
 import energy  # noqa: E402
+import record  # noqa: E402
 
 LABELS = {"compute": "Calculating", "scalar": "One at a time where many would fit", "dependency": "Waiting for the previous result", "l1_miss": "First-level cache misses",
           "l2_miss": "Second-level cache misses", "memory": "Memory", "tlb": "Address lookups", "branch": "Wrongly guessed branches", "frontend": "Fetching instructions",
@@ -217,7 +218,7 @@ def again(k) -> str:
 
 def flags(rec) -> list[str]:
     """What stands before everything else: that the answer isn't to be relied on, or that its causes are too close."""
-    said = [c for c in rec["caveats"] if UNSURE.match(c) or c.startswith("The program ended with an error")]
+    said = [c for c in rec["caveats"] if UNSURE.match(c) or c.startswith(("The program ended with an error", record.UNTRIED))]
     if "too close to say" in rec["answer"] and not said:
         said.append("The two largest causes are too close to say which is more, so don't start with one because it stands first.")
     if rec["target"].get("reliable") is False and not said:

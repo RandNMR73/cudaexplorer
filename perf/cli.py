@@ -578,7 +578,8 @@ def closer(k) -> list[dict]:
 def answer_text(k, bold=lambda s: s) -> str:
     """A saved record for a person: the sentence first, then what it rests on."""
     rec, m = k["record"], k["record"]["metric"]
-    out = [bold(x) for x in wrap(rec["answer"])] + [""]
+    new = record.untried_in(rec["caveats"])
+    out = [bold(x) for x in wrap(rec["answer"])] + (["", *wrap(new)] if new else []) + [""]
     spread = f"{num(m['low'])} to {num(m['high'])}, " if m["low"] != m["high"] else ""
     count = f"{m['samples']} sample{'' if m['samples'] == 1 else 's'}, "
     given = ", ".join(f"{text(n)}={text(v)}" for n, v in rec["workload"]["inputs"].items()) if isinstance(rec["workload"]["inputs"], dict) else rec["workload"]["inputs"]
@@ -628,7 +629,7 @@ def answer_text(k, bold=lambda s: s) -> str:
             out += wrap(f"Predicted: {times(p['low'])} to {times(p['high'])} the cost now, not yet tried." if p else most or "No prediction of the gain.", "     ")
             out += wrap(a["why"], "     ") if a["why"] else []
     if rec["caveats"]:
-        out += ["", bold("Keep in mind")] + [x for c in rec["caveats"] for x in wrap(c, "  - ")]
+        out += ["", bold("Keep in mind")] + [x for c in rec["caveats"] if c != new for x in wrap(c, "  - ")]
     if k.get("file_sha256") and sha(k["request"].get("file") or "") != k["file_sha256"]:
         out += ["", "The file has changed since this ran, or is gone."]
     look = closer(k)

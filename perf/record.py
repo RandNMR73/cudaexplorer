@@ -23,6 +23,7 @@ FIELDS = {"format": int, "backend": str, "target": dict, "subject": dict, "workl
 
 
 OPTIONAL = {"timeline": dict, "stages": list, "operations": list, "overheads": list, "energy": dict, "failed": dict, "memory": dict, "part": dict, "steps": list, "device_time": list, "series": list, "counters": list}
+UNTRIED = "This reader has only been tried on made-up files"  # how a caveat begins that stands right under the answer everywhere: its reader has never seen a real file
 OURS = "this profiler"                          # in a cause's `parts`, the profiler's own time: never something a fix can save
 NO_CORE = "ready, but no core was free"         # and time in which others had the cores
 WATCHED = "while watched"                       # how a metric's name ends when the profiler's own time is in it
@@ -250,6 +251,20 @@ def problems(rec) -> list[str]:
     if not rec["answer"].strip():
         bad.append("answer is empty")
     return bad
+
+
+def untried(tool) -> str:
+    """The caveat of a reader that never saw a real file."""
+    return f"{UNTRIED}: compare its totals with {tool}."
+
+
+def untried_in(caveats) -> str:
+    return next((c for c in caveats if c.startswith(UNTRIED)), "")
+
+
+def unsaid(share, of="the time") -> str:
+    """The first sentence of an answer that can't explain more than half, or nothing."""
+    return f"{share:.0%} of {of} is unexplained. " if share > 0.5 else ""
 
 
 def most(share, word="Most") -> str:

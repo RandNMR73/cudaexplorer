@@ -7,6 +7,7 @@ from __future__ import annotations
 import bisect
 import re
 from dataclasses import dataclass, field
+from functools import lru_cache
 
 LABEL, PYTHON, OP, CALL, SYSTEM = "label", "python", "op", "call", "system"         # a host event: the program's own label, a Python function, a framework's operator, a CUDA or HIP call, an operating system call
 ORDER = {LABEL: 0, PYTHON: 1, OP: 2, SYSTEM: 3, CALL: 4}
@@ -117,6 +118,7 @@ class Run:
     grain: int = 1                                      # its times move in steps of this many ns
     has: dict = field(default_factory=dict)             # what was switched on: python, shapes, waits
     notes: list = field(default_factory=list)
+    untried: str = ""                           # said right under the answer when the reader never saw a real file
 
     def close(self):
         """Link the work to its calls and choose the part to explain: the steps when there are any, without the recorder's start and stop."""
@@ -161,6 +163,7 @@ def number(name):
     return (m[1], int(m[2])) if m and m[1] and len(m[2]) < 16 else (name, None)
 
 
+@lru_cache(maxsize=1 << 16)
 def short(name, most=120):
     """A kernel's name as a person says it: no return type, namespaces, template or parameters."""
     s = re.sub(r"\(anonymous namespace\)::|\{lambda[^{}]*\}(#\d+)?|->", "", re.sub(r"operator ?\(\)", "operator", name))

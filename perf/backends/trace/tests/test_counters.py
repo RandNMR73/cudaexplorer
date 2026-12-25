@@ -114,6 +114,14 @@ class Reading(unittest.TestCase):
     def test_shares_of_samples_promise_no_time(self):
         self.assertFalse([a for a in why(PLANTED / "nsight_source.csv")["advice"] if "at_most" in a])
 
+    def test_more_than_half_unexplained_is_the_first_sentence(self):
+        for name in ANSWERS:
+            if name != "about":
+                rec = why(PLANTED / name)
+                self.assertEqual("is unexplained" in rec["answer"].split(". ")[0], rec["unexplained"] > 0.5, name)
+        self.assertTrue(why(PLANTED / "rocprof_counters.csv")["answer"].startswith("75% of the kernels' time is unexplained. "))
+        self.assertFalse(record.untried_in(why(PLANTED / "nsight_full.csv")["caveats"]))
+
     def test_a_timeline_is_offered_only_for_files_that_have_one(self):
         """A table of counters has no times, so the command for the timeline would only fail on it."""
         import closeups

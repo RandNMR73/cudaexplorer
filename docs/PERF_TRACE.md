@@ -31,6 +31,19 @@ A name that isn't in the first column needs `--on trace`.
 The answer names the hottest functions and lines. **It says where, not why**: only functions whose names say that they wait, or that clean up a language's memory,
 get a cause, and the rest is unexplained. Folders and labels in the file are left out of the answer.
 
+## What each reader of GPU recordings was tried on
+
+| Recording | Real files read | Right causes known |
+| --- | --- | --- |
+| PyTorch's profiler | 7, from HolisticTraceAnalysis's test data | none: nobody has written them down |
+| Nsight Compute's CSV | 9, from public repositories | none: nobody has written them down |
+| rocprof's counter files | 4, from public repositories | none: nobody has written them down |
+| Nsight Systems' SQLite export | **none: only made-up files.** Compare its totals with Nsight Systems | none |
+| PyTorch's memory snapshot | **none: only made-up files.** Compare its totals with [PyTorch's viewer](https://pytorch.org/memory_viz) | none |
+
+The real files show that a format is read, not that a cause is right. The last two readers say so under every answer. An answer about time from PyTorch's profiler, Nsight or rocprof with more than half
+unexplained says that in its first sentence.
+
 ## Timelines from makers' tools
 
 | Processor | What to run |

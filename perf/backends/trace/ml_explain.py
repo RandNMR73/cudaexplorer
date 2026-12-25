@@ -11,6 +11,7 @@ import ml_account
 from ml_account import OURS, Host, own_frame
 from ml_run import CALL, COPY, FILL, KERNEL, LABEL, PYTHON, TALK, Run, is_step, number, short
 import parts  # noqa: E402  perf/parts.py
+import record  # noqa: E402  perf/record.py
 
 MOST_SPANS, MOST_STAGES, MOST_POINTS = 20_000, 400, 400
 SOURCE = "recorded"
@@ -461,10 +462,10 @@ def series(run: Run) -> list:
     return out
 
 
-def answer(s: Sums, tips) -> str:
+def answer(s: Sums, tips, unexplained) -> str:
     busy, idle = s.states[KERNEL], s.states[IDLE]
     gpu = "The GPU" if s.n == 1 else f"The {s.n} GPUs, on average,"
-    out = f"{gpu} ran kernels {pct(busy)} of the time"
+    out = f"{record.unsaid(unexplained)}{gpu} ran kernels {pct(busy)} of the time"
     rest = [(s.states[TALK], "was in a collective alone"), (s.states[COPY], "only copied"), (idle, "stood idle")]
     rest = [f"{text} {pct(v)}" for v, text in rest if v >= 0.005]
     out += (", " + ", ".join(rest[:-1]) if len(rest) > 1 else "") + (f" and {rest[-1]}" if rest else "") + "."
@@ -585,7 +586,7 @@ def explain(run: Run, path) -> dict:
            "metric": metric, "limit": None, "causes": causes, "unexplained": unexplained, "device_time": device_time(s), "units": units, "moves": moves, "spans": sorted(spans, key=lambda x: (x["start"], -x["end"])),
            "timeline": {"aligned": True, "complete": False}, "stages": rows, "operations": operations(s), "overheads": overheads(s), "lines": lines(s), "labels": labels(run),
            "steps": [{"step": n, "start": at(a), "end": at(b), "from": "program", "source": SOURCE, "name": name} for name, n, a, b in run.steps],
-           "advice": tips, "caveats": caveats + run.notes, "answer": answer(s, tips)}
+           "advice": tips, "caveats": [run.untried] * bool(run.untried) + caveats + run.notes, "answer": answer(s, tips, unexplained)}
     got = series(run)
     if got:
         rec["series"] = got
@@ -616,5 +617,5 @@ def trace(run: Run):
         after = e.thread.name if e is not None else after if isinstance(what, ml_account.Who) and after else s.host.main.name if isinstance(what, ml_account.Who) else f"GPU {what.gpu} stream {what.stream}"
         links.append((after, (a - run.begin) * 1e-9, (b - run.begin) * 1e-9))
     tips = advice(s)
-    return Trace(run.tool, "", workers, spans, "stream or thread", "GPU or thread", next((run.machines[g] for g in s.gpus if run.machines.get(g)), ""), complete=False, links=links[::-1], answer=answer(s, tips),
-                 caveats=["A thread counts as waiting only in calls that wait for the GPU and for the data loader's workers. Threads that started no work on the GPU are left out."])
+    return Trace(run.tool, "", workers, spans, "stream or thread", "GPU or thread", next((run.machines[g] for g in s.gpus if run.machines.get(g)), ""), complete=False, links=links[::-1], answer=answer(s, tips, causes_of(s)[1]),
+                 caveats=[run.untried] * bool(run.untried) + ["A thread counts as waiting only in calls that wait for the GPU and for the data loader's workers. Threads that started no work on the GPU are left out."])
