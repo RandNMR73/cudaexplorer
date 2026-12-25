@@ -1,0 +1,13 @@
+[
+  {"file": "graph.linuxlog", "cause": "memory", "held_out": false},
+  {"file": "sorter.linuxlog", "cause": "branch", "held_out": false},
+  {"file": "fetcher.linuxlog", "cause": "network", "held_out": false},
+  {"file": "adder.linuxlog", "cause": "compute", "held_out": false},
+  {"file": "ledger.linuxlog", "cause": "sync", "held_out": false},
+  {"file": "importer.linuxlog", "cause": "storage", "held_out": true},
+  {"file": "crowd.linuxlog", "cause": "system", "held_out": true},
+  {"file": "clerk.linuxlog", "cause": "waiting", "held_out": true},
+  {"file": "mapper.linuxlog", "cause": "system", "held_out": true},
+  {"file": "browser.linuxlog", "cause": "frontend", "held_out": true},
+  {"file": "solver.linuxlog", "cause": "dependency", "held_out": true}
+]

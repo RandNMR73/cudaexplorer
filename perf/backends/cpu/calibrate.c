@@ -1,5 +1,5 @@
 /* calibrate.c: loops whose events are known by construction, and what each event costs on this chip.
-   Each test runs on a thread of its own and prints "P name tid iterations instructions cycles" for performance cores, then the last two for efficiency cores; calibrate.py reads the counters of that thread. */
+   Each test runs on a thread of its own and prints "P name tid iterations instructions cycles" for performance cores, then the last two for efficiency cores, then nanojoules and ticks on each kind; costs.py and joules.py read them. */
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdint.h>
@@ -7,12 +7,14 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <unistd.h>
 typedef uint64_t u64;
 static u64 now(void) { return clock_gettime_nsec_np(CLOCK_UPTIME_RAW); }
 static u64 until;
 static double ms_ = 60;
+static int slow_;                      /* ask for the efficiency cores instead */
 #define N0 4096
-#define LOOP(body) { u64 it = 0; while (now() < until) { for (int i_ = 0; i_ < N0; i_++) { body } it += N0; } return it; }
+#define LOOP(...) { u64 it = 0; while (now() < until) { for (int i_ = 0; i_ < N0; i_++) { __VA_ARGS__ } it += N0; } return it; }
 #define R8(x) x x x x x x x x
 #define A(s) __asm__ volatile(s);
 /* chains: eight dependent operations an iteration */
@@ -98,18 +100,26 @@ static u64 bump_atomic(void *a) { LOOP(atomic_fetch_add_explicit((_Atomic u64 *)
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
 static u64 lock_alone(void *a) { LOOP(pthread_mutex_lock(&mu); ++*(volatile u64 *)a; pthread_mutex_unlock(&mu);) }
 
-/* instructions and cycles of the calling thread, on performance cores then on efficiency cores (xnu's sys/resource_private.h) */
+/* instructions, cycles, time and energy of the calling thread, on performance cores then on efficiency cores (xnu's sys/resource_private.h) */
 extern int thread_selfcounts(uint32_t type, void *buf, size_t size);
+typedef struct { u64 ins, cyc, user, sys, nj; } Counts;         /* user and sys in the clock's own ticks */
+static void counts(Counts c[2]) {
+  usleep(1);                                                    /* the energy is only added up when a thread leaves its core: without this, reads are up to 2 ms of work late */
+  if (!thread_selfcounts(6, c, 2 * sizeof *c)) return;
+  u64 a[4] = {0}; memset(c, 0, 2 * sizeof *c);                  /* a system without the energy: the rest as before */
+  thread_selfcounts(2, a, sizeof a); c[0].ins = a[0]; c[0].cyc = a[1]; c[1].ins = a[2]; c[1].cyc = a[3];
+}
 typedef struct { const char *name; u64 (*f)(void *); void *arg; } Job;
 static pthread_mutex_t say = PTHREAD_MUTEX_INITIALIZER;
 static void *start(void *v) {
   Job *j = v; uint64_t tid; pthread_threadid_np(0, &tid);
-  pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
-  u64 a[4] = {0}, b[4] = {0};
-  thread_selfcounts(2, a, sizeof a);
+  pthread_set_qos_class_self_np(slow_ ? QOS_CLASS_BACKGROUND : QOS_CLASS_USER_INTERACTIVE, 0);
+  Counts a[2] = {0}, b[2] = {0};
+  counts(a);
   u64 n = j->f(j->arg);
-  thread_selfcounts(2, b, sizeof b);
-  pthread_mutex_lock(&say); printf("P %s %llu %llu %llu %llu %llu %llu\n", j->name, tid, n, b[0] - a[0], b[1] - a[1], b[2] - a[2], b[3] - a[3]); pthread_mutex_unlock(&say);
+  counts(b);
+#define D(i, k) (b[i].k - a[i].k)
+  pthread_mutex_lock(&say); printf("P %s %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu\n", j->name, tid, n, D(0, ins), D(0, cyc), D(1, ins), D(1, cyc), D(0, nj), D(1, nj), D(0, user) + D(0, sys), D(1, user) + D(1, sys)); pthread_mutex_unlock(&say);
   return 0;
 }
 static void go(const char *name, u64 (*f)(void *), void **args, int n) {

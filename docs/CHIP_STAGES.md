@@ -59,7 +59,7 @@ their folder. Without `run`, or while a path is missing, the stage says which to
 
 `raise Refused("a sentence", asks(...))` for what a person can put right. `asks` says what would do it, and the page leads there; the command line gets the words to type. So keep `NAME=VALUE` out of the
 sentence: `asks("period_ns", 3.6, "twice the slowest path", always="period_ns")` opens Options at that field and offers 3.6 as a suggestion, with its reason; `asks(stage="gates")` offers to run Gates first;
-`asks("top", "grid", "why", stage="gates")` offers to run Gates with that. A message of a result can carry the same as its `help`. Any other exception is a bug: it goes to the log.
+`asks("top", "grid", "why", stage="gates")` offers to run Gates with that. `other=asks(...)` is a second way, and `do="Lay out all 9,000 cells"` the words on a button. A message of a result can carry the same as its `help`. Any other exception is a bug: it goes to the log.
 
 A design's folder can hold somebody else's code. Reading it with a tool is fine; running it (a testbench, a script) is only for a stage that says so with
 `RUNS_CODE = True`, as Simulate does: the page then warns of it, and an agent has to ask for it in so many words.
