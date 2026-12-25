@@ -47,7 +47,7 @@ class Process:
         self.starts, self.stops, self.handles, self.creates, self.wakes = {}, {}, {}, {}, defaultdict(list)
         self.kinds, self.looker, self.allocs, self.frees, self.named, self.dropped, self.bytes, self.log = {}, None, 0, 0, 0, 0, 0, 0
         self.events, self.held, self.regions, self.heap, self.before = [], [], {}, [0, 0, 0, 0], 0        # for memory.py
-        self.goheap, self.jsheap = defaultdict(list), []
+        self.goheap, self.jsheap, self.jslook = defaultdict(list), [], {}
         self.ender, self.parked, self.ours = 0, [], []         # what goroutines waited in; stretches that were our own work
 
     def last_thread(self):
