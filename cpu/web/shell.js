@@ -2,9 +2,9 @@
 "use strict";
 window.KX = (() => {
   const $ = (id) => document.getElementById(id);
-  /* Our own commands name explorer.py in full, so that a command read on a page works when it is pasted in any folder. */
-  const full = document.documentElement.dataset.explorer;
-  const pasteable = (x) => (full && typeof x === "string" ? x.replace(/\bpython3 explorer\.py\b/g, () => full) : x);
+  const me = document.documentElement.dataset.me || "explorer.py";      // how a command to this explorer starts: with its whole path
+  /* A text that comes with a command in the short form, from the server or a saved answer, gets the whole path too. */
+  const pasteable = (x) => (document.documentElement.dataset.me && typeof x === "string" ? x.replace(/\bpython3 explorer\.py\b/g, () => me) : x);
   /* An element with text children: nothing from a source, a compiler or a simulator is ever read as HTML. */
   function h(tag, props, ...kids) {
     const svg = /^(svg|path|line|text|circle|rect|g)$/.test(tag);
@@ -24,7 +24,7 @@ window.KX = (() => {
     let r;
     try {
       r = await fetch(base + name, { method: "POST", headers: { "Content-Type": "application/json", "X-Explorer-Key": key }, body: JSON.stringify(body || {}) });
-    } catch { throw new Error("The explorer's server stopped. Start it again, then reload: " + pasteable("python3 explorer.py")); }
+    } catch { throw new Error("The explorer's server stopped. Start it again with " + me + ", then reload."); }
     const got = await r.json();
     if (!r.ok) throw new Error(pasteable(got.error) || "The request failed.");
     return got;

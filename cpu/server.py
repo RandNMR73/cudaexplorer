@@ -32,6 +32,7 @@ import pycore
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "cpu/web"
+ME = "python3 " + shlex.quote(str(ROOT / "explorer.py"))          # commands on a page start with this, so they work from any folder
 WEBUI = ROOT / "studio/kernelscope/webui"
 STATE = control.STATE
 SHARED = {"studio_tokens.css": WEBUI, "shell.css": WEB, "shell.js": WEB, "lower.css": ROOT / "lower/web", "lower.js": ROOT / "lower/web"}     # files every page loads, and where each is kept
@@ -318,8 +319,7 @@ class Handler(recorded.Handler):
                     self.send_header("Cache-Control", "no-store")
                     self.end_headers()
                     return self.wfile.write(why.encode()) if self.command != "HEAD" else None
-                full = html.escape(f"python3 {shlex.quote(str(ROOT / 'explorer.py'))}")
-                data = data.replace(b'data-key="%KEY%"', f'data-key="{self.key}" data-explorer="{full}"'.encode()).replace(b"%KEY%", self.key.encode())
+                data = data.replace(b'data-key="%KEY%"', b'data-me="%s" data-key="%%KEY%%"' % html.escape(ME).encode()).replace(b"%KEY%", self.key.encode())
             return self.send_page(data, mimetypes.guess_type(file.name)[0] or "application/octet-stream")
         return super().answer()
 

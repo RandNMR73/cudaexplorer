@@ -438,7 +438,7 @@ class Page(unittest.TestCase):
 
     def test_a_page_names_our_commands_in_full(self):
         shell = (ROOT / "cpu/web/shell.js").read_text()
-        self.assertIn("dataset.explorer", shell)
+        self.assertIn("dataset.me", shell)
         self.assertIn(".map(pasteable)", shell)
 
     def test_the_command_stays_out_of_the_browsers_storage(self):
