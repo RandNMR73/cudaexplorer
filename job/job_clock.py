@@ -5,7 +5,8 @@ Nobody can leave an all-reduce before the last rank came to it. So for two clock
     (last arrival on B) - (first exit on A)   <=   B - A   <=   (first exit on B) - (last arrival on A)
 
 The offset and its drift are fitted to the exits, which happen at nearly the same moment. The error that is shown is the distance from the fit to the edges of that range, over all
-exchanges: a bound, not a spread. Two moments closer than the error are never put in order.
+exchanges: a bound, not a spread. `scatter` is the spread of the exits around the fit: likely nearer the true error, but nothing is decided by it. A barrier or a very small
+all-reduce in every step makes the bound itself small. Two moments closer than the error are never put in order.
 """
 from __future__ import annotations
 
@@ -34,11 +35,15 @@ def thin(keys) -> set:
     return set(keys)
 
 
-def fit(a, b) -> dict:
-    """How far clock b is ahead of clock a, from {key: (last arrival, first exit, mean exit)} of each."""
+def fit(a, b, sent=()) -> dict:
+    """How far clock b is ahead of clock a, from {key: (last arrival, first exit, mean exit)} of each. `sent` has what sends say, as (when, least, most): nothing arrives before
+    it was sent. Without any exchange of all, the middle of what the sends allow is taken."""
     keys = sorted(a.keys() & b.keys(), key=lambda k: a[k][1])
     if not keys:
-        return None
+        low, high = max((x[1] for x in sent if x[1] is not None), default=None), min((x[2] for x in sent if x[2] is not None), default=None)
+        if low is None or high is None:
+            return None                                 # sends in one direction bound one side only
+        return {"offset": (low + high) / 2, "drift": 0.0, "t0": 0, "error": abs(high - low) / 2 + max(0, low - high), "broken": max(0.0, low - high), "used": len(sent), "scatter": None}
     t0 = a[keys[0]][1]
     at, ahead = [a[k][1] - t0 for k in keys], [b[k][2] - a[k][2] for k in keys]
     drift = 0.0
@@ -53,11 +58,14 @@ def fit(a, b) -> dict:
             drift = 0.0                                 # a drift that explains little of the scatter is noise
     low = max(b[k][0] - a[k][1] - drift * x for k, x in zip(keys, at))
     high = min(b[k][1] - a[k][0] - drift * x for k, x in zip(keys, at))
+    low = max([low, *(x[1] - drift * (x[0] - t0) for x in sent if x[1] is not None)])
+    high = min([high, *(x[2] - drift * (x[0] - t0) for x in sent if x[2] is not None)])
     best = statistics.median(y - drift * x for x, y in zip(at, ahead))
     broken = max(0.0, low - high)
     if not broken:
         best = min(max(best, low), high)
-    return {"offset": best, "drift": drift, "t0": t0, "error": max(abs(best - low), abs(high - best)), "broken": broken, "used": len(keys)}
+    return {"offset": best, "drift": drift, "t0": t0, "error": max(abs(best - low), abs(high - best)), "broken": broken, "used": len(keys),
+            "scatter": sorted(abs(y - drift * x - best) for x, y in zip(at, ahead))[int(0.95 * (len(keys) - 1))]}
 
 
 class Clocks:
@@ -66,9 +74,12 @@ class Clocks:
     def __init__(self):
         self.of, self.to, self.notes, self.first = {}, {}, [], None
 
-    def solve(self, seen, of):
-        """`seen` is {clock: {key: (last arrival, first exit, mean exit)}}, `of` is {rank: clock}."""
-        self.of = of
+    def solve(self, seen, of, sent=None):
+        """`seen` is {clock: {key: (last arrival, first exit, mean exit)}}, `of` is {rank: clock}, `sent` {(clock a, clock b): [(when, least, most)]} of how far b is ahead."""
+        self.of, sent = of, sent or {}
+        beside = defaultdict(list)
+        for c, d in sent:
+            beside[c].append(d)
         where = defaultdict(list)
         for c in seen:
             for k in seen[c]:
@@ -81,19 +92,21 @@ class Clocks:
             inside = self.inside(seen.get(root, {}))
             if self.first is None:
                 self.first = root
-                self.to[root] = {"offset": 0.0, "drift": 0.0, "t0": 0, "error": inside, "broken": inside, "used": 0, "via": None}
+                self.to[root] = {"offset": 0.0, "drift": 0.0, "t0": 0, "error": inside, "broken": inside, "used": 0, "via": None, "scatter": None}
             else:                                       # nothing ties it to the first clock
                 self.to[root] = None
             line = deque([root])
             while line and self.to[root] is not None:
                 c = line.popleft()
-                for d in dict.fromkeys(x for k in seen.get(c, ()) for x in where[k]):
+                for d in dict.fromkeys([*(x for k in seen.get(c, ()) for x in where[k]), *beside[c]]):
                     if d in todo:
-                        got = fit(seen[c], seen[d])
+                        got = fit(seen.get(c, {}), seen.get(d, {}), sent.get((c, d), ()))
+                        if got is None:
+                            continue
                         base = self.to[c]
                         got["error"] += base["error"]
                         got["via"] = c
-                        got["broken"] = max(got["broken"], self.inside(seen[d]))
+                        got["broken"] = max(got["broken"], self.inside(seen.get(d, {})))
                         self.to[d] = got
                         del todo[d]
                         line.append(d)
@@ -123,6 +136,6 @@ class Clocks:
 
     def said(self) -> dict:
         known = [x for x in self.to.values() if x]
-        return {"clocks": len(self.to), "first": self.first, "tied": len(known), "error": max((x["error"] for x in known), default=None), "alone": sum(x is None for x in self.to.values()),
+        return {"clocks": len(self.to), "first": self.first, "tied": len(known), "error": max((x["error"] for x in known), default=None), "scatter": max((x["scatter"] for x in known if x["scatter"] is not None), default=None), "alone": sum(x is None for x in self.to.values()),
                 "largest_offset": max((abs(x["offset"]) for x in known), default=0.0), "largest_drift": max((abs(x["drift"]) for x in known), default=0.0),
                 "contradictions": max((x["broken"] for x in known), default=0.0), "worst": sorted(((x["error"], c) for c, x in self.to.items() if x), reverse=True)[:5]}

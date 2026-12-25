@@ -5,7 +5,6 @@ beyond it is waiting for the last one. This needs no shared clock. A send and it
 """
 from __future__ import annotations
 
-import base64
 import contextlib
 import json
 import math
@@ -21,8 +20,8 @@ for at in (HERE, HERE.parent / "perf"):
     if str(at) not in sys.path:
         sys.path.append(str(at))
 import parts  # noqa: E402
-import part as one  # noqa: E402
-from clock import ANCHORS, TOGETHER, Clocks, clock_id, thin  # noqa: E402,F401
+import job_part as one  # noqa: E402
+from job_clock import ANCHORS, TOGETHER, Clocks, clock_id, thin  # noqa: E402,F401
 
 FORMAT = "job 1"
 SPLIT = TOGETHER | {"permute"}          # a permute ties only neighbours, so what is called waiting there can also be a slower neighbour link
@@ -173,6 +172,20 @@ def closed_groups(ps, here) -> set:
 
 def outside(p, r, closed, here) -> bool:
     return r[9] not in here if p.doc["ops"][r[1]] in PAIR else p.groups[r[0]] not in closed
+
+
+def sends_between(shared, of) -> dict:
+    """What sends between two clocks say of how far one is ahead: a message doesn't arrive before it was sent. The tightest of each pair."""
+    got = defaultdict(list)
+    for x in shared.values():
+        if x[10] and len(x[10]) == 2 and x[8]:
+            s, v = x[10]["send"], x[10]["recv"]
+            a, b = of[s[0]], of[v[0]]
+            if a != b:
+                most = v[1] + v[2] - s[1]
+                got[a, b].append((s[1], None, most))
+                got[b, a].append((s[1], -most, None))
+    return {k: sorted((r for r in rows if r[2] is not None), key=lambda r: r[2])[:512] + sorted((r for r in rows if r[1] is not None), key=lambda r: -r[1])[:512] for k, rows in got.items()}
 
 
 # --- second reading: every part against what the others did ---
@@ -348,6 +361,19 @@ def line_of(p) -> list:
     return out
 
 
+def lead(p, r, x, clocks, seen) -> int:
+    """How much earlier an exchange would have begun if the last to arrive had come sooner: beyond the second to last, that one holds everyone up. `seen` is what
+    the rank we come from waited for certain; None when we are on the last one itself."""
+    if x[10] is None:
+        gap = (x[3] if x[3] != math.inf else x[1]) - x[1]
+        return int(gap if seen is None else min(seen, gap))
+    if seen is not None:
+        return int(seen)
+    s, v = x[10]["send"], x[10]["recv"]
+    other, mine = (s, v) if v[0] == p.rank else (v, s)
+    return int(min(other[2], max(0, clocks.one(mine[0], mine[1]) - clocks.one(other[0], other[1]))))
+
+
 def chain(loader, shared, clocks, devices) -> dict:
     """Back from the end: at each exchange where a rank waited, go on with the rank it waited for. Every moment of the job is on it once."""
     ends = [(d["end"] if d["end"] is not None else d["length"], -d["rank"]) for d in devices]
@@ -391,12 +417,13 @@ def chain(loader, shared, clocks, devices) -> dict:
             if j is not None:
                 line_of(q)
                 spend(q, step if q.doc["loops"] == p.doc["loops"] else (q.rows[j][2], r[3]), "moving", min(moving, did["seen"]))
-                next_last = x[3] if x[3] != math.inf else x[1]
-                gap = seen if x[10] is not None else min(seen, next_last - x[1])          # beyond this the second to last holds everyone up
+                gap = lead(p, r, x, clocks, seen)
                 saved[whom] += gap
                 hops.append([p.rank, whom, p.doc["loops"][r[2]], r[3], p.doc["ops"][r[1]], int(seen), int(gap)])
                 p, at = q, q.place[j] - 1
                 continue
+        if w is not None and whom is None:                  # it came last itself, so the others waited for it
+            saved[p.rank] += lead(p, r, x, clocks, None) * did["seen"] // max(1, r[6])
         spend(p, step, "unsplit" if w is None else "moving", did["seen"])
         spend(p, step, "compute", did["compute"])
         at -= 1
@@ -454,7 +481,7 @@ def merge(files, extra=None, jobs=1) -> dict:
                 for k, y in x.items():
                     z = ties[c].get(k)
                     ties[c][k] = y if z is None else (max(y[0], z[0]), min(y[1], z[1]), y[2] + z[2], y[3] + z[3])
-        clocks = Clocks().solve({c: {k: (y[0], y[1], y[2] / y[3]) for k, y in x.items()} for c, x in ties.items()}, {k: clock_id(by[k]) for k in ranks})
+        clocks = Clocks().solve({c: {k: (y[0], y[1], y[2] / y[3]) for k, y in x.items()} for c, x in ties.items()}, of := {k: clock_id(by[k]) for k in ranks}, sends_between(shared, of))
         columns, every = pick_columns(rows, by, level, loader := Loader({k: by[k]["file"] for k in ranks}, level), len(ranks))
         total = {"devices": [], "grid": [], "steps": {}, "ops": {}, "late": {}, "pairs": {}, "odd": 0, "alone": 0}
         for got in run(second, [(b, level, shared, clocks, hosts, columns) for b in batches]):
@@ -470,7 +497,7 @@ def merge(files, extra=None, jobs=1) -> dict:
            "machines": sorted({r["machine"] for r in rows if r["machine"]}), "job": next((r["part"]["job"] for r in rows if r["part"]["job"]), None), "world": world, "n": len(ranks), "hosts": len({h for h in hosts.values() if h}) or None, "missing": one.runs(missing) if missing else [],
            "events": sum(r["events"] for r in rows), "exchanges": sum(r["comms"] for r in rows), "level": level, "clock": clocks.said(), "aligned": {str(k): clocks.error(k) for k in ranks} if len(ranks) <= 64 else None,
            "columns": {"loops": [c[0] for c in columns], "steps": [c[1] for c in columns], "every": every}, "devices": total["devices"],
-           "grid": {m: base64.b64encode(b"".join(grid[k][m] for k in ranks)).decode() for m in MEASURES},
+           "grid": {m: b"".join(grid[k][m] for k in ranks) for m in MEASURES},
            "steps": [[k[0], k[1], *[None if x in (math.inf, -math.inf) else x for x in v]] for k, v in sorted(total["steps"].items())],
            "ops": [{"op": k[0], "bytes": k[1], "link": k[2], **v} for k, v in sorted(total["ops"].items(), key=lambda x: (-x[1]["time"]["total"], str(x[0])))],
            "pairs": [{"what": k[0], "who": k[1], "op": k[2], "bytes": k[3], "link": k[4], "moving": v} for k, v in sorted(total["pairs"].items(), key=str)],
@@ -479,6 +506,7 @@ def merge(files, extra=None, jobs=1) -> dict:
     out["chain"] = chain(loader, shared, clocks, out["devices"])
     out["compare"] = compare_work(loader, out)
     out["when"] = segments(loader, clocks, out)
+    out["files"], out["clocks"] = {str(k): by[k]["file"] for k in ranks}, {"of": {str(k): c for k, c in clocks.of.items()}, "to": clocks.to}
     return out
 
 
@@ -572,7 +600,8 @@ def segments(loader, clocks, job) -> dict:
 
 
 def timeline(loader, clocks, rank, loop, step, most=400) -> dict:
-    """One rank's step as [kind, start, end, op], from its summary."""
+    """One rank's step from its summary, on the one clock: ["comm", start, end, operation, share nothing hid, bytes], and ["between", start, end, "", {what: ns}], where the order inside
+    a piece isn't kept."""
     p = loader.get(rank)
     s = next((s for s in p.steps if p.doc["loops"][s[0]] == loop and s[1] == step), None)
     if s is None:
@@ -585,11 +614,11 @@ def timeline(loader, clocks, rank, loop, step, most=400) -> dict:
         if r[6] <= cut:
             continue
         if r[5] > last:
-            out.append(["between", put(last), put(r[5]), ""])
+            out.append(["between", put(last), put(r[5]), "", dict(zip(("compute", "input", "host", "copy"), r[10:14]))])
         out.append(["comm", put(r[5]), put(r[5] + r[6]), p.doc["ops"][r[1]], r[7] / r[6] if r[6] else 0, r[8]])
         last = max(last, r[5] + r[6])
     if s[3] > last:
-        out.append(["between", put(last), put(s[3]), ""])
+        out.append(["between", put(last), put(s[3]), "", {k: max(0, s[c] - sum(r[n] for r in rows)) for k, c, n in (("compute", 4, 10), ("input", 7, 11), ("host", 8, 12), ("copy", 6, 13))}])
     return {"rank": rank, "pieces": out, "error": clocks.error(rank), "cut": max(0, len(rows) - most), "start": put(s[2]), "end": put(s[3]), "split": dict(zip(one.KINDS, s[4:10]))}
 
 

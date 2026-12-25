@@ -1,6 +1,6 @@
 """One recording -> one small summary for each device in it (docs/PERF_JOB.md). It can run where the recording is, and in parallel.
 
-    python3 job/part.py RECORDING...  --out FOLDER
+    python3 job/job_part.py RECORDING...  --out FOLDER
 
 A summary keeps what crosses devices: every exchange with its start and end. Of the rest it keeps sums. Its size is bounded: above MOST_KEPT exchanges only every second,
 fourth, eighth... step is kept in detail, counted by step number, so that every device keeps the same ones without asking the others. Sums use everything.
@@ -22,7 +22,7 @@ for at in (HERE, HERE.parent / "perf"):
     if str(at) not in sys.path:
         sys.path.append(str(at))
 import parts  # noqa: E402
-import read  # noqa: E402
+import job_read as read  # noqa: E402
 
 FORMAT = "job part 1"
 MOST_KEPT = 8192                # exchanges kept one by one in a summary
