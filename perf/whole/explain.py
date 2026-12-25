@@ -167,6 +167,7 @@ class Work:
         self.parts = []             # (seconds, cause, item, source, process, tid, stack or None, with)
         self.counts = Counter()
         self.unknown = Counter()
+        self.looked = {}            # (process, tid): the times of its samples
 
     def thread(self, p, tid, steps):
         run, names = self.run, self.names[p]
@@ -196,7 +197,7 @@ class Work:
                 exact = False
                 on = min(b - a, max(0.0, clock.at(b) - clock.at(a)))
                 off = (b - a) - on
-                line = min(off, self.runnable(p, a, b))
+                line = min(off, self.runnable(p, a, b), max(0.0, self.awake(p, tid, a, b) - on))
                 ran, ready, stopped = ran + on, ready + line, stopped + off - line
         how = "measured" if exact else "sampled"
         if ready:
@@ -293,6 +294,23 @@ class Work:
             if inside(x.t, y.t) > 0:
                 c[y.stack] += 1
         return c.most_common(1)[0][0] if c else None
+
+    def awake(self, p, tid, a, b):
+        """Seconds between two times in which the thread was running or ready, by the state each look saw. The kernel counts the time in line for the whole process only: without this, a thread
+        that sleeps is given what another one waited."""
+        rows = p.samples.get(tid) or ()
+        times = self.looked.get((p, tid))
+        if times is None:
+            times = self.looked[p, tid] = [s.t for s in rows]
+        i, got, at = bisect_right(times, a), 0.0, a
+        now = rows[max(0, i - 1)].state if rows else R.RUNNING
+        while at < b:
+            to = min(b, rows[i].t) if i < len(rows) else b
+            got += (to - at) * (now == R.RUNNING)       # on a core or in line for one
+            if i < len(rows):
+                now = rows[i].state
+            i, at = i + 1, to
+        return got
 
     def runnable(self, p, a, b):
         """Seconds the process's threads together stood ready without a core, between two times."""
