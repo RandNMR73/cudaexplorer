@@ -82,6 +82,18 @@ class Memory(unittest.TestCase):
         r = look.memory(run([[access([4096] * 32)]]))["instructions"][0]
         self.assertEqual((r["pattern"], r["sectors"], r["sectors_needed"]), ("the same address", 1, 1))
 
+    def test_shared_memory_moves_no_sectors(self):
+        steps = [[9, ALL, ["shared", "r", 4, [16 + 4 * i for i in range(32)]]], access(range(4096, 4096 + 128, 4))]
+        v = look.memory(run([steps]))
+        far, own = v["instructions"]
+        self.assertEqual([own[k] for k in ("lines", "sectors", "sectors_needed", "used")], [None] * 4)
+        self.assertEqual((own["pattern"], own["runs"], far["used"]), ("side by side", 1, 1))
+        self.assertIn("Shared memory isn't a cache", v["notes"][-1])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            look.say_memory(v)
+        self.assertEqual(out.getvalue().count("sectors"), 1)
+
     def test_nothing_traced_says_why(self):
         with self.assertRaisesRegex(look.Missing, "the studio's reason"):
             look.memory(run(notes=["the studio's reason"]))
