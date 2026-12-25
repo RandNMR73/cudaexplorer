@@ -1,4 +1,4 @@
-{"about": "What each program is planted with, written before the tool ran on it. `answer` is the way out the tool must name (null: it must recommend nothing), `data` and `fields` what it must blame, `worse` a change it must have tried and turned down. `fixed`: the same program with that change really made, to hold the prediction against. `set` tuned: used while the tool was made. held: written afterwards and run once.",
+{"about": "What each program is planted with, written before the tool ran on it. `answer` is the way out the tool must name (null: it must recommend nothing), `data` and `fields` what it must blame, `worse` a change it must have tried and turned down. `fixed`: the same program with that change really made, to hold the prediction against. `set` tuned: used while the tool was made. held: written afterwards and run once. The structs of holes.c were worked out by hand after a first look at what the tool said of them; clang's own record layouts are the judge there (tests/test_layout.py).",
  "structs": {"file": "holes.c",
   "Sensor": {"bytes": 40, "holes": [[1, 7], [17, 3], [25, 7]], "better": 24, "changeable": true},
   "Tight": {"bytes": 24, "holes": [[23, 1]], "better": null, "changeable": true},
@@ -19,4 +19,16 @@
   {"file": "healthy.c", "set": "tuned", "data": null, "answer": null},
   {"file": "scratch.c", "set": "tuned", "data": null, "answer": null, "says": ["reuse", "unread"]},
   {"file": "points.rs", "set": "tuned", "data": "points", "type": "Point", "fields": ["height"], "answer": ["split", "arrays"]}
- ]}
+ ],
+ "loops": {"file": "loops.c", "about": "`verdict` and what must be named in the way (stops) or to take care of (needs). `apart` is how many turns lie between.",
+  "scale": {"verdict": "nothing against it"},
+  "prefix": {"verdict": "no", "stops": ["a"], "apart": 1},
+  "seven": {"verdict": "no", "stops": ["t"], "apart": 7},
+  "sum": {"verdict": "with changes", "needs": ["sum"]},
+  "histogram": {"verdict": "with changes", "needs": ["counts"]},
+  "scratch": {"verdict": "with changes", "needs": ["scratch"]},
+  "largest": {"verdict": "with changes", "needs": ["best"]},
+  "search": {"verdict": "no", "stops": ["break"]},
+  "smooth": {"verdict": "no", "stops": ["last"]},
+  "chain": {"verdict": "no", "stops": ["p"]}},
+ "arrays": {"file": "table.py", "about": "The field and the column must be faster side by side; the mask in line 15 must be named as a copy.", "order": ["people[\"age\"]", "rows[:, k * 3]"], "copies": 15, "line_use": {"10": 0.0625, "12": 0.0625}}}

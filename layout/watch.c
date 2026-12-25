@@ -183,6 +183,13 @@ void __tsan_func_entry(void *from) {
   if (t->firsts < 6) t->first[t->firsts++] = (u32)(PC - base);
 }
 void __tsan_func_exit(void) { if (me && me->depth) me->depth--; }
+/* put into the source around one loop, to ask whether its turns depend on each other: 1 it begins, 2 a turn begins, 3 it is over */
+void layout_mark(int kind) {
+  Th *t = me;
+  if (RARE(!t)) t = hello();
+  if (kind == 1) event((u64)__builtin_frame_address(0) + 16, 0, 0, MARK, t->id);
+  seen((u64)kind, 1, 0, 0, PC);
+}
 #define S __ATOMIC_SEQ_CST
 #define OP(b, T, name) T __tsan_atomic##b##_##name(volatile T *a, T v, int o) { seen((u64)a, b / 8, 1, 1, PC); return __atomic_##name(a, v, S); }
 #define AT(b, T) \

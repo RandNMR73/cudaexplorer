@@ -9,6 +9,7 @@
        F first last sp|fp offset size group    a variable in a function's frame
        N group align pointer parts size…; Q group part offset count …    lay the group out another way: each byte's part and place in it, in runs.
                                          pointer: where in part 0 a pointer to the other parts is kept, -1 when they are arrays beside it
+       L unit                            only: do the turns of the marked loop depend on each other? loop.h. unit: bytes looked at together, 1 or 4
        T group row element               the group's arrays stored the other way round: rows of `row` bytes become columns
      Without G: for each stack, the places in the code that use its blocks, and a few offsets of each.
 
@@ -69,6 +70,8 @@ static int lru(Lru *c, u64 key) {               /* 1 when it was there; it is af
   c->key[i] = key; c->chain[i] = c->head[h]; c->head[h] = i; front(c, i);
   return 0;
 }
+
+#include "loop.h"
 
 /* ---- the plan */
 typedef struct { int group, stride, header, fields; u8 *of; int parts, pointer, align, *psize; u8 *part; u32 *at; u64 row, elem; u64 far; } Group;
@@ -237,12 +240,14 @@ static void close_block(Block *x) {
 static void events_to(u32 when) {
   for (; ev_at < nev && ev[ev_at].when <= when; ev_at++) {
     Event *e = &ev[ev_at];
+    if (e->kind == MARK) { if (!loop_sp || e->thread == loop_thread || loop_thread < 0) loop_sp = e->addr; continue; }
     if (e->kind == FREE) { u32 id = block_at(e->addr); if (id && b[id].addr == e->addr) { freed(&b[id], e->when); close_block(&b[id]); } continue; }
     if (nb >= bcap) b = grow(b, (bcap = bcap ? bcap * 2 : 65536) * sizeof(Block));
     Block *x = &b[nb];
     *x = (Block){.addr = e->addr, .size = e->size, .born = e->when, .born_at = clock_, .thread = e->thread, .kind = e->kind, .live = 1};
     if (e->kind == FRAME) { x->func = (u32)e->more; x->fp = e->more >> 32; x->group = 0; }
     else {
+      if (loops) loop_forget(e->addr, e->size);
       x->stack = (u32)e->more; x->group = stack_group[x->stack];
       Sum *s = &sum[x->group];
       if (!s->blocks) s->first = e->when;
@@ -276,6 +281,7 @@ static void plan(void) {
     if (*s == 'C') { sets = NEXT; ways = NEXT; l2lines = NEXT; t1 = NEXT; t2 = NEXT; }
     if (*s == 'G') { int i = NEXT; if (i >= MAXG) exit(4); if (i >= groups) groups = i + 1; naming = 1; g[i].group = i; g[i].stride = NEXT; g[i].header = NEXT; g[i].fields = NEXT; }
     if (*s == 'B') { Group *q = &g[NEXT]; q->of = grab(q->stride); for (int at = 0; at < q->stride;) { int f = NEXT, n = NEXT; if (n <= 0) break; while (n-- && at < q->stride) q->of[at++] = f; } }
+    if (*s == 'L') { loops = 1; unit = NEXT; }
     if (*s == 'S') { int k = NEXT; stack_group[k & 65535] = NEXT; }
     if (*s == 'V') { if (!(nvars & 1023)) vars = grow(vars, (nvars + 1024) * sizeof *vars); vars[nvars].lo = NEXT; vars[nvars].size = NEXT; vars[nvars++].group = NEXT; }
     if (*s == 'F') { if (!(nlocals & 1023)) locals = grow(locals, (nlocals + 1024) * sizeof *locals); Local *l = &locals[nlocals++]; l->lo = NEXT; l->hi = NEXT; l->fp = NEXT; l->at = NEXT; l->size = NEXT; l->group = NEXT; }
@@ -329,6 +335,7 @@ int main(int argc, char **argv) {
       Rec x = r->r[r->at++];
       u64 a = ADDR(x.place), off = 0, base = 0; int size = BYTES(x.place), w = WRITES(x.place), group = 0;
       Block *q = 0;
+      if (a < 4096) { if (ev_at < nev && ev[ev_at].when <= x.when) events_to(x.when); if (loops) loop_mark((int)a, t); continue; }
       if (ev_at < nev && ev[ev_at].when <= x.when) events_to(x.when);
       if (nvars && a >= vars[0].lo && a < vars[nvars - 1].lo + vars[nvars - 1].size) {
         int lo = 0, hi = nvars - 1;
@@ -369,6 +376,7 @@ int main(int argc, char **argv) {
           for (int i = 0; i < size; i++) mask |= 1ull << (q_->of[(in + i) % q_->stride] & 63);
         }
       } else if (q_->stride) { field = 255; mask = 0; }
+      if (loops) { loop_access(a, size, w, x.from, t, group, field, elem); continue; }
       Tally *y = count((u64)group << 48 | (u64)field << 40 | (u64)t << 32 | x.from);
       y->n++; y->writes += w; y->bytes += size; y->atomics += ATOMIC(x.place);
       for (u64 m = mask & ~(1ull << (field & 63)); m && q_->of; m &= m - 1) { Tally *o = count(1ull << 63 | (u64)group << 48 | (u64)__builtin_ctzll(m) << 40 | (u64)t << 32 | x.from); o->n++; o->writes += w; }
@@ -425,6 +433,7 @@ int main(int argc, char **argv) {
     return 0;
   }
   for (int i = 0; i < 8192; i++) if (visits[i].key) visited(visits[i].group, visits[i].mask);
+  if (loops) { loop_say(); return 0; }
   for (int i = 0; i < threads_seen; i++) for (int k = 0; k < sets * ways; k++) out_of(&l1[i][k]);
   for (u32 i = 1; i < ntally; i++) { Tally *y = &tally[i]; u64 k = tally_key[i]; printf("%s %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu\n", k >> 63 ? "also" : "tally", k >> 48 & 32767, k >> 40 & 255, k >> 32 & 255, k & 0xffffffff, y->n, y->writes, y->bytes, y->l1, y->l2, y->follow1, y->follow2, y->tlb, y->walk, y->unsure, y->taken, y->apart, y->atomics); }
   for (int i = 0; i < groups; i++) { Sum *s = &sum[i]; printf("sum %d %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %u %u\n", i, s->fetched, s->used, s->blocks, s->bytes, s->peak, s->peakbytes, s->biggest, s->unread, s->untouched, s->life, s->dead, s->writes_only, s->first, s->last); }

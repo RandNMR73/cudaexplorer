@@ -10,6 +10,6 @@ typedef struct { u64 place; u32 from, when; } Rec;
 #define BYTES(p) (((p) >> 48 & 127) + 1)
 #define WRITES(p) ((p) >> 55 & 1)
 #define ATOMIC(p) ((p) >> 56 & 1)
-enum { ALLOC = 1, FREE, FRAME, MAPPED };
+enum { ALLOC = 1, FREE, FRAME, MAPPED, MARK };
 typedef struct { u64 addr, size, more; u32 when; u16 thread, kind; } Event;     /* more: which stack (ALLOC, MAPPED); the function's place and, 32 bits up, how far its frame pointer is (FRAME) */
 typedef struct { u32 thread, count; u64 index; } Head;                          /* before each stretch: index, which of the thread's own it is */

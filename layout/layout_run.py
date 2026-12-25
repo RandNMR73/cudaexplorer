@@ -74,7 +74,7 @@ def waiting(t):
 
 def tools():
     """The recorder and the player, built once for each version of their source."""
-    key = hashlib.sha256(b"".join((HERE / f).read_bytes() for f in ("watch.c", "replay.c", "trace.h", "cycles.c"))).hexdigest()[:16]
+    key = hashlib.sha256(b"".join((HERE / f).read_bytes() for f in ("watch.c", "replay.c", "loop.h", "trace.h", "cycles.c"))).hexdigest()[:16]
     out = STORE / "layout" / key
     if not (out / "replay").exists():
         out.mkdir(parents=True, exist_ok=True)
@@ -129,9 +129,9 @@ def _built(r, name):
         raise Refused(f"{name} doesn't build: {said.strip()}")
 
 
-def fence(paths, args, tmp):
+def fence(paths, args, tmp, more=()):
     """No network, nothing written outside a temporary folder; of the person's own files only the program's folder and what its arguments name can be read."""
-    may = {str(Path(p).resolve().parent) for p in paths} | {str(Path(a).resolve()) for a in args if Path(a).exists()}
+    may = {str(Path(p).resolve().parent) for p in paths} | {str(Path(a).resolve()) for a in args if Path(a).exists()} | {str(Path(m).resolve()) for m in more}
     quote = lambda p: json.dumps(str(p))  # noqa: E731
     reads = "".join(f"(allow file-read-data (subpath {quote(p)}))" for p in sorted(may))
     # a folder's own entry must be readable for the sandbox to let a path through it
@@ -381,6 +381,18 @@ def remap(i, g, where, sizes, pointer=-1, align=0):
     return [*out, f"Q {i} " + " ".join(f"{a} {b} {c}" for a, b, c in runs)]
 
 
+def drawn(g, where, sizes, names):
+    """The new layout for a picture: [{name, bytes, fields: [{name, at, bytes}]}], one for each part."""
+    parts = [{"name": n, "bytes": b, "fields": []} for n, b in zip(names, sizes)]
+    for f in g["fields"]:
+        if f["bytes"] and f["at"] < len(where):
+            part, at = where[f["at"]]
+            parts[part]["fields"].append({"name": f["name"], "at": at, "bytes": f["bytes"]})
+    for p in parts:
+        p["fields"].sort(key=lambda f: f["at"])
+    return parts
+
+
 def packed(flds):
     """Fields packed as a compiler would, largest alignment first: ({index: place}, size)."""
     order, at, end, most = sorted(flds, key=lambda x: -x[1]["align"]), {}, 0, 1
@@ -409,7 +421,7 @@ def layouts(names, i, g, fields_used, visits, fights, walks):
         within = any(f["mine"]["element"] == f["theirs"]["element"] and f["false"] for f in own)
         if between and T % 128:
             size = up(T, 128)
-            out.append({"id": "pad", "what": f"give each element of {g['name']} lines of its own (alignas(128), {size} bytes instead of {T})", "plan": remap(i, g, [(0, b) for b in range(T)], [size], align=128), "bytes": size})
+            out.append({"id": "pad", "what": f"give each element of {g['name']} lines of its own (alignas(128), {size} bytes instead of {T})", "plan": remap(i, g, [(0, b) for b in range(T)], [size], align=128), "bytes": size, "parts": drawn(g, [(0, b) for b in range(T)], [size], [g["type"]])})
         if within and g["die"] is not None:
             by, line_of = {}, {}
             for f in own:
@@ -432,7 +444,7 @@ def layouts(names, i, g, fields_used, visits, fights, walks):
                     where[f["at"] + b] = (0, at[f["at"]] + b)
             fought = [g["fields"][k]["name"] for k in sorted(by) if k < len(g["fields"])]
             if len(line_of) > 1:
-                out.append({"id": "apart", "what": f"put {' and '.join(fought)} of {g['type']} on lines of their own (alignas(128) on each)", "plan": remap(i, g, where, [size], align=128), "bytes": size, "fields": fought})
+                out.append({"id": "apart", "what": f"put {' and '.join(fought)} of {g['type']} on lines of their own (alignas(128) on each)", "plan": remap(i, g, where, [size], align=128), "bytes": size, "fields": fought, "parts": drawn(g, where, [size], [g["type"]])})
     if g["die"] is None:
         big = g["bytes"]
         steps = collections.Counter()
@@ -456,7 +468,8 @@ def layouts(names, i, g, fields_used, visits, fights, walks):
         for f in flds:
             for b in range(f["bytes"]):
                 where[f["at"] + b] = (0, whole_against["at"][f["name"]] + b)
-        out.append({"id": "order", "what": f"order the fields of {g['type']} as {', '.join(whole_against['order'])}", "order": whole_against["order"], "plan": remap(i, g, where, [whole_against["bytes"]]), "bytes": whole_against["bytes"]})
+        out.append({"id": "order", "what": f"order the fields of {g['type']} as {', '.join(whole_against['order'])}", "order": whole_against["order"], "plan": remap(i, g, where, [whole_against["bytes"]]), "bytes": whole_against["bytes"],
+                    "parts": drawn(g, where, [whole_against["bytes"]], [g["type"]])})
     many = g["elements"] >= 2                                   # arrays can become arrays side by side; a thing on its own needs a pointer to its cold part
     hot = [f for f in flds if share[f["at"]] >= 0.1 and count[f["at"]] or f["fixed"]]
     cold = [f for f in flds if f not in hot and f["bytes"]]
@@ -470,14 +483,15 @@ def layouts(names, i, g, fields_used, visits, fights, walks):
                 for b in range(f["bytes"]):
                     where[f["at"] + b] = (part, at[f["at"]] + b)
         out.append({"id": "split", "what": f"keep {', '.join(f['name'] for f in hot)} in {g['type']} and move {_some([f['name'] for f in cold])} " + ("to a second array" if many else "behind a pointer"),
-                    "hot": [f["name"] for f in hot], "cold": [f["name"] for f in cold], "plan": remap(i, g, where, [na, nc], -1 if many else a["pointer"]), "bytes": na})
+                    "hot": [f["name"] for f in hot], "cold": [f["name"] for f in cold], "plan": remap(i, g, where, [na, nc], -1 if many else a["pointer"]), "bytes": na,
+                    "parts": drawn(g, where, [na, nc], [g["type"], "the second array" if many else "behind the pointer"])})
     if many and sum(1 for f in flds if f["bytes"]) >= 2 and not any(f["fixed"] for f in flds):
         parts, where = [f for f in flds if f["bytes"]], [(0, 0)] * T
         for k, f in enumerate(parts):
             for b in range(f["bytes"]):
                 where[f["at"] + b] = (k, b)
         if len(parts) <= 64:
-            out.append({"id": "arrays", "what": f"an array for each field of {g['type']} instead of an array of structs", "plan": remap(i, g, where, [f["bytes"] for f in parts]), "bytes": T - sum(h["bytes"] for h in shapes.holes(flds, T))})
+            out.append({"id": "arrays", "what": f"an array for each field of {g['type']} instead of an array of structs", "plan": remap(i, g, where, [f["bytes"] for f in parts]), "parts": drawn(g, where, [f["bytes"] for f in parts], [f["name"] for f in parts]), "bytes": T - sum(h["bytes"] for h in shapes.holes(flds, T))})
     return out
 
 
@@ -554,6 +568,12 @@ def _about(text):
 
 
 def explain(names, lib, folder, about, plain, took, whatif):
+    groups, plan = naming(names, lib, folder, about)
+    return shaped(names, lib, folder, about, plain, took, whatif, groups, plan, play(lib, folder, plan))
+
+
+def naming(names, lib, folder, about):
+    """(every array, struct and variable of the program, the plan that gives each address to one of them)"""
     info, slide, c = names.info, about["base"] - TEXT, chip()
     # who made which block
     first = play(lib, folder, [])
@@ -634,9 +654,9 @@ def explain(names, lib, folder, about, plain, took, whatif):
             head.append(f"G {i} {g['stride']} {g['header']} {len(g['fields'])}")
             if g["fields"] and g["stride"] <= 1 << 16:
                 head.append(f"B {i} " + " ".join(f"{a} {b}" for a, b in field_runs(g)))
-    plan = head + plan
-    got = play(lib, folder, plan)
-    return shaped(names, lib, folder, about, plain, took, whatif, groups, plan, got)
+    for i, g in enumerate(groups):
+        g["id_"] = i
+    return groups, head + plan
 
 
 def threads_named(names, about):
@@ -741,7 +761,7 @@ def _joined(places, element):
     for p in out.values():
         m, n = re.match(r"every ([\d,]+) bytes(.*)", p["step"]), p.pop("copies")
         far = int(m[1].replace(",", "")) if m else 0
-        if n > 1 and far % n == 0 and element and far // n % element == 0:
+        if m and n > 1 and far % n == 0 and element and far // n % element == 0:
             p["step"] = f"every {far // n:,} bytes{m[2]}"
     return sorted(out.values(), key=lambda p: (-p["wait"], -p["accesses"]))
 
@@ -805,7 +825,7 @@ def advise(names, lib, folder, groups, plan, got, doc, in_field, visits, fights,
         tried.append({"object": o["id"], "name": o["name"], "id": x["id"], "what": x["what"], "source": "modelled", "waiting": round(w / wait, 4), "bytes": [g["stride"], x["bytes"]],
                       "l1_misses": [was["l1"], mine["l1"]], "memory": [was["l2"], mine["l2"]], "taken": [before["taken"], t["taken"]], "all_l1_misses": [before["l1"], t["l1"]],
                       "verdict": "better" if gain >= 0.05 else "worse" if gain <= -0.05 else "no difference", "at_most": round(min(1.0, saved / cycles), 4) if cycles and saved > 0 else 0.0,
-                      "against": stands, "changeable": not any(s["stops"] for s in stands), **{k: x[k] for k in ("order", "hot", "cold", "fields", "row") if k in x}})
+                      "against": stands, "changeable": not any(s["stops"] for s in stands), **{k: x[k] for k in ("order", "hot", "cold", "fields", "row", "parts") if k in x}})
     out = []
     for i in {t["object"] for t in tried}:
         good = sorted((t for t in tried if t["object"] == i and t["verdict"] == "better"), key=lambda t: (round(t["waiting"], 2), {"pad": 0, "apart": 0, "turn": 0, "order": 1, "split": 2, "arrays": 3}[t["id"]]))
