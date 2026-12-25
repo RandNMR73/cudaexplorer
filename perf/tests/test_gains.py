@@ -290,7 +290,7 @@ class Library(unittest.TestCase):
     def test_waiting_for_a_lock_is_seen_as_that(self):
         seen = causal.look(causal.run(self.tools, [self.make("locked")], self.tmp, "look", mode=causal.OBSERVE)[1])
         self.assertGreater(seen["waits"][causal.LOCK], 10 * max(seen["waits"][causal.OTHER], 1e-9))
-        self.assertEqual(seen["locks"].most_common(1)[0][0][2], "worker")
+        self.assertEqual({who and who[2] for who in seen["locks"]}, {"worker"})     # never main, which joins them: macOS waits for a thread as it does for a lock
 
     def test_marks_labels_children_and_exits(self):
         exe = self.make("marks", """

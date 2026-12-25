@@ -59,6 +59,7 @@ typedef struct {
     _Atomic uint64_t paying;        // since when it serves a wait by itself, or 0
     _Atomic int state;
     _Atomic uint64_t blocked;       // when it began to wait for another thread
+    _Atomic int joining;            // in pthread_join, which waits in the kernel just as an unfair lock does
 } T;
 
 // What causal.py asks for: this, then `images` paths of 1024 bytes, then `rows` rows sorted by image and start.
@@ -123,7 +124,7 @@ static T *slot(uint64_t tid, int make) {
         if (atomic_compare_exchange_strong(&mine->tid, &want, tid)) {
             mine->local = global;
             mine->paying = 0;
-            mine->state = ST_RUN;
+            mine->state = ST_RUN; mine->joining = 0;
             return mine;
         }
         return want == tid ? mine : slot(tid, make);
@@ -228,7 +229,9 @@ static int w_pthread_rwlock_wrlock(pthread_rwlock_t *m) {
 static int w_pthread_rwlock_unlock(pthread_rwlock_t *m) { wake(m); return pthread_rwlock_unlock(m); }
 static int w_pthread_join(pthread_t p, void **v) {
     T *t = before(p);
+    if (t) t->joining = 1;
     int r = pthread_join(p, v);
+    if (t) t->joining = 0;
     after(t, p, 1);
     return r;
 }
@@ -551,6 +554,7 @@ static void look_at(int k, uint64_t dt, uint64_t n[4]) {
         if (used != known[k].used || known[k].runs) {           // it waits somewhere new
             int got = walk(k, w, &line, &x0);
             known[k].cls = got ? class_of(w[0], x0) : C_OTHER;
+            if (known[k].cls == C_LOCK && t->joining) known[k].cls = C_THREAD;
             if (ask->mode == OBSERVE) PUT(R_WAIT, w, got * 8, known[k].tid, known[k].cls);
         }
         known[k].used = used;
