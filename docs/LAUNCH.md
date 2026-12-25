@@ -19,7 +19,7 @@ every explorer's bar. Choose an instruction in any view, or in the listing, to s
 | Caches | Which cache would answer each load? | modelled, from those addresses |
 | Registers | How many warps fit on an SM? | the counts are read from the build; how many warps fit is modelled |
 | Units | Which unit runs each instruction, and whose result does it wait for? | read from the compiled code. Units never timed on an L4 are from a Blackwell card, and say so |
-| Slots | Where do the schedulers' cycles go? | modelled, and **never compared with a timed launch**. The page, the text and the JSON all say it |
+| Slots | Where do the schedulers' cycles go? | modelled, and **compared with a timed launch only once**. What it blames lost slots on was never checked. The page, the text and the JSON all say it |
 
 Every view ends with a table of its numbers and where each comes from; in JSON that is `numbers`. [PERF_GPU.md](PERF_GPU.md#look-inside-one-launch) says what each rests on.
 
@@ -28,9 +28,10 @@ Every view ends with a table of its numbers and where each comes from; in JSON t
 | Example | What it is |
 | --- | --- |
 | `choose`, `particles`, `wide104` | real recordings from an L4, 2026-12-23, of small kernels written to have one problem each |
+| `blend` | a real recording from 2026-12-24 of `gpu/slots_check.cu`, the kernel Slots was compared on. It has the compiler's scheduling, so all seven views work. Each warp's trace holds the first 511 of its 648 records |
 | `gemm` | a real compiled kernel that was never launched here, so it has only Units and Slots |
 
-The three recordings were made before `take` saved the compiler's scheduling, so Slots can't be shown for them.
+The first three were made before `take` saved the compiler's scheduling, so Slots can't be shown for them.
 
 ## From an answer to a launch
 

@@ -82,6 +82,18 @@ class Memory(unittest.TestCase):
         r = look.memory(run([[access([4096] * 32)]]))["instructions"][0]
         self.assertEqual((r["pattern"], r["sectors"], r["sectors_needed"]), ("the same address", 1, 1))
 
+    def test_shared_memory_moves_no_sectors(self):
+        steps = [[9, ALL, ["shared", "r", 4, [16 + 4 * i for i in range(32)]]], access(range(4096, 4096 + 128, 4))]
+        v = look.memory(run([steps]))
+        far, own = v["instructions"]
+        self.assertEqual([own[k] for k in ("lines", "sectors", "sectors_needed", "used")], [None] * 4)
+        self.assertEqual((own["pattern"], own["runs"], far["used"]), ("side by side", 1, 1))
+        self.assertIn("Shared memory isn't a cache", v["notes"][-1])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            look.say_memory(v)
+        self.assertEqual(out.getvalue().count("sectors"), 1)
+
     def test_nothing_traced_says_why(self):
         with self.assertRaisesRegex(look.Missing, "the studio's reason"):
             look.memory(run(notes=["the studio's reason"]))
@@ -237,6 +249,53 @@ class Core(unittest.TestCase):
     def test_the_studio_text_says_the_same(self):
         text = "[0xd0] {S5 Y W2 R- B0,3} FFMA R5, R4, R3, R2 ;\n[0xe0] {!S1 W- R1 B-}    IMAD.WIDE R2, R4, R5, c[0x0][0x168] ;"
         self.assertEqual(units.from_spans(text), {"13": [5, True, 2, None, [0, 3], None], "14": [1, False, None, 1, [], None]})
+
+    def recorded(self):
+        import gzip
+        return json.loads(gzip.decompress((ROOT / "launch/examples/blend.json.gz").read_bytes()))
+
+    def test_the_scheduling_an_l4_gave(self):
+        """The studio's own text of a real build goes on after the listing, with a jump to itself and padding."""
+        text, run = (Path(__file__).parent / "slots_check_text.txt").read_text(encoding="utf-8"), self.recorded()
+        self.assertEqual((len(units.from_spans(text)), len(run["rows"])), (144, 128))
+        self.assertEqual(units.for_listing(text, run["rows"]), run["control"])
+        self.assertEqual(units.for_listing(text, {**run["rows"], "4": [None, "FADD R1, R2, R3"]}), {})
+        self.assertEqual(units.for_listing(text, {**run["rows"], "900": [None, "EXIT"]}), {})
+        self.assertEqual(units.for_listing("", {}), {})
+
+    def test_barriers_and_branches_are_put_back_into_a_trace(self):
+        run = self.recorded()
+        rows, cut = units.path(run, run["trace"][0])
+        self.assertTrue(cut)
+        self.assertEqual(rows[:20], [str(i) for i in range(20)])                 # with the EXIT at 5 that no lane took
+        turn = [str(i) for i in range(18, 121)]                                   # barriers at 20 and 119, the branch back at 120
+        self.assertEqual(rows[18:18 + 2 * len(turn)], turn * 2)
+        whole, _ = units.path({"rows": {"0": [1, "MOV R1, R2"], "1": [1, "BAR.SYNC 0x0"], "2": [1, "EXIT"], "3": [1, "BRA `(.L_x_1)"]}}, {"steps": [[0, 1]], "lost": 0})
+        self.assertEqual(whole, ["0", "1", "2"])
+
+    def test_an_sm_is_as_full_as_it_was(self):
+        """With only the traced block on it, the model would say 54% for a launch that used 84%."""
+        run = self.recorded()
+        self.assertEqual((look.alive(run), look.slots(run)["warps"]), (48, 48))
+        self.assertEqual(look.slots(run, 8)["warps"], 8)
+        run["time"] = None
+        self.assertEqual(look.alive(run), 48)
+        self.assertEqual(look.alive({**run, "registers": {"used": 148}}), 8)      # 12 fit, one whole block of 8
+        self.assertEqual(look.alive({**run, "blocks": 2}), 16)
+        self.assertEqual(look.alive({"rows": {}}), 48)
+
+    def test_the_share_of_slots_used_is_what_an_l4_used(self):
+        run = self.recorded()
+        rows = [*range(18), *list(range(18, 121)) * 6, *range(121, 128)]          # the 6 turns of the loop: 21 + 6 x 103 + 9 are the 648 records the card wrote
+        run["trace"] = [{"warp": i, "lost": 0, "steps": [[r, 0xffffffff] for r in rows]} for i in range(8)]
+        cycles = run["plain"]["us"] * run["plain"]["mhz"][0]
+        card = len(rows) * run["blocks"] * run["warps_a_block"] / (58 * 4 * cycles)
+        self.assertAlmostEqual(card, 0.844, 3)
+        said = []
+        for where in units.ANSWERS:
+            s = units.slots(run, 48, where, self.chip)["slots"]
+            said.append(round(s["used"] / (s["all"] - s.get("empty", 0)), 2))
+        self.assertEqual(said, [0.87, 0.87, 0.83])
 
     def test_a_wait_in_a_loop_is_for_the_turn_before(self):
         rows = units.table(self.small(("FADD R1, R0, R2", 4, False, None, [0]), ("LDS R0, [R3]", 1, False, 0, []), ("EXIT", 5, False, None, [])), self.chip)["rows"]
