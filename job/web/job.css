@@ -30,4 +30,12 @@
 #out .t tbody tr[tabindex]:hover { background: var(--chip); }
 #out .wide { overflow-x: auto; }
 #out ul { padding: 12px 16px 24px 30px; display: grid; gap: 7px; max-width: 78ch; }
-@media (max-width: 860px) { #main { grid-template: minmax(0, 3fr) minmax(0, 2fr) / minmax(0, 1fr); } #divide { display: none; } #right { border-top: 1px solid var(--border); } .scale i { width: 50px; } }
+@media (max-width: 860px) {                   /* one column that scrolls as a whole */
+  #main { display: block; overflow-y: auto; }
+  #divide { display: none; }
+  #left, #right { overflow: visible; height: auto; }
+  #stage { height: 300px; flex: none; }
+  #out { overflow: visible; }
+  #right { border-top: 1px solid var(--border); }
+  .scale i { width: 50px; }
+}
