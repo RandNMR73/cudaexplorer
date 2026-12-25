@@ -33,7 +33,7 @@ import sys
 import webbrowser
 from pathlib import Path
 
-from . import Refused, agent, folder, jobs, stages, verilator
+from . import Refused, typed, agent, folder, jobs, stages, verilator
 
 ABACUS = ("run", "compare", "sweep", "commands", "source")
 OWN = ("designs", "new", "add", "forget", "show", "stages", "result", "output", "open")
@@ -184,7 +184,7 @@ def tell(r, a) -> int:
     out = [r["answer"] + ("  (The files have changed since this ran.)" if r["stale"] else "")]
     for m in r["messages"]:
         at = ":".join(str(x) for x in (m["file"], m["line"], m["column"]) if x)
-        out.append(f"{at + ': ' if at else ''}{m['level']}: {m['text']}" + (f" [{m['code']}]" if m.get("code") else "") + (f" (cycle {m['cycle']:,})" if "cycle" in m else "") + (f"\n    {m['more']}" if m.get("more") else ""))
+        out.append(f"{at + ': ' if at else ''}{m['level']}: {m['text']}{typed(m.get('help'))}" + (f" [{m['code']}]" if m.get("code") else "") + (f" (cycle {m['cycle']:,})" if "cycle" in m else "") + (f"\n    {m['more']}" if m.get("more") else ""))
     if r["printed"]:
         out += ["", "It printed:", r["printed"][:4000]]
     if r["numbers"]:

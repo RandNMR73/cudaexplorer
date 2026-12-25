@@ -68,7 +68,7 @@ lost most samples twice, or more of the time couldn't be checked than the first 
 - On a very busy Mac (a load of 40 or more on 8 cores) Xcode's recorder loses samples, sometimes all of them. The tool then records once more, and
   says so if that fails too. Such a load also changes the program: threads that rarely run together rarely fight over a line.
 - Most of the wait is Xcode's recorder starting and saving. When a function is one loop whose instructions account for its exact cycles to within
-  5%, nothing is left for a counter to explain, so nothing is recorded and the full answer takes a second or two. Pass the option `record` to record anyway.
+  5%, nothing is left for a counter to explain, so nothing is recorded and the full answer takes a second or two. Pass `--record` to record anyway.
 - When five or more whole-number operations a turn hang on a counter that changes every cycle, a turn that should take 1 cycle takes 1.4 to 1.7
   here; with the same operations on values that don't change it takes 1. Fourteen such operations take only 1.96, so no number of units explains it, and
   no counter names it. That difference stays `unexplained`.
@@ -76,10 +76,18 @@ lost most samples twice, or more of the time couldn't be checked than the first 
   shorter window don't change that. The addresses are replayed during the export.
 - Time in system libraries is `unexplained`, except for locks. Time in the kernel is `system`.
 - A program is run three times in a sandbox (four when samples were lost): recorded, plain, and with its addresses watched. It can't write outside a temporary folder, use the
-  network or read your home folder, so a program that needs its data files will fail.
+  network or read your home folder, so a program that needs its data files fails; the answer names the file and prints a command that runs it with `why --run`, beside its data.
 - A function's arguments must be numbers or pointers to numbers. For others, give a file with a `main` that calls it.
 - Made-up sizes fit in the first cache. Give your own (`n=1000000`) to see what memory costs.
-- Not covered: x86, Python, C++ templates and methods, OpenMP, Grand Central Dispatch, and programs with several source files.
+- Not covered on their own: x86, Python, C++ templates and methods (time spent in them is seen when a function or `main` that calls them is explained), OpenMP, Grand Central Dispatch, and programs with several source files.
+
+## Flags
+
+- A `compile_commands.json` in the file's folder or one above it, or in a build folder there (`build`, `out`, `cmake-build-*` and the like), is used when it lists the
+  file. The search ends at the folder with `.git`. Only flags that change what the code means or how it is optimized are taken; the answer names what it left out.
+- `--flags='...'` comes after those, so yours win. Relative places are looked up from the folder you are in, then from the file's.
+- With no `-O`, it is `-O3`, and the answer says so when the project's own flags have none. With no `-std`, a C++ file gets the newest of C++20, C++14 and C++98 that it compiles with.
+- The close-up views build the same file with its project's flags too, but choose `-O` and the processor themselves.
 
 ## Known gaps
 

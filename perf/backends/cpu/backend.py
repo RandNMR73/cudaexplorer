@@ -12,6 +12,7 @@ from backends import Ready, Request  # noqa: E402
 
 TITLE = "CPU (this Mac)"
 SUFFIXES = (".c", ".cc", ".cpp", ".cxx")
+FLAGS = True                        # takes request.options["flags"], the compiler's
 
 
 def ready() -> Ready:

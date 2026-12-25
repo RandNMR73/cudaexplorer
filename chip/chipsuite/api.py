@@ -33,7 +33,11 @@ def run(body):
     options = body.get("options", {})
     if not isinstance(options, dict):
         raise Refused("options must be an object.")
-    return {"job": stages.start(text(body, "stage"), design(body), options)}
+    ident, d = text(body, "stage"), design(body)
+    try:
+        return {"job": stages.start(ident, d, options)}
+    except Refused as err:                                              # an answer, so that the page can lead to what is asked for
+        return {"refused": err.plain, "ask": err.ask}
 
 
 def save(body):

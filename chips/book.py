@@ -57,7 +57,21 @@ def joined(doc):
                 out = {**out, **lists}
             except (OSError, ValueError, KeyError, TypeError, AttributeError):
                 continue                                                    # that folder's own check.py says what is wrong with it
-    return out
+    levels = {x["id"]: x for x in out.get("memory") or []}
+    return {**out, "facts": [settled(f, levels) if f.get("level") else f for f in out["facts"]]}
+
+
+def settled(f, levels):
+    """A fact that a memory level states too takes that level's value and source, so each number is one number on every page. What this fact had
+    itself goes into its note, with how it was measured."""
+    level, field = f["level"].split(".")
+    v = (levels.get(level) or {}).get(field)
+    if not isinstance(v, dict) or v.get("value") is None:
+        return f
+    one = {**told(f["name"], v)[0], **{k: f[k] for k in ("unit", "instructions") if k in f}, "level": f["level"]}
+    if f.get("value") is not None and f["value"] != v["value"]:
+        one["note"] = f"{one['note']} Asked another way it was {f['value']:.4g} {f.get('unit_of') or ''}: {f.get('note') or 'see ' + f['source']}".strip()
+    return one
 
 
 def told(name, v):
@@ -121,13 +135,21 @@ def every():
 
 
 def brief(id, doc):
-    kinds = [f.get("kind") for f in doc["facts"]]
+    """A chip in a line. Its facts are those of its units and of its memory levels, its core's parts and its work: some chips have only those."""
+    kinds = [f.get("kind") for f in doc["facts"]] + [f.get("kind") for s in sections(doc) for r in s["rows"] for f in r["facts"]]
     return {"id": id, "name": doc.get("name", id), "maker": doc.get("maker"), "kind": doc.get("kind"), "page": doc.get("page"), "about": doc.get("about"), "units": len(doc["units"]), "levels": len(doc.get("memory") or []), "parts": len(doc.get("pipeline") or []), "facts": {k: kinds.count(k) for k in KINDS if k in kinds}}
 
 
 def listing():
     good, bad = every()
-    return {"chips": [brief(k, v) for k, v in sorted(good.items(), key=lambda x: x[0].startswith("die-"))], "broken": bad}
+    chips, dies = [k for k in good if not k.startswith("die-")], [k for k in good if k.startswith("die-")]
+    order = [x for k in chips for x in (k, *(d for d in dies if d == good[k].get("die")))]          # a chip, then the die it is made from
+    order = list(dict.fromkeys(order + dies))
+    of = {}
+    for k in chips:
+        if good[k].get("die") in good:
+            of.setdefault(good[k]["die"], []).append(good[k].get("name", k))
+    return {"chips": [{**brief(k, good[k]), **({"die_of": of.get(k, [])} if k in dies else {})} for k in order], "broken": bad}
 
 
 def find(name):

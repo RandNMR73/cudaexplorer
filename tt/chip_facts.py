@@ -347,7 +347,7 @@ def build(chip) -> dict:
         curves = [{"unit": "matrix", "name": "Matrix multiply (MVMUL): speed against fidelity", "x": "fidelity phases", "y": "TFLOP/s for one unit at 1.35 GHz",
                    "points": [[p, round(4096 * 1.35e9 / p / 1e12, 3)] for p in (1, 2, 3, 4)], "kind": "modelled", "source": source,
                    "note": "Worked out from one MVMUL a cycle; the page's own figures are for Wormhole only."}]
-    return {"id": chip, "name": NAMES[chip], "maker": "Tenstorrent", "kind": "accelerator", "page": "/tt/", "units": units, "facts": facts, "curves": curves,
+    return {"id": chip, "name": NAMES[chip], "maker": "Tenstorrent", "kind": "accelerator", "page": "/tt/", "die": f"die-{chip}", "units": units, "facts": facts, "curves": curves,
             "memory": [clean(on_chip(m, chip)) for m in memory(chip)], "cores": pipeline_facts.CORES,
             "pipeline": [clean(x) for x in stages(chip)], "work": [clean(x) for x in work(chip)]}
 

@@ -59,6 +59,9 @@ can't tell them apart, so say that instead of guessing.
 `energy` is an optional `{joules, fast, wakeups, source, covers}`, for a system that keeps count of it: what the program used, how much of that on the fast cores (`null` when the
 system doesn't say), how often an interrupt woke a core for it, and in `covers` a sentence on what the number includes and who worked it out. Leave `energy` out when it isn't known.
 
+`failed` is an optional `{code, said}`: the program ended with this exit code (128 and the signal's number for a signal), and these were its last lines, or `""` when they
+weren't seen. `answer` then says so first. A backend that has nothing to explain raises an exception instead, with the same in words.
+
 `overheads` is an optional list of what a system costs a program besides the program's own work, one entry for each kind and never one lump:
 `{name, seen, count, seconds, blocking, file, line, source, why}`. `seen` is `seen`, `estimated` or `unseen`. An `unseen` one has no numbers, and
 `why` says what stops this tool from seeing it: a kind that can't be seen is listed, not left out. `seconds` is over all units and `blocking` as

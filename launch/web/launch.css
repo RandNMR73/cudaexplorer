@@ -58,4 +58,4 @@ th .kind { margin-left: 5px; vertical-align: 0; } dd .kind, .say .muted .kind, t
 #code div.line { background: color-mix(in srgb, var(--hit) 45%, transparent); }
 #code div[aria-selected="true"] { background: var(--hit); box-shadow: inset 2px 0 0 var(--accent); }
 body.drop #left { outline: 2px dashed var(--accent); outline-offset: -2px; }
-@media (max-width: 860px) { #main { grid-template: minmax(0, 3fr) minmax(0, 2fr) / minmax(0, 1fr); } #divide { display: none; } #right { border-top: 1px solid var(--border); } }
+@media (max-width: 860px) { #main { grid-template: minmax(460px, 3fr) minmax(280px, 2fr) / minmax(0, 1fr); overflow-y: auto; } .picked { min-height: 0; } .say .lead { font-size: 14px; } #divide { display: none; } #right { border-top: 1px solid var(--border); } }

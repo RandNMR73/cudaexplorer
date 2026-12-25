@@ -9,6 +9,7 @@ from __future__ import annotations
 import functools
 import json
 import re
+import shlex
 from fractions import Fraction
 from pathlib import Path
 
@@ -19,6 +20,10 @@ KINDS = ("read", "measured", "documented", "inferred")
 # Anything shaped like the number of one person's chip: UUIDs, long hexadecimal, serials in capitals and digits.
 SECRET = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-|GPU-[0-9a-f]|(?<![0-9a-zA-Z])(0x)?[0-9a-fA-F]{12,}(?![0-9a-zA-Z])|(?<![A-Za-z0-9])(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{10,}(?![A-Za-z0-9])|\d{10,}")
 WORDS = re.compile(r"serial|uuid|ecid|udid|unique.?id|die.?id", re.I)
+
+
+ME = "python3 " + shlex.quote(str(Path(__file__).resolve().parents[1] / "explorer.py"))
+MAKE = f"This makes one for a Mac: {ME} forensics --save reading.json. On a computer with an NVIDIA card, forensics/nvidia_probe.py does."
 
 
 class Refused(ValueError):
@@ -65,7 +70,7 @@ def whole(x, most=10 ** 7):
 def clean(reading):
     """The reading again, built from the fields known here and nothing else. So a serial number that got into a file can't get out of it."""
     if not isinstance(reading, dict) or reading.get("format") != "chip-reading/1" or not isinstance(reading.get("chips"), list):
-        raise Refused("This isn't a reading. It should come from `explorer.py forensics --save` or from nvidia_probe.py.")
+        raise Refused(f"This isn't a reading. {MAKE}")
     levels, out = catalogue()["levels"], []
     for c in reading["chips"][:64]:
         if not isinstance(c, dict):

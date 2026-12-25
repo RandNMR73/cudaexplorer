@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CPU explorer</title>
+<title>CPU</title>
 <link rel="stylesheet" href="studio_tokens.css">
 <link rel="stylesheet" href="shell.css">
 <link rel="stylesheet" href="lower.css">
@@ -12,31 +12,28 @@
 </head>
 <body>
 <header class="top">
-  <h1>Kernel explorer</h1>
-  <nav class="kinds" aria-label="Hardware"><a href="/profile/">Profiler</a><a href="/cpu/" aria-current="page">CPU</a><a href="/ide/#p=scratch&amp;t=guest_kernel">GPU</a><a href="/amd/">AMD</a><a href="/tt/">Tenstorrent</a><a href="/rtl/">RTL</a><a href="/chip/">Chip</a><a href="/embedded/">Embedded</a><a href="/timeline/">Timeline</a><a href="/launch/">Launch</a><a href="/data/">Data</a></nav>
+  <h1>CPU</h1>
+  <nav class="kinds" aria-label="Pages"></nav>
   <select class="field" id="example" aria-label="Example"></select>
   <select class="field" id="lang" aria-label="Language"><option value="c">C</option><option value="c++">C++</option><option value="python">Python</option></select>
   <span class="grow"></span>
   <button class="btn" id="build" disabled>Build <kbd>⌘↵</kbd></button>
   <button class="btn main" id="run" disabled>Run both <kbd>⇧⌘↵</kbd></button>
-  <a class="btn quiet" href="/atlas/" target="isa">Instructions</a>
-  <a class="btn quiet" href="/chips/" target="chips">Chip facts</a>
-  <a class="btn quiet" href="/forensics/">Which chip is this?</a>
   <button class="btn quiet" id="commands" title="Commands">⌘K</button>
   <button class="btn quiet" id="help" aria-label="Help">?</button>
 </header>
 <main id="main">
   <div id="cols">
     <section class="pane" aria-label="Source"><div class="head"><h2>Source</h2><select class="field" id="function" aria-label="Function" hidden></select><span class="muted" id="srcinfo"></span></div>
-      <div class="body" id="editor"><div class="empty">Loading…</div></div><div id="problems"></div></section>
+      <div class="body" id="editor"><div class="empty"><b>Loading the editor</b>On a busy computer this can take half a minute.</div></div><div id="problems"></div></section>
     <div class="split col" id="s1" aria-label="Resize source"></div>
-    <section class="pane side" id="arm" aria-label="ARM"></section>
+    <section class="pane side" id="arm" aria-label="ARM"><div class="empty">The ARM listing appears here.</div></section>
     <div class="split col" id="s2" aria-label="Resize ARM and x86"></div>
-    <section class="pane side" id="x86" aria-label="x86"></section>
+    <section class="pane side" id="x86" aria-label="x86"><div class="empty">The x86 listing appears here.</div></section>
   </div>
   <div class="split row" id="s3" aria-label="Resize results"></div>
   <section class="pane" aria-label="Results"><div class="head"><div class="tabs" id="tabs"></div><span class="grow"></span><span id="tabtools"></span></div>
-    <div class="body" id="out" role="tabpanel" tabindex="0"></div></section>
+    <div class="body" id="out" role="tabpanel" tabindex="0"><div class="empty">What a run finds out appears here.</div></div></section>
 </main>
 <main id="lower" hidden aria-label="Compiler steps"></main>
 <dialog id="about" aria-label="Help"></dialog>
