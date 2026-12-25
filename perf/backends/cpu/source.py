@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import signal
 import subprocess
 import tempfile
@@ -29,6 +30,10 @@ KINDS = {"float": ("f", 4), "double": ("d", 8), "char": ("c", 1), "signed char":
 
 class Refused(Exception):
     """Something about the file or the request stops the run, in words for a person."""
+
+
+class Failed(Refused):
+    """The program itself ended with an error, so there is nothing to explain."""
 
 
 def call(cmd, cwd=None, timeout=30, **kw):
@@ -72,6 +77,7 @@ class Subject:
     range: int = 1
     bytes: int = 0              # what one call reaches
     sized: bool = False         # lengths were picked here, to fit in the first cache
+    notes: list = field(default_factory=list)       # about its flags, for the caveats
 
     @property
     def digest(self):
@@ -241,23 +247,42 @@ class Built:
     run: Path                   # the program, or the function's caller
     probe: Path | None
     remarks: list               # (line, passed, text) from the vectorizer
+    about: Subject | None = None
     focus: object = None        # (lines) -> another probe that watches only the functions with these lines in them, or None
 
 
-FLAGS_OK = re.compile(r"^-(O[0-3s]|Ofast|std=[\w+]+|march=[\w.+-]+|mcpu=[\w.+-]+|mtune=[\w.-]+|f(no-)?[a-z][a-z0-9-]*(=[\w.,-]+)?|D\w+(=[\w.+-]*)?|I[\w./ +-]+|W[\w=-]+|w|g|pthread)$")
-NOT_OK = re.compile(r"^-f(plugin|pass-plugin|sanitize|profile|dump|save|crash|module|debug-compilation|coverage|diagnostics)")
+FLAGS_OK = re.compile(r"-(O[0-3sgz]|Ofast|std=[\w+]+|march=[\w.+-]+|mcpu=[\w.+-]+|mtune=[\w.-]+|mmacosx-version-min=[\d.]+|f(no-)?[a-z][a-z0-9-]*(=[\w.,-]+)?|[DU]\w+(\([\w, .]*\))?(=.*)?"
+                      r"|(I|F|isystem|iquote|idirafter|include|isysroot).+|W[\w=-]+|w|g|pthread)", re.S)
+NOT_OK = re.compile(r"-f(plugin|pass-plugin|sanitize|profile|dump|save|crash|module|debug-compilation|coverage|diagnostics)")
+STANDARDS = ("gnu++20", "gnu++14", "gnu++98")       # Apple's clang takes C++98 when nothing is said, which no project means
 
 
-def check_flags(flags):
+def allowed(flag) -> bool:
+    return bool(FLAGS_OK.fullmatch(flag)) and not NOT_OK.match(flag)
+
+
+def check_flags(flags, path=None, project=False):
+    """The flags to use: those given, with optimization, and for a C++ file a standard, when they say none. A project's own build says what core it is for."""
     out = flags.split() if isinstance(flags, str) else list(flags or [])
     for f in out:
-        if not FLAGS_OK.match(f) or NOT_OK.match(f):
+        if not allowed(f):
             raise Refused(f"The flag {f} isn't allowed here.")
     if not any(re.match(r"-O", f) for f in out):
         out.insert(0, "-O3")
-    if not any(re.match(r"-m(cpu|arch)=", f) for f in out):
+    if not project and not any(re.match(r"-m(cpu|arch)=", f) for f in out):
         out.append("-mcpu=native")
+    if path and Path(path).suffix.lower() in CPP and not any(f.startswith("-std=") for f in out):
+        out.append("-std=" + standard(Path(path), tuple(out)))
     return out
+
+
+@lru_cache(32)
+def standard(path, flags) -> str:
+    """The newest standard this file compiles with, as code from before C++17 can use what that took away. The newest when it compiles with none."""
+    for x in STANDARDS:
+        if call(["clang++", "-fsyntax-only", "-w", *flags, f"-std={x}", path], cwd=path.parent, timeout=60)[0] == 0:
+            return x
+    return STANDARDS[0]
 
 
 @lru_cache(1)
@@ -334,7 +359,7 @@ def build(s: Subject, tmp: Path, chip, probe=True) -> Built:
     with ThreadPoolExecutor(2) as ex:
         a, b = ex.submit(plain), ex.submit(watched) if probe else None
         remarks, ok = a.result(), bool(b and b.result())
-    return Built(tmp, tmp / "run", tmp / "probe" if ok else None, remarks, focus)
+    return Built(tmp, tmp / "run", tmp / "probe" if ok else None, remarks, s, focus)
 
 
 def sandboxed(tmp, *cmd):
@@ -349,11 +374,52 @@ def run(b: Built, exe, args=(), timeout=20, watch="") -> str:
     code, out, err = call(sandboxed(b.tmp, exe, *args), cwd=b.tmp, timeout=timeout, **({"env": {**os.environ, "PERF_PROBE_WATCH": watch}} if watch else {}))
     if code is None:
         raise Refused(f"It ran for over {timeout} seconds, so it was stopped.")
-    if code < 0 or code > 128:
-        raise Refused(SIGNALS.get(-code if code < 0 else code - 128, f"It ended with signal {code}."))
-    if code == 65:
+    if code == 65 and b.about and b.about.function:
         raise Refused("It needs more data than this can make up. Give smaller sizes.")
+    if code:
+        raise Failed(failure(b, code, out, err))
     return out
+
+
+def failure(b, code, out, err) -> str:
+    """What to say of a program that ended with an error: how, what it said last, the file it couldn't open here, and how to run it with its data."""
+    s, number = b.about, -code if code < 0 else code - 128 if code > 128 else 0
+    how = SIGNALS.get(number) or (f"It ended with signal {number}." if number else f"It ended with an error, code {code}.")
+    said = [x.strip() for x in (err.strip() or "\n".join(x for x in out.splitlines() if not x.startswith("@perf "))).splitlines() if x.strip()][-3:]
+    name = s and (s.function or s.path.name)
+    text = f"{name} failed, so there is nothing to explain. {how}" if name else how
+    if said:
+        text += f" The last it said: {' / '.join(said)[:400]}"
+        text += "" if text.endswith((".", "!", "?")) else "."
+    if not s or s.function:
+        return text
+    hidden, missing = opened(b)
+    if hidden:
+        text += f" It asked for {', '.join(hidden[:3])}{' and more' if len(hidden) > 3 else ''}, which a program given as a file can't see: it runs shut in, without your files, the network or arguments."
+    elif missing:
+        text += f" It asked for {', '.join(missing[:3])}, which isn't in {s.path.parent} either."
+    else:
+        text += " A program given as a file runs shut in, without your files, the network or arguments."
+    return text + f" To run it as you would, with its data: `{as_you_would(s)}`" + (" and then its arguments." if not hidden else "")
+
+
+def opened(b) -> tuple[list, list]:
+    """The files the program asked for and didn't get, as shim.c noted them: (those that are there outside the sandbox, the others)."""
+    try:
+        names = list(dict.fromkeys((b.tmp / "perf-opens").read_text(errors="replace").splitlines()))
+    except OSError:
+        return [], []
+    names = [n for n in names if not n.startswith(("/dev/", "/System/", "/usr/", "/etc/", "/Library/", "/private/var/db/"))]
+    real = {n: next((p for p in (b.about.path.parent / n, Path.cwd() / n) if p.exists()), None) for n in names}
+    return [str(p) for p in real.values() if p], [n for n, p in real.items() if not p]
+
+
+def as_you_would(s) -> str:
+    """A command that builds the file beside its data, under a name nothing there has, and explains that program."""
+    out = next(n for n in (s.path.stem, *(f"{s.path.stem}-perf{i or ''}" for i in range(1000))) if not (s.path.parent / n).exists())
+    explorer = HERE.parents[2] / "explorer.py"
+    return (f"cd {shlex.quote(str(s.path.parent))} && {s.compiler} {shlex.join(s.flags)} -g {shlex.quote('./' + s.path.name)} -o {shlex.quote(out)}"
+            f" && python3 {shlex.quote(str(explorer))} why --on cpu --run {shlex.quote('./' + out)}")
 
 
 def choose_inputs(s: Subject, b: Built, given: dict, chip):
@@ -473,8 +539,9 @@ def subject(request) -> Subject:
     path = Path(request.path).resolve()
     if not path.is_file():
         raise Refused(f"There is no file {path}.")
-    flags = check_flags(request.options.get("flags"))
-    s = Subject(path, request.function, flags)
+    import flags as project
+    flags, notes = project.choose(path, request.options.get("flags"))
+    s = Subject(path, request.function, flags, notes=notes)
     if s.function == "main":
         s.function = None
     elif s.function is None:

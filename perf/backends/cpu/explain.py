@@ -535,6 +535,7 @@ def why(request) -> dict:
         out = _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveats, dropped, locks, request.threads is not None, one, unsure, before)
         if blind and out["unexplained"] > 0.05:
             out["answer"] += " " + blind
+        out["caveats"] += s.notes
         lap("work out")
         out["target"]["took"] = took
         return out
@@ -741,9 +742,9 @@ def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveat
     name = s.function or s.path.name
     where = f" (line {shown[0]['line']})" if shown else ""
     if not causes or causes[0]["share"] <= unexplained:
-        answer = f"Most of {name}'s time isn't explained by what can be measured here."
+        answer = f"{'Most' if unexplained >= 0.5 else 'The largest part'} of {name}'s time isn't explained by what can be measured here: {unexplained:.0%}."
     elif main_id == "compute":
-        answer = f"{name} is mostly doing useful work{where}: {causes[0]['share']:.0%} of the time is at the core's own width."
+        answer = f"{name} is {'mostly doing useful work' if causes[0]['share'] >= 0.5 else 'doing useful work more than waiting for any one thing'}{where}: {causes[0]['share']:.0%} of the time is at the core's own width."
     else:
         answer = f"{name} spends {causes[0]['share']:.0%} of its time on {SAY[main_id][0]}{where}."
     if len(causes) > 1 and causes[0]["share"] > unexplained:
