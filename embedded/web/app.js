@@ -267,7 +267,7 @@
 
   const fatal = (e) => { $("editor").querySelector(":scope > .empty")?.remove(); $("out").replaceChildren(h("div", { class: "error" }, e.message || "The editor didn't load. Reload the page.")); };
   try { S.state = await call("state"); } catch (e) { return fatal(e); }
-  if (!S.state.ready) return $("out").replaceChildren(h("div", { class: "empty" }, h("b", {}, "One step left"), "This needs Homebrew's LLVM: brew install llvm. Apple's Clang can't build for these chips. Then reload."));
+  if (!S.state.ready) return $("editor").replaceChildren(h("div", { class: "empty" }, h("b", {}, "One step left"), "This needs Homebrew's LLVM: brew install llvm. Apple's Clang can't build for these chips. Then reload."));
   const boards = S.state.boards, examples = S.state.examples;
   for (const [title, of] of [["Raspberry Pi", (b) => b.kind === "cpu"], ["Microcontrollers", (b) => b.kind !== "cpu"]])
     $("board").append(h("optgroup", { label: title }, Object.values(boards).filter(of).map((b) => h("option", { value: b.id }, b.name))));

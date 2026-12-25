@@ -50,5 +50,10 @@ await until("the GPU page has the same bar", "[...document.querySelectorAll('.st
 await until("and says it is a recording", "$('.st-recorded').innerText", /recorded[^]*Nothing is built or run here/i);
 await click(".st-own");
 await until("Build your own opens a box, not a login", "$('#stOwn[open]')?.innerText", /Build your own kernel[^]*(6 cents an hour|terminal|uv)/);
+await until("it says what a studio costs before it offers one", "[...document.querySelectorAll('#stOwn button')].map((b) => b.textContent).join()", "×,Start my studio…,Copy");
+await js("([...document.querySelectorAll('#stOwn button')].find((b) => /Start my studio/.test(b.textContent)).click(), 1)");
+await until("who would pay is named, and the keys rest on Don't start", "$('.st-agree').innerText.includes('billed to the Modal account “made-up”') && document.activeElement.textContent", "Don't start");
+await key("Enter", "Enter", "\r");
+await until("Enter leaves it", "!$('.st-agree')", true);
 await until("no login on the page", "!![...document.querySelectorAll('dialog[open]')].find((d) => /register/i.test(d.innerText))", false);
 await end();

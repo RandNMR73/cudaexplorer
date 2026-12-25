@@ -199,7 +199,7 @@
   const st = S.state.status;
   if (!st.ready) {
     $("build").disabled = $("run").disabled = true;
-    $("out").replaceChildren(h("div", { class: "empty" }, h("b", {}, "One step left"), st.missing.length ? `This needs ${st.missing.join(", and ")}.` : ["Run this in a terminal, then reload. It fetches ttsim's source from Tenstorrent's GitHub and builds it here, in about a minute.", KX.command(KX.me + " tt-setup")]));
+    $("editor").replaceChildren(h("div", { class: "empty" }, h("b", {}, "One step left"), st.missing.length ? `This needs ${st.missing.join(", and ")}.` : ["Run this in a terminal, then reload. It fetches ttsim's source from Tenstorrent's GitHub and builds it here, in about a minute.", KX.command(KX.me + " tt-setup")]));
     return;
   }
   const setup = store.get("tt.setup", {});

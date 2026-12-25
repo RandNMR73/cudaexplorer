@@ -549,7 +549,7 @@
 
   const fatal = (e) => { $("editor").querySelector(":scope > .empty")?.remove(); $("out").replaceChildren(h("div", { class: "error" }, e.message || "The editor didn't load. Reload the page.")); };
   try { S.state = await call("state"); } catch (e) { return fatal(e); }
-  if (!S.state.status.ready) return $("out").replaceChildren(h("div", { class: "empty" }, h("b", {}, "One step left"), `This needs ${S.state.status.missing.join(", and ")}. Then reload.`));
+  if (!S.state.status.ready) return $("editor").replaceChildren(h("div", { class: "empty" }, h("b", {}, "One step left"), `This needs ${S.state.status.missing.join(", and ")}. Then reload.`));
   const setup = store.get("amd.setup", {}), chips = S.state.chips;
   $("lang").append(...Object.entries(S.state.langs).map(([id, l]) => h("option", { value: id }, l.label)));
   $("chip").append(...Object.entries(chips).map(([id, c]) => h("option", { value: id }, `${c.label} (${c.family})`)));

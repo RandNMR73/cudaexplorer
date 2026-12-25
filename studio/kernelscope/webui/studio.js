@@ -114,14 +114,15 @@
       if (box.last && s) s.why = s.why || box.last.why;
       box.last = s || box.last;
       const was = document.activeElement && box.contains(document.activeElement);
-      box.replaceChildren(el("div", { class: "st-head" }, el("h2", { id: "stOwnTitle" }, "Build your own kernel"), el("button", { type: "button", "aria-label": "Close", onclick: () => box.close() }, "×")),
+      box.replaceChildren(...[el("div", { class: "st-head" }, el("h2", { id: "stOwnTitle" }, "Build your own kernel"), el("button", { type: "button", "aria-label": "Close", onclick: () => box.close() }, "×")),
         el("p", {}, "This page is a recording, so Build can't build here. These can. Both ask before they cost anything."),
         s && s.error && el("p", { class: "st-error", role: "alert" }, s.error),
         el("h3", {}, "Edit and compile: your own studio"), s ? studio(s) : el("p", { class: "st-muted" }, "Checking what this computer has…"),
         el("h3", {}, "Find out why a kernel is slow"), el("p", {}, "It runs one kernel on an NVIDIA L4 and says which line costs the most, and why. ", s && s.why ? s.why.say : "It costs 1 to 2 cents a kernel."),
         command(s && s.why ? s.why.command : "python3 explorer.py why KERNEL.cu"),
-        beside && el("p", {}, "Its answer opens on the ", el("a", { href: "/profile/" }, "Profiler"), " page. ", el("a", { href: "/launch/" }, "CUDA launch"), " shows one launch from the inside."));
-      if (was || (s && s.agree)) (box.querySelector(".st-agree button, .st-go") || box.querySelector("button")).focus();
+        beside && el("p", {}, "Its answer opens on the ", el("a", { href: "/profile/" }, "Profiler"), " page. ", el("a", { href: "/launch/" }, "CUDA launch"), " shows one launch from the inside.")].flat().filter((x) => x != null && x !== false));
+      // agreeing to pay is never what a second Enter does: the focus goes to Don't start
+      if (was || (s && s.agree)) (box.querySelector(".st-agree button:not(.st-go)") || box.querySelector(".st-go") || box.querySelector("button")).focus();
     }
     window.StudioRecorded = { ask };
     // the same keys as on the other pages

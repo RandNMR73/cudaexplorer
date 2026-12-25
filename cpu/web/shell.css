@@ -49,6 +49,7 @@ header.top > .kinds { flex: 0 1 auto; } header.top > :not(.kinds, .grow) { flex-
   header.top:has(.kinds) { padding-left: 10px; }
   header.top > .kinds { max-width: 100%; }
   .kinds a { padding: 0 8px; font-size: 12px; height: 24px; line-height: 24px; }
+  header.top .btn kbd { display: none; }          /* room for the ? beside the rest; the help has the keys */
 }
 
 /* panes */

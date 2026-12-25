@@ -85,6 +85,23 @@ class Pages(unittest.TestCase):
             if f.parent.parent.name not in ("chip", "profiler"):        # others are at work on these two
                 self.assertEqual(re.findall(r".{0,60}python3 (?:explorer|deploy)\.py.{0,40}", f.read_text()), [], str(f.relative_to(ROOT)))
 
+    def test_a_slow_start_leaves_no_pane_blank(self):
+        for page in ("cpu", "amd", "tt", "embedded", "rtl"):
+            text = (ROOT / page / "web/index.html").read_text()
+            with self.subTest(page):
+                self.assertIn("<b>Loading the editor</b>", text)
+                blank = re.findall(r'id="(listing|out|arm|x86)"[^>]*></(?:div|section)>', text)
+                self.assertEqual(blank, [])
+        for page in ("amd", "tt", "embedded"):       # with a tool missing, the step stands there and not "Loading"
+            script = (ROOT / page / "web/app.js").read_text()
+            self.assertRegex(script, r'\$\("editor"\)\.replaceChildren\(h\("div", \{ class: "empty" \}, h\("b", \{\}, "One step left"\)', page)
+
+    def test_a_box_on_a_page_has_room_round_its_words(self):
+        for page in ("chips", "forensics"):
+            text = (ROOT / page / "web/index.html").read_text()
+            script = next((ROOT / page / "web").glob(page + "*.js")).read_text()
+            self.assertTrue('id="about" class="help"' in text or 'class: "help"' in script, page)
+
     def test_only_this_user_can_start_a_studio(self):
         self.assertEqual(self.ask("/gpu/api/start", {"agreed": True})[0], 403)
         self.assertEqual(self.ask("/gpu/api/start", {"agreed": True}, **{"X-Explorer-Key": self.key})[0], 403, "a page of another site has no Origin of this one")
@@ -95,9 +112,14 @@ class Pages(unittest.TestCase):
 
     @unittest.skipUnless(Path(CHROME).exists() and shutil.which("node"), "needs Chrome and node")
     def test_in_a_browser(self):
-        with tempfile.TemporaryDirectory() as tmp, unittest.mock.patch.dict(studio_here.API, {"start": lambda _: self.fail("the test pressed the paid button")}):
+        # a made-up account, and nothing that could start: only what the box says and where its keys go is looked at
+        started = []
+        state = {"running": False, "starting": False, "url": None, "log": [], "ended": None, "can": True, "why_not": None, "command": "uv run local.py --cpu", "payer": "made-up", "cost": studio_here.COST,
+                 "first": "", "why": {"ok": False, "say": "", "command": "why KERNEL.cu"}, "launch": {"command": "launch take KERNEL.cu", "say": ""}}
+        with tempfile.TemporaryDirectory() as tmp, unittest.mock.patch.dict(studio_here.API, {"state": lambda _: dict(state), "start": lambda b: started.append(b) or dict(state), "stop": lambda _: dict(state)}):
             got = subprocess.run(["node", str(ROOT / "explorer_tests/pages.mjs"), CHROME, self.base, tmp, *filter(None, [os.environ.get("PICTURES")])], capture_output=True, text=True, timeout=600)
         self.assertEqual(got.returncode, 0, got.stdout + got.stderr)
+        self.assertEqual(started, [], "Enter, pressed twice, agreed to pay")
 
 
 class Recording(unittest.TestCase):

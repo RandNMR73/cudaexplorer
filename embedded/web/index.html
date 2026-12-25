@@ -24,15 +24,15 @@
 <main id="main">
   <div id="cols">
     <section class="pane" aria-label="Source"><div class="head"><h2>Source</h2><span class="grow"></span><select class="field" id="fn" aria-label="Function" hidden></select></div><div id="says"></div>
-      <div class="body" id="editor"><div class="empty">Loading…</div></div><div id="problems"></div></section>
+      <div class="body" id="editor"><div class="empty"><b>Loading the editor</b>On a busy computer this can take half a minute.</div></div><div id="problems"></div></section>
     <div class="split col" id="s1" aria-label="Resize source"></div>
     <section class="pane" aria-label="Listing"><div class="head"><select class="field" id="board" aria-label="Board"></select><input class="field flags" id="flags" aria-label="Compiler flags" spellcheck="false">
       <button class="btn" id="steps" title="Every form your source takes, such as LLVM IR, and what each pass of the compiler changed">Compiler steps</button><span class="grow"></span><span class="muted" id="listinfo"></span></div>
-      <div id="loop"></div><div class="body" id="listing"></div></section>
+      <div id="loop"></div><div class="body" id="listing"><div class="empty">The listing appears here.</div></div></section>
   </div>
   <div class="split row" id="s2" aria-label="Resize results"></div>
   <section class="pane" aria-label="Results"><div class="head"><div class="tabs" id="tabs"></div><span class="grow"></span><span id="tabtools"></span></div>
-    <div class="body" id="out" role="tabpanel" tabindex="0"></div></section>
+    <div class="body" id="out" role="tabpanel" tabindex="0"><div class="empty">What a run finds out appears here.</div></div></section>
 </main>
 <section id="lower" aria-label="Compiler steps" hidden></section>
 <dialog id="about" aria-label="Help"></dialog>

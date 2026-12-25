@@ -439,7 +439,7 @@
   (function installNet() {
     if (typeof window === "undefined" || typeof window.fetch !== "function") return;
     const handle = (inner, input, init) => {
-      if (!on()) return inner(input, init);
+      if (!on() || (window.StudioRecorded && typeof input === "string" && input.startsWith("/gpu/api/"))) return inner(input, init);     // this fork's own calls (studio.js)
       let say = false;
       try { say = isSay(input, init); } catch (e) { say = false; }
       if (say) return Promise.resolve(sayReply());

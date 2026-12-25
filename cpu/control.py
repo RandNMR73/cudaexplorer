@@ -30,7 +30,7 @@ CALLED = {
     "tt": ("Tenstorrent", "Tensix kernels, on Wormhole and Blackhole"),
     "embedded": ("Small boards", "The same for a Raspberry Pi or a microcontroller"),
     "rtl": ("Hardware", "A slow line, followed into the design of the hardware"),
-    "chip": ("Chip designer", "Change a small matrix accelerator and run it"),
+    "chip": ("Chip designer", "Your own Verilog, from the first line to a layout"),
     "timeline": ("Timeline", "Every core, thread or SM, from start to end of a run"),
     "launch": ("CUDA launch", "One launch of a CUDA kernel, in seven views"),
     "isa": ("Instructions", "What each instruction does, bit by bit"),
