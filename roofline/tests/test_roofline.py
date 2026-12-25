@@ -240,6 +240,35 @@ class Sources(unittest.TestCase):
         self.assertEqual((p["ops"], p["ops_source"], p["bytes"]["l1"]), ({"f32.vector.fma": 2048}, "simulated", {"read": 8192, "written": 4096, "source": "simulated"}))
 
 
+class Floors(unittest.TestCase):
+    """What the rest of the profiler calls: roofline_api.floors."""
+
+    def test_a_launch(self):
+        d = api.make({"launch": "particles"})
+        got = api.floors(d)
+        self.assertEqual((got["unit"], got["least_by"], got["certain_by"]), ("s", "mem", "l1"))
+        mem = got["limits"][0]
+        self.assertEqual((mem["count"], mem["count_source"], mem["rate_source"], mem["certain"], mem["possible"]), (4194304 * 36, "modelled", ["measured"], False, True))
+        self.assertAlmostEqual(mem["count"] / mem["rate"], got["least"])
+        self.assertLess(got["least"], got["time"])
+        self.assertIn("latency", [x["id"] for x in got["unknown"]])
+        self.assertTrue(all(x["why"] for x in got["unknown"]))
+
+    def test_an_impossible_limit_is_never_the_target(self):
+        p = point(1.0, {"f32.vector.fma": 50e9}, mem=20e9)
+        d = {"id": "x", "on": "x", "cores": "P1", "notes": [], "chip": CHIP, "points": [{**p, "reading": reading.read(p, CHIP, "P1")}]}
+        got = api.floors(d)
+        self.assertEqual(([x["possible"] for x in got["limits"]], got["least_by"], got["least"]), ([False, True], "arithmetic", 0.5))
+
+    def test_what_is_not_known_is_not_a_zero(self):
+        p = point(1.0, {}, mem=5e9) | {"ops_source": "unknown"}
+        d = {"id": "x", "on": "x", "cores": "P1", "notes": [], "chip": CHIP, "points": [{**p, "reading": reading.read(p, CHIP, "P1")}]}
+        got = api.floors(d)
+        self.assertEqual({x["id"]: x["why"] for x in got["unknown"]}["arithmetic"], "How many operations it does isn't known.")
+        with self.assertRaises(api.Refused):
+            api.floors(d, "line9")
+
+
 class Kept(unittest.TestCase):
     def test_kept_found_and_compared(self):
         a = api.make({"launch": "particles"})

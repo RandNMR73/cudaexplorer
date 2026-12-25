@@ -322,6 +322,39 @@ def checked(d) -> list:
     return bad
 
 
+# ---------------------------------------------------------------- the limits alone, for the rest of the profiler
+
+def floors(doc, point=None) -> dict:
+    """The least times the hardware allows for the work of one point (the first when `point` is None). Other parts of the profiler call this: FORMAT.md
+    has its shape, and it only ever gains fields. `doc` is what `make` or `find` gives. What can't be counted is in `unknown` with the reason, never as a 0."""
+    p = next((p for p in doc["points"] if point in (None, p["id"])), None)
+    if not p:
+        raise Refused(f"There is no point {point!r}. There are: {', '.join(p['id'] for p in doc['points'])}.")
+    chip, r, T = doc["chip"], p["reading"], p.get("seconds")
+    unit, out, unknown = p.get("unit") or "s", [], []
+    total = sum((p.get("ops") or {}).values())
+    for x in r["limits"]:
+        kind = "arithmetic" if x["id"] == "arithmetic" else "bandwidth" if x["id"] in (p.get("bytes") or {}) or x["id"].startswith("move") else "whole"
+        count = total if kind == "arithmetic" else x.get("bytes")
+        least = (x.get("range") or [x["seconds"]])[0]
+        out.append({"id": x["id"], "kind": kind, "what": x["what"], "least": x["seconds"], "count": count, "count_source": x["count"], "rate": count / x["seconds"] if count and x["seconds"] and unit == "s" else None,
+                    "rate_source": x["ceiling_source"], "ceilings": x["ceiling"], "certain": x["certain"], "possible": not T or least <= T * reading.OVER, "notes": x.get("notes") or []})
+    have = {x["id"] for x in out}
+    if "arithmetic" not in have:
+        unknown.append({"id": "arithmetic", "kind": "arithmetic", "why": "The run has no time, so its limits aren't compared with one." if not T and total else "How many operations it does isn't known." if p.get("ops_source") == "unknown" else "It does no arithmetic on data." if not total else "The chip's rate for this arithmetic isn't known."})
+    for level in [x["id"] for x in chip["levels"]] or []:
+        b = (p.get("bytes") or {}).get(level)
+        if level not in have:
+            unknown.append({"id": level, "kind": "bandwidth", "why": f"What went through {ceilings.level_said(chip, level)} isn't known." if not b or b.get("read") is None else f"Nothing went through {ceilings.level_said(chip, level)}." if not b["read"] + (b.get("written") or 0)
+                            else "The run has no time, so its limits aren't compared with one." if not T else f"The bandwidth of {ceilings.level_said(chip, level)} isn't known."})
+    unknown.append({"id": "latency", "kind": "latency", "why": "The counts say how many loads there were, not which of them needed the one before. So no least time from latency is given, and code that chases pointers may be at its limit while every ceiling here is far away."})
+    held = [x for x in out if x["possible"]]
+    best = max(held, key=lambda x: x["least"], default=None)
+    sure = max((x for x in held if x["certain"]), key=lambda x: x["least"], default=None)
+    return {"id": doc["id"], "point": p["id"], "name": p["name"], "on": doc["on"], "cores": doc["cores"], "unit": unit, "time": T, "time_source": p.get("time"), "least": best and best["least"], "least_by": best and best["id"],
+            "certain_least": sure and sure["least"], "certain_by": sure and sure["id"], "limits": out, "unknown": unknown, "at_least": bool(p.get("at_least")), "notes": doc["notes"]}
+
+
 # ---------------------------------------------------------------- two attempts
 
 def compare(before, after) -> dict:

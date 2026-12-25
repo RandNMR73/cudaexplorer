@@ -42,6 +42,21 @@
 `{id, kind, cores, value, source, from, note}`, with `type`, `form` and `how` for `arithmetic`, and `level` and `mix` for `bytes`. `value` is operations or bytes a second. `cycle` is the same per cycle, for
 ceilings that follow a core's clock. `source` is `measured`, `published` or `modelled`, and `from` says by what.
 
+## The limits alone
+
+`roofline_api.floors(doc, point=None)` is what the rest of the profiler calls to know the least time the hardware allows. `doc` comes from `roofline_api.make({"file": …, "function": …, "n": …})`,
+`make({"answer": ID})` or `find(ID)`. It only ever gains fields. What it can't work out raises `roofline_api.Refused`, whose text says why.
+
+| Field | What |
+| --- | --- |
+| `unit`, `time`, `time_source` | seconds (`s`) or `cycles`, and how long the point took, or null |
+| `limits` | the closest first: `{id, kind, what, least, count, count_source, rate, rate_source, ceilings, certain, possible, notes}`. `kind` is `arithmetic`, `bandwidth` or `whole` (the answer's own limit) |
+| `possible` | false when the limit is longer than the run itself, so the count or the rate is wrong. Never aim at one of these |
+| `least`, `least_by` | the longest of the possible limits: the target |
+| `certain_least`, `certain_by` | the same among limits whose count and rate were both counted or measured, or null |
+| `unknown` | `{id, kind, why}` for each limit that couldn't be worked out. Latency is always here |
+| `at_least` | true when the recording was cut: the real limits are higher |
+
 ## Points of your own
 
 Counters of a card, or of a Linux machine, become a chart when written like this. `explorer.py roofline points.json` checks it and says what is wrong.
