@@ -15,7 +15,7 @@ Then run it as always, and ask:
 
 | Command | |
 | --- | --- |
-| `python3 explorer.py why --on cpu --run ./server` | runs the program (twice, or once with `--once`) and prints the labels and locks with the rest |
+| `python3 explorer.py why --run ./server` | runs the program (twice, or once with `--once`) and prints the labels and locks with the rest |
 | `python3 explorer.py labels [ID]` | every label: times, usual, 90th, 99th, worst, how many were slow and why |
 | `python3 explorer.py labels [ID] --label request` | its slow calls: the reasons, with lines, and the slowest one by one |
 | `python3 explorer.py locks [ID]` | every lock, who had it and who waited |
@@ -50,7 +50,7 @@ Without the profiler each one is a load and a branch that isn't taken. `PERF_LAB
 
 ## A function without a label
 
-`python3 explorer.py why --on cpu --each serve --run ./server` times the calls of `serve` one by one. Nothing is added to the code, and the program isn't built again. The answer has it in the list of labels, with its slow calls and
+`python3 explorer.py why --each serve --run ./server` times the calls of `serve` one by one. Nothing is added to the code, and the program isn't built again. The answer has it in the list of labels, with its slow calls and
 their reasons. For C, C++, Rust and Swift, and a function that is in the program itself.
 
 It uses the processor's breakpoints: the thread stops for a moment where the function begins and again where it returns. That adds 10 to 20 µs to each call, measured at the start of every run and said in the answer, and more on a busy
@@ -63,7 +63,7 @@ Every call counts in the spread: the counts and totals are exact, and each time 
 
 The first 2,000 calls on each thread are kept one by one, then a random share, and the slowest always. For those the profiler knows what they waited for, line by line, their instructions and cycles, which kind of core they were on, and
 the page faults of the program meanwhile. Each slow call is held against ordinary ones, part by part. A part that grew enough to make the call slow by itself is a reason, so one call can have two.
-Of the slowest ones it also keeps the last things the thread did, from a ring of 1,024 that is written out only when a call was slow.
+Of the slowest ones it also keeps the last things the thread did, from a ring of 2,048. It is written out only when a call was slow, and then at most the last 1,500.
 
 - The 90th needs 20 calls and the 99th needs 100. Under 20 calls, or with fewer than 3 slow ones, it gives the facts of each and claims no reason.
 - *Ready, but no core was free* is other programs' doing, or too many threads. It is listed last, and `next` leaves it out.
@@ -85,8 +85,23 @@ A lock in the program's own data has the name it has in the code; any other is c
 - Spin locks and locks made by hand from atomics take processor time and look like work.
 - Go's locks and channels, and Java's, live inside their runtimes.
 - A lock taken by a library of the system for itself is only counted.
+- More than 64 regions inside one another on a thread, 32 locks held at once by one, or 1,024 regions with a key open at the same time: the ones above that are left out.
 - Locks are seen on this Mac's processor. Labels from other hardware come in the same shape through its own backend ([FORMAT.md](../perf/FORMAT.md)).
 
 ## What it costs, and how well it does
 
-RESULTS
+**Not measured on a quiet Mac yet.** These commands measure it, and this section gets the numbers when that is done:
+
+| Command | |
+| --- | --- |
+| `python3 perf/whole/check_moments.py --cost` | one label and one free lock, with and without the profiler, and how much longer four whole programs take |
+| `python3 perf/whole/check_moments.py` | the planted programs it was built with |
+| `python3 perf/whole/check_moments.py --held-out` | planted programs that were kept away until the code was finished |
+
+What the design costs is known: a label or a lock is written down only in part. All are added up in tables that stay the same size, and single ones are kept as said under [Slow moments](#slow-moments), so a million labels take under a megabyte of
+the log. A program that does little else than take a free lock pays the most, because each time is noted twice. `PERF_WHOLE_MOMENTS=0` in the environment turns labels and held locks off.
+
+## Not tried
+
+- PyTorch itself and NVIDIA's own NVTX header: the tests use stand-ins that make the same calls. Tracy's own library: only the macros here.
+- Labels and locks on Linux and on other hardware. The records have a place for them, and those backends don't fill it.
