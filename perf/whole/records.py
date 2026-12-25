@@ -48,6 +48,8 @@ class Process:
         self.kinds, self.looker, self.allocs, self.frees, self.named, self.dropped, self.bytes, self.log = {}, None, 0, 0, 0, 0, 0, 0
         self.events, self.held, self.regions, self.heap, self.before = [], [], {}, [0, 0, 0, 0], 0        # for memory.py
         self.goheap, self.jsheap = defaultdict(list), []
+        from .moments import Raw            # late: it reads this file
+        self.marks = Raw()                  # labels and locks
         self.ender, self.parked, self.ours = 0, [], []         # what goroutines waited in; stretches that were our own work
 
     def last_thread(self):
@@ -171,6 +173,8 @@ def _chunk(p, data, tid):
             p.loaded, p.begun, p.pid, p.parent, p.how, p.main = w[j] * TICK, w[j + 1] * TICK, w[j + 2], w[j + 3], w[j + 4], w[j + 5]
             p.ready = w[j + 7] * TICK
             p.program = bytes(w[j + 8:i + words])[:extra].decode("utf-8", "replace")
+        elif 48 <= kind < 64:
+            p.marks.take(kind, w, j, i + words, extra, tid)
         elif kind == GO:
             pairs = w[j + 1:i + words].tolist()
             p.parked.append((w[j] * TICK, list(zip(pairs[::2], pairs[1::2]))))

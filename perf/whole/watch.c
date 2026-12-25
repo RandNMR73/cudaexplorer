@@ -89,6 +89,7 @@ typedef struct {
     uint64_t mean, dice, took[2], bytes[2];
     int inside;                 // in Python's allocator, whose own calls to malloc don't count again
     int forking;
+    void *m;                    // moments.h: labels and locks, once this thread has any
     Many many[16];
     uint32_t seen[SEEN], code[256];
 } T;
@@ -143,6 +144,7 @@ static void put(T *t, int type, const uint64_t *w, int n, const void *more, size
 
 // --- threads ---
 
+static void moments_reset(T *t);
 static T *me(void) {
     T *t = pthread_getspecific(key);
     if (t && t->generation == generation) return t;
@@ -170,6 +172,7 @@ static T *me(void) {
     t->left = ALLOC_EVERY;
     t->until = t->mean = t->inside = t->forking = 0;
     t->took[0] = t->took[1] = t->bytes[0] = t->bytes[1] = 0;
+    moments_reset(t);
     pthread_threadid_np(0, &t->tid);
     t->high = (uintptr_t)pthread_get_stackaddr_np(pthread_self());
     t->low = t->high - pthread_get_stacksize_np(pthread_self());
@@ -441,10 +444,12 @@ static inline T *in(void) {
     t->busy = 1;
     return t;
 }
+static inline void waited_in(T *t, int kind, uint64_t t0, uint64_t dt, uint64_t a, uint64_t bytes, void *frame);
 static void out(T *t, int kind, uint64_t t0, uint64_t a, uint64_t b, uint64_t bytes, int failed, int why, int each, void *frame) {
     int e = errno;
     uint64_t t1 = now();
     t->named++;
+    waited_in(t, kind, t0, t1 - t0, a, bytes, frame);
     if (t1 - t0 < LONG && !each) small(t, kind, t0, t1, a, bytes, failed, frame, 1);
     else {
         uint64_t s = t->instead ? t->instead : stack_of(t, frame);
@@ -458,6 +463,7 @@ static void out(T *t, int kind, uint64_t t0, uint64_t a, uint64_t b, uint64_t by
 #define FRAME __builtin_frame_address(0)
 
 #include "memory.h"
+#include "moments.h"
 
 // --- descriptors ---
 
@@ -792,7 +798,8 @@ static void wake(const void *p, int what) {
 static int w_pthread_mutex_lock(pthread_mutex_t *m) {
     if (!on) return pthread_mutex_lock(m);
     int r = pthread_mutex_trylock(m);
-    if (r != EBUSY) return r == 0 ? 0 : pthread_mutex_lock(m);
+    if (r == 0) { lock_in(m, H_ALONE, FRAME); return 0; }
+    if (r != EBUSY) return pthread_mutex_lock(m);
     T *t = in();
     if (!t) return pthread_mutex_lock(m);
     WAIT_ON(m);
@@ -800,21 +807,25 @@ static int w_pthread_mutex_lock(pthread_mutex_t *m) {
     r = pthread_mutex_lock(m);
     DONE_ON(m);
     out(t, K_mutex, t0, (uint64_t)m, 0, 0, r != 0, 0, 1, FRAME);
+    if (!r) lock_in(m, H_ALONE, FRAME);
     return r;
 }
-static int w_pthread_mutex_unlock(pthread_mutex_t *m) { wake(m, 2); return pthread_mutex_unlock(m); }
+static int w_pthread_mutex_trylock(pthread_mutex_t *m) { int r = pthread_mutex_trylock(m); if (!r) lock_in(m, H_ALONE | H_TRIED, FRAME); return r; }
+static int w_pthread_mutex_unlock(pthread_mutex_t *m) { lock_out(m); wake(m, 2); return pthread_mutex_unlock(m); }
+static int w_pthread_mutex_destroy(pthread_mutex_t *m) { lock_gone(m); return pthread_mutex_destroy(m); }
 #define COND(name, params, args, asked) \
-    static int w_##name params { T *t = in(); if (!t) { wake(m, 2); return name args; } \
+    static int w_##name params { lock_out(m); T *t = in(); if (!t) { wake(m, 2); return name args; } \
         if (atomic_load(&waiting_on[bucket(m)])) PUT(t, R_WAKE, now(), (uint64_t)m, 2); \
         WAIT_ON(c); WAIT_ON(m); uint64_t t0 = now(); int r = name args; DONE_ON(c); DONE_ON(m); \
-        out(t, K_cond, t0, (uint64_t)c, (uint64_t)m, asked, 0, r == ETIMEDOUT ? W_TIMEOUT : W_READY, 1, FRAME); return r; }
+        out(t, K_cond, t0, (uint64_t)c, (uint64_t)m, asked, 0, r == ETIMEDOUT ? W_TIMEOUT : W_READY, 1, FRAME); lock_in(m, H_ALONE | H_TRIED, FRAME); return r; }
 COND(pthread_cond_wait, (pthread_cond_t *c, pthread_mutex_t *m), (c, m), 0)
 COND(pthread_cond_timedwait, (pthread_cond_t *c, pthread_mutex_t *m, const struct timespec *v), (c, m, v), 1)
 COND(pthread_cond_timedwait_relative_np, (pthread_cond_t *c, pthread_mutex_t *m, const struct timespec *v), (c, m, v), 1)
 static int w_pthread_cond_signal(pthread_cond_t *c) { wake(c, 3); return pthread_cond_signal(c); }
 static int w_pthread_cond_broadcast(pthread_cond_t *c) { wake(c, 3); return pthread_cond_broadcast(c); }
 static int w_pthread_rwlock_rdlock(pthread_rwlock_t *m) {
-    if (!on || pthread_rwlock_tryrdlock(m) == 0) return on ? 0 : pthread_rwlock_rdlock(m);
+    if (!on) return pthread_rwlock_rdlock(m);
+    if (pthread_rwlock_tryrdlock(m) == 0) { lock_in(m, H_READ, FRAME); return 0; }
     T *t = in();
     if (!t) return pthread_rwlock_rdlock(m);
     WAIT_ON(m);
@@ -822,10 +833,12 @@ static int w_pthread_rwlock_rdlock(pthread_rwlock_t *m) {
     int r = pthread_rwlock_rdlock(m);
     DONE_ON(m);
     out(t, K_rwlock, t0, (uint64_t)m, 0, 0, r != 0, 0, 1, FRAME);
+    if (!r) lock_in(m, H_READ, FRAME);
     return r;
 }
 static int w_pthread_rwlock_wrlock(pthread_rwlock_t *m) {
-    if (!on || pthread_rwlock_trywrlock(m) == 0) return on ? 0 : pthread_rwlock_wrlock(m);
+    if (!on) return pthread_rwlock_wrlock(m);
+    if (pthread_rwlock_trywrlock(m) == 0) { lock_in(m, H_WRITE, FRAME); return 0; }
     T *t = in();
     if (!t) return pthread_rwlock_wrlock(m);
     WAIT_ON(m);
@@ -833,9 +846,27 @@ static int w_pthread_rwlock_wrlock(pthread_rwlock_t *m) {
     int r = pthread_rwlock_wrlock(m);
     DONE_ON(m);
     out(t, K_rwlock, t0, (uint64_t)m, 0, 0, r != 0, 0, 1, FRAME);
+    if (!r) lock_in(m, H_WRITE, FRAME);
     return r;
 }
-static int w_pthread_rwlock_unlock(pthread_rwlock_t *m) { wake(m, 2); return pthread_rwlock_unlock(m); }
+static int w_pthread_rwlock_tryrdlock(pthread_rwlock_t *m) { int r = pthread_rwlock_tryrdlock(m); if (!r) lock_in(m, H_READ | H_TRIED, FRAME); return r; }
+static int w_pthread_rwlock_trywrlock(pthread_rwlock_t *m) { int r = pthread_rwlock_trywrlock(m); if (!r) lock_in(m, H_WRITE | H_TRIED, FRAME); return r; }
+static int w_pthread_rwlock_unlock(pthread_rwlock_t *m) { lock_out(m); wake(m, 2); return pthread_rwlock_unlock(m); }
+static int w_pthread_rwlock_destroy(pthread_rwlock_t *m) { lock_gone(m); return pthread_rwlock_destroy(m); }
+// C++'s std::shared_mutex: the pthread calls inside it say nothing about who reads and who writes, so its own functions are watched and those are not.
+extern void sm_lock(void *) __asm("__ZNSt3__119__shared_mutex_base4lockEv"), sm_unlock(void *) __asm("__ZNSt3__119__shared_mutex_base6unlockEv"),
+    sm_lock_shared(void *) __asm("__ZNSt3__119__shared_mutex_base11lock_sharedEv"), sm_unlock_shared(void *) __asm("__ZNSt3__119__shared_mutex_base13unlock_sharedEv");
+extern bool sm_try_lock(void *) __asm("__ZNSt3__119__shared_mutex_base8try_lockEv"), sm_try_lock_shared(void *) __asm("__ZNSt3__119__shared_mutex_base15try_lock_sharedEv");
+#define SHARED(how, mode) \
+    static void w_sm_##how(void *m) { \
+        T *t = in(); if (!t) return sm_##how(m); \
+        if (sm_try_##how(m)) { t->busy = 0; return lock_in(m, mode, FRAME); } \
+        WAIT_ON(m); uint64_t t0 = now(); sm_##how(m); DONE_ON(m); \
+        out(t, K_rwlock, t0, (uint64_t)m, 0, 0, 0, 0, 1, FRAME); lock_in(m, mode, FRAME); } \
+    static bool w_sm_try_##how(void *m) { T *t = in(); bool r = sm_try_##how(m); if (t) t->busy = 0; if (r) lock_in(m, mode | H_TRIED, FRAME); return r; } \
+    static void w_sm_un##how(void *m) { lock_out(m); wake(m, 2); T *t = in(); sm_un##how(m); if (t) t->busy = 0; }
+SHARED(lock, H_WRITE)
+SHARED(lock_shared, H_READ)
 static int w_pthread_join(pthread_t p, void **v) {
     T *t = in();
     if (!t) return pthread_join(p, v);
@@ -881,7 +912,7 @@ static long w_dispatch_group_wait(dispatch_group_t g, dispatch_time_t until) {
 static void w_dispatch_group_leave(dispatch_group_t g) { wake(g, 3); dispatch_group_leave(g); }
 static void w_os_unfair_lock_lock(os_unfair_lock_t m) {
     if (!on) return os_unfair_lock_lock(m);
-    if (os_unfair_lock_trylock(m)) return;
+    if (os_unfair_lock_trylock(m)) return lock_in(m, H_ALONE, FRAME);
     T *t = in();
     if (!t) return os_unfair_lock_lock(m);
     WAIT_ON(m);
@@ -889,8 +920,10 @@ static void w_os_unfair_lock_lock(os_unfair_lock_t m) {
     os_unfair_lock_lock(m);
     DONE_ON(m);
     out(t, K_unfair_lock, t0, (uint64_t)m, 0, 0, 0, 0, 1, FRAME);
+    lock_in(m, H_ALONE, FRAME);
 }
-static void w_os_unfair_lock_unlock(os_unfair_lock_t m) { wake(m, 2); os_unfair_lock_unlock(m); }
+static bool w_os_unfair_lock_trylock(os_unfair_lock_t m) { bool r = os_unfair_lock_trylock(m); if (r) lock_in(m, H_ALONE | H_TRIED, FRAME); return r; }
+static void w_os_unfair_lock_unlock(os_unfair_lock_t m) { lock_out(m); wake(m, 2); os_unfair_lock_unlock(m); }
 extern int __ulock_wait(uint32_t, void *, uint64_t, uint32_t), __ulock_wake(uint32_t, void *, uint64_t);
 static int w___ulock_wait(uint32_t op, void *p, uint64_t v, uint32_t us) {
     T *t = in();
@@ -921,6 +954,8 @@ static void thread_gone(void *p) {
     flush(t);
     PUT(t, R_THREAD, now(), 2, 0, (uint64_t)pthread_self(), cpu(), t->allocs, t->frees, t->named);
     heap_out(t, t);
+    moments_out(t, t);
+    moments_reset(t);
     t->python = 0;
     t->tid = 0;
     t->allocs = t->frees = t->named = 0;
@@ -1029,8 +1064,7 @@ static int w_posix_memalign(void **p, size_t a, size_t n) {
 }
 static void w_free(void *p) { T *t = allocating(); if (!t || !p) return free(p); TIMED(K_free, frees, free(p), , return) }
 
-extern void _os_log_impl(void *, void *, uint8_t, const char *, uint8_t *, uint32_t);
-static void w__os_log_impl(void *a, void *b, uint8_t c, const char *d, uint8_t *e, uint32_t f) {
+static void w__os_log_impl(void *a, os_log_t b, os_log_type_t c, const char *d, uint8_t *e, uint32_t f) {
     T *t = in();
     if (!t) return _os_log_impl(a, b, c, d, e, f);
     uint64_t t0 = now();
@@ -1223,6 +1257,7 @@ static void after_fork(void) {
     for (uint32_t i = 0; i < made && i < THREADS; i++) if (&all[i] != mine) all[i].used = 0;
     if (!open_file()) return;
     memory_start(1);
+    moments_fork();
     on = 1;
     hello(2);
     loader();
@@ -1237,7 +1272,8 @@ static void ending(void) {
     uint64_t at = now(), a = 0, f = 0, n = 0;
     uint32_t m = made;
     for (uint32_t i = 0; i < m && i < THREADS; i++)
-        if (all[i].used && all[i].generation == generation) { a += all[i].allocs; f += all[i].frees; n += all[i].named; if (&all[i] != t) flush(&all[i]); heap_out(t, &all[i]); }
+        if (all[i].used && all[i].generation == generation) { a += all[i].allocs; f += all[i].frees; n += all[i].named; if (&all[i] != t) flush(&all[i]); heap_out(t, &all[i]); moments_out(t, &all[i]); }
+    moments_end(t);
     flush(t);
     task_out(t);
     memory_look(t, 1);
@@ -1257,6 +1293,7 @@ __attribute__((constructor)) static void first(void) {
     if (!all || pthread_key_create(&key, thread_gone) || !open_file()) return;
     generation = 1;
     memory_start(0);
+    moments_start();
     on = 1;
     hello(1);
     loader();
@@ -1275,7 +1312,9 @@ S(send) S(sendto) S(sendmsg) S(lseek) S(fsync) S(ftruncate) S(flock) S(fstat) S(
 S(socket) S(open) S(__open_nocancel) S(openat) S(fcntl) S(ioctl) S(stat) S(lstat) S(fstatat) S(access) S(unlink) S(rmdir) S(rename) S(mkdir)
 S(mmap) S(munmap) S(madvise) S(mprotect) S(msync) S(sched_yield) S(sigwait) S(getaddrinfo) S(poll) S(select_ext) S(select_1050) S(pselect_ext) S(pselect_ext_nc)
 S(pselect_1050) S(pselect_nc) S(kevent)
-S(nanosleep) S(usleep) S(sleep) S(mach_wait_until) S(pthread_mutex_lock) S(pthread_mutex_unlock) S(pthread_cond_wait) S(pthread_cond_timedwait)
+S(nanosleep) S(usleep) S(sleep) S(mach_wait_until) S(pthread_mutex_lock) S(pthread_mutex_unlock) S(pthread_mutex_trylock) S(pthread_mutex_destroy)
+S(pthread_rwlock_tryrdlock) S(pthread_rwlock_trywrlock) S(pthread_rwlock_destroy) S(os_unfair_lock_trylock) S(sm_lock) S(sm_unlock) S(sm_try_lock)
+S(sm_lock_shared) S(sm_unlock_shared) S(sm_try_lock_shared) S(os_signpost_enabled) S(_os_signpost_emit_with_name_impl) S(pthread_cond_wait) S(pthread_cond_timedwait)
 S(pthread_cond_timedwait_relative_np) S(pthread_cond_signal) S(pthread_cond_broadcast) S(pthread_rwlock_rdlock) S(pthread_rwlock_wrlock)
 S(pthread_rwlock_unlock) S(pthread_join) S(sem_wait) S(sem_post) S(dispatch_semaphore_wait) S(dispatch_semaphore_signal) S(dispatch_group_wait)
 S(dispatch_group_leave) S(os_unfair_lock_lock) S(os_unfair_lock_unlock) S(__ulock_wait) S(__ulock_wake) S(pthread_create) S(posix_spawn)

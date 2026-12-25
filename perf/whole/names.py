@@ -11,7 +11,7 @@ from bisect import bisect_right
 from . import golines
 
 SYSTEM = ("/usr/lib/", "/System/", "/Library/Apple/")
-LIBRARY_CODE = re.compile(r"/rustc/|/\.cargo/|/rustlib/|/lib/python3|/Python3?\.framework/|/site-packages/|^<|/node_modules/|/Xcode\.app/|/go/src/|/pkg/mod/|^node:|^/usr/|/Cellar/")
+LIBRARY_CODE = re.compile(r"/rustc/|/\.cargo/|/rustlib/|/lib/python3|/Python3?\.framework/|/site-packages/|^<|/node_modules/|/Xcode\.app/|/go/src/|/pkg/mod/|^node:|^/usr/|/Cellar/|/perf_label\.(h|py|rs)$|/PerfLabel\.swift$|/Tracy\.hpp$")
 
 
 BASE = 0x100000000

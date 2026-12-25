@@ -17,7 +17,9 @@ from pathlib import Path
 import flame as F
 
 from . import advice as A
+from . import locks as L
 from . import memory as M
+from . import moments
 from . import others
 from . import path as P
 from . import recorder
@@ -25,6 +27,7 @@ from . import records as R
 from .names import Names
 
 HERE = Path(__file__).resolve().parent
+LABELS = HERE.parent / "labels"
 CACHE = Path(os.environ.get("KERNEL_EXPLORER_HOME", Path.home() / ".cache/kernel-explorer")) / "whole"
 RECORDED = "recorded"               # the target that adds the kernel's own recording
 LIMIT = 300                         # seconds, like the other whole-program backends
@@ -39,11 +42,11 @@ class Failed(Exception):
 
 def build():
     """The library and the starter, built once for this version of their source."""
-    key = hashlib.sha256((HERE / "watch.c").read_bytes() + (HERE / "memory.h").read_bytes() + (HERE / "start.c").read_bytes()).hexdigest()[:16]
+    key = hashlib.sha256((HERE / "watch.c").read_bytes() + (HERE / "memory.h").read_bytes() + (HERE / "moments.h").read_bytes() + (LABELS / "perf_label.h").read_bytes() + (HERE / "start.c").read_bytes()).hexdigest()[:16]
     out = CACHE / key
     if not (out / "start").exists():
         out.mkdir(parents=True, exist_ok=True)
-        for args in (["-dynamiclib", str(HERE / "watch.c")], [str(HERE / "start.c")]):
+        for args in (["-dynamiclib", str(HERE / "watch.c"), "-lc++"], [str(HERE / "start.c")]):
             name = "watch.dylib" if args[0] == "-dynamiclib" else "start"
             tmp = out / f".{name}.{os.getpid()}"
             got = subprocess.run(["/usr/bin/clang", "-O2", "-Wno-deprecated-declarations", *args, "-o", str(tmp)], capture_output=True, text=True, timeout=120)
@@ -503,6 +506,8 @@ def inside(request, command, base, trivially, added, load, processes, begun, sta
              for (f, n), c in sorted(by_line.items(), key=lambda x: -sum(x[1].values()))[:20] if sum(c.values()) > 0]
     overheads = A.overheads(run_, work, steps, by_item, item_line, base, wall, states is not None, once)
     units, called = A.units(run_)
+    locks, holders = L.explain(run_, names, at, called, run_.start, wall)
+    labels, steps_ = moments.labels(run_, names, at, holders, called, run_.start), moments.steps(run_, run_.start)
     spans = A.spans(steps, called, wall, begun)
     ranked = sorted(((v, c, i) for (c, i), v in by_item.items() if c), reverse=True)
     import attempts                     # late: it loads the whole command
@@ -524,6 +529,7 @@ def inside(request, command, base, trivially, added, load, processes, begun, sta
     name, t = work.unknown.most_common(1)[0] if work.unknown else ("", 0)
     if name and t > 0.03 * wall:
         caveats.append(f"{t / wall:.0%} of the time a thread was stopped, most often seen in {name}, which this tool doesn't time: that part is under unexplained.")
+    caveats += moments.caveats(run_)
     if sum(p.dropped for p in seen):
         caveats.append("The record was full before the end: the last part is missing.")
     if abs(missing) > 0.01 * wall:
@@ -535,7 +541,7 @@ def inside(request, command, base, trivially, added, load, processes, begun, sta
                        "source": "measured"}, "limit": None, "causes": causes, "unexplained": unexplained, "units": units, "moves": [], "spans": spans,
             "timeline": {"aligned": True, "complete": False, "path": True}, **A.energy(base, once, len(run_.by_pid) > 1), "operations": operations, "overheads": overheads,
             "lines": lines, "advice": A.advise(ranked, item_line, wall, item_function), "caveats": caveats, "answer": answer,
-            **({"memory": memory} if memory else {}), "flame": flame}
+            **({"memory": memory} if memory else {}), **({"labels": labels} if labels else {}), **({"locks": locks} if locks else {}), **({"steps": steps_} if steps_ else {}), "flame": flame}
 
 
 def drawn(run, names, parts, by_item, wall) -> tuple:
