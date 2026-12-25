@@ -392,7 +392,7 @@ def go(a) -> int:
     started = subprocess.run([sys.executable, str(EXPLORER), "start"], capture_output=True, text=True, timeout=120)
     if started.returncode:
         raise SystemExit(started.stderr.strip())
-    url = started.stdout.strip().rsplit("/cpu/", 1)[0] + "/chip/" + (f"#w={'x'.join(map(str, work))}" + "".join(f"&{k}={v}" for k, v in s.items()) if work else "")
+    url = started.stdout.strip().rsplit("/cpu/", 1)[0] + "/chip/abacus.html" + (f"#w={'x'.join(map(str, work))}" + "".join(f"&{k}={v}" for k, v in s.items()) if work else "")
     print(json.dumps({"url": url}) if a.json else url)
     if not a.no_browser:
         webbrowser.open(url)
