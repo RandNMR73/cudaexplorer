@@ -2,6 +2,9 @@
 "use strict";
 window.KX = (() => {
   const $ = (id) => document.getElementById(id);
+  /* Our own commands name explorer.py in full, so that a command read on a page works when it is pasted in any folder. */
+  const full = document.documentElement.dataset.explorer;
+  const pasteable = (x) => (full && typeof x === "string" ? x.replace(/\bpython3 explorer\.py\b/g, () => full) : x);
   /* An element with text children: nothing from a source, a compiler or a simulator is ever read as HTML. */
   function h(tag, props, ...kids) {
     const svg = /^(svg|path|line|text|circle|rect|g)$/.test(tag);
@@ -12,7 +15,7 @@ window.KX = (() => {
       else if (k === "class") e.setAttribute("class", v);
       else e.setAttribute(k, v === true ? "" : v);
     }
-    e.append(...kids.flat().filter((x) => x != null && x !== false));
+    e.append(...kids.flat().filter((x) => x != null && x !== false).map(pasteable));
     return e;
   }
   const key = document.documentElement.dataset.key;
@@ -21,9 +24,9 @@ window.KX = (() => {
     let r;
     try {
       r = await fetch(base + name, { method: "POST", headers: { "Content-Type": "application/json", "X-Explorer-Key": key }, body: JSON.stringify(body || {}) });
-    } catch { throw new Error("The explorer's server stopped. Start it again with python3 explorer.py, then reload."); }
+    } catch { throw new Error("The explorer's server stopped. Start it again, then reload: " + pasteable("python3 explorer.py")); }
     const got = await r.json();
-    if (!r.ok) throw new Error(got.error || "The request failed.");
+    if (!r.ok) throw new Error(pasteable(got.error) || "The request failed.");
     return got;
   }
   const store = {

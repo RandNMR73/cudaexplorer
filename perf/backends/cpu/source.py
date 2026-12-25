@@ -371,8 +371,8 @@ def sandboxed(tmp, *cmd):
     return ["/usr/bin/sandbox-exec", "-p", SANDBOX.format(tmp=Path(tmp).resolve()), *map(str, cmd)]
 
 
-SIGNALS = {4: "It stopped on an instruction this processor doesn't have.", 5: "It hit a trap.", 6: "It aborted.", 8: "It divided a whole number by zero.",
-           10: "It read or wrote a bad address.", 11: "It read or wrote outside its data.", 14: "It ran over its time.", 9: "It was stopped."}
+SIGNALS = {4: "It stopped on an instruction this processor doesn't have.", 5: "It hit a trap (SIGTRAP). The compiler puts one where the code can only go wrong, such as writing through a null pointer.", 6: "It aborted (SIGABRT).", 8: "It divided a whole number by zero.",
+           10: "It read or wrote a bad address (SIGBUS).", 11: "It read or wrote outside its data (SIGSEGV).", 14: "It ran over its time.", 9: "It was stopped."}
 
 
 def run(b: Built, exe, args=(), timeout=20, watch="") -> str:
@@ -405,6 +405,8 @@ def failure(b, code, out, err) -> str:
         text += f" It asked for {', '.join(missing[:3])}, which isn't in {s.path.parent} either."
     else:
         text += " A program given as a file runs shut in, without your files, the network or arguments."
+        if number in SIGNALS and number not in (9, 14):
+            return text + f" To see the line it happened on: `{checked(s)}`"
     return text + f" To run it as you would, with its data: `{as_you_would(s)}`" + (" and then its arguments." if not hidden else "")
 
 
@@ -419,9 +421,21 @@ def opened(b) -> tuple[list, list]:
     return [str(p) for p in real.values() if p], [n for n, p in real.items() if not p]
 
 
+def checked(s) -> str:
+    """A command that builds the file with the compiler's own checks and runs it, which prints the line that went wrong."""
+    out = unused(s)
+    return (f"cd {shlex.quote(str(s.path.parent))} && {s.compiler} {shlex.join(s.flags)} -g -fsanitize=address,undefined {shlex.quote('./' + s.path.name)} -o {shlex.quote(out)}"
+            f" && {shlex.quote('./' + out)}")
+
+
+def unused(s) -> str:
+    """A name for the built program that nothing beside the file has."""
+    return next(n for n in (s.path.stem, *(f"{s.path.stem}-perf{i or ''}" for i in range(1000))) if not (s.path.parent / n).exists())
+
+
 def as_you_would(s) -> str:
     """A command that builds the file beside its data, under a name nothing there has, and explains that program."""
-    out = next(n for n in (s.path.stem, *(f"{s.path.stem}-perf{i or ''}" for i in range(1000))) if not (s.path.parent / n).exists())
+    out = unused(s)
     explorer = HERE.parents[2] / "explorer.py"
     return (f"cd {shlex.quote(str(s.path.parent))} && {s.compiler} {shlex.join(s.flags)} -g {shlex.quote('./' + s.path.name)} -o {shlex.quote(out)}"
             f" && python3 {shlex.quote(str(explorer))} why --on cpu --run {shlex.quote('./' + out)}")

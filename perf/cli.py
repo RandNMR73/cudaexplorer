@@ -1,7 +1,7 @@
 """Why is this slow? One command for every kind of hardware in perf/backends.
 
-    python3 explorer.py why FILE[:FUNCTION]     run it, and say what limits it and what to try
-    python3 explorer.py why --on HARDWARE --run COMMAND...   run a whole program, in any language, and say the same
+    python3 explorer.py why FILE[:FUNCTION]     run it, and say what limits it and what to try. A Python file is run as a whole program
+    python3 explorer.py why --run COMMAND...    run a whole program with its arguments, in any language, and say the same. On this computer, unless --on says where
                                                   This can run your program twice (`hardware` says where). Put --once before --run when it sends,
                                                   writes, deletes or charges for anything
     python3 explorer.py why --last              the newest answer again, without running anything
@@ -39,6 +39,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TYPED = re.compile(r"\bpython3 ((?:[a-z_]+/)*[a-z_]+\.py)\b")          # one of our own scripts, as the texts here name it
 COMMAND = re.compile(r"`((?:python3|cd) [^`]+)`")                      # a command inside a text, whole, to paste
 WIDTH = 100
+RUN_BY = {".py": "python3", ".js": "node", ".mjs": "node", ".cjs": "node", ".rb": "ruby"}      # what a person types to run such a file
 OURS = (TypeError, KeyError, IndexError, AttributeError, NameError, NotImplementedError, AssertionError, ZeroDivisionError, ImportError)
 
 
@@ -64,10 +65,10 @@ def hardware(only=None, suffix=None) -> list[dict]:
     """Every backend and whether it can run here. One that is broken is a row with an error. With a suffix, only those that take it are asked."""
     rows = []
     for name in [only] if only else backends.names():
-        row = {"name": name, "title": name, "suffixes": [], "ready": False, "why": "", "setup": "", "cost": "", "targets": [], "programs": False, "once": False, "runs": 1, "flags": False, "languages": []}
+        row = {"name": name, "title": name, "suffixes": [], "ready": False, "why": "", "setup": "", "cost": "", "targets": [], "programs": False, "once": False, "runs": 1, "default": False, "flags": False, "languages": []}
         try:
             mod = backends.load(name)
-            row.update(title=mod.TITLE, suffixes=list(mod.SUFFIXES), programs=bool(getattr(mod, "PROGRAMS", False)), once=bool(getattr(mod, "ONCE", False)), runs=getattr(mod, "RUNS", 1), flags=bool(getattr(mod, "FLAGS", False)), languages=backends.languages(mod))
+            row.update(title=mod.TITLE, suffixes=list(mod.SUFFIXES), programs=bool(getattr(mod, "PROGRAMS", False)), once=bool(getattr(mod, "ONCE", False)), runs=getattr(mod, "RUNS", 1), default=bool(getattr(mod, "DEFAULT", False)), flags=bool(getattr(mod, "FLAGS", False)), languages=backends.languages(mod))
             if suffix is not None and suffix not in mod.SUFFIXES:
                 rows.append(row)
                 continue
@@ -95,8 +96,10 @@ def choose(path, on=None) -> dict:
         if not fits:
             broken = [r["name"] for r in rows if r["why"].startswith("It doesn't load")]
             known = "; ".join(f"{r['name']} takes {' '.join(r['suffixes'])}" for r in rows if r["suffixes"])
+            if suffix in RUN_BY:
+                raise Refused(f"{Path(path).name} is a whole program, so give it as a command: --run {RUN_BY[suffix]} {shlex.quote(str(path))}")
             raise Refused(f"No hardware here takes {suffix or 'a file with no suffix'}: {known or 'none loads'}."
-                          + (f" Not loading: {', '.join(broken)}. See {PROG} hardware." if broken else ""))
+                          + (f" Not loading: {', '.join(broken)}. See `{PROG} hardware`" if broken else ""))
         free = [r for r in fits if r["ready"] and not r["cost"]]
         if len(fits) > 1 and len(free) != 1:
             raise Refused(f"More than one kind of hardware takes {Path(path).name}. Choose with --on: {', '.join(r['name'] for r in free or fits)}.")
@@ -108,15 +111,19 @@ def choose(path, on=None) -> dict:
 
 
 def choose_for_program(on=None) -> dict:
-    """The row of the backend to run a whole program on. A command doesn't show which hardware it uses, so with several it must be named."""
+    """The row of the backend to run a whole program on: the named one, or the one that runs any program of this computer and costs nothing. A command doesn't show
+    which other hardware it uses, so that must be named."""
     rows = [r for r in hardware(on) if r["programs"]] if on is None or on in backends.names() else []
     if on and not rows:
         choose_from = [r["name"] for r in hardware() if r["programs"]]
         raise Refused(f"{on} can't explain a whole running program. " + (f"These can: {', '.join(choose_from)}." if choose_from else "No hardware here can yet."))
     if not rows:
         raise Refused("No hardware here can explain a whole running program yet. Name a source file instead.")
+    usual = [r for r in rows if r["default"] and not r["cost"]]
+    if len(usual) == 1 and (usual[0]["ready"] or len(rows) == 1):
+        rows = usual
     if len(rows) > 1:
-        raise Refused(f"Say which hardware the program runs on, with --on: {', '.join(r['name'] for r in rows)}.")
+        raise Refused(f"Say which hardware the program runs on, with --on: {', '.join(r['name'] for r in rows)}. Such as: `{PROG} why --on {rows[0]['name']} --run COMMAND`")
     if not rows[0]["ready"]:
         raise Refused(f"{rows[0]['title']} can't run here: {rows[0]['why']} {rows[0]['setup']}".strip())
     return rows[0]
@@ -193,7 +200,7 @@ def flame_of(k) -> dict:
             return got
     except (OSError, ValueError, TypeError, KeyError):
         pass
-    raise Refused(f"The answer {k['id']} has no flame graph. Whole programs have one, from hardware that can run them: {PROG} why --run COMMAND")
+    raise Refused(f"The answer {k['id']} has no flame graph. Whole programs have one, from hardware that can run them: `{PROG} why --run COMMAND`")
 
 
 def write_new(file, what):
@@ -249,11 +256,11 @@ def find(name) -> dict:
     if name == "last":
         got = next(saved(), None)
         if not got:
-            raise Refused(f"Nothing is saved yet. Start with: {PROG} why FILE:FUNCTION")
+            raise Refused(f"Nothing is saved yet. Start with: `{PROG} why FILE:FUNCTION`")
         return got
     hits = [f for f in folder().glob("*.json") if name and name in f.stem]
     if len(hits) != 1:
-        raise Refused(f"{'More than one' if hits else 'No'} saved record matches {name!r}. {PROG} history lists them.")
+        raise Refused(f"{'More than one' if hits else 'No'} saved record matches {name!r}. `{PROG} history` lists them.")
     got = read(hits[0])
     if not got:
         raise Refused(f"The saved record {hits[0].stem} can't be read. Run it again.")
@@ -271,7 +278,7 @@ def last_two() -> tuple[dict, dict]:
     new = find("last")
     old = next((k for k in saved() if k["id"] != new["id"] and subject(k) == subject(new)), None)
     if not old:
-        raise Refused(f"There is only one record of {where(new)}. Change the code, run {PROG} why again, then compare.")
+        raise Refused(f"There is only one record of {where(new)}. Change the code, run `{PROG} why` again, then compare.")
     return old, new
 
 
@@ -306,7 +313,7 @@ def compare(a, b) -> dict:
     same("numbers from different sources", ra["metric"]["source"], rb["metric"]["source"])
     if wrong:
         how = "--on HARDWARE --run COMMAND, both with --once or both without" if a["request"].get("command") else "FILE:FUNCTION"
-        raise Refused(f"These two can't be compared: {'; '.join(wrong)}. Run both the same way: {PROG} why {how}")
+        raise Refused(f"These two can't be compared: {'; '.join(wrong)}. Run both the same way: `{PROG} why {how}`")
     ma, mb = ra["metric"], rb["metric"]
     ratio = {"value": mb["value"] / ma["value"] if ma["value"] else None, "low": mb["low"] / ma["high"] if ma["high"] else None,
              "high": mb["high"] / ma["low"] if ma["low"] else None}
@@ -630,33 +637,59 @@ def ask_person(row) -> bool:
     return sys.stdin.readline().strip().lower() in ("y", "yes")
 
 
+def as_program(what, on=None) -> list | None:
+    """The command that runs a file which is a program and not a function to look into: a Python file, for example, or something built. None for all others."""
+    path, function = split(what)
+    suffix = path.suffix.lower()
+    by = RUN_BY.get(suffix)
+    if not by and (suffix or not os.access(path, os.X_OK)):
+        return None
+    rows = hardware(suffix=suffix)
+    if any(suffix and suffix in r["suffixes"] for r in rows) or on and not next((r["default"] for r in rows if r["name"] == on), False):
+        return None
+    if function:
+        raise Refused(f"{path.name} is explained as a whole program, and the answer names its functions and lines: `{PROG} why {shlex.quote(str(path))}`")
+    return [by, str(path)] if by else [str(path) if "/" in str(path) else f"./{path}"]
+
+
 def why(args, bold):
+    if args.what and args.run is None and not (args.last or args.id):
+        with quiet():
+            args.run = as_program(args.what, args.on)
+        if args.run:
+            if args.set:
+                raise Refused(f"--set goes with a function. To give a program arguments: `{PROG} why --run {shlex.join(args.run)} ARGUMENTS`")
+            args.what = None
     if args.run is not None:
         if not args.run or args.what or args.last or args.id or args.set:
-            raise Refused(f"Give --run last, with the command after it: {PROG} why --on HARDWARE --run ./program its arguments")
+            raise Refused(f"Give --run last, with the command after it: `{PROG} why --run ./program ARGUMENTS`")
         found = shutil.which(args.run[0])
         if not found:
-            raise Refused(f"There is no program {args.run[0]} here. Check the name, or start it with ./ when it is in this folder.")
+            file = Path(args.run[0])
+            by = RUN_BY.get(file.suffix.lower()) or "" if file.is_file() else None
+            raise Refused(f"There is no program {args.run[0]} here. " + ("Check the name." if by is None else f"The file is: `{PROG} why --run {shlex.join([by, *args.run]) if by else shlex.join(['./' + args.run[0], *args.run[1:]])}`"))
         with quiet():
             row = choose_for_program(args.on)
         if args.once and not row["once"]:
             raise Refused(f"{row['title']} doesn't promise to start a program only once, so --once is refused. Nothing was run.")
+        if not args.kept and row["runs"] == 2 and not args.once:
+            print(pasteable(f"Starting {shlex.join(args.run)} twice, once alone and once watched. With --once before --run it starts one time.", False), file=sys.stderr)
         yes = bool(row["cost"]) and not args.json and not args.kept and ask_person(row)
         with quiet():
             k = explain(row, found, None, args.target, args.threads, None, yes, args.run, args.once, flags=args.flags, record_anyway=args.record)
     elif args.once:
-        raise Refused(f"--once goes with a whole program, before --run: {PROG} why --on HARDWARE --once --run ./program its arguments")
+        raise Refused(f"--once goes with a whole program, before --run: `{PROG} why --once --run ./program ARGUMENTS`")
     elif args.last or args.id:
         if args.last and args.what:
             path, _ = split(args.what)
             k = next(saved(path), None)
             if not k:
-                raise Refused(f"Nothing is saved for {path}. Run it: {PROG} why {args.what}")
+                raise Refused(f"Nothing is saved for {path}. Run it: `{PROG} why {args.what}`")
         else:
             k = find(args.id or "last")
     else:
         if not args.what:
-            raise Refused(f"Name a file: {PROG} why FILE:FUNCTION. Or --last for the newest answer.")
+            raise Refused(f"Name a file: `{PROG} why FILE:FUNCTION` Or --last for the newest answer.")
         path, function = split(args.what)
         with quiet():
             row = choose(path, args.on)
@@ -726,7 +759,7 @@ def main(argv=None):
             return 0
         if args.verb == "compare":
             if len(args.ids) not in (0, 2):
-                raise Refused(f"Name two records, or none for the last two. {PROG} history lists them.")
+                raise Refused(f"Name two records, or none for the last two. `{PROG} history` lists them.")
             a, b = map(find, args.ids) if args.ids else last_two()
             d = compare(a, b)
             print(json.dumps(d, indent=1) if args.json else compare_text(d, a, b, bold))

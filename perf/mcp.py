@@ -58,7 +58,7 @@ TOOLS = [
          "summary with the record's id. Takes seconds. A command can be run twice: always give once=true for one with side effects. "
          "Hardware that costs money is refused; tell the person the cost and leave running it to them.",
          {"file": {**STR, "description": "absolute path of the source file; leave out with command"},
-          "command": {"type": "array", "items": STR, "minItems": 1, "description": "instead of file: a whole program in any language and its arguments, run as it is. Needs on. Where hardware says runs: 2, this runs the program twice unless once is true"},
+          "command": {"type": "array", "items": STR, "minItems": 1, "description": "instead of file: a whole program in any language and its arguments, run as it is, on this computer unless on names other hardware. Where hardware says runs: 2, this runs the program twice unless once is true"},
           "once": {"type": "boolean", "description": "with command: start it one time only. Set it for anything with side effects: a program that sends, writes, deletes, installs, "
                                                      "deploys or charges, or when you don't know. The answer then has no time without the profiler, and all the rest"},
           "folder": {**STR, "description": "with command: the absolute path of the folder to run it in"},
@@ -103,7 +103,7 @@ TOOLS = [
          {"id": ID}, ["id"]),
     tool("start_goal", "Begin making a program faster", "Begins a record of attempts for one program or function: runs it as it is, checks that its results are right, times it several times and explains it. "
          "The answer has `next` (bottlenecks in order) and the goal's id. Then edit the code yourself and call try_change. Nothing here edits your files. "
-         "Give file with function, or command with on, folder and safe_to_repeat. Always give one check: check, same_output or expected_file. Takes from seconds to minutes: a command runs about 14 times.",
+         "Give file with function, or command with folder and safe_to_repeat. Always give one check: check, same_output or expected_file. Takes from seconds to minutes: a command runs about 14 times.",
          {"file": {**STR, "description": "absolute path of a source file whose function to improve; leave out with command"},
           "function": {**STR, "description": "with file: the function"},
           "command": {"type": "array", "items": STR, "minItems": 1, "description": "a whole program and its arguments, such as [\"python3\", \"report.py\"]. It stays the same for every attempt. No shell, so no pipes"},
@@ -114,7 +114,7 @@ TOOLS = [
           "same_output": {"type": "boolean", "description": "true: what the command prints must stay exactly the same. Good for a program that prints its results"},
           "expected_file": {**STR, "description": "absolute path of a file that holds what the command must print"},
           "build": {"type": "array", "items": STR, "minItems": 1, "description": "a command that builds the program, such as [\"make\"]. Run before every attempt"},
-          "on": {**STR, "description": "a name from hardware; needed with command"}, "target": {**STR, "description": "a target id from hardware"},
+          "on": {**STR, "description": "a name from hardware. A command runs on this computer when left out"}, "target": {**STR, "description": "a target id from hardware"},
           "threads": {"type": "integer", "minimum": 1, "description": "with file: how many run in parallel"},
           "flags": {**STR, "description": "with a C or C++ file: the compiler's flags, such as -O2 -std=c++17 -I/path/include. They come after those of the project's compile_commands.json, if it has one, which is found by itself"},
           "inputs": {"type": "object", "additionalProperties": {"type": ["number", "string", "boolean"]}, "description": "with file: argument name to its value, or to an array's length"},
@@ -421,13 +421,15 @@ class Server:
         if args.get("once") and "command" not in args:
             raise cli.Refused("once goes with command.")
         if "command" in args:
-            if not all(isinstance(x, str) for x in args["command"]) or "on" not in args or {"inputs", "function", "flags"} & set(args):
-                raise cli.Refused("With command, give on as well, words only in command, and no inputs, function or flags.")
+            if not all(isinstance(x, str) for x in args["command"]) or {"inputs", "function", "flags"} & set(args):
+                raise cli.Refused("With command, give words only in command, and no inputs, function or flags.")
             if not Path(args.get("folder", "")).is_absolute() or not Path(args["folder"]).is_dir():
                 raise cli.Refused("With command, give folder: the absolute path of the folder to run it in.")
             return summary(self.run(argv + ["--once"] * bool(args.get("once")) + ["--run", *args["command"]], folder=args["folder"]))
         if not Path(args["file"]).is_file():
             raise cli.Refused(f"There is no file {Path(args['file']).absolute()}. Give its absolute path.")
+        if by := cli.RUN_BY.get(Path(args["file"]).suffix.lower()):            # never started twice before the agent has said that it may be
+            raise cli.Refused(f"{Path(args['file']).name} is explained as a whole program. Give command instead of file: {json.dumps([by, args['file']])}, with folder, and once=true if it sends, writes, deletes or charges for anything.")
         return summary(self.run(argv + ["--", args["file"] + (f":{args['function']}" if args.get("function") else "")]))
 
     def atlas(self, argv, args):
@@ -482,8 +484,8 @@ class Server:
             raise cli.Refused("folder must be the absolute path of a folder that exists.")
         argv += [f"--folder={folder}"] if folder else []
         if "command" in args:
-            if not {"on", "folder", "safe_to_repeat"} <= set(args) or {"function", "inputs", "threads", "flags"} & set(args):
-                raise cli.Refused("With command, give on, folder and safe_to_repeat as well, and no function, inputs, threads or flags. Its build command has its flags.")
+            if not {"folder", "safe_to_repeat"} <= set(args) or {"function", "inputs", "threads", "flags"} & set(args):
+                raise cli.Refused("With command, give folder and safe_to_repeat as well, and no function, inputs, threads or flags. Its build command has its flags.")
             return self.run([*argv, "--repeat" if args["safe_to_repeat"] else "--once", "--run", *self.words(args, "command")], folder=folder)
         if not Path(args["file"]).is_file():
             raise cli.Refused(f"There is no file {Path(args['file']).absolute()}. Give its absolute path.")

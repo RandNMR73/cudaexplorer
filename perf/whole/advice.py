@@ -133,12 +133,12 @@ def sentence(cause, item, share, where, ranked, wall, unexplained, by_cause) -> 
             said += f" All {KINDS.get(top, top)} together takes more, {named[top]:.0%}."
         elif item in ("the program's own code", "running Python code in the interpreter") and max(aside.values()) <= share and unexplained <= share:
             said += " No wait and no overhead costs more."
-    before = []
+    before, after = [], ""
     if aside[NO_CORE] > max(share, 0.05):
         before.append(f"For {aside[NO_CORE]:.0%} of the time it was ready to run and other programs had the cores, so run it again when the Mac is quieter.")
     if aside[OURS] > max(share, 0.05):
-        before.append(f"This profiler's own work was {aside[OURS]:.0%} of the run it watched, more than any part of the program, so the shares are of little use: give it more work.")
-    return " ".join([*before, f"Apart from that, {said[0].lower()}{said[1:]}" if before else said])
+        after = f" The shares are of little use: this profiler's own work was {aside[OURS]:.0%} of the run it watched, more than any part of the program. Give it more work."
+    return " ".join([*before, f"Apart from that, {said[0].lower()}{said[1:]}" if before else said]) + after
 
 
 def failure(name, code, said) -> str:

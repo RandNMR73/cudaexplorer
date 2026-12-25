@@ -593,9 +593,7 @@ def amd_place(args):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="explorer.py", description="Kernel explorers for CPU, NVIDIA and AMD GPUs, and Tenstorrent, on this computer.",
-                                     epilog="Also: lower FILE, every form it takes on the way to the hardware (lower FILE --help); why FILE[:FUNCTION], history, compare and hardware, which say what limits a function. See docs/PERF.md; rtl, which follows one through a hardware design. See docs/PERF_RTL.md. "
-                                            "And isa, which looks up any instruction. See isa/FORMAT.md.")
+    parser = argparse.ArgumentParser(prog="explorer.py", description="Kernel explorers for CPU, NVIDIA and AMD GPUs, and Tenstorrent, on this computer.")
     control.options(parser)
     sub = parser.add_subparsers(dest="verb")
     control.add(sub)
