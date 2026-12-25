@@ -136,11 +136,10 @@ class History(unittest.TestCase):
         self.assertEqual(everything(t), before)
 
     def test_limit(self):
-        limit = SAID["with a limit of 4 MB"] and 4 << 20
-        s = self.store(limit=1 << 20)
-        runs = 400 if MANY else 60
+        s, runs = self.store(), 5000 if MANY else 1200
         self.fill(s, 5, runs)
-        s.limit = min(limit, s.size() // 3)
+        s.limit = 4 << 20 if MANY else 1 << 20
+        self.assertGreater(s.size(), 1.3 * s.limit)                     # else this tests nothing
         s.thin(now=1_700_000_000)
         self.assertLessEqual(s.size(), s.limit)
         self.assertLessEqual(s.path.stat().st_size, s.limit * 1.5)

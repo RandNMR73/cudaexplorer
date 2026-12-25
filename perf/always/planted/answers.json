@@ -6,7 +6,9 @@
     "functions, nothing changed": {"comparisons": 500, "one or more functions wrongly called sure, at most": 0.03, "why": "1 in 100 by design, more by chance over 500"},
     "5% in one function": {"say": "slower", "in at least": 0.9, "ratio between": [1.03, 1.07], "function": "parse", "others named": 0.03},
     "moved": {"say": "can't tell", "moved": true, "up": "render", "down": "parse"},
-    "rare": {"say": "slower", "by": "rare", "how": "1 run in 15 takes three times as long, 150 runs on each side", "in at least": 0.8},
+    "rare": {"say": "slower", "by": "rare", "how": "1 run in 15 takes three times as long, 150 runs on each side", "in at least": 0.8,
+             "missed": "Found in 50% on the first run. The method counted ordinary pauses as slow runs, which was fixed. But 80% can't be reached here by any test that is wrong only 1 time in 200: with k slow runs, all on one side, p is about 2 to the power 1 - k, and only 10 are expected. So the case below was added, before it ran, and this one is printed and not required"},
+    "rare, 250 runs": {"written": "after the first run of the case above, before its own", "say": "slower", "by": "rare", "in at least": 0.9},
     "busy": {"say": "can't tell", "how": "a clear 30% change measured with a load of 30 on 8 cores, at different moments"}
   },
   "history": {"runs": 5000, "size at most MB": 40, "a search takes at most s": 1.0, "with a limit of 4 MB": "stays under it and keeps the newest run's lines"},

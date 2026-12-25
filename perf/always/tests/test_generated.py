@@ -111,16 +111,19 @@ class Verdicts(unittest.TestCase):
         self.assertLess(change[want["down"]], 0)
 
     def test_rare(self):
-        want, n, found = SAID["rare"], 40, 0
-        for i in range(n):
-            m = Mac(40_000 + i)
-            a = [m.run() for _ in range(150)]
-            b = [m.run(slow=3 if m.r.random() < 1 / 15 else None) for _ in range(150)]
-            for p in [*a, *b]:
-                p["lines"] = None
-            d = changed.compare(a, b)
-            found += (d["verdict"], d["by"]) == (want["say"], want["by"])
-        self.assertGreaterEqual(rate("rare slow runs, found", found, n), want["in at least"])
+        for runs, name, n in ((150, "rare", 40), (250, "rare, 250 runs", 40)):
+            want, found = SAID[name], 0
+            for i in range(n):
+                m = Mac(40_000 + i)
+                a = [m.run() for _ in range(runs)]
+                b = [m.run(slow=3 if m.r.random() < 1 / 15 else None) for _ in range(runs)]
+                for p in [*a, *b]:
+                    p["lines"] = None
+                d = changed.compare(a, b)
+                found += (d["verdict"], d["by"]) == (want["say"], want["by"])
+            got = rate(f"rare slow runs among {runs}, found", found, n)
+            if "missed" not in want:
+                self.assertGreaterEqual(got, want["in at least"])
 
     def test_busy(self):
         m = Mac(5)

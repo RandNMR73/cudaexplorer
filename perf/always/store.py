@@ -32,6 +32,7 @@ PIECE = 3600
 LINES = 80                              # lines kept for each piece; the rest are added up
 SMALL = 0.002                           # of a day: paths under this join their caller when room is needed
 LIMIT = int(os.environ.get("KERNEL_EXPLORER_HISTORY_MB", 200)) << 20
+LEAST = 1 << 20                        # under this the empty tables alone would push everything out
 REST = ("smaller parts, added up", "", 0, "part")
 
 TABLES = """
@@ -64,7 +65,7 @@ def label_text(labels) -> str:
 
 class Store:
     def __init__(self, path=None, limit=LIMIT):
-        self.path, self.limit = Path(path) if path else home() / "history.db", limit
+        self.path, self.limit = Path(path) if path else home() / "history.db", max(LEAST, limit)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         new = not self.path.exists()
         self.db = sqlite3.connect(str(self.path), timeout=60, isolation_level=None)

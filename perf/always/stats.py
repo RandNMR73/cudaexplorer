@@ -162,7 +162,14 @@ def rare(a, b, alpha=SURE_RARE):
     every = sorted([*a, *b])
     mid = statistics.median(every)
     usual = statistics.median(abs(v - mid) for v in every) * 1.4826
-    line = mid + max(6 * usual, 0.05 * mid)
+    first = mid + max(6 * usual, 0.05 * mid)
+    # small pauses that every version has would hide a few very slow runs, so those are also counted by themselves; each count gets its part of alpha
+    lines = [first] + [v for v in (1.5 * mid,) if v > first]
+    return min((_far(a, b, every, line, mid, alpha, len(lines)) for line in lines), key=lambda r: r["p"])
+
+
+def _far(a, b, every, line, mid, alpha, tests):
+    n, m = len(a), len(b)
     x, y = sum(v > line for v in a), sum(v > line for v in b)
     k = x + y
     out = {"verdict": UNSURE, "line": line, "before": [x, n], "after": [y, m], "p": 1.0, "usual": mid, "slow": None}
@@ -172,7 +179,7 @@ def rare(a, b, alpha=SURE_RARE):
     def chance(i):
         return math.exp(_choose(n, k - i) + _choose(m, i) - _choose(n + m, k)) if 0 <= k - i <= n and i <= m else 0.0
     more, less = sum(chance(i) for i in range(y, k + 1)), sum(chance(i) for i in range(0, y + 1))
-    p = min(1.0, 2 * min(more, less))
+    p = min(1.0, 2 * min(more, less) * tests)
     return {**out, "verdict": UNSURE if p > alpha else "slower" if more < less else "faster", "p": p, "slow": statistics.median(v for v in every if v > line)}
 
 
