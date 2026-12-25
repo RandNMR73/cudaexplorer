@@ -571,7 +571,10 @@ def answer_text(k, bold=lambda s: s) -> str:
     if look:
         out += ["", bold("Look closer")] + [x for c in look for x in wrap(f"{text(c['text'])}:", "  ") + [f"    {pasteable(text(c['command']), False)}"]]
     if k["id"] and flame_file(k["id"]).is_file():
-        out += ["", bold("By path of calls"), f"    {pasteable(PROG, False)} flame {k['id']} --width peak | end | bytes | count | time | busy"]
+        import flames
+        with contextlib.suppress(Refused):          # a file of paths that can't be read costs the paths, not the answer
+            f = flame_of(k)
+            out += ["", bold("By path of calls"), *wrap(f"--width can be {', '.join(w['id'] for w in f['widths'])}:", "  "), f"    {pasteable(PROG, False)} flame {k['id']} --width {flames.chosen(f)['id']}"]
     more = [f"{len(rec[n])} {n if len(rec[n]) > 1 else n[:-1]}" for n in ("moves", "spans") if rec[n]]
     out += ["", (f"Saved as {k['id']}." if k["id"] else "Not saved.") + (f" It also holds {' and '.join(more)}: add --json." if more else "")]
     return "\n".join(out)

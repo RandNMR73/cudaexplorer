@@ -175,8 +175,6 @@ def problems(rec) -> list[str]:
             num("energy.fast", e["fast"], 0, joules * 1.001)
         num("energy.wakeups", e["wakeups"])
         source("energy", e)
-    if isinstance(rec.get("failed"), dict) and need("failed", rec["failed"], "code", "said"):
-        num("failed.code", rec["failed"]["code"], 1)
     m = rec.get("memory")
     if isinstance(m, dict) and need("memory", m, "unit", "source", "physical", "allocated", "allocations", "notes"):
         source("memory", m)
@@ -187,6 +185,8 @@ def problems(rec) -> list[str]:
                 whole = num(f"memory.{k}.footprint", m[k]["footprint"])
                 if abs(sum(x["bytes"] for x in m[k]["parts"]) - whole) > 1e-3 * whole + 100:
                     bad.append(f"memory.{k}.parts must add up to the footprint, with a part named unexplained for the rest")
+    if isinstance(rec.get("failed"), dict) and need("failed", rec["failed"], "code", "said"):
+        num("failed.code", rec["failed"]["code"], 1)
     for i, o in enumerate(rec.get("overheads", [])):
         w = f"overheads[{i}]"
         if need(w, o, "name", "seen", "count", "seconds", "blocking", "file", "line", "source", "why"):

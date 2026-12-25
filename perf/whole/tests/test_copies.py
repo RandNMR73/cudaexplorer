@@ -82,7 +82,7 @@ class Seen(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp)
 
     def why(self, *command):
-        rec = backends.why(backends.Request(command=tuple(map(str, command))), "cpu")
+        rec = backends.why(backends.Request(Path(command[0]), command=tuple(map(str, command))), "cpu")
         flame = rec.pop("flame")
         self.assertEqual(record.problems(rec), [])
         o = next(o for o in rec["overheads"] if o["name"] == copies.NAME)

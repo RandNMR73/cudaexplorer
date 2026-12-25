@@ -16,7 +16,7 @@ Why is it slow
     python3 explorer.py why FILE[:FUNCTION]   what limits a function or a program, on any hardware in perf/backends (docs/PERF.md, docs/PERF_WHOLE.md)
     python3 explorer.py history | compare | hardware    the saved answers, two of them side by side, and what can be explained here
     python3 explorer.py query 'SELECT ...'    one question in SQL about a saved answer or a timeline file
-    python3 explorer.py flame [ID]            where memory and time went in a whole program, by path of calls
+    python3 explorer.py flame [ID]            where memory and time went in a whole program, by path of calls (docs/PERF_WHOLE.md)
     python3 explorer.py next | optimize | try | attempts | goals | finish    make it faster step by step, each gain checked and timed (docs/OPTIMIZE.md)
     python3 explorer.py timeline FILE         every SM, warp or thread over time, what ended each wait, and what set the run's length (docs/TIMELINE.md)
     python3 explorer.py launch FILE [VIEW]    inside one launch of a CUDA kernel: warps, lanes, memory, caches, registers, units, slots (docs/LAUNCH.md)

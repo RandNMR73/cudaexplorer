@@ -184,7 +184,7 @@ def text(got, bold=lambda s: s) -> str:
     if got["not_shown"]:
         out += ["", f"  {amount(got['not_shown'])} more is in smaller rows."]
     out += ["", "Other widths: " + ", ".join(f"{w['id']} ({w['name'].lower()}, {F.amount(w['total'], w['unit'])})" for w in got["widths"] if w["id"] != got["width"]) + "."]
-    return "\n".join(out + [f"From the answer {got['id']}. {cli.pasteable(cli.PROG, False)} flame {got['id']} --width {got['width'] if got['width'] != 'moment' else 'peak'} --by line; add --json for the data."])
+    return "\n".join(out + [f"From the answer {got['id']}. Another view: {cli.pasteable(cli.PROG, False)} flame {got['id']} --width {got['widths'][0]['id']} --by line; add --json for the data."])
 
 
 def path_text(path, most=8) -> list[str]:
