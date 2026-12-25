@@ -5,7 +5,7 @@
   const NAMES = [["glance", "Overview"], ["warps", "Warps"], ["lanes", "Lanes"], ["memory", "Memory"], ["caches", "Caches"], ["registers", "Registers"], ["units", "Units"], ["slots", "Slots"]];
   const LOST = { count: "Compiler's stall counts", result: "Results not there yet", sync: "Waiting at a barrier", empty: "No warp left" };
   const MISSED = { first: "Never asked for before", taken: "Taken by another unit", pushed: "Pushed out from below", conflict: "Its set was full", capacity: "The cache was full" };
-  let L = null, tab = "glance", row = null, turn = 0, asked = 0, got = {}, S = { examples: [], kept: [] }, warps = 48, answered = "l1", sm = null, zoom = null, redraw = [];
+  let L = null, tab = "glance", row = null, turn = 0, asked = 0, got = {}, S = { examples: [], kept: [] }, warps = null, answered = "l1", sm = null, zoom = null, redraw = [];
   const many = (n, w) => `${n.toLocaleString("en-US")} ${w}${n === 1 ? "" : "s"}`, whole = (x) => (x == null ? "–" : Math.round(x).toLocaleString("en-US")), few = (x) => (x == null ? "–" : +(+x).toPrecision(3)).toLocaleString("en-US");
   const part = (x) => (x == null ? "–" : x > 0 && x < 0.001 ? "<0.1%" : (100 * x).toFixed(x < 0.0995 && x > 0 ? 1 : 0) + "%");
   const kind = (k, quiet) => h("span", { class: "kind " + k.replace(" ", ""), title: L.kinds[k], ...(quiet ? { role: "img", "aria-label": L.kinds[k] } : {}) }, quiet ? null : L.kinds[k]);
@@ -100,7 +100,7 @@
     },
     memory(v) {
       return [h("h3", {}, "Loads, stores and atomics"), table(["", "Line", ["Lanes ask for", "measured"], ["Sectors touched", "measured"], ["Needed", "measured"], ["Used", "measured"], ["Next time", "measured"], ["Times run", "measured"]],
-        most([...v.instructions].sort((a, b) => (b.sectors - b.sectors_needed) * b.runs - (a.sectors - a.sectors_needed) * a.runs), 20, (r) => of(r.row, code(`#${r.row} ${r.text}`), where(r.line), `${r.how}, ${r.bytes} bytes, ${r.pattern}`, `${few(r.sectors)} in ${few(r.lines)} line${r.lines === 1 ? "" : "s"}`, few(r.sectors_needed), part(r.used), r.next == null ? "–" : `${r.next > 0 ? "+" : ""}${r.next.toLocaleString("en-US")} bytes`, whole(r.runs)))),
+        most([...v.instructions].sort((a, b) => (b.sectors - b.sectors_needed) * b.runs - (a.sectors - a.sectors_needed) * a.runs), 20, (r) => of(r.row, code(`#${r.row} ${r.text}`), where(r.line), `${r.how}, ${r.bytes} bytes, ${r.pattern}${r.space === "shared" ? ", shared memory" : ""}`, r.used == null ? "–" : `${few(r.sectors)} in ${few(r.lines)} line${r.lines === 1 ? "" : "s"}`, few(r.sectors_needed), part(r.used), r.next == null ? "–" : `${r.next > 0 ? "+" : ""}${r.next.toLocaleString("en-US")} bytes`, whole(r.runs)))),
         h("h3", {}, "Places in memory"), table(["", ["Lines touched", "measured"], ["Spread over", "measured"], ["Touched by several warps", "measured"], ["Of those, written", "measured"]], v.places.map((p) => plain(p.name.replace("region", "Region"), whole(p.lines), KX.size(p.span), whole(p.shared), whole(p.written_and_shared)))),
         h("p", { class: "note" }, `A line is ${v.line_bytes} bytes and moves in sectors of ${v.sector_bytes}. Used is the part of the sectors touched that held bytes a lane asked for.`)];
     },
@@ -126,7 +126,7 @@
     },
     slots(v) {
       const s = v.slots, all = s.all || 1, lost = Object.entries(s).filter(([k]) => k !== "all" && k !== "used"), says = (k) => LOST[k] || `The ${k.slice(5).replace(/_/g, " ")} unit was busy`, tint = (i) => "c" + Math.min(5, i + 1);
-      const count = h("input", { class: "field", type: "number", min: 1, max: 48, value: v.warps, onchange: (e) => { const n = Math.round(+e.target.value); if (n >= 1 && n <= 48) { warps = n; show(); } else e.target.value = warps; } });
+      const count = h("input", { class: "field", type: "number", min: 1, max: 48, value: v.warps, onchange: (e) => { const n = Math.round(+e.target.value); if (n >= 1 && n <= 48) { warps = n; show(); } else e.target.value = v.warps; } });
       return [h("div", { class: "controls" }, h("label", {}, "Warps on the SM", count), h("label", {}, "Loads answered by", h("select", { class: "field", onchange: (e) => { answered = e.target.value; show(); } }, [["l1", "L1"], ["l2", "L2"], ["memory", "Device memory"]].map(([k, t]) => h("option", { value: k, selected: k === v.answered }, t))))),
         bar([[s.used / all, "c0", "Used"], ...lost.map(([k, n], i) => [n / all, tint(i), says(k)])], true),
         table(["", ["Of all slots", "modelled"], ["Slots", "modelled"]], [plain([h("i", { class: "sw", style: "background:var(--c0)" }), " Used"], part(s.used / all), whole(s.used)), ...lost.map(([k, n], i) => plain([h("i", { class: "sw", style: `background:var(--${tint(i)})` }), " " + says(k)], part(n / all), whole(n)))]),
@@ -152,7 +152,7 @@
     const now = ++turn, out = $("out"), name = tab;
     address();
     if (name === "glance") { say(null); redraw = []; out.replaceChildren(...glance()); out.scrollTop = 0; return; }
-    const body = { key: L.key, view: name, ...(name === "slots" ? { warps, answered } : {}) }, id = JSON.stringify(body);
+    const body = { key: L.key, view: name, ...(name === "slots" ? { ...(warps && { warps }), answered } : {}) }, id = JSON.stringify(body);
     try {
       if (!got[id]) { $("busy").hidden = false; got[id] = await call("view", body); }
       if (now !== turn) return;
@@ -204,7 +204,7 @@
     $("busy").hidden = false;
     try {
       const x = await call("open", body);
-      L = x; got = {}; row = null; sm = zoom = null; warps = 48; answered = "l1";
+      L = x; got = {}; row = null; sm = zoom = null; warps = null; answered = "l1";
       document.title = `${L.title}: launch`;
       if (want.row != null && L.listing.some((r) => r[0] === want.row)) row = want.row;
       const r = row;

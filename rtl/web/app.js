@@ -44,6 +44,8 @@
     summary(); listing(); heat(); legend(); size();
     const top = got.record.causes.find((c) => c.id !== "compute") || got.record.causes[0];
     if (top) pickCause(top.id);
+    else if (r.code.length) { const first = r.code.find((c) => c.level === "error") || r.code[0]; pick({ pc: first.pc, line: first.line }, true); }        // a testbench's run has reports and no causes
+    else pick({ unit: r.units[0].name }, false);
   }
 
   function summary() {
