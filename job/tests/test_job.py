@@ -1,7 +1,9 @@
 """python3 job/tests/test_job.py. The made-up jobs against the answers written before them, the readers, one clock, and merging in any order. Takes a few seconds."""
 from __future__ import annotations
 
+import gzip
 import json
+import os
 import random
 import sqlite3
 import sys
@@ -154,7 +156,7 @@ class Merging(unittest.TestCase):
     def test_a_timeline_from_the_parts(self):
         job, files = job_of("a5")
         at = job_file.write(Path(files[0]).parent / "x.job", job)
-        got = job_file.Job(at).timeline(3, None, 4)
+        got = job_file.Job(at).timeline(3, job["columns"]["loops"][0], 4)
         self.assertEqual(sum(p[0] == "comm" for p in got["pieces"]), 4)
         first = got["pieces"][0]
         self.assertEqual(first[0], "between")
@@ -252,6 +254,27 @@ class Readers(unittest.TestCase):
         self.assertEqual([o["waiting"]["total"] for o in job["ops"]], [5 * ms])
         self.assertEqual(sum(d["copied"] for d in job["devices"]), 128)
 
+    def test_agrees_with_the_trace_backend(self):
+        """perf/backends/trace/ml_torch.py explains one PyTorch file, and job_read.py streams the same file for a job: they must see the same exchanges and steps."""
+        here = Path(os.environ.get("JOB_TEST_TRACE", HERE.parents[1] / "perf/backends/trace"))
+        if not (here / "ml_torch.py").is_file():
+            self.skipTest("ml_torch.py isn't on this branch yet")
+        sys.path[:0] = [str(here), str(here.parents[1])]
+        import ml_torch
+        for name in ("torch_comm.json.gz", "torch_loader.json.gz"):
+            with self.subTest(name):
+                file = here / "planted" / name
+                theirs = ml_torch.read(ml_torch.parse(gzip.decompress(file.read_bytes())))
+                mine = [e for _, e in read.events(file)]
+                members = {e[1]: e[2] for e in mine if e[0] == "group"}
+                self.assertEqual(sorted((e[1], e[2], e[3], e[5], e[7], members[e[4]]) for e in mine if e[0] == "comm"), sorted((t["start"], t["end"], t["op"], t["bytes"] or 0, t["seq"], t["ranks"]) for t in theirs.talks))
+                meta = {}
+                for e in mine:
+                    if e[0] == "meta":
+                        meta.update(e[1])
+                self.assertEqual((meta.get("rank"), meta.get("world")), (theirs.part.get("rank"), theirs.part.get("world")))
+                self.assertEqual(sorted((e[2], e[3], e[4]) for e in mine if e[0] == "step"), sorted(tuple(s[1:4]) for s in theirs.steps))
+
     def test_cut_log_and_no_job(self):
         make.write("a1", self.at)
         f = self.at / "part_00000.joblog"
@@ -306,7 +329,7 @@ class Scaling(unittest.TestCase):
         jobs = []
         for n in (1, 2, 4, 8):
             at = Path(tempfile.mkdtemp(dir=ROOM.name))
-            make.write_log(make.run(make.Job(n, seed=n, noise=0), make.simple(layer_ms=64 / n, reduce_ms=1 if n > 1 else 0, items=lambda j, s: {r: 256 // j.n for r in range(j.n)})), at)
+            make.write_log(make.run(make.Job(n, seed=n, noise=0), make.simple(layer_ms=8, reduce_ms=1 if n > 1 else 0, items=lambda j, s: {r: 256 // j.n for r in range(j.n)})), at)
             files, _ = merge.gather(sorted(at.glob("*.joblog")), at / "parts")
             jobs.append(merge.merge(files))
         got = view.curve(jobs)

@@ -84,11 +84,21 @@ def lateness(job) -> dict:
         own, second, mean = s[6], s[8], s[5] / s[9]
         length = s[3] / s[2]
         rows.append({"loop": s[0], "step": s[1], "rank": s[7], "over_mean": own - mean, "length": length, "without_it": max(0, length - second), "evened": max(0, length - mean)})
-    late = [r for r in rows if r["over_mean"] > LATE * r["length"]]
+    ends = innocent(job, rows)
+    late = [r for r in rows if r["over_mean"] > LATE * r["length"] and r["rank"] not in ends]
     who = Counter(r["rank"] for r in late)
     top = who.most_common(1)[0] if who else None
     pattern = "none" if len(late) < 0.25 * len(rows) or not late else "too few steps" if len(rows) < 3 else "always" if top[1] >= 0.7 * len(late) and top[1] >= 0.5 * len(rows) else "changes"
     return {"steps": rows, "late": len(late), "of": len(rows), "who": who.most_common(8), "pattern": pattern}
+
+
+def innocent(job, rows) -> set:
+    """Ranks whose steps are long only because of a slow link they are at the end of: they do no more of anything else than the rank in the middle."""
+    slow = {int(r) for x in slow_links(transfers(job)) if x["what"] == "pair" for r in x["who"].split(">")}
+    usual = statistics.median(r["length"] for r in rows) if rows else 0
+    busy = lambda d: sum(d[k] for k in ("compute", "input", "host", "copy")) / max(1, d["steps"])          # noqa: E731
+    base = statistics.median(map(busy, job["devices"]))
+    return {d["rank"] for d in job["devices"] if d["rank"] in slow and busy(d) - base <= LATE * usual}
 
 
 def middle(job, k) -> float:
@@ -210,7 +220,9 @@ def efficiency(job) -> dict:
 def findings(job) -> list:
     wall, chain, d = job["chain"]["wall"] or 1, job["chain"], job["devices"]
     avg, late, out = average(job), lateness(job), []
-    saves, length = dict(chain["saves"]), sum(r["length"] for r in late["steps"]) or 1
+    saves = dict(chain["saves"])
+    # What steps could lose, as a part of the run: ranks that work one after the other have steps that add up to less than the run
+    length = (sum(r["length"] for r in late["steps"]) or 1) * max(1.0, wall / (sum(s[3] / s[2] for s in job["steps"]) or wall))
     without = lambda rank: sum(r["without_it"] for r in late["steps"] if r["rank"] == rank) / length           # noqa: E731
     missing = count(job["missing"])
     who = late["who"][0][0] if late["pattern"] == "always" else None

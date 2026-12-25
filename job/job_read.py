@@ -27,11 +27,12 @@ import json
 import re
 import sqlite3
 import sys
+from array import array
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CHUNK = 1 << 20
-MARK = b'{"job log": 1'
+MARK = b'{"job log":'
 STEP = re.compile(r"^(?:ProfilerStep#|step[ _#:]*|iteration[ _#:]*)(\d+)$", re.I)
 RANK_IN_NAME = re.compile(r"rank[_\-. ]?(\d+)", re.I)
 OPS = [(n, re.compile(p, re.I)) for n, p in (
@@ -187,9 +188,38 @@ def log(path):
         yield None, ("note", "The program ended before it closed its log, so its last moments may be missing.")
 
 
+TOLD = ("Collective name", "dtype", "In msg nelems", "Out msg nelems", "Process Group Name", "Process Group Description", "Process Group Ranks", "Seq", "Src Rank", "Dst Rank")
+
+
+def collectives(kernels, calls, asked, issued):
+    """One row for each collective: its kernels joined, with what the kernel says of it, or else the host's operation that started the kernel. (device, start, end, op, what is said, asked for at)"""
+    want = {k[6] for k in kernels if k[6] is not None and "Collective name" not in k[4]}
+    where = {c: (calls[1][i], calls[2][i]) for i, c in enumerate(calls[0]) if c in want}
+    for v in asked.values():
+        v.sort(key=lambda x: x[0])
+    begins, out, order = {k: [x[0] for x in v] for k, v in asked.items()}, {}, []
+    for dev, a, b, name, said, ext, cid in kernels:
+        at, one = issued.get(ext), ext
+        if "Collective name" not in said and cid in where:
+            t, thread = where[cid]
+            i = bisect.bisect_right(begins.get(thread, ()), t) - 1
+            if i >= 0 and asked[thread][i][1] >= t:
+                at, _, more = asked[thread][i]
+                said, one = {**more, **said}, (thread, i)
+        op = op_of(said.get("Collective name") or name)
+        key = (dev, one, op, said.get("Seq"), said.get("Process Group Name"), said.get("Src Rank"), said.get("Dst Rank")) if one is not None else len(order)
+        if key in out:
+            out[key][1], out[key][2] = min(out[key][1], a), max(out[key][2], b)
+        else:
+            out[key] = [dev, a, b, op, said, at]
+            order.append(key)
+    return [out[k] for k in order]
+
+
 def pytorch(path):
     """PyTorch's profiler (Kineto), or any Chrome trace with a rank. Collectives are the device's own nccl kernels."""
     zero, issued, waiting, gpu_steps, cpu_steps, groups, cut, total, seen_gpu = None, {}, [], [], [], set(), False, {}, False
+    calls, asked, says_itself = (array("q"), array("q"), []), {}, False        # which host call started a kernel, and what the host's operation says of a collective: older versions say it nowhere else
     with text(path) as f:
         for key, e in json_stream(f):
             if key == "cut":
@@ -201,7 +231,7 @@ def pytorch(path):
             elif key == "deviceProperties" and isinstance(e, list):
                 for d in e:
                     if isinstance(d, dict):
-                        total[d.get("id")] = d.get("totalMemory")
+                        total[d.get("id")] = d.get("totalGlobalMem") or d.get("totalMemory")
                         yield d.get("id"), ("meta", {"machine": d.get("name"), "kind": "gpu", "device": f"cuda:{d.get('id')}"})
             elif key in ("made_up", "host", "job") and e:
                 yield None, ("meta", {key: e})
@@ -217,15 +247,8 @@ def pytorch(path):
                 if cat in ("kernel", "concurrent_kernel"):
                     seen_gpu, dev = True, args.get("device")
                     if "Collective name" in args or COLLECTIVE.match(name):
-                        ranks, who = ranks_of(args.get("Process Group Ranks")), str(args.get("Process Group Name", "")) or "?"
-                        group = who if ranks is None else ",".join(map(str, ranks))
-                        if (dev, group) not in groups:
-                            groups.add((dev, group))
-                            yield dev, ("group", group, ranks, str(args.get("Process Group Description") or who))
-                        op, one = op_of(args.get("Collective name") or name), SIZES.get(str(args.get("dtype", "")).lower(), 0)
-                        size = max(int(args.get("In msg nelems") or 0), int(args.get("Out msg nelems") or 0)) * one
-                        peer = args.get("Dst Rank") if op == "send" else args.get("Src Rank") if op == "recv" else None
-                        waiting.append((dev, a, b, op, group, size, peer, args.get("Seq"), external(args)))
+                        says_itself = says_itself or "Collective name" in args
+                        waiting.append((dev, a, b, name, {k: args[k] for k in TOLD if k in args}, external(args), args.get("correlation")))
                     else:
                         yield dev, ("compute", a, b, name)
                 elif cat == "gpu_memcpy":
@@ -239,11 +262,25 @@ def pytorch(path):
                 elif "dataloader" in name.lower() and "enumerate" in name.lower():
                     yield None, ("input", a, b, name, 0)
                 elif cat in ("cpu_op", "user_annotation", "python_function", "cuda_runtime") and not WAITS.search(name):
-                    if name == "record_param_comms" and external(args) is not None:
-                        issued[external(args)] = a
+                    if name == "record_param_comms":
+                        if external(args) is not None:
+                            issued[external(args)] = a
+                        if "Collective name" in args:
+                            asked.setdefault(f"{e.get('pid')} {e.get('tid')}", []).append((a, b, {k: args[k] for k in TOLD if k in args}))
+                    elif cat == "cuda_runtime" and not says_itself and args.get("correlation") is not None:
+                        calls[0].append(int(args["correlation"]))
+                        calls[1].append(a)
+                        calls[2].append(sys.intern(f"{e.get('pid')} {e.get('tid')}"))
                     yield None, ("host", a, b, "", 0)
-    for dev, a, b, op, group, size, peer, seq, ext in waiting:
-        yield dev, ("comm", a, b, op, group, size, peer, seq, issued.get(ext))
+    for dev, a, b, op, args, at in collectives(waiting, calls, asked, issued):
+        ranks, who = ranks_of(args.get("Process Group Ranks")), str(args.get("Process Group Name", "")) or "?"
+        group = who if ranks is None else ",".join(map(str, ranks))
+        if (dev, group) not in groups:
+            groups.add((dev, group))
+            yield dev, ("group", group, ranks, str(args.get("Process Group Description") or who))
+        size = max(int(args.get("In msg nelems") or 0), int(args.get("Out msg nelems") or 0)) * SIZES.get(str(args.get("dtype", "")).lower(), 0)
+        peer = args.get("Dst Rank") if op == "send" else args.get("Src Rank") if op == "recv" else None
+        yield dev, ("comm", a, b, op, group, size, peer, args.get("Seq"), at)
     if gpu_steps:                               # on the device a step lasts until the next one's first kernel, so nothing falls between two
         by = {}
         for dev, n, a, b in gpu_steps:
