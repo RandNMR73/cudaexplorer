@@ -31,6 +31,9 @@ page-table miss about 7 cycles, a page walk about 32, a line from the second cac
 walks by a third, shared lines and locks by 30%, others by 5 to 15%), so a price is a range: time left over may still belong to the events that
 were counted, up to the top of their ranges. When the first two causes are closer than that, the answer names both and says so.
 
+Which line is slow is one question, which data is another. When a whole program waits for memory or its threads share lines, `python3 explorer.py data FILE` names the array, the struct and
+the field, and says what another layout would do: [LAYOUT.md](LAYOUT.md).
+
 `branch` is wrong guesses. `frontend` is the cycles in which no instruction arrived although the guesses were right, which is what many short jumps
 cost. A wrong guess leaves about 9.8 such cycles itself (measured with a loop of random branches); those stay with `branch`.
 
