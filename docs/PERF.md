@@ -5,9 +5,12 @@ folder there ([how to add one](../perf/ADDING_HARDWARE.md)) appears in all three
 
 ## The command
 
+From any folder: `python3 /path/to/cudaexplorer/explorer.py why FILE`. What it prints has that path already, so it can be pasted as it is.
+
     python3 explorer.py hardware                  what can be explained here, and what the rest needs
     python3 explorer.py why FILE:FUNCTION         run it and say what limits it
-    python3 explorer.py why --on cpu --run COMMAND...   a whole program; it can run it twice: see --once
+    python3 explorer.py why train.py              a Python file, run as a whole program
+    python3 explorer.py why --run COMMAND...      a whole program with its arguments; it can run it twice: see --once
     python3 explorer.py why --last                the newest answer again; nothing runs
     python3 explorer.py history [FILE]            saved answers, with their ids
     python3 explorer.py compare                   the last two answers for one function, or name two ids
@@ -22,7 +25,7 @@ unexplained, the costliest lines, the units when there is more than one, what to
 
 | Option of `why` | |
 | --- | --- |
-| `--on BACKEND` | the hardware, when more than one takes the file. If only one of them is ready and free, that one is used |
+| `--on BACKEND` | the hardware, when more than one takes the file. If only one of them is ready and free, that one is used. A whole program runs on this computer unless this says otherwise |
 | `--target ID` | a chip or build that `hardware` lists |
 | `--threads N` | how many run in parallel |
 | `--set name=value` | an argument's value, or an array's length; repeatable |

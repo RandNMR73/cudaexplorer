@@ -287,7 +287,7 @@ SAY = {
     "compute": ("useful work at the width of the core", "", ""),
     "scalar": ("work on one element at a time that could be vector", "Let the compiler vectorize it: remove what its report names, or work in fixed blocks and look for the exit after each block.",
                "One vector instruction does several of these."),
-    "dependency": ("each step waits for the one before", "Keep several independent running results and combine them at the end, or restructure the chain.",
+    "dependency": ("a chain in which each step waits for the one before", "Keep several independent running results and combine them at the end, or restructure the chain.",
                    "The execution units sit idle while one long chain finishes."),
     "divide": ("dividing, which the core can't pipeline", "Multiply by a reciprocal worked out once, outside the loop, where the rounding allows it.", "A multiply is several times quicker and there are more units for it."),
     "store_order": ("loading what was only just stored", "Keep the value in a local variable instead of memory.", "A register is ready sooner than a store that has to be read back."),

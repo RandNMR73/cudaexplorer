@@ -9,6 +9,7 @@ from __future__ import annotations
 import collections
 import hashlib
 import hmac
+import html
 import http.server
 import importlib
 import importlib.util
@@ -16,6 +17,7 @@ import json
 import mimetypes
 import os
 import secrets
+import shlex
 import sys
 import threading
 import urllib.parse
@@ -316,7 +318,8 @@ class Handler(recorded.Handler):
                     self.send_header("Cache-Control", "no-store")
                     self.end_headers()
                     return self.wfile.write(why.encode()) if self.command != "HEAD" else None
-                data = data.replace(b"%KEY%", self.key.encode())
+                full = html.escape(f"python3 {shlex.quote(str(ROOT / 'explorer.py'))}")
+                data = data.replace(b'data-key="%KEY%"', f'data-key="{self.key}" data-explorer="{full}"'.encode()).replace(b"%KEY%", self.key.encode())
             return self.send_page(data, mimetypes.guess_type(file.name)[0] or "application/octet-stream")
         return super().answer()
 

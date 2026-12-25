@@ -131,6 +131,25 @@ class CommandTest(Front):
         self.assertEqual(code, 0, err)
         self.assertEqual(record.problems(json.loads(out)), [])
         self.assertEqual(cli.find("last")["request"]["command"], [sys.executable, "--last", "it's"])
+        script = self.dir / "slow.py"
+        script.write_text("print(1)")
+        self.toy(text=TOY % {"ok": True, "cost": ""} + PROGRAM + "DEFAULT = True\n")
+        self.toy("other", text=TOY % {"ok": True, "cost": ""} + PROGRAM)
+        self.assertEqual(self.run_cli("why", "--run", sys.executable)[0], 0)                       # with two that could, the one for this computer
+        code, _, err = self.run_cli("why", script)
+        self.assertEqual((code, cli.find("last")["request"]["command"]), (0, ["python3", str(script)]), err)
+        for args, said in (([f"{script}:f"], "explained as a whole program"), (["--set", "n=1", script], "--set goes with a function")):
+            code, _, err = self.run_cli("why", *args)
+            self.assertEqual(code, 1)
+            self.assertIn(said, " ".join(err.split()))
+        plain = self.dir / "plain"
+        plain.write_text("x")
+        os.chdir(self.dir)
+        self.addCleanup(os.chdir, PERF.parent)
+        self.assertIn("why --run python3 slow.py -v", " ".join(self.run_cli("why", "--run", "slow.py", "-v")[2].split()))
+        self.toy(text=TOY % {"ok": True, "cost": ""} + PROGRAM)
+        self.assertIn("Say which hardware", " ".join(self.run_cli("why", "--run", sys.executable)[2].split()))
+        self.toy("other")
         for args, said in ((["--run"], "Give --run last"), (["--set", "n=1", "--run", "x"], "Give --run last"), (["--run", "no-such-program"], "no program no-such-program"),
                            (["--on", "other", "--run", sys.executable], "These can: toy")):
             code, _, err = self.run_cli("why", *args)
@@ -349,9 +368,32 @@ class CommandTest(Front):
         got = subprocess.run([sys.executable, PERF.parent / "explorer.py", "why", "none.toy"], capture_output=True, text=True, cwd=self.dir)
         self.assertEqual(got.returncode, 1)
         self.assertRegex(got.stderr, "no file none.toy")
+        explorer = f"python3 {shlex.quote(str(PERF.parent / 'explorer.py'))}"
         got = subprocess.run([sys.executable, PERF.parent / "explorer.py", "--help"], capture_output=True, text=True, cwd=self.dir)
+        self.assertLess(got.stdout.index(f"{explorer} why train.py"), 700)                 # the commonest task first, and it works from here
+        self.assertNotIn("python3 explorer.py", got.stdout)
+        for word in ("launch", "forensics", "isa", "compare", "optimize"):
+            self.assertIn(f"{explorer} {word}", got.stdout.replace("history | compare", f"history\n{explorer} compare"))
         self.assertIn("bench", got.stdout)
         self.assertIn("why FILE", got.stdout)
+
+
+    def test_a_command_there_is_not(self):
+        def ask(*words):
+            got = subprocess.run([sys.executable, PERF.parent / "explorer.py", *words], capture_output=True, text=True, cwd=self.dir)
+            self.assertEqual(got.returncode, 1)
+            return got.stderr
+        self.assertRegex(ask("wyh"), r"no command wyh. Did you mean: python3 .*/explorer\.py'? why\n")
+        self.assertIn("why sum.toy:sum", ask("sum.toy:sum"))
+
+    def test_every_command_is_in_the_help(self):
+        got = subprocess.run([sys.executable, "-c", "import sys; sys.path[:0] = ['.', 'cpu']; import argparse, explorer, cli\n"
+                              "def names(self, a=None): print(' '.join(self._subparsers._group_actions[0].choices)); raise SystemExit\n"
+                              "argparse.ArgumentParser.parse_args = names\nprint(' '.join(explorer.commands()), flush=True)\ncli.main([])"],
+                             capture_output=True, text=True, cwd=PERF.parent, timeout=60)
+        self.assertEqual(got.returncode, 0, got.stderr)
+        named, there = (set(x.split()) for x in got.stdout.splitlines())
+        self.assertEqual(there - named, set())
 
 
 class Client:

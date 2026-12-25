@@ -244,12 +244,12 @@ def find(name=None) -> dict:
         if len(live) > 1:
             raise Refused(f"Several goals are open. Name one: {', '.join(g['id'] + ' (' + title(g) + ')' for g in live[:8])}.")
         if not every:
-            raise Refused(f"There is no goal yet. Begin one: {cli.PROG} optimize FILE:FUNCTION --check 'COMMAND'")
+            raise Refused(f"There is no goal yet. Begin one: `{cli.PROG} optimize FILE:FUNCTION --check 'COMMAND'`")
         return (live or every)[0]
     hits = [d for d in home().glob("*/") if name in d.name]
     got = load(hits[0]) if len(hits) == 1 else None
     if not got:
-        raise Refused(f"{'More than one' if len(hits) > 1 else 'No'} goal matches {name!r}. {cli.PROG} goals lists them.")
+        raise Refused(f"{'More than one' if len(hits) > 1 else 'No'} goal matches {name!r}. `{cli.PROG} goals` lists them.")
     return got
 
 
@@ -683,7 +683,7 @@ def start(what=None, command=None, folder=None, on=None, target=None, threads=No
           runs=None, one=False, repeat=False, note="", flags=None) -> dict:
     """Begin a goal: run the program as it is, check it, explain it, and keep a copy to time later versions against."""
     if bool(what) == bool(command):
-        raise Refused(f"Name a function or a whole program: {cli.PROG} optimize FILE:FUNCTION, or optimize --on HARDWARE --run COMMAND.")
+        raise Refused(f"Name a function or a whole program: `{cli.PROG} optimize FILE:FUNCTION` or `{cli.PROG} optimize --run COMMAND`")
     if sum(map(bool, (check, same_output, expect))) != 1:
         raise Refused("Say how to tell that the results are right, one way: --check 'COMMAND' that must exit with 0, or for a program --same-output or --expect FILE. "
                       "A change that breaks the program is never a gain.")
@@ -694,7 +694,7 @@ def start(what=None, command=None, folder=None, on=None, target=None, threads=No
         raise Refused("Say whether the program may run many times. --repeat: yes, it has no side effects that matter, and it is timed well. "
                       "--once: no, it sends, writes, deletes or charges; each attempt then starts it one time, and no gain can be told from noise.")
     if file and not function and not repeat:
-        raise Refused(f"Name the function: {cli.PROG} optimize {what}:FUNCTION. Without one the whole file may be run as a program, many times: say --repeat if that does no harm.")
+        raise Refused(f"Name the function: `{cli.PROG} optimize {what}:FUNCTION` Without one the whole file may be run as a program, many times: say --repeat if that does no harm.")
     if command and flags:
         raise Refused("--flags goes with a source file. A program is built by --build, so its flags belong there.")
     if file and one:
@@ -773,7 +773,7 @@ def version(goal, n):
 def attempt(goal, note, cause=None, again=False) -> dict:
     """Build, run, check, time and explain the folder as it is now, and keep the result whatever it is."""
     if goal["status"] != "open":
-        raise Refused(f"Goal {goal['id']} is finished. Begin a new one with {cli.PROG} optimize.")
+        raise Refused(f"Goal {goal['id']} is finished. Begin a new one with `{cli.PROG} optimize`")
     if not note.strip():
         raise Refused("Say in a few words what you changed. It is how the next one knows what was tried.")
     if cause and cause not in (*record.CAUSES, "unexplained"):

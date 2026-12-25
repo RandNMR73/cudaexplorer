@@ -216,6 +216,11 @@ class Files(unittest.TestCase):
                 self.assertIn("The last it said: can't open data.txt.", said)
                 self.assertIn(f"asked for {tmp / 'data.txt'}, which", said)
                 self.assertRegex(said, r"`cd .* && python3 .*explorer\.py why --on cpu --run \./a`")
+            (tmp / "in/perf-opens").unlink()
+            with mock.patch.object(source, "call", return_value=(-5, "", "")), self.assertRaises(source.Failed) as got:         # a crash, and no data missing
+                source.run(b, "run")
+            self.assertIn("SIGTRAP", str(got.exception))
+            self.assertRegex(str(got.exception), r"`cd .* -fsanitize=address,undefined \./a\.c -o a && \./a`")
 
     def test_thread_lines(self):
         t, slide = explain._threads("out\n@perf image 64\n@perf thread 5 10 110 90 1000 400 100 50 7 3 2 1 0 25\n@perf span 5 l 20 27\n")
