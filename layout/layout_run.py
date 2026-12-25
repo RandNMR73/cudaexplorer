@@ -469,26 +469,43 @@ def layouts(names, i, g, fields_used, visits, fights, walks):
     count = {f["at"]: sum(fields_used.get(k, 0) for k in f["leaves"]) for f in flds}
     seen = sum(n for _, n in visits) or 1
     share = {f["at"]: sum(n for mask, n in visits if any(mask >> k & 1 for k in f["leaves"])) / seen for f in flds}
-    whole_against = shapes.better([dict(f) for f in flds], T, names.info.align(g["die"]), {f["name"]: count[f["at"]] for f in flds})
-    if whole_against and names.info.language(g["die"]) != "Rust":
+    movable = names.info.language(g["die"]) != "Rust" and not any(f["fixed"] for f in flds)
+
+    def order(some):
+        """One after the other, each where its type may stand: ({place now: new place}, bytes)."""
+        at, end = {}, 0
+        for f in some:
+            end = up(end, f["align"])
+            at[f["at"]] = end
+            end += f["bytes"]
+        return at, up(max(end, 1), names.info.align(g["die"]))
+    smaller = shapes.better([dict(f) for f in flds], T, names.info.align(g["die"]), {f["name"]: count[f["at"]] for f in flds})
+    orders = [[next(f for f in flds if f["name"] == n) for n in smaller["order"]]] if smaller else []
+    orders.append(sorted(flds, key=lambda f: (-round(share[f["at"]], 1), -f["align"], f["at"])))                 # what is used together stands together
+    for some in orders if movable else ():
+        at, size = order(some)
+        if [f["at"] for f in some] == [f["at"] for f in flds] or size > T or any(x["id"] == "order" and x["order"] == [f["name"] for f in some] for x in out):
+            continue
         where = [(0, 0)] * T
         for f in flds:
             for b in range(f["bytes"]):
-                where[f["at"] + b] = (0, whole_against["at"][f["name"]] + b)
-        out.append({"id": "order", "what": f"order the fields of {g['type']} as {', '.join(whole_against['order'])}", "order": whole_against["order"], "plan": remap(i, g, where, [whole_against["bytes"]]), "bytes": whole_against["bytes"],
-                    "parts": drawn(g, where, [whole_against["bytes"]], [g["type"]])})
+                where[f["at"] + b] = (0, at[f["at"]] + b)
+        out.append({"id": "order", "what": f"order the fields of {g['type']} as {', '.join(f['name'] for f in some)}", "order": [f["name"] for f in some], "plan": remap(i, g, where, [size]), "bytes": size, "parts": drawn(g, where, [size], [g["type"]])})
     many = g["elements"] >= 2                                   # arrays can become arrays side by side; a thing on its own needs a pointer to its cold part
-    hot = [f for f in flds if share[f["at"]] >= 0.1 and count[f["at"]] or f["fixed"]]
-    cold = [f for f in flds if f not in hot and f["bytes"]]
-    if hot and cold and sum(f["bytes"] for f in cold) >= max(8, T // 4) and not any(f["fixed"] for f in cold):
+    cuts = []
+    for least in (0.05, 0.2, 0.5):                              # a loop that fills every field once shouldn't make them all hot, so more than one cut is tried
+        hot = [f for f in flds if share[f["at"]] >= least and count[f["at"]] or f["fixed"]]
+        cold = [f for f in flds if f not in hot and f["bytes"]]
+        if hot in cuts or not hot or not cold or sum(f["bytes"] for f in cold) < max(8, T // 4) or any(f["fixed"] for f in cold):
+            continue
+        cuts.append(hot)
         a, na = packed([(f["at"], f) for f in hot] + ([] if many else [("pointer", {"align": 8, "bytes": 8})]))
         c, nc = packed([(f["at"], f) for f in cold])
         where = [(0, 0)] * T
         for f in flds:
             part, at = (0, a) if f in hot else (1, c)
-            if f["bytes"]:
-                for b in range(f["bytes"]):
-                    where[f["at"] + b] = (part, at[f["at"]] + b)
+            for b in range(f["bytes"]):
+                where[f["at"] + b] = (part, at[f["at"]] + b)
         out.append({"id": "split", "what": f"keep {', '.join(f['name'] for f in hot)} in {g['type']} and move {_some([f['name'] for f in cold])} " + ("to a second array" if many else "behind a pointer"),
                     "hot": [f["name"] for f in hot], "cold": [f["name"] for f in cold], "plan": remap(i, g, where, [na, nc], -1 if many else a["pointer"]), "bytes": na,
                     "parts": drawn(g, where, [na, nc], [g["type"], "the second array" if many else "behind the pointer"])})
@@ -817,6 +834,9 @@ def _error(parts, stride):
     return round(2 * statistics.pstdev([x - r * y for x, y in parts]) * len(parts) ** 0.5 / all_, 4)
 
 
+EFFORT = {"pad": 0, "apart": 0, "turn": 0, "order": 1, "split": 2, "arrays": 3}       # of changes within 5% of the best, the one that is the least work is advised
+
+
 def advise(names, lib, folder, groups, plan, got, doc, in_field, visits, fights, walks):
     """(what to do, everything that was tried). Each other layout is played with the same accesses; the whole program's waiting decides, not this data's alone."""
     before, wait = total(got), doc["wait_cycles"] or 1
@@ -852,11 +872,13 @@ def advise(names, lib, folder, groups, plan, got, doc, in_field, visits, fights,
         was = alone[o["id"]]
         tried.append({"object": o["id"], "name": o["name"], "id": x["id"], "what": x["what"], "source": "modelled", "waiting": round(w / wait, 4), "bytes": [g["stride"], x["bytes"]],
                       "l1_misses": [was["l1"], mine["l1"]], "memory": [was["l2"], mine["l2"]], "taken": [before["taken"], t["taken"]], "all_l1_misses": [before["l1"], t["l1"]],
-                      "verdict": "better" if gain >= 0.05 else "worse" if gain <= -0.05 else "no difference", "at_most": round(min(1.0, saved / cycles), 4) if cycles and saved > 0 else 0.0,
+                      "verdict": "better" if gain >= 0.05 else "worse" if gain <= -0.05 else "no difference", "at_most": round(min(gain, saved / cycles), 4) if cycles and saved > 0 else 0.0,
                       "against": stands, "changeable": not any(s["stops"] for s in stands), **{k: x[k] for k in ("order", "hot", "cold", "fields", "row", "parts") if k in x}})
     out = []
     for i in {t["object"] for t in tried}:
-        good = sorted((t for t in tried if t["object"] == i and t["verdict"] == "better"), key=lambda t: (round(t["waiting"], 2), {"pad": 0, "apart": 0, "turn": 0, "order": 1, "split": 2, "arrays": 3}[t["id"]]))
+        good = [t for t in tried if t["object"] == i and t["verdict"] == "better"]
+        best = min((t["waiting"] for t in good), default=1)
+        good.sort(key=lambda t: (t["waiting"] > best + 0.05, EFFORT[t["id"]] if t["waiting"] <= best + 0.05 else 0, t["waiting"]))
         safe = [t for t in good if t["changeable"] or t["id"] in ("turn", "arrays")]
         if safe:
             out.append(safe[0])
