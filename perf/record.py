@@ -21,7 +21,7 @@ FIELDS = {"format": int, "backend": str, "target": dict, "subject": dict, "workl
           "causes": list, "unexplained": (int, float), "units": list, "lines": list, "advice": list, "moves": list, "spans": list, "caveats": list, "answer": str}
 
 
-OPTIONAL = {"timeline": dict, "stages": list, "operations": list, "overheads": list, "energy": dict, "memory": dict, "part": dict, "steps": list}
+OPTIONAL = {"timeline": dict, "stages": list, "operations": list, "overheads": list, "energy": dict, "memory": dict, "part": dict, "steps": list, "labels": list, "locks": dict}
 OURS = "this profiler"                          # in a cause's `parts`, the profiler's own time: never something a fix can save
 NO_CORE = "ready, but no core was free"         # and time in which others had the cores
 WATCHED = "while watched"                       # how a metric's name ends when the profiler's own time is in it
@@ -223,9 +223,58 @@ def problems(rec) -> list[str]:
     for i, s in enumerate(rec.get("steps", [])):
         if isinstance(s, dict) and "source" in s:
             source(f"steps[{i}]", s)
+    moments(rec, num, need, source, bad)
     if not rec["answer"].strip():
         bad.append("answer is empty")
     return bad
+
+
+def moments(rec, num, need, source, bad):
+    """`labels` and `locks` (perf/FORMAT.md, "Labels, slow moments and locks")."""
+    def tally(where, t):
+        if t is not None and not job_parts.is_tally(t):
+            bad.append(f"{where} must be a tally (perf/parts.py) or null")
+    seen = set()
+    for i, l in enumerate(rec.get("labels", [])):
+        w = f"labels[{i}]"
+        if not need(w, l, "name", "kind", "from", "file", "line", "count", "time", "waits", "slow", "source"):
+            continue
+        source(w, l)
+        num(f"{w}.count", l["count"])
+        tally(f"{w}.time", l["time"])
+        if l["kind"] not in ("region", "event", "value") or l["from"] not in ("program", "nvtx", "signpost", "record_function", "tracy", "function"):
+            bad.append(f"{w}: kind is region, event or value, and from is program, nvtx, signpost, record_function, tracy or function")
+        if (l["name"], l["kind"], l["from"]) in seen:
+            bad.append(f"{w}: one entry for each name, kind and from")
+        seen.add((l["name"], l["kind"], l["from"]))
+        for j, x in enumerate(l["waits"]):
+            if need(f"{w}.waits[{j}]", x, "cause", "item", "seconds", "source"):
+                num(f"{w}.waits[{j}].seconds", x["seconds"])
+                source(f"{w}.waits[{j}]", x)
+        s = l["slow"]
+        if s is not None and need(f"{w}.slow", s, "over", "count", "few", "groups", "examples"):
+            num(f"{w}.slow.count", s["count"], 1, max(1, l["count"]))
+            if s["few"] and s["groups"]:
+                bad.append(f"{w}.slow has too few calls to say why, so it can't have groups")
+            for j, g in enumerate(s["groups"]):
+                if need(f"{w}.slow.groups[{j}]", g, "count", "reason", "cause", "seconds", "file", "line", "by"):
+                    num(f"{w}.slow.groups[{j}].count", g["count"], 1)
+                    if g["cause"] is not None and g["cause"] not in CAUSES:
+                        bad.append(f"{w}.slow.groups[{j}].cause {g['cause']!r} is unknown")
+            for j, e in enumerate(s["examples"]):
+                if need(f"{w}.slow.examples[{j}]", e, "start", "end", "number", "unit") and num(f"{w}.slow.examples[{j}].start", e["start"]) > num(f"{w}.slow.examples[{j}].end", e["end"]):
+                    bad.append(f"{w}.slow.examples[{j}] ends before it starts")
+    k = rec.get("locks")
+    if isinstance(k, dict) and need("locks", k, "rows", "chains", "orders", "system"):
+        for i, r in enumerate(k["rows"]):
+            w = f"locks.rows[{i}]"
+            if need(w, r, "name", "kind", "waited", "held", "busy", "taken_at", "held_by", "waiters", "handed_over", "holder_unseen", "over_time", "source"):
+                source(w, r)
+                tally(f"{w}.waited", r["waited"])
+                tally(f"{w}.held", r["held"])
+        for i, o in enumerate(k["orders"]):
+            if need(f"locks.orders[{i}]", o, "locks", "threads", "steps", "said", "source") and len(o["locks"]) != len(o["steps"]):
+                bad.append(f"locks.orders[{i}] needs one step for each lock")
 
 
 def main_cause(rec) -> str | None:

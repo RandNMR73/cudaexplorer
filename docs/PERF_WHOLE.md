@@ -99,6 +99,12 @@ one Python program held two blocks at the peak and the answer said one; and `rea
 The sampling is right on average and its error is honest: over 24 runs, 10 MB in small blocks came out as 1.002 of the truth (give or take 0.009), and the misses spread 1.07 times as wide as the stated error says.
 Apple's own tools say the same of the program that holds 60 MB, maps 30 MB and has 200,000 small blocks: `footprint` 60, 30 and 22 MB of 114, `heap` 200,000 blocks of 112 bytes (100 were asked for; the rest is `malloc`'s own here).
 
+## Labels, slow moments and locks
+
+Name a part of your program in one line and the answer says how long each took, how far they spread, what they waited for, and why the slow ones were slow. The same run lists every lock: who had it
+while others waited, what that thread did meanwhile, chains of waiting, and locks taken in opposite orders. [PERF_LABELS.md](PERF_LABELS.md) has the lines to add, the tools whose labels are read as they are,
+what each costs and what can't be told. `python3 explorer.py labels` and `python3 explorer.py locks` show both for a saved answer.
+
 ## How the time is accounted for
 
 The program runs twice: once with nothing added, which gives the time, and once with a small library in it ([watch.c](../perf/whole/watch.c)), which gives the shares. With `--once` the second run gives both.

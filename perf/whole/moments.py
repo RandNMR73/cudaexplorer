@@ -16,11 +16,11 @@ from record import NO_CORE
 
 from . import records as R
 
-LABEL, SUM, REGION, MOMENT, RING, HOLD, ORDER, GONE, OPEN, LOCK_NAME, FULL = range(48, 59)
+LABEL, SUM, REGION, MOMENT, RING, HOLD, ORDER, GONE, OPEN, LOCK_NAME, FULL, EACH = range(48, 60)
 S_REGION, S_GAP, S_VALUE, S_HELD, S_WAIT = range(1, 6)
 SLOW, DRAWN, COUNTED, FAULTS, KEYED, CROSSED, FRAME, NVTX, AGAIN = (1 << i for i in range(9))
 G_CALL, G_REGION, G_HOLD, G_EVENT, G_VALUE = range(5)
-FROM = ("program", "nvtx", "nvtx", "signpost", "record_function")
+FROM = ("program", "nvtx", "nvtx", "signpost", "record_function", "function")      # the last: no label, but every call of a function (calls.h)
 NONE = 1 << 63
 FEW, FEWEST_SLOW = 20, 3            # fewer calls than FEW, or fewer slow ones than FEWEST_SLOW: too few to say why
 FAULT = 4e-6
@@ -33,7 +33,7 @@ class Raw:
 
     def __init__(self):
         self.labels, self.sums, self.regions, self.moments, self.rings, self.holds, self.orders = {}, [], [], [], {}, [], []
-        self.gone, self.open, self.lock_names, self.no_room, self.over, self.strays = defaultdict(list), [], {}, 0, 0, 0
+        self.gone, self.open, self.lock_names, self.no_room, self.over, self.strays, self.each = defaultdict(list), [], {}, 0, 0, 0, None
 
     def take(self, kind, w, j, end, extra, tid):
         if kind == REGION:
@@ -71,6 +71,8 @@ class Raw:
             self.open.append((w[j] * R.TICK, w[j + 1], w[j + 2]))
         elif kind == LOCK_NAME:
             self.lock_names[w[j]] = bytes(w[j + 1:end])[:extra].decode("utf-8", "replace")
+        elif kind == EACH:
+            self.each = {"id": w[j], "calls": w[j + 1], "stopped": bool(w[j + 2]), "floor": w[j + 3] * R.TICK, "given_up": w[j + 4], "open": w[j + 5]}
         elif kind == FULL:
             self.no_room, self.over, self.strays = max(self.no_room, w[j]), self.over + w[j + 1], self.strays + w[j + 2]
 
@@ -132,7 +134,7 @@ class Parts:
             t = min(c.t1, r.t1) - max(c.t0, r.t0)
             cause, item = self.run.meaning(p, c)[:2]
             line = self.at(p, c.stack)
-            out[cause, item, *(line[:2] if line else (None, None))] += t
+            out[(cause, item, *(line[:2] if line else (None, None)))] += t
             waited += t
         many = p.many.get(r.tid, [])
         if (p, r.tid) not in self.small:
@@ -146,7 +148,7 @@ class Parts:
                 k, line = p.kinds[m.kind], self.at(p, m.stack)
                 memory = k in ("malloc", "free")
                 t = min(m.spent * share, max(0.0, wall - waited))
-                out["overhead" if memory else "system", "memory allocation" if memory else f"system call: {k}", *(line[:2] if line else (None, None))] += t
+                out[("overhead" if memory else "system", "memory allocation" if memory else f"system call: {k}", *(line[:2] if line else (None, None)))] += t
                 waited += t
         left = max(0.0, wall - waited)
         if r.counts:
@@ -240,8 +242,8 @@ def slow_ones(parts_, name, tally, rows, start, called) -> dict | None:
         for g in () if few else got:
             by = g["by"]
             found[g["cause"], g["reason"], g["file"], g["line"], by and (by["file"], by["line"])].append(g)
-    out["both"] = sum(len(got) > 1 for _, _, got in why)
-    for (cause, said, file, line, _), some in sorted(found.items(), key=lambda x: -sum(g["grew"] for g in x[1])):
+    out["both"] = 0 if few else sum(len(got) > 1 for _, _, got in why)
+    for (cause, said, file, line, _), some in sorted(found.items(), key=lambda x: (x[0][1] == NO_CORE, -sum(g["grew"] for g in x[1]))):       # what a change can save comes first
         words = [g["said"] for g in some if g.get("said")]
         out["groups"].append({"count": len(some), "reason": said, "cause": cause, "seconds": sum(g["grew"] for g in some) / len(some), "part": statistics.median(g["part"] for g in some),
                               "file": file, "line": line, "by": some[0]["by"], "detail": words[len(words) // 2] if words else None, "once": len(some) == 1, "source": some[0]["source"]})
@@ -323,6 +325,11 @@ def labels(run, names, at, locks, called, start) -> list:
         waited, values = row.pop("_waited"), row.pop("_values")
         some = singles.get(row["name"], [])
         if row["kind"] == "region" and row["time"]:
+            if row["from"] == "function" and some:         # our own thread times these, so what they wait for is added up from the calls that were kept
+                for p, r in some:
+                    for c in split.calls(p, r.tid, r.t0, r.t1):
+                        waited[p.kinds[c.kind]] += (min(c.t1, r.t1) - max(c.t0, r.t0)) * row["count"] / len(some)
+                row["threads"] = {(p, r.tid) for p, r in some}
             row["waits"] = waits_of(split, some, waited)
             row["slow"] = slow_ones(split, row["name"], row["time"], some, start, called)
         if values:
@@ -342,7 +349,7 @@ def waits_of(split, some, waited) -> list:
         for c in split.calls(p, r.tid, r.t0, r.t1):
             line = split.at(p, c.stack)
             cause, item = split.run.meaning(p, c)[:2]
-            seen[p.kinds[c.kind]][cause, item, *(line[:2] if line else (None, None))] += c.t1 - c.t0
+            seen[p.kinds[c.kind]][(cause, item, *(line[:2] if line else (None, None)))] += c.t1 - c.t0
     out = defaultdict(float)
     for kind, t in waited.items():
         whole = sum(seen[kind].values())
@@ -369,6 +376,11 @@ def caveats(run) -> list:
         out.append("There were more names of labels than can be kept (4,000), or too many regions with a key at once: the rest were added up as one or left out. Put what changes into the number, not into the name.")
     if sum(m.strays for m in marks):
         out.append(f"{sum(m.strays for m in marks):,} regions were ended that had not begun on that thread. They aren't counted: a region that ends on another thread needs a key.")
+    for e in (m.each for m in marks if m.each):
+        name = next((m.labels[e["id"]][0] for m in marks if m.each is e and e["id"] in m.labels), "the function")
+        out.append(f"The calls of {name} were timed by stopping its thread twice in each. A call that begins right after another ended can be missed, so the count can be a little low. It adds about {e['floor'] * 1e6:.0f} us to each time, more when the Mac is busy, and slows the program down: compare its calls with one another, not with "
+                   "a time from elsewhere. " + ("Only the first 50,000 calls were timed. " if e["stopped"] else "") + (f"{e['given_up']:,} calls inside calls of itself were given up. " if e["given_up"] else "")
+                   + "A call that ends by an exception thrown through it is counted until its caller's line comes round again.")
     still = Counter(p.marks.labels.get(i, ("?",))[0] for p in run.all for _, i, _ in p.marks.open)
     if still:
         out.append("Still open when the program ended, and not counted: " + ", ".join(f"{n} of {name}" for name, n in still.most_common(4)) + ".")

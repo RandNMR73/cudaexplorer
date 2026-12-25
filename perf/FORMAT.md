@@ -105,6 +105,28 @@ sum of fractions depends on their order. `hist` counts values in fixed boxes at 
 answer in any order and any grouping. A median or p99 comes from `parts.quantile` as a range that holds the true value. Quantiles, averages and "the ten longest" don't merge: keep
 tallies, and work those out at the end. Merging the same part twice counts it twice, so whoever merges keeps the set of parts it has seen.
 
+## Labels, slow moments and locks
+
+`labels` is an optional list of what a program calls its own work: `{name, kind, from, file, line, count, time, waits, slow, source}`. One entry for each name, kind and origin, over all threads.
+A backend that reads labels from another tool's file fills in the same fields.
+
+- `kind` is `region` (has a length), `event` (a moment) or `value` (a number that changes, with `value: {mean, least, most}`). `from` is `program`, `nvtx`, `signpost`, `record_function` or `tracy`.
+- `time` is a tally in nanoseconds: how long each region took, or the gaps between two events. It is `null` when single calls aren't known. There is no median or p99 field, because those don't merge.
+- `waits` is `[{cause, item, seconds, file, line, source}]`, added up over all calls, the largest first. A region inside another is in both.
+- `slow` is `null` when no call took much longer than the usual, or `{over, count, few, groups, examples}`. `over` is where slow begins, in seconds, always the edge of one of the tally's boxes, so that parts of a
+  job can count theirs alike. With `few: true` there are too few calls to say why, and `groups` is empty. A group is `{count, reason, cause, seconds, part, file, line, by, detail, source}`: how many slow calls had this
+  reason, and how much longer that part of them was than in ordinary calls, on average. A call can be in two groups. For a lock, `by` is `{lock, thread, file, line, seconds}`: who had it. An example is one slow call,
+  `{start, end, number, unit}` and whatever is known of it.
+- A name must stay the same from call to call. A number at its end is split off ("ProfilerStep#12") and is the call's number. Regions with a number are also `steps`, with their `name`.
+
+`locks` is an optional `{rows, chains, orders, system}`. A row is one lock: `{name, kind, waited, held, busy, taken_at, held_by, waiters, handed_over, holder_unseen, over_time, source}`.
+
+- `waited` and `held` are tallies, or `null` when there was none or it can't be seen. `busy` is the share of the run in which someone had it. `kind` is `lock`, `read-write lock`, `condition`, `semaphore` or `interpreter`.
+- `held_by` says who had the lock while others waited, for how much of their waiting (`seconds`), and in `while` what that thread did then. `handed_over` is waiting while the lock was let go and the next
+  thread not yet running; `holder_unseen` is waiting for which no holder is known. Neither is given to a line.
+- `chains` is `[{count, seconds, steps}]`: a thread that waits for a lock whose holder waits for another. `orders` is `[{locks, threads, steps, said}]`: locks taken in opposite orders, whether or not it came to a deadlock.
+- `system` is `{locks, waited}`, the locks that only the system's libraries took.
+
 `source` is one of `measured` (counted on that hardware), `sampled` (estimated from samples on it), `translated` (another machine
 running translated code), `modelled` (computed, nothing ran), `simulated`, `recorded` (measured earlier or elsewhere).
 In `units` and `lines`, `causes` is a list of `{id, share}`, each a share of that unit's or line's own time.

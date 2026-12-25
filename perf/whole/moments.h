@@ -6,7 +6,7 @@
 #include "../labels/perf_label.h"
 #include <os/signpost.h>
 
-enum { R_LABEL = 48, R_SUM, R_REGION, R_MOMENT, R_RING, R_HOLD, R_ORDER, R_GONE, R_OPEN, R_LOCK_NAME, R_FULL };
+enum { R_LABEL = 48, R_SUM, R_REGION, R_MOMENT, R_RING, R_HOLD, R_ORDER, R_GONE, R_OPEN, R_LOCK_NAME, R_FULL, R_EACH };
 enum { S_REGION = 1, S_GAP, S_VALUE, S_HELD, S_WAIT };
 enum { F_SLOW = 1, F_DRAWN = 2, F_COUNTED = 4, F_FAULTS = 8, F_KEYED = 16, F_CROSSED = 32, F_FRAME = 64, F_NVTX = 128, F_AGAIN = 256 };
 enum { G_CALL, G_REGION, G_HOLD, G_EVENT, G_VALUE };

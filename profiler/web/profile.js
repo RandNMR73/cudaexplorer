@@ -136,6 +136,7 @@
         n.where.length ? h("div", {}, n.where.slice(0, 3).flatMap((w) => [place(w), " ", slow(w), "  "])) : null, n.id === "unexplained" ? h("div", { class: "muted" }, n.evidence) : null,
         n.advice.map((a) => h("div", {}, told(a.try), h("div", { class: "muted" }, a.about ? `About ${a.about}. ` : "", gain(a), a.at_most || !a.why ? "" : " " + a.why))), n.tried.map((t) => h("div", { class: "muted" }, `Tried: ${t.note} (${t.verdict})`)))),
       A.memory && A.memory.advice.length && A.memory.problem ? h("div", { class: "tip-row" }, h("b", {}, "Memory"), h("div", {}, A.memory.why), A.memory.advice.map((a) => h("div", {}, a.try + ". ", h("span", { class: "muted" }, `Saves at most ${KXFlame.amount(a.at_most, "B")}.`)))) : null,
+      (A.moments || []).map((m) => h("div", { class: "tip-row" }, h("b", {}, m.name), " ", { slow: "has slow calls", lock: "makes threads wait", order: "could deadlock" }[m.kind], h("div", {}, m.said, " ", m.file && m.line ? place(m) : null), h("div", {}, m.try), m.seconds ? h("div", { class: "muted" }, `At most ${time(m.seconds)} of ${m.of}: arithmetic, not a prediction.`) : null)),
       A.aside.map((x) => h("p", { class: "muted", style: "margin-top:8px" }, x.said)));
   }
 
@@ -150,6 +151,13 @@
     if (!A.program) return "";
     if (!A.flame) return section("Memory and time by path of calls", "", unknown("Not known in this answer: it is from before the profiler kept paths of calls, or from hardware that doesn't. Run it again to have them."));
     return A.graph ||= KXFlame.make(A.id, { held: A.held, others: A.flames, source, when });
+  }
+
+  /* Labels, slow moments and locks (moments.js). Made once for an answer too, so that what was chosen stays chosen. */
+  function marks() {
+    if (!A.program) return "";
+    if (!A.marks) return section("Your labels, slow moments and locks", "", unknown("None in this answer. Name a part of your program in one line (perf/labels, docs/PERF_LABELS.md), such as a request or a frame, and this shows how long each took and why some were slow. Locks are listed when the program takes any."));
+    return A.moments_box ||= KXMoments.make(A.id, { source });
   }
 
   /* ---------------- the right side */
@@ -247,7 +255,7 @@
 
   function draw() {
     const top = $("answer").scrollTop;
-    $("answer").replaceChildren(first(), since(), whole(), path(), memory(), advice(), attempts(), section("In a terminal", "", h("p", { class: "muted", style: "margin-bottom:6px" }, "This asks the same again. The page never starts a saved answer's program by itself."), h("pre", { class: "exact" }, (A.folder ? `cd ${/^[\w./-]+$/.test(A.folder) ? A.folder : `'${A.folder.replace(/'/g, "'\\''")}'`}\n` : "") + A.again)));
+    $("answer").replaceChildren(first(), since(), whole(), path(), marks(), memory(), advice(), attempts(), section("In a terminal", "", h("p", { class: "muted", style: "margin-bottom:6px" }, "This asks the same again. The page never starts a saved answer's program by itself."), h("pre", { class: "exact" }, (A.folder ? `cd ${/^[\w./-]+$/.test(A.folder) ? A.folder : `'${A.folder.replace(/'/g, "'\\''")}'`}\n` : "") + A.again)));
     $("answer").scrollTop = top;
   }
   const fail = (e) => $("answer").prepend(h("div", { class: "error", role: "alert" }, e.message));

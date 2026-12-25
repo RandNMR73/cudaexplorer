@@ -34,6 +34,7 @@ import backends
 import cli
 import closeups
 import flames
+import moments
 import record
 from cli import Refused
 
@@ -58,14 +59,14 @@ def plan(kept, tried=(), metric=None) -> dict:
     """What to do about a saved answer. The command, the agent tools and the page all show this, so they can't disagree:
 
     `metric`, the program's own cost; `next`, its bottlenecks in order (see steps); `aside`, time that no change to the program can save;
-    `lines`, the costliest ones; `limits`, how near the least possible is; and `memory`, the peak and what holds it, or None when it isn't known.
+    `moments`, what the program's own labels and its locks show (perf/moments.py); `lines`, the costliest ones; `limits`, how near the least possible is; and `memory`, the peak and what holds it, or None when it isn't known.
     For a goal about peak memory (`metric` in bytes), `next` is the lines that hold it.
     """
     memory = flames.memory(kept)
     if metric and metric["name"] == PEAK:
-        return {"metric": metric, "next": flames.steps(kept, tried, metric), "aside": [], "lines": [], "limits": [], "memory": memory}
+        return {"metric": metric, "next": flames.steps(kept, tried, metric), "aside": [], "lines": [], "limits": [], "memory": memory, "moments": []}
     f = fixable(kept["record"], metric)
-    return {"metric": f["metric"], "next": steps(kept, tried, metric), "aside": f["aside"], "lines": lines(kept, metric), "limits": limits(kept["record"], f["metric"]), "memory": memory}
+    return {"metric": f["metric"], "next": steps(kept, tried, metric), "aside": f["aside"], "lines": lines(kept, metric), "limits": limits(kept["record"], f["metric"]), "memory": memory, "moments": moments.found(kept)}
 
 
 def fixable(rec, metric=None) -> dict:
@@ -933,14 +934,14 @@ def view(goal) -> dict:
     """The goal with what follows from it: the gain so far, what to do next, how much is left, and whether to stop."""
     best = version(goal, goal["best"])
     k = kept_of(best)
-    todo = plan(k, goal["attempts"], best["metric"]) if k else {"next": [], "aside": [], "lines": [], "limits": [], "memory": None}
+    todo = plan(k, goal["attempts"], best["metric"]) if k else {"next": [], "aside": [], "lines": [], "limits": [], "memory": None, "moments": []}
     total = None
     if goal["final"]:
         total = goal["final"]["ratio"]
     elif goal["best"]:
         total = judge(goal["baseline"]["metric"], best["metric"], False)[2]
     copy = home() / goal["id"] / f"v{goal['best']}"
-    return {**goal, "total": total, **{i: todo[i] for i in ("next", "aside", "lines", "limits", "memory")}, "stop": stop(goal, todo["limits"]), "best_files": str(copy) if copy.is_dir() else None}
+    return {**goal, "total": total, **{i: todo[i] for i in ("next", "aside", "lines", "limits", "memory", "moments")}, "stop": stop(goal, todo["limits"]), "best_files": str(copy) if copy.is_dir() else None}
 
 
 def brief(v) -> dict:
@@ -951,7 +952,7 @@ def brief(v) -> dict:
     return {"goal": v["id"], "status": v["status"], "subject": v["subject"], "aim": v.get("aim", "time"), "check": {k: v["check"][k] for k in ("kind", "command")}, "once": v["once"],
             "baseline": {k: b[k] for k in ("metric", "record", "notes")}, "attempts": [short(a) for a in v["attempts"]], "best": v["best"], "best_files": v["best_files"], "total": v["total"],
             "total_is": "timed side by side" if v["final"] and v["final"]["against"]["side_by_side"] else "from separate runs; finish times the two side by side", "final": v["final"],
-            "next": v["next"][:5], "aside": v["aside"], "lines": v["lines"], "limits": v["limits"][:3] or "not known", "memory": v["memory"], "stop": v["stop"], "caveats": (kept_of(version(v, v["best"])) or {"record": {"caveats": []}})["record"]["caveats"][:4]}
+            "next": v["next"][:5], "aside": v["aside"], "lines": v["lines"], "limits": v["limits"][:3] or "not known", "memory": v["memory"], "moments": v["moments"], "stop": v["stop"], "caveats": (kept_of(version(v, v["best"])) or {"record": {"caveats": []}})["record"]["caveats"][:4]}
 
 
 # --- text ---
@@ -998,6 +999,8 @@ def steps_text(todo, caveats=(), bold=lambda s: s) -> list[str]:
             out += cli.wrap(f"Tried in attempt {t['n']}: {t['note']}. Result: {VERDICT[t['verdict']]}.", "     ")
     if todo.get("memory"):
         out += ["", *memory_text(todo["memory"], bold)]
+    if todo.get("moments"):
+        out += ["", *moments.found_text(todo["moments"], bold)]
     if todo["aside"]:
         out += ["", "  Not the program's, so not in the list:"] + [x for a in todo["aside"] for x in cli.wrap(a["said"], "  - ")]
     if spots:

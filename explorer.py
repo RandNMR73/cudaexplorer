@@ -18,6 +18,8 @@ run in Tenstorrent's simulator) and NVIDIA GPUs (the recorded example, or your o
     python3 explorer.py why FILE[:FUNCTION]   say what limits a function on any hardware in perf/backends (docs/PERF.md)
                                               the page /profile/ shows every saved answer, and runs programs (docs/PERF_WHOLE.md)
     python3 explorer.py flame [ID]                        where memory and time went in a whole program, by path of calls
+    python3 explorer.py labels [ID]                       the parts of a program you named: how long each took, and why some were slow
+    python3 explorer.py locks [ID]                        who held each lock, who waited, and a warning for opposite orders
     python3 explorer.py next | optimize | try | attempts | goals | finish    make it faster step by step, each gain checked and timed (docs/OPTIMIZE.md)
     python3 explorer.py timeline FILE         every SM, warp or thread over time, what ended each wait, and what set the run's length (docs/TIMELINE.md)
     python3 explorer.py launch FILE [VIEW]    inside one launch of a CUDA kernel: warps, lanes, memory, caches, registers, units, slots (docs/LAUNCH.md)
@@ -37,7 +39,7 @@ and is what the AMD and Tenstorrent ones build with.
 import sys
 from pathlib import Path
 
-FOLDER = {"why": "perf", "history": "perf", "compare": "perf", "hardware": "perf", "next": "perf", "optimize": "perf", "try": "perf", "attempts": "perf", "goals": "perf", "finish": "perf", "flame": "perf", "lower": "lower", "isa": "isa", "chips": "chips", "ask": "chips", "rtl": "perf", "chip": "perf", "embedded": "embedded", "forensics": "forensics", "timeline": "timeline", "launch": "launch"}.get((sys.argv[1:2] or [""])[0], "cpu")
+FOLDER = {"why": "perf", "history": "perf", "compare": "perf", "hardware": "perf", "next": "perf", "optimize": "perf", "try": "perf", "attempts": "perf", "goals": "perf", "finish": "perf", "flame": "perf", "labels": "perf", "locks": "perf", "lower": "lower", "isa": "isa", "chips": "chips", "ask": "chips", "rtl": "perf", "chip": "perf", "embedded": "embedded", "forensics": "forensics", "timeline": "timeline", "launch": "launch"}.get((sys.argv[1:2] or [""])[0], "cpu")
 sys.path.insert(0, str(Path(__file__).resolve().parent / FOLDER))       # whose cli.py answers
 
 if FOLDER == "cpu":

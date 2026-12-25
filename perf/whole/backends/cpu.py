@@ -11,6 +11,7 @@ TITLE = "CPU (this Mac)"
 SUFFIXES = ()                       # no single files: they are for perf/backends/cpu
 PROGRAMS = True
 RUNS = 2
+EACH = True                         # with --each FUNCTION: every call of it is timed
 ONCE = True                         # with --once; twice without it, or three times when a recording fails
 PROGRAM_TARGETS = [{"id": "recorded", "name": "this Mac, for --run: adds the kernel's own recording of every thread and page fault. Slower, and one at a time", "source": "measured"}]
 

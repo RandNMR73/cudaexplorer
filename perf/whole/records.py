@@ -45,6 +45,7 @@ class Process:
         self.calls, self.many, self.samples = defaultdict(list), defaultdict(list), defaultdict(list)
         self.stacks, self.codes, self.fds, self.images, self.tasks, self.children = {}, {}, {}, [], [], []
         self.starts, self.stops, self.handles, self.creates, self.wakes = {}, {}, {}, {}, defaultdict(list)
+        self.helpers = set()
         self.kinds, self.looker, self.allocs, self.frees, self.named, self.dropped, self.bytes, self.log = {}, None, 0, 0, 0, 0, 0, 0
         self.events, self.held, self.regions, self.heap, self.before = [], [], {}, [0, 0, 0, 0], 0        # for memory.py
         self.goheap, self.jsheap = defaultdict(list), []
@@ -57,7 +58,7 @@ class Process:
         return self.ender if self.ender and self.ender in self.threads() else self.main
 
     def threads(self):
-        return sorted((set(self.calls) | set(self.many) | set(self.samples) | set(self.starts) | {self.main}) - {self.looker, 0})
+        return sorted((set(self.calls) | set(self.many) | set(self.samples) | set(self.starts) | {self.main}) - {self.looker, 0} - self.helpers)
 
     def woke(self, address, before, after, not_by):
         """The last time another thread woke whoever waits at an address, between two times: (time, thread)."""
@@ -65,7 +66,7 @@ class Process:
         i = bisect_right(rows, (before, 1 << 62, 9))
         while i and rows[i - 1][0] >= after:
             i -= 1
-            if rows[i][1] != not_by:
+            if rows[i][1] != not_by and rows[i][1] not in self.helpers:
                 return rows[i][:2]
         return None
 
@@ -158,6 +159,8 @@ def _chunk(p, data, tid):
                 p.allocs, p.frees, p.named = p.allocs + w[j + 5], p.frees + w[j + 6], p.named + w[j + 7]
             elif what == 3:
                 p.looker = tid
+            elif what == 5:
+                p.helpers.add(tid)          # calls.h
             elif what == 4:
                 p.ended, p.dropped, p.ender = t, w[j + 2], tid
                 p.allocs, p.frees, p.named = p.allocs + w[j + 5], p.frees + w[j + 6], p.named + w[j + 7]

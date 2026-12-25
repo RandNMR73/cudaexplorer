@@ -17,6 +17,7 @@ from pathlib import Path
 import flame as F
 
 from . import advice as A
+from . import each
 from . import locks as L
 from . import memory as M
 from . import moments
@@ -42,7 +43,7 @@ class Failed(Exception):
 
 def build():
     """The library and the starter, built once for this version of their source."""
-    key = hashlib.sha256((HERE / "watch.c").read_bytes() + (HERE / "memory.h").read_bytes() + (HERE / "moments.h").read_bytes() + (LABELS / "perf_label.h").read_bytes() + (HERE / "start.c").read_bytes()).hexdigest()[:16]
+    key = hashlib.sha256((HERE / "watch.c").read_bytes() + (HERE / "memory.h").read_bytes() + (HERE / "moments.h").read_bytes() + (HERE / "calls.h").read_bytes() + (LABELS / "perf_label.h").read_bytes() + (HERE / "start.c").read_bytes()).hexdigest()[:16]
     out = CACHE / key
     if not (out / "start").exists():
         out.mkdir(parents=True, exist_ok=True)
@@ -78,9 +79,10 @@ def run(args, env=None):
         raise
 
 
-def watching(logs) -> dict:
-    """The environment of the watched run. Node programs load a file of ours that notes their lines."""
-    return dict(os.environ, PERF_WHOLE_DIR=str(logs), NODE_OPTIONS=" ".join([os.environ.get("NODE_OPTIONS", ""), f'--require "{HERE / "watch.cjs"}"']).strip())
+def watching(logs, more=()) -> dict:
+    """The environment of the watched run. Node programs load a file of ours that notes their lines, Python programs one that reads PyTorch's labels, and NVTX asks our library
+    for its functions, unless the person has another tool there."""
+    return dict({"NVTX_INJECTION64_PATH": str(build()[1])}, **{**os.environ, "PYTHONPATH": os.pathsep.join(x for x in (str(HERE / "python"), os.environ.get("PYTHONPATH")) if x)}, PERF_WHOLE_DIR=str(logs), **dict(more), NODE_OPTIONS=" ".join([os.environ.get("NODE_OPTIONS", ""), f'--require "{HERE / "watch.cjs"}"']).strip())
 
 
 def plain(starter, command, tmp, env=None) -> dict:
@@ -334,6 +336,10 @@ def why(request) -> dict:
     once = bool(request.options.get("once"))
     if once and request.target == RECORDED:
         raise Failed("--once can't be used with --target recorded: a recording that fails can cost the program its run. Leave one of them out. Nothing was run.")
+    try:
+        more = each.find(command, request.function) if request.function else {}
+    except each.NotFound as err:
+        raise Failed(f"{err} Nothing was run.") from None
     if request.threads or request.inputs:
         raise Failed("A program run by command takes its own arguments: put them in the command.")
     with tempfile.TemporaryDirectory(prefix="perf-whole-") as tmp:
@@ -341,20 +347,20 @@ def why(request) -> dict:
         logs.mkdir()
         if once:
             cost, added = trivial(starter, library, tmp)
-            base = plain(starter, command, tmp, dict(watching(logs), PERF_WHOLE_ADD=str(library)))
+            base = plain(starter, command, tmp, dict(watching(logs, more), PERF_WHOLE_ADD=str(library)))
             return answer(request, command, base, cost, added, load, logs, base["start"] * R.TICK, base["pid"], None, "--once leaves it out", 1)
         print(f"This runs your program twice{', or three times if the recording fails' if request.target == RECORDED else ''}. If it sends, writes, deletes or charges "
               "for anything, stop it now and use --once.", file=sys.stderr, flush=True)
         base = plain(starter, command, tmp)
         cost, added = trivial(starter, library, tmp)
         with_faults = base["minor_faults"] < 60_000        # each is a row to read
-        states, why_not = recorder.record(starter, library, command, logs, Path(tmp), LIMIT, with_faults, watching(logs)) if request.target == RECORDED else (None, "ask for it with --target recorded")
+        states, why_not = recorder.record(starter, library, command, logs, Path(tmp), LIMIT, with_faults, watching(logs, more)) if request.target == RECORDED else (None, "ask for it with --target recorded")
         runs = 2
         if states is None and not any(p.ended for p in R.folder(logs)):
             runs += any(logs.glob("*"))
             for f in logs.glob("*"):
                 f.unlink()
-            env = watching(logs)
+            env = watching(logs, more)
             code = run([starter, "watched", f"{tmp}/watched", library, *command], env)
             if code:
                 raise Failed(f"The program worked alone, but ended with code {code} while it was watched. It may refuse a library being loaded into it.")

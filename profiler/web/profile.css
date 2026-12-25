@@ -89,3 +89,6 @@
 .tools .btn[aria-pressed="true"] { background: var(--hit); border-color: var(--accent); }
 .tools .field { height: 24px; max-width: 100%; }
 #answer details summary { cursor: pointer; margin-top: 10px; }
+/* labels, slow moments and locks (moments.js) */
+.fover.mhist svg { cursor: default; }
+.t tr[tabindex] { cursor: pointer; }

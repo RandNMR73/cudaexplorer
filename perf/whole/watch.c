@@ -464,6 +464,9 @@ static void out(T *t, int kind, uint64_t t0, uint64_t a, uint64_t b, uint64_t by
 
 #include "memory.h"
 #include "moments.h"
+static mach_port_t catches;                    // the thread of calls.h, which the sampler leaves out
+__attribute__((noinline)) static void nothing(void) { __asm__ volatile("nop"); }
+#include "calls.h"
 
 // --- descriptors ---
 
@@ -1089,7 +1092,7 @@ static void refresh(void) {
     mach_msg_type_number_t n;
     if (task_threads(mach_task_self(), &list, &n)) return;
     for (mach_msg_type_number_t i = 0; i < n; i++) {
-        int have = list[i] == looker;
+        int have = list[i] == looker || list[i] == catches;
         for (int k = 0; k < count && !have; k++) have = known[k].port == list[i];
         if (have || count >= KNOWN) { mach_port_deallocate(mach_task_self(), list[i]); continue; }
         thread_identifier_info_data_t id;
@@ -1258,6 +1261,7 @@ static void after_fork(void) {
     if (!open_file()) return;
     memory_start(1);
     moments_fork();
+    calls_fork();
     on = 1;
     hello(2);
     loader();
@@ -1274,6 +1278,7 @@ static void ending(void) {
     for (uint32_t i = 0; i < m && i < THREADS; i++)
         if (all[i].used && all[i].generation == generation) { a += all[i].allocs; f += all[i].frees; n += all[i].named; if (&all[i] != t) flush(&all[i]); heap_out(t, &all[i]); moments_out(t, &all[i]); }
     moments_end(t);
+    calls_end(t);
     flush(t);
     task_out(t);
     memory_look(t, 1);
@@ -1303,6 +1308,7 @@ __attribute__((constructor)) static void first(void) {
     memory_on();
     pthread_atfork(before_fork, fork_done, after_fork);
     start_looking();
+    calls_start();
 }
 
 #define SWAP(a, b) __attribute__((used, section("__DATA,__interpose"))) static const struct { const void *n, *o; } s_##a = {(const void *)&a, (const void *)&b};

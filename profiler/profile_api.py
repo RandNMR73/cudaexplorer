@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 import profile_flame as graph
+import profile_moments as marks
 import profile_run as run
 import profile_view as view
 from profile_run import Refused
@@ -88,12 +89,16 @@ def opened(body):
     before = view.before(k, others)
     plan = ATTEMPTS.plan(k)
     alike = [x for x in others if x["id"] != k["id"] and all(x["request"].get(n) == k["request"].get(n) for n in ("command", "folder", "file", "function")) and x["record"]["backend"] == k["record"]["backend"] and graph.has(CLI, x)]
-    return {**view.page(k, plan, ATTEMPTS.closeups.command), "memory": plan["memory"], "held": k["record"].get("memory"), "flame": graph.has(CLI, k), "flames": [{"id": x["id"], "when": x["when"]} for x in alike], "since": view.change(CLI, before, k, others) if before else None, "goals": ATTEMPTS.for_record(k)}
+    return {**view.page(k, plan, ATTEMPTS.closeups.command), "memory": plan["memory"], "moments": plan["moments"], "marks": bool(k["record"].get("labels") or k["record"].get("locks")), "held": k["record"].get("memory"), "flame": graph.has(CLI, k), "flames": [{"id": x["id"], "when": x["when"]} for x in alike], "since": view.change(CLI, before, k, others) if before else None, "goals": ATTEMPTS.for_record(k)}
 
 
 def compared(body):
     a, b = sorted((kept(body.get("a")), kept(body.get("b"))), key=lambda k: k["when"])
     return view.change(CLI, a, b, list({x["id"]: x for x in of_the_same(a) + of_the_same(b)}.values()))
+
+
+def moments(body):
+    return marks.data(ATTEMPTS.moments, kept(body.get("id")))
 
 
 def flame(body):
@@ -107,7 +112,7 @@ def flame_change(body):
 def source(body):
     """One file the answer names, with whether it is still the one that ran. No other file is read."""
     k, name = kept(body.get("id")), body.get("file")
-    if name not in view.files_of(k) and name not in graph.files(CLI, k):
+    if name not in view.files_of(k) and name not in graph.files(CLI, k) and name not in marks.files(k):
         raise Refused("This answer doesn't name that file.")
     path = view.where_is(name, k)
     if not path.is_absolute():
@@ -176,4 +181,4 @@ def stopped(body):
 
 
 started.guarded = stopped.guarded = True
-API = {"state": state, "open": opened, "compare": compared, "flame": flame, "flame_change": flame_change, "source": source, "programs": programs, "plan": planned, "run": started, "job": job, "stop": stopped}
+API = {"state": state, "open": opened, "compare": compared, "moments": moments, "flame": flame, "flame_change": flame_change, "source": source, "programs": programs, "plan": planned, "run": started, "job": job, "stop": stopped}

@@ -26,6 +26,7 @@ import attempts  # noqa: E402
 import cli  # noqa: E402
 import closeups  # noqa: E402
 import flames  # noqa: E402
+import moments  # noqa: E402
 import record  # noqa: E402
 
 MODERN = ("2026-07-28",)
@@ -41,7 +42,7 @@ HELP = ("Says why a function is slow on the hardware here, from evidence. Call e
         "number as a measurement, and always pass on `unexplained` and the caveats. "
         "To make a program faster: start_goal once, read `next` in its answer, change the code yourself, call try_change, and repeat until `stop` says so; then finish_goal gives the gain to report. "
         "To read what a compiler made of a file at any step, call forms. For what a chip is made of call chip, and to time a few instructions here call ask_chip.")
-PARTS = ("summary", "target", "subject", "workload", "metric", "limit", "causes", "units", "moves", "spans", "stages", "operations", "overheads", "lines", "advice", "caveats")
+PARTS = ("summary", "target", "subject", "workload", "metric", "limit", "causes", "units", "moves", "spans", "stages", "operations", "overheads", "lines", "labels", "locks", "steps", "advice", "caveats")
 
 
 def tool(name, title, about, props, required=(), runs=False):
@@ -61,6 +62,7 @@ TOOLS = [
           "command": {"type": "array", "items": STR, "minItems": 1, "description": "instead of file: a whole program in any language and its arguments, run as it is. Needs on. Where hardware says runs: 2, this runs the program twice unless once is true"},
           "once": {"type": "boolean", "description": "with command: start it one time only. Set it for anything with side effects: a program that sends, writes, deletes, installs, "
                                                      "deploys or charges, or when you don't know. The answer then has no time without the profiler, and all the rest"},
+          "each": {**STR, "description": "with command: a function of the program (C, C++, Rust, Swift) whose calls to time one by one, without a label in the code. The tool labels then says how they spread and why some were slow. Adds some microseconds to each call"},
           "folder": {**STR, "description": "with command: the absolute path of the folder to run it in"},
           "function": {**STR, "description": "the function to explain; the hardware chooses when left out"},
           "on": {**STR, "description": "a name from hardware, needed when more than one takes the file"},
@@ -89,10 +91,17 @@ TOOLS = [
           "by": {"type": "string", "enum": list(flames.BY), "description": "path: whole ways down to the allocation, outermost first; line: your own line that asked, whatever led there; function: everything under each function"},
           "find": {**STR, "description": "only paths with this text in a function or file"}, "at": {"type": "number", "description": "instead of width: memory held this many seconds after the start"},
           "against": {**STR, "description": "an earlier answer's id, of the same command: what changed from it to id"}, "limit": {"type": "integer", "minimum": 1, "maximum": 200, "description": "rows, 10 when left out"}}, ["id"]),
+    tool("labels", "Slow moments of the parts a program named", "For a saved answer about a whole program, without running anything. A program labels its own work (a request, a frame, a training step) in one line, or already has NVTX ranges, Apple signposts, "
+         "PyTorch's record_function or Tracy zones. Without label: each one's count, spread (median, p90, p99, longest; null when there are too few calls to tell), what it waited for, and how many were slow. With label: why those were slow, each reason "
+         "with the line and, for a lock, the line that held it, and the slowest calls one by one. How to add labels: docs/PERF_LABELS.md.",
+         {"id": ID, "label": {**STR, "description": "one label in full, by its name"}, "find": {**STR, "description": "only labels with this text in the name"}, "limit": {"type": "integer", "minimum": 1, "maximum": 60, "description": "12 when left out"}}, ["id"]),
+    tool("locks", "Who held each lock and who waited", "For a saved answer about a whole program, without running anything: the locks that threads waited for most, with the line that held each and what that thread did meanwhile, who waited and where, "
+         "chains (A waits for B, which waits for C), and `orders`: locks taken in opposite orders, a possible deadlock even when none happened. Works for C, C++, Rust and Swift; for Python, its interpreter lock and the locks of its threading module.",
+         {"id": ID, "lock": {**STR, "description": "one lock in full, by its name, with its waiting over time"}, "limit": {"type": "integer", "minimum": 1, "maximum": 40, "description": "8 when left out"}}, ["id"]),
     tool("history", "List saved records", "Saved answers, the newest first.",
          {"file": {**STR, "description": "only this file, as an absolute path"}, "limit": {"type": "integer", "minimum": 1, "maximum": 200, "description": "20 when left out"}}),
     tool("next_steps", "What to fix next", "For a saved record, without running anything: the bottlenecks in order, each with its share of the time, where it is, the evidence, what to try, and `at_most`, the most that fixing it "
-         "could save. at_most is arithmetic, not a prediction: a cause with 40% of the time can't save more than 40%. `aside` is time that no change to the program can save: this profiler's own, and other programs'. `lines` is the same for the costliest lines, all their causes together. `limits` is how near the hardware's least possible time it is, or \"not known\".",
+         "could save. at_most is arithmetic, not a prediction: a cause with 40% of the time can't save more than 40%. `aside` is time that no change to the program can save: this profiler's own, and other programs'. `moments` is what the program's own labels and its locks show: why some calls of a label were slow, what holds a lock others wait for, and possible deadlocks. `lines` is the same for the costliest lines, all their causes together. `limits` is how near the hardware's least possible time it is, or \"not known\".",
          {"id": ID}, ["id"]),
     tool("start_goal", "Begin making a program faster", "Begins a record of attempts for one program or function: runs it as it is, checks that its results are right, times it several times and explains it. "
          "The answer has `next` (bottlenecks in order) and the goal's id. Then edit the code yourself and call try_change. Nothing here edits your files. "
@@ -208,7 +217,8 @@ def summary(k) -> dict:
     return {"id": k["id"], "answer": r["answer"], "main_cause": record.main_cause(r), "backend": r["backend"], "target": r["target"], "subject": r["subject"],
             "workload": r["workload"], "metric": r["metric"], "limit": r["limit"], "causes": r["causes"], "unexplained": r["unexplained"],
             "lines": sorted(r["lines"], key=lambda l: -l["share"])[:5], "advice": r["advice"], **({"memory": m} if (m := flames.memory(k)) else {}), "caveats": r["caveats"],
-            "in_record": {n: len(r.get(n, [])) for n in ("lines", "units", "moves", "spans", "stages", "operations", "overheads")}}
+            "in_record": {n: len(r.get(n, [])) for n in ("lines", "units", "moves", "spans", "stages", "operations", "overheads", "labels", "steps")} | {"locks": len((r.get("locks") or {}).get("rows", []))},
+            **({"moments": found} if (found := moments.found(k)[:3]) else {})}
 
 
 def read_part(args) -> dict:
@@ -410,14 +420,15 @@ class Server:
         argv += self.settings(args)
         if ("file" in args) == ("command" in args):
             raise cli.Refused("Give either file or command.")
-        if args.get("once") and "command" not in args:
-            raise cli.Refused("once goes with command.")
+        for x in ("once", "each"):
+            if args.get(x) and "command" not in args:
+                raise cli.Refused(f"{x} goes with command.")
         if "command" in args:
             if not all(isinstance(x, str) for x in args["command"]) or "on" not in args or "inputs" in args or "function" in args:
                 raise cli.Refused("With command, give on as well, words only in command, and no inputs or function.")
             if not Path(args.get("folder", "")).is_absolute() or not Path(args["folder"]).is_dir():
                 raise cli.Refused("With command, give folder: the absolute path of the folder to run it in.")
-            return summary(self.run(argv + ["--once"] * bool(args.get("once")) + ["--run", *args["command"]], folder=args["folder"]))
+            return summary(self.run(argv + ["--once"] * bool(args.get("once")) + ([f"--each={args['each']}"] if args.get("each") else []) + ["--run", *args["command"]], folder=args["folder"]))
         if not Path(args["file"]).is_file():
             raise cli.Refused(f"There is no file {Path(args['file']).absolute()}. Give its absolute path.")
         return summary(self.run(argv + ["--", args["file"] + (f":{args['function']}" if args.get("function") else "")]))
@@ -453,6 +464,12 @@ class Server:
         got = flames.answer(cli.find(args["id"]), args.get("width"), args.get("by", "path"), args.get("find", ""), args.get("at"), args.get("limit", 10), cli.find(args["against"]) if "against" in args else None)
         got.pop("difference", None)
         return got
+
+    def do_labels(self, args):
+        return moments.answer(cli.find(args["id"]), args.get("label"), args.get("find", ""), args.get("limit", 12))
+
+    def do_locks(self, args):
+        return moments.locks(cli.find(args["id"]), args.get("lock"), args.get("limit", 8))
 
     def do_start_goal(self, args):
         if ("file" in args) == ("command" in args):

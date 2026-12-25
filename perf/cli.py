@@ -49,10 +49,10 @@ def hardware(only=None, suffix=None) -> list[dict]:
     """Every backend and whether it can run here. One that is broken is a row with an error. With a suffix, only those that take it are asked."""
     rows = []
     for name in [only] if only else backends.names():
-        row = {"name": name, "title": name, "suffixes": [], "ready": False, "why": "", "setup": "", "cost": "", "targets": [], "programs": False, "once": False, "runs": 1, "languages": []}
+        row = {"name": name, "title": name, "suffixes": [], "ready": False, "why": "", "setup": "", "cost": "", "targets": [], "programs": False, "once": False, "each": False, "runs": 1, "languages": []}
         try:
             mod = backends.load(name)
-            row.update(title=mod.TITLE, suffixes=list(mod.SUFFIXES), programs=bool(getattr(mod, "PROGRAMS", False)), once=bool(getattr(mod, "ONCE", False)), runs=getattr(mod, "RUNS", 1), languages=backends.languages(mod))
+            row.update(title=mod.TITLE, suffixes=list(mod.SUFFIXES), programs=bool(getattr(mod, "PROGRAMS", False)), once=bool(getattr(mod, "ONCE", False)), each=bool(getattr(mod, "EACH", False)), runs=getattr(mod, "RUNS", 1), languages=backends.languages(mod))
             if suffix is not None and suffix not in mod.SUFFIXES:
                 rows.append(row)
                 continue
@@ -508,6 +508,9 @@ def answer_text(k, bold=lambda s: s) -> str:
         got = flames.memory(k)
         if got:
             out += ["", *flames.lines_text(got, bold)]
+    if rec.get("labels") or rec.get("locks"):
+        import moments
+        out += moments.short_text(k, bold)
     if rec.get("energy"):
         e = rec["energy"]
         fast = f", {e['fast'] / e['joules']:.0%} of it on the fast cores" if e["fast"] is not None and e["joules"] else ""
@@ -611,11 +614,13 @@ def why(args, bold):
             row = choose_for_program(args.on)
         if args.once and not row["once"]:
             raise Refused(f"{row['title']} doesn't promise to start a program only once, so --once is refused. Nothing was run.")
+        if args.each and not row["each"]:
+            raise Refused(f"{row['title']} can't time the calls of one function, so --each is refused. Nothing was run.")
         yes = bool(row["cost"]) and not args.json and not args.kept and ask_person(row)
         with quiet():
-            k = explain(row, found, None, args.target, args.threads, None, yes, args.run, args.once)
-    elif args.once:
-        raise Refused(f"--once goes with a whole program, before --run: {PROG} why --on HARDWARE --once --run ./program its arguments")
+            k = explain(row, found, args.each, args.target, args.threads, None, yes, args.run, args.once)
+    elif args.once or args.each:
+        raise Refused(f"--{'once' if args.once else 'each'} goes with a whole program, before --run: {PROG} why --on HARDWARE {'--once' if args.once else '--each FUNCTION'} --run ./program its arguments")
     elif args.last or args.id:
         if args.last and args.what:
             path, _ = split(args.what)
@@ -652,6 +657,7 @@ def main(argv=None):
     w.add_argument("--run", nargs=argparse.REMAINDER, metavar="COMMAND", help="a whole program and its arguments, run as it is. Some hardware runs your program twice: see --once. Must come last")
     w.add_argument("--once", action="store_true", help="with --run: start the program one time only. Without it, it can be started twice: use this for anything that sends, writes, "
                    "deletes or charges. The time without the profiler is then not known")
+    w.add_argument("--each", metavar="FUNCTION", help="with --run: time the calls of this function of the program one by one, without a label in the code, and say why some were slow")
     w.add_argument("--kept", action="store_true", help=argparse.SUPPRESS)       # the record with its id, for mcp.py
     h = sub.add_parser("history", help="saved answers, the newest first")
     h.add_argument("file", nargs="?")
@@ -664,8 +670,10 @@ def main(argv=None):
     r.add_argument("--json", action="store_true")
     import attempts
     import flames
+    import moments
     attempts.add(sub)
     flames.add(sub)
+    moments.add(sub)
     args = ap.parse_args(argv)
     colour = sys.stdout.isatty() and not os.environ.get("NO_COLOR") and os.environ.get("TERM") != "dumb"
 
@@ -698,6 +706,8 @@ def main(argv=None):
             return 0
         if args.verb == "flame":
             return flames.main(args, bold)
+        if args.verb in ("labels", "locks"):
+            return moments.main(args, bold)
         if args.verb in attempts.VERBS:
             return attempts.main(args, bold)
         with quiet():
