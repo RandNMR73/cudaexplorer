@@ -12,7 +12,7 @@ window.Gain = (({ $, h, call, tip, kind }) => {
 
   /* One measured line with its range, and at most one dashed line to hold it against. points: {x, value, low, high, also}. Logarithmic axes when `log`. */
   function chart({ points, w = 300, tall = 150, log, x, y, against, label, ticks, floor = 0, top }) {
-    const L = 42, R = 10, T = 10, B = 24, f = log ? Math.log : (v) => v;
+    const L = log ? 58 : 42, R = 18, T = 10, B = 24, f = log ? Math.log : (v) => v;
     const values = points.flatMap((p) => [p.value, p.low, p.high, p.also]).filter((v) => v != null && (!log || v > 0));
     let lo = log ? Math.min(...values) / 1.3 : Math.min(floor, ...values), hi = log ? Math.max(...values) * 1.3 : Math.max(top ?? 0, ...values) * 1.05;
     if (hi <= lo) hi = lo + 1;
@@ -31,7 +31,7 @@ window.Gain = (({ $, h, call, tip, kind }) => {
     return h("svg", { class: "gain", viewBox: `0 0 ${w} ${tall}`, width: w, height: tall, role: "img", "aria-label": label }, kids);
   }
   function nice(lo, hi) {
-    const raw = (hi - lo) / 3, p = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map((k) => k * p).find((s) => s >= raw), out = [];
+    const raw = (hi - lo) / 4, p = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map((k) => k * p).find((s) => s >= raw), out = [];
     for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + 1e-9; v += step) out.push(Math.abs(v) < step / 1e6 ? 0 : v);
     return out;
   }
@@ -39,13 +39,13 @@ window.Gain = (({ $, h, call, tip, kind }) => {
 
   function causal(x) {
     const speeds = x.rows[0]?.curve.map((c) => c.faster) || [];
-    const all = x.rows.flatMap((r) => r.curve.flatMap((c) => [c.promised, c.gain?.high, c.gain?.value])).filter((v) => v != null), low = Math.min(0, ...x.rows.flatMap((r) => r.curve.map((c) => c.gain?.value ?? 0)));
+    const all = x.rows.flatMap((r) => r.curve.flatMap((c) => [c.promised, c.gain?.high, c.gain?.value])).filter((v) => v != null), low = Math.min(0, ...x.rows.flatMap((r) => r.curve.map((c) => c.gain?.low ?? c.gain?.value ?? 0)));
     const what = { total: "the whole run", rate: `the time for each ${x.goal.name}`, latency: `${x.goal.name}, from begin to end` }[x.goal.kind];
     return [h("p", { class: "muted" }, `How much shorter ${what} gets when a line is made faster. All charts have the same scale.`), legend("By experiment, with its range", "What its share of the time would suggest"),
       h("div", { class: "many" }, x.rows.map((r) => h("figure", {}, h("figcaption", { title: r.file }, h("b", {}, `${name(r.file)}:${r.line}`), ` ${r.function.split("(")[0]}`, h("div", { class: "muted" }, r.verdict === "unknown" ? "Too few experiments to say." : r.verdict === "nothing" ? `Gains nothing that can be seen. ${pct(r.time)} of the time.` : r.agrees === false ? `Time spent misleads here. ${pct(r.time)} of the time.` : `${pct(r.time)} of the time.`)),
         chart({ points: r.curve.filter((c) => c.gain).map((c) => ({ x: c.faster, ...c.gain, also: c.promised, said: `${c.faster}% faster: ${pct(c.gain.value)} shorter${between(c.gain, pct)}` })), w: 250, tall: 140, against: true, top: Math.max(...all, 0.05), floor: low, x: (v) => v + "%", y: pct, label: `Gain when ${name(r.file)}:${r.line} is made faster` })))),
-      h("h3", {}, "By gain and by time"),
-      table(["Line", ...speeds.map((s) => `${s}% faster`), "Of the time", "Rank by gain", "By time"], x.rows.map((r) => [h("span", { title: r.file }, `${name(r.file)}:${r.line} `, h("span", { class: "muted" }, r.function.split("(")[0])), ...r.curve.map((c) => (c.gain ? h("span", {}, pct(c.gain.value), c.gain.low == null ? "" : h("span", { class: "muted" }, ` ${pct(c.gain.low)} to ${pct(c.gain.high)}`)) : null)), pct(r.time), r.rank, r.time_rank])),
+      h("h3", {}, "Rank by gain and by time"),
+      table(["Line", "By gain", "By time", "Of the time", ...speeds.map((s) => `${s}% faster`)], x.rows.map((r) => [h("span", { title: r.file }, `${name(r.file)}:${r.line} `, h("span", { class: "muted" }, r.function.split("(")[0])), r.rank, r.time_rank, pct(r.time), ...r.curve.map((c) => (c.gain ? h("span", {}, pct(c.gain.value), c.gain.low == null ? "" : h("div", { class: "muted" }, `${pct(c.gain.low)} to ${pct(c.gain.high)}`)) : null))])),
       h("p", { class: "muted", style: "margin-top:8px" }, `Now ${time(x.baseline.value)}${between(x.baseline, time)}, from ${x.runs} runs, up to ${x.threads} threads at once.`)];
   }
 
@@ -101,7 +101,7 @@ window.Gain = (({ $, h, call, tip, kind }) => {
     if (problem) return h("div", { class: "error", role: "alert" }, problem);
     if (!list) return h("p", { class: "muted" }, "Opening…");
     const mine = new Map(list.mine.map((m) => [m.id, m]));
-    const pick = (r) => h("button", { class: "link", "aria-current": open?.id === r.id ? "true" : null, onclick: () => show(r.id).catch((e) => { problem = e.message; }).finally(() => { again(); $("out").scrollTop = 0; }) }, r.answer);
+    const pick = (r) => h("button", { class: "link wraps", "aria-current": open?.id === r.id ? "true" : null, onclick: () => show(r.id).catch((e) => { problem = e.message; }).finally(() => { again(); $("out").scrollTop = 0; }) }, r.answer);
     const kinds = { causal: "Faster line", scaling: "Scaling", sweep: "Setting" };
     const rows = [...list.rows].sort((a, b) => mine.has(b.id) - mine.has(a.id));
     const body = [];
@@ -110,7 +110,7 @@ window.Gain = (({ $, h, call, tip, kind }) => {
       body.push(h("p", { class: "lead" }, x.answer), h("p", { class: "what" }, open.command, mine.get(open.id)?.changed ? ". The program has changed since." : ""), x.reliable ? null : h("p", { class: "warnline" }, "The Mac was busy then, so times are unsure. Ask again when it is calm."),
         ...(open.kind === "causal" ? causal(x) : { threads, size, setting }[x.over](x)).filter(Boolean),
         x.bend && h("p", {}, `The curve bends between ${whole(x.bend.after)} and ${whole(x.bend.before)}: ${x.bend.why.evidence}. `, kind("measured")),
-        h("h3", {}, "Keep in mind"), h("ul", { class: "notes" }, x.caveats.map((c) => h("li", {}, c))));
+        h("h3", {}, "Keep in mind"), h("ul", { class: "notes" }, x.caveats.map((c) => h("li", {}, c.split("`").map((t, i) => (i % 2 ? h("code", {}, t) : t))))));
     } else body.push(h("p", { class: "lead" }, "What would you gain?"), h("p", {}, "With several threads, the time a line takes isn't the time it would save. An experiment tells: it makes a line faster in effect and measures the whole run. Others run the program with more threads, larger input or another setting."),
       A && rows.length ? h("p", { class: "muted" }, "None was made for this program yet.") : null);
     if (rows.length) body.push(h("h3", {}, "Experiments"), table(["What came out", "Kind", "Program"], rows.map((r) => [h("span", {}, pick(r), r.reliable ? "" : h("span", { class: "muted" }, " Unsure")), kinds[r.kind], h("span", { class: "muted", title: r.command }, r.command.length > 34 ? r.command.slice(0, 33) + "…" : r.command)]), [0, 1, 2]));

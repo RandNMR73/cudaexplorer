@@ -11,3 +11,5 @@ svg.gain .dot { fill: var(--c0); stroke: var(--bg); stroke-width: 2; } svg.gain 
 .keys { display: flex; flex-wrap: wrap; gap: 4px 18px; color: var(--muted); margin: 6px 0; }
 .keys span { display: inline-flex; align-items: center; } .keys .k { width: 18px; border-top: 2px solid var(--c0); margin-right: 7px; } .keys .k.d { border-top: 1.5px dashed var(--muted); }
 .meter { display: inline-flex; align-items: center; gap: 6px; } .meter i { display: inline-block; height: 8px; border-radius: 0 3px 3px 0; background: var(--c0); }
+.link.wraps { white-space: normal; text-align: left; height: auto; line-height: 1.4; } .link.wraps[aria-current] { font-weight: 600; }
+.notes code { overflow-wrap: anywhere; }

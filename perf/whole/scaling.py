@@ -416,7 +416,7 @@ def of_threads(out, looks, start, _) -> dict:
         said.append(f"No more than {last['most']} threads were seen running at once with {last['n']} asked for. Does the command pass the number on?")
     if first["n"] != 1:
         said.append("Without a run with one thread, where the time went can't be told. Begin at 1.")
-    said.append("`slower_work` can't tell memory that is too slow for all cores from lines that cores take from each other: `python3 explorer.py memory FILE:FUNCTION` shows lines two threads both write.")
+    said.append("Slower instructions have two possible causes that can't be told apart here: memory that is too slow for all cores, or lines that cores take from each other. `python3 explorer.py memory FILE:FUNCTION` shows lines that two threads both write.")
     out["caveats"] = said
     return out
 
