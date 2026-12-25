@@ -139,6 +139,10 @@ ALLOWED: dict[str, dict[str, int]] = {
     "cpu/isa/tests/test_isa.py": {"macOS home path": 1},
     "forensics/tests/test_forensics.py": {"GPU UUID": 1},
     "perf/backends/linux/tests/test_linux.py": {"home path": 5},
+    "perf/backends/trace/planted/counter_make.py": {"home path": 1},
+    "perf/backends/trace/planted/nsight_source.csv": {"home path": 1},
+    "perf/backends/trace/tests/test_counters.py": {"home path": 1},
+    "perf/backends/trace/tests/test_ml.py": {"home path": 4},
     "perf/backends/trace/tests/test_samples.py": {"home path": 9},
     # AMD's own published sample, kept as AMD published it (THIRD_PARTY_NOTICES.md)
     "perf/backends/amd/tests/saved/amd_pc_sampling_stochastic.csv": {"home path": 84},
