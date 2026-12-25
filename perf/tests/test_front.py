@@ -11,6 +11,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 PERF = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PERF))
@@ -362,7 +363,8 @@ class AgentTest(Front):
         c = Client(self)
         self.assertEqual(c.greet()["protocolVersion"], "2025-11-25")
         tools = c.ask("tools/list")["result"]["tools"]
-        self.assertEqual([t["name"] for t in tools], ["hardware", "explain", "read_record", "look", "compare", "flame", "labels", "locks", "history", "next_steps", "start_goal", "try_change", "goal", "finish_goal", "close_up", "forms", "instruction", "find_instructions", "chip", "ask_chip"])
+        self.assertEqual([t["name"] for t in tools], ["hardware", "explain", "read_record", "look", "compare", "flame", "labels", "locks", "history", "next_steps", "start_goal", "try_change", "goal", "finish_goal", "close_up", "forms", "instruction", "find_instructions", "chip", "ask_chip",
+                                                   "designs", "run_stage", "stage_job", "stage_result", "compare_runs", "change_design"])
         self.assertEqual(c.ask("ping")["result"], {})
         self.assertEqual(c.tool("hardware")["hardware"][0]["title"], "Toy chip")
         a = c.tool("explain", file=str(self.file), function="sum", threads=3, inputs={"n": 64, "fast": True})
@@ -416,6 +418,58 @@ def paths(big):
         s.do_chip({"id": "toy", "unit": "core"})
         s.do_ask_chip({"code": "nop"})
         self.assertEqual(ran, [(None, mcp.ATLAS), (None, mcp.ATLAS), (None, mcp.FORMS), (None, mcp.CHIPS), (None, mcp.CHIPS)])
+
+    def test_the_chip_suite_runs_beside_the_rest(self):
+        """A stage left going holds nothing up, is stopped when its call is cancelled, and ends with the server."""
+        (self.dir / "stages/slow").mkdir(parents=True)
+        (self.dir / "stages/slow/stage.py").write_text("""from chipsuite.stages import Tool
+TITLE, ORDER, TOOL, SHOWS, PROVES, PROVES_NOT = "Slow", 1, "sh", "A thing.", "One.", "Two."
+def tools(): return [Tool("sh", "/bin/sh")]
+def run(job):
+    job.say("Asleep")
+    job.call(["/bin/sh", "-c", "echo $$ >> %s; exec sleep 60"])
+""" % (self.dir / "pids"))
+        (self.dir / "chip").mkdir()
+        (self.dir / "chip/a.sv").write_text("module a; endmodule")
+        env = mock.patch.dict(os.environ, {"CHIP_STAGES": str(self.dir / "stages"), "KERNEL_EXPLORER_HOME": str(self.dir / "home")})
+        env.start()
+        self.addCleanup(env.stop)
+
+        def asleep(n):
+            t0 = time.monotonic()
+            while time.monotonic() - t0 < 20:
+                if (self.dir / "pids").exists() and len((self.dir / "pids").read_text().split()) == n:
+                    return int((self.dir / "pids").read_text().split()[-1])
+                time.sleep(0.05)
+            raise AssertionError("it never began")
+
+        def ended(pid):
+            t0 = time.monotonic()
+            while time.monotonic() - t0 < 10:
+                try:
+                    os.kill(pid, 0)
+                except ProcessLookupError:
+                    return True
+                time.sleep(0.05)
+            return False
+        c, ask = Client(self), {"design": str(self.dir / "chip"), "stage": "slow"}
+        c.greet()
+        self.assertEqual([s["id"] for s in c.tool("designs")["stages"]], ["slow"])
+        self.assertIn("no argument speed", c.tool("designs", speed=1))
+        self.assertIn("There is no stage fast", c.tool("run_stage", design=ask["design"], stage="fast"))
+        first = c.send("tools/call", name="run_stage", arguments={**ask, "wait": 50})
+        pid = asleep(1)
+        self.assertEqual(c.tool("hardware")["hardware"][0]["name"], "toy")       # answered while the stage goes on
+        c.put({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": first}})
+        self.assertTrue(ended(pid))
+        t0 = time.monotonic()
+        while isinstance(got := c.tool("run_stage", **ask, wait=1), str) and time.monotonic() - t0 < 10:      # the one before is still clearing up
+            time.sleep(0.1)
+        self.assertEqual(got["state"], "running")
+        pid = asleep(2)
+        self.assertEqual(c.tool("stage_job", job=got["job"], wait=0)["doing"], "Asleep")
+        c.close()
+        self.assertTrue(ended(pid))
 
     def test_the_revision_without_a_handshake(self):
         c = Client(self, modern=True)

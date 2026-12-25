@@ -36,12 +36,14 @@ SERVER = {"name": "perf-explorer", "version": "1.0.0"}
 RUN = [sys.executable, str(Path(__file__).resolve().parent / "cli.py")]
 ATLAS = [sys.executable, str(Path(__file__).resolve().parents[1] / "isa/cli.py")]          # finds every instruction set itself
 CHIPS = [sys.executable, str(Path(__file__).resolve().parents[1] / "chips/cli.py")]       # finds every chip itself
+SUITE = Path(__file__).resolve().parents[1] / "chip/chipsuite/tools.json"                  # the chip design suite: its tools describe and check themselves
 FORMS = [sys.executable, str(Path(__file__).resolve().parents[1] / "lower/cli.py")]
 HELP = ("Says why a function is slow on the hardware here, from evidence. Call explain with an absolute path, then read_record for the parts "
         "you need. Every number has a source: measured, sampled, translated, modelled, simulated or recorded; never report a modelled "
         "number as a measurement, and always pass on `unexplained` and the caveats. "
         "To make a program faster: start_goal once, read `next` in its answer, change the code yourself, call try_change, and repeat until `stop` says so; then finish_goal gives the gain to report. "
-        "To read what a compiler made of a file at any step, call forms. For what a chip is made of call chip, and to time a few instructions here call ask_chip.")
+        "To read what a compiler made of a file at any step, call forms. For what a chip is made of call chip, and to time a few instructions here call ask_chip. "
+        "To design a chip from Verilog, call designs: it lists the stages from source to layout. Then run_stage, change one thing, run_stage again, and read since_last.")
 PARTS = ("summary", "target", "subject", "workload", "metric", "limit", "causes", "units", "moves", "spans", "stages", "operations", "overheads", "lines", "labels", "locks", "steps", "advice", "caveats")
 
 
@@ -185,6 +187,8 @@ if Path(CHIPS[1]).exists():
               "cores": {"type": "string", "enum": ["P", "E", "PE"]},
               "anyway": {"type": "boolean", "description": "answer even on a busy Mac; the answer then says it can't be trusted"}}, ["code"], runs=True),
     ]
+SUITE_TOOLS = json.loads(SUITE.read_text(encoding="utf-8"))["tools"] if SUITE.exists() else []
+TOOLS += SUITE_TOOLS
 KINDS = {"number": (int, float), "boolean": bool, "string": str, "integer": int, "object": dict, "array": list}
 
 
@@ -247,6 +251,7 @@ class Server:
         self.inp, self.out = inp, out
         self.lock = threading.Lock()        # over `out`, `open`, `proc` and `closing`
         self.open = {}                      # id of a waiting or running call -> False once it is cancelled
+        self.beside = {}                    # id of a call of the chip suite -> its process. These run beside the others, since one may wait for a long run
         self.jobs, self.proc, self.running, self.closing, self.greeted = queue.Queue(), None, None, False, False
 
     def send(self, msg):
@@ -276,7 +281,11 @@ class Server:
             with self.lock:
                 self.closing = True
                 self.open = dict.fromkeys(self.open, False)
+                beside = list(self.beside.values())
             self.jobs.put(None)
+            for proc in beside:
+                with contextlib.suppress(OSError):
+                    proc.terminate()
             self.kill()
             worker.join(5)
 
@@ -342,6 +351,8 @@ class Server:
             self.open[mid] = True
         if name in ("start_goal", "try_change", "finish_goal", "explain", "hardware", "forms", "close_up", "instruction", "find_instructions", "chip", "ask_chip"):
             self.jobs.put((mid, modern, spec, args))
+        elif spec in SUITE_TOOLS:
+            threading.Thread(target=self.call, args=(mid, modern, spec, args), daemon=True).start()
         else:
             self.call(mid, modern, spec, args)
         return None
@@ -350,7 +361,7 @@ class Server:
         """Run one tool. What goes wrong is the tool's result, so that the agent sees it and can put it right."""
         try:
             check(spec["inputSchema"], args)
-            got, bad = json.dumps(getattr(self, "do_" + spec["name"])(args), ensure_ascii=False, separators=(",", ":")), False
+            got, bad = json.dumps(self.suite(mid, spec["name"], args) if spec in SUITE_TOOLS else getattr(self, "do_" + spec["name"])(args), ensure_ascii=False, separators=(",", ":")), False
         except cli.Refused as err:
             got, bad = str(err), True
         except Exception as err:  # noqa: BLE001
@@ -373,9 +384,12 @@ class Server:
             if isinstance(mid, bool) or not isinstance(mid, (str, int)) or mid not in self.open:
                 return
             self.open[mid] = False
-            mine = self.running == mid
+            mine, beside = self.running == mid, self.beside.get(mid)
         if mine:
             self.kill()
+        elif beside:                        # run_stage then stops what it started; stage_job only stops waiting
+            with contextlib.suppress(OSError):
+                beside.terminate()
 
     def kill(self):
         """Stop the running explanation and all it started: ask first, then insist."""
@@ -387,6 +401,26 @@ class Server:
                     os.killpg(proc.pid, sig)
                 with contextlib.suppress(subprocess.TimeoutExpired):
                     proc.wait(wait)
+
+    def suite(self, mid, name, args):
+        """One tool of the chip design suite, in a process of its own. A stage left running ends when this server does."""
+        with self.lock:
+            if self.closing or not self.open.get(mid):
+                raise cli.Refused("Stopped.")
+            proc = self.beside[mid] = subprocess.Popen([sys.executable, str(SUITE.parents[2] / "explorer.py"), "chip", "agent", name, "-"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                                       text=True, encoding="utf-8", errors="replace", start_new_session=True, env={**os.environ, "CHIP_JOB_UNTIL": str(os.getpid())})
+        try:
+            out, err = proc.communicate(json.dumps(args))
+        finally:
+            with self.lock:
+                self.beside.pop(mid, None)
+        try:
+            got = json.loads(out)
+        except ValueError:
+            raise cli.Refused(" ".join(err[-2000:].split()) or f"It ended with code {proc.returncode} and said nothing.") from None
+        if proc.returncode:
+            raise cli.Refused(got["error"])
+        return got
 
     def run(self, argv, *, folder=None, program=None, data=True):
         with self.lock:

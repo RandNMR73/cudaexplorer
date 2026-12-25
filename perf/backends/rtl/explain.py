@@ -18,6 +18,8 @@ SPANS = 300
 def pick(path, target=None) -> tuple:
     """(design, target id). With no target, the only design that takes the file, or the first. A target is an id that `rtl list` shows or the path of
     a design's folder; +NAME=VALUE,... after it gives the design's parameters other values."""
+    if (target or "").startswith("waves:"):
+        raise LookupError("This is a testbench's run. Run it again where it came from: the chip suite, /chip/, or python3 explorer.py chip simulate.")
     name, values = design.split(target or "")
     if "/" in name:
         d = design.load(target)
@@ -169,6 +171,9 @@ def why(request) -> dict:
 
 
 def record_of(note, file=None) -> dict:
+    if "sites" in note:                                                 # a testbench's run (waves.py): signals, and no reasons
+        from . import waves
+        return waves.record_of(note)
     d = design.load(note["design"])
     file = file or note["file"]
     a = accounted(note)
