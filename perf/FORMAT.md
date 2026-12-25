@@ -59,6 +59,13 @@ can't tell them apart, so say that instead of guessing.
 `energy` is an optional `{joules, fast, wakeups, source, covers}`, for a system that keeps count of it: what the program used, how much of that on the fast cores (`null` when the
 system doesn't say), how often an interrupt woke a core for it, and in `covers` a sentence on what the number includes and who worked it out. Leave `energy` out when it isn't known.
 
+`memory` is an optional `{unit, source, physical, allocated, allocations, peak, end, kernel_peak, notes}` for a program whose memory was followed: exact totals of what it allocated, and for the peak
+and for the end `{footprint, program, error, parts, at}`. `parts` are `{name, bytes, source}` and add up to `footprint`, with a last one named `unexplained`; one below zero is memory that was asked for and
+never touched. `program` is the footprint without the profiler's own part. It is in the record, and not only in the graph, so that an agent can see what the total is made of.
+
+A backend can also return `flame`, paths of calls with the memory or time each stands for ([perf/flame.py](flame.py) says the format). `cli.py` takes it out of the record and keeps it in a file of its own beside
+it, because it is large. A new kind of amount, such as energy in joules or the memory of a GPU, is one more entry in its `widths`; the command, the agents' tool and the page then show it.
+
 `failed` is an optional `{code, said}`: the program ended with this exit code (128 and the signal's number for a signal), and these were its last lines, or `""` when they
 weren't seen. `answer` then says so first. A backend that has nothing to explain raises an exception instead, with the same in words.
 

@@ -31,6 +31,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import backends  # noqa: E402
+import flame  # noqa: E402
 import record  # noqa: E402
 
 PROG = "python3 explorer.py"
@@ -161,6 +162,7 @@ def explain(row, path, function=None, target=None, threads=None, inputs=None, ma
     ask = backends.Request(path=path, function=function, target=target, inputs=dict(inputs or {}), threads=threads, may_spend=may_spend, command=tuple(command), options={**({"once": True} if once else {}), **({"flags": flags} if flags else {}), **({"record": True} if record_anyway else {})})
     try:
         rec = backends.why(ask, row["name"])
+        drawn = rec.pop("flame", None)            # kept beside the record: it is large, and few who read an answer need it
     except (Exception, SystemExit) as err:  # noqa: BLE001 - whatever a backend raises, say it in words
         said = str(err).strip() or type(err).__name__
         if isinstance(err, OURS):
@@ -169,7 +171,7 @@ def explain(row, path, function=None, target=None, threads=None, inputs=None, ma
     request = {"file": str(path) if path else None, "command": list(command), "folder": str(Path.cwd()) if command else None, "function": function, "target": target, "threads": threads, "inputs": ask.inputs, **({"once": True} if once else {}), **({"flags": flags} if flags else {})}
     for part in ("answer", "caveats", "advice"):
         rec[part] = pasteable(rec[part])
-    return save(rec, request, before) if keep else {"id": None, "when": time.time(), "request": request, "file_sha256": before, "record": rec}
+    return save(rec, request, before, drawn) if keep else {"id": None, "when": time.time(), "request": request, "file_sha256": before, "record": rec}
 
 
 # --- history ---
@@ -186,17 +188,38 @@ def sha(path):
         return None
 
 
-def save(rec, request, file_sha) -> dict:
+def flame_file(ident) -> Path:
+    return folder().parent / "flames" / f"{ident}.json"
+
+
+def flame_of(k) -> dict:
+    """The flame graph's data for a saved answer (perf/flame.py)."""
+    try:
+        got = json.loads(flame_file(k["id"]).read_text(encoding="utf-8"))
+        if not flame.problems(got):
+            return got
+    except (OSError, ValueError, TypeError, KeyError):
+        pass
+    raise Refused(f"The answer {k['id']} has no flame graph. Whole programs have one, from hardware that can run them: {PROG} why --run COMMAND")
+
+
+def write_new(file, what):
+    file.parent.mkdir(parents=True, exist_ok=True)
+    tmp = file.with_name(f".{file.stem}.{os.getpid()}")
+    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
+        json.dump(what, f, separators=(",", ":"))
+    os.replace(tmp, file)
+
+
+def save(rec, request, file_sha, drawn=None) -> dict:
     """Keep a record with its id, time and request. A folder that can't be written costs the history, not the answer."""
     now = time.time()
     kept = {"id": time.strftime("%Y%m%d-%H%M%S-", time.localtime(now)) + secrets.token_hex(2), "when": now, "request": request,
             "file_sha256": file_sha, "record": rec}
     try:
-        folder().mkdir(parents=True, exist_ok=True)
-        tmp = folder() / f".{kept['id']}.{os.getpid()}"
-        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
-            json.dump(kept, f)
-        os.replace(tmp, folder() / f"{kept['id']}.json")
+        if drawn and not flame.problems(drawn):
+            write_new(flame_file(kept["id"]), drawn)
+        write_new(folder() / f"{kept['id']}.json", kept)
     except OSError as err:
         print(f"Not saved in the history: {err}", file=sys.stderr)
         kept["id"] = None
@@ -517,6 +540,11 @@ def answer_text(k, bold=lambda s: s) -> str:
                         for l in sorted(rec["lines"], key=lambda l: -l["share"])[:5]], right=(1,))
     if rec.get("operations"):
         out += ["", bold("What it waited for and called")] + operation_lines(rec["operations"])
+    if rec.get("memory"):
+        import flames
+        got = flames.memory(k)
+        if got:
+            out += ["", *flames.lines_text(got, bold)]
     if rec.get("energy"):
         e = rec["energy"]
         fast = f", {e['fast'] / e['joules']:.0%} of it on the fast cores" if e["fast"] is not None and e["joules"] else ""
@@ -542,6 +570,11 @@ def answer_text(k, bold=lambda s: s) -> str:
     look = closer(k)
     if look:
         out += ["", bold("Look closer")] + [x for c in look for x in wrap(f"{text(c['text'])}:", "  ") + [f"    {pasteable(text(c['command']), False)}"]]
+    if k["id"] and flame_file(k["id"]).is_file():
+        import flames
+        with contextlib.suppress(Refused):          # a file of paths that can't be read costs the paths, not the answer
+            f = flame_of(k)
+            out += ["", bold("By path of calls"), *wrap(f"--width can be {', '.join(w['id'] for w in f['widths'])}:", "  "), f"    {pasteable(PROG, False)} flame {k['id']} --width {flames.chosen(f)['id']}"]
     more = [f"{len(rec[n])} {n if len(rec[n]) > 1 else n[:-1]}" for n in ("moves", "spans") if rec[n]]
     out += ["", (f"Saved as {k['id']}." if k["id"] else "Not saved.") + (f" It also holds {' and '.join(more)}: add --json." if more else "")]
     return "\n".join(out)
@@ -702,7 +735,9 @@ def main(argv=None):
     r = sub.add_parser("hardware", help="what can be explained here")
     r.add_argument("--json", action="store_true")
     import attempts
+    import flames
     attempts.add(sub)
+    flames.add(sub)
     args = ap.parse_args(argv)
     colour = sys.stdout.isatty() and not os.environ.get("NO_COLOR") and os.environ.get("TERM") != "dumb"
 
@@ -733,6 +768,8 @@ def main(argv=None):
             d = compare(a, b)
             print(json.dumps(d, indent=1) if args.json else compare_text(d, a, b, bold))
             return 0
+        if args.verb == "flame":
+            return flames.main(args, bold)
         if args.verb in attempts.VERBS:
             return attempts.main(args, bold)
         with quiet():

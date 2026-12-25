@@ -53,23 +53,45 @@ function watch(folder) {
   hooks.createHook({
     trackPromises: false,
     init(id, type) { if (!busy && type !== 'PROMISE') known.set(id, make(type)); },
-    before(id) { const t = time(); woke(known.get(id), t); last = time(); },
+    before(id) { const t = time(); woke(known.get(id), t); held(t); last = time(); },
     after() { last = time(); },
     destroy(id) { known.delete(id); },
   }).enable();
   channel('undici:request:create').subscribe(m => fetches.set(m.request, make('FETCH')));
   for (const c of ['undici:request:headers', 'undici:request:trailers']) channel(c).subscribe(m => woke(fetches.get(m.request), time()));
 
+  // V8's own sampler of the objects that are held: a copy when the heap is at a new height, and one at the end. Its sizes are already corrected for the sampling
+  const HEAP = 32768, heaps = [], memory = process.env.PERF_WHOLE_MEMORY !== '0';
+  let highest = 0, looked = start, spent = 0;
+  const pauses = [];
+  function heap(t) {                                    // V8 collects all garbage first, so this is a pause of ours
+    session.post('HeapProfiler.getSamplingProfile', (bad, got) => { if (!bad) heaps.push([t, got.profile.head]); });
+    const end = time();
+    pauses.push([t, end]);
+    spent += end - t;
+  }
+  function held(t) {
+    if (!memory || t - looked < 2e7 || spent > 5e7 + (t - start) / 20) return;           // at most every 20 ms and a twentieth of the time, between two turns of the event loop
+    looked = t;
+    const { used_heap_size: now } = require('v8').getHeapStatistics();
+    if (now < highest * 1.1 + 1e6) return;
+    highest = now;
+    if (heaps.length > 1) heaps.shift();
+    heap(t);
+  }
+
   const session = new Session();
   session.connect();
   session.post('Profiler.enable');
   session.post('Profiler.setSamplingInterval', { interval: 2000 });
   session.post('Profiler.start');
+  if (memory) session.post('HeapProfiler.startSampling', { samplingInterval: HEAP });
   ready = time();
   process.on('exit', () => {
     try {
+      if (memory) heap(time());
       session.post('Profiler.stop', (bad, got) => {
-        fs.writeFileSync(path.join(folder, `${process.pid}-${start}.js.json`), JSON.stringify({ pid: process.pid, start, ready, end: time(), wakes, profile: bad ? null : got.profile }), { mode: 0o600 });
+        fs.writeFileSync(path.join(folder, `${process.pid}-${start}.js.json`), JSON.stringify({ pid: process.pid, start, ready, end: time(), wakes, heaps, pauses, sampled: HEAP, profile: bad ? null : got.profile }), { mode: 0o600 });
       });
     } catch { /* the lines are missing then */ }
   });
