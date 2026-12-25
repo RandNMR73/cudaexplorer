@@ -167,6 +167,11 @@ class Pickles(unittest.TestCase):
         with self.assertRaisesRegex(ml_memory.NotASnapshot, "over 5,000,000"):
             ml_memory.read(pickle.dumps({"segments": [{"device": 0, "blocks": block}] * 10000, "device_traces": []}))
 
+    def test_the_timeline_says_where_a_snapshot_goes(self):
+        import trace_read
+        with self.assertRaisesRegex(trace_read.NotATrace, "explorer.py why mem_fine.pickle"):
+            trace_read.read(PLANTED / "mem_fine.pickle")
+
     def test_another_pickle_says_what_it_isnt(self):
         with self.assertRaisesRegex(ml_memory.NotASnapshot, "not a memory snapshot"):
             ml_memory.read(pickle.dumps([1, 2]))

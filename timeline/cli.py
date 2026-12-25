@@ -49,7 +49,7 @@ def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     argv = argv[1:] if argv[:1] == ["timeline"] else argv
     ap = argparse.ArgumentParser(prog="explorer.py timeline", description="Every SM, warp or thread over time: its stages and waits, what probably ended each wait, and the chain that set the run's length.")
-    ap.add_argument("what", nargs="?", help="a Helion, Intra-Kernel Profiler, Megakernels (.mkprof) or Chrome trace; an id from `history`, or `last`; nothing for the page's examples")
+    ap.add_argument("what", nargs="?", help="a Helion, Intra-Kernel Profiler, Megakernels (.mkprof), PyTorch, Nsight Systems (.sqlite) or other Chrome trace; an id from `history`, or `last`; nothing for the page's examples")
     ap.add_argument("--text", action="store_true", help="print it instead of opening the page")
     ap.add_argument("--json", action="store_true", help="the same as data; times are in ns")
     ap.add_argument("--port", type=int, default=None)

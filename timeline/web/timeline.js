@@ -366,7 +366,7 @@
     $("about").className = "help";
     $("about").replaceChildren(h("h2", {}, "Timeline"), h("p", {}, "Each row is one SM, core or thread, from the start of the run to its end. Solid is work, striped is waiting, and a thin line is time between stages."),
       h("dl", {}, [["Drag across", "Zoom to that part"], ["W, S or ⌘ scroll", "Zoom in and out"], ["A, D or shift scroll", "Move along"], ["0", "The whole run"], ["Click", "Choose a piece, and see what ended a wait"], ["[ and ]", "The piece before and after"], ["Enter", "Zoom to the chosen piece"], ["C", "Show what set the run's length"]].flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, b)])),
-      h("h3", {}, "What it opens"), h("p", {}, "Megakernels' .mkprof, Helion's timeline, Intra-Kernel Profiler's trace (choose its _summary.json with it), any Chrome trace, and any saved answer that kept its times. A file you open is read on this computer and sent nowhere."),
+      h("h3", {}, "What it opens"), h("p", {}, "Megakernels' .mkprof, Helion's timeline, Intra-Kernel Profiler's trace (choose its _summary.json with it), PyTorch's profiler, Nsight Systems' SQLite export, any other Chrome trace, and any saved answer that kept its times. A file you open is read on this computer and sent nowhere."),
       h("p", { style: "margin-top:12px" }, h("button", { class: "btn", onclick: () => $("about").close() }, "Close")));
     $("about").showModal();
   }

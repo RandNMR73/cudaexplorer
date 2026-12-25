@@ -306,4 +306,7 @@ def read(path, data=None) -> Trace:
                 return chrome({"traceEvents": [e for e in got if isinstance(e, dict)]})
     except (ValueError, KeyError, TypeError, IndexError, AttributeError, OverflowError, RecursionError) as err:
         raise NotATrace(f"{path.name} is damaged: {type(err).__name__}: {err}") from None
+    import plain_pickle
+    if plain_pickle.is_one(data):
+        raise NotATrace(f"{path.name} is a pickle, which has no timeline. If it is PyTorch's memory snapshot, this explains it: `python3 explorer.py why {path.name}`")
     raise NotATrace(f"{path.name} isn't in a format this reads. docs/PERF_TRACE.md lists them, with what to run in each tool.")
