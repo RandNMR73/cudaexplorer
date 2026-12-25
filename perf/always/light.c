@@ -1,5 +1,5 @@
-// Light recording: loaded into the person's program by perf/always/recorder.py. It looks now and then at the threads that used a core since the last look, adds the time each used to
-// the calls it is in, and keeps the sums in a small file that is replaced every minute. It wraps no function of the program and asks for no rights. recorder.py reads the files.
+// Light recording: loaded into the person's program by perf/always/recorder.py. It looks now and then at every thread. One that is running stands for the time since the look before; one that
+// sleeps stands for nothing, whatever it did a moment ago: its work would be charged to its sleep. windows.py scales the sums to the kernel's count. It keeps the sums in a small file that is replaced every minute. It wraps no function of the program and asks for no rights. recorder.py reads the files.
 //
 // Rules: never call malloc or take a lock while a thread is stopped, read other threads' memory only through the kernel, and use less of a core than BUDGET says.
 #include <errno.h>
@@ -8,6 +8,7 @@
 #include <mach-o/dyld.h>
 #include <mach-o/loader.h>
 #include <mach/mach_time.h>
+#include <math.h>
 #include <os/lock.h>
 #include <pthread.h>
 #include <signal.h>
@@ -27,6 +28,7 @@
 #define PAGE 16384ull
 #define ADDRESS 0x7fffffffffull
 #define MS 24000ull                 // ticks; recorder.py refuses other Macs
+#define FRESH 100000                // ns: a thread that has had its core for less than this has only just woken
 #define BUDGET 0.004                // of the time the program itself computes, or of the time that goes by when that is less: look less often above it
 
 typedef struct { uint64_t user, system, instructions, cycles, p_instructions, p_cycles, p_time, ready, wakeups, energy; } Counts;
@@ -37,6 +39,8 @@ typedef struct {
     uint64_t looks, samples, lost, stopped, interval, work, ended, threads;
     _Atomic uint64_t used;                          // bytes of the log after this page
     char program[1024];
+    uint64_t before[2];                             // ticks the process had used when we were loaded, in its first window: user, system
+    uint64_t switches[2];                           // context switches of the process at the two ends of the window
 } Head;
 enum { E_IMAGE = 1, E_CODE, E_STACK };
 
@@ -55,7 +59,7 @@ static struct { uintptr_t code; uint64_t id; int32_t first; } codes[4096];
 static struct { uint64_t base; const char *path; uint32_t seen; } images[IMAGES];
 static uint32_t image_count;
 static os_unfair_lock image_lock = OS_UNFAIR_LOCK_INIT, file_lock = OS_UNFAIR_LOCK_INIT;
-static struct { mach_port_t port; uint64_t tid, used; uintptr_t self, python; } known[KNOWN];
+static struct { mach_port_t port; uint64_t tid; uintptr_t self, python; } known[KNOWN];
 static int count;
 static mach_port_t looker;
 static int64_t handle_to_self;
@@ -100,7 +104,8 @@ static int open_window(void) {
     h->pid = getpid(); h->parent = getppid(); h->how = how; h->number = number; h->tick_num = tb.numer; h->tick_den = tb.denom;
     h->began = began;
     h->from = head_ ? head_->to : began;
-    if (head_) { h->first = head_->last; h->ours_first = head_->ours_last; }
+    if (head_) { h->first = head_->last; h->ours_first = head_->ours_last; h->switches[0] = h->switches[1] = head_->switches[1]; }
+    else { Counts c = {0}; counts(&c); h->before[0] = c.user; h->before[1] = c.system; }
     h->last = h->first; h->ours_last = h->ours_first; h->to = h->from;
     proc_pidpath(getpid(), h->program, sizeof h->program);
     if (base) munmap(base, FILE_SIZE);
@@ -111,7 +116,7 @@ static int open_window(void) {
     head_ = h;
     number++;
     __sync_synchronize();
-    h->magic = 0x31544847494cull;                  // "LIGHT1", last: a reader never takes half a header
+    h->magic = 0x32544847494cull;                  // "LIGHT2", last: a reader never takes half a header
     return 1;
 }
 static void close_window(void) {
@@ -121,7 +126,13 @@ static void close_window(void) {
     head_->ended = 1;
     rename(live, done);
 }
+static uint64_t switches(void) {
+    task_events_info_data_t e;
+    mach_msg_type_number_t n = TASK_EVENTS_INFO_COUNT;
+    return task_info(mach_task_self(), TASK_EVENTS_INFO, (task_info_t)&e, &n) ? 0 : (uint32_t)e.csw;
+}
 static void stamp(void) {
+    head_->switches[1] = switches();
     counts(&head_->last);
     counts_ours(&head_->ours_last);
     head_->work = atomic_load(&work);
@@ -185,7 +196,7 @@ static uint64_t code_out(uintptr_t code) {
     codes[k].code = code; codes[k].first = first; codes[k].id = id;
     return id;
 }
-static void add(const uint64_t *w, int native, int python, uint64_t user, uint64_t system) {
+static void add(const uint64_t *w, int native, int python, uint64_t user, uint64_t system, uint64_t fresh) {
     uint64_t h = 1469598103934665603ull;
     int n = native + python * 2;
     for (int i = 0; i < n; i++) h = mix(h, w[i]);
@@ -194,25 +205,26 @@ static void add(const uint64_t *w, int native, int python, uint64_t user, uint64
         k &= SLOTS - 1;
         if (slots[k].hash == h) {
             uint64_t *e = (uint64_t *)(base + slots[k].at);
-            e[1] += user; e[2] += system; e[3]++;
+            e[1] += user; e[2] += system; e[3]++; e[5] += fresh;
             return;
         }
         if (slots[k].hash) continue;
         for (int j = 0; j < native; j++) image_out(w[j]);
-        uint64_t *e = entry(E_STACK, 5 + n);
+        uint64_t *e = entry(E_STACK, 6 + n);
         if (!e) break;
-        e[0] = h; e[1] = user; e[2] = system; e[3] = 1; e[4] = native | (uint64_t)python << 32;
-        memcpy(e + 5, w, n * 8);
+        e[0] = h; e[1] = user; e[2] = system; e[3] = 1; e[4] = native | (uint64_t)python << 32; e[5] = fresh;
+        memcpy(e + 6, w, n * 8);
         slots[k].hash = h;
         slots[k].at = (uint8_t *)e - base;
-        written(5 + n);
+        written(6 + n);
         return;
     }
     head_->lost += user + system;
 }
 
 static struct { uint64_t user, system; } was[KNOWN];
-static int look_at(int k) {
+// since: ns that a look stands for. The gap must not depend on what the program does, or the beginning of each burst of work would be seen too seldom.
+static int look_at(int k, uint64_t since) {
     thread_extended_info_data_t x;
     mach_msg_type_number_t n = THREAD_EXTENDED_INFO_COUNT;
     if (thread_info(known[k].port, THREAD_EXTENDED_INFO, (thread_info_t)&x, &n)) {
@@ -222,12 +234,16 @@ static int look_at(int k) {
         was[k] = was[count];
         return 0;
     }
-    uint64_t used = x.pth_user_time + x.pth_system_time;
-    if (used == known[k].used) return 0;
+    if (x.pth_run_state != TH_STATE_RUNNING || !since) {
+        was[k].user = x.pth_user_time;
+        was[k].system = x.pth_system_time;
+        return 0;
+    }
     static uint64_t w[DEEP * 3], raw[DEEP * 2];
     int native = 0, frames = 0, python = 0;
     near[0].at = near[1].at = 0;
     uint64_t t0 = mach_absolute_time();
+    uint64_t lately = FRESH;
     if (thread_suspend(known[k].port)) return 0;
     arm_thread_state64_t s;
     n = ARM_THREAD_STATE64_COUNT;
@@ -262,6 +278,12 @@ static int look_at(int k) {
                     at = word((uintptr_t)copy + po_prev);
                 }
         }
+        // the kernel brings a running thread's times up to date when it is switched or stopped: what this reading adds to the one above is how long it has had its core.
+        // An interrupt on its core does the same, so some that ran for long look new. That is as likely in one function as in another.
+        lately = x.pth_user_time + x.pth_system_time;
+        n = THREAD_EXTENDED_INFO_COUNT;
+        thread_info(known[k].port, THREAD_EXTENDED_INFO, (thread_info_t)&x, &n);
+        lately = x.pth_user_time + x.pth_system_time - lately;
         thread_resume(known[k].port);
         head_->stopped += mach_absolute_time() - t0;
         // a leaf function's caller is only in lr: without it the function would seem to be called by its caller's caller
@@ -282,8 +304,9 @@ static int look_at(int k) {
         w[native + python * 2 + 1] = raw[i * 2 + 1];
         python++;
     }
-    if (native) add(w, native, python, x.pth_user_time - was[k].user, x.pth_system_time - was[k].system);
-    known[k].used = used;
+    uint64_t user = x.pth_user_time - was[k].user, system = x.pth_system_time - was[k].system;
+    system = system ? (uint64_t)((double)since * system / (user + system)) : 0;
+    if (native) add(w, native, python, since - system, system, lately < FRESH ? since : 0);
     was[k].user = x.pth_user_time;
     was[k].system = x.pth_system_time;
     head_->samples++;
@@ -308,7 +331,6 @@ static void refresh(void) {
         if (have || count >= KNOWN || thread_info(list[i], THREAD_IDENTIFIER_INFO, (thread_info_t)&id, &c)) { mach_port_deallocate(mach_task_self(), list[i]); continue; }
         known[count].port = list[i];
         known[count].tid = id.thread_id;
-        known[count].used = 0;
         known[count].self = id.thread_handle ? id.thread_handle + handle_to_self : 0;
         known[count].python = 0;
         was[count].user = was[count].system = 0;
@@ -329,15 +351,15 @@ static void *look(void *arg) {
     if (thread_info(looker, THREAD_IDENTIFIER_INFO, (thread_info_t)&id, &c)) return 0;
     handle_to_self = (int64_t)(uintptr_t)pthread_self() - (int64_t)id.thread_handle;
     count = 0;
-    uint64_t least = 20 * MS, gap = least, random = mach_absolute_time() | 1, stamped = 0, before = 0, checked = mach_absolute_time(), spent = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID), quiet = 0;
+    uint64_t least = 20 * MS, gap = least, random = mach_absolute_time() | 1, stamped = 0, before = 0, checked = mach_absolute_time(), spent = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID);
     const char *e = getenv("PERF_LIGHT_MS");
     if (e && atoi(e) > 0) least = gap = atoi(e) * MS;
     for (uint32_t i = 0; on; i++) {
         os_unfair_lock_lock(&file_lock);
         if (!on) { os_unfair_lock_unlock(&file_lock); break; }
-        if (i % 8 == 0 || quiet) refresh();
-        int active = 0;
-        for (int k = count - 1; k >= 0; k--) active += look_at(k);
+        if (i % 8 == 0) refresh();
+        uint64_t since = i ? gap * 125 / 3 : 0;
+        for (int k = count - 1; k >= 0; k--) look_at(k, since);
         head_->looks++;
         head_->interval = gap;
         uint64_t t = mach_absolute_time();
@@ -351,7 +373,6 @@ static void *look(void *arg) {
             if (stop || (control && wall / 1000000000ull > control[1] + 10 * (window_ns / 1000000000ull) + 60) || !open_window()) { on = 0; base = 0; os_unfair_lock_unlock(&file_lock); break; }
         }
         os_unfair_lock_unlock(&file_lock);
-        quiet = active ? 0 : quiet + 1;
         if (t - checked > 1000 * MS) {
             uint64_t s = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID);
             uint64_t own = (head_->last.user + head_->last.system) * 125 / 3;
@@ -364,10 +385,10 @@ static void *look(void *arg) {
             checked = t;
         }
         random ^= random << 13; random ^= random >> 7; random ^= random << 17;
-        uint64_t wait = gap;
-        if (quiet > 4) wait = gap * (quiet < 20 ? quiet : 20);          // nothing runs: look less often
-        if (wait > 250 * MS && gap < 250 * MS) wait = 250 * MS;
-        mach_wait_until(mach_absolute_time() + wait * 3 / 4 + random % (wait / 2 + 1));       // uneven, so as not to keep step with a loop of the program
+        // Gaps of any length, each as likely as if looks fell like rain (an exponential distribution). Nearly even ones keep step with a program that has about the same rhythm, and then see the same
+        // part of its work for seconds on end.
+        double wait = -log(((random >> 12) + 1) / 4503599627370497.0) * gap;
+        mach_wait_until(mach_absolute_time() + (uint64_t)(wait < 5.0 * gap ? wait : 5.0 * gap));
     }
     return 0;
 }

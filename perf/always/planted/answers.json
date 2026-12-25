@@ -13,6 +13,14 @@
   },
   "history": {"runs": 5000, "size at most MB": 40, "a search takes at most s": 1.0, "with a limit of 4 MB": "stays under it and keeps the newest run's lines"},
   "real": {
+  "bursts.c": {
+   "written": "2026-12-25, after a program that mostly sleeps was seen to have 97% of its processor time in its sleep, and before the recorder was changed",
+   "rounds": 400,
+   "asleep at most": 0.03,
+   "first and then together at least": 0.85,
+   "first's part of the two": "what the program's own clock says, about 0.75",
+   "within": 0.08
+  },
     "split.c": {"heavy": 0.75, "light": 0.25, "within": 0.05},
     "recorder's cost": {"instructions at most": 0.01, "time at most": 0.01},
     "git": {"commits": 12, "bad": 8, "doesn't build": 5, "function": "parse", "how": "the 8th change makes the program do 6.4% more work, all of it in parse; the 5th does not build; the whole is otherwise unchanged"},

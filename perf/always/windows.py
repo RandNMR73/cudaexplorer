@@ -9,10 +9,12 @@ from pathlib import Path
 from whole import memory
 from whole.names import LIBRARY_CODE, Names
 
-MAGIC, PAGE = 0x31544847494C, 16384
+MAGIC, PAGE = 0x32544847494C, 16384
 COUNTS = ("user", "system", "instructions", "cycles", "p_instructions", "p_cycles", "p_time", "ready", "wakeups", "energy")
 TIMES = ("user", "system", "p_time", "ready")
 IMAGE, CODE, STACK = 1, 2, 3
+FRESH = 100_000                     # ns, as in light.c
+BEFORE, UNSEEN = "(loading the program, before the recording began)", "(work the looks didn't see)"
 
 
 class Bad(Exception):
@@ -43,6 +45,9 @@ class Window:
         self.first, self.last, self.ours_first, self.ours_last = sets
         self.looks, self.samples, self.lost, self.stopped, self.interval, self.work, self.ended, self.threads, used = struct.unpack_from("<9Q", raw, at)
         self.program = raw[at + 72:at + 72 + 1024].split(b"\0")[0].decode("utf-8", "replace")
+        self.before = [v * num // max(1, den) for v in struct.unpack_from("<2Q", raw, at + 72 + 1024)]
+        a, b = struct.unpack_from("<2Q", raw, at + 72 + 1040)
+        self.switches, self.fresh = max(0, b - a), []
         self.images, self.codes, self.stacks = [], {}, []
         i, end = PAGE, min(len(raw), PAGE + used)
         while i + 8 <= end:
@@ -58,11 +63,52 @@ class Window:
                 t = i + 48
                 self.codes[ident] = (raw[t:t + a].decode("utf-8", "replace"), raw[t + a:t + a + b].decode("utf-8", "replace"), first, raw[t + a + b:t + a + b + c], version)
             elif kind == STACK:
-                _, user, system, n, size = struct.unpack_from("<5Q", raw, i)
+                _, user, system, n, size, fresh = struct.unpack_from("<6Q", raw, i)
                 native, python = size & 0xFFFFFFFF, size >> 32
-                w = struct.unpack_from(f"<{native + 2 * python}Q", raw, i + 40)
+                w = struct.unpack_from(f"<{native + 2 * python}Q", raw, i + 48)
+                self.fresh.append(fresh)
                 self.stacks.append((user, system, n, (w[:native], tuple(zip(w[native::2], w[native + 1::2])))))
             i += words * 8
+        self.unseen = self.scale()
+
+    def scale(self) -> int:
+        """Makes the sums of the looks add up to what the kernel counted, and returns the ns that no look stands for. A look is a sample: with n of them the sum is off by about 1 part in √n.
+        When much more is missing than that, it is work the looks couldn't see, such as threads that lived for a moment, and it isn't shared out over what was seen."""
+        d = self.spent()
+        true = max(0, d["user"] + d["system"] - sum(self.before))
+        got, n = sum(u + s for u, s, _, _ in self.stacks), sum(k for _, _, k, _ in self.stacks)
+        if not got or true > got * (1 + 3 / n ** 0.5):
+            return true - got
+        # macOS wakes a sleeping program together with us, to save power, so it is met at the edge of its sleep and at the start of its work too often. Two counts of the kernel limit that:
+        # calls into it can't have more than its own time, and work just begun can't have more than FRESH for each time a thread was woken.
+        parts = []
+        for (u, s, _, stack), new in zip(self.stacks, self.fresh):
+            call = self.path_of(stack).endswith("/libsystem_kernel.dylib")
+            parts.append((u + s, 0, 0) if call else (0, min(new, u + s), u + s - min(new, u + s)))
+        have, left, scale = [sum(p[i] for p in parts) for i in range(3)], true, [0.0, 0.0, 0.0]
+        for i, most in ((0, max(0, d["system"] - self.before[1])), (1, self.woken() * FRESH), (2, true)):
+            rest = sum(have[i:])
+            scale[i] = left / rest if rest else 0.0
+            if i < 2 and have[i] * scale[i] > most and rest > have[i]:
+                scale[i] = most / have[i]
+            left -= have[i] * scale[i]
+        out = []
+        for (u, s, k, stack), p in zip(self.stacks, parts):
+            f = sum(a * b for a, b in zip(p, scale)) / (u + s) if u + s else 0.0
+            out.append((round(u * f), round(s * f), k, stack))
+        self.stacks = out
+        return 0
+
+    def woken(self) -> int:
+        """How often a thread of the program was woken. The kernel counts wake-ups by a timer or a device, and each look is one of them. Those by another thread aren't counted: what is left of the
+        switches stands for them. In tests a look came with up to 3 switches and a timed sleep with up to 5 (Apple M3, macOS 15.8)."""
+        timed = max(0, self.last["wakeups"] - self.first["wakeups"] - self.looks)
+        return timed + max(0, self.switches - 3 * self.looks - 5 * timed)
+
+    def path_of(self, stack) -> str:
+        """The file with the code the thread was in."""
+        at = max((i for i in self.images if stack[0] and i[0] <= stack[0][0]), default=(0, ""))
+        return at[1]
 
     def spent(self) -> dict:
         """What the process used in this window, without the recorder's own part."""
@@ -117,7 +163,8 @@ class Symbols:
                 t = self.built(path, w.end / 1e9)
                 for pc in pcs:
                     self.known[path, t, pc - base] = n.known[pc]
-        return [(w, [(u, s, k, memory.frames_of(n, stack, plumbing=False)) for u, s, k, stack in w.stacks]) for w, (n, _) in zip(windows, names)]
+        return [(w, [(u, s, k, memory.frames_of(n, stack, plumbing=False)) for u, s, k, stack in w.stacks] + [(ns, 0, 0, [(name, "", 0, "part")]) for ns, name in ((sum(w.before), BEFORE), (w.unseen, UNSEEN)) if ns])
+                for w, (n, _) in zip(windows, names)]
 
 
 def place(frames) -> tuple:

@@ -18,7 +18,9 @@ The page is `/profile/time.html` (**Over time** on the program profiler). Agents
 
 ## Recording
 
-Each 20 ms the recorder looks at the threads that used the processor since its last look, and charges each path of calls with the processor time the kernel counted, not with a number of looks. It reads the
+About every 20 ms, at random moments, the recorder looks at every thread. One that is running stands for the time between looks, one that sleeps for nothing, and the sums are scaled to the processor time the
+kernel counted. Work the looks can't have seen, such as threads that lived for a moment, is shown as that and isn't shared out. A few looks say little: one minute of a program that works a fifth of the
+time has some 400 at its work, so a function with half of it is known to about 5 points. It reads the
 stacks of native programs and of Python 3.9, 3.11 and 3.13 to 3.15. When its own work passes its budget it looks less often. It prints its cost at the end, measured: its thread's processor time and
 instructions against the program's.
 It sees processor time only; for waiting, memory and locks use [`why`](PERF_WHOLE.md).

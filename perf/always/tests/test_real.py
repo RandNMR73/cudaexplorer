@@ -59,6 +59,27 @@ class Real(unittest.TestCase):
         run = json.loads(self.ask("history", "--runs", "--json").stdout)["versions"][0]
         self.assertEqual((run["program"], run["version"], run["labels"], run["runs"]), ("split", "one", {"size": "8"}, 1))
 
+    def test_bursts(self):
+        """A program that works for a moment and sleeps: its work belongs to the functions that did it, not to the sleep it was in when somebody looked."""
+        want = SAID["bursts.c"]
+        subprocess.run(["clang", "-O2", "-g", str(PLANTED / "bursts.c"), "-o", str(self.tmp / "bursts")], check=True)
+        from always.store import Store
+        for less, rounds in ((1, want["rounds"]), (4, 4 * want["rounds"])):
+            with self.subTest(less=less):
+                # one recording has some 100 looks at the work, so chance alone moves its answer by 0.08 or so: twelve at once are taken together, for 0.025
+                jobs = [subprocess.Popen([sys.executable, str(EXPLORER), "record", "--version", f"{less}", "--run", "./bursts", str(rounds), str(less)], cwd=self.tmp, env=self.env,
+                                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True) for _ in range(12)]
+                clocks = [list(map(int, p.communicate(timeout=120)[0].split())) for p in jobs]
+                a, b = sum(c[0] for c in clocks), sum(c[1] for c in clocks)
+                with Store(self.tmp / "home/history.db") as s:
+                    rows = {r["name"]: r["own"] for r in s.functions(program="bursts", version=f"{less}")}
+                total, both = sum(rows.values()), rows["first"] + rows["then"]
+                asleep = sum(v for k, v in rows.items() if "wait" in k or "sleep" in k) / total
+                print(f"  bursts/{less}: asleep {asleep:.3f}, first and then {both / total:.3f}, first of the two {rows['first'] / both:.3f}, by its own clock {a / (a + b):.3f}", file=sys.stderr)
+                self.assertLess(asleep, want["asleep at most"])
+                self.assertGreater(both / total, want["first and then together at least"])
+                self.assertAlmostEqual(rows["first"] / both, a / (a + b), delta=want["within"])
+
     def test_life(self):
         """It is in status while it runs, --stop ends the recording and not the program, and nothing is left."""
         (self.tmp / "loop.py").write_text("import time\nt = time.time()\ndef spin():\n    return sum(i * i for i in range(20000))\nwhile time.time() - t < 12:\n    spin()\nprint('end')\nraise SystemExit(5)\n")
