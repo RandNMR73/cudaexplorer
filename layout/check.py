@@ -28,9 +28,10 @@ def judge(case, doc):
     """What is wrong with an answer, in words. Empty: right."""
     bad = []
     top = next((o for o in doc["objects"] if o["id"]), None)
-    if case.get("data"):
-        if not top or top["name"] != case["data"]:
-            bad.append(f"it blames {top and top['name']}, not {case['data']}")
+    names = [case["data"]] if isinstance(case.get("data"), str) else case.get("data") or []
+    if names:
+        if not top or top["name"] not in names:
+            bad.append(f"it blames {top and top['name']}, not {' or '.join(names)}")
         elif case.get("type") and (top["type"] or "").split("::")[-1] != case["type"]:
             bad.append(f"it takes the type for {top['type']}")
         for f in case.get("fields", []):
@@ -42,12 +43,14 @@ def judge(case, doc):
         bad.append(f"it recommends {said[0]['id']} and should recommend nothing")
     if want and (not said or said[0]["id"] not in want):
         bad.append(f"it recommends {said[0]['id'] if said else 'nothing'}, not {' or '.join(want)}")
-    if want and said and case.get("data") and said[0]["object"] != case["data"]:
+    if want and said and case.get("data") and said[0]["object"] not in names:
         bad.append(f"it wants {said[0]['object']} changed")
     for w in case.get("worse", []):
         t = next((t for t in doc["tried"] if t["id"] == w and t["name"] == case["data"]), None)
         if not t or t["verdict"] != "worse":
             bad.append(f"it doesn't turn down {w}" + (f" ({t['verdict']})" if t else ""))
+    if case.get("blocked") and not (said and said[0]["try"].startswith("Don't change")):
+        bad.append("it doesn't say that the layout can't be changed")
     for s in case.get("says", []):
         if not any(n["id"] == s for n in doc["next"]):
             bad.append(f"it doesn't say {s}")
