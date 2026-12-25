@@ -79,3 +79,9 @@ def ops(text):
     if re.match(r"(add|sub|mul|addp|[su]q?(add|sub)|[su]r?hadd|[su]hsub|[su](add|sub)[lw]2?|[su]addlp|[su]mull2?|sqdmull2?|sqr?dmulh|[su]abdl?2?|[su](max|min)p?)$", base):
         return who, form, "add", n
     return None
+
+
+def beside(op, text):
+    """An instruction on vector or floating-point registers that does no operation and touches no memory: a copy, a shuffle, a conversion, a comparison."""
+    first = op.args[0] if op.args else ""
+    return bool(not op.mem and op.kind not in ("branch",) and re.match(r"(v\d+|[bhsdq]\d+)\b", first) and not ops(text))

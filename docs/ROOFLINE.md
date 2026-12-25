@@ -60,7 +60,8 @@ one, and a mix of reads and writes worked out from each alone.
 
 ## Tested against
 
-`roofline/tests/programs/expected.json` holds answers worked out by hand before the first run. Two were wrong. They are still there, with what was wrong and the corrected working beside them.
+`roofline/tests/programs/expected.json` holds answers worked out by hand before the first run. Three things in it were wrong: the bytes of the blocked multiply, how close the
+polynomial comes to its ceiling, and the first explanation of why it doesn't. They are still there, with the corrected working beside them.
 
 | Program | Operations | Bytes |
 | --- | --- | --- |
@@ -68,7 +69,8 @@ one, and a mix of reads and writes worked out from each alone.
 | triad that fits L1 | exact | exact, nothing below L1 |
 | matrix multiply, 256 × 256 | exact | exact at L1, 0.4% more than expected at L2 |
 | the same in blocks of 32 | exact | my L2 answer was wrong; the corrected one matches |
-| polynomial in registers | exact | exact |
+| polynomial in registers | exact | exact. It reaches 48% of the ceiling, because half of its vector instructions are copies |
+| sixteen sums in registers, no copies | exact | exact. Predicted above 70%, reached 87% |
 | three loops | exact, for each loop | exact at L1, for each loop |
 | pointer chase | none, as expected | exact at L1 |
 | one field of a struct, on an L4 | as worked out from the source | as worked out |

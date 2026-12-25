@@ -152,6 +152,10 @@ def steps(point, chip, cores, ls, ghz=None) -> list:
                 if sec < by["arithmetic"]["seconds"]:
                     out.append({"id": "unit", "do": "The matrix unit, through Apple's Accelerate library.", "most": _left(T, max([sec, *(x["seconds"] for x in ls if x["id"] not in ("arithmetic", "l1"))])),
                                 "if": "the loop is a matrix multiply. It is the only thing that unit was measured with here.", "lifts": "arithmetic"})
+    did, other = sum((point.get("turns") or {}).values()), point.get("beside") or 0
+    if did and other > 0.25 * did and near("arithmetic") and by["arithmetic"]["seconds"] < NEAR * T:
+        out.append({"id": "copies", "do": f"Fewer copies, shuffles and conversions between vector registers: {other:,.0f} beside {did:,.0f} instructions of arithmetic.", "most": _left(T, _least(ls)),
+                    "if": "they take the same units as the arithmetic. On an Apple M3 copies did, in a polynomial whose multiply-adds each needed a fresh copy of a constant: written so that each result stays where it is added up, it went from 48 to 87% of the ceiling.", "lifts": "arithmetic"})
     for i, level in enumerate(levels):
         x = by.get(level)
         if not x or level in ("l1", "shared") or x["seconds"] < 0.2 * T or not near(level):
@@ -301,6 +305,10 @@ def compare(before, after) -> dict:
     """Two attempts at one point, each with its reading: what changed, in words and numbers."""
     a, b = before["point"], after["point"]
     out = {"faster": a["seconds"] / b["seconds"] if a.get("seconds") and b.get("seconds") else None, "changes": []}
+    turned = a["cycles"] / b["cycles"] if a.get("cycles") and b.get("cycles") else None
+    if turned and out["faster"] and not 0.95 < out["faster"] / turned < 1.05:              # the clock was not the same, and that is no work of the code's
+        out["changes"].append(f"The core's clock differed: {a['cycles'] / a['seconds'] / 1e9:.2f} GHz before, {b['cycles'] / b['seconds'] / 1e9:.2f} GHz now, so the seconds say {out['faster']:.2f}x. Counted in cycles, which the code decides, it is {turned:.2f}x.")
+        out["seconds_say"], out["faster"] = out["faster"], turned
     ops = [sum((p.get("ops") or {}).values()) for p in (a, b)]
     if ops[0] and ops[1] and abs(ops[1] / ops[0] - 1) > 0.02:
         out["changes"].append(f"It does {_times(ops[1] / ops[0]) if ops[1] > ops[0] else _pct(ops[1] / ops[0]) + ' of'} the operations it did.")
@@ -316,5 +324,5 @@ def compare(before, after) -> dict:
         x, y = ra["limits"][0], rb["limits"][0]
         out["changes"].append(f"It was at {_pct(min(1, x['share']))} of {x['what']}; now it is at {_pct(min(1, y['share']))} of {y['what']}." if x["what"] != y["what"] else f"{x['what'][:1].upper()}{x['what'][1:]}: {_pct(min(1, x['share']))} before, {_pct(min(1, y['share']))} now.")
     f = out["faster"]
-    out["says"] = ("One of the two has no time." if not f else f"{_times(f)} faster." if f > 1.03 else f"{_times(1 / f)} slower." if f < 0.97 else "The same time, within 3%.")
+    out["says"] = ("One of the two has no time." if not f else f"{_times(f)} faster." if f > 1.03 else f"{_times(1 / f)} slower." if f < 0.97 else f"The same {'number of cycles' if 'seconds_say' in out else 'time'}, within 3%.")
     return out

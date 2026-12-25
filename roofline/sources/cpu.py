@@ -368,7 +368,7 @@ def levels():
 def _did(did, every, rows):
     """What a stretch of the run did: operations by kind, instructions, whole-number arithmetic, bytes, calls out."""
     ops, count, whole, calls, load, store, br, bw = Counter(), 0, 0, Counter(), 0, 0, 0, 0
-    turns = Counter()
+    turns, beside = Counter(), 0
     for k, n in did["blocks"].items():
         a, b = every[int(k)]
         for r in rows[a:b]:
@@ -380,11 +380,12 @@ def _did(did, every, rows):
                 op = arm64.decode(r["text"])
                 goal = r["text"].partition("\t")[2].strip()
                 what = r["what"] = (arm_ops.ops(r["text"]), arm_ops.whole_number(op), goal if r["op"] in ("bl", "blr") else None,
-                                    (op.mem.size, op.mem.does) if op.mem else None)
+                                    (op.mem.size, op.mem.does) if op.mem else None, arm_ops.beside(op, r["text"]))
             if what[0]:
                 ops[".".join(what[0][:3])] += n * what[0][3]
                 turns[".".join(what[0][:3])] += n
             whole += n if what[1] else 0
+            beside += n if what[4] else 0
             if what[2]:
                 calls[what[2]] += n
             if what[3]:
@@ -393,7 +394,7 @@ def _did(did, every, rows):
                     load, br = load + n, br + n * size
                 if "w" in does:
                     store, bw = store + n, bw + n * size
-    return {"ops": dict(ops), "turns": dict(turns), "instructions": count, "whole": whole, "calls": dict(calls), "loads": load, "stores": store, "read": br, "written": bw}
+    return {"ops": dict(ops), "turns": dict(turns), "instructions": count, "whole": whole, "beside": beside, "calls": dict(calls), "loads": load, "stores": store, "read": br, "written": bw}
 
 
 def _point(ident, name, line, did, seconds, cycles, sim, own, kind, lib, other=None):
@@ -408,7 +409,7 @@ def _point(ident, name, line, did, seconds, cycles, sim, own, kind, lib, other=N
         for k in own:
             bytes_[k] = {"read": None, "written": None, "source": "unknown"}
     return {"id": ident, "name": name, "line": line, "seconds": seconds, "cycles": cycles, "time": kind, "ops": did["ops"], "turns": did["turns"], "ops_source": "counted", "loads": did["loads"], "stores": did["stores"],
-            "instructions": did["instructions"], "whole_number": did["whole"], "bytes": bytes_, "calls": lib}
+            "instructions": did["instructions"], "whole_number": did["whole"], "beside": did["beside"], "bytes": bytes_, "calls": lib}
 
 
 def _run(tmp, n, given, args, seconds):

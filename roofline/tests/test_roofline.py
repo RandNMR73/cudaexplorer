@@ -122,6 +122,18 @@ class Reading(unittest.TestCase):
         self.assertTrue(any("18,000,000,000 before, 4,000,000,000 now" in x for x in got["changes"]))
 
 
+    def test_a_faster_clock_is_no_gain(self):
+        a, b = (point(s, {"f32.vector.fma": 10e9}, l1=1e9) | {"cycles": 3e9} for s in (2.0, 1.0))
+        got = reading.compare({"point": a, "reading": self.read(a)}, {"point": b, "reading": self.read(b)})
+        self.assertEqual((got["faster"], got["says"]), (1.0, "The same number of cycles, within 3%."))
+        self.assertIn("clock differed: 1.50 GHz before, 3.00 GHz now", got["changes"][0])
+
+    def test_copies_are_named_when_they_are_many(self):
+        p = point(1.0, {"f32.vector.fma": 50e9}, l1=1e9)
+        self.assertIn("copies", self.ids(self.read(p | {"beside": 50e9 / 8})))
+        self.assertNotIn("copies", self.ids(self.read(p | {"beside": 10})))
+
+
 class Ceilings(unittest.TestCase):
     def test_every_ceiling_says_where_it_is_from(self):
         for x in ceilings.every():
@@ -291,8 +303,10 @@ class HandWorked(unittest.TestCase):
 
     def test_a_polynomial(self):
         want = KNOWN["programs"]["polynomial"]
-        for file in ("polynomial", "polynomial_wide"):
-            self.check(self.counted(file, want["n"])["points"][0], want)
+        for file, copies in (("polynomial", True), ("polynomial_wide", True), ("sums", False)):
+            p = self.counted(file, want["n"])["points"][0]
+            self.check(p, want)
+            self.assertEqual(p["beside"] >= sum(p["turns"].values()), copies, file)          # a copy for each multiply-add, or none
 
     def test_three_loops(self):
         want = KNOWN["programs"]["three_loops"]

@@ -25,6 +25,7 @@
 | `ops_source` | `measured`, `counted`, `simulated`, `modelled` or `unknown` |
 | `bytes` | `{level: {read, written, source, range, fetched_for_stores}}` |
 | `whole_number` | whole-number instructions in ordinary registers. Most of them find addresses, so they aren't operations here |
+| `beside` | instructions on vector registers that do no operation: copies, shuffles, conversions, comparisons |
 | `at_least` | true when the recording was cut: everything is the least there was |
 | `own` | limits that came with it: `{id, what, seconds, count, ceiling_source}` |
 | `intensity`, `rate` | operations a byte at each level, and operations a second |

@@ -21,4 +21,8 @@
   "matmul_blocked_l1": {"file": "matmul_blocked", "n": 256, "ops": 33554432, "bytes": {}, "l1_at_most": 203423744,
     "how": "The answer above is the source as written. At -O3 the compiler keeps c in registers over some turns, so fewer bytes move. It can only be less, never more."},
   "polynomial": {"n": 4096, "at_least": 0.4,
-    "how": "Wrong above: each of the 16 multiply-adds needs the one before it, and they take 4 cycles each. A core holds only so many waiting instructions, so not enough elements overlap to fill four units. polynomial_wide works on four vectors at once and should come closer."}}}
+    "how": "Wrong above: each of the 16 multiply-adds needs the one before it, and they take 4 cycles each. A core holds only so many waiting instructions, so not enough elements overlap to fill four units. polynomial_wide works on four vectors at once and should come closer."},
+  "polynomial_again": {"file": "polynomial", "n": 4096,
+    "how": "The reason in the entry above was wrong too: polynomial_wide takes as many cycles as polynomial. A vector multiply-add overwrites the number it adds to, so the compiler copies the constant before each one: 16 copies beside 16 multiply-adds. 32 instructions on 4 units are 8 cycles a vector, and about 8.7 were measured. So the copies take half of the units."},
+  "sums": {"n": 4096, "ops": 131072, "bytes": {"l1": 32768, "l2": 0, "mem": 0}, "at_least": 0.7,
+    "how": "Written before its first run, to test that. p = p + t * 0.25 sixteen times keeps its sum in the register it overwrites, so there is nothing to copy. Eight vectors at once: a unit's 4 cycles x 4 units need 16 at work, which is two turns of the loop. It should pass 0.7 of the ceiling."}}}
