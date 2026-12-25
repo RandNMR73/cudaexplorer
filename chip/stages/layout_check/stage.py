@@ -84,7 +84,7 @@ def check(job, layout, gates) -> dict:
         else:
             klayout(scripts / "def2stream.py", "--design-name", top, "--in-def", layout / "route.def", "--in-files", p.path(kit.gds), "--out-file", out / "route.gds", "--tech-file", technology(p, tmp), what="Writing the layout file")
             # The last piece of a port's wire comes out as a marker only, which no factory makes into metal
-            klayout(Path(__file__).with_name("kl.py"), "metal", out / "route.gds", *PORTS[kit.name], what="Writing the ports")
+            read(klayout, tmp, "metal", out / "route.gds", *PORTS[kit.name], what="Writing the ports")
         found = rules(job, p, klayout, scripts, tmp)
         job.say("Reading the layout's own names…")
         m = Map(p, layout)
@@ -94,6 +94,12 @@ def check(job, layout, gates) -> dict:
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     return told(job, record, p, layout, found, wiring, logical, m)
+
+
+def read(klayout, tmp, *args, what):
+    """What kl.py answers. Through a file, since what a program prints is cut when it is long, and a large layout's answer is."""
+    klayout(Path(__file__).with_name("kl.py"), tmp / "answer.json", *args, what=what)
+    return json.loads((tmp / "answer.json").read_text())
 
 
 def technology(p, tmp) -> Path:
@@ -118,7 +124,7 @@ def rules(job, p, klayout, scripts, tmp) -> dict:
     said = klayout(scripts / "klayout_drc.py", "--deck", deck, "--in-gds", job.out / "route.gds", "--report-file", job.out / "rules.lyrdb", what="The check of the rules")
     if "Total violations" not in said:
         raise Refused(f"The check of the rules ended without a result: {said.strip()[-300:]}")
-    got = json.loads(klayout(Path(__file__).with_name("kl.py"), "rules", job.out / "rules.lyrdb", job.out / "route.gds", what="Reading the report").splitlines()[-1])
+    got = read(klayout, tmp, "rules", job.out / "rules.lyrdb", job.out / "route.gds", what="Reading the report")
     got["left_out"] = bool(switch and switch[1] == "False" and not all_)
     return got
 
@@ -134,17 +140,17 @@ def same(job, p, klayout, scripts, layout, top, m, tmp) -> dict:
     netlist.unlink()
     if not re.search("Netlists match|Netlists don't match", said):
         raise Refused(f"The comparison of the wiring ended without a result: {said.strip()[-300:]}")
-    got = json.loads(klayout(Path(__file__).with_name("kl.py"), "same", job.out / "wiring.lvsdb", what="Reading the comparison").splitlines()[-1])
+    got = read(klayout, tmp, "same", job.out / "wiring.lvsdb", what="Reading the comparison")
     # KLayout's comparison takes no notice of the block's own ports: a wire cut between a port and its first cell would pass. So each port is asked which cells its wire reaches
     pins = [q for q in m.d.pins if q[2] != "INOUT" and q[3] in METAL[p.kit.name]]
     (tmp / "ports.json").write_text(json.dumps([[q[0], f"{METAL[p.kit.name][q[3]]}/{PORTS[p.kit.name][1]}", (q[4] + q[6]) / 2 / m.u, (q[5] + q[7]) / 2 / m.u] for q in pins]))
-    reached = json.loads(klayout(Path(__file__).with_name("kl.py"), "ports", job.out / "wiring.lvsdb", tmp / "ports.json", what="Reading the ports").splitlines()[-1])
+    reached = read(klayout, tmp, "ports", job.out / "wiring.lvsdb", tmp / "ports.json", what="Reading the ports")
     lost = []
     for q in pins:
         want = {c for c, _ in m.d.nets.get(q[1], ([],))[0] if c in m.d.cells}
         # A cell without inputs gives a constant: inside it, its output is power or ground itself
         constant = any("input" not in p.library.cells[m.d.cells[c][0]].pins.values() for c in want if m.d.cells[c][0] in p.library.cells)
-        for name, cells in (x or ["", []] for x in reached.get(q[0], [None])):
+        for name, cells in (reached["wires"].get(x, ["", []]) for x in reached["ports"].get(q[0], [None])):
             have = {m.cell(at) for at in cells}
             if have != want and not (constant and re.search(r"\b(VSS|VDD|VGND|VPWR)\b", name)):
                 lost.append({"port": q[0], "net": q[1], "box": [v / m.u for v in q[4:]], "missing": sorted(want - have), "extra": sorted(str(c) for c in have - want)})
@@ -288,7 +294,7 @@ def told(job, record, p, layout, found, wiring, logical, m) -> dict:
     row = lambda name, result, what, leaves: [name, result, what, leaves]                                        # noqa: E731
     tables = [{"title": "What was checked", "columns": ["Check", "Result", "What it covers", "What it leaves out"], "source": "counted", "rows": [
         row("Rules of the process", f"{n:,} broken" if n else "None broken", f"{ran} rules on widths, distances, areas and overlaps" + (" of metal and vias, and the drawing grid" if found["left_out"] else ""),
-            ("The transistor layers: the rule file skips them unless transistors=1. " if found["left_out"] else "") + "Density, antennas, pads, seal ring"),
+            ("The transistor layers: the rule file skips them unless transistors=true. " if found["left_out"] else "") + "Density, antennas, pads, seal ring"),
         row("Layout against netlist", ("The same circuit" if wiring["match"] else "Not the same") if wiring else "Not run", "Transistors and wires read back from the shapes, against the netlist after routing and the library's own circuits, and every port's wire" if wiring else
             f"Nothing: there are no files for it for {kit.name}", "Where power comes in, resistance and capacitance, and whether a wire is thick enough"),
         row("Logic after routing", {"pass": "The same as the gates", "fail": "Not shown to be the same", "unknown": "Not settled"}[logical["status"]], "Every register's and output's next value, by proof", "Which clock each register gets, and all timing")]}]

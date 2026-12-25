@@ -35,14 +35,14 @@ A design that doesn't fit fails, with the step, OpenROAD's own words, and what t
 ## Layout checks
 
     python3 explorer.py chip layout_check FOLDER                      the finished layout, held to the process's rules and to the netlist
-    python3 explorer.py chip layout_check FOLDER transistors=1        with the rules of the transistor layers too
+    python3 explorer.py chip layout_check FOLDER transistors=true        with the rules of the transistor layers too
 
 It writes the final layout file, `route.gds`, with KLayout, and checks it three ways. It needs KLayout's Python package and three scripts of OpenROAD-flow-scripts. The process's rule files are run where they
 are, by KLayout's own Python; none is copied here.
 
 | Check | What it covers | What it leaves out |
 | --- | --- | --- |
-| Rules of the process (DRC) | widths, distances, areas, overlaps and the drawing grid, for the rules in the public file | The transistor layers of sky130hd, unless `transistors=1`. Density, antennas, pads, the seal ring, and every rule that the public file doesn't have |
+| Rules of the process (DRC) | widths, distances, areas, overlaps and the drawing grid, for the rules in the public file | The transistor layers of sky130hd, unless `transistors=true`. Density, antennas, pads, the seal ring, and every rule that the public file doesn't have |
 | Layout against netlist (LVS) | transistors and wires read back from the shapes, against the netlist after routing with the library's own circuits. KLayout takes no notice of the block's ports, so each port is also asked which cells its wire reaches | where power comes in, resistance and capacitance, and whether a wire can carry its current. asap7 has no files for this, so there the result is never a pass |
 | Logic after routing | a solver's proof that each register's and output's next value is what the Gates netlist gives | which clock each register gets, and all timing |
 

@@ -123,6 +123,15 @@ class Checks(unittest.TestCase):
         self.assertEqual(set(r["data"]["by_rule"]), {"m3.6"})
         self.assertIn("A piece of met3 is too small: its area is less than 0.24 µm²", r["messages"][0]["text"])
 
+    def test_answers_longer_than_a_tool_may_print(self):
+        """A layout of 3,000 cells made the list of what each port reaches so long that it was cut, and the checks broke on it."""
+        was, stages.MOST_SAID = stages.MOST_SAID, 1000
+        try:
+            r = stages.run("layout_check", self.design)
+        finally:
+            stages.MOST_SAID = was
+        self.assertEqual((r["status"], r["data"]["wiring"]["ports"]), ("pass", self.clean["data"]["wiring"]["ports"]), r["answer"])
+
     def test_names_that_differ_in_case_and_a_design_without_a_clock(self):
         d = folder.add(designs.ripple(Path(TMP).resolve()))
         for s in ("gates", "layout"):
