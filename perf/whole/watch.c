@@ -82,7 +82,7 @@ typedef struct {
     int busy;
     uint32_t left;              // allocations until the next timed one
     uint64_t allocs, frees, locks, named;
-    uint64_t last_key, last_stack;
+    struct { uint64_t key, stack; } last[32];       // paths of calls that were written lately, by place_key
     uint64_t instead;           // the stack of whoever a call waited for, when that isn't this thread
     uint32_t live;
     int64_t until;              // memory.h: bytes until the next allocation that is written down, and what they were drawn with
@@ -91,6 +91,7 @@ typedef struct {
     int forking;
     Many many[16];
     uint32_t seen[SEEN], code[256];
+    struct { uintptr_t code, file; uint64_t id, gone; } known[64];      // code whose identity this thread worked out, and wrote, when `gone` codes had been freed
 } T;
 
 static T *all;
@@ -159,13 +160,13 @@ static T *me(void) {
         }
     }
     uint32_t g = generation;
-    if (t->generation != g) { memset(t->seen, 0, sizeof t->seen); memset(t->code, 0, sizeof t->code); t->allocs = t->frees = t->locks = t->named = 0; }
+    if (t->generation != g) { memset(t->seen, 0, sizeof t->seen); memset(t->code, 0, sizeof t->code); memset(t->known, 0, sizeof t->known); t->allocs = t->frees = t->locks = t->named = 0; }
     t->generation = g;
     t->at = t->end = 0;
     t->busy = 0;
     t->live = 0;
     t->python = 0;
-    t->last_key = 0;
+    memset(t->last, 0, sizeof t->last);
     t->left = ALLOC_EVERY;
     t->until = t->mean = t->inside = t->forking = 0;
     t->took[0] = t->took[1] = t->bytes[0] = t->bytes[1] = 0;
@@ -182,6 +183,7 @@ static void *(*py_this)(void);
 static uint8_t *py_runtime;
 static void *py_code_type;
 #define CODE_HEAD 192               // the part of a code object that is read to tell which it is
+static _Atomic uint64_t codes_gone; // how many code objects memory.h's py_free has seen freed
 static int py;                      // 0 none, 9, 11, 12, 13...
 static uint64_t po_frame, po_prev, po_exec, po_instr, po_file, po_name, po_table, po_first, po_code, po_bytes_size, po_bytes, po_ascii, po_length;
 
@@ -278,10 +280,16 @@ static int python_frames(T *t, T *owner, uint64_t *out, int safe) {
         uint8_t copied[CODE_HEAD];
         if (code && safe) head = peek(code, copied, sizeof copied) ? (uintptr_t)copied : 0;
         if (head && word(head + 8) == (uintptr_t)py_code_type) {
-            uint64_t id = code_id(code, head, safe), off = py == 9 ? *(uint32_t *)(at + po_instr) : word(at + po_instr) - (code + po_code);
+            // Finding out which code this is reads its file's name, so a thread remembers it for as long as no code is freed: until then nothing can take its place.
+            // That rests on py_free seeing such a free, so nothing is remembered before it has seen one in this process.
+            uint64_t gone = safe ? 0 : atomic_load_explicit(&codes_gone, memory_order_relaxed);
+            __typeof__(&t->known[0]) k = &t->known[(code >> 4 ^ code >> 10) & 63];
+            int same = gone && k->code == code && k->gone == gone && k->file == word(head + po_file);
+            uint64_t id = same ? k->id : code_id(code, head, safe), off = py == 9 ? *(uint32_t *)(at + po_instr) : word(at + po_instr) - (code + po_code);
             out[n * 2] = id;
             out[n * 2 + 1] = off;
-            code_out(t, id, code);
+            if (!same) code_out(t, id, code);
+            if (gone && !same) { k->code = code; k->file = word(head + po_file); k->id = id; k->gone = gone; }
             n++;
         }
         f = word(at + po_prev);
@@ -317,23 +325,33 @@ static uint64_t here(T *t, void *frame) {
     int p = python_frames(t, t, w + n, 0);
     return stack_out(t, w, n, p);
 }
-static uint64_t place_key(T *t, void *frame) {      // the same for calls from the same place, and quick to find
-    uintptr_t f = (uintptr_t)frame;
-    uint64_t k = mix(word(f + 8), f);
-    if (word(f) > f && word(f) + 16 <= t->high) k = mix(k, word(word(f) + 8));
-    if (py) {
-        uintptr_t ts = (uintptr_t)py_this(), x = ts ? word(ts + po_frame) : 0;
-        if (x && py == 11) x = word(x + 8);
-        if (x) k = mix(k, py == 9 ? *(uint32_t *)(x + po_instr) + x : word(x + po_instr));
+// The same for calls by the same path, and quicker to find than the path is to write. It takes the whole path: a function that two lines call is two places.
+static uint64_t place_key(T *t, void *frame) {
+    uint64_t k = 1469598103934665603ull;
+    int n = 0;
+    for (uintptr_t f = (uintptr_t)frame; f > t->low && f + 16 <= t->high && !(f & 7) && n < NATIVE; n++) {
+        uintptr_t up = word(f), pc = word(f + 8) & 0x7fffffffffull;
+        if (!pc) break;
+        k = mix(k, pc);
+        if (up <= f) break;
+        f = up;
+    }
+    uintptr_t ts = py ? (uintptr_t)py_this() : 0, x = ts ? word(ts + po_frame) : 0;
+    if (x && py == 11) x = word(x + 8);
+    uint64_t gone = atomic_load_explicit(&codes_gone, memory_order_relaxed);
+    if (x) k = mix(k, gone);
+    for (int i = 0; x && i < 48; i++, x = word(x + po_prev)) {
+        uintptr_t code = word(x + po_exec) & ~3ull;
+        k = py == 9 ? mix(mix(k, code), *(uint32_t *)(x + po_instr)) : mix(k, word(x + po_instr));       // from 3.11 on this points into the code
+        if (!gone && code && word(code + 8) == (uintptr_t)py_code_type) k = mix(k, code_id(code, code, 0));     // see python_frames: other code may have taken its place
     }
     return k;
 }
 static uint64_t stack_of(T *t, void *frame) {
     uint64_t k = place_key(t, frame);
-    if (k == t->last_key) return t->last_stack;
-    t->last_stack = here(t, frame);
-    t->last_key = k;
-    return t->last_stack;
+    __typeof__(&t->last[0]) l = &t->last[k >> 59];
+    if (k != l->key) { l->stack = here(t, frame); l->key = k; }
+    return l->stack;
 }
 
 // --- Go. Its threads wait for all goroutines together, so the thread's own stack says nothing about who waited ---
