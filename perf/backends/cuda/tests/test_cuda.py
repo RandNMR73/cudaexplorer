@@ -21,6 +21,7 @@ import cuda_stages  # noqa: E402
 import cuda_studio  # noqa: E402
 import cuda_timeline  # noqa: E402
 import cuda_waits as waits  # noqa: E402
+import energy  # noqa: E402
 import record  # noqa: E402
 
 
@@ -174,6 +175,22 @@ class Answers(unittest.TestCase):
     def test_the_limit_is_what_the_traced_addresses_ask_for(self):
         rec = saved_record("particles")         # 4 Mi floats read out of 64-byte records, at 300 GB/s
         self.assertAlmostEqual(rec["limit"]["value"], (1 << 24) / 300e9 * 1e6, places=2)
+
+    def test_the_boards_power_is_the_kernels_only_when_the_kernel_fills_it(self):
+        # the power block is one that studio/recorded holds, of an RTX 5070 in KernelScope's phased runs
+        real = {"busy": 1.0, "energy_per_launch_mj": 3.104516, "max_w": 150.5, "mean_w": 148.4, "state": "sampled", "throttle": ["sw_power_cap"]}
+        b = {"median_us": 20.92, "min_us": 20.8, "max_us": 21.2, "sm_clock_mhz": 2490.0, "power": real}
+        e = cuda_run.used(b)
+        self.assertEqual(energy.problems(e), [])
+        self.assertAlmostEqual(e["joules"], 3.104516e-3)
+        self.assertEqual((e["kind"], e["watts"]["peak"], e["throttle"], "lines" in e), ("measured", 150.5, ["sw_power_cap"], False))
+        plain = {k: v for k, v in real.items() if k != "energy_per_launch_mj"}
+        self.assertAlmostEqual(cuda_run.used({**b, "power": plain})["joules"], 148.4 * 20.92e-6)
+        for p, want in (({**plain, "busy": 0.05}, "only 5%"), ({"unavailable": "no pynvml"}, "no pynvml"), (None, "doesn't have"), ({"busy": 1.0, "n": 2}, "too few readings")):
+            e = cuda_run.used({**b, "power": p})
+            self.assertEqual((e["kind"], e["joules"], energy.problems(e)), ("unknown", None, []))
+            self.assertIn(want, e["needs"])
+        self.assertEqual(saved_record("gain")["energy"]["kind"], "unknown")        # these replies are from before the power was kept
 
     def test_what_could_not_be_measured_is_unexplained_and_says_why(self):
         rec = saved_record("particles", lost=("ktime", "trace"))

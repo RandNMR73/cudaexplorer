@@ -1,0 +1,33 @@
+linuxlog 1
+made_up yes
+arch aarch64
+cpu CPU_implementer 0x41
+cpu CPU_part 0xd4f
+cores 64
+kernel 6.8.0
+program mapper
+load 0.2
+paranoid 1
+exit 0
+wall 2.00
+user 0.30
+system 1.68
+minor_faults 420
+major_faults 0
+container_limit 0 0 0 0
+energy_state refused
+watched
+moment 40 running
+thread 40 40 1990000000 2000000 mapper
+counts
+2000000000,ns,duration_time,2000000000,100.00,,
+1980.00,msec,task-clock,1980000000,100.00,0.990,CPUs utilized
+37,,context-switches,2000000000,100.00,18.500,/sec
+35000,,made_up_event_0,2000000000,100.00,35.0,%  retiring
+20000,,made_up_event_1,2000000000,100.00,20.0,%  frontend_bound
+5000,,made_up_event_2,2000000000,100.00,5.0,%  bad_speculation
+40000,,made_up_event_3,2000000000,100.00,40.0,%  backend_bound
+functions cycles
+70.00%|mapper|[kernel.kallsyms]|[.] clear_page
+lines
+end

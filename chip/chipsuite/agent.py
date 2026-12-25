@@ -71,7 +71,7 @@ def designs(design=None, file=None, offset=0, limit=200) -> dict:
         return {"file": file, **lines(enumerate(got["text"].splitlines(), 1), offset, limit), "total_lines": len(got["text"].splitlines())}
     d = f.described()
     listed = f.shipped or f.path in [p.resolve() for p in folder.listed()]
-    return {**{k: d[k] for k in ("title", "path", "about", "top", "clock", "reset", "reset_low", "parameters", "testbench", "program", "process", "period_ns", "guessed", "wrong")},
+    return {**{k: d[k] for k in ("title", "path", "about", "top", "clock", "reset", "reset_low", "parameters", "testbench", "program", "process", "period_ns", "small", "guessed", "wrong")},
             "files": [{"name": x["name"], "kind": x["kind"], "modules": [m["name"] for m in x["modules"]]} for x in d["files"][:100]], "files_in_all": len(d["files"]),
             "can_be_changed_here": listed and not f.shipped, "stages": [{"id": s.id, **last(stages.kept(f, s.id), s)} for s in stages.every()]}
 
