@@ -91,7 +91,7 @@
   function cursor() {
     [...$("hits").children].forEach((li, i) => li.setAttribute("aria-selected", i === S.at));
     $("q").setAttribute("aria-activedescendant", S.hits.length ? "hit-" + S.at : "");
-    $("hits").children[S.at]?.scrollIntoView({ block: "nearest" });
+    KX.show($("hits").children[S.at]);
   }
   function mark() {
     const i = S.page ? S.hits.findIndex((x) => x.set === S.page.set && x.id === S.page.id) : -1;
@@ -100,7 +100,7 @@
     for (const r of document.querySelectorAll(".forms tbody tr[data-op]")) {
       const on = !!S.form && r.dataset.op === S.form.id, b = r.querySelector("button");
       r.classList.toggle("on", on);
-      if (on) { b.setAttribute("aria-current", "true"); r.scrollIntoView({ block: "nearest" }); } else b.removeAttribute("aria-current");
+      if (on) { b.setAttribute("aria-current", "true"); KX.show(r); } else b.removeAttribute("aria-current");
     }
   }
 

@@ -130,7 +130,7 @@
     S.list.mark(line);
     code.forEach((c, i) => S.list.row(i).classList.toggle("cur", S.sel?.pc === c.pc));
     const at = code.findIndex((c) => c.pc === S.sel?.pc);
-    if (at >= 0) S.list.row(at).scrollIntoView({ block: "nearest" });
+    if (at >= 0) KX.show(S.list.row(at));
     if (see) reveal();
     say(); draw();
   }

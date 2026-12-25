@@ -60,7 +60,7 @@
       if (!r.pipe || (!r.vec && !r.pipe.why)) return;
       S.list.row(i).lastChild.append(h("button", { class: "unit", title: told(r.pipe), onclick: (e) => { e.stopPropagation(); S.at = i + from; S.stagesOpen = false; pickTab("pipeline"); } }, r.pipe.unit ? S.built.pipeline.units[r.pipe.unit] : "Unit unknown"));
     });
-    $("warn").replaceChildren(...S.built.early.map((w) => h("button", { onclick: () => { $("core").value = ""; list(); S.list.row(w.row).scrollIntoView({ block: "center" }); point(w.line); } },
+    $("warn").replaceChildren(...S.built.early.map((w) => h("button", { onclick: () => { $("core").value = ""; list(); KX.show(S.list.row(w.row), "center"); point(w.line); } },
       h("span", { class: "lv error" }, "ttsim won't catch this"), `Line ${w.line}: ${w.text}`)),
       ...(S.built.unchecked.length ? [h("p", { class: "note" }, `Built while running, so not in the listing and not checked: ${S.built.unchecked.map((x) => "TT_" + x).join(", ")}. With fixed operands, use TTI_ instead.`)] : []));
     S.list.mark(S.line);
@@ -134,7 +134,7 @@
     if (!body.length) body.push(h("div", { class: "empty" }, h("b", {}, "No Tensix instructions to place"), "RISC-V instructions stay on their own core. Add one with a TTI_ macro, for example TTI_SFPMAD, or open the example units."));
     else body.unshift(h("p", { class: "note" }, h("span", { class: "key" }, h("span", { class: "cell own" }), "takes it"), h("span", { class: "key" }, h("span", { class: "cell near" }), "may still be working on an earlier one of this thread"),
       " These come from Tenstorrent's documents, not from a chip. The chip can be later than the earliest cycle: other threads, L1 and the RISC-V core aren't in the model."));
-    requestAnimationFrame(() => $("out").querySelector('tr[aria-selected="true"]')?.scrollIntoView({ block: "center" }));
+    requestAnimationFrame(() => KX.show($("out").querySelector('tr[aria-selected="true"]'), "center"));
     return { tools: [kind("modelled"), " ", flip], body };
   }
 
@@ -180,7 +180,7 @@
       Object.entries(STATES).filter(([s]) => count(s)).map(([s, t]) => h("option", { value: s, selected: s === S.only }, `${t} (${count(s)})`)));
     fill(); side.replaceChildren(detail(S.op));
     const out = h("div", { class: "isa" }, names, side);
-    requestAnimationFrame(() => names.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "center" }));
+    requestAnimationFrame(() => KX.show(names.querySelector('[aria-current="true"]'), "center"));
     return { tools: [find, " ", only], body: out };
   }
 

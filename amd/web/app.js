@@ -69,7 +69,7 @@
   function go(i) {
     const f = S.built.functions.find((x) => i >= x.start && i < x.end);
     if ($("kernel").value && $("kernel").value !== f?.id) { $("kernel").value = ""; list(); }
-    S.list.row(i - S.from).scrollIntoView({ block: "center" });
+    KX.show(S.list.row(i - S.from), "center");
     const r = S.built.rows[i];
     waited(r); if (r.line) { point(r.line, true); S.ed.revealLineInCenterIfOutsideViewport(r.line); }
   }
@@ -279,7 +279,7 @@
       h("div", { class: "bar2" }, go_wave, h("span", {}, `${at}. Steps ${num(p.from)} to ${num(p.from + p.steps.length - 1)} of ${num(w.steps)}`), h("span", { class: "grow" }),
         h("button", { class: "btn", disabled: p.from === 0, onclick: () => move(p.from - 1) }, "Before"), h("button", { class: "btn", disabled: p.from + p.steps.length >= w.steps, onclick: () => move(p.from + p.steps.length + PAGE / 4) }, "After")),
       h("table", { class: "t left stept" }, h("thead", {}, h("tr", {}, [timed ? "Cycle" : "Step", timed ? "Took" : "Lanes on", "Line", "Instruction", "What it did"].map((t) => h("th", {}, t)))), h("tbody", {}, p.steps.map((x) => step_row(x, timed, move)))));
-    requestAnimationFrame(() => { const row = $("steplist")?.querySelector(".now"); row?.scrollIntoView({ block: "nearest" }); if (T.keep) $("steplist")?.focus({ preventScroll: true }); T.keep = false; });
+    requestAnimationFrame(() => { const row = $("steplist")?.querySelector(".now"); KX.show(row); if (T.keep) $("steplist")?.focus({ preventScroll: true }); T.keep = false; });
     T.keep = document.activeElement?.id === "steplist";
     return { tools: trace_tools("waves"), body: [...trace_notes(), h("div", { class: "regs wide" }, left, right)] };
   }
@@ -503,7 +503,7 @@
     const only = h("select", { class: "field", "aria-label": "Show", onchange: (e) => { S.only = e.target.value; fill(); } }, h("option", { value: "all" }, `All ${ops.length}`),
       Object.entries(S.state.kinds).filter(([k]) => count(k)).map(([k, t]) => h("option", { value: k, selected: k === S.only }, `${t} (${count(k)})`)));
     fill(); side.replaceChildren(detail(S.op));
-    requestAnimationFrame(() => names.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "center" }));
+    requestAnimationFrame(() => KX.show(names.querySelector('[aria-current="true"]'), "center"));
     return { tools: [find, " ", only], body: h("div", { class: "isa" }, names, side) };
   }
 

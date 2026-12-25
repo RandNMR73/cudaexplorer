@@ -181,7 +181,7 @@
     for (const e of $("out").querySelectorAll("tr[data-row]")) e.classList.toggle("on", +e.dataset.row === row);
     const e = row == null ? null : $("i" + row);
     $("code").setAttribute("aria-activedescendant", e ? e.id : "");
-    if (e && scroll) e.scrollIntoView({ block: "nearest" });
+    if (e && scroll) KX.show(e);
   }
   async function choose(r) {
     row = r; mark(true); address();

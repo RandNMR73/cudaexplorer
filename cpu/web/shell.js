@@ -129,6 +129,16 @@ window.KX = (() => {
   }
 
   /* A listing. rows: {label} or {text, op, line, vec, flag}. Hovering a row marks its source line, and back. link(row) is where its name leads. */
+  /* Brings a row into sight inside its own list. scrollIntoView moves the whole page as well, which on a narrow window took the bar away as a page opened. */
+  function show(row, block = "nearest") {
+    let box = row?.parentElement;
+    while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+    if (!box || box === document.body || box === document.documentElement || box.tagName === "MAIN") return;
+    const r = row.getBoundingClientRect(), b = box.getBoundingClientRect(), above = r.top - b.top - box.clientTop, below = above + r.height - box.clientHeight;
+    if (block === "center") box.scrollTop += above - (box.clientHeight - r.height) / 2;
+    else if (above < 0) box.scrollTop += above; else if (below > 0) box.scrollTop += below;
+  }
+
   function listing(host, { rows, functions, inside, onLine, onRow, wide, under, link }) {
     const cells = [];
     const box = h("div", { class: "asm" + (wide ? " wide" : "") });
@@ -226,5 +236,5 @@ window.KX = (() => {
     const b = h("button", { class: "btn", onclick: async () => { try { await navigator.clipboard.writeText(text); b.textContent = "Copied"; } catch { getSelection().selectAllChildren(b.previousSibling); b.textContent = "Selected"; } setTimeout(() => (b.textContent = "Copy"), 2000); } }, "Copy");
     return h("div", { class: "command" }, h("code", {}, text), b);
   }
-  return { $, h, me, command, call, store, theme, flip, onTheme, editor, splitter, tabs, listing, palette, keys, tip, kind, num, size };
+  return { $, h, me, command, call, store, theme, flip, onTheme, editor, splitter, tabs, listing, show, palette, keys, tip, kind, num, size };
 })();

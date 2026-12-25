@@ -37,6 +37,12 @@ await go("/rtl/");
 await until("Hardware opens on a recorded run", "$('#sum').innerText", /simulated[^]*A recorded example/i);
 await until("with its program, its instructions and its units", "document.querySelectorAll('#unit option').length > 1 && $('#listing').innerText.length > 100 && $('#example').value", "horner.tva");
 
+await size(700);
+await js("(history.replaceState(null, '', '/rtl/'), location.reload(), 1)");
+await until("Narrow, Hardware fills its panes", "$('#sum')?.innerText + document.querySelectorAll('#listing [aria-current], #listing .on, #listing .at').length", /A recorded example/i);
+await until("and the page stays at its top, with the bar in sight", "new Promise((r) => setTimeout(() => r(scrollY + document.querySelector('#main, main').scrollTop + '|' + (document.querySelector('nav.kinds').getBoundingClientRect().top >= 0)), 1500))", "0|true");
+await size(1440);
+
 await go("/launch/");
 await until("CUDA launch opens on a run that fills its views", "document.body.innerText", /blend/i);
 
