@@ -79,9 +79,12 @@ def _read(t: Tables):
     real = {(pid, cuda): gpu for gpu, cuda, pid in t.rows("TARGET_INFO_CUDA_DEVICE", "gpuId", "cudaId", "pid") if gpu is not None}
     names = dict(t.rows("TARGET_INFO_GPU", "id", "name"))
 
+    callers = {tid // 0x1000000 % 0x1000000 for (tid,) in t.rows("CUPTI_ACTIVITY_KIND_RUNTIME", "globalTid", order="GROUP BY 1") if tid is not None}
+    only = next(iter(callers)) if len(callers) == 1 else None
+
     def place(globalpid, device):
         """(the process, the GPU). A device number belongs to its process: two can both have a 0."""
-        pid = globalpid // 0x1000000 % 0x1000000 if globalpid is not None else None
+        pid = globalpid // 0x1000000 % 0x1000000 if globalpid is not None else only
         gpu = real.get((pid, device))
         if gpu is None:
             gpu = device if len(pids) < 2 else f"{device} of process {pid}"
@@ -127,9 +130,12 @@ def _read(t: Tables):
     for tid, events in hosts.items():
         pid, thread = (tid // 0x1000000 % 0x1000000, tid % 0x1000000) if isinstance(tid, int) else (None, tid)
         run.threads[tid] = Thread(tid, f"{said.get(tid) or 'thread'} {thread}" + (f" of process {pid}" if len(pids) > 1 else ""), events)
-    run.steps = steps(run)
+    run.steps, marked = steps(run)
     run.whole = (0, last - zero)
     run.close()
+    if run.cut == "steps":              # else they weren't the program's turns, and stay names of its parts
+        for e in marked:
+            e.args["step"] = True
     talks(run)
     if not t.has.get("CUPTI_ACTIVITY_KIND_RUNTIME"):
         run.notes.append("The file has no table of CUDA calls, so no kernel is linked to its launch. Record with --trace=cuda.")
@@ -167,8 +173,8 @@ def host(t, words, run) -> dict:
     return dict(hosts)
 
 
-def steps(run) -> list:
-    """The program's steps: the NVTX ranges of one name, numbered or not, that look like a loop's turns and cover the most time."""
+def steps(run) -> tuple:
+    """The program's steps: the NVTX ranges of one name, numbered or not, that look like a loop's turns and cover the most time; and their events."""
     by = defaultdict(list)
     for key, t in run.threads.items():
         for e in t.events:
@@ -185,9 +191,7 @@ def steps(run) -> list:
         if covered > most:
             numbered = len({n for n, _ in got}) == len(got) and None not in {n for n, _ in got}
             best, most = [(name.strip() or "step", n if numbered else i, e) for i, (n, e) in enumerate(got)], covered
-    for _, _, e in best:
-        e.args["step"] = True
-    return [(name, n, e.start, e.end) for name, n, e in best]
+    return [(name, n, e.start, e.end) for name, n, e in best], [e for _, _, e in best]
 
 
 def metrics(t, run, zero, mapped):

@@ -91,6 +91,16 @@ class Reading(unittest.TestCase):
         self.assertEqual(rec["part"]["clock"]["kind"], "none")
         self.assertTrue(any("--trace=osrt" in c for c in rec["caveats"]))
 
+    def test_a_version_that_does_not_say_which_process_a_kernel_is_of(self):
+        rec = why(self.saved(lambda t: t.db.execute("UPDATE CUPTI_ACTIVITY_KIND_KERNEL SET globalPid = NULL")))
+        self.assertAlmostEqual(next(c["share"] for c in rec["causes"] if c["id"] == "storage"), 0.30)
+        self.assertFalse(any("have no call in the file" in c for c in rec["caveats"]))
+
+    def test_ranges_that_hold_no_gpu_work_are_not_the_steps(self):
+        rec = why(self.saved(lambda t: t.db.execute("DELETE FROM NVTX_EVENTS WHERE textId IN (SELECT id FROM StringIds WHERE value LIKE 'step%')")))
+        # four of the five: without steps the explained part begins at the first launch, and the first range ended there
+        self.assertEqual((rec["steps"], [(r["name"], r["count"]) for r in rec["labels"]]), ([], [("prepare batch", 4)]))
+
     def test_samples_without_the_table_of_cards_are_all_shown(self):
         rec = why(self.saved(lambda t: t.db.execute("DROP TABLE TARGET_INFO_CUDA_DEVICE")))
         self.assertEqual([x["name"] for x in rec["series"]], ["card 0 SMs Active", "card 1 SMs Active"])
