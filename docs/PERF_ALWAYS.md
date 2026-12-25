@@ -44,7 +44,7 @@ To put a job on many devices in, call `always.store.Store.put(run, start, progra
 - A change that only moves time between functions is reported as that.
 
 Functions and lines are named when their change stands out from the noise; then the commits between the two versions that touched those lines. `guard` and `bisect` build each version in a temporary git
-worktree with hooks off. Your checkout, index and stash aren't touched. A commit that doesn't build is left out and listed.
+worktree with hooks off. Your checkout, index and stash aren't touched. Uncommitted changes count, but files git doesn't know don't: `--build` can make them. A commit that doesn't build is left out and listed.
 
 ## A program that is running already
 

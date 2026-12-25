@@ -42,8 +42,7 @@ class Trees:
     def __exit__(self, *_):
         for tree in list(self.made.values()):
             self.drop(tree)
-        shutil.rmtree(self.tmp, ignore_errors=True)
-        git(self.root, "worktree", "prune")
+        shutil.rmtree(self.tmp, ignore_errors=True)         # no `worktree prune`: it would also forget worktrees of the person's on a disk that isn't there now
 
     def drop(self, tree):
         git(self.root, *NOTHING, "worktree", "remove", "--force", str(tree))
