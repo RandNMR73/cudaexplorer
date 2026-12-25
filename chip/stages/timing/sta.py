@@ -9,14 +9,14 @@ import importlib
 import json
 import re
 
-from chipsuite import Refused, stages
+from chipsuite import Refused, asks, stages
 
 from .names import Names
 
 METAL = {"sky130hd": "met2"}                                            # whose resistance and capacitance a guessed wire gets: where OpenROAD's scripts for the process put most short wires
-WIRES = {"default": "auto", "values": ["auto", "guessed", "routed"],
+WIRES = {"label": "Wires", "default": "auto", "values": ["auto", "guessed", "routed"],
          "about": "auto: the wires of the Layout stage if it has run on these gates, a guess otherwise. guessed: before any layout. routed: with the layout, which is made now if there is none"}
-PERIOD = {"default": 0.0, "about": "the clock's period in ns. 0: the layout's, or chip.json's period_ns"}
+PERIOD = {"label": "Clock period, ns", "default": 0.0, "about": "how long a clock cycle lasts. 0: as in the layout, or as chip.json says"}
 
 
 def part(stage, name):
@@ -35,7 +35,7 @@ class Setup:
         self.gates, self.folder = job.earlier("gates")
         self.layout = self.record = None
         if self.gates["data"].get("untold") is None or not (self.folder / "gates.v").is_file():
-            raise Refused("Run Gates again: its last result is from before this stage could read it.")
+            raise Refused("Run Gates again: its last result is from before this stage could read it.", asks(stage="gates"))
         want = job.options["wires"]
         if want == "routed" or want == "auto" and self.is_laid_out(d):
             self.record, self.layout = stages.find("layout").module.routed(job)
@@ -48,7 +48,7 @@ class Setup:
         self.no_clock = "" if self.clock else (f"{self.top} has no input {d.clock}, which chip.json calls the clock" if d.clock else "nothing says which input is the clock")
         self.asked = job.options["period_ns"] or (self.record["clock"]["period_ns"] if self.record and self.record["clock"] else None) or d.period_ns
         if self.asked and not 0.001 <= self.asked <= 1e6:
-            raise Refused("period_ns should be from 0.001 ns to a millisecond.")
+            raise Refused("The clock period should be from 0.001 ns to a millisecond.", asks("period_ns"))
         table = None if self.layout else self.lengths()
         self.wires = "routed" if self.layout else "guessed" if table else "none"
         self.table = table
@@ -156,7 +156,7 @@ class Setup:
         file.write_text(self.script(period) + then + '\nputs "@finished"\n')
         code, said = self.job.call([self.job.tool("openroad"), "-no_init", "-no_splash", "-exit", file.name], seconds, cwd=self.job.out)
         if code is None:
-            raise Refused(f"OpenSTA took over {seconds // 60} minutes and was stopped. Take a smaller block: run Gates with top=NAME.")
+            raise Refused(f"OpenSTA took over {seconds // 60} minutes and was stopped. Take a smaller block.", asks("top", stage="gates"))
         if code or "@finished" not in said:
             wrong = re.findall(r"^(?:\[ERROR[^\n]*|Error:[^\n]*)", said, re.M)
             raise Refused(f"OpenSTA stopped: {(wrong[0] if wrong else said.strip()[-400:])}")

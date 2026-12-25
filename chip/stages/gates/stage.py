@@ -6,7 +6,7 @@ import json
 import re
 from pathlib import Path
 
-from chipsuite import Refused, verilator
+from chipsuite import Refused, asks, verilator
 from chipsuite.folder import Folder
 from chipsuite.stages import Tool, place, program
 
@@ -22,15 +22,15 @@ PROVES = "Yosys can turn this design into cells of this process, and these are t
 PROVES_NOT = ("The area is that of the cells alone, without the wires and the empty space between them, and the times leave out every wire. A finished layout is larger and slower. "
               "Unless prove is on, nothing here checks that the gates do what the source says.")
 OPTIONS = {
-    "process": {"default": "", "values": ["", *cells.PROCESSES], "about": "the chip process: sky130hd, 130 nm, which is really made, or asap7, 7 nm, which is only for teaching. Empty: chip.json's, or sky130hd"},
-    "top": {"default": "", "about": "the block to turn into gates, when it isn't the design's top"},
-    "aim": {"default": "speed", "values": ["speed", "area"], "about": "speed: stronger cells and buffers where the slowest paths need them. area: the smallest cells"},
-    "flat": {"default": False, "about": "one piece instead of a block for each module: smaller, but no longer counted by block"},
-    "memories": {"default": "auto", "values": ["auto", "registers", "whole"],
+    "process": {"label": "Process", "default": "", "values": ["", *cells.PROCESSES], "about": "the chip process: sky130hd, 130 nm, which is really made, or asap7, 7 nm, which is only for teaching. Empty: chip.json's, or sky130hd"},
+    "top": {"label": "Block", "default": "", "about": "the block to turn into gates, when it isn't the design's top. A smaller version of one: grid (GRID=2)"},
+    "aim": {"label": "Aim", "default": "speed", "values": ["speed", "area"], "about": "speed: stronger cells and buffers where the slowest paths need them. area: the smallest cells"},
+    "flat": {"label": "One piece", "default": False, "about": "one piece instead of a block for each module: smaller, but no longer counted by block"},
+    "memories": {"label": "Memories", "default": "auto", "values": ["auto", "registers", "whole"],
                  "about": f"auto: those of over {SMALL:,} bits stay whole and get no area. registers: all are built from registers. whole: none is"},
-    "against": {"default": "last", "about": "what to put beside it: last, the run before this one; NAME=VALUE,... for the same design with other parameters; the folder of another version; or none"},
-    "prove": {"default": False, "about": "also prove that the gates do what the source says. It takes longer, and may not settle a large multiplier"},
-    "reader": {"default": "auto", "values": ["auto", "yosys", "verilator"], "about": "who reads the Verilog: Yosys, and Verilator when Yosys can't"},
+    "against": {"label": "Compare with", "default": "last", "about": "what to put beside it: last, the run before this one; NAME=VALUE,... for the same design with other parameters; the folder of another version; or none"},
+    "prove": {"label": "Prove it too", "default": False, "about": "also prove that the gates do what the source says. It takes longer, and may not settle a large multiplier"},
+    "reader": {"label": "Reader", "default": "auto", "values": ["auto", "yosys", "verilator"], "about": "who reads the Verilog: Yosys, and Verilator when Yosys can't"},
 }
 
 
@@ -56,26 +56,30 @@ def run(job):
     d.check()
     top = o["top"] or job.settings.get("top") or d.top
     if not top:
-        raise Refused("Say in chip.json which module is the top, or give top=NAME.")
-    known = {m["name"] for f in d.files for m in d.modules[f]}
-    if top not in known:
-        raise Refused(f"There is no block {top}. There are: {', '.join(sorted(known))}.")
+        raise Refused("Which module is the top? Name the block to turn into gates.", asks("top", always="top"))
+    top, given = d.block(top)
+    if not top:
+        raise Refused(given, asks("top"))
     lib = cells.Library(o["process"] or d.process or "sky130hd")
-    before = other(job, top, lib, o)
+    before = other(job, top, given, lib, o)
     try:
-        v = Version(job, job.out, top, dict(d.parameters), lib, o)
+        v = Version(job, job.out, top, {**d.parameters, **given}, lib, o)
     except flow.Unreadable as err:
         return unreadable(err, top)
     proof = prove.run(job, v) if o["prove"] else None
     job.say("Writing it down…")
-    return told(job, v, before, proof)
+    got = told(job, v, before, proof)
+    got["data"]["given"] = {k: x for k, x in given.items() if d.parameters.get(k) != x}
+    if got["data"]["given"]:
+        got["caveats"].append(f"This is {top} with {', '.join(f'{k}={x}' for k, x in given.items())}, as asked for here. The stages after Gates go on from this one.")
+    return got
 
 
 def alike(options) -> dict:
     return {k: options[k] for k in compare.ALIKE}
 
 
-def other(job, top, lib, o):
+def other(job, top, given, lib, o):
     """The version to compare with, as (what to call it, its summary)."""
     text = o["against"].strip()
     if text in ("", "none"):
@@ -87,7 +91,7 @@ def other(job, top, lib, o):
         except (OSError, ValueError, KeyError):
             return None
     folder = Path(text).expanduser()
-    d, parameters, name = job.design, dict(job.design.parameters), text
+    d, parameters, name = job.design, {**job.design.parameters, **given}, text
     if folder.is_absolute():
         d = Folder(folder)
         d.check()
@@ -205,7 +209,7 @@ def told(job, v, before, proof):
         caveats.append(f"{100 * untold / v.area:.0f}% of the area is in cells that several lines share, or whose line is lost. It is given as that, and not divided among lines.")
     keep_only(job.out, outputs)
     data = {"process": lib.process.name, "top": v.top, "paths": paths, "blocks": tree(v.tree), "untold": round(untold, 3), "area": round(v.area, 3), "proof": proof and proof["blocks"],
-            "memories": [{**{k: m[k] for k in ("name", "words", "width", "bits", "reads", "writes", "clocked")}, "whole": m in v.kept, "place": m["place"][0][:2] if m["place"] else None,
+            "memories": [{**{k: m[k] for k in ("name", "words", "width", "bits", "reads", "writes", "clocked")}, "whole": m in v.kept, "module": v.title(m["module"]).split(" (")[0], "place": m["place"][0][:2] if m["place"] else None,
                           "least": round(v.least(m), 1)} for m in v.read.memories]}
     return {"status": "fail" if bad or proof and proof["status"] == "fail" else "pass", "answer": answer, "messages": messages, "numbers": numbers, "tables": tables, "outputs": outputs,
             "caveats": caveats, "data": data}

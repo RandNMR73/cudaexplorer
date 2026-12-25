@@ -167,6 +167,20 @@ int main() { std::thread a(writer), b(reader); a.join(); b.join(); }''')
         self.assertIn("sleep", r["held_by"][0]["while"][0]["name"])
         self.assertEqual(r["waiters"][0]["line"], 8)
 
+    def test_a_threads_first_act_is_a_wait(self):
+        """Its wait is in the total, not only in the list of who waited; and threads that start at the same moment are kept apart."""
+        rec = why(programs(self.at, "first.c", '''#include <pthread.h>
+#include <unistd.h>
+pthread_mutex_t door = PTHREAD_MUTEX_INITIALIZER;
+static void *come(void *p) { pthread_mutex_lock(&door); pthread_mutex_unlock(&door); return 0; }
+static void *start(void *p) { pthread_t t[24]; for (int i = 0; i < 24; i++) pthread_create(&t[i], 0, come, 0); for (int i = 0; i < 24; i++) pthread_join(t[i], 0); return 0; }
+int main(void) { pthread_t t[8]; pthread_mutex_lock(&door); for (int i = 0; i < 8; i++) pthread_create(&t[i], 0, start, 0); usleep(200000); pthread_mutex_unlock(&door); for (int i = 0; i < 8; i++) pthread_join(t[i], 0); }'''))
+        r = next(r for r in rec["locks"]["rows"] if r["name"] == "door")
+        self.assertEqual((r["waited"]["count"], r["held"]["count"]), (192, 193))
+
+    def test_the_command_takes_each(self):
+        self.assertTrue(next(r for r in moments.cli.hardware() if r["name"] == "cpu")["each"])
+
     def test_orders_that_are_fine(self):
         """A third lock around both, a try, and two readers can't deadlock."""
         rec = why(programs(self.at, "fine.c", '''#include <pthread.h>

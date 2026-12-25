@@ -357,7 +357,8 @@ __attribute__((visibility("default"))) uint32_t perf_label_text(const char *text
 
 // What a call that waited adds to the regions around it. Called by out().
 static inline void waited_in(T *t, int kind, uint64_t t0, uint64_t dt, uint64_t a, uint64_t bytes, void *frame) {
-    Moments *m = t->m;
+    int lock = kind == K_mutex || kind == K_rwlock || kind == K_unfair_lock || kind == K_cond || kind == K_semaphore;
+    Moments *m = lock ? moments(t) : t->m;                      // a thread's first act can be to wait for a lock
     if (!m) return;
     m->waits[kind & 63] += dt;
     if (m->deep) {
@@ -368,7 +369,7 @@ static inline void waited_in(T *t, int kind, uint64_t t0, uint64_t dt, uint64_t 
         }
         lately(m, t0, dt, G_CALL, kind, a, bytes);
     }
-    if (kind == K_mutex || kind == K_rwlock || kind == K_unfair_lock || kind == K_cond || kind == K_semaphore) {
+    if (lock) {
         Sum *s = sum_of(t, m, S_WAIT, m->epoch > MANY_LOCKS ? 0 : a, place_key(t, frame));
         if (!s->stack) { s->stack = stack_of(t, frame); s->inner = kind; }
         sum_add(s, ns(dt));

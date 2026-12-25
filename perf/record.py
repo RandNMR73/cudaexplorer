@@ -21,7 +21,7 @@ FIELDS = {"format": int, "backend": str, "target": dict, "subject": dict, "workl
           "causes": list, "unexplained": (int, float), "units": list, "lines": list, "advice": list, "moves": list, "spans": list, "caveats": list, "answer": str}
 
 
-OPTIONAL = {"timeline": dict, "stages": list, "operations": list, "overheads": list, "energy": dict, "memory": dict, "part": dict, "steps": list, "labels": list, "locks": dict}
+OPTIONAL = {"timeline": dict, "stages": list, "operations": list, "overheads": list, "energy": dict, "memory": dict, "part": dict, "steps": list, "labels": list, "locks": dict, "failed": dict}
 OURS = "this profiler"                          # in a cause's `parts`, the profiler's own time: never something a fix can save
 NO_CORE = "ready, but no core was free"         # and time in which others had the cores
 WATCHED = "while watched"                       # how a metric's name ends when the profiler's own time is in it
@@ -187,6 +187,8 @@ def problems(rec) -> list[str]:
                 whole = num(f"memory.{k}.footprint", m[k]["footprint"])
                 if abs(sum(x["bytes"] for x in m[k]["parts"]) - whole) > 1e-3 * whole + 100:
                     bad.append(f"memory.{k}.parts must add up to the footprint, with a part named unexplained for the rest")
+    if isinstance(rec.get("failed"), dict) and need("failed", rec["failed"], "code", "said"):
+        num("failed.code", rec["failed"]["code"], 1)
     for i, o in enumerate(rec.get("overheads", [])):
         w = f"overheads[{i}]"
         if need(w, o, "name", "seen", "count", "seconds", "blocking", "file", "line", "source", "why"):
@@ -275,6 +277,11 @@ def moments(rec, num, need, source, bad):
         for i, o in enumerate(k["orders"]):
             if need(f"locks.orders[{i}]", o, "locks", "threads", "steps", "said", "source") and len(o["locks"]) != len(o["steps"]):
                 bad.append(f"locks.orders[{i}] needs one step for each lock")
+
+
+def most(share, word="Most") -> str:
+    """How to say the size of the largest part: "most" is only for a half or more."""
+    return word if share >= 0.5 else {"Most": "The largest part", "most of it": "the largest part of it"}[word]
 
 
 def main_cause(rec) -> str | None:

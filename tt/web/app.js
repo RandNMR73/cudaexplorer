@@ -60,7 +60,7 @@
       if (!r.pipe || (!r.vec && !r.pipe.why)) return;
       S.list.row(i).lastChild.append(h("button", { class: "unit", title: told(r.pipe), onclick: (e) => { e.stopPropagation(); S.at = i + from; S.stagesOpen = false; pickTab("pipeline"); } }, r.pipe.unit ? S.built.pipeline.units[r.pipe.unit] : "Unit unknown"));
     });
-    $("warn").replaceChildren(...S.built.early.map((w) => h("button", { onclick: () => { $("core").value = ""; list(); S.list.row(w.row).scrollIntoView({ block: "center" }); point(w.line); } },
+    $("warn").replaceChildren(...S.built.early.map((w) => h("button", { onclick: () => { $("core").value = ""; list(); KX.show(S.list.row(w.row), "center"); point(w.line); } },
       h("span", { class: "lv error" }, "ttsim won't catch this"), `Line ${w.line}: ${w.text}`)),
       ...(S.built.unchecked.length ? [h("p", { class: "note" }, `Built while running, so not in the listing and not checked: ${S.built.unchecked.map((x) => "TT_" + x).join(", ")}. With fixed operands, use TTI_ instead.`)] : []));
     S.list.mark(S.line);
@@ -134,7 +134,7 @@
     if (!body.length) body.push(h("div", { class: "empty" }, h("b", {}, "No Tensix instructions to place"), "RISC-V instructions stay on their own core. Add one with a TTI_ macro, for example TTI_SFPMAD, or open the example units."));
     else body.unshift(h("p", { class: "note" }, h("span", { class: "key" }, h("span", { class: "cell own" }), "takes it"), h("span", { class: "key" }, h("span", { class: "cell near" }), "may still be working on an earlier one of this thread"),
       " These come from Tenstorrent's documents, not from a chip. The chip can be later than the earliest cycle: other threads, L1 and the RISC-V core aren't in the model."));
-    requestAnimationFrame(() => $("out").querySelector('tr[aria-selected="true"]')?.scrollIntoView({ block: "center" }));
+    requestAnimationFrame(() => KX.show($("out").querySelector('tr[aria-selected="true"]'), "center"));
     return { tools: [kind("modelled"), " ", flip], body };
   }
 
@@ -180,7 +180,7 @@
       Object.entries(STATES).filter(([s]) => count(s)).map(([s, t]) => h("option", { value: s, selected: s === S.only }, `${t} (${count(s)})`)));
     fill(); side.replaceChildren(detail(S.op));
     const out = h("div", { class: "isa" }, names, side);
-    requestAnimationFrame(() => names.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "center" }));
+    requestAnimationFrame(() => KX.show(names.querySelector('[aria-current="true"]'), "center"));
     return { tools: [find, " ", only], body: out };
   }
 
@@ -199,7 +199,7 @@
   const st = S.state.status;
   if (!st.ready) {
     $("build").disabled = $("run").disabled = true;
-    $("out").replaceChildren(h("div", { class: "empty" }, h("b", {}, "One step left"), st.missing.length ? `This needs ${st.missing.join(", and ")}.` : "Run python3 explorer.py tt-setup in a terminal, then reload. It fetches ttsim's source from Tenstorrent's GitHub and builds it here, in about a minute."));
+    $("editor").replaceChildren(h("div", { class: "empty" }, h("b", {}, "One step left"), st.missing.length ? `This needs ${st.missing.join(", and ")}.` : ["Run this in a terminal, then reload. It fetches ttsim's source from Tenstorrent's GitHub and builds it here, in about a minute.", KX.command(KX.me + " tt-setup")]));
     return;
   }
   const setup = store.get("tt.setup", {});
@@ -225,7 +225,7 @@
   $("flags").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.metaKey) e.target.blur(); });
   $("build").onclick = build; $("run").onclick = run;
   const about = () => {
-    $("about").replaceChildren(h("div", { class: "help" }, h("h2", {}, "Tenstorrent explorer"),
+    $("about").replaceChildren(h("div", { class: "help" }, h("h2", {}, "Tenstorrent"),
       h("p", {}, "Write functions called brisc, unpack, math or pack. Each runs on that RISC-V core of one Tensix tile, with nothing of TT-Metal in between. TTI_ macros push Tensix instructions."),
       h("h3", {}, "How far to trust it"), h("p", {}, `ttsim ${S.state.audit.ttsim.tag} is Tenstorrent's own simulator. It lacks some instructions, refuses some modes and doesn't model some hardware bugs. Most instructions were checked by running the pseudocode in Tenstorrent's documentation beside ttsim on random inputs. A few, such as UNPACR and PACR, were only read and say "Not compared". Nothing was checked on a real chip.`),
       h("h3", {}, "The //@ lines"), h("p", {}, "//@ x: f32[32] = -4 .. 4 makes an input called X, and //@ out y: f32[32] a result called Y. Types are f32, i32, u32, u16 and u8."),
@@ -237,8 +237,8 @@
   $("help").onclick = about;
   const open = KX.palette(() => [["Build", build, "⌘↵"], ["Simulate", run, "⇧⌘↵"], ...TABS.map(([id, l], i) => ["Show " + l.toLowerCase(), () => pickTab(id), String(i + 1)]),
     ...Object.entries(S.state.chips).map(([id, c]) => ["Build for " + c.label, () => { $("chip").value = id; build(); }]), ...examples.map((x) => ["Open example " + x.id, () => load(x.source, "c", x.id)]),
-    ["Look up an instruction", () => window.open("/atlas/", "isa")], ["Switch light and dark", KX.flip], ["Reset the layout", () => { Object.assign(lay, { a: .46, top: .6 }); apply(); }], ["Open the CPU explorer", () => (location.href = "/cpu/")],
-    ["Open the GPU explorer", () => (location.href = "/ide/#p=scratch&t=guest_kernel")], ["Open the AMD GPU explorer", () => (location.href = "/amd/")], ["Help", about, "?"]]);
+    ["Look up an instruction", () => window.open("/atlas/", "isa")], ["Switch light and dark", KX.flip], ["Reset the layout", () => { Object.assign(lay, { a: .46, top: .6 }); apply(); }], 
+    ["Help", about, "?"]]);
   $("commands").onclick = open;
   KX.keys({ "mod+enter": build, "mod+shift+enter": run, "mod+k": open, "?": about, "shift+?": about, ...Object.fromEntries(TABS.map(([id], i) => [String(i + 1), () => pickTab(id)])) });
 

@@ -134,11 +134,11 @@
     "note": "By Chips and Cheese."
    },
    "latency": {
-    "value": 5,
+    "value": 6,
     "unit": "cycles",
     "kind": "documented",
-    "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
-    "note": "By Chips and Cheese. They measured it."
+    "source": "https://documentation-service.arm.com/static/641a842b8df5201251bf37ca",
+    "note": "By Arm, in the core's reference manual, page 52. On top of the first. Chips and Cheese measured 5."
    }
   },
   {
@@ -211,7 +211,8 @@
     "value": true,
     "unit": "",
     "kind": "documented",
-    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf"
+    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
+    "note": "Of data. Of code only if the chip's maker asks for it (Arm's reference manual, page 68)."
    },
    "latency": {
     "value": 10,

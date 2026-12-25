@@ -5,5 +5,6 @@
   "clock": "clk",
   "reset": "rst",
   "parameters": {"DEPTH": 8},
-  "testbench": "fifo_tb.sv"
+  "testbench": "fifo_tb.sv",
+  "period_ns": 4
 }
