@@ -73,7 +73,7 @@ class Pairing(unittest.TestCase):
             json.dumps(got)
             self.assertEqual(got["pairs"] is not None, b["core"] in ("cortex-a53", "cortex-m33", "cortex-m7"), ident)
             for f in [f["latency"] for f in got["feeds"]] + [f["late"] for f in got["late"]]:
-                self.assertTrue(re.match("https?://", f["source"]) and f["kind"] in ("documented", "modelled") and f["note"], ident)
+                self.assertTrue(f["source"].startswith("https://") and f["kind"] in ("documented", "modelled") and f["note"], ident)
 
     def test_the_command(self):
         def run(*a):

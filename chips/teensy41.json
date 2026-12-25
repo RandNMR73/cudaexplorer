@@ -1431,7 +1431,7 @@
       "value": 1,
       "unit": "cycles",
       "kind": "modelled",
-      "source": "http://www.quinapalus.com/cm7cycles.html",
+      "source": "https://www.quinapalus.com/cm7cycles.html",
       "note": "An add that takes its input this early runs in the late adder, and its own result comes a cycle later. Worked out from chains: two adds, each feeding the next, take 2 cycles, and a load, an add and the next address take 3. No timing of three or more in a row, not part of a repeated chain, was found. So it isn't settled whether a third add starts one cycle after the first two or two: the model has one.",
       "by": "Quinapalus"
      }
@@ -1511,7 +1511,7 @@
     "value": 1,
     "unit": "cycles",
     "kind": "modelled",
-    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
     "note": "Worked out from two chains of two: 3 cycles where one of them takes the other's result unshifted, 4 where both shift it. So the input that isn't shifted may come a cycle later.",
     "by": "Quinapalus"
    }
@@ -1900,7 +1900,7 @@
       "value": 1,
       "unit": "cycles",
       "kind": "modelled",
-      "source": "http://www.quinapalus.com/cm7cycles.html",
+      "source": "https://www.quinapalus.com/cm7cycles.html",
       "note": "An add that takes its input this early runs in the late adder, and its own result comes a cycle later. Worked out from chains: two adds, each feeding the next, take 2 cycles, and a load, an add and the next address take 3.",
       "by": "Quinapalus"
      }
@@ -1997,7 +1997,7 @@
     "value": 4,
     "unit": "cycles",
     "kind": "documented",
-    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
     "note": "One feeding the next: 4. Measured by Quinapalus on an STM32H730.",
     "by": "Quinapalus"
    },
@@ -2005,7 +2005,7 @@
     "value": 0.5,
     "unit": "per cycle",
     "kind": "modelled",
-    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
     "note": "1 / 2 cycles.",
     "by": "Quinapalus"
    },
@@ -2014,7 +2014,7 @@
     "value": 2,
     "unit": "cycles",
     "kind": "documented",
-    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
     "note": "One after another, unrelated: 2 each. Measured by Quinapalus on an STM32H730.",
     "by": "Quinapalus",
     "others": [
@@ -2077,7 +2077,7 @@
     "value": 6,
     "unit": "cycles",
     "kind": "documented",
-    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
     "note": "One feeding the next as a number to multiply: 6. Measured by Quinapalus on an STM32H730.",
     "by": "Quinapalus"
    },
@@ -2085,7 +2085,7 @@
     "value": 1,
     "unit": "per cycle",
     "kind": "modelled",
-    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
     "note": "By vfma, which has the same unit.",
     "by": "Quinapalus"
    },
@@ -2094,7 +2094,7 @@
     "value": 3,
     "unit": "cycles",
     "kind": "documented",
-    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
     "note": "6 as a number to multiply, 3 as the number the next one adds to. Measured by Quinapalus on an STM32H730.",
     "by": "Quinapalus"
    }
@@ -2107,7 +2107,7 @@
     "value": 18,
     "unit": "cycles",
     "kind": "documented",
-    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
     "note": "One feeding the next: 18. Measured by Quinapalus on an STM32H730.",
     "by": "Quinapalus",
     "others": [
@@ -2133,7 +2133,7 @@
     "value": 0.0625,
     "unit": "per cycle",
     "kind": "modelled",
-    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
     "note": "1 / 16 cycles.",
     "by": "Quinapalus"
    },
@@ -2142,7 +2142,7 @@
     "value": 16,
     "unit": "cycles",
     "kind": "documented",
-    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
     "note": "One after another, unrelated: 16 each. Measured by Quinapalus on an STM32H730.",
     "by": "Quinapalus"
    }
@@ -2155,7 +2155,7 @@
     "value": 16,
     "unit": "cycles",
     "kind": "documented",
-    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
     "note": "One feeding the next: 16. Measured by Quinapalus on an STM32H730.",
     "by": "Quinapalus"
    },
@@ -2163,7 +2163,7 @@
     "value": 0.07142857142857142,
     "unit": "per cycle",
     "kind": "modelled",
-    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
     "note": "1 / 14 cycles.",
     "by": "Quinapalus"
    },
@@ -2172,7 +2172,7 @@
     "value": 14,
     "unit": "cycles",
     "kind": "documented",
-    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
     "note": "One after another, unrelated: 14 each. Measured by Quinapalus on an STM32H730.",
     "by": "Quinapalus"
    }
@@ -2185,7 +2185,7 @@
     "value": 7,
     "unit": "cycles",
     "kind": "documented",
-    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
     "note": "One feeding the next: 7. Measured by Quinapalus on an STM32H730.",
     "by": "Quinapalus",
     "others": [
@@ -2203,7 +2203,7 @@
     "value": 0.2,
     "unit": "per cycle",
     "kind": "modelled",
-    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
     "note": "1 / 5 cycles.",
     "by": "Quinapalus"
    },
@@ -2212,7 +2212,7 @@
     "value": 5,
     "unit": "cycles",
     "kind": "documented",
-    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
     "note": "One after another, unrelated: 5 each. A 64-bit add and a multiply: 7 for the two. Measured by Quinapalus on an STM32H730.",
     "by": "Quinapalus"
    }
@@ -2225,7 +2225,7 @@
     "value": 10,
     "unit": "cycles",
     "kind": "documented",
-    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
     "note": "One feeding the next: 10, as the sum or as a number to multiply. Measured by Quinapalus on an STM32H730.",
     "by": "Quinapalus",
     "others": [
@@ -2243,7 +2243,7 @@
     "value": 0.16666666666666666,
     "unit": "per cycle",
     "kind": "modelled",
-    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
     "note": "1 / 6 cycles.",
     "by": "Quinapalus"
    },
@@ -2265,7 +2265,7 @@
     "value": 11,
     "unit": "cycles",
     "kind": "documented",
-    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
     "note": "One feeding the next: 11, as the sum or as a number to multiply. Measured by Quinapalus on an STM32H730.",
     "by": "Quinapalus"
    },
@@ -2273,7 +2273,7 @@
     "value": 0.16666666666666666,
     "unit": "per cycle",
     "kind": "modelled",
-    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
     "note": "1 / 6 cycles.",
     "by": "Quinapalus"
    },
@@ -2295,7 +2295,7 @@
     "value": 32,
     "unit": "cycles",
     "kind": "documented",
-    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
     "note": "One feeding the next: 32. Measured by Quinapalus on an STM32H730.",
     "by": "Quinapalus",
     "others": [
@@ -2321,7 +2321,7 @@
     "value": 0.03333333333333333,
     "unit": "per cycle",
     "kind": "modelled",
-    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
     "note": "1 / 30 cycles.",
     "by": "Quinapalus"
    },
@@ -2330,7 +2330,7 @@
     "value": 30,
     "unit": "cycles",
     "kind": "documented",
-    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
     "note": "One after another, unrelated: 30 each. Measured by Quinapalus on an STM32H730.",
     "by": "Quinapalus"
    }
@@ -2343,7 +2343,7 @@
     "value": 30,
     "unit": "cycles",
     "kind": "documented",
-    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
     "note": "One feeding the next: 30. Measured by Quinapalus on an STM32H730.",
     "by": "Quinapalus"
    },
@@ -2351,7 +2351,7 @@
     "value": 0.03571428571428571,
     "unit": "per cycle",
     "kind": "modelled",
-    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
     "note": "1 / 28 cycles.",
     "by": "Quinapalus"
    },
@@ -2360,7 +2360,7 @@
     "value": 28,
     "unit": "cycles",
     "kind": "documented",
-    "source": "http://www.quinapalus.com/cm7cycles.html",
+    "source": "https://www.quinapalus.com/cm7cycles.html",
     "note": "One after another, unrelated: 28 each. Measured by Quinapalus on an STM32H730.",
     "by": "Quinapalus"
    }
