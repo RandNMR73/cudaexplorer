@@ -47,6 +47,13 @@ with `+=`, `pop(0)` or `insert(0, ...)`, and sorting again each time round a loo
 `profiler/profile_view.py` works out what is shown, `profile_run.py` starts and stops programs, `profile_api.py` has the calls. `python3 profiler/tests/test_profile.py` tests
 the sums, what isn't known, and who may start a program.
 
+## Copies nobody meant to make
+
+A slice of `bytes`, a `vector` passed by value or a buffer that grows step by step copies memory, and nothing in the source says so. Every call of `memcpy` and `memmove` for 4 KB or more is counted, timed and
+charged to your line that led to it, in C, C++, Rust, Swift and Python alike. The overhead **copying from memory to memory** has the total and the largest lines, `flame --width copied` the paths, and a line whose copies
+take 3% of the run or more gets advice. Whether a copy was meant, only you know. Not seen: a loop of your own that copies, a small copy the compiler wrote out in place, NumPy's own loops (a conversion to
+another type, or a stride), and copies inside macOS's libraries.
+
 ## Memory, and flame graphs
 
 Every answer has them: `python3 explorer.py flame [ID]` prints the largest paths, the agents' tool is `flame`, and the page draws them under **Memory and time by path of calls**.
@@ -58,6 +65,7 @@ Every answer has them: `python3 explorer.py flame [ID]` prints the largest paths
 | `bytes`, `count` | everything allocated over the run, also what was freed at once: churn |
 | `time` | the time from start to end that went there, waiting included. It adds up to the wall time |
 | `busy` | processor time over all threads |
+| `copied` | bytes copied from memory to memory by `memcpy` and `memmove`, in copies of 4 KB or more |
 
 `--by line` adds up by the line of yours that asked, `--by function` by every function on the way, `--at SECONDS` shows another moment, `--against ID` what changed since an earlier run of the same command.
 `--fold NAME` charges a library's part to whoever called it, so that your own functions show all they cost: `library` for all of them, `system` for macOS, or part of a library's name. Totals stay the

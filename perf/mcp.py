@@ -84,7 +84,7 @@ TOOLS = [
     tool("compare", "Compare two records", "What changed between two saved records of the same work on the same machine; anything else is refused. "
          "cost_ratio is B over A, so below 1 is faster. In causes, `profiler` is this profiler's own work, not the program's.", {"a": {**ID, "description": "the earlier record's id"}, "b": {**ID, "description": "the later record's id"}}, ["a", "b"]),
     tool("flame", "Where memory and time went, by path of calls", "For a saved answer about a whole program, without running anything: the largest paths of calls, or lines, for one amount. width: peak is memory held at the peak moment, end is memory still held at exit "
-         "(not always a leak), bytes and count are all allocations over the run (churn), time is the way from start to end and busy is processor time over all threads. Memory by calls is sampled: each row's `error` is its range, 19 times in 20. `memory` says what the whole "
+         "(not always a leak), bytes and count are all allocations over the run (churn), time is the way from start to end busy is processor time over all threads, and copied is what was copied from memory to memory. Memory by calls is sampled: each row's `error` is its range, 19 times in 20. `memory` says what the whole "
          "footprint was made of, with what is unexplained. With against, what changed since an earlier answer.",
          {"id": ID, "width": {"type": "string", "enum": list(flames.ORDER), "description": "peak when left out"},
           "by": {"type": "string", "enum": list(flames.BY), "description": "path: whole ways down to the allocation, outermost first; line: your own line that asked, whatever led there; function: everything under each function"},
