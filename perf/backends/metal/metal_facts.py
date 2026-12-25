@@ -1,6 +1,6 @@
 """Measures this Mac's GPU with small kernels whose cost follows from one thing each. What comes out prices the causes in metal_explain.py and fills chips/ID.json.
 
-    python3 perf/backends/metal/metal_facts.py --turn      # measures for about half a minute, saves, and ends with 1 when nothing is left
+    python3 perf/backends/metal/metal_facts.py --turn      # measures for about half a minute, saves, and ends with 3 while something is left
     python3 perf/backends/metal/metal_facts.py --write     # writes chips/m3-gpu.json from what was saved
 
 Times come from Metal's GPUStartTime and GPUEndTime. Cycles are those times by the mean clock macOS reports for the same moments (private, see metal_run.py).
@@ -363,7 +363,7 @@ def write():
 
 if __name__ == "__main__":
     if "--turn" in sys.argv:
-        raise SystemExit(0 if turn(25, sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else None) else 1)
+        raise SystemExit(3 if turn(25, sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else None) else 0)
     if "--write" in sys.argv:
         raise SystemExit(write())
     print(__doc__)
