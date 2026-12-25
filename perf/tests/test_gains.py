@@ -292,6 +292,25 @@ class Library(unittest.TestCase):
         self.assertGreater(seen["waits"][causal.LOCK], 10 * max(seen["waits"][causal.OTHER], 1e-9))
         self.assertEqual({who and who[2] for who in seen["locks"]}, {"worker"})     # never main, which joins them: macOS waits for a thread as it does for a lock
 
+    @unittest.skipUnless(shutil.which("rustc"), "there is no Rust here")
+    def test_rust(self):
+        src = Path(self.tmp) / "two.rs"
+        src.write_text("""use std::sync::{Arc, Mutex};
+#[inline(never)]
+fn alone(mut x: u64) -> u64 { for _ in 0..200_000 { x = x.wrapping_mul(6364136223846793005).wrapping_add(1); x ^= x >> 7; } x }
+#[inline(never)]
+fn inside(mut x: u64) -> u64 { for _ in 0..200_000 { x = x.wrapping_mul(6364136223846793005).wrapping_add(3); x ^= x >> 9; } x }
+fn main() {
+    let all = Arc::new(Mutex::new(0u64));
+    let t: Vec<_> = (0..3).map(|i| { let all = all.clone(); std::thread::spawn(move || for k in 0..200 { let x = alone(i + k); let mut s = all.lock().unwrap(); *s ^= inside(x); }) }).collect();
+    for x in t { x.join().unwrap(); }
+}
+""")
+        subprocess.run(["rustc", "-g", "-O", str(src), "-o", str(src.with_suffix(""))], check=True, capture_output=True, timeout=120)
+        seen = causal.look(causal.run(self.tools, [str(src.with_suffix(""))], self.tmp, "look", mode=causal.OBSERVE)[1])
+        self.assertEqual({r["function"] for r in causal.candidates(seen, "function", 2)}, {"two::alone", "two::inside"})
+        self.assertEqual({who and who[1] for who in seen["locks"]}, {8})       # the closure that locks, never the join
+
     def test_marks_labels_children_and_exits(self):
         exe = self.make("marks", """
 #include <dlfcn.h>
