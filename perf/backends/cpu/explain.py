@@ -161,24 +161,15 @@ class Program:
         return self.done["apart", id(r)]
 
 
-def _recorders(rec, threads, plain) -> float:
-    """Instructions the recorder adds with each sample, inside the system but in this thread's counts: what it ran with the recorder beyond the
-    `plain` run before. In code that waits for memory they are a good part of all there are. Only for one thread: several that wait for one
-    another don't run the same number twice."""
-    if not plain or len(threads) != 1:
-        return 0.0
-    t = next(iter(threads.values()))
-    n = sum(x.tid == t.tid for x in rec.samples)
-    return max(0.0, t.ins - plain) / n if n else 0.0
-
-
-def _steps(rec, micros, threads, prog, slide, extra=0.0):
+def _steps(rec, micros, threads, prog, slide, exact=None):
     """Counted steps by thread, without those another program shared. The exact counts of each thread say when that happened. Where the steps
-    still don't fit them, or can't be compared, that part of the time is `unchecked`. `extra` instructions of each step are the recorder's."""
+    still don't fit them, or can't be compared, that part of the time is `unchecked`. `exact` is
+    the cycles an instruction of a run without the recorder, if there was one."""
+    extra = collect.RECORDER
     by = defaultdict(list)
     for a, b, d in rec.steps(micros):
         if a.tid in threads and a.pcore and d["FIXED_INSTRUCTIONS"] > 0 and d["FIXED_CYCLES"] > 0:
-            d["FIXED_INSTRUCTIONS"] = max(0.1 * d["FIXED_INSTRUCTIONS"], d["FIXED_INSTRUCTIONS"] - extra)
+            d["FIXED_INSTRUCTIONS"] = max(0.5 * d["FIXED_INSTRUCTIONS"], d["FIXED_INSTRUCTIONS"] - extra)
             by[a.tid].append((a, b, d))
     dropped, total, doubt = 0, 0, {}
     for tid, steps in by.items():
@@ -187,7 +178,7 @@ def _steps(rec, micros, threads, prog, slide, extra=0.0):
         if fast < 0.1 * t.ins or not t.ins:
             doubt[tid] = 1.0                        # hardly any of it ran where the steps are from
             continue
-        want = (t.cyc - t.cyc_e) / max(0.1 * fast, fast - extra * sum(x.tid == tid and x.pcore for x in rec.samples) if extra else fast)
+        want = (t.cyc - t.cyc_e) / max(0.5 * fast, fast - (0 if exact else extra * sum(x.tid == tid and x.pcore for x in rec.samples)))
         cyc, ins = (sum(d[k] for _, _, d in steps) for k in ("FIXED_CYCLES", "FIXED_INSTRUCTIONS"))
         keep = sorted(steps, key=lambda s: s[2]["FIXED_CYCLES"] / s[2]["FIXED_INSTRUCTIONS"])
         total += len(keep)
@@ -507,7 +498,6 @@ class Run:
     alone: object = None            # the one loop that explains `exact` by itself, if there is one: then nothing is recorded
     replay: object = None           # () -> text of the address replay, to run once the program has ended
     again: object = None            # (lines) -> places, from a second replay that looks at nothing before the program gets to these lines
-    plain: int = 0                  # instructions of a program's one thread, run without the recorder
     each: float = 0                 # instructions of one call, if it is a call that runs
     used: dict = None               # the energy of one call: see spend.per_call
     places: dict = field(default_factory=dict)
@@ -578,7 +568,7 @@ def _program(s, b, costs, chip, request, lap) -> Run:
             raise Refused("The program ran to its end on its own, but under the recorder it ended without returning from main, twice." + _said(rec.out))
         both = sorted((wall, length(ts)))
         return ts, slide, {"name": "the whole run", "unit": "seconds", "value": sum(both) / 2, "low": both[0], "high": both[1], "samples": 2, "source": "measured"}
-    r = Run(source.sandboxed(b.tmp, b.run), b.tmp, Program(b, costs), 1000 if wall > 0.25 else 250, {}, threads, plain=next(iter(first.values())).ins if len(first) == 1 else 0)
+    r = Run(source.sandboxed(b.tmp, b.run), b.tmp, Program(b, costs), 1000 if wall > 0.25 else 250, {}, threads)
     if s.within:
         r.micros = min(500, r.micros)
     if b.probe:
@@ -693,7 +683,7 @@ def _why(s, request) -> dict:
             t0 = time.perf_counter()
             threads, slide, metric = run.threads(rec)
             unsure = unsure or run.unsure
-            groups, dropped = _steps(rec, micros, threads, prog, slide, _recorders(rec, threads, run.plain))
+            groups, dropped = _steps(rec, micros, threads, prog, slide, run.exact)
             if run.again and run.places and (missed := _missed(groups, prog, run.places, threads, s.symbol if s.within else None)):
                 lap("work out")
                 missed = _look_again(run, missed, groups, prog, threads, s.symbol if s.within else None)

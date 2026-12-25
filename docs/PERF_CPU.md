@@ -100,10 +100,11 @@ lost most samples twice, or more of the time couldn't be checked than the first 
 - Two loops that take turns faster than the samples come (every 500 us) can't have counters of their own: each count goes through both. Their time is
   still sampled apart, and when the replayed turns of each add up to the instructions of a call, those are used for each loop's own rate. Misses and
   wrong guesses stay an average of both. In a whole program, and in loops that share their lines, nothing is done about it.
-- The recorder's own work is in the thread's counts: 7 to 12 million instructions in runs of 0.6 s, a tenth of all in code that waits for
-  memory. For a program with one thread they are taken off, by comparing with the run before it. With several threads they aren't.
-- Several cores at full work slow one another down even with all data in the first cache: the loop of `waves.c` took 5.4 cycles a turn on one core
-  and between 5.6 and 7.4 on four. No counter found here shows it, so that time is unexplained.
+- Taking a sample runs 7,500 to 12,000 instructions inside the system, in the counts of the thread it interrupts. In code that waits for memory that
+  is a third of what a sample counts. 7,500 are taken off each one, but never more than half of it.
+- Several cores at full work can slow one another down in bursts, even with all data in the first cache: a turn of the loop of `waves.c` takes 5.4 cycles
+  on one core and mostly on four, but for some milliseconds at a time 9 to 10 on all of them, at the same clock. Separate processes do it too. No
+  counter found here shows it, so that time is unexplained.
 - Most of the wait is Xcode's recorder starting and saving. When a function is one loop whose instructions account for its exact cycles to within
   5%, nothing is left for a counter to explain, so nothing is recorded and the full answer takes a second or two. Pass `--record` to record anyway.
   The loop also has to move the bytes a call moved: a vector loop and the one for its leftover elements have the same lines and can take the same

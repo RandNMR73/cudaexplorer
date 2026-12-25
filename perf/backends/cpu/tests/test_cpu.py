@@ -210,8 +210,9 @@ class Causes(unittest.TestCase):
             a, b = (collect.Sample((2 * i + k) * 10**6, 1, "main", 4, True, 64, ()) for k in (0, 1))
             return a, b, {"FIXED_CYCLES": each(i), "FIXED_INSTRUCTIONS": 1000}
         t = explain.Thread(1, 0, 10**9, 1e9, **thread)
-        rec, prog = mock.Mock(steps=lambda micros: [step(i) for i in range(100)]), mock.Mock(find=lambda pc: (pipeline.Region("walk", [], 0, 1, True), ("walk", 0, 1)))
-        groups, dropped = explain._steps(rec, 1000, {1: t}, prog, 0)
+        rec, prog = mock.Mock(samples=[], steps=lambda micros: [step(i) for i in range(100)]), mock.Mock(find=lambda pc: (pipeline.Region("walk", [], 0, 1, True), ("walk", 0, 1)))
+        with mock.patch.object(collect, "RECORDER", 0):                     # these steps are shorter than the recorder's own work
+            groups, dropped = explain._steps(rec, 1000, {1: t}, prog, 0)
         return t, groups["walk", 0, 1], dropped
 
     def test_another_programs_steps_are_left_out_even_when_part_of_it_ran_on_efficiency_cores(self):
@@ -221,18 +222,18 @@ class Causes(unittest.TestCase):
         self.assertEqual(g.unchecked, 0)
 
     def test_the_recorders_own_instructions_are_not_the_programs(self):
-        t = explain.Thread(1, 0, 10**9, 1e9, 130000, 10**6, 0)
-        samples = [collect.Sample(i * 10**6, 1, "main", 4, True, 64, ()) for i in range(100)]
-        rec = mock.Mock(samples=samples, steps=lambda micros: [(a, b, {"FIXED_CYCLES": 10000, "FIXED_INSTRUCTIONS": 1300}) for a, b in zip(samples, samples[1:])])
-        prog = mock.Mock(find=lambda pc: (pipeline.Region("walk", [], 0, 1, True), ("walk", 0, 1)))
-        extra = explain._recorders(rec, {1: t}, 100000)
-        self.assertEqual(extra, 300)
-        groups, _ = explain._steps(rec, 1000, {1: t}, prog, 0, extra)
-        g = groups["walk", 0, 1]
-        self.assertAlmostEqual(g.counts["FIXED_CYCLES"] / g.counts["FIXED_INSTRUCTIONS"], 10, delta=0.01)
-        self.assertEqual(g.unchecked, 0)
-        for threads, plain in (({1: t}, 0), ({1: t}, 200000), ({1: t, 2: t}, 100000)):       # not known, fewer than before, several threads
-            self.assertEqual(explain._recorders(rec, threads, plain), 0)
+        own = collect.RECORDER
+        for name, mine, thread, exact, least in (("a program", 2 * own, 3 * own, None, 2 * own), ("a call, timed before", 2 * own, 3 * own, 10.0, 2 * own), ("hardly any of its own", 0, own, None, own / 2)):
+            with self.subTest(name):
+                cycles = 10 * least
+                t = explain.Thread(1, 0, 10**9, 1e9, 100 * thread, 100 * (cycles if not exact else exact * thread), 0)
+                samples = [collect.Sample(i * 10**6, 1, "main", 4, True, 64, ()) for i in range(100)]
+                rec = mock.Mock(samples=samples, steps=lambda micros: [(a, b, {"FIXED_CYCLES": cycles, "FIXED_INSTRUCTIONS": mine + own}) for a, b in zip(samples, samples[1:])])
+                prog = mock.Mock(find=lambda pc: (pipeline.Region("walk", [], 0, 1, True), ("walk", 0, 1)))
+                g = explain._steps(rec, 1000, {1: t}, prog, 0, exact)[0]["walk", 0, 1]
+                self.assertAlmostEqual(g.counts["FIXED_INSTRUCTIONS"] / 99, least)
+                self.assertAlmostEqual(g.counts["FIXED_CYCLES"] / g.counts["FIXED_INSTRUCTIONS"], 10, delta=0.01)
+                self.assertEqual(g.unchecked, 0)
 
     def test_steps_that_dont_fit_the_exact_counts_are_unexplained(self):
         for name, each, thread, least in (("they disagree", lambda i: 2000, {"cyc": 5 * 10**6, "cyc_e": 0}, 0.59),
