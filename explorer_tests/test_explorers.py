@@ -486,7 +486,7 @@ class Server(unittest.TestCase):
                 return err.code, err.read()
 
     def test_pages(self):
-        for page in ("/profile/", "/cpu/", "/timeline/", "/tt/", "/amd/", "/rtl/", "/chip/", "/embedded/", "/forensics/", "/launch/"):
+        for page in ("/profile/", "/cpu/", "/timeline/", "/tt/", "/amd/", "/rtl/", "/chip/", "/embedded/", "/forensics/", "/launch/", "/data/"):
             code, got = self.ask(page)
             self.assertEqual(code, 200)
             self.assertIn(self.key.encode(), got)
