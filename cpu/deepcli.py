@@ -27,7 +27,7 @@ def add(sub):
     r.add_argument("--line", type=int, help="the loop with this source line in it")
     r.add_argument("--first", type=int, default=0, help="the first turn whose instructions are listed, counted from 0")
     r.add_argument("--turns", type=int, default=1)
-    r.add_argument("--real", action="store_true", help="use the addresses one call really touches, recorded here")
+    r.add_argument("--real", action="store_true", help="use the addresses one call really touches and the way its branches really go, recorded here")
     r.add_argument("--wrong", type=int, metavar="N", help="what if a branch of the loop is guessed wrong once in N turns")
     r.add_argument("--run", action="store_true", help="measure the call too, and say how much of its time the model can't explain")
     r.add_argument("--json", action="store_true")

@@ -31,6 +31,20 @@ while python3 chips/measure_mac.py --turn; do sleep 1; done
 
 With a lock that jobs share, put it around the one turn and not around the loop.
 
+Two more commands fill the same file:
+
+```sh
+python3 chips/bandwidth.py                 # how much 1 to 4 cores of a kind read, write and copy at once, for 50 seconds; run it until it says "all asked"
+python3 chips/elsewhere.py                 # put that in, and whatever core/chips or cache/chips knows and this page doesn't
+```
+
+On the M3, reading scales with the cores as long as each stays in its own L1: 173 GB/s for one performance core and 669 for four. **Writing doesn't**: one writes 103 GB/s into its own L1, and four together 91. Efficiency cores do scale, from 25 to 87.
+**Why isn't known.** The writes don't simply go on to L2: that takes 69 GB/s, and four cores that copy inside L1 write up to 245. The loop that only writes stores the same values again and again into 64 KB, the copy into 32 KB.
+From memory, one performance core already reads 64 GB/s and four read 69. Apple states 100 for the whole chip; four cores that copy came to 92.
+These are the best samples, taken while other programs ran; the page gives the spread and the middle one too. A sample counts only when no thread strayed to the other kind of core. Of 4,052 taken 947 did, and only those are kept in `chips/samples/`.
+
+`chips/tests/test_chips.py` fails when a page says "not known" of something another file here has a value for.
+
 ## Ask the chip
 
 A few instructions go in; how long they take comes out, measured several times on this Mac. Only Apple silicon can be asked so far.

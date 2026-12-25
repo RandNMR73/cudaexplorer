@@ -1,0 +1,146 @@
+{
+ "above 4096": {
+  "cycles": 1.0,
+  "straight": 1.0,
+  "wrong": 0.0,
+  "turns": 4096,
+  "cut": false,
+  "instructions": 6.0,
+  "text": "Each turn runs what it really ran: the branches of 801 of the call's 4,096 turns, recorded. A call has 8,191 outcomes and is made again and again. This core remembers at least 65,536, so they are taken as learned: 0 wrong guesses are left. In the turns shown 0 guesses are wrong. Which ones the core gets wrong isn't recorded: that is modelled. The places are the real ones too: of the first 4,096 turns, 0 loads of 4,095 go past the first cache. Loads that step evenly are taken as fetched ahead of time."
+ },
+ "above 200000": {
+  "cycles": 8.74,
+  "straight": 1.0,
+  "wrong": 0.5131,
+  "turns": 200000,
+  "cut": false,
+  "instructions": 6.0,
+  "text": "Each turn runs what it really ran: the branches of 801 of the call's 200,000 turns, recorded. 25.0% of 60,000 outcomes would be guessed wrong by a predictor that looks back over 64 outcomes and meets them for the first time, as this core can't remember them all from one call to the next. In the turns shown 411 guesses are wrong. Which ones the core gets wrong isn't recorded: that is modelled. The places are the real ones too: of the first 4,096 turns, 0 loads of 4,096 go past the first cache. Loads that step evenly are taken as fetched ahead of time."
+ },
+ "rare 4096": {
+  "cycles": 1.236,
+  "straight": 2.0,
+  "wrong": 0.0139,
+  "turns": 4096,
+  "cut": false,
+  "instructions": 6.0,
+  "text": "Each turn runs what it really ran: the branches of 794 of the call's 4,096 turns, recorded. A call has 8,191 outcomes and is made again and again. This core remembers at least 65,536, so they are taken as learned: 67 wrong guesses are left. In the turns shown 11 guesses are wrong. Which ones the core gets wrong isn't recorded: that is modelled. The places are the real ones too: of the first 4,096 turns, 0 loads of 4,095 go past the first cache. Loads that step evenly are taken as fetched ahead of time."
+ },
+ "rare 200000": {
+  "cycles": 1.252,
+  "straight": 2.0,
+  "wrong": 0.0151,
+  "turns": 200000,
+  "cut": false,
+  "instructions": 6.0,
+  "text": "Each turn runs what it really ran: the branches of 794 of the call's 200,000 turns, recorded. 0.8% of 60,000 outcomes would be guessed wrong by a predictor that looks back over 64 outcomes and meets them for the first time, as this core can't remember them all from one call to the next. In the turns shown 12 guesses are wrong. Which ones the core gets wrong isn't recorded: that is modelled. The places are the real ones too: of the first 4,096 turns, 0 loads of 4,096 go past the first cache. Loads that step evenly are taken as fetched ahead of time."
+ },
+ "ladder 4096": {
+  "cycles": 2.042,
+  "straight": 6.011,
+  "wrong": 0.0,
+  "turns": 4096,
+  "cut": false,
+  "instructions": 10.6,
+  "text": "Each turn runs what it really ran: the branches of 451 of the call's 4,096 turns, recorded. A call has 15,816 outcomes and is made again and again. This core remembers at least 65,536, so they are taken as learned: 0 wrong guesses are left. In the turns shown 0 guesses are wrong. Which ones the core gets wrong isn't recorded: that is modelled. The places are the real ones too: of the first 4,096 turns, 0 loads of 4,095 go past the first cache. Loads that step evenly are taken as fetched ahead of time."
+ },
+ "ladder 200000": {
+  "cycles": 13.532,
+  "straight": 6.011,
+  "wrong": 0.7916,
+  "turns": 159841,
+  "cut": true,
+  "instructions": 10.6,
+  "text": "Each turn runs what it really ran: the branches of 451 of the call's 159,841+ turns, recorded. 18.9% of 60,000 outcomes would be guessed wrong by a predictor that looks back over 64 outcomes and meets them for the first time, as this core can't remember them all from one call to the next. In the turns shown 357 guesses are wrong. Which ones the core gets wrong isn't recorded: that is modelled. The places are the real ones too: of the first 4,096 turns, 0 loads of 4,096 go past the first cache. Loads that step evenly are taken as fetched ahead of time."
+ },
+ "pack 4096": {
+  "cycles": 1.0,
+  "straight": 1.0,
+  "wrong": 0.0,
+  "turns": 4096,
+  "cut": false,
+  "instructions": 5.6,
+  "text": "Each turn runs what it really ran: the branches of 858 of the call's 4,096 turns, recorded. A call has 8,191 outcomes and is made again and again. This core remembers at least 65,536, so they are taken as learned: 0 wrong guesses are left. In the turns shown 0 guesses are wrong. Which ones the core gets wrong isn't recorded: that is modelled."
+ },
+ "pack 200000": {
+  "cycles": 8.752,
+  "straight": 1.0,
+  "wrong": 0.5012,
+  "turns": 200000,
+  "cut": false,
+  "instructions": 5.5,
+  "text": "Each turn runs what it really ran: the branches of 864 of the call's 200,000 turns, recorded. 24.8% of 60,000 outcomes would be guessed wrong by a predictor that looks back over 64 outcomes and meets them for the first time, as this core can't remember them all from one call to the next. In the turns shown 433 guesses are wrong. Which ones the core gets wrong isn't recorded: that is modelled."
+ },
+ "bits 4096": {
+  "cycles": 2.992,
+  "straight": 1.112,
+  "wrong": 0.0,
+  "turns": 4096,
+  "cut": false,
+  "instructions": 17.8,
+  "text": "Each turn runs what it really ran: the branches of 266 of the call's 4,096 turns, recorded. A call has 20,555 outcomes and is made again and again. This core remembers at least 65,536, so they are taken as learned: 0 wrong guesses are left. In the turns shown 0 guesses are wrong. Which ones the core gets wrong isn't recorded: that is modelled. The places are the real ones too: of the first 4,096 turns, 0 loads of 4,095 go past the first cache. Loads that step evenly are taken as fetched ahead of time."
+ },
+ "bits 200000": {
+  "cycles": 18.162,
+  "straight": 1.112,
+  "wrong": 0.8459,
+  "turns": 131573,
+  "cut": true,
+  "instructions": 17.8,
+  "text": "Each turn runs what it really ran: the branches of 266 of the call's 131,573+ turns, recorded. 16.4% of 60,000 outcomes would be guessed wrong by a predictor that looks back over 64 outcomes and meets them for the first time, as this core can't remember them all from one call to the next. In the turns shown 225 guesses are wrong. Which ones the core gets wrong isn't recorded: that is modelled. The places are the real ones too: of the first 4,096 turns, 0 loads of 4,096 go past the first cache. Loads that step evenly are taken as fetched ahead of time."
+ },
+ "gcds 4096": {
+  "cycles": 7.13,
+  "straight": 1.99,
+  "wrong": 0.0,
+  "turns": 4096,
+  "cut": false,
+  "instructions": 25.8,
+  "text": "Each turn runs what it really ran: the branches of 184 of the call's 4,096 turns, recorded. A call has 22,690 outcomes and is made again and again. This core remembers at least 65,536, so they are taken as learned: 0 wrong guesses are left. In the turns shown 0 guesses are wrong. Which ones the core gets wrong isn't recorded: that is modelled. The places are the real ones too: of the first 2,048 turns, 0 loads of 4,096 go past the first cache. Loads that step evenly are taken as fetched ahead of time."
+ },
+ "gcds 200000": {
+  "cycles": 42.06,
+  "straight": 1.99,
+  "wrong": 0.9022,
+  "turns": 123345,
+  "cut": true,
+  "instructions": 25.8,
+  "text": "Each turn runs what it really ran: the branches of 184 of the call's 123,345+ turns, recorded. 16.4% of 60,000 outcomes would be guessed wrong by a predictor that looks back over 64 outcomes and meets them for the first time, as this core can't remember them all from one call to the next. In the turns shown 166 guesses are wrong. Which ones the core gets wrong isn't recorded: that is modelled. The places are the real ones too: of the first 2,048 turns, 0 loads of 4,096 go past the first cache. Loads that step evenly are taken as fetched ahead of time."
+ },
+ "words 4096": {
+  "cycles": 1.701,
+  "straight": 1.0,
+  "wrong": 0.0495,
+  "turns": 4096,
+  "cut": false,
+  "instructions": 6.2,
+  "text": "Each turn runs what it really ran: the branches of 768 of the call's 4,096 turns, recorded. A call has 11,534 outcomes and is made again and again. This core remembers at least 65,536, so they are taken as learned: 185 wrong guesses are left. In the turns shown 38 guesses are wrong. Which ones the core gets wrong isn't recorded: that is modelled. The places are the real ones too: of the first 4,096 turns, 0 loads of 4,095 go past the first cache. Loads that step evenly are taken as fetched ahead of time."
+ },
+ "words 200000": {
+  "cycles": 3.745,
+  "straight": 1.0,
+  "wrong": 0.1966,
+  "turns": 200000,
+  "cut": false,
+  "instructions": 6.2,
+  "text": "Each turn runs what it really ran: the branches of 768 of the call's 200,000 turns, recorded. 6.9% of 60,000 outcomes would be guessed wrong by a predictor that looks back over 64 outcomes and meets them for the first time, as this core can't remember them all from one call to the next. In the turns shown 151 guesses are wrong. Which ones the core gets wrong isn't recorded: that is modelled. The places are the real ones too: of the first 4,096 turns, 0 loads of 4,096 go past the first cache. Loads that step evenly are taken as fetched ahead of time."
+ },
+ "steps 4096": {
+  "cycles": 2.025,
+  "straight": 4.0,
+  "wrong": 0.0,
+  "turns": 4096,
+  "cut": false,
+  "instructions": 4.5,
+  "text": "Each turn runs what it really ran: the branches of 1,061 of the call's 4,096 turns, recorded. A call has 6,180 outcomes and is made again and again. This core remembers at least 65,536, so they are taken as learned: 0 wrong guesses are left. In the turns shown 0 guesses are wrong. Which ones the core gets wrong isn't recorded: that is modelled. The places are the real ones too: of the first 4,096 turns, 0 loads of 4,096 go past the first cache. Loads that step evenly are taken as fetched ahead of time."
+ },
+ "steps 200000": {
+  "cycles": 8.978,
+  "straight": 4.0,
+  "wrong": 0.4844,
+  "turns": 200000,
+  "cut": false,
+  "instructions": 4.5,
+  "text": "Each turn runs what it really ran: the branches of 1,061 of the call's 200,000 turns, recorded. 33.1% of 60,000 outcomes would be guessed wrong by a predictor that looks back over 64 outcomes and meets them for the first time, as this core can't remember them all from one call to the next. In the turns shown 514 guesses are wrong. Which ones the core gets wrong isn't recorded: that is modelled. The places are the real ones too: of the first 4,096 turns, 0 loads of 4,096 go past the first cache. Loads that step evenly are taken as fetched ahead of time."
+ }
+}

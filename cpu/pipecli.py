@@ -121,7 +121,7 @@ def pipe_full(name):
 
 
 def cause(c, names):
-    return "used" if c == "used" else "unexplained" if c == "unexplained" else "wrong guesses" if c == "guess" else {"result": "waits for a result", "unit": "waits for a unit", "pair": "can't start together"}[c[5:]] if c.startswith("wait:") else "after a jump" if c == "front:jump" else "front end empty" if c.startswith("front") else pipe_full(names[c[5:]])
+    return "used" if c == "used" else "unexplained" if c == "unexplained" else "wrong guesses" if c == "guess" else {"result": "waits for a result", "unit": "waits for a unit", "pair": "can't start together"}[c[5:]] if c.startswith("wait:") else "after a jump" if c == "front:jump" else "a branch changed its way" if c == "front:change" else "front end empty" if c.startswith("front") else pipe_full(names[c[5:]])
 
 
 def times(g):
@@ -165,7 +165,9 @@ def text(got, g, title):
             print(f"  {q['name'][:32]:<33}{q['usual']:>7.0f} usually {q['most']:>6,} at most of {q['size']:>6,}  |{marks}|{'  stops the core' if q['lost'] else ''}")
     print("\nBy instruction, in cycles on average: waiting for a place, for data, for a unit; from its place to leaving; slots lost behind it")
     for r in g["rows"]:
-        where = "joined to the one before" if r["how"] == "joined" else "needs no unit" if r["how"] == "removed" else ", ".join(f"{u} {v:.0%}" for u, v in sorted(r["units"].items(), key=lambda x: -x[1])[:3])
+        where = "never ran" if r["how"] == "never ran" else "joined to the one before" if r["how"] == "joined" else "needs no unit" if r["how"] == "removed" else ", ".join(f"{u} {v:.0%}" for u, v in sorted(r["units"].items(), key=lambda x: -x[1])[:3])
+        if 0 < r.get("runs", 1) != 1:
+            where += f"   ran {r['runs']:.2f} times a turn"
         print(f"  {r['line'] or '?':>4}  {r['text'].replace(chr(9), ' ')[:34]:<35}{r['wait_place']:>7.1f}{r['wait_result']:>7.1f}{r['wait_unit']:>7.1f}{r['in_flight']:>7.0f}{r['lost']:>8.1%}  {where}")
     at = {r["row"]: r for r in g["rows"]}
     print(f"\nLife of turn {g['from'] + 1}" + (f" to {g['life'][-1]['turn'] + 1}" if g["life"] and g["life"][-1]["turn"] != g["from"] else "") + ": decoded, placed, data there, started, done, left")
