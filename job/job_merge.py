@@ -665,14 +665,14 @@ def timeline(loader, clocks, rank, loop, step, most=400) -> dict:
 
 
 def gather(paths, folder, jobs=1, say=lambda s: None) -> tuple:
-    """Recordings and summaries -> summaries only. A recording is summarised into `folder` unless that was done since it changed."""
+    """Recordings and summaries -> summaries only. A recording is summarised into `folder` unless that was done since it changed, by this same code."""
     files, bad, todo = [], [], []
     for p in paths:
         if p.suffix == ".jobpart":
             files.append(str(p))
             continue
         have = [f for f in (folder / f"{p.name}.jobpart", *sorted(folder.glob(p.name.replace("[", "[[]") + ".*.jobpart"))) if f.is_file()]
-        if have and min(f.stat().st_mtime for f in have) >= p.stat().st_mtime and json.loads(have[0].read_bytes()).get("format") == one.FORMAT:
+        if have and min(f.stat().st_mtime for f in have) >= p.stat().st_mtime and all((d := json.loads(f.read_bytes())).get("format") == one.FORMAT and d.get("reader") == one.READER for f in have):
             files += map(str, have)
         else:
             todo.append((str(p), str(folder)))

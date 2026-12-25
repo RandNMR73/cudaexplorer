@@ -25,7 +25,9 @@ import time
 RANK = ("RANK", "OMPI_COMM_WORLD_RANK", "PMIX_RANK", "PMI_RANK", "SLURM_PROCID", "MV2_COMM_WORLD_RANK")
 WORLD = ("WORLD_SIZE", "OMPI_COMM_WORLD_SIZE", "PMI_SIZE", "SLURM_NTASKS", "MV2_COMM_WORLD_SIZE")
 LOCAL = ("LOCAL_RANK", "OMPI_COMM_WORLD_LOCAL_RANK", "MPI_LOCALRANKID", "SLURM_LOCALID", "MV2_COMM_WORLD_LOCAL_RANK")
-now = time.monotonic_ns
+# One clock for every process of the machine, the same as job/mark.h's. Not time.monotonic_ns: in the Python 3.9 that comes with macOS it starts near zero in each process
+CLOCK = getattr(time, "CLOCK_UPTIME_RAW", None) if sys.platform == "darwin" else getattr(time, "CLOCK_MONOTONIC", None)
+now = time.monotonic_ns if CLOCK is None else lambda: time.clock_gettime_ns(CLOCK)
 
 
 def from_launcher(names):

@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import base64
 import bisect
+import hashlib
 import heapq
 import json
 import os
@@ -26,6 +27,7 @@ import parts  # noqa: E402
 import job_read as read  # noqa: E402
 
 FORMAT = "job part 1"
+READER = hashlib.sha256(b"".join(Path(f).read_bytes() for f in (__file__, read.__file__))).hexdigest()[:12]         # which code made a summary: one kept beside a recording is made again when the code changes
 MOST_KEPT = 8192                # exchanges kept one by one in a summary
 MOST_STEPS = 16384              # rows of steps
 FEWEST = 4                      # steps kept in detail before exchanges inside a step are thinned out instead
@@ -303,7 +305,7 @@ class Builder:
         if rank is None and m.get("rank_in_name") is not None:
             rank, said = m["rank_in_name"], "the file's name"
         part = {**{k: m.get(k) for k in parts.FIELDS}, "rank": rank, "clock": m.get("clock") or {"kind": "none", "zero": None}}
-        return {"format": FORMAT, "part": part, "rank_from": said, "kind": kind, "tool": m.get("tool", ""), "machine": m.get("machine"), "made_up": bool(m.get("made_up")), "source": m.get("source", "recorded"),
+        return {"format": FORMAT, "reader": READER, "part": part, "rank_from": said, "kind": kind, "tool": m.get("tool", ""), "machine": m.get("machine"), "made_up": bool(m.get("made_up")), "source": m.get("source", "recorded"),
                 "whole": whole, "loops": loops, "from": sorted({s[4] for s in steps}), "steps": {"n": len(rows), "every": thin, "of": len(steps), "data": pack(x for r in rows for x in r)},
                 "groups": [{"name": self.groups[k][1], "ranks": None if self.groups[k][0] is None else runs(self.groups[k][0]), "by": "number" if k in by_seq else "order"} for k in keys],
                 "ops": ops, "comms": {"n": len(kept), "level": level, "of": len(self.comms), "data": pack(x for r in kept for x in r)}, "tally": [tally[k] for k in sorted(tally, key=str)],

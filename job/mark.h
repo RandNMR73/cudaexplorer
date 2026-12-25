@@ -17,7 +17,12 @@
 static struct { FILE *f; long long last, step_at, cpu; int step, in_step; long items; } job_;
 
 static inline long long job_clock_(clockid_t c) { struct timespec t; clock_gettime(c, &t); return t.tv_sec * 1000000000LL + t.tv_nsec; }
-static inline long long job_now(void) { return job_clock_(CLOCK_MONOTONIC); }
+#ifdef __APPLE__                                      /* CLOCK_MONOTONIC counts whole microseconds there, and isn't the clock job/mark.py uses */
+#define JOB_CLOCK CLOCK_UPTIME_RAW
+#else
+#define JOB_CLOCK CLOCK_MONOTONIC
+#endif
+static inline long long job_now(void) { return job_clock_(JOB_CLOCK); }
 
 static inline void job_work_(long long until) {
   if (until > job_.last) { fprintf(job_.f, "[\"w\",%lld,%lld,\"between marks\"]\n", job_.last, until); job_.last = until; }

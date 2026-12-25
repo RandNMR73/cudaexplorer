@@ -19,6 +19,7 @@ sys.path[:0] = [str(JOB), str(JOB.parent / "perf")]
 import job_answer as answer  # noqa: E402
 import job_merge as merge  # noqa: E402
 import job_part as part  # noqa: E402
+import mark  # noqa: E402
 
 WANT = json.loads((JOB / "examples/expected.json").read_text(encoding="utf-8"))["jobs"]
 CC = shutil.which("clang") or shutil.which("cc")
@@ -48,6 +49,9 @@ class Real(unittest.TestCase):
         late = [(f["ranks"][0], f["why"]) for f in found if f["id"] == "late"]
         print(f"{name}: {answer.headline(job, found)}", file=sys.stderr)
         self.assertFalse(job["made_up"])
+        times = [x[2] for f in folder.glob("*.joblog") for x in map(json.loads, f.read_text().splitlines()[1:]) if x[0] == "c"]
+        self.assertTrue(any(t % 1000 for t in times), "the recorder's clock counts whole microseconds only")
+        self.assertLess(abs(max(times) - mark.now()), 60e9, "the recorder's clock isn't the one job/mark.py uses")
         self.assertEqual((job["odd"], job["alone"]), (0, 0))
         self.assertEqual(late, [] if want["late"] is None else [(want["late"], want["why"])])
         self.assertEqual(part.ranks_in(job["missing"]), want.get("missing", []))

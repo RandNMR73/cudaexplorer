@@ -6,6 +6,7 @@ import json
 import os
 import random
 import sqlite3
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -301,6 +302,37 @@ class Readers(unittest.TestCase):
         self.assertTrue(part.one((str(self.at / "x.json"), str(self.at)))[2])
         (self.at / "y.sqlite").write_bytes(b"SQLite format 3\0" + bytes(200))
         self.assertTrue(part.one((str(self.at / "y.sqlite"), str(self.at)))[2])
+
+    def test_an_exchange_within_one_tick_of_the_steps_end(self):
+        """The last rank to arrive can be through an all-reduce within one tick of the clock, and the step ends in that tick too. The order in the log says which step it was in."""
+        with tempfile.TemporaryDirectory(dir=ROOM.name) as at:
+            for rank, wait in ((0, 0), (1, 5000)):                          # rank 0 comes last, each time in the very tick in which the step ends
+                out = [json.dumps({"job log": 1, "rank": rank, "world": 2, "host": "one", "kind": "cpu", "made_up": True, "clock": {"kind": "monotonic", "zero": 0}}), '["g","world",[0,1],"world"]']
+                for n in range(6):
+                    a = 1000000 * n
+                    end = a + 1000000
+                    out += [f'["c","all_reduce",{end - wait},{end},8,"world",null,null]'] * (2 if n == 3 and not wait else 1)
+                    if n == 3 and wait:
+                        out.append(f'["c","all_reduce",{end},{end},8,"world",null,null]')
+                    out.append(f'["s",null,{n},{a},{end},1,null]')
+                (Path(at) / f"part_{rank:05d}.joblog").write_text("\n".join([*out, '["end"]']) + "\n")
+            files, bad = merge.gather(sorted(Path(at).glob("*.joblog")), Path(at) / "parts")
+            job = merge.merge(files)
+            self.assertEqual((bad, job["odd"], job["alone"]), ([], 0, 0))
+            kept = Path(files[0])                                          # a summary that older code made isn't used again
+            old = {**json.loads(kept.read_bytes()), "reader": "older"}
+            kept.write_text(json.dumps(old))
+            merge.gather(sorted(Path(at).glob("*.joblog")), Path(at) / "parts")
+            self.assertEqual(json.loads(kept.read_bytes())["reader"], part.READER)
+            doc = part.summarise(Path(at) / "part_00000.joblog")[0]
+            rows = part.rows_of(doc["comms"], len(part.COMM))
+            self.assertEqual([(r[3], r[4]) for r in rows], [(0, 0), (1, 0), (2, 0), (3, 0), (3, 1), (4, 0), (5, 0)])
+
+    def test_one_clock_for_all_processes(self):
+        for _ in range(2):
+            a = mark.now()
+            t = int(subprocess.run([sys.executable, "-c", "import mark; print(mark.now())"], cwd=Path(mark.__file__).parent, capture_output=True, text=True, timeout=30, check=True).stdout)
+            self.assertTrue(a < t < mark.now(), "another process reads another clock")
 
     def test_marks(self):
         job = mark.start(self.at / "m", rank=0, world=1, name="x")

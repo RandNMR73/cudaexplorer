@@ -152,8 +152,10 @@ def ranks_of(said):
 # ---- one reader for each format ----
 
 def log(path):
-    """This project's own log (job/mark.py, job/mark.h): one JSON value a line, so a program that was killed leaves everything up to then."""
-    ended = False
+    """This project's own log (job/mark.py, job/mark.h): one JSON value a line, so a program that was killed leaves everything up to then.
+    A step's end is written after the exchanges in it. That order counts where the times don't tell: the last rank to arrive can be through an exchange within one tick of the clock,
+    and the next step then begins at the very time that exchange did. So an exchange waits here for the next line, and one that the step's end follows is put just before it."""
+    ended, held = False, []
     with text(path) as f:
         for i, row in enumerate(f):
             try:
@@ -165,11 +167,16 @@ def log(path):
                 yield None, ("meta", {**{k: v for k, v in x.items() if k != "job log"}, "tool": x.get("tool", "this profiler's own marks")})
                 continue
             k = x[0]
+            if held and (k not in ("c", "s") or k == "c" and x[2] > held[-1][1]):
+                yield from ((None, e) for e in held)
+                held = []
             if k == "c":
-                yield None, ("comm", x[2], x[3], op_of(x[1]), x[5], x[4], x[6], x[7], None)
+                held.append(("comm", x[2], x[3], op_of(x[1]), x[5], x[4], x[6], x[7], None))
             elif k == "g":
                 yield None, ("group", x[1], tuple(x[2]) if x[2] is not None else None, x[3])
             elif k == "s":
+                yield from ((None, (*e[:8], max(x[3], x[4] - 1)) if e[1] >= x[4] else e) for e in held)
+                held = []
                 yield None, ("step", x[1], x[2], x[3], x[4], "program")
                 for what, n in (("items", x[5]), ("cpu_ns", x[6])):
                     if n is not None:
@@ -184,6 +191,7 @@ def log(path):
                 yield None, ("numa", x[1])
             elif k == "end":
                 ended = True
+    yield from ((None, e) for e in held)
     if not ended:
         yield None, ("note", "The program ended before it closed its log, so its last moments may be missing.")
 
