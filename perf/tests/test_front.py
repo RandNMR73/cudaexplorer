@@ -4,6 +4,7 @@ import io
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -11,6 +12,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 PERF = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PERF))
@@ -130,12 +132,70 @@ class CommandTest(Front):
         self.assertEqual(code, 0, err)
         self.assertEqual(record.problems(json.loads(out)), [])
         self.assertEqual(cli.find("last")["request"]["command"], [sys.executable, "--last", "it's"])
+        script = self.dir / "slow.py"
+        script.write_text("print(1)")
+        self.toy(text=TOY % {"ok": True, "cost": ""} + PROGRAM + "DEFAULT = True\n")
+        self.toy("other", text=TOY % {"ok": True, "cost": ""} + PROGRAM)
+        self.assertEqual(self.run_cli("why", "--run", sys.executable)[0], 0)                       # with two that could, the one for this computer
+        code, _, err = self.run_cli("why", script)
+        self.assertEqual((code, cli.find("last")["request"]["command"]), (0, ["python3", str(script)]), err)
+        for args, said in (([f"{script}:f"], "explained as a whole program"), (["--set", "n=1", script], "--set goes with a function")):
+            code, _, err = self.run_cli("why", *args)
+            self.assertEqual(code, 1)
+            self.assertIn(said, " ".join(err.split()))
+        plain = self.dir / "plain"
+        plain.write_text("x")
+        os.chdir(self.dir)
+        self.addCleanup(os.chdir, PERF.parent)
+        self.assertIn("why --run python3 slow.py -v", " ".join(self.run_cli("why", "--run", "slow.py", "-v")[2].split()))
+        self.toy(text=TOY % {"ok": True, "cost": ""} + PROGRAM)
+        self.assertIn("Say which hardware", " ".join(self.run_cli("why", "--run", sys.executable)[2].split()))
+        self.toy("other")
         for args, said in ((["--run"], "Give --run last"), (["--set", "n=1", "--run", "x"], "Give --run last"), (["--run", "no-such-program"], "no program no-such-program"),
                            (["--on", "other", "--run", sys.executable], "These can: toy")):
             code, _, err = self.run_cli("why", *args)
             self.assertEqual(code, 1)
             self.assertIn(said, " ".join(err.split()))
         self.assertIn("any program with --run", self.run_cli("hardware")[1])
+
+    def test_flags_reach_the_backend_or_are_refused(self):
+        code, _, err = self.run_cli("why", "--flags=-O2", f"{self.file}:sum")
+        self.assertEqual((code, self.ran()), (1, False))
+        self.assertIn("takes no --flags", err)
+        self.toy(text=TOY % {"ok": True, "cost": ""} + PROGRAM + "FLAGS = True\n_all = why\ndef why(r):\n    pathlib.Path(__file__).with_name('got').write_text(repr(r.options))\n    return _all(r)\n")
+        self.assertEqual(self.run_cli("why", "--flags=-O2 -std=c++17", "--record", f"{self.file}:sum")[0], 0)
+        self.assertEqual((self.hw / "toy/got").read_text(), "{'flags': '-O2 -std=c++17', 'record': True}")
+        self.assertEqual(cli.find("last")["request"]["flags"], "-O2 -std=c++17")
+        self.assertIn("run as it was built", " ".join(self.run_cli("why", "--on", "toy", "--flags=-O2", "--run", sys.executable)[2].split()))
+        seen, server = [], mcp.Server.__new__(mcp.Server)
+        server.run = lambda argv, folder=None: seen.append(argv) or cli.find("last")
+        server.do_explain({"file": str(self.file), "function": "sum", "flags": "-O2 -std=c++17"})
+        self.assertIn("--flags=-O2 -std=c++17", seen[0])
+        with self.assertRaisesRegex(cli.Refused, "flags"):
+            server.do_explain({"on": "toy", "command": ["x"], "folder": str(self.dir), "flags": "-O2"})
+
+    def test_a_program_that_failed_is_not_a_success(self):
+        self.toy(text=TOY % {"ok": True, "cost": ""} + PROGRAM + "_all = why\ndef why(r):\n    return {**_all(r), 'failed': {'code': 3, 'said': 'no data'}, 'answer': 'x failed: it ended with an error, code 3.'}\n")
+        code, out, _ = self.run_cli("why", "--on", "toy", "--run", sys.executable)
+        self.assertEqual((code, out.splitlines()[0]), (1, "x failed: it ended with an error, code 3."))
+        self.assertEqual(self.run_cli("why", "--on", "toy", "--json", "--run", sys.executable)[0], 1)
+        self.assertEqual(self.run_cli("why", "--last")[0], 0)              # reading it again works
+        self.assertEqual(self.run_cli("why", "--kept", "--on", "toy", "--run", sys.executable)[0], 0)      # for the page and the agent, which read `failed`
+        self.assertEqual(mcp.summary(cli.find("last"))["failed"], {"code": 3, "said": "no data"})
+        self.assertTrue(record.problems({**cli.find("last")["record"], "failed": {"code": "3"}}))
+
+    def test_a_command_in_a_text_can_be_pasted(self):
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.dir)                                              # in the project's own folder the short form works, and is shown
+        full = f"python3 {shlex.quote(str(cli.ROOT / 'explorer.py'))} why '/a folder/x.c:f' --flags='{'-O2 ' * 40}'"
+        lines = cli.wrap(f"Look closer: `{full.replace(str(cli.ROOT) + '/', '')}`. Then go on.", "  - ")
+        self.assertIn("        " + full, lines)                        # whole, on one line, however long
+        self.assertEqual((lines[0], lines[-1]), ("  - Look closer:", "    Then go on."))
+        for t in ("python3 explorer.py why x", "python3 perf/cli.py why x"):
+            self.assertIn(str(cli.ROOT), cli.pasteable(t))
+        for t in ("python3 mine.py", "python3 other/mine.py", "python3 -X importtime", "Python3 explorer.py", f"python3 {cli.ROOT}/explorer.py why"):
+            self.assertEqual(cli.pasteable(t), t)
+        self.assertEqual(cli.pasteable({"a": ["python3 explorer.py", 1]}), {"a": [f"python3 {shlex.quote(str(cli.ROOT / 'explorer.py'))}", 1]})
 
     def test_a_program_that_must_start_only_once(self):
         self.toy(text=TOY % {"ok": True, "cost": ""} + PROGRAM)
@@ -190,10 +250,12 @@ class CommandTest(Front):
         self.assertIn("noise from a program", got.stderr)
 
     def test_errors_say_what_to_do(self):
+        odd = self.dir / "a.odd"
+        odd.write_text("x")
         for args, want in ((["why"], "Name a file"), (["why", "none.toy:f"], "There is no file none.toy"), (["why", self.dir], "is a folder"),
                            (["why", f"{self.file}:nope"], "It has: sum"), (["why", f"{self.file}:crash"], "python3 perf/check.py toy"),
                            (["why", self.file, "--on", "moon"], "one of: toy"), (["why", self.file, "--target", "x"], "one of: t1"),
-                           (["why", self.file, "--threads", "0"], "from 1"), (["why", self.cli], "toy takes .toy"),
+                           (["why", self.file, "--threads", "0"], "from 1"), (["why", odd], "toy takes .toy"), (["why", self.cli], "can explain a whole running program yet"),
                            (["why", "--last"], "Nothing is saved yet"), (["compare", "a"], "Name two"), (["compare", "a", "b"], "No saved record")):
             code, out, err = self.run_cli(*args)
             self.assertEqual((code, out), (1, ""), args)
@@ -272,6 +334,15 @@ class CommandTest(Front):
         self.assertEqual(d["verdict"], "unclear")
         self.assertIn("isn't known", cli.compare_text(d, k, less))
 
+    def test_compare_keeps_the_profilers_own_work_apart(self):
+        self.run_cli("why", f"{self.file}:sum")
+        k = cli.find("last")
+        k["record"].update(causes=[{"id": "overhead", "share": .6, "source": "sampled", "evidence": "", "parts": [{"name": record.OURS, "share": .2, "source": "sampled", "file": None, "line": None}]}], unexplained=.4)
+        k["record"]["metric"].update(value=100)
+        d = cli.compare(k, k)
+        self.assertEqual({c["id"]: round(c["before"]) for c in d["causes"]}, {"overhead": 40, "profiler": 20, "unexplained": 40})
+        self.assertIn("this profiler", cli.compare_text(d, k, k))
+
     def test_compare_refuses_what_differs(self):
         self.run_cli("why", f"{self.file}:sum")
         k = cli.find("last")
@@ -300,9 +371,32 @@ class CommandTest(Front):
         got = subprocess.run([sys.executable, PERF.parent / "explorer.py", "why", "none.toy"], capture_output=True, text=True, cwd=self.dir)
         self.assertEqual(got.returncode, 1)
         self.assertRegex(got.stderr, "no file none.toy")
+        explorer = f"python3 {shlex.quote(str(PERF.parent / 'explorer.py'))}"
         got = subprocess.run([sys.executable, PERF.parent / "explorer.py", "--help"], capture_output=True, text=True, cwd=self.dir)
+        self.assertLess(got.stdout.index(f"{explorer} why train.py"), 700)                 # the commonest task first, and it works from here
+        self.assertNotIn("python3 explorer.py", got.stdout)
+        for word in ("launch", "forensics", "isa", "compare", "optimize"):
+            self.assertIn(f"{explorer} {word}", got.stdout.replace("history | compare", f"history\n{explorer} compare"))
         self.assertIn("bench", got.stdout)
         self.assertIn("why FILE", got.stdout)
+
+
+    def test_a_command_there_is_not(self):
+        def ask(*words):
+            got = subprocess.run([sys.executable, PERF.parent / "explorer.py", *words], capture_output=True, text=True, cwd=self.dir)
+            self.assertEqual(got.returncode, 1)
+            return got.stderr
+        self.assertRegex(ask("wyh"), r"no command wyh. Did you mean: python3 .*/explorer\.py'? why\n")
+        self.assertIn("why sum.toy:sum", ask("sum.toy:sum"))
+
+    def test_every_command_is_in_the_help(self):
+        got = subprocess.run([sys.executable, "-c", "import sys; sys.path[:0] = ['.', 'cpu']; import argparse, explorer, cli\n"
+                              "def names(self, a=None): print(' '.join(self._subparsers._group_actions[0].choices)); raise SystemExit\n"
+                              "argparse.ArgumentParser.parse_args = names\nprint(' '.join(explorer.commands()), flush=True)\ncli.main([])"],
+                             capture_output=True, text=True, cwd=PERF.parent, timeout=60)
+        self.assertEqual(got.returncode, 0, got.stderr)
+        named, there = (set(x.split()) for x in got.stdout.splitlines())
+        self.assertEqual(there - named, set())
 
 
 class Client:
@@ -353,7 +447,8 @@ class AgentTest(Front):
         c = Client(self)
         self.assertEqual(c.greet()["protocolVersion"], "2025-11-25")
         tools = c.ask("tools/list")["result"]["tools"]
-        self.assertEqual([t["name"] for t in tools], ["hardware", "explain", "read_record", "look", "compare", "history", "forms", "instruction", "find_instructions", "chip", "ask_chip"])
+        self.assertEqual([t["name"] for t in tools], ["hardware", "explain", "read_record", "look", "compare", "history", "next_steps", "start_goal", "try_change", "goal", "finish_goal", "close_up", "forms", "instruction", "find_instructions", "chip", "ask_chip",
+                                                   "designs", "run_stage", "stage_job", "stage_result", "compare_runs", "change_design"])
         self.assertEqual(c.ask("ping")["result"], {})
         self.assertEqual(c.tool("hardware")["hardware"][0]["title"], "Toy chip")
         a = c.tool("explain", file=str(self.file), function="sum", threads=3, inputs={"n": 64, "fast": True})
@@ -381,6 +476,58 @@ class AgentTest(Front):
         s.do_chip({"id": "toy", "unit": "core"})
         s.do_ask_chip({"code": "nop"})
         self.assertEqual(ran, [(None, mcp.ATLAS), (None, mcp.ATLAS), (None, mcp.FORMS), (None, mcp.CHIPS), (None, mcp.CHIPS)])
+
+    def test_the_chip_suite_runs_beside_the_rest(self):
+        """A stage left going holds nothing up, is stopped when its call is cancelled, and ends with the server."""
+        (self.dir / "stages/slow").mkdir(parents=True)
+        (self.dir / "stages/slow/stage.py").write_text("""from chipsuite.stages import Tool
+TITLE, ORDER, TOOL, SHOWS, PROVES, PROVES_NOT = "Slow", 1, "sh", "A thing.", "One.", "Two."
+def tools(): return [Tool("sh", "/bin/sh")]
+def run(job):
+    job.say("Asleep")
+    job.call(["/bin/sh", "-c", "echo $$ >> %s; exec sleep 60"])
+""" % (self.dir / "pids"))
+        (self.dir / "chip").mkdir()
+        (self.dir / "chip/a.sv").write_text("module a; endmodule")
+        env = mock.patch.dict(os.environ, {"CHIP_STAGES": str(self.dir / "stages"), "KERNEL_EXPLORER_HOME": str(self.dir / "home")})
+        env.start()
+        self.addCleanup(env.stop)
+
+        def asleep(n):
+            t0 = time.monotonic()
+            while time.monotonic() - t0 < 20:
+                if (self.dir / "pids").exists() and len((self.dir / "pids").read_text().split()) == n:
+                    return int((self.dir / "pids").read_text().split()[-1])
+                time.sleep(0.05)
+            raise AssertionError("it never began")
+
+        def ended(pid):
+            t0 = time.monotonic()
+            while time.monotonic() - t0 < 10:
+                try:
+                    os.kill(pid, 0)
+                except ProcessLookupError:
+                    return True
+                time.sleep(0.05)
+            return False
+        c, ask = Client(self), {"design": str(self.dir / "chip"), "stage": "slow"}
+        c.greet()
+        self.assertEqual([s["id"] for s in c.tool("designs")["stages"]], ["slow"])
+        self.assertIn("no argument speed", c.tool("designs", speed=1))
+        self.assertIn("There is no stage fast", c.tool("run_stage", design=ask["design"], stage="fast"))
+        first = c.send("tools/call", name="run_stage", arguments={**ask, "wait": 50})
+        pid = asleep(1)
+        self.assertEqual(c.tool("hardware")["hardware"][0]["name"], "toy")       # answered while the stage goes on
+        c.put({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": first}})
+        self.assertTrue(ended(pid))
+        t0 = time.monotonic()
+        while isinstance(got := c.tool("run_stage", **ask, wait=1), str) and time.monotonic() - t0 < 10:      # the one before is still clearing up
+            time.sleep(0.1)
+        self.assertEqual(got["state"], "running")
+        pid = asleep(2)
+        self.assertEqual(c.tool("stage_job", job=got["job"], wait=0)["doing"], "Asleep")
+        c.close()
+        self.assertTrue(ended(pid))
 
     def test_the_revision_without_a_handshake(self):
         c = Client(self, modern=True)
@@ -585,7 +732,7 @@ class EditorTest(Front):
 
 class NeutralTest(unittest.TestCase):
     def test_the_front_names_no_hardware(self):
-        for f in (PERF / "cli.py", PERF / "mcp.py", *(PERF / "nvim").rglob("*.lua")):
+        for f in (PERF / "cli.py", PERF / "attempts.py", PERF / "closeups.py", PERF / "mcp.py", *(PERF / "nvim").rglob("*.lua")):
             for n in backends.names() + ["cuda", "nvidia", "tenstorrent", "arm64", "cpu", "gpu"]:
                 self.assertNotRegex(f.read_text().lower(), rf"\b{n}\b", f)
 

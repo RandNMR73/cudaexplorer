@@ -2,18 +2,19 @@
 from __future__ import annotations
 
 import ctypes
+import shlex
 import statistics
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from record import CAUSES
+from record import CAUSES, NO_CORE, OURS, most
 
+from . import less
 from . import records as R
 
 FAULTS = {"Zero Fill": "first touch of fresh memory", "Copy On Write": "a shared page copied", "Page Cache Hit": "a page already in memory",
           "Decompress Memory": "a page unpacked"}
 FROM_DISK = {"File Backed Page In"}
-OURS = "this profiler"              # a page of our own record
 FUNCTIONS = Path(__file__).resolve().parent.parent / "backends" / "cpu" / "backend.py"      # explains single functions, once it is here
 TRY = {
     "waiting for the answer": "Ask for several things at once, or for all of them in one request, instead of one after the other. If it is one slow answer, look at the other side",
@@ -29,7 +30,7 @@ TRY = {
     "a timer: nothing came before the time was up": "Wait for the thing itself, or for a shorter time",
     "another program": "Start it earlier and do other work meanwhile, or do its work in this program",
     "another process, through a pipe": "Start that work earlier, or do other work meanwhile",
-    "ready, but no core was free": "Run fewer threads than there are cores, or close other busy programs. This Mac's other work counts here too",
+    "ready, but no core was free": "Run fewer threads than there are cores: it wants more of them than this Mac has",
     "wake-up delay": "Hand over larger pieces of work, so that threads wait for each other less often",
     "a timer that came late": "Sleep once for longer instead of often for a short time",
     "page faults": "Use memory again instead of asking for fresh memory each time; after a fork, change fewer pages",
@@ -40,8 +41,7 @@ TRY = {
     "the interpreter's own start and end": "Do more in one run instead of starting the interpreter often",
     "memory allocation": "Use one buffer again, or allocate in larger pieces",
     "garbage collection": "Make fewer objects that hold other objects",
-    "running Python code in the interpreter": "Move the inner loop into a library written in C, such as NumPy, or into a compiled function",
-    "the program's own code": "This is the program's own work. For why a line of it is slow, run `python3 explorer.py why FILE:FUNCTION` on that function",
+    "running Python code in the interpreter": "Do less of it first: go round fewer times, or keep a result instead of working it out again. Then move what is left of the inner loop into a library written in C, such as NumPy, or into a compiled function",
     "waiting for a lock": "Hold the lock for less time",
     "waiting for the interpreter's lock": "Threads can't run Python code at the same time: use processes, or a library that lets go of the lock",
     "logging": "Log less inside the loop",
@@ -49,36 +49,102 @@ TRY = {
 }
 
 
-def advise(ranked, item_line, wall) -> list:
+def advise(ranked, item_line, wall, item_function=None, crowded=True) -> list:
     out = []
     for t, cause, item in ranked:
         share = min(1.0, t / wall)
         if share < 0.05 or len(out) == 3:
             break
-        if item == "this profiler":
+        if item == OURS or item == NO_CORE and not crowded:         # no change to the program saves either
             continue
         own = item == "the program's own code"
-        if own and not FUNCTIONS.exists():
-            said = "This is the program's own work, not overhead: a faster way to do it, or less of it, is what would help"
+        line = item_line[cause, item].most_common(1)
+        fewer = less.hint(*line[0][0]) if line and cause in ("overhead", "compute") else None       # doing less comes before doing it faster
+        if fewer:
+            said, own = fewer, False
+        elif own:
+            said = own_work(item_line[cause, item], (item_function or {}).get((cause, item)) or Counter())
         else:
             said = TRY.get(item.split(":")[0] if item.startswith("page faults") else item) or ("Make fewer and larger calls, for example through a buffer" if item.startswith("system call") else None)
-        if not said:
+        if not said or fewer and any(a["try"].startswith(fewer) for a in out):          # one slow line can show under two causes
             continue
-        line = item_line[cause, item].most_common(1)
         at = f" (at {Path(line[0][0][0]).name}:{line[0][0][1]})" if line else ""
-        out.append({"cause": cause, "try": said + ("" if own else at), "predicted": None if own else {"low": round(1 - share, 3), "high": 1.0},
-                    "why": "" if own else f"It is {share:.0%} of the time from start to end. The low end is if all of it went away and nothing else took its place."})
+        out.append({"cause": cause, "try": said + ("" if own else at), "predicted": None, "at_most": round(share, 3),
+                    "why": "That is all the time it takes from start to end: arithmetic, not a prediction."})
     return out
 
 
-def sentence(cause, item, t, wall, where, unexplained, by_cause) -> str:
-    share = t / wall if wall else 0
-    if cause is None or unexplained > max(by_cause.values(), default=0) / wall:
-        return f"Most of the time can't be explained here ({unexplained:.0%}); the largest part that has a name is {item or 'nothing'} ({share:.0%})."
-    start = {"the program's own code": "The program's own calculation takes", "running Python code in the interpreter": "Running Python code, step by step, takes"}.get(item)
-    if start:
-        return f"{start} {share:.0%} of the time{where}. No wait and no overhead costs more."
-    return f"{item[0].upper()}{item[1:]} takes {share:.0%} of the time{where}."
+def own_work(lines, functions) -> str:
+    """Where the program's own work is: the function most of it is in, and the line."""
+    total = sum(functions.values()) or sum(lines.values())
+    if not total or not lines:
+        return "This is the program's own work, and no line of it is known: build it with -g to see where it is"
+    (file, line), t = lines.most_common(1)[0]
+    (home, name), spent = functions.most_common(1)[0] if functions else ((file, ""), 0)
+    here = f"Start with {name}: {min(1.0, spent / total):.0%} of the program's own work is in it, and its costliest line is" if name and home == file else "Start at"
+    said = f"{here} {Path(file).name}:{line}"
+    if not (name and home == file and FUNCTIONS.exists() and Path(file).suffix in (".c", ".cc", ".cpp", ".cxx")):
+        return said + ". This answer doesn't say why the line is slow"
+    no = not_alone(file, name)
+    return said + (f". This answer doesn't say why the line is slow, and {name} can't be explained on its own: {no}" if no else
+                   f". Why that line is slow: `python3 explorer.py why {shlex.quote(f'{file}:{name}')}`")
+
+
+def not_alone(file, name) -> str:
+    """Why `why FILE:FUNCTION` would refuse this function, or nothing when it takes it: a command that can't work isn't worth printing."""
+    import backends
+    import source                       # beside backends/cpu/backend.py, which has put its folder on the path
+    try:
+        source.subject(backends.Request(path=Path(file), function=name))
+    except source.Refused as err:
+        return str(err).rstrip(".")
+    return ""
+
+
+def largest(ranked, item_line, wall, crowded) -> tuple:
+    """(cause, item, share, line) of the largest part that a change to the program could shorten: not this profiler's own, and not time in which other programs had
+    the cores, unless this program itself wants more than there are. Shares are of the whole run, as in the table below the sentence."""
+    for t, cause, item in ranked:
+        if item != OURS and (crowded or item != NO_CORE):
+            top = item_line[cause, item].most_common(1)
+            return cause, item, min(1.0, t / wall), f", {most(top[0][1] / t, 'most of it')} at {Path(top[0][0][0]).name}:{top[0][0][1]}" if top and t else ""
+    return None, "", 0.0, ""
+
+
+START = {"a timer: sleep": "Sleeping takes", "the program's own code": "The program's own calculation takes", "running Python code in the interpreter": "Running Python code, step by step, takes",
+         NO_CORE: "Waiting for a free core takes"}
+KINDS = {"system": "the operating system's work", "overhead": "overhead", "launch": "starting up", "waiting": "waiting for others", "network": "the network", "storage": "files and the disk",
+         "sync": "waiting for locks and signals", "compute": "calculation"}
+
+
+def sentence(cause, item, share, where, ranked, wall, unexplained, by_cause) -> str:
+    """The first sentence. It names the largest part, and every row of the table that is larger than it, so that the two can't disagree."""
+    aside = {OURS: 0.0, NO_CORE: 0.0}
+    for t, _, i in ranked:
+        if i in aside and i != item:
+            aside[i] += t / wall
+    named = {c: t / wall - sum(aside[i] for _, k, i in ranked if k == c and i in aside and i != item) for c, t in by_cause.items() if c}
+    if cause is None or unexplained > max(named.values(), default=0):
+        said = f"{most(unexplained)} of the time can't be explained here ({unexplained:.0%}); the largest part that has a name is {item or 'nothing'} ({share:.0%})."
+    else:
+        said = f"{START.get(item) or f'{item[0].upper()}{item[1:]} takes'} {share:.0%} of the time{where}."
+        top = max(named, key=named.get)
+        if top != cause and named[top] > share + 0.005:
+            said += f" All {KINDS.get(top, top)} together takes more, {named[top]:.0%}."
+        elif item in ("the program's own code", "running Python code in the interpreter") and max(aside.values()) <= share and unexplained <= share:
+            said += " No wait and no overhead costs more."
+    before, after = [], ""
+    if aside[NO_CORE] > max(share, 0.05):
+        before.append(f"For {aside[NO_CORE]:.0%} of the time it was ready to run and other programs had the cores, so run it again when the Mac is quieter.")
+    if aside[OURS] > max(share, 0.05):
+        after = f" The shares are of little use: this profiler's own work was {aside[OURS]:.0%} of the run it watched, more than any part of the program. Give it more work."
+    return " ".join([*before, f"Apart from that, {said[0].lower()}{said[1:]}" if before else said]) + after
+
+
+def failure(name, code, said) -> str:
+    """The first sentence about a program that ended with an error."""
+    how = f"signal {code - 128}" if code > 128 else f"an error, code {code}"
+    return f"{name} failed: it ended with {how}." + (f" The last it said: {said}{'' if said.endswith(('.', '!', '?')) else '.'}" if said else "")
 
 
 def spread(times) -> dict:
@@ -170,16 +236,18 @@ def units(run) -> tuple:
 
 def spans(steps, called, wall, start) -> list:
     """The critical path in order, the pieces of one kind on one thread joined, without those too short to see."""
-    out = []
+    out, before = [], None
     for s in steps:
         unit, name = called.get((s.process, s.tid)), s.item or "running"
         if not unit:
             continue
+        by, before = before if before != unit else None, unit
         last = out[-1] if out else None
         if last and last["unit"] == unit and last["name"] == name and s.a - start - last["end"] < wall / 2000:
             last["end"] = max(last["end"], s.b - start)
         elif s.b - s.a >= wall / 2000:
-            out.append({"unit": unit, "name": name, "start": max(0.0, s.a - start), "end": s.b - start, "cause": None if s.running else s.cause, "source": s.source})
+            out.append({"unit": unit, "name": name, "start": max(0.0, s.a - start), "end": s.b - start, "cause": None if s.running else s.cause, "source": s.source,
+                        "by": by, "with": None if s.running or not s.other else str(getattr(s.other, "program", s.other))})
     return out[:2000]
 
 
@@ -263,7 +331,7 @@ def overheads(run, work, steps, by_item, item_line, base, wall, recorded, once) 
     spent = sum(m.spent for p in run.all for rows in p.many.values() for m in rows if p.kinds[m.kind] in ("malloc", "free"))
     out.append(row("memory allocation", "estimated", "every call is counted and one in 61 is timed", allocations, spent, path("memory allocation"), line("memory allocation"), "sampled"))
     # the scheduler
-    out.append(row("waiting for a free core", "seen", "all threads together, by the kernel's count in the run with nothing added", None, base["runnable"] * R.TICK,
+    out.append(row("waiting for a free core", "seen", "all threads of the first process together, by the kernel's count in the run with nothing added", None, base["runnable"] * R.TICK,
                    path("ready, but no core was free"), line("ready, but no core was free"), "measured"))
     out.append(row("context switches it chose", "seen", "it stopped to wait; the time of a switch itself is in the kernel's part", base["chosen_switches"], None, None, None, "measured"))
     out.append(row("context switches forced on it", "seen", "its turn ended or something more urgent came", base["forced_switches"], None, None, None, "measured"))
@@ -315,8 +383,17 @@ def overheads(run, work, steps, by_item, item_line, base, wall, recorded, once) 
     return out + [row(n, "unseen", w) for n, w in ALWAYS_UNSEEN if not (exact and "page fault" in n)]
 
 
+def energy(base, once, more) -> dict:
+    """What macOS says the program's cores used, as the record's `energy`; nothing when macOS gives nothing. `more`: it started others; None when that can't be seen."""
+    if not base.get("energy_nj"):
+        return {}
+    return {"energy": {"joules": base["energy_nj"] / 1e9, "fast": base["p_energy_nj"] / 1e9, "wakeups": base["interrupt_wakeups"], "source": "modelled",
+            "covers": "macOS's own estimate for the processor cores this program ran on, not the memory, the graphics chip, the screen or the disk"
+            + (", and only for the first process, not those it started" if more else ", and only for the first process, not any it may have started" if more is None else "") + (". This profiler's own work is in it" if once else "")}}
+
+
 def unseen_all(base) -> list:
-    out = [row("waiting for a free core", "seen", "all threads together", None, base["runnable"] * R.TICK, None, None, "measured"),
+    out = [row("waiting for a free core", "seen", "all threads of the first process together", None, base["runnable"] * R.TICK, None, None, "measured"),
            row("context switches it chose", "seen", "", base["chosen_switches"], None, None, None, "measured"),
            row("context switches forced on it", "seen", "", base["forced_switches"], None, None, None, "measured"),
            row("page faults", "seen", f"{base['major_faults']:,} of them read from the disk; the time isn't known", base["minor_faults"] + base["major_faults"], None, None, None, "measured")]

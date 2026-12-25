@@ -162,7 +162,7 @@ def _record(built, p, sites, asm, lang, compiler, flags, given, raw=0, path=0):
     clang = next((k for k in (compiler, "clang", "apple-clang") if core.tools()["compilers"].get(k, {}).get("kind") == "clang"), None)
     if not clang:
         raise core.Refused("Running needs Clang. Install Apple's command line tools: xcode-select --install.")
-    host, plain = core._base(clang, built["target"], "c")[0], [c for c in cmd if c not in ("-x", "c++", "-Drestrict=__restrict")]
+    host, plain = core._base(clang, built["target"], "c")[0], [c for c in cmd if c not in ("-x", "c++", "-Drestrict=__restrict", *core.EXTRA) and not c.startswith("-std=")]
     cpp = lang == "c++"
     if p.get("call"):
         import anyfn

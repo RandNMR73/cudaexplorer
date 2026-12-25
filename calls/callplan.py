@@ -1,6 +1,6 @@
 """How to call any C or C++ function: its parameters from the compiler's own debug information, and inputs that are made up where the file gives none.
 
-    target = {"command": [the compiler and every fixed flag], "key": anything hashable that says which target it is, "small": bytes a made-up size has to fit in}
+    target = {"command": [the compiler and every fixed flag], "key": anything hashable that says which target it is, "small": bytes a made-up size has to fit in, and if a loop should run long, "most": the largest n to try}
     p = plan(source, target, lang, function)          Refused, Choose or Broken say in words why not
     now = sized(p, n)                                 the lengths and numbers for one size, and `says`, the sentence to show first
     out = mac(p, packed(p, now), "target")            what the function leaves on this Mac; compare(p, out, other) holds two against each other
@@ -21,6 +21,7 @@ import struct
 import sys
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -503,7 +504,7 @@ _plans, _lock = collections.OrderedDict(), threading.Lock()
 
 def plan(source, target, lang="c", function=None):
     """Everything about calling one function on one target. Raises Refused, Choose or Broken with the reason in words."""
-    key = (source, target["key"], target["small"], lang, function)
+    key = (source, target["key"], target["small"], target.get("most"), lang, function)
     with _lock:
         if key in _plans:
             _plans.move_to_end(key)
@@ -557,6 +558,15 @@ def _plan(source, target, lang, function):
     if p["free"]:                                                        # small enough for the target, whatever the function does with it
         while p["n"] > 4 and sized(p, p["n"])["bytes"] > target["small"]:
             p["n"] //= 2
+        while len(sizes) < 2 and p["n"] * 2 <= target.get("most", 0):    # and as large as fits, if the target asks: short calls overlap, which hides what a loop costs
+            at = time.monotonic()
+            try:
+                up = sized(p, p["n"] * 2)
+            except Refused:
+                break
+            if not up["checked"] or up["bytes"] > target["small"] or time.monotonic() - at > 2:
+                break
+            p["n"] *= 2
     now = sized(p, p["n"])
     p.update(bytes=now["bytes"], made_up=now["made_up"], says=now["says"], checked=now["checked"], buffers=now["buffers"])
     return p
@@ -662,7 +672,7 @@ def _build_mac(p):
     clang = "clang" if "clang" in core.tools()["compilers"] else "apple-clang"
     lang, ext = p["lang"], "cpp" if p["lang"] == "c++" else "c"
     cmd, tflags, _, _ = core._base(clang, "arm-native", lang)
-    plain_ = [x for x in cmd if x not in ("-x", "c++") and not x.startswith("-D")]
+    plain_ = [x for x in cmd if x not in ("-x", "c++", *core.EXTRA) and not x.startswith(("-D", "-std="))]
     watch = ["-fsanitize-coverage=trace-pc-guard,trace-loads,trace-stores"]
     with tempfile.TemporaryDirectory(prefix="emb-") as tmp:
         source = re.sub(r'section\s*\(\s*"[^"]*"\s*\)', "used", p["source"])          # a chip's RAM section has a name that a Mac program can't have

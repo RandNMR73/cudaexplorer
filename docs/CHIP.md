@@ -1,5 +1,7 @@
 # Designing a small accelerator
 
+For designs of your own, see [the chip design suite](CHIP_SUITE.md).
+
 `abacus` is a matrix accelerator small enough to read whole: about 320 lines of SystemVerilog. Change its parameters, and it is built again from
 that source, run on a matrix multiply, checked, and explained cycle by cycle.
 
@@ -25,7 +27,7 @@ Needs [Verilator](https://verilator.org) 5 or later and a C++ compiler, as [the 
 `--json` gives data. `64x64x64` is M x K x N, for C (M x N) = A (M x K) x B (K x N). After a run, `python3 explorer.py rtl rows last 0 160` and the
 other [`rtl` commands](PERF_RTL.md) follow it cycle by cycle.
 
-The page is at `/chip/` in the explorer. Its address holds the work and the parameters that aren't at their defaults, so a link gives the same run
+The page is at `/chip/abacus.html` in the explorer, and **Change its parameters** on the Abacus design leads to it. Its address holds the work and the parameters that aren't at their defaults, so a link gives the same run
 again. **Follow the cycles** opens the same run in the RTL view, with its commands and signals.
 
 ## The chip

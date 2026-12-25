@@ -1,0 +1,61 @@
+/* The launch page. Frames, tables, tabs and the marks for where a number comes from are shell.css's. */
+:root { --c0: #338ced; --c1: #e76624; --c2: #00a888; --c3: #d28e05; --c4: #e24d8b; --c5: #7d828a; --alive: #3a3d42; }
+:root[data-theme="light"] { --c0: #257de0; --c1: #f47230; --c2: #00b894; --c3: #f2a600; --c4: #ee7fac; --c5: #8c9097; --alive: #c9ccd1; }
+#main { grid-template-columns: minmax(0, var(--w, 68%)) 1px minmax(0, 1fr); }
+#pick { max-width: 280px; }
+.say { flex: none; padding: 12px 16px 10px; border-bottom: 1px solid var(--border); }
+.say .lead { font-size: 15px; font-weight: 600; line-height: 1.4; max-width: 92ch; }
+.say .muted { margin-top: 3px; }
+.say .empty { padding: 4px 0; }
+.madeup { color: var(--warn); font-weight: 600; }
+.warnline { margin: 8px 16px 4px; padding-left: 9px; border-left: 3px solid var(--warn); max-width: 88ch; }
+#left .head { overflow-x: auto; overflow-y: hidden; }
+#out h3 { font: 600 13px/1.4 var(--sans); padding: 16px 12px 4px; }
+#out .wrap { padding-bottom: 6px; }
+#out .t td, #out .t th { padding: 5px 12px; }
+#out .t tbody tr[tabindex] { cursor: pointer; }
+#out .t tbody tr[tabindex]:hover { background: var(--chip); }
+#out .t tbody tr.on { background: var(--hit); }
+#out .t tbody tr:focus-visible { outline-offset: -2px; }
+#out .t td.wide { text-align: left; }
+#out code, .picked code { font: 12px/1.5 var(--code); overflow-wrap: anywhere; }
+#out .glance td:nth-child(2) { max-width: 70ch; }
+#out ul { padding: 4px 16px 8px 30px; display: grid; gap: 5px; max-width: 88ch; color: var(--muted); }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 3px 14px; margin: 0; padding: 6px 12px; }
+.facts dt { color: var(--muted); } .facts dd { margin: 0; overflow-wrap: anywhere; }
+
+/* where a number comes from, beside a column's name: the marks of shell.css, and three this page adds */
+.kind.read::before { border-radius: 1px; background: var(--muted); }
+.kind.elsewhere::before { border-color: var(--warn); }
+.kind.unknown::before { content: "?"; width: auto; height: auto; border: 0; color: var(--warn); font-weight: 700; }
+.kind.madeup::before { border-color: var(--warn); border-radius: 1px; }
+th .kind { margin-left: 5px; vertical-align: 0; } dd .kind, .say .muted .kind, td .kind { margin-left: 4px; } td:first-child > .kind { margin-left: 0; }
+.from td:first-child { white-space: nowrap; width: 1%; } #out .from :is(th, td) { text-align: left; }
+
+.bar { display: flex; height: 12px; width: 100%; min-width: 90px; background: var(--chip); border-radius: 2px; overflow: hidden; }
+.bar i { display: block; height: 100%; }
+.big { height: 24px; margin: 8px 12px; width: auto; }
+.key { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 2px 12px 8px; }
+.key span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { display: inline-block; flex: none; width: 11px; height: 11px; border-radius: 2px; }
+.plot { position: relative; margin: 4px 12px 0; }
+.plot canvas { display: block; width: 100%; touch-action: pan-y; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 12px; }
+.controls label { display: inline-flex; align-items: center; gap: 7px; }
+.controls input[type="number"] { width: 68px; }
+
+.picked { flex: none; padding: 12px 16px; border-bottom: 1px solid var(--border); min-height: 120px; max-height: 56%; overflow: auto; }
+.picked h2 { font: 600 13px/1.5 var(--code); overflow-wrap: anywhere; }
+.picked .src { margin: 3px 0 0; color: var(--muted); }
+.picked .facts { padding: 8px 0 0; gap: 5px 14px; }
+.link { border: 0; padding: 0; background: none; color: var(--info); cursor: pointer; text-align: left; font: inherit; }
+.link:hover { text-decoration: underline; }
+#find { width: 210px; }
+#code { font: 12px/19px var(--code); padding: 4px 0 24px; outline-offset: -2px; }
+#code div { display: grid; grid-template-columns: 52px 44px 1fr; cursor: pointer; padding-right: 12px; white-space: pre; }
+#code div > :nth-child(-n+2) { color: var(--muted); text-align: right; padding-right: 10px; }
+#code div:hover { background: var(--chip); }
+#code div.line { background: color-mix(in srgb, var(--hit) 45%, transparent); }
+#code div[aria-selected="true"] { background: var(--hit); box-shadow: inset 2px 0 0 var(--accent); }
+body.drop #left { outline: 2px dashed var(--accent); outline-offset: -2px; }
+@media (max-width: 860px) { #main { grid-template: minmax(460px, 3fr) minmax(280px, 2fr) / minmax(0, 1fr); overflow-y: auto; } .picked { min-height: 0; } .say .lead { font-size: 14px; } #divide { display: none; } #right { border-top: 1px solid var(--border); } }

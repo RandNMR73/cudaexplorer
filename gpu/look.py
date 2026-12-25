@@ -14,6 +14,7 @@ All but `take` read the saved file: they run nothing and cost nothing. Add --jso
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import re
 import sys
@@ -21,11 +22,26 @@ from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-for p in (HERE, HERE.parent / "perf", HERE.parent / "perf" / "backends" / "cuda"):
-    if str(p) not in sys.path:
-        sys.path.insert(0, str(p))
 
-import units  # noqa: E402
+
+def beside(name, folder=HERE):
+    """A file under a name of its own: the explorer has other modules called units and cli."""
+    if "gpu_" + name not in sys.modules:
+        spec = importlib.util.spec_from_file_location("gpu_" + name, folder / f"{name}.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        sys.modules["gpu_" + name] = mod
+    return sys.modules["gpu_" + name]
+
+
+def studio_paths():
+    """Where `take` finds the backend. The views need none of it, so whoever loads this file keeps their own order of folders."""
+    for p in (HERE.parent / "perf", HERE.parent / "perf" / "backends" / "cuda"):
+        if str(p) not in sys.path:
+            sys.path.insert(0, str(p))
+
+
+units = beside("units")
 
 BINS = 96                       # pieces the launch is cut into for the picture of all SMs
 LINE, SECTOR = 128, 32          # bytes of a cache line, and of the part of one that is moved
@@ -39,6 +55,7 @@ KINDS = "'sb_wait','bar','mbar_wait'"
 # ---------------------------------------------------------------- one paid run, saved
 
 def take(path, gpu="L4", function=None, inputs=None, sms=()):
+    studio_paths()
     import cuda_run
     import cuda_studio
     import cuda_waits as waits
@@ -47,13 +64,15 @@ def take(path, gpu="L4", function=None, inputs=None, sms=()):
         job = cuda_run.Launch(studio, path, function, inputs)
         some = min(WARPS, job.per_block)
         first = {"cta": job.blocks // 2, "warp": 0, "count": some}
-        with ThreadPoolExecutor(4) as pool:
+        with ThreadPoolExecutor(5) as pool:
+            plain = pool.submit(cuda_run.attempt, job.call, "run", bench=True, gpu_type=gpu)          # the launch by itself, with nothing noted in it
             timed = pool.submit(cuda_run.attempt, job.call, "ktime", gpu_type=gpu, summary_only=True)
-            traced = pool.submit(cuda_run.attempt, job.call, "sass_trace", gpu_type=gpu, reads="memory", limit=1024, ring_bytes=1 << 18, max_bytes=8_000_000, warps=first)
+            traced = pool.submit(cuda_run.attempt, job.call, "sass_trace", gpu_type=gpu, reads="memory", limit=1024, ring_bytes=1 << 19, max_bytes=8_000_000, warps=first)
             worded = pool.submit(cuda_run.attempt, job.call, "sass_textedit", dump_only=True, read_only=True, ctrl={"spans": True}, max_bytes=8_000_000)
             listed = pool.submit(cuda_run.attempt, job.call, "sass_provenance", max_bytes=8_000_000)
         out = {"look": 1, "gpu": gpu, "file": Path(path).name, "function": job.function, "digest": job.digest, "blocks": job.blocks, "warps_a_block": job.per_block,
-               "inputs": job.plan["inputs"], "made_up": job.plan["made_up"], "notes": [], "time": None, "trace": None}
+               "inputs": job.plan["inputs"], "made_up": job.plan["made_up"], "notes": [], "plain": None, "time": None, "trace": None,
+               "source": Path(path).read_text(encoding="utf-8", errors="replace")}
         kernel = next((k for k in job.build.get("kernels", []) if k["function"] == job.function), {})
         out["registers"] = {"used": kernel.get("registers"), "live_peak": kernel.get("live_peak"), "shared_bytes": kernel.get("shared_bytes")}
         rows = (listed.result()[0] or {}).get("rows")
@@ -61,9 +80,8 @@ def take(path, gpu="L4", function=None, inputs=None, sms=()):
                        for r in rows if "idx" in r} if isinstance(rows, list) else {}
 
         got, why = worded.result()
-        out["control"] = units.from_spans((got or {}).get("text") or "")
-        if set(out["control"]) != {str(k) for k in out["rows"]}:                 # a listing of something else would name the wrong rows
-            out["control"] = {}
+        out["control"] = units.for_listing((got or {}).get("text") or "", out["rows"])
+        if not out["control"]:
             out["notes"].append(f"The scheduling in the machine code could not be read, so what an instruction waits for isn't known.{' The studio said: ' + why[:300] if why else ''}")
 
         def read(tool, **more):          # these only read what is stored, so asking again is free and safe
@@ -82,6 +100,14 @@ def take(path, gpu="L4", function=None, inputs=None, sms=()):
                 if len(page) < PAGE:
                     break
             return rows
+        got, why = plain.result()
+        if got and got.get("benchmark"):
+            b = got["benchmark"]
+            clock = b.get("sm_clock_mhz")
+            out["plain"] = {"us": b["median_us"], "low": b["min_us"], "high": b["max_us"], "samples": b["iters"],
+                            "mhz": [clock["before"], clock["after"]] if isinstance(clock, dict) else [clock, clock]}
+        else:
+            out["notes"].append(f"The plain launch could not be timed. The studio said: {(why or 'nothing')[:300]}")
         got, why = timed.result()
         if got:
             run = got["run_id"]
@@ -260,9 +286,11 @@ def memory(run) -> dict:
     rows = []
     for r, o in sorted(by.items()):
         step, n = o["next"].most_common(1)[0] if o["next"] else (None, 0)
+        moved = o["space"] != "shared"          # shared memory isn't a cache: no lines or sectors move, so there is nothing to waste
         rows.append({"row": r, "line": line_of(run, r)[0], "text": line_of(run, r)[1], "space": o["space"], "how": {"r": "read", "w": "write", "a": "atomic"}[o["how"]], "bytes": o["bytes"], "runs": o["runs"],
-                     "pattern": o["patterns"].most_common(1)[0][0], "lines": round(o["lines"] / o["runs"], 2), "sectors": round(o["sectors"] / o["runs"], 2), "sectors_needed": round(o["need"] / o["runs"], 2),
-                     "used": round(min(1.0, o["need"] / o["sectors"]), 4), "next": step if n * 2 > sum(o["next"].values()) else None})
+                     "pattern": o["patterns"].most_common(1)[0][0], "lines": round(o["lines"] / o["runs"], 2) if moved else None, "sectors": round(o["sectors"] / o["runs"], 2) if moved else None,
+                     "sectors_needed": round(o["need"] / o["runs"], 2) if moved else None,
+                     "used": round(min(1.0, o["need"] / o["sectors"]), 4) if moved else None, "next": step if n * 2 > sum(o["next"].values()) else None})
     for x in sorted(touched):          # addresses of one array lie close together. The addresses themselves are left out: they mean nothing to a reader
         if not places or x * LINE - places[-1]["end"] > 1 << 20:
             places.append({"start": x * LINE, "end": 0, "lines": 0, "shared": 0, "fought": 0})
@@ -274,7 +302,8 @@ def memory(run) -> dict:
     return {"source": "measured", "line_bytes": LINE, "sector_bytes": SECTOR, "instructions": rows,
             "places": [{"name": f"region {i + 1}", "span": p["end"] - p["start"], "lines": p["lines"], "shared": p["shared"], "written_and_shared": p["fought"]} for i, p in enumerate(places)],
             "notes": [*notes, "Needed is the fewest 32-byte sectors that could hold the bytes the lanes asked for. Whether an access hit a cache isn't known: that needs hardware counters, which Modal's cards "
-                              "don't give.", "Regions are addresses less than 1 MiB apart, so two arrays that touch are one."]}
+                              "don't give.", "Regions are addresses less than 1 MiB apart, so two arrays that touch are one.",
+                      *(["Shared memory isn't a cache, so its loads and stores move no lines or sectors and none are counted for them."] if any(r["space"] == "shared" for r in rows) else [])]}
 
 
 def levels(run) -> tuple:
@@ -311,7 +340,6 @@ def caches(run) -> dict:
     notes = traced(run)
     if not MODEL.is_file():
         raise Missing("This view needs the cache simulator, cache/model.py, and this copy of the explorer doesn't have it yet.")
-    import importlib.util
     spec = importlib.util.spec_from_file_location("cache_model", str(MODEL))
     model = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(model)
@@ -362,6 +390,19 @@ def registers(run) -> dict:
             "most_alive_seen": max(seen) if seen else None, "table": steps_, "notes": notes}
 
 
+def alive(run) -> int:
+    """Warps to play on an SM when nobody says: the most seen alive at once, else as many whole blocks as its registers leave room for, and never more than were launched."""
+    block = run.get("warps_a_block") or 1
+    seen = [c["most_alive"] for c in warps(run)["close"]] if run.get("time") else []
+    room = max(seen, default=0) or fit((run.get("registers") or {}).get("used") or 1)
+    launched = (run.get("blocks") or 0) * block or room
+    return min(units.SLOTS * units.PARTITIONS, max(1, min(room, launched) // block) * block)
+
+
+def slots(run, warps_=None, answered="l1") -> dict:
+    return units.slots(run, alive(run) if warps_ is None else warps_, answered)
+
+
 # ---------------------------------------------------------------- in words
 
 SHADES = " .:-=+*#%@"
@@ -402,8 +443,8 @@ def say_lanes(v):
 
 def say_memory(v):
     for r in v["instructions"]:
-        print(f"  {'line ' + str(r['line']) if r['line'] else 'no line':<9}{r['how']:<7}{r['bytes']:>2} bytes a lane, {r['space']}, {r['pattern']}; {r['sectors']:.3g} sectors in {r['lines']:.3g} lines where {r['sectors_needed']:.3g} would do "
-              f"({r['used']:.0%} used), {r['runs']:,} times" + (f", then {r['next']:+,} bytes" if r["next"] is not None else "") + f"  #{r['row']} {r['text']}")
+        print(f"  {'line ' + str(r['line']) if r['line'] else 'no line':<9}{r['how']:<7}{r['bytes']:>2} bytes a lane, {r['space']}, {r['pattern']}; " + ("" if r["used"] is None else f"{r['sectors']:.3g} sectors in {r['lines']:.3g} lines where {r['sectors_needed']:.3g} would do ({r['used']:.0%} used), ")
+              + f"{r['runs']:,} times" + (f", then {r['next']:+,} bytes" if r["next"] is not None else "") + f"  #{r['row']} {r['text']}")
     for p in v["places"]:
         print(f"  {p['name']}: {p['lines']:,} lines over {p['span']:,} bytes; {p['shared']:,} touched by more than one of these warps, {p['written_and_shared']:,} of them written")
 
@@ -457,7 +498,7 @@ def say_registers(v):
     print("  " + ", ".join(f"up to {t['registers']}: {t['warps']}" for t in v["table"]))
 
 
-VIEWS = {"warps": (warps, say_warps), "lanes": (lanes, say_lanes), "memory": (memory, say_memory), "caches": (caches, say_caches), "registers": (registers, say_registers), "units": (units.table, say_units), "slots": (units.slots, say_slots)}
+VIEWS = {"warps": (warps, say_warps), "lanes": (lanes, say_lanes), "memory": (memory, say_memory), "caches": (caches, say_caches), "registers": (registers, say_registers), "units": (units.table, say_units), "slots": (slots, say_slots)}
 
 
 def main(argv=None) -> int:
@@ -473,14 +514,15 @@ def main(argv=None) -> int:
     a.add_argument("--json", action="store_true")
     a = a.parse_args(argv)
     if a.what == "take":
+        studio_paths()
         import backends
-        from cli import ask_person
+        ask_person = beside("cli", HERE.parent / "perf").ask_person
         mod = backends.load("cuda")
         state = mod.ready()
         if not state.ok or not a.out:
             print(state.why if not state.ok else "Say where to save it: -o look.json", file=sys.stderr)
             return 2
-        if not ask_person({"title": mod.TITLE, "cost": "two timed runs of the kernel. " + state.cost}):
+        if not ask_person({"title": mod.TITLE, "cost": "three runs of the kernel: a plain one, one with every warp's waits timed, and one traced. " + state.cost}):
             print("That costs money, so a person has to agree at a terminal. Nothing was run.", file=sys.stderr)
             return 2
         got = take(a.file, function=a.function, inputs=dict(x.split("=", 1) for x in a.set) or None, sms=a.sm or ())

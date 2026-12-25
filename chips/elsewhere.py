@@ -89,7 +89,7 @@ def fill(doc):
             continue
         less = LESS.get(f["name"], 0)
         note = (("At least this many. " if v.get("least") else "") + (v.get("note") or "")).strip()
-        head = {"unit": f["unit"], "name": f["name"]}
+        head = {k: f[k] for k in ("unit", "name", "level") if k in f}
         f.clear()
         f.update({**head, "value": v["value"] - less, **({"unit_of": unit_of} if unit_of else {}), "kind": v["kind"], "source": v["source"],
                   **({"spread": [x - less for x in v["spread"]]} if v.get("spread") else {}), **{k: v[k] for k in ("when", "on") if v.get(k)}, **({"note": note} if note else {})})

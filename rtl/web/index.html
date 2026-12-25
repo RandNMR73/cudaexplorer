@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RTL explorer</title>
+<title>Hardware</title>
 <link rel="stylesheet" href="studio_tokens.css">
 <link rel="stylesheet" href="shell.css">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
 <header class="top">
-  <h1>Kernel explorer</h1>
-  <nav class="kinds" aria-label="Hardware"><a href="/cpu/">CPU</a><a href="/ide/#p=scratch&amp;t=guest_kernel">GPU</a><a href="/amd/">AMD</a><a href="/tt/">Tenstorrent</a><a href="/rtl/" aria-current="page">RTL</a><a href="/chip/">Chip</a><a href="/embedded/">Embedded</a><a href="/timeline/">Timeline</a></nav>
+  <h1>Hardware</h1>
+  <nav class="kinds" aria-label="Pages"></nav>
   <select class="field" id="target" aria-label="Hardware design"></select>
   <select class="field" id="example" aria-label="Example"></select>
   <span class="grow"></span>
@@ -24,9 +24,9 @@
   <div id="cols">
     <div id="left">
       <section class="pane" aria-label="Source"><div class="head"><h2>Source</h2><span class="muted" id="srcinfo"></span></div>
-        <div class="body" id="editor"><div class="empty">Loading…</div></div></section>
+        <div class="body" id="editor"><div class="empty"><b>Loading the editor</b>On a busy computer this can take half a minute.</div></div></section>
       <div class="split row" id="s2" aria-label="Resize source and instructions"></div>
-      <section class="pane" aria-label="Instructions"><div class="head"><h2 id="listname">Instructions</h2><span class="muted" id="listinfo"></span></div><div class="body" id="listing"></div></section>
+      <section class="pane" aria-label="Instructions"><div class="head"><h2 id="listname">Instructions</h2><span class="muted" id="listinfo"></span></div><div class="body" id="listing"><div class="empty">The listing appears here.</div></div></section>
     </div>
     <div class="split col" id="s1" aria-label="Resize source and timeline"></div>
     <section class="pane" id="time" aria-label="Timeline" tabindex="0">

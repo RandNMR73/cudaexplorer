@@ -74,7 +74,12 @@ class Whole(unittest.TestCase):
             self.assertEqual(f.read_text() if f.exists() else "", "x" * times)
 
     def test_once_explains_a_program_that_fails(self):
-        self.assertIn("code 3", " ".join(self.why(self.exe, "fail", options={"once": True})["caveats"]))
+        rec = self.why(self.exe, "fail", options={"once": True})
+        self.assertIn("code 3", " ".join(rec["caveats"]))
+        self.assertTrue(rec["answer"].startswith("lock failed: it ended with an error, code 3."), rec["answer"])
+        self.assertEqual(rec["failed"]["code"], 3)
+        with self.assertRaisesRegex(explain.Failed, "lock failed.*code 3.*--once --run"):
+            self.why(self.exe, "fail")
 
     @unittest.skipUnless(shutil.which("node"), "needs Node")
     def test_a_wait_in_javascript_has_the_line_that_asked(self):
@@ -92,6 +97,24 @@ class Whole(unittest.TestCase):
         self.assertEqual((o["cause"], Path(o["file"] or "").name, o["line"]), ("waiting", "wait.go", 6))
         subprocess.run(["go", "build", "-ldflags=-s -w", "-o", str(exe), str(f)], check=True, env=dict(os.environ, GO111MODULE="off"))
         self.assertGreater(self.why(exe)["causes"][0]["share"], 0.8)        # stripped: no lines, and still an answer
+
+    def test_an_instruction_without_a_line_stays_in_its_function(self):
+        c = Path(self.tmp.name) / "walk.c"
+        c.write_text("double chain(const double *a, int n) {\n    double s = 0;\n    for (int i = 0; i < n; i++)\n        s = s * 0.999 + a[i];\n    return s;\n}\nint main(void) {\n    static double a[4000];\n"
+                     "    double s = 0;\n    for (int t = 0; t < 60000; t++) { a[t % 4000] += 1; s += chain(a, 4000); }\n    return s < 0;\n}\n")
+        exe = c.with_suffix("")
+        subprocess.run(["/usr/bin/clang", "-g", "-O2", "-fno-inline", str(c), "-o", str(exe)], check=True)
+        got = names.Names._atos(str(exe), [4 * i for i in range(0x4000)])
+        none = [x for x, f in got.items() if f and f[0][0] == "chain" and f[0][1] and not f[0][2]]
+        self.assertTrue(none)                                               # the compiler made some up: else this tests nothing
+        names.Names._no_line(str(exe), got)
+        for x in none:
+            self.assertEqual(got[x][0][0], "chain")
+            self.assertIn(got[x][0][2], range(1, 6))
+        shares = {}
+        for l in self.why(exe, options={"once": True})["lines"]:
+            shares[l.get("function")] = shares.get(l.get("function"), 0) + l["share"]
+        self.assertGreater(shares["chain"], 10 * shares.get("main", 0))
 
     def test_a_lock_is_followed_to_what_its_holder_waited_for(self):
         rec = self.why(self.exe)

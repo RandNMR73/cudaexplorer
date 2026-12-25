@@ -1,0 +1,268 @@
+{
+ "tools": [
+  {
+   "name": "designs",
+   "title": "List chip designs and stages",
+   "description": "The chip design suite: a design is a folder of Verilog, and stages take it from source to layout. Without arguments: the designs this computer knows, and every stage in order with what it shows, whether it can run here, what is missing if not, and its options. With design: its top, clock, files, what is wrong with it, and each stage's last result. With file as well: that source file, with line numbers. Runs nothing.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "design": {
+      "type": "string",
+      "description": "the design: its folder's absolute path, or its name from designs"
+     },
+     "file": {
+      "type": "string",
+      "description": "with design: a file of it to read"
+     },
+     "offset": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "with file: lines to skip"
+     },
+     "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 500,
+      "description": "with file: lines, 200 when left out"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "run_stage",
+   "title": "Run a stage of a chip design",
+   "description": "Runs one stage on a design's files as they are now. Answers with the result and what changed since the stage's last run, or, when it takes longer than wait, with a job for stage_job. A stage whose runs_code is true, such as simulate, runs the design's own code on this computer, with the person's rights and WITHOUT A SANDBOX: it is refused unless run_code is true. Set that only for code the person wrote, or said they trust and want run. Other stages only read the design. A pass shows what `proves` says and no more; every estimate has a basis, and nothing is a measurement of a chip.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "design": {
+      "type": "string",
+      "description": "the design: its folder's absolute path, or its name from designs"
+     },
+     "stage": {
+      "type": "string",
+      "description": "a stage's id from designs, such as check, simulate or gates"
+     },
+     "options": {
+      "type": "object",
+      "additionalProperties": {
+       "type": [
+        "number",
+        "string",
+        "boolean"
+       ]
+      },
+      "description": "the stage's own options, from designs"
+     },
+     "note": {
+      "type": "string",
+      "description": "what you changed, in a few words. Kept with the run"
+     },
+     "run_code": {
+      "type": "boolean",
+      "description": "run the design's own code, without a sandbox. Needed for a stage whose runs_code is true"
+     },
+     "wait": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 50,
+      "description": "seconds to wait for the end before answering; 20 when left out"
+     }
+    },
+    "required": [
+     "design",
+     "stage"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "openWorldHint": true
+   }
+  },
+  {
+   "name": "stage_job",
+   "title": "Wait for a stage or stop it",
+   "description": "A run that run_stage left going: waits for it, says what it is doing, and gives the result once it is done. stop=true ends it with everything it started; the last result then stays as it was.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "job": {
+      "type": "string",
+      "description": "the id from run_stage"
+     },
+     "stop": {
+      "type": "boolean"
+     },
+     "wait": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 50,
+      "description": "seconds to wait for the end before answering; 20 when left out"
+     }
+    },
+    "required": [
+     "job"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "stage_result",
+   "title": "Read a stage's result",
+   "description": "The last result of a stage, without running it. Alone: the summary, with the places in it and the files it made. With part: one place in it, a long list in pages. With file: a part of one of those files, text by lines, or for a .csv by rows that `where` picks and `sort` orders, or for .json one place with part. Only files that the result names can be read.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "design": {
+      "type": "string",
+      "description": "the design: its folder's absolute path, or its name from designs"
+     },
+     "stage": {
+      "type": "string",
+      "description": "a stage's id from designs, such as check, simulate or gates"
+     },
+     "part": {
+      "type": "string",
+      "description": "a place in the result, or in a .json file, such as messages, tables/0/rows or data"
+     },
+     "file": {
+      "type": "string",
+      "description": "a file the summary names"
+     },
+     "find": {
+      "type": "string",
+      "description": "with a text file: only lines with these words"
+     },
+     "around": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 50,
+      "description": "with find: lines to show before and after each"
+     },
+     "where": {
+      "type": "string",
+      "description": "with a .csv: column=value, column>number or column<number; ; between several"
+     },
+     "sort": {
+      "type": "string",
+      "description": "with a .csv: a column, or -column for the largest first"
+     },
+     "offset": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 500,
+      "description": "how many; 50 rows or places, 100 lines when left out"
+     }
+    },
+    "required": [
+     "design",
+     "stage"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "compare_runs",
+   "title": "Compare two runs of a stage",
+   "description": "What a change did: the numbers side by side, new and gone messages, and what changed between the runs in files, options, aims and tools. Without runs: the newest against the one before it. A number whose source, basis or kind of unit differs is listed under not_compared, never subtracted. To improve a design: change one thing, run_stage, read `since_last`, keep or undo it, repeat. With list: the runs kept.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "design": {
+      "type": "string",
+      "description": "the design: its folder's absolute path, or its name from designs"
+     },
+     "stage": {
+      "type": "string",
+      "description": "a stage's id from designs, such as check, simulate or gates"
+     },
+     "before": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000000000,
+      "description": "a run's number"
+     },
+     "now": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000000000,
+      "description": "a run's number"
+     },
+     "list": {
+      "type": "boolean",
+      "description": "list the runs kept, with their notes and numbers"
+     },
+     "diff": {
+      "type": "boolean",
+      "description": "give the change in the source as text too"
+     }
+    },
+    "required": [
+     "design",
+     "stage"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "change_design",
+   "title": "Change a file of a chip design",
+   "description": "Replaces one piece of text in a file of a design, or makes a new file, only inside the design's own folder. The design must be on the list that designs gives. You can edit the files with your own editor just as well. Parameters, the clock period and each stage's settings are in chip.json. Runs nothing.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "design": {
+      "type": "string",
+      "description": "the design: its folder's absolute path, or its name from designs"
+     },
+     "file": {
+      "type": "string",
+      "description": "its path inside the design's folder"
+     },
+     "old": {
+      "type": "string",
+      "description": "the exact text to replace; it must be there once. Leave it out to make a new file"
+     },
+     "new": {
+      "type": "string",
+      "description": "what to put there"
+     }
+    },
+    "required": [
+     "design",
+     "file",
+     "new"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "openWorldHint": false
+   }
+  }
+ ]
+}
