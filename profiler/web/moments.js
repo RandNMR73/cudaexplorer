@@ -8,12 +8,22 @@ window.KXMoments = (() => {
   const count = (x) => (x == null ? "–" : x.toLocaleString("en-US"));
   const pct = (x) => (x == null ? "–" : x > 0 && x < 0.005 ? "<1%" : Math.round(100 * x) + "%");
   const up = (s) => s[0].toUpperCase() + s.slice(1);
+  const named = (s) => (/^(the|a) /.test(s) ? up(s) : s);            // a lock's name from the code stays as it is written there
 
   function make(id, { source }) {
     let D = null, label = null, lock = null;
     const top = h("div"), one = h("div", { "aria-live": "polite" }), locks = h("div"), held = h("div", { "aria-live": "polite" }), warn = h("div");
-    const box = h("section", { "aria-label": "Labels, slow moments and locks" }, h("h2", {}, "Your labels, slow moments and locks"), h("p", { class: "muted" }, "Opening…"));
+    const box = h("section", { class: "marks", "aria-label": "Labels, slow moments and locks" }, h("h2", {}, "Your labels, slow moments and locks"), h("p", { class: "muted" }, "Opening…"));
     const place = (x) => (x && x.file && x.line ? h("button", { class: "link", onclick: (e) => { e.stopPropagation(); source(x.file, x.line); } }, `${base(x.file)}:${x.line}`) : null);
+    /* A sentence with the lines it names made into links. */
+    const linked = (said, ...at) => {
+      let out = [said];
+      for (const x of at) {
+        const b = place(x), t = b && b.textContent, i = b ? out.findIndex((y) => typeof y === "string" && y.includes(t)) : -1;
+        if (i >= 0) { const y = out[i], j = y.indexOf(t); out = [...out.slice(0, i), y.slice(0, j), b, y.slice(j + t.length), ...out.slice(i + 1)]; }
+      }
+      return out;
+    };
     const table = (heads, rows, left = [0]) => h("div", { style: "overflow-x:auto" }, h("table", { class: "t" }, h("thead", {}, h("tr", {}, heads.map((x, i) => h("th", { class: left.includes(i) && "l" }, x)))),
       h("tbody", {}, rows.map((r) => h("tr", r.go ? { class: r.on ? "on" : "", tabindex: 0, "aria-selected": !!r.on, onclick: r.go, onkeydown: (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) { e.preventDefault(); r.go(true); } } } : {},
         (r.cells || r).map((x, i) => h("td", { class: left.includes(i) && "l" }, x == null ? "–" : x)))))));
@@ -38,15 +48,15 @@ window.KXMoments = (() => {
       detail();
     }
     function detail() {
-      const l = D.labels.find((x) => x.name === label), s = l.full, out = [h("h3", {}, l.name, " ", kind(l.source))];
+      const l = D.labels.find((x) => x.name === label), s = l.full, numbered = !!s && s.examples.some((e) => e.number != null), out = [h("h3", {}, l.name, " ", kind(l.source))];
       if (l.value) out.push(h("p", {}, `Values from ${+l.value.least.toPrecision(4)} to ${+l.value.most.toPrecision(4)}, ${+l.value.mean.toPrecision(4)} on average.`));
       if (l.kind === "region" && l.boxes) out.push(chart(l));
       if (s) {
         out.push(h("p", { style: "margin-top:10px" }, h("b", {}, `${count(s.count)} of ${count(l.count)} were slow`), `: they took over ${time(s.over)}, where the usual is ${time(l.seconds.median)}.`));
         if (s.few) out.push(note("Too few to say why. What is below are the facts of single calls, without a reason."));
-        else out.push(table(["Why", "Calls", "More than usual", "Kind"], s.reasons.map((g) => [h("span", {}, up(g.said), " ", place(g.by && g.by.file ? g.by : g), g.numbers.length ? h("span", { class: "muted" }, ` Numbers ${[...g.numbers].sort((a, b) => a - b).join(", ")}.`) : "", g.fixable ? "" : h("span", { class: "muted" }, " No change to the program saves this.")), count(g.count), time(g.seconds), kind(g.source)]), [0, 3]),
+        else out.push(table(["Why", "Calls", "More than usual", "Kind"], s.reasons.map((g) => [h("span", {}, ...linked(up(g.said), g, g.by), " ", g.numbers.length ? h("span", { class: "muted" }, ` Numbers ${[...g.numbers].sort((a, b) => a - b).join(", ")}.`) : "", g.fixable ? "" : h("span", { class: "muted" }, " No change to the program saves this.")), count(g.count), time(g.seconds), kind(g.source)]), [0, 3]),
           s.both ? note(`${count(s.both)} of them had more than one reason, so the rows add up to more than the slow calls.`) : null);
-        out.push(h("h3", {}, "The slowest, one by one"), table(["Began", "Number", "Took", "Made of"], s.examples.map((e) => [time(e.start), e.number == null ? "–" : count(e.number), time(e.end - e.start), e.parts.slice(0, 4).map((p) => `${p.name} ${time(p.seconds)}`).join(", ") || "Not known"]), [3]),
+        out.push(h("h3", {}, "The slowest, one by one"), table(["Began", ...(numbered ? ["Number"] : []), "Took", "Made of"], s.examples.map((e) => [time(e.start), ...(numbered ? [e.number == null ? "–" : count(e.number)] : []), time(e.end - e.start), e.parts.slice(0, 4).map((p) => `${p.name} ${time(p.seconds)}`).join(", ") || "Not known"]), [numbered ? 3 : 2]),
           s.ordinary ? note(`An ordinary one takes ${time(s.ordinary.seconds)}: ${s.ordinary.parts.slice(0, 3).map((p) => `${p.name} ${time(p.seconds)}`).join(", ")}.`) : null);
       } else if (l.kind === "region") out.push(note("No call took much longer than the usual."));
       if (l.waits && l.waits.length) out.push(h("h3", {}, "What it waited for, all calls together"), table(["Wait", "Time", "Line"], l.waits.map((w) => [up(w.item), time(w.seconds), place(w)]), [0, 2]));
@@ -85,9 +95,9 @@ window.KXMoments = (() => {
       if (!L || !L.locks.length) { locks.replaceChildren(h("p", { class: "muted" }, "No lock of the program's own was seen.")); held.replaceChildren(); return warnings(L); }
       warnings(L);
       locks.replaceChildren(table(["Lock", "Kind", "Waits", "Waited", "Longest", "Held", "Longest held", "Busy"], L.locks.map((r, i) => ({ on: i === lock, go: (keys) => { lock = i; lockRows(); if (keys === true) locks.querySelector("tr.on")?.focus(); },
-        cells: [up(r.name), up(r.kind), count(r.waited ? r.waited.count : 0), time(r.waited && r.waited.total), time(r.waited && r.waited.longest), time(r.held && r.held.total), time(r.held && r.held.longest), pct(r.busy)] })), [0, 1]),
-        note(`Waited is added up over all threads. Busy is the part of the run in which someone had it.${L.never_waited_for ? ` ${count(L.never_waited_for)} more locks never made a thread wait.` : ""}`));
-      const r = L.locks[lock], signal = r.kind === "condition" || r.kind === "semaphore", out = [h("h3", {}, up(r.name), " ", kind(r.source))];
+        cells: [named(r.name), up(r.kind), count(r.waited ? r.waited.count : 0), time(r.waited && r.waited.total), time(r.waited && r.waited.longest), time(r.held && r.held.total), time(r.held && r.held.longest), pct(r.busy)] })), [0, 1]),
+        note(`Waited is added up over all threads. Busy is the part of the run in which someone had it.${L.locks.some((r) => r.waited && r.waited.count) ? "" : " No thread waited for any of them."}${L.never_waited_for ? ` ${count(L.never_waited_for)} more ${L.never_waited_for === 1 ? "lock" : "locks"} never made a thread wait.` : ""}`));
+      const r = L.locks[lock], signal = r.kind === "condition" || r.kind === "semaphore", out = [h("h3", {}, named(r.name), " ", kind(r.source))];
       if (r.waited) out.push(over(L.times[lock], r.name));
       if (r.held_by.length) out.push(h("h3", {}, "Who had it while others waited"), table(["Taken at", "Threads", "Others waited", "What it did meanwhile"], r.held_by.map((x) => [place(x) || "Not known", count(x.threads), time(x.seconds), x.while.map((w) => `${w.name} ${time(w.seconds)}${w.line ? ` (${base(w.file)}:${w.line})` : ""}`).join(", ") || "Not known"]), [0, 3]));
       if (r.woken_by) out.push(note(`Woken by ${r.woken_by.map((x) => `${x.thread || "a thread that isn't known"} (${count(x.count)})`).join(", ")}.`));
@@ -99,7 +109,7 @@ window.KXMoments = (() => {
     }
     function warnings(L) {
       if (!L) return warn.replaceChildren();
-      warn.replaceChildren(...L.orders.map((o) => h("div", { class: "tip-row" }, h("b", { class: "warnline" }, "⚠ Possible deadlock: "), h("b", {}, o.locks.join(", ")), " are taken in opposite orders.",
+      warn.replaceChildren(...L.orders.map((o) => h("div", { class: "deadlock" }, h("b", {}, "⚠ Possible deadlock: ", o.locks.join(", ")), " are taken in opposite orders.",
         o.steps.map((s) => h("div", {}, `${s.thread || "A thread"} held ${s.holds}, from `, place(s.held_since) || "a line that isn't known", `, and asked for ${s.asks} at `, place(s) || "a line that isn't known", ".")), h("div", { class: "muted" }, o.said))),
         ...L.chains.map((c) => h("div", { class: "tip-row" }, h("b", {}, "Chain of waiting"), `, ${count(c.count)} times, ${time(c.seconds)}`, c.steps.map((s, i) => h("div", { style: `padding-left:${i * 14}px` }, s.lock ? `${s.thread || "A thread"} waits for ${s.lock} at ` : `${s.thread || "A thread"}: ${s.does || "its own work"} `, place(s))))));
     }

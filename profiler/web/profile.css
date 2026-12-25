@@ -91,4 +91,6 @@
 #answer details summary { cursor: pointer; margin-top: 10px; }
 /* labels, slow moments and locks (moments.js) */
 .fover.mhist svg { cursor: default; }
+.marks .deadlock { margin: 8px 0 10px; padding: 6px 10px; border-left: 3px solid var(--warn); max-width: 92ch; }
+.marks h3 { margin: 16px 0 4px; }
 .t tr[tabindex] { cursor: pointer; }

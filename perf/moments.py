@@ -102,7 +102,7 @@ def locks(k, name=None, most=8) -> dict:
             raise Refused(f"This answer has no lock {name}. It has: {', '.join(x['name'] for x in got['rows'][:12])}.")
         return {"id": k["id"], "locks": [{**lock(r, 8), "over_time": r["over_time"]} for r in rows]}
     waited = [r for r in rows if r["waited"]]
-    return {"id": k["id"], "locks": [lock(r) for r in (waited or rows)[:most]], "never_waited_for": len(rows) - len(waited), "chains": got["chains"][:3], "orders": got["orders"][:5], "system": got["system"],
+    return {"id": k["id"], "locks": [lock(r) for r in (waited or rows)[:most]], "never_waited_for": len(rows) - len(waited) if waited else max(0, len(rows) - most), "chains": got["chains"][:3], "orders": got["orders"][:5], "system": got["system"],
             "said": "`held_by` is who had the lock while others waited, and `while` what it did then. `handed_over` is time in which the lock had been let go and the next thread wasn't running yet; `holder_unseen` is waiting "
                     "for which no holder is known. `orders` are locks taken in opposite orders: a possible deadlock, whether or not it happened."}
 
