@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -69,8 +70,100 @@ for k in range(8):
 """
 
 
+TWO_C = r"""#include <fcntl.h>
+#include <unistd.h>
+#define N __attribute__((noinline))
+static int out; static char some[4000]; volatile int z;
+N void three(int n) { write(out, some, n); z++; }
+N void two(int n) { three(n); z++; }
+N void one(int n) { two(n); z++; }
+int main(void) {
+    out = open("/dev/null", O_WRONLY);
+    for (int i = 0; i < 300; i++) {
+        one(1000);
+        one(2000);
+    }
+    return 0;
+}
+"""
+TWO_PY = r"""import os, lib
+out = os.open("/dev/null", os.O_WRONLY)
+a, b = bytes(1000), bytes(2000)
+for i in range(300):
+    lib.high(out, a)
+    lib.high(out, b)
+"""
+WRITES = r"""import os, sys, threading
+out = os.open("/dev/null", os.O_WRONLY)
+def go(first):
+    for turn in range(60):
+        for k in range(first, 8, 2):
+            # the same code but for the size, so that all of it can lie where the last file's lay
+            code = compile("for _ in range(5): write(out, some)\n", f"/x/part{k}.py", "exec")
+            exec(code, {"write": os.write, "out": out, "some": bytes(1000 + k)})
+            del code
+both = [threading.Thread(target=go, args=(i,)) for i in (0, 1)]
+[t.start() for t in both]
+[t.join() for t in both]
+"""
+
+
 @unittest.skipUnless(READY, "needs a Mac with an Apple chip and clang")
 class Whole(unittest.TestCase):
+    def test_a_function_that_two_lines_call_is_two_places(self):
+        here = Path(self.tmp.name).resolve() / "two"
+        here.mkdir()
+        (here / "two.c").write_text(TWO_C)
+        subprocess.run(["/usr/bin/clang", "-g", "-O1", str(here / "two.c"), "-o", str(here / "two")], check=True)
+        (here / "lib.py").write_text("import os\ndef low(out, some): os.write(out, some)\ndef high(out, some): low(out, some)\n")
+        (here / "two.py").write_text(TWO_PY)
+        starter, library = explain.build()
+        for name, command, lines in (("c", [here / "two"], (11, 12)), ("python", [sys.executable, here / "two.py"], (5, 6))):
+            logs = here / f"logs-{name}"
+            logs.mkdir()
+            explain.run([starter, "plain", str(here / name), *map(str, command)], dict(explain.watching(logs), PERF_WHOLE_ADD=str(library)))
+            seen = Counter()
+            for p in R.folder(logs):
+                n = names.Names(p)
+                rows = [m for r in [*p.many.values(), *p.calls.values()] for m in r if p.kinds.get(m.kind) == "write" and m.stack in p.stacks]
+                for m in rows:
+                    n.add(p.stacks[m.stack])
+                names.Names.resolve([n])
+                for m in rows:
+                    native, python = p.stacks[m.stack]
+                    at = [names.python_line(p.codes[c], o) for c, o in python] if name == "python" else [f[2] for pc in native for f in n.known.get(pc, ()) if f[1].endswith("two.c")]
+                    if at:
+                        times = getattr(m, "n", 1)
+                        seen[at[-1], m.bytes / times] += times
+            self.assertEqual(seen, {(lines[0], 1000.0): 300, (lines[1], 2000.0): 300}, name)
+
+    def test_every_call_has_its_own_file_while_code_comes_and_goes(self):
+        here = Path(self.tmp.name).resolve() / "writes"
+        here.mkdir()
+        (here / "all.py").write_text(WRITES)
+        got = subprocess.run([sys.executable, "-c", """if True:
+            import sys
+            from collections import Counter
+            from pathlib import Path
+            sys.path.insert(0, sys.argv[1])
+            import backends
+            backends.load("cpu")
+            from whole import explain, records
+            starter, library = explain.build()
+            logs = Path(sys.argv[2]) / "logs"
+            logs.mkdir()
+            explain.run([starter, "plain", str(logs.parent / "c"), sys.executable, sys.argv[3]], dict(explain.watching(logs), PERF_WHOLE_ADD=str(library)))
+            seen = Counter()
+            for p in records.folder(logs):
+                for rows in [*p.many.values(), *p.calls.values()]:
+                    for m in rows:
+                        n = getattr(m, "n", 1)
+                        if p.kinds.get(m.kind) == "write" and m.stack in p.stacks and p.stacks[m.stack][1] and "/x/part" in p.codes[p.stacks[m.stack][1][0][0]][0]:
+                            seen[Path(p.codes[p.stacks[m.stack][1][0][0]][0]).name, m.bytes / n] += n
+            print(sorted(seen.items()))
+            """, str(HERE.parents[1]), str(here), str(here / "all.py")], capture_output=True, text=True, timeout=60)
+        self.assertEqual(got.stdout.strip(), str([((f"part{k}.py", 1000.0 + k), 300) for k in range(8)]), got.stderr[-600:])
+
     def test_python_code_in_the_place_of_freed_code_keeps_its_own_name(self):
         here = Path(self.tmp.name).resolve() / "parts"
         here.mkdir()

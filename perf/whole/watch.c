@@ -82,7 +82,7 @@ typedef struct {
     int busy;
     uint32_t left;              // allocations until the next timed one
     uint64_t allocs, frees, locks, named;
-    uint64_t last_key, last_stack;
+    struct { uint64_t key, stack; } last[32];       // paths of calls that were written lately, by place_key
     uint64_t instead;           // the stack of whoever a call waited for, when that isn't this thread
     uint32_t live;
     int64_t until;              // memory.h: bytes until the next allocation that is written down, and what they were drawn with
@@ -166,7 +166,7 @@ static T *me(void) {
     t->busy = 0;
     t->live = 0;
     t->python = 0;
-    t->last_key = 0;
+    memset(t->last, 0, sizeof t->last);
     t->left = ALLOC_EVERY;
     t->until = t->mean = t->inside = t->forking = 0;
     t->took[0] = t->took[1] = t->bytes[0] = t->bytes[1] = 0;
@@ -325,23 +325,33 @@ static uint64_t here(T *t, void *frame) {
     int p = python_frames(t, t, w + n, 0);
     return stack_out(t, w, n, p);
 }
-static uint64_t place_key(T *t, void *frame) {      // the same for calls from the same place, and quick to find
-    uintptr_t f = (uintptr_t)frame;
-    uint64_t k = mix(word(f + 8), f);
-    if (word(f) > f && word(f) + 16 <= t->high) k = mix(k, word(word(f) + 8));
-    if (py) {
-        uintptr_t ts = (uintptr_t)py_this(), x = ts ? word(ts + po_frame) : 0;
-        if (x && py == 11) x = word(x + 8);
-        if (x) k = mix(k, py == 9 ? *(uint32_t *)(x + po_instr) + x : word(x + po_instr));
+// The same for calls by the same path, and quicker to find than the path is to write. It takes the whole path: a function that two lines call is two places.
+static uint64_t place_key(T *t, void *frame) {
+    uint64_t k = 1469598103934665603ull;
+    int n = 0;
+    for (uintptr_t f = (uintptr_t)frame; f > t->low && f + 16 <= t->high && !(f & 7) && n < NATIVE; n++) {
+        uintptr_t up = word(f), pc = word(f + 8) & 0x7fffffffffull;
+        if (!pc) break;
+        k = mix(k, pc);
+        if (up <= f) break;
+        f = up;
+    }
+    uintptr_t ts = py ? (uintptr_t)py_this() : 0, x = ts ? word(ts + po_frame) : 0;
+    if (x && py == 11) x = word(x + 8);
+    uint64_t gone = atomic_load_explicit(&codes_gone, memory_order_relaxed);
+    if (x) k = mix(k, gone);
+    for (int i = 0; x && i < 48; i++, x = word(x + po_prev)) {
+        uintptr_t code = word(x + po_exec) & ~3ull;
+        k = py == 9 ? mix(mix(k, code), *(uint32_t *)(x + po_instr)) : mix(k, word(x + po_instr));       // from 3.11 on this points into the code
+        if (!gone && code && word(code + 8) == (uintptr_t)py_code_type) k = mix(k, code_id(code, code, 0));     // see python_frames: other code may have taken its place
     }
     return k;
 }
 static uint64_t stack_of(T *t, void *frame) {
     uint64_t k = place_key(t, frame);
-    if (k == t->last_key) return t->last_stack;
-    t->last_stack = here(t, frame);
-    t->last_key = k;
-    return t->last_stack;
+    __typeof__(&t->last[0]) l = &t->last[k >> 59];
+    if (k != l->key) { l->stack = here(t, frame); l->key = k; }
+    return l->stack;
 }
 
 // --- Go. Its threads wait for all goroutines together, so the thread's own stack says nothing about who waited ---
