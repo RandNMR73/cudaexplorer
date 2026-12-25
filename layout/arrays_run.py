@@ -16,6 +16,7 @@ SITES = {}
 OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv, ast.FloorDiv: operator.floordiv, ast.Mod: operator.mod, ast.Pow: operator.pow, ast.MatMult: operator.matmul,
        ast.BitAnd: operator.and_, ast.BitOr: operator.or_, ast.BitXor: operator.xor, ast.LShift: operator.lshift, ast.RShift: operator.rshift}
 SIGNS = {ast.Add: "+", ast.Sub: "-", ast.Mult: "*", ast.Div: "/", ast.FloorDiv: "//", ast.Mod: "%", ast.Pow: "**", ast.MatMult: "@", ast.BitAnd: "&", ast.BitOr: "|", ast.BitXor: "^", ast.LShift: "<<", ast.RShift: ">>"}
+COMPARE = {ast.Lt: ("<", operator.lt), ast.LtE: ("<=", operator.le), ast.Gt: (">", operator.gt), ast.GtE: (">=", operator.ge), ast.Eq: ("==", operator.eq), ast.NotEq: ("!=", operator.ne)}
 LEAVE = {"super", "locals", "globals", "eval", "exec", "vars", "dir", "breakpoint", "input", "__import__"}         # they look at who calls them
 COPIES = {"copy", "astype", "array", "ravel", "flatten", "reshape", "ascontiguousarray", "asfortranarray", "asarray", "take", "repeat", "tile", "concatenate", "stack", "vstack", "hstack", "tolist", "tobytes"}
 PURE = {"sum", "mean", "std", "var", "min", "max", "prod", "dot", "sqrt", "exp", "log", "sin", "cos", "abs", "absolute", "square", "add", "subtract", "multiply", "divide", "maximum", "minimum", "cumsum", "any", "all", "count_nonzero", "argmin", "argmax"}
@@ -51,12 +52,12 @@ def note(at, kind, name, ins, out, took, op=None):
             s["out"] = shape_of(out)
     elif kind == "index" and arrays:
         s["elements"] += 1
-    if op and s["tried"] is None and BUDGET[0] > 0 and took > 2e-4 and any(x.size > 1 and shape_of(x)["line_use"] < 1 for x in arrays):
-        s["tried"] = again(op, ins)
+    if op and s["tried"] is None and BUDGET[0] > 0 and s["seconds"] > 1e-3 and any(x.size > 1 and shape_of(x)["line_use"] < 1 for x in arrays):
+        s["tried"] = again(op, ins, max(1, min(200, int(2e-4 / max(took, 1e-7)))))
 
 
-def again(op, ins):
-    """The same operation on the same values lying side by side, both three times: measured."""
+def again(op, ins, times):
+    """The same operation on the same values lying side by side, both three times (a quick one `times` in a row): measured. The middle one of each."""
     began = clock()
     try:
         t = clock()
@@ -65,11 +66,13 @@ def again(op, ins):
         was, now = [], []
         for _ in range(3):
             t = clock()
-            op(*ins)
-            was.append(clock() - t)
+            for _ in range(times):
+                op(*ins)
+            was.append((clock() - t) / times)
             t = clock()
-            op(*ours)
-            now.append(clock() - t)
+            for _ in range(times):
+                op(*ours)
+            now.append((clock() - t) / times)
         return {"as_is": sorted(was)[1], "in_order": sorted(now)[1], "copy": copy}
     except Exception:                       # noqa: BLE001  the script's own run has already gone well
         return {}
@@ -96,7 +99,7 @@ def subscript(at, a, key):
     return out
 
 
-def called(at, f, *args, **kw):
+def called(at, f, /, *args, **kw):
     t = clock()
     out = f(*args, **kw)
     took = clock() - t
@@ -113,7 +116,7 @@ def called(at, f, *args, **kw):
     return out
 
 
-BY_SIGN = {SIGNS[k]: v for k, v in OPS.items()}
+BY_SIGN = {**{SIGNS[k]: v for k, v in OPS.items()}, **dict(COMPARE.values())}
 
 
 class See(ast.NodeTransformer):
@@ -124,28 +127,34 @@ class See(ast.NodeTransformer):
 
     def visit_BinOp(self, node):
         self.generic_visit(node)
-        return self.wrap(node, "__layout_binary", ast.Constant(SIGNS[type(node.op)]), node.left, node.right)
+        return self.wrap(node, "__layout_binary__", ast.Constant(SIGNS[type(node.op)]), node.left, node.right)
+
+    def visit_Compare(self, node):
+        self.generic_visit(node)
+        if len(node.ops) > 1 or type(node.ops[0]) not in COMPARE:         # a < b < c stops early, so it is left as it is
+            return node
+        return self.wrap(node, "__layout_binary__", ast.Constant(COMPARE[type(node.ops[0])][0]), node.left, node.comparators[0])
 
     def visit_Subscript(self, node):
         self.generic_visit(node)
         if not isinstance(node.ctx, ast.Load):
             return node
         key = node.slice.value if type(node.slice).__name__ == "Index" else node.slice       # Python 3.8
-        return self.wrap(node, "__layout_subscript", node.value, self.key(key))
+        return self.wrap(node, "__layout_subscript__", node.value, self.key(key))
 
     def key(self, k):
         if isinstance(k, ast.Slice):
             none = lambda x: x if x is not None else ast.Constant(None)  # noqa: E731
-            return ast.Call(ast.Name("__layout_slice", ast.Load()), [none(k.lower), none(k.upper), none(k.step)], [])
+            return ast.Call(ast.Name("__layout_slice__", ast.Load()), [none(k.lower), none(k.upper), none(k.step)], [])
         if isinstance(k, ast.Tuple):
             return ast.Tuple([self.key(x) for x in k.elts], ast.Load())
         return k
 
     def visit_Call(self, node):
         self.generic_visit(node)
-        if isinstance(node.func, ast.Name) and node.func.id in LEAVE | {"__layout_binary", "__layout_subscript", "__layout_call"}:
+        if isinstance(node.func, ast.Name) and node.func.id in LEAVE | {"__layout_binary__", "__layout_subscript__", "__layout_call__"}:
             return node
-        return self.wrap(node, "__layout_call", node.func, *node.args, keywords=node.keywords)
+        return self.wrap(node, "__layout_call__", node.func, *node.args, keywords=node.keywords)
 
     def annotation(self, node):                             # int | None in a signature isn't work
         return node
@@ -187,7 +196,7 @@ def main():
                 if isinstance(k, ast.BinOp):
                     inner.add((k.lineno, k.col_offset, k.end_lineno, k.end_col_offset))
     code = compile(See().visit(ast.parse(text, script)), script, "exec", dont_inherit=True)
-    space = {"__name__": "__main__", "__file__": script, "__builtins__": __builtins__, "__layout_binary": binary, "__layout_subscript": subscript, "__layout_call": called, "__layout_slice": slice}
+    space = {"__name__": "__main__", "__file__": script, "__builtins__": __builtins__, "__layout_binary__": binary, "__layout_subscript__": subscript, "__layout_call__": called, "__layout_slice__": slice}
     sys.argv = [script, *sys.argv[3:]]
     sys.path[0] = os.path.dirname(os.path.abspath(script))
     began = clock()

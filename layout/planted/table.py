@@ -8,7 +8,7 @@ people["age"] = np.arange(400_000) % 90
 total = 0.0
 for k in range(40):
     total += np.sum(people["age"])
-for k in range(100):
+for k in [*range(660)] * 6:
     total += rows[:, k * 3].sum()
 kept = 0
 for k in range(12):

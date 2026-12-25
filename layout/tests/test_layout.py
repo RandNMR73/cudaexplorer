@@ -108,8 +108,8 @@ class Player(unittest.TestCase):
             got = run.play(run.tools(), d, [f"C {l1[0]} {l1[1]} {l2} 160 3136", "G 0 0 0 0"])
         ours = run.total(got)
         v = lambda x: {"value": x}  # noqa: E731
-        levels = [{"id": "l1", "kind": "cache", "name": "L1", "size": v(l1[0] * l1[1] * 128), "line": v(128), "ways": v(l1[1]), "sets": v(l1[0]), "policy": v("lru"), "write": v("back"), "allocate": v("yes"), "count": v(8), "next": "l2"},
-                  {"id": "l2", "kind": "cache", "name": "L2", "size": v(l2 * 128), "line": v(128), "ways": v(l2), "sets": v(1), "policy": v("lru"), "next": "dram"}, {"id": "dram", "kind": "main", "name": "Memory"}]
+        levels = [{"id": "l1", "kind": "cache", "name": "L1", "size": v(l1[0] * l1[1] * 128), "line": v(128), "ways": v(l1[1]), "sets": v(l1[0]), "policy": v("lru"), "write": v("back"), "allocate": v("yes"), "count": v(8), "shared_by": v(1), "next": "l2"},
+                  {"id": "l2", "kind": "cache", "name": "L2", "size": v(l2 * 128), "line": v(128), "ways": v(l2), "sets": v(1), "policy": v("lru"), "count": v(1), "shared_by": v(8), "next": "dram"}, {"id": "dram", "kind": "main", "name": "Memory"}]
         out = {x["id"]: x for x in model.run(levels, [(i, t, a, n, "w" if w else "r", 0) for i, (t, a, n, w) in enumerate(accesses)], enter="l1")["levels"]}
         return ours, out
 
@@ -125,6 +125,15 @@ class Player(unittest.TestCase):
         some = [(i % 2, 0x100000000 + 8 * (i % 2), 8, True) for i in range(4000)]
         ours, out = self.both(some)
         self.assertEqual(ours["l1"], out["l1"]["misses"])
+        self.assertEqual(ours["taken"], out["l1"]["reasons"].get("taken", 0))
+
+
+    def test_threads_that_share_at_random(self):
+        r = random.Random(9)
+        some = [(r.randrange(3), 0x100000000 + r.randrange(6000) // 8 * 8, 8, r.random() < 0.3) for i in range(9000)]
+        ours, out = self.both(some)
+        self.assertEqual(ours["l1"], out["l1"]["misses"])
+        self.assertEqual(ours["l2"], out["l2"]["misses"])
         self.assertEqual(ours["taken"], out["l1"]["reasons"].get("taken", 0))
 
 

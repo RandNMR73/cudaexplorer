@@ -140,7 +140,7 @@ static Map holders; static u64 *held; static u32 nheld = 1, heldcap;
 static u64 lines_fought; static Map fought;
 
 /* ---- the first caches */
-typedef struct { u64 line; Bits used; u16 group; } Way;
+typedef struct { u64 line; Bits used; u16 group, changed; } Way;       /* changed: it goes back to the second cache when it is dropped */
 static Way *l1[THREADS]; static Lru l2, tlb[THREADS], tlb2[THREADS]; static int threads_seen;
 static Map ever; static int gaps;
 static void out_of(Way *w) { if (w->line) { Sum *s = &sum[w->group]; s->fetched += 128; s->used += __builtin_popcountll((u64)w->used) + __builtin_popcountll((u64)(w->used >> 64)); } }
@@ -155,7 +155,7 @@ static void touch(int t, u64 a, int n, int w, Tally *y, Walk *k, int group, int 
       while (others) {
         int o = __builtin_ctzll(others); others &= others - 1;
         Way *s = &l1[o][line % sets * ways];
-        for (int i = 0; i < ways; i++) if (s[i].line == line) { out_of(&s[i]); memmove(s + i, s + i + 1, (ways - 1 - i) * sizeof *s); s[ways - 1] = (Way){0, 0, 0}; break; }
+        for (int i = 0; i < ways; i++) if (s[i].line == line) { out_of(&s[i]); if (s[i].changed) lru(&l2, line); memmove(s + i, s + i + 1, (ways - 1 - i) * sizeof *s); s[ways - 1] = (Way){0, 0, 0, 0}; break; }
         u32 *v = map_at(&lost_of, (line + 1) << 6 | o);
         if (!*v) { if (nlost >= lostcap) lost = grow(lost, (lostcap = lostcap ? lostcap * 2 : 4096) * sizeof(Lost)); *v = nlost++; }
         lost[*v] = (Lost){0, elem, (u16)field, (u16)group, (u8)t, 1};
@@ -167,8 +167,12 @@ static void touch(int t, u64 a, int n, int w, Tally *y, Walk *k, int group, int 
   Way *s = &l1[t][line % sets * ways];
   int i = 0;
   while (i < ways && s[i].line != line) i++;
-  if (i < ways) { Way x = s[i]; x.used |= bytes; memmove(s + 1, s, i * sizeof *s); s[0] = x; return; }
+  if (i < ways) { Way x = s[i]; x.used |= bytes; x.changed |= w; memmove(s + 1, s, i * sizeof *s); s[0] = x; return; }
   y->l1++;
+  if (threads_seen > 1 && !w) for (u64 others = *holder(line) & ~(1ull << t); others; others &= others - 1) {         /* a read has another core's changed copy written back first */
+    Way *q = &l1[__builtin_ctzll(others)][line % sets * ways];
+    for (int j = 0; j < ways; j++) if (q[j].line == line && q[j].changed) { q[j].changed = 0; lru(&l2, line); }
+  }
   int follow = 0;
   if (k) { long step = (long)(line - k->miss); u64 far = step < 0 ? -step : step; follow = step == k->miss_step && far <= 64 && !(far & (far - 1)) && far; k->miss_step = step; k->miss = line; }
   y->follow1 += follow;
@@ -185,14 +189,16 @@ static void touch(int t, u64 a, int n, int w, Tally *y, Walk *k, int group, int 
       u32 *f = map_at(&fought, line + 1); if (!*f) { *f = 1; lines_fought++; }
     }
   }
+  Way old = s[ways - 1];
   if (s[ways - 1].line) { if (threads_seen > 1) *holder(s[ways - 1].line) &= ~(1ull << t); out_of(&s[ways - 1]); }
   memmove(s + 1, s, (ways - 1) * sizeof *s);
-  s[0] = (Way){line, bytes, (u16)group};
+  s[0] = (Way){line, bytes, (u16)group, (u16)w};
   if (threads_seen > 1) *holder(line) |= 1ull << t;
   if (!lru(&l2, line)) {
     y->l2++; y->follow2 += follow;
     if (gaps) { u32 *v = map_at(&ever, line + 1); if (!*v) { *v = 1; y->unsure++; } }
   }
+  if (old.line && old.changed) lru(&l2, old.line);
 }
 static void one(int t, u64 a, int n, int w, Tally *y, Walk *k, int group, int field, u64 elem) {
   while (n > 0) {
