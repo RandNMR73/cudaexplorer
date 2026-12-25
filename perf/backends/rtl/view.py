@@ -39,6 +39,8 @@ def named(d, u, group, r) -> dict:
 def starting(d, u) -> list:
     """The signals that say which instruction a unit has and when it starts: what to show when nothing waits."""
     s = d.get("ISSUE")
+    if "show" in s:
+        return s["show"]
     words = [w for k in ("valid", "fires", "pc", "tag") for w in re.findall(r"[A-Za-z_]\w*(?:\[\w+\])*", design.fill(s.get(k, ""), u["at"]))]
     return [w for w in dict.fromkeys(words) if w in d.ids]
 

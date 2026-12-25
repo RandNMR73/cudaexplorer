@@ -77,7 +77,15 @@ class Views(Home):
         self.assertIn("8 times the memory it needs", said["memory"])
         self.assertIn("60 registers leave room for 32 warps", said["registers"])
         self.assertIn("At 56 registers or fewer, 36 would fit", said["registers"])
-        self.assertTrue(said["slots"].startswith("Modelled, not checked"))
+        self.assertTrue(said["slots"].startswith("Modelled: "))
+
+    def test_shared_memory_is_never_said_to_waste_memory(self):
+        own, near = [0, ALL, ["shared", "r", 4, [16 + 4 * i for i in range(32)]]], [1, ALL, ["global", "r", 4, [4096 + 4 * i for i in range(32)]]]
+        for steps, says in (([own], "touched only shared memory"), ([own, near], "Every load and store outside shared memory used nearly all it touched.")):
+            run = view.sound(made(trace=[{"warp": 0, "total": len(steps), "lost": 0, "steps": steps}]))
+            self.assertIn(says, {g["view"]: g["headline"] for g in view.glance(run)}["memory"])
+            self.assertEqual([f["name"] for f in view.instruction(run, 0)["facts"] if f["view"] == "memory"], ["Addresses"])
+        self.assertEqual([r["row"] for r in view.brief(view.view(run, "memory"), 1)["instructions"]], [1])
 
     def test_every_number_has_a_source(self):
         for run in [view.sound(made())] + [api.example(k) for k in api.EXAMPLES]:
@@ -111,14 +119,15 @@ class Views(Home):
         self.assertNotIn("measured", [f["kind"] for r in (0, 1, 2) for f in view.instruction(run, r)["facts"]])
         self.assertIn("MADE UP", self.run_(self.file(made()), "--text")[1])
 
-    def test_slots_say_everywhere_that_they_were_never_checked(self):
-        words = "never been compared with a timed launch"
+    def test_slots_say_everywhere_how_little_was_checked(self):
+        words = "What it blames lost slots on has never been checked"
         self.assertIn(words, view.view(api.example("gemm"), "slots")["checked"])
         self.assertIn(words, view.view(api.example("choose"), "slots")["checked"])                # also where it can't be shown
         self.assertIn(words, self.run_("gemm", "slots", "--text")[1])
         self.assertIn(words, json.loads(self.run_("gemm", "slots", "--json")[1])["checked"])
-        self.assertIn("not checked", self.run_("gemm", "--text")[1])
-        self.assertIn("never compared", self.run_("gemm", "--row", "89")[1])
+        self.assertIn("Modelled: ", self.run_("gemm", "--text")[1])
+        self.assertIn("never checked", self.run_("gemm", "--row", "89")[1])
+        self.assertIsNone(view.view(api.example("blend"), "slots")["missing"])
 
     def test_a_unit_timed_on_another_card_says_so(self):
         rows = {r["sass"].split()[0]: r for r in view.view(api.example("particles"), "units")["rows"]}
