@@ -10,7 +10,7 @@ const settle = async () => { for (let i = 0; i < 120 && await js("!!$('#sum .bus
 const run = async (want) => { await press("#run"); await settle(); await until("a run of " + want, "$('#sum .busy') ? '' : $('#sum .error')?.textContent || $('#sum .big')?.textContent", want); };
 
 await size(1440, 900);
-await send("Page.navigate", { url: base + "/chip/" });
+await send("Page.navigate", { url: base + "/chip/abacus.html" });
 await until("the parameters come from the design", "$('#p-GRID')?.value", "8");
 await until("nothing runs by itself", "$('#chip').textContent", /Nothing has run yet/);
 await theme("dark"); await picture("chip-empty-dark");
