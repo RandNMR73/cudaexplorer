@@ -97,6 +97,15 @@ class Planted(unittest.TestCase):
             theirs = base + int(t + 3 * make.MS + 4e-5 * t)
             self.assertLessEqual(abs(c.one(6, theirs) - (base + t)), c.error(6))
 
+    def test_machines_are_named(self):
+        """The name of a rank's machine and the time its host works are two things: the page, the finding and the record all give the name."""
+        doc = job_file.Job(HERE.parents[1] / "perf/backends/job/planted/machine.job").doc
+        self.assertEqual({x["node"] for x in doc["devices"]}, {"node0", "node1"})
+        self.assertEqual(set(view.page(doc)["devices"]["node"]), {"node0", "node1"})
+        first = answer.findings(doc)[0]
+        self.assertIn("node", first["title"])
+        self.assertEqual({u["id"] for u in answer.to_record(doc, "a job", "0" * 12)["units"] if u["kind"] == "machine"}, {"node0", "node1"})
+
     def test_small_answer(self):
         for name in CASES:
             self.assertLess(len(json.dumps(view.small(job_of(name)[0]))), 9000, name)

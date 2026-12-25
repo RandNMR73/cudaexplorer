@@ -288,7 +288,7 @@ def second(args):
         w = d["whole"]
         start, end = clocks.one(p.rank, w["start"] + p.zero), clocks.one(p.rank, w["end"] + p.zero)
         near = d["numa"] or {}
-        out["devices"].append({"rank": p.rank, "host": d["part"]["host"], "device": d["part"]["device"], "local_rank": d["part"]["local_rank"], "machine": d["machine"], "kind": d["kind"], "length": w["end"] - w["start"],
+        out["devices"].append({"rank": p.rank, "node": d["part"]["host"], "device": d["part"]["device"], "local_rank": d["part"]["local_rank"], "machine": d["machine"], "kind": d["kind"], "length": w["end"] - w["start"],
                                "start": start, "end": end, **{k: w[k] for k in one.KINDS}, "hidden": w["hidden"], "detail": detail, **tot, "caused": 0, "steps": d["steps"]["of"], "items": sum(s[11] for s in p.steps if s[11] >= 0) if p.steps and p.steps[0][11] >= 0 else None,
                                "memory": d["memory"], "copied": d["copied"]["total"] if d["copied"] else 0, "remote": near.get("remote_share"), "threads_away": near.get("threads_away"), "file": d.get("file")})
         out["grid"].append((p.rank, {m: row[m].tobytes() for m in MEASURES}))

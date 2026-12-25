@@ -26,7 +26,7 @@ def small(job, most=8) -> dict:
             "findings": [{**{k: f[k] for k in ("title", "said", "at_most", "try", "sure", "source")}, "ranks": f["ranks"][:most]} for f in found],
             "time": {k: round(v, 4) for k, v in answer.average(job).items()},
             "late": {"pattern": late["pattern"], "steps_late": late["late"], "steps_seen": late["of"], "who": [{"rank": r, "steps": n} for r, n in late["who"][:most]]},
-            "hold_up_others": [{"rank": x["rank"], "host": x["host"], "device": x["device"], "others_waited_s": x["caused"] / 1e9, "computing": round(answer.share_of(x, "compute"), 4)} for x in worst if x["caused"]],
+            "hold_up_others": [{"rank": x["rank"], "host": x["node"], "device": x["device"], "others_waited_s": x["caused"] / 1e9, "computing": round(answer.share_of(x, "compute"), 4)} for x in worst if x["caused"]],
             "exchanges": [{**{k: o[k] for k in ("op", "bytes", "link", "count")}, "moving_s": o["moving"] / 1e9, "waiting_s": o["waiting"] / 1e9, "not_split_s": o["unsplit"] / 1e9, "hidden_behind_computing": round(o["hidden"], 3), "speed": speed_of(rows, o)} for o in ops[:most]],
             "slow_links": [{"who": x["who"], "op": x["op"], "bytes_per_second": x["speed"], "others": x["usual"], "limit": x["limit"]} for x in answer.slow_links(rows)[:most]],
             "chain": {"covers": round(chain["length"] / wall, 4), "ranks": chain["ranks"], "time": {k: round(v / wall, 4) for k, v in sorted(chain["kinds"].items(), key=lambda x: -x[1])}, "saves_at_most": [{"rank": r, "share": round(n / wall, 4)} for r, n in chain["saves"][:most]]},
@@ -133,11 +133,11 @@ def page(job) -> dict:
     """What the page needs at once: columns instead of rows, so that 10,000 devices stay small. Grids come one by one."""
     d, rows = job["devices"], answer.transfers(job)
     split = [answer.device_split(x) for x in d]
-    cols = {k: [x[k] for x in d] for k in ("rank", "host", "device", "length", "caused", "held", "steps", "items", "remote", "kind")}
+    cols = {k: [x[k] for x in d] for k in ("rank", "node", "device", "length", "caused", "held", "steps", "items", "remote", "kind")}
     cols.update({k: [round(s[k], 5) for s in split] for k in SPLIT})
     cols["memory"] = [x["memory"]["peak"] if x["memory"] else None for x in d]
-    hosts = list(dict.fromkeys(str(x["host"]) for x in d))
-    where = {x["rank"]: str(x["host"]) for x in d}
+    hosts = list(dict.fromkeys(str(x["node"]) for x in d))
+    where = {x["rank"]: str(x["node"]) for x in d}
     fine = len(d) <= 64
     at = {x: i for i, x in enumerate([x["rank"] for x in d] if fine else hosts)}
     cells = {}

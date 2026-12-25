@@ -313,9 +313,9 @@ def several(job, late, avg, missing, longer) -> dict:
     of = [x for x in job["devices"] if x["rank"] in set(ranks)]
     whys = [why_late(job, r) for r in ranks[:16]]
     w = whys[0] if len({x["why"] for x in whys}) == 1 else {"why": "unknown", "said": "They are not late for the same reason: " + ", ".join(f"rank {r}: {x['why'].replace('_', ' ')}" for r, x in list(zip(ranks, whys))[:4]) + ".", "sure": False}
-    hosts = {x["host"] for x in of}
-    host = of[0]["host"] if len(hosts) == 1 and of[0]["host"] and len(of) > 1 and len({x["host"] for x in job["devices"]}) > 1 else None
-    whole = host and len(of) == sum(x["host"] == host for x in job["devices"])
+    hosts = {x["node"] for x in of}
+    host = of[0]["node"] if len(hosts) == 1 and of[0]["node"] and len(of) > 1 and len({x["node"] for x in job["devices"]}) > 1 else None
+    whole = host and len(of) == sum(x["node"] == host for x in job["devices"])
     title = f"All {len(of)} ranks on {host} hold up the others" if whole else f"Ranks {said_ranks(ranks)} hold up the others"
     return {"id": "late", "cause": "imbalance", "title": title, "ranks": ranks, "share": avg["wait"], "at_most": min(1.0, job["steady"]["without"] * longer), "why": w["why"], "source": "recorded", "sure": w.get("sure", True) and not missing,
             "said": f"These {len(of)} of {job['n']:,} ranks take longer than the one in the middle in nearly every step, and the last to arrive is one of them in most. Rank {ranks[0]}: {w['said']}"
@@ -323,7 +323,7 @@ def several(job, late, avg, missing, longer) -> dict:
 
 
 def place(x) -> str:
-    said = [y for y in (x["device"], f"on {x['host']}" if x["host"] else None) if y]
+    said = [y for y in (x["device"], f"on {x['host']}" if x["node"] else None) if y]
     return f" ({' '.join(said)})" if said else ""
 
 
@@ -406,15 +406,15 @@ def to_record(job, name, digest) -> dict:
     units, hosts, whole = [], [], sum(x["length"] for x in d) or 1
     rows = [x for x in d if x["rank"] in show]
     for x in rows:
-        h = x["host"]
+        h = x["node"]
         if h and h not in hosts:
             hosts.append(h)
-            mine = [y for y in d if y["host"] == h]
+            mine = [y for y in d if y["node"] == h]
             units.append({"id": h, "kind": "machine", "parent": None, "busy": sum(share_of(y, "compute") for y in mine) / len(mine), "share": sum(y["length"] for y in mine) / whole, "causes": [], "source": source})
     for x in rows:
         s = device_split(x)
         mine = {"imbalance": s["wait"], "network" if wide else "transfer": s["moving"] + s["unsplit"] + (0 if wide else s["copy"]), "waiting": s["input"], "overhead": s["host"]}
-        units.append({"id": f"rank {x['rank']}", "kind": x["kind"], "parent": x["host"] or None, "busy": min(1.0, s["compute"]), "share": x["length"] / whole, "causes": [{"id": k, "share": min(1.0, v)} for k, v in mine.items() if v > 0.0005], "source": source})
+        units.append({"id": f"rank {x['rank']}", "kind": x["kind"], "parent": x["node"] or None, "busy": min(1.0, s["compute"]), "share": x["length"] / whole, "causes": [{"id": k, "share": min(1.0, v)} for k, v in mine.items() if v > 0.0005], "source": source})
     moves = []
     for t in sorted((t for t in transfers(job) if t["what"] == "pair"), key=lambda t: -t["bytes"] * t["count"]):
         a, b = (f"rank {r}" for r in t["who"].split(">"))

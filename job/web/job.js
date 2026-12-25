@@ -14,7 +14,7 @@
   const size = (n) => { if (n == null) return "not known"; for (const [u, one] of [["TB", 1e12], ["GB", 1e9], ["MB", 1e6], ["kB", 1e3]]) if (n >= one) return +(n / one).toPrecision(3) + " " + u; return Math.round(n) + " bytes"; };
   const part = (x) => (x == null ? "–" : x > 0 && x < 0.001 ? "<0.1%" : (100 * x).toFixed(x < 0.0995 ? 1 : 0) + "%");
   const n0 = (x) => x.toLocaleString("en-US");
-  const D = () => J.devices, count = () => D().rank.length, dev = (i) => `Rank ${D().rank[i]}` + (D().device[i] ? `, ${D().device[i]}` : "") + (D().host[i] ? ` on ${D().host[i]}` : "");
+  const D = () => J.devices, count = () => D().rank.length, dev = (i) => `Rank ${D().rank[i]}` + (D().device[i] ? `, ${D().device[i]}` : "") + (D().node[i] ? ` on ${D().node[i]}` : "");
   const stepName = (c) => `step ${J.columns.steps[c]}` + (new Set(J.columns.loops).size > 1 ? ` of ${J.columns.loops[c]}` : "");
 
   function paint() {
@@ -79,7 +79,7 @@
 
   function drawMap(w, t) {
     const m = measures.map, values = D()[m], e = m === "caused" || m === "memory" ? [0, ends(values)[1]] : [0, Math.max(ends(values)[1], 1e-9)], hosts = new Map();
-    values.forEach((_, i) => { const n = String(D().host[i]); if (!hosts.has(n)) hosts.set(n, []); hosts.get(n).push(i); });
+    values.forEach((_, i) => { const n = String(D().node[i]); if (!hosts.has(n)) hosts.set(n, []); hosts.get(n).push(i); });
     if (values.every((x) => x == null)) { empty("The recordings don't say this."); return; }
     const most = Math.max(...[...hosts.values()].map((x) => x.length)), across = Math.max(1, most <= 4 ? most : Math.ceil(Math.sqrt(most * 1.6))), down = Math.ceil(most / across);
     let cell = 64;
@@ -215,7 +215,9 @@
   function worstStep(i) { const n = J.columns.steps.length; let best = 0; if (grid) for (let c = 1; c < n; c++) if (grid[i * n + c] > (grid[i * n + best] || 0)) best = c; return best; }
 
   /* ---- the details ---- */
-  const table = (head, rows, open) => h("div", { class: "wide" }, h("table", { class: "t" }, h("thead", {}, h("tr", {}, head.map((x) => h("th", {}, x)))), h("tbody", {}, rows.map((r) => { const go = open && (() => open(r)); return h("tr", go ? { tabindex: 0, onclick: go, onkeydown: (e) => { if (e.key === "Enter") go(); } } : {}, r.cells.map((x) => h("td", {}, String(x)))); }))));
+  const NONE = new Set(["–", "0 ns"]);                  // a column that says nothing for any row is left out
+  const table = (head, all, open) => { const keep = head.map((_, i) => i).filter((i) => all.some((r) => !NONE.has(String(r.cells[i])))); return drawn(keep.map((i) => head[i]), all.map((r) => ({ ...r, cells: keep.map((i) => r.cells[i]) })), open); };
+  const drawn = (head, rows, open) => h("div", { class: "wide" }, h("table", { class: "t" }, h("thead", {}, h("tr", {}, head.map((x) => h("th", {}, x)))), h("tbody", {}, rows.map((r) => { const go = open && (() => open(r)); return h("tr", go ? { tabindex: 0, onclick: go, onkeydown: (e) => { if (e.key === "Enter") go(); } } : {}, r.cells.map((x) => h("td", {}, String(x)))); }))));
   function goRank(rank) { const i = D().rank.indexOf(rank); if (i < 0) return; cursor[0] = order.indexOf(i); const c = worstStep(i); cursor[1] = c; if (cursor[0] < range[0] || cursor[0] >= range[1]) range = [0, count()]; later(); if (J.columns.steps.length) openLines(c, rank); }
   const bar = (name, v, most) => h("div", { class: "bar" }, h("span", {}, name), h("i", { style: `width:${Math.max(0.3, (100 * v) / (most || 1))}%` }), h("b", {}, part(v)));
   const TABS = {
@@ -224,9 +226,9 @@
       J.findings.length ? h("p", { class: "muted", style: "padding:10px 16px;max-width:84ch" }, "“At most” is what the run would lose along its longest chain if this alone were gone. It is worked out from the recording, not predicted.") : h("p", { class: "empty", style: "padding:16px" }, "Nothing between the devices stands out.")],
     time: () => { const t = Object.entries(J.time).sort((a, b) => b[1] - a[1]), c = Object.entries(J.chain.time), m = Math.max(...t.map((x) => x[1])), e = J.efficiency; return [h("h3", {}, "All devices' time"), ...t.filter((x) => x[1] > 0).map(([k, v]) => bar(J.names[k], v, m)), h("h3", {}, `The longest chain, through ${n0(J.chain.ranks)} rank${J.chain.ranks === 1 ? "" : "s"}`), ...c.map(([k, v]) => bar(J.names[k] || k, v, 1)),
       e.parallel == null ? null : h("h3", {}, "Efficiency on this many devices"), e.parallel == null ? null : h("p", { style: "padding:0 16px 16px" }, `${part(e.parallel)} = ${part(e.balance)} load balance × ${part(e.communication)} communication`)]; },
-    talk: () => [table(["Exchange", "Size", "Where", "Times", "Moving", "Waiting", "Not split", "Behind computing", "Usual speed"], J.exchanges.map((o) => ({ cells: [o.op.replaceAll("_", "-"), size(o.bytes), o.link, n0(o.count), span(o.moving_s * 1e9), span(o.waiting_s * 1e9), span(o.not_split_s * 1e9), part(o.hidden_behind_computing), o.speed ? `${size(o.speed.bytes_per_second)}/s` + (o.speed.limit ? ` of ${size(o.speed.limit)}/s` : "") + (o.speed.source.startsWith("modelled") ? " (modelled bytes)" : "") : "–"] }))),
+    talk: () => [table(["Exchange", "Size", "Usual speed", "Moving", "Waiting", "Not split", "Behind computing", "Where", "Times"], J.exchanges.map((o) => ({ cells: [o.op.replaceAll("_", "-"), size(o.bytes), o.speed ? `${size(o.speed.bytes_per_second)}/s` + (o.speed.limit ? ` of ${size(o.speed.limit)}/s` : "") + (o.speed.source.startsWith("modelled") ? " (modelled bytes)" : "") : "–", span(o.moving_s * 1e9), span(o.waiting_s * 1e9), span(o.not_split_s * 1e9), part(o.hidden_behind_computing), o.link, n0(o.count)] }))),
       J.groups.length ? h("h3", {}, "Groups of ranks, the slowest first") : null, J.groups.length ? table(["Ranks", "Exchange", "Size", "Speed"], J.groups.slice(0, 60).map((r) => ({ cells: [who(r.who), r.op.replaceAll("_", "-"), size(r.bytes), size(r.speed) + "/s"] }))) : null],
-    ranks: () => { const d = D(), some = order.slice().sort((a, b) => d.caused[b] - d.caused[a] || a - b).slice(0, 200); return [h("p", { class: "muted", style: "padding:10px 16px" }, count() > 200 ? `The 200 the others waited for longest, of ${n0(count())}.` : "The ones the others waited for longest come first."), table(["Rank", "Device", "Host", "Others waited", "Computing", "Waiting", "Moving", "Input", "Memory"], some.map((i) => ({ i, cells: [d.rank[i], d.device[i] || "–", d.host[i] || "–", span(d.caused[i]), part(d.compute[i]), part(d.wait[i]), part(d.moving[i] + d.unsplit[i]), part(d.input[i]), d.memory[i] == null ? "–" : size(d.memory[i])] })), (r) => goRank(d.rank[r.i]))]; },
+    ranks: () => { const d = D(), some = order.slice().sort((a, b) => d.caused[b] - d.caused[a] || a - b).slice(0, 200); return [h("p", { class: "muted", style: "padding:10px 16px" }, count() > 200 ? `The 200 the others waited for longest, of ${n0(count())}.` : "The ones the others waited for longest come first."), table(["Rank", "Device", "Host", "Others waited", "Computing", "Waiting", "Moving", "Input", "Memory"], some.map((i) => ({ i, cells: [d.rank[i], d.device[i] || "–", d.node[i] || "–", span(d.caused[i]), part(d.compute[i]), part(d.wait[i]), part(d.moving[i] + d.unsplit[i]), part(d.input[i]), d.memory[i] == null ? "–" : size(d.memory[i])] })), (r) => goRank(d.rank[r.i]))]; },
     notes: () => [h("ul", {}, J.keep_in_mind.map((x) => h("li", {}, x)))],
   };
   function who(text) { if (!text.startsWith("[")) return text; const all = JSON.parse(text).flatMap(([a, n, s]) => (n === 1 ? [a] : s === 1 ? [`${a}–${a + n - 1}`] : [`${a}, ${a + s}, … ${a + (n - 1) * s}`])); return all.slice(0, 6).join(", ") + (all.length > 6 ? " …" : ""); }
@@ -270,7 +272,8 @@
     const p = new URLSearchParams(location.hash.slice(1)), path = p.get("path");
     $("pick").replaceChildren(...(path ? [h("option", { value: "" }, "This job")] : []), ...s.examples.map((x) => h("option", { value: x.id }, x.title)));
     $("pick").addEventListener("change", (e) => open(e.target.value ? { example: e.target.value } : { path }));
-    if (path) open({ path }); else if (s.examples.length) open({ example: p.get("example") || s.examples[0].id });
+    const want = s.examples.find((x) => x.id === p.get("example")) || s.examples[0];
+    if (path) open({ path }); else if (want) { $("pick").value = want.id; open({ example: want.id }); }
     else $("say").replaceChildren(h("p", { class: "empty" }, "Make a job from a folder of recordings: python3 explorer.py job FOLDER"));
   })();
 })();
