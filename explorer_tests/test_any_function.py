@@ -56,7 +56,7 @@ class AnyFunction(unittest.TestCase):
         got = core.compile_kernel(C, function="rms")
         self.assertTrue(got["ok"], got["problems"])
         self.assertEqual((got["functions"][0]["name"], got["loops"][0]["function"], got["loops"][0]["lines"]), ("rms", "rms", [6]))
-        self.assertIn("Made up: len = 256", got["plan"]["says"])
+        self.assertIn("Made up: len = 4096", got["plan"]["says"])
         json.dumps(got)
 
     def test_a_made_up_size_says_what_would_leave_each_cache(self):
@@ -129,7 +129,8 @@ class AnyFunction(unittest.TestCase):
 
     def test_the_memory_map_names_its_buffers(self):
         got = memory.trace(C, function="near")
-        self.assertEqual([(a["name"], a["reads"], a["bytes"]) for a in got["arrays"]], [("p", 512, 3072)])
+        n = 4096                                     # made up, the same size that `why` starts from: two reads and twelve bytes for each element
+        self.assertEqual([(a["name"], a["reads"], a["bytes"]) for a in got["arrays"]], [("p", 2 * n, 12 * n)])
         self.assertEqual([r["array"] for r in got["rows"]], ["p"] * len(got["rows"]))
         self.assertFalse(any("em_" in x for x in got["notes"]))
         self.assertEqual({a["name"] for a in memory.trace(CPP, lang="c++", warm=True)["arrays"]}, {"a", "b"})

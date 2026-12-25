@@ -163,13 +163,14 @@ window.KXDeep = (app) => {
   function picture(g) {
     const ts = g.threads, t = ts[M.thread] || ts[0], T = g.picture.time, R = g.picture.rows, cells = new Map(), last = Math.max(1, Math.ceil(t.accesses / t.step));
     for (const c of t.grid) cells.set(c[0] * R * T + c[1] * T + c[2], c);
-    const box = h("div", { class: "dp-pic" }), color = [COLOR.l1, COLOR.l2, COLOR.beyond, COLOR.first].map(css);
+    const box = h("div", { class: "dp-pic" }), color = () => [COLOR.l1, COLOR.l2, COLOR.beyond, COLOR.first].map(css);
     const bands = g.names.map((name, r) => ({ r, name, a: g.arrays.find((a) => a.name === name), rows: R })).filter((b) => t.grid.some((c) => c[0] === b.r));
     if (t.grid.some((c) => c[0] === 16)) bands.push({ r: 16, name: "The rest", a: null, rows: 1 });
     const tall = bands.filter((b) => b.rows > 1).length;
     for (const b of bands) {
       const canvas = h("canvas", { width: last, height: b.rows, style: `height:${b.rows > 1 ? Math.max(58, Math.min(130, 260 / tall)) : 12}px`, role: "img", "aria-label": `Where ${b.name} is touched over time. The tables below have the numbers.` }), p = canvas.getContext("2d");
-      for (let y = 0; y < b.rows; y++) for (let x = 0; x < last; x++) { const c = cells.get(b.r * R * T + y * T + x); if (c) { p.fillStyle = color[c[6] ? 2 : c[5] ? 1 : c[7] ? 3 : 0]; p.fillRect(x, y, 1, 1); } }
+      canvas.paint = () => { const ink = color(); for (let y = 0; y < b.rows; y++) for (let x = 0; x < last; x++) { const c = cells.get(b.r * R * T + y * T + x); if (c) { p.fillStyle = ink[c[6] ? 2 : c[5] ? 1 : c[7] ? 3 : 0]; p.fillRect(x, y, 1, 1); } } };
+      canvas.paint();
       const spot = (e) => { const q = canvas.getBoundingClientRect(); return [Math.min(last - 1, Math.max(0, Math.floor(((e.clientX - q.left) / q.width) * last))), Math.min(b.rows - 1, Math.max(0, Math.floor(((e.clientY - q.top) / q.height) * b.rows)))]; };
       canvas.addEventListener("mousemove", (e) => {
         const [x, y] = spot(e), c = cells.get(b.r * R * T + y * T + x), each = b.a ? b.a.bytes / R : 0;

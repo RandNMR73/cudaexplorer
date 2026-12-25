@@ -61,7 +61,7 @@ def do(args):
     if args.verb == "cache" and (args.chip == "list" or not args.where):
         return chip_(args)
     file, function = deep.parts(args.where)
-    source = Path(file).read_text()
+    source = core.near(file)
     if file.endswith(".py"):
         raise core.Refused("These two views are for C and C++. For Python: explorer.py asm FILE.")
     how = {"compiler": args.compiler, "target": args.target, "flags": args.flags, "lang": deep.language(file)}

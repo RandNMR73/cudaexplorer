@@ -5,6 +5,7 @@ import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -34,7 +35,7 @@ CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 # chips filled in from what others published, each with the pages (part of the address) that are about another chip with the same core
 PUBLISHED = {
-    "zen4": (), "zen5": ("strix-point",), "neoverse-v2": ("graviton-4",), "sapphire-rapids": ("popping-the-hood-on-golden-cove", "wiki/Golden_Cove"),
+    "zen4": (), "zen5": ("strix-point",), "neoverse-v2": ("graviton-4",), "sapphire-rapids": ("popping-the-hood-on-golden-cove", "wiki/Golden_Cove", "355308-051"),
     "granite-rapids": ("MeteorLake", "intels-redwood-cove", "strix-point", "lion-cove", "wiki/Lion_Cove", "355308-051")}
 
 
@@ -171,6 +172,47 @@ class Facts(unittest.TestCase):
                 self.assertEqual([c["id"] for c in book.family("die-toy", book.find("die-toy")[1])["made_from_it"]], ["toy_one"])
             finally:
                 book.HERE = was
+
+    def test_a_number_that_a_level_states_too_is_that_levels_number(self):
+        """One value for one thing: the CPU page shows the level's, so this page does too, and says what the other way of asking gave."""
+        levels = {"l2": {"id": "l2", "latency": {"value": 17.5, "unit": "cycles", "kind": "measured", "source": "one", "note": "A chain of loads."}}}
+        got = book.settled({"name": "Latency", "kind": "measured", "value": 18.84, "source": "two", "note": "Another chain.", "level": "l2.latency", "unit": "p_l2"}, levels)
+        self.assertEqual((got["value"], got["source"], got["unit"]), (17.5, "one", "p_l2"))
+        self.assertIn("Asked another way it was 18.84", got["note"])
+        same = {"name": "Latency", "kind": "measured", "value": 18.84, "source": "two", "level": "l3.latency"}
+        self.assertEqual(book.settled(same, levels), same)
+        this = book.find("apple_m3")[1]
+        for f in this["facts"]:
+            if f.get("level"):
+                level, field = f["level"].split(".")
+                self.assertEqual(f["value"], next(m for m in this["memory"] if m["id"] == level)[field]["value"], f["name"])
+
+    def test_the_list_counts_all_facts_and_puts_a_die_beside_its_chip(self):
+        got = book.listing()["chips"]
+        order = [c["id"] for c in got]
+        for c in got:
+            if c.get("die_of"):
+                self.assertIn(order[order.index(c["id"]) - 1], {x for x in order if book.find(x)[1].get("die") == c["id"]} | {x["id"] for x in got if x.get("die_of")}, c["id"])
+        for name in ("sapphire-rapids", "zen4", "neoverse-v2"):         # their numbers are in their levels and core, not in `facts`
+            c = next(x for x in got if x["id"] == name)
+            self.assertGreater(sum(c["facts"].values()), 50, c)
+
+    def test_values_checked_against_the_makers_own_pages(self):
+        level = lambda chip, id, field: next(m for m in json.loads((ROOT / f"chips/{chip}.json").read_text())["memory"] if m["id"] == id)[field]   # noqa: E731
+        intel = level("sapphire-rapids", "dtlb", "size")
+        self.assertEqual((intel["value"], intel["kind"]), (96, "documented"))         # Intel's optimization manual, page 2-15
+        self.assertIn("intel.com", intel["source"])
+        self.assertIn("64", intel["note"])                                            # and what the chip itself answers is said
+        self.assertIn('"value": 6144', (ROOT / "chips/die-gh100.json").read_text())   # bits, for the H200's six stacks
+
+    def test_the_highest_clock_is_read_from_macos(self):
+        """The table is pairs of 32-bit numbers, a clock and a voltage: in Hz up to the M3, in kHz from the M4 on. This answer of ioreg is made up."""
+        def said(name, *clocks):
+            return f'"other" = "text"\n"{name}" = <{b"".join(struct.pack("<II", f, 800) for f in clocks).hex()}>\n'
+        for core, name in mac.CLOCKS.items():
+            self.assertEqual(mac.highest_clock(core, said(name, 1_000_000_000, 2_748_000_000)), (2.748, name))
+            self.assertEqual(mac.highest_clock(core, said(name, 1_000_000, 4_512_000)), (4.512, name))
+            self.assertEqual(mac.highest_clock(core, said("another", 1_000_000_000)), (None, name))
 
     def test_one_bad_file_leaves_the_others(self):
         with tempfile.TemporaryDirectory() as tmp:

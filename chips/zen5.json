@@ -4,6 +4,7 @@
  "maker": "AMD",
  "kind": "cpu",
  "page": "/cpu/",
+ "die": "die-zen5ccd",
  "about": "A server and desktop core from 2024: this file describes the version that works on 512 bits at once, in EPYC 9005 and Ryzen 9000. The one in laptop chips has narrower vector units, and notes say where. Nothing here was measured on this Mac: each number says who published it. LLVM 23.1.8 has no timing table for this chip and uses Zen 4's, so cycles that come from llvm-mca describe Zen 4's ports. No number here is taken from that table.",
  "isa": "x86",
  "units": [

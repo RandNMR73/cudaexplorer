@@ -82,7 +82,7 @@ def do(args):
     file, function = deep.parts(words[0])
     if file.endswith(".py"):
         raise core.Refused("This view is for C and C++. For Python: explorer.py asm FILE.")
-    source = Path(file).read_text()
+    source = core.near(file)
     how = {"compiler": args.compiler, "target": args.target, "flags": args.flags, "lang": deep.language(file)}
     built = deep.listing(source, function, **how)
     asked, function = function, built["function"]["name"]

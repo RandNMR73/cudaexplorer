@@ -16,7 +16,7 @@ python3 explorer.py chips apple_m3 --kind unknown --json   # what isn't known ye
 
 Below the units stand the chip's memory levels and the parts an instruction goes through in its core, where somebody has filled them in. Open a row for every value and its source. `--unit memory` or `--unit pipeline` gives only those. A chip whose die has a page of its own links to it, and the die links back.
 
-Each fact is **measured**, **documented**, **modelled** or **not known**, and says where it comes from. A measured one also has its spread, its day and the chip it ran on. A gap is written down with its reason, so nobody takes it for a zero. Facts about instructions lead to the [instruction atlas](CPU_ATLAS.md).
+Each fact is **measured**, **documented**, **modelled** or **not known**, and says where it comes from. A measured one also has its spread, its day and the chip it ran on. A number that the CPU page shows as well, such as the time of an L2 load, is the same one on both; what another way of measuring gave stands in its note. A gap is written down with its reason, so nobody takes it for a zero. Facts about instructions lead to the [instruction atlas](CPU_ATLAS.md).
 
 To add a chip, write `chips/ID.json` as [chips/FORMAT.md](../chips/FORMAT.md) says and run `python3 chips/check.py ID`. The page needs no change.
 `python3 chips/sources.py ID` looks for the file's numbers on the pages it names, and needs the network.

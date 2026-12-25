@@ -13,7 +13,7 @@ import sys
 import core
 
 CALLS = core.HERE.parent / "calls"
-FIT = 32 << 10                      # made-up inputs fit the first cache of every chip here
+FIT, MOST = 48 << 10, 4096          # made-up inputs: what fits a first cache and the longest loop, by the rule `explorer.py why` has (perf/backends/cpu/source.py), so both answer for one n
 BARE_FIT = 64 << 10                 # what an emulated machine should fill and print
 
 
@@ -30,7 +30,7 @@ def _target(target, lang):
     same = {"arm64": "arm-native", "x86_64": "x86-v3"}.get(arch, target)
     compiler = "clang" if "clang" in core.tools()["compilers"] else "apple-clang"
     cmd, flags, _, _ = core._base(compiler, same, lang)
-    return {"command": [*cmd, *flags, "-fno-exceptions"], "key": (compiler, same, lang), "small": FIT}
+    return {"command": [*cmd, *flags, "-fno-exceptions"], "key": (compiler, same, lang), "small": FIT, "most": MOST}
 
 
 def plan(source, target, lang, function):
@@ -39,7 +39,7 @@ def plan(source, target, lang, function):
     c = callplan()
     p = c.plan(source, _target(target, lang), lang, function)
     scaled = p["said_n"] or p["free"] or any(x["is_size"] for x in p["numbers"]) or any(re.search(r"\bn\b", v) for v in p["given"].values())
-    unit = p["source"].rstrip() + "\n" + (CALLS / "em.h").read_text() + "\n".join(x for x in c.adapter(p, lang).splitlines() if not x.startswith("#include"))
+    unit = "#define main em_users_main\n#line 1\n" + p["source"].rstrip() + "\n" + (CALLS / "em.h").read_text() + "\n".join(x for x in c.adapter(p, lang).splitlines() if not x.startswith("#include"))
     got = {"params": [], "n": p["n"], "flops": p["flops"], "tolerance": p["tolerance"], "reference": p["reference"], "unknown": p["unknown"], "call": p, "scaled": bool(scaled), "several": not scaled or sum(x["is_size"] or x["name"] == "n" for x in p["numbers"]) > 1, "function": p["function"],
             "symbol": p["symbol"], "source": p["source"], "unit": unit + "\n", "says": p["says"], "functions": p["functions"], "line": p["line"]}
     import fits

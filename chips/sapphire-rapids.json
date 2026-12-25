@@ -97,11 +97,12 @@
    "next": "tlb2",
    "about": "Where the pages loaded from last are.",
    "size": {
-    "value": 64,
+    "value": 96,
     "unit": "pages",
     "kind": "documented",
-    "source": "https://github.com/bochs-emu/Bochs/blob/master/bochs/cpu/cpudb/intel/sapphire_rapids.cc",
-    "note": "From what the chip answers to CPUID leaf 18h, as Bochs keeps it. For loads. Stores have one of their own with 16."
+    "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
+    "note": "By Intel, in its optimization manual, page 2-15, for Golden Cove, the core this chip has. The chip itself says 64 (CPUID leaf 18h, in InstLatx64's dumps), and so does the desktop chip with that core, so the two sources disagree. jia.je's timings find 96 on the next core. For loads. Stores have one of their own with 16.",
+    "on": "the core in general"
    },
    "line": {
     "value": 4,
@@ -111,11 +112,11 @@
     "note": "From what the chip answers to CPUID leaf 18h, as Bochs keeps it."
    },
    "ways": {
-    "value": 4,
+    "value": null,
     "unit": "",
-    "kind": "documented",
-    "source": "https://github.com/bochs-emu/Bochs/blob/master/bochs/cpu/cpudb/intel/sapphire_rapids.cc",
-    "note": "From what the chip answers to CPUID leaf 18h, as Bochs keeps it."
+    "kind": "unknown",
+    "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
+    "note": "Intel's manual doesn't give it. The chip itself says 4, but that goes with the 64 pages it also says."
    }
   },
   {
@@ -420,12 +421,12 @@
    "kind_of": "table",
    "about": "Plays a short loop again without fetching it.",
    "size": {
-    "value": 72,
+    "value": 144,
     "unit": "micro-ops",
     "kind": "documented",
-    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedSapphireRapids.td",
-    "by": "LLVM's authors",
-    "note": "With one thread on the core."
+    "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
+    "note": "By Intel, page 2-12: the queue in front of allocation, which loops are replayed from, with one thread on the core. With two, each has 72. LLVM's table gives 72 for one thread.",
+    "on": "the core in general"
    },
    "next": [
     "rename"
@@ -890,11 +891,12 @@
     "all"
    ],
    "width": {
-    "value": null,
+    "value": 8,
     "unit": "micro-ops a cycle",
-    "kind": "unknown",
-    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedSapphireRapids.td",
-    "note": "None of the pages read for this file gives it."
+    "kind": "documented",
+    "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
+    "note": "By Intel, page 2-12.",
+    "on": "the core in general"
    }
   }
  ],

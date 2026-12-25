@@ -1,0 +1,7 @@
+{
+  "title": "FIFO that takes one word too many",
+  "top": "fifo",
+  "clock": "clk",
+  "reset": "rst",
+  "stages": {"prove": {"rules": ["fifo(in_valid && in_ready, out_valid && out_ready, 4)"]}}
+}

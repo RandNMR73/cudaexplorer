@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import array
 import ast
+import contextlib
 import json
 import math
 import operator
@@ -20,6 +21,7 @@ import shutil
 import signal
 import statistics
 import subprocess
+import sys
 import tempfile
 import threading
 from pathlib import Path
@@ -283,21 +285,87 @@ def check_flags(text):
     return flags
 
 
+class Stopped(Refused):
+    pass
+
+
+MINE, RUNS = threading.local(), {}              # the run this thread works for, and by a run's name its process and whether it was told to stop
+
+
+@contextlib.contextmanager
+def stoppable(name):
+    """What _call() starts inside this can be ended by stop(name)."""
+    MINE.run = RUNS[name] = run = {"proc": None, "stop": False}
+    try:
+        yield
+        if run["stop"]:
+            raise Stopped("Stopped.")
+    except Refused as err:
+        raise err if not run["stop"] or isinstance(err, Stopped) else Stopped("Stopped.") from None
+    finally:
+        MINE.run = None
+        if RUNS.get(name) is run:
+            del RUNS[name]
+
+
+def stop(name):
+    run = RUNS.get(name)
+    if run:
+        run["stop"] = True
+        _end(run["proc"])
+    return bool(run)
+
+
+def _end(proc):
+    if proc:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+
+
 def _call(cmd, cwd, timeout, limit=4_000_000):
     """Run a command in its own process group, and end the whole group at the time limit."""
+    run = getattr(MINE, "run", None)
+    if run and run["stop"]:
+        raise Stopped("Stopped.")
     env = {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": str(cwd), "TMPDIR": str(cwd), "LC_ALL": "C"}
     proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                             stderr=subprocess.PIPE, start_new_session=True)
+    if run:
+        run["proc"] = proc
+        if run["stop"]:                         # it came while this was starting
+            _end(proc)
     try:
         out, err = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
-        try:
-            os.killpg(proc.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
+        _end(proc)
         proc.communicate()
         return None, "", ""
+    finally:
+        if run:
+            run["proc"] = None
+    if run and run["stop"]:
+        raise Stopped("Stopped.")
     return proc.returncode, out[:limit].decode("utf-8", "replace"), err[:limit].decode("utf-8", "replace")
+
+
+EXTRA: list = []                    # what a file on this computer needs to be built, see near(). Empty for what a page sends
+
+
+def near(file):
+    """The text of a file on this computer. Builds then find the headers beside it, and what its project says of it in compile_commands.json (perf/backends/cpu/flags.py)."""
+    text, path = Path(file).read_text(encoding="utf-8"), Path(file).resolve()
+    EXTRA[:] = ["-iquote", str(path.parent)]
+    more = str(HERE.parent / "perf/backends/cpu")
+    if more not in sys.path:
+        sys.path.append(more)
+    import flags as building
+    found = building.database(path)
+    entry = found and next((e for e in found[1] if building.same(e["file"], path)), None)
+    if entry:
+        EXTRA.extend(f for f in building.flags_of(entry)[0] if not f.startswith(("-O", "-m")))       # those two are the view's own choice
+    return text
 
 
 def _base(compiler, target, lang):
@@ -319,7 +387,8 @@ def _base(compiler, target, lang):
     elif t["sdk"] and tool["kind"] == "clang":            # GCC's fixed headers only fit the SDK it was built with
         cmd += ["-isysroot", t["sdk"]]
     if lang == "c++":
-        cmd += ["-x", "c++", "-Drestrict=__restrict"]       # C's word, which C++ lacks: the C examples build as C++ too
+        cmd += ["-x", "c++", "-std=gnu++20", "-Drestrict=__restrict"]       # C's word, which C++ lacks: the C examples build as C++ too
+    cmd += [f for f in EXTRA if not f.startswith("-std=") or ("++" in f) == (lang == "c++")]
     return cmd, flags, tool, goal
 
 
