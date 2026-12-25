@@ -1,6 +1,6 @@
 # Whole programs on this Mac
 
-`python3 explorer.py why --on cpu --run COMMAND...` runs a program as you would, in any language, and says where its time went from start to end:
+`python3 explorer.py why --run COMMAND...`, or `why train.py` for a Python file, runs a program as you would, in any language, and says where its time went from start to end:
 the program's own work, the operating system, the network, the disk, locks, timers and start-up. Nothing in the program is changed. It needs a Mac with
 an Apple chip and clang, and no admin rights. `--json` gives an agent the whole record ([format](../perf/FORMAT.md)).
 
@@ -9,9 +9,9 @@ should do so whenever it doesn't know.
 
 | Command | |
 | --- | --- |
-| `... why --on cpu --run python3 train.py` | the answer from the watching library. About three times the program's own time, and a few seconds |
-| `... why --on cpu --target recorded --run ./server` | adds the kernel's own recording: every switch, interrupt, move between cores and page fault, each with its time. Needs the full Xcode, takes much longer, and only one recording can run on a Mac at a time. If it can't be made the answer comes without it and says so. If it fails halfway the program is run a third time |
-| `... why --on cpu --once --run ./deploy` | starts the program one time, watched. How long it takes with nothing added is then unknown, so the time given includes this profiler's own cost. The rest of the answer is the same, but `compare` won't set it against an answer from two runs. Not with `--target recorded` |
+| `... why --run python3 train.py` | the answer from the watching library. About three times the program's own time, and a few seconds |
+| `... why --target recorded --run ./server` | adds the kernel's own recording: every switch, interrupt, move between cores and page fault, each with its time. Needs the full Xcode, takes much longer, and only one recording can run on a Mac at a time. If it can't be made the answer comes without it and says so. If it fails halfway the program is run a third time |
+| `... why --once --run ./deploy` | starts the program one time, watched. How long it takes with nothing added is then unknown, so the time given includes this profiler's own cost. The rest of the answer is the same, but `compare` won't set it against an answer from two runs. Not with `--target recorded` |
 
 ## The page
 
@@ -19,7 +19,8 @@ should do so whenever it doesn't know.
 Each level adds up to the one above it: the causes to the whole run, the parts to their cause. Operating system, network, disk, locks, timers, start-up and this profiler always
 have a line, also at zero.
 
-**Run a program...** starts one from the page. Type the command and the folder (the one of the answer on screen, until you change it); the page shows the program it found, the exact words and how often it will run (once, unless you
+The page opens on the form that runs a program, with the earlier answers beside it. **Run a program...** brings it back. Type a command, or the name of a Python file; for a C or C++ file, or one function of it (`sum.c:dot n=1000000`), it
+is built and looked into as `why FILE` does. Give the folder too (the one of the answer on screen, until you change it); the page shows the program it found, the exact words and how often it will run (once, unless you
 choose otherwise) before Run can be clicked. **Stop** ends what the page started and its children, nothing else. Closing the explorer does the same.
 
 - No shell reads the command: `|`, `>` and `&&` are refused, and `*` or `$HOME` reach the program as they are. Put such a line in a script.
@@ -46,6 +47,58 @@ with `+=`, `pop(0)` or `insert(0, ...)`, and sorting again each time round a loo
 
 `profiler/profile_view.py` works out what is shown, `profile_run.py` starts and stops programs, `profile_api.py` has the calls. `python3 profiler/tests/test_profile.py` tests
 the sums, what isn't known, and who may start a program.
+
+## Memory, and flame graphs
+
+Every answer has them: `python3 explorer.py flame [ID]` prints the largest paths, the agents' tool is `flame`, and the page draws them under **Memory and time by path of calls**.
+
+| `--width` | A box is as wide as |
+| --- | --- |
+| `peak` | the memory held at the moment the program held most |
+| `end` | the memory still held at exit. That may be a leak, or something in use to the end |
+| `bytes`, `count` | everything allocated over the run, also what was freed at once: churn |
+| `time` | the time from start to end that went there, waiting included. It adds up to the wall time |
+| `busy` | processor time over all threads |
+
+`--by line` adds up by the line of yours that asked, `--by function` by every function on the way, `--at SECONDS` shows another moment, `--against ID` what changed since an earlier run of the same command.
+On the page: click a box to zoom in, click a moment in the graph over time to see what held the memory then, **Upside down** starts from the calls that allocate, and **Table** has the same numbers.
+
+**How it is known.** The library hears of every `malloc` and `free` and every mapping, through macOS's own hooks, and counts them exactly. It keeps the calls of a sample: a block is taken with a chance that grows
+with its size, one for every 16 KB on average at first, and rarer after many samples. Each sample then stands for the blocks that weren't taken, so the sizes add up to the truth on average, and every
+number has its error: the true one is within it 19 times in 20. A block much larger than 16 KB is always taken and exact. Python's own small-block allocator is followed the same way, so a float in a list is seen and not only the arena it lies in.
+
+**What the total is made of.** The total is the program's *footprint*, macOS's own count: what the program wrote to and hasn't given back, compressed or not. At each new height, the library asks the kernel for every region of the
+process, so memory that isn't from `malloc` has a part of its own: mappings, thread stacks, the libraries' data, graphics memory, what an allocator keeps free, and this profiler. What is
+left is **unexplained**, and is shown. Files a program only reads are in *resident* and not in the footprint. Memory that was asked for and never touched is named and takes nothing.
+
+| Program in | Covered |
+| --- | --- |
+| C, C++, Rust, Swift | everything through `malloc`, `new` and mappings |
+| Python 3.11, 3.13 to 3.15 | objects and NumPy's buffers, down to the Python line. Not tried: 3.9, 3.12 and builds without the interpreter lock |
+| Go | what is held and what was allocated, from Go's own heap sampler, which is switched on for the run. Held includes garbage not collected yet. Not for a stripped program, or one that sets its own rate |
+| JavaScript in Node | what is held, from V8's own sampler, by function: a line is where the function begins. Not what was allocated and dropped, nor worker threads. A `Buffer`'s bytes are counted, without the line. Each look makes V8 collect its garbage first; that pause is counted as this profiler's |
+| Java | not covered: no Java here to try it with. Its heap shows as mapped memory without lines |
+| Memory on a graphics card, or in another process | not covered. Only what the kernel counts for this process |
+
+At most 48 calls of a stack are kept, the innermost ones; a longer one says so. A peak shorter than two milliseconds can be missed: when the kernel's own highest count is more than 5% above, the answer says that.
+After a fork, what the two processes share counts for the parent, and the child has what it wrote since. `PERF_WHOLE_MEMORY=0` in the environment leaves memory out.
+
+**What it costs**, on a busy Mac (load 19 to 24), processor time, the middle of seven runs each:
+
+| Program | Alone | Watched, without memory | Watched, with memory |
+| --- | --- | --- | --- |
+| 20 million `malloc` and `free` of 64 bytes and nothing else | 467 ms | 852 ms | 1,063 ms |
+| 2 million blocks of 4 KB, each used for a quarter of a microsecond | 2,080 ms | 2,030 ms | 1,929 ms: no difference that can be told from noise |
+| Python that builds, writes and parses 60,000 rows | 210 ms | 243 ms | 327 ms |
+
+So the worst case is about 10 ns for each block, and Python, which makes many small objects, pays most: a third more. The wall time in an answer is from the run without any of this, except with `--once`.
+
+**How well it does.** Nine C programs with a known peak, leak, churn, mapping, two threads, a free in another thread, `realloc`, a fork and memory never touched, and one or more in Python, NumPy, C++, Rust, Swift, Go and
+Node (`perf/whole/tests/test_memory.py`), their answers written first. On the first run 7 checks failed, in 5 of the 15 tests. **Faults of the profiler:** a forked child wrote into its parent's log, so the parent's end was lost;
+the pages a child shares were counted for both; Rust's newer coded names were not read. A later run found one more: pages that `malloc` gives back were taken off twice, which left up to 7 MB unexplained at exit. **Faults of the tests:** the compiler had left out `malloc` where the block wasn't used, or jumped to the last call, so its function wasn't there;
+one Python program held two blocks at the peak and the answer said one; and `realloc` moves its block in some runs and not in others, so one program's peak is 34 or 51 MB without any profiler. After that all pass, three times in a row.
+The sampling is right on average and its error is honest: over 24 runs, 10 MB in small blocks came out as 1.002 of the truth (give or take 0.009), and the misses spread 1.07 times as wide as the stated error says.
+Apple's own tools say the same of the program that holds 60 MB, maps 30 MB and has 200,000 small blocks: `footprint` 60, 30 and 22 MB of 114, `heap` 200,000 blocks of 112 bytes (100 were asked for; the rest is `malloc`'s own here).
 
 ## How the time is accounted for
 
@@ -122,6 +175,15 @@ The same list, with this run's counts and times, is in every answer under "Overh
 | Calls that enter the kernel without the C library | unseen, only in the total | the same |
 | A network trip apart from the other machine's time | unseen. The one round-trip time macOS gives without admin rights runs until the other side confirms, which often travels with its answer: here it read 33 and 111 ms for a server on this Mac that took 30 and 100 ms. Opening a connection is timed on its own, and is about one trip | the same |
 | This profiler | estimated: its part of the watched run, from samples and from what loading it costs a program that does nothing. The two whole times are given beside it | the same |
+
+## Energy
+
+The total is `ri_energy_nj` of `proc_pid_rusage`: macOS's own estimate for the processor cores, without the memory chips and the Mac's idle power. For the split, the library reads each thread's count
+at every sample (`proc_pidinfo`, 2 to 5 microseconds), so what a thread used since the look before belongs to the line it was at. A line gets a number from 25 samples on. No price model is needed for that;
+the error comes from the sampling and is given with each line. A run too short for it gets the total only and says so.
+
+IOReport's channels give the whole Mac's cores, memory and GPU during the run without admin rights. They include every other program, so they stand in `energy.parts` with `shared: true` and are never
+added to the program's own number.
 
 ## What it doesn't do yet
 

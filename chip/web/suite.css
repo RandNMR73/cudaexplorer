@@ -29,11 +29,13 @@
 #out table.t { border-top: 1px solid var(--grid); } #out .t :is(th, td) { padding: 5px 10px 5px 0; text-align: left; } #out .t td.n { text-align: right; padding-right: 16px; } #out .t button { border: 0; background: none; padding: 0; color: var(--info); cursor: pointer; }
 pre.printed { margin: 0; padding: 8px 10px; background: var(--panel); border-radius: var(--r1); font: 12px/1.5 var(--code); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 260px; overflow: auto; }
 #out details { color: var(--muted); font-size: 12px; } #out details > * + * { margin-top: 8px; } #out summary { cursor: pointer; } #out dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 5px 16px; margin-block-start: 0; } #out dt { color: var(--muted); } #out dd { margin: 0; overflow-wrap: anywhere; }
+.ways { display: grid; gap: 6px; }
 .opt { display: grid; grid-template-columns: max-content 110px minmax(0, 1fr); gap: 6px 10px; align-items: center; } .opt small { color: var(--muted); }
 .form { padding: 18px 22px 20px; display: grid; gap: 12px; } .form h2 { font-size: 15px; } .form label { display: grid; gap: 4px; font-weight: 600; } .form .field { width: 100%; height: 32px; } .form .acts { justify-content: flex-end; } .form .error:not(.lv) { margin: 0; }
 .mark { background: var(--hit); }
 
 @media (max-width: 1100px) { #row { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); } #cols { grid-template-columns: 160px minmax(0, var(--a, 1fr)) 1px minmax(0, var(--b, 1fr)); } }
 @media (max-width: 800px) {
-  body { overflow: auto; display: block; } #main, #cols { display: block; } #row { display: grid; } #cols > .split { display: none; } #files { border-right: 0; } #editor { height: 380px; flex: none; } #panel { border-top: 1px solid var(--border); overflow: visible; } #out { overflow: visible; min-height: 300px; }
+  .opt { grid-template-columns: max-content minmax(0, 1fr); } .opt small { grid-column: 2; margin-bottom: 4px; }
+  body { overflow: auto; display: block; } #main { display: block; } #cols { display: flex; flex-direction: column; } #cols:not(.writing) > #panel { order: -1; border-top: 0; border-bottom: 1px solid var(--border); } #row { display: grid; } #cols > .split { display: none; } #files { border-right: 0; } #editor { height: 380px; flex: none; } #panel { border-top: 1px solid var(--border); overflow: visible; } #out { overflow: visible; min-height: 300px; }
 }

@@ -11,20 +11,21 @@
 <body>
 <header class="top">
   <h1><a href="/chips/" id="home">Chip facts</a></h1>
-  <nav class="kinds" aria-label="Hardware"><a href="/profile/">Profiler</a><a href="/cpu/">CPU</a><a href="/ide/#p=scratch&amp;t=guest_kernel">GPU</a><a href="/amd/">AMD</a><a href="/tt/">Tenstorrent</a><a href="/rtl/">RTL</a><a href="/chip/">Chip</a><a href="/embedded/">Embedded</a><a href="/timeline/">Timeline</a><a href="/launch/">Launch</a><a href="/job/">Job</a></nav>
+  <nav class="kinds" aria-label="Pages"></nav>
   <select class="field" id="chip" aria-label="Chip"></select>
   <input class="field" id="q" type="search" aria-label="Search facts" autocomplete="off" spellcheck="false" placeholder="Search this chip: latency, L2, not known">
   <select class="field" id="kind" aria-label="Where facts come from"><option value="">All facts</option><option value="measured">Measured</option><option value="documented">Documented</option><option value="modelled">Modelled</option><option value="unknown">Not known</option></select>
   <span class="grow"></span>
-  <a class="btn quiet" id="explorer" hidden>Explorer</a>
-  <a class="btn quiet" href="/atlas/" target="isa">Instructions</a>
+  <a class="btn quiet" id="explorer" hidden>Run code on it</a>
   <button class="btn quiet" id="commands" title="Commands">⌘K</button>
+  <button class="btn quiet" id="help" title="Help" aria-label="Help">?</button>
 </header>
 <main id="main">
   <section class="pane" id="tree" aria-label="Units"><div class="body"></div></section>
   <section class="pane" id="facts" aria-label="Facts"><div class="body" tabindex="-1"></div></section>
   <section class="pane" id="ask" aria-label="Ask the chip" hidden><div class="head"><h2>Ask this chip</h2></div><div class="body"></div></section>
 </main>
+<dialog id="about" aria-label="Help"></dialog>
 <script src="/chips/shell.js"></script>
 <script src="/chips/chips.js"></script>
 </body>

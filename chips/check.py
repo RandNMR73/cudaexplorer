@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import re
 import subprocess
 import sys
 from collections import Counter
@@ -17,7 +18,7 @@ CHIPS = ("cpu", "gpu", "accelerator", "microcontroller", "design")
 CHIP = {"id!": TEXT, "name!": TEXT, "maker!": TEXT, "kind!": TEXT, "page!": (TEXT, NONE), "units!": list, "facts!": list, "curves": list, "about": TEXT, "isa": TEXT, "die": TEXT, "notes": list,
         "memory": list, "start": (dict, NONE), "cores": list, "pipeline": list, "work": list}
 UNIT = {"id!": TEXT, "name!": TEXT, "parent!": (TEXT, NONE), "count!": (*NUM, NONE), "about!": TEXT, "find": TEXT}
-FACT = {"unit!": (TEXT, NONE), "name!": TEXT, "value!": (*NUM, TEXT, NONE), "unit_of": (TEXT, NONE), "kind!": TEXT, "source!": TEXT, "spread": (list, NONE), "when": (TEXT, NONE), "on": (TEXT, NONE), "note": (TEXT, NONE), "instructions": list}
+FACT = {"unit!": (TEXT, NONE), "name!": TEXT, "value!": (*NUM, TEXT, NONE), "unit_of": (TEXT, NONE), "kind!": TEXT, "source!": TEXT, "spread": (list, NONE), "when": (TEXT, NONE), "on": (TEXT, NONE), "note": (TEXT, NONE), "instructions": list, "level": TEXT}
 CURVE = {"unit!": (TEXT, NONE), "name!": TEXT, "x!": TEXT, "y!": TEXT, "points!": list, "kind!": TEXT, "source!": TEXT, "series": TEXT, "when": (TEXT, NONE), "on": (TEXT, NONE), "note": (TEXT, NONE)}
 
 
@@ -115,6 +116,8 @@ def check(doc, stem=None):
                 out.append(f"{at}: spread must be [lowest, highest] with the value between them")
         elif f.get("spread") is not None:
             out.append(f"{at} has a spread, which only goes with what was measured")
+        if "level" in f and not re.fullmatch(r"\w+\.(" + "|".join(book.MEMORY) + ")", f["level"]):
+            out.append(f"{at}: level is written LEVEL.FIELD, such as l2.latency, not {f['level']}")
         for x in f.get("instructions", []):
             if not isinstance(x, str) or x.count("/") < 1:
                 out.append(f"{at}: an instruction is written SET/ID, not {x}")

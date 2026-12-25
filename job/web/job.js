@@ -257,7 +257,7 @@
     order = D().rank.map((_, i) => i); range = [0, count()];
     $("tools").hidden = false;
     $("say").replaceChildren(h("p", { class: "lead" }, J.answer), h("p", { class: "muted" }, J.made_up ? h("span", { class: "madeup" }, "Made up, for testing. ") : null, `${J.name}: ${n0(J.ranks)} of ${n0(J.world)} ranks, ${n0(J.steps)} steps, ${span(J.wall)}, recorded with ${J.recorded_with.join(" and ")}`));
-    document.title = `${J.name} · Job`;
+    document.title = `${J.name} · Many devices`;
     details(tab); setView(view); setGrid().catch(bad);
     if (J.when && J.when.ranks) { setLines({ ranks: J.when.ranks }, `Step ${J.when.step}, where the others waited longest`); const c = J.columns.steps.findIndex((s, i) => s === J.when.step && J.columns.loops[i] === J.when.loop); cursor = [Math.max(0, D().rank.indexOf(J.when.ranks[0] && J.when.ranks[0].rank)), Math.max(0, c)]; } else setLines(null, "");
   }

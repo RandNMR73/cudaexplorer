@@ -389,5 +389,80 @@ class AgentTest(Loop):
         self.assertTrue(set(r["id"] for r in v["next"]) <= {*record.CAUSES, "unexplained"})
 
 
+class EnergyTest(Loop):
+    """The quick version of the toy takes a quarter of the time, and as much energy as `after` says. The slow one takes 10 J."""
+
+    def energy(self, after):
+        text = front.TOY % {"ok": True, "cost": ""}
+        text = text.replace('"advice": [{', """"energy": energy.of(joules, 2.0, "measured", "simulated", "the toy", low=joules * 0.99, high=joules * 1.01, idle={"joules": 1.0, "kind": "measured", "why": "awake"},
+            causes=[{"id": "compute", "joules": joules * 0.7, "kind": "modelled"}, {"id": "dependency", "joules": joules * 0.1, "kind": "modelled"}], model={"name": "toy", "error": 0.1, "tested": "nothing"},
+            lines=[{"file": str(request.path), "line": 2, "joules": joules * 0.6, "kind": "modelled"}, {"file": str(request.path), "line": 3, "joules": joules * 0.1, "kind": "modelled"}]),
+        "advice": [{""", 1).replace("    cost = 2.0 + wait", f"    cost = 2.0 + wait\n    import energy\n    joules = 10.0 if 'slow' in source else {after}", 1)
+        self.toy(text=text)
+
+    def change(self, *more):
+        self.begin(*more)
+        self.file.write_text(front.SOURCE.replace("slow", "quick"))
+        return self.go("try", "four totals")
+
+    def test_the_order_by_energy_is_another(self):
+        self.energy(10.0)
+        self.run_cli("why", f"{self.file}:sum")
+        got = self.go("next", "--by", "energy")
+        self.assertEqual([r["id"] for r in got["next"]], ["compute", "dependency", "unexplained"])
+        self.assertEqual((got["next"][0]["where"][:1], got["lines"][0]["line"], got["metric"]["unit"]), ([], 2, "J"))
+        self.assertAlmostEqual(got["next"][0]["at_most"]["cost"], 3.0)
+        self.assertEqual((got["limits"], got["next"][1]["advice"][0]["predicted"]), ([], None))        # both were about time
+        self.assertIn("awake", got["aside"][0]["said"])
+        self.assertEqual(self.go("next")["next"][0]["id"], "dependency")
+        out = self.run_cli("next", "--by", "energy")[1]
+        self.assertIn("70% of the energy", out)
+        out = self.run_cli("why", "--last")[1]
+        for want in ("by cause", "by line", "of the time"):
+            self.assertIn(want, out)
+
+    def test_it_is_refused_where_it_isnt_known(self):
+        self.run_cli("why", f"{self.file}:sum")
+        self.assertIn("can't be ranked by energy", self.refused("next", "--by", "energy"))
+        self.assertIn("can't be the goal", self.refused("optimize", f"{self.file}:sum", "--check", CHECK, "--by", "energy"))
+        self.assertEqual(self.change()["attempts"][0]["energy"]["verdict"], "unknown")
+
+    def test_faster_and_dearer_is_said(self):
+        self.energy(14.0)
+        g = self.change()
+        a = g["attempts"][0]
+        self.assertEqual((a["verdict"], a["energy"]["verdict"], a["energy"]["ratio"]["value"], g["best"]), ("faster", "more", 1.4, 1))
+        self.assertIn("less time but more energy: 1.4x the energy, at 5.6x the power", a["notes"][0])
+        self.assertIn("less time but more energy", self.run_cli("attempts")[1].replace("\n    ", " "))
+        d = self.go("compare", g["baseline"]["record"], a["record"])
+        self.assertEqual((d["verdict"], d["energy"]["verdict"]), ("faster", "more"))
+        self.assertIn("less time but more energy", d["energy"]["warning"])
+        self.assertEqual(self.go("finish")["final"]["energy"]["verdict"], "more")
+
+    def test_a_goal_by_energy(self):
+        self.energy(14.0)
+        g = self.change("--by", "energy")
+        self.assertEqual((g["attempts"][0]["verdict"], g["best"], g["next"][0]["id"]), ("more", 0, "compute"))
+        self.go("finish", "--drop")
+        self.file.write_text(front.SOURCE)
+        self.energy(6.0)
+        g = self.change("--by", "energy")
+        self.assertEqual((g["attempts"][0]["verdict"], g["best"], g["total_energy"]["ratio"]["value"]), ("less", 1, 0.6))
+        self.assertAlmostEqual(g["next"][0]["at_most"]["cost"], 6.0 * 0.3)
+        f = self.go("finish")
+        self.assertEqual((f["final"]["verdict"], f["total_energy"]["verdict"]), ("less", "less"))
+        self.assertIn("0.6x the first energy", self.run_cli("attempts", f["id"])[1])
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS counts it")
+    def test_a_programs_own_energy(self):
+        def run(code):
+            return attempts.once({"subject": {"folder": str(self.dir)}}, [sys.executable, "-c", code], self.dir, self.dir / "out", 60)
+        one = run("sum(range(3 * 10**6))")
+        self.assertEqual(one["code"], 0)
+        self.assertGreater(one["joules"], 0.005)
+        other = f"import subprocess, sys; subprocess.run([sys.executable, '-c', 'sum(range(3 * 10**6))'])"
+        self.assertIsNone(run(other)["joules"])          # most of it was another process's, which isn't in the count
+
+
 if __name__ == "__main__":
     unittest.main()

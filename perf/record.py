@@ -10,8 +10,8 @@ import re
 import sys
 from pathlib import Path
 
-if str(Path(__file__).resolve().parent) not in sys.path:
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import energy  # noqa: E402
 import parts as job_parts  # noqa: E402
 
 SOURCES = ("measured", "sampled", "translated", "modelled", "simulated", "recorded")
@@ -21,7 +21,7 @@ FIELDS = {"format": int, "backend": str, "target": dict, "subject": dict, "workl
           "causes": list, "unexplained": (int, float), "units": list, "lines": list, "advice": list, "moves": list, "spans": list, "caveats": list, "answer": str}
 
 
-OPTIONAL = {"timeline": dict, "stages": list, "operations": list, "overheads": list, "energy": dict, "part": dict, "steps": list, "rest": str}
+OPTIONAL = {"timeline": dict, "stages": list, "operations": list, "overheads": list, "energy": dict, "failed": dict, "memory": dict, "part": dict, "steps": list, "rest": str}
 OURS = "this profiler"                          # in a cause's `parts`, the profiler's own time: never something a fix can save
 NO_CORE = "ready, but no core was free"         # and time in which others had the cores
 WATCHED = "while watched"                       # how a metric's name ends when the profiler's own time is in it
@@ -170,13 +170,20 @@ def problems(rec) -> list[str]:
                 known = [num(f"{w}.seconds.{k}", t[k]) for k in ("median", "p99", "longest") if t[k] is not None]
                 if known != sorted(known):
                     bad.append(f"{w}.seconds needs median <= p99 <= longest")
-    e = rec.get("energy")
-    if isinstance(e, dict) and need("energy", e, "joules", "fast", "wakeups", "source", "covers"):
-        joules = num("energy.joules", e["joules"])
-        if e["fast"] is not None:
-            num("energy.fast", e["fast"], 0, joules * 1.001)
-        num("energy.wakeups", e["wakeups"])
-        source("energy", e)
+    if "energy" in rec:
+        bad += energy.problems(rec["energy"], rec)
+    m = rec.get("memory")
+    if isinstance(m, dict) and need("memory", m, "unit", "source", "physical", "allocated", "allocations", "notes"):
+        source("memory", m)
+        for k in ("allocated", "allocations", "physical"):
+            num(f"memory.{k}", m[k])
+        for k in ("peak", "end"):
+            if k in m and need(f"memory.{k}", m[k], "footprint", "program", "error", "parts"):
+                whole = num(f"memory.{k}.footprint", m[k]["footprint"])
+                if abs(sum(x["bytes"] for x in m[k]["parts"]) - whole) > 1e-3 * whole + 100:
+                    bad.append(f"memory.{k}.parts must add up to the footprint, with a part named unexplained for the rest")
+    if isinstance(rec.get("failed"), dict) and need("failed", rec["failed"], "code", "said"):
+        num("failed.code", rec["failed"]["code"], 1)
     for i, o in enumerate(rec.get("overheads", [])):
         w = f"overheads[{i}]"
         if need(w, o, "name", "seen", "count", "seconds", "blocking", "file", "line", "source", "why"):
@@ -216,6 +223,11 @@ def problems(rec) -> list[str]:
     if not rec["answer"].strip():
         bad.append("answer is empty")
     return bad
+
+
+def most(share, word="Most") -> str:
+    """How to say the size of the largest part: "most" is only for a half or more."""
+    return word if share >= 0.5 else {"Most": "The largest part", "most of it": "the largest part of it"}[word]
 
 
 def main_cause(rec) -> str | None:

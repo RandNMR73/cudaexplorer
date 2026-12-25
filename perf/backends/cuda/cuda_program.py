@@ -184,13 +184,13 @@ def record(got, command, main, root, gpu, sent) -> dict:
         "overhead": f"no kernel, copy or wait: the program was running code. {before.get('overhead', 0.0):.0%} of the run was this before it first used CUDA, and "
                     f"{s['tail'].get('overhead', 0.0) * scale('overhead'):.0%} after its last work on the GPU. All its processes together "
                     f"used {got['user'] + got['system']:.1f} s of processor time",
-        "launch": "no kernel or copy ran while the program was in CUDA's calls, most of it in " + ", ".join(list(s["calls"])[:3]),
+        "launch": "no kernel or copy ran while the program was in CUDA's calls, the largest part in " + ", ".join(list(s["calls"])[:3]),
         "transfer": f"copies ran with no kernel beside them: {sum(o['bytes'] for o in s['ops'] if o['kind'] == 'copy') / 1e6:,.1f} MB in {s['copies']:,} copies",
         "occupancy": f"kernels with fewer blocks than the card's {waits.CARDS[gpu]['sms']} SMs, counted by the SMs they could not reach"}
     for k in WAITS:
         top = max((o for o in named if o["cause"] == k), key=lambda o: o["blocking"], default=None)
         if top:
-            evidence[k] = f"the GPU stood idle while the program waited, most of it in \"{top['name']}\"" + (f" with {top['with']}" if top["with"] else "") + f", {top['count']:,} times"
+            evidence[k] = f"the GPU stood idle while the program waited, the largest part in \"{top['name']}\"" + (f" with {top['with']}" if top["with"] else "") + f", {top['count']:,} times"
     helper = sum(o["blocking"] for o in named if o["cause"] == "overhead") * scale("overhead")
     if helper >= 0.05:
         evidence["overhead"] = f"for {helper:.0%} of the run the program waited for a helper process, and that was running code; " + evidence["overhead"]
@@ -244,11 +244,11 @@ def record(got, command, main, root, gpu, sent) -> dict:
         at = max(ranked, key=lambda kv: kv[1].get(top["id"], 0), default=None)
         answer += f", and {top['share']:.0%} of that was lost to kernels with too few blocks to fill the card" if top["id"] == "occupancy" else \
             f", and for {top['share']:.0%} of that the GPU had nothing to run because of {says[top['id']][0]}"
-        answer += f", mostly at {Path(at[0][0]).name} line {at[0][1]}." if at and at[1].get(top["id"], 0) > 0 and says[top["id"]] is not SAYS["startup"] else "."
+        answer += f", {'most of it' if at[1][top['id']] >= top['share'] / 2 else 'the largest part'} at {Path(at[0][0]).name} line {at[0][1]}." if at and at[1].get(top["id"], 0) > 0 and says[top["id"]] is not SAYS["startup"] else "."
     else:
         big = max((o for o in s["ops"] if o["kind"] == "kernel"), key=lambda o: o["seconds"], default=None)
         at = big and place(big["where"], root)
-        answer += f", and the GPU ran kernels for {kernel:.0%} of it" + (f", most in {big['name'][:80]}" + (f" from {Path(at[0]).name} line {at[1]}" if at else "") if big else "")
+        answer += f", and the GPU ran kernels for {kernel:.0%} of it" + (f", longest in {big['name'][:80]}" + (f" from {Path(at[0]).name} line {at[1]}" if at else "") if big else "")
         answer += ". What slows those kernels inside isn't known."
     advice = [{"cause": c["id"], "try": says[c["id"]][1], "why": says[c["id"]][2], "predicted": {"low": round(max(0.005, 0.9 * (1 - c["share"])), 3), "high": round(1 - c["share"] / 3, 3)}}
               for c in causes if c["share"] >= 0.05]
