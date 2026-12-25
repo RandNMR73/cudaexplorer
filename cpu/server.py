@@ -16,6 +16,7 @@ import importlib.util
 import json
 import mimetypes
 import os
+import re
 import secrets
 import shlex
 import sys
@@ -253,11 +254,26 @@ def rtl(name):
     return call
 
 
+def suite(name):
+    """A call of the chip design suite, loaded on the first one, for the same reason."""
+    def call(body):
+        if str(ROOT / "chip") not in sys.path:
+            sys.path.append(str(ROOT / "chip"))
+        api = importlib.import_module("chipsuite.api")
+        try:
+            return api.API[name](body)
+        except api.Refused as err:
+            raise core.Refused(str(err)) from err
+    call.guarded = name in ("add", "create", "forget", "save", "start", "stop")      # it writes files, or starts and stops the person's own program
+    return call
+
+
 PAGES = {"cpu": (WEB, API), "tt": (ROOT / "tt/web", {**(ttapi.API if ttapi else {}), "draft": api_draft, "drafted": api_drafted}),
          "amd": (ROOT / "amd/web", {**(amdapi.API if amdapi else {}), "draft": api_draft, "drafted": api_drafted}),
          "embedded": (ROOT / "embedded/web", {**(emapi.API if emapi else {}), "draft": api_draft, "drafted": api_drafted}),
          "rtl": (ROOT / "rtl/web", {n: rtl(n) for n in ("state", "run", "open", "rows", "signals", "longest")}),
-         "chip": (ROOT / "chip/web", {n: rtl("chip_" + n) for n in ("state", "run", "stops")}),
+         "chip": (ROOT / "chip/web", {**{n: rtl("chip_" + n) for n in ("state", "run", "stops")},
+                  **{n: suite(n) for n in ("designs", "open", "read", "save", "add", "create", "forget", "start", "job", "stop", "output")}}),
          "forensics": (ROOT / "forensics/web", {name: own_refusal(forensics.forensic, call) for name, call in (forensics.API if forensics else {}).items()}),
          "profile": (ROOT / "profiler/web", {**api_of(profile), "draft": api_draft}),
          "timeline": (ROOT / "timeline/web", api_of(timeline)), "launch": (ROOT / "launch/web", api_of(launch)),
@@ -306,6 +322,8 @@ class Handler(recorded.Handler):
         if page in PAGES and self.command in ("GET", "HEAD"):
             rel = "index.html" if not rel or page == "atlas" and "/" in rel or page == "chips" and "." not in rel else rel        # /atlas/SET/ID and /chips/ID are places on the page
             base = SHARED.get(rel, PAGES[page][0])
+            if page == "chip" and re.fullmatch(r"stages/[a-z0-9_]+/view\.(js|css)", rel):
+                base = ROOT / "chip"                    # a stage's own drawing is kept with the stage
             file = (base / rel).resolve()
             if not file.is_relative_to(base) or not file.is_file():
                 return self.reply(404, b'{"error":"No such file."}')

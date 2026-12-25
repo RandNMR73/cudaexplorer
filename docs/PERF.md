@@ -70,6 +70,7 @@ For Claude Code: `claude mcp add perf -- python3 /path/to/perf/mcp.py`.
 | `instruction`, `find_instructions` | an instruction's forms, bits and times, or a search for one. From every [instruction set](../isa/ADDING_AN_ISA.md) in the project |
 | `close_up` | one bottleneck closely: a loop cycle by cycle, a core, the caches, the network on the chip, waves, warps, a timeline. `next_steps` names the view and its arguments |
 | `forms` | every form the compiler took a file through, one form or pass at a time, in pages ([lower/ADDING.md](../lower/ADDING.md)) |
+| `designs`, `run_stage`, `stage_job`, `stage_result`, `compare_runs`, `change_design` | design a chip from Verilog, stage by stage: [CHIP_SUITE.md](CHIP_SUITE.md#the-agent-tools) |
 
 `close_up` answers with a page of text and its source; `part` gives the data behind it, one place at a time. Its views are found in each hardware folder's
 `closeups.json`; `perf/closeups.py` says how to add one. Only the options named there get through, so nothing that costs money can be reached.

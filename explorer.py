@@ -35,7 +35,8 @@ Other hardware
     python3 explorer.py tt grid | core | noc | memory  a saved Tenstorrent report closely: every core, one core over time, the network, memory (docs/PERF_TT.md)
     python3 explorer.py embedded FILE --board pi5    the same for a Raspberry Pi or a microcontroller, without having one (docs/EMBEDDED.md)
     python3 explorer.py rtl                   follow a program through a hardware design, cycle by cycle (docs/PERF_RTL.md)
-    python3 explorer.py chip                  change a small matrix accelerator, run it, and see what holds it up (docs/CHIP.md)
+    python3 explorer.py chip                  design a chip from your own Verilog: check it, run its testbench, and what follows (docs/CHIP_SUITE.md), or change a
+                                              small matrix accelerator and see what holds it up (docs/CHIP.md)
     python3 explorer.py tt-setup | amd-setup  fetch and build the simulator, once
 
 Look it up
@@ -57,7 +58,7 @@ import shlex
 import sys
 from pathlib import Path
 
-FOLDER = {"why": "perf", "history": "perf", "compare": "perf", "hardware": "perf", "next": "perf", "optimize": "perf", "try": "perf", "attempts": "perf", "goals": "perf", "finish": "perf", "lower": "lower", "isa": "isa", "chips": "chips", "ask": "chips", "rtl": "perf", "chip": "perf", "embedded": "embedded", "forensics": "forensics", "timeline": "timeline", "launch": "launch"}.get((sys.argv[1:2] or [""])[0], "cpu")
+FOLDER = {"why": "perf", "history": "perf", "compare": "perf", "hardware": "perf", "next": "perf", "optimize": "perf", "try": "perf", "attempts": "perf", "goals": "perf", "finish": "perf", "lower": "lower", "isa": "isa", "chips": "chips", "ask": "chips", "rtl": "perf", "chip": "chip", "embedded": "embedded", "forensics": "forensics", "timeline": "timeline", "launch": "launch"}.get((sys.argv[1:2] or [""])[0], "cpu")
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / FOLDER))                                  # whose cli.py answers
 
@@ -102,14 +103,19 @@ if sys.argv[1:2] == ["tt"] and sys.argv[2:3] in (["grid"], ["core"], ["noc"], ["
 
     def main():
         return importlib.import_module("perf_backend_tt.views").main(sys.argv[2:])
-elif sys.argv[1:2] in (["rtl"], ["chip"]):
+elif sys.argv[1:2] == ["chip"]:
+    from chipsuite import cli
+
+    def main():
+        return cli.main(sys.argv[2:])
+elif sys.argv[1:2] == ["rtl"]:
     import importlib
 
     import backends
     backends.load("rtl")
 
     def main():
-        return importlib.import_module("perf_backend_rtl." + {"rtl": "cli"}.get(sys.argv[1], sys.argv[1])).main(sys.argv[2:] or ["--help"])
+        return importlib.import_module("perf_backend_rtl.cli").main(sys.argv[2:] or ["--help"])
 elif FOLDER == "cpu" and control.verb(sys.argv[1:]) in control.VERBS:
     main = control.main                                                 # starting and stopping needs none of the explorers
 else:
