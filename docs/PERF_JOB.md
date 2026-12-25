@@ -56,7 +56,9 @@ Measured on an Apple M3 with 4 processes, from **made-up** recordings of 100 ste
 | 10,000 | 2,000,000 | 236 MB | 32 s | 306 MB | 9.7 MB | 0.3 s |
 
 The page had all its data for 10,000 devices 0.8 s after it was opened, on the same computer.
-TRACE_LINE
+
+One **made-up** PyTorch trace of 5,000,000 events (63 MB packed) became a summary of 239 kB with at most 405 MB of memory and 81 s of processor time, on a Mac that was busy with other work.
+A trace's memory grows with its events; a job's grows with its devices.
 
 ## How it is tested
 
