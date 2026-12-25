@@ -29,7 +29,7 @@ A long run is sampled: one stretch of a million accesses in 2, 4, 8 and so on, e
 
 What a sample costs, against a full recording of six of the planted programs: with 6 stretches kept, misses per access were off by at most 3.5%; with 3, by up to 15%, and of `goods.c` by 14% where the stated error was 6%, since three stretches are too few to judge an error by. The part of a line that is used comes out too high (30% for 17% at worst). The advice was the same each time. A change's misses are predicted less well too: `heat.cpp` exactly from a full recording, 19% too high from half of one.
 
-Recording makes a program 5 to 27 times as slow (planted programs, an M3 that was also doing other work).
+Recording makes a program 5 to 33 times as slow (planted programs, an M3 that was also doing other work).
 
 ## Loops in parallel
 
