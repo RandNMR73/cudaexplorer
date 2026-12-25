@@ -1,7 +1,7 @@
 /* job.js: one job on many devices: a grid of devices by steps, a map of them, the links between them, and the timeline of those that matter. */
 "use strict";
 (() => {
-  const { $, h, call, store, tip, me, command } = KX, MAKE = `python3 ${me} job FOLDER`;
+  const { $, h, call, store, tip, me, command } = KX, MAKE = `${me} job FOLDER`;
   const LEFT = 74, TOP = 20;
   const GRID = [["own", "own time in the step"], ["wait", "waiting for a late rank"], ["compute", "computing"], ["moving", "moving data"], ["input", "waiting for a batch"], ["host", "the host's work"], ["copy", "copies"], ["idle", "nothing recorded"]];
   const MAP = [["caused", "how long others waited for it"], ["compute", "computing"], ["wait", "waiting for a late rank"], ["moving", "moving data"], ["unsplit", "exchanging, not split"], ["input", "waiting for a batch"], ["host", "the host's work"], ["copy", "copies"], ["idle", "nothing recorded"], ["memory", "most memory used"], ["remote", "memory on another node"]];

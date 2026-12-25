@@ -358,6 +358,10 @@ class Scaling(unittest.TestCase):
 
 
 class Agent(unittest.TestCase):
+    def test_the_pages_command(self):
+        """The server's data-me already begins with python3."""
+        self.assertNotIn("python3", (HERE.parent / "web/job.js").read_text(encoding="utf-8"))
+
     def test_the_tool(self):
         """What an agent gets for a job: the answer, small, and a plain refusal for what isn't there."""
         import io
