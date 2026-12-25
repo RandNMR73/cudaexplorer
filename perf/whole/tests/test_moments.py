@@ -1,6 +1,7 @@
 """Labels, slow moments, locks and unlabelled functions, on small programs built here:  python3 perf/whole/tests/test_moments.py"""
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -90,7 +91,7 @@ class Programs(unittest.TestCase):
         head = (HERE.parent / "moments.h").read_text()
         a = head.index("static", head.rindex("\n", 0, head.index(" box(")) + 1)
         body = head[a:head.index("\n}", a) + 2] if "\n" in head[a:head.index("}", a)] else head[a:head.index("}", a) + 1]
-        exe = programs(self.at, "box.c", "#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n" + body + "\nint main(int c, char **v) { for (int i = 1; i < c; i++) printf(\"%d\\n\", (int)box(strtoull(v[i], 0, 10))); }")
+        exe = programs(self.at, "box.c", "#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\nenum { " + re.search(r"BOXES = \d+", head)[0] + " };\n" + body + "\nint main(int c, char **v) { for (int i = 1; i < c; i++) printf(\"%d\\n\", (int)box(strtoull(v[i], 0, 10))); }")
         values = [0, 1, 15, 16, 17, 18, 31, 32, 33, 1000, 999_999, 10 ** 6, 10 ** 9, 2 ** 40, 3 ** 30]
         got = subprocess.run([exe, *map(str, values)], capture_output=True, text=True, check=True).stdout.split()
         self.assertEqual([int(x) for x in got], [parts.bucket(v) for v in values])
