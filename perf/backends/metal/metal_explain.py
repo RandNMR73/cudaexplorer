@@ -292,7 +292,7 @@ def account(lab, got, price):
     if price:
         long_, rest = sum(v for (p, _, _), v in work.items() if p in LONG), sum(v for (p, _, _), v in work.items() if p not in LONG)
         need = (long_ + rest) / own
-        fit = min(1.0, left / need) if need else 0.0
+        fit = min(1.0, left / need, lanes_used(lab) / need) if need else 0.0     # with half of the lanes idle, arithmetic is at most half of the time
         if long_ and long_ * fit / own > 0.01:
             put("divide", long_ * fit / own, "modelled", "counted divisions, roots and the like, times what each costs on this chip")
         put("compute", rest * fit / own, "modelled", "counted operations, times what each kind costs on this chip at its best"
