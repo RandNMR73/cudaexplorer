@@ -56,7 +56,21 @@ cancel. An answer's shares are those prices times what the machine code and the 
 One thing the prices can't see: arithmetic on numbers that change a lot costs more than on numbers that hardly change, for the same instruction. That is part of the error that is stated with every answer.
 A line needs 25 samples before its waiting is counted. A chip without prices gets the total and the command that measures them.
 
-**The error** is measured on ordinary loops that neither the prices nor the choice of what has a price ever saw (`x_` in `joules.c`), and is written in the prices file and in every answer. No prices are shipped until they were measured on a calm Mac: until then an answer has its total and says how to measure them.
+**The error** is measured on ordinary loops that neither the prices nor the choice of what has a price ever saw (`x_` in `joules.c`), and is written in the prices file and in every answer. For the M3 (macOS 15.8.1, clang 17,
+three sittings on 25 December 2026, 40 loops to fit) those seven loops are off by 13% on average and 25% at worst. The loops the prices were fitted on are off by 9% on average and 46% at worst,
+for single kinds of work. The three sittings are 1% apart. An earlier fit had been tried on the same seven loops; nothing was chosen by what they said. A price of 0 means that the work costs
+no more than the cycles it takes. A line from memory costs about 9 nJ to read and 8 to write, in the memory and on the way to it. That was measured apart, system-wide, and is never added
+to the cores' total.
+
+**One loop carries all prices**, the yardstick. Once it read a quarter low: the Mac's chosen Xcode had changed, and the newer compiler made other machine code of the same C. Every
+price of that sitting was then too high by the same factor, and nothing inside the sitting showed it. So the yardstick is now written out in assembly, a sitting that stands
+apart from the others or from the prices already known by more than 10% is refused, and the stated error includes how far loops are from themselves between sittings.
+A cost taken from one clock to another has the error of that step in its range. The held-back loops came within 3% of themselves, but five functions that ran in Low Power Mode cost 5 to
+14% less than the curve says, so the range is 15% each way. Two answers that ran at about the same clock are compared by what was counted instead, and a difference under 10% isn't called one.
+
+Checked afterwards on six programs in `planted/` and one with a known hog: five functions, run at clocks from 2.2 to 3.7 GHz, came within 4% of themselves at one clock. Under 2.05 GHz the
+curve isn't used, and there it would have been off by up to 23%. The hog's three costliest lines came out in the order that a count for each thread gives, at 56, 16 and 11% (counted: 58, 25 and 12%).
+Of the energy, 0 to 31% stays unexplained: most in `checksum.c` and `bucket.c`, next to none in `mix.c` and `energy.c`.
 
 ## A busy Mac
 
@@ -84,6 +98,8 @@ lost most samples twice, or more of the time couldn't be checked than the first 
   says so if that fails too. Such a load also changes the program: threads that rarely run together rarely fight over a line.
 - Most of the wait is Xcode's recorder starting and saving. When a function is one loop whose instructions account for its exact cycles to within
   5%, nothing is left for a counter to explain, so nothing is recorded and the full answer takes a second or two. Pass `--record` to record anyway.
+  The loop also has to move the bytes a call moved: a vector loop and the one for its leftover elements have the same lines and can take the same
+  cycles an instruction. Until 25 December 2026 only the cycles were compared, so a vectorized loop could be called `scalar`, as `mix.c` was.
 - When five or more whole-number operations a turn hang on a counter that changes every cycle, a turn that should take 1 cycle takes 1.4 to 1.7
   here; with the same operations on values that don't change it takes 1. Fourteen such operations take only 1.96, so no number of units explains it, and
   no counter names it. That difference stays `unexplained`.
