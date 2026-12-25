@@ -44,13 +44,13 @@ def plan(source, target, lang, function):
             "symbol": p["symbol"], "source": p["source"], "unit": unit + "\n", "says": p["says"], "functions": p["functions"], "line": p["line"]}
     import fits
     where = fits.leaves(got, fits.of_target(target))
-    return {**got, "says": " ".join(filter(None, [got["says"], p["free"] and fits.SET, where])), "leaves": where}
+    return {**got, "says": " ".join(filter(None, [got["says"], p["free"] and fits.another(p["n"]), where])), "leaves": where}
 
 
 def said(p, n, chip=None):
     """What was made up for a call of this size. When nobody chose the size: how to, and which ones leave each cache of the chip (a file's id in chips/, or this Mac's)."""
     import fits
-    return " ".join(filter(None, [sized(p, n)["says"], n == p["n"] and p["call"]["free"] and fits.SET, n == p["n"] and fits.leaves(p, chip)]))
+    return " ".join(filter(None, [sized(p, n)["says"], n == p["n"] and p["call"]["free"] and fits.another(n), n == p["n"] and fits.leaves(p, chip)]))
 
 
 def names(source):

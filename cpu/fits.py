@@ -8,7 +8,9 @@ import anyfn
 import caches
 import core
 
-SET = "To choose the size, write //@ n = 4096 above the function (on the command line also --n 4096)."
+def another(n):
+    """How to choose a size, with one that isn't the size just used."""
+    return f"To choose the size, write //@ n = {4 * n} above the function (on the command line also --n {4 * n})."
 
 
 @functools.lru_cache(maxsize=64)

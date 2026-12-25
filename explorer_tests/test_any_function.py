@@ -62,17 +62,17 @@ class AnyFunction(unittest.TestCase):
     def test_a_made_up_size_says_what_would_leave_each_cache(self):
         source = "float sum(const float *x, int len) { float s = 0; for (int i = 0; i < len; i++) s += x[i]; return s; }\n"
         p = core.plan(source, "c", "sum", "zen5")
-        self.assertEqual(p["n"], 256)
-        self.assertIn("write //@ n = 4096 above the function (on the command line also --n 4096). On AMD Zen 5 the data no longer fits the first data cache from n = 12,289, "      # 48 KB of 4 bytes, and one more
+        self.assertEqual(p["n"], 4096)                 # as much as fits a first cache, by the rule `explorer.py why` has
+        self.assertIn("write //@ n = 16384 above the function (on the command line also --n 16384). On AMD Zen 5 the data no longer fits the first data cache from n = 12,289, "      # 48 KB of 4 bytes, and one more
                       "the second cache from n = 262,145 and the third cache from n = 8,388,609.", p["says"])
         square = "void add(float *a, const float *b, int n) { for (int i = 0; i < n * n; i++) a[i] += b[i]; }\n"
         self.assertIn("the first data cache from n = 79,", core.plan(square, "c", "add", "zen5")["says"])                                             # 2 x 4 x 79 x 79 is over 48 KB
         self.assertNotIn("To choose the size", core.plan("//@ n = 512\n" + source, "c", "sum", "zen5")["says"])
         self.assertNotIn("To choose the size", core.plan("int three(int a) { return a * 3; }", "c", "three", "zen5")["says"])
         other = core.plan(source, "c", "sum", "x86-v3")["says"]                                                                                        # nobody filled in that chip's caches
-        self.assertTrue(other.endswith("--n 4096)."), other)
+        self.assertTrue(other.endswith("--n 16384)."), other)
         import anyfn
-        self.assertIn("On Intel Granite Rapids", anyfn.said(p, 256, "granite-rapids"))
+        self.assertIn("On Intel Granite Rapids", anyfn.said(p, p["n"], "granite-rapids"))
         self.assertNotIn("Granite", anyfn.said(p, 512, "granite-rapids"))
 
     def test_a_kernel_is_read_as_before(self):
