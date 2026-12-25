@@ -106,7 +106,7 @@ class Whose(unittest.TestCase):
         sdk = "Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/c++/v1/__string/constexpr_c_functions.h"
         for f in (f"/Applications/Xcode.app/{sdk}", f"/Applications/Xcode-26.3.app/{sdk}", f"/Applications/Xcode-beta.app/{sdk}", "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/c++/v1/vector"):
             self.assertRegex(f, names.LIBRARY_CODE)
-        for f in ("/Users/x/v.cpp", "/Users/x/Xcode/v.cpp", "/Users/x/XcodeTools/include/v.h"):
+        for f in ("/work/x/v.cpp", "/work/x/Xcode/v.cpp", "/work/x/XcodeTools/include/v.h"):
             self.assertNotRegex(f, names.LIBRARY_CODE)
 
 
