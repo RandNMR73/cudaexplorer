@@ -277,7 +277,7 @@ class Work:
                 self.parts.append(((rest - fault_time) * t / whole, "system", "other work in the kernel", "sampled", p, tid, s, None))
 
         whole = sum(user.values())
-        for s, t in user.items():
+        for s, t in user.items() if whole else ():                       # every sample can have been in the kernel
             cause, item = self.kind(p, s)
             self.parts.append((in_user * t / whole, cause, item, "sampled", p, tid, s, None))
         if not whole and in_user:
