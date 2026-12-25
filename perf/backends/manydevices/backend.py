@@ -11,6 +11,15 @@ from backends import Ready, Request  # noqa: E402
 
 TITLE = "A job on many devices"
 SUFFIXES = (".job",)
+SAYS = {"needs": "a recording of every process or device of the job, in one folder", "can": "one job on many of them: who holds up the others and why, what exchanging data costs, which link is slow, and the most each fix could save",
+        "do": "record every process or device into one folder, then: python3 explorer.py job FOLDER", "next": "docs/PERF_JOB.md lists what a real run on several GPUs should record, and job/capture.sh records it"}
+DEPTHS = [
+    {**SAYS, "depth": 2, "names": r"\btpu\b", "state": "recorded", "cannot": "what limits the work of one chip: explain its own recording for that. One real capture was read here, of 4 chips",
+     "proof": ["job/tests/test_job.py::Planted.test_answers", "job/tests/test_job.py::Merging.test_any_order_and_any_grouping"]},
+    {**SAYS, "depth": 2, "names": r"\b(nvidia|geforce|rtx|tesla|[ahlbv]\d00s?|gh200|gb200|l4|t4|instinct|mi\d{3}[ax]?)\b", "state": "untested",
+     "cannot": "no recording of several real GPUs was read here yet, only made-up ones; nor what limits the work of one GPU: explain its own recording for that",
+     "proof": ["job/tests/test_job.py::Planted.test_answers", "job/tests/test_job.py::Readers.test_nsight", "job/tests/test_job.py::Readers.test_rocm"]},
+]
 
 
 def ready() -> Ready:

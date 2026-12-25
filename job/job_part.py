@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import base64
 import bisect
+import heapq
 import json
 import os
 import sys
@@ -41,23 +42,32 @@ class Cover:
         self.a, self.b, self.new, self.sums = array("q"), array("q"), [], None
 
     def add(self, a, b):
-        if b > a:
+        if b <= a:
+            return
+        if not self.a or a >= self.a[-1]:                   # most recordings are in order of time, so most pieces go straight into the arrays
+            self.sums = None
+            if self.a and a <= self.b[-1]:
+                self.b[-1] = max(self.b[-1], b)
+            else:
+                self.a.append(a)
+                self.b.append(b)
+        else:
             self.new.append((a, b))
             if len(self.new) >= max(1 << 17, len(self.a) // 2):
                 self.pack()
 
     def pack(self):
         if self.new:
-            rows = sorted(self.new) if not self.a else sorted([*zip(self.a, self.b), *self.new])
-            a, b, self.new = array("q"), array("q"), []
-            for x, y in rows:
+            self.new.sort()
+            a, b = array("q"), array("q")
+            for x, y in heapq.merge(zip(self.a, self.b), self.new):
                 if b and x <= b[-1]:
                     if y > b[-1]:
                         b[-1] = y
                 else:
                     a.append(x)
                     b.append(y)
-            self.a, self.b, self.sums = a, b, None
+            self.a, self.b, self.sums, self.new = a, b, None, []
         return self
 
     def total(self, a, b) -> int:
@@ -97,8 +107,9 @@ class Cover:
 def both(x, y) -> Cover:
     out = Cover()
     x.pack(), y.pack()
-    out.new = [*zip(x.a, x.b), *zip(y.a, y.b)]
-    return out.pack()
+    for a, b in heapq.merge(zip(x.a, x.b), zip(y.a, y.b)):
+        out.add(a, b)
+    return out
 
 
 def runs(ranks) -> list:

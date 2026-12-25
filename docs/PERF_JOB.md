@@ -47,7 +47,16 @@ Computing isn't judged: a GPU that runs kernels all the time can still be slow. 
 A recording is read as a stream into a summary of bounded size: at most 8,192 exchanges kept one by one, beyond that every 2nd, 4th ... step, and sums over all
 of them. Summaries are joined a few at a time, in any order, and the recordings aren't read again.
 
-SCALE_TABLE
+Measured on an Apple M3 with 4 processes, from **made-up** recordings of 100 steps with one slow rank, which it found each time (`job/tests/scale.py`):
+
+| Devices | Exchanges | Logs | Summarise and join | Most memory in a process | The `.job` file | The answer from it |
+|---|---|---|---|---|---|---|
+| 256 | 51,200 | 6 MB | 2.5 s | 41 MB | 0.3 MB | 0.2 s |
+| 1,000 | 200,000 | 28 MB | 2.6 s | 60 MB | 1.0 MB | 0.1 s |
+| 10,000 | 2,000,000 | 236 MB | 32 s | 306 MB | 9.7 MB | 0.3 s |
+
+The page had all its data for 10,000 devices 0.8 s after it was opened, on the same computer.
+TRACE_LINE
 
 ## How it is tested
 
@@ -59,7 +68,7 @@ Each saving is held against the same job without its fault. The file also says w
     /usr/bin/python3 job/tests/test_real.py      # real processes on this computer; wants a quiet one
     /usr/bin/python3 job/tests/scale.py devices FOLDER 10000
 
-`perf/check.py job --grade` doesn't give an A: it counts computing as unexplained, and a job's recordings can't say what limited the computing.
+`perf/check.py manydevices --grade` doesn't give an A: it counts computing as unexplained, and a job's recordings can't say what limited the computing.
 
 ## What a real run must show
 

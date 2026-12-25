@@ -1,4 +1,4 @@
-"""Writes the page's examples and the backend's planted cases into perf/backends/job/planted, from the made-up jobs of make.py: python3 job/planted/examples.py"""
+"""Writes the page's examples and the backend's planted cases into perf/backends/manydevices/planted, from the made-up jobs of make.py: python3 job/planted/examples.py"""
 from __future__ import annotations
 
 import json
@@ -12,7 +12,7 @@ import job_file  # noqa: E402
 import job_merge as merge  # noqa: E402
 import make  # noqa: E402
 
-OUT = HERE.parents[1] / "perf/backends/job/planted"
+OUT = HERE.parents[1] / "perf/backends/manydevices/planted"
 WHAT = {"slow": "a2", "work": "a3", "uneven": "a4", "link": "a6", "batches": "b3", "moving": "b1", "machine": "d1", "many": "b2"}
 
 

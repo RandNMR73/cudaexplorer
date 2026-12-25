@@ -82,7 +82,7 @@ class Planted(unittest.TestCase):
 
     def test_the_backends_cases(self):
         """What the record says to fix first has the planted cause. The shared grade compares shares of all devices' time instead, where computing stays unexplained, so it fails here."""
-        here = HERE.parents[1] / "perf/backends/job/planted"
+        here = HERE.parents[1] / "perf/backends/manydevices/planted"
         for c in json.loads((here / "cases.json").read_text()):
             rec = answer.to_record(job_file.Job(here / c["file"]).doc, c["file"], "0" * 16)
             self.assertEqual(rec["advice"][0]["cause"], c["cause"], c["file"])
@@ -99,7 +99,7 @@ class Planted(unittest.TestCase):
 
     def test_machines_are_named(self):
         """The name of a rank's machine and the time its host works are two things: the page, the finding and the record all give the name."""
-        doc = job_file.Job(HERE.parents[1] / "perf/backends/job/planted/machine.job").doc
+        doc = job_file.Job(HERE.parents[1] / "perf/backends/manydevices/planted/machine.job").doc
         self.assertEqual({x["node"] for x in doc["devices"]}, {"node0", "node1"})
         self.assertEqual(set(view.page(doc)["devices"]["node"]), {"node0", "node1"})
         first = answer.findings(doc)[0]
@@ -363,7 +363,7 @@ class Agent(unittest.TestCase):
         import io
         import mcp
         tool = mcp.Server(io.StringIO(), io.StringIO())
-        planted = HERE.parents[1] / "perf/backends/job/planted"
+        planted = HERE.parents[1] / "perf/backends/manydevices/planted"
         got = tool.do_job({"folder": str(planted / "machine.job")})
         self.assertLess(len(json.dumps(got)), 16000)
         self.assertIn("node1", got["answer"])

@@ -441,7 +441,7 @@ def to_record(job, name, digest) -> dict:
     if explained > 1:
         for c in causes:
             c["share"] /= explained
-    return {"format": 1, "backend": "job", "target": {"name": (job["machines"] or ["devices of a kind the recordings don't name"])[0], "detail": f"{job['n']:,} ranks" + (f" on {job['hosts']:,} machine{'s' if job['hosts'] > 1 else ''}" if job["hosts"] else "") + f", recorded with {' and '.join(job['tools'])}" + (". MADE UP, for testing" if job["made_up"] else "")},
+    return {"format": 1, "backend": "manydevices", "target": {"name": (job["machines"] or ["devices of a kind the recordings don't name"])[0], "detail": f"{job['n']:,} ranks" + (f" on {job['hosts']:,} machine{'s' if job['hosts'] > 1 else ''}" if job["hosts"] else "") + f", recorded with {' and '.join(job['tools'])}" + (". MADE UP, for testing" if job["made_up"] else "")},
             "subject": {"file": name, "function": "", "digest": digest}, "workload": {"inputs": {"ranks": job["world"], "steps": len(job["steps"])}, "generated": job["made_up"]},
             "metric": {"name": "time for one step", "unit": "s", "value": value, "low": lengths[0], "high": lengths[-1], "samples": len(lengths), "source": source},
             "limit": {"value": min(value, statistics.fmean(own) * efficiency(job).get("balance", 1) if own else value), "unit": "s", "source": "modelled", "reason": "the same work shared out evenly, with nobody waiting; exchanges take as long as now"} if own else None,
