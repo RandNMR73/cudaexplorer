@@ -397,9 +397,9 @@ def assembly(loops):
 
 
 def busy():
-    """Whether another run that times this Mac is under way."""
-    said = subprocess.run(["ps", "-axo", "command="], capture_output=True, text=True).stdout
-    return any("--grade" in x and "check.py" in x and not re.match(r"\S*/?(zsh|bash|sh)\b", x) for x in said.splitlines())
+    """Whether another run that times this Mac is under way: Python itself running check.py, not a shell or a queue that will start it later."""
+    said = subprocess.run(["ps", "-axwwo", "command="], capture_output=True, text=True).stdout
+    return any(re.match(r"\S*python\S* (?:(?!\.py\b).)*\bcheck\.py\b.* --grade\b", x, re.I) for x in said.splitlines())
 
 
 def wait(limit=1800):
