@@ -216,12 +216,30 @@ def reason(parts_, p, r, key, grew, usual, normal) -> dict:
     return got
 
 
+def threshold(tally) -> tuple:
+    """Where slow begins: (seconds, box). It uses the spread below the middle, so that many slow calls don't hide themselves."""
+    p50, p25 = middle(tally, 0.5), middle(tally, 0.25)
+    box = parts.bucket(int((p50 + max(0.5 * p50, 4 * (p50 - p25), LEAST)) * 1e9)) + 1
+    return parts.edges(box)[0] / 1e9, box
+
+
+def slow_calls(calls) -> dict | None:
+    """A label's `slow` for a backend that knows only when each call began and ended: [(start, end, unit, number or None)] in seconds. No reason is claimed, so `groups` is empty."""
+    tally = None
+    for a, b, _, _ in calls:
+        tally = parts.add(tally, max(0, int((b - a) * 1e9)))
+    if not tally:
+        return None
+    over, box = threshold(tally)
+    slow = sorted((c for c in calls if parts.bucket(max(0, int((c[1] - c[0]) * 1e9))) >= box), key=lambda c: c[0] - c[1])
+    return {"over": over, "count": len(slow), "looked_at": len(slow), "few": tally["count"] < FEW or len(slow) < FEWEST_SLOW, "extra": sum(b - a - middle(tally, 0.5) for a, b, _, _ in slow), "both": 0, "groups": [], "source": "measured",
+            "examples": [{"start": a, "end": b, "number": n, "unit": u, "reasons": [], "parts": []} for a, b, u, n in slow[:8]]} if slow else None
+
+
 def slow_ones(parts_, name, tally, rows, start, called) -> dict | None:
     """What counts as slow for this label, how many were, and why. `rows` are (process, call)."""
-    p50, p25 = middle(tally, 0.5), middle(tally, 0.25)
-    over = p50 + max(0.5 * p50, 4 * (p50 - p25), LEAST)
-    box = parts.bucket(int(over * 1e9)) + 1
-    over = parts.edges(box)[0] / 1e9
+    over, box = threshold(tally)
+    p50 = middle(tally, 0.5)
     count = sum(n for b, n in tally["hist"].items() if int(b) >= box)
     if not count:
         return None

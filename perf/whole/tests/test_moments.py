@@ -217,6 +217,12 @@ class Sums(unittest.TestCase):
         self.assertIsNone(s["p99"])
         self.assertAlmostEqual(moments.spread(self.tally(*[1000] * 99, 10 ** 6))["longest"], 1e-3)
 
+    def test_calls_from_a_trace(self):
+        got = W.slow_calls([(i, i + (0.05 if i % 25 == 3 else 0.01), "GPU 0", i) for i in range(100)])
+        self.assertEqual((got["count"], got["few"], got["groups"], sorted(e["number"] for e in got["examples"])), (4, False, [], [3, 28, 53, 78]))
+        self.assertIsNone(W.slow_calls([(i, i + 0.01, None, None) for i in range(100)]))
+        self.assertTrue(W.slow_calls([(0, 1, None, None), (1, 2, None, None), (2, 12, None, None)])["few"])
+
     def test_rings(self):
         self.assertEqual(locks.rings({1: {2}, 2: {1}}), [[1, 2]])
         self.assertEqual(locks.rings({1: {2}, 2: {3}, 3: {1}}), [[1, 2, 3]])
