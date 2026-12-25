@@ -4,6 +4,7 @@ import copy
 import io
 import json
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -70,6 +71,26 @@ class Engine(unittest.TestCase):
         self.assertEqual({engine.one(n).id for n in ("sample", "toy", "ToyCore")}, {"toy"})
         with self.assertRaisesRegex(engine.Refused, "There are: toy"):
             engine.one("x")
+
+    def test_words_that_miss_together_drop_one_and_say_so(self):
+        """Every word but one is in what the first instruction says of itself."""
+        toy = engine.one("toy")
+        first = next(iter(toy.ids()))
+        words = [w for w in re.findall(r"[a-z]{4,}", toy.row(first)["say"].lower()) if w not in engine.STOP][:2]
+        self.assertTrue(words)
+        asked = " ".join(["zebra", *words])
+        got = engine.find(asked)
+        self.assertEqual((got["query"], got["without"]), (asked, ["zebra"]))
+        self.assertIn(first, [h["id"] for h in got["hits"]])
+        self.assertNotIn("without", engine.find(" ".join(words)))
+        self.assertIn("this is without “zebra”", cli.without(got))
+        self.assertEqual(engine.find("zebra giraffe")["hits"], [])
+
+    def test_nothing_found_is_a_failure_for_a_script(self):
+        for words, code in ((["zebra"], 1), (["VMAD"], 0)):
+            with contextlib.redirect_stdout(io.StringIO()) as out, unittest.mock.patch.object(cli.engine, "FOLDERS", HERE), unittest.mock.patch.dict(cli.engine._books, clear=True):
+                self.assertEqual(cli.main([*words, "--find"]), code, out.getvalue())
+            self.assertEqual("Search by what it does" in out.getvalue(), code == 1)
 
     def test_bits_read_and_write(self):
         line = engine.look("0x84010200")
@@ -188,6 +209,16 @@ class EverySet(unittest.TestCase):
                 if x:                                               # setting a field to what it is changes nothing
                     self.assertEqual(engine.change(s.id, f["line"]["code"], k, field=x["name"], value=x["value"], form=f["id"])["code"], f["line"]["code"], f["id"])
                 self.assertTrue(cli.say({"is": "form", **f}))
+
+
+class AllSets(unittest.TestCase):
+    def test_a_line_no_set_reads_blames_none_of_them(self):
+        if len(cli.engine.sets()) < 2:
+            self.skipTest("one set here")
+        with self.assertRaisesRegex(cli.engine.Refused, "No set here reads this line: “frobnicate x0, \\[x1\\]”"):
+            cli.engine.look("frobnicate x0, [x1]")
+        with self.assertRaisesRegex(cli.engine.Refused, cli.engine.sets()[0].title):
+            cli.engine.look("frobnicate x0, [x1]", cli.engine.sets()[0].id)
 
 
 class Page(unittest.TestCase):

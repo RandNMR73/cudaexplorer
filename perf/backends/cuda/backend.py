@@ -12,7 +12,8 @@ from backends import Ready, Request  # noqa: E402
 
 TITLE = "NVIDIA GPU (Modal)"
 SUFFIXES = (".cu",)
-_L4 = {"depth": 4, "can": "causes by line and instruction, stages, and whole programs that use CUDA", "do": "python3 explorer.py why FILE.cu, which asks before it costs money",
+ENERGY_NEEDS = "the card's own power readings for the time the program ran. A kernel is measured that way; a whole program isn't yet"
+_L4 = {"depth": 4, "can": "causes by line and instruction, stages, and whole programs that use CUDA", "do": "`python3 explorer.py why FILE.cu`, which asks before it costs money",
        "proof": ["perf/backends/cuda/tests/test_cuda.py::Answers.test_real_replies_give_a_valid_record_with_the_right_cause"]}
 DEPTHS = [
     {**_L4, "names": r"\bl4\b", "state": "measured", "cannot": "why PyTorch's own kernels are slow inside", "next": "Nothing deeper is written; docs/PERF_GPU.md says what is missing"},

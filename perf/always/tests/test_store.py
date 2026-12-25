@@ -159,6 +159,16 @@ class History(unittest.TestCase):
         some = frame(0)[0]
         self.assertEqual(s.functions(some)[0]["name"], some)
 
+    def test_search_a_caller(self):
+        """`serve` only calls `work` and never takes a sample itself. It must be found, in its own version and time only."""
+        s, day = self.store(), 1_780_012_800
+        serve, work = ("serve", "/planted/a.c", 1, "own"), ("work", "/planted/a.c", 2, "own")
+        for run, start, version, path in (("with", day, "v1", [serve, work]), ("later", day + 7200, "v1", [work]), ("other", day, "v2", [work])):
+            s.put(run, start, "app", version, {}, {}, {}, [(1000, 0, 1, path)], {work: 1000})
+        self.assertEqual([p["run"] for p in s.pieces(function="serve")], ["with"])
+        self.assertEqual(sorted(p["run"] for p in s.pieces(function="work")), ["later", "other", "with"])
+        self.assertEqual(s.pieces(function="nothing"), [])
+
     def test_lines_kept(self):
         s = self.store()
         s.put("r", 1_700_000_000, "p", spots={frame(i) + () if i < 300 else frame(i): 1000 - i for i in range(250)})
@@ -187,6 +197,7 @@ class History(unittest.TestCase):
             took = time.time() - t
             print(f"  search, {name}: {took:.3f} s, {n} found", file=sys.stderr)
             self.assertLessEqual(took, SAID["a search takes at most s"], name)
+            self.assertGreater(n, 0, name)
 
 
 if __name__ == "__main__":

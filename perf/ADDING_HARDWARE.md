@@ -22,7 +22,11 @@ and you change no file outside it.
 | `ASKED` | optional: files it takes only when named with `--on`, for a suffix that belongs to other hardware |
 | `PROGRAMS` | `True` once `why` also takes `request.command`: a whole program, in any language, run as the person would run it. See below |
 | `ONCE` | `True` when `why` starts a command only one time, always or when `request.options["once"]` is set. Without it `--once` is refused, so that nobody's program sends or charges twice by surprise |
+| `ENERGY_NEEDS` | what it would take to know the energy here, in words. An answer without `energy` then says so instead of nothing |
+| `OWN_ENERGY` | `True` when a program's energy is what the system counts for its process, as on a Mac's processor. A goal then reads it at every timing. Without it a goal takes the energy from your answers |
 | `RUNS` | `2` when `why` normally starts a command twice, so that `hardware` can say so |
+| `DEFAULT` | `True` for the one that runs any program of this computer: `why --run` without `--on` goes there. Never for hardware that a program must be written for, or that costs money |
+| `FLAGS` | `True` when `why` takes the compiler's flags in `request.options["flags"]`, and `request.options["record"]`. Without it `--flags` and `--record` are refused rather than ignored |
 | `LANGUAGES` | what you know of each source language: `[{"name": "Rust", "state": "proven", "note": ""}]`. `state` is `proven` (a planted program in it passes the grade), `untested` or `no`, with a note that says why not |
 | `prove(slow, fixed, case)` | optional, needed for the grade: an interleaved A/B of two files, as `{ratio, low, high}`, new cost over old |
 | `closer(kept)` | optional: where a saved answer's work can be seen more closely, as `[{text, command, page}]`, `page` being an address in the explorer or `None`. It prints and runs nothing; `cuda` has one |

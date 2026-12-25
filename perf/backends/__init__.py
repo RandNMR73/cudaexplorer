@@ -101,6 +101,7 @@ def _add_whole(mod, file) -> None:
     targets = mod.targets
     mod.targets = lambda: targets() + more.PROGRAM_TARGETS
     mod.PROGRAMS, mod.ONCE, mod.RUNS, mod.WINDOW, mod.ATTACH = True, more.ONCE, more.RUNS, getattr(more, "WINDOW", False), getattr(more, "ATTACH", False)
+    mod.DEFAULT, mod.OWN_ENERGY = getattr(more, "DEFAULT", False), getattr(more, "OWN_ENERGY", False)
 
 
 def for_file(path) -> list[str]:
@@ -134,6 +135,9 @@ def why(request: Request, name: str | None = None) -> dict:
     if request.command and not getattr(mod, "PROGRAMS", False):
         raise LookupError(f"{mod.TITLE} can't explain a whole running program yet. It takes {' '.join(mod.SUFFIXES)}.")
     rec = mod.why(request)
+    if "energy" not in rec and getattr(mod, "ENERGY_NEEDS", ""):
+        import energy
+        rec["energy"] = energy.unknown(mod.ENERGY_NEEDS)
     bad = record.problems(rec)
     if rec.get("backend") != name:
         bad.append(f"backend is {rec.get('backend')!r}, not {name!r}")

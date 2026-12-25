@@ -1,0 +1,12 @@
+{
+  "title": "Abacus",
+  "about": "A small matrix accelerator. Its parameters have a page of their own.",
+  "files": ["types.sv", "grid.sv", "chip.sv", "top.sv"],
+  "top": "abacus",
+  "clock": "clk",
+  "reset": "rst",
+  "period_ns": 20,
+  "small": "grid (GRID=2)",
+  "program": "kernels/square.matmul",
+  "stages": {"gates": {"top": "chip"}}
+}

@@ -81,6 +81,7 @@ earlier or simulated; the two are different questions.
 | `units`, `stages` | `[{id or name, joules, kind}]`, for the record's own units and stages. One with a `parent` is inside it and not added again |
 | `parts` | `[{name, joules, kind, shared}]`: parts of the machine, such as the memory or the fast cores. `shared: true` means that other programs' energy is in it, so it is not a part of `joules` |
 | `clock` | `{hz, most, kind}`: how fast it ran, and the most it can (`null` when not known) |
+| `steady` | `{joules, low, high, hz, kind}`: the same work at one agreed clock. A higher clock needs a higher voltage, so the same work can cost twice as much; `compare` and goals use this when both answers have it |
 | `throttle` | the reasons the hardware gave for holding the clock back: `[]` is none, `null` or left out is not known |
 | `model` | `{name, error, tested}` behind every `modelled` number: its error as a part of a total, and on what it was tested. Needed when a share is modelled |
 | `fast`, `wakeups` | for a processor: joules on its fast cores, and how often an interrupt woke a core for it |
@@ -107,6 +108,9 @@ never touched. `program` is the footprint without the profiler's own part. It is
 
 A backend can also return `flame`, paths of calls with the memory or time each stands for ([perf/flame.py](flame.py) says the format). `cli.py` takes it out of the record and keeps it in a file of its own beside
 it, because it is large. A new kind of amount, such as energy in joules or the memory of a GPU, is one more entry in its `widths`; the command, the agents' tool and the page then show it.
+
+`failed` is an optional `{code, said}`: the program ended with this exit code (128 and the signal's number for a signal), and these were its last lines, or `""` when they
+weren't seen. `answer` then says so first. A backend that has nothing to explain raises an exception instead, with the same in words.
 
 `overheads` is an optional list of what a system costs a program besides the program's own work, one entry for each kind and never one lump:
 `{name, seen, count, seconds, blocking, file, line, source, why}`. `seen` is `seen`, `estimated` or `unseen`. An `unseen` one has no numbers, and

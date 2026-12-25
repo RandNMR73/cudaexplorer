@@ -1,2 +1,3 @@
+# matmul M K N: C (M x N) = A (M x K) x B (K x N). A and B are int8, C is int32.
 # Only 4 steps for each tile, and then its sums have to leave.
 matmul 64 4 64

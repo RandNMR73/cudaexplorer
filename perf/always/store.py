@@ -334,12 +334,22 @@ class Store:
         where, args = self.which(**how)
         more = ""
         if function:
-            more = (" AND EXISTS (SELECT 1 FROM spot x JOIN frame f ON f.id = x.frame WHERE x.owner = t.owner AND x.run = t.run AND x.slot = t.slot AND f.name = ?)")
+            self.on_the_way(function)
+            more = (" AND (EXISTS (SELECT 1 FROM spot x JOIN frame f ON f.id = x.frame WHERE x.owner = t.owner AND x.run = t.run AND x.slot = t.slot AND f.name = ?) "
+                    "OR EXISTS (SELECT 1 FROM temp.near n WHERE n.owner = t.owner AND n.series = t.series AND t.start >= n.start AND t.start < n.stop))")
             args = [*args, function]
         sql = (f"SELECT * FROM (SELECT t.owner, t.run, t.slot, t.start, s.program, s.version, s.labels, t.amounts, t.facts FROM (SELECT *, start + 1 AS end FROM piece) t JOIN series s ON s.id = t.series "
                f"WHERE {where}{more} ORDER BY t.start DESC, t.run DESC, t.slot DESC{' LIMIT ' + str(int(limit)) if limit else ''}) ORDER BY start, run, slot")
         return [{"owner": o, "run": r, "slot": i, "start": t, "program": p, "version": v, "labels": json.loads(x), "amounts": json.loads(a), "facts": json.loads(f)}
                 for o, r, i, t, p, v, x, a, f in self.db.execute(sql, args)]
+
+    def on_the_way(self, function):
+        """temp.near: when each series had this function anywhere in its paths, also as a caller. Paths are kept by the minute, hour or day and not by run, so a run beside one that used it is found too."""
+        self.db.execute("CREATE TEMP TABLE IF NOT EXISTS near(owner, series, start, stop)")
+        self.db.execute("DELETE FROM temp.near")
+        wide = f"(CASE b.level WHEN 0 THEN {LEVELS[0]} WHEN 1 THEN {LEVELS[1]} ELSE {LEVELS[2]} END)"
+        self.db.execute(f"WITH RECURSIVE below(id) AS (SELECT id FROM node WHERE frame IN (SELECT id FROM frame WHERE name = ?) UNION SELECT node.id FROM node JOIN below ON node.parent = below.id) "
+                        f"INSERT INTO temp.near SELECT DISTINCT b.owner, b.series, b.slot * {wide}, (b.slot + 1) * {wide} FROM weight w JOIN below ON below.id = w.node JOIN bucket b ON b.id = w.bucket", (function,))
 
     def lines(self, pieces) -> list:
         """For each piece {(name, file, line, kind): ns}; None where the lines were given up to save room."""

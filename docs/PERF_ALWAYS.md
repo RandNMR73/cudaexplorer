@@ -28,7 +28,8 @@ and hardened ones refuse the recorder: then only totals are kept, and it says so
 
 ## The history
 
-One SQLite file, `~/.cache/kernel-explorer/history.db`, beside the saved answers, which `history` searches with the same words. A path of calls is kept once, however many profiles have it.
+One SQLite file, `~/.cache/kernel-explorer/history.db`, beside the saved answers, which `history` searches with the same words. A path of calls is kept once, however many profiles have it. Paths belong to a version and a
+minute (later an hour or a day), not to a run, so `--function` also lists a run that shares its minute with one that called it.
 Minutes are merged into hours after 3 hours, and hours into days after 14 days. Over the limit (200 MB, or `KERNEL_EXPLORER_HISTORY_MB`) the oldest detail goes first: minutes, hours, small paths, then the
 oldest paths and lines. The sums stay. Every computer's runs keep their owner, and all sums are whole numbers, so merging gives the same history in every order.
 

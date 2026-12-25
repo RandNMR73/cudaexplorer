@@ -64,7 +64,7 @@ def rows() -> tuple[list, int]:
         if str(f) not in ROWS:
             k = CLI.read(f)
             ROWS[str(f)] = k and {"id": k["id"], "when": k["when"], "title": view.title(k), "program": view.is_program(k), "backend": k["record"]["backend"],
-                                  "target": k["record"]["target"]["name"], "metric": k["record"]["metric"], "main": view.LABELS.get(CLI.record.main_cause(k["record"])),
+                                  "target": k["record"]["target"]["name"], "metric": k["record"]["metric"], "main": "Ended with an error" if k["record"].get("failed") else view.LABELS.get(CLI.record.main_cause(k["record"])),
                                   "unsure": k["record"]["target"].get("reliable") is False or bool(view.busy(k["record"])), "same": json.dumps([CLI.subject(k), k["request"].get("command"), k["request"].get("folder")])}
         if ROWS[str(f)]:
             out.append(ROWS[str(f)])
@@ -88,9 +88,13 @@ def opened(body):
     k = kept(body.get("id"))
     others = of_the_same(k)
     before = view.before(k, others)
+    try:
+        by_energy = ATTEMPTS.plan(k, by="energy")
+    except CLI.Refused:
+        by_energy = None
     plan = ATTEMPTS.plan(k)
     alike = [x for x in others if x["id"] != k["id"] and all(x["request"].get(n) == k["request"].get(n) for n in ("command", "folder", "file", "function")) and x["record"]["backend"] == k["record"]["backend"] and graph.has(CLI, x)]
-    return {**view.page(k, plan, ATTEMPTS.closeups.command), "memory": plan["memory"], "held": k["record"].get("memory"), "flame": graph.has(CLI, k), "flames": [{"id": x["id"], "when": x["when"]} for x in alike], "since": view.change(CLI, before, k, others) if before else None, "goals": ATTEMPTS.for_record(k)}
+    return {**view.page(k, plan, ATTEMPTS.closeups.command, by_energy), "memory": plan["memory"], "held": k["record"].get("memory"), "flame": graph.has(CLI, k), "flames": [{"id": x["id"], "when": x["when"]} for x in alike], "since": view.change(CLI, before, k, others) if before else None, "goals": ATTEMPTS.for_record(k)}
 
 
 def compared(body):
@@ -147,12 +151,12 @@ def programs(_):
 def intended(body) -> dict:
     """What a click would start: the command that was typed, or, with `of`, a hot line of a saved answer. Of the line only its place counts: the function comes from the answer."""
     if "of" not in body:
-        return run.plan(body, hardware())
+        return run.plan(body, hardware(), CLI.RUN_BY)
     k = kept(body["of"])
     line = next((x for x in view.deeper(k) if (x["file"], x["line"]) == (body.get("file"), body.get("line"))), None)
     if not line:
         raise Refused("This answer names no C or C++ function at that line.")
-    return run.plan_function(line["file"], line["function"], body.get("sizes"), hardware(), k["when"])
+    return run.plan_function(line["file"], line["function"], body.get("sizes"), hardware(), k["when"], body.get("flags"))
 
 
 def planned(body):

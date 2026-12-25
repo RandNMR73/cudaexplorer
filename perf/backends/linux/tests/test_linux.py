@@ -84,6 +84,14 @@ class Reader(unittest.TestCase):
         self.assertNotIn("memory", [c["id"] for c in rec["causes"]])
         self.assertGreater(rec["unexplained"], 0.8)
 
+    def test_a_program_that_failed_says_so_first(self):
+        t = (HERE / "planted/adder.linuxlog").read_text().replace("made_up", "#", 1)
+        rec = why(self.text(t.replace("\nexit 0\n", "\nexit 139\n")))
+        self.assertEqual(rec["failed"], {"code": 139, "said": ""})
+        self.assertIn("The program failed: it ended with exit code 139.", rec["answer"])
+        for odd in ("0", "0.5", "1e29", "-3", "nan", "x"):
+            self.assertNotIn("failed", why(self.text(t.replace("\nexit 0\n", f"\nexit {odd}\n"))), odd)
+
     def test_energy(self):
         def of(line, seconds="4.00", state="yes"):
             t = (HERE / "planted/graph.linuxlog").read_text()
@@ -279,6 +287,20 @@ class Script(unittest.TestCase):
         code = "\n".join(re.sub(r"(^|\s)#.*", "", l) for l in SCRIPT.read_text().split("\n"))
         for word in ("sudo", "curl", "wget", "ssh", "nc ", "/dev/tcp", "apt", "sysctl -w", "hostname", "environ", "cmdline", "eval"):
             self.assertNotIn(word, code)
+
+
+
+class Untested(unittest.TestCase):
+    def test_a_recording_that_does_not_say_it_is_made_up_is_marked_untested_first(self):
+        text = (HERE / "planted/graph.linuxlog").read_text()
+        kept = "".join(line for line in text.splitlines(True) if "made_up" not in line)
+        self.assertNotEqual(kept, text)
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "real.linuxlog"
+            p.write_text(kept)
+            rec = why(p)
+        self.assertTrue(rec["answer"].startswith("Untested: "), rec["answer"])
+        self.assertTrue(any("on a real Linux machine" in c for c in rec["caveats"]), rec["caveats"])
 
 
 if __name__ == "__main__":

@@ -17,6 +17,7 @@ DEPTHS = [
      "do": "python3 explorer.py why FILE --on trace; docs/PERF_TRACE.md lists the formats and what to run in each tool", "next": "If the tool can also export counters or stall reasons, a backend can read those: perf/ADDING_HARDWARE.md",
      "proof": ["perf/backends/trace/tests/test_trace.py::Formats.test_any_chrome_trace", "perf/backends/trace/tests/test_samples.py::Samples.test_a_real_go_profile"]},
 ]
+ENERGY_NEEDS = 'power readings in the timeline, with their times. This one holds only what ran when'
 
 
 def ready() -> Ready:
