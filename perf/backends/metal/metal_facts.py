@@ -355,7 +355,7 @@ def chip(kept) -> dict:
              ("group", "Threadgroup memory", "core", None, "Memory the threads of a threadgroup share. A program fills it itself."), ("l1", "First cache", "core", None, "Its size shows as the first step of the latency curve."),
              ("l2", "Shared cache", "gpu", None, "All cores of the GPU share it."), ("memory", "System cache and memory", "gpu", None, "Shared with the CPU cores and everything else on the chip.")]
     return {"id": CHIP[kept["chip"]["name"]], "name": name, "maker": "Apple", "kind": "gpu", "page": None,
-            "about": "Measured through Metal, which gives a program a timestamp and no other counter. Cycles come from a loop of known length beside each run.",
+            "about": "Measured through Metal, which gives a program a timestamp and no other counter. Cycles come from a loop of known length beside each run. The clock is macOS's own reading, so a rate can be about 1% off: 128.7 multiply-adds a cycle is probably 128.",
             "units": [{"id": i, "name": n, "parent": p, "count": k, "about": a} for i, n, p, k, a in units], "facts": facts, "curves": curves}
 
 
