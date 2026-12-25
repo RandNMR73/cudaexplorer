@@ -51,7 +51,10 @@ class Thread:
 
 class Small(Refused):
     """The program ran, but the function took too little of it to be explained there."""
-    seconds = 0.0
+    seconds, samples = 0.0, 0
+
+
+ENOUGH = 40         # samples, for a time that was only sampled to be told
 
 
 def _only(s, prog, threads, groups, rec, slide):
@@ -68,9 +71,9 @@ def _only(s, prog, threads, groups, rec, slide):
             n.seen.update((x.core, x.pcore) for x in samples if x.tid == tid)
             kept[tid] = n
     part = sum(t.cpu for t in kept.values()) / whole
-    if len(samples) < 40:
+    if len(samples) < ENOUGH:
         err = Small("the program's own run never got to it" if not samples else f"it takes only {part:.1%} of the program's own run")
-        err.seconds = sum(t.cpu for t in kept.values()) / 1e9
+        err.seconds, err.samples = sum(t.cpu for t in kept.values()) / 1e9, len(samples)
         raise err
     return kept, own, replace(rec, samples=samples), part
 
@@ -974,6 +977,20 @@ def _energy(s, groups, prog, sampled, order, main, rec, used, run) -> dict:
     return {"energy": energy.of(total, run / 1e9, "estimate", "measured", spend.COVERS.format("the program's threads"), units=units, fast=fast, clock={"hz": hz, "most": None, "kind": "measured"} if cycles else None, **shares)}
 
 
+def _sampled_proof(spent, slow, fixed) -> dict:
+    """New time over old, when both are only sampled. A good fix leaves so little time that one run has a handful of samples, so it is run
+    until there are enough. `spent` gives (seconds, samples) of a run."""
+    got = {slow: [], fixed: []}
+    for i in range(3):
+        for f in (slow, fixed) if i % 2 == 0 else (fixed, slow):
+            got[f].append(spent(f))
+    while sum(n for _, n in got[fixed]) < ENOUGH and len(got[fixed]) < 12:
+        got[fixed].append(spent(fixed))
+    a, b = (statistics.fmean(x for x, _ in got[f]) for f in (slow, fixed))
+    rough = 2 * sum(1 / max(1, sum(n for _, n in got[f])) for f in (slow, fixed)) ** 0.5       # two standard errors
+    return {"ratio": b / a, "low": b / a * max(0.0, 1 - rough), "high": b / a * (1 + rough), "pairs": 3, "held_back": 0.0}
+
+
 def prove(slow, fixed, case, pairs=7) -> dict:
     """New cost over old, the two run in turn. One thread is compared by exact cycles, several by time."""
     from backends import Request
@@ -990,17 +1007,13 @@ def prove(slow, fixed, case, pairs=7) -> dict:
             def spent(f):
                 q = Request(path=Path(f), function=s0.function)
                 try:
-                    return _why(source.subject(q), q)["metric"]["value"]
+                    m = _why(source.subject(q), q)["metric"]
+                    return m["value"], m["samples"]
                 except Small as err:                # hardly any time left is a good result, not a failure
                     if not err.seconds:
                         raise
-                    return err.seconds
-            got = [[0.0, 0.0] for _ in range(3)]
-            for i, g in enumerate(got):
-                for k in (0, 1) if i % 2 == 0 else (1, 0):
-                    g[k] = spent((slow, fixed)[k])
-            ratios = sorted(b / a for a, b in got)
-            return {"ratio": ratios[1], "low": ratios[0], "high": ratios[2], "pairs": 3, "held_back": 0.0}
+                    return err.seconds, err.samples
+            return _sampled_proof(spent, slow, fixed)
         if s0.function:
             source.choose_inputs(s0, b0, case.get("inputs") or {}, chip)
             if [(p.name, p.type) for p in s0.params] != [(p.name, p.type) for p in built[1][0].params]:

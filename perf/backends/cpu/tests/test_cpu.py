@@ -116,6 +116,23 @@ class Advice(unittest.TestCase):
         self.assertAlmostEqual(a[1]["predicted"]["high"], 1 - 0.4 * 0.2)
 
 
+class Proof(unittest.TestCase):
+    def test_a_short_run_is_repeated_until_it_has_enough_samples(self):
+        ran = []
+
+        def spent(f):
+            ran.append(f)
+            return (1.0, 2000) if f == "slow" else (0.004, 8)
+        p = explain._sampled_proof(spent, "slow", "fixed")
+        self.assertEqual((ran.count("slow"), ran.count("fixed")), (3, 5))
+        self.assertAlmostEqual(p["ratio"], 0.004)
+        self.assertLess(p["low"], 0.7 * p["ratio"])
+        self.assertGreater(p["high"], 1.3 * p["ratio"])
+        ran.clear()
+        explain._sampled_proof(lambda f: ran.append(f) or (1.0, 0), "slow", "fixed")
+        self.assertEqual(ran.count("fixed"), 12)                             # it gives up
+
+
 class Samples(unittest.TestCase):
     def test_only_neighbours_on_one_core_count(self):
         rows = collect.parse((HERE / "saved/samples.xml").read_bytes())
