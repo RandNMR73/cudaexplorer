@@ -4,6 +4,7 @@ Yosys turns a design into the cells of a chip process. This stage counts them, a
 
     python3 explorer.py chip gates FOLDER                         sky130hd, or the process in chip.json
     python3 explorer.py chip gates FOLDER process=asap7 top=grid  another process, or one block
+    python3 explorer.py chip gates FOLDER top='grid (GRID=2)'     a block with other parameters. The stages after it go on from that one
     python3 explorer.py chip gates FOLDER against=DEPTH=4         beside the same design with another parameter
     python3 explorer.py chip gates FOLDER against=/whole/path     beside another version of it
     python3 explorer.py chip gates FOLDER prove=true              also prove that the gates do what the source says

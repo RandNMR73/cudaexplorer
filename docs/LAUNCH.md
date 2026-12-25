@@ -8,8 +8,8 @@
     python3 explorer.py launch --answer last       # the recording of the kernel a saved answer of `why` is about
     python3 explorer.py launch take KERNEL.cu      # record one on an L4. It costs 2 to 4 cents and asks first
 
-One launch of a CUDA kernel is recorded once, and seven views read the recording. They run nothing and cost nothing. The page is at `/launch/`, behind **Launch** in
-every explorer's bar. Choose an instruction in any view, or in the listing, to see what every view says of it.
+One launch of a CUDA kernel is recorded once, and seven views read the recording. They run nothing and cost nothing. The page is at `/launch/`, behind **CUDA launch** in
+every page's bar, and opens on `blend`, which fills all seven views. For a kernel of your own it gives the command, which costs 2 to 4 cents and asks first. Choose an instruction in any view, or in the listing, to see what every view says of it.
 
 | View | Question | Its numbers |
 | --- | --- | --- |

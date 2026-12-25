@@ -123,5 +123,5 @@ def ask(job, s, period, flat, wires, first, last, assumed, windows, most) -> dic
 
 
 def table(file) -> dict:
-    """{cell: (inside it, its wire, leakage)} in watts. All cells are asked for at once: one at a time, OpenSTA goes through the whole design for each."""
-    return {c["name"].replace("\\", ""): (float(c["internal"]), float(c["switching"]), float(c["leakage"])) for c in json.loads(re.sub(r"\A.*?^\[\n", "[\n", file.read_text(), flags=re.S | re.M))}         # OpenSTA's warnings go to the file too
+    """{cell: (inside it, its wire, leakage)} in watts. All cells are asked for at once: one at a time, OpenSTA goes through the whole design for each. Its JSON has names such as a\\[1\\] with bare backslashes, which JSON doesn't allow."""
+    return {c["name"]: (float(c["internal"]), float(c["switching"]), float(c["leakage"])) for c in json.loads(re.sub(r"\A.*?^\[\n", "[\n", file.read_text().replace("\\", ""), flags=re.S | re.M))}         # OpenSTA's warnings go to the file too

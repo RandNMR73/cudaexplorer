@@ -9,6 +9,9 @@ Your own Verilog, from the first line to a layout, one stage at a time. Each sta
     python3 explorer.py chip simulate ~/designs/counter     run its testbench
     python3 explorer.py chip open ~/designs/counter         the page
 
+On the page, a stage that can't go on offers what would help: the stage it needs first, as a button that then goes on by itself, or the field it needs, open and ready to type in. A value beside it is a suggestion,
+and says where it is from. Back and Forward go through the stages and designs you looked at, and an address opens the same stage again.
+
 `--json` gives data. The exit code is 0 for a pass, 1 for a fail, 2 when it settled nothing or couldn't run. `python3 explorer.py chip --help` has every command. The page is at `/chip/` in the explorer.
 
 ## The stages
@@ -48,6 +51,7 @@ A folder with `.sv` or `.v` files. That can be all: the top module is the one no
   "testbench": "fifo_tb.sv",
   "process": "sky130hd",
   "period_ns": 10,
+  "small": "fifo (DEPTH=4)",
   "stages": {"gates": {}}
 }
 ```
@@ -60,6 +64,7 @@ A folder with `.sv` or `.v` files. That can be all: the top module is the one no
 | `parameters` | values for the top module's parameters. A testbench gets those it has parameters of the same name for, and passes them on. Simulate says when one didn't reach the design |
 | `testbench` | a file, or `{"files": ["a_tb.sv", "model.sv"], "top": "a_tb"}` |
 | `process`, `period_ns` | for the stages after Prove: which chip process, and the clock period to aim for |
+| `small` | a block, with parameters if it needs any, that slow stages can be tried on first. Layout offers it before it starts on a large one |
 | `stages` | settings that only one stage has, by its id |
 | `program` | instead of a testbench, for a design with a `design.py` for [the RTL views](PERF_RTL.md): the program to run, as [Abacus](CHIP.md) has |
 

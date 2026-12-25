@@ -8,6 +8,7 @@ from __future__ import annotations
 import difflib
 import gzip
 import importlib.util
+import itertools
 import json
 import re
 import subprocess
@@ -394,6 +395,8 @@ def look(text, set_=None):
             return got
         except Refused as err:
             why = why or err
+    if why and set_ is None and len(sets()) > 1 and "has no instruction written" in str(why):         # not one set's word when all were asked
+        raise Refused(f"No set here reads this line: “{text[:80]}”.")
     raise why or Refused("There is no instruction set here.")
 
 
@@ -537,6 +540,25 @@ def score(s, x, words, full, exact):
 
 
 def find(query, set_=None, limit=60):
+    """found(), and when plain words match nothing together, the closest question that does: the fewest words left out, then the narrowest answer.
+    What was left out is in `without`."""
+    out = found(query, set_, limit)
+    words = parse(out["query"], sets(set_))[0]
+    if out["hits"] or "line" in out or not 2 <= len(words) <= 6 or not all(re.fullmatch(r"[a-z-]{2,}", w) for w in words):
+        return out
+    for k in range(1, len(words)):
+        tried = []
+        for gone in itertools.combinations(words, k):
+            got = found(re.sub(r"(?<![\w-])(" + "|".join(map(re.escape, gone)) + r")(?![\w-])", " ", out["query"], flags=re.I), set_, limit)
+            if got["hits"]:
+                tried.append((got["total"], [words.index(w) for w in gone], gone, got))
+        if tried:
+            _, _, gone, got = min(tried, key=lambda t: t[:2])
+            return {**got, "query": out["query"], "without": list(gone)}
+    return out
+
+
+def found(query, set_=None, limit=60):
     """{hits: [{set, id, say, kind, n, match, form, why, text, brief}], total, forms, asks, line, said, near}. A whole line or bytes are also taken apart, as line."""
     query, out = (query or "").strip(), {"hits": [], "total": 0, "asks": []}
     out["query"] = query
