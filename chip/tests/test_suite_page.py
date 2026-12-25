@@ -39,7 +39,10 @@ STAGES = {"one": ("One", 1, 'return {"status": "pass", "answer": f"One did {o[\'
           "four": ("Four", 4, """job.earlier("three")
     if job.earlier("one")[0]["data"]["top"] != "grid":
         raise Refused("There is no layout of a memory here.", asks("top", "grid", "the largest block without one", stage="one"))
-    return {"status": "unknown", "answer": "Four is done.", "messages": [{"level": "warning", "text": "Nobody said how fast.", "help": asks("period_ns", 5)}]}""")}
+    return {"status": "unknown", "answer": "Four is done.", "messages": [{"level": "warning", "text": "Nobody said how fast.", "help": asks("period_ns", 5)}]}"""),
+          "five": ("Five", 5, """if not o["period_ns"]:
+        raise Refused("This block has 9,000 cells.", asks("top", "grid (N=2)", "it is small", stage="one", other=asks("period_ns", 9, do="Take all 9,000 cells")))
+    return {"status": "pass", "answer": "Five took all of it."}""")}
 
 
 class Page(unittest.TestCase):

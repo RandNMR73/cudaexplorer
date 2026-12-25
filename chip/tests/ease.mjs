@@ -1,4 +1,4 @@
-/* What a newcomer meets on the suite's page, with four toy stages that need no tool: test_suite_page.py makes them, starts the server and this:
+/* What a newcomer meets on the suite's page, with five toy stages that need no tool: test_suite_page.py makes them, starts the server and this:
    node ease.mjs CHROME URL FOLDER DESIGNS [PICTURES] */
 process.argv.splice(5, 1);
 const { send, js, until, type, key, picture, end } = await import("../../isa/tests/drive.mjs");
@@ -33,6 +33,11 @@ await until("and Four goes on, or asks for the next", "($('#out .error') || $('#
 if (await js("!!$('#out .error')")) await named("#out .ways button", "Run Three");
 await until("to its end", said, "Four is done.");
 await named("#out .ways button", "Use 5"); await until("a message leads on as well", "$('#out .ways').textContent", /Use 5/);
+
+// what takes long is asked first: a smaller one, and the large one as a choice
+await tab("Five"); await js("($('#run').click(), 1)"); await until("a large block is asked about", "$('#out .error')?.textContent", "This block has 9,000 cells.");
+await until("with a smaller one first, and it as a choice", "[...document.querySelectorAll('#out .ways button')].map((b) => b.textContent).join(' | ')", "Run One on grid (N=2), then Five | Choose another in One | Take all 9,000 cells");
+await picture("ease-large"); await named("#out .ways button", "Take all"); await until("which goes on", said, "Five took all of it."); await tab("Four");
 
 // 3: the address is the stage
 await tab("One"); await until("One is shown", stage, shown("One"));

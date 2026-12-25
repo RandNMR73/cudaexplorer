@@ -227,9 +227,9 @@
     const runs = [it, s].some((x) => x.runs_code) ? h("p", { class: "muted" }, "This runs the design's own code on this computer. Run only code you trust.") : null;
     if (other && ask.look) out.push(h("button", { class: "btn main", onclick: () => stage(other.id) }, `Show ${other.title}`));
     else if (other && !ask.option) out.push(h("button", { class: "btn main", onclick: () => first(other.id, s.id) }, `Run ${other.title}, then ${s.title}`));
-    else if (some) out.push(h("button", { class: "btn main", onclick: () => (other ? first(other.id, s.id, { [ask.option]: ask.value }) : run(s.id, { [ask.option]: ask.value })) }, other ? `Run ${other.title} on ${ask.value}, then ${s.title}` : `Use ${ask.value}`));
-    if (ask.option) out.push(h("button", { class: "btn", onclick: () => { S.opened[it.id] = true; S.goTo = it.id + " " + ask.option; if (other) stage(it.id); else panel(); } }, other ? `Choose another in ${other.title}` : some ? "Choose another" : `Set ${name}`));
-    return h("div", { class: "ways" }, h("div", { class: "acts" }, out), some ? h("p", { class: "muted" }, `A suggestion for ${name}${ask.why ? `: ${ask.why}` : ""}.`) : null, runs);
+    else if (some) out.push(h("button", { class: "btn main", onclick: () => (other ? first(other.id, s.id, { [ask.option]: ask.value }) : run(s.id, { [ask.option]: ask.value })) }, ask.do ? (other ? `${ask.do}, then ${s.title}` : ask.do) : other ? `Run ${other.title} ${ask.option === "top" ? "on" : "with"} ${ask.value}, then ${s.title}` : `Use ${ask.value}`));
+    if (ask.option && !ask.do) out.push(h("button", { class: "btn", onclick: () => { S.opened[it.id] = true; S.goTo = it.id + " " + ask.option; if (other) stage(it.id); else panel(); } }, other ? `Choose another in ${other.title}` : some ? "Choose another" : `Set ${name}`));
+    return h("div", { class: "ways" }, h("div", { class: "acts" }, out), some && !ask.do ? h("p", { class: "muted" }, `A suggestion for ${name}${ask.why ? `: ${ask.why}` : ""}.`) : null, runs, ask.other ? ways(s, ask.other) : null);
   }
   function message(m) {
     const inner = [h("span", { class: "lv " + m.level }, sentence(m.level)), h("span", {}, m.text), h("small", {}, h("span", { class: "code" }, place(m)), "cycle" in m ? `, cycle ${m.cycle.toLocaleString("en-US")}` : "", m.code ? `  ${m.code}` : "", m.more ? h("div", {}, m.more) : null)];
