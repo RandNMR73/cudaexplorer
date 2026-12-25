@@ -129,8 +129,12 @@ class Proof(unittest.TestCase):
         self.assertLess(p["low"], 0.7 * p["ratio"])
         self.assertGreater(p["high"], 1.3 * p["ratio"])
         ran.clear()
-        explain._sampled_proof(lambda f: ran.append(f) or (1.0, 0), "slow", "fixed")
-        self.assertEqual(ran.count("fixed"), 12)                             # it gives up
+        few = iter([0, 1, 0] + 9 * [2])                                      # some runs without a sample are no failure
+        p = explain._sampled_proof(lambda f: (1.0, 2000) if f == "slow" else ran.append(f) or (lambda n: (n / 2000, n))(next(few)), "slow", "fixed")
+        self.assertEqual(len(ran), 12)                                       # it gives up
+        self.assertAlmostEqual(p["ratio"], 19 / 12 / 2000)
+        with self.assertRaises(source.Refused):
+            explain._sampled_proof(lambda f: (1.0, 2000) if f == "slow" else (0.0, 0), "slow", "fixed")
 
 
 class Samples(unittest.TestCase):

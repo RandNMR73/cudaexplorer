@@ -1027,6 +1027,9 @@ def _sampled_proof(spent, slow, fixed) -> dict:
             got[f].append(spent(f))
     while sum(n for _, n in got[fixed]) < ENOUGH and len(got[fixed]) < 12:
         got[fixed].append(spent(fixed))
+    for f in (slow, fixed):                         # one run without a sample says that it was quick, all of them that it may never have run
+        if not sum(n for _, n in got[f]):
+            raise Refused(f"No run of {Path(f).name} was ever seen in the function, so the two can't be compared.")
     a, b = (statistics.fmean(x for x, _ in got[f]) for f in (slow, fixed))
     rough = 2 * sum(1 / max(1, sum(n for _, n in got[f])) for f in (slow, fixed)) ** 0.5       # two standard errors
     return {"ratio": b / a, "low": b / a * max(0.0, 1 - rough), "high": b / a * (1 + rough), "pairs": 3, "held_back": 0.0}
@@ -1051,8 +1054,6 @@ def prove(slow, fixed, case, pairs=7) -> dict:
                     m = _why(source.subject(q), q)["metric"]
                     return m["value"], m["samples"]
                 except Small as err:                # hardly any time left is a good result, not a failure
-                    if not err.seconds:
-                        raise
                     return err.seconds, err.samples
             return _sampled_proof(spent, slow, fixed)
         if s0.function:
