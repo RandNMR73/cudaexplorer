@@ -300,7 +300,7 @@ class Untested(unittest.TestCase):
             p.write_text(kept)
             rec = why(p)
         self.assertTrue(rec["answer"].startswith("Untested: "), rec["answer"])
-        self.assertTrue(any("real machine" in c for c in rec["caveats"]), rec["caveats"])
+        self.assertTrue(any("on a real Linux machine" in c for c in rec["caveats"]), rec["caveats"])
 
 
 if __name__ == "__main__":
