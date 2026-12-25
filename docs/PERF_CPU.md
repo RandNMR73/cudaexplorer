@@ -42,6 +42,9 @@ page-table miss 6 cycles, a page walk about 32, a line from the second cache abo
 walks by a third, shared lines and locks by 30%, others by 5 to 15%), so a price is a range: time left over may still belong to the events that
 were counted, up to the top of their ranges. When the first two causes are closer than that, the answer names both and says so.
 
+Which line is slow is one question, which data is another. When a whole program waits for memory or its threads share lines, `python3 explorer.py data FILE` names the array, the struct and
+the field, and says what another layout would do: [LAYOUT.md](LAYOUT.md).
+
 The counter of page walks also counts those that the core began after a wrong guess and threw away. Nobody waited for them, so no more walks are priced than
 first-level misses of finished instructions. When a program follows pointers, the load and its misses are one wait, and share what time there is.
 
