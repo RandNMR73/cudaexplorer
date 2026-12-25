@@ -128,8 +128,23 @@ static void visited(int group, u64 mask) {
   if (!*v) { if (nvisit >= vcap) { vcap = vcap ? vcap * 2 : 1024; vmask = grow(vmask, vcap * 8); vcount = grow(vcount, vcap * 8); vgroup = grow(vgroup, vcap * 4); } vmask[nvisit] = mask; vcount[nvisit] = 0; vgroup[nvisit] = group; *v = nvisit++; }
   vcount[*v]++;
 }
-/* one instruction of one thread in one group: how it steps */
-typedef struct { u64 key, last, n; long step[8]; u64 times[8]; long miss_step; u64 miss, turned; long turn_step; } Walk;
+/* What a core would fetch ahead: misses that go on by the same step, a power of two up to 64 lines (measured on an M3, docs/CACHES.md). They are followed for each instruction, and for the
+   core as a whole, since with elements of 56 bytes each new line is reached first by another store. How many streams a core follows wasn't measured: 16 is an assumption */
+#define STREAMS 4
+#define CORE 16
+typedef struct { long step[CORE]; u64 last[CORE]; int oldest; } Streams;
+static Streams core[THREADS];
+static int stream(Streams *s, u64 line, int most) {
+  int j = 0;
+  while (j < most && !(s->last[j] && line != s->last[j] && line + 64 >= s->last[j] && line <= s->last[j] + 64)) j++;
+  if (j == most) { j = s->oldest; s->oldest = (j + 1) % most; s->step[j] = 0; s->last[j] = line; return 0; }
+  long step = (long)(line - s->last[j]); u64 far = step < 0 ? -step : step;
+  int follow = step == s->step[j] && !(far & (far - 1));
+  s->step[j] = step; s->last[j] = line;
+  return follow;
+}
+/* one instruction of one thread in one group: how it steps. */
+typedef struct { u64 key, last, n; long step[8]; u64 times[8]; Streams to; u64 turned; long turn_step; } Walk;
 static Walk *walk; static u32 nwalk = 1, wcap; static Map walk_of;
 /* two sides of a line */
 typedef struct { u64 key, n; u64 mine, theirs; } Pair;
@@ -173,8 +188,8 @@ static void touch(int t, u64 a, int n, int w, Tally *y, Walk *k, int group, int 
     Way *q = &l1[__builtin_ctzll(others)][line % sets * ways];
     for (int j = 0; j < ways; j++) if (q[j].line == line && q[j].changed) { q[j].changed = 0; lru(&l2, line); }
   }
-  int follow = 0;
-  if (k) { long step = (long)(line - k->miss); u64 far = step < 0 ? -step : step; follow = step == k->miss_step && far <= 64 && !(far & (far - 1)) && far; k->miss_step = step; k->miss = line; }
+  int follow = stream(&core[t], line, CORE);
+  if (k) follow |= stream(&k->to, line, STREAMS);
   y->follow1 += follow;
   if (threads_seen > 1) {
     u32 v = map_see(&lost_of, (line + 1) << 6 | t);

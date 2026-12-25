@@ -92,12 +92,17 @@ def fields(info, die):
 def leaves(info, die, at=0, name="", deep=0):
     """Every plain field with its place, nested structs opened: pos.x. An array stays one field unless it is of structs."""
     out = []
-    for f, k in ((f, None) for f in fields(info, die)):
+    swift = info.language(die) == "Swift"
+    for i, f in enumerate(fields(info, die)):
+        if swift and f["name"] == "(nameless)":             # a tuple's parts are called by their number
+            f = {**f, "name": str(i)}
         member = next((k for k in die.kids if (k.name == f["name"] or k.tag == "inheritance" and f["kind"] == "base") and k.tag in ("member", "inheritance") and not k.a.get("external")), None)
         t = info.bare(info.of(member)) if member is not None else None
         said = name + ("" if f["kind"] == "base" else f["name"])
         if t is not None and t.tag in dwarf.STRUCTS and t.tag != "union_type" and f["bytes"] and deep < 4 and info.size(t) == f["bytes"]:
             inner = leaves(info, t, at + f["at"], said + "." if f["kind"] != "base" else name, deep + 1)
+            if swift and len(inner) == 1 and inner[0]["name"].endswith("._value"):
+                inner = []                                  # Double and Int are structs of one value there
             if inner:
                 out += inner
                 continue

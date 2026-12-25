@@ -879,7 +879,7 @@ def advise(names, lib, folder, groups, plan, got, doc, in_field, visits, fights,
         good = [t for t in tried if t["object"] == i and t["verdict"] == "better"]
         best = min((t["waiting"] for t in good), default=1)
         good.sort(key=lambda t: (t["waiting"] > best + 0.05, EFFORT[t["id"]] if t["waiting"] <= best + 0.05 else 0, t["waiting"]))
-        safe = [t for t in good if t["changeable"] or t["id"] in ("turn", "arrays")]
+        safe = [t for t in good if t["changeable"] or t["id"] == "turn"]
         if safe:
             out.append(safe[0])
         elif good:

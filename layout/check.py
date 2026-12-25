@@ -89,7 +89,7 @@ def race(a, b, args=(), pairs=9):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("files", nargs="*")
-    p.add_argument("--set", choices=["tuned", "held"])
+    p.add_argument("--set", choices=["tuned", "held", "held again"])
     p.add_argument("--fixed", action="store_true")
     a = p.parse_args()
     cases = [c for c in json.loads((PLANTED / "cases.json").read_text())["programs"] if (not a.set or c["set"] == a.set) and (not a.files or c["file"] in a.files)]
@@ -103,7 +103,7 @@ def main():
         except run.Refused as e:
             doc, bad = None, [str(e)]
         wrong += bool(bad)
-        print(f"{'NO' if bad else 'ok'}  {c['set']:<6}{c['file']:<14}{time.time() - t:5.1f} s  {doc['slower'] if doc else 0:>5}x slower  " + ("; ".join(bad) if bad else doc["answer"]))
+        print(f"{'NO' if bad else 'ok'}  {c['set']:<11}{c['file']:<14}{time.time() - t:5.1f} s  {doc['slower'] if doc else 0:>5}x slower  " + ("; ".join(bad) if bad else doc["answer"]))
         if a.fixed and c.get("fixed") and doc:
             after = run.use([PLANTED / c["fixed"]], whatif=False)
             goal = [t for t in doc["tried"] if t["id"] in (c.get("answer") or c.get("worse"))]

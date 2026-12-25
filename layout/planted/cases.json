@@ -1,4 +1,4 @@
-{"about": "What each program is planted with, written before the tool ran on it. `answer` is the way out the tool must name (null: it must recommend nothing), `data` and `fields` what it must blame, `worse` a change it must have tried and turned down. `fixed`: the same program with that change really made, to hold the prediction against. `set` tuned: used while the tool was made. held: written afterwards and run once. The structs of holes.c were worked out by hand after a first look at what the tool said of them; clang's own record layouts are the judge there (tests/test_layout.py).",
+{"about": "What each program is planted with, written before the tool ran on it. `answer` is the way out the tool must name (null: it must recommend nothing), `data` and `fields` what it must blame, `worse` a change it must have tried and turned down. `fixed`: the same program with that change really made, to hold the prediction against. `set` tuned: used while the tool was made. held: written afterwards. The first run on them got 3 of 5: packets.c and birds.swift showed faults that were then fixed. held again: written after that. The structs of holes.c were worked out by hand after a first look at what the tool said of them; clang's own record layouts are the judge there (tests/test_layout.py).",
  "structs": {"file": "holes.c",
   "Sensor": {"bytes": 40, "holes": [[1, 7], [17, 3], [25, 7]], "better": 24, "changeable": true},
   "Tight": {"bytes": 24, "holes": [[23, 1]], "better": null, "changeable": true},
@@ -23,7 +23,11 @@
   {"file": "workers.c", "set": "held", "data": "workers", "type": "Worker", "fields": ["done"], "threads": ["work"], "answer": ["pad"], "fixed": "workers_fixed.c", "faster": true, "sharing": true},
   {"file": "packets.c", "set": "held", "data": "packets", "type": "Packet", "fields": ["length"], "answer": ["split", "arrays"], "blocked": true},
   {"file": "small.c", "set": "held", "data": null, "answer": null},
-  {"file": "birds.swift", "set": "held", "data": "birds", "type": "Bird", "fields": ["height"], "answer": ["split", "arrays"]}
+  {"file": "birds.swift", "set": "held", "data": "birds", "type": "Bird", "fields": ["height"], "answer": ["split", "arrays"]},
+  {"file": "mesh.cpp", "set": "held again", "data": "vertices", "type": "Vertex", "fields": ["position"], "answer": ["split", "arrays"]},
+  {"file": "ledger.rs", "set": "held again", "data": "ledger", "type": "Entry", "fields": ["from", "to", "amount", "fee", "day", "kind"], "answer": null, "worse": ["arrays"]},
+  {"file": "cube.c", "set": "held again", "data": "cube", "answer": null},
+  {"file": "gauges.cpp", "set": "held again", "data": "gauges", "type": "Gauge", "fields": ["hits"], "answer": ["pad"], "sharing": true}
  ],
  "loops": {"file": "loops.c", "about": "`verdict` and what must be named in the way (stops) or to take care of (needs). `apart` is how many turns lie between. `right_too`: the tool named it as well, rightly, and it had been overlooked when these answers were written.",
   "scale": {"verdict": "nothing against it"},
