@@ -46,7 +46,7 @@ class Window:
         self.looks, self.samples, self.lost, self.stopped, self.interval, self.work, self.ended, self.threads, used = struct.unpack_from("<9Q", raw, at)
         self.program = raw[at + 72:at + 72 + 1024].split(b"\0")[0].decode("utf-8", "replace")
         self.before = [v * num // max(1, den) for v in struct.unpack_from("<2Q", raw, at + 72 + 1024)]
-        a, b = struct.unpack_from("<2Q", raw, at + 72 + 1040)
+        a, b, self.planned = struct.unpack_from("<3Q", raw, at + 72 + 1040)
         self.switches, self.fresh = max(0, b - a), []
         self.images, self.codes, self.stacks = [], {}, []
         i, end = PAGE, min(len(raw), PAGE + used)
@@ -76,9 +76,11 @@ class Window:
         When much more is missing than that, it is work the looks couldn't see, such as threads that lived for a moment, and it isn't shared out over what was seen."""
         d = self.spent()
         true = max(0, d["user"] + d["system"] - sum(self.before))
-        got, n = sum(u + s for u, s, _, _ in self.stacks), sum(k for _, _, k, _ in self.stacks)
+        real = max(1.0, (self.end - self.start) / self.planned) if self.planned else 1.0
+        got, n = real * sum(u + s for u, s, _, _ in self.stacks), sum(k for _, _, k, _ in self.stacks)
         if not got or true > got * (1 + 3 / n ** 0.5):
-            return true - got
+            self.stacks = [(round(u * real), round(s * real), k, stack) for u, s, k, stack in self.stacks]
+            return true - round(got)
         # macOS wakes a sleeping program together with us, to save power, so it is met at the edge of its sleep and at the start of its work too often. Two counts of the kernel limit that:
         # calls into it can't have more than its own time, and work just begun can't have more than FRESH for each time a thread was woken.
         parts = []

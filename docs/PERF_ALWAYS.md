@@ -22,7 +22,7 @@ About every 20 ms, at random moments, the recorder looks at every thread. One th
 kernel counted. Work the looks can't have seen, such as threads that lived for a moment, is shown as that and isn't shared out. A few looks say little: one minute of a program that works a fifth of the
 time has some 400 at its work, so a function with half of it is known to about 5 points. It reads the
 stacks of native programs and of Python 3.9, 3.11 and 3.13 to 3.15. When its own work passes its budget it looks less often. It prints its cost at the end, measured: its thread's processor time and
-instructions against the program's.
+instructions against the program's. On an Apple M3 a busy program paid 0.08% of its time, and one that slept nearly all of 41 s cost 0.1% of one core, which was 47% of the little it used itself.
 It sees processor time only; for waiting, memory and locks use [`why`](PERF_WHOLE.md).
 
 Nothing runs unless you start it, nothing outlives the program, and `status` always lists it. If the recorder is killed, the program goes on, and the next recording picks up what was left. Apple's own programs

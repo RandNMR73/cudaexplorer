@@ -39,12 +39,13 @@ class Real(unittest.TestCase):
 
     def test_truth_and_cost(self):
         subprocess.run(["clang", "-O2", "-g", str(PLANTED / "split.c"), "-o", str(self.tmp / "split")], check=True)
-        got = self.ask("record", "--version", "one", "--label", "size=8", "--run", "./split", "4000")
+        got = self.ask("record", "--version", "one", "--label", "size=8", "--run", "./split", "16000")          # some 600 looks, so chance moves a part by 0.02
         self.assertEqual((got.returncode, got.stdout), (0, "done\n"), got.stderr)
         rows = {f["name"]: f for f in json.loads(self.ask("history", "--top", "--json", "--program", "split").stdout)["functions"]}
         whole = rows["heavy"]["own"] + rows["light"]["own"]
         for f in ("heavy", "light"):
             self.assertAlmostEqual(rows[f]["own"] / whole, SAID["split.c"][f], delta=SAID["split.c"]["within"])
+        self.assertGreater(whole / sum(f["own"] for f in rows.values()), 0.97, rows)          # all its time is in these two: nothing else may take a part
         said = re.search(r"used ([\d.]+)% of the program's processor time and ([\d.]+)% of its instructions", got.stderr)
         self.assertTrue(said, got.stderr)
         print(f"  the recorder's own part: {said[1]}% of the time, {said[2]}% of the instructions", file=sys.stderr)
@@ -107,11 +108,18 @@ class Real(unittest.TestCase):
         time.sleep(4)
         p.kill()
         p.wait()
+        def runs(pid):
+            try:
+                return os.kill(pid, 0) is None
+            except ProcessLookupError:
+                return False
+        left = [int(f.name.split("-")[0]) for f in (self.tmp / "home/recordings").glob("*/*.live")]        # a file keeps this name when its program ends by itself
+        self.assertEqual(len(left), 1)
         for _ in range(600):
-            if subprocess.run(["pgrep", "-f", str(self.tmp / "split")], capture_output=True).returncode and not list((self.tmp / "home/recordings").glob("*/*.live")):
+            if not runs(left[0]):
                 break
             time.sleep(0.1)
-        time.sleep(1)
+        self.assertFalse(runs(left[0]))
         self.ask("record", "--run", "/usr/bin/true")
         self.assertIn("heavy", self.ask("history", "--top", "--program", "split").stdout)
 

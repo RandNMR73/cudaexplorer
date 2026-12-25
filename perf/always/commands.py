@@ -345,7 +345,8 @@ def record(args, bold) -> int:
     else:
         c = got["cost"]
         say(f"Recorded {got['program']}{' ' + got['version'] if got['version'] else ''} for {changed.amount(got['wall'] / 1e9, 's')} as {got['id']}."
-            + (f" The recorder used {percent_text(c['time'])} of the program's processor time" + (f" and {percent_text(c['instructions'])} of its instructions" if "instructions" in c else "") + ", measured." if "time" in c else ""))
+            + (f" The recorder used {percent_text(c['time'])} of the program's processor time" + (f" and {percent_text(c['instructions'])} of its instructions" if "instructions" in c else "") + ", measured." if "time" in c else "")
+            + (f" The program hardly worked: of one core's time the recorder used {percent_text(c['core'])}." if c.get("time", 0) > 0.01 > c.get("core", 1) else ""))
         say(f"See it: {cli.PROG} history --top --program {shlex.quote(got['program'])}")
     return code
 

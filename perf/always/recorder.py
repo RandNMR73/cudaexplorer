@@ -232,11 +232,11 @@ def record(command, version=None, labels=None, window=WINDOW, say=lambda s: prin
     if not list(box.folder.glob("*.live")):
         shutil.rmtree(box.folder, ignore_errors=True)
     return got["exit"], {"id": ident, "program": about["program"], "version": about["version"], "wall": got["wall"], "whole": total, "windows": len(seen), "seen": bool(seen), "stopped": stopped,
-                         "cost": cost(total), "threads": max((w.threads for w in seen), default=0)}
+                         "cost": cost(total, got["wall"]), "threads": max((w.threads for w in seen), default=0)}
 
 
-def cost(total) -> dict:
-    """The recorder's own part of the program's work."""
+def cost(total, wall) -> dict:
+    """The recorder's own part of the program's work, and `core`: of one core's time while the program ran."""
     ours = total.get("ours", {})
     out = {}
     if total.get("instructions"):
@@ -244,6 +244,8 @@ def cost(total) -> dict:
     cpu = total.get("user", 0) + total.get("system", 0)
     if cpu:
         out["time"] = ours.get("user", 0) / (cpu + ours.get("user", 0))
+        if wall:
+            out["core"] = ours.get("user", 0) / wall
     return out
 
 

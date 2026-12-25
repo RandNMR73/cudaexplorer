@@ -41,6 +41,7 @@ typedef struct {
     char program[1024];
     uint64_t before[2];                             // ticks the process had used when we were loaded, in its first window: user, system
     uint64_t switches[2];                           // context switches of the process at the two ends of the window
+    uint64_t planned;                               // ns: the gaps the looks stand for, all together. The real ones are longer, since macOS wakes us late.
 } Head;
 enum { E_IMAGE = 1, E_CODE, E_STACK };
 
@@ -361,6 +362,7 @@ static void *look(void *arg) {
         uint64_t since = i ? gap * 125 / 3 : 0;
         for (int k = count - 1; k >= 0; k--) look_at(k, since);
         head_->looks++;
+        head_->planned += gap * 125 / 3;
         head_->interval = gap;
         uint64_t t = mach_absolute_time();
         if (t - stamped > 100 * MS) { stamp(); stamped = t; }
