@@ -265,6 +265,7 @@
   async function open(what) { try { use(await call("open", what)); } catch (e) { bad(e); } }
 
   /* ---- start ---- */
+  KX.theme();
   paint();
   new MutationObserver(() => { paint(); later(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   new ResizeObserver(later).observe($("stage"));
