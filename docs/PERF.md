@@ -6,6 +6,7 @@ folder there ([how to add one](../perf/ADDING_HARDWARE.md)) appears in all three
 ## The command
 
     python3 explorer.py hardware                  what can be explained here, and what the rest needs
+    python3 explorer.py hardware "EPYC 9654"      how deep it goes for any processor, known here or not, and the next step
     python3 explorer.py why FILE:FUNCTION         run it and say what limits it
     python3 explorer.py why --on cpu --run COMMAND...   a whole program in any language; it can run it twice: see --once
     python3 explorer.py why --last                the newest answer again; nothing runs
@@ -14,7 +15,8 @@ folder there ([how to add one](../perf/ADDING_HARDWARE.md)) appears in all three
     python3 explorer.py next [ID]                 the bottlenecks in order, and the most each could save; nothing runs
     python3 explorer.py optimize | try | attempts | finish     change the code and prove each gain (OPTIMIZE.md)
 
-Whole programs on this Mac, with every overhead by name: [PERF_WHOLE.md](PERF_WHOLE.md).
+Any Linux machine, whatever its processor: [PERF_LINUX.md](PERF_LINUX.md). A file from another tool: [PERF_TRACE.md](PERF_TRACE.md). A chip nobody here has:
+[PERF_MODEL.md](PERF_MODEL.md). Whole programs on this Mac, with every overhead by name: [PERF_WHOLE.md](PERF_WHOLE.md).
 
 The first line is the answer. Below it: the cost and how far it is from the least possible, the causes as shares of the time with what is
 unexplained, the costliest lines, the units when there is more than one, what to try with its predicted range, and what to keep in mind.
@@ -49,7 +51,7 @@ For Claude Code: `claude mcp add perf -- python3 /path/to/perf/mcp.py`.
 
 | Tool | |
 | --- | --- |
-| `hardware` | what there is, whether it is ready, its cost and its targets |
+| `hardware` | what there is, whether it is ready, its cost and its targets; with `name`, how deep it goes for any processor and the next step |
 | `explain` | runs a function and gives a summary with the record's id |
 | `read_record` | one part of a record, in pages, and for one unit if asked |
 | `look` | single cycles of a record, for hardware that keeps them, such as [RTL](PERF_RTL.md): pipeline rows and signals |

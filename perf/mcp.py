@@ -52,8 +52,10 @@ def tool(name, title, about, props, required=(), runs=False):
 
 STR, ID = {"type": "string"}, {"type": "string", "description": "a record's id from explain or history, or \"last\""}
 TOOLS = [
-    tool("hardware", "List hardware", "The kinds of hardware this can explain, whether each can run here, what it needs if not, what it costs, "
-         "the files it takes and its targets.", {}),
+    tool("hardware", "List hardware, or how deep it goes for one", "The kinds of hardware this can explain, whether each can run here, what it needs if not, what it costs, "
+         "the files it takes and its targets. With name: how deep this goes for that processor, known here or not. `depth` is what works today (null for a name nobody here knows), each of `ways` says what it can and can't tell, whether it was ever checked on the real chip "
+         "(`state`), what it `needs`, and the command; `next` is the step that goes deeper. Pass on `state` and `cannot`: never claim more for a chip than they do.",
+         {"name": {**STR, "description": "any processor, as people call it: EPYC 9654, Graviton4, Arc B580, Groq LPU"}}),
     tool("explain", "Explain a function", "Builds and runs the function on this computer, or as the chosen hardware does, and says what limits it: a short "
          "summary with the record's id. Takes seconds. A command can be run twice: always give once=true for one with side effects. "
          "Hardware that costs money is refused; tell the person the cost and leave running it to them.",
@@ -396,7 +398,9 @@ class Server:
             raise cli.Refused(" ".join((err[-4000:] or out[-1000:]).split()) or f"It ended with code {code} and said nothing.")
         return json.loads(out) if data else out
 
-    def do_hardware(self, _):
+    def do_hardware(self, a):
+        if a.get("name"):
+            return self.run(["hardware", "--json", "--", str(a["name"])])
         return {"hardware": self.run(["hardware", "--json"])}
 
     @staticmethod
