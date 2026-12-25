@@ -307,7 +307,7 @@ class HandWorked(unittest.TestCase):
             p = self.counted(file, want["n"])["points"][0]
             self.check(p, want)
             if not set_:
-                self.assertLess(p["beside"], 0.02 * sum(p["turns"].values()), file)          # a constant that stays in a register takes no unit. Whether clang sets it afresh is clang's choice
+                self.assertLess(p["beside"], 0.07 * sum(p["turns"].values()), file)          # at most the starting value, once for 16 multiply-adds; a constant that stays in a register takes no unit. Whether clang sets it afresh is clang's choice
 
     def test_three_loops(self):
         want = KNOWN["programs"]["three_loops"]
