@@ -9,7 +9,7 @@ TITLE = "Raspberry Pi and microcontrollers"
 SUFFIXES = (".boardlog",)
 DEPTHS = [
     {"depth": 4, "names": r"raspberry|\bpi ?(3|4|5|400|500|zero)\b|\bpico\b|rp2040|rp2350|stm32f407|teensy|cortex-?m(0\+?|4|7|33)\b|cortex-?a(53|72|76)\b", "state": "untested",
-     "can": "causes for a kernel from the board's own counters and samples", "cannot": "the reader was tried on made-up recordings only", "do": "embedded/record/pi_record.sh on a Pi, or embedded/record/cycles.h in a microcontroller's project, then python3 explorer.py why FILE.boardlog",
+     "can": "causes for a kernel from the board's own counters and samples", "cannot": "the reader was tried on made-up recordings only", "do": "embedded/record/pi_record.sh on a Pi, or embedded/record/cycles.h in a microcontroller's project, then `python3 explorer.py why FILE.boardlog`",
      "next": "One recording from a real board, of embedded/examples", "proof": ["perf/backends/embedded/tests/test_embedded.py::MadeUp.test_pi3_waits_for_memory", "perf/backends/embedded/tests/test_embedded.py::Header.test_builds_for_every_microcontroller"]},
 ]
 _NOTE = "The readers were tried on made-up recordings only. Nobody has checked a cause on a board yet."

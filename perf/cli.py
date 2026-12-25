@@ -626,9 +626,10 @@ def depth_text(d, bold=lambda s: s) -> str:
         out += wrap(f"It is {d['what']}." if d["what"].startswith(("a ", "an ", "Apple's")) else f"Read by: {d['what']}.")
     for w in d["ways"]:
         out += [""] + [bold(x) for x in wrap(f"Depth {w['depth']}, {depths.DEPTHS[w['depth']]} (--on {w['backend']}): {depths.STATES[w['state']]}")]
-        out += columns([[k, text(w[v])] for k, v in (("needs", "needs"), ("says", "can"), ("not", "cannot"), ("do", "do")) if w.get(v)])
+        out += columns([[k, text(w[v])] for k, v in (("needs", "needs"), ("says", "can"), ("not", "cannot")) if w.get(v)])
+        out += wrap(w["do"], "  do  ")
     if d["inside"]:
-        out += [""] + wrap("Depth 5, " + depths.DEPTHS[5] + ": " + "; ".join(f"{c['name']}, {c['facts']} facts: {PROG} chips {c['id']}" for c in d["inside"][:4]))
+        out += [""] + wrap("Depth 5, " + depths.DEPTHS[5] + ": " + "; ".join(f"{c['name']}, {c['facts']} facts: `{PROG} chips {c['id']}`" for c in d["inside"][:4]))
     out += [""] + [x for n in d["notes"] for x in wrap(n, "  - ")]
     return "\n".join(out + [bold("To go deeper")] + wrap(d["next"], "  "))
 
@@ -844,9 +845,10 @@ def main(argv=None):
             print("\n".join(wrap(f"{x['name']}: {x['title']}. {'Ready' if x['ready'] else 'Not ready'}{'.' if x['ready'] and not x['cost'] else ''}"
                                  + (f", but it costs money: {x['cost']}." if x["ready"] and x["cost"] else "") + (f" {x['why']} {x['setup']}" if not x["ready"] else ""), "", "  ")))
             print("\n".join(columns([["takes", ", or ".join([" ".join(x["suffixes"])] * bool(x["suffixes"]) + [f"{' '.join(x['asked'])} with --on {x['name']}"] * bool(x["asked"]) + ["any program with --run" + (" (runs it twice, or one time with --once)" if x["runs"] == 2 else "")] * x["programs"])]]
-                                    + [[s, ", ".join(y["name"] for y in x["languages"] if y["state"] == s)] for s in backends.STATES if any(y["state"] == s for y in x["languages"])] + [["target", f"{t['id']}  {t['name']} ({t['source']})"] for t in x["targets"]])))
+                                    + [[s, ", ".join(y["name"] for y in x["languages"] if y["state"] == s)] for s in backends.STATES if any(y["state"] == s for y in x["languages"])]
+                                    + [[f"depth {y['depth']}", f"{y['can']} ({depths.STATES[y['state']]})"] for y in x["depths"]] + [["target", f"{t['id']}  {t['name']} ({t['source']})"] for t in x["targets"]])))
         if not args.json:
-            print(f"\nAny other processor, known here or not: {PROG} hardware NAME says how deep this goes for it and what to do next.")
+            print(f"\nAny other processor, known here or not: {pasteable(PROG, False)} hardware NAME says how deep this goes for it and what to do next.")
         return 0
     except Refused as err:
         print("\n".join(wrap(str(err))), file=sys.stderr)
