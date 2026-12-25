@@ -195,6 +195,10 @@ def _pct(x):
     return f"{x:.0%}" if x >= 0.095 or not x else f"{x:.1%}"
 
 
+def _reached(x):
+    return "over 100%" if x > OVER else _pct(min(1.0, x))
+
+
 def read(point, chip, cores, ghz=None) -> dict:
     """{"state", "says", "limits", "steps", "certain": [...], "uncertain": [...], "next"}: everything the page, the command and the agent tool say about a point."""
     T = point.get("seconds")
@@ -247,7 +251,7 @@ def read(point, chip, cores, ghz=None) -> dict:
     if not firm:
         state, says = "past", f"By these counts it is past {top['what']}, so the roofline can't say how much is left."
     elif over:
-        state, says = "past", f"By these counts it asks more than {over[0]['what']} gives, so that is where it most likely waits, but the count can't be right and the share isn't known. After it comes {firm['what']}, at {_pct(firm['share'])}."
+        state, says = "past", f"By these counts it asks more than {over[0]['what']} gives, so that is where it most likely waits, but the count or the ceiling is off, so the share isn't known. After it comes {firm['what']}, at {_pct(firm['share'])}."
     elif not total and point.get("ops_source") == "unknown" and share < NEAR:
         state = "between" if share >= 0.4 else "waits"
         says = f"How many operations it does isn't known, so arithmetic may be its limit. Of the limits that are known, the closest is {top['what']}, which explains {_pct(share)} of the time."
@@ -322,7 +326,7 @@ def compare(before, after) -> dict:
     ra, rb = before["reading"], after["reading"]
     if ra["limits"] and rb["limits"]:
         x, y = ra["limits"][0], rb["limits"][0]
-        out["changes"].append(f"It was at {_pct(min(1, x['share']))} of {x['what']}; now it is at {_pct(min(1, y['share']))} of {y['what']}." if x["what"] != y["what"] else f"{x['what'][:1].upper()}{x['what'][1:]}: {_pct(min(1, x['share']))} before, {_pct(min(1, y['share']))} now.")
+        out["changes"].append(f"It was at {_reached(x['share'])} of {x['what']}; now it is at {_reached(y['share'])} of {y['what']}." if x["what"] != y["what"] else f"{x['what'][:1].upper()}{x['what'][1:]}: {_reached(x['share'])} before, {_reached(y['share'])} now.")
     f = out["faster"]
     out["says"] = ("One of the two has no time." if not f else f"{_times(f)} faster." if f > 1.03 else f"{_times(1 / f)} slower." if f < 0.97 else f"The same {'number of cycles' if 'seconds_say' in out else 'time'}, within 3%.")
     return out

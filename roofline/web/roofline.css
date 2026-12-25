@@ -69,4 +69,7 @@ h3 { font: 600 13px/1.4 var(--sans); padding: 14px 16px 4px; }
 .kind.unknown::before { content: "?"; width: auto; height: auto; border: 0; color: var(--warn); font-weight: 700; }
 .help { padding: 16px 18px; display: grid; gap: 9px; overflow: auto; }
 .help h2 { font: 600 15px/1.3 var(--sans); }
-@media (max-width: 860px) { #main { grid-template: minmax(0, 3fr) minmax(0, 2fr) / minmax(0, 1fr); } #divide { display: none; } #right { border-top: 1px solid var(--border); } .controls select { max-width: 100%; } }
+@media (max-width: 860px) {                    /* one column that scrolls as a whole, so the chart keeps its height */
+  #main { display: block; overflow-y: auto; } #main .pane { overflow: visible; } #main .body { overflow: visible; }
+  #divide { display: none; } #right { border-top: 1px solid var(--border); } .controls select { max-width: 100%; } #pick { max-width: 200px; }
+}
