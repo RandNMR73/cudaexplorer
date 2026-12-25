@@ -13,9 +13,10 @@ from backends import Ready, Request  # noqa: E402
 TITLE = "A timeline or profile another tool saved"
 SUFFIXES = (".mkprof", ".json", ".txt", ".gz", ".pb", ".pprof", ".folded", ".collapsed", ".cpuprofile", ".speedscope", ".callgrind", ".csv", ".sqlite", ".pkl", ".pickle")
 DEPTHS = [
-    {"depth": 2, "names": r".", "state": "recorded", "can": "which stages took the time, who waited, and the hot functions and lines, from a file a maker's tool saved", "cannot": "why the work itself is slow: a timeline or a list of samples doesn't hold it",
-     "do": "python3 explorer.py why FILE --on trace; docs/PERF_TRACE.md lists the formats and what to run in each tool", "next": "If the tool can also export counters or stall reasons, a backend can read those: perf/ADDING_HARDWARE.md",
-     "proof": ["perf/backends/trace/tests/test_trace.py::Formats.test_any_chrome_trace", "perf/backends/trace/tests/test_samples.py::Samples.test_a_real_go_profile", "perf/backends/trace/tests/test_ml.py::Planted.test_every_answer_written_down_first_is_found", "perf/backends/trace/tests/test_counters.py::Planted.test_every_answer_written_down_first_is_found"]},
+    {"depth": 2, "names": r".", "state": "recorded", "can": "which stages took the time, who waited, why a GPU stood idle, what filled its memory, and the hot functions and lines, from a file a maker's tool saved", "cannot": "why the work itself is slow, unless the file holds counters (Nsight Compute's and rocprof's CSV): a timeline or a list of samples doesn't say",
+     "do": "`python3 explorer.py why FILE --on trace`; docs/PERF_TRACE.md lists the formats and what to run in each tool", "next": "If another tool can export counters or stall reasons, a backend can read those: perf/ADDING_HARDWARE.md",
+     "proof": ["perf/backends/trace/tests/test_trace.py::Formats.test_any_chrome_trace", "perf/backends/trace/tests/test_samples.py::Samples.test_a_real_go_profile", "perf/backends/trace/tests/test_ml.py::Planted.test_every_answer_written_down_first_is_found", "perf/backends/trace/tests/test_counters.py::Planted.test_every_answer_written_down_first_is_found",
+               "perf/backends/trace/tests/test_nsys.py::Planted.test_every_answer_written_down_first_is_found", "perf/backends/trace/tests/test_memory.py::Planted.test_every_answer_written_down_first_is_found"]},
 ]
 
 
