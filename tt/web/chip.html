@@ -3,20 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tenstorrent reports</title>
+<title>Reports · Tenstorrent</title>
 <link rel="stylesheet" href="studio_tokens.css">
 <link rel="stylesheet" href="shell.css">
 <link rel="stylesheet" href="chip.css">
 </head>
 <body>
 <header class="top">
-  <h1>Kernel explorer</h1>
-  <nav class="kinds" aria-label="Hardware"><a href="/profile/">Profiler</a><a href="/cpu/">CPU</a><a href="/ide/#p=scratch&amp;t=guest_kernel">GPU</a><a href="/amd/">AMD</a><a href="/tt/" aria-current="page">Tenstorrent</a><a href="/rtl/">RTL</a><a href="/chip/">Chip</a><a href="/embedded/">Embedded</a><a href="/timeline/">Timeline</a><a href="/launch/">Launch</a></nav>
+  <h1>Tenstorrent</h1>
+  <nav class="kinds" aria-label="Pages"></nav>
   <select class="field" id="report" aria-label="Report"></select>
   <select class="field" id="run" aria-label="Program"></select>
   <span class="grow"></span>
   <a class="btn quiet" href="./">Write a kernel</a>
-  <button class="btn quiet" id="theme" aria-label="Light or dark">◐</button>
+  <button class="btn quiet" id="commands" title="Commands">⌘K</button>
+  <button class="btn quiet" id="help" aria-label="Help">?</button>
 </header>
 <main id="main">
   <section class="pane" aria-label="View"><div class="head"><div class="tabs" id="tabs"></div><span class="grow"></span><span id="tools"></span></div>
@@ -28,6 +29,7 @@
 <dialog id="open" aria-label="Open a report"><form method="dialog" class="help"><h2>Open a report</h2>
   <p class="muted">A tt-metal profiler folder, any file in it, or a NoC trace (.json) on this Mac.</p>
   <p class="row"><input class="field" id="path" aria-label="Path" placeholder="~/tt-metal/generated/profiler/reports/…" spellcheck="false"><button class="btn main" value="go">Open</button></p></form></dialog>
+<dialog id="about" aria-label="Help"></dialog>
 <script src="shell.js"></script>
 <script src="chip.js"></script>
 </body>

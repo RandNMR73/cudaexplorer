@@ -56,15 +56,37 @@
 .src .r > :nth-child(3) { white-space: pre; }
 .src .r.at { background: var(--hit); box-shadow: inset 2px 0 0 var(--accent); }
 #run { width: min(720px, calc(100vw - 32px)); max-height: 88vh; }
-#run form, #run .job { padding: 18px 22px 22px; display: grid; gap: 12px; }
+:is(#run, #start) form, #run .job { padding: 18px 22px 22px; display: grid; gap: 12px; }
 #run h2 { font-size: 15px; }
-#run label { display: grid; gap: 4px; font-weight: 600; } #run label.r { display: flex; gap: 8px; font-weight: 400; align-items: baseline; }
-#run fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 5px; } #run legend { font-weight: 600; margin-bottom: 4px; }
-#run .field { width: 100%; height: 32px; } #command { font-family: var(--code); }
+:is(#run, #start) label { display: grid; gap: 4px; font-weight: 600; } :is(#run, #start) label.r { display: flex; gap: 8px; font-weight: 400; align-items: baseline; }
+:is(#run, #start) fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 5px; } :is(#run, #start) legend { font-weight: 600; margin-bottom: 4px; }
+:is(#run, #start) .field { width: 100%; height: 32px; } #command { font-family: var(--code); } :is(#run, #start) [hidden] { display: none; } .hint { font-weight: 400; }
 .btn.small { height: 22px; padding: 0 8px; font-size: 12px; }
 .exact { background: var(--bg); border: 1px solid var(--border); border-radius: var(--r1); padding: 9px 11px; font: 12px/1.5 var(--code); overflow-wrap: anywhere; white-space: pre-wrap; margin: 0; }
 .output { height: 240px; overflow: auto; }
 @media (max-width: 900px) {
-  #main { grid-template: minmax(0, 3fr) minmax(0, 2fr) / minmax(0, 1fr); } #divide { display: none; } #right { border-top: 1px solid var(--border); }
+  #main { grid-template: minmax(0, 3fr) minmax(0, 2fr) / minmax(0, 1fr); } #divide { display: none; } #main:has(#start) { grid-template-rows: minmax(0, 4fr) minmax(0, 1fr); } #right { border-top: 1px solid var(--border); }
   #pick { max-width: 240px; } #answer > section { padding: 12px 12px 14px; } .t .why { display: none; }
 }
+.btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+
+/* the flame graph. Your code has the colour; everything else is grey. In a comparison: less is blue, more is orange, and grey is no clear change. */
+.fscroll { margin-top: 8px; max-height: 400px; overflow: hidden auto; }
+.flame { position: relative; overflow: hidden; }
+.fbox { position: absolute; height: 20px; padding: 0 5px; font: 11.5px/20px var(--sans); color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; border-radius: 2px; background: var(--chip); }
+.fbox.own, .fkey.own { background: color-mix(in srgb, var(--s1) 42%, var(--bg)); }
+.fbox.other, .fkey.other, .fbox.same, .fkey.same { background: color-mix(in srgb, var(--muted) 26%, var(--bg)); }
+.fbox.part, .fkey.part { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--muted) 22%, var(--bg)) 0 3px, var(--bg) 3px 6px); }
+.fbox.less { background: color-mix(in srgb, var(--s1) 26%, var(--bg)); } .fbox.less.far, .fkey.less { background: color-mix(in srgb, var(--s1) 48%, var(--bg)); }
+.fbox.more { background: color-mix(in srgb, var(--s2) 26%, var(--bg)); } .fbox.more.far, .fkey.more { background: color-mix(in srgb, var(--s2) 48%, var(--bg)); }
+.fbox:hover, .fbox.on { box-shadow: inset 0 0 0 1.5px var(--fg); }
+.fbox:focus-visible { outline-offset: -2px; }
+.fbox.dim { opacity: .35; } .fbox.hit { font-weight: 600; box-shadow: inset 0 -2px 0 var(--fg); }
+.legend i.fkey { width: 12px; height: 12px; border: 0; border-radius: 2px; }
+.step.fsaid { min-height: 70px; }
+.fcrumbs { overflow-wrap: anywhere; margin-top: 4px; }
+.fover { margin-bottom: 8px; } .fover svg { display: block; width: 100%; cursor: crosshair; }
+.fover text { font: 11px var(--sans); fill: var(--muted); } .fover line.g { stroke: var(--grid); } .fover line.hair { stroke: var(--muted); } .fover line.at { stroke: var(--fg); stroke-width: 1.5; }
+.tools .btn[aria-pressed="true"] { background: var(--hit); }
+.tools .field { height: 24px; max-width: 100%; }
+#answer details summary { cursor: pointer; margin-top: 10px; }

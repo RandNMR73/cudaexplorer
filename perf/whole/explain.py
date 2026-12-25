@@ -1,22 +1,31 @@
 """Runs a whole program and says where its time went, from start to end. See docs/PERF_WHOLE.md."""
 from __future__ import annotations
 
+import collections
+import contextlib
 import hashlib
 import json
 import os
 import platform
+import shlex
+import stat
 import statistics
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
 from pathlib import Path
 
+import flame as F
+
 from . import advice as A
+from . import memory as M
 from . import others
 from . import path as P
+from . import power
 from . import recorder
 from . import records as R
 from .names import Names
@@ -36,7 +45,7 @@ class Failed(Exception):
 
 def build():
     """The library and the starter, built once for this version of their source."""
-    key = hashlib.sha256((HERE / "watch.c").read_bytes() + (HERE / "start.c").read_bytes()).hexdigest()[:16]
+    key = hashlib.sha256((HERE / "watch.c").read_bytes() + (HERE / "memory.h").read_bytes() + (HERE / "start.c").read_bytes()).hexdigest()[:16]
     out = CACHE / key
     if not (out / "start").exists():
         out.mkdir(parents=True, exist_ok=True)
@@ -54,12 +63,24 @@ def counted(file) -> dict:
     return {k: int(v) for k, v in (x.split() for x in Path(file).read_text().splitlines() if len(x.split()) == 2)}
 
 
+SAID = collections.deque(maxlen=3)       # the last lines the program printed, when they pass through here
+
+
 def run(args, env=None):
-    """Start one of our own runs. The program's output goes to stderr with everything else a backend prints."""
+    """Start one of our own runs. The program's output goes to stderr with everything else a backend prints. When that is a pipe already, as it is for an agent
+    and for the page, its last lines are kept on the way; a terminal or a file is left alone, since a pipe instead could change what the program does."""
     stdin = None if sys.stdin and sys.stdin.isatty() else subprocess.DEVNULL
-    proc = subprocess.Popen(list(map(str, args)), env=env, stdin=stdin)
+    piped = stat.S_ISFIFO(os.fstat(2).st_mode)
+    proc = subprocess.Popen(list(map(str, args)), env=env, stdin=stdin, **({"stdout": subprocess.PIPE, "stderr": subprocess.STDOUT} if piped else {}))
+    reader = threading.Thread(target=pass_on, args=(proc.stdout,), daemon=True)
+    if piped:
+        SAID.clear()
+        reader.start()
     try:
-        return proc.wait(LIMIT)
+        code = proc.wait(LIMIT)
+        if piped:
+            reader.join(1)              # a child it left behind can hold the pipe open
+        return code
     except subprocess.TimeoutExpired as err:
         proc.terminate()
         try:
@@ -72,6 +93,22 @@ def run(args, env=None):
         raise
 
 
+def pass_on(pipe):
+    rest = b""
+    for some in iter(lambda: pipe.read1(65536), b""):
+        with contextlib.suppress(OSError):
+            os.write(2, some)
+        *lines, rest = (rest + some).split(b"\n")
+        SAID.extend(x for x in lines if x.strip())
+        rest = rest[-2000:]
+    if rest.strip():
+        SAID.append(rest)
+
+
+def last_said() -> str:
+    return " / ".join(x[-300:].decode("utf-8", "replace").strip() for x in SAID)[-600:]
+
+
 def watching(logs) -> dict:
     """The environment of the watched run. Node programs load a file of ours that notes their lines."""
     return dict(os.environ, PERF_WHOLE_DIR=str(logs), NODE_OPTIONS=" ".join([os.environ.get("NODE_OPTIONS", ""), f'--require "{HERE / "watch.cjs"}"']).strip())
@@ -79,13 +116,21 @@ def watching(logs) -> dict:
 
 def plain(starter, command, tmp, env=None) -> dict:
     """Run it and wait, with nothing added unless `env` says so."""
+    meter = power.machine()
+    before = meter.read() if meter else None
     code = run([starter, "plain", f"{tmp}/plain", *command], env)
     if not Path(f"{tmp}/plain").exists():
         raise Failed(f"It couldn't be started (code {code}).")
     c = counted(f"{tmp}/plain")
     c["seconds"] = (c["end"] - c["start"]) * R.TICK
+    c["around"] = power.parts(before, meter.read()) if meter else []
+    if meter:
+        meter.close()
+    if c["status"]:
+        c["said"] = last_said()
     if c["status"] and env is None:              # with --once there is no second try, so what it did is explained all the same
-        raise Failed(f"The program ended with an error, code {c['status']}, before anything was added to it. Its own messages are above.")
+        raise Failed(A.failure(Path(command[0]).name, c["status"], c["said"]) + ("" if c["said"] else " Its own messages are above.") + " Nothing was explained, and nothing had been added to it yet. "
+                     f"To see where its time went until then, which starts it once more: `cd {shlex.quote(os.getcwd())} && python3 {shlex.quote(str(HERE.parents[1] / 'explorer.py'))} why --on cpu --once --run {shlex.join(command)}`")
     return c
 
 
@@ -224,7 +269,7 @@ class Work:
                 self.parts.append(((rest - fault_time) * t / whole, "system", "other work in the kernel", "sampled", p, tid, s, None))
 
         whole = sum(user.values())
-        for s, t in user.items():
+        for s, t in user.items() if whole else ():                       # every sample can have been in the kernel
             cause, item = self.kind(p, s)
             self.parts.append((in_user * t / whole, cause, item, "sampled", p, tid, s, None))
         if not whole and in_user:
@@ -292,7 +337,7 @@ class Work:
             return "overhead", "memory allocation"
         if any(f in GC or f.startswith(("runtime.gc", "v8::internal::Heap::CollectGarbage", "v8::internal::MarkCompact")) for f in functions):
             return "overhead", "garbage collection"
-        if any(b == "dyld" for b in near) or any(f in ("dlopen", "dlopen_from") for f in functions):
+        if next((b for b in near if not b.startswith("libsystem_")), "") == "dyld" or any(f in ("dlopen", "dlopen_from") for f in functions):
             return "launch", "loading libraries"
         python = any("ython" in os.path.basename(i[1]) for i in n.images)
         if python:
@@ -351,7 +396,8 @@ def why(request) -> dict:
             env = watching(logs)
             code = run([starter, "watched", f"{tmp}/watched", library, *command], env)
             if code:
-                raise Failed(f"The program worked alone, but ended with code {code} while it was watched. It may refuse a library being loaded into it.")
+                raise Failed(f"The program worked alone, but ended with code {code} while it was watched. It may refuse a library being loaded into it, or not take being run twice."
+                             + (f" The last it said: {last_said()}" if last_said() else ""))
         said = [x.split() for x in Path(f"{tmp}/watched").read_text().splitlines()]
         begun = next((int(x[1]) * R.TICK for x in said if x[0] == "exec"), None)
         pid = next((int(x[1]) for x in said if x[0] == "pid"), None)
@@ -366,9 +412,9 @@ def answer(request, command, base, cost, added, load, logs, begun, pid, states, 
                 states.faults[tid] = [(a, b, A.OURS if p.log <= at < p.log + R.LOG_SIZE else name, at) for a, b, name, at in rows]
     processes = [p for p in processes if p.loaded >= (begun or 0)]
     if not processes or processes[0].pid != pid:
-        return outside(request, command, base, load, runs)
+        return with_failure(outside(request, command, base, load, runs), command, base)
     others.node(processes, logs)
-    return inside(request, command, base, cost, added, load, processes, begun, states, why_not, runs)
+    return with_failure(inside(request, command, base, cost, added, load, processes, begun, states, why_not, runs), command, base)
 
 
 def own_start(steps, run_, added):
@@ -416,6 +462,15 @@ def subject(request, command):
 
 def failed(base) -> list:
     return [f"The program ended with an error, code {base['status']}. This explains what it did until then."] if base["status"] else []
+
+
+def with_failure(rec, command, base) -> dict:
+    """The record of a program that ended with an error says so before anything else."""
+    if base["status"]:
+        said = base.get("said", "")
+        rec["failed"] = {"code": base["status"], "said": said}
+        rec["answer"] = f"{A.failure(Path(command[0]).name, base['status'], said)} Until then: {rec['answer']}"
+    return rec
 
 
 def outside(request, command, base, load, runs) -> dict:
@@ -494,6 +549,7 @@ def inside(request, command, base, trivially, added, load, processes, begun, sta
         explained = 1.0
     unexplained = 1 - explained if 1 - explained > 1e-9 else 0.0            # less is only rounding
     operations = A.operations(run_, names, at, steps, wall)
+    flame, memory = drawn(run_, names, parts, by_item, wall)
     lines = [{"file": f, "line": n, "share": min(1.0, sum(c.values()) / wall), "source": "sampled" if set(c) & {"compute", "overhead", "unexplained"} else "measured",
               "causes": [{"id": i, "share": min(1.0, v / sum(c.values()))} for i, v in c.most_common(4) if i in A.CAUSES], **({"function": name} if (name := inside_of[f, n].most_common(1)[0][0]) else {})}
              for (f, n), c in sorted(by_line.items(), key=lambda x: -sum(x[1].values()))[:20] if sum(c.values()) > 0]
@@ -502,8 +558,9 @@ def inside(request, command, base, trivially, added, load, processes, begun, sta
     spans = A.spans(steps, called, wall, begun)
     ranked = sorted(((v, c, i) for (c, i), v in by_item.items() if c), reverse=True)
     import attempts                     # late: it loads the whole command
-    top = A.largest(ranked, item_line, wall, attempts.crowded({"units": units, "target": {"cores": os.cpu_count()}}))
-    answer = A.sentence(*top, wall, unexplained, by_cause)
+    crowded = attempts.crowded({"units": units, "target": {"cores": os.cpu_count()}})
+    top = A.largest(ranked, item_line, wall, crowded)
+    answer = A.sentence(*top, ranked, wall, unexplained, by_cause)
     seen = [p for p in processes]
     often = "twice" if runs == 2 else "three times, because a recording failed"
     caveats = [f"It ran once, watched, as --once asks: {seconds(wall)}. How long it takes with nothing added isn't known; it can be shorter." if once else
@@ -529,8 +586,37 @@ def inside(request, command, base, trivially, added, load, processes, begun, sta
             "subject": subject(request, command), "workload": {"inputs": {"command": " ".join(command)}, "generated": False},
             "metric": {"name": "wall time while watched" if once else "wall time", "unit": "s", "value": base["seconds"], "low": base["seconds"], "high": base["seconds"], "samples": 1,
                        "source": "measured"}, "limit": None, "causes": causes, "unexplained": unexplained, "units": units, "moves": [], "spans": spans,
-            "timeline": {"aligned": True, "complete": False, "path": True}, **A.energy(base, once, len(run_.by_pid) > 1), "operations": operations, "overheads": overheads,
-            "lines": lines, "advice": A.advise(ranked, item_line, wall, item_function), "caveats": caveats, "answer": answer}
+            "timeline": {"aligned": True, "complete": False, "path": True}, **power.of(base, once, run_, work, at, base["around"]), "operations": operations, "overheads": overheads,
+            "lines": lines, "advice": A.advise(ranked, item_line, wall, item_function, crowded), "caveats": caveats, "answer": answer,
+            **({"memory": memory} if memory else {}), "flame": flame}
+
+
+def drawn(run, names, parts, by_item, wall) -> tuple:
+    """(flame, the record's memory): where the time went, and the memory, by the calls that led there."""
+    maker, paths = F.Maker(), {}
+
+    def path(p, stack):
+        if (p, stack) not in paths:
+            paths[p, stack] = M.frames_of(names[p], p.stacks[stack], plumbing=False)
+        return paths[p, stack]
+    time, on = defaultdict(lambda: [0.0, 0.0]), defaultdict(lambda: [0.0, 0.0])
+    for t, cause, item, _, p, _, stack, _ in parts:
+        if t > 0:
+            rows = path(p, stack) if stack in p.stacks else []
+            time[maker.stack([*rows, *([(item, "", 0, "part")] if cause != "compute" or not rows else [])])][0] += t
+    missing = wall - sum(v for v, _ in time.values())
+    if missing > 0.001 * wall:
+        time[maker.stack([("unexplained", "", 0, "part")])][0] += missing
+    for p in run.all:
+        for rows in p.samples.values():
+            for x, y in zip(rows, rows[1:]):
+                used = max(0.0, y.user - x.user) + max(0.0, y.system - x.system)
+                if used and x.stack in p.stacks:
+                    on[maker.stack(path(p, x.stack))][0] += used
+    memory = M.explain(run.all, names, maker, run.start)
+    maker.width("time", "Time, start to end", "s", "sampled", time, "The path from the program's start to its end, waiting included. It adds up to the wall time while watched.", total=wall)
+    maker.width("busy", "Processor time, all threads", "s", "sampled", on, "Time on a core, over every thread: more than the wall time when several ran at once.")
+    return maker.done(), memory
 
 
 def functools_line(names):

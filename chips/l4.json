@@ -4,6 +4,7 @@
  "maker": "NVIDIA",
  "kind": "gpu",
  "page": "/ide/",
+ "die": "die-ad104",
  "about": "A 72 W data center card with 58 SMs and 24 GB of memory, the cheapest NVIDIA GPU this explorer runs on.",
  "units": [
   {

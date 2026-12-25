@@ -6,6 +6,7 @@ import { writeFileSync, readFileSync, existsSync } from "node:fs";
 const [chrome, base, tmp, pictures] = process.argv.slice(2);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const app = spawn(chrome, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${tmp}/profile`, "--no-first-run", "--no-default-browser-check", "--disable-background-networking", "--window-size=1440,900", "about:blank"], { stdio: "ignore" });
+spawn(new URL("keep.sh", import.meta.url).pathname, [`${tmp}/profile`], { stdio: ["pipe", "ignore", "ignore"], detached: true });      // ends the browser even when this test is killed
 let bad = 0, socket;
 const stop = async (code) => { try { socket?.close(); } catch {} app.kill(); await Promise.race([new Promise((r) => app.once("exit", r)), wait(4000)]); process.exit(code); };
 process.on("uncaughtException", (e) => { console.error(e); stop(1); });
