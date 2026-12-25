@@ -90,8 +90,8 @@ class Chip:
     def said(self, unit, name, key, unit_of="bytes", note=None):
         self.fact(unit, name, int(ask.sysctl(key, "0")), unit_of, "documented", f"sysctl {key}", note=note)
 
-    def unknown(self, unit, name, why, source="nothing found"):
-        self.fact(unit, name, None, None, "unknown", source, note=why)
+    def unknown(self, unit, name, why, source="nothing found", level=None):
+        self.fact(unit, name, None, None, "unknown", source, note=why, level=level)
 
     def got(self, key, core):
         g = self.asked.get(key, {}).get("cores", {}).get(core)
@@ -109,10 +109,10 @@ class Chip:
         """One point of an answer as a fact. per(cycles) turns cycles into something else, such as bytes a cycle."""
         g, d = self.got(key, core)
         if not g:
-            return self.unknown(unit, name, d.get("refused", {}).get(core) or "Not measured yet.", "python3 chips/measure_mac.py")
+            return self.unknown(unit, name, d.get("refused", {}).get(core) or "Not measured yet.", "python3 chips/measure_mac.py", more.get("level"))
         p = next((p for p in g["points"] if p["x"] == x), None)
         if not p or not p["steady"]:
-            return self.unknown(unit, name, "It didn't hold still while it was measured.", d["again"])
+            return self.unknown(unit, name, "It didn't hold still while it was measured.", d["again"], more.get("level"))
         f = per or (lambda c: c)
         low, high = sorted((f(p["low"]), f(p["high"])))
         return self.fact(unit, name, round(f(p["cycles"]), 3), unit_of, "measured", d["again"], spread=[round(low, 3), round(high, 3)], note=" ".join(x for x in (note, x and x > self.mac["cores"][core]["l1d"] and self.noise(key, g)) if x), **self.mark(d), **more)
@@ -153,6 +153,21 @@ def instructions(c, unit, core, rows, timing, engine, set_):
             c.fact(unit, what, round(turn(got[0]), 3), unit_of, "measured", source, spread=[round(min(ends[0], round(turn(got[0]), 3)), 3), round(max(ends[1], round(turn(got[0]), 3)), 3)], note="The best sample; the spread goes to the middle one.", **where, **link)
 
 
+CLOCKS = {"P": "voltage-states5-sram", "E": "voltage-states1-sram"}      # the power manager's tables: pairs of a clock and a voltage, 4 bytes each
+
+
+def highest_clock(core, said=None):
+    """(GHz, the table's name) of the fastest step macOS has for this kind of core, or (None, name). Nothing but that one table is read from ioreg's answer."""
+    name = CLOCKS[core]
+    if said is None:
+        said = ask.subprocess.run(["/usr/sbin/ioreg", "-r", "-n", "pmgr", "-d1", "-w0", "-l"], capture_output=True, text=True).stdout
+    m = ask.re.search(rf'"{name}" = <([0-9a-f]+)>', said)
+    raw = bytes.fromhex(m[1]) if m and len(m[1]) % 16 == 0 else b""
+    top = max((int.from_bytes(raw[i:i + 4], "little") for i in range(0, len(raw), 8)), default=0)
+    top *= 1000 if top < 100_000_000 else 1                     # in Hz up to the M3, in kHz from the M4 on
+    return (round(top / 1e9, 3), name) if 5e8 < top < 1e10 else (None, name)
+
+
 def make(asked):
     mac = ask.here()
     c = Chip(mac, asked)
@@ -178,7 +193,11 @@ def make(asked):
         if clocks:
             d = next(d["cores"][core] for d in asked.values() if core in d.get("cores", {}))
             c.fact(f"{k}_core", "Clock while measuring", max(clocks), "GHz", "measured", "python3 chips/measure_mac.py", spread=[min(clocks), max(clocks)], note="The highest seen over all questions here; the spread is every question. macOS lowers it when the Mac is warm or busy.", **c.mark(d))
-        c.unknown(f"{k}_core", "Highest clock", "Apple doesn't state it, and macOS doesn't report it.")
+        top, table = highest_clock(core)
+        if top:
+            c.fact(f"{k}_core", "Highest clock", top, "GHz", "documented", f"ioreg -r -n pmgr -d1 -w0 -l: {table}", note="The last step of the table macOS sets the clock from. Apple's own pages don't state it. With several cores busy, or a warm Mac, it stays lower.")
+        else:
+            c.unknown(f"{k}_core", "Highest clock", "Apple doesn't state it, and this macOS has no table of clocks for it.")
         if timing:
             c.fact(f"{k}_front", "No-ops handled in a cycle", timing["width"][core], "a cycle", "measured", "python3 explorer.py isa --measure", note="How wide the front of the core is, from two long runs of no-ops. The atlas kept no spread for it.", when=timing["date"], on=timing["chip"])
         if core == "P" and old:
@@ -207,15 +226,15 @@ def make(asked):
                 c.fact("p_ls", name_, round(old[field], 1), "cycles", "measured", "cpu/isa/tests/costs_apple_m3.json", note=note_ + " From the performance tool's calibration, which kept no spread.", when="2026-12-23", on=old["chip"])
         c.said(f"{k}_l1d", "Size", f"{key}.l1dcachesize")
         c.said(f"{k}_l1d", "Line", "hw.cachelinesize", note="macOS gives one size for the whole chip.")
-        c.point(f"{k}_l1d", "Load latency", "load", core, 32768, note="From one load to the next that needs its value, over 32 KB.")
-        c.point(f"{k}_l1d", "Read by one core", "read", core, 32768, lambda v: 128 / v, "bytes/cycle")
+        c.point(f"{k}_l1d", "Load latency", "load", core, 32768, note="From one load to the next that needs its value, over 32 KB.", level=f"{k}_l1d.latency")
+        c.point(f"{k}_l1d", "Read by one core", "read", core, 32768, lambda v: 128 / v, "bytes/cycle", level=f"{k}_l1d.bandwidth")
         c.point(f"{k}_l1d", "Written by one core", "write", core, 32768, lambda v: 128 / v, "bytes/cycle")
         c.unknown(f"{k}_l1d", "Ways", "macOS doesn't report it, and it isn't measured yet.")
         c.said(f"{k}_l2", "Size", f"{key}.l2cachesize")
         c.said(f"{k}_l2", "Cores that share it", f"{key}.cpusperl2", None)
         at = 1 << 20
-        c.point(f"{k}_l2", "Load latency", "load", core, at, note="In random order over 1 MB, so a few loads still hit L1.")
-        c.point(f"{k}_l2", "Read by one core", "read", core, at, lambda v: 128 / v, "bytes/cycle", note="In order over 1 MB.")
+        c.point(f"{k}_l2", "Load latency", "load", core, at, note="In random order over 1 MB, so a few loads still hit L1.", level=f"{k}_l2.latency")
+        c.point(f"{k}_l2", "Read by one core", "read", core, at, lambda v: 128 / v, "bytes/cycle", note="In order over 1 MB.", level=f"{k}_l2.bandwidth")
         c.point(f"{k}_l2", "Written by one core", "write", core, at, lambda v: 128 / v, "bytes/cycle", note="In order over 1 MB.")
         c.unknown(f"{k}_l2", "Ways", "macOS doesn't report it, and it isn't measured yet.")
         c.said(f"{k}_tlb", "Page", "hw.pagesize")
@@ -231,7 +250,7 @@ def make(asked):
     documented(c, mac["id"])
     for core in mac["cores"]:
         name = CORES[core].lower()
-        c.point("memory", f"Load latency from an {name} core" if name[0] == "e" else f"Load latency from a {name} core", "load", core, 1 << 27, note="In random order over 128 MB. It includes looking up the page.")
+        c.point("memory", f"Load latency from an {name} core" if name[0] == "e" else f"Load latency from a {name} core", "load", core, 1 << 27, note="In random order over 128 MB. It includes looking up the page.", **({"level": "mem.latency"} if core == "P" else {}))
         c.point("memory", f"Read by one {name} core", "read", core, 1 << 27, lambda v: 128 / v, "bytes/cycle", note="In order over 128 MB. Cycles are that core's own.")
         c.point("memory", f"Written by one {name} core", "write", core, 1 << 27, lambda v: 128 / v, "bytes/cycle", note="In order over 128 MB. Cycles are that core's own.")
         c.curve("memory", "Load latency by size, in random order", "load", core)

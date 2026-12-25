@@ -69,7 +69,7 @@
   function go(i) {
     const f = S.built.functions.find((x) => i >= x.start && i < x.end);
     if ($("kernel").value && $("kernel").value !== f?.id) { $("kernel").value = ""; list(); }
-    S.list.row(i - S.from).scrollIntoView({ block: "center" });
+    KX.show(S.list.row(i - S.from), "center");
     const r = S.built.rows[i];
     waited(r); if (r.line) { point(r.line, true); S.ed.revealLineInCenterIfOutsideViewport(r.line); }
   }
@@ -279,7 +279,7 @@
       h("div", { class: "bar2" }, go_wave, h("span", {}, `${at}. Steps ${num(p.from)} to ${num(p.from + p.steps.length - 1)} of ${num(w.steps)}`), h("span", { class: "grow" }),
         h("button", { class: "btn", disabled: p.from === 0, onclick: () => move(p.from - 1) }, "Before"), h("button", { class: "btn", disabled: p.from + p.steps.length >= w.steps, onclick: () => move(p.from + p.steps.length + PAGE / 4) }, "After")),
       h("table", { class: "t left stept" }, h("thead", {}, h("tr", {}, [timed ? "Cycle" : "Step", timed ? "Took" : "Lanes on", "Line", "Instruction", "What it did"].map((t) => h("th", {}, t)))), h("tbody", {}, p.steps.map((x) => step_row(x, timed, move)))));
-    requestAnimationFrame(() => { const row = $("steplist")?.querySelector(".now"); row?.scrollIntoView({ block: "nearest" }); if (T.keep) $("steplist")?.focus({ preventScroll: true }); T.keep = false; });
+    requestAnimationFrame(() => { const row = $("steplist")?.querySelector(".now"); KX.show(row); if (T.keep) $("steplist")?.focus({ preventScroll: true }); T.keep = false; });
     T.keep = document.activeElement?.id === "steplist";
     return { tools: trace_tools("waves"), body: [...trace_notes(), h("div", { class: "regs wide" }, left, right)] };
   }
@@ -503,7 +503,7 @@
     const only = h("select", { class: "field", "aria-label": "Show", onchange: (e) => { S.only = e.target.value; fill(); } }, h("option", { value: "all" }, `All ${ops.length}`),
       Object.entries(S.state.kinds).filter(([k]) => count(k)).map(([k, t]) => h("option", { value: k, selected: k === S.only }, `${t} (${count(k)})`)));
     fill(); side.replaceChildren(detail(S.op));
-    requestAnimationFrame(() => names.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "center" }));
+    requestAnimationFrame(() => KX.show(names.querySelector('[aria-current="true"]'), "center"));
     return { tools: [find, " ", only], body: h("div", { class: "isa" }, names, side) };
   }
 
@@ -549,7 +549,7 @@
 
   const fatal = (e) => { $("editor").querySelector(":scope > .empty")?.remove(); $("out").replaceChildren(h("div", { class: "error" }, e.message || "The editor didn't load. Reload the page.")); };
   try { S.state = await call("state"); } catch (e) { return fatal(e); }
-  if (!S.state.status.ready) return $("out").replaceChildren(h("div", { class: "empty" }, h("b", {}, "One step left"), `This needs ${S.state.status.missing.join(", and ")}. Then reload.`));
+  if (!S.state.status.ready) return $("editor").replaceChildren(h("div", { class: "empty" }, h("b", {}, "One step left"), `This needs ${S.state.status.missing.join(", and ")}. Then reload.`));
   const setup = store.get("amd.setup", {}), chips = S.state.chips;
   $("lang").append(...Object.entries(S.state.langs).map(([id, l]) => h("option", { value: id }, l.label)));
   $("chip").append(...Object.entries(chips).map(([id, c]) => h("option", { value: id }, `${c.label} (${c.family})`)));
@@ -573,7 +573,7 @@
   $("flags").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.metaKey) e.target.blur(); });
   $("build").onclick = build; $("steps").onclick = () => (L.on ? leave() : enter());
   const about = () => {
-    $("about").replaceChildren(h("div", { class: "help" }, h("h2", {}, "AMD GPU explorer"),
+    $("about").replaceChildren(h("div", { class: "help" }, h("h2", {}, "AMD GPU"),
       h("p", {}, "Write a kernel in OpenCL C or HIP. It is built for the GPU you choose by the Clang in Homebrew's LLVM, with nothing of ROCm. gpu.h goes in front of your source: it has the work-item functions, barriers, atomics and the usual maths."),
       h("h3", {}, "How far to trust it"), h("p", {}, "The assembly, bytes, registers and waves are the compiler's own, for a build of this source with these flags. ROCm's compiler is a different version and may choose differently. Nothing runs on a GPU here, so there are no times."),
       h("h3", {}, "Run"), h("p", {}, "AMD's emulator, rocjitsu, runs the kernel on made-up numbers and counts what each instruction did. Set a buffer's length, a value, the grid or the group above the results."),
@@ -591,8 +591,8 @@
   const rerun = () => { if (L.on || !S.built) return; pickTab("run"); go_run(); };
   const open = KX.palette(() => [["Build", build, "⌘↵"], ["Run in the emulator", () => { leave(); rerun(); }, "R"], ["Write a run down step by step", () => { leave(); retrace(); }, "T"], [L.on ? "Back to the kernel" : "Compiler steps", steps, "S"], ...(L.on ? L.view.commands() : []), ...TABS.map(([id, l], i) => ["Show " + l.toLowerCase(), () => { leave(); pickTab(id); }, String(i + 1)]),
     ...Object.entries(chips).map(([id, c]) => ["Build for " + c.label, () => { $("chip").value = id; build(); }]), ...examples.map((x) => ["Open example " + x.id, () => load(x.source, x.lang, x.id)]),
-    ["Switch light and dark", KX.flip], ["Reset the layout", () => { Object.assign(lay, { a: .42, top: .6 }); apply(); }], ["Open the CPU explorer", () => (location.href = "/cpu/")],
-    ["Open the GPU explorer", () => (location.href = "/ide/#p=scratch&t=guest_kernel")], ["Open the Tenstorrent explorer", () => (location.href = "/tt/")], ["Help", about, "?"]]);
+    ["Switch light and dark", KX.flip], ["Reset the layout", () => { Object.assign(lay, { a: .42, top: .6 }); apply(); }], 
+    ["Help", about, "?"]]);
   $("commands").onclick = open;
   KX.keys({ "mod+enter": build, "mod+k": open, s: steps, r: rerun, t: retrace, "?": about, "shift+?": about, ...Object.fromEntries(TABS.map(([id], i) => [String(i + 1), () => { if (!L.on) pickTab(id); }])) });
 

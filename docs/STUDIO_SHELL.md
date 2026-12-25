@@ -30,11 +30,25 @@ pane is dropped on it and when it sizes the dock, and `welcome.js` says where it
 
 Nothing was dropped. A phone keeps upstream's layout. The paper, dusk, ember and high-contrast themes keep upstream's colours.
 
+## The pages as one
+
+`CALLED` in `cpu/control.py` has each page's name, a line about it and its place. The server writes the bar, the title and the heading from it, and
+`python3 explorer.py status --json` gives `names` and `about` to other programs. A new page needs one row there and an empty
+`<nav class="kinds"></nav>` in its header; `explorer_tests/test_pages.py` fails without them. Every page has `?` for help, `⌘K` for commands and for the
+other pages, and `◐` for light and dark. Each follows the system, and a change in one is in all of them at once.
+
+## Build a kernel of your own from the GPU page
+
+`/ide/` is a recording, and Build says so. *Build your own kernel…* starts a studio that compiles (`uv run local.py --cpu`, see [local.md](local.md)). On a
+Mac its compiler runs in your own Modal account, which bills it. The page shows the account and the price, and starts nothing until you agree to both.
+It stops only a studio it started. `gpu/studio_here.py` does this.
+
 ## See it without CUDA
 
     python3 studio/recorded/serve.py
 
-It serves the real interface from this checkout with recorded replies for upstream's example kernel. Nothing compiles or
+It serves the real interface from this checkout with recorded replies for upstream's example kernel. A few of upstream's sentences promise what only
+its own site has, such as free runs on its GPU; `serve.py` replaces those. Nothing compiles or
 runs in it, and a call that was not recorded says so. For a studio that compiles, see [local.md](local.md): x86-64 Linux with
 the CUDA toolkit, or a Mac with a Modal account, which bills for its container.
 

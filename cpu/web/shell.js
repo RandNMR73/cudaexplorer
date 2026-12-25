@@ -20,6 +20,7 @@ window.KX = (() => {
   }
   const key = document.documentElement.dataset.key;
   const base = document.documentElement.dataset.api;
+  const me = document.documentElement.dataset.me || "explorer.py";      // how a command to this explorer starts: with its whole path
   async function call(name, body) {
     let r;
     try {
@@ -34,14 +35,27 @@ window.KX = (() => {
     set(k, v) { try { localStorage.setItem("kx." + k, JSON.stringify(v)); } catch { /* private window: settings last one visit */ } },
   };
 
-  const themed = [];
+  /* Light or dark: the system's, unless a person chose the other one here. Every open page follows both at once. Choosing the system's own again goes back to following it. */
+  const themed = [], system = matchMedia("(prefers-color-scheme: light)"), itsOwn = () => (system.matches ? "light" : "dark");
   function theme(name) {
-    const want = name || store.get("theme", matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+    if (name) store.set("theme", name === itsOwn() ? null : name);
+    const want = name || store.get("theme", null) || itsOwn();
+    if (document.documentElement.dataset.theme === want && document.documentElement.dataset.themed) return;
     document.documentElement.dataset.theme = want;
-    if (name) store.set("theme", name);
+    document.documentElement.dataset.themed = "1";
     themed.forEach((f) => f(want));
+    document.querySelectorAll("canvas").forEach((c) => c.paint?.());
   }
   const flip = () => theme(document.documentElement.dataset.theme === "light" ? "dark" : "light");
+  /* f(theme) is called on each change: for what is drawn with colours worked out in advance. */
+  const onTheme = (f) => themed.push(f);
+  system.addEventListener("change", () => theme());
+  addEventListener("storage", (e) => { if (e.key === "kx.theme" || e.key === null) theme(); });
+  const bar = document.querySelector("header.top");
+  if (bar && !$("theme")) {
+    const button = h("button", { class: "btn quiet", id: "theme", title: "Light or dark", "aria-label": "Switch light and dark", onclick: flip }, "◐");
+    if ($("commands")) $("commands").before(button); else bar.append(button);
+  }
 
   function editor(host, { onChange, onLine }) {
     return new Promise((done, fail) => {
@@ -61,8 +75,9 @@ window.KX = (() => {
           host.replaceChildren();
           const ed = monaco.editor.create(host, { value: "", language: "kx-c", fontSize: 12.5, lineHeight: 19, minimap: { enabled: false }, scrollBeyondLastLine: false, automaticLayout: true,
             renderLineHighlight: "gutter", glyphMargin: false, folding: false, lineNumbersMinChars: 4, tabSize: 2, padding: { top: 6 }, ariaLabel: "Source" });
-          themed.push((t) => monaco.editor.setTheme(t === "light" ? "kx-light" : "kx-dark"));
-          theme();
+          const dress = (t) => monaco.editor.setTheme(t === "light" ? "kx-light" : "kx-dark");
+          themed.push(dress);
+          dress(document.documentElement.dataset.theme);
           ed.onDidChangeModelContent(onChange);
           ed.onDidChangeCursorPosition((e) => onLine(e.position.lineNumber));
           done(ed);
@@ -117,6 +132,16 @@ window.KX = (() => {
   }
 
   /* A listing. rows: {label} or {text, op, line, vec, flag}. Hovering a row marks its source line, and back. link(row) is where its name leads. */
+  /* Brings a row into sight inside its own list. scrollIntoView moves the whole page as well, which on a narrow window took the bar away as a page opened. */
+  function show(row, block = "nearest") {
+    let box = row?.parentElement;
+    while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+    if (!box || box === document.body || box === document.documentElement || box.tagName === "MAIN") return;
+    const r = row.getBoundingClientRect(), b = box.getBoundingClientRect(), above = r.top - b.top - box.clientTop, below = above + r.height - box.clientHeight;
+    if (block === "center") box.scrollTop += above - (box.clientHeight - r.height) / 2;
+    else if (above < 0) box.scrollTop += above; else if (below > 0) box.scrollTop += below;
+  }
+
   function listing(host, { rows, functions, inside, onLine, onRow, wide, under, link }) {
     const cells = [];
     const box = h("div", { class: "asm" + (wide ? " wide" : "") });
@@ -167,9 +192,10 @@ window.KX = (() => {
     const box = h("dialog", { id: "palette", "aria-label": "Commands" }, input, list);
     document.body.append(box);
     let shown = [], at = 0;
+    const pages = [...document.querySelectorAll("nav.kinds a:not([aria-current])")].map((a) => [`Go to ${a.textContent}`, () => { location.href = a.href; }]);
     const draw = () => {
       const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
-      shown = commands().filter((c) => words.every((w) => c[0].toLowerCase().includes(w)));
+      shown = [...commands(), ...pages].filter((c) => words.every((w) => c[0].toLowerCase().includes(w)));
       at = Math.min(at, Math.max(0, shown.length - 1));
       list.replaceChildren(...(shown.length ? shown.map((c, i) => h("li", { role: "option", id: "pal-" + i, "aria-selected": String(i === at), onclick: () => run(c) }, h("span", {}, c[0]), h("span", {}, c[2] || "")))
         : [h("li", { class: "muted" }, "No command matches.")]));
@@ -208,5 +234,10 @@ window.KX = (() => {
   const kind = (k) => h("span", { class: "kind " + k }, { measured: "Measured", sampled: "Sampled", documented: "Documented", translated: "Translated by Rosetta 2", modelled: "Modelled", simulated: "Simulated", recorded: "Recorded" }[k]);
   const num = (x, d = 2) => (x == null || !isFinite(x) ? "–" : x >= 1000 ? Math.round(x).toLocaleString("en-US") : x >= 100 ? x.toFixed(Math.min(d, 1)) : x.toFixed(d));
   const size = (b) => (b >= 1048576 ? +(b / 1048576).toFixed(1) + " MB" : b >= 1024 ? +(b / 1024).toFixed(1) + " KB" : b + " B");
-  return { $, h, call, store, theme, flip, editor, splitter, tabs, listing, palette, keys, tip, kind, num, size };
+  /* A command to copy. */
+  function command(text) {
+    const b = h("button", { class: "btn", onclick: async () => { try { await navigator.clipboard.writeText(text); b.textContent = "Copied"; } catch { getSelection().selectAllChildren(b.previousSibling); b.textContent = "Selected"; } setTimeout(() => (b.textContent = "Copy"), 2000); } }, "Copy");
+    return h("div", { class: "command" }, h("code", {}, text), b);
+  }
+  return { $, h, me, command, call, store, theme, flip, onTheme, editor, splitter, tabs, listing, show, palette, keys, tip, kind, num, size };
 })();
