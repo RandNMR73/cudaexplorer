@@ -9,7 +9,8 @@ import shlex
 import sys
 from pathlib import Path
 
-PERF = str(Path(__file__).resolve().parents[1] / "perf")
+ROOT = Path(__file__).resolve().parents[1]
+PERF = str(ROOT / "perf")
 if PERF not in sys.path:
     sys.path.append(PERF)
 import energy  # noqa: E402
@@ -203,13 +204,15 @@ def links(k, known) -> list[dict]:
 def again(k) -> str:
     """The command that asks the same thing again, for a terminal."""
     r, rec = k["request"], k["record"]
-    words = ["python3", "explorer.py", "why", "--on", rec["backend"]] + (["--target", r["target"]] if r.get("target") else []) + (["--threads", str(r["threads"])] if r.get("threads") else [])
+    words = ["python3", str(ROOT / "explorer.py"), "why", "--on", rec["backend"]] + (["--target", r["target"]] if r.get("target") else []) + (["--threads", str(r["threads"])] if r.get("threads") else [])
     if is_program(k):
         words += (["--once"] if r.get("once") else []) + ["--run", *r["command"]]
     else:
+        words += [f"--flags={r['flags']}"] if r.get("flags") else []
         words += [x for n, v in (r.get("inputs") or {}).items() for x in ("--set", f"{n}={str(v).lower() if isinstance(v, bool) else v}")]
         words.append(str(r.get("file") or rec["subject"]["file"]) + (f":{r['function']}" if r.get("function") else ""))
-    return shlex.join(map(str, words))
+    there = f"cd {shlex.quote(r['folder'])} && " if is_program(k) and r.get("folder") else ""          # its paths may begin there
+    return there + shlex.join(map(str, words))
 
 
 def flags(rec) -> list[str]:
@@ -307,7 +310,7 @@ def change(cli, a, b, runs) -> dict:
         if a["record"]["metric"]["name"] != b["record"]["metric"]["name"] and is_program(a) and is_program(b):
             err = "One was started once and only watched, the other also alone, so their times mean different things. Run both the same way."
             return {"possible": False, "a": a["id"], "b": b["id"], "why": err}
-        return {"possible": False, "a": a["id"], "b": b["id"], "why": str(err).split(" Run both the same way:")[0]}
+        return {"possible": False, "a": a["id"], "b": b["id"], "why": "They have " + str(err).split(" Run both the same way:")[0].removeprefix("These two can't be compared: ")}
 
     def like(k):
         """The costs of k and of every other answer to the same question about the same code."""

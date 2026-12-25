@@ -42,7 +42,6 @@ from cli import Refused
 VERBS = ("next", "optimize", "try", "attempts", "goals", "finish")
 RUNS, RUNS_FUNCTION = 5, 3      # timings of each version; a function's own answer already holds many samples
 REAL, REAL_ALONE = 0.02, 0.10   # the least gain that counts: timed beside the other version, and against a time from earlier
-CLOCK = 0.25                    # how much the energy of the same work changes with the clock, so between two times it was run
 NEAR = 1.1                      # this close to the least possible is near enough to stop
 STUCK = 3                       # so many right attempts in a row without a gain
 COPY_BYTES, COPY_FILES = 200 << 20, 20_000      # a folder larger than this isn't copied
@@ -263,12 +262,12 @@ def find(name=None) -> dict:
         if len(live) > 1:
             raise Refused(f"Several goals are open. Name one: {', '.join(g['id'] + ' (' + title(g) + ')' for g in live[:8])}.")
         if not every:
-            raise Refused(f"There is no goal yet. Begin one: {cli.PROG} optimize FILE:FUNCTION --check 'COMMAND'")
+            raise Refused(f"There is no goal yet. Begin one: `{cli.PROG} optimize FILE:FUNCTION --check 'COMMAND'`")
         return (live or every)[0]
     hits = [d for d in home().glob("*/") if name in d.name]
     got = load(hits[0]) if len(hits) == 1 else None
     if not got:
-        raise Refused(f"{'More than one' if len(hits) > 1 else 'No'} goal matches {name!r}. {cli.PROG} goals lists them.")
+        raise Refused(f"{'More than one' if len(hits) > 1 else 'No'} goal matches {name!r}. `{cli.PROG} goals` lists them.")
     return got
 
 
@@ -548,8 +547,8 @@ def spent(goal, old, new, beside, ratio) -> dict:
     if old and new:
         verdict, out["why"], out["ratio"] = judge(old, new, beside)
         out["verdict"] = {"faster": "less", "slower": "more"}.get(verdict, verdict)
-        if not beside and out["verdict"] in ("less", "more") and abs(1 - out["ratio"]["value"]) < CLOCK:
-            out.update(verdict="unclear", why=f"The difference is under {CLOCK:.0%}. The other version was run earlier, and another clock alone can change the energy that much.")
+        if not beside and "GHz" not in new["name"] and out["verdict"] in ("less", "more") and abs(1 - out["ratio"]["value"]) < energy.CLOCK:
+            out.update(verdict="unclear", why=f"The difference is under {energy.CLOCK:.0%}. The other version was run earlier, and another clock alone can change the energy that much.")
         out["warning"] = energy.warning(ratio and ratio["value"], out)
     return out
 
@@ -583,7 +582,7 @@ def explain(goal, row, path=None, keep=True) -> dict:
             if not found:
                 raise Refused(f"There is no program {s['command'][0]} here.")
             return cli.explain(row, found, None, goal["target"], goal["threads"], None, False, s["command"], goal["once"], keep=keep)
-        return cli.explain(row, path or s["file"], s["function"], goal["target"], goal["threads"], goal["inputs"], keep=keep)
+        return cli.explain(row, path or s["file"], s["function"], goal["target"], goal["threads"], goal["inputs"], keep=keep, flags=goal.get("flags"))
 
 
 class Failed(Exception):
@@ -649,11 +648,11 @@ class Timing:
             sure = k["record"]["target"].get("reliable") is not False
             self.kept = self.kept or k
             new, old = k["record"]["metric"], None
-            used, used_old = energy.metric(k["record"].get("energy")), None
+            used, used_old = energy.metric(k["record"].get("energy"), True), None
             if copy:
                 try:
                     k = explain(g, self.row, copy, keep=False)
-                    old, used_old = k["record"]["metric"], energy.metric(k["record"].get("energy"))
+                    old, used_old = k["record"]["metric"], energy.metric(k["record"].get("energy"), True)
                     sure = sure and k["record"]["target"].get("reliable") is not False
                 except Refused as err:
                     self.notes.append(f"The copy of the other version can't be run, so the two weren't timed side by side. {err}")
@@ -689,7 +688,7 @@ class Timing:
         else:
             self.function()
         if self.kept and (self.goal["once"] or s["command"] and not self.row.get("own_energy")):       # another device's energy is in its answer, and the process's own would be only the processor's
-            self.joules, self.joules_old = energy.metric(self.kept["record"].get("energy")), None
+            self.joules, self.joules_old = energy.metric(self.kept["record"].get("energy"), True), None
         busy = os.getloadavg()[0]
         if busy > (os.cpu_count() or 1):
             self.notes.append(f"The machine was busy (load {busy:.0f} on {os.cpu_count()} cores), which hides small gains.")
@@ -752,10 +751,10 @@ def build(goal):
 # --- the loop ---
 
 def start(what=None, command=None, folder=None, on=None, target=None, threads=None, inputs=None, build_with=None, check=None, same_output=False, expect=None,
-          runs=None, one=False, repeat=False, note="", by="time") -> dict:
+          runs=None, one=False, repeat=False, note="", flags=None, by="time") -> dict:
     """Begin a goal: run the program as it is, check it, explain it, and keep a copy to time later versions against."""
     if bool(what) == bool(command):
-        raise Refused(f"Name a function or a whole program: {cli.PROG} optimize FILE:FUNCTION, or optimize --on HARDWARE --run COMMAND.")
+        raise Refused(f"Name a function or a whole program: `{cli.PROG} optimize FILE:FUNCTION` or `{cli.PROG} optimize --run COMMAND`")
     if sum(map(bool, (check, same_output, expect))) != 1:
         raise Refused("Say how to tell that the results are right, one way: --check 'COMMAND' that must exit with 0, or for a program --same-output or --expect FILE. "
                       "A change that breaks the program is never a gain.")
@@ -766,7 +765,9 @@ def start(what=None, command=None, folder=None, on=None, target=None, threads=No
         raise Refused("Say whether the program may run many times. --repeat: yes, it has no side effects that matter, and it is timed well. "
                       "--once: no, it sends, writes, deletes or charges; each attempt then starts it one time, and no gain can be told from noise.")
     if file and not function and not repeat:
-        raise Refused(f"Name the function: {cli.PROG} optimize {what}:FUNCTION. Without one the whole file may be run as a program, many times: say --repeat if that does no harm.")
+        raise Refused(f"Name the function: `{cli.PROG} optimize {what}:FUNCTION` Without one the whole file may be run as a program, many times: say --repeat if that does no harm.")
+    if command and flags:
+        raise Refused("--flags goes with a source file. A program is built by --build, so its flags belong there.")
     if file and one:
         raise Refused("--once goes with --run and a command.")
     if one and not check:
@@ -785,7 +786,7 @@ def start(what=None, command=None, folder=None, on=None, target=None, threads=No
     now = time.time()
     goal = {"format": 1, "id": time.strftime("%Y%m%d-%H%M%S-", time.localtime(now)) + secrets.token_hex(2), "when": now, "status": "open", "note": note,
             "subject": {"file": file, "function": function, "command": list(command) if command else None, "folder": str(root)}, "on": on, "target": target, "threads": threads,
-            "inputs": dict(inputs or {}), "build": build_with, "runs": 1 if one else runs or (RUNS if command else RUNS_FUNCTION), "once": one, "by": by,
+            "inputs": dict(inputs or {}), "flags": flags, "build": build_with, "runs": 1 if one else runs or (RUNS if command else RUNS_FUNCTION), "once": one, "by": by,
             "check": {"kind": "command" if check else "same_output" if same_output else "expected", "command": check, "file": str(Path(expect).resolve()) if expect else None},
             "copies": False, "writes": [], "baseline": None, "attempts": [], "best": 0, "final": None}
     row = row_of(goal)
@@ -845,7 +846,7 @@ def version(goal, n):
 def attempt(goal, note, cause=None, again=False) -> dict:
     """Build, run, check, time and explain the folder as it is now, and keep the result whatever it is."""
     if goal["status"] != "open":
-        raise Refused(f"Goal {goal['id']} is finished. Begin a new one with {cli.PROG} optimize.")
+        raise Refused(f"Goal {goal['id']} is finished. Begin a new one with `{cli.PROG} optimize`")
     if not note.strip():
         raise Refused("Say in a few words what you changed. It is how the next one knows what was tried.")
     if cause and cause not in (*record.CAUSES, "unexplained"):
@@ -1049,7 +1050,7 @@ def steps_text(todo, caveats=(), bold=lambda s: s) -> list[str]:
         if r["where"]:
             out += cli.columns([["   at", f"{cli.text(Path(str(w['file'])).name)}:{w['line']}", cli.part(w["share"]), w["text"] or ""] for w in r["where"]], right=(2,))
         if r["unit"]:
-            out += cli.wrap(f"Most of it is on {r['unit']}.", "     ")
+            out += cli.wrap(f"More of it is on {r['unit']} than anywhere else.", "     ")
         for a in r["advice"]:
             p = a["predicted"]
             most = (f" This is about {a['about']}, so it" if a["about"] else " It") + f" can save at most {cli.part(a['at_most']['saves'])}." if a["at_most"] else ""
@@ -1060,7 +1061,7 @@ def steps_text(todo, caveats=(), bold=lambda s: s) -> list[str]:
             out += cli.wrap("Nothing is suggested for it." if r["id"] != "unexplained" else "Nothing can be suggested for what isn't explained.", "     ")
         for c in r["closer"][:2]:
             out += cli.wrap(f"Look closer: {c['shows']} {c['source'][0].upper()}{c['source'][1:]}. {c.get('ask', '')}", "     ")
-            out.append("       " + cli.text(closeups.command(c)))         # in one piece, to copy
+            out.append("       " + cli.pasteable(cli.text(closeups.command(c)), False))         # in one piece, to copy
         for t in r["tried"]:
             out += cli.wrap(f"Tried in attempt {t['n']}: {t['note']}. Result: {VERDICT[t['verdict']]}.", "     ")
     if todo["aside"]:
@@ -1099,7 +1100,7 @@ def goal_text(v, bold=lambda s: s) -> str:
     out = [bold(x) for x in cli.wrap(said)] + [""]
     out += cli.columns([["Goal", f"{v['id']}, {v['status']}" + (f": {v['note']}" if v["note"] else "")], ["Folder", v["subject"]["folder"]],
                         ["Check", shlex.join(c["command"]) if c["command"] else "the output must stay the same" if c["kind"] == "same_output" else f"the output must be as in {c['file']}"],
-                        *([["Build", shlex.join(v["build"])]] if v["build"] else [])])
+                        *([["Build", shlex.join(v["build"])]] if v["build"] else []), *([["Flags", v["flags"]]] if v.get("flags") else [])])
     first = best_joules(v["baseline"])
     rows = [["", "", "cost", "beside", "energy", ""], ["0", "first version", cost(v["baseline"]["metric"]), "", energy.amount(first["value"]) if first else "-", v["baseline"]["metric"]["source"]]]
     for a in v["attempts"]:
@@ -1158,6 +1159,7 @@ def add(sub):
     o.add_argument("--on", metavar="HARDWARE")
     o.add_argument("--target", metavar="ID")
     o.add_argument("--threads", type=int, metavar="N")
+    o.add_argument("--flags", metavar="FLAGS", help="for a C or C++ file: the compiler's flags, the same for every version")
     o.add_argument("--set", action="append", type=cli.setting, metavar="name=value")
     o.add_argument("--run", nargs=argparse.REMAINDER, metavar="COMMAND", help="a whole program and its arguments. Must come last")
     t = verb("try", "after a change: build, check and time it beside the best version so far, and keep the result")
@@ -1188,10 +1190,10 @@ def main(args, bold) -> int:
         if args.json:
             print(json.dumps([{"id": g["id"], "status": g["status"], "subject": g["subject"], "note": g["note"], "attempts": len(g["attempts"]), "best": g["best"]} for g in every], indent=1))
         else:
-            print("\n".join(cli.columns([[g["id"], g["status"], f"{len(g['attempts'])} tried", title(g)] for g in every])) or f"There is no goal yet. Begin one: {cli.PROG} optimize FILE:FUNCTION --check 'COMMAND'")
+            print("\n".join(cli.columns([[g["id"], g["status"], f"{len(g['attempts'])} tried", title(g)] for g in every])) or f"There is no goal yet. Begin one: {cli.pasteable(cli.PROG, False)} optimize FILE:FUNCTION --check 'COMMAND'")
         return 0
     if args.verb == "optimize":
-        g = start(args.what, args.run, args.folder, args.on, args.target, args.threads, dict(args.set or []), args.build, args.check, args.same_output, args.expect, args.runs, args.once, args.repeat, args.note, args.by)
+        g = start(args.what, args.run, args.folder, args.on, args.target, args.threads, dict(args.set or []), args.build, args.check, args.same_output, args.expect, args.runs, args.once, args.repeat, args.note, args.flags, args.by)
     elif args.verb == "try":
         g = attempt(find(args.goal), args.note, args.cause, args.again)
     elif args.verb == "finish":

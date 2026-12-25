@@ -18,6 +18,8 @@ SPANS = 300
 def pick(path, target=None) -> tuple:
     """(design, target id). With no target, the only design that takes the file, or the first. A target is an id that `rtl list` shows or the path of
     a design's folder; +NAME=VALUE,... after it gives the design's parameters other values."""
+    if (target or "").startswith("waves:"):
+        raise LookupError("This is a testbench's run. Run it again where it came from: the chip suite, /chip/, or python3 explorer.py chip simulate.")
     name, values = design.split(target or "")
     if "/" in name:
         d = design.load(target)
@@ -169,6 +171,9 @@ def why(request) -> dict:
 
 
 def record_of(note, file=None) -> dict:
+    if "sites" in note:                                                 # a testbench's run (waves.py): signals, and no reasons
+        from . import waves
+        return waves.record_of(note)
     d = design.load(note["design"])
     file = file or note["file"]
     a = accounted(note)
@@ -238,13 +243,13 @@ def record_of(note, file=None) -> dict:
 
     top = causes[0]
     worst = next((x["line"] for x in sorted(lines, key=lambda x: -x["share"] * next((c["share"] for c in x["causes"] if c["id"] == top["id"]), 0))), None)
-    where = f", mostly at line {worst}: {written(worst)[:60].rstrip(' ;{')}" if worst else ""
+    where = f", more at line {worst} than at any other: {written(worst)[:60].rstrip(' ;{')}" if worst else ""
     if top["id"] == "compute" and top["share"] > unexplained:
         answer = f"{'Most' if top['share'] >= 0.5 else 'The largest part'} of the time is useful work: {top['share']:.0%} of the {s['kind']}-cycles start some."
         rest = next((c for c in causes[1:] if c["share"] >= 0.05), None)
         answer += f" The largest loss is {rest['id']}, {rest['share']:.0%}: {rest['detail']}." if rest else ""
     else:
-        answer = f"{top['share']:.0%} of the {s['kind']}-cycles go to {top['id']} ({top['detail']}){where}."
+        answer = f"{top['share']:.0%} of the {s['kind']}-cycles go to {top['id']} ({top['detail']}){where}." + (f" More of them, {unexplained:.0%}, are unexplained." if unexplained > top["share"] else "")
     advice = []
     for c in causes:
         if c["id"] != "compute" and c["share"] >= 0.05 and c["id"] in d.get("ADVICE", {}):

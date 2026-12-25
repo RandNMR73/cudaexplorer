@@ -5,7 +5,7 @@
   const NAMES = [["glance", "Overview"], ["warps", "Warps"], ["lanes", "Lanes"], ["memory", "Memory"], ["caches", "Caches"], ["registers", "Registers"], ["units", "Units"], ["slots", "Slots"]];
   const LOST = { count: "Compiler's stall counts", result: "Results not there yet", sync: "Waiting at a barrier", empty: "No warp left" };
   const MISSED = { first: "Never asked for before", taken: "Taken by another unit", pushed: "Pushed out from below", conflict: "Its set was full", capacity: "The cache was full" };
-  let L = null, tab = "glance", row = null, turn = 0, asked = 0, got = {}, S = { examples: [], kept: [] }, warps = 48, answered = "l1", sm = null, zoom = null, redraw = [];
+  let L = null, tab = "glance", row = null, turn = 0, asked = 0, got = {}, S = { examples: [], kept: [] }, warps = null, answered = "l1", sm = null, zoom = null, redraw = [];
   const many = (n, w) => `${n.toLocaleString("en-US")} ${w}${n === 1 ? "" : "s"}`, whole = (x) => (x == null ? "–" : Math.round(x).toLocaleString("en-US")), few = (x) => (x == null ? "–" : +(+x).toPrecision(3)).toLocaleString("en-US");
   const part = (x) => (x == null ? "–" : x > 0 && x < 0.001 ? "<0.1%" : (100 * x).toFixed(x < 0.0995 && x > 0 ? 1 : 0) + "%");
   const kind = (k, quiet) => h("span", { class: "kind " + k.replace(" ", ""), title: L.kinds[k], ...(quiet ? { role: "img", "aria-label": L.kinds[k] } : {}) }, quiet ? null : L.kinds[k]);
@@ -100,7 +100,7 @@
     },
     memory(v) {
       return [h("h3", {}, "Loads, stores and atomics"), table(["", "Line", ["Lanes ask for", "measured"], ["Sectors touched", "measured"], ["Needed", "measured"], ["Used", "measured"], ["Next time", "measured"], ["Times run", "measured"]],
-        most([...v.instructions].sort((a, b) => (b.sectors - b.sectors_needed) * b.runs - (a.sectors - a.sectors_needed) * a.runs), 20, (r) => of(r.row, code(`#${r.row} ${r.text}`), where(r.line), `${r.how}, ${r.bytes} bytes, ${r.pattern}`, `${few(r.sectors)} in ${few(r.lines)} line${r.lines === 1 ? "" : "s"}`, few(r.sectors_needed), part(r.used), r.next == null ? "–" : `${r.next > 0 ? "+" : ""}${r.next.toLocaleString("en-US")} bytes`, whole(r.runs)))),
+        most([...v.instructions].sort((a, b) => (b.sectors - b.sectors_needed) * b.runs - (a.sectors - a.sectors_needed) * a.runs), 20, (r) => of(r.row, code(`#${r.row} ${r.text}`), where(r.line), `${r.how}, ${r.bytes} bytes, ${r.pattern}${r.space === "shared" ? ", shared memory" : ""}`, r.used == null ? "–" : `${few(r.sectors)} in ${few(r.lines)} line${r.lines === 1 ? "" : "s"}`, few(r.sectors_needed), part(r.used), r.next == null ? "–" : `${r.next > 0 ? "+" : ""}${r.next.toLocaleString("en-US")} bytes`, whole(r.runs)))),
         h("h3", {}, "Places in memory"), table(["", ["Lines touched", "measured"], ["Spread over", "measured"], ["Touched by several warps", "measured"], ["Of those, written", "measured"]], v.places.map((p) => plain(p.name.replace("region", "Region"), whole(p.lines), KX.size(p.span), whole(p.shared), whole(p.written_and_shared)))),
         h("p", { class: "note" }, `A line is ${v.line_bytes} bytes and moves in sectors of ${v.sector_bytes}. Used is the part of the sectors touched that held bytes a lane asked for.`)];
     },
@@ -126,7 +126,7 @@
     },
     slots(v) {
       const s = v.slots, all = s.all || 1, lost = Object.entries(s).filter(([k]) => k !== "all" && k !== "used"), says = (k) => LOST[k] || `The ${k.slice(5).replace(/_/g, " ")} unit was busy`, tint = (i) => "c" + Math.min(5, i + 1);
-      const count = h("input", { class: "field", type: "number", min: 1, max: 48, value: v.warps, onchange: (e) => { const n = Math.round(+e.target.value); if (n >= 1 && n <= 48) { warps = n; show(); } else e.target.value = warps; } });
+      const count = h("input", { class: "field", type: "number", min: 1, max: 48, value: v.warps, onchange: (e) => { const n = Math.round(+e.target.value); if (n >= 1 && n <= 48) { warps = n; show(); } else e.target.value = v.warps; } });
       return [h("div", { class: "controls" }, h("label", {}, "Warps on the SM", count), h("label", {}, "Loads answered by", h("select", { class: "field", onchange: (e) => { answered = e.target.value; show(); } }, [["l1", "L1"], ["l2", "L2"], ["memory", "Device memory"]].map(([k, t]) => h("option", { value: k, selected: k === v.answered }, t))))),
         bar([[s.used / all, "c0", "Used"], ...lost.map(([k, n], i) => [n / all, tint(i), says(k)])], true),
         table(["", ["Of all slots", "modelled"], ["Slots", "modelled"]], [plain([h("i", { class: "sw", style: "background:var(--c0)" }), " Used"], part(s.used / all), whole(s.used)), ...lost.map(([k, n], i) => plain([h("i", { class: "sw", style: `background:var(--${tint(i)})` }), " " + says(k)], part(n / all), whole(n)))]),
@@ -152,7 +152,7 @@
     const now = ++turn, out = $("out"), name = tab;
     address();
     if (name === "glance") { say(null); redraw = []; out.replaceChildren(...glance()); out.scrollTop = 0; return; }
-    const body = { key: L.key, view: name, ...(name === "slots" ? { warps, answered } : {}) }, id = JSON.stringify(body);
+    const body = { key: L.key, view: name, ...(name === "slots" ? { ...(warps && { warps }), answered } : {}) }, id = JSON.stringify(body);
     try {
       if (!got[id]) { $("busy").hidden = false; got[id] = await call("view", body); }
       if (now !== turn) return;
@@ -181,7 +181,7 @@
     for (const e of $("out").querySelectorAll("tr[data-row]")) e.classList.toggle("on", +e.dataset.row === row);
     const e = row == null ? null : $("i" + row);
     $("code").setAttribute("aria-activedescendant", e ? e.id : "");
-    if (e && scroll) e.scrollIntoView({ block: "nearest" });
+    if (e && scroll) KX.show(e);
   }
   async function choose(r) {
     row = r; mark(true); address();
@@ -204,8 +204,8 @@
     $("busy").hidden = false;
     try {
       const x = await call("open", body);
-      L = x; got = {}; row = null; sm = zoom = null; warps = 48; answered = "l1";
-      document.title = `${L.title}: launch`;
+      L = x; got = {}; row = null; sm = zoom = null; warps = null; answered = "l1";
+      document.title = `${L.title} · CUDA launch`;
       if (want.row != null && L.listing.some((r) => r[0] === want.row)) row = want.row;
       const r = row;
       $("find").value = ""; listing(); choose(r);
@@ -221,7 +221,7 @@
   }
   function follow() {
     const q = new URLSearchParams(location.hash.slice(1)), id = q.get("launch") ? "launch=" + q.get("launch") : q.get("example") ? "example=" + q.get("example") : null, want = { view: q.get("view"), row: /^\d+$/.test(q.get("row") || "") ? +q.get("row") : null };
-    return open(q.get("answer") ? { answer: q.get("answer") } : { key: id || "example=choose" }, want);
+    return open(q.get("answer") ? { answer: q.get("answer") } : { key: id || "example=blend" }, want);
   }
   function file(list) {
     const f = list[0];
@@ -232,19 +232,25 @@
     r.readAsDataURL(f);
   }
 
+  const own = () => [h("p", {}, "This page only reads recordings. To record a launch of your own kernel, run this in a terminal. It runs the kernel on an NVIDIA L4 in your own Modal account, costs 2 to 4 cents, and asks before it starts. The recording then opens here."), KX.command(`${KX.me} launch take KERNEL.cu`)];
+  function record() {
+    $("about").className = "help";
+    $("about").replaceChildren(h("h2", {}, "Record your own kernel"), ...own(), h("p", { style: "margin-top:12px" }, h("button", { class: "btn", onclick: () => $("about").close() }, "Close")));
+    $("about").showModal();
+  }
   function help() {
     $("about").className = "help";
-    $("about").replaceChildren(h("h2", {}, "Launch"), h("p", {}, "One launch of a CUDA kernel was recorded once. The seven views read that recording: they run nothing and cost nothing."),
+    $("about").replaceChildren(h("h2", {}, "CUDA launch"), h("p", {}, "One launch of a CUDA kernel was recorded once. The seven views read that recording: they run nothing and cost nothing."),
       h("dl", {}, [["1 to 8", "Go to a view"], ["Up and down", "The instruction before and after, in the list"], ["Drag across an SM", "Zoom to that part"], ["Esc", "Choose no instruction"], ["⌘K", "All commands"]].flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, b)])),
       h("h3", {}, "Where a number comes from"), h("div", {}, Object.keys(L ? L.kinds : {}).map((k) => h("p", {}, kind(k)))),
-      h("h3", {}, "Record your own"), h("p", {}, "In a terminal: python3 explorer.py launch take KERNEL.cu. It runs on an L4 in your Modal workspace, costs 2 to 4 cents, and asks first. Nothing on this page can spend money."),
+      h("h3", {}, "Record your own"), ...own(),
       h("p", { style: "margin-top:12px" }, h("button", { class: "btn", onclick: () => $("about").close() }, "Close")));
     $("about").showModal();
   }
-  const palette = KX.palette(() => [...NAMES.map(([id, t], i) => [t, () => pickTab(id), String(i + 1)]), ["Open a file", () => $("file").click()], ...S.examples.map((e) => ["Example: " + e.title, () => open({ key: e.key })]), ["Light or dark", KX.flip], ["Help", help, "?"]]);
+  const palette = KX.palette(() => [...NAMES.map(([id, t], i) => [t, () => pickTab(id), String(i + 1)]), ["Open a file", () => $("file").click()], ["Record your own kernel", record], ...S.examples.map((e) => ["Example: " + e.title, () => open({ key: e.key })]), ["Switch light and dark", KX.flip], ["Help", help, "?"]]);
   const pickTab = KX.tabs($("tabs"), NAMES, (id) => { tab = id; show(); }, "launch.tab");
   $("commands").addEventListener("click", palette); $("help").addEventListener("click", help);
-  $("open").addEventListener("click", () => $("file").click());
+  $("record").addEventListener("click", record); $("open").addEventListener("click", () => $("file").click());
   $("file").addEventListener("change", () => { file($("file").files); $("file").value = ""; });
   $("pick").addEventListener("change", () => open({ key: $("pick").value }, { view: tab }));
   $("find").addEventListener("input", listing);

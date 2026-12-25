@@ -1,6 +1,8 @@
 /* shim.c: linked beside an unmodified program. It notes when each thread lived, what it counted, and how long it waited for a lock,
    and prints that at the end as lines beginning "@perf". It changes no result. */
 #include <errno.h>
+#include <fcntl.h>
+#include <stdarg.h>
 #include <mach/mach.h>
 #include <mach/mach_time.h>
 #include <pthread.h>
@@ -100,8 +102,33 @@ static int my_unlock(pthread_mutex_t *m) {
   if (me) { me->lock_cpu += cpu() - c; me->lock_wall += now() - a; }
   return e;
 }
+/* Files it asked for and didn't get, one a line in a file beside it: written at once, since a program that goes on without its data often crashes. */
+static int noted = -1;
+static atomic_int notes;
+static void missed(const char *path) {
+  int e = errno;
+  size_t n = path ? strnlen(path, 1001) : 0;
+  if (noted >= 0 && n && n < 1001 && (e == ENOENT || e == EPERM || e == EACCES) && atomic_fetch_add(&notes, 1) < 64) {
+    char line[1002];
+    memcpy(line, path, n); line[n] = '\n';
+    (void)!write(noted, line, n + 1);
+  }
+  errno = e;
+}
+static int my_open(const char *path, int how, ...) {
+  va_list v; va_start(v, how); int mode = how & O_CREAT ? va_arg(v, int) : 0; va_end(v);
+  int f = open(path, how, mode);
+  if (f < 0) missed(path);
+  return f;
+}
+static FILE *my_fopen(const char *path, const char *how) {
+  FILE *f = fopen(path, how);
+  if (!f) missed(path);
+  return f;
+}
 #define SWAP(new_, old) __attribute__((used, section("__DATA,__interpose"))) static const struct { const void *n, *o; } swap_##old = {new_, old};
 SWAP(my_create, pthread_create) SWAP(my_join, pthread_join) SWAP(my_lock, pthread_mutex_lock) SWAP(my_unlock, pthread_mutex_unlock)
+SWAP(my_open, open) SWAP(my_fopen, fopen)
 static void report(void) {
   finish(&first);
   int n = atomic_load(&count);
@@ -125,6 +152,7 @@ static void report(void) {
 }
 __attribute__((constructor)) static void start(void) {
   pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);      /* asks for performance cores; new threads inherit it */
+  noted = open("perf-opens", O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0600);
   begin(&first);
   atexit(report);
 }

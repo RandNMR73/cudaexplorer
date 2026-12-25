@@ -25,7 +25,17 @@ def per_call(text) -> dict | None:
     if len(got) < 3:
         return None
     j, hz = sorted(x[0] for x in got), statistics.median(x[2] for x in got)
-    return {"joules": statistics.median(j), "low": j[0], "high": j[-1], "seconds": statistics.median(x[1] for x in got) / hz, "hz": hz}
+    return {"each": [(x[0], x[2]) for x in got], "joules": statistics.median(j), "low": j[0], "high": j[-1], "seconds": statistics.median(x[1] for x in got) / hz, "hz": hz}
+
+
+def steady(used) -> dict | None:
+    """The energy of a call at one clock, so that two runs can be compared: each sample times what a cycle costs at that clock over what it costs at its own.
+    None without prices, or when a sample ran at a clock the prices were never measured near."""
+    p = joules.prices()
+    if not p or not p["clock"] or any(not p["clock"][0][0] - 0.15 <= hz / 1e9 <= p["clock"][-1][0] + 0.3 for _, hz in used["each"]):
+        return None
+    got = sorted(j * joules.yardstick(p, p["hz"]) / joules.yardstick(p, hz) for j, hz in used["each"])
+    return {"joules": statistics.median(got), "low": got[0], "high": got[-1], "hz": p["hz"], "kind": "modelled"}
 
 
 def per_thread(text) -> dict:

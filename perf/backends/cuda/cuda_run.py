@@ -261,9 +261,9 @@ def record(job, p, gpu, workload):
     if not top:
         answer = f"{job.function} takes {b['median_us']:.4g} us a launch, and more of that is unexplained ({unexplained:.0%}) than any one cause explains."
     elif top[0] == "compute":
-        answer = f"{job.function} takes {b['median_us']:.4g} us a launch and spends {top[1]:.0%} of it issuing useful instructions, so it is close to what the card can do."
+        answer = f"{job.function} takes {b['median_us']:.4g} us a launch and spends {top[1]:.0%} of it issuing useful instructions" + (", so it is close to what the card can do." if top[1] >= 0.7 else f". The rest is led by {causes[1][1]:.0%} {SAYS[causes[1][0]][0]}." if len(causes) > 1 and causes[1][0] in SAYS else ".")
     else:
-        answer = f"{job.function} takes {b['median_us']:.4g} us a launch, and {top[1]:.0%} of that is {SAYS[top[0]][0]}" + (f", mostly from line {where}." if where else ".")
+        answer = f"{job.function} takes {b['median_us']:.4g} us a launch, and {top[1]:.0%} of that is {SAYS[top[0]][0]}" + (f", more from line {where} than from any other." if where else ".")
     if p["stages"]:
         big = max(p["stages"], key=lambda r: (r["saves"] or {"low": r["share"]})["low"])
         answer += f" Its largest stage is {max(p['stages'], key=lambda r: r['share'])['name']} ({max(r['share'] for r in p['stages']):.0%} of the SMs' time)"
