@@ -13,4 +13,12 @@
   "chase": {"n": 4194304, "ops": 0, "bytes": {"l1": 33554440}, "limited_by": "nothing", "how": "One load of 8 bytes a step and one store at the end. No arithmetic on data. Each load needs the one before it, so bandwidth can't explain the time, and the answer must say that."},
   "three_loops": {"n": 1000000, "loops": [
      {"line": 4, "ops": 1000000, "bytes": {"l1": 16000000}}, {"line": 5, "ops": 32000000, "bytes": {"l1": 16000000}}, {"line": 10, "ops": 1000000, "bytes": {"l1": 24000000}}],
-    "how": "Loop 1: one multiply, 8 bytes read and 8 written an element. Loop 2: 16 multiply-adds, 8 read and 8 written. Loop 3: one add, 16 read and 8 written."}}}
+    "how": "Loop 1: one multiply, 8 bytes read and 8 written an element. Loop 2: 16 multiply-adds, 8 read and 8 written. Loop 3: one add, 16 read and 8 written."}},
+ "corrections_about": "Added after the first run. The answers above stay as they were; each entry says what was wrong with one and works it out again.",
+ "corrections": {
+  "matmul_blocked": {"n": 256, "bytes": {"l2": 2883584}, "within": {"l2": 0.02},
+    "how": "Wrong above: a block's rows of a, b and c are 32 KB each, and L1 holds 128 KB, so a line isn't fetched again for each block. a comes once: 262,144. b comes once for each of the 8 blocks of i: 2,097,152. c once: 262,144, and goes back once: 262,144."},
+  "matmul_blocked_l1": {"file": "matmul_blocked", "n": 256, "ops": 33554432, "bytes": {}, "l1_at_most": 203423744,
+    "how": "The answer above is the source as written. At -O3 the compiler keeps c in registers over some turns, so fewer bytes move. It can only be less, never more."},
+  "polynomial": {"n": 4096, "at_least": 0.4,
+    "how": "Wrong above: each of the 16 multiply-adds needs the one before it, and they take 4 cycles each. A core holds only so many waiting instructions, so not enough elements overlap to fill four units. polynomial_wide works on four vectors at once and should come closer."}}}

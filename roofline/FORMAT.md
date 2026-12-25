@@ -1,0 +1,55 @@
+# The roofline's data
+
+`explorer.py roofline … --json --all` prints a document. The page draws the same one. `--json` alone leaves out the source, the time axis and the ceilings no point rests on.
+
+## A document
+
+| Field | What |
+| --- | --- |
+| `id`, `title`, `when`, `on` | what it is called, when it was made, and the chip or design |
+| `from` | who counted: `cpu`, `cuda`, `amd`, `tt`, `points` (a file of yours) or `answer` (a saved answer of `why`) |
+| `cores` | the scope the ceilings are for, such as `P1`, `all8` or `chip` |
+| `chip` | `{id, name, kind, page, scopes, levels, ceilings, unknown}` |
+| `points` | a list of points. The first is the whole; the others are its loops, or a report's operations |
+| `log` | the time axis: `{id, name, start, seconds, rate, intensity, limit, what, share}` for each stretch, or empty |
+| `notes` | what to know before trusting it |
+
+## A point
+
+| Field | What |
+| --- | --- |
+| `seconds`, `time` | how long it took and where that is from: `measured`, `recorded`, `simulated` or `unknown`. `unit` is `cycles` when a design has no seconds |
+| `ops` | `{"f32.vector.fma": 1000}`: operations by type, form (`scalar`, `vector`, `matrix`) and kind (`add`, `fma`, `dot`, `matrix`, `div`, `sqrt`, `special`). A fused multiply-add is two |
+| `turns` | the same, in instructions. Only a processor's points have it |
+| `slots` | what the instructions could have done with every lane on. A GPU's, when lanes were off |
+| `ops_source` | `measured`, `counted`, `simulated`, `modelled` or `unknown` |
+| `bytes` | `{level: {read, written, source, range, fetched_for_stores}}` |
+| `whole_number` | whole-number instructions in ordinary registers. Most of them find addresses, so they aren't operations here |
+| `at_least` | true when the recording was cut: everything is the least there was |
+| `own` | limits that came with it: `{id, what, seconds, count, ceiling_source}` |
+| `intensity`, `rate` | operations a byte at each level, and operations a second |
+| `reading` | `{state, says, limits, steps, certain, uncertain, next, most}` |
+
+`state` is `memory`, `arithmetic`, `limited` (by a limit of its own), `between` (40 to 75% of the closest ceiling), `waits` (less), `past` (above a ceiling, so a number is wrong),
+`cut`, `untimed` or `unknown`.
+
+**Bytes at a level** are the bytes that loads bring through it and the bytes that go back. At L1 they are what the instructions ask for. A line that is fetched only because a store missed is kept apart, in
+`fetched_for_stores`: the measured ceilings leave it out too, as STREAM does.
+
+## A ceiling
+
+`{id, kind, cores, value, source, from, note}`, with `type`, `form` and `how` for `arithmetic`, and `level` and `mix` for `bytes`. `value` is operations or bytes a second. `cycle` is the same per cycle, for
+ceilings that follow a core's clock. `source` is `measured`, `published` or `modelled`, and `from` says by what.
+
+## Points of your own
+
+Counters of a card, or of a Linux machine, become a chart when written like this. `explorer.py roofline points.json` checks it and says what is wrong.
+
+    {"chip": "gfx942", "title": "my kernel",
+     "points": [{"id": "k", "name": "my kernel", "seconds": 0.0012,
+                 "ops": {"f32.vector.fma": 2.0e9}, "ops_source": "measured",
+                 "bytes": {"l2": {"read": 4.0e9, "written": 0, "source": "measured"},
+                           "mem": {"read": 1.0e9, "written": 2.0e8, "source": "measured"}}}],
+     "log": []}
+
+`chip` is an id that `explorer.py roofline --ceilings ID` knows. Entries of `log` are points with a `start` in seconds.

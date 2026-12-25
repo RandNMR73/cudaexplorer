@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en" data-key="%KEY%" data-api="/roofline/api/" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roofline</title>
+<link rel="stylesheet" href="studio_tokens.css">
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="roofline.css">
+</head>
+<body>
+<header class="top">
+  <h1>Roofline</h1>
+  <nav class="kinds" aria-label="Hardware"><a href="/profile/">Profiler</a><a href="/cpu/">CPU</a><a href="/ide/#p=scratch&amp;t=guest_kernel">GPU</a><a href="/amd/">AMD</a><a href="/tt/">Tenstorrent</a><a href="/rtl/">RTL</a><a href="/chip/">Chip</a><a href="/embedded/">Embedded</a><a href="/timeline/">Timeline</a><a href="/launch/">Launch</a><a href="/roofline/" aria-current="page">Roofline</a></nav>
+  <span class="grow"></span>
+  <select class="field" id="pick" aria-label="What is shown"></select>
+  <button class="btn main" id="open">Open a file…</button><input type="file" id="file" accept=".c,.cc,.cpp,.cxx,.cl,.hip,.json,.gz,.csv" hidden>
+  <button class="btn quiet" id="commands" title="Commands">⌘K</button>
+  <button class="btn quiet" id="help" aria-label="Help">?</button>
+</header>
+<main id="main">
+  <section class="pane" id="left" aria-label="The chart">
+    <div class="busy" id="busy" hidden></div>
+    <div class="say" id="say" aria-live="polite"><p class="muted">Choose an example above, or open a file.</p></div>
+    <div class="controls" id="controls" hidden></div>
+    <div class="body" id="out"></div>
+  </section>
+  <div class="split col" id="divide" aria-label="Width of the details"></div>
+  <section class="pane" id="right" aria-label="The chosen point"><div class="body" id="side"></div></section>
+</main>
+<dialog id="about" aria-label="Help"></dialog>
+<script src="shell.js"></script>
+<script src="roofline.js"></script>
+</body>
+</html>
