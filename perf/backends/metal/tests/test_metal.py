@@ -183,6 +183,77 @@ class Accounts(unittest.TestCase):
         self.assertAlmostEqual(sum(s.values()), 1.0)
 
 
+class Doubts(unittest.TestCase):
+    """An answer says itself when to trust it less: in its first lines, and why under what to keep in mind."""
+
+    def setUp(self):
+        self.kept = R.cores, R.version, R.clocks, facts.known
+        R.cores, R.version, R.clocks, facts.known = lambda: 10, lambda: "toy", lambda: {}, lambda name: None
+
+    def tearDown(self):
+        R.cores, R.version, R.clocks, facts.known = self.kept
+
+    def answer(self, seconds, groups=(5,) * 64, **ratios):
+        """A whole record made from made-up times: `seconds` for the kernel as it is, and each experiment's time beside it."""
+        import energy
+        one = lab("rays", groups=groups)
+        one.plan, one.chip, one.main, one.cant, one.group = plan.Plan(one.k), {"name": "Toy", "system": "0"}, "own", [], [1024, 1, 1]
+        one.path = HERE.parent / "planted/rays.metal"
+        got = {k: [types.SimpleNamespace(gpu=v / ratios["own"] * seconds, ref=seconds / ratios["own"], encode=1e-6, commit=1e-6, queue=1e-6, notify=1e-6)] * 5 for k, v in ratios.items()}
+        rec = explain.record(one, got, energy.unknown("a meter"), 1.0)
+        self.assertEqual(record.problems(rec), [])
+        return rec
+
+    def test_a_clear_answer_has_no_note(self):
+        rec = self.answer(1e-3, own=100, empty=1, copies=400, far=100, near=20, middle=30)
+        self.assertEqual(rec["causes"][0]["id"], "memory")
+        self.assertNotIn("Less sure", rec["answer"])
+
+    def test_causes_it_has_missed(self):
+        rec = self.answer(1e-3, groups=[5] * 63 + [5000], own=100, empty=1, copies=100, far=100, near=100, middle=100)
+        self.assertEqual(rec["causes"][0]["id"], "imbalance")
+        for cause in ("sync", "imbalance", "divergence"):
+            short, why = explain.doubts([{"id": cause, "share": 0.9}], 1e-3)
+            self.assertIn(cause, short)
+            self.assertIn(explain.LESS_SURE[cause], why[0])
+        self.assertIn("Less sure: imbalance", rec["answer"])
+        self.assertTrue(any(explain.LESS_SURE["imbalance"] in c for c in rec["caveats"]))
+
+    def test_a_tie_names_both_and_keeps_the_order(self):
+        rec = self.answer(1e-3, own=100, empty=1, copies=400, far=100, near=10, middle=52)
+        first, second = rec["causes"][:2]
+        self.assertEqual((first["id"], second["id"]), ("memory", "l1_miss"))
+        self.assertLess(first["share"] - second["share"], explain.TIE)
+        for part in (first["detail"], second["detail"], "too close to rank"):
+            self.assertIn(part, rec["answer"])
+        self.assertEqual(record.main_cause(rec), "memory")      # the largest share, tie or not
+        apart = [{"id": "memory", "share": 0.5}, {"id": "l1_miss", "share": 0.39}]
+        self.assertEqual((explain.tied(apart), explain.doubts(apart, 1e-3)), (False, ("", [])))
+
+    def test_a_short_dispatch(self):
+        rec = self.answer(9e-5, own=100, empty=1, copies=400, far=100, near=20, middle=30)
+        self.assertIn("under 0.1 ms", rec["answer"])
+        self.assertEqual(explain.doubts([], 1.1e-4), ("", []))
+
+    def test_the_command_the_page_and_the_agents_all_get_it(self):
+        sys.path.insert(0, str(HERE.parents[3] / "profiler"))
+        import cli
+        import mcp
+        import profile_api as api
+        rec = self.answer(9e-5, own=100, empty=1, copies=400, far=100, near=10, middle=52)
+        k = {"id": "20261225-000000-0000", "when": "2026-12-25T00:00:00", "record": rec,
+             "request": {"backend": "metal", "path": rec["subject"]["file"], "function": "march", "inputs": {}, "threads": None, "command": None, "target": None, "folder": None}}
+        page = api.view.page(k, api.ATTEMPTS.plan(k), api.ATTEMPTS.closeups.command)
+        said, agent = " ".join(cli.answer_text(k).split()), mcp.summary(k)
+        for short in ("Less sure: ", "too close to rank", "a dispatch under 0.1 ms gives unsure shares"):
+            for where in (said, page["answer"], agent["answer"]):
+                self.assertIn(short, where)
+        for why in ("so either may be the larger one: look at both.", "Ask again with more --threads."):
+            self.assertIn(why, said)
+            for where in (page["caveats"], agent["caveats"]):
+                self.assertTrue(any(why in c for c in where), why)
+
+
 class Programs(unittest.TestCase):
     def buffers(self):
         k = {"a": [1, 10]}
@@ -215,6 +286,15 @@ class Programs(unittest.TestCase):
         rec = program.record(request, d, 10.5, 10.0, energy.unknown("a meter"), 1.0)
         self.assertEqual(record.problems(rec), [])
         self.assertEqual(record.main_cause(rec), "overhead")
+        self.assertNotIn("Less sure", rec["answer"])
+
+    def test_a_tie_in_a_program_names_both(self):
+        import energy
+        d = {"begin": 0.0, "end": 10.0, "buffers": [{**self.buffers()[0], "commit": 0.0, "start": 4.0, "end": 5.5, "done": 5.5, "failed": 0}], "waits": [], "pipelines": [], "others": 0}
+        rec = program.record(types.SimpleNamespace(command=("python3", "x.py"), path=None, options={}), d, 10.0, 10.0, energy.unknown("a meter"), 1.0)
+        self.assertEqual([c["id"] for c in rec["causes"]], ["overhead", "launch"])
+        for part in (rec["causes"][0]["detail"], rec["causes"][1]["detail"], "too close to rank"):
+            self.assertIn(part, rec["answer"])
 
 
 class Facts(unittest.TestCase):

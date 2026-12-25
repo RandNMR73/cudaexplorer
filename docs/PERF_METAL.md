@@ -113,6 +113,16 @@ passed.** Run it yourself with `python3 perf/check.py metal --grade`.
 
 Two more were named right, but their fixes didn't show it: `tickets` got no faster, and `columns` only 10%, because its fixed version still reads 64 MB from memory. No expected answer was changed.
 
+**The answer says when to trust it less**, in its first lines and with the reason under "Keep in mind", in the command, on the page and to agents:
+
+- when the first cause is `sync`, `imbalance` or `divergence`;
+- when a dispatch takes under 0.1 ms;
+- when the first two shares are less than 10 points apart. Then the answer names both causes. The reason is the tuning case `checker`: its fix saved 48% and divergence was given 44%, so a share can be
+  off by about 5 points, and the difference of two shares by about 10. The next closest pair among the tuning cases was about 50 points apart.
+
+This rule was written down on 25 December 2026, before any kernel for a second grade was seen. It changes the words only. The causes stay in the order of their shares, and the grade still counts only the
+largest one, so `checker` and `rays` still count as missed.
+
 So trust `memory`, `l1_miss`, `occupancy`, `divide` and `compute` most, with these numbers behind them, and look at the shares rather than only the first cause when two are close. A dispatch under
 0.1 ms gives unsure shares.
 

@@ -16,6 +16,7 @@ import time
 from pathlib import Path
 
 import metal_run as R
+from metal_explain import doubts, tied
 
 LIMIT = 300                                     # seconds for one run of the program
 KEEP = 400                                      # spans kept, the longest first
@@ -273,6 +274,10 @@ def record(request, d, took, plain, used, before) -> dict:
         answer = f"{name} takes {whole:.2f} s, and {top['share']:.0%} of that is {top['detail']}; the GPU ran kernels for {busy / whole:.0%}."
     else:
         answer = f"{name} takes {whole:.2f} s, and the GPU ran kernels for {busy / whole:.0%} of it" + (f", the costliest {kernels[0]['name']} ({kernels[0]['seconds'] / gpu:.0%} of the GPU's time)." if kernels else ".")
+    if tied(causes) and top["share"] > left:
+        answer = f"{name} takes {whole:.2f} s; {top['share']:.0%} of that is {top['detail']} and {causes[1]['share']:.0%} is {causes[1]['detail']}; the GPU ran kernels for {busy / whole:.0%}."
+    note, why_ = doubts(causes)
+    answer, caveats = f"{answer} {note}".strip(), why_ + caveats
     value = plain if plain is not None else took
     path = request.path
     digest = hashlib.sha256(Path(path).read_bytes()).hexdigest() if path and Path(path).is_file() else hashlib.sha256(" ".join(request.command).encode()).hexdigest()

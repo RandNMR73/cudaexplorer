@@ -392,6 +392,39 @@ def why(request) -> dict:
         return record(lab, got, used, before)
 
 
+# Causes to trust less, and what the grade of 25 December 2026 showed of each (docs/PERF_METAL.md). A new grade changes these lines, not the ranking.
+LESS_SURE = {
+    "sync": "Of two held-out kernels that wait for each other, it named one right.",
+    "imbalance": "It missed the one held-out kernel with uneven work. The fault behind that is mended, but no new held-out kernel has shown it yet.",
+    "divergence": "It named neither of the two kernels whose lanes split: arithmetic came out a little larger both times.",
+}
+# Two shares closer than this are a tie, and the answer names both. The reason is the tuning case checker: its fix saved 48%, while divergence was given 44%, so a share can
+# be off by about 5 points, and the difference between two of them by about 10. In the other tuning cases the first two shares were about 50 points apart or more.
+TIE = 0.10
+SHORT = 1e-4                                    # seconds. Below it, starting the threads and a few microseconds of anything else are a large part of a dispatch
+
+
+def tied(causes) -> bool:
+    """Whether the first two causes are too close to say which one is larger. The order of the causes stays that of their shares."""
+    return len(causes) > 1 and causes[0]["share"] - causes[1]["share"] < TIE
+
+
+def doubts(causes, seconds=None) -> tuple:
+    """(a short note for the answer itself, or "", and the reasons for the caveats). `seconds` is the time of one dispatch, None for a whole program."""
+    short, why = [], []
+    first = causes[0]["id"] if causes else None
+    if first in LESS_SURE:
+        short.append(f"{first} is a cause it has named wrongly or missed before")
+        why.append(f"Be careful with {first} as the first cause. {LESS_SURE[first]}")
+    if tied(causes):
+        short.append("the first two causes are too close to rank")
+        why.append(f"The shares of {first} and {causes[1]['id']} are less than {TIE * 100:.0f} points apart. A share can be off by about 5, so either may be the larger one: look at both.")
+    if seconds is not None and seconds < SHORT:
+        short.append("a dispatch under 0.1 ms gives unsure shares")
+        why.append("One dispatch takes under 0.1 ms, so starting it and small disturbances weigh heavily in every share. Ask again with more --threads.")
+    return ("Less sure: " + "; ".join(short) + "." if short else ""), why
+
+
 def record(lab, got, used, before) -> dict:
     costs = facts.known(lab.chip["name"])
     price = costs["price"] if costs else None
@@ -460,13 +493,17 @@ def record(lab, got, used, before) -> dict:
     ms = f"{value * 1e3:.3g} ms" if value > 1e-3 else f"{value * 1e6:.3g} us"
     if top and top["share"] > left:
         answer = f"{lab.k.function} takes {ms} a dispatch of {lab.plan.threads:,} threads; {top['share']:.0%} of it is {top['detail']}."
-        if top["id"] == "compute":
+        if tied(causes):
+            answer = f"{lab.k.function} takes {ms} a dispatch of {lab.plan.threads:,} threads; {top['share']:.0%} of it is {top['detail']} and {causes[1]['share']:.0%} is {causes[1]['detail']}."
+        elif top["id"] == "compute":
             answer = f"{lab.k.function} takes {ms} a dispatch of {lab.plan.threads:,} threads, and {top['share']:.0%} of it is arithmetic at the speed this GPU reaches, so only less work makes it faster."
     else:
         answer = f"{lab.k.function} takes {ms} a dispatch of {lab.plan.threads:,} threads; most of it, {left:.0%}, isn't explained."
     wait = sum(statistics.median(getattr(s, x) for s in rows) for x in ("encode", "commit", "queue", "notify"))
     if wait > 0.5 * value:
         answer += f" Starting and waiting for one such dispatch costs the program another {wait * 1e6:.0f} us."
+    note, why = doubts(causes, value)
+    answer, caveats = f"{answer} {note}".strip(), why + caveats
     if not reliable:
         answer = "Not reliable, the GPU was shared. " + answer
     return {"format": 1, "backend": "metal",
