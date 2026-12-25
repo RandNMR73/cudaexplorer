@@ -20,7 +20,7 @@ int main(int argc, char **argv) {
   int rows = ROWS * (rank == odd && more > 0 ? 100 + more : 100) / 100, times = rank == odd && more < 0 ? 1 - more / 100 : 1;
   double *a = calloc((size_t)(rows + 2) * WIDE, sizeof *a), *b = calloc((size_t)(rows + 2) * WIDE, sizeof *b), sum = 0;
   if (!a || !b) return 1;
-  for (int x = 0; x < WIDE; x++) a[WIDE + x] = b[WIDE + x] = rank == 0 ? 100 : 0;
+  for (int x = 0; x < WIDE; x++) a[WIDE + x] = b[WIDE + x] = 100;                   /* every rank gets the same kind of data: rows of zeros are faster on some processors */
   for (int s = 0; s < steps; s++) {
     MPI_Pcontrol(2, rows);
     MPI_Request q[4];

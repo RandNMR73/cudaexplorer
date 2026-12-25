@@ -53,7 +53,7 @@ SCALE_TABLE
 
 `job/planted/answers.json` was written before the recordings it is about. They are **made up** by `job/planted/make.py`, and say so in every file, answer and page.
 Each saving is held against the same job without its fault. The file also says what came out wrong at first, and which cases the reasoning was changed on.
-`job/examples/` has two real jobs with faults put in, and `expected.json` was written before they first ran.
+`job/examples/` has two real jobs with faults put in, and `expected.json` was written before they first ran. Its answers for the C job were wrong at first and the profiler right: only one rank had a warm row, and rows of zeros are faster on that Mac. `first_run` there says what came out.
 
     /usr/bin/python3 job/tests/test_job.py       # a few seconds
     /usr/bin/python3 job/tests/test_real.py      # real processes on this computer; wants a quiet one

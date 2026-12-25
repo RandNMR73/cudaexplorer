@@ -1,8 +1,52 @@
-{"about": "Written on 2026-12-24, before either program was run once. These jobs are real: several processes on one computer that exchange data. The faults are put in on purpose. On a busy computer the healthy ones may show a late rank here and there, but not always the same.",
+{
+ "about": "Written on 2026-12-24, before either program was run once. These jobs are real: several processes on one computer that exchange data. The faults are put in on purpose. On a busy computer the healthy ones may show a late rank here and there, but not always the same.",
  "jobs": {
-  "heat healthy":  {"run": "TINY_MPI_N=4 heat 60 0 0", "late": null},
-  "heat uneven":   {"run": "TINY_MPI_N=4 heat 60 2 200", "late": 2, "why": "more_work", "say": "rank 2 has 3 times the rows, and says so"},
-  "heat slower":   {"run": "TINY_MPI_N=4 heat 60 1 -200", "late": 1, "why": "slower", "say": "rank 1 goes over its rows 3 times, and says it has as many as the others"},
-  "train healthy": {"run": "train.py --ranks 4", "late": null},
-  "train input":   {"run": "train.py --ranks 4 --slow-input 1", "late": 1, "why": "input", "say": "rank 1 sleeps 25 ms for each batch"},
-  "train missing": {"run": "train.py --ranks 4, then the log of rank 3 is deleted", "late": null, "missing": [3]}}}
+  "heat healthy": {
+   "run": "TINY_MPI_N=4 heat 60 0 0",
+   "late": null
+  },
+  "heat uneven": {
+   "run": "TINY_MPI_N=4 heat 60 2 200",
+   "late": 2,
+   "why": "more_work",
+   "say": "rank 2 has 3 times the rows, and says so"
+  },
+  "heat slower": {
+   "run": "TINY_MPI_N=4 heat 60 1 -200",
+   "late": 1,
+   "why": "slower",
+   "say": "rank 1 goes over its rows 3 times, and says it has as many as the others"
+  },
+  "train healthy": {
+   "run": "train.py --ranks 4",
+   "late": null
+  },
+  "train input": {
+   "run": "train.py --ranks 4 --slow-input 1",
+   "late": 1,
+   "why": "input",
+   "say": "rank 1 sleeps 25 ms for each batch"
+  },
+  "train missing": {
+   "run": "train.py --ranks 4, then the log of rank 3 is deleted",
+   "late": null,
+   "missing": [
+    3
+   ]
+  }
+ },
+ "first_run": {
+  "when": "2026-12-24, on an Apple M3 with little else running",
+  "right": [
+   "train healthy",
+   "train input",
+   "train missing"
+  ],
+  "wrong": {
+   "heat healthy": "rank 0, slower",
+   "heat uneven": "ranks 0 and 2, for different reasons",
+   "heat slower": "ranks 0 and 1"
+  },
+  "why": "The answers written here were wrong, not the profiler. Only rank 0 had a warm row, and the rank with the warm row takes 2.9 ms of processor time a step where one with zeros takes 1.9 ms, whichever rank it is: measured with the system's clock, outside this profiler. The program was changed so that every rank has a warm row. The answers were not."
+ }
+}

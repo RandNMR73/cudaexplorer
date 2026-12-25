@@ -15,6 +15,7 @@ typedef struct { _Atomic int full; int bytes; char data[ROOM]; } Box;
 typedef struct { _Atomic int came, turn; char slot[RANKS][ROOM]; Box box[RANKS][RANKS]; } Shared;
 static Shared *S;
 static int me, n = 1;
+static pid_t others[RANKS];
 static struct { int used, send, peer, bytes; void *to; } q[256];
 
 static void no(const char *what) { fprintf(stderr, "tiny_mpi: no %s\n", what); abort(); }
@@ -31,12 +32,12 @@ int PMPI_Init(int *a, char ***b) {
   if (n < 1 || n > RANKS) no("such number of processes");
   S = mmap(NULL, sizeof *S, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANON, -1, 0);
   if (S == MAP_FAILED) no("shared memory");
-  for (int i = 1; i < n; i++) { pid_t p = fork(); if (p < 0) no("more processes"); if (p == 0) { me = i; break; } }
+  for (int i = 1; i < n; i++) { pid_t p = fork(); if (p < 0) no("more processes"); if (p == 0) { me = i; break; } others[i] = p; }
   meet();
   return 0;
 }
 int PMPI_Init_thread(int *a, char ***b, int want, int *got) { *got = want; return PMPI_Init(a, b); }
-int PMPI_Finalize(void) { meet(); if (me) { fflush(NULL); _exit(0); } while (wait(NULL) > 0) {} return 0; }
+int PMPI_Finalize(void) { meet(); if (me) { fflush(NULL); _exit(0); } for (int i = 1; i < n; i++) waitpid(others[i], NULL, 0); return 0; }
 int PMPI_Comm_rank(MPI_Comm c, int *r) { (void)c; *r = me; return 0; }
 int PMPI_Comm_size(MPI_Comm c, int *s) { (void)c; *s = n; return 0; }
 int MPI_Comm_rank(MPI_Comm c, int *r) { return PMPI_Comm_rank(c, r); }

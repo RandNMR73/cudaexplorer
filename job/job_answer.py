@@ -144,7 +144,7 @@ def why_late(job, rank) -> dict:
         if usual and mine / usual >= 1 + 0.6 * (ratio - 1):
             return {"why": "more_work", "kind": kind, "said": f"{text} It has {mine / usual:.2f} times the items to do, which accounts for it.", "more": more[kind]}
         if usual and abs(mine / usual - 1) < 0.02:
-            return {"why": "slower", "kind": kind, "said": f"{text} It has as many items as the others, so it is slower at the same work.", "more": more[kind]}
+            return {"why": "slower", "kind": kind, "said": f"{text} It has as many items as the others, so it is slower for each item: the device is slower, or its items take more work.", "more": more[kind]}
         return {"why": "both", "kind": kind, "said": f"{text} It has {mine / usual:.2f} times the items, which accounts for a part of it.", "more": more[kind]}
     rows = job["compare"].get("work", {}).get(str(rank)) or []
     if rows:
@@ -165,7 +165,7 @@ TRY = {"input": "Give this rank's input more workers, or a faster place to read 
        "host": "Look at what its host process does in a step: other programs on its cores, Python work, or cores on the far memory node.",
        "copy": "Check how it is connected (PCIe width, memory node) and what it copies that the others don't.",
        "more_work": "Share the work out evenly: the same number of items or tokens for each rank, not the same number of files.",
-       "slower": "Check that device alone: its clock, temperature and power limit, and whether something else runs on it. Then swap it with another and see whether the delay moves with it.",
+       "slower": "Swap its data with another rank's. If the delay goes with the data, its items take more work. If it stays, check the device: its clock, temperature and power limit, and what else runs on it.",
        "both": "Even out the items first, then check the device's clock and what else runs on it.",
        "slower or more work": "Record how many items each rank had (job/mark.py), or swap this rank's data with another's and see whether the delay moves with it.",
        "unknown": "Open its timeline for the slowest step."}
@@ -309,21 +309,22 @@ def findings(job) -> list:
 
 def several(job, late, avg, missing, longer) -> dict:
     """The finding for ranks that are slow together."""
-    ranks = late["all_of"]
+    caused = {x["rank"]: x["caused"] for x in job["devices"]}
+    ranks = sorted(late["all_of"], key=lambda r: (-caused.get(r, 0), r))          # the one the others waited for longest is explained first
     of = [x for x in job["devices"] if x["rank"] in set(ranks)]
     whys = [why_late(job, r) for r in ranks[:16]]
     w = whys[0] if len({x["why"] for x in whys}) == 1 else {"why": "unknown", "said": "They are not late for the same reason: " + ", ".join(f"rank {r}: {x['why'].replace('_', ' ')}" for r, x in list(zip(ranks, whys))[:4]) + ".", "sure": False}
     hosts = {x["node"] for x in of}
     host = of[0]["node"] if len(hosts) == 1 and of[0]["node"] and len(of) > 1 and len({x["node"] for x in job["devices"]}) > 1 else None
     whole = host and len(of) == sum(x["node"] == host for x in job["devices"])
-    title = f"All {len(of)} ranks on {host} hold up the others" if whole else f"Ranks {said_ranks(ranks)} hold up the others"
-    return {"id": "late", "cause": "imbalance", "title": title, "ranks": ranks, "share": avg["wait"], "at_most": min(1.0, job["steady"]["without"] * longer), "why": w["why"], "source": "recorded", "sure": w.get("sure", True) and not missing,
+    title = f"All {len(of)} ranks on {host} hold up the others" if whole else f"Ranks {said_ranks(sorted(ranks))} hold up the others"
+    return {"id": "late", "cause": "imbalance", "title": title, "ranks": sorted(ranks), "worst": ranks[0], "share": avg["wait"], "at_most": min(1.0, job["steady"]["without"] * longer), "why": w["why"], "source": "recorded", "sure": w.get("sure", True) and not missing,
             "said": f"These {len(of)} of {job['n']:,} ranks take longer than the one in the middle in nearly every step, and the last to arrive is one of them in most. Rank {ranks[0]}: {w['said']}"
                     + (f" They are all on {host}, so look for what those have in common there." if host else "") + (" A missing rank could be later still." if missing else ""), "try": ("Check that machine: its power and cooling, its processors' clocks, and what else runs on it. " if whole else "") + TRY[w["why"]]}
 
 
 def place(x) -> str:
-    said = [y for y in (x["device"], f"on {x['host']}" if x["node"] else None) if y]
+    said = [y for y in (x["device"], f"on {x['node']}" if x["node"] else None) if y]
     return f" ({' '.join(said)})" if said else ""
 
 
