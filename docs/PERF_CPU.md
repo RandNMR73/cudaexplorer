@@ -53,10 +53,7 @@ cancel. An answer's shares are those prices times what the machine code and the 
 One thing the prices can't see: arithmetic on numbers that change a lot costs more than on numbers that hardly change, for the same instruction. That is part of the error that is stated with every answer.
 A line needs 25 samples before its waiting is counted. A chip without prices gets the total and the command that measures them.
 
-**The error** is measured on ordinary loops that neither the prices nor the choice of what has a price ever saw (`x_` in `joules.c`), and is written in the prices file and in every answer. For the M3 (macOS 15.8.1, three calm sittings, 40 loops to fit) those seven loops
-are off by 9.5% on average and 21% at worst; the loops the prices were fitted on, by 11% on average and 38% at worst, for single kinds of integer work. A price of 0 means that the
-work costs no more than the cycles it takes. A line brought from memory costs about 9 nJ to read and 8 to write, in the memory and on the way to it. That was measured apart,
-system-wide, and is never added to the cores' total.
+**The error** is measured on ordinary loops that neither the prices nor the choice of what has a price ever saw (`x_` in `joules.c`), and is written in the prices file and in every answer. No prices are shipped until they were measured on a calm Mac: until then an answer has its total and says how to measure them.
 
 ## A busy Mac
 
