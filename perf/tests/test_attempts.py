@@ -12,8 +12,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_front as front  # noqa: E402
 import attempts  # noqa: E402
 import cli  # noqa: E402
+import reach  # noqa: E402
 import record  # noqa: E402
 
+WHY = ("--held-by", "the adder", "--evidence", "0", *(x for k in ("algorithm", "layout", "vectors", "threads", "compiler") for x in ("--not-tried", f"{k}=the toy has none")))
 CHECK = f"{sys.executable} check.py"
 M = {"name": "wall time", "unit": "s", "value": 1.0, "low": 0.9, "high": 1.1, "samples": 5, "source": "measured"}
 
@@ -132,7 +134,8 @@ class GoalTest(Loop):
         self.assertEqual((g["attempts"][3]["verdict"], g["best"]), ("slower", 3))
         self.assertIn("doesn't hold the best version", self.refused("finish"))
         self.file.write_text(good)
-        g = self.go("finish")
+        self.assertIn("needs an explanation", self.refused("finish"))
+        g = self.go("finish", *WHY)
         self.assertEqual((g["status"], g["final"]["verdict"], g["final"]["ratio"]["value"], g["final"]["against"]["n"]), ("finished", "faster", 0.25, 0))
         self.assertEqual([f.name for f in (attempts.home() / g["id"]).iterdir()], ["goal.json"])
         self.assertIn("is finished", self.refused("try", "more", "--goal", g["id"]))
@@ -148,12 +151,21 @@ class GoalTest(Loop):
         for i in range(3):
             self.file.write_text(front.SOURCE + f"// {i}\n")
             g = self.go("try", f"idea {i}")
-        self.assertEqual((g["stop"]["stop"], g["stop"]["reason"]), (True, "stuck"))
-        self.assertIn("5x away", g["stop"]["said"])
+        self.assertEqual((g["stop"]["stop"], g["stop"]["reason"]), (False, "stuck"))          # another kind of change, and no end
+        self.assertIn("another kind of change", g["stop"]["said"])
+        self.assertIn("vectors", g["stop"]["said"])
         g["attempts"][1]["verdict"] = "wrong"       # a broken version says nothing of the idea
-        self.assertFalse(attempts.stop(g, g["limits"])["stop"])
-        self.assertEqual(attempts.stop(g, [{**g["limits"][0], "gap": 1.05}])["reason"], "near_limit")
-        self.assertFalse(attempts.stop(g, [{**g["limits"][0], "gap": 0.5}])["stop"])        # a limit above the cost is wrong
+        self.assertIsNone(attempts.stop(g, g["reach"])["reason"])
+
+        def at(least, **more):
+            limit = {"parts": [{"id": "whole", "what": "one adder", "least": least, "unit": "cycles", "count": None, "rate": None, "source": "modelled", "by": "the answer", **more}], "unknown": []}
+            return attempts.stop(g, {"now": reach.reached(limit, g["baseline"]["metric"])})
+        self.assertEqual((at(9.5)["stop"], at(9.5)["reason"]), (True, "near_limit"))
+        self.assertFalse(at(5)["stop"])
+        self.assertFalse(at(20)["stop"])                    # a limit above the cost is wrong
+        self.assertFalse(at(9.5, id="latency")["stop"])     # a chain can often be broken
+        self.assertFalse(at(9.5, by="stated")["stop"])      # and nobody checked this one
+        self.assertEqual(attempts.stop({**g, "until": 11}, {"now": reach.reached({"parts": [], "unknown": []}, g["baseline"]["metric"])})["reason"], "target")
 
     def test_a_changed_check_vouches_for_nothing(self):
         self.begin()
@@ -377,14 +389,20 @@ class AgentTest(Loop):
         self.assertEqual((g["attempts"][0]["verdict"], g["best"]), ("faster", 1), g)
         self.assertNotIn("diff", json.dumps(g))
         self.assertIn("quick", c.tool("goal", attempt=1)["change"]["diff"])
-        self.assertEqual(c.tool("finish_goal")["final"]["verdict"], "faster")
+        self.assertIn("held_by, evidence and not_tried", c.tool("finish_goal"))
+        g = c.tool("state_limit", of="task", part="bandwidth", count=0, count_from="it reads one number")
+        self.assertIsInstance(g, dict, g)
+        self.assertEqual([u["id"] for u in g["reach"]["task"]["unknown"]], ["arithmetic", "latency"])
+        self.assertIsNone(g["reach"]["now"]["percent"])
+        g = c.tool("finish_goal", held_by="the adder", evidence=["1"], not_tried={k: "the toy has none" for k in reach.MUST})
+        self.assertEqual((g["final"]["verdict"], g["end"]["how"], g["end"]["explanation"]["held_by"]), ("faster", "explained", "the adder"))
         self.assertEqual(c.tool("goal", list=True)["goals"][0]["attempts"], 1)
         self.assertIn("safe_to_repeat", c.tool("start_goal", command=["true"], check=["true"], on="toy"))
         self.assertIn("list of words", c.tool("start_goal", file=str(self.file), check=[1]))
 
     def test_the_page_can_rely_on_the_shape(self):
         v = attempts.view(attempts.load(attempts.home() / self.begin()["id"]))
-        for k in ("id", "status", "subject", "check", "baseline", "attempts", "best", "final", "total", "next", "lines", "limits", "stop", "best_files"):
+        for k in ("id", "status", "subject", "check", "baseline", "attempts", "best", "final", "total", "next", "lines", "limits", "reach", "percent", "stop", "best_files"):
             self.assertIn(k, v)
         self.assertTrue(set(r["id"] for r in v["next"]) <= {*record.CAUSES, "unexplained"})
 

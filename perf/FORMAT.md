@@ -20,7 +20,7 @@ to try. It is JSON:
 | `subject` | `{file, function, digest}`: what was measured, with a digest of the source |
 | `workload` | `{inputs, generated}`: the sizes and values used, and whether the tool made them up |
 | `metric` | `{name, unit, value, low, high, samples, source}`: the headline cost, with its spread |
-| `limit` | `{value, unit, reason, source}` or `null`: the least this machine could take for this work, and which resource sets it |
+| `limit` | `{value, unit, reason, source}` or `null`: the least this machine could take for this work, and which resource sets it. An optional `covers` lists which of `arithmetic`, `bandwidth` and `latency` it takes into account: only when all three are known is a percentage of the limit shown |
 | `causes` | list of `{id, share, source, evidence}`, and `detail` for the hardware's own name for it (`NoC congestion`); the shares and `unexplained` add up to 1 |
 | `unexplained` | share of the cost no cause accounts for. Never hidden, never spread over the causes |
 | `units` | list of `{id, kind, parent, busy, share, causes, source}`: the parts that ran in parallel, such as threads and cores, GPCs and SMs, or tiles. `parent` is another unit's id or `null`; `busy` is the part of the run it was working; `share` is its part of the work |

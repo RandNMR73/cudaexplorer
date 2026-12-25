@@ -456,7 +456,7 @@ class AgentTest(Front):
         c = Client(self)
         self.assertEqual(c.greet()["protocolVersion"], "2025-11-25")
         tools = c.ask("tools/list")["result"]["tools"]
-        self.assertEqual([t["name"] for t in tools], ["hardware", "explain", "read_record", "look", "compare", "history", "next_steps", "start_goal", "try_change", "goal", "finish_goal", "close_up", "forms", "instruction", "find_instructions", "chip", "ask_chip",
+        self.assertEqual([t["name"] for t in tools], ["hardware", "explain", "read_record", "look", "compare", "history", "next_steps", "start_goal", "try_change", "goal", "finish_goal", "state_limit", "close_up", "forms", "instruction", "find_instructions", "chip", "ask_chip",
                                                    "designs", "run_stage", "stage_job", "stage_result", "compare_runs", "change_design"])
         self.assertEqual(c.ask("ping")["result"], {})
         self.assertEqual(c.tool("hardware")["hardware"][0]["title"], "Toy chip")
@@ -741,7 +741,7 @@ class EditorTest(Front):
 
 class NeutralTest(unittest.TestCase):
     def test_the_front_names_no_hardware(self):
-        for f in (PERF / "cli.py", PERF / "attempts.py", PERF / "closeups.py", PERF / "mcp.py", *(PERF / "nvim").rglob("*.lua")):
+        for f in (PERF / "cli.py", PERF / "attempts.py", PERF / "reach.py", PERF / "closeups.py", PERF / "mcp.py", *(PERF / "nvim").rglob("*.lua")):
             for n in backends.names() + ["cuda", "nvidia", "tenstorrent", "arm64", "cpu", "gpu"]:
                 self.assertNotRegex(f.read_text().lower(), rf"\b{n}\b", f)
 

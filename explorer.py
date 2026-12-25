@@ -58,7 +58,7 @@ import shlex
 import sys
 from pathlib import Path
 
-FOLDER = {"why": "perf", "history": "perf", "compare": "perf", "hardware": "perf", "next": "perf", "optimize": "perf", "try": "perf", "attempts": "perf", "goals": "perf", "finish": "perf", "lower": "lower", "isa": "isa", "chips": "chips", "ask": "chips", "rtl": "perf", "chip": "chip", "embedded": "embedded", "forensics": "forensics", "timeline": "timeline", "launch": "launch"}.get((sys.argv[1:2] or [""])[0], "cpu")
+FOLDER = {"why": "perf", "history": "perf", "compare": "perf", "hardware": "perf", "next": "perf", "optimize": "perf", "try": "perf", "attempts": "perf", "goals": "perf", "limit": "perf", "finish": "perf", "lower": "lower", "isa": "isa", "chips": "chips", "ask": "chips", "rtl": "perf", "chip": "chip", "embedded": "embedded", "forensics": "forensics", "timeline": "timeline", "launch": "launch"}.get((sys.argv[1:2] or [""])[0], "cpu")
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / FOLDER))                                  # whose cli.py answers
 
