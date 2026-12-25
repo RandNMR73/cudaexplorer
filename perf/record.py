@@ -22,7 +22,7 @@ FIELDS = {"format": int, "backend": str, "target": dict, "subject": dict, "workl
           "causes": list, "unexplained": (int, float), "units": list, "lines": list, "advice": list, "moves": list, "spans": list, "caveats": list, "answer": str}
 
 
-OPTIONAL = {"timeline": dict, "stages": list, "operations": list, "overheads": list, "energy": dict, "part": dict, "steps": list}
+OPTIONAL = {"timeline": dict, "stages": list, "operations": list, "overheads": list, "energy": dict, "part": dict, "steps": list, "device_time": list, "series": list}
 OURS = "this profiler"                          # in a cause's `parts`, the profiler's own time: never something a fix can save
 NO_CORE = "ready, but no core was free"         # and time in which others had the cores
 WATCHED = "while watched"                       # how a metric's name ends when the profiler's own time is in it
@@ -209,6 +209,25 @@ def problems(rec) -> list[str]:
     for i, s in enumerate(rec.get("steps", [])):
         if isinstance(s, dict) and "source" in s:
             source(f"steps[{i}]", s)
+    did = 0.0
+    for i, d in enumerate(rec.get("device_time", [])):
+        w = f"device_time[{i}]"
+        if need(w, d, "name", "share", "cause", "source"):
+            source(w, d)
+            did += num(f"{w}.share", d["share"], 0, 1)
+            if d["cause"] is not None and d["cause"] not in CAUSES:
+                bad.append(f"{w}.cause {d['cause']!r} is unknown")
+    if rec.get("device_time") and abs(did - 1) > 0.005:
+        bad.append(f"device_time adds up to {did:.3f}, not 1")
+    for i, x in enumerate(rec.get("series", [])):
+        w = f"series[{i}]"
+        if need(w, x, "name", "unit", "source", "said", "least", "most", "mean", "count", "points"):
+            source(w, x)
+            v = [num(f"{w}.{k}", x[k], -math.inf) for k in ("least", "mean", "most")]
+            if v[0] > v[1] * (1 + 1e-9) + 1e-9 or v[1] > v[2] * (1 + 1e-9) + 1e-9:
+                bad.append(f"{w} needs least <= mean <= most")
+            if not isinstance(x["points"], list) or any(not isinstance(p, (list, tuple)) or len(p) != 2 for p in x["points"]):
+                bad.append(f"{w}.points must be a list of [seconds, value]")
     if not rec["answer"].strip():
         bad.append("answer is empty")
     return bad

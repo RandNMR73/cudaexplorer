@@ -419,9 +419,30 @@ def stage_lines(stages, most=12) -> list[str]:
     for s in top:
         g = s["saves"]
         saved = "not known" if g is None else part(g["high"]) if part(g["low"]) == part(g["high"]) else f"{part(g['low'])} to {part(g['high'])}"
-        rows.append([text(s["name"]) + (f" (in {text(s['parent'])})" if s["parent"] is not None else ""), part(s["share"]), saved, s["source"],
-                     ", ".join(names_of(s["causes"])[:2])])
+        said = text(s["name"]) + (f" (in {text(s['parent'])})" if s["parent"] is not None else "")
+        rows.append([said if len(said) <= 64 else f"{said[:40]}...{said[-21:]}", part(s["share"]), saved, s["source"],
+                     "; ".join(x for x in (", ".join(names_of(s["causes"])[:2]), text(s.get("detail") or "")) if x)])
     return columns(rows, right=(1,)) + ([f"  and {len(stages) - most} more: add --json."] if len(stages) > most else [])
+
+
+def device_lines(rows) -> list[str]:
+    """What the accelerator did all the time."""
+    return columns([[text(r["name"]), part(r["share"]), "#" * round(r["share"] * 20), r["source"]] for r in sorted(rows, key=lambda r: -r["share"])], right=(1,))
+
+
+def amount(v, unit) -> str:
+    """A number of a series: bytes as a person reads them."""
+    if unit == "B":
+        for name, by in (("GiB", 1 << 30), ("MiB", 1 << 20), ("KiB", 1 << 10)):
+            if abs(v) >= by:
+                return f"{num(v / by)} {name}"
+    return f"{num(v)} {unit}".strip() if unit != "%" else f"{num(v)}%"
+
+
+def series_lines(rows, most=12) -> list[str]:
+    """Numbers followed over the run: the least, the average and the most of each."""
+    out = [["", "least", "average", "most", ""]] + [[text(r["name"]), amount(r["least"], r["unit"]), amount(r["mean"], r["unit"]), amount(r["most"], r["unit"]), f"{r['count']:,} readings, {r['source']}"] for r in rows[:most]]
+    return columns(out, right=(1, 2, 3)) + ([f"  and {len(rows) - most} more: add --json."] if len(rows) > most else [])
 
 
 def overhead_lines(rows, most=10) -> list[str]:
@@ -476,8 +497,11 @@ def answer_text(k, bold=lambda s: s) -> str:
     out += ["", bold("Where the time went")]
     rows = [[c["id"], part(c["share"]), "#" * round(c["share"] * 20), c["source"],
              (f"{text(c['detail'])}: " if c.get("detail") else "") + text(c["evidence"])] for c in sorted(rec["causes"], key=lambda c: -c["share"])]
+    known = [f"{text(r['name'])} {part(r['share'])}" for r in rec.get("device_time") or [] if r["cause"] is None and r["share"] >= 0.005]
     out += columns(rows + [["unexplained", part(rec["unexplained"]), "#" * round(rec["unexplained"] * 20), "",
-                            "no evidence says where this went" if rec["unexplained"] else ""]], right=(1,))
+                            ("no evidence says why: " + ", ".join(known) if known else "no evidence says where this went") if rec["unexplained"] else ""]], right=(1,))
+    if rec.get("device_time"):
+        out += ["", bold("What the accelerator did")] + device_lines(rec["device_time"])
     if rec["lines"]:
         out += ["", bold("Costliest lines")]
         out += columns([[f"{text(Path(str(l['file'])).name)}:{l['line']}", part(l["share"]), ", ".join(names_of(l["causes"])[:2]), l["source"], source_line(k, l)]
@@ -490,6 +514,8 @@ def answer_text(k, bold=lambda s: s) -> str:
         out += ["", bold("Overhead, one by one")] + overhead_lines(rec["overheads"])
     if rec.get("stages"):
         out += ["", bold("Stages")] + stage_lines(rec["stages"])
+    if rec.get("series"):
+        out += ["", bold("Over time")] + series_lines(rec["series"])
     if len(rec["units"]) > 1:
         out += ["", bold("Units")] + unit_lines(rec["units"])
     if rec["advice"]:

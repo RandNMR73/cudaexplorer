@@ -25,7 +25,7 @@ def show(v, most=12) -> str:
         lines.append(f"  {s['name'][:27]:<28}{s['share']:>12.1%}{s['wait']:>9.1%}{s['count']:>8,}{span(s['median']) if s['median'] is not None else '-':>10}"
                      f"{span(s['longest']['ns']) if s['longest'] else '-':>10}   {saves}")
     if p["chain"]:
-        lines += ["", "  What set the run's length (worked out from the times: the file doesn't say what ended a wait)"]
+        lines += ["", "  What set the run's length " + ("(by the file's links from each call to the work it started)" if p["linked"] else "(worked out from the times: the file doesn't say what ended a wait)")]
         lines += [f"    {r['share']:>6.1%}  {span(r['ns']):>8}  {SAID[r['state']]}{' in ' + r['stage'] if r['stage'] else ''}" for r in p["chain"]["by"][:most]]
     if p["blockers"]:
         lines += ["", "  What the others waited for (all their waiting added up)"]

@@ -37,9 +37,36 @@ get a cause, and the rest is unexplained. Folders and labels in the file are lef
 | --- | --- |
 | Intel GPU | `unitrace --output-format json --chrome-kernel-logging PROGRAM`, then the `PROGRAM.PID.json` it writes. Its default is protobuf, which isn't read |
 | anything ONNX Runtime drives | `SessionOptions.enable_profiling = True` |
-| anything PyTorch's profiler sees | `prof.export_chrome_trace("trace.json")` |
 
-Not read: Perfetto's protobuf, NVIDIA Nsight files, Instruments' `.trace`, `perf.data` (use `perf script`, or [linux_record.sh](PERF_LINUX.md)), VTune's folders.
+Not read: Zstandard files (`zstd -d` first), Perfetto's protobuf, NVIDIA Nsight files, Instruments' `.trace`, `perf.data` (use `perf script`, or [linux_record.sh](PERF_LINUX.md)), VTune's folders.
+
+## PyTorch's profiler
+
+    prof.export_chrome_trace("trace.json")       # then: python3 explorer.py why trace.json
+
+Read from [Kineto](https://github.com/pytorch/kineto) at ae1f4eb and PyTorch at ae3ed2f (both of December 2026), and files with the category names of 2022. CUDA and ROCm.
+A file without GPU work is read as any other Chrome trace.
+
+**What the GPU did at every moment** adds up to the whole run. A kernel counts before a collective, that before a copy, and the rest is idle. Several GPUs are averaged.
+
+| Idle | Told by | Cause |
+| --- | --- | --- |
+| the next work's call hadn't begun, and the host was in the data loader | `enumerate(DataLoader)` labels | `waiting` with workers, `overhead` in the main process |
+| … in operators or Python | the innermost event, with its line when `with_stack=True` | `overhead`, or `storage` for reading files |
+| … in a driver call | the call's name | `launch`, or `sync` when it waits for the GPU |
+| inside the call, and up to 10 us after it | the link from the call to its kernel | `launch` |
+| longer after the call | the link | none: it was queued, and the file doesn't say for what |
+| the host shows nothing, or the work has no link | | none |
+
+- **Collectives alone** count as `network`, copies alone as `transfer`. Beside them stands how much of the collectives' time had a kernel running with it.
+- **The chain** goes from the end of the run back through what each piece had to wait for: its call, the work before it on its stream, or the stream it was told to wait for.
+  *Saves at most* is a part's time on it.
+- **Steps** (`prof.step()`) are compared, and the slow one is explained. A step without GPU work is left out.
+- Set `record_shapes=True`, `with_stack=True` and `profile_memory=True` to also get shapes, Python lines, and memory over time.
+- The kernels' own time stays unexplained: that needs counters.
+
+The planted files are made up by `planted/ml_make.py`, with the answers first in `planted/ml_answers.json`. The reader was also run on real public traces that are
+not in this repository (`tests/data` of [HolisticTraceAnalysis](https://github.com/facebookresearch/HolisticTraceAnalysis)). Nobody has written down their right answers, so they show that the files are read, not that the causes are right.
 
 ## Timelines
 

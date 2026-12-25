@@ -126,6 +126,16 @@ class Formats(unittest.TestCase):
         t = traces.mkprof(mkprof({0: (8, {8: 1600, 9: 9600}), 1: (8, {8: 9600, 9: 1600})}, RIGHT))
         self.assertTrue(any("wrap" in c for c in t.caveats))
 
+    def test_asynchronous_spans_links_and_repeats(self):
+        rows = [{"ph": "X", "name": f"turn #{i}", "pid": 1, "tid": 1, "ts": i * 10, "dur": 10} for i in range(4)]
+        for i, (a, b) in enumerate(((0, 15), (5, 20), (20, 40))):          # the first two overlap, so they need two rows
+            rows += [{"ph": "b", "cat": "io", "id": i, "name": "fetch", "pid": 1, "tid": 1, "ts": a}, {"ph": "e", "cat": "io", "id": i, "name": "fetch", "pid": 1, "tid": 1, "ts": b}]
+        rows += [{"ph": "s", "id": 1, "name": "x", "cat": "x", "pid": 1, "tid": 1, "ts": 1}, {"ph": "C", "name": "queue", "pid": 1, "tid": 1, "ts": 1, "args": {"n": 1}}]
+        t = traces.chrome({"traceEvents": rows})
+        self.assertEqual(sorted((w.split(" / ")[1], round(a * 1e6), round(b * 1e6)) for w, n, a, b, _ in t.spans if n == "fetch"), [("asynchronous fetch", 0, 15), ("asynchronous fetch", 20, 40), ("asynchronous fetch 2", 5, 20)])
+        self.assertEqual({n for _, n, *_ in t.spans}, {"turn", "fetch"})
+        self.assertTrue(any("1 links" in c for c in t.caveats) and any("queue" in c for c in t.caveats))
+
     def test_damaged_and_foreign_files_are_refused_in_words(self):
         good = mkprof({0: (8, {8: 1600, 9: 9600})}, RIGHT)
         for data in (good[:-4], b"MKPROF1.1\n{}", b"MKPROF1.2\nnope", b'{"traceEvents": [{"ph": "X", "name": "a", "ts": "x", "dur": 1}]}', b"\x1f\x8bnope",

@@ -4,6 +4,7 @@ The reading and the reasoning are perf/backends/trace's, so this page, `explorer
 """
 from __future__ import annotations
 
+import bisect
 import re
 import statistics
 import sys
@@ -65,9 +66,27 @@ class View:
         self.releases = trace_stages.Releases(trace, self.segs)
         self.whole = trace.aligned and trace.complete
         self.chain = trace_stages.chain(trace, self.segs, self.releases) if self.whole else None
-        self.answer = answer or self.say()
+        if trace.links:
+            self.chain = self.linked()
+            self.on_gpu = trace_stages.Releases(trace, {w: ss for w, ss in self.segs.items() if trace.workers[w] != w})
+        self.answer = answer or trace.answer or self.say()
         self.names = sorted(self.segs, key=lambda w: (natural(trace.workers[w]), self.segs[w][0][0], natural(w)))
         self.number = {w: i for i, w in enumerate(self.names)}
+
+    def linked(self) -> list[dict]:
+        """The chain that the file's own links give, cut where a worker went from one stage to the next."""
+        out, starts = [], {w: [x[0] for x in ss] for w, ss in self.segs.items()}
+        for n, (w, a, b) in enumerate(self.trace.links):
+            if w not in self.segs:
+                continue
+            by = "last" if n == len(self.trace.links) - 1 else "same" if self.trace.links[n + 1][0] == w else "released"
+            i, now = max(0, bisect.bisect_right(starts[w], a + 1e-12) - 1), a
+            while now < b - 1e-12:
+                here = i < len(self.segs[w]) and self.segs[w][i][0] <= now + 1e-12 and self.segs[w][i][1] > now + 1e-12
+                end = min(b, self.segs[w][i][1]) if here else min([b] + [x for x in starts[w][i:i + 2] if x > now + 1e-12])
+                out.append({"worker": w, "start": now, "end": end, "path": self.segs[w][i][2] if here else (), "state": self.segs[w][i][3] if here else GAP, "by": by if end == b else "same"})
+                now, i = end, i + 1 if i + 1 < len(starts[w]) and starts[w][i + 1] <= end + 1e-12 else i
+        return out
 
     def name(self, path):
         return self.rows[self.index[path]]["name"] if path in self.index else ""
@@ -154,7 +173,7 @@ class View:
         return {"title": self.title, "tool": t.tool, "name": t.name, "machine": t.machine, "detail": t.detail, "made": self.made, "source": self.source, "ns": total * 1e9,
                 "runs": [x * 1e9 for x in t.runs[:200]], "aligned": t.aligned, "complete": t.complete, "kind": t.kind, "place": t.place, "answer": self.answer,
                 "stages": stages, "workers": [{"name": w, "place": t.workers[w]} for w in self.names], "places": places, "waits": self.waits(40), "blockers": self.blockers(15),
-                "chain": self.chain and {"by": self.by_stage(), "steps": [[self.number[s["worker"]], s["start"] * 1e9, s["end"] * 1e9, self.index.get(s["path"], -1),
+                "linked": bool(t.links), "chain": self.chain and {"by": self.by_stage(), "steps": [[self.number[s["worker"]], s["start"] * 1e9, s["end"] * 1e9, self.index.get(s["path"], -1),
                                                                            {**STATES, "before": 2}[s["state"]], s["by"]] for s in self.chain]},
                 "caveats": caveats, "pieces": number}
 
@@ -191,6 +210,8 @@ class View:
         a, b, path, state = self.segs[w][i]
         out = {"worker": self.number[w], "piece": i, "start": a * 1e9, "end": b * 1e9, "stage": self.name(path), "by": [], "at": None, "others": 0}
         got = self.releases.of(w, a, b) if state == WAIT and self.whole else None
+        if state == WAIT and self.trace.links and path and "DataLoader" not in path[-1]:         # a call that waits for the GPU: the last work to end in it
+            got = self.on_gpu.of(w, a, b)
         if got:
             out["at"] = got[0] * 1e9
             out["others"] = max(0, len(got[1]) - 6)

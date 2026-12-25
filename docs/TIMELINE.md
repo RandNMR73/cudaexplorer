@@ -9,7 +9,7 @@ Solid is work, striped is waiting, a thin line is time between stages. A row wit
 
 ## What it opens
 
-- Helion's timeline, Intra-Kernel Profiler's trace (choose its `_summary.json` with it), Megakernels' `.mkprof` 1.2 and any other Chrome trace: see [PERF_TRACE.md](PERF_TRACE.md).
+- Helion's timeline, Intra-Kernel Profiler's trace (choose its `_summary.json` with it), Megakernels' `.mkprof` 1.2, PyTorch's profiler and any other Chrome trace: see [PERF_TRACE.md](PERF_TRACE.md).
 - Any saved answer of `why` that kept its times, on any hardware. A CUDA kernel with `__mark__("name");` before each stage keeps every stage of one warp in each block.
 
 A file is read on this computer and sent nowhere.
@@ -19,12 +19,13 @@ A file is read on this computer and sent nowhere.
 | | From |
 | --- | --- |
 | Each stage's time, waiting and longest piece | the file |
-| **What ended a wait**: the last work another worker finished during it | worked out from the times. No format records who released whom |
+| **What ended a wait**: the last work another worker finished during it | worked out from the times. No format read here says who released whom |
 | **What the others waited for**: the pieces of work that ended the most waiting | the same guess, added up over every wait |
 | **What set the run's length**: from the last to finish back in time, going on at each wait to the work that ended it. It covers the run once, with no hole | the same guess |
 | What a stage twice as fast would save | modelled, by replaying the run |
 
 The last four are left out, with the reason, when the SMs' clocks can't be compared (`.mkprof`) or when not every worker is known to be in the file.
+PyTorch's traces link each call to the work it started, so there the chain follows those links, and it is shown although other threads may be missing.
 With the times alone, a worker that finished by chance just before a wait ended can't be told from the one that ended it.
 
 Above 400,000 pieces only the longest are drawn, and the page says so. The numbers use all of them.

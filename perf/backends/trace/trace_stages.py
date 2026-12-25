@@ -255,7 +255,7 @@ def explain(trace: Trace, path) -> dict:
                "It says when each stage ran, not why it took that long: time spent working is under unexplained.",
                "Taking the stamps costs time itself, and the file doesn't say how much.", *trace.caveats]
     if whole:
-        caveats.append("The file doesn't say who released each wait. What a faster stage would save is worked out twice, as if the last to finish before "
+        caveats.append("Who released each wait isn't known from this file. What a faster stage would save is worked out twice, as if the last to finish before "
                        "the wait released it and as if everyone who had finished did. The range is those two answers.")
     spans, dropped = kept_spans(trace)
     caveats += dropped

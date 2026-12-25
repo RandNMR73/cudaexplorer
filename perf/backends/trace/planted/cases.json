@@ -8,5 +8,14 @@
   {"file": "hub.json", "cause": "sync", "fixed": "hub_fixed.json", "held_out": true},
   {"file": "heavy.txt", "cause": "imbalance", "fixed": "heavy_fixed.txt", "held_out": true},
   {"file": "stairs.json", "cause": "imbalance", "fixed": "stairs_fixed.json", "held_out": true},
-  {"file": "late.txt", "cause": "launch", "fixed": "late_fixed.txt", "held_out": true}
+  {"file": "late.txt", "cause": "launch", "fixed": "late_fixed.txt", "held_out": true},
+  {"file": "torch_loader.json.gz", "cause": "waiting", "fixed": "torch_loader_fixed.json.gz", "held_out": false},
+  {"file": "torch_ops.json.gz", "cause": "overhead", "fixed": "torch_ops_fixed.json.gz", "held_out": false},
+  {"file": "torch_item.json.gz", "cause": "overhead", "fixed": "torch_item_fixed.json.gz", "held_out": false},
+  {"file": "torch_comm.json.gz", "cause": "network", "fixed": "torch_comm_fixed.json.gz", "held_out": true},
+  {"file": "torch_copy.json.gz", "cause": "transfer", "fixed": "torch_copy_fixed.json.gz", "held_out": true},
+  {"file": "torch_single.json.gz", "cause": "overhead", "fixed": "torch_single_fixed.json.gz", "held_out": true},
+  {"file": "torch_malloc.json.gz", "cause": "launch", "fixed": "torch_malloc_fixed.json.gz", "held_out": true},
+  {"file": "torch_file.json.gz", "cause": "storage", "fixed": "torch_file_fixed.json.gz", "held_out": true},
+  {"file": "torch_full.json.gz", "cause": "compute", "held_out": true}
 ]
