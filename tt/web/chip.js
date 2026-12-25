@@ -1,7 +1,7 @@
 /* chip.js: a saved Tenstorrent report closely. Everything drawn comes from /tt/api/, which only reads files. */
 "use strict";
 (() => {
-  const { $, h, call, store, theme, flip, tabs, splitter, tip, num, size, kind } = KX;
+  const { $, h, call, store, theme, tabs, splitter, tip, num, size, kind } = KX;
   const FAMILY = { compute: "work", scalar: "work", frontend: "work", transfer: "move", memory: "move", dependency: "wait", sync: "wait", unexplained: "unknown" };
   const LETTER = { compute: "C", dependency: "D", transfer: "T", launch: "L", imbalance: "E", memory: "M", sync: "S", scalar: "R", frontend: "F", unexplained: "?" };
   const TILE = { dram: ["D", "DRAM"], ethernet: ["E", "Ethernet"], pcie: ["P", "PCI Express"], arc: ["A", "ARC, board management"], security: ["S", "Security"], l2cpu: ["U", "L2CPU: four x280 processors"], "": ["", "A router with no tile"], tensix: ["", "Tensix"] };
@@ -275,14 +275,24 @@
 
   /* ---- start */
   theme();
-  $("theme").onclick = flip;
   splitter($("s1"), { get: () => store.get("tt.chip.split", 0.64), set: (f) => { store.set("tt.chip.split", f); document.documentElement.style.setProperty("--a", f + "fr"); document.documentElement.style.setProperty("--b", 1 - f + "fr"); if (data && at.view === "core") drawCore(); }, min: 0.35, max: 0.85 });
   read();
   const wanted = at.view;
   let ready = false;
-  pickTab = tabs($("tabs"), [["grid", "Core grid"], ["core", "One core over time"], ["noc", "Network"], ["memory", "Memory"]], (id) => { at.view = id; if (ready) show(); }, "tt.chip.view");
+  const VIEWS = [["grid", "Core grid"], ["core", "One core over time"], ["noc", "Network"], ["memory", "Memory"]];
+  pickTab = tabs($("tabs"), VIEWS, (id) => { at.view = id; if (ready) show(); }, "tt.chip.view");
   at.view = ["grid", "core", "noc", "memory"].includes(wanted) && location.hash ? wanted : at.view;
   ready = true;
+  function about() {
+    $("about").replaceChildren(h("div", { class: "help" }, h("h2", {}, "Tenstorrent reports"),
+      h("p", {}, "What each core of a Tenstorrent chip did in a recorded program: its time, its traffic on the network, and what lay in its memory. Open your own tt-metal report from the list at the top."),
+      h("h3", {}, "Keys"), h("dl", {}, [["⌘K", "Commands"], ["1 to 4", "Views"], ["?", "This help"]].flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
+      h("form", { method: "dialog", style: "margin-top:16px;text-align:right" }, h("button", { class: "btn" }, "Close"))));
+    $("about").showModal();
+  }
+  const palette = KX.palette(() => [...VIEWS.map(([id, t], i) => [t, () => pickTab(id), String(i + 1)]), ["Open a report…", () => $("open").showModal()], ["Write a kernel", () => { location.href = "./"; }], ["Switch light and dark", KX.flip], ["Help", about, "?"]]);
+  $("commands").onclick = palette; $("help").onclick = about;
+  KX.keys({ "mod+k": palette, "?": about, "shift+?": about, ...Object.fromEntries(VIEWS.map(([id], i) => [String(i + 1), () => pickTab(id)])) });
   addEventListener("resize", () => { if (data && at.view === "core") drawCore(); });
   addEventListener("hashchange", () => { read(); load(at.report); });
   call("reports").then((got) => {

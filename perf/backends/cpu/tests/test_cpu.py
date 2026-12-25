@@ -7,12 +7,14 @@ import tempfile
 import unittest
 from collections import Counter
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent), str(HERE.parents[2])]
 import collect  # noqa: E402
 import explain  # noqa: E402
+import flags  # noqa: E402
 import pipeline  # noqa: E402
 import source  # noqa: E402
 
@@ -218,6 +220,75 @@ class Files(unittest.TestCase):
         for bad in ("-fplugin=x.dylib", "-o/tmp/x", "@args", "-Xclang", "-B/tmp", "-Wl,-e,x;y"):
             with self.assertRaises(source.Refused):
                 source.check_flags([bad])
+        for good in ("-DNAME=\"a b\"", "-UNDEBUG", "-Os", "-isystem/a b", "-std=c++17", "-fno-rtti"):
+            self.assertIn(good, source.check_flags([good]))
+        self.assertNotIn("-mcpu=native", source.check_flags(["-O2"], project=True))
+
+    def project(self, entries):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name).resolve() / "my shop"
+        for d in (".git", "build", "src", "include"):
+            (root / d).mkdir(parents=True)
+        (root / "src/a.cpp").write_text("int f(int x) { return x; }\n")
+        (root / "build/compile_commands.json").write_text(json.dumps(entries))
+        return root, root / "src/a.cpp"
+
+    def test_a_projects_own_flags(self):
+        for how in ({"command": "ccache clang++ -I../include -DN='a b' -O2 -std=c++17 -Wall -Xclang -x -MD -MF a.d -o a.o -c ../src/a.cpp"},
+                    {"arguments": ["ccache", "clang++", "-I", "../include", "-D", "N=a b", "-O2", "-std=c++17", "-Xclang", "-c", "../src/a.cpp"]}):
+            root, file = self.project([{"directory": ".", "file": "../src/a.cpp", **how}])
+            got, notes = flags.choose(file)
+            self.assertEqual([Path(x[2:]).resolve() if x.startswith("-I") else x for x in got], [root / "include", "-DN=a b", "-O2", "-std=c++17"])
+            self.assertIn("compile_commands.json gives", notes[0])
+            self.assertIn("-Xclang", notes[1])
+            self.assertEqual(flags.choose(file, "-O1 -std=c++20")[0][-2:], ["-O1", "-std=c++20"])        # the person's come last, so they win
+
+    def test_a_file_its_project_does_not_list(self):
+        root, file = self.project([{"directory": ".", "file": "../src/b.cpp", "command": "clang++ -O1 -c ../src/b.cpp"}])
+        got, notes = flags.choose(file, "-std=c++17")
+        self.assertEqual(got, ["-O3", "-std=c++17", "-mcpu=native"])
+        self.assertIn("doesn't list a.cpp", notes[0])
+        for broken in ("{", "[1, {}]", '[{"file": "../src/a.cpp", "command": "clang \\"-O2"}]'):
+            (root / "build/compile_commands.json").write_text(broken)
+            self.assertIn("-O3", flags.choose(file, "-std=c++17")[0])
+
+    def test_a_program_that_failed_is_told_as_that(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp).resolve()
+            (tmp / "in").mkdir()
+            for f in ("a.c", "data.txt"):
+                (tmp / f).write_text("")
+            s = source.Subject(tmp / "a.c", None, ["-O3"])
+            b = source.Built(tmp / "in", tmp / "in/run", None, [], s)
+            (tmp / "in/perf-opens").write_text("data.txt\nnone.txt\n/dev/tty\n")
+            for code, words in ((3, "with an error, code 3"), (65, "code 65"), (-11, "")):
+                with mock.patch.object(source, "call", return_value=(code, "@perf 1\n", "can't open data.txt\n")), self.assertRaises(source.Failed) as got:
+                    source.run(b, "run")
+                said = str(got.exception)
+                self.assertIn(words, said)
+                self.assertIn("The last it said: can't open data.txt.", said)
+                self.assertIn(f"asked for {tmp / 'data.txt'}, which", said)
+                self.assertRegex(said, r"`cd .* && python3 .*explorer\.py why --on cpu --run \./a`")
+            (tmp / "in/perf-opens").unlink()
+            with mock.patch.object(source, "call", return_value=(-5, "", "")), self.assertRaises(source.Failed) as got:         # a crash, and no data missing
+                source.run(b, "run")
+            self.assertIn("SIGTRAP", str(got.exception))
+            self.assertRegex(str(got.exception), r"`cd .* -fsanitize=address,undefined \./a\.c -o a && \./a`")
+
+    def test_a_failed_program_is_the_answer_not_a_reason_to_make_inputs_up(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp).resolve() / "a.c"
+            file.write_text("int f(int x) { return x; }\nint main(void) { return f(3); }\n")
+            request = SimpleNamespace(path=file, function="f", inputs={}, options={}, threads=None)
+            s = source.Subject(file, "f", ["-O3"], within=True)
+            with mock.patch.object(source, "call", return_value=(3, "", "")), self.assertRaisesRegex(source.Failed, r"^a\.c failed, so there is nothing to explain"):
+                source.run(source.Built(file.parent, file.parent / "run", None, [], s), "run")
+            for error, tries, says in ((source.Failed("a.c failed"), 1, "^a.c failed$"), (source.Refused("no counts"), 2, "own run: no counts. With made-up inputs")):
+                with self.subTest(says), mock.patch.object(source, "subject", side_effect=lambda r, alone=False: source.Subject(file, "f", [], within=not alone)), \
+                        mock.patch.object(explain, "_why", side_effect=error) as asked, self.assertRaisesRegex(source.Refused, says):
+                    explain.why(request)
+                self.assertEqual(asked.call_count, tries)
 
     def test_thread_lines(self):
         t, slide = explain._threads("out\n@perf image 64\n@perf thread 5 10 110 90 1000 400 100 50 7 3 2 1 0 25\n@perf span 5 l 20 27\n")

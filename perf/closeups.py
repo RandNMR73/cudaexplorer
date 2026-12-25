@@ -194,6 +194,8 @@ def closer(kept, cause, spots, most=3) -> list[dict]:
                     ask = "Add function: the one to look into" + (f", such as the one with line {at}." if at else ".")
             if "line" in v.get("options", {}) and at:
                 args["options"] = {"line": at}
+            if asked.get("flags") and "flags" in v.get("options", {}):      # the build that was explained, not another
+                args.setdefault("options", {})["flags"] = asked["flags"] if re.search(r"(^|\s)-O", asked["flags"]) else "-O3 " + asked["flags"]
             if asked.get("command") and "program" in v:
                 ask = " ".join(x for x in (ask, v["program"]) if x)
         elif v["takes"]:
@@ -206,4 +208,4 @@ def command(row) -> str:
     """The same view as a command for a person."""
     a = row["arguments"]
     words = argv(a["view"], {k: x for k, x in a.items() if k != "view"})
-    return shlex.join(["python3", str(Path(words[0]).relative_to(ROOT)), *words[1:]])
+    return shlex.join(["python3", *words])

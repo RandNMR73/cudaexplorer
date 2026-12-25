@@ -597,7 +597,7 @@ def _answer(rec, told, function):
     if not top or top["share"] <= rec["unexplained"]:
         return f"{what} took {took}, and this capture can't say why: {rec['unexplained']:.0%} of the time is unexplained.{limit}"
     if top["id"] == "compute":
-        return f"{what} took {took} and spent most of it on math ({top['share']:.0%}), which is the useful work.{limit}"
+        return f"{what} took {took} and spent {'most' if top['share'] >= 0.5 else 'the largest part'} of it on math ({top['share']:.0%}), which is the useful work.{limit}"
     return f"{what} took {took} and lost most to {top['detail']} ({top['share']:.0%} of the time).{limit}"
 
 

@@ -87,7 +87,7 @@
   };
 
   function timing(t) {
-    if (!t) return [h("h3", {}, "Measured"), h("p", { class: "muted" }, "Not timed yet. ", h("code", {}, "python3 explorer.py forensics --time"), " takes about a minute and adds what the cores themselves show.")];
+    if (!t) return [h("h3", {}, "Measured"), h("p", { class: "muted" }, "Not timed yet. This takes about a minute and adds what the cores themselves show:"), KX.command(`${KX.me} forensics --time`)];
     const c = t.clusters, near = (a, b) => c.groups && c.groups.some((g) => g.includes(a) && g.includes(b)), at = new Map(c.pairs.map(([a, b, ns]) => [`${a} ${b}`, ns]));
     const grid = h("table", { class: "pairs", "aria-label": "Round trip between cores in nanoseconds" }, h("tr", {}, h("th", {}, "ns"), c.cores.map((x) => h("th", {}, x))),
       c.cores.map((a) => h("tr", {}, h("th", {}, a), c.cores.map((b) => { const ns = at.get(`${Math.min(a, b)} ${Math.max(a, b)}`); return h("td", { class: a !== b && near(a, b) ? "near" : "" }, a === b ? "" : ns == null ? "?" : Math.round(ns)); }))));
@@ -152,17 +152,24 @@
   const go = () => { const m = /^#die=([\w-]+)$/.exec(location.hash); (m ? die(m[1]) : S.here.chips.length ? chip(S.here, 0) : die(S.dies[0].id)).catch(wrong); };
   function help() {
     $("about").replaceChildren(h("h2", {}, "Chip forensics"), h("p", {}, "One die is sold as several products, with some of its units switched off. This page says which die a chip is, how many units the whole design has, and which are off here."),
-      h("p", {}, "Read: the hardware or its driver said so. Measured: found by timing. Documented: a source says so. Inferred: worked out."), h("p", {}, "For another computer, save a reading there and open it here: ", h("code", {}, "python3 explorer.py forensics --save FILE"), ", or for an NVIDIA card on Linux ", h("code", {}, "python3 forensics/nvidia_probe.py > FILE"), ". For a Tenstorrent card, open the file that tt-umd's ", h("code", {}, "topology -f FILE"), " writes."),
+      h("p", {}, "Read: the hardware or its driver said so. Measured: found by timing. Documented: a source says so. Inferred: worked out."), h("h3", {}, "Look at another computer"), ...reading(),
       h("p", {}, "Serial numbers and other numbers of your own unit are never read, shown or saved."), h("button", { class: "btn", onclick: () => $("about").close() }, "Close"));
     $("about").showModal();
   }
-  const pickFile = () => $("file").click();
+  /* what a reading is and how to get one: in the help, before a file is chosen, and beside a wrong one */
+  const reading = () => [h("p", {}, "A reading is a small file with what a computer says of its own chips: names, counts and clocks, no serial numbers. Make it on that computer, bring the file here and open it. It is read on this computer and sent nowhere."),
+    h("p", {}, "This Mac (on another one, use its own path to explorer.py):"), KX.command(KX.me + " forensics --save reading.json"), h("p", {}, "An NVIDIA card on Linux. The script needs nothing else, so copy it there:"), KX.command("python3 forensics/nvidia_probe.py > reading.json"),
+    h("p", {}, "A Tenstorrent card, with tt-umd's tool:"), KX.command("topology -f reading.yaml")];
+  function pickFile() {
+    $("about").replaceChildren(h("h2", {}, "Open a reading"), ...reading(), h("p", {}, h("button", { class: "btn main", onclick: () => { $("about").close(); $("file").click(); } }, "Choose the file…"), " ", h("button", { class: "btn", onclick: () => $("about").close() }, "Cancel")));
+    $("about").showModal();
+  }
   $("open").addEventListener("click", pickFile);
   $("file").addEventListener("change", async () => {
     const f = $("file").files[0];
     $("file").value = "";
     if (!f) return;
-    try { const v = await call("open", { text: await f.text() }); if (!v.chips.length) throw new Error("There is no chip in this reading."); await chip(v, 0); } catch (err) { wrong(err); }
+    try { const v = await call("open", { text: await f.text() }); if (!v.chips.length) throw new Error("There is no chip in this reading."); await chip(v, 0); } catch (err) { wrong(err); $("page").append(h("h3", {}, "How to make a reading"), ...reading()); }
   });
   $("q").addEventListener("input", () => S && list());
   $("help").addEventListener("click", help);

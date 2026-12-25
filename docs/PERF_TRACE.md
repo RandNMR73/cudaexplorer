@@ -10,12 +10,12 @@ stage would shorten the run. `python3 explorer.py timeline FILE` draws it: see [
 | `.txt` | [Helion](https://github.com/pytorch/helion)'s megakernel timeline |
 | `.json` | [Intra-Kernel Profiler](https://github.com/yao-jz/intra-kernel-profiler), with its `_summary.json` beside it |
 | `.mkprof` 1.2 | the `throughput` branch of [Megakernels](https://github.com/HazyResearch/Megakernels) |
-| `.json` | any other Chrome trace, the format most profilers can write. Each thread is a unit |
+| `.json` | any other Chrome trace that is an object with `traceEvents`. Each thread is a unit. Only its spans (`X`, `B` and `E`) are read: counters, async events and flow arrows are not, and a bare list of events is refused |
 
 Any of them may be gzipped.
 
 - **Working time stays unexplained.** A timeline says when a stage ran, not what limited it.
-- **What halving a stage saves** comes from replaying the run with that stage's work halved. The files don't say who released a wait, so it is
+- **What halving a stage saves** comes from replaying the run with that stage's work halved. Who released a wait isn't read from the file, so it is
   worked out twice: as if the last to finish before the wait released it, and as if everyone who had finished did. The range is those two answers. It is
   modelled, not measured.
 - **Part of a run** (Intra-Kernel Profiler can record some blocks only) gives each stage's time, but not the launch's length or what a stage would save.

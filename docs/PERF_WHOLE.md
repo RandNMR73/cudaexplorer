@@ -1,6 +1,6 @@
 # Whole programs on this Mac
 
-`python3 explorer.py why --on cpu --run COMMAND...` runs a program as you would, in any language, and says where its time went from start to end:
+`python3 explorer.py why --run COMMAND...`, or `why train.py` for a Python file, runs a program as you would, in any language, and says where its time went from start to end:
 the program's own work, the operating system, the network, the disk, locks, timers and start-up. Nothing in the program is changed. It needs a Mac with
 an Apple chip and clang, and no admin rights. `--json` gives an agent the whole record ([format](../perf/FORMAT.md)).
 
@@ -9,9 +9,9 @@ should do so whenever it doesn't know.
 
 | Command | |
 | --- | --- |
-| `... why --on cpu --run python3 train.py` | the answer from the watching library. About three times the program's own time, and a few seconds |
-| `... why --on cpu --target recorded --run ./server` | adds the kernel's own recording: every switch, interrupt, move between cores and page fault, each with its time. Needs the full Xcode, takes much longer, and only one recording can run on a Mac at a time. If it can't be made the answer comes without it and says so. If it fails halfway the program is run a third time |
-| `... why --on cpu --once --run ./deploy` | starts the program one time, watched. How long it takes with nothing added is then unknown, so the time given includes this profiler's own cost. The rest of the answer is the same, but `compare` won't set it against an answer from two runs. Not with `--target recorded` |
+| `... why --run python3 train.py` | the answer from the watching library. About three times the program's own time, and a few seconds |
+| `... why --target recorded --run ./server` | adds the kernel's own recording: every switch, interrupt, move between cores and page fault, each with its time. Needs the full Xcode, takes much longer, and only one recording can run on a Mac at a time. If it can't be made the answer comes without it and says so. If it fails halfway the program is run a third time |
+| `... why --once --run ./deploy` | starts the program one time, watched. How long it takes with nothing added is then unknown, so the time given includes this profiler's own cost. The rest of the answer is the same, but `compare` won't set it against an answer from two runs. Not with `--target recorded` |
 
 ## The page
 
@@ -19,7 +19,8 @@ should do so whenever it doesn't know.
 Each level adds up to the one above it: the causes to the whole run, the parts to their cause. Operating system, network, disk, locks, timers, start-up and this profiler always
 have a line, also at zero.
 
-**Run a program...** starts one from the page. Type the command and the folder (the one of the answer on screen, until you change it); the page shows the program it found, the exact words and how often it will run (once, unless you
+The page opens on the form that runs a program, with the earlier answers beside it. **Run a program...** brings it back. Type a command, or the name of a Python file; for a C or C++ file, or one function of it (`sum.c:dot n=1000000`), it
+is built and looked into as `why FILE` does. Give the folder too (the one of the answer on screen, until you change it); the page shows the program it found, the exact words and how often it will run (once, unless you
 choose otherwise) before Run can be clicked. **Stop** ends what the page started and its children, nothing else. Closing the explorer does the same.
 
 - No shell reads the command: `|`, `>` and `&&` are refused, and `*` or `$HOME` reach the program as they are. Put such a line in a script.

@@ -20,6 +20,8 @@ SHARED = ("fp64", "lsu", "adu", "tex")         # one for the whole SM; the other
 PARTITIONS, SLOTS = 4, 12
 ANSWERS = {"l1": "l1", "l2": "l2", "memory": "dram"}
 SPAN = re.compile(r"\[0x([0-9a-f]+)\]\s*\{([^}]*)\}\s*(.+?)\s*;")
+LEAVES = {"BRA", "BRX", "JMP", "JMX", "BRK", "BREAK", "CALL", "RET", "EXIT", "SYNC", "BSYNC", "KILL"}
+SILENT = LEAVES | {"BAR", "BSSY", "BMOV", "NOP", "WARPSYNC", "YIELD", "MEMBAR", "CCTL", "DEPBAR"}
 MOST = 400_000                  # instructions one model run plays
 
 
@@ -47,6 +49,14 @@ def from_spans(text) -> dict:
                 c[4] = [int(x) for x in t[1:].split(",")]
         out[str(int(m[1], 16) // 16)] = c
     return out
+
+
+def for_listing(text, rows) -> dict:
+    """from_spans for the rows of a listing, or {} when the text is of something else. The text goes on after the listing, with a jump to itself and padding."""
+    control, said = from_spans(text), {str(int(m[1], 16) // 16): m[3] for m in SPAN.finditer(text)}
+    if not rows or any(str(k) not in said or opcode(said[str(k)]) != opcode(v[1]) for k, v in rows.items()):
+        return {}
+    return {str(k): control[str(k)] for k in rows}
 
 
 class Chip:
@@ -170,10 +180,33 @@ def table(run, chip=None) -> dict:
             "units": dict(Counter(" or ".join(g["can"]) or "none" for g in out).most_common())}
 
 
+def unseen(rows, listed, i, then) -> list:
+    """Rows run between listed[i] and the next traced one that a trace has no record of, because they write no register and touch no memory: branches, barriers, exits."""
+    out = []
+    for r in listed[i + 1:]:
+        sass = rows[r][1]
+        if r == then:
+            return out
+        op = opcode(sass)
+        if not (sass.lstrip().startswith("@") or op.split(".")[0] in SILENT):
+            break
+        out.append(r)
+        if op.split(".")[0] in LEAVES and not sass.lstrip().startswith("@"):
+            break
+    last = max((i for i, r in enumerate(out) if opcode(rows[r][1]).split(".")[0] in LEAVES), default=-1)
+    return out[:last + 1]                                            # it went elsewhere, so the last branch on the way took it
+
+
 def path(run, warp=None):
     """The rows a warp ran. A traced warp's own, as far as they were kept; else the listing once, from the top to the first unguarded EXIT."""
     if warp and warp.get("steps"):
-        return [str(s[0]) for s in warp["steps"]], bool(warp.get("lost"))
+        ran, listed = [str(s[0]) for s in warp["steps"]], sorted(run["rows"], key=int)
+        at, out = {r: i for i, r in enumerate(listed)}, []
+        for r, then in zip(ran, [*ran[1:], None]):
+            out.append(r)
+            if r in at and (then or not warp.get("lost")):
+                out += unseen(run["rows"], listed, at[r], then)
+        return out, bool(warp.get("lost"))
     out = []
     for r in sorted(run["rows"], key=int):
         out.append(r)

@@ -44,10 +44,10 @@
     if (A.energy !== undefined && A.program) facts.push(["Energy", energy()]);
     return h("section", { "aria-label": "The biggest bottleneck" }, back ? h("p", { style: "margin-bottom:8px" }, h("button", { class: "link", onclick: () => open(back.id) }, `Back to ${back.title}`)) : null, A.flags.map((x) => h("p", { class: "warnline" }, x)),
       h("p", { class: "what" }, `${A.title} on ${A.target.name}, ${when(A.when)}`),
-      h("p", { class: "lead" }, A.answer),
+      h("p", { class: "lead" }, rich(A.answer)),
       A.busy ? h("p", { class: "warnline", style: "margin:8px 0 0" }, A.busy) : null,
       h("dl", { class: "facts" }, facts.flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, b)])),
-      A.caveats.length ? h("ul", { class: "notes", "aria-label": "Keep in mind" }, A.caveats.map((c) => h("li", {}, c))) : null);
+      A.caveats.length ? h("ul", { class: "notes", "aria-label": "Keep in mind" }, A.caveats.map((c) => h("li", {}, rich(c)))) : null);
   }
   function energy() {
     const e = A.energy;
@@ -126,7 +126,7 @@
     if (!s) return box.replaceChildren(unknown("Choose a piece to see who waited, for what, and who ended the wait."));
     const run = s.cause == null;
     box.replaceChildren(h("b", {}, `${s.unit}: ${s.name}`), h("div", { class: "muted" }, `${time(s.end - s.start)}, from ${time(s.start)} to ${time(s.end)} of the watched run `, kind(s.source)),
-      !p.known ? null : h("div", {}, run ? "" : `The wait was ended by ${s.ended}. `, s.by ? `${s.by} had held the run up until then and handed over to this one.` : ""));
+      !p.known ? null : h("div", {}, run ? "" : s.ended === "not known" ? "What ended the wait isn't known. " : `The wait was ended by ${s.ended}. `, s.by ? `${s.by} had held the run up until then and handed over to this one.` : ""));
   }
 
   function advice() {
@@ -151,13 +151,15 @@
     const lines = g.id === "timers" || g.id === "ours" ? null : A.lines.map((l) => ({ ...l, part: l.share * l.causes.filter((c) => c.id === g.cause).reduce((a, c) => a + c.share, 0) })).filter((l) => l.part > 0).sort((a, b) => b.part - a.part);
     const why = A.program ? "" : "This answer doesn't split it further.";
     return [h("h3", {}, swatch(g.id), `${g.label}, ${g.known ? pct(g.share) : "not known"}`), h("p", {}, g.evidence),
-      g.parts.length ? [h("h3", {}, "Made of"), table(["Part", "Share", "Time", "Mostly at", "Kind"], [...g.parts.map((p) => [p.name, pct(p.share), share(p.share), place(p) || "–", kind(p.source)]), ...(g.rest ? [["Smaller parts, not named here", pct(g.rest), share(g.rest), "–", "–"]] : [])], [0, 3, 4])] : why && g.cause && unknown(why),
+      g.parts.length ? [h("h3", {}, "Made of"), table(["Part", "Share", "Time", "Largest at", "Kind"], [...g.parts.map((p) => [p.name, pct(p.share), share(p.share), place(p) || "–", kind(p.source)]), ...(g.rest ? [["Smaller parts, not named here", pct(g.rest), share(g.rest), "–", "–"]] : [])], [0, 3, 4])] : why && g.cause && unknown(why),
       calls.length ? [h("h3", {}, "Calls"), h("p", { class: "muted" }, "Held up is the part of the run nothing else moved forward in. It can be less than the calls took."), table(["Call", "Held up", "Count", "Usual", "Longest", "Line"], calls.map((o) => [`${o.name}${o.with ? " " + o.with : ""}${o.failed ? ` (${count(o.failed)} failed)` : ""}`,
         o.blocking == null ? "Not known" : pct(o.blocking), count(o.count), time(o.seconds.median), time(o.seconds.longest), place(o) || "Not known"]), [0, 5])] : A.program && g.cause ? unknown("No single calls were recorded for this cause.") : null,
       lines && lines.length ? [h("h3", {}, "Lines"), table(["Line", "Share", "Time", "Kind"], lines.map((l) => [h("span", {}, place(l), " ", slow(l)), pct(l.part), share(l.part), kind(l.source)]), [0, 3])] : g.cause && lines ? unknown("No line is known for this cause.") : null,
       g.id === "unexplained" && g.share ? unknown("The notes on the left say what this answer couldn't see.") : null, h("h3", {}, "Look closer"), elsewhere(g)];
   }
-  const told = (t) => (A.deeper.length ? t.replace(/\. Why that line is slow: python3 explorer\.py why .*$/, ".") : t);          // the button beside the line does it
+  const told = (t) => rich(A.deeper.length ? t.replace(/\. Why that line is slow: `?python3 .*$/, ".") : t);          // the button beside the line does it
+  /* A command in a text stands between backticks: on a line of its own here, to copy whole. */
+  const rich = (t) => t.split(/`((?:python3|cd) [^`]+)`/).map((x, i) => (i % 2 ? h("code", { class: "exact", style: "display:block;margin:6px 0" }, x) : x));
   /* The step from which line to why: one click opens the form, a second one there starts it. */
   const slow = (x) => (A.deeper.some((d) => d.file === x.file && d.line === x.line) ? h("button", { class: "btn small", onclick: () => reason(x) }, "Why is this line slow?") : null);
   function elsewhere(g) {
@@ -184,7 +186,8 @@
     if (seq === wanted) { side(); $("out").querySelector(".at")?.scrollIntoView({ block: "center" }); }
   }
   function code() {
-    if (!shown) return h("div", { class: "in" }, unknown("Click a line, such as " + (A.lines[0] ? at(A.lines[0]) : "one in the table") + ", and its source opens here."));
+    if (!shown && A.lines[0]?.file) { queueMicrotask(() => { if (!shown && A?.lines[0]) source(A.lines[0].file, A.lines[0].line); }); return h("div", { class: "in" }, unknown("Opening the costliest line…")); }
+    if (!shown) return h("div", { class: "in" }, unknown("No line is known for this answer."));
     if (shown.wait) return h("div", { class: "in" }, unknown("Opening…"));
     if (shown.error) return h("div", { class: "in" }, h("b", {}, `${name(shown.file)}:${shown.line}`), h("p", {}, "Its text can't be shown. " + shown.error));
     const rows = shown.text.split("\n"), marks = new Map(shown.changed ? [] : A.lines.filter((l) => l.file === shown.named).map((l) => [l.line, l.share]));
@@ -231,17 +234,17 @@
 
   const TABS = [["cause", "Cause"], ["source", "Source"], ["overheads", "Overheads"], ["units", "Hardware"], ["earlier", "Earlier"]];
   function side() {
-    if (!S || (!A && tab !== "earlier")) return $("out").replaceChildren(h("div", { class: "in" }));
-    const body = { cause, source: code, overheads, units, earlier }[tab]();
+    if (!S) return $("out").replaceChildren(h("div", { class: "in" }));
+    const body = A ? { cause, source: code, overheads, units, earlier }[tab]() : earlier();
     $("out").replaceChildren(tab === "source" ? body : h("div", { class: "in" }, [body].flat(3).filter(Boolean)));
   }
 
   function draw() {
     const top = $("answer").scrollTop;
-    $("answer").replaceChildren(first(), since(), whole(), path(), advice(), attempts(), section("In a terminal", "", h("p", { class: "muted", style: "margin-bottom:6px" }, "This asks the same again. The page never starts a saved answer's program by itself."), h("pre", { class: "exact" }, (A.folder ? `cd ${/^[\w./-]+$/.test(A.folder) ? A.folder : `'${A.folder.replace(/'/g, "'\\''")}'`}\n` : "") + A.again)));
+    $("answer").replaceChildren(first(), since(), whole(), path(), advice(), attempts(), section("In a terminal", "", h("p", { class: "muted", style: "margin-bottom:6px" }, "This asks the same again. The page never starts a saved answer's program by itself."), h("pre", { class: "exact" }, A.again)));
     $("answer").scrollTop = top;
   }
-  const fail = (e) => $("answer").prepend(h("div", { class: "error", role: "alert" }, e.message));
+  const fail = (e) => $("answer").prepend(h("div", { class: "error", role: "alert" }, rich(e.message)));
 
   async function open(id, keepPlace) {
     $("busy").hidden = false;
@@ -249,6 +252,7 @@
     try {
       const got = await call("open", { id });
       if (seq !== open.seq) return;
+      if (!A && tab === "earlier") tabs("cause");
       A = got; back = null; step = -1; view = [0, 1]; shown = null; against = null;
       const free = [0, 1, 2, 4, 5, 6, 7, 3]; colours = {};
       A.groups.forEach((g, i) => { if (g.id !== "unexplained") colours[g.id] = A.program ? COLOUR[g.id] ?? 8 : free[i] ?? 8; });
@@ -263,25 +267,35 @@
   open.seq = 0;
 
   function list() {
-    $("pick").replaceChildren(...S.answers.map((r) => h("option", { value: r.id }, `${r.title}, ${cost(r.metric.value, r.metric.unit)}, ${when(r.when)}`)));
+    $("pick").replaceChildren(A ? "" : h("option", { value: "", disabled: true, selected: true }, "Earlier answers"), ...S.answers.map((r) => h("option", { value: r.id }, `${r.title}, ${cost(r.metric.value, r.metric.unit)}, ${when(r.when)}`)));
     $("pick").hidden = !S.answers.length;
   }
   const refresh = async () => { S = await call("state"); list(); };
 
   /* ---------------- running a program */
-  const D = $("run");
+  const D = $("run"), WHAT = "Find out where a program's time goes";
   let P = null, hardware = null, follow = 0;
   const typed = { command: "", folder: "", on: "", how: "once" };
-  async function runner() {
-    if (!D.open) D.showModal();
-    if (S.job && ["running", "stopping"].includes(S.job.state)) return watch(S.job);
-    D.replaceChildren(h("form", {}, h("h2", {}, "Run a program"), unknown("Looking at what can run here…")));
-    try { hardware = hardware || (await call("programs")).hardware; } catch (e) { return D.replaceChildren(h("form", {}, h("h2", {}, "Run a program"), h("div", { class: "error" }, e.message), h("button", { class: "btn", type: "button", onclick: () => D.close() }, "Close"))); }
-    form();
+  /* What the page opens on when no answer is asked for: the same form, on the page itself. */
+  async function start() {
+    const host = h("section", { id: "start" }, h("h2", {}, WHAT), unknown("Looking at what can run here…"));
+    $("answer").replaceChildren(host);
+    tabs("earlier");
+    try { hardware = hardware || (await call("programs")).hardware; } catch (e) { return host.replaceChildren(h("h2", {}, WHAT), h("div", { class: "error" }, e.message)); }
+    if (!A) form(host);
   }
-  function form(problem) {
+  const working = () => S.job && ["running", "stopping"].includes(S.job.state);
+  async function runner() {
+    if (!A && $("command") && !working()) { D.close(); return $("command").focus(); }
+    if (!D.open) D.showModal();
+    if (working()) return watch(S.job);
+    D.replaceChildren(h("form", {}, h("h2", {}, WHAT), unknown("Looking at what can run here…")));
+    try { hardware = hardware || (await call("programs")).hardware; } catch (e) { return D.replaceChildren(h("form", {}, h("h2", {}, WHAT), h("div", { class: "error" }, e.message), h("button", { class: "btn", type: "button", onclick: () => D.close() }, "Close"))); }
+    form(D);
+  }
+  function form(host) {
     typed.on = typed.on || hardware[0]?.name || "";
-    const command = h("input", { class: "field", id: "command", autocomplete: "off", autocapitalize: "off", spellcheck: "false", placeholder: "python3 train.py --steps 100" }), folder = h("input", { class: "field", id: "folder", autocomplete: "off", spellcheck: "false" });
+    const command = h("input", { class: "field", id: "command", autocomplete: "off", autocapitalize: "off", spellcheck: "false", placeholder: "python3 train.py --steps 100" }), flags = h("input", { class: "field", autocomplete: "off", autocapitalize: "off", spellcheck: "false", placeholder: "-O2 -std=c++17 -I/path/include" }), building = h("label", { hidden: true }, "Compiler flags, if it needs any beyond its project's own", flags), folder = h("input", { class: "field", id: "folder", autocomplete: "off", spellcheck: "false" });
     command.value = typed.command; folder.value = typed.folder || A?.folder || S.home;           // where the answer on screen ran, until a person types another
     const on = h("select", { class: "field", id: "on" }, hardware.map((r) => h("option", { value: r.name, selected: r.name === typed.on }, r.title + (r.cost ? ", costs money" : r.ready ? "" : ", not ready here"))));
     const how = h("fieldset", {}), exact = h("div", { "aria-live": "polite" }), go = h("button", { class: "btn main", type: "button", id: "go", disabled: true }, "Run");
@@ -291,25 +305,27 @@
       if (!all.some(([v]) => v === typed.how)) typed.how = "once";
       how.replaceChildren(h("legend", {}, "How often it runs"), ...all.map(([v, t]) => h("label", { class: "r" }, h("input", { type: "radio", name: "how", value: v, checked: v === typed.how, onchange: () => { typed.how = v; look(); } }), t)));
     };
-    const asks = () => ({ ...typed, folder: folder.value });
+    const asks = () => ({ ...typed, folder: folder.value, flags: flags.value });
     let timer, seq = 0;
     const look = () => { P = null; go.disabled = true; seq++; clearTimeout(timer); timer = setTimeout(check, 250); };
     const check = async () => {
       const mine = ++seq;
-      if (!typed.command.trim()) return exact.replaceChildren(unknown("Type a command, and what would run is shown here before anything does."));
+      if (!typed.command.trim()) return exact.replaceChildren(unknown("What would run is shown here before anything does."));
       try {
         const got = await call("plan", asks());
         if (mine !== seq) return;
         P = got; go.disabled = !got.free;
-        exact.replaceChildren(h("p", {}, got.free ? h("span", {}, "Run starts this ", h("b", {}, got.times), ":") : got.why), h("pre", { class: "exact" }, got.free ? `${got.shown}\n\nprogram  ${got.program}\nfolder   ${got.folder}` : got.terminal), ...got.notes.map((n) => h("p", { class: "warnline", style: "margin:8px 0 0" }, n)));
+        building.hidden = !got.what; how.hidden = !!got.what;                  // a file of C is built and looked into; how often is then not a choice
+        if (got.what) exact.replaceChildren(h("p", {}, got.free ? got.what : got.why), h("pre", { class: "exact" }, got.terminal), ...got.notes.map((n) => h("p", { class: "warnline", style: "margin:8px 0 0" }, n)));
+        else exact.replaceChildren(h("p", {}, got.free ? h("span", {}, "Run starts this ", h("b", {}, got.times), ":") : got.why), h("pre", { class: "exact" }, got.free ? `${got.shown}\n\nprogram  ${got.program}\nfolder   ${got.folder}` : got.terminal), ...got.notes.map((n) => h("p", { class: "warnline", style: "margin:8px 0 0" }, n)));
       } catch (e) { if (mine === seq) exact.replaceChildren(h("p", { class: "muted" }, e.message)); }
     };
-    command.oninput = () => { typed.command = command.value; look(); }; folder.oninput = () => { typed.folder = folder.value; look(); };
+    command.oninput = () => { typed.command = command.value; look(); }; folder.oninput = () => { typed.folder = folder.value; look(); }; flags.oninput = look;
     on.onchange = () => { typed.on = on.value; ways(); look(); };
     starts(go, exact, asks);
     ways();
-    D.replaceChildren(h("form", { onsubmit: (e) => e.preventDefault() }, h("h2", {}, "Run a program and see where its time goes"), problem || null, h("label", {}, "Command", command), h("label", {}, "Folder it runs in", folder), h("label", {}, "Hardware", on), how, exact,
-      h("p", { class: "muted" }, "It runs as you, with everything it normally does. Its output, its arguments and the answer stay on this Mac."), h("div", { class: "row" }, go, h("button", { class: "btn", type: "button", onclick: () => D.close() }, "Close"))));
+    host.replaceChildren(h("form", { onsubmit: (e) => e.preventDefault() }, h("h2", {}, WHAT), h("label", {}, "Command, or a C, C++ or Python file", command, h("span", { class: "muted hint" }, "For one function of a C or C++ file: sum.c:dot, and sizes after it if you know them: sum.c:dot n=1000000")), h("label", {}, "Folder it is in, and runs in", folder), h("label", {}, "Hardware", on), building, how, exact,
+      h("p", { class: "muted" }, "A command runs as you, with everything it normally does. Its output, its arguments and the answer stay on this Mac."), h("div", { class: "row" }, go, host === D && h("button", { class: "btn", type: "button", onclick: () => D.close() }, "Close"))));
     command.focus(); look();
   }
   /* The one place that starts anything. */
@@ -325,8 +341,9 @@
     if (!D.open) D.showModal();
     if (S.job && ["running", "stopping"].includes(S.job.state)) return watch(S.job);
     const of = A.id, sizes = h("input", { class: "field", id: "sizes", autocomplete: "off", spellcheck: "false", placeholder: "n=1000000" });
+    const flags = h("input", { class: "field", id: "flags", autocomplete: "off", autocapitalize: "off", spellcheck: "false", placeholder: "-O2 -std=c++17 -I/path/include" });
     const exact = h("div", { "aria-live": "polite" }), go = h("button", { class: "btn main", type: "button", id: "go", disabled: true }, "Run"), d = A.deeper.find((y) => y.file === x.file && y.line === x.line);
-    const asks = () => ({ of, file: x.file, line: x.line, sizes: sizes.value });
+    const asks = () => ({ of, file: x.file, line: x.line, sizes: sizes.value, flags: flags.value });
     let timer, seq = 0;
     const check = async () => {
       const mine = ++seq;
@@ -337,15 +354,16 @@
         exact.replaceChildren(h("p", {}, got.free ? got.what : got.why), h("pre", { class: "exact", style: "margin-top:8px" }, got.terminal), ...got.notes.map((n) => h("p", { class: "warnline", style: "margin:8px 0 0" }, n)));
       } catch (e) { if (mine === seq) exact.replaceChildren(h("p", { class: "muted" }, e.message)); }
     };
-    sizes.oninput = () => { P = null; go.disabled = true; seq++; clearTimeout(timer); timer = setTimeout(check, 250); };
+    sizes.oninput = flags.oninput = () => { P = null; go.disabled = true; seq++; clearTimeout(timer); timer = setTimeout(check, 250); };
     starts(go, exact, asks);
     P = null; exact.replaceChildren(unknown("Looking at what can run here…"));
-    D.replaceChildren(h("form", { onsubmit: (e) => e.preventDefault() }, h("h2", {}, `Why is ${at(x)} slow?`), exact, d.function === "main" ? null : h("label", {}, `Sizes for ${d.function}, if you know them`, sizes),
+    D.replaceChildren(h("form", { onsubmit: (e) => e.preventDefault() }, h("h2", {}, `Why is ${at(x)} slow?`), exact, d.function === "main" ? null : h("label", {}, `Sizes for ${d.function}, if you know them`, sizes), h("label", {}, "Compiler flags, if it needs any beyond its project's own", flags),
       h("div", { class: "row" }, go, h("button", { class: "btn", type: "button", onclick: () => D.close() }, "Close"))));
     check();
   }
   function watch(job) {
     S.job = job;
+    if (!D.open) D.showModal();
     const state = h("p", {}), out = h("pre", { class: "exact output", tabindex: 0, "aria-label": "The last lines it printed" }), row = h("div", { class: "row" });
     const stop = h("button", { class: "btn", type: "button", onclick: async () => { stop.disabled = true; stop.textContent = "Stopping…"; try { show(await call("stop", { id: job.id })); } catch (e) { stop.disabled = false; stop.textContent = "Stop"; state.textContent = e.message; } } }, "Stop");
     D.replaceChildren(h("div", { class: "job" }, h("h2", {}, job.what ? "Looking into one function" : "Running a program"), h("pre", { class: "exact" }, job.what ? job.shown : `${job.shown}\n\nfolder   ${job.folder}\nstarted  ${job.times}`), state, h("div", {}, h("div", { class: "muted", style: "margin-bottom:4px" }, "The last lines it printed"), out), row));
@@ -367,12 +385,12 @@
 
   /* ---------------- help, keys, start */
   function about() {
-    $("about").replaceChildren(h("div", { class: "help" }, h("h2", {}, "Program profiler"), h("p", {}, "Every answer of `why`: whole programs and single functions, on any hardware here. From the top: the biggest bottleneck, what changed since the run before, all the time by cause, the path through the run, and what to try. Each level adds up to the one above it."),
+    $("about").replaceChildren(h("div", { class: "help" }, h("h2", {}, "Profiler"), h("p", {}, "Every answer of `why`: whole programs and single functions, on any hardware here. From the top: the biggest bottleneck, what changed since the run before, all the time by cause, the path through the run, and what to try. Each level adds up to the one above it."),
       h("h3", {}, "Words"), h("dl", {}, [["Held up", "The part of the run in which nothing else moved forward because of this."], ["At most", "Arithmetic: something can't save more time than it takes, unless the change makes the rest quicker too, and then that is said. It is no prediction, and a part of the program's own time, without this profiler's."], ["Predicted", "The profiler's own guess of a gain. Nobody has tried it."], ["Unexplained", "Time no evidence gives a name. It is never spread over the causes."], ["Measured, Sampled, …", "Where a number comes from. A modelled one is computed, not measured."]].flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, b)])),
       h("h3", {}, "Keys"), h("dl", {}, [["⌘K", "all commands"], ["[ and ]", "the piece of the path before and after"], ["1 to 5", "the tabs on the right"], ["?", "this help"]].flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, b)])), h("div", { class: "row", style: "margin-top:16px" }, h("button", { class: "btn", onclick: () => $("about").close() }, "Close"))));
     $("about").showModal();
   }
-  const palette = KX.palette(() => [["Run a program…", runner], ...TABS.map(([id, t], i) => ["Show " + t, () => tabs(id), String(i + 1)]), ["Switch light and dark", KX.flip], ["Help", about, "?"], ...(S ? S.answers.slice(0, 60).map((r) => [`Open ${r.title}, ${when(r.when)}`, () => open(r.id)]) : [])]);
+  const palette = KX.palette(() => [["Run a program…", runner], ...TABS.map(([id, t], i) => ["Show " + t, () => tabs(id), String(i + 1)]), ["Switch light and dark", KX.flip], ["Help", about, "?"], ...(S ? S.answers.slice(0, 8).map((r) => [`Open ${r.title}, ${when(r.when)}`, () => open(r.id)]) : [])]);
   $("new").onclick = runner; $("help").onclick = about; $("commands").onclick = palette; $("pick").onchange = (e) => open(e.target.value);
   KX.keys({ "mod+k": palette, "?": about, "shift+?": about, "[": () => A?.path.steps.length && path.go(step - 1), "]": () => A?.path.steps.length && path.go(step + 1), ...Object.fromEntries(TABS.map(([id], i) => [String(i + 1), () => tabs(id)])) });
   KX.splitter($("divide"), { get: () => store.get("profile.w", 0.6), set: (f) => { store.set("profile.w", f); $("main").style.setProperty("--w", 100 * f + "%"); }, min: 0.35, max: 0.8 });
@@ -384,8 +402,6 @@
   try {
     await refresh(); side();
     if (S.job && ["running", "stopping"].includes(S.job.state)) { $("new").textContent = "Running…"; }
-    const id = asked() || S.answers[0]?.id;
-    if (id) await open(id, !!asked());
-    else $("answer").replaceChildren(h("div", { class: "empty" }, h("b", {}, "No answers yet"), "Run a program, and this page says what its biggest bottleneck is, where it is, and what to try.", h("div", { class: "row" }, h("button", { class: "btn main", onclick: runner }, "Run a program…"))));
+    if (asked()) await open(asked(), true); else { await start(); if (working()) watch(S.job); }
   } catch (e) { $("answer").replaceChildren(); fail(e); }
 })();

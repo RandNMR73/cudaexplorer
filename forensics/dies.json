@@ -47,6 +47,7 @@
   "wiki-50": ["Wikipedia, GeForce RTX 50 series", "https://en.wikipedia.org/wiki/GeForce_RTX_50_series"],
   "wiki-ada": ["Wikipedia, Ada Lovelace", "https://en.wikipedia.org/wiki/Ada_Lovelace_(microarchitecture)"],
   "wiki-bw": ["Wikipedia, Blackwell", "https://en.wikipedia.org/wiki/Blackwell_(microarchitecture)"],
+  "wiki-hopper": ["Wikipedia, Hopper", "https://en.wikipedia.org/wiki/Hopper_(microarchitecture)"],
   "wiki-nv": ["Wikipedia, List of Nvidia graphics processing units", "https://en.wikipedia.org/wiki/List_of_Nvidia_graphics_processing_units"],
   "wccf-ada": ["Wccftech, RTX workstations with Ada GPUs", "https://wccftech.com/nvidia-rtx-workstations-ada-gpus-rtx-6000-rtx-5000-rtx-4500-rtx-4000-options/"],
   "aiwiki-l4": ["aiwiki.ai, NVIDIA L4", "https://www.aiwiki.ai/wiki/nvidia_l4"],
@@ -284,7 +285,7 @@
   "products": [
     {"name": "H100 SXM5", "on": {"gpc": [8, "nv-hopper"], "tpc": [66, "nv-hopper"], "sm": [132, "nv-hopper"], "hbm": [5, "nv-hopper"], "mem_bits": [5120, "nv-hopper"], "l2_mb": [50, "nv-hopper"]}},
     {"name": "H100 PCIe", "on": {"tpc": [57, "nv-hopper"], "sm": [114, "nv-hopper"], "hbm": [5, "nv-hopper"], "mem_bits": [5120, "nv-hopper"], "l2_mb": [50, "nv-hopper"]}},
-    {"name": "H200 SXM5", "on": {"sm": [132, "inferred: 66.91 TFLOPS at 1980 MHz is 132 SMs of 128 cores"], "mem_bits": [5120, "wiki-nv"]}}]},
+    {"name": "H200 SXM5", "on": {"sm": [132, "inferred: 66.91 TFLOPS at 1980 MHz is 132 SMs of 128 cores"], "mem_bits": [6144, "wiki-hopper"]}}]},
  {"id": "m1",
   "name": "Apple M1",
   "maker": "Apple",

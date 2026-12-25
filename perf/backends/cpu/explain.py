@@ -364,7 +364,7 @@ SAY = {
     "compute": ("useful work at the width of the core", "", ""),
     "scalar": ("work on one element at a time that could be vector", "Let the compiler vectorize it: remove what its report names, or work in fixed blocks and look for the exit after each block, without reading past the end.",
                "One vector instruction does several of these."),
-    "dependency": ("each step waits for the one before", "Keep several independent running results and combine them at the end, where the steps may be done in another order (rounding can change the last digits), or restructure the chain.",
+    "dependency": ("a chain in which each step waits for the one before", "Keep several independent running results and combine them at the end, where the steps may be done in another order (rounding can change the last digits), or restructure the chain.",
                    "The execution units sit idle while one long chain finishes."),
     "divide": ("dividing, which the core can't pipeline", "Where the divisor stays the same, multiply by its reciprocal, worked out once before the loop, if a difference in the last digit is allowed.", "A multiply is several times quicker and there are more units for it."),
     "store_order": ("loading what was only just stored", "Keep the value in a local variable instead of memory, if nothing else reads or writes that memory in between.", "A register is ready sooner than a store that has to be read back."),
@@ -572,6 +572,8 @@ def why(request) -> dict:
     t0 = time.perf_counter()
     try:
         return _why(s, request)
+    except source.Failed:                           # the program itself broke: that is the answer, and made-up inputs would hide it
+        raise
     except Refused as err:                          # made-up inputs are the second choice, and the answer says so
         reason = str(err)
     try:
@@ -646,6 +648,7 @@ def _why(s, request) -> dict:
             out["workload"]["part"] = round(part, 4)
         if blind and out["unexplained"] > 0.05:
             out["answer"] += " " + blind
+        out["caveats"] += s.notes
         lap("work out")
         out["target"]["took"] = took
         return out
@@ -888,9 +891,9 @@ def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveat
     name = s.function or s.path.name
     where = f" (line {shown[0]['line']})" if shown else ""
     if not causes or causes[0]["share"] <= unexplained:
-        answer = f"Most of {name}'s time isn't explained by what can be measured here."
+        answer = f"{'Most' if unexplained >= 0.5 else 'The largest part'} of {name}'s time isn't explained by what can be measured here: {unexplained:.0%}."
     elif main_id == "compute":
-        answer = f"{name} is mostly doing useful work{where}: {causes[0]['share']:.0%} of the time is at the core's own width."
+        answer = f"{name} is {'mostly doing useful work' if causes[0]['share'] >= 0.5 else 'doing useful work more than waiting for any one thing'}{where}: {causes[0]['share']:.0%} of the time is at the core's own width."
     else:
         answer = f"{name} spends {causes[0]['share']:.0%} of its time on {SAY[main_id][0]}{where}."
     if len(causes) > 1 and causes[0]["share"] > unexplained:

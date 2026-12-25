@@ -153,5 +153,51 @@ class Less(unittest.TestCase):
             self.assertEqual([a["cause"] for a in got], ["overhead"])
 
 
+class Headline(unittest.TestCase):
+    """The first sentence and the table under it are made from the same numbers, and must say the same."""
+    LINE = ("/x/a.c", 3)
+
+    def say(self, rows, unexplained=0.0, crowded=False, at=None):
+        """rows: [(seconds of a run of 10, cause, item)]"""
+        ranked, by = sorted(rows, reverse=True), Counter()
+        for t, cause, _ in rows:
+            by[cause] += t
+        lines = {(c, i): Counter({self.LINE: t if at is None else at}) for t, c, i in rows}
+        return advice.sentence(*advice.largest(ranked, lines, 10.0, crowded), ranked, 10.0, unexplained, by)
+
+    def test_other_programs_had_the_cores(self):
+        said = self.say([(7.2, "system", advice.NO_CORE), (2.5, "compute", "the program's own code")])
+        self.assertTrue(said.startswith("For 72% of the time it was ready to run"), said)
+        self.assertIn("own calculation takes 25%", said)
+        self.assertNotIn("No wait", said)
+        self.assertTrue(self.say([(7.2, "system", advice.NO_CORE), (2.5, "compute", "the program's own code")], crowded=True).startswith("Waiting for a free core takes 72%"))
+
+    def test_nothing_costs_more_only_when_nothing_does(self):
+        own = "the program's own code"
+        self.assertIn("No wait and no overhead costs more.", self.say([(8.0, "compute", own), (1.0, "storage", "reading files")]))
+        said = self.say([(4.0, "compute", own), (3.0, "storage", "reading files"), (2.9, "storage", "writing files")])       # two rows of one cause
+        self.assertNotIn("No wait", said)
+        self.assertIn("files and the disk together takes more, 59%", said)
+
+    def test_the_unexplained_comes_first_when_it_is_the_largest(self):
+        self.assertTrue(self.say([(2.0, "compute", "the program's own code")], 0.8).startswith("Most of the time can't be explained here (80%)"))
+        self.assertTrue(self.say([(3.0, "compute", "the program's own code"), (2.9, "sync", "a lock")], 0.4).startswith("The largest part of the time can't"))
+
+    def test_the_profilers_own_share_is_said(self):
+        self.assertIn("own work was 50%", self.say([(5.0, "overhead", advice.OURS), (4.0, "compute", "the program's own code")]))
+
+    def test_most_is_half_or_more(self):
+        rows = [(8.0, "compute", "the program's own code")]
+        self.assertIn(", most of it at a.c:3", self.say(rows, at=4.0))
+        self.assertIn(", the largest part of it at a.c:3", self.say(rows, at=2.0))
+
+    def test_nothing_known(self):
+        self.assertIn("can't be explained", self.say([], 1.0))
+
+    def test_a_failure(self):
+        self.assertEqual(advice.failure("x", 3, "no data"), "x failed: it ended with an error, code 3. The last it said: no data.")
+        self.assertEqual(advice.failure("x", 139, ""), "x failed: it ended with signal 11.")
+
+
 if __name__ == "__main__":
     unittest.main()
