@@ -697,8 +697,10 @@ def main(argv=None):
     r.add_argument("--json", action="store_true")
     import attempts
     import flames
+    import query
     attempts.add(sub)
     flames.add(sub)
+    query.add(sub)
     args = ap.parse_args(argv)
     colour = sys.stdout.isatty() and not os.environ.get("NO_COLOR") and os.environ.get("TERM") != "dumb"
 
@@ -731,6 +733,8 @@ def main(argv=None):
             return 0
         if args.verb == "flame":
             return flames.main(args, bold)
+        if args.verb == "query":
+            return query.main(args, bold)
         if args.verb in attempts.VERBS:
             return attempts.main(args, bold)
         with quiet():
