@@ -4,7 +4,33 @@
 # finished tool output), or why it cannot use the shared one (no rsi_core where it runs, the frozen
 # factory, an option the helper lacks). A new site fails until it calls rsi_core.io or is answered
 # here; an entry whose site is gone fails too, so delete it.
+amd/amdobj.py::_rust  # a compiler's finished output moved into place; the explorers import nothing of the studio's, rsi_core included, so that they run on their own
+chip/chipsuite/folder.py::Folder.save  # the explorers import nothing of the studio's, rsi_core included, so that they run on their own
+chip/chipsuite/folder.py::keep  # the explorers import nothing of the studio's, rsi_core included, so that they run on their own
+chip/chipsuite/jobs.py::write  # the explorers import nothing of the studio's, rsi_core included, so that they run on their own
+chip/chipsuite/past.py::keep  # the explorers import nothing of the studio's, rsi_core included, so that they run on their own
+chip/chipsuite/stages.py::run  # the explorers import nothing of the studio's, rsi_core included, so that they run on their own
+chip/stages/simulate/stage.py::built  # a compiler's finished output moved into place; the explorers import nothing of the studio's, rsi_core included, so that they run on their own
+core/measure.py::save  # the explorers import nothing of the studio's, rsi_core included, so that they run on their own
 core/rsi_core/toolkit.py::oracle_bin  # a directory swap: renames a temp dir of symlinks to the nvdisasm oracle into place, and writes no file
+cpu/server.py::write_state  # the explorers import nothing of the studio's, rsi_core included, so that they run on their own
+forensics/forensic_time.py::build  # a compiler's finished output moved into place; the explorers import nothing of the studio's, rsi_core included, so that they run on their own
+launch/launch_api.py::keep  # the explorers import nothing of the studio's, rsi_core included, so that they run on their own
+layout/layout_api.py::keep  # the explorers import nothing of the studio's, rsi_core included, so that they run on their own
+layout/layout_run.py::tools  # a compiler's finished output moved into place; the explorers import nothing of the studio's, rsi_core included, so that they run on their own
+perf/attempts.py::write  # the explorers import nothing of the studio's, rsi_core included, so that they run on their own
+perf/backends/cpu/collect.py::package  # the explorers import nothing of the studio's, rsi_core included, so that they run on their own
+perf/backends/cpu/source.py::helpers  # a compiler's finished output moved into place; the explorers import nothing of the studio's, rsi_core included, so that they run on their own
+perf/backends/rtl/api.py::example  # the explorers import nothing of the studio's, rsi_core included, so that they run on their own
+perf/backends/rtl/build.py::build  # a compiler's finished output moved into place; the explorers import nothing of the studio's, rsi_core included, so that they run on their own
+perf/backends/rtl/build.py::fetch  # the explorers import nothing of the studio's, rsi_core included, so that they run on their own
+perf/backends/rtl/explain.py::run  # the explorers import nothing of the studio's, rsi_core included, so that they run on their own
+perf/backends/rtl/forms.py::lowered  # a compiler's finished output moved into place; the explorers import nothing of the studio's, rsi_core included, so that they run on their own
+perf/backends/rtl/waves.py::keep  # the explorers import nothing of the studio's, rsi_core included, so that they run on their own
+perf/cli.py::write_new  # the explorers import nothing of the studio's, rsi_core included, so that they run on their own
+perf/whole/explain.py::build  # a compiler's finished output moved into place; the explorers import nothing of the studio's, rsi_core included, so that they run on their own
+perf/whole/planted/server.py::main  # the explorers import nothing of the studio's, rsi_core included, so that they run on their own
+perf/whole/recorder.py::package  # the explorers import nothing of the studio's, rsi_core included, so that they run on their own
 sass-isa/tools/isa_forms.py::build  # a step inside the build's own staging: it rewrites the temp index into a second temp file and renames that back over the first temp, and the finished index is published later
 sass-isa/tools/stall/artifact_io.py::dump_pickle_atomic  # it cannot import rsi_core. studio/cloud/app.py _install_bundle runs bundle_pins.py --install from /opt/kg/stalltool, a copy of tools/stall with no rsi_core link (the image build step has no rsi_core on its path), and ...
 sass-isa/tools/stall/bundle_pins.py::write_stamp  # it cannot import rsi_core, because the image build runs bundle_pins.py --check --stamp from /opt/kg/stalltool
@@ -24,8 +50,8 @@ studio/cloud/selfhost/installer.py::relink  # swaps the current and previous sym
 studio/cloud/selfhost/installer.py::replace_file  # the installer uses only the standard library, because install.sh runs it from stdin with no repository beside it; hotupdate.py's _replace is this function
 studio/cloud/selfhost/installer.py::replace_link  # swaps a symlink, not a file's bytes
 studio/cloud/selfhost/installer.py::write_private  # the installer uses only the standard library, because install.sh runs it from stdin with no repository beside it
-studio/cloud/selfhost/scrub.py::publish  # it renames a staged repair over a release file through the folder descriptors it pinned, only while the file is still the inode it judged, which rsi_core.io cannot express
 studio/cloud/selfhost/scrub.py::_written  # it writes its report through KG_HOME/run's descriptor with O_NOFOLLOW and O_EXCL, never through a link, which rsi_core.io's path-based writers do not do
+studio/cloud/selfhost/scrub.py::publish  # it renames a staged repair over a release file through the folder descriptors it pinned, only while the file is still the inode it judged, which rsi_core.io cannot express
 studio/kernelbox/python/kernelbox/remote_cuda/shim.py::apply_reply  # cannot import rsi_core: the shim deliberately imports no rsi_core (its own docstring says so) and runs on hosts and in the CUDA-tools image that ship kernelbox without it
 studio/kernelbox/python/kernelbox/remote_cuda/shim.py::run  # cannot import rsi_core: the shim imports no rsi_core by design and runs on hosts and in the CUDA-tools image that ship without it
 studio/kernelscope/capture/kscope_capture/bundle.py::_write_tree  # the capture client is stdlib only by its declared surface (units.toml: kscope_capture, stdlib only) and does not import rsi_core; it is also a directory swap (a mkdtemp tree renamed to its name), not a single-file write

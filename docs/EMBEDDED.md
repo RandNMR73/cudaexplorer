@@ -10,6 +10,7 @@ in QEMU. You don't need the board. To learn why code is slow on one you have, re
     python3 explorer.py embedded boards pico                                   # the facts about one board, with sources
     python3 explorer.py embedded memory pi5                                    # its caches, memories and address tables
     python3 explorer.py embedded core pico2                                    # inside its core, from fetch to finish
+    python3 explorer.py embedded pair pi3 'ldr x0, [x1]' 'add x2, x0, x3'      # can these two start in the same cycle, and why not
     python3 explorer.py lower embedded/examples/divide.c --on embedded --target pico    # every form the compiler makes
     python3 explorer.py perf why run.boardlog                                  # explain a recording from a real board
 
@@ -67,6 +68,40 @@ The Memory tab draws each way into memory: the caches and address tables of a Pi
 Inside the core shows each part from fetch to finish: how many instructions go at once, which pairs can, each unit, what makes one wait, and what a branch costs. Choose a part for its numbers,
 each with its source and, where sources disagree, the others' numbers too. **What nobody has published says "Not known".** Some of it was measured by people outside the makers, on another board with the same core; the note then says which. A number from a forum or the press has "weak source" beside it.
 
+Below the parts you can ask about two instructions: whether they can start in the same cycle, and what stops them: a result that isn't ready, the one unit both need, or a rule of the core. A grid shows every kind of work
+after every other. "Not known for sure" means that no source says, that the sources disagree, or that it depends on something the text of an instruction doesn't show. On the Pi 4 and Pi 5, instructions start in any order, so there are no such
+rules. A table lists the results that reach some instructions sooner or later than others. It is all what the sources say about one pair, not a time.
+
+### How far the in-order model can be trusted
+
+`core/model.py` can follow a loop through the A53, M33 and M7. It has not been compared with a board of ours, so no page or command shows its time for your code. It was compared with timings that others published
+together with the code they timed. Each prediction was committed before the published number was read:
+
+    python3 explorer.py embedded published
+
+| Source | Compared | The same | Off to the side the prediction allowed for | Wrong |
+| --- | --- | --- | --- | --- |
+| Quinapalus, Cortex-M7: integer | 34 | 28 | 1 | 5 |
+| loads | 12 | 7 | 2 | 3 |
+| single precision | 19 | 14 | 2 | 3 |
+| double precision | 19 | 4 | 1 | 14 |
+| After the corrections below: Arm's forum, Cortex-M7 floats (weak source) | 3 | 3 | 0 | 0 |
+| Howe and Westerbaan, Cortex-M7 double adds | 3 | 0 | 0 | 3 |
+| ST's forum, Cortex-M7 adds and ors in a loop that isn't shown (weak source) | 2 | 0 | 0 | 2 |
+| Daniel Estévez, Cortex-A53: one loop | 1 | 1 | 0 | 0 |
+
+These are the predictions as they were made; a later fix doesn't change them. One loop says little about the A53, and it is partly luck: by the author's count its pair load takes 4 cycles and the wait before the store 2,
+and the model has 3 and 3. Nothing with both code and timings was found for the M33.
+
+**The corrections.** From Quinapalus' page the M7 got its own times for 64-bit adds, multiplies, divides and roots, and the rule that an add which takes a result in the same cycle gives its own a cycle later. The page and the command show
+what the model says now beside each old prediction: 75 of the 84 rows agree. That is no test, as it was made to agree. The nine others are two big constants side by side, loads that both need the same half of the memory, a multiply-add
+after a load that moves its pointer, a load into the register that an add writes, and a 64-bit add beside a load of 64 bits or two registers.
+
+**The test after it** used timings nobody here had read. The float rules held. The double add didn't: Howe and Westerbaan timed ten in a row at 10 cycles when both numbers have the same exponent, 19 when the exponents differ, and 16 on average
+with random numbers. **So a double add takes 1 cycle or 2, depending on your data**, and no fixed number is right. The model says 2. No unused timing of chained integer adds was found, so that rule hasn't been
+tested. One part of it isn't settled either: whether in a chain of adds the third starts one cycle after the first two, as the model has it, or two. In a long chain both come to one add a cycle.
+The model also lacks one thing Arm's forum shows: a float multiply-add slows down the float instructions around it, to 2 or 2.5 cycles each.
+
 Nothing here simulates your program through these parts yet: the time in Cost is LLVM's or the manual's.
 
 ## Why is it slow on my board?
@@ -96,5 +131,7 @@ What a recording can tell depends on the core:
 ## Tests
 
     python3 calls/tests/test_calls.py                            # calling any function
+    python3 embedded/tests/test_pairing.py                       # which two instructions start together
     python3 embedded/tests/test_boards.py                        # the Emulator class starts QEMU many times
+    python3 embedded/tests/test_page.py                          # the page in a narrow window, in a headless Chrome
     python3 perf/backends/embedded/tests/test_embedded.py        # the readers, on made-up recordings

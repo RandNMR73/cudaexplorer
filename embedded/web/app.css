@@ -40,4 +40,10 @@ tr.me td { background: var(--chip); }
   .inner { grid-template-columns: 1fr; height: auto; } .detail { border-left: 0; border-top: 1px solid var(--border); }
   .pane { height: 62vh; border-bottom: 1px solid var(--border); } header.top { overflow-x: auto; }
 }
-.detail .weak { color: var(--warn); margin-left: 8px; }
+.inner .weak { color: var(--warn); margin-left: 8px; }
+.pairs form { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; } .pairs input { flex: 1 1 200px; max-width: 300px; font-family: var(--code); font-size: 12px; }
+.answer ul { list-style: none; padding: 6px 0 14px; color: inherit; } .answer li { margin-bottom: 8px; } .answer li.also { color: var(--muted); } .answer li .kind { margin-left: 8px; } .answer .from { font-size: 12px; overflow-wrap: anywhere; }
+.grid { border-collapse: collapse; margin: 8px 16px 0; font-size: 12px; } .grid th { font-weight: 400; color: var(--muted); text-align: left; white-space: nowrap; padding: 0 10px 0 0; }
+.grid thead th { padding: 0 0 6px; vertical-align: bottom; } .grid thead span { writing-mode: vertical-rl; transform: rotate(180deg); } .grid td { padding: 0; }
+.grid button { width: 22px; height: 22px; padding: 0; border: 1px solid var(--border); background: none; color: var(--muted); font: inherit; cursor: pointer; } .grid button.together { background: var(--chip); color: inherit; }
+.grid button:hover, .grid button:focus-visible { border-color: var(--accent); } .key { margin-right: 16px; }
