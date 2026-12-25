@@ -121,7 +121,7 @@ Then `python3 explorer.py why memory.pickle`, and `python3 explorer.py flame las
 ## Timelines
 
 - **Working time stays unexplained.** A timeline says when a stage ran, not what limited it.
-- **What halving a stage saves** comes from replaying the run with that stage's work halved. The files don't say who released a wait, so it is
+- **What halving a stage saves** comes from replaying the run with that stage's work halved. Who released a wait isn't read from the file, so it is
   worked out twice: as if the last to finish before the wait released it, and as if everyone who had finished did. The range is those two answers. It is
   modelled, not measured.
 - **Part of a run** (Intra-Kernel Profiler can record some blocks only) gives each stage's time, but not the launch's length or what a stage would save.

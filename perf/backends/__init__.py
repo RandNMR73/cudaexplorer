@@ -100,7 +100,7 @@ def _add_whole(mod, file) -> None:
     mod.why = lambda request: more.why(request) if request.command else one(request)
     targets = mod.targets
     mod.targets = lambda: targets() + more.PROGRAM_TARGETS
-    mod.PROGRAMS, mod.ONCE, mod.RUNS = True, more.ONCE, more.RUNS
+    mod.PROGRAMS, mod.ONCE, mod.RUNS, mod.DEFAULT = True, more.ONCE, more.RUNS, getattr(more, "DEFAULT", False)
 
 
 def settle(fits, path) -> list[str]:

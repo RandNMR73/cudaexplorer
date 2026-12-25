@@ -1,9 +1,9 @@
-"""Reads KLayout's two reports and prints them as JSON. Run by KLayout's own Python, never loaded by the explorer:
+"""Reads KLayout's two reports and writes them as JSON into the file ANSWER: what a program prints is cut when it is long. Run by KLayout's own Python, never loaded by the explorer:
 
-    python kl.py rules REPORT.lyrdb LAYOUT.gds      each place that breaks a rule, in µm of the whole layout
-    python kl.py same REPORT.lvsdb                  what differs between the layout's circuit and the netlist's
-    python kl.py ports REPORT.lvsdb PORTS.json      the cells that each port of the layout is joined to
-    python kl.py metal LAYOUT.gds FROM TO           gives each port its metal: copies the shapes of datatype FROM, a marker, to datatype TO of the same layer
+    python kl.py ANSWER rules REPORT.lyrdb LAYOUT.gds      each place that breaks a rule, in µm of the whole layout
+    python kl.py ANSWER same REPORT.lvsdb                  what differs between the layout's circuit and the netlist's
+    python kl.py ANSWER ports REPORT.lvsdb PORTS.json      the cells that each port of the layout is joined to
+    python kl.py ANSWER metal LAYOUT.gds FROM TO           gives each port its metal: copies the shapes of datatype FROM, a marker, to datatype TO of the same layer
 """
 import json
 import sys
@@ -102,15 +102,19 @@ def same(report):
 
 
 def ports(report, wanted):
-    """For each port, as [name, layer/datatype, x, y] in µm: the name of the wire that is there and the places of its cells, or null where there is no wire."""
+    """{"ports": {name: [wire or null]}, "wires": {wire: [its name, the places of its cells]}} for the ports, each as [name, layer/datatype, x, y] in µm. A wire is listed once however
+    many ports it has: every output that is always 0 is the ground wire, which reaches every cell."""
     vs = db.LayoutVsSchematic()
     vs.read(report)
     index = {str(vs.layer_info(i)): i for i in vs.layer_indexes()}
-    out = {}
+    out, wires = {}, {}
     for name, layer, x, y in json.load(open(wanted)):
         net = vs.probe_net(vs.layer_by_index(index[layer]), db.DPoint(x, y)) if layer in index else None
-        out.setdefault(name, []).append(None if net is None else [net.expanded_name(), [place(p.subcircuit()) for p in net.each_subcircuit_pin()]])
-    return out
+        at = None if net is None else f"{net.circuit().name}/{net.cluster_id}"
+        out.setdefault(name, []).append(at)
+        if at and at not in wires:
+            wires[at] = [net.expanded_name(), [place(p.subcircuit()) for p in net.each_subcircuit_pin()]]
+    return {"ports": out, "wires": wires}
 
 
 def metal(file, marker, real):
@@ -129,4 +133,6 @@ def metal(file, marker, real):
 
 
 if __name__ == "__main__":
-    print(json.dumps({"rules": rules, "same": same, "ports": ports, "metal": metal}[sys.argv[1]](*sys.argv[2:])))
+    answer = {"rules": rules, "same": same, "ports": ports, "metal": metal}[sys.argv[2]](*sys.argv[3:])
+    with open(sys.argv[1], "w") as f:
+        json.dump(answer, f)

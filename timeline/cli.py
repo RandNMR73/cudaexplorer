@@ -19,11 +19,12 @@ def show(v, most=12) -> str:
     p = v.page()
     lines = [v.answer, "", f"  {p['title']}: {len(p['places'])} x {p['place']}, {len(p['workers'])} x {p['kind']}, {p['pieces']:,} pieces, {span(p['ns'])}"
              + (" (MADE UP, for testing)" if p["made"] else f" ({p['source']} by {p['tool']})")]
-    lines += ["", f"  {'Stage':<28}{'of all time':>12}{'waiting':>9}{'pieces':>8}{'median':>10}{'longest':>10}   halving it saves"]
+    lines += ["", f"  {'Stage':<28}{'working':>9}{'waited for':>12}{'pieces':>8}{'median':>10}{'longest':>10}   halving it saves"]
     for s in sorted(p["stages"], key=lambda s: -s["share"])[:most]:
         saves = "not known" if not s["saves"] else "{:.0%}".format(s["saves"]["low"]) + (" to {:.0%}".format(s["saves"]["high"]) if s["saves"]["high"] - s["saves"]["low"] >= 0.005 else "") + ", modelled"
-        lines.append(f"  {s['name'][:27]:<28}{s['share']:>12.1%}{s['wait']:>9.1%}{s['count']:>8,}{span(s['median']) if s['median'] is not None else '-':>10}"
+        lines.append(f"  {s['name'][:27]:<28}{s['work']:>9.1%}{format(s['held'], '.1%') if s['held'] is not None else '-':>12}{s['count']:>8,}{span(s['median']) if s['median'] is not None else '-':>10}"
                      f"{span(s['longest']['ns']) if s['longest'] else '-':>10}   {saves}")
+    lines.append("  Waited for: how much of the run the others stood still for that stage. Both are averages over all, and more than one can be waited for at once.")
     if p["chain"]:
         lines += ["", "  What set the run's length " + ("(by the file's links from each call to the work it started)" if p["linked"] else "(worked out from the times: the file doesn't say what ended a wait)")]
         lines += [f"    {r['share']:>6.1%}  {span(r['ns']):>8}  {SAID[r['state']]}{' in ' + r['stage'] if r['stage'] else ''}" for r in p["chain"]["by"][:most]]

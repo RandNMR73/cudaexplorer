@@ -111,6 +111,9 @@ never touched. `program` is the footprint without the profiler's own part. It is
 A backend can also return `flame`, paths of calls with the memory or time each stands for ([perf/flame.py](flame.py) says the format). `cli.py` takes it out of the record and keeps it in a file of its own beside
 it, because it is large. A new kind of amount, such as energy in joules or the memory of a GPU, is one more entry in its `widths`; the command, the agents' tool and the page then show it.
 
+`failed` is an optional `{code, said}`: the program ended with this exit code (128 and the signal's number for a signal), and these were its last lines, or `""` when they
+weren't seen. `answer` then says so first. A backend that has nothing to explain raises an exception instead, with the same in words.
+
 `overheads` is an optional list of what a system costs a program besides the program's own work, one entry for each kind and never one lump:
 `{name, seen, count, seconds, blocking, file, line, source, why}`. `seen` is `seen`, `estimated` or `unseen`. An `unseen` one has no numbers, and
 `why` says what stops this tool from seeing it: a kind that can't be seen is listed, not left out. `seconds` is over all units and `blocking` as

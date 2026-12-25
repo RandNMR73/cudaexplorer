@@ -1,6 +1,7 @@
 """The closer views, with toy ones in a temporary folder: python3 perf/tests/test_closeups.py"""
 import io
 import json
+import shlex
 import sys
 import tempfile
 import unittest
@@ -81,7 +82,7 @@ class Closeups(unittest.TestCase):
         got = closeups.closer(kept, "memory", spot)
         self.assertEqual(got[0]["arguments"], {"view": "toy/loop", "file": str(self.file), "function": "f", "options": {"line": 2}})
         self.assertEqual(got[1]["arguments"], {"view": "toy/run", "record": "20260101-000000-abcd"})
-        self.assertEqual(closeups.command(got[0]), f"python3 view.py loop {self.file}:f --line=2")
+        self.assertEqual(closeups.command(got[0]), f"python3 {shlex.quote(str(self.root / 'view.py'))} loop {shlex.quote(str(self.file))}:f --line=2")
         self.ask(**got[0]["arguments"])
         self.assertEqual(closeups.closer(kept, "branch", spot), [])
         whole = {**kept, "request": {"command": ["./sum"], "file": str(self.root / "sum")}}

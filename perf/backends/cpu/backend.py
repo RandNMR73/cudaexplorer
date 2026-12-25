@@ -12,6 +12,7 @@ from backends import Ready, Request  # noqa: E402
 
 TITLE = "CPU (this Mac)"
 SUFFIXES = (".c", ".cc", ".cpp", ".cxx")
+FLAGS = True                        # takes request.options["flags"], the compiler's
 _NEXT = "Nothing deeper is written. For a chip's own numbers, measure it with chips/measure_mac.py on that Mac."
 DEPTHS = [          # perf/ADDING_HARDWARE.md, "How deep it goes"
     {"depth": 4, "names": r"(?<!cortex[- ])\bm3\b(?! (gpu|pro|max|ultra))", "state": "measured", "can": "causes for each line of C and C++ from its own counters; whole programs in any language, with every wait",

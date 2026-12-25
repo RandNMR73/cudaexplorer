@@ -12,7 +12,7 @@ import tempfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from chipsuite import Refused
+from chipsuite import Refused, asks
 from chipsuite.stages import OWN, Tool, find
 
 from . import logic
@@ -25,7 +25,7 @@ SHOWS = "Each place where the layout breaks a rule of the process, and whether i
 PROVES = "The final layout file keeps the rules that were run, and the transistors and wires in it are the circuit of the netlist after routing."
 PROVES_NOT = ("This is no sign-off, and it doesn't make the design ready for a factory. The rules here are a public translation of a part of the process's own. Not checked: how evenly metal is spread over the chip (density), "
               "charge on long wires (antennas: see Layout), voltage drop, wear, pads and the seal ring, and other corners.")
-OPTIONS = {"transistors": {"default": False, "about": "also run the rules of the transistor layers, which the rule file leaves out unless it is asked. They look inside the library's cells, which their maker has checked, "
+OPTIONS = {"transistors": {"label": "Transistor layers", "default": False, "about": "also run the rules of the transistor layers, which the rule file leaves out unless it is asked. They look inside the library's cells, which their maker has checked, "
                                                        "and take much longer"}}
 PORTS = {"sky130hd": (16, 20), "asap7": (251, 0)}                       # in the layout file, a layer's kinds of shape: the marker of a port, and metal
 METAL = {"sky130hd": {"li1": 67, "met1": 68, "met2": 69, "met3": 70, "met4": 71, "met5": 72}}
@@ -55,7 +55,7 @@ def run(job):
     job.design.check()
     _, layout = job.earlier("layout")
     if not (layout / "route.def").is_file():
-        raise Refused("There is no finished layout of these files. Run Layout first.")
+        raise Refused("There is no finished layout of these files. Run Layout first.", asks(stage="layout"))
     return check(job, layout, job.earlier("gates")[1])
 
 
@@ -84,7 +84,7 @@ def check(job, layout, gates) -> dict:
         else:
             klayout(scripts / "def2stream.py", "--design-name", top, "--in-def", layout / "route.def", "--in-files", p.path(kit.gds), "--out-file", out / "route.gds", "--tech-file", technology(p, tmp), what="Writing the layout file")
             # The last piece of a port's wire comes out as a marker only, which no factory makes into metal
-            klayout(Path(__file__).with_name("kl.py"), "metal", out / "route.gds", *PORTS[kit.name], what="Writing the ports")
+            read(klayout, tmp, "metal", out / "route.gds", *PORTS[kit.name], what="Writing the ports")
         found = rules(job, p, klayout, scripts, tmp)
         job.say("Reading the layout's own names…")
         m = Map(p, layout)
@@ -94,6 +94,12 @@ def check(job, layout, gates) -> dict:
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     return told(job, record, p, layout, found, wiring, logical, m)
+
+
+def read(klayout, tmp, *args, what):
+    """What kl.py answers. Through a file, since what a program prints is cut when it is long, and a large layout's answer is."""
+    klayout(Path(__file__).with_name("kl.py"), tmp / "answer.json", *args, what=what)
+    return json.loads((tmp / "answer.json").read_text())
 
 
 def technology(p, tmp) -> Path:
@@ -118,7 +124,7 @@ def rules(job, p, klayout, scripts, tmp) -> dict:
     said = klayout(scripts / "klayout_drc.py", "--deck", deck, "--in-gds", job.out / "route.gds", "--report-file", job.out / "rules.lyrdb", what="The check of the rules")
     if "Total violations" not in said:
         raise Refused(f"The check of the rules ended without a result: {said.strip()[-300:]}")
-    got = json.loads(klayout(Path(__file__).with_name("kl.py"), "rules", job.out / "rules.lyrdb", job.out / "route.gds", what="Reading the report").splitlines()[-1])
+    got = read(klayout, tmp, "rules", job.out / "rules.lyrdb", job.out / "route.gds", what="Reading the report")
     got["left_out"] = bool(switch and switch[1] == "False" and not all_)
     return got
 
@@ -134,21 +140,25 @@ def same(job, p, klayout, scripts, layout, top, m, tmp) -> dict:
     netlist.unlink()
     if not re.search("Netlists match|Netlists don't match", said):
         raise Refused(f"The comparison of the wiring ended without a result: {said.strip()[-300:]}")
-    got = json.loads(klayout(Path(__file__).with_name("kl.py"), "same", job.out / "wiring.lvsdb", what="Reading the comparison").splitlines()[-1])
+    got = read(klayout, tmp, "same", job.out / "wiring.lvsdb", what="Reading the comparison")
     # KLayout's comparison takes no notice of the block's own ports: a wire cut between a port and its first cell would pass. So each port is asked which cells its wire reaches
     pins = [q for q in m.d.pins if q[2] != "INOUT" and q[3] in METAL[p.kit.name]]
     (tmp / "ports.json").write_text(json.dumps([[q[0], f"{METAL[p.kit.name][q[3]]}/{PORTS[p.kit.name][1]}", (q[4] + q[6]) / 2 / m.u, (q[5] + q[7]) / 2 / m.u] for q in pins]))
-    reached = json.loads(klayout(Path(__file__).with_name("kl.py"), "ports", job.out / "wiring.lvsdb", tmp / "ports.json", what="Reading the ports").splitlines()[-1])
+    reached = read(klayout, tmp, "ports", job.out / "wiring.lvsdb", tmp / "ports.json", what="Reading the ports")
+    # A cell with nothing in it in the library's circuits, such as the diode against charge, is dropped by KLayout on both sides: no wire to it is compared, and the result says so
+    kinds = {c[0].lower() for c in got["circuits"] if c[0]}
+    idle = {*p.kit.fill, p.kit.env["TAP_CELL_NAME"]}
+    empty = {n for n, c in m.d.cells.items() if c[0].lower() not in kinds and c[0] not in idle}
     lost = []
     for q in pins:
-        want = {c for c, _ in m.d.nets.get(q[1], ([],))[0] if c in m.d.cells}
+        want = {c for c, _ in m.d.nets.get(q[1], ([],))[0] if c in m.d.cells} - empty
         # A cell without inputs gives a constant: inside it, its output is power or ground itself
         constant = any("input" not in p.library.cells[m.d.cells[c][0]].pins.values() for c in want if m.d.cells[c][0] in p.library.cells)
-        for name, cells in (x or ["", []] for x in reached.get(q[0], [None])):
+        for name, cells in (reached["wires"].get(x, ["", []]) for x in reached["ports"].get(q[0], [None])):
             have = {m.cell(at) for at in cells}
             if have != want and not (constant and re.search(r"\b(VSS|VDD|VGND|VPWR)\b", name)):
                 lost.append({"port": q[0], "net": q[1], "box": [v / m.u for v in q[4:]], "missing": sorted(want - have), "extra": sorted(str(c) for c in have - want)})
-    return {**got, "match": "Netlists match" in said and not lost, "ports": len({q[0] for q in pins}), "lost": lost}
+    return {**got, "match": "Netlists match" in said and not lost, "ports": len({q[0] for q in pins}), "lost": lost, "empty": len(empty), "empty_kinds": sorted({m.d.cells[n][0] for n in empty})}
 
 
 def apart(names) -> dict:
@@ -288,7 +298,7 @@ def told(job, record, p, layout, found, wiring, logical, m) -> dict:
     row = lambda name, result, what, leaves: [name, result, what, leaves]                                        # noqa: E731
     tables = [{"title": "What was checked", "columns": ["Check", "Result", "What it covers", "What it leaves out"], "source": "counted", "rows": [
         row("Rules of the process", f"{n:,} broken" if n else "None broken", f"{ran} rules on widths, distances, areas and overlaps" + (" of metal and vias, and the drawing grid" if found["left_out"] else ""),
-            ("The transistor layers: the rule file skips them unless transistors=1. " if found["left_out"] else "") + "Density, antennas, pads, seal ring"),
+            ("The transistor layers: the rule file skips them unless Transistor layers is on (transistors=true). " if found["left_out"] else "") + "Density, antennas, pads, seal ring"),
         row("Layout against netlist", ("The same circuit" if wiring["match"] else "Not the same") if wiring else "Not run", "Transistors and wires read back from the shapes, against the netlist after routing and the library's own circuits, and every port's wire" if wiring else
             f"Nothing: there are no files for it for {kit.name}", "Where power comes in, resistance and capacitance, and whether a wire is thick enough"),
         row("Logic after routing", {"pass": "The same as the gates", "fail": "Not shown to be the same", "unknown": "Not settled"}[logical["status"]], "Every register's and output's next value, by proof", "Which clock each register gets, and all timing")]}]
@@ -302,6 +312,8 @@ def told(job, record, p, layout, found, wiring, logical, m) -> dict:
             for x in items:
                 w.writerow([kind, x["rule"], x["text"], *(x["box"] or [""] * 4), x.get("cell") or "", " ".join(x["nets"])])
     caveats = []
+    if wiring and wiring["empty"]:
+        caveats.append(f"The wires to {wiring['empty']:,} cells weren't compared, since the library's circuits have nothing in them: {', '.join(map(short, wiring['empty_kinds']))}.")
     if n > len(marks):
         caveats.append(f"Only the first {len(marks):,} places are listed.")
     if not wiring:
@@ -327,5 +339,5 @@ def told(job, record, p, layout, found, wiring, logical, m) -> dict:
     answer = (", ".join(parts[:-1]) + ", and " + parts[-1] if len(parts) > 1 else parts[0]) + "." + (" The transistor layers weren't checked." if found["left_out"] else "")
     every = [{k: x[k] for k in ("rule", "text", "box", "nets")} for x in [*differ, *marks] if x["box"]]
     return {"status": "fail" if bad else "pass" if wiring and logical["status"] == "pass" else "unknown", "answer": answer, "messages": messages, "numbers": numbers, "tables": tables, "outputs": outputs, "caveats": caveats,
-            "data": {"marks": every[:3000], "rules": {r: plain(r, a)[0] for r, a in found["rules"]}, "by_rule": dict(per), "by_owner": dict(by), "wiring": wiring and {"match": wiring["match"], "differ": differ[:1000]}, "logic": logical,
+            "data": {"marks": every[:3000], "rules": {r: plain(r, a)[0] for r, a in found["rules"]}, "by_rule": dict(per), "by_owner": dict(by), "wiring": wiring and {"match": wiring["match"], "ports": wiring["ports"], "not_compared": wiring["empty"], "differ": differ[:1000]}, "logic": logical,
                      "process": record["process"], "corner": record["corner"], "basis": basis, "transistors": not found["left_out"], "layout": record["identity"]}}

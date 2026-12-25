@@ -74,7 +74,7 @@ def choose(suffix, target, want=""):
 def lower(path, target, options):
     """The document for a file. `options` holds the keys of OPTIONS that were given."""
     path = Path(path)
-    source, suffix = path.read_text(encoding="utf-8"), path.suffix.lower()
+    source, suffix = core.near(path), path.suffix.lower()
     compiler = choose(suffix, target, options.get("compiler", ""))
     if suffix == ".py":
         return python(source, compiler, target, path.name)
