@@ -10,6 +10,8 @@ if str(HERE) not in sys.path:
     sys.path.append(str(HERE))
 import emcore as e  # noqa: E402
 import emrun  # noqa: E402
+import pairing  # noqa: E402
+import published  # noqa: E402
 
 LOWERED = collections.OrderedDict()     # the last documents of forms, so going back to one is quick
 SHARES = collections.OrderedDict()
@@ -119,7 +121,13 @@ def lower(body):
 
 def inside(body):
     """The board's memory levels and the inside of its core."""
-    return e.inside(e.board(body.get("board")))
+    b = e.board(body.get("board"))
+    return dict(e.inside(b), pairs=pairing.matrix(b), **pairing.shortcuts(b), published=published.compared(b["core"]))
 
 
-API = {"inside": inside, "state": state, "compile": compile_, "timing": timing, "run": run, "share": share, "compare": compare, "lower": lower}
+def pair(body):
+    """Whether two instructions can start in the same cycle, and what says so. No time."""
+    return pairing.ask(e.board(body.get("board")), body.get("first"), body.get("second"))
+
+
+API = {"inside": inside, "pair": pair, "state": state, "compile": compile_, "timing": timing, "run": run, "share": share, "compare": compare, "lower": lower}

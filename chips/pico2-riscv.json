@@ -273,7 +273,8 @@
   {
    "id": "core",
    "name": "Hazard3",
-   "about": "An in-order core with three stages: fetch, execute, memory."
+   "about": "An in-order core with three stages: fetch, execute, memory.",
+   "order": "in"
   }
  ],
  "pipeline": [
@@ -949,7 +950,22 @@
     "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
     "note": "One instruction at a time, each taking 1 cycle."
    },
-   "example": "lw a0, 0(a1)"
+   "example": "lw a0, 0(a1)",
+   "feeds": [
+    {
+     "to": [
+      "store"
+     ],
+     "as": "data",
+     "latency": {
+      "value": 1,
+      "unit": "cycles",
+      "kind": "documented",
+      "source": "https://cdn.sparkfun.com/assets/0/7/7/c/4/rp2350-datasheet.pdf",
+      "note": "RP2350 datasheet (build of 8 August 2024), section 3.8.7.9, note 2: no wait, as both happen in the third stage."
+     }
+    }
+   ]
   },
   {
    "id": "store",

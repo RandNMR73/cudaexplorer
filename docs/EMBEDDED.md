@@ -10,6 +10,7 @@ in QEMU. You don't need the board. To learn why code is slow on one you have, re
     python3 explorer.py embedded boards pico                                   # the facts about one board, with sources
     python3 explorer.py embedded memory pi5                                    # its caches, memories and address tables
     python3 explorer.py embedded core pico2                                    # inside its core, from fetch to finish
+    python3 explorer.py embedded pair pi3 'ldr x0, [x1]' 'add x2, x0, x3'      # can these two start in the same cycle, and why not
     python3 explorer.py lower embedded/examples/divide.c --on embedded --target pico    # every form the compiler makes
     python3 explorer.py perf why run.boardlog                                  # explain a recording from a real board
 
@@ -67,6 +68,29 @@ The Memory tab draws each way into memory: the caches and address tables of a Pi
 Inside the core shows each part from fetch to finish: how many instructions go at once, which pairs can, each unit, what makes one wait, and what a branch costs. Choose a part for its numbers,
 each with its source and, where sources disagree, the others' numbers too. **What nobody has published says "Not known".** Some of it was measured by people outside the makers, on another board with the same core; the note then says which. A number from a forum or the press has "weak source" beside it.
 
+Below the parts you can ask about two instructions: whether they can start in the same cycle, and what stops them: a result that isn't ready, the one unit both need, or a rule of the core. A grid shows every kind of work
+after every other. "Not known for sure" means that no source says, that the sources disagree, or that it depends on something the text of an instruction doesn't show. On the Pi 4 and Pi 5, instructions start in any order, so there are no such
+rules. A table lists the results that reach some instructions sooner or later than others. It is all what the sources say about one pair, not a time.
+
+### How far the in-order model can be trusted
+
+`core/model.py` can follow a loop through the A53, M33 and M7. It has not been compared with a board of ours, so no page or command shows its time for your code. It was compared with timings that others published
+together with the code they timed. Each prediction was committed before the published number was read:
+
+    python3 explorer.py embedded published
+
+| Source | Compared | The same | Off to the side the prediction allowed for | Wrong |
+| --- | --- | --- | --- | --- |
+| Quinapalus, Cortex-M7: integer | 34 | 28 | 1 | 5 |
+| loads | 12 | 7 | 2 | 3 |
+| single precision | 19 | 14 | 2 | 3 |
+| double precision | 19 | 4 | 1 | 14 |
+| Daniel Estévez, Cortex-A53: one loop | 1 | 1 | 0 | 0 |
+
+One loop says little about the A53, and it is partly luck: by the author's count its pair load takes 4 cycles and the wait before the store 2, and the model has 3 and 3. Nothing with both code and timings was found for the M33.
+These are the predictions as they were made; a later fix doesn't change them. What the misses show about the M7: the model doesn't keep the float unit busy long enough in double precision, two chained simple calculations don't start
+together there although the data says so, an address made by an add comes a cycle later than the model has it, and dividing by or into the last quotient takes 2 cycles more.
+
 Nothing here simulates your program through these parts yet: the time in Cost is LLVM's or the manual's.
 
 ## Why is it slow on my board?
@@ -96,5 +120,7 @@ What a recording can tell depends on the core:
 ## Tests
 
     python3 calls/tests/test_calls.py                            # calling any function
+    python3 embedded/tests/test_pairing.py                       # which two instructions start together
     python3 embedded/tests/test_boards.py                        # the Emulator class starts QEMU many times
+    python3 embedded/tests/test_page.py                          # the page in a narrow window, in a headless Chrome
     python3 perf/backends/embedded/tests/test_embedded.py        # the readers, on made-up recordings
