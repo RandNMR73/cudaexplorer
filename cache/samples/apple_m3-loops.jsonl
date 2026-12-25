@@ -1688,3 +1688,385 @@
 {"loop": "12 MB by eight pages", "when": "2026-12-24 11:37", "load": 7.9, "accesses": 983040, "on_core": 4, "cycles": 28993721}
 {"loop": "12 MB by eight pages", "when": "2026-12-24 11:37", "load": 7.9, "accesses": 983040, "on_core": 4, "cycles": 41926315}
 {"loop": "12 MB by eight pages", "when": "2026-12-24 11:37", "load": 7.9, "accesses": 983040, "on_core": 5, "cycles": 36221987}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8639831}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10456405}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10524410}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10512737}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8636026}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8599049}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8640962}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8707334}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8622608}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8610570}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10597070}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8596126}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8661150}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8609361}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10652733}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10541733}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10518121}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10503981}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10527296}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8596853}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 9284151}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8590869}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8611724}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8653164}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8646608}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8580610}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8601988}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8650193}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8626080}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8574671}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10494601}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10518259}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8633778}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8747845}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8634167}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10522637}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8615091}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8636451}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8645105}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8609486}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10531203}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10491821}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8584995}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10503429}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8661684}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8559855}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8614999}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8587764}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10528183}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8623733}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10508717}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8672023}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8561122}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8649136}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8630019}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8575673}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8608701}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8656268}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8580029}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8599740}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10488553}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8595135}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10573896}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10645406}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10822167}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10507614}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10554443}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10510930}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8605274}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8626943}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10510050}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8651076}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10529944}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10495529}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10545508}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10497845}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10523454}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8626219}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10499353}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8608141}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8671099}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10480521}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8592542}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10530715}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8693056}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8589138}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8603957}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10521265}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10501648}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10499019}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10749945}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10478063}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10637603}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10491190}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8622154}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8790412}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10488579}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10531709}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10496188}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10535439}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10527507}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10630945}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10532321}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10485021}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10521735}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8632933}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8630134}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8618095}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8610318}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8665443}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8605923}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8604261}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8608426}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8564762}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8598218}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8603205}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10501271}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10550379}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10513913}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10526857}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10529611}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10554769}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10495700}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8592481}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10500841}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10534150}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10517751}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10491934}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10537114}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10583169}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8619327}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8600813}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10495823}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10477858}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8929692}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8600242}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8600184}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8737158}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10503493}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10483693}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10530057}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10456780}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10496344}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10488032}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10509977}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10514617}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10521573}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10502851}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10493224}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10490664}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8714433}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8602192}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8633378}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10499922}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10543589}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8607639}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8571416}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8646273}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8753927}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8581337}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10525485}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10561465}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8640691}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8595406}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8621286}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8672723}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8563927}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10509735}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10538107}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8652882}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10597918}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8739384}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8766970}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10433816}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8616784}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10486855}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10547280}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10533429}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8592188}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8592221}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8578374}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8619503}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 7, "cycles": 10614141}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8614791}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 4, "cycles": 8626529}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10497927}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10492852}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10567939}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8604358}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8559750}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 5, "cycles": 8590612}
+{"loop": "records of 96 bytes", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 500000, "on_core": 6, "cycles": 10457988}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5857112}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5853335}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5883027}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5790134}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5825394}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5836528}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6883822}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6876830}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6884850}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6896061}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6896877}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6886393}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5807813}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5851442}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6880881}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6880686}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6880339}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5868578}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6882908}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6883522}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5819016}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5879499}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6884439}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6884357}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6882820}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6950297}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6935521}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6933044}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6964329}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5810917}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5810931}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5809757}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5815518}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6881705}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6881246}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6881767}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6887197}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6880861}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5836738}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5816142}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5826612}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5809217}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5809569}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5800493}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6882579}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5799700}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5813558}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5853140}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5811052}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5853146}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5810556}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5856092}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5785624}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5799897}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6884989}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5850757}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6898092}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5875536}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5832975}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6882267}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6892791}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6883625}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6888276}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6895647}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6855124}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6883664}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6883781}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6884224}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6881926}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6881489}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6884898}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6882462}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5826872}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5808333}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6884066}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6883885}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6883081}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5848104}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5798705}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5824794}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5809334}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5801031}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5799943}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6882094}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6882171}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6881748}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6882068}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6897429}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6901778}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6883261}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6892776}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6883060}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6884152}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6866955}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6885094}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6885035}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6886461}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6887111}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6893968}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6883770}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6884302}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5829156}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5825203}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5810555}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5810166}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5800576}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5811104}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5800238}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5800142}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5839807}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5844972}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5798921}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6893283}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5863674}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5806598}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6883808}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5875922}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6885384}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6888957}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6882484}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5856777}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5859217}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6946378}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5858076}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6943152}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6884435}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5804845}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5865647}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5840293}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5850241}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6922865}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5797722}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5814170}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6951360}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5852814}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5852834}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6946320}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6896059}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5881406}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5788707}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5800908}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5873776}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5822111}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5847951}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5823278}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5845163}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5809560}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5819460}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5810663}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5811451}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5810597}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5799143}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5799541}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6894604}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6886410}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6880925}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6902768}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5809552}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5809028}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6883055}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6883428}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6883975}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6883509}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6922818}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5809221}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5844524}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5831406}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6887565}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6897483}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5820425}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5807989}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5800333}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5799678}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5800154}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5806313}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6887196}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6915111}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5860802}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5860917}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5848561}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5864641}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 4, "cycles": 5860893}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5858780}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5848553}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6910072}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6951730}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5856561}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 6, "cycles": 6969978}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 5, "cycles": 5879600}
+{"loop": "four words of a line", "when": "2026-12-25 03:39", "load": 3.9, "accesses": 480000, "on_core": 7, "cycles": 6962265}
