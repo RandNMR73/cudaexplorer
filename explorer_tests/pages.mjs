@@ -29,7 +29,7 @@ for (const p of pages.filter((x) => !["chip", "gpu"].includes(x.id))) {
 }
 
 await go("/chips/");
-await until("the list says what the page is for", "$('.chips') && document.body.innerText", /what a chip is made of/i);
+await until("the list says what the page is for", "$('.chips') && document.body.innerText", /what each chip is made of/i);
 await key("?", "Slash", "?");
 await until("? opens the help", "!!document.querySelector('dialog[open]')", true);
 
