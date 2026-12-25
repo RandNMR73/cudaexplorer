@@ -116,6 +116,25 @@ static void go(const char *name, u64 (*f)(void *), void **args, int n) {
   for (int i = 0; i < n; i++) { j[i] = (Job){name, f, args ? args[i] : 0}; pthread_create(&t[i], 0, start, &j[i]); }
   for (int i = 0; i < n; i++) pthread_join(t[i], 0);
 }
+/* the same chase in tries of a tenth of a millisecond, on a performance core throughout. Only the quickest is printed: in a longer one, another program's
+   work or an interrupt has pushed some of the lines out */
+static void *tries(void *v) {
+  Job *j = v; u64 *p = j->arg, best[2] = {0}, a[4], b[4], end = now() + (u64)(ms_ * 1e6); enum { TURNS = 80000 };
+  pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
+  do {
+    thread_selfcounts(2, a, sizeof a);
+    for (int i = 0; i < TURNS; i++) { p = (u64 *)(*p ^ KEY); __asm__ volatile("" : "+r"(p)); }
+    thread_selfcounts(2, b, sizeof b);
+    if (b[2] == a[2] && (!best[1] || b[1] - a[1] < best[1])) { best[0] = b[0] - a[0]; best[1] = b[1] - a[1]; }
+  } while (now() < end);
+  uint64_t tid; pthread_threadid_np(0, &tid);
+  if (best[1]) printf("P %s %llu %llu %llu %llu 0 0\n", j->name, tid, (u64)TURNS, best[0], best[1]);
+  return 0;
+}
+static void quickest(const char *name, void *p) {
+  pthread_t t; Job j = {name, 0, p};
+  pthread_create(&t, 0, tries, &j); pthread_join(t, 0);
+}
 int main(int c, char **v) {
   const char *set = c > 1 ? v[1] : "all"; if (c > 2) ms_ = atof(v[2]);
   int all = !strcmp(set, "all");
@@ -128,10 +147,15 @@ int main(int c, char **v) {
     ONE(thr_add, 0) ONE(thr_vfadd, 0) ONE(thr_vfdiv, 0) ONE(thr_load, small) ONE(thr_store, small) ONE(thr_nop, 0) ONE(thr_sdiv, 0)
     ONE(br_random, 0) ONE(br_steady, 0) ONE(lock_alone, small)
   }
+  /* small enough for the first cache whatever the pages: only the look-up differs */
+  SET("near") {
+    static const struct { const char *name; size_t lines, step; } k[] = {{"near_lines", 512, 128}, {"near_pages", 400, 16384}};
+    for (size_t i = 0; i < sizeof k / sizeof *k; i++) { void *p = chase_make(k[i].lines, k[i].step); quickest(k[i].name, p); }
+  }
   SET("memory") {
     static const struct { const char *name; size_t bytes, step; } k[] = {
       {"chase_64K", 64 << 10, 128}, {"chase_1M", 1 << 20, 128}, {"chase_2M", 2 << 20, 128}, {"chase_4M", 4 << 20, 128}, {"chase_8M", 8 << 20, 128}, {"chase_64M", 64 << 20, 128},
-      {"pages_64", 64 * 16384, 16384}, {"pages_1000", 1000 * 16384, 16384}, {"pages_2500", 2500 * 16384, 16384}, {"pages_8000", 8000 * 16384, 16384}};
+      {"pages_2500", 2500 * 16384, 16384}, {"pages_8000", 8000 * 16384, 16384}};
     for (size_t i = 0; i < sizeof k / sizeof *k; i++) { void *p = chase_make(k[i].bytes / k[i].step, k[i].step); go(k[i].name, chase, &p, 1); }
     static const struct { const char *name; size_t bytes; } s[] = {{"64K", 64 << 10}, {"4M", 4 << 20}, {"128M", 128 << 20}};
     static char nm[6][32];

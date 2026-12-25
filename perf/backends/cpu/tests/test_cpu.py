@@ -141,6 +141,24 @@ class Causes(unittest.TestCase):
         self.assertLess(self.split(10**7, seen, {("blend.c", 5)}, **misses).get("memory", 0), 0.001)
         self.assertLess(self.split(10**7, {("blend.c", 9): seen["blend.c", 5]}, **misses).get("memory", 0), 0.001)
 
+    def test_a_look_up_nobody_waited_for_costs_nothing(self):
+        few = self.split(3 * 10**6, L1D_TLB_MISS_NONSPEC=14000, L2_TLB_MISS_DATA=14000)
+        self.assertEqual(few["tlb"], self.split(3 * 10**6, L1D_TLB_MISS_NONSPEC=14000, L2_TLB_MISS_DATA=78000)["tlb"])      # the rest was after wrong guesses
+        self.assertLess(self.split(3 * 10**6, L2_TLB_MISS_DATA=78000).get("tlb", 0), 0.001)
+
+    def test_a_chase_and_its_misses_share_what_time_there_is(self):
+        ops = [pipeline.decode(4 * i, *x) for i, x in enumerate((("ldp", "x15, x16, [x15]"), ("add", "x13, x16, x13"), ("subs", "w14, w14, #0x1"), ("b.ne", "0x0")))]
+        r = pipeline.analyse(pipeline.Region("f", ops, 0, 12, True), COSTS)
+
+        def shares(cycles):
+            n = {**dict.fromkeys(explain.EVENTS, 0), "FIXED_INSTRUCTIONS": 10**6, "FIXED_CYCLES": cycles, "L1D_TLB_MISS_NONSPEC": 237000}
+            g = explain.Group(("f", 0, 12), {1: (r, 10)}, Counter(n), cycles)
+            explain._explain(g, mock.Mock(analyse=lambda x: x, lines=mock.Mock(find=lambda a: None)), {}, COSTS, False)
+            return g.split
+        slow, quick = shares(2.55 * 10**6), shares(2.1 * 10**6)
+        self.assertGreater(slow["tlb"], 0.5)
+        self.assertGreater(quick["tlb"] / quick["dependency"], 0.95 * slow["tlb"] / slow["dependency"])
+
     def test_kernel_time_is_the_systems_and_no_more(self):
         t = explain.Thread(1, 0, 1000, 1000.0, 10**6, 10**6, 0, kernel=300.0, shares={("outside",): 1.0})
         got = explain._per_thread(t, {}, COSTS, False)

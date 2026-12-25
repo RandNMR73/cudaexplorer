@@ -282,7 +282,11 @@ def _explain(g, prog, places, costs, locks, missed=()):
     # more than the time there is, each gets its part of it; when they come to less, the rest is unexplained.
     late = sum(w for r, w in work if pipeline.guesses_from_memory(r)) / whole
     wrong = costs["mispredict"] + late * costs["lat"]["load"]
-    waits = Counter(branch=per["BRANCH_MISPRED_NONSPEC"] * wrong, tlb=per["L1D_TLB_MISS_NONSPEC"] * costs["tlb"] + per["L2_TLB_MISS_DATA"] * costs["walk"])
+    # the second level's counter has no form for finished instructions only: it also counts what the core fetched after a wrong guess and threw
+    # away, which nobody waited for. A finished access that missed there also missed in the first level, so there are no more of them than that
+    near, walks = per["L1D_TLB_MISS_NONSPEC"] * costs["tlb"], min(per["L2_TLB_MISS_DATA"], per["L1D_TLB_MISS_NONSPEC"]) * costs["walk"]
+    waits = Counter(branch=per["BRANCH_MISPRED_NONSPEC"] * wrong, tlb=near + walks)
+    spread = ev["_spread"] = dict(chipcosts.SPREAD, tlb=(near * chipcosts.SPREAD["tlb"] + walks * chipcosts.SPREAD["walk"]) / (near + walks) if near + walks else 0.0)
     # cycles in which the front end had nothing to hand on, beyond those that follow a wrong guess
     waits["frontend"] = max(0.0, per["MAP_DISPATCH_BUBBLE"] - per["BRANCH_MISPRED_NONSPEC"] * costs.get("refill", costs["mispredict"]))
     ev["frontend"] = f"{1000 * waits['frontend']:.0f} cycles for every 1,000 instructions in which no instruction arrived, though the branches were guessed right"
@@ -303,7 +307,7 @@ def _explain(g, prog, places, costs, locks, missed=()):
         ev["sharing"] = f"{seen['false'] / (seen['n'] or 1):.0%} of its loads and stores are to a line that cores keep taking from each other, at other bytes of it"
         ev["_far"] = far
     ev["branch"] = f"{1000 * per['BRANCH_MISPRED_NONSPEC']:.1f} mispredicted branches for every 1,000 instructions, at {wrong:.0f} cycles each"
-    ev["tlb"] = f"{1000 * per['L1D_TLB_MISS_NONSPEC']:.1f} first-level and {1000 * per['L2_TLB_MISS_DATA']:.1f} second-level page-table misses for every 1,000 instructions"
+    ev["tlb"] = f"{1000 * per['L1D_TLB_MISS_NONSPEC']:.1f} first-level and {1000 * min(per['L2_TLB_MISS_DATA'], per['L1D_TLB_MISS_NONSPEC']):.1f} second-level page-table misses for every 1,000 instructions"
     if not seen["bytes"] or blind > 0.05 * volume:  # misses were counted, but nothing says which level served them
         waits["unknown"] = max(0.0, per["L1D_CACHE_MISS_LD_NONSPEC"] - seen["read1"]) * costs["memory"]
     could = sum(waits.values())
@@ -313,6 +317,13 @@ def _explain(g, prog, places, costs, locks, missed=()):
         kept = max(0.0, c - base + soft) * soft / (soft + could)
         core["store_order"] -= soft - kept
         base -= soft - kept
+    # following pointers, the load itself and its miss are one wait, one after the other on the same chain. When they come to more than the time
+    # there is, as when the start of the next chain overlaps the end of this one, both give way alike
+    chain = sum(w / whole / len(r.ops) * r.parts["dependency"] for r, w in work if pipeline.chases(r))
+    if chain and base - chain < c < base + could:
+        gone = chain * (1 - (c - base + chain) / (chain + could))
+        core["dependency"] -= gone
+        base -= gone
     excess = c - base
     if excess < 0:                                  # the model is too slow here: keep its proportions, not its size
         core = Counter({k: v * c / base for k, v in core.items()})
@@ -322,7 +333,7 @@ def _explain(g, prog, places, costs, locks, missed=()):
         if w and cause != "unknown":
             split[cause] = split.get(cause, 0) + w * min(1, excess / could)
     # a price is a range: it moves with what else uses the caches. What is left may belong to the same events, up to the top of their ranges
-    more = {k: w * chipcosts.SPREAD.get(k, 0.05) for k, w in waits.items() if w and k != "unknown"}
+    more = {k: w * spread.get(k, 0.05) for k, w in waits.items() if w and k != "unknown"}
     left = excess - could
     if left > 0 and sum(more.values()):
         for cause, w in more.items():
@@ -353,7 +364,7 @@ SAY = {
 }
 
 
-def _advice(causes, ideal, detail, instead=0.0, clock=1.0, samples=0):
+def _advice(causes, ideal, detail, instead=0.0, clock=1.0, samples=0, spread=chipcosts.SPREAD):
     out = []
     for c in causes:
         if c["id"] == "compute" or c["share"] < 0.05:
@@ -365,7 +376,7 @@ def _advice(causes, ideal, detail, instead=0.0, clock=1.0, samples=0):
         # `clock` is the part of the measured time that a run nobody disturbed would take. Shares counted from few samples are uncertain by
         # themselves: two standard errors
         rough = max(0.5, 1 - 2 / samples ** 0.5) if samples else 1.0
-        low, high = max(0.01, rough * clock * min(0.9 * ideal, (1 - chipcosts.SPREAD.get(c["id"], 0.1)) * (1 - s))), 1 - 0.4 * s
+        low, high = max(0.01, rough * clock * min(0.9 * ideal, (1 - spread.get(c["id"], 0.1)) * (1 - s))), 1 - 0.4 * s
         if c["id"] == "divide" and instead:         # a remainder has no cheap reciprocal: the general replacement costs this much
             high = min(1.0, max(high, 1 - s + 1.2 * instead))
             do = "Avoid the division: a power of two and a mask for numbers that are never negative, a multiply and a shift when the numbers are small enough for it to be exact, or one reciprocal in floating point."
@@ -854,6 +865,8 @@ def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveat
         away = sum(g.cycles for k, g in groups.items() if k == ("outside",)) / cycles
         caveats.append(f"{unexplained:.0%} of the time isn't explained" + (f"; {away:.0%} was in system libraries or the kernel." if away > 0.03 else "."))
     main_id = causes[0]["id"] if causes else None
+    pages = {k: g.split.get("tlb", 0) * g.cycles for k, g in groups.items() if "_spread" in g.evidence}         # how well the price of a look-up is known depends on how far it went
+    spread = dict(chipcosts.SPREAD, **({"tlb": sum(v * groups[k].evidence["_spread"]["tlb"] for k, v in pages.items()) / sum(pages.values())} if sum(pages.values()) else {}))
     name = s.function or s.path.name
     where = f" (line {shown[0]['line']})" if shown else ""
     if not causes or causes[0]["share"] <= unexplained:
@@ -865,7 +878,7 @@ def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveat
     if len(causes) > 1 and causes[0]["share"] > unexplained:
         a, c = causes[:2]
         # each share is as uncertain as the price its count was multiplied by
-        err = sum(x["share"] * chipcosts.SPREAD.get(x["id"], 0.05) for x in (a, c))
+        err = sum(x["share"] * spread.get(x["id"], 0.05) for x in (a, c))
         if a["share"] - c["share"] < err:
             answer = f"{name} spends its time on {SAY[a['id']][0]} ({a['share']:.0%}) and {SAY[c['id']][0]} ({c['share']:.0%}){where}: too close to say which is more."
             caveats.append(f"The first two causes are {a['share'] - c['share']:.0%} apart, and what these events cost is known to about {err:.0%} of the time.")
@@ -878,7 +891,7 @@ def _record(s, b, chip, costs, metric, threads, groups, prog, rec, slide, caveat
     return {"format": 1, "backend": "cpu", "target": {"name": chip["name"], "detail": f"macOS {chip['os']}, {s.compiler} {' '.join(s.flags)}", "load": [round(before, 1), round(os.getloadavg()[0], 1)], "reliable": not unsure},
             "subject": {"file": str(s.path), "function": s.function or "main", "digest": s.digest},
             "workload": {"inputs": {p.name: p.value if p.role == "scalar" and p.kind in "fd" else int(p.value) for p in s.params}, "generated": bool(s.made_up), "made_up": s.made_up, "bytes": s.bytes if alone else None},
-            "metric": metric, "limit": limit, "causes": causes, "unexplained": unexplained, "units": units, "lines": shown, "advice": _advice(causes, ideal, detail, sum(g.instead * g.cycles / cycles for g in groups.values()), clock if workers else 1.0, 0 if one else n), "moves": moves, "spans": spans,
+            "metric": metric, "limit": limit, "causes": causes, "unexplained": unexplained, "units": units, "lines": shown, "advice": _advice(causes, ideal, detail, sum(g.instead * g.cycles / cycles for g in groups.values()), clock if workers else 1.0, 0 if one else n, spread), "moves": moves, "spans": spans,
             "caveats": caveats, "answer": answer}
 
 

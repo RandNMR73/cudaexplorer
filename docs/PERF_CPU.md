@@ -37,9 +37,12 @@ A wait gets at most its count times its measured cost. Waits overlap in this cor
 gets its part. If they come to less, the rest is `unexplained`.
 
 A load that misses both the page tables and the first cache pays for both, so each cause gets its own count times its own price: a first-level
-page-table miss about 7 cycles, a page walk about 32, a line from the second cache about 17. Those prices moved between calibrations (page
+page-table miss 6 cycles, a page walk about 32, a line from the second cache about 17. Those prices moved between calibrations (page
 walks by a third, shared lines and locks by 30%, others by 5 to 15%), so a price is a range: time left over may still belong to the events that
 were counted, up to the top of their ranges. When the first two causes are closer than that, the answer names both and says so.
+
+The counter of page walks also counts those that the core began after a wrong guess and threw away. Nobody waited for them, so no more walks are priced than
+first-level misses of finished instructions. When a program follows pointers, the load and its misses are one wait, and share what time there is.
 
 `branch` is wrong guesses. `frontend` is the cycles in which no instruction arrived although the guesses were right, which is what many short jumps
 cost. A wrong guess leaves about 9.8 such cycles itself (measured with a loop of random branches); those stay with `branch`.
@@ -109,6 +112,19 @@ expected cause and none crashed. These programs were used to develop the tool, s
 | `stations.c` | right three times, each time "too close to say": page look-ups and waiting for the step before took 53 and 36%, 50 and 38%, 54 and 35% | 0.5%, 0.2%, 0.4% | 8 to 7, 7 to 8, 8 to 7 | the prices of these events are only known to about 20% of the time |
 | `triangle.c` | right, but "Not reliable" | 0.0% | 8 to 11 | its threads were kept off the cores for 28% of their time |
 | `tree.c` (not one of the 40) | **miss**: wrong cause in runs 2 and 3. Expected memory; memory and page look-ups took 36 and 36%, 33 and 35%, 28 and 38%, "too close to say" every time | 4.6%, 8.1%, 5.3% | 9, 9 to 8, 6 to 8 | most steps of the search probably need both, and the prices aren't known well enough to rank them |
+
+Changed since that run, on 24 December, and not run again on the 40. All of it was measured on a busy Mac (load 40 to 75), by counts of cycles and events:
+
+- `stations.c`: the calibration's chase through 1,000 pages nearly filled the first cache, so lines that had been pushed out made a first-level page miss look
+  like 7.1 cycles. With 400 pages and short tries it is 6.0, the same six times. One run now names page look-ups alone: 51%, and 38% for the step before.
+- `tree.c`: 78 page walks were counted for every 1,000 instructions, but only 14 first-level misses by instructions that finished. The rest followed wrong
+  guesses. In a chase without wrong guesses the two counters agree (0.81 and 0.80 a step). One run now names memory: 39%, and 12% for page look-ups. **More is
+  unexplained than before, 19%**: the walks nobody waited for had been hiding it. The Mac was busy, and other programs take room in the second cache that the
+  replay thinks is free, which may be part of it; that isn't shown.
+- `differ.c` stays as it is. The model says 1.0 cycles a turn. The same call on the same data took 1.08 to 1.43, most often 1.25, so the time is in how the core hands
+  ready instructions to its units, which differs from call to call. Nothing counted here shows that, and no cause in the format means it.
+- `grades.c` stays as it is. With marks in a short repeating order each path costs 1.04, 1.53 or 2.03 cycles, and the last has two jumps, where the model has one jump a
+  turn. That probably explains most of the gap. Proving it needs the count of jumps taken, and the three counters that could hold it are in use.
 
 Two programs had a gap on a busy Mac only. Load is the likely reason, not a proven one: how samples are checked also changed between the two commits.
 
