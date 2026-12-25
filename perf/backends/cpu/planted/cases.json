@@ -51,5 +51,6 @@
  {"file": "mixhash.c", "function": "mixhash", "cause": "compute", "held_out": true},
  {"file": "tree.c", "cause": "memory", "fixed": "tree_fixed.c", "held_out": true},
  {"file": "rounds.c", "cause": "memory", "fixed": "rounds_fixed.c", "held_out": true},
- {"file": "trend.c", "function": "trend", "cause": "dependency", "fixed": "trend_fixed.c", "held_out": true}
+ {"file": "trend.c", "function": "trend", "cause": "dependency", "fixed": "trend_fixed.c", "held_out": true},
+ {"file": "level.c", "function": "level", "cause": "compute", "held_out": false}
 ]

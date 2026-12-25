@@ -48,6 +48,12 @@ class _Unit:
         self.work = work
 
 
+def _keeps(op, unit, work):
+    """How many cycles one instruction keeps its unit: what the entry says, then what its class says, then the unit's own rate."""
+    held = op.get("holds") or _value(work.get(op["class"], {}), "holds")
+    return held or op.get("slots", 1) / (op.get("rate") or unit.rate or 1)
+
+
 def parts(chip, core):
     """The core's parts the model can use, and in words what it had to leave out."""
     mine = [p for p in chip["pipeline"] if p.get("core") == core]
@@ -130,6 +136,7 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360, held=0)
     if not program:
         raise Refused("There is nothing to run.")
     m, count, even = parts(chip, core), len(program), _Even()
+    alone = [p for p in chip["pipeline"] if p.get("core") == core and p["kind_of"] == "unit" and _value(p, "count") is None]
     inorder = next((c.get("order") == "in" for c in chip.get("cores", []) if c.get("id") == core), False)      # nothing starts before all that came earlier has
     rewrite = next((c.get("rewrite") == "waits" for c in chip.get("cores", []) if c.get("id") == core), False)     # writing a register waits for the one who wrote it before
     pairs, mates = _pairs(chip, core, m["left"]) if inorder else None, []      # those that started in this cycle
@@ -262,6 +269,27 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360, held=0)
                     return q
         return None
 
+    def comes(op, r, p):
+        """In order: when `op` can have r from p, or None; and the line of `feeds` that says so. What p itself does later, it hands on later by every way."""
+        when = S[p]["ready_out"].get(r, S[p]["done"])
+        if when is not None and p < total and not S[p].get("removed") and S[p]["issued"] is not None:
+            feed = next((f for f in m["work"].get(S[p]["op"]["class"], {}).get("feeds", []) if op["class"] in f["to"] or f["to"] == ["all"]
+                         if f.get("as") in (None, "data" if op["class"] not in ("load", "store") or r == op.get("data") else "address")), None)
+            if feed and _value(feed, "latency") is not None:
+                return S[p]["issued"] + S[p]["later"] + _value(feed, "latency"), feed
+        return when, None
+
+    def later_by(op):
+        """In order: how many cycles later than its class says the results of `op` are ready, when it starts now on an operand that came by a feed with `later`."""
+        out = 0
+        for r in op.get("uses", ()):
+            p = made.get(r)
+            when, feed = comes(op, r, p) if p is not None else (None, None)
+            n = _value(feed, "later", 0) if feed else 0
+            if n and cycle + (op.get("late") or {}).get(r, 0) < when + n:
+                out = max(out, n)
+        return out
+
     def held_up(op):
         """In order: the reason why this one can't start in this cycle, or None."""
         late = op.get("late") or {}
@@ -269,12 +297,7 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360, held=0)
             p = made.get(r)
             if p is None:
                 continue
-            when = S[p]["ready_out"].get(r, S[p]["done"])
-            if when is not None and p < total and not S[p].get("removed"):
-                sooner = [_value(f, "latency") for f in m["work"].get(S[p]["op"]["class"], {}).get("feeds", []) if op["class"] in f["to"] or f["to"] == ["all"]
-                          if f.get("as") in (None, "data" if op["class"] not in ("load", "store") or r == op.get("data") else "address")]
-                if sooner and sooner[0] is not None and S[p]["issued"] is not None:
-                    when = S[p]["issued"] + sooner[0]
+            when, _ = comes(op, r, p)
             if when is None or when - late.get(r, 0) > cycle:
                 at = root(p)
                 return "wait:result", "result" if at["kind"] == "order" else at["kind"], S[p]["i"], at.get("level") or S[p]["op"]["class"]
@@ -359,8 +382,7 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360, held=0)
                     s["holds"].setdefault(q.until, []).append((q, 1))
             if key[0] is not None:
                 behind[key[0]].went += 1
-            each = op.get("rate") or u.rate or 1
-            u.free = max(u.free, cycle) + op.get("slots", 1) / each
+            u.free = max(u.free, cycle) + _keeps(op, u, m["work"])
             u.busy += 1
             free = [x for x in free if x.free < cycle + 1 - 1e-9]
             lat = s["latency"]
@@ -518,8 +540,9 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360, held=0)
                     u = min((u for u in units if op["class"] in u.takes and u.free < cycle + 1 - 1e-9), key=lambda u: len(u.takes))
                     s["ready"] = s["issued"] = cycle
                     s["unit"], u.busy = u.name, u.busy + 1
-                    u.free = max(u.free, cycle) + op.get("slots", 1) / (op.get("rate") or u.rate or 1)
-                    finish(n, cycle + s["latency"])
+                    u.free = max(u.free, cycle) + _keeps(op, u, m["work"])
+                    s["later"] = later_by(op)
+                    finish(n, cycle + s["latency"] + s["later"])
                     heapq.heappush(ends, (s["done"], n))
             for r in op.get("defs", ()):
                 made[r] = n
@@ -603,6 +626,10 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360, held=0)
         cycle += 1
     if head < total:
         m["left"].append(f"Cut after {MOST:,} cycles.")
+    held_up_by = {c[3] for _, c in lost if c and c[0] == "wait:unit"} | {s["op"]["class"] for s in S[:total] if s and s["unit"] and not s.get("joined") and s["issued"] > s["ready"] and not s.get("shut")}
+    for p in alone:
+        if held_up_by & set(p.get("takes", [])):
+            m["left"].append(f"{p['name']}: how many there are isn't known. One is taken here, and instructions waited for it, so the real time may be shorter.")
     return _result(m, S[:total], program, count, turns, lost, [*queues, *gates], units, cycle, first, keep, settled_at, points)
 
 
@@ -642,7 +669,7 @@ def _drain(later, S):
 
 def _state(n, count, op, cycle, lat):
     return {"n": n, "i": n % count, "turn": n // count, "op": op, "decoded": cycle, "renamed": cycle, "ready": None, "issued": None, "done": None, "retired": None, "unit": None, "sched": None, "gone": False, "group": None,
-            "holds": {}, "missing": set(), "from": {}, "store": None, "level": None, "last": None, "at": 0, "latency": lat, "late": {}, "ready_out": {}}
+            "holds": {}, "missing": set(), "from": {}, "store": None, "level": None, "last": None, "at": 0, "latency": lat, "later": 0, "late": {}, "ready_out": {}}
 
 
 def _thin(values, most=360):
@@ -721,7 +748,9 @@ def least(chip, core, program):
     for op in program:
         if op.get("removed") or op.get("joined"):
             continue
-        need[op["class"]] = need.get(op["class"], 0) + op.get("slots", 1)
+        rates = [u.rate or 1 for u in m["units"] if op["class"] in u.takes]
+        held = op.get("holds") or _value(m["work"].get(op["class"], {}), "holds")       # in the starts of the slowest unit that takes it, so this stays a lower limit
+        need[op["class"]] = need.get(op["class"], 0) + (held * min(rates) if held and rates else op.get("slots", 1))
     kinds = list(need)
     for i in range(1, 1 << min(len(kinds), 10)):            # some classes together against all units that take any of them
         some = [k for j, k in enumerate(kinds[:10]) if i >> j & 1]

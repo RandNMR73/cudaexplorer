@@ -28,7 +28,7 @@ source is `null` with the kind `unknown` and a note that says why. These are use
 
 `embedded/cores/CORE.json` is shared by every board with that core. `cores`, `pipeline` and `work` are the parts from fetch to finish and the cost of each kind of instruction, in the shared format `core/FORMAT.md`;
 `memory` holds the caches and address tables that belong to the core, in `cache/FORMAT.md`; `notes` are plain sentences for a person. A number nobody publishes is `null` with the kind `unknown` and a `note` that
-says where you looked. When sources disagree, put the maker's first and the rest in `others`. Never average them. A number from a forum or the press gets `by` and `"weak": true`.
+says where you looked. When sources disagree, put the maker's first and the rest in `others`. Never average them. A number from a forum or the press gets `by` and `"weak": true`. For a core that starts instructions in order, say `"order": "in"` in `cores`, name the two sides of each pair case, and give the shortcuts between classes as `feeds`: [core/FORMAT.md](../core/FORMAT.md) has the fields.
 
 ## Finding the table LLVM really uses
 

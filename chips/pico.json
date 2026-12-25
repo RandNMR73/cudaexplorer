@@ -284,7 +284,8 @@
   {
    "id": "core",
    "name": "Cortex-M0+",
-   "about": "An in-order core with two stages: fetch, then decode and execute together."
+   "about": "An in-order core with two stages: fetch, then decode and execute together.",
+   "order": "in"
   }
  ],
  "pipeline": [
