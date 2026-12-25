@@ -230,7 +230,7 @@
     if (p.state === WORK && s && s.count > 1 && s.longest) facts.push(["The others", `${s.count.toLocaleString("en-US")} pieces of ${s.name}: half take ${span(s.median)} or less, the longest ${span(s.longest.ns)}`]);
     if (p.state === WAIT) {
       const w = p.wait;
-      facts.push(["Ended by", p.failed ? p.failed : !w ? "Looking…" : !T.aligned ? "Can't be told: every row here counts from its own start." : !T.complete ? `Can't be told: this may not hold every ${T.kind} of the run, so the one that ended it could be missing.` : !w.by.length ? `Can't be told: no other ${T.kind} finished anything during this wait.` :
+      facts.push(["Ended by", p.failed ? p.failed : !w ? "Looking…" : !T.aligned ? "Can't be told: every row here counts from its own start." : !T.complete && !T.linked ? `Can't be told: this may not hold every ${T.kind} of the run, so the one that ended it could be missing.` : !w.by.length ? `Can't be told: no other ${T.kind} finished anything during this wait.` :
         [...w.by.map((b, i) => [i ? h("br") : null, go(b, `${b.stage || "work"} on ${whose(b.worker)}`)]).flat(), w.others ? ` and ${w.others} more at the same moment` : "",
           h("div", { class: "muted" }, `Probably. It is the last work that finished before the wait ended, ${p.end - w.at < 0.5 ? "at the same moment" : span(p.end - w.at) + " earlier"}. The file doesn't say.`)]]);
     }
@@ -267,7 +267,7 @@
         [h("b", {}, whose(w.worker)), h("div", { class: "muted" }, "in " + (w.stage || "no stage"))], span(w.end - w.start), w.by.length ? [whose(w.by[0].worker), h("div", { class: "muted" }, (w.by[0].stage || "work") + (w.by.length + w.others > 1 ? `, and ${w.by.length + w.others - 1} more` : ""))] : "Can't be told")), "left")
         : h("p", { class: "note" }, "This file marks no waits. A tool that records them shows here which ones were longest."));
     } else if (tab === "chain") {
-      out.replaceChildren(...(T.chain ? [h("p", { class: "note" }, "Follow the run back from its end: at each wait, go on to the work that probably ended it. What is on this chain set the run's length, and making anything else faster would save little. Worked out from the times, not recorded."),
+      out.replaceChildren(...(T.chain ? [h("p", { class: "note" }, T.linked ? "Follow the run back from its end: from each kernel or copy to the one it had to wait for, or to the call that started it, and on through what that thread did. What is on this chain set the run's length, and making anything else faster would save little. The file links each call to the work it started; where a wait has no link, the last thing that ended before it is taken." : "Follow the run back from its end: at each wait, go on to the work that probably ended it. What is on this chain set the run's length, and making anything else faster would save little. Worked out from the times, not recorded."),
         table(["On the chain", "Took", "Of the run"], T.chain.by.slice(0, 14).map((r) => { const i = T.stages.findIndex((s) => s.name === r.stage); return h("tr", {}, h("td", {}, sw(i, r.state === "work" ? WORK : r.state === "wait" ? WAIT : GAP), r.state === "work" ? r.stage : r.state === "wait" ? "waiting in " + r.stage : r.state === "before" ? "before the first stage" : "between stages"), h("td", {}, span(r.ns)), h("td", {}, part(r.share))); })),
         table(["Step", "What", "Took"], T.chain.steps.slice(0, 400).map(([w, a, b, s, state, by]) => row(false, () => { showChain = true; chainButton(); showPiece({ worker: w, start: a, end: b }, true); },
           span(a), [state === WORK ? stage(s) : STATE[state] + (s >= 0 ? " in " + stage(s) : ""), h("div", { class: "muted" }, whose(w))], span(b - a))), "left steps"), T.chain.steps.length > 400 ? h("p", { class: "note" }, `The first 400 of ${T.chain.steps.length.toLocaleString("en-US")} steps.`) : ""]
@@ -299,7 +299,7 @@
       from = 0; to = T.ns;
       $("tools").hidden = false; $("chain").disabled = !T.chain; $("chain").title = T.chain ? "Outline the chain of work that set the run's length (C)" : T.answer;
       const who = [T.tool === T.machine ? "" : T.tool, T.machine, T.detail].filter(Boolean).join(", "), many = (n, w) => `${n.toLocaleString("en-US")} ${plural(n, w)}`;
-      $("say").replaceChildren(h("p", { class: "lead" }, T.answer), h("p", { class: "muted" }, T.made ? h("span", { class: "madeup" }, "Made up, to show the page. ") : null, `${T.title}. ${who}. ${many(T.places.length, T.place)}` + (alone() ? "" : `, ${many(T.workers.length, T.kind)}`) + (T.runs.length > 1 ? `. The middle one of ${T.runs.length} runs, which took ${span(Math.min(...T.runs))} to ${span(Math.max(...T.runs))}` : "") + "."),
+      $("say").replaceChildren(h("p", { class: "lead" }, T.answer), T.untried ? h("p", { class: "warnline" }, T.untried) : "", h("p", { class: "muted" }, T.made ? h("span", { class: "madeup" }, "Made up, to show the page. ") : null, `${T.title}. ${who}. ${many(T.places.length, T.place)}` + (alone() ? "" : `, ${many(T.workers.length, T.kind)}`) + (T.runs.length > 1 ? `. The middle one of ${T.runs.length} runs, which took ${span(Math.min(...T.runs))} to ${span(Math.max(...T.runs))}` : "") + "."),
         ...(T.closer || []).map((c) => h("p", { class: "muted" }, h("a", { href: c.page }, "Look inside a launch"), ` ${c.text}.`)),
         T.aligned ? "" : h("p", { class: "warnline" }, `Each row starts at its own zero, because this file doesn't line the ${plural(2, T.place)} up. Compare lengths between rows, not positions.`));
       document.title = `${T.title} · Timeline`;
@@ -366,7 +366,7 @@
     $("about").className = "help";
     $("about").replaceChildren(h("h2", {}, "Timeline"), h("p", {}, "Each row is one SM, core or thread, from the start of the run to its end. Solid is work, striped is waiting, and a thin line is time between stages."),
       h("dl", {}, [["Drag across", "Zoom to that part"], ["W, S or ⌘ scroll", "Zoom in and out"], ["A, D or shift scroll", "Move along"], ["0", "The whole run"], ["Click", "Choose a piece, and see what ended a wait"], ["[ and ]", "The piece before and after"], ["Enter", "Zoom to the chosen piece"], ["C", "Show what set the run's length"]].flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, b)])),
-      h("h3", {}, "What it opens"), h("p", {}, "Megakernels' .mkprof, Helion's timeline, Intra-Kernel Profiler's trace (choose its _summary.json with it), any Chrome trace, and any saved answer that kept its times. A file you open is read on this computer and sent nowhere."),
+      h("h3", {}, "What it opens"), h("p", {}, "Megakernels' .mkprof, Helion's timeline, Intra-Kernel Profiler's trace (choose its _summary.json with it), PyTorch's profiler, Nsight Systems' SQLite export, any other Chrome trace, and any saved answer that kept its times. A file you open is read on this computer and sent nowhere."),
       h("p", { style: "margin-top:12px" }, h("button", { class: "btn", onclick: () => $("about").close() }, "Close")));
     $("about").showModal();
   }

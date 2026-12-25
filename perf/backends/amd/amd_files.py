@@ -67,7 +67,7 @@ def load(path) -> dict:
         beside = path.with_name(re.sub(r"pc_sampling_\w+\.csv$", "kernel_trace.csv", path.name))
         return {**got, "what": "samples", "rows": kept, "reasons": reasons, "dispatches": dispatches(table(beside)[1], beside.name) if beside != path and beside.is_file() else []}
     if "Counter_Name" in columns:
-        raise BadFile(f"{path.name} holds counters. They say how much happened and not what the time went to, so there is no answer in them alone. Record a thread trace or PC samples.")
+        raise BadFile(f"{path.name} holds counters. They say how much happened, and hardly what the time went to: python3 explorer.py why {path.name} --on trace shows them by kernel. For causes, record a thread trace or PC samples.")
     if KERNELS <= columns:
         return {**got, "what": "dispatches", "dispatches": dispatches(rows, path.name)}
     raise BadFile(f"{path.name} has none of the columns this knows. {TAKES}")
