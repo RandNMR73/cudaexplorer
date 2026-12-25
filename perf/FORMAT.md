@@ -115,7 +115,7 @@ A backend that reads labels from another tool's file fills in the same fields.
 - `waits` is `[{cause, item, seconds, file, line, source}]`, added up over all calls, the largest first. A region inside another is in both.
 - `slow` is `null` when no call took much longer than the usual, or `{over, count, few, groups, examples}`. `over` is where slow begins, in seconds, always the edge of one of the tally's boxes, so that parts of a
   job can count theirs alike. With `few: true` there are too few calls to say why, and `groups` is empty. A group is `{count, reason, cause, seconds, part, file, line, by, detail, source}`: how many slow calls had this
-  reason, and how much longer that part of them was than in ordinary calls, on average. A call can be in two groups. For a lock, `by` is `{lock, thread, file, line, seconds}`: who had it. An example is one slow call,
+  reason, and how much longer that part of them was than in ordinary calls, on average. A call can be in two groups. `calls` names up to 50 of them, `{start, number}`. For a lock, `by` is `{lock, thread, file, line, seconds}`: who had it. An example is one slow call,
   `{start, end, number, unit}` and whatever is known of it.
 - A name must stay the same from call to call. A number at its end is split off ("ProfilerStep#12") and is the call's number. Regions with a number are also `steps`, with their `name`.
 

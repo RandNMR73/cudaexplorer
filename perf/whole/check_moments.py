@@ -70,7 +70,7 @@ def judge(case, rec, size) -> dict:
             out["slow calls"] = (None if crowd else bool(slow) and within(slow["count"], want["count"]), f"{slow['count'] if slow else 0}, {crowd} of them without a core")
         for r in want.get("reasons", []):
             mine = [g for g in groups if re.search(r["is"], g["reason"]) and (r["line"] is None or here(g, r["line"])) and ("by" not in r or here(g["by"], r["by"]))]
-            n = sum(g["count"] for g in mine)
+            n = len({c["start"] for g in mine for c in g["calls"]})              # one call can have two of the reasons a pattern allows
             out[f"reason {r['is']}"] = (within(n, r["count"]), n)
     want = case.get("lock")
     if want:

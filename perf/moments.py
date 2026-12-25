@@ -77,7 +77,7 @@ def answer(k, name=None, find="", most=12) -> dict:
     out, s = one(l, 8), l["slow"]
     if s:
         out["slow"] = {k_: s[k_] for k_ in ("over", "count", "looked_at", "few", "extra", "both")} | {
-            "reasons": [{**{k_: g[k_] for k_ in ("count", "cause", "seconds", "part", "file", "line", "by", "source")}, "said": reason(g), "fixable": not others(g)} for g in s["groups"][:8]],
+            "reasons": [{**{k_: g[k_] for k_ in ("count", "cause", "seconds", "part", "file", "line", "by", "source")}, "said": reason(g), "fixable": not others(g), "numbers": [c["number"] for c in g.get("calls", []) if c["number"] is not None][:12]} for g in s["groups"][:8]],
             "examples": s["examples"][:3], "ordinary": s.get("ordinary")}
         out["how"] = ("Slow means longer than `over`. In `reasons`, `seconds` is how much longer that part was than in ordinary calls, on average, and one call can have two reasons. "
                       + ("There are too few to say why: these are the facts, and no reason is claimed." if s["few"] else "`fixable` is false when other programs had the cores."))
@@ -207,7 +207,7 @@ def one_text(got, bold) -> str:
         if slow["few"]:
             out += cli.wrap("Too few to say why. These are the facts, without a reason.", "  ")
         for g in slow["reasons"]:
-            out += cli.wrap(f"{g['count']:,}: {g['said']}. It took {_t(g['seconds'])} more than usual ({g['source']})." + ("" if g["fixable"] else " No change to the program saves this."), "  - ")
+            out += cli.wrap(f"{g['count']:,}: {g['said']}. It took {_t(g['seconds'])} more than usual ({g['source']})." + (f" Numbers {', '.join(map(str, sorted(g['numbers'])))}." if g["numbers"] else "") + ("" if g["fixable"] else " No change to the program saves this."), "  - ")
         if slow["both"]:
             out += cli.wrap(f"{slow['both']:,} of them had more than one reason, so these add up to more than the slow calls.", "  ")
         for e in slow["examples"]:

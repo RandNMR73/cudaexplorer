@@ -44,7 +44,7 @@ window.KXMoments = (() => {
       if (s) {
         out.push(h("p", { style: "margin-top:10px" }, h("b", {}, `${count(s.count)} of ${count(l.count)} were slow`), `: they took over ${time(s.over)}, where the usual is ${time(l.seconds.median)}.`));
         if (s.few) out.push(note("Too few to say why. What is below are the facts of single calls, without a reason."));
-        else out.push(table(["Why", "Calls", "More than usual", "Kind"], s.reasons.map((g) => [h("span", {}, up(g.said), " ", place(g.by && g.by.file ? g.by : g), g.fixable ? "" : h("span", { class: "muted" }, " No change to the program saves this.")), count(g.count), time(g.seconds), kind(g.source)]), [0, 3]),
+        else out.push(table(["Why", "Calls", "More than usual", "Kind"], s.reasons.map((g) => [h("span", {}, up(g.said), " ", place(g.by && g.by.file ? g.by : g), g.numbers.length ? h("span", { class: "muted" }, ` Numbers ${[...g.numbers].sort((a, b) => a - b).join(", ")}.`) : "", g.fixable ? "" : h("span", { class: "muted" }, " No change to the program saves this.")), count(g.count), time(g.seconds), kind(g.source)]), [0, 3]),
           s.both ? note(`${count(s.both)} of them had more than one reason, so the rows add up to more than the slow calls.`) : null);
         out.push(h("h3", {}, "The slowest, one by one"), table(["Began", "Number", "Took", "Made of"], s.examples.map((e) => [time(e.start), e.number == null ? "–" : count(e.number), time(e.end - e.start), e.parts.slice(0, 4).map((p) => `${p.name} ${time(p.seconds)}`).join(", ") || "Not known"]), [3]),
           s.ordinary ? note(`An ordinary one takes ${time(s.ordinary.seconds)}: ${s.ordinary.parts.slice(0, 3).map((p) => `${p.name} ${time(p.seconds)}`).join(", ")}.`) : null);

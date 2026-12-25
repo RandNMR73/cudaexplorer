@@ -111,15 +111,15 @@ class Parts:
             yield rows[i]
             i += 1
 
-    def samples(self, p, tid, a, b):
-        """{function of the person's own: seconds seen running}, with the line most often seen."""
+    def samples(self, p, tid, a, b, kernel=False):
+        """{function of the person's own: seconds seen running}, with the line most often seen. `kernel`: only the time the kernel worked for it."""
         rows = p.samples.get(tid, [])
         if (p, tid) not in self.looks:
             self.looks[p, tid] = [s.t for s in rows]
         i, out, lines = bisect_right(self.looks[p, tid], a), Counter(), defaultdict(Counter)
         while i < len(rows) and rows[i].t < b:
             s = rows[i]
-            used = s.user - rows[i - 1].user if i else 0
+            used = (s.system - rows[i - 1].system if kernel else s.user - rows[i - 1].user) if i else 0
             line = self.at(p, s.stack)
             if line and used > 0:
                 out[line[2], line[0]] += used
@@ -205,12 +205,13 @@ def reason(parts_, p, r, key, grew, usual, normal) -> dict:
         got["source"] = "sampled"
         if not r.counts:
             got.update(cause=None, reason="not on a core, and nothing says why")
-    elif what == "page faults":
-        ran, lines = parts_.samples(p, r.tid, r.t0, r.t1)
+    elif what in ("page faults", "other work in the kernel"):
+        ran, lines = parts_.samples(p, r.tid, r.t0, r.t1, kernel=True)
         top = max(ran.items(), key=lambda x: x[1], default=None)
         if top:
             got.update(file=top[0][1], line=lines[top[0]].most_common(1)[0][0])
-        got.update(source="sampled", said=f"{r.faults:,} page faults in the program meanwhile, {normal['faults']:,.0f} in ordinary ones")
+        if what == "page faults":
+            got.update(source="sampled", said=f"{r.faults:,} page faults in the program meanwhile, {normal['faults']:,.0f} in ordinary ones")
     elif cause == "sync" and parts_.locks:
         got["by"] = parts_.locks.blamed(p, r.tid, r.t0, r.t1, file, line)
     return got
@@ -259,12 +260,12 @@ def slow_ones(parts_, name, tally, rows, start, called) -> dict | None:
         why.append((p, r, got))
         for g in () if few else got:
             by = g["by"]
-            found[g["cause"], g["reason"], g["file"], g["line"], by and (by["file"], by["line"])].append(g)
+            found[g["cause"], g["reason"], g["file"], g["line"], by and (by["file"], by["line"])].append({**g, "start": max(0.0, r.t0 - start), "number": r.number})
     out["both"] = 0 if few else sum(len(got) > 1 for _, _, got in why)
     for (cause, said, file, line, _), some in sorted(found.items(), key=lambda x: (x[0][1] == NO_CORE, -sum(g["grew"] for g in x[1]))):       # what a change can save comes first
         words = [g["said"] for g in some if g.get("said")]
         out["groups"].append({"count": len(some), "reason": said, "cause": cause, "seconds": sum(g["grew"] for g in some) / len(some), "part": statistics.median(g["part"] for g in some),
-                              "file": file, "line": line, "by": some[0]["by"], "detail": words[len(words) // 2] if words else None, "once": len(some) == 1, "source": some[0]["source"]})
+                              "file": file, "line": line, "by": some[0]["by"], "detail": words[len(words) // 2] if words else None, "calls": [{"start": g["start"], "number": g["number"]} for g in some[:50]], "source": some[0]["source"]})
     for p, r, got in why[:8]:
         out["examples"].append({"start": max(0.0, r.t0 - start), "end": r.t1 - start, "number": r.number, "unit": called.get((p, r.tid)), "reasons": [g["reason"] for g in got] if not few else [],
                                 "parts": shown(parts_.split(p, r)) if not r.flags & CROSSED else [], "lately": recent(p, r, parts_)})
