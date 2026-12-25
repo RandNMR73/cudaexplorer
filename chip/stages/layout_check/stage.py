@@ -12,7 +12,7 @@ import tempfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from chipsuite import Refused
+from chipsuite import Refused, asks
 from chipsuite.stages import OWN, Tool, find
 
 from . import logic
@@ -25,7 +25,7 @@ SHOWS = "Each place where the layout breaks a rule of the process, and whether i
 PROVES = "The final layout file keeps the rules that were run, and the transistors and wires in it are the circuit of the netlist after routing."
 PROVES_NOT = ("This is no sign-off, and it doesn't make the design ready for a factory. The rules here are a public translation of a part of the process's own. Not checked: how evenly metal is spread over the chip (density), "
               "charge on long wires (antennas: see Layout), voltage drop, wear, pads and the seal ring, and other corners.")
-OPTIONS = {"transistors": {"default": False, "about": "also run the rules of the transistor layers, which the rule file leaves out unless it is asked. They look inside the library's cells, which their maker has checked, "
+OPTIONS = {"transistors": {"label": "Transistor layers", "default": False, "about": "also run the rules of the transistor layers, which the rule file leaves out unless it is asked. They look inside the library's cells, which their maker has checked, "
                                                        "and take much longer"}}
 PORTS = {"sky130hd": (16, 20), "asap7": (251, 0)}                       # in the layout file, a layer's kinds of shape: the marker of a port, and metal
 METAL = {"sky130hd": {"li1": 67, "met1": 68, "met2": 69, "met3": 70, "met4": 71, "met5": 72}}
@@ -55,7 +55,7 @@ def run(job):
     job.design.check()
     _, layout = job.earlier("layout")
     if not (layout / "route.def").is_file():
-        raise Refused("There is no finished layout of these files. Run Layout first.")
+        raise Refused("There is no finished layout of these files. Run Layout first.", asks(stage="layout"))
     return check(job, layout, job.earlier("gates")[1])
 
 
@@ -288,7 +288,7 @@ def told(job, record, p, layout, found, wiring, logical, m) -> dict:
     row = lambda name, result, what, leaves: [name, result, what, leaves]                                        # noqa: E731
     tables = [{"title": "What was checked", "columns": ["Check", "Result", "What it covers", "What it leaves out"], "source": "counted", "rows": [
         row("Rules of the process", f"{n:,} broken" if n else "None broken", f"{ran} rules on widths, distances, areas and overlaps" + (" of metal and vias, and the drawing grid" if found["left_out"] else ""),
-            ("The transistor layers: the rule file skips them unless transistors=1. " if found["left_out"] else "") + "Density, antennas, pads, seal ring"),
+            ("The transistor layers: the rule file skips them unless Transistor layers is on (transistors=1). " if found["left_out"] else "") + "Density, antennas, pads, seal ring"),
         row("Layout against netlist", ("The same circuit" if wiring["match"] else "Not the same") if wiring else "Not run", "Transistors and wires read back from the shapes, against the netlist after routing and the library's own circuits, and every port's wire" if wiring else
             f"Nothing: there are no files for it for {kit.name}", "Where power comes in, resistance and capacitance, and whether a wire is thick enough"),
         row("Logic after routing", {"pass": "The same as the gates", "fail": "Not shown to be the same", "unknown": "Not settled"}[logical["status"]], "Every register's and output's next value, by proof", "Which clock each register gets, and all timing")]}]

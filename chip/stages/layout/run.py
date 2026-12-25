@@ -9,7 +9,7 @@ import threading
 import time
 from pathlib import Path
 
-from chipsuite import Refused, stages
+from chipsuite import Refused, asks, stages
 
 from .process import Process
 
@@ -120,7 +120,7 @@ def lay_out(job, got, folder, clock, period, utilisation) -> dict:
               "separator": "/", "netlist_leaves_out": [*kit.fill, kit.env["TAP_CELL_NAME"]], "gates": {"digest": got["digest"], "when": got["when"], "netlist_sha256": netlist, "options": got["options"]},
               "steps": steps, "facts": facts, "seconds": round(time.time() - began, 1), "threads": THREADS, "reused": False}
     if code is None:
-        raise Refused(f"OpenROAD took over {LIMIT // 3600} hours and was stopped. Lay out a smaller block: run Gates with top=NAME.")
+        raise Refused(f"OpenROAD took over {LIMIT // 3600} hours and was stopped. Lay out a smaller block.", asks("top", stage="gates"))
     if not record["finished"]:
         raise Failed(broke[0] if broke else steps[-1]["step"] if steps else "read", broke[1] if broke else said.strip()[-1500:], record)
     return record
