@@ -1054,6 +1054,9 @@ def finish(goal, drop=False, held_by=None, evidence=(), not_tried=None, as_is=Fa
                 goal["final"] = {"when": time.time(), "metric": t.new, "against": {"n": 0, "metric": old, "side_by_side": bool(t.old)}, "ratio": ratio, "energy": used, "verdict": verdict, "why": why, "check": seen,
                                  "notes": t.notes, "record": t.kept["id"] if t.kept else None}
             end = ending(t.new)             # by the last timing, which may be further from the limit
+            was = best["metric"]
+            if judge(was, t.new, False)[0] in ("faster", "slower"):
+                end["note"] = f"The same code took {cost(was)} earlier and {cost(t.new)} now, so the machine was in another state, such as a lower clock or slower cores. The percentage is of now."
         else:
             end = ending(None)
         goal["status"], goal["end"] = "finished", end
@@ -1130,7 +1133,7 @@ def brief(v) -> dict:
             "total_is": "timed side by side" if v["final"] and v["final"]["against"]["side_by_side"] else "from separate runs; finish times the two side by side", "final": v["final"],
             "next": v["next"][:5], "aside": v["aside"], "lines": v["lines"], "limits": v["limits"][:3] or "not known", "memory": v["memory"],
             "reach": {**{k: v["reach"][k] for k in ("now", "task", "before")}, "said": " ".join(x for x in (reach.line(v["reach"]["now"], "now"), reach.line(v["reach"]["task"], "task"), reach.fell(v["reach"])) if x)} if v["reach"] else None,
-            "kinds_not_tried": reach.untried(v), "end": v.get("end") and {k: v["end"][k] for k in ("how", "explanation")}, "stop": v["stop"], "caveats": (kept_of(version(v, v["best"])) or {"record": {"caveats": []}})["record"]["caveats"][:4]}
+            "kinds_not_tried": reach.untried(v), "end": v.get("end") and {k: v["end"][k] for k in ("how", "explanation", "note") if k in v["end"]}, "stop": v["stop"], "caveats": (kept_of(version(v, v["best"])) or {"record": {"caveats": []}})["record"]["caveats"][:4]}
 
 
 # --- text ---
@@ -1211,12 +1214,12 @@ def ending_text(v) -> list[str]:
     e = v.get("end")
     if not e:
         return []
-    x = e["explanation"]
+    x, note = e["explanation"], cli.wrap(e["note"], "  ") if e.get("note") else []
     if e["how"] in ("limit", "target", "no_limit") or not x:
-        return cli.wrap({"limit": "It ended at the limit.", "target": "It ended at the target that was set, and not at the limit.", "no_limit": "It ended. No limit is worked out for a goal about memory or energy."}.get(e["how"], "It was stopped short of the limit, and what holds it there wasn't explained."), "  ")
+        return cli.wrap({"limit": "It ended at the limit.", "target": "It ended at the target that was set, and not at the limit.", "no_limit": "It ended. No limit is worked out for a goal about memory or energy."}.get(e["how"], "It was stopped short of the limit, and what holds it there wasn't explained."), "  ") + note
     out = cli.wrap(f"It ended short of the limit. What holds it: {x['held_by']} Evidence: {', '.join(f'attempt {i}' if i.isdigit() else i for i in x['evidence'])}.", "  ")
     out += [y for a in x["tried"] for y in cli.wrap(f"tried{' (' + a['kind'] + ')' if a['kind'] else ''}: {a['note']}. {VERDICT[a['verdict']]}" + (f", {cli.times(a['ratio'])}" if a["ratio"] else "") + ".", "    - ", "      ")]
-    return out + [y for k, w in x["not_tried"].items() for y in cli.wrap(f"not tried ({k}): {w}", "    - ", "      ")]
+    return out + note + [y for k, w in x["not_tried"].items() for y in cli.wrap(f"not tried ({k}): {w}", "    - ", "      ")]
 
 
 def goal_text(v, bold=lambda s: s) -> str:

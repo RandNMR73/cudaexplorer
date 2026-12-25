@@ -155,6 +155,17 @@ class EndTest(loop.Loop):
         self.file.write_text(front.SOURCE)
         g = self.go("finish", *loop.WHY)
         self.assertEqual((g["final"], g["end"]["how"], g["reach"]["now"]["cost"]), (None, "explained", 10))
+        self.assertNotIn("note", g["end"])
+
+    def test_the_same_code_in_another_state_is_said(self):
+        self.begin()
+        g = attempts.goals()[0]
+        g["baseline"]["metric"].update(value=20, low=19, high=21)
+        attempts.write(g)
+        g = self.go("finish", *loop.WHY)
+        self.assertEqual(g["reach"]["now"]["cost"], 10)
+        self.assertIn("another state", g["end"]["note"])
+        self.assertIn("another state", " ".join(self.run_cli("attempts")[1].split()))
 
     def test_other_goals_have_no_limit(self):
         self.gain()
