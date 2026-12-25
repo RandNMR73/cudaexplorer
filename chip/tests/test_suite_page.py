@@ -35,6 +35,7 @@ STAGES = {"one": ("One", 1, 'return {"status": "pass", "answer": f"One did {o[\'
         raise Refused("Which clock period is it to aim for?", asks("period_ns", 3.6, "twice the slowest path", always="period_ns"))
     return {"status": "pass", "answer": f"Two aimed at {o['period_ns']} ns."}"""),
           "three": ("Three", 3, """job.earlier("one")
+    __import__("time").sleep(1.5)
     return {"status": "pass", "answer": "Three is done."}"""),
           "four": ("Four", 4, """job.earlier("three")
     if job.earlier("one")[0]["data"]["top"] != "grid":

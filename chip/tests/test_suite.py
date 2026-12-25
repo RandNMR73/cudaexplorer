@@ -140,6 +140,12 @@ class WaysOn(Case):
         ports = {"a": {"direction": "input", "bits": [2, 3]}, "q": {"direction": "output", "bits": [4]}}
         self.assertEqual([other({"N": 2}, ports, {"dut.a": n}, "dut.") for n in (8, 2)] + [other({}, ports, {"dut.a": 8}, "dut.")], [True, False, False])
 
+    def test_power_reads_names_with_brackets(self):
+        stages.find("power")
+        file = self.tmp / "run.json"
+        file.write_text('Warning: a thing\n[\n{"name": "u1/a\\[1\\]$_DFF_", "internal": 1e-6, "switching": 2e-6, "leakage": 3e-9}\n]\n')
+        self.assertEqual(importlib.import_module("chip_stage_power.energy").table(file), {"u1/a[1]$_DFF_": (1e-6, 2e-6, 3e-9)})
+
     def test_a_block_can_have_other_parameters(self):
         d = folder.Folder(folder.SHIPPED[1])
         self.assertEqual((d.small, d.block("grid"), d.block("grid(GRID=2, OVERLAP=0)")), ("grid (GRID=2)", ("grid", {}), ("grid", {"GRID": 2, "OVERLAP": 0})))
