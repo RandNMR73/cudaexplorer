@@ -81,6 +81,8 @@ sys.path.append(str(ROOT / "timeline"))
 timeline = part("timeline", lambda: importlib.import_module("timeline_api"))
 sys.path.append(str(ROOT / "launch"))
 launch = part("launch", lambda: importlib.import_module("launch_api"))
+sys.path.append(str(ROOT / "layout"))
+data = part("data", lambda: importlib.import_module("layout_api"))
 sys.path.append(str(ROOT / "profiler"))
 profile = part("profile", lambda: importlib.import_module("profile_api"))
 sys.path.append(str(ROOT / "gpu"))
@@ -291,7 +293,7 @@ PAGES = {"cpu": (WEB, API), "tt": (ROOT / "tt/web", {**(ttapi.API if ttapi else 
                   **{n: suite(n) for n in ("designs", "open", "read", "save", "add", "create", "forget", "start", "job", "stop", "output")}}),
          "forensics": (ROOT / "forensics/web", {name: own_refusal(forensics.forensic, call) for name, call in (forensics.API if forensics else {}).items()}),
          "profile": (ROOT / "profiler/web", {**api_of(profile), "draft": api_draft}),
-         "timeline": (ROOT / "timeline/web", api_of(timeline)), "launch": (ROOT / "launch/web", api_of(launch)),
+         "timeline": (ROOT / "timeline/web", api_of(timeline)), "launch": (ROOT / "launch/web", api_of(launch)), "data": (ROOT / "layout/web", api_of(data)),
          "atlas": (ROOT / "isa/web", api_of(isa)), "chips": (ROOT / "chips/web", api_of(chips))}
 
 
