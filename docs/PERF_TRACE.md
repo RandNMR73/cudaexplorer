@@ -10,7 +10,7 @@ stage would shorten the run. `python3 explorer.py timeline FILE` draws it: see [
 | `.txt` | [Helion](https://github.com/pytorch/helion)'s megakernel timeline |
 | `.json` | [Intra-Kernel Profiler](https://github.com/yao-jz/intra-kernel-profiler), with its `_summary.json` beside it |
 | `.mkprof` 1.2 | the `throughput` branch of [Megakernels](https://github.com/HazyResearch/Megakernels) |
-| `.json` | any other Chrome trace, the format most profilers can write. Each thread is a unit |
+| `.json` | any other Chrome trace, the format most profilers can write. Each thread is a unit. Spans are read, asynchronous ones too. Counters and flow arrows are counted and left out |
 | `.json`, a bare list | the same format as ONNX Runtime writes it, also when the tool was stopped before the last bracket |
 
 Any of them may be gzipped, up to 512 MB unzipped.
