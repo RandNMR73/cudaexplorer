@@ -28,14 +28,22 @@ def per_call(text) -> dict | None:
     return {"each": [(x[0], x[2]) for x in got], "joules": statistics.median(j), "low": j[0], "high": j[-1], "seconds": statistics.median(x[1] for x in got) / hz, "hz": hz}
 
 
+def needs() -> str:
+    """What it would take to have `steady`."""
+    if joules.prices():
+        return "a clock near those the prices were measured at"
+    return "this chip's energy prices, measured once on a calm Mac: python3 perf/backends/cpu/joules.py --measure --keep"
+
+
 def steady(used) -> dict | None:
     """The energy of a call at one clock, so that two runs can be compared: each sample times what a cycle costs at that clock over what it costs at its own.
+    The range covers how far held-back loops came out from themselves when taken from one clock to another, over all sittings, not only the spread of this run.
     None without prices, or when a sample ran at a clock the prices were never measured near."""
     p = joules.prices()
-    if not p or not p["clock"] or any(not p["clock"][0][0] - 0.15 <= hz / 1e9 <= p["clock"][-1][0] + 0.3 for _, hz in used["each"]):
+    if not p or not p["clock"] or p["error"].get("clock") is None or any(not p["clock"][0][0] - 0.15 <= hz / 1e9 <= p["clock"][-1][0] + 0.3 for _, hz in used["each"]):
         return None
     got = sorted(j * joules.yardstick(p, p["hz"]) / joules.yardstick(p, hz) for j, hz in used["each"])
-    return {"joules": statistics.median(got), "low": got[0], "high": got[-1], "hz": p["hz"], "kind": "modelled"}
+    return {"joules": statistics.median(got), "low": got[0] * (1 - p["error"]["clock"]), "high": got[-1] * (1 + p["error"]["clock"]), "hz": p["hz"], "kind": "modelled"}
 
 
 def per_thread(text) -> dict:
@@ -120,7 +128,7 @@ def share(total, hz, cycles, groups, prog, sampled, file) -> dict:
                 lines[at] += e
                 for c, x in mine.items():           # as the whole loop's: causes aren't told apart line by line
                     why[at][c] += e * x / (sum(mine.values()) or 1)
-    said, model = sum(causes.values()), p["error"]["held"]
+    said, model = sum(causes.values()), joules.off(p)
     k = min(1.0, total / said) if said else 1.0
     notes = []
     if said and (said > total * (1 + 2 * model) or said < total * (1 - 2 * model) and ("outside",) not in groups):
@@ -139,4 +147,4 @@ def share(total, hz, cycles, groups, prog, sampled, file) -> dict:
     parts = [{"name": "the memory and the way to it, for the lines the program was seen to bring in. Not in the total", "joules": far * line * 1e-9, "kind": "modelled", "shared": False}] if far * line else None
     return {"parts": parts, "causes": [{"id": c, "joules": e * k, "kind": "modelled"} for c, e in causes.items() if e * k > 0.0005 * total], "lines": out, "notes": notes or None,
             "model": {"name": "prices for each kind of instruction, cache line and wrong guess, from small loops measured on this chip", "error": model,
-                      "tested": f"{p['tested_on']} loops it wasn't fitted on (at most {p['error']['held_most']:.0%})"}}
+                      "tested": f"{p['tested_on']} loops it wasn't fitted on (at most {p['error']['held_most']:.0%})" + (f" and from one calibration to the next ({p['error']['between']:.0%})" if p["error"].get("between") else ", in one calibration only")}}

@@ -4,11 +4,14 @@ the fit: h_ helped to choose what has a price, and x_ was looked at only when th
 
     python3 perf/backends/cpu/joules.py --measure [SECONDS] [--raw FILE] [--keep]     measure here, fit, test and print the prices; --keep uses them from now on
     python3 perf/backends/cpu/joules.py --memory [SECONDS]                   what a line from memory costs outside the cores, from macOS's counts for the whole Mac
-    python3 perf/backends/cpu/joules.py --fit FILE...                        fit again from kept measurements
+    python3 perf/backends/cpu/joules.py --fit FILE...                        fit again from kept measurements, one file for each sitting
+
+A sitting whose yardstick is out of step with the others', or with the prices this chip has, is refused: every price rests on that one loop.
 """
 from __future__ import annotations
 
 import json
+import math
 import re
 import statistics
 import subprocess
@@ -25,7 +28,8 @@ import collect  # noqa: E402
 import costs as chipcosts  # noqa: E402
 import pipeline  # noqa: E402
 
-VERSION = 2
+VERSION = 3
+APART = 0.1                         # how far all loops together may be from what they were in the other sittings, held against the yardstick, before a sitting is refused
 ORDINARY = 3                        # how much more an ordinary loop (t_) counts in the fit than one that does a single thing: they are what gets explained
 TICK = 1e9 / 24e6                   # ns
 SAY = {"cycle": "a cycle, whatever is done in it", "inst": "handing on one instruction", "int": "whole-number arithmetic", "imul": "a whole-number multiply", "sdiv": "a whole-number division",
@@ -36,6 +40,7 @@ SAY = {"cycle": "a cycle, whatever is done in it", "inst": "handing on one instr
 EVENTS = {"e_guess": {"guess": 0.5}, "chase_1M": {"l2": 0.875}, "chase_64M": {"memory": 1}, "read_4M": {"l2": 1}, "read_128M": {"memory": 1}, "write_4M": {"l2": 1}, "write_128M": {"memory": 1},
           "h_above": {"guess": 2048}, "t_choice": {"guess": 2048}, "x_sign": {"guess": 2048}, "chase_2M": {"l2": 0.94}, "chase_32M": {"memory": 0.75, "l2": 0.25}, "read_2M": {"l2": 1}, "read_64M": {"memory": 1}}
 CODE = {**{f"chase_{n}": "chase" for n in ("64K", "1M", "2M", "32M", "64M")}, **{f"{k}_{n}": f"stream_{k}" for k in ("read", "write") for n in ("64K", "2M", "4M", "64M", "128M")}, "atomic": "bump_atomic"}
+RAMP = ("t_sum_doubles", "x_adler", "t_table", "x_clip", "t_fir", "x_variance", "t_scatter", "x_two_tables", "t_random", "x_sign", "t_bytes")      # each at many clocks
 HELD = ("h_", "x_", "chase_2M", "chase_32M", "read_2M", "read_64M")
 
 
@@ -101,12 +106,12 @@ def measure(seconds=50) -> str:
 
 
 def ramp(exe, end) -> list:
-    """The yardstick in short bursts after a rest: the clock is then still on its way up, so it is seen at the lower ones too."""
+    """Ordinary loops in short bursts after a rest: the clock is then still on its way up, so they are seen at the lower ones too."""
     out = []
     while time.time() < end:
         i = len(out)
         time.sleep((0.005, 0.03, 0.1)[i % 3])
-        out.append(subprocess.run([str(exe), ("0.5", "1", "2", "4")[i % 4], "e_nop"], capture_output=True, text=True, timeout=60).stdout)
+        out.append(subprocess.run([str(exe), ("0.5", "1", "2", "4")[i // len(RAMP) % 4], RAMP[i % len(RAMP)]], capture_output=True, text=True, timeout=60).stdout)
     return out
 
 
@@ -132,9 +137,73 @@ def contents() -> dict:
     return out
 
 
+# --- sittings ---
+
+class Refused(Exception):
+    """This measurement can't be trusted. The text says why."""
+
+
+def units(text) -> dict:
+    """{loop: its energy an instruction, in the yardstick's}: what a sitting says, whatever the clock was."""
+    at = defaultdict(list)
+    for r in rows(text):
+        at[r["name"]].append(r["nj"] / r["ref"] / r["ins"])
+    return {k: statistics.median(v) for k, v in at.items() if len(v) >= 3}
+
+
+def agree(each, known=None) -> float | None:
+    """How far a loop is from itself, from one sitting to the next, on average; None with one sitting and nothing known. A yardstick that reads low makes
+    every other loop look dear by the same factor, and nothing inside its own sitting shows it. So `each` is held against the middle of all, or against `known`."""
+    if len(each) < 2 and not known:
+        return None
+    middle = known or {k: statistics.median(e[k] for e in each if k in e) for k in set().union(*each)}
+    ratios = [{k: v / middle[k] for k, v in e.items() if middle.get(k)} for e in each]
+    if any(len(x) < 5 for x in ratios):
+        raise Refused("A sitting has under five loops in common with the others, too few to check its yardstick.")
+    step = [statistics.median(x.values()) for x in ratios]
+    if max(step) / min(step) - 1 > APART or known and max(abs(s - 1) for s in step) > APART:
+        raise Refused("The sittings don't agree, so none of this is used. Held against the yardstick loop, all other loops together cost " + ", ".join(f"{s:.2f}x" for s in step)
+                      + f" what they cost {'when this chip was last measured' if known else 'in the middle of the sittings'}. The yardstick then read too low where that is above 1, or too high where it is below. "
+                      "Other compilers, macOS versions and a busy Mac can do that. Measure again, and leave out the sitting that stands apart.")
+    return statistics.mean(abs(v - 1) for x in ratios for v in x.values())
+
+
+def by_clock(texts) -> tuple:
+    """([[GHz, the yardstick's nJ a cycle, how often]], how far off that is): a faster clock needs a higher voltage, so the same work costs more, and near the
+    top much more. The shape comes from all loops that stay near the core, each held against itself. The error is of the x_ loops, which the shape
+    never saw, and only clocks at which those ran are kept: nine in ten of their readings, at any clock and in any sitting, were nearer than that to the loop's own middle."""
+    at, own = defaultdict(list), defaultdict(list)
+    for i, text in enumerate(texts):
+        for r in (x.split() for x in text.splitlines() if x[:1] in "PABCD" and len(x.split()) == 12):
+            ins, cyc, nj, ticks = int(r[4]), int(r[5]), int(r[8]), int(r[10])
+            if cyc > 3e5 and ins > 0.95 * (ins + int(r[6])) and nj and not re.search(r"_\d+M$", r[1]):
+                at[r[1], round(cyc / (ticks * TICK) * 10) / 10, i].append(nj / (int(r[3]) * ins / (ins + int(r[6]))))
+                if r[1] == "ref":
+                    own[round(cyc / (ticks * TICK) * 10) / 10].append(nj / cyc)
+    cells = {k: (math.log(statistics.median(v)), len(v)) for k, v in at.items() if len(v) >= 3}
+    learn = {k: v for k, v in cells.items() if k[0][:2] != "x_"}
+    if not own or not learn:
+        return [], None
+    top = max(own, key=lambda b: len(own[b]))
+    shape, work = defaultdict(float), {}
+    for _ in range(200):
+        for name in {k[0] for k in learn}:
+            work[name] = statistics.mean(v - shape[b] for (n, b, _), (v, _) in learn.items() if n == name)
+        for b in {k[1] for k in learn}:
+            shape[b] = statistics.mean(v - work[n] for (n, c, _), (v, _) in learn.items() if c == b)
+    tried = {k[1] for k in cells if k[0][:2] == "x_"}
+    level = statistics.median(own[top])
+    clock = [[b, round(level * math.exp(shape[b] - shape[top]), 4), sum(v[1] for k, v in learn.items() if k[1] == b)] for b in sorted({k[1] for k in learn}) if not tried or min(tried) <= b <= max(tried)]
+    far = []
+    for name in {k[0] for k in cells if k[0][:2] == "x_"}:
+        mine = [v - shape[b] for (n, b, _), (v, _) in cells.items() if n == name and b in {k[1] for k in learn}]
+        far += [abs(math.exp(m - statistics.median(mine)) - 1) for m in mine if len(mine) > 1]
+    return clock, sorted(far)[int(0.9 * len(far))] if far else None
+
+
 # --- fitting ---
 
-def fit(got, mix, clock=()) -> dict:
+def fit(got, mix, clock=(), between=None, apart=None) -> dict:
     """Prices that are never negative and miss the loops by the least, in parts of each loop's energy. In units of the yardstick's energy a cycle, so
     that the clock and voltage of the moment cancel; `ref` turns them into nJ."""
     seen = defaultdict(list)
@@ -170,18 +239,10 @@ def fit(got, mix, clock=()) -> dict:
     off = {k: sum(v * price.get(n, 0) for n, v in p["x"].items()) / p["y"] - 1 for k, p in points.items()}
     learnt, seen_, tested = ([abs(v) for k, v in off.items() if test(k)] for test in (lambda k: not held(k), lambda k: held(k) and k[:2] != "x_", lambda k: k[:2] == "x_"))
     return {"version": VERSION, "chip": chipcosts.chip()["name"], "macos": chipcosts.chip()["os"], "price": {k: round(v, 5) for k, v in price.items()}, "ref": statistics.median(r["ref"] for r in got),
-            "hz": statistics.median(r["hz"] for r in got), "clock": list(clock), "fitted_on": len(learnt), "tested_on": len(tested),
-            "error": {"fitted": statistics.mean(learnt), "held": statistics.mean(tested) if tested else None, "held_most": max(tested, default=None), "chosen": statistics.mean(seen_) if seen_ else None},
+            "hz": statistics.median(r["hz"] for r in got), "clock": list(clock), "seen": {k: round(p["y"], 4) for k, p in points.items()}, "fitted_on": len(learnt), "tested_on": len(tested),
+            "error": {"fitted": statistics.mean(learnt), "held": statistics.mean(tested) if tested else None, "held_most": max(tested, default=None), "chosen": statistics.mean(seen_) if seen_ else None,
+                      "between": between, "clock": apart},
             "off": {k: round(v, 3) for k, v in off.items()}, "spread": {k: round(p["spread"], 3) for k, p in points.items()}}
-
-
-def by_clock(text) -> list:
-    """[[GHz, the yardstick's nJ a cycle, how often]]: a faster clock needs a higher voltage, so each cycle costs more, and near the top much more."""
-    at = defaultdict(list)
-    for r in (x.split() for x in text.splitlines() if x[:1] in "PABCD" and len(x.split()) == 12):
-        if r[1] == "ref" and int(r[5]) > 3e5 and int(r[4]) > 0.95 * (int(r[4]) + int(r[6])) and int(r[8]):
-            at[round(int(r[5]) / (int(r[10]) * TICK) * 10) / 10].append(int(r[8]) / int(r[5]))
-    return [[k, round(statistics.median(v), 4), len(v)] for k, v in sorted(at.items()) if len(v) >= 4]
 
 
 def memory(seconds=40) -> dict:
@@ -223,6 +284,12 @@ def prices():
     return None
 
 
+def off(p) -> float:
+    """How far a share can be off: what the held-back loops say, and how far one sitting is from the next. Where that isn't known, as far as a sitting may be."""
+    between = p["error"].get("between")
+    return (p["error"]["held"] ** 2 + (APART if between is None else between) ** 2) ** 0.5
+
+
 def yardstick(p, hz) -> float:
     """nJ for one unit of price at a clock, between the clocks it was seen at. Outside them it stays at the nearest one's."""
     rows_ = p["clock"] or [[p["hz"] / 1e9, p["ref"], 1]]
@@ -234,19 +301,27 @@ def yardstick(p, hz) -> float:
 
 
 def main(argv) -> int:
+    known = None
     if argv[:1] == ["--fit"]:
-        text = "".join(Path(f).read_text() for f in argv[1:] if f[0] != "-")
+        texts = [Path(f).read_text() for f in argv[1:] if f[0] != "-"]
     elif argv[:1] == ["--measure"]:
-        text = measure(float(argv[1]) if len(argv) > 1 and argv[1][0] != "-" else 50)
+        texts = [measure(float(argv[1]) if len(argv) > 1 and argv[1][0] != "-" else 50)]
         if "--raw" in argv:
-            Path(argv[argv.index("--raw") + 1]).write_text(text)
+            Path(argv[argv.index("--raw") + 1]).write_text(texts[0])
+        known = (prices() or {}).get("seen")
     elif argv[:1] == ["--memory"]:
         print(json.dumps(memory(float(argv[1]) if len(argv) > 1 else 40), indent=1))
         return 0
     else:
         print(__doc__)
         return 2
-    said = json.dumps(fit(rows(text), contents(), by_clock(text)), indent=1)
+    try:
+        between = agree([units(t) for t in texts], known)
+    except Refused as err:
+        print(err, file=sys.stderr)
+        return 1
+    clock, apart = by_clock(texts)
+    said = json.dumps(fit([r for t in texts for r in rows(t)], contents(), clock, between, apart), indent=1)
     if "--keep" in argv:
         slug = re.sub(r"\W+", "_", chipcosts.chip()["name"].lower())
         collect.CACHE.parent.mkdir(parents=True, exist_ok=True)

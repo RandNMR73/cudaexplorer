@@ -53,10 +53,13 @@ cancel. An answer's shares are those prices times what the machine code and the 
 One thing the prices can't see: arithmetic on numbers that change a lot costs more than on numbers that hardly change, for the same instruction. That is part of the error that is stated with every answer.
 A line needs 25 samples before its waiting is counted. A chip without prices gets the total and the command that measures them.
 
-**The error** is measured on ordinary loops that neither the prices nor the choice of what has a price ever saw (`x_` in `joules.c`), and is written in the prices file and in every answer. For the M3 (macOS 15.8.1, three calm sittings, 40 loops to fit) those seven loops
-are off by 9.5% on average and 21% at worst; the loops the prices were fitted on, by 11% on average and 38% at worst, for single kinds of integer work. A price of 0 means that the
-work costs no more than the cycles it takes. A line brought from memory costs about 9 nJ to read and 8 to write, in the memory and on the way to it. That was measured apart,
-system-wide, and is never added to the cores' total.
+**The error** is measured on ordinary loops that neither the prices nor the choice of what has a price ever saw (`x_` in `joules.c`), and is written in the prices file and in every answer. The first prices for the M3 were taken back for the reason below; until new ones are in, an answer has its total and says how to measure them.
+
+**One loop carries all prices**, the yardstick. Once it read a quarter low: the Mac's chosen Xcode had changed, and the newer compiler made other machine code of the same C. Every
+price of that sitting was then too high by the same factor, and nothing inside the sitting showed it. So the yardstick is now written out in assembly, a sitting that stands
+apart from the others or from the prices already known by more than 10% is refused, and the stated error includes how far loops are from themselves between sittings.
+A cost taken to one clock has the error of that step in its range: how far the held-back loops came out from themselves over all clocks and sittings. Two answers that ran at
+the same clock are compared by what was counted instead.
 
 ## A busy Mac
 
