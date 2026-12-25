@@ -15,7 +15,7 @@
   "real": {
     "split.c": {"heavy": 0.75, "light": 0.25, "within": 0.05},
     "recorder's cost": {"instructions at most": 0.01, "time at most": 0.01},
-    "git": {"commits": 12, "bad": 8, "doesn't build": 5, "function": "parse", "how": "the 8th change makes parse do 6% more of the whole program's work; all others change something harmless"},
+    "git": {"commits": 12, "bad": 8, "doesn't build": 5, "function": "parse", "how": "the 8th change makes the program do 6.4% more work, all of it in parse; the 5th does not build; the whole is otherwise unchanged"},
     "guard": {"bad commit against the one before": 3, "good commit against the one before": 0}
   }
 }

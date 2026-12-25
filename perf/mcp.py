@@ -27,6 +27,7 @@ import cli  # noqa: E402
 import closeups  # noqa: E402
 import flames  # noqa: E402
 import record  # noqa: E402
+from always import commands  # noqa: E402
 
 MODERN = ("2026-07-28",)
 LEGACY = ("2025-11-25", "2025-06-18", "2024-11-05")
@@ -51,6 +52,12 @@ def tool(name, title, about, props, required=(), runs=False):
 
 
 STR, ID = {"type": "string"}, {"type": "string", "description": "a record's id from explain or history, or \"last\""}
+LABEL = {"type": "object", "additionalProperties": {"type": ["string", "number", "boolean"]}, "description": "names and values it was recorded with"}
+SEARCH = {"program": {**STR, "description": "part of a program's or file's name"}, "version": {**STR, "description": "the beginning of a commit or version name"}, "function": {**STR, "description": "only what this function had a part in"},
+          "since": {**STR, "description": "2026-12-24, 2026-12-24T15:30, or how long ago: 6h, 7d"}, "until": STR, "label": LABEL}
+BENCH = {"command": {"type": "array", "items": STR, "minItems": 1, "description": "the benchmark and its arguments, named from the folder, not by the checkout's whole path"}, "folder": {**STR, "description": "the absolute path of the folder in the git "
+         "repository to run it in"}, "build": {**STR, "description": "a command to run first in each clean checkout, such as make -j4"}, "by": {"type": "string", "enum": ["auto", "time", "instructions"], "description": "auto when left out: "
+         "time, or instructions when the computer is too busy"}, "safe_to_repeat": {"type": "boolean", "description": "true only if the command can run many times: it sends, deletes and charges nothing"}}
 TOOLS = [
     tool("hardware", "List hardware, or how deep it goes for one", "The kinds of hardware this can explain, whether each can run here, what it needs if not, what it costs, "
          "the files it takes and its targets. With name: how deep this goes for that processor, known here or not. `depth` is what works today (null for a name nobody here knows), each of `ways` says what it can and can't tell, whether it was ever checked on the real chip "
@@ -97,8 +104,23 @@ TOOLS = [
           "by": {"type": "string", "enum": list(flames.BY), "description": "path: whole ways down to the allocation, outermost first; line: your own line that asked, whatever led there; function: everything under each function"},
           "find": {**STR, "description": "only paths with this text in a function or file"}, "at": {"type": "number", "description": "instead of width: memory held this many seconds after the start"},
           "against": {**STR, "description": "an earlier answer's id, of the same command: what changed from it to id"}, "limit": {"type": "integer", "minimum": 1, "maximum": 200, "description": "rows, 10 when left out"}}, ["id"]),
+    tool("recorded", "Programs recorded over time", "The history of the light recorder and of other profilers' files, without running anything. what: versions lists programs and versions with their usual time; functions gives where "
+         "processor time went over all runs that fit; change compares a with b: slower, faster or can't tell, with the functions and lines that explain it and the commits that touched them. can't tell is an answer: don't report it as no change.",
+         {"what": {"type": "string", "enum": ["versions", "functions", "change"]}, **SEARCH, "a": {**STR, "description": "for change, the earlier side: a version, or two times such as 14d..7d"},
+          "b": {**STR, "description": "for change, the later side, such as 7d.."}, "limit": {"type": "integer", "minimum": 1, "maximum": 200, "description": "rows, 20 when left out"}}, ["what"]),
+    tool("record_program", "Record a program for as long as it runs", "Runs a command one time with a light recorder in it and puts the profile into the history (read it with recorded). For long or repeated runs; for one answer about why a "
+         "program is slow use explain. Returns when the program ends.",
+         {"command": {"type": "array", "items": STR, "minItems": 1}, "folder": {**STR, "description": "the absolute path of the folder to run it in"}, "version": {**STR, "description": "the git commit of the folder when left out"},
+          "label": LABEL}, ["command", "folder"], runs=True),
+    tool("guard", "Is this version slower than an earlier commit", "Runs a benchmark many times in turns, in the folder's version as it is now and in an earlier commit (in a temporary git worktree, the checkout isn't touched), until it is clear whether it got more than "
+         "`limit` percent slower. verdict: slower, ok or can't tell, with the reason, the functions and lines and the likely commits. The command must be safe to run about 100 times. Takes minutes.", {**BENCH,
+          "against": {**STR, "description": "the earlier commit, such as main or HEAD~1"}, "limit": {"type": "number", "minimum": 0, "description": "percent, 3 when left out"},
+          "minutes": {"type": "number", "minimum": 0.1, "maximum": 120, "description": "10 when left out"}}, ["command", "folder", "against", "safe_to_repeat"], runs=True),
+    tool("find_slower_commit", "Which commit made it slower", "Searches the commits between good and bad for the one from which on a benchmark is slower, in temporary git worktrees. Checks first that bad is slower at all, leaves out commits that don't build, "
+         "and runs the one it finds against the commit before it. Takes many minutes.", {**BENCH, "good": {**STR, "description": "an earlier commit where it was fast"}, "bad": {**STR, "description": "HEAD when left out"}},
+         ["command", "folder", "good", "safe_to_repeat"], runs=True),
     tool("history", "List saved records", "Saved answers, the newest first.",
-         {"file": {**STR, "description": "only this file, as an absolute path"}, "limit": {"type": "integer", "minimum": 1, "maximum": 200, "description": "20 when left out"}}),
+         {**{k: v for k, v in SEARCH.items() if k != "label"}, "file": {**STR, "description": "only this file, as an absolute path"}, "limit": {"type": "integer", "minimum": 1, "maximum": 200, "description": "20 when left out"}}),
     tool("next_steps", "What to fix next", "For a saved record, without running anything: the bottlenecks in order, each with its share of the time, where it is, the evidence, what to try, and `at_most`, the most that fixing it "
          "could save. at_most is arithmetic, not a prediction: a cause with 40% of the time can't save more than 40%. `aside` is time that no change to the program can save: this profiler's own, and other programs'. `lines` is the same for the costliest lines, all their causes together. `limits` is how near the hardware's least possible time it is, or \"not known\".",
          {"id": ID}, ["id"]),
@@ -386,7 +408,7 @@ class Server:
                 with contextlib.suppress(subprocess.TimeoutExpired):
                     proc.wait(wait)
 
-    def run(self, argv, *, folder=None, program=None, data=True):
+    def run(self, argv, *, folder=None, program=None, data=True, fine=(0,)):
         with self.lock:
             if self.closing or self.open.get(self.running) is False:
                 raise cli.Refused("Stopped.")
@@ -394,7 +416,7 @@ class Server:
                                          errors="replace", start_new_session=True, cwd=folder)
         out, err = self.proc.communicate()
         code, self.proc = self.proc.returncode, None
-        if code:
+        if code not in fine or code and not out.strip():
             raise cli.Refused(" ".join((err[-4000:] or out[-1000:]).split()) or f"It ended with code {code} and said nothing.")
         return json.loads(out) if data else out
 
@@ -561,7 +583,52 @@ class Server:
         return cli.compare(cli.find(args["a"]), cli.find(args["b"]))
 
     def do_history(self, args):
-        return {"records": cli.history_rows(args.get("file"), args.get("limit", 20))}
+        q = {k: args[k] for k in ("program", "version", "function") if k in args}
+        for k in ("since", "until"):
+            if k in args:
+                try:
+                    q[k] = commands.moment(args[k])
+                except commands.argparse.ArgumentTypeError as err:
+                    raise cli.Refused(str(err)) from None
+        return {"records": cli.history_rows(args.get("file"), args.get("limit", 20), **q)}
+
+    # --- over time (perf/always) ---
+
+    @staticmethod
+    def place(args) -> str:
+        if not Path(args["folder"]).is_absolute() or not Path(args["folder"]).is_dir():
+            raise cli.Refused("Give folder: the absolute path of the folder to run it in.")
+        return args["folder"]
+
+    @staticmethod
+    def labels(args) -> list:
+        return [f"--label={k}={v}" for k, v in args.get("label", {}).items()]
+
+    def do_recorded(self, args):
+        what = args["what"]
+        q = [f"--{k}={args[k]}" for k in ("program", "version", "since", "until") if k in args] + self.labels(args)
+        if what == "change":
+            if "a" not in args or "b" not in args or "function" in args:
+                raise cli.Refused("For change give a and b, and no function.")
+            return self.run(["compare", "--brief", *q, "--", args["a"], args["b"]])
+        if "a" in args or "b" in args:
+            raise cli.Refused("a and b go with what: change.")
+        return self.run(["history", "--json", "--runs" if what == "versions" else "--top", "-n", str(args.get("limit", 20)), *([f"--function={args['function']}"] if "function" in args else []), *q])
+
+    def do_record_program(self, args):
+        said = self.run(["record", "--kept", *([f"--version={args['version']}"] if "version" in args else []), *self.labels(args), "--run", *args["command"]], folder=self.place(args), data=False, fine=range(256))
+        return json.loads(said.splitlines()[-1])
+
+    def bench(self, verb, args, *more):
+        if not args["safe_to_repeat"]:
+            raise cli.Refused("It runs the command many times, so it is refused for one that isn't safe to repeat.")
+        return self.run([verb, "--brief", *more, *([f"--build={args['build']}"] if "build" in args else []), *([f"--by={args['by']}"] if "by" in args else []), "--run", *args["command"]], folder=self.place(args), fine=(0, 3, 4))
+
+    def do_guard(self, args):
+        return self.bench("guard", args, f"--against={args['against']}", *(f"--{k}={args[k]:g}" for k in ("limit", "minutes") if k in args))
+
+    def do_find_slower_commit(self, args):
+        return self.bench("bisect", args, f"--good={args['good']}", *([f"--bad={args['bad']}"] if "bad" in args else []))
 
 
 def main():

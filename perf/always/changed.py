@@ -256,3 +256,22 @@ def text(d, git_=None, name="It", bold=lambda s: s, wrap=None, columns=None) -> 
     if d["notes"] or d["conditions"]:
         out += [""] + [x for n in [*d["notes"], *(f"Spoils the times: {c}." for c in d["conditions"])] for x in wrap(n, "  - ")]
     return "\n".join(out)
+
+
+# --- for agents ---
+
+def few(v):
+    """Four digits are plenty for whoever reads it."""
+    return float(f"{v:.4g}") if isinstance(v, float) else v
+
+
+def brief(d) -> dict:
+    """The same answer, small."""
+    def one_(x):
+        r = x["ratio"] or {}
+        return {"before": few(x["before"]), "after": few(x["after"]), "unit": x["unit"], "source": x["source"], "ratio": {k: few(r.get(k)) for k in ("value", "low", "high")}, "verdict": x["verdict"], **({"beyond_limit": x["beyond"]} if x["limit"] else {})}
+    sure = [f for f in d["functions"] if f["sure"]]
+    rows = [{**{k: few(f[k]) for k in ("name", "file", "unit", "source", "before", "after", "error", "sure")}, "of_all": few(f["of_all"]),
+             "lines": [{k: few(v) for k, v in x.items()} for x in f["lines"][:2]]} for f in (sure or d["functions"])[:6]]
+    return {"verdict": d["verdict"], "why": d["why"], "by": d["by"], "runs": d["runs"], "taken_in_turns": d["turns"], **({"time": one_(d["time"])} if d["time"] else {}), **({"work": one_(d["work"])} if d["work"] else {}),
+            **({"rare": d["rare"]} if d["rare"] and d["rare"]["verdict"] != UNSURE else {}), "functions": rows, **({"moved_between_functions": True} if d["moved"] else {}), "spoils_the_times": d["conditions"], "notes": d["notes"]}

@@ -66,6 +66,8 @@ def add(sub, history, compare):
     r.add_argument("--stop", nargs="?", const="", metavar="ID", help="end a recording that is going on and leave its program running; all of them without an ID")
     r.add_argument("--json", action="store_true", help="with --run: what was recorded, on stderr's place the program's own output stays as it is")
     r.add_argument("--run", nargs=argparse.REMAINDER, metavar="COMMAND", help="the program and its arguments. It starts one time. Must come last")
+    r.add_argument("--kept", action="store_true", help=argparse.SUPPRESS)       # for mcp.py: what was recorded as the last line of stdout, the program's own output to stderr
+    compare.add_argument("--brief", action="store_true", help=argparse.SUPPRESS)
     for p in (history, compare):
         search_options(p)
     history.add_argument("--function", help="only what this function had a part in")
@@ -89,6 +91,7 @@ def add(sub, history, compare):
         p.add_argument("--build", metavar="COMMAND", help="run in each clean checkout first, such as --build 'make -j4'. No shell reads it")
         p.add_argument("--by", choices=("auto", "time", "instructions"), default="auto", help="what decides. auto: the time, or the count of instructions when the computer is too busy for times")
         p.add_argument("--json", action="store_true")
+        p.add_argument("--brief", action="store_true", help=argparse.SUPPRESS)      # for mcp.py
         p.add_argument("--run", nargs=argparse.REMAINDER, required=True, metavar="COMMAND", help="the benchmark. It runs many times in each version, so not one that sends or charges. Must come last")
 
 
@@ -239,7 +242,9 @@ def compare(args, bold) -> int | None:
         raise cli.Refused("For times, give both ranges as A and B, such as 14d..7d 7d..")
     with S.Store() as store:
         d, why, names, program = recorded_change(store, args)
-    if args.json:
+    if args.brief:
+        print(json.dumps({"program": program, "before": names[0], "after": names[1], **changed.brief(d), "commits": why}))
+    elif args.json:
         print(json.dumps({"program": program, "before": names[0], "after": names[1], **d, "commits": why}, indent=1))
     else:
         print(changed.text(d, why, program, bold, cli.wrap, cli.columns))
@@ -268,6 +273,11 @@ def record(args, bold) -> int:
         return 0
     if not args.run:
         raise cli.Refused(f"Give the program last: {cli.PROG} record --run ./server --port 8000")
+    if args.kept:
+        with cli.quiet():
+            code, got = recorder.record(args.run, args.version, dict(args.label or []), say=say)
+        print(json.dumps({**got, "exit": code}))
+        return code
     code, got = recorder.record(args.run, args.version, dict(args.label or []), say=say)
     if args.json:
         say(json.dumps(got))
@@ -296,7 +306,9 @@ def guard(args, bold) -> int:
     if not args.run:
         raise cli.Refused("Give the benchmark last, after --run.")
     got = bench.guard(args.run, args.against, limit=args.limit, build=words(args.build), by=args.by, minutes=args.minutes, say=say)
-    if args.json:
+    if args.brief:
+        print(json.dumps({**got, "change": changed.brief(got["change"])}))
+    elif args.json:
         print(json.dumps(got, indent=1))
     else:
         print(bold({"slower": "Slower. ", "ok": "OK. ", bench.stats.UNSURE: ""}[got["verdict"]]) + "\n".join(cli.wrap(got["reason"])))
@@ -308,8 +320,8 @@ def bisect(args, bold) -> int:
     if not args.run:
         raise cli.Refused("Give the benchmark last, after --run.")
     got = bench.bisect(args.run, args.good, args.bad, build=words(args.build), by=args.by, say=say)
-    if args.json:
-        print(json.dumps(got, indent=1))
+    if args.brief or args.json:
+        print(json.dumps({"answer": bench.bisect_sentence(got), **got, "change": changed.brief(got["change"]) if got["change"] and args.brief else got["change"]}, indent=None if args.brief else 1))
         return 0
     print("\n".join(bold(x) for x in cli.wrap(bench.bisect_sentence(got))))
     print("\n".join(["", bold(f"Tried, by {got['measure']} against the good one")] + cli.columns([[t["commit"][:12], f"{t['ratio']:.3f} times" if t["ratio"] else "-", t["side"]] for t in got["tried"]], right=(1,))))
