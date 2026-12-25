@@ -37,7 +37,7 @@ Marks are put around one loop, and the recording is read turn by turn. A turn th
 
 ## NumPy
 
-The script runs with a check at each operator, call and subscript: strides, order, size, whether the result is a copy, and the time. When an operation reads values that aren't side by side, it is timed again there and then, three times as it is and three times on a contiguous copy. That gain is measured. Assignments such as `a[i] = x` and modules the script imports aren't looked at.
+The script runs with a check at each operator, call and subscript: strides, order, size, whether the result is a copy, and the time. When an operation reads values that aren't side by side, it is timed again there and then, five times as it is and five times on a contiguous copy, in turns, and the fastest of each counts. That gain is measured. Assignments such as `a[i] = x` and modules the script imports aren't looked at.
 
 ## A CUDA launch
 

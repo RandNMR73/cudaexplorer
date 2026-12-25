@@ -57,14 +57,14 @@ def note(at, kind, name, ins, out, took, op=None):
 
 
 def again(op, ins, times):
-    """The same operation on the same values lying side by side, both three times (a quick one `times` in a row): measured. The middle one of each."""
+    """The same operation on the same values lying side by side, in turns, five times each (a quick one `times` in a row): measured. The fastest of each, since other work on the computer only adds."""
     began = clock()
     try:
         t = clock()
         ours = [np.ascontiguousarray(x) if isinstance(x, np.ndarray) and shape_of(x)["line_use"] < 1 else x for x in ins]
         copy = clock() - t
         was, now = [], []
-        for _ in range(3):
+        for _ in range(5):
             t = clock()
             for _ in range(times):
                 op(*ins)
@@ -73,7 +73,7 @@ def again(op, ins, times):
             for _ in range(times):
                 op(*ours)
             now.append((clock() - t) / times)
-        return {"as_is": sorted(was)[1], "in_order": sorted(now)[1], "copy": copy}
+        return {"as_is": min(was), "in_order": min(now), "copy": copy}
     except Exception:                       # noqa: BLE001  the script's own run has already gone well
         return {}
     finally:

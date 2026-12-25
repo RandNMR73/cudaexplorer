@@ -64,12 +64,14 @@ def shaped(doc, script, args, plain, took, failed, same):
     for s in sites:
         t, w = s["tried"] or {}, s["worst"]
         if t and w and t["in_order"] < 0.8 * t["as_is"]:
-            save = (t["as_is"] - t["in_order"]) * s["times"]
+            save = s["seconds"] * (1 - t["in_order"] / t["as_is"])      # what its line really took, by the measured ratio
             by_field = w["dtype"].startswith("[") or w["step"] > w["item"] and any(x["kind"] == "index" and x["line"] <= s["line"] and x["in"] and "(" in x["in"][0]["dtype"] and x["in"][0]["item"] == w["step"] for x in sites)
             what = (f"Give the field that line {s['line']} uses an array of its own: it lies in records of {w['step']} bytes." if by_field else
                     f"Lay out the array of line {s['line']} the way it is used: its values are {w['step']:,} bytes apart" + (", so make it with order=\"F\", or swap its axes." if len(w["shape"]) == 1 else ". Copy it once with np.ascontiguousarray if it is used more than once."))
             worth = save if s["times"] == 1 else save - t["copy"]
-            nxt.append({"try": what, "why": f"Measured: `{s['text']}` took {_ms(t['as_is'])} as it is and {_ms(t['in_order'])} on the same values side by side. Copying them takes {_ms(t['copy'])}.", "at_most": round(max(0, min(1, worth / total)), 4), "predicted": None, "source": "measured", "object": s["text"], "id": "order", "careful": [], "line": s["line"]})
+            if worth < 0.03 * total:
+                continue
+            nxt.append({"try": what, "why": f"Measured: `{s['text']}` took {_ms(t['as_is'])} as it is and {_ms(t['in_order'])} on the same values side by side. Copying them takes {_ms(t['copy'])}.", "at_most": s["share"], "predicted": None, "source": "measured", "object": s["text"], "id": "order", "careful": [], "line": s["line"]})
         if s["copied"] >= 1 << 20 and s["times"] >= 2 or s["copied"] >= 64 << 20:
             how = "An index of numbers or of true and false copies; a slice doesn't." if s["kind"] == "index" else f"{s['name']} copies here."
             nxt.append({"try": f"Look whether line {s['line']} needs its copies.", "why": f"`{s['text']}` copied {size(s['copied'])} in {s['times']:,} {'time' if s['times'] == 1 else 'times'}. {how}", "at_most": s["share"], "predicted": None, "source": "measured", "object": s["text"], "id": "copy", "careful": [], "line": s["line"]})
