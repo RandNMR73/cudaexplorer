@@ -10,7 +10,8 @@
        N group align pointer parts size…; Q group part offset count …    lay the group out another way: each byte's part and place in it, in runs.
                                          pointer: where in part 0 a pointer to the other parts is kept, -1 when they are arrays beside it
        L unit                            only: do the turns of the marked loop depend on each other? loop.h. unit: bytes looked at together, 1 or 4
-       T group row element               the group's arrays stored the other way round: rows of `row` bytes become columns
+       T group row element [pc...]       the group's arrays walked the other way round: rows of `row` bytes become columns. With pcs, only for those instructions, as when
+                                         their two loops are swapped
      Without G: for each stack, the places in the code that use its blocks, and a few offsets of each.
 
    Misses are "followed" when the same instruction missed the lines before it at the same step of 1, 2, 4 … 64 lines, which is what an M3 fetches ahead of time. */
@@ -74,7 +75,7 @@ static int lru(Lru *c, u64 key) {               /* 1 when it was there; it is af
 #include "loop.h"
 
 /* ---- the plan */
-typedef struct { int group, stride, header, fields; u8 *of; int parts, pointer, align, *psize; u8 *part; u32 *at; u64 row, elem; u64 far; } Group;
+typedef struct { int group, stride, header, fields; u8 *of; int parts, pointer, align, *psize; u8 *part; u32 *at; u64 row, elem; u64 far; u32 *only; int nonly; } Group;
 static Group g[MAXG];
 static int groups = 1, naming, sets = 128, ways = 8, l2lines = 131072, t1 = 160, t2 = 3136;
 static int stack_group[65536];
@@ -282,6 +283,7 @@ static void events_to(u32 when) {
   }
 }
 typedef struct { Head h; Rec *r; u32 at; } Run;
+static int turns(Group *q, u32 pc) { if (!q->nonly) return 1; for (int i = 0; i < q->nonly; i++) if (q->only[i] == pc) return 1; return 0; }
 static int run_order(const void *a, const void *c) { const Run *x = a, *y = c; return x->r[0].when < y->r[0].when ? -1 : x->r[0].when > y->r[0].when; }
 /* naming: the offsets each place uses in the blocks of a stack */
 typedef struct { u64 key, n; u32 size, k; u64 off[8]; } Use;
@@ -308,7 +310,7 @@ static void plan(void) {
     if (*s == 'F') { if (!(nlocals & 1023)) locals = grow(locals, (nlocals + 1024) * sizeof *locals); Local *l = &locals[nlocals++]; l->lo = NEXT; l->hi = NEXT; l->fp = NEXT; l->at = NEXT; l->size = NEXT; l->group = NEXT; }
     if (*s == 'N') { Group *q = &g[NEXT]; q->align = NEXT; q->pointer = NEXT; q->parts = NEXT; q->psize = grab(q->parts * sizeof(int)); for (int i = 0; i < q->parts; i++) q->psize[i] = NEXT; q->part = grab(q->stride); q->at = grab(q->stride * 4ull); }
     if (*s == 'Q') { Group *q = &g[NEXT]; for (int at = 0; at < q->stride;) { int part = NEXT, off = NEXT, n = NEXT; if (n <= 0) break; while (n-- && at < q->stride) { q->part[at] = part; q->at[at++] = off++; } } }
-    if (*s == 'T') { Group *q = &g[NEXT]; q->row = NEXT; q->elem = NEXT; }
+    if (*s == 'T') { Group *q = &g[NEXT]; q->row = NEXT; q->elem = NEXT; for (u32 pc; (pc = NEXT);) { q->only = grow(q->only, (q->nonly + 1) * sizeof(u32)); q->only[q->nonly++] = pc; } }
   }
   qsort(vars, nvars, sizeof *vars, by_lo);
 }
@@ -433,7 +435,7 @@ int main(int argc, char **argv) {
           one(t, fresh(q, q_, part) + (part || (q->size - q_->header) / q_->stride >= 2 ? 0 : q_->header) + el * q_->psize[part] + q_->at[at], len, w, y, kk, group, field, elem);
           done += len;
         }
-      } else if (q_->row && q && q->size >= q_->row * 2) {
+      } else if (q_->row && q && q->size >= q_->row * 2 && turns(q_, x.from)) {
         u64 rows = q->size / q_->row, o = elem * q_->stride + in, row = o / q_->row, col = o % q_->row / q_->elem;
         if (!q->fresh) { q->fresh = grab(8); far = (far + 16383) & ~127ull; q->fresh[0] = far + (q->addr & 127); far += q->size + 256; }
         one(t, q->fresh[0] + (col * rows + row) * q_->elem + o % q_->elem, size, w, y, kk, group, field, elem);

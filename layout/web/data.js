@@ -59,7 +59,7 @@
   const source = (file, line) => { const t = (D.source_lines || {})[file]; return t && line ? (t[line - 1] || "").trim() : ""; };
   const spot = (x) => x.file && x.line ? `${x.file}:${x.line}` : "";
   const text = (s) => String(s || "").split(/`([^`]*)`/).map((x, i) => i % 2 ? h("code", {}, x) : x);
-  const todo = (list) => list.length ? h("ul", { class: "todo" }, list.map((n) => h("li", { class: n.id === "failed" ? "stop" : "" }, h("b", {}, text(n.try)), h("span", {}, text(n.why)), " ", n.at_most != null && n.source === "modelled" ? h("p", {}, `At most ${part(n.at_most)} of the program's time.`) : null, n.at_most != null && n.source === "measured" ? h("p", {}, `At most ${part(n.at_most)} of the script's time.`) : null, (n.careful || []).slice(0, 3).map((c) => h("p", {}, "Careful: " + c)), h("p", {}, kind(n.source)))))
+  const todo = (list) => list.length ? h("ul", { class: "todo" }, list.map((n) => h("li", { class: n.id === "failed" ? "stop" : "" }, h("b", {}, text(n.try)), h("span", {}, text(n.why)), " ", n.at_most != null && n.source === "measured" ? h("p", {}, `At most ${part(n.at_most)} of the script's time.`) : null, (n.careful || []).slice(0, 3).map((c) => h("p", {}, "Careful: " + c)), h("p", {}, kind(n.source)))))
     : h("p", { class: "note" }, "Nothing to change was found.");
   const notes = () => [h("h3", {}, "Good to know"), h("ul", { class: "plainlist muted" }, D.notes.map((n) => h("li", {}, text(n))))];
 

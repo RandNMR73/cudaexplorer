@@ -115,7 +115,7 @@ def main():
             mid, lo, hi = race(PLANTED / c["file"], PLANTED / c["fixed"])
             good = (mid < 0.95) == c["faster"]
             wrong += not good
-            print(f"      {'ok' if good else 'NO'}  measured, 9 pairs in turns: {mid:.2f} of the cycles ({lo:.2f} to {hi:.2f}), {'faster' if c['faster'] else 'not faster'} expected" + (f"; at most {goal['at_most'] * 100:.0f}% could go, said the tool" if goal else ""))
+            print(f"      {'ok' if good else 'NO'}  measured, 9 pairs in turns: {mid:.2f} of the cycles ({lo:.2f} to {hi:.2f}), {'faster' if c['faster'] else 'not faster'} expected" + (f"; waits saved by the model: {goal['waits_saved'] * 100:.0f}% of the cycles" if goal else ""))
     print(f"{len(cases) - wrong if wrong <= len(cases) else 0} of {len(cases)} as written down" if not a.fixed else f"{wrong} wrong")
     return bool(wrong)
 

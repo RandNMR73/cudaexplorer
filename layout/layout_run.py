@@ -66,7 +66,7 @@ COSTS = ("What the waiting is counted with, in cycles: a line from the second ca
 
 
 def waiting(t):
-    """Modelled cycles, one wait after another. In a real core they overlap, so this is a weight to rank by and an upper end, not a time."""
+    """Modelled cycles, one wait after another. In a real core they overlap, so this is a weight to rank by, not a time."""
     c = chip()["costs"]
     near, far = t["l1"] - t["l2"] - t["taken"], t["l2"]
     f1 = min(max(0, t["follow1"] - t["follow2"]), max(0, near))
@@ -464,7 +464,9 @@ def layouts(names, i, g, fields_used, visits, fights, walks):
                     steps[abs(step)] += w["l1"]
         if steps:
             row = steps.most_common(1)[0][0]
-            out.append({"id": "turn", "what": f"walk {g['name']} along its rows of {row:,} bytes: swap the two loops, or store it the other way round", "plan": [f"T {i} {row} {T}"], "bytes": T, "row": row})
+            across = [w["pc"] for w in walks if w["pc"] and sum(n for s, n in w["steps"] if s and s % row == 0) > 0.5 * w["n"]]
+            out.append({"id": "turn", "what": f"walk {g['name']} along its rows of {row:,} bytes: swap the two loops", "plan": [f"T {i} {row} {T} " + " ".join(map(str, across))], "bytes": T, "row": row})
+            out.append({"id": "transpose", "what": f"store {g['name']} the other way round, columns as rows", "plan": [f"T {i} {row} {T}"], "bytes": T, "row": row})
         return out
     flds = top_fields(names, g)
     if len(flds) < 2:
@@ -509,7 +511,7 @@ def layouts(names, i, g, fields_used, visits, fights, walks):
             part, at = (0, a) if f in hot else (1, c)
             for b in range(f["bytes"]):
                 where[f["at"] + b] = (part, at[f["at"]] + b)
-        out.append({"id": "split", "what": f"keep {', '.join(f['name'] for f in hot)} in {_kind(g)} and move {_some([f['name'] for f in cold])} " + ("to a second array" if many else "behind a pointer"),
+        out.append({"id": "split", "what": f"keep {', '.join(f['name'] for f in hot)} in {_kind(g)} and move {_some([f['name'] for f in cold])} " + ("to a second array" if many else "behind a pointer, with the small parts made side by side in a pool of their own"),
                     "hot": [f["name"] for f in hot], "cold": [f["name"] for f in cold], "plan": remap(i, g, where, [na, nc], -1 if many else a["pointer"]), "bytes": na,
                     "parts": drawn(g, where, [na, nc], [_kind(g), "the second array" if many else "behind the pointer"])})
     if many and sum(1 for f in flds if f["bytes"]) >= 2 and not any(f["fixed"] for f in flds):
@@ -837,7 +839,7 @@ def _error(parts, stride):
     return round(2 * statistics.pstdev([x - r * y for x, y in parts]) * len(parts) ** 0.5 / all_, 4)
 
 
-EFFORT = {"pad": 0, "apart": 0, "turn": 0, "order": 1, "split": 2, "arrays": 3}       # of changes within 5% of the best, the one that is the least work is advised
+EFFORT = {"pad": 0, "apart": 0, "turn": 0, "order": 1, "transpose": 1, "split": 2, "arrays": 3}       # of changes within 5% of the best, the one that is the least work is advised
 
 
 def advise(names, lib, folder, groups, plan, got, doc, in_field, visits, fights, walks):
@@ -875,14 +877,14 @@ def advise(names, lib, folder, groups, plan, got, doc, in_field, visits, fights,
         was = alone[o["id"]]
         tried.append({"object": o["id"], "name": o["name"], "id": x["id"], "what": x["what"], "source": "modelled", "waiting": round(w / wait, 4), "bytes": [g["stride"], x["bytes"]],
                       "l1_misses": [was["l1"], mine["l1"]], "memory": [was["l2"], mine["l2"]], "taken": [before["taken"], t["taken"]], "all_l1_misses": [before["l1"], t["l1"]],
-                      "verdict": "better" if gain >= 0.05 else "worse" if gain <= -0.05 else "no difference", "at_most": round(min(gain, saved / cycles), 4) if cycles and saved > 0 else 0.0,
+                      "verdict": "better" if gain >= 0.05 else "worse" if gain <= -0.05 else "no difference", "waits_saved": round(saved / cycles, 4) if cycles else None,
                       "against": stands, "changeable": not any(s["stops"] for s in stands), **{k: x[k] for k in ("order", "hot", "cold", "fields", "row", "parts") if k in x}})
     out = []
     for i in {t["object"] for t in tried}:
         good = [t for t in tried if t["object"] == i and t["verdict"] == "better"]
         best = min((t["waiting"] for t in good), default=1)
         good.sort(key=lambda t: (t["waiting"] > best + 0.05, EFFORT[t["id"]] if t["waiting"] <= best + 0.05 else 0, t["waiting"]))
-        safe = [t for t in good if t["changeable"] or t["id"] == "turn"]
+        safe = [t for t in good if t["changeable"] or t["id"] in ("turn", "transpose")]
         if safe:
             out.append(safe[0])
         elif good:
@@ -934,10 +936,12 @@ def finish(doc):
         else:
             why += f"and {a['name']} is fetched into the first cache {a['l1_misses'][1]:,} times instead of {a['l1_misses'][0]:,}."
         stops = [s for s in a["against"] if s["stops"]]
+        if a["waits_saved"]:
+            why += f" The waits it saves, one after another, are {'more than all' if a['waits_saved'] > 1 else percent(a['waits_saved'])} of the program's cycles."
         text = a["what"][0].upper() + a["what"][1:] + "."
         if a.get("blocked"):
             text = f"Don't change {a['name']}'s layout yet: {stops[0]['why']} If you can copy the hot fields to an array of their own, this would help: {a['what']}."
-        nxt.append({"try": text, "why": why, "at_most": a["at_most"], "predicted": None, "source": "modelled", "object": a["name"], "id": a["id"], "careful": [s["why"] for s in a["against"]]})
+        nxt.append({"try": text, "why": why, "at_most": None, "waits_saved": a["waits_saved"], "predicted": None, "source": "modelled", "object": a["name"], "id": a["id"], "careful": [*(["A malloc for each of the two parts isn't enough: they would lie next to each other again."] if a["id"] == "split" and "pool" in a["what"] else []), *(s["why"] for s in a["against"])]})
     for o in objects:
         if o["never_read"] and o["never_read"] >= 1 << 16 and o["never_read"] >= 0.5 * o["bytes"] and o["accesses"]:
             nxt.append({"try": f"Leave out what nobody reads of {o['name']}.", "why": f"{size(o['never_read'])} of {size(o['bytes'])} were written and never read by the program's own code. What library functions read isn't seen.", "at_most": None, "predicted": None, "source": "recorded", "object": o["name"], "id": "unread", "careful": []})
@@ -975,7 +979,7 @@ def _notes(doc, scale):
     if doc["misses"]["unsure"] > 0.05 * max(1, doc["misses"]["l2"]):
         out.append(f"{doc['misses']['unsure'] / max(1, doc['misses']['l2']) * 100:.0f}% of the lines counted as fetched from memory were met for the first time after a gap in the recording, so they may have been in the second cache already.")
     out += ["The addresses are recorded. What a cache holds, what is waited for and what another layout would do is modelled, without a look at the hardware's counters.",
-            "Waits overlap in a real core, so the share of the program's time is an upper end. The order of the data by its share of the waiting is what to go by.",
+            "How much faster a change makes the program isn't predicted. Waits overlap in a real core, so it can be less than the waits saved; it can be more when threads fight over a line, or when the compiler can then use vectors. Make it and time it.",
             "Not seen: what library functions touch by themselves (memcpy, memmove and memset are), and values that stay in registers.",
             "The recorded build is the program's own source and flags with a call before each load and store. That keeps the compiler from a few of its rewrites, such as loading several fields at once, so a plain build may touch memory a little less."]
     if len(doc["threads"]) > 1:

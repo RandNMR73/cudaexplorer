@@ -14,7 +14,7 @@
   {"file": "column.c", "set": "tuned", "data": "table", "fields": [], "answer": ["turn"], "fixed": "column_fixed.c", "faster": true},
   {"file": "together.c", "set": "tuned", "data": "bodies", "type": "Body", "fields": ["x", "y", "z", "vx", "vy", "vz", "mass", "charge"], "answer": null, "worse": ["arrays"], "fixed": "together_split.c", "faster": false},
   {"file": "letters.cpp", "set": "tuned", "data": "slots", "type": "Slot", "fields": ["vowels", "others"], "threads": ["count"], "answer": ["pad"], "fixed": "letters_fixed.cpp", "faster": true, "sharing": true},
-  {"file": "tree.c", "set": "tuned", "data": "n", "type": "Node", "fields": ["key", "left", "right"], "answer": ["split"], "fixed": "tree_fixed.c", "faster": true},
+  {"file": "tree.c", "set": "tuned", "data": "n", "type": "Node", "fields": ["key", "left", "right"], "answer": ["split"], "fixed": "tree_fixed.c", "faster": true, "changed": "tree_fixed.c was first what is now tree_malloc.c. Its misses were 43% more than predicted and it was 1.03 times as slow, because malloc put both parts of a node side by side. The advice now asks for a pool, and tree_fixed.c has one."},
   {"file": "goods.c", "set": "tuned", "data": "goods", "type": "Good", "fields": ["price", "stock"], "answer": ["order", "split"], "fixed": "goods_fixed.c", "faster": true},
   {"file": "healthy.c", "set": "tuned", "data": null, "answer": null},
   {"file": "scratch.c", "set": "tuned", "data": null, "answer": null, "says": ["reuse", "unread"]},
