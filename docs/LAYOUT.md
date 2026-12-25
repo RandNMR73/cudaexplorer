@@ -66,6 +66,6 @@ From the addresses of the few warps that were traced: how much of each 32-byte s
 | `heat.cpp` | loops swapped | 702,755, 702,755 (all recorded) | 0.59 |
 | `workers.c` | elements on lines of their own | 11, 11 | 0.78 |
 
-The misses on both sides are modelled, from two recordings, so this checks the prediction of a change and not the cache model. The cycles are measured. An earlier `tree.c` split without a pool gained nothing (1.03), which is why the advice asks for one.
+The misses on both sides are modelled, from two recordings, so this checks the prediction of a change and not the cache model. The cycles are measured, on an M3 with 8 cores and a load of 8, so they aren't final. An earlier `tree.c` split without a pool gained nothing (1.03), which is why the advice asks for one.
 
 Nine programs were held out. On their first run 3 of 5 answers and then, on a second set, 3 of 4 were as written down; the faults they showed are fixed and all pass now.

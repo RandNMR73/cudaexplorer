@@ -1,0 +1,36 @@
+linuxlog 1
+made_up yes
+arch x86_64
+cpu model_name Made-up Xeon
+cpu vendor_id GenuineIntel
+cores 16
+kernel 6.12.0
+program graph
+load 0.2
+paranoid 1
+exit 0
+wall 4.00
+user 3.95
+system 0.03
+minor_faults 420
+major_faults 0
+energy_state yes
+energy intel-rapl:0 package-0 1000000 121000000 262143328850
+watched
+moment 80 running
+thread 80 80 3980000000 4000000 graph
+counts
+4000000000,ns,duration_time,4000000000,100.00,,
+3980.00,msec,task-clock,3980000000,100.00,0.995,CPUs utilized
+37,,context-switches,2000000000,100.00,18.500,/sec
+8000,,made_up_event_0,2000000000,100.00,8.0,%  tma_retiring
+3000,,made_up_event_1,2000000000,100.00,3.0,%  tma_frontend_bound
+1000,,made_up_event_2,2000000000,100.00,1.0,%  tma_bad_speculation
+88000,,made_up_event_3,2000000000,100.00,88.0,%  tma_backend_bound
+,,,,,82.0,%  tma_memory_bound
+,,,,,6.0,%  tma_core_bound
+functions cycles
+91.20%|graph|graph|[.] follow
+lines
+90.80%|graph.c:12|[.] follow
+end

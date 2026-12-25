@@ -6,9 +6,15 @@ from __future__ import annotations
 
 import re
 import shlex
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+PERF = str(ROOT / "perf")
+if PERF not in sys.path:
+    sys.path.append(PERF)
+import energy  # noqa: E402
+
 LABELS = {"compute": "Calculating", "scalar": "One at a time where many would fit", "dependency": "Waiting for the previous result", "l1_miss": "First-level cache misses",
           "l2_miss": "Second-level cache misses", "memory": "Memory", "tlb": "Address lookups", "branch": "Wrongly guessed branches", "frontend": "Fetching instructions",
           "divide": "Long operations such as division", "store_order": "Loads behind an earlier store", "sync": "Locks and signals", "sharing": "Cores fighting over a line",
@@ -134,7 +140,7 @@ def path(k) -> dict:
 def files_of(k) -> list[str]:
     """Every source file the answer names: the only ones the page may read."""
     rec, request = k["record"], k["request"]
-    rows = [*rec["lines"], *rec.get("operations", []), *rec.get("overheads", []), *(p for c in rec["causes"] for p in c.get("parts") or [])]
+    rows = [*rec["lines"], *((rec.get("energy") or {}).get("lines") or []), *rec.get("operations", []), *rec.get("overheads", []), *(p for c in rec["causes"] for p in c.get("parts") or [])]
     names = [str(r["file"]) for r in rows if r.get("file")]
     if not is_program(k):
         names.append(str(request.get("file") or rec["subject"]["file"]))
@@ -254,7 +260,27 @@ def ranked(rows, command) -> list[dict]:
     return [{**n, "closer": closer(n.get("closer", []), command), **({"name": TIMERS} if timer(n) else {})} for n in rows]
 
 
-def page(k, plan, command) -> dict:
+def power(k, plan, command) -> dict | None:
+    """Where the energy went: what `why` says of it, each cause and line beside its share of the time, and the ranking by energy when it is split."""
+    e, rec = k["record"].get("energy"), k["record"]
+    if not e:
+        return None
+    total = e.get("joules")
+    out = {"kind": energy.kind(e), "joules": total, "watts": e.get("watts"), "delay": e.get("delay"), "said": energy.said(e), "causes": [], "lines": [], "next": [], "aside": []}
+    if not total:
+        return out
+    time_, at = {c["id"]: c["share"] for c in rec["causes"]}, {(l["file"], l["line"]): l["share"] for l in rec["lines"]}
+    rows = [{"id": c["id"], "label": LABELS[c["id"]], "joules": c["joules"], "share": c["joules"] / total, "time": time_.get(c["id"], 0.0), "kind": c["kind"]} for c in e.get("causes") or []]
+    if e.get("idle"):
+        rows.append({"id": "idle", "label": "Idle power", "joules": e["idle"]["joules"], "share": e["idle"]["joules"] / total, "time": None, "kind": e["idle"]["kind"]})
+    if rows:
+        rows.append({"id": "unexplained", "label": "Unexplained", "joules": e["unexplained"], "share": e["unexplained"] / total, "time": rec["unexplained"], "kind": None})
+    out["causes"] = rows
+    out["lines"] = [{**l, "share": l["joules"] / total, "time": at.get((l["file"], l["line"]), 0.0)} for l in e.get("lines") or []]
+    return {**out, **({"next": ranked(plan["next"], command), "aside": plan["aside"]} if plan else {})}
+
+
+def page(k, plan, command, by_energy=None) -> dict:
     rec, r = k["record"], k["request"]
     way, found = path(k), groups(k)
     return named({"id": k["id"], "when": k["when"], "title": title(k), "busy": busy(rec), "program": is_program(k), "folder": r.get("folder"), "function": rec["subject"]["function"], "again": again(k),
@@ -262,7 +288,7 @@ def page(k, plan, command) -> dict:
             "flags": flags(rec), "caveats": [c for c in rec["caveats"] if c not in flags(rec)], "groups": found, "absent": not_looked_at(k),
             "first": bottleneck(k, plan), "path": way, "lines": sorted(rec["lines"], key=lambda x: -x["share"]), "links": links(k, way["known"]),
             "next": ranked(plan["next"], command), "deeper": deeper(k), "aside": plan["aside"], "limits": plan["limits"], "own": plan["metric"],
-                  **{n: rec.get(n) for n in ("operations", "overheads", "stages", "energy", "units", "moves")}})
+                  **{n: rec.get(n) for n in ("operations", "overheads", "stages", "units", "moves")}, "energy": power(k, by_energy, command)})
 
 
 # --- two answers ---
@@ -313,4 +339,4 @@ def change(cli, a, b, runs) -> dict:
     causes = [{"id": i, "label": (sides[1].get(i) or sides[0][i])["label"], **{when: side[i]["share"] * got[when]["value"] if i in side else 0.0 for when, side in zip(("before", "after"), sides)}}
               for i in {**sides[0], **sides[1]}]
     return {"possible": True, "a": a["id"], "b": b["id"], "verdict": verdict, "said": said, "runs": count, "same": same, "before": got["before"], "after": got["after"], "ratio": got["cost_ratio"]["value"],
-            "causes": sorted(causes, key=lambda c: -abs(c["after"] - c["before"])), "notes": got["notes"]}
+            "causes": sorted(causes, key=lambda c: -abs(c["after"] - c["before"])), "notes": got["notes"], "energy": got["energy"]}
