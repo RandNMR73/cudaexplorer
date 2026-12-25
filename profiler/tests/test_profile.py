@@ -433,7 +433,7 @@ class Page(unittest.TestCase):
         self.assertNotRegex(self.JS, r"typed\.\w+ = (asked|new URL|A\.|store)")              # nothing fills the form in but the person
 
     def test_it_opens_on_the_form_and_not_on_somebody_elses_answer(self):
-        self.assertIn("if (asked()) await open(asked(), true); else await start();", self.JS)
+        self.assertIn("if (asked()) await open(asked(), true); else { await start();", self.JS)
         self.assertNotIn("S.answers[0]", self.JS)
 
     def test_a_page_names_our_commands_in_full(self):

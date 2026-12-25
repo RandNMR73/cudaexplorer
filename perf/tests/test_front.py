@@ -250,10 +250,12 @@ class CommandTest(Front):
         self.assertIn("noise from a program", got.stderr)
 
     def test_errors_say_what_to_do(self):
+        odd = self.dir / "a.odd"
+        odd.write_text("x")
         for args, want in ((["why"], "Name a file"), (["why", "none.toy:f"], "There is no file none.toy"), (["why", self.dir], "is a folder"),
                            (["why", f"{self.file}:nope"], "It has: sum"), (["why", f"{self.file}:crash"], "python3 perf/check.py toy"),
                            (["why", self.file, "--on", "moon"], "one of: toy"), (["why", self.file, "--target", "x"], "one of: t1"),
-                           (["why", self.file, "--threads", "0"], "from 1"), (["why", self.cli], "toy takes .toy"),
+                           (["why", self.file, "--threads", "0"], "from 1"), (["why", odd], "toy takes .toy"), (["why", self.cli], "can explain a whole running program yet"),
                            (["why", "--last"], "Nothing is saved yet"), (["compare", "a"], "Name two"), (["compare", "a", "b"], "No saved record")):
             code, out, err = self.run_cli(*args)
             self.assertEqual((code, out), (1, ""), args)
