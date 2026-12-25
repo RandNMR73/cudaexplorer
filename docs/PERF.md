@@ -13,10 +13,13 @@ folder there ([how to add one](../perf/ADDING_HARDWARE.md)) appears in all three
     python3 explorer.py history [FILE]            saved answers, with their ids
     python3 explorer.py compare                   the last two answers for one function, or name two ids
     python3 explorer.py next [ID]                 the bottlenecks in order, and the most each could save; nothing runs
+    python3 explorer.py record --run COMMAND...   a light recorder for as long as the program runs, into a history (PERF_ALWAYS.md)
+    python3 explorer.py guard | bisect            is this version slower than an earlier commit; which commit made it slower
     python3 explorer.py optimize | try | attempts | finish     change the code and prove each gain (OPTIMIZE.md)
 
 Any Linux machine, whatever its processor: [PERF_LINUX.md](PERF_LINUX.md). A file from another tool: [PERF_TRACE.md](PERF_TRACE.md). A chip nobody here has:
 [PERF_MODEL.md](PERF_MODEL.md). Whole programs on this Mac, with every overhead by name: [PERF_WHOLE.md](PERF_WHOLE.md).
+Versions of a program over time: [PERF_ALWAYS.md](PERF_ALWAYS.md).
 
 The first line is the answer. Below it: the cost and how far it is from the least possible, the causes as shares of the time with what is
 unexplained, the costliest lines, the units when there is more than one, what to try with its predicted range, and what to keep in mind.
@@ -28,6 +31,8 @@ unexplained, the costliest lines, the units when there is more than one, what to
 | `--threads N` | how many run in parallel |
 | `--set name=value` | an argument's value, or an array's length; repeatable |
 | `--once` | with `--run`: start the program one time only. For anything that sends, writes, deletes or charges ([why](PERF_WHOLE.md)) |
+| `--window A:B` | with `--run`: measure only from A to B seconds after the start; `--stop-after` ends the program there |
+| `--pid N` | a program that is running already; `--for S` says how many seconds ([what it can see](PERF_ALWAYS.md#a-program-that-is-running-already)) |
 | `--json` | the whole record ([its format](../perf/FORMAT.md)), alone on stdout |
 
 Every number says where it comes from: `measured`, `sampled`, `translated`, `modelled`, `simulated` or `recorded`. A modelled one is not a measurement.
