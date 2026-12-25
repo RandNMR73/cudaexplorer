@@ -15,6 +15,7 @@ import time
 import unittest
 from collections import Counter
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parents[2]), str(HERE)]
@@ -192,6 +193,18 @@ class Layout(unittest.TestCase):
         n = {x["name"]: x["value"] for x in got["numbers"]}
         self.assertEqual(n["Faults the router reports"], 0)
         self.assertGreater(n["Cells placed"], 2000)
+
+    def test_the_layout_is_the_same_with_any_number_of_threads(self):
+        d, made = folder.add(designs.make(Path(TMP).resolve() / "threads", {"core.sv": designs.CORE, "parts.sv": designs.PARTS}, top="core", clock="clk", reset="rst", period_ns=6)), []
+        stages.run("gates", d)
+        for n in (1, part("run").THREADS):
+            with mock.patch.object(part("run"), "THREADS", n):
+                got = stages.run("layout", d)
+            self.assertEqual((got["data"]["run"]["threads"], got["data"]["run"]["reused"]), (n, False))
+            made.append([(kept(d.path) / f).read_text() for f in ("route.def", "route.v", "route.spef")])
+            shutil.rmtree(kept(d.path))                                   # or the second would be a copy of the first
+        for one, more in zip(*made):
+            self.assertEqual([x for x in one.splitlines() if "DATE" not in x], [x for x in more.splitlines() if "DATE" not in x])
 
     def test_a_clock_without_a_period_is_asked_for(self):
         at = designs.make(Path(TMP).resolve() / "noperiod", {"counter.sv": designs.COUNTER}, top="counter", clock="clk")
