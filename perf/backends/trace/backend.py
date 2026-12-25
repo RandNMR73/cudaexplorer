@@ -11,6 +11,7 @@ from backends import Ready, Request  # noqa: E402
 
 TITLE = "A saved timeline"
 SUFFIXES = (".mkprof", ".json", ".txt", ".gz")
+ENERGY_NEEDS = 'power readings in the timeline, with their times. This one holds only what ran when'
 
 
 def ready() -> Ready:

@@ -20,6 +20,8 @@ and you change no file outside it.
 | `why(request)` | the record in [FORMAT.md](FORMAT.md) |
 | `PROGRAMS` | `True` once `why` also takes `request.command`: a whole program, in any language, run as the person would run it. See below |
 | `ONCE` | `True` when `why` starts a command only one time, always or when `request.options["once"]` is set. Without it `--once` is refused, so that nobody's program sends or charges twice by surprise |
+| `ENERGY_NEEDS` | what it would take to know the energy here, in words. An answer without `energy` then says so instead of nothing |
+| `OWN_ENERGY` | `True` when a program's energy is what the system counts for its process, as on a Mac's processor. A goal then reads it at every timing. Without it a goal takes the energy from your answers |
 | `RUNS` | `2` when `why` normally starts a command twice, so that `hardware` can say so |
 | `DEFAULT` | `True` for the one that runs any program of this computer: `why --run` without `--on` goes there. Never for hardware that a program must be written for, or that costs money |
 | `FLAGS` | `True` when `why` takes the compiler's flags in `request.options["flags"]`, and `request.options["record"]`. Without it `--flags` and `--record` are refused rather than ignored |
@@ -73,6 +75,8 @@ after exactly 50 ms, and check that a slow call hidden behind useful work isn't 
 5. **Split the time into causes** from evidence. What is left over is `unexplained`; leave it there.
 6. **Break it down by unit** (cores, SMs, tiles) and by line.
 7. **Predict, then prove**: give the advice a range before running the fixed version.
+8. **Give the energy**, if the hardware has any count of it: `energy.of(...)` with a total, its kind and what it covers is enough. If it has none,
+   `energy.unknown(...)` says what would be needed. See "Energy and power" in [FORMAT.md](FORMAT.md).
 
 ## Rules
 

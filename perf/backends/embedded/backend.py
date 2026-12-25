@@ -7,6 +7,7 @@ from . import explain, logs
 
 TITLE = "Raspberry Pi and microcontrollers"
 SUFFIXES = (".boardlog",)
+ENERGY_NEEDS = "a meter on the board's supply while it ran, written into the recording as a line `energy JOULES SECONDS WHAT IT COVERS`; a Raspberry Pi 5 can read its own supply (vcgencmd pmic_read_adc)"
 _NOTE = "The readers were tried on made-up recordings only. Nobody has checked a cause on a board yet."
 LANGUAGES = [
     {"name": "C and C++ on a Raspberry Pi", "state": "untested", "note": _NOTE + " Any program perf can run; build with -g for source lines."},

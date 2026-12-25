@@ -176,6 +176,15 @@ The same list, with this run's counts and times, is in every answer under "Overh
 | A network trip apart from the other machine's time | unseen. The one round-trip time macOS gives without admin rights runs until the other side confirms, which often travels with its answer: here it read 33 and 111 ms for a server on this Mac that took 30 and 100 ms. Opening a connection is timed on its own, and is about one trip | the same |
 | This profiler | estimated: its part of the watched run, from samples and from what loading it costs a program that does nothing. The two whole times are given beside it | the same |
 
+## Energy
+
+The total is `ri_energy_nj` of `proc_pid_rusage`: macOS's own estimate for the processor cores, without the memory chips and the Mac's idle power. For the split, the library reads each thread's count
+at every sample (`proc_pidinfo`, 2 to 5 microseconds), so what a thread used since the look before belongs to the line it was at. A line gets a number from 25 samples on. No price model is needed for that;
+the error comes from the sampling and is given with each line. A run too short for it gets the total only and says so.
+
+IOReport's channels give the whole Mac's cores, memory and GPU during the run without admin rights. They include every other program, so they stand in `energy.parts` with `shared: true` and are never
+added to the program's own number.
+
 ## What it doesn't do yet
 
 - JavaScript: worker threads have no lines, a caller further out is given the first line of its function, and packages in `node_modules` are passed over for the line that used them. A program

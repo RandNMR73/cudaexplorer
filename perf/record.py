@@ -8,6 +8,10 @@ import json
 import math
 import re
 import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import energy  # noqa: E402
 
 SOURCES = ("measured", "sampled", "translated", "modelled", "simulated", "recorded")
 CAUSES = ("compute", "scalar", "dependency", "l1_miss", "l2_miss", "memory", "tlb", "branch", "frontend", "divide", "store_order",
@@ -165,13 +169,8 @@ def problems(rec) -> list[str]:
                 known = [num(f"{w}.seconds.{k}", t[k]) for k in ("median", "p99", "longest") if t[k] is not None]
                 if known != sorted(known):
                     bad.append(f"{w}.seconds needs median <= p99 <= longest")
-    e = rec.get("energy")
-    if isinstance(e, dict) and need("energy", e, "joules", "fast", "wakeups", "source", "covers"):
-        joules = num("energy.joules", e["joules"])
-        if e["fast"] is not None:
-            num("energy.fast", e["fast"], 0, joules * 1.001)
-        num("energy.wakeups", e["wakeups"])
-        source("energy", e)
+    if "energy" in rec:
+        bad += energy.problems(rec["energy"], rec)
     m = rec.get("memory")
     if isinstance(m, dict) and need("memory", m, "unit", "source", "physical", "allocated", "allocations", "notes"):
         source("memory", m)

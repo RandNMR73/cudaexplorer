@@ -40,6 +40,24 @@ A function's cycles are taken on performance cores only, even when the system mo
 less two standard errors when there are few samples. For several threads it is in time, so it also leaves out what the threads lost to other
 programs and to efficiency cores. High: an assumption, that a fair try removes at least 40% of the cause.
 
+## Energy
+
+The total is macOS's own count for the thread, in nanojoules, performance and efficiency cores apart (`thread_selfcounts`, kind 6; it needs no rights). It is Apple's estimate, not a meter, and it
+covers the cores: not the memory chips, not the Mac's idle power. macOS adds it up only when a thread leaves its core, so a plain read is up to 2 ms of work late. The tool sleeps for a
+microsecond before each read, which brought the scatter of short windows from 38-146% down to 2-4%.
+
+Which cause and line it went to is **modelled**. `joules.c` runs small loops with one kind of work each, and ordinary C loops, and reads the count around them; `joules.py` fits a price to each kind
+of instruction, to a cycle, a line from the second cache or from memory, and a wrong guess. A loop is compared with a yardstick loop run just before and after it, so the clock and voltage of the moment
+cancel. An answer's shares are those prices times what the machine code and the counters say was done, and never more than the counted total; the rest is `unexplained`.
+
+One thing the prices can't see: arithmetic on numbers that change a lot costs more than on numbers that hardly change, for the same instruction. That is part of the error that is stated with every answer.
+A line needs 25 samples before its waiting is counted. A chip without prices gets the total and the command that measures them.
+
+**The error** is measured on ordinary loops that neither the prices nor the choice of what has a price ever saw (`x_` in `joules.c`), and is written in the prices file and in every answer. For the M3 (macOS 15.8.1, three calm sittings, 40 loops to fit) those seven loops
+are off by 9.5% on average and 21% at worst; the loops the prices were fitted on, by 11% on average and 38% at worst, for single kinds of integer work. A price of 0 means that the
+work costs no more than the cycles it takes. A line brought from memory costs about 9 nJ to read and 8 to write, in the memory and on the way to it. That was measured apart,
+system-wide, and is never added to the cores' total.
+
 ## A busy Mac
 
 Every record has `target.load`, before and after, and `target.reliable`. The answer starts with "Not reliable" when the threads were kept off the cores
