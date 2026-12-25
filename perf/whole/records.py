@@ -17,12 +17,6 @@ READY, TIMEOUT, TIMER, USER, PROC, PORT, OTHER = range(7)
 RUNNING = 1                         # TH_STATE_RUNNING
 
 
-def in_line(runnable, user, system) -> int:
-    """Ticks that threads stood ready without a core. macOS's "runnable" time holds the time on a core as well: a program with one busy thread has as much of
-    it as its run is long."""
-    return max(0, runnable - user - system)
-
-
 class Call:
     """One call that was long enough, or tells who waited for whom."""
     __slots__ = ("t0", "t1", "kind", "why", "errno", "a", "b", "bytes", "cpu", "stack", "tid")

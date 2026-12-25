@@ -79,7 +79,7 @@ def counted(tools, command, tmp, env) -> dict:
     if "cpu_user" not in c:
         raise Failed("macOS gave no counts for this program.")
     fast = (c["p_user"] + c["p_system"]) * R.TICK
-    return {"seconds": c["seconds"], "cpu": (c["cpu_user"] + c["cpu_system"]) * R.TICK, "kernel": c["cpu_system"] * R.TICK, "fast": fast, "ready": R.in_line(c["runnable"], c["cpu_user"], c["cpu_system"]) * R.TICK,      # macOS counts a running thread as ready too
+    return {"seconds": c["seconds"], "cpu": (c["cpu_user"] + c["cpu_system"]) * R.TICK, "kernel": c["cpu_system"] * R.TICK, "fast": fast, "ready": c["runnable"] * R.TICK,
              "instructions": c["instructions"],
             "fast_instructions": c.get("p_instructions", 0), "cycles": c["cycles"], "bytes": c.get("peak_bytes", 0), "faults": c["minor_faults"] + c["major_faults"]}
 

@@ -290,7 +290,7 @@ def overheads(run, work, steps, by_item, item_line, base, wall, recorded, once) 
     spent = sum(m.spent for p in run.all for rows in p.many.values() for m in rows if p.kinds[m.kind] in ("malloc", "free"))
     out.append(row("memory allocation", "estimated", "every call is counted and one in 61 is timed", allocations, spent, path("memory allocation"), line("memory allocation"), "sampled"))
     # the scheduler
-    out.append(row("waiting for a free core", "seen", "all threads of the first process together, by the kernel's count in the run with nothing added", None, R.in_line(base["runnable"], base["cpu_user"], base["cpu_system"]) * R.TICK,
+    out.append(row("waiting for a free core", "seen", "all threads of the first process together, by the kernel's count in the run with nothing added", None, base["runnable"] * R.TICK,
                    path("ready, but no core was free"), line("ready, but no core was free"), "measured"))
     out.append(row("context switches it chose", "seen", "it stopped to wait; the time of a switch itself is in the kernel's part", base["chosen_switches"], None, None, None, "measured"))
     out.append(row("context switches forced on it", "seen", "its turn ended or something more urgent came", base["forced_switches"], None, None, None, "measured"))
@@ -352,7 +352,7 @@ def energy(base, once, more) -> dict:
 
 
 def unseen_all(base) -> list:
-    out = [row("waiting for a free core", "seen", "all threads of the first process together", None, R.in_line(base["runnable"], base["cpu_user"], base["cpu_system"]) * R.TICK, None, None, "measured"),
+    out = [row("waiting for a free core", "seen", "all threads of the first process together", None, base["runnable"] * R.TICK, None, None, "measured"),
            row("context switches it chose", "seen", "", base["chosen_switches"], None, None, None, "measured"),
            row("context switches forced on it", "seen", "", base["forced_switches"], None, None, None, "measured"),
            row("page faults", "seen", f"{base['major_faults']:,} of them read from the disk; the time isn't known", base["minor_faults"] + base["major_faults"], None, None, None, "measured")]

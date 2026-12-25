@@ -44,7 +44,7 @@ class Arithmetic(unittest.TestCase):
 
     def test_a_disturbed_run_is_made_again_and_its_time_isnt_looked_at(self):
         def c(ready, seconds):
-            return {"runnable": 100 + ready, "cpu_user": 90, "cpu_system": 10, "p_user": 90, "p_system": 10, "seconds": seconds}
+            return {"runnable": ready, "cpu_user": 90, "cpu_system": 10, "p_user": 90, "p_system": 10, "seconds": seconds}
         some = iter([c(50, 1), c(0, 9), c(20, 2), c(2, 5)])
         best = []
         got, _, n = causal.calm(lambda: (next(some), None), best)

@@ -139,12 +139,6 @@ class Whole(unittest.TestCase):
         for a, b in zip(steps, steps[1:]):
             self.assertAlmostEqual(a.b, b.a, 6)
 
-    def test_time_on_a_core_is_no_waiting_for_one(self):
-        """One busy thread on a Mac: 1.551 s long, 1.446 s on a core, and 1.543 s "runnable" by macOS's count. It waited 0.097 s and not 1.543 s."""
-        base = {"runnable": round(1.543 / R.TICK), "cpu_user": round(1.418 / R.TICK), "cpu_system": round(.028 / R.TICK), "chosen_switches": 0, "forced_switches": 0}
-        self.assertAlmostEqual(R.in_line(base["runnable"], base["cpu_user"], base["cpu_system"]) * R.TICK, .097, 3)
-        self.assertEqual(R.in_line(5, 4, 3), 0)
-
     def test_a_program_that_fails_is_an_error(self):
         with self.assertRaisesRegex(Exception, "code 3"):
             self.why(self.exe, "fail")

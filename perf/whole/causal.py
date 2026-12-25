@@ -316,9 +316,9 @@ def named(row, want) -> bool:
 
 def disturbed(c) -> float:
     """How much of a run's processor time was lost to other programs: time threads stood ready without a core, and time on the efficient cores. From the kernel's
-    counts and not from how long the run took, so choosing by it favours no answer. macOS counts a running thread as ready too."""
+    counts and not from how long the run took, so choosing by it favours no answer. `runnable` is the waiting alone: explain.counted takes the running out."""
     cpu = c.get("cpu_user", 0) + c.get("cpu_system", 0)
-    return (R.in_line(c["runnable"], cpu, 0) + max(0, cpu - c["p_user"] - c["p_system"])) / cpu if cpu else 0.0
+    return (c["runnable"] + max(0, cpu - c["p_user"] - c["p_system"])) / cpu if cpu else 0.0
 
 
 def calm(go, best) -> tuple:
