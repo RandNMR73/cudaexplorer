@@ -3,8 +3,19 @@
 Says why a C or C++ function, or a whole program, is slow on this Mac. It needs an Apple chip and the full Xcode; no root, and the
 file isn't changed.
 
-    python3 explorer.py why sum.c:average         # one function, with made-up inputs
+    python3 explorer.py why sum.c:average         # one function
     python3 explorer.py why program.c             # a file with a main, as it is, threads included
+
+## One function: its real run first
+
+- **The file has a `main`:** the function is explained inside the program's own run, with its real arguments and data. The shares count its own
+  time only, from all its callers together; what it calls, and its waits for locks, aren't in them.
+- **There is no `main`, the run hardly gets to the function, or you give a size (`--set n=1000000`):** it is called on its own. Inputs you
+  didn't give are made up, and the answer's first sentence says so, with the amount of data. In the record: `workload.made_up`, `workload.bytes`.
+  When a real run was tried first, the answer says why it wasn't used.
+- **The program ends with an error:** that is the answer, and nothing is explained with made-up inputs in its place. Give a size to look at the function on its own.
+
+A function that the compiler would merge into its callers is kept apart for this, and the answer says that too.
 
 ## Where the numbers come from
 
@@ -27,21 +38,28 @@ A wait gets at most its count times its measured cost. Waits overlap in this cor
 gets its part. If they come to less, the rest is `unexplained`.
 
 A load that misses both the page tables and the first cache pays for both, so each cause gets its own count times its own price: a first-level
-page-table miss about 7 cycles, a page walk about 32, a line from the second cache about 17. Those prices moved between calibrations (page
+page-table miss 6 cycles, a page walk about 32, a line from the second cache about 17. Those prices moved between calibrations (page
 walks by a third, shared lines and locks by 30%, others by 5 to 15%), so a price is a range: time left over may still belong to the events that
 were counted, up to the top of their ranges. When the first two causes are closer than that, the answer names both and says so.
 
 Which line is slow is one question, which data is another. When a whole program waits for memory or its threads share lines, `python3 explorer.py data FILE` names the array, the struct and
 the field, and says what another layout would do: [LAYOUT.md](LAYOUT.md).
 
-`branch` is wrong guesses. `frontend` is the cycles in which no instruction arrived although the guesses were right, which is what many short jumps
+The counter of page walks also counts those that the core began after a wrong guess and threw away. Nobody waited for them, so no more walks are priced than
+first-level misses of finished instructions. When a program follows pointers, the load and its misses are one wait, and share what time there is.
+
+`branch` is wrong guesses, with the time to undo what was started after them. `frontend` is the cycles in which no instruction arrived although the guesses were right, which is what many short jumps
 cost. A wrong guess leaves about 9.8 such cycles itself (measured with a loop of random branches); those stay with `branch`.
 
 A function's cycles are taken on performance cores only, even when the system moves the thread: macOS counts the two kinds of core apart.
 
+Loads and stores have units of their own but also a limit together: calibrated with eight loads and four stores a turn, 3.84 a cycle, where the
+units alone would allow 4.9. Loads and stores in pairs can take longer still (four of each took 2.7 cycles, and the model says 2.1); that is not modelled.
+
 **The predicted range.** Low: the fewest cycles the same operations could take on this chip's units, and never more than the other causes leave;
 less two standard errors when there are few samples. For several threads it is in time, so it also leaves out what the threads lost to other
-programs and to efficiency cores. High: an assumption, that a fair try removes at least 40% of the cause.
+programs and to efficiency cores. High: an assumption, that a fair try removes at least 40% of the cause in the one loop that has most of it. For
+`sharing`, `sync`, `imbalance` and `system`, which belong to the threads or the system and not to a loop, it is 40% of the whole cause.
 
 ## Energy
 
@@ -96,6 +114,14 @@ lost most samples twice, or more of the time couldn't be checked than the first 
   A program that takes about as many cycles an instruction as yours can't be told apart this way.
 - On a very busy Mac (a load of 40 or more on 8 cores) Xcode's recorder loses samples, sometimes all of them. The tool then records once more, and
   says so if that fails too. Such a load also changes the program: threads that rarely run together rarely fight over a line.
+- Two loops that take turns faster than the samples come (every 500 us) can't have counters of their own: each count goes through both. Their time is
+  still sampled apart, and when the replayed turns of each add up to the instructions of a call, those are used for each loop's own rate. Misses and
+  wrong guesses stay an average of both. In a whole program, and in loops that share their lines, nothing is done about it.
+- Taking a sample runs 7,500 to 12,000 instructions inside the system, in the counts of the thread it interrupts. In code that waits for memory that
+  is a third of what a sample counts. 7,500 are taken off each one, but never more than half of it.
+- Several cores at full work can slow one another down in bursts, even with all data in the first cache: a turn of the loop of `waves.c` takes 5.4 cycles
+  on one core and mostly on four, but for some milliseconds at a time 9 to 10 on all of them, at the same clock. Separate processes do it too. No
+  counter found here shows it, so that time is unexplained.
 - Most of the wait is Xcode's recorder starting and saving. When a function is one loop whose instructions account for its exact cycles to within
   5%, nothing is left for a counter to explain, so nothing is recorded and the full answer takes a second or two. Pass `--record` to record anyway.
   The loop also has to move the bytes a call moved: a vector loop and the one for its leftover elements have the same lines and can take the same
@@ -109,7 +135,7 @@ lost most samples twice, or more of the time couldn't be checked than the first 
 - A program is run three times in a sandbox (four when samples were lost): recorded, plain, and with its addresses watched. It can't write outside a temporary folder, use the
   network or read your home folder, so a program that needs its data files fails; the answer names the file and prints a command that runs it with `why --run`, beside its data.
 - A function's arguments must be numbers or pointers to numbers. For others, give a file with a `main` that calls it.
-- Made-up sizes fit in the first cache. Give your own (`n=1000000`) to see what memory costs.
+- Made-up sizes fit in the first cache, though the function may reach more data by itself. Give your own (`n=1000000`) to see what memory costs.
 - Not covered on their own: x86, Python, C++ templates and methods (time spent in them is seen when a function or `main` that calls them is explained), OpenMP, Grand Central Dispatch, and programs with several source files.
 
 ## Flags
@@ -119,6 +145,12 @@ lost most samples twice, or more of the time couldn't be checked than the first 
 - `--flags='...'` comes after those, so yours win. Relative places are looked up from the folder you are in, then from the file's.
 - With no `-O`, it is `-O3`, and the answer says so when the project's own flags have none. With no `-std`, a C++ file gets the newest of C++20, C++14 and C++98 that it compiles with.
 - The close-up views build the same file with its project's flags too, but choose `-O` and the processor themselves.
+
+## Changed since the runs below, and not graded
+
+The explanation of a function inside its real run, two new costs (a stored value that is handed over sooner than its full price, and atomic
+updates one after another) and a price for loading a just stored value that competes with the counted waits. The 40 tuned programs were not run again with these.
+`planted/cases.json` has 15 new held-out programs. They have never been run.
 
 ## Known gaps
 
@@ -135,6 +167,23 @@ expected cause and none crashed. These programs were used to develop the tool, s
 | `stations.c` | right three times, each time "too close to say": page look-ups and waiting for the step before took 53 and 36%, 50 and 38%, 54 and 35% | 0.5%, 0.2%, 0.4% | 8 to 7, 7 to 8, 8 to 7 | the prices of these events are only known to about 20% of the time |
 | `triangle.c` | right, but "Not reliable" | 0.0% | 8 to 11 | its threads were kept off the cores for 28% of their time |
 | `tree.c` (not one of the 40) | **miss**: wrong cause in runs 2 and 3. Expected memory; memory and page look-ups took 36 and 36%, 33 and 35%, 28 and 38%, "too close to say" every time | 4.6%, 8.1%, 5.3% | 9, 9 to 8, 6 to 8 | most steps of the search probably need both, and the prices aren't known well enough to rank them |
+
+Changed since that run, on 24 December, and not run again on the 40. All of it was measured on a busy Mac (load 40 to 90), by counts of cycles and events:
+
+- `stations.c`: the calibration's chase through 1,000 pages nearly filled the first cache, so lines that had been pushed out made a first-level page miss look
+  like 7.1 cycles. With 400 pages and short tries it is 6.0, the same six times. One run now names page look-ups alone: 51%, and 38% for the step before.
+- `tree.c`: three things. 78 page walks were counted for every 1,000 instructions, but only 14 first-level misses by instructions that finished: the rest followed
+  wrong guesses, and in a chase without wrong guesses the two counters agree (0.81 and 0.80 a step). With that alone memory came first, but 19% was unexplained.
+  Undoing a wrong guess took 17 to 18 cycles in three runs (`MAP_REWIND`), where the price, from a small loop, has about 5: the more was started after the guess, the more
+  there is to undo. That is now counted, as `branch`. And samples that ended in the few instructions around the loop got no memory time, though the loop had run
+  in each of them; they now count with it. One run at load 78 to 89 then gave memory 53%, wrong guesses 19%, page look-ups 14% and 0.3% unexplained. The waits
+  that were counted come to a little more than the time there is, so they share it: the 0.3% says that they are enough, not that each is exact.
+- `differ.c` stays as it is. The model says 1.0 cycles a turn. The same call on the same data took 1.08 to 1.43, most often 1.25. A guess: the time is in how the core hands
+  ready instructions to its units, which differs from call to call. Nothing counted here shows that, and no cause in the format means it.
+- `grades.c` stays as it is. With marks in a short repeating order each path costs 1.04, 1.53 or 2.03 cycles, where the model has about 1.1 for the mix, so the gap is
+  probably in how quickly instructions arrive. Counting the jumps taken was tried and dropped: a program that touches few pages can do without the page counter that is
+  in the way, but the jump counter gave 1.0 a turn where the code has 2, and explained nothing. No counter here shows a cycle in which only some of the
+  instructions arrived.
 
 Two programs had a gap on a busy Mac only. Load is the likely reason, not a proven one: how samples are checked also changed between the two commits.
 
@@ -218,6 +267,9 @@ exit 1
 
 Changed since, and not graded: how the replay covers a program whose costly loop comes after a long preparation. Before, such a loop could get the rate of
 the preparation, or no cause at all: `at = next[at]` through 32 MB, after a shuffle of 8 million numbers, was 91% `unexplained`.
+A long chain of steps in code without a loop, or inside one long turn, is now `dependency`. It was `compute` before: 4,000 lines of `x = x * K + 1` got "96%
+useful work, at the limit", and the same steps in four separate chains took a quarter of the cycles. `settle.c`, `tone.c` and `panel.c` (healthy) were
+planted for it, and were written and tried while fixing it, so they are tuned.
 Also how samples are checked. The check was left out when over 10% of a thread's cycles were on efficiency cores, and at a load of 224 to 258 `maze.c` was
 given the wrong cause with nothing `unexplained`. Mixing another program's work into kept recordings gave the same wrong answer, and now doesn't.
 

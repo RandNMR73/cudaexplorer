@@ -18,7 +18,7 @@ to try. It is JSON:
 | `backend` | the name of its folder in `perf/backends` |
 | `target` | `{name, detail}`: the exact machine (`name` is what tells two machines apart when records are compared) and how the code was built for it. Optional `load`: the machine's load before and after, and `cores`, how many it has, so that a page can say when others kept it busy. `reliable: false`: don't act on this answer |
 | `subject` | `{file, function, digest}`: what was measured, with a digest of the source |
-| `workload` | `{inputs, generated}`: the sizes and values used, and whether the tool made them up |
+| `workload` | `{inputs, generated}`: the sizes and values used, and whether the tool made them up. Optional: `made_up`, a list of sentences on what was made up; `bytes`, the data the work reached; `part`, the subject's part of the time when it was looked at inside a longer run |
 | `metric` | `{name, unit, value, low, high, samples, source}`: the headline cost, with its spread |
 | `limit` | `{value, unit, reason, source}` or `null`: the least this machine could take for this work, and which resource sets it |
 | `causes` | list of `{id, share, source, evidence}`, and `detail` for the hardware's own name for it (`NoC congestion`); the shares and `unexplained` add up to 1 |

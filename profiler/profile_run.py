@@ -10,6 +10,7 @@ from __future__ import annotations
 import atexit
 import collections
 import contextlib
+import functools
 import json
 import os
 import re
@@ -125,6 +126,28 @@ def plan(body, rows, run_by=None) -> dict:
             "times": "once" if once or row["runs"] == 1 else "twice" if how == "twice" else "twice, or three times if the recording fails"}
 
 
+@functools.lru_cache(64)
+def _called_with(path, function, flags, changed) -> str:
+    got = subprocess.run([sys.executable, str(CLI.parent / "backends/cpu/source.py"), path, function, flags], env=environment(), stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
+    return got.stdout.strip() if got.returncode == 0 else ""
+
+
+def called_with(path, function, flags=None) -> str:
+    """What the profiler would call it with, asked of the profiler: real, nothing, lengths or values. Empty when it can't say. Runs a compiler over the file, not the file."""
+    try:
+        return _called_with(str(path), function, (flags or "").strip(), path.stat().st_mtime_ns)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+ARGUMENTS = {
+    "lengths": "The profiler makes up the arguments, small enough for the fastest cache. If your program works on more data, give its size, or this can't show what memory costs.",
+    "values": "The profiler makes up the arguments. If the time depends on them, give your own.",
+    "nothing": "It takes no arguments, so it is called as it is. Whatever your program prepares for it beforehand won't be there.",
+    "real": "",
+    "": "The profiler may have to make up the arguments, small enough for the fastest cache. The answer says so if it did."}
+
+
 def plan_function(file, function, sizes, rows, since, flags=None) -> dict:
     """The same for one function of a file, which says why its lines are slow. The profiler builds it and calls it; the person's program isn't run."""
     path, row = Path(file), next((r for r in rows if r["name"] == "cpu" and Path(file).suffix in r["suffixes"]), None)
@@ -144,14 +167,15 @@ def plan_function(file, function, sizes, rows, since, flags=None) -> dict:
     named = f"{path}:{function}" if function else str(path)
     argv = ["why", "--on", "cpu", *([f"--flags={flags.strip()}"] if flags and flags.strip() else []), *(x for w in got for x in ("--set", w)), named]
     notes = ["The file has changed since this answer. This looks at it as it is now."] if path.stat().st_mtime > since else []
-    if function and not whole and not got:
-        notes.append("The profiler makes up the arguments, small enough for the fastest cache. If your program works on more data, give its size, or this can't show what memory costs.")
+    given = "real" if whole else "sizes" if got else called_with(path, function, flags) if function else "file"
+    if ARGUMENTS.get(given):
+        notes.append(ARGUMENTS[given])
     why = "" if row["ready"] else f"{row['title']} can't run here: {row['why']} {row['setup']}".strip()
     return {"program": named, "shown": shlex.join(["why", *argv[3:]]), "folder": str(path.parent), "argv": argv, "notes": notes, "why": why, "free": not why,
-            "what": (f"Builds {path.name} by itself and runs its main three or four times, without the arguments your program had." if whole else
+            "what": (f"Builds {path.name} by itself and runs its main three or four times, without the arguments your program had" + ("." if whole else f", and looks at {function} there.") if given == "real" else
                      f"Builds {path.name} by itself and runs it, or calls its function again and again when it has no main, for some seconds." if not function else
                      f"Builds {path.name} by itself and calls {function} again and again for some seconds.") + " It can't use the network, read your home folder or write outside a temporary folder.",
-            "terminal": f"python3 {shlex.quote(str(CLI.parents[1] / 'explorer.py'))} {shlex.join(argv)}", "times": "three or four times" if whole else "again and again" if function else "several times"}
+            "terminal": f"python3 {shlex.quote(str(CLI.parents[1] / 'explorer.py'))} {shlex.join(argv)}", "times": "three or four times" if given == "real" else "again and again" if function else "several times"}
 
 
 class Job:

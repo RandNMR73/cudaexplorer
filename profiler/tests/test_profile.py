@@ -254,6 +254,22 @@ class Plan(unittest.TestCase):
         with self.assertRaises(run.Refused):
             run.plan_function(str(SCRIPT), "f", "", ROWS, 1)
 
+    @unittest.skipUnless(sys.platform == "darwin", "the CPU profiler reads C with a Mac's compiler")
+    def test_made_up_arguments_are_only_mentioned_when_there_are_any(self):
+        table = "float table[4096][4096];\nfloat columns(void) { float s = 0; for (int j = 0; j < 4096; j++) for (int i = 0; i < 4096; i++) s += table[i][j]; return s; }\n"
+        for name, code, function, says, what in (
+                ("none.c", table, "columns", "It takes no arguments", "calls columns again and again"),
+                ("lengths.c", "float add(const float *v, int n) { float s = 0; for (int i = 0; i < n; i++) s += v[i]; return s; }\n", "add", "fastest cache", "calls add again and again"),
+                ("values.c", "float square(float x) { return x * x; }\n", "square", "makes up the arguments. If", "calls square again and again"),
+                ("real.c", table + "int main(void) { return columns() > 0; }\n", "columns", None, "runs its main three or four times"),
+                ("broken.c", "float half(float x) { return x / ; }\n", "half", "may have to make up", "calls half again and again")):
+            with self.subTest(name):
+                c = HERE / name
+                c.write_text(code)
+                got = run.plan_function(str(c), function, "", ROWS, time.time() + 9)
+                self.assertEqual(len(got["notes"]), 1 if says else 0, got["notes"])
+                self.assertIn(says or "", "".join(got["notes"]))
+                self.assertIn(what, got["what"])
     def test_a_file_is_looked_into_and_a_script_is_run(self):
         c, py = HERE / "dot.c", HERE / "slow.py"
         c.write_text("double dot(double *a, int n) { return a[n - 1]; }\n")

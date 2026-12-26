@@ -132,6 +132,8 @@ def steps(kept, tried=(), metric=None) -> list[dict]:
 
     `at_most` is arithmetic and no prediction: a cause with 40% of the time can't save more than 40%, and less when the backend says that less of
     it is on the path from start to end. A cause made of several parts has a ceiling for each, and advice about one part has that part's.
+    `alone` is that arithmetic. A change can also make the rest quicker, as when a loop without its chain becomes vector: where a prediction says so,
+    `at_most` goes as far as the prediction does, so the two never disagree. The order is by `alone`, which is what is known.
     `metric` is the cost to count from, when it was timed more often than the answer was.
     """
     rec, rows = kept["record"], []
@@ -144,12 +146,13 @@ def steps(kept, tried=(), metric=None) -> list[dict]:
         chain = max((x["at_most"]["saves"] for a in rec["advice"] if a["cause"] == c["id"] and a.get("chain") and (x := advised(a, c, rec, f))), default=0)
         most = chain or min(c["share"], max(known)) if known and not c.get("parts") else c["share"]         # without parts, less than the share means that the rest overlaps other work
         where = places(kept, c)
+        reach = max([most, *(1 - a["predicted"]["low"] for a in advice if a["predicted"])])
         rows.append({"id": c["id"], "name": c.get("detail"), "share": c["share"], "source": c["source"], "evidence": c["evidence"], "where": where,
                      "unit": None if c.get("cut") else unit_of(rec["units"], c["id"]),
                      "parts": [{"name": p["name"], "source": p["source"], "at_most": at_most(p["share"], f["metric"])} for p in c.get("parts") or [] if p["share"] >= 0.01],
-                     "advice": advice, "at_most": at_most(most, f["metric"]), "closer": closeups.closer(kept, c["id"], where) if most >= 0.05 else [],
+                     "advice": advice, "alone": most, "at_most": at_most(reach if reach > most + 0.005 else most, f["metric"]), "closer": closeups.closer(kept, c["id"], where) if most >= 0.05 else [],
                      "tried": [{"n": a["n"], "note": a["note"], "verdict": a["verdict"]} for a in tried if a["cause"] == c["id"]]})
-    return sorted(rows, key=lambda r: (r["id"] == "unexplained" and bool(rec.get("rest")), -r["at_most"]["saves"]))          # time known to be useful work comes last
+    return sorted(rows, key=lambda r: (r["id"] == "unexplained" and bool(rec.get("rest")), -r["alone"]))          # time known to be useful work comes last
 
 
 def advised(a, cause, rec, f) -> dict | None:
@@ -1086,11 +1089,14 @@ def steps_text(todo, caveats=(), bold=lambda s: s) -> list[str]:
     rows, spots, left, held = todo["next"], todo["lines"], todo["limits"], todo["metric"]["name"] == PEAK if "metric" in todo else todo.get("aim") == "memory"
     what = "peak memory" if held else todo.get("by", "time")
     num = (lambda v: flames.F.amount(v, "B")) if held else cli.num
-    out = [bold("What to do next"), "  The most is arithmetic, not a prediction: a cause can't save more than the " + ("memory it holds." if held else what + " it has.")]
+    most = "memory it holds" if held else what + " it has"
+    out = [bold("What to do next"), *cli.wrap(f"The most is arithmetic, not a prediction: a cause can't save more than the {most}" + ("." if held or what != "time" else ", unless the change also makes the rest quicker."), "  ")]
     for i, r in enumerate(rows[:6], 1):
         m = r["at_most"]
-        out += ["", *cli.wrap(f"{r['id']}: {cli.part(r['share'])} of the {what}" + (f" ({r['source']})" if r["source"] else "") + (f", {cli.part(m['saves'])} on the path from start to end" if m["saves"] < r["share"] - 0.005 else "") + f". The most it can save is {cli.part(m['saves'])}: from here to {num(m['cost'])}{'' if held else ' ' + m['unit']}"
-                              + (f", {cli.times(m['times'])} as fast." if m["times"] and what == "time" else "."), f"  {i}. ")]
+        alone = r.get("alone", m["saves"])
+        out += ["", *cli.wrap(f"{r['id']}: {cli.part(r['share'])} of the {what}" + (f" ({r['source']})" if r["source"] else "") + (f", {cli.part(alone)} on the path from start to end" if alone < r["share"] - 0.005 else "") + f". The most it can save is {cli.part(m['saves'])}: from here to {num(m['cost'])}{'' if held else ' ' + m['unit']}"
+                              + (f", {cli.times(m['times'])} as fast." if m["times"] and what == "time" else ".")
+                              + (f" That is more than its own {cli.part(alone)}: the change could make the rest quicker too." if m["saves"] > alone + 0.005 else ""), f"  {i}. ")]
         out += cli.wrap((f"{r['name']}: " if r["name"] else "") + r["evidence"], "     ")
         if r["where"]:
             out += cli.columns([["   at", f"{cli.text(Path(str(w['file'])).name)}:{w['line']}", cli.part(w["share"]), w["text"] or ""] for w in r["where"]], right=(2,))
