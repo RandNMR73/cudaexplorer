@@ -1,0 +1,1650 @@
+{
+ "id": "groq-lpu",
+ "name": "Groq LPU (first generation)",
+ "maker": "Groq",
+ "kind": "accelerator",
+ "page": null,
+ "about": "Groq's first chip, which its papers call the TSP and its products GroqChip 1. It has no caches, no DRAM and no cores in the usual sense: columns of memory, vector, matrix and switch units, with data streaming sideways past them and instructions moving upwards. The compiler fixes the cycle of everything. Later LPUs aren't described here. Nothing was measured on this Mac: each number says who published it.",
+ "units": [
+  {
+   "id": "hemi",
+   "name": "Hemisphere",
+   "parent": null,
+   "count": 2,
+   "about": "East and west halves, with the vector unit between them."
+  },
+  {
+   "id": "mem",
+   "name": "Memory slice",
+   "parent": "hemi",
+   "count": 44,
+   "about": "A column of 20 tiles with 2.5 MiB. Each reads or writes whole 320-byte vectors."
+  },
+  {
+   "id": "mxm",
+   "name": "Matrix plane",
+   "parent": "hemi",
+   "count": 2,
+   "about": "A 320x320 array of multiply-adds that holds its weights."
+  },
+  {
+   "id": "sxm",
+   "name": "Switch unit (SXM)",
+   "parent": "hemi",
+   "count": 1,
+   "about": "Moves data between lanes: shifts, permutes, transposes and padding."
+  },
+  {
+   "id": "vxm",
+   "name": "Vector unit (VXM)",
+   "parent": null,
+   "count": 1,
+   "about": "In the middle of the chip: a 4x4 mesh of ALUs in every lane."
+  },
+  {
+   "id": "lanes",
+   "name": "Superlane",
+   "parent": null,
+   "count": 20,
+   "about": "A row through the whole chip, 16 lanes wide. It is the shortest vector."
+  },
+  {
+   "id": "sr",
+   "name": "Stream registers",
+   "parent": null,
+   "count": null,
+   "about": "A chain across the chip. What is in them moves on by one place in every cycle."
+  },
+  {
+   "id": "icu",
+   "name": "Instruction queues",
+   "parent": null,
+   "count": 144,
+   "about": "One for each unit that can be given work. Each is a separate stream of instructions."
+  },
+  {
+   "id": "c2c",
+   "name": "Chip links (C2C)",
+   "parent": null,
+   "count": 16,
+   "about": "Direct links to other chips, four lanes each. Sends are scheduled like any other instruction."
+  },
+  {
+   "id": "host",
+   "name": "Host link",
+   "parent": null,
+   "count": 1,
+   "about": "PCIe to the CPU, with a small copy engine."
+  }
+ ],
+ "facts": [
+  {
+   "unit": null,
+   "name": "Clock",
+   "value": 900,
+   "unit_of": "MHz",
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/81d0c45ed70a10f1804bbd82f2d0076af1186ff0.pdf",
+   "note": "ISCA 2022 paper. "
+  },
+  {
+   "unit": null,
+   "name": "Clock in the first paper",
+   "value": 1000,
+   "unit_of": "MHz",
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "ISCA 2020 paper. Its rates are worked out for this. Products run at 900 MHz."
+  },
+  {
+   "unit": null,
+   "name": "Process",
+   "value": "14 nm",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf"
+  },
+  {
+   "unit": null,
+   "name": "Transistors",
+   "value": "26.8 billion",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf"
+  },
+  {
+   "unit": null,
+   "name": "Die",
+   "value": "25 x 29 mm",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "ISCA 2020 paper. "
+  },
+  {
+   "unit": null,
+   "name": "Peak, int8",
+   "value": 750,
+   "unit_of": "TOP/s",
+   "kind": "documented",
+   "source": "https://hc34.hotchips.org/assets/program/conference/day2/Machine%20Learning/HotChips34%20-%20Groq%20-%20Abts%20-%20final.pdf",
+   "note": "Hot Chips 2022 slides. About, at 900 MHz."
+  },
+  {
+   "unit": null,
+   "name": "Peak, int8, first paper",
+   "value": 820,
+   "unit_of": "TOP/s",
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "ISCA 2020 paper. At 1 GHz."
+  },
+  {
+   "unit": null,
+   "name": "Peak, float16",
+   "value": 184,
+   "unit_of": "TFLOP/s",
+   "kind": "modelled",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/81d0c45ed70a10f1804bbd82f2d0076af1186ff0.pdf",
+   "note": "Worked out: two products of [1x160] by [160x320] a cycle, two operations each, at 900 MHz."
+  },
+  {
+   "unit": null,
+   "name": "Power of a chip",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "Read: Groq's ISCA papers of 2020 and 2022 and its slides of 2020 and 2022. The first paper plots power by layer; the slides give only a whole box."
+  },
+  {
+   "unit": null,
+   "name": "Power of a box of 8 cards",
+   "value": 3.3,
+   "unit_of": "kW",
+   "kind": "documented",
+   "source": "https://mlhardware.github.io/2020/groq.pdf",
+   "note": "The most, by Groq's slides."
+  },
+  {
+   "unit": null,
+   "name": "Who schedules",
+   "value": "the compiler, to the cycle",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "ISCA 2020 paper. No arbiters, caches or predictors. A program takes the same time on every run, input and output over PCIe aside."
+  },
+  {
+   "unit": null,
+   "name": "Area spent on control",
+   "value": "under 3%",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://hc34.hotchips.org/assets/program/conference/day2/Machine%20Learning/HotChips34%20-%20Groq%20-%20Abts%20-%20final.pdf",
+   "note": "Hot Chips 2022 slides. "
+  },
+  {
+   "unit": null,
+   "name": "Error checking",
+   "value": "one wrong bit fixed, two found",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "ISCA 2020 paper. 9 check bits for 128 bits of data. They travel with the data and are checked where it is used."
+  },
+  {
+   "unit": "icu",
+   "name": "Instructions at once",
+   "value": 144,
+   "unit_of": "",
+   "kind": "documented",
+   "source": "https://hc34.hotchips.org/assets/program/conference/day2/Machine%20Learning/HotChips34%20-%20Groq%20-%20Abts%20-%20final.pdf",
+   "note": "Hot Chips 2022 slides. One a cycle from each queue, like one very wide instruction."
+  },
+  {
+   "unit": "icu",
+   "name": "One fetch",
+   "value": 640,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "ISCA 2020 paper. The compiler puts fetches into each stream itself. A queue must never run dry."
+  },
+  {
+   "unit": "icu",
+   "name": "Fetching at full rate",
+   "value": 2.25,
+   "unit_of": "TiB/s",
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "ISCA 2020 paper. Taken from the memory's bandwidth, at 1 GHz."
+  },
+  {
+   "unit": "icu",
+   "name": "Memory kept for code",
+   "value": "several slices",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "ISCA 2020 paper. The compiler sets them aside, so they don't hold weights."
+  },
+  {
+   "unit": "icu",
+   "name": "Barrier over the whole chip",
+   "value": 35,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "ISCA 2020 paper. Needed once, at the start of a program."
+  },
+  {
+   "unit": "icu",
+   "name": "Longest single wait",
+   "value": 65,
+   "unit_of": "us",
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "ISCA 2020 paper. One NOP counts up to 16 bits of cycles, at 1 GHz."
+  },
+  {
+   "unit": "lanes",
+   "name": "Vector length",
+   "value": "16 to 320 bytes",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "ISCA 2020 paper. In steps of a superlane. Rows that aren't used can be switched off to save power."
+  },
+  {
+   "unit": "lanes",
+   "name": "Climb of an instruction",
+   "value": 20,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "ISCA 2020 paper. It starts in the lowest tile and reaches the next one a cycle later. The data is staggered to match."
+  },
+  {
+   "unit": "sr",
+   "name": "Streams",
+   "value": 64,
+   "unit_of": "in each lane",
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "ISCA 2020 paper. 32 going east and 32 going west, a byte each. A float32 takes four."
+  },
+  {
+   "unit": "sr",
+   "name": "One hop",
+   "value": 1,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "ISCA 2020 paper. The time of a trip is the distance. Placing data near its unit is part of the schedule."
+  },
+  {
+   "unit": "sr",
+   "name": "Bandwidth",
+   "value": 20,
+   "unit_of": "TiB/s",
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "ISCA 2020 paper. At 1 GHz, both directions."
+  },
+  {
+   "unit": "sr",
+   "name": "Bandwidth at 900 MHz",
+   "value": 18.4,
+   "unit_of": "TB/s",
+   "kind": "modelled",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "64 streams x 320 lanes x 1 byte x 900 MHz."
+  },
+  {
+   "unit": "mem",
+   "name": "Whole chip",
+   "value": 220,
+   "unit_of": "MiB",
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "ISCA 2020 paper. "
+  },
+  {
+   "unit": "mem",
+   "name": "Bandwidth of all slices",
+   "value": 55,
+   "unit_of": "TiB/s",
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "ISCA 2020 paper. At 1 GHz: 88 slices x 2 banks x 320 bytes."
+  },
+  {
+   "unit": "mem",
+   "name": "Bandwidth of all slices, other figure",
+   "value": 80,
+   "unit_of": "TB/s",
+   "kind": "documented",
+   "source": "https://hc34.hotchips.org/assets/program/conference/day2/Machine%20Learning/HotChips34%20-%20Groq%20-%20Abts%20-%20final.pdf",
+   "note": "Hot Chips 2022 slides. Another slide in the same set says 55. The product figure of 80 isn't explained."
+  },
+  {
+   "unit": "mem",
+   "name": "Banks to use at once",
+   "value": 176,
+   "unit_of": "",
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "ISCA 2020 paper. The compiler sees the bank bit and keeps a read and a write apart."
+  },
+  {
+   "unit": "mem",
+   "name": "Slow case: read and write in one bank",
+   "value": "not possible in one cycle",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "ISCA 2020 paper. The memory has one real port in each bank. The compiler moves one of them."
+  },
+  {
+   "unit": "mem",
+   "name": "Stride",
+   "value": "doesn't matter",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://hc34.hotchips.org/assets/program/conference/day2/Machine%20Learning/HotChips34%20-%20Groq%20-%20Abts%20-%20final.pdf",
+   "note": "Hot Chips 2022 slides. "
+  },
+  {
+   "unit": "mem",
+   "name": "Slow case: big models",
+   "value": "spread over many chips",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/81d0c45ed70a10f1804bbd82f2d0076af1186ff0.pdf",
+   "note": "ISCA 2022 paper. There is no DRAM beside the chip. The paper's largest system joins 10,440 chips for over 2 TB."
+  },
+  {
+   "unit": "mem",
+   "name": "Slow case: tensors in one slice",
+   "value": "one vector a cycle",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "ISCA 2020 paper. Operands that are needed together must lie in different slices."
+  },
+  {
+   "unit": "mxm",
+   "name": "Weights in a plane",
+   "value": 102400,
+   "unit_of": "",
+   "kind": "documented",
+   "source": "https://hc34.hotchips.org/assets/program/conference/day2/Machine%20Learning/HotChips34%20-%20Groq%20-%20Abts%20-%20final.pdf",
+   "note": "Hot Chips 2022 slides. 320x320 of 8 bits. float16 uses two planes' worth of bytes for 160x320."
+  },
+  {
+   "unit": "mxm",
+   "name": "Multiply-adds, int8",
+   "value": 409600,
+   "unit_of": "per cycle",
+   "kind": "documented",
+   "source": "https://hc34.hotchips.org/assets/program/conference/day2/Machine%20Learning/HotChips34%20-%20Groq%20-%20Abts%20-%20final.pdf",
+   "note": "Hot Chips 2022 slides. All four planes."
+  },
+  {
+   "unit": "mxm",
+   "name": "Loading all planes",
+   "value": "under 40 cycles",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "ISCA 2020 paper. Reading and travel included."
+  },
+  {
+   "unit": "mxm",
+   "name": "Loading a plane",
+   "value": 20,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://hc34.hotchips.org/assets/program/conference/day2/Machine%20Learning/HotChips34%20-%20Groq%20-%20Abts%20-%20final.pdf",
+   "note": "Hot Chips 2022 slides. 16 vectors of 320 bytes a cycle."
+  },
+  {
+   "unit": "mxm",
+   "name": "Product",
+   "value": 20,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://hc34.hotchips.org/assets/program/conference/day2/Machine%20Learning/HotChips34%20-%20Groq%20-%20Abts%20-%20final.pdf",
+   "note": "Hot Chips 2022 slides. Fully pipelined, so a new row enters every cycle."
+  },
+  {
+   "unit": "mxm",
+   "name": "Result",
+   "value": "int32 or float32",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "ISCA 2020 paper. Rounded once, at the end."
+  },
+  {
+   "unit": "mxm",
+   "name": "Use of the peak on large products",
+   "value": "80% or more",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/81d0c45ed70a10f1804bbd82f2d0076af1186ff0.pdf",
+   "note": "ISCA 2022 paper. Measured by Groq on [2304x4096] by [4096xN], N from 1,376 to 3,500."
+  },
+  {
+   "unit": "mxm",
+   "name": "Slow case: sizes that aren't multiples of 320",
+   "value": "part of the plane idles",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "ISCA 2020 paper. ResNet-50's channels are powers of two, so 256 of 320 rows and columns work. That is 64% of a plane."
+  },
+  {
+   "unit": "mxm",
+   "name": "Slow case: weights that keep changing",
+   "value": "bound by loading",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "ISCA 2020 paper. The left slope of the paper's roofline. Reuse a set of weights for many rows."
+  },
+  {
+   "unit": "mxm",
+   "name": "Slow case: weights streamed from the host",
+   "value": 570,
+   "unit_of": "GB/s needed",
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/81d0c45ed70a10f1804bbd82f2d0076af1186ff0.pdf",
+   "note": "ISCA 2022 paper. In column order. In row order the same product needs 3.7 GB/s, which PCIe can carry."
+  },
+  {
+   "unit": "vxm",
+   "name": "ALUs",
+   "value": 5120,
+   "unit_of": "",
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "ISCA 2020 paper. 16 in each of 320 lanes."
+  },
+  {
+   "unit": "vxm",
+   "name": "Work of one ALU",
+   "value": "one 32-bit or four int8 operations a cycle",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://hc34.hotchips.org/assets/program/conference/day2/Machine%20Learning/HotChips34%20-%20Groq%20-%20Abts%20-%20final.pdf",
+   "note": "Hot Chips 2022 slides. "
+  },
+  {
+   "unit": "vxm",
+   "name": "Peak, 32 bits",
+   "value": 4.6,
+   "unit_of": "TOP/s",
+   "kind": "modelled",
+   "source": "https://hc34.hotchips.org/assets/program/conference/day2/Machine%20Learning/HotChips34%20-%20Groq%20-%20Abts%20-%20final.pdf",
+   "note": "5,120 at 900 MHz."
+  },
+  {
+   "unit": "vxm",
+   "name": "Chains",
+   "value": "results pass from ALU to ALU",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "ISCA 2020 paper. Without going back to memory. Long chains of steps can use up the 16 ALUs."
+  },
+  {
+   "unit": "vxm",
+   "name": "Status flags",
+   "value": "none",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "ISCA 2020 paper. Saturating and wrapping forms of add and multiply take their place."
+  },
+  {
+   "unit": "sxm",
+   "name": "Permuters and shifters",
+   "value": 320,
+   "unit_of": "lanes",
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "ISCA 2020 paper. "
+  },
+  {
+   "unit": "sxm",
+   "name": "Transposes at once",
+   "value": 4,
+   "unit_of": "of 16x16",
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "ISCA 2020 paper. Two in each hemisphere. Each takes 16 streams in and 16 out, a quarter of all streams."
+  },
+  {
+   "unit": "sxm",
+   "name": "Distributors",
+   "value": 4,
+   "unit_of": "per hemisphere",
+   "kind": "documented",
+   "source": "https://hc34.hotchips.org/assets/program/conference/day2/Machine%20Learning/HotChips34%20-%20Groq%20-%20Abts%20-%20final.pdf",
+   "note": "Hot Chips 2022 slides. They rearrange, repeat or zero the 16 bytes of a superlane."
+  },
+  {
+   "unit": "sxm",
+   "name": "Slow case: transposes",
+   "value": "16 streams in, 16 out",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "ISCA 2020 paper. They compete with operands for streams and memory slices."
+  },
+  {
+   "unit": "c2c",
+   "name": "Pins, both ways",
+   "value": 3.84,
+   "unit_of": "Tbit/s",
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "ISCA 2020 paper. 16 links x 4 lanes x 30 Gbit/s."
+  },
+  {
+   "unit": "c2c",
+   "name": "Networking",
+   "value": 480,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "https://hc34.hotchips.org/assets/program/conference/day2/Machine%20Learning/HotChips34%20-%20Groq%20-%20Abts%20-%20final.pdf",
+   "note": "Hot Chips 2022 slides. "
+  },
+  {
+   "unit": "c2c",
+   "name": "Speed in use",
+   "value": 100,
+   "unit_of": "Gbit/s per link",
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/81d0c45ed70a10f1804bbd82f2d0076af1186ff0.pdf",
+   "note": "ISCA 2022 paper. 25 for each lane, though 30 is possible."
+  },
+  {
+   "unit": "c2c",
+   "name": "Links in the 2022 system",
+   "value": 11,
+   "unit_of": "of 16",
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/81d0c45ed70a10f1804bbd82f2d0076af1186ff0.pdf",
+   "note": "ISCA 2022 paper. 7 inside a node and 4 beyond it."
+  },
+  {
+   "unit": "c2c",
+   "name": "Smallest message",
+   "value": 320,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/81d0c45ed70a10f1804bbd82f2d0076af1186ff0.pdf",
+   "note": "ISCA 2022 paper. 328 on the wire, 97.5% useful."
+  },
+  {
+   "unit": "c2c",
+   "name": "One link inside a node",
+   "value": 217,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/81d0c45ed70a10f1804bbd82f2d0076af1186ff0.pdf",
+   "note": "ISCA 2022 paper. About, on average. 209 to 228 over 100,000 tries."
+  },
+  {
+   "unit": "c2c",
+   "name": "One hop, pipelined",
+   "value": 722,
+   "unit_of": "ns",
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/81d0c45ed70a10f1804bbd82f2d0076af1186ff0.pdf",
+   "note": "ISCA 2022 paper. "
+  },
+  {
+   "unit": "c2c",
+   "name": "All-reduce over 256 chips",
+   "value": 2.1,
+   "unit_of": "us",
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/81d0c45ed70a10f1804bbd82f2d0076af1186ff0.pdf",
+   "note": "ISCA 2022 paper. Three hops. The worst case, before bandwidth counts."
+  },
+  {
+   "unit": "c2c",
+   "name": "Full-speed group",
+   "value": 264,
+   "unit_of": "chips",
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/81d0c45ed70a10f1804bbd82f2d0076af1186ff0.pdf",
+   "note": "ISCA 2022 paper. 33 nodes of 8, three hops across. About 50 GB/s for each chip to anywhere."
+  },
+  {
+   "unit": "c2c",
+   "name": "Largest system",
+   "value": 10440,
+   "unit_of": "chips",
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/81d0c45ed70a10f1804bbd82f2d0076af1186ff0.pdf",
+   "note": "ISCA 2022 paper. 145 racks of 72, five hops. About 14 GB/s for each chip."
+  },
+  {
+   "unit": "c2c",
+   "name": "Flow control",
+   "value": "none",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/81d0c45ed70a10f1804bbd82f2d0076af1186ff0.pdf",
+   "note": "ISCA 2022 paper. No back pressure: the compiler knows when each vector arrives. A clash is a bug in the schedule, not a delay."
+  },
+  {
+   "unit": "c2c",
+   "name": "Taking a longer way round",
+   "value": "helps above 8 kB",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/81d0c45ed70a10f1804bbd82f2d0076af1186ff0.pdf",
+   "note": "ISCA 2022 paper. Messages are spread over several paths. Smaller ones are better sent straight."
+  },
+  {
+   "unit": "c2c",
+   "name": "Errors",
+   "value": "fixed in flight, never sent again",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/81d0c45ed70a10f1804bbd82f2d0076af1186ff0.pdf",
+   "note": "ISCA 2022 paper. What can't be fixed makes the software run the work again."
+  },
+  {
+   "unit": "c2c",
+   "name": "Clocks between chips",
+   "value": "compared every 256 cycles",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/81d0c45ed70a10f1804bbd82f2d0076af1186ff0.pdf",
+   "note": "ISCA 2022 paper. Programs add small waits now and then to take up the drift."
+  },
+  {
+   "unit": "host",
+   "name": "PCIe",
+   "value": "Gen4 x16",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/81d0c45ed70a10f1804bbd82f2d0076af1186ff0.pdf",
+   "note": "ISCA 2022 paper. "
+  },
+  {
+   "unit": "host",
+   "name": "Slow case: input and output",
+   "value": "the only part whose time varies",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/81d0c45ed70a10f1804bbd82f2d0076af1186ff0.pdf",
+   "note": "ISCA 2022 paper. 24,240 runs of BERT-Large all ended within 1,300 us, 99% within 1,225. The spread came from PCIe."
+  },
+  {
+   "unit": null,
+   "name": "Estimate of the compiler",
+   "value": "within 2%",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/81d0c45ed70a10f1804bbd82f2d0076af1186ff0.pdf",
+   "note": "ISCA 2022 paper. Of the measured time on BERT-Large."
+  },
+  {
+   "unit": null,
+   "name": "Batch of one",
+   "value": "full speed",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "ISCA 2020 paper. ResNet-50: 20,400 images a second, 49 us each. Nothing waits for a batch to fill."
+  },
+  {
+   "unit": null,
+   "name": "Shapes that change",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "Read: Groq's ISCA papers of 2020 and 2022 and its slides of 2020 and 2022. They say every cycle is fixed when compiling, not what happens to a new shape."
+  },
+  {
+   "unit": null,
+   "name": "Gain from planning data movement",
+   "value": 26,
+   "unit_of": "%",
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/81d0c45ed70a10f1804bbd82f2d0076af1186ff0.pdf",
+   "note": "ISCA 2022 paper. Against a compiler that only balanced operations between chips."
+  },
+  {
+   "unit": null,
+   "name": "Slow case: gaps between steps",
+   "value": "units idle while a pipeline fills and drains",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "ISCA 2020 paper. Overlapping layers by placing tensors in other slices saved about 5,500 cycles on ResNet-50."
+  },
+  {
+   "unit": null,
+   "name": "Atomics",
+   "value": "none described",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+   "note": "ISCA 2020 paper. Every write has its cycle, so nothing needs to be guarded."
+  }
+ ],
+ "memory": [
+  {
+   "id": "host",
+   "name": "Memory of the host",
+   "kind": "main",
+   "next": null,
+   "about": "The CPU's memory, over PCIe. Used to load a model and to pass inputs and results.",
+   "size": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/81d0c45ed70a10f1804bbd82f2d0076af1186ff0.pdf",
+    "note": "It depends on the host."
+   },
+   "bandwidth": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/81d0c45ed70a10f1804bbd82f2d0076af1186ff0.pdf",
+    "note": "The paper says PCIe Gen4 x16, without a rate."
+   },
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/81d0c45ed70a10f1804bbd82f2d0076af1186ff0.pdf",
+    "note": "Read: Groq's ISCA papers of 2020 and 2022 and its slides of 2020 and 2022. None gives a time."
+   }
+  },
+  {
+   "id": "sram",
+   "name": "On-chip memory",
+   "kind": "scratchpad",
+   "next": "host",
+   "about": "One flat memory that holds weights, data and code. Nothing is cached, and the compiler picks slice, bank and address.",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "88 slices in one address space."
+   },
+   "shared_by": {
+    "value": 144,
+    "unit": "instruction queues",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "Any unit can use it through streams."
+   },
+   "size": {
+    "value": 230686720,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf"
+   },
+   "banks": {
+    "value": 176,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "Two in each of 88 slices."
+   },
+   "line": {
+    "value": 320,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "One vector. A single word is 16 bytes."
+   },
+   "bandwidth": {
+    "value": 55,
+    "unit": "TiB/s",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "At 1 GHz. Slides say 55 and 80 TB/s."
+   },
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "Read: Groq's ISCA papers of 2020 and 2022 and its slides of 2020 and 2022. They say it is fixed, not how many cycles."
+   }
+  },
+  {
+   "id": "iq",
+   "name": "Instruction queues",
+   "kind": "buffer",
+   "next": "sram",
+   "about": "Hold the next instructions of one unit. The compiler refills them.",
+   "holds": "instructions",
+   "count": {
+    "value": 144,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf"
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf"
+   },
+   "line": {
+    "value": 640,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "One fetch."
+   },
+   "size": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "Read: Groq's ISCA papers of 2020 and 2022 and its slides of 2020 and 2022. Only the size of a fetch is given."
+   },
+   "bandwidth": {
+    "value": 16,
+    "unit": "bytes/cycle",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "For each queue at the full rate."
+   }
+  }
+ ],
+ "cores": [
+  {
+   "id": "tsp",
+   "name": "LPU",
+   "about": "The whole chip works as one core with 144 instruction streams in step.",
+   "order": "in"
+  }
+ ],
+ "pipeline": [
+  {
+   "id": "fetch",
+   "core": "tsp",
+   "stage": "front",
+   "name": "Fetch",
+   "kind_of": "rule",
+   "next": [
+    "iq"
+   ],
+   "takes": [
+    "all"
+   ],
+   "about": "No unit decides to fetch. The program carries its own fetch instructions, ahead of need.",
+   "cases": [
+    {
+     "text": "A queue that runs empty",
+     "says": "unknown",
+     "kind": "unknown",
+     "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+     "note": "The paper says it must never happen, not what follows."
+    }
+   ]
+  },
+  {
+   "id": "iq",
+   "core": "tsp",
+   "stage": "front",
+   "name": "Instruction queues",
+   "kind_of": "queue",
+   "next": [
+    "climb"
+   ],
+   "takes": [
+    "all"
+   ],
+   "about": "Each starts one instruction a cycle, or counts a wait.",
+   "count": {
+    "value": 144,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "The slides of 2020 list 88 for memory, 28 switch, 16 vector, 12 matrix and 6 link, which makes 150. The paper says 144."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "instructions/cycle",
+    "kind": "documented",
+    "source": "https://hc34.hotchips.org/assets/program/conference/day2/Machine%20Learning/HotChips34%20-%20Groq%20-%20Abts%20-%20final.pdf",
+    "note": "The first paper says one or more."
+   },
+   "size": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "Read: Groq's ISCA papers of 2020 and 2022 and its slides of 2020 and 2022. None gives the depth."
+   },
+   "order": "in"
+  },
+  {
+   "id": "sync",
+   "core": "tsp",
+   "stage": "front",
+   "name": "Sync and Notify",
+   "kind_of": "rule",
+   "next": [
+    "iq"
+   ],
+   "takes": [
+    "sync"
+   ],
+   "about": "One queue wakes all the others, so that every stream starts in the same cycle.",
+   "cases": [
+    {
+     "text": "Units after the first barrier",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+     "note": "They stay in step without another one."
+    }
+   ]
+  },
+  {
+   "id": "climb",
+   "core": "tsp",
+   "stage": "front",
+   "name": "Climb through the tiles",
+   "kind_of": "width",
+   "next": [
+    "sr"
+   ],
+   "takes": [
+    "all"
+   ],
+   "about": "An instruction visits 20 tiles, one a cycle, and each works on 16 lanes.",
+   "count": {
+    "value": 20,
+    "unit": "tiles",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf"
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "instruction queues",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf"
+   },
+   "latency": {
+    "value": 20,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "From the first tile to the last."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "instructions/cycle",
+    "kind": "documented",
+    "source": "https://hc34.hotchips.org/assets/program/conference/day2/Machine%20Learning/HotChips34%20-%20Groq%20-%20Abts%20-%20final.pdf"
+   }
+  },
+  {
+   "id": "sr",
+   "core": "tsp",
+   "stage": "middle",
+   "name": "Stream registers",
+   "kind_of": "table",
+   "next": [
+    "mem",
+    "vxm",
+    "mxmw",
+    "mxm",
+    "sxm",
+    "c2c"
+   ],
+   "takes": [
+    "read",
+    "write",
+    "vector",
+    "matrix",
+    "weights",
+    "permute",
+    "transpose",
+    "send"
+   ],
+   "about": "In place of a register file. A value is at one spot for one cycle and is gone unless a unit takes it.",
+   "count": {
+    "value": 64,
+    "unit": "streams",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "In each lane."
+   },
+   "shared_by": {
+    "value": 144,
+    "unit": "instruction queues",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "All units on the chip."
+   },
+   "width": {
+    "value": 320,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf"
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "A hop."
+   },
+   "size": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "Read: Groq's ISCA papers of 2020 and 2022 and its slides of 2020 and 2022. The drawings number the places between units, without a total."
+   }
+  },
+  {
+   "id": "hazard",
+   "core": "tsp",
+   "stage": "middle",
+   "name": "Conflicts",
+   "kind_of": "rule",
+   "next": [],
+   "takes": [
+    "all"
+   ],
+   "about": "The hardware checks nothing. The compiler makes sure that two values never need one place.",
+   "cases": [
+    {
+     "text": "Two units that write one stream at one place and time",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+     "note": "The later unit overwrites the value that was passing."
+    }
+   ]
+  },
+  {
+   "id": "mem",
+   "core": "tsp",
+   "stage": "back",
+   "name": "Memory slices",
+   "kind_of": "unit",
+   "next": [
+    "sr"
+   ],
+   "takes": [
+    "read",
+    "write",
+    "gather"
+   ],
+   "about": "Each reads and writes a whole vector a cycle, if the two are in different banks.",
+   "count": {
+    "value": 88,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf"
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "instruction queues",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "Each has its own."
+   },
+   "width": {
+    "value": 320,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "accesses/cycle",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "One read and one write."
+   },
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "Read: Groq's ISCA papers of 2020 and 2022 and its slides of 2020 and 2022. The paper names the parameter, not its value."
+   }
+  },
+  {
+   "id": "vxm",
+   "core": "tsp",
+   "stage": "back",
+   "name": "Vector ALUs",
+   "kind_of": "unit",
+   "next": [
+    "sr"
+   ],
+   "takes": [
+    "vector",
+    "special",
+    "convert"
+   ],
+   "about": "16 in each lane, which can be chained.",
+   "count": {
+    "value": 16,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "In each lane, and as many queues."
+   },
+   "shared_by": {
+    "value": 320,
+    "unit": "lanes",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "One instruction for all of them."
+   },
+   "width": {
+    "value": 320,
+    "unit": "lanes",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "vectors/cycle",
+    "kind": "documented",
+    "source": "https://hc34.hotchips.org/assets/program/conference/day2/Machine%20Learning/HotChips34%20-%20Groq%20-%20Abts%20-%20final.pdf",
+    "note": "Of 32 bits, or four of int8."
+   },
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "Read: Groq's ISCA papers of 2020 and 2022 and its slides of 2020 and 2022. They say one or more cycles by operation, without a table."
+   }
+  },
+  {
+   "id": "mxmw",
+   "core": "tsp",
+   "stage": "back",
+   "name": "Weight buffer",
+   "kind_of": "table",
+   "next": [
+    "mxm"
+   ],
+   "takes": [
+    "weights"
+   ],
+   "about": "The next weights can be brought in while the current ones work.",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "One for each plane."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "plane",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf"
+   },
+   "size": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "Read: Groq's ISCA papers of 2020 and 2022 and its slides of 2020 and 2022. None gives its size."
+   },
+   "latency": {
+    "value": 20,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://hc34.hotchips.org/assets/program/conference/day2/Machine%20Learning/HotChips34%20-%20Groq%20-%20Abts%20-%20final.pdf",
+    "note": "To load a plane."
+   }
+  },
+  {
+   "id": "mxm",
+   "core": "tsp",
+   "stage": "back",
+   "name": "Matrix planes",
+   "kind_of": "unit",
+   "next": [
+    "acc"
+   ],
+   "takes": [
+    "matrix",
+    "matrix16"
+   ],
+   "about": "One vector goes in and 320 sums come out every cycle.",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf"
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf"
+   },
+   "width": {
+    "value": 320,
+    "unit": "int8",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "For float16, 160."
+   },
+   "latency": {
+    "value": 20,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://hc34.hotchips.org/assets/program/conference/day2/Machine%20Learning/HotChips34%20-%20Groq%20-%20Abts%20-%20final.pdf"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "vectors/cycle",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "Each plane."
+   }
+  },
+  {
+   "id": "acc",
+   "core": "tsp",
+   "stage": "end",
+   "name": "Accumulators",
+   "kind_of": "unit",
+   "next": [
+    "sr"
+   ],
+   "takes": [
+    "matrix",
+    "matrix16"
+   ],
+   "about": "Add up results that take more than one pass.",
+   "count": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "Read: Groq's ISCA papers of 2020 and 2022 and its slides of 2020 and 2022. They draw them on each result stream, without a count."
+   },
+   "width": {
+    "value": 32,
+    "unit": "bits",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "int32 or float32."
+   },
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "Read: Groq's ISCA papers of 2020 and 2022 and its slides of 2020 and 2022. None gives cycles."
+   }
+  },
+  {
+   "id": "sxm",
+   "core": "tsp",
+   "stage": "back",
+   "name": "Switch unit",
+   "kind_of": "unit",
+   "next": [
+    "sr"
+   ],
+   "takes": [
+    "permute",
+    "transpose"
+   ],
+   "about": "The only way to move data between lanes.",
+   "count": {
+    "value": 2,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "One in each hemisphere."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf"
+   },
+   "width": {
+    "value": 320,
+    "unit": "lanes",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "transposes/cycle",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "In each hemisphere, of 16x16."
+   },
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "Read: Groq's ISCA papers of 2020 and 2022 and its slides of 2020 and 2022. None gives cycles."
+   }
+  },
+  {
+   "id": "c2c",
+   "core": "tsp",
+   "stage": "back",
+   "name": "Links to other chips",
+   "kind_of": "unit",
+   "next": [
+    "sr"
+   ],
+   "takes": [
+    "send"
+   ],
+   "about": "Send and Receive move one vector at a planned cycle.",
+   "count": {
+    "value": 16,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf"
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf"
+   },
+   "width": {
+    "value": 4,
+    "unit": "lanes",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf"
+   },
+   "latency": {
+    "value": 217,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/81d0c45ed70a10f1804bbd82f2d0076af1186ff0.pdf",
+    "note": "About, to a chip in the same node."
+   },
+   "rate": {
+    "value": 12.5,
+    "unit": "GB/s",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/81d0c45ed70a10f1804bbd82f2d0076af1186ff0.pdf",
+    "note": "100 Gbit/s."
+   }
+  }
+ ],
+ "work": [
+  {
+   "id": "read",
+   "core": "tsp",
+   "name": "Read a vector",
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "Read: Groq's ISCA papers of 2020 and 2022 and its slides of 2020 and 2022. They say each instruction has a fixed time known to the compiler, without listing them."
+   },
+   "rate": {
+    "value": 88,
+    "unit": "vectors/cycle",
+    "kind": "modelled",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "One from each slice. The streams carry 64."
+   },
+   "example": "Read a,s"
+  },
+  {
+   "id": "write",
+   "core": "tsp",
+   "name": "Write a vector",
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "Read: Groq's ISCA papers of 2020 and 2022 and its slides of 2020 and 2022. They say each instruction has a fixed time known to the compiler, without listing them."
+   },
+   "rate": {
+    "value": 88,
+    "unit": "vectors/cycle",
+    "kind": "modelled",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "One to each slice, beside a read in the other bank."
+   },
+   "example": "Write a,s"
+  },
+  {
+   "id": "gather",
+   "core": "tsp",
+   "name": "Gather and scatter",
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "Read: Groq's ISCA papers of 2020 and 2022 and its slides of 2020 and 2022. They say each instruction has a fixed time known to the compiler, without listing them."
+   },
+   "rate": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "Addresses come from a stream. Read: Groq's ISCA papers of 2020 and 2022 and its slides of 2020 and 2022. None gives a rate."
+   },
+   "example": "Gather s, map"
+  },
+  {
+   "id": "vector",
+   "core": "tsp",
+   "name": "32-bit add or multiply",
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "Read: Groq's ISCA papers of 2020 and 2022 and its slides of 2020 and 2022. They say each instruction has a fixed time known to the compiler, without listing them."
+   },
+   "rate": {
+    "value": 5120,
+    "unit": "operations/cycle",
+    "kind": "documented",
+    "source": "https://hc34.hotchips.org/assets/program/conference/day2/Machine%20Learning/HotChips34%20-%20Groq%20-%20Abts%20-%20final.pdf"
+   }
+  },
+  {
+   "id": "vector8",
+   "core": "tsp",
+   "name": "int8 add or multiply",
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "Read: Groq's ISCA papers of 2020 and 2022 and its slides of 2020 and 2022. They say each instruction has a fixed time known to the compiler, without listing them."
+   },
+   "rate": {
+    "value": 20480,
+    "unit": "operations/cycle",
+    "kind": "modelled",
+    "source": "https://hc34.hotchips.org/assets/program/conference/day2/Machine%20Learning/HotChips34%20-%20Groq%20-%20Abts%20-%20final.pdf",
+    "note": "5,120 ALUs with four each."
+   }
+  },
+  {
+   "id": "special",
+   "core": "tsp",
+   "name": "exp, tanh, 1/sqrt",
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "Read: Groq's ISCA papers of 2020 and 2022 and its slides of 2020 and 2022. They say each instruction has a fixed time known to the compiler, without listing them."
+   },
+   "rate": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "They are single instructions. Read: Groq's ISCA papers of 2020 and 2022 and its slides of 2020 and 2022. None gives a rate."
+   },
+   "example": "RSqrt"
+  },
+  {
+   "id": "convert",
+   "core": "tsp",
+   "name": "Change of type",
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "Read: Groq's ISCA papers of 2020 and 2022 and its slides of 2020 and 2022. They say each instruction has a fixed time known to the compiler, without listing them."
+   },
+   "rate": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "Read: Groq's ISCA papers of 2020 and 2022 and its slides of 2020 and 2022. None gives a rate."
+   }
+  },
+  {
+   "id": "matrix",
+   "core": "tsp",
+   "name": "Matrix product, int8",
+   "latency": {
+    "value": 20,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://hc34.hotchips.org/assets/program/conference/day2/Machine%20Learning/HotChips34%20-%20Groq%20-%20Abts%20-%20final.pdf"
+   },
+   "rate": {
+    "value": 409600,
+    "unit": "multiply-adds/cycle",
+    "kind": "documented",
+    "source": "https://hc34.hotchips.org/assets/program/conference/day2/Machine%20Learning/HotChips34%20-%20Groq%20-%20Abts%20-%20final.pdf"
+   },
+   "example": "ABC, ACC"
+  },
+  {
+   "id": "matrix16",
+   "core": "tsp",
+   "name": "Matrix product, float16",
+   "latency": {
+    "value": 20,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://hc34.hotchips.org/assets/program/conference/day2/Machine%20Learning/HotChips34%20-%20Groq%20-%20Abts%20-%20final.pdf",
+    "note": "The slide gives one figure for both types."
+   },
+   "rate": {
+    "value": 102400,
+    "unit": "multiply-adds/cycle",
+    "kind": "modelled",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/81d0c45ed70a10f1804bbd82f2d0076af1186ff0.pdf",
+    "note": "Two products of 160 by 160x320. A quarter of int8."
+   }
+  },
+  {
+   "id": "weights",
+   "core": "tsp",
+   "name": "Load weights",
+   "latency": {
+    "value": 20,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://hc34.hotchips.org/assets/program/conference/day2/Machine%20Learning/HotChips34%20-%20Groq%20-%20Abts%20-%20final.pdf"
+   },
+   "rate": {
+    "value": 16,
+    "unit": "vectors/cycle",
+    "kind": "documented",
+    "source": "https://hc34.hotchips.org/assets/program/conference/day2/Machine%20Learning/HotChips34%20-%20Groq%20-%20Abts%20-%20final.pdf",
+    "note": "Into one plane."
+   },
+   "example": "LW, IW"
+  },
+  {
+   "id": "permute",
+   "core": "tsp",
+   "name": "Permute or shift lanes",
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "Read: Groq's ISCA papers of 2020 and 2022 and its slides of 2020 and 2022. They say each instruction has a fixed time known to the compiler, without listing them."
+   },
+   "rate": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "At full bandwidth, by the paper. Read: Groq's ISCA papers of 2020 and 2022 and its slides of 2020 and 2022. None gives a count."
+   },
+   "example": "Permute map"
+  },
+  {
+   "id": "transpose",
+   "core": "tsp",
+   "name": "Transpose 16x16",
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "Read: Groq's ISCA papers of 2020 and 2022 and its slides of 2020 and 2022. They say each instruction has a fixed time known to the compiler, without listing them."
+   },
+   "rate": {
+    "value": 4,
+    "unit": "operations/cycle",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf"
+   },
+   "example": "Transpose sg16"
+  },
+  {
+   "id": "sync",
+   "core": "tsp",
+   "name": "Barrier",
+   "latency": {
+    "value": 35,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf"
+   },
+   "example": "Sync, Notify"
+  },
+  {
+   "id": "send",
+   "core": "tsp",
+   "name": "Send a vector to another chip",
+   "latency": {
+    "value": 217,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/81d0c45ed70a10f1804bbd82f2d0076af1186ff0.pdf",
+    "note": "About, to a chip in the same node."
+   },
+   "rate": {
+    "value": 12.5,
+    "unit": "GB/s",
+    "kind": "documented",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/81d0c45ed70a10f1804bbd82f2d0076af1186ff0.pdf",
+    "note": "For each link."
+   },
+   "example": "Send, Receive"
+  }
+ ],
+ "start": {
+  "Data": "sram",
+  "Instructions": "iq"
+ }
+}
