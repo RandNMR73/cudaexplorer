@@ -132,7 +132,7 @@
    "unit_of": null,
    "kind": "documented",
    "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
-   "note": "By Chips and Cheese. With pages of 2 MB it reaches 10. They don't know why, and show the lower number only in a picture."
+   "note": "By Chips and Cheese. With pages of 2 MB it reaches 10. They don't know why."
   },
   {
    "unit": "front",
@@ -182,11 +182,38 @@
   {
    "unit": "ls",
    "name": "A store read back by a load, latency",
-   "value": null,
+   "value": 5,
    "unit_of": "cycles",
-   "kind": "unknown",
+   "kind": "documented",
    "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
-   "note": "They say it is never free, as it can be on newer Intel and AMD cores, and show the numbers only in a picture."
+   "note": "By Chips and Cheese. 5 to 6 with whole numbers, 7 to 8 with vectors. In a table that is a picture, as are the next three."
+  },
+  {
+   "unit": "ls",
+   "name": "The same when the load crosses a 64-byte line",
+   "value": 6,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+   "note": "By Chips and Cheese. 6 to 7 with whole numbers, 8 to 15 with vectors."
+  },
+  {
+   "unit": "ls",
+   "name": "A load only partly covered by a store",
+   "value": 12,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+   "note": "By Chips and Cheese. 12 to 13 with whole numbers, 13 to 14 with vectors. 14 to 19 across a line."
+  },
+  {
+   "unit": "ls",
+   "name": "Store across a 64-byte line",
+   "value": 1,
+   "unit_of": "a cycle",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+   "note": "By Chips and Cheese. Half as many as others."
   },
   {
    "unit": "ls",
@@ -194,7 +221,8 @@
    "value": "loses bandwidth or takes longer",
    "unit_of": null,
    "kind": "documented",
-   "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f",
+   "note": "Chips and Cheese still got 2 to 3 a cycle."
   },
   {
    "unit": "ls",
@@ -779,7 +807,7 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
     "by": "Chips and Cheese",
-    "note": "Only when calls lie far enough apart: they used 128 bytes. Jiajie Chen gives 32."
+    "note": "Only when calls lie far enough apart: they used 128 bytes. Jiajie Chen gives 32, and their own drawing 31."
    }
   },
   {
@@ -845,6 +873,14 @@
    "takes": [
     "zero"
    ],
+   "width": {
+    "value": 8,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+    "by": "Chips and Cheese",
+    "note": "Zeros: given as 8.03. Moves go at 4.55, or 1.16 in a chain, so most of a chain is not removed. In a picture."
+   },
    "cases": [
     {
      "text": "mov x0, #0",
@@ -992,11 +1028,41 @@
    ],
    "file": "int",
    "size": {
-    "value": null,
+    "value": 276,
     "unit": "registers",
-    "kind": "unknown",
+    "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
-    "note": "Only in a picture. They found that all kinds together stop at 448."
+    "by": "Chips and Cheese",
+    "note": "About, all there are: 244 are free for work in flight. In a picture."
+   }
+  },
+  {
+   "id": "regs_flags",
+   "name": "Flag registers",
+   "kind_of": "queue",
+   "stage": "middle",
+   "next": [
+    "wait_int0",
+    "wait_int1",
+    "wait_int2",
+    "wait_int3"
+   ],
+   "about": "The same for the results of compares.",
+   "takes": [
+    "flags"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "file": "flags",
+   "size": {
+    "value": 114,
+    "unit": "registers",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+    "by": "Chips and Cheese",
+    "note": "In a picture."
    }
   },
   {
@@ -1027,11 +1093,53 @@
    ],
    "file": "fp",
    "size": {
-    "value": null,
+    "value": 327,
     "unit": "registers",
-    "kind": "unknown",
+    "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
-    "note": "Only in a picture. They found that all kinds together stop at 448."
+    "by": "Chips and Cheese",
+    "note": "About, all there are: 295 are free for work in flight. In a picture."
+   }
+  },
+  {
+   "id": "regs_pred",
+   "name": "Predicate registers",
+   "kind_of": "queue",
+   "stage": "middle",
+   "next": [
+    "wait_int3"
+   ],
+   "about": "The same for the masks of SVE.",
+   "takes": [
+    "while"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "file": "pred",
+   "size": {
+    "value": 63,
+    "unit": "registers",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+    "by": "Chips and Cheese",
+    "note": "About, all there are: 47 are free for work in flight. In a picture."
+   }
+  },
+  {
+   "id": "regs_any",
+   "name": "Registers of all kinds",
+   "kind_of": "table",
+   "stage": "middle",
+   "about": "A limit over the three files above taken together.",
+   "size": {
+    "value": 448,
+    "unit": "registers",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+    "by": "Chips and Cheese",
+    "note": "Even a zero that needs no register counts."
    }
   },
   {
@@ -1213,11 +1321,12 @@
    ],
    "about": "Where loads and stores wait for their address.",
    "size": {
-    "value": null,
+    "value": 147,
     "unit": "ops",
-    "kind": "unknown",
+    "kind": "modelled",
     "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
-    "note": "Only in a picture."
+    "by": "Chips and Cheese",
+    "note": "87 loads and 60 stores. In a picture."
    }
   },
   {
@@ -1236,11 +1345,12 @@
     "retired"
    ],
    "size": {
-    "value": null,
+    "value": 245,
     "unit": "loads",
-    "kind": "unknown",
+    "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
-    "note": "Only in a picture."
+    "by": "Chips and Cheese",
+    "note": "In a picture."
    }
   },
   {
@@ -1258,11 +1368,12 @@
     "written"
    ],
    "size": {
-    "value": null,
+    "value": 109,
     "unit": "stores",
-    "kind": "unknown",
+    "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
-    "note": "Only in a picture."
+    "by": "Chips and Cheese",
+    "note": "In a picture."
    }
   },
   {

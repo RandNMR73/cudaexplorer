@@ -282,11 +282,22 @@
   {
    "unit": "many",
    "name": "A line passed between two of these cores",
-   "value": null,
-   "unit_of": null,
-   "kind": "unknown",
+   "value": 57,
+   "unit_of": "ns",
+   "kind": "documented",
    "source": "https://old.chipsandcheese.com/2024/12/04/examining-intels-arrow-lake-at-the-system-level/",
-   "note": "Chips and Cheese show it in a picture without numbers. They say the worst case comes near two chiplets of a Zen chip."
+   "on": "Core Ultra 9 285K",
+   "note": "By Chips and Cheese. 57 to 85, by which two. In a picture."
+  },
+  {
+   "unit": "many",
+   "name": "A line passed to a small core",
+   "value": 52,
+   "unit_of": "ns",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2024/12/04/examining-intels-arrow-lake-at-the-system-level/",
+   "on": "Core Ultra 9 285K",
+   "note": "By Chips and Cheese. 52 to 65 for most, up to 80 for the slowest large core. In a picture."
   },
   {
    "unit": "many",
@@ -718,11 +729,13 @@
     "on": "Core Ultra 9 285K"
    },
    "bandwidth": {
-    "value": null,
+    "value": 100.39,
     "unit": "GB/s",
-    "kind": "unknown",
+    "kind": "documented",
     "source": "https://old.chipsandcheese.com/2024/12/04/examining-intels-arrow-lake-at-the-system-level/",
-    "note": "They say reads come near what the memory can do, and give no number for it."
+    "by": "Chips and Cheese",
+    "note": "Read by all cores, with DDR5-6400; 87.84 written. In a picture.",
+    "on": "Core Ultra 9 285K"
    }
   }
  ],
@@ -1029,7 +1042,7 @@
     "kind": "documented",
     "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
     "by": "Chips and Cheese",
-    "note": "About, all there are, so fewer are free for work in flight."
+    "note": "About, all there are: 274 are free for work in flight."
    }
   },
   {
@@ -1065,7 +1078,7 @@
     "kind": "documented",
     "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
     "by": "Chips and Cheese",
-    "note": "About, all there are."
+    "note": "About, all there are: 390 are free for work in flight."
    }
   },
   {

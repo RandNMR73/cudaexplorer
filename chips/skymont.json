@@ -199,12 +199,12 @@
   },
   {
    "unit": "ls",
-   "name": "Store read back across a 64-byte line",
-   "value": null,
+   "name": "A 64-bit load off by 8 bytes in a 128-bit store",
+   "value": 8,
    "unit_of": "cycles",
-   "kind": "unknown",
+   "kind": "documented",
    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
-   "note": "They write that Lion Cove and Zen 5 can pass it on and don't say what this core does."
+   "note": "By Chips and Cheese. 7 to 8. In a picture."
   },
   {
    "unit": "pre",
@@ -272,11 +272,22 @@
   {
    "unit": "many",
    "name": "A line passed between two of the four cores of a group",
-   "value": null,
-   "unit_of": null,
-   "kind": "unknown",
+   "value": 22,
+   "unit_of": "ns",
+   "kind": "documented",
    "source": "https://old.chipsandcheese.com/2024/12/04/examining-intels-arrow-lake-at-the-system-level/",
-   "note": "Chips and Cheese show it in a picture without numbers and call it excellent: it doesn't leave the second cache."
+   "on": "Core Ultra 9 285K",
+   "note": "By Chips and Cheese. 22 to 24: it doesn't leave the second cache. In a picture."
+  },
+  {
+   "unit": "many",
+   "name": "A line passed to a small core of another group",
+   "value": 36,
+   "unit_of": "ns",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2024/12/04/examining-intels-arrow-lake-at-the-system-level/",
+   "on": "Core Ultra 9 285K",
+   "note": "By Chips and Cheese. 35 to 40. In a picture."
   },
   {
    "unit": "many",
@@ -626,11 +637,13 @@
     "on": "Arrow Lake desktop"
    },
    "bandwidth": {
-    "value": null,
+    "value": 100.39,
     "unit": "GB/s",
-    "kind": "unknown",
+    "kind": "documented",
     "source": "https://old.chipsandcheese.com/2024/12/04/examining-intels-arrow-lake-at-the-system-level/",
-    "note": "They say reads come near what the memory can do, and give no number for it."
+    "by": "Chips and Cheese",
+    "note": "Read by all cores, with DDR5-6400; 87.84 written. In a picture.",
+    "on": "Core Ultra 9 285K"
    }
   }
  ],
@@ -964,7 +977,11 @@
    "takes": [
     "int",
     "flags",
-    "shift"
+    "shift",
+    "mul",
+    "mulh",
+    "bits",
+    "div"
    ],
    "held": [
     "renamed",
@@ -975,8 +992,7 @@
     "unit": "micro-ops",
     "kind": "documented",
     "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
-    "by": "Chips and Cheese",
-    "note": "Which unit sits behind which scheduler isn't published. The model puts an op in the emptiest one that takes it."
+    "by": "Chips and Cheese"
    }
   },
   {
@@ -991,7 +1007,11 @@
    "takes": [
     "int",
     "flags",
-    "shift"
+    "shift",
+    "mul",
+    "mulh",
+    "bits",
+    "div"
    ],
    "held": [
     "renamed",
@@ -1017,10 +1037,7 @@
    "takes": [
     "int",
     "flags",
-    "mul",
-    "mulh",
-    "bits",
-    "div"
+    "shift"
    ],
    "held": [
     "renamed",
@@ -1042,14 +1059,11 @@
    "next": [
     "alu_d"
    ],
-   "about": "The same for the last two units.",
+   "about": "The same for two more units.",
    "takes": [
     "int",
     "flags",
-    "mul",
-    "mulh",
-    "bits",
-    "div"
+    "shift"
    ],
    "held": [
     "renamed",
@@ -1081,22 +1095,23 @@
     "issued"
    ],
    "size": {
-    "value": null,
+    "value": 54,
     "unit": "micro-ops",
-    "kind": "unknown",
+    "kind": "documented",
     "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
-    "note": "They show it only in a picture."
+    "by": "Chips and Cheese",
+    "note": "In a picture."
    }
   },
   {
    "id": "wait_fp",
-   "name": "Schedulers for vectors",
+   "name": "Scheduler for vectors",
    "kind_of": "queue",
    "stage": "back",
    "next": [
     "fpu"
    ],
-   "about": "Where vector work waits for its inputs.",
+   "about": "Where vector work waits for its inputs. A queue of about 80 stands in front of it.",
    "takes": [
     "fp",
     "fmul",
@@ -1114,26 +1129,50 @@
     "issued"
    ],
    "size": {
-    "value": null,
+    "value": 61,
     "unit": "micro-ops",
-    "kind": "unknown",
+    "kind": "documented",
     "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
-    "note": "They show it only in a picture."
+    "by": "Chips and Cheese",
+    "note": "In a picture. 24 more for the data of vector stores."
    }
   },
   {
-   "id": "wait_mem",
-   "name": "Schedulers for addresses",
+   "id": "wait_ld",
+   "name": "Scheduler for loads",
    "kind_of": "queue",
    "stage": "back",
    "next": [
-    "ld",
-    "sta"
+    "ld"
    ],
-   "about": "Where loads and stores wait for their address.",
+   "about": "Where loads wait for their address.",
    "takes": [
     "load",
-    "vload",
+    "vload"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 50,
+    "unit": "micro-ops",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese",
+    "note": "In a picture."
+   }
+  },
+  {
+   "id": "wait_st",
+   "name": "Scheduler for store addresses",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "sta"
+   ],
+   "about": "Where stores wait for their address.",
+   "takes": [
     "store",
     "vstore"
    ],
@@ -1142,11 +1181,12 @@
     "issued"
    ],
    "size": {
-    "value": null,
+    "value": 24,
     "unit": "micro-ops",
-    "kind": "unknown",
+    "kind": "documented",
     "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
-    "note": "They show it only in a picture."
+    "by": "Chips and Cheese",
+    "note": "In a picture."
    }
   },
   {
@@ -1220,19 +1260,23 @@
    "name": "Whole-number units 0 and 1",
    "kind_of": "unit",
    "stage": "back",
-   "about": "Add, logic, compare and shift. Four of the eight units shift.",
+   "about": "Add, logic, compare and shift. One multiplies.",
    "takes": [
     "int",
     "flags",
-    "shift"
+    "shift",
+    "mul",
+    "mulh",
+    "bits",
+    "div"
    ],
    "count": {
     "value": 2,
     "unit": "units",
-    "kind": "modelled",
-    "source": "https://www.hwcooling.net/en/skymont-architecture-analysed-intel-little-core-outgrows-the-big/",
-    "by": "HWCooling",
-    "note": "Eight in all, of which four shift, two multiply and two divide. How they are paired here is this page's guess."
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese",
+    "note": "In a picture. HWCooling adds that four of the eight units shift and two divide. Which ones, nobody says: the model lets one of each pair shift, and lets the two that multiply divide."
    },
    "rate": {
     "value": 1,
@@ -1247,18 +1291,23 @@
    "name": "Whole-number units 2 and 3",
    "kind_of": "unit",
    "stage": "back",
-   "about": "Add, logic, compare and shift.",
+   "about": "Add, logic, compare and shift. One multiplies.",
    "takes": [
     "int",
     "flags",
-    "shift"
+    "shift",
+    "mul",
+    "mulh",
+    "bits",
+    "div"
    ],
    "count": {
     "value": 2,
     "unit": "units",
-    "kind": "modelled",
-    "source": "https://www.hwcooling.net/en/skymont-architecture-analysed-intel-little-core-outgrows-the-big/",
-    "by": "HWCooling"
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese",
+    "note": "In a picture."
    },
    "rate": {
     "value": 1,
@@ -1273,21 +1322,19 @@
    "name": "Whole-number units 4 and 5",
    "kind_of": "unit",
    "stage": "back",
-   "about": "Add, logic and compare. One multiplies, one divides.",
+   "about": "Add, logic and compare.",
    "takes": [
     "int",
     "flags",
-    "mul",
-    "mulh",
-    "bits",
-    "div"
+    "shift"
    ],
    "count": {
     "value": 2,
     "unit": "units",
-    "kind": "modelled",
-    "source": "https://www.hwcooling.net/en/skymont-architecture-analysed-intel-little-core-outgrows-the-big/",
-    "by": "HWCooling"
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese",
+    "note": "In a picture."
    },
    "rate": {
     "value": 1,
@@ -1302,21 +1349,19 @@
    "name": "Whole-number units 6 and 7",
    "kind_of": "unit",
    "stage": "back",
-   "about": "Add, logic and compare. One multiplies, one divides.",
+   "about": "Add, logic and compare.",
    "takes": [
     "int",
     "flags",
-    "mul",
-    "mulh",
-    "bits",
-    "div"
+    "shift"
    ],
    "count": {
     "value": 2,
     "unit": "units",
-    "kind": "modelled",
-    "source": "https://www.hwcooling.net/en/skymont-architecture-analysed-intel-little-core-outgrows-the-big/",
-    "by": "HWCooling"
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese",
+    "note": "In a picture."
    },
    "rate": {
     "value": 1,
