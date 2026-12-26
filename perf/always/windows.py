@@ -83,13 +83,18 @@ class Window:
             return true - round(got)
         # macOS wakes a sleeping program together with us, to save power, so it is met at the edge of its sleep and at the start of its work too often. Two counts of the kernel limit that:
         # calls into it can't have more than its own time, and work just begun can't have more than FRESH for each time a thread was woken.
+        # A program that calls the kernel all the time always looks as if it had just begun, since each call brings its times up to date. Then the rest can't have all that is left either: those
+        # looks stand for the time between looks and chance, and what is more than that goes back.
         parts = []
         for (u, s, _, stack), new in zip(self.stacks, self.fresh):
             call = self.path_of(stack).endswith("/libsystem_kernel.dylib")
             parts.append((u + s, 0, 0) if call else (0, min(new, u + s), u + s - min(new, u + s)))
         have, left, scale = [sum(p[i] for p in parts) for i in range(3)], true, [0.0, 0.0, 0.0]
+        settled = sum(k * p[2] / (u + s) for (u, s, k, _), p in zip(self.stacks, parts) if u + s)
         for i, most in ((0, max(0, d["system"] - self.before[1])), (1, self.woken() * FRESH), (2, true)):
             rest = sum(have[i:])
+            if i == 1:
+                most = max(most, left - real * have[2] * (1 + 3 / settled ** 0.5 if settled else 1))
             scale[i] = left / rest if rest else 0.0
             if i < 2 and have[i] * scale[i] > most and rest > have[i]:
                 scale[i] = most / have[i]

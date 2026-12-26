@@ -56,7 +56,8 @@ static char live[1200];
 static _Atomic uint64_t work;
 
 static struct { uint64_t hash; uint32_t at; } slots[SLOTS];
-static struct { uintptr_t code; uint64_t id; int32_t first; } codes[4096];
+static struct { uintptr_t code; uint64_t id; } codes[4096];
+static struct { uintptr_t file; uint64_t id; } files[8];     // names that this look has read already: most calls of a thread are in few files
 static struct { uint64_t base; const char *path; uint32_t seen; } images[IMAGES];
 static uint32_t image_count;
 static os_unfair_lock image_lock = OS_UNFAIR_LOCK_INIT, file_lock = OS_UNFAIR_LOCK_INIT;
@@ -181,20 +182,24 @@ static void image_out(uint64_t pc) {
 // The number of a Python code object, written with its name the first time. 0 when it isn't one.
 static uint64_t code_out(uintptr_t code) {
     int k = (code >> 5) * 2654435761u >> 20 & 4095;
-    int32_t first = 0;
-    if (!peek(code + po_first, &first, 4)) return 0;
-    if (codes[k].code == code && codes[k].first == first) return codes[k].id;
-    uintptr_t type = 0;
-    if (!peek(code + 8, &type, 8) || type != (uintptr_t)py_code_type) return 0;
+    _Alignas(8) uint8_t copy[CODE_HEAD];
+    uintptr_t head = (uintptr_t)copy;
+    if (!peek(code, copy, sizeof copy) || word(head + 8) != (uintptr_t)py_code_type) return 0;
+    uintptr_t file = word(head + po_file);
+    int f = (file >> 4 ^ file >> 9) & 7;
+    if (files[f].file != file || !file) { files[f].file = file; files[f].id = file_id(file, 0, 1); }
+    uint64_t id = mix(made_id(code, head), files[f].id);
+    if (codes[k].code == code && codes[k].id == id) return id;
     static uint8_t buf[16384];
-    uint64_t len[3], id = mix(code, first);
+    int32_t first = *(int32_t *)(head + po_first);
+    uint64_t len[3];
     size_t l = code_text(code, buf, sizeof buf, len), w = 6 + (l + 7) / 8;
     uint64_t *e = entry(E_CODE, w);
     if (!e) return 0;
     e[0] = id; e[1] = (uint64_t)(int64_t)first; e[2] = len[0]; e[3] = len[1]; e[4] = len[2]; e[5] = py;
     memcpy(e + 6, buf, l);
     written(w);
-    codes[k].code = code; codes[k].first = first; codes[k].id = id;
+    codes[k].code = code; codes[k].id = id;
     return id;
 }
 static void add(const uint64_t *w, int native, int python, uint64_t user, uint64_t system, uint64_t fresh) {
@@ -287,6 +292,9 @@ static int look_at(int k, uint64_t since) {
         lately = x.pth_user_time + x.pth_system_time - lately;
         thread_resume(known[k].port);
         head_->stopped += mach_absolute_time() - t0;
+        // To macOS a thread that waits for a free core runs too. Stopping it adds nothing to its times, as they were brought up to date when it lost its core. It counts for nothing:
+        // else what a program does while the Mac is crowded would get more than the time it used.
+        if (!lately) return 1;
         // a leaf function's caller is only in lr: without it the function would seem to be called by its caller's caller
         if (link && native < DEEP) {
             Dl_info a, b;
@@ -298,6 +306,7 @@ static int look_at(int k, uint64_t since) {
             }
         }
     } else thread_resume(known[k].port);
+    memset(files, 0, sizeof files);
     for (int i = 0; i < frames; i++) {
         uint64_t id = code_out(raw[i * 2]);
         if (!id) continue;

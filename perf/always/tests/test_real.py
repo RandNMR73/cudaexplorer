@@ -81,6 +81,29 @@ class Real(unittest.TestCase):
                 self.assertGreater(both / total, want["first and then together at least"])
                 self.assertAlmostEqual(rows["first"] / both, a / (a + b), delta=want["within"])
 
+    def test_freed_code(self):
+        """Eight files work equally long, one after the other, and each one's code is freed before the next is made, which then often lies in the same place. Each must get its own eighth:
+        its lines and what they call. Looks stand for gaps of random length, so 250 of them are worth 125 and chance moves one recording's eighth by 0.03. Six together have 0.012,
+        and what a crowded Mac adds to one of them evens out."""
+        for k in range(8):
+            (self.tmp / f"part{k}.py").write_text("while clock() < until:\n    pass\n")
+        (self.tmp / "all.py").write_text("""import time
+for k in range(8):
+    code = compile(open(f"part{k}.py").read(), f"part{k}.py", "exec")
+    exec(code, {"until": time.thread_time() + 1, "clock": time.thread_time})
+    del code
+""")
+        jobs = [subprocess.Popen([sys.executable, str(EXPLORER), "record", "--run", sys.executable, "all.py"], cwd=self.tmp, env=self.env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for _ in range(6)]
+        self.assertEqual([p.wait(timeout=240) for p in jobs], [0] * 6)
+        from always.store import Store
+        with Store(self.tmp / "home/history.db") as s:
+            rows = s.functions(program="all.py")
+        parts = {Path(r["file"]).name: r["all"] for r in rows if r.get("file") and Path(r["file"]).name.startswith("part")}
+        self.assertEqual(sorted(parts), [f"part{k}.py" for k in range(8)], rows)
+        print("  eighths:", *[f"{parts[k] / sum(parts.values()):.3f}" for k in sorted(parts)], file=sys.stderr)
+        for k, v in parts.items():
+            self.assertAlmostEqual(v / sum(parts.values()), 1 / 8, delta=0.08, msg=parts)
+
     def test_life(self):
         """It is in status while it runs, --stop ends the recording and not the program, and nothing is left."""
         (self.tmp / "loop.py").write_text("import time\nt = time.time()\ndef spin():\n    return sum(i * i for i in range(20000))\nwhile time.time() - t < 12:\n    spin()\nprint('end')\nraise SystemExit(5)\n")

@@ -121,6 +121,22 @@ class History(unittest.TestCase):
         self.assertTrue(all(x == seen[0] for x in seen))
         self.assertEqual(len(seen[0][0]), 4 + 3 + 4 + 2)
 
+    def test_one_settled_look(self):
+        """300 looks at a program that calls the kernel all the time: 299 of them seem to have just begun, one doesn't. That one can't stand for more than its gap and chance."""
+        from always.windows import COUNTS, Window
+        for settled, most in ((1, 4 * 20e6 / 6e9), (100, 1.31 / 3)):
+            w = Window.__new__(Window)
+            none, ms = dict.fromkeys(COUNTS, 0), 1_000_000
+            w.first, w.last, w.ours_first, w.ours_last = none, dict(none, user=6000 * ms), none, none
+            w.before, w.start, w.end, w.planned, w.looks, w.switches, w.images = (0, 0), 0, 6000 * ms, 6000 * ms, 300, 0, []
+            n = 300 - settled
+            w.stacks = [(n * 20 * ms, 0, n, ((1,), ())), (settled * 20 * ms, 0, settled, ((2,), ()))]
+            w.fresh = [n * 20 * ms, 0]
+            self.assertEqual(w.scale(), 0)
+            got = [u + s for u, s, _, _ in w.stacks]
+            self.assertAlmostEqual(sum(got), 6000 * ms, delta=9)
+            self.assertLessEqual(got[1] / sum(got), most)
+
     def test_torn(self):
         s, t = self.store(), self.store("t")
         self.fill(s, 1, 3)

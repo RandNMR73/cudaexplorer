@@ -18,9 +18,10 @@ The page is `/profile/time.html` (**Over time** on the program profiler). Agents
 
 ## Recording
 
-About every 20 ms, at random moments, the recorder looks at every thread. One that is running stands for the time between looks, one that sleeps for nothing, and the sums are scaled to the processor time the
+About every 20 ms, at random moments, the recorder looks at every thread. One that has a core stands for the time between looks, one that sleeps or waits for a core for nothing, and the sums are scaled to the processor time the
 kernel counted. Work the looks can't have seen, such as threads that lived for a moment, is shown as that and isn't shared out. A few looks say little: one minute of a program that works a fifth of the
-time has some 400 at its work, so a function with half of it is known to about 5 points. It reads the
+time has some 400 at its work, so a function with half of it is known to about 5 points.
+On a crowded Mac there are fewer looks: at a load of 30 to 300, parts with 12.5% each came out at 5 to 18% in single recordings of 9 s. It reads the
 stacks of native programs and of Python 3.9, 3.11 and 3.13 to 3.15. When its own work passes its budget it looks less often. It prints its cost at the end, measured: its thread's processor time and
 instructions against the program's. On an Apple M3 a busy program paid 0.08% of its time, and one that slept nearly all of 41 s cost 0.1% of one core, which was 47% of the little it used itself.
 It sees processor time only; for waiting, memory and locks use [`why`](PERF_WHOLE.md).
