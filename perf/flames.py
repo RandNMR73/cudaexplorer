@@ -44,7 +44,7 @@ def answer(k, ident=None, by="path", find="", at=None, most=10, against=None) ->
         values, when, total, w = m["values"], m["t"], m["total"], {**w, "id": "moment", "name": f"Held {m['t']:.3g} s after the start", "unit": "B", "source": "sampled", "said": "The nearest moment that was kept."}
     rows = F.biggest(f, values, by, most, find)
     left = sum(v for _, v, _ in values) - sum(r["amount"] for r in rows)
-    return {"id": k["id"], "width": w["id"], "name": w["name"], "unit": w["unit"], "source": w["source"], "total": total, "at": when, "said": w["said"], "by": by, "rows": rows,
+    return {"id": k["id"], "width": w["id"], "name": w["name"], "unit": w["unit"], "source": w["source"], "total": total, "at": when, "said": " ".join(x for x in (w["said"], cli.record.untried_in(k["record"]["caveats"])) if x), "by": by, "rows": rows,
             "not_shown": None if by == "function" or find else F.rounded(max(0.0, left)), "error_is": "the true amount is within it 19 times in 20",
             "widths": [{"id": x["id"], "name": x["name"], "unit": x["unit"], "total": x["total"]} for x in f["widths"]], "memory": k["record"].get("memory")}
 

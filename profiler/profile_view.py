@@ -14,6 +14,7 @@ PERF = str(ROOT / "perf")
 if PERF not in sys.path:
     sys.path.append(PERF)
 import energy  # noqa: E402
+import record  # noqa: E402
 
 LABELS = {"compute": "Calculating", "scalar": "One at a time where many would fit", "dependency": "Waiting for the previous result", "l1_miss": "First-level cache misses",
           "l2_miss": "Second-level cache misses", "memory": "Memory", "tlb": "Address lookups", "branch": "Wrongly guessed branches", "frontend": "Fetching instructions",
@@ -220,7 +221,7 @@ def again(k) -> str:
 
 def flags(rec) -> list[str]:
     """What stands before everything else: that the answer isn't to be relied on, or that its causes are too close."""
-    said = [c for c in rec["caveats"] if UNSURE.match(c) or c.startswith("The program ended with an error")]
+    said = [c for c in rec["caveats"] if UNSURE.match(c) or c.startswith(("The program ended with an error", record.UNTRIED))]
     if "too close to say" in rec["answer"] and not said:
         said.append("The two largest causes are too close to say which is more, so don't start with one because it stands first.")
     if rec["target"].get("reliable") is False and not said:
@@ -291,7 +292,8 @@ def page(k, plan, command, by_energy=None) -> dict:
             "flags": flags(rec), "caveats": [c for c in rec["caveats"] if c not in flags(rec)], "groups": found, "absent": not_looked_at(k),
             "first": bottleneck(k, plan), "path": way, "lines": sorted(rec["lines"], key=lambda x: -x["share"]), "links": links(k, way["known"]),
             "next": ranked(plan["next"], command), "deeper": deeper(k), "aside": plan["aside"], "limits": plan["limits"], "own": plan["metric"],
-                  **{n: rec.get(n) for n in ("operations", "overheads", "stages", "units", "moves")}, "energy": power(k, by_energy, command)})
+                  **{n: rec.get(n) for n in ("operations", "overheads", "stages", "units", "moves", "device_time", "counters", "advice")},
+                  "series": [{n: v for n, v in s.items() if n != "points"} for s in rec.get("series") or []], "energy": power(k, by_energy, command)})
 
 
 # --- two answers ---

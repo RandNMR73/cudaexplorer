@@ -190,8 +190,8 @@
    "value": null,
    "unit_of": null,
    "kind": "unknown",
-   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/L1.md",
-   "note": "The page describes Wormhole's banks. The page on the tile says Blackhole has more L1 bandwidth, without a number."
+   "source": "https://github.com/tenstorrent/tt-metal/blob/345c4fbe5710dc5881d50fecd9b644fe060386be/tt_metal/tt-llk/docs/performance_counters/hardware_reference.md",
+   "note": "The counters see six groups of eight ports on L1, against two groups on Wormhole. Neither this page nor the documentation on L1 gives banks or bytes a cycle."
   },
   {
    "unit": "riscv",
@@ -533,7 +533,7 @@
    "unit_of": "cycles",
    "kind": "unknown",
    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/VectorUnit.md",
-   "note": "The documents give single instructions. A whole function has to be measured on a card."
+   "note": "The documents give single instructions. A whole function has to be measured on a card. tt-metal's repository keeps no table of them."
   },
   {
    "unit": "packer",
@@ -644,6 +644,33 @@
    "note": ""
   },
   {
+   "unit": "noc",
+   "name": "Read of 64 bytes from another tile",
+   "value": 373,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-metal/blob/345c4fbe5710dc5881d50fecd9b644fe060386be/tt_metal/impl/experimental/noc_estimator/latencies/noc_latencies.yaml",
+   "note": "From Tenstorrent's own measurements, in tt-metal. One read over NoC 1, there and back; 226 when the tiles share a row or a column."
+  },
+  {
+   "unit": "noc",
+   "name": "Write of 64 bytes to another tile",
+   "value": 358,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-metal/blob/345c4fbe5710dc5881d50fecd9b644fe060386be/tt_metal/impl/experimental/noc_estimator/latencies/noc_latencies.yaml",
+   "note": "From Tenstorrent's own measurements, in tt-metal. One write over NoC 0, until it is confirmed; 208 when the tiles share a row or a column."
+  },
+  {
+   "unit": "noc",
+   "name": "Slow case: stream of 64-byte writes",
+   "value": 2.6,
+   "unit_of": "bytes/cycle",
+   "kind": "modelled",
+   "source": "https://github.com/tenstorrent/tt-metal/blob/345c4fbe5710dc5881d50fecd9b644fe060386be/tt_metal/impl/experimental/noc_estimator/latencies/noc_latencies.yaml",
+   "note": "Worked out from Tenstorrent's measurement: 256 writes over NoC 0 take 6228 cycles. Writes of 1 KB reach 42 and writes of 8 KB 61."
+  },
+  {
    "unit": "dram",
    "name": "Memory",
    "value": 34359738368,
@@ -676,8 +703,26 @@
    "value": null,
    "unit_of": "GB/s",
    "kind": "unknown",
-   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/README.md",
-   "note": "Published for Wormhole (92%) but not for Blackhole. It takes a card to measure."
+   "source": "https://github.com/tenstorrent/tt-metal/blob/345c4fbe5710dc5881d50fecd9b644fe060386be/tech_reports/CCLs/CCL_bandwidth.md",
+   "note": "No figure for the whole chip. The report says that one bank measured alone gives 64 GB/s, all that its share of 512 allows."
+  },
+  {
+   "unit": "dram",
+   "name": "One tile reads one group, 4 KB at a time",
+   "value": 40.3,
+   "unit_of": "bytes/cycle",
+   "kind": "modelled",
+   "source": "https://github.com/tenstorrent/tt-metal/blob/345c4fbe5710dc5881d50fecd9b644fe060386be/tt_metal/impl/experimental/noc_estimator/latencies/noc_latencies.yaml",
+   "note": "Worked out from Tenstorrent's measurement: 256 reads over NoC 0 take 26034 cycles. Reads of 256 bytes, a slow case, reach 11."
+  },
+  {
+   "unit": "dram",
+   "name": "One group, measured",
+   "value": 64,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-metal/blob/345c4fbe5710dc5881d50fecd9b644fe060386be/tech_reports/CCLs/CCL_bandwidth.md",
+   "note": "From Tenstorrent's own measurements, in tt-metal. As much as its share of 512 GB/s allows."
   },
   {
    "unit": "ethernet",
@@ -707,6 +752,42 @@
    "note": ""
   },
   {
+   "unit": "ethernet",
+   "name": "One link, each way",
+   "value": 50,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-metal/blob/345c4fbe5710dc5881d50fecd9b644fe060386be/tech_reports/CCLs/CCL_bandwidth.md",
+   "note": "The line rate. Links in a Galaxy run at half of it, says the report."
+  },
+  {
+   "unit": "ethernet",
+   "name": "Part of the line rate that data can use",
+   "value": 96,
+   "unit_of": "%",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-metal/blob/345c4fbe5710dc5881d50fecd9b644fe060386be/tech_reports/CCLs/CCL_bandwidth.md",
+   "note": "From Tenstorrent's own measurements, in tt-metal. The rest is packet headers."
+  },
+  {
+   "unit": "ethernet",
+   "name": "One more chip on the way",
+   "value": 515,
+   "unit_of": "ns",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-metal/blob/345c4fbe5710dc5881d50fecd9b644fe060386be/tech_reports/CCLs/CCL_bandwidth.md",
+   "note": "From Tenstorrent's own measurements, in tt-metal. Routing in one dimension; 619 in two."
+  },
+  {
+   "unit": "ethernet",
+   "name": "Slow case: small collectives",
+   "value": "fixed cost first",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-metal/blob/345c4fbe5710dc5881d50fecd9b644fe060386be/tech_reports/CCLs/CCL_bandwidth.md",
+   "note": "From Tenstorrent's own measurements, in tt-metal. Starting costs microseconds whatever the size: 1.4 to launch and 0.7 to connect, then two barriers that grow by 0.64 for each chip on the way."
+  },
+  {
    "unit": "pcie",
    "name": "Link",
    "value": "PCI Express 5.0 x16",
@@ -718,11 +799,20 @@
   {
    "unit": "pcie",
    "name": "Speed to and from the host",
-   "value": null,
+   "value": 26.2,
    "unit_of": "GB/s",
-   "kind": "unknown",
-   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/PCIExpressTile/README.md",
-   "note": "The documents name the link but give no measured speed for Blackhole."
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-metal/blob/345c4fbe5710dc5881d50fecd9b644fe060386be/tech_reports/PCIe_bandwidth/PCIe_bandwidth.md",
+   "note": "From Tenstorrent's own measurements, in tt-metal. To the card in pieces of 4 MB, read off a chart for the p150. From the card about 15.8 at best, in pieces of 1 MB."
+  },
+  {
+   "unit": "pcie",
+   "name": "Slow case: 4 KB at a time from the card",
+   "value": 0.3,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-metal/blob/345c4fbe5710dc5881d50fecd9b644fe060386be/tech_reports/PCIe_bandwidth/PCIe_bandwidth.md",
+   "note": "From Tenstorrent's own measurements, in tt-metal. Read off a chart for the p150. To the card about 4.9."
   },
   {
    "unit": "l2cpu",
@@ -826,10 +916,11 @@
     "note": "4 GiB each, seen through three tiles. A p100 has 7."
    },
    "latency": {
-    "value": null,
-    "kind": "unknown",
-    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/NoC/README.md",
-    "note": "The documents give the network's delay a hop but not the memory's own."
+    "value": 481,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-metal/blob/345c4fbe5710dc5881d50fecd9b644fe060386be/tt_metal/impl/experimental/noc_estimator/latencies/noc_latencies.yaml",
+    "note": "From Tenstorrent's own measurements, in tt-metal. One 64-byte read by a tile, there and back, so the network is in it. The same over both NoCs."
    },
    "bandwidth": {
     "value": 512,
@@ -870,13 +961,13 @@
     "value": null,
     "kind": "unknown",
     "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/L1.md",
-    "note": "The page describes Wormhole's banks and ports and gives no number for Blackhole."
+    "note": "The page describes Wormhole's banks and ports and gives no number for Blackhole. tt-metal's page on the counters names six groups of eight ports and no width."
    },
    "line": {
     "value": null,
     "kind": "unknown",
     "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/L1.md",
-    "note": "The page gives the width of Wormhole's banks only."
+    "note": "The page gives the width of Wormhole's banks only. tt-metal's page on the counters names six groups of eight ports and no width."
    },
    "latency": {
     "value": 8,
@@ -889,7 +980,7 @@
     "value": null,
     "kind": "unknown",
     "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/README.md",
-    "note": "The page says Blackhole has more than Wormhole, without a number."
+    "note": "The page says Blackhole has more than Wormhole, without a number. tt-metal's page on the counters names six groups of eight ports and no width."
    }
   },
   {
@@ -965,13 +1056,13 @@
     "value": null,
     "kind": "unknown",
     "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
-    "note": "The page doesn't say how lines are placed."
+    "note": "The page doesn't say how lines are placed. tt-metal's kernel library documents and its reports don't say either."
    },
    "replacement": {
     "value": null,
     "kind": "unknown",
     "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
-    "note": "The page doesn't say."
+    "note": "The page doesn't say. tt-metal's kernel library documents and its reports don't say either."
    }
   },
   {
@@ -1019,13 +1110,13 @@
     "value": null,
     "kind": "unknown",
     "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
-    "note": "The page doesn't say how lines are placed."
+    "note": "The page doesn't say how lines are placed. tt-metal's kernel library documents and its reports don't say either."
    },
    "replacement": {
     "value": null,
     "kind": "unknown",
     "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
-    "note": "The page doesn't say."
+    "note": "The page doesn't say. tt-metal's kernel library documents and its reports don't say either."
    }
   },
   {
@@ -1066,13 +1157,13 @@
     "value": null,
     "kind": "unknown",
     "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
-    "note": "The page doesn't say how lines are placed."
+    "note": "The page doesn't say how lines are placed. tt-metal's kernel library documents and its reports don't say either."
    },
    "replacement": {
     "value": null,
     "kind": "unknown",
     "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/README.md",
-    "note": "The page doesn't say."
+    "note": "The page doesn't say. tt-metal's kernel library documents and its reports don't say either."
    },
    "coherent": {
     "value": false,
@@ -1389,7 +1480,7 @@
     "value": null,
     "kind": "unknown",
     "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/EthernetTile/L1.md",
-    "note": "The page describes Wormhole's."
+    "note": "The page describes Wormhole's. tt-metal's kernel library documents and its reports don't say either."
    }
   },
   {
@@ -1639,10 +1730,11 @@
     "note": "One address translation each."
    },
    "line": {
-    "value": null,
-    "kind": "unknown",
-    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
-    "note": "The page counts translations and doesn't give the page size."
+    "value": 4096,
+    "unit": "bytes",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/MemoryMap.md",
+    "note": "The smallest page. Pages of 2 MiB, 1 GiB and 512 GiB exist too, and the documents don't say whether an entry can hold one whole."
    },
    "ways": {
     "value": 1,
@@ -1686,10 +1778,11 @@
     "note": "One address translation each."
    },
    "line": {
-    "value": null,
-    "kind": "unknown",
-    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
-    "note": "The page counts translations and doesn't give the page size."
+    "value": 4096,
+    "unit": "bytes",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/MemoryMap.md",
+    "note": "The smallest page. Pages of 2 MiB, 1 GiB and 512 GiB exist too, and the documents don't say whether an entry can hold one whole."
    },
    "ways": {
     "value": "full",
@@ -1734,10 +1827,11 @@
     "note": "One address translation each."
    },
    "line": {
-    "value": null,
-    "kind": "unknown",
-    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/Caches.md",
-    "note": "The page counts translations and doesn't give the page size."
+    "value": 4096,
+    "unit": "bytes",
+    "kind": "modelled",
+    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/BlackholeA0/L2CPUTile/MemoryMap.md",
+    "note": "The smallest page. Pages of 2 MiB, 1 GiB and 512 GiB exist too, and the documents don't say whether an entry can hold one whole."
    },
    "ways": {
     "value": "full",

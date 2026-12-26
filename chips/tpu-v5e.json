@@ -1,0 +1,1563 @@
+{
+ "id": "tpu-v5e",
+ "name": "TPU v5e",
+ "maker": "Google",
+ "kind": "accelerator",
+ "page": null,
+ "about": "Google's small TPU of 2023: one core with four 128x128 matrix units, HBM and no caches. The compiler (XLA) plans every copy and every instruction. Nothing here was measured on this Mac: each number says who published it, and a number of another TPU names that TPU.",
+ "units": [
+  {
+   "id": "tc",
+   "name": "TensorCore",
+   "parent": null,
+   "count": 1,
+   "about": "The dense core: matrix units, a vector unit and a scalar unit around one scratchpad. One thread of instructions drives all of it."
+  },
+  {
+   "id": "mxu",
+   "name": "Matrix unit (MXU)",
+   "parent": "tc",
+   "count": 4,
+   "about": "A 128x128 systolic array. Weights sit in it while rows of the other matrix flow through."
+  },
+  {
+   "id": "vpu",
+   "name": "Vector unit (VPU)",
+   "parent": "tc",
+   "count": 1,
+   "about": "Elementwise arithmetic on whole 2D registers: 128 lanes of 8 sublanes."
+  },
+  {
+   "id": "vreg",
+   "name": "Vector registers",
+   "parent": "tc",
+   "count": 1,
+   "about": "Each holds an 8x128 tile of 32-bit words, or packed smaller ones."
+  },
+  {
+   "id": "xlu",
+   "name": "Cross-lane unit (XLU)",
+   "parent": "tc",
+   "count": null,
+   "about": "Moves data between lanes: transposes, permutes and reductions along the last axis."
+  },
+  {
+   "id": "spu",
+   "name": "Scalar unit",
+   "parent": "tc",
+   "count": 1,
+   "about": "Fetches and hands out every instruction, runs control flow, works out addresses and starts copies."
+  },
+  {
+   "id": "vmem",
+   "name": "Vector memory (VMEM)",
+   "parent": "tc",
+   "count": 1,
+   "about": "The scratchpad that all arithmetic reads and writes. The compiler decides what is in it."
+  },
+  {
+   "id": "smem",
+   "name": "Scalar memory (SMEM)",
+   "parent": "tc",
+   "count": 1,
+   "about": "A small scratchpad for loop counters, indices and conditions."
+  },
+  {
+   "id": "dma",
+   "name": "Copy engines (DMA)",
+   "parent": "tc",
+   "count": null,
+   "about": "Copy blocks between HBM and the scratchpads while the units compute."
+  },
+  {
+   "id": "hbm",
+   "name": "HBM",
+   "parent": null,
+   "count": 1,
+   "about": "Stacked DRAM. No unit computes on it directly: everything is copied to a scratchpad first."
+  },
+  {
+   "id": "ici",
+   "name": "Chip links (ICI)",
+   "parent": null,
+   "count": 4,
+   "about": "Direct links to the nearest chips. They don't pass through the hosts."
+  },
+  {
+   "id": "host",
+   "name": "Host link",
+   "parent": null,
+   "count": 1,
+   "about": "PCIe to the CPU that feeds the chip."
+  }
+ ],
+ "facts": [
+  {
+   "unit": null,
+   "name": "Peak, bf16",
+   "value": 197,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://docs.cloud.google.com/tpu/docs/v5e"
+  },
+  {
+   "unit": null,
+   "name": "Peak, int8",
+   "value": 393,
+   "unit_of": "TOP/s",
+   "kind": "documented",
+   "source": "https://docs.cloud.google.com/tpu/docs/v5e"
+  },
+  {
+   "unit": null,
+   "name": "Peak, int8",
+   "value": 394,
+   "unit_of": "TOP/s",
+   "kind": "documented",
+   "source": "https://docs.jax.dev/en/latest/pallas/tpu/hardware.html",
+   "note": "JAX's hardware table. Google's own page says 393."
+  },
+  {
+   "unit": null,
+   "name": "Peak, int4",
+   "value": 788,
+   "unit_of": "TOP/s",
+   "kind": "documented",
+   "source": "https://docs.jax.dev/en/latest/pallas/tpu/hardware.html",
+   "note": "Twice int8."
+  },
+  {
+   "unit": null,
+   "name": "Peak, FP8",
+   "value": "not offered",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.jax.dev/en/latest/pallas/tpu/hardware.html",
+   "note": "JAX's table has no FP8 rate for v5e, and its Pallas page says FP8 products are emulated."
+  },
+  {
+   "unit": "tc",
+   "name": "Clock",
+   "value": 1.5,
+   "unit_of": "GHz",
+   "kind": "modelled",
+   "source": "https://docs.cloud.google.com/tpu/docs/system-architecture-tpu-vm",
+   "note": "Worked out from the peak: 197e12 / (4 units x 16,384 multiply-adds x 2). Google doesn't publish a clock."
+  },
+  {
+   "unit": null,
+   "name": "Process",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://docs.cloud.google.com/tpu/docs/v5e",
+   "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. None names the process node."
+  },
+  {
+   "unit": null,
+   "name": "Die size and transistors",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://docs.cloud.google.com/tpu/docs/v5e",
+   "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. None gives either."
+  },
+  {
+   "unit": null,
+   "name": "Power",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://docs.cloud.google.com/tpu/docs/v5e",
+   "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. None gives watts for a chip."
+  },
+  {
+   "unit": null,
+   "name": "Clock changes under load",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://docs.cloud.google.com/tpu/docs/v5e",
+   "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. None says whether the clock drops with heat or power."
+  },
+  {
+   "unit": null,
+   "name": "Who schedules",
+   "value": "the compiler",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2606.15870",
+   "note": "XLA lays out memory, copies and instructions ahead of time. There is no cache and no out-of-order hardware to hide a bad plan."
+  },
+  {
+   "unit": "mxu",
+   "name": "Array",
+   "value": "128x128",
+   "unit_of": "multiply-adds",
+   "kind": "documented",
+   "source": "https://docs.cloud.google.com/tpu/docs/system-architecture-tpu-vm"
+  },
+  {
+   "unit": "mxu",
+   "name": "Multiply-adds a cycle, bf16",
+   "value": 16384,
+   "unit_of": "per unit",
+   "kind": "documented",
+   "source": "https://docs.cloud.google.com/tpu/docs/system-architecture-tpu-vm",
+   "note": "Google says 16K."
+  },
+  {
+   "unit": "mxu",
+   "name": "Input types",
+   "value": "bf16 or int8",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.cloud.google.com/tpu/docs/system-architecture-tpu-vm",
+   "note": "int8 in v5e and v6e, FP8 in v5p and v7. Wider inputs are rounded first."
+  },
+  {
+   "unit": "mxu",
+   "name": "Adds up in",
+   "value": "float32",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.cloud.google.com/tpu/docs/system-architecture-tpu-vm",
+   "note": "Also for bf16 inputs."
+  },
+  {
+   "unit": "mxu",
+   "name": "One full step",
+   "value": "8 rows into 128x128 weights, every 8 cycles",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://jax-ml.github.io/scaling-book/tpus/",
+   "note": "From the scaling book, by Google DeepMind authors. Weights are loaded beside the running product, so only the first tile waits."
+  },
+  {
+   "unit": "mxu",
+   "name": "Time from first input to first result",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://jax-ml.github.io/scaling-book/tpus/",
+   "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. The book describes the bubble while the first weights load, without a number."
+  },
+  {
+   "unit": "vpu",
+   "name": "Shape",
+   "value": "128 lanes x 8 sublanes",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html",
+   "note": "The shape of a 32-bit register tile."
+  },
+  {
+   "unit": "vpu",
+   "name": "ALUs in each lane and sublane",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://jax-ml.github.io/scaling-book/tpus/",
+   "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. The book gives four for v7 only."
+  },
+  {
+   "unit": "vpu",
+   "name": "Peak rate",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://docs.cloud.google.com/tpu/docs/v5e",
+   "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. The rate follows from the ALUs, which aren't given for this chip."
+  },
+  {
+   "unit": "vpu",
+   "name": "Types it computes in",
+   "value": "float32 and 32-bit integers",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://jax-ml.github.io/scaling-book/tpus/",
+   "note": "From the scaling book, by Google DeepMind authors. Before v6e, bf16 is widened to float32 for vector work: half the elements a cycle."
+  },
+  {
+   "unit": "xlu",
+   "name": "Reduce, broadcast or reshape the last axis",
+   "value": "the slowest direction",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html",
+   "note": "The second to last axis is faster, and the leading axes are free. No cycles are given."
+  },
+  {
+   "unit": "xlu",
+   "name": "Shuffle within a lane",
+   "value": "about 1 cycle",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://jax-ml.github.io/scaling-book/tpus/",
+   "note": "From the scaling book, by Google DeepMind authors. Along the axis of 8. This needs no cross-lane unit."
+  },
+  {
+   "unit": "xlu",
+   "name": "Latency and rate across lanes",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://jax-ml.github.io/scaling-book/tpus/",
+   "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. They say only that it is much slower than staying inside a lane."
+  },
+  {
+   "unit": "vmem",
+   "name": "Unit of a transfer",
+   "value": 4096,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html",
+   "note": "One 8x128 tile of 32-bit words. A smaller read costs the same."
+  },
+  {
+   "unit": "vmem",
+   "name": "Size on another page",
+   "value": "16 MiB or more",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html",
+   "note": "JAX's Pallas guide, for no TPU in particular. JAX's hardware table says 128 MiB for this one."
+  },
+  {
+   "unit": "hbm",
+   "name": "Kept back by the system",
+   "value": "part of it",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.cloud.google.com/tpu/docs/v5e",
+   "note": "The runtime reserves some, so tools report less than the full size."
+  },
+  {
+   "unit": "hbm",
+   "name": "Computing on it directly",
+   "value": "not possible",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html",
+   "note": "Each block is first copied to VMEM or SMEM."
+  },
+  {
+   "unit": "hbm",
+   "name": "Kind and stacks",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://docs.cloud.google.com/tpu/docs/v5e",
+   "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. None names the generation of HBM or the number of stacks."
+  },
+  {
+   "unit": "hbm",
+   "name": "Operations needed per byte, bf16",
+   "value": 240,
+   "unit_of": "FLOP/byte",
+   "kind": "modelled",
+   "source": "https://docs.cloud.google.com/tpu/docs/v5e",
+   "note": "Peak bf16 over HBM bandwidth. Below this a kernel waits for HBM. JAX's matmul page works out the same 240."
+  },
+  {
+   "unit": "hbm",
+   "name": "Smallest batch that fills the matrix units, int8",
+   "value": 259,
+   "unit_of": "rows",
+   "kind": "documented",
+   "source": "https://jax-ml.github.io/scaling-book/tpus/",
+   "note": "From the scaling book, by Google DeepMind authors. Weights read from HBM. From VMEM it is 11, or about 20 in practice."
+  },
+  {
+   "unit": "hbm",
+   "name": "Square float32 product that fills the matrix units",
+   "value": 1440,
+   "unit_of": "rows",
+   "kind": "documented",
+   "source": "https://docs.jax.dev/en/latest/pallas/tpu/matmul.html",
+   "note": "JAX's Pallas page. A smaller one waits for HBM. With bf16 the side halves."
+  },
+  {
+   "unit": null,
+   "name": "Address translation and TLBs",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://docs.cloud.google.com/tpu/docs/v5e",
+   "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. None mentions pages or a TLB on the chip."
+  },
+  {
+   "unit": null,
+   "name": "Error checking",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://arxiv.org/pdf/2606.15870",
+   "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. The IEEE Micro paper describes checks of the matrix unit only for v7."
+  },
+  {
+   "unit": "ici",
+   "name": "Bandwidth of the chip, both ways",
+   "value": 400,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "https://docs.cloud.google.com/tpu/docs/v5e"
+  },
+  {
+   "unit": "ici",
+   "name": "One link, one way",
+   "value": 45,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "https://jax-ml.github.io/scaling-book/tpus/",
+   "note": "From the scaling book, by Google DeepMind authors. Google's page works out to 50."
+  },
+  {
+   "unit": "ici",
+   "name": "Time for one hop",
+   "value": 1000,
+   "unit_of": "ns",
+   "kind": "documented",
+   "source": "https://jax-ml.github.io/scaling-book/tpus/",
+   "note": "From the scaling book, by Google DeepMind authors. A typical figure for the links, not a measurement of this chip. v5e is used in the worked example."
+  },
+  {
+   "unit": "ici",
+   "name": "Topology",
+   "value": "2D torus of 16x16",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.cloud.google.com/tpu/docs/v5e",
+   "note": "4 neighbours."
+  },
+  {
+   "unit": "ici",
+   "name": "Largest pod",
+   "value": 256,
+   "unit_of": "chips",
+   "kind": "documented",
+   "source": "https://docs.cloud.google.com/tpu/docs/v5e",
+   "note": "Beyond it, traffic goes through the hosts and the data-centre network."
+  },
+  {
+   "unit": "ici",
+   "name": "Slices without wraparound",
+   "value": "up to 8x8",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.cloud.google.com/tpu/docs/v5e",
+   "note": "8x16 wraps on its long axis only; 16x16 wraps on both. The scaling book says a missing wrap typically doubles communication time."
+  },
+  {
+   "unit": "ici",
+   "name": "All-reduce bandwidth of a pod",
+   "value": 51.2,
+   "unit_of": "TB/s",
+   "kind": "documented",
+   "source": "https://docs.cloud.google.com/tpu/docs/v5e"
+  },
+  {
+   "unit": "ici",
+   "name": "Bisection of a pod",
+   "value": 1.6,
+   "unit_of": "TB/s",
+   "kind": "documented",
+   "source": "https://docs.cloud.google.com/tpu/docs/v5e"
+  },
+  {
+   "unit": "ici",
+   "name": "Direct routes",
+   "value": "only to an offset that is a power of two",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.jax.dev/en/latest/pallas/tpu/distributed.html",
+   "note": "JAX's Pallas page, on v5e. Other targets need hops in software."
+  },
+  {
+   "unit": "ici",
+   "name": "Control of congestion",
+   "value": "none for sends over several hops",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.jax.dev/en/latest/pallas/tpu/distributed.html",
+   "note": "JAX's Pallas page advises passing data from neighbour to neighbour."
+  },
+  {
+   "unit": "ici",
+   "name": "All-gather, full ring",
+   "value": "bytes / both-way bandwidth of the axis",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://jax-ml.github.io/scaling-book/sharding/",
+   "note": "From the scaling book, by Google DeepMind authors. The number of chips drops out until a hop takes less than about 1 us. An all-reduce takes twice as long, an all-to-all a quarter."
+  },
+  {
+   "unit": "host",
+   "name": "Network, per chip",
+   "value": 3.125,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "https://jax-ml.github.io/scaling-book/tpus/",
+   "note": "From the scaling book, by Google DeepMind authors. Google's page gives 2 x 100 Gb/s for a host of 8."
+  },
+  {
+   "unit": "host",
+   "name": "Chips on a host",
+   "value": 8,
+   "unit_of": "",
+   "kind": "documented",
+   "source": "https://docs.cloud.google.com/tpu/docs/v5e"
+  },
+  {
+   "unit": "host",
+   "name": "PCIe generation",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://docs.cloud.google.com/tpu/docs/v5e",
+   "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. The page gives none for v5e."
+  },
+  {
+   "unit": "host",
+   "name": "Host link, per chip",
+   "value": 16,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "https://jax-ml.github.io/scaling-book/tpus/",
+   "note": "From the scaling book, by Google DeepMind authors. Typical, one way."
+  },
+  {
+   "unit": "host",
+   "name": "Two sockets in an 8-chip machine",
+   "value": "copies are faster on the near side",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.cloud.google.com/tpu/docs/v5e",
+   "note": "CPU 0 reaches chip 0 faster than chip 4."
+  },
+  {
+   "unit": "host",
+   "name": "Buffer mapped for copies",
+   "value": 4294967296,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "https://docs.cloud.google.com/tpu/docs/performance-guide",
+   "note": "TPU_PREMAPPED_BUFFER_SIZE. The default. A program that needs more fails with RESOURCE_EXHAUSTED; with a very large one the start can take over 15 seconds."
+  },
+  {
+   "unit": null,
+   "name": "Atomics",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://docs.cloud.google.com/tpu/docs/v5e",
+   "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. The dense core has one thread, and none describes atomic operations on shared memory."
+  },
+  {
+   "unit": null,
+   "name": "Barriers",
+   "value": "flags and semaphores the compiler places",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.jax.dev/en/latest/pallas/tpu/distributed.html",
+   "note": "No latency is given."
+  },
+  {
+   "unit": "mxu",
+   "name": "Slow case: sizes that don't fill the array",
+   "value": "padded to multiples of 128",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://jax-ml.github.io/scaling-book/tpus/",
+   "note": "From the scaling book, by Google DeepMind authors. The zeros cost as much as data. Rows are taken 8 at a time."
+  },
+  {
+   "unit": "vpu",
+   "name": "Slow case: tiny last axes",
+   "value": "adding 1x1 costs as much as 8x128",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html",
+   "note": "The last two axes are padded to 8 and 128. An 8x128x1x1 array costs 1,024 times an 8x128 one."
+  },
+  {
+   "unit": null,
+   "name": "Slow case: shapes that change",
+   "value": "compiled again for each shape",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.cloud.google.com/tpu/docs/intro-to-tpu",
+   "note": "Google calls that too slow and says models with dynamic shapes don't suit TPUs. Pad to a few fixed sizes."
+  },
+  {
+   "unit": null,
+   "name": "Slow case: static arguments that change",
+   "value": "compiled again for each value",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.jax.dev/en/latest/jit-compilation.html",
+   "note": "JAX, for every chip."
+  },
+  {
+   "unit": "xlu",
+   "name": "Slow case: transposes",
+   "value": "fused into the product where possible",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.jax.dev/en/latest/pallas/tpu/matmul.html",
+   "note": "A transpose of the last two axes on its own copies everything through the cross-lane unit. The matrix unit can take its right side transposed."
+  },
+  {
+   "unit": "mxu",
+   "name": "Slow case: small batches",
+   "value": "waits for weights",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://jax-ml.github.io/scaling-book/tpus/",
+   "note": "From the scaling book, by Google DeepMind authors. Weights are read once per batch. With few rows for each, HBM sets the speed."
+  },
+  {
+   "unit": "vpu",
+   "name": "Slow case: spilled registers",
+   "value": "to VMEM",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html",
+   "note": "Large tiles held at once, or much control flow."
+  },
+  {
+   "unit": "host",
+   "name": "Slow case: input",
+   "value": "the chip waits for the CPU",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.cloud.google.com/tpu/docs/performance-guide",
+   "note": "Google's guide names input as a common limit."
+  },
+  {
+   "unit": "mxu",
+   "name": "Slow case: FP8",
+   "value": "emulated",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html",
+   "note": "JAX's Pallas page says so of v5 and v6e."
+  },
+  {
+   "unit": "vpu",
+   "name": "Very small bf16 numbers",
+   "value": "flushed to zero",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.cloud.google.com/tpu/docs/bfloat16",
+   "note": "Google's page says so of bf16 subnormals on TPUs."
+  },
+  {
+   "unit": null,
+   "name": "Unaligned access",
+   "value": "slower, or not supported",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html",
+   "note": "Reads of VMEM are best at offsets and sizes that are multiples of 8 and 128."
+  }
+ ],
+ "memory": [
+  {
+   "id": "hbm",
+   "name": "HBM",
+   "kind": "main",
+   "next": null,
+   "about": "All tensors live here. Copy engines bring blocks to VMEM; nothing caches it.",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://docs.cloud.google.com/tpu/docs/v5e",
+    "note": "Worked out: v5e has one TensorCore, and all of the chip's HBM is given as one size."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "TensorCores",
+    "kind": "modelled",
+    "source": "https://docs.cloud.google.com/tpu/docs/v5e",
+    "note": "Worked out: v5e has only one."
+   },
+   "size": {
+    "value": 17179869184,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://docs.cloud.google.com/tpu/docs/v5e"
+   },
+   "bandwidth": {
+    "value": 819,
+    "unit": "GB/s",
+    "kind": "documented",
+    "source": "https://docs.cloud.google.com/tpu/docs/v5e"
+   },
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://docs.cloud.google.com/tpu/docs/v5e",
+    "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. JAX calls it high, without a number."
+   },
+   "banks": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://docs.cloud.google.com/tpu/docs/v5e",
+    "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. None gives channels or banks."
+   }
+  },
+  {
+   "id": "vmem",
+   "name": "Vector memory (VMEM)",
+   "kind": "scratchpad",
+   "next": "hbm",
+   "about": "Not a cache: the compiler picks what is copied in and when. Everything the matrix and vector units touch is here.",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://docs.jax.dev/en/latest/pallas/tpu/hardware.html",
+    "note": "One in each TensorCore."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "TensorCore",
+    "kind": "documented",
+    "source": "https://docs.jax.dev/en/latest/pallas/tpu/hardware.html"
+   },
+   "size": {
+    "value": 134217728,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://docs.jax.dev/en/latest/pallas/tpu/hardware.html",
+    "note": "JAX's table."
+   },
+   "line": {
+    "value": 4096,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html",
+    "note": "The unit of a transfer."
+   },
+   "bandwidth": {
+    "value": 18,
+    "unit": "TB/s",
+    "kind": "documented",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "From the scaling book, by Google DeepMind authors. To the matrix units: 22 times HBM, used in a worked example."
+   },
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html",
+    "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. None gives cycles."
+   },
+   "banks": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html",
+    "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. None describes banks."
+   }
+  },
+  {
+   "id": "smem",
+   "name": "Scalar memory (SMEM)",
+   "kind": "scratchpad",
+   "next": "hbm",
+   "about": "For indices, loop counters and conditions. It reads any 32-bit word, with no alignment.",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://docs.jax.dev/en/latest/pallas/tpu/hardware.html",
+    "note": "One in each TensorCore."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "scalar unit",
+    "kind": "documented",
+    "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html",
+    "note": "JAX's page says it of TPUs in general."
+   },
+   "size": {
+    "value": 1048576,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://docs.jax.dev/en/latest/pallas/tpu/hardware.html"
+   },
+   "line": {
+    "value": 4,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html",
+    "note": "One 32-bit word for each instruction."
+   },
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html",
+    "note": "JAX calls it low, without cycles. Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. "
+   }
+  },
+  {
+   "id": "imem",
+   "name": "Instruction memory",
+   "kind": "scratchpad",
+   "next": "hbm",
+   "about": "Holds the program of the TensorCore.",
+   "holds": "instructions",
+   "count": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://arxiv.org/pdf/2606.15870",
+    "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. The IEEE Micro paper speaks of instruction bundles, not of where they are stored."
+   },
+   "size": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://arxiv.org/pdf/2606.15870",
+    "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. No page gives a size or says how code is fetched from HBM."
+   }
+  }
+ ],
+ "cores": [
+  {
+   "id": "tc",
+   "name": "TensorCore",
+   "about": "One in a chip. One thread issues in the order the compiler wrote; copies run on their own beside it.",
+   "order": "in"
+  }
+ ],
+ "pipeline": [
+  {
+   "id": "tc_fetch",
+   "core": "tc",
+   "stage": "front",
+   "name": "Fetch and issue",
+   "kind_of": "width",
+   "next": [
+    "tc_vreg",
+    "tc_spu",
+    "tc_dma"
+   ],
+   "takes": [
+    "all"
+   ],
+   "about": "The scalar unit fetches and hands out everything in order. Wide instruction words start several units at once.",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "In each TensorCore. Worked out: Google's page gives it one scalar unit, and the scaling book says of v7 that this unit fetches all instructions."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "One TensorCore. Worked out in the same way as the count."
+   },
+   "rate": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. They say one thread issues for all units, not how many bundles a cycle."
+   },
+   "width": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://arxiv.org/pdf/2606.15870",
+    "note": "The IEEE Micro paper gives 322 bits for TPU v2 and over half as much again for v7, and doesn't mention this chip."
+   },
+   "order": "in"
+  },
+  {
+   "id": "tc_plan",
+   "core": "tc",
+   "stage": "front",
+   "name": "Who avoids conflicts",
+   "kind_of": "rule",
+   "next": [],
+   "takes": [
+    "all"
+   ],
+   "about": "The compiler. It places copies, waits and register use ahead of time.",
+   "cases": [
+    {
+     "text": "Two units that need the same registers or memory port",
+     "says": "unknown",
+     "kind": "unknown",
+     "source": "https://arxiv.org/pdf/2606.15870",
+     "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. They say the compiler controls memory and that flags order copies, not whether hardware also checks."
+    }
+   ]
+  },
+  {
+   "id": "tc_spu",
+   "core": "tc",
+   "stage": "back",
+   "name": "Scalar unit",
+   "kind_of": "unit",
+   "next": [
+    "tc_dma"
+   ],
+   "takes": [
+    "int",
+    "memory",
+    "sync"
+   ],
+   "about": "Loop counters, addresses and conditions, out of SMEM. It is the only place where a program can branch.",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://docs.cloud.google.com/tpu/docs/v5e",
+    "note": "In each TensorCore."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://docs.cloud.google.com/tpu/docs/v5e",
+    "note": "One TensorCore. Each has its own."
+   },
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. None gives cycles."
+   },
+   "rate": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. None gives scalar instructions a cycle."
+   }
+  },
+  {
+   "id": "tc_dma",
+   "core": "tc",
+   "stage": "back",
+   "name": "Copy engines",
+   "kind_of": "unit",
+   "next": [],
+   "takes": [
+    "memory",
+    "sync"
+   ],
+   "about": "Move blocks between HBM, VMEM and other chips while the units compute.",
+   "count": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. The book says several, without a number."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "One TensorCore. Worked out: v5e has only one, and the scaling book says of v7 that one scalar core controls the engines."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "requests/cycle",
+    "kind": "documented",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "From the scaling book's appendix, which describes v7 unless it says otherwise. One core starts at most one copy a cycle, so many tiny copies are limited by this.",
+    "on": "TPU v7"
+   },
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html",
+    "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. None gives a time for an HBM copy."
+   }
+  },
+  {
+   "id": "tc_vreg",
+   "core": "tc",
+   "stage": "middle",
+   "name": "Vector registers",
+   "kind_of": "table",
+   "next": [
+    "tc_mxu",
+    "tc_vpu",
+    "tc_xlu"
+   ],
+   "takes": [
+    "matrix",
+    "simd",
+    "convert",
+    "special",
+    "trig",
+    "shuffle",
+    "reduce",
+    "transpose",
+    "load",
+    "store"
+   ],
+   "about": "Tiles of 8x128 words. Matrix and vector units read and write here.",
+   "size": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. The book gives 64 for v7 and 32 for v4, and nothing for this chip."
+   },
+   "width": {
+    "value": 4096,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html",
+    "note": "8x128 words of 32 bits. JAX's page says it of TPUs in general, as of v6. The IEEE Micro paper gives 8x128 for v2 to v5p. Neither names v5e."
+   },
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "In each TensorCore. Worked out from v7, where the scaling book describes one set per core."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "One TensorCore. Worked out: v5e has only one."
+   }
+  },
+  {
+   "id": "tc_banks",
+   "core": "tc",
+   "stage": "middle",
+   "name": "Banks and operand paths of the registers",
+   "kind_of": "table",
+   "next": [
+    "tc_mxu",
+    "tc_vpu",
+    "tc_xlu"
+   ],
+   "takes": [
+    "simd"
+   ],
+   "about": "How operands reach the units, and which reads clash.",
+   "size": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. None describes register banks, bypasses or conflicts."
+   }
+  },
+  {
+   "id": "tc_ldst",
+   "core": "tc",
+   "stage": "middle",
+   "name": "Load and store ports",
+   "kind_of": "unit",
+   "next": [
+    "tc_vreg"
+   ],
+   "takes": [
+    "load",
+    "store"
+   ],
+   "about": "Between VMEM and the vector registers.",
+   "count": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. The book gives ports for v7 only."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "One TensorCore. Worked out: v5e has only one."
+   },
+   "rate": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. The book gives a rate for v7 only."
+   },
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. None gives cycles."
+   }
+  },
+  {
+   "id": "tc_mxu",
+   "core": "tc",
+   "stage": "back",
+   "name": "Matrix unit",
+   "kind_of": "unit",
+   "next": [
+    "tc_acc"
+   ],
+   "takes": [
+    "matrix"
+   ],
+   "about": "A systolic array of 128x128. Weights are held still; rows stream through.",
+   "count": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://docs.cloud.google.com/tpu/docs/v5e",
+    "note": "In each TensorCore."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://docs.cloud.google.com/tpu/docs/v5e",
+    "note": "One TensorCore. Each has its own."
+   },
+   "width": {
+    "value": 128,
+    "unit": "columns",
+    "kind": "documented",
+    "source": "https://docs.cloud.google.com/tpu/docs/system-architecture-tpu-vm",
+    "note": "Google's page says it of all versions before v6e."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "rows/cycle",
+    "kind": "documented",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "From the scaling book, by Google DeepMind authors. bf16. 8 rows every 8 cycles, given for all TPUs before v6e."
+   },
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. The book says the first tile waits while weights load, without cycles."
+   }
+  },
+  {
+   "id": "tc_acc",
+   "core": "tc",
+   "stage": "end",
+   "name": "Sums of the matrix unit",
+   "kind_of": "unit",
+   "next": [],
+   "takes": [
+    "matrix"
+   ],
+   "about": "Products add up in float32 and go back through the registers to VMEM.",
+   "width": {
+    "value": 32,
+    "unit": "bits",
+    "kind": "documented",
+    "source": "https://docs.cloud.google.com/tpu/docs/system-architecture-tpu-vm",
+    "note": "float32. Google's page says it of TPUs in general."
+   },
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://docs.cloud.google.com/tpu/docs/system-architecture-tpu-vm",
+    "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. None gives cycles."
+   }
+  },
+  {
+   "id": "tc_vpu",
+   "core": "tc",
+   "stage": "back",
+   "name": "Vector ALUs",
+   "kind_of": "unit",
+   "next": [],
+   "takes": [
+    "simd",
+    "convert",
+    "special",
+    "trig",
+    "reduce",
+    "shuffle"
+   ],
+   "about": "One operation on a whole tile. Exponentials, divisions and sines take many steps here.",
+   "count": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. The book gives four for v7 only."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://docs.cloud.google.com/tpu/docs/v5e",
+    "note": "One TensorCore. Each has its own."
+   },
+   "width": {
+    "value": 1024,
+    "unit": "32-bit words",
+    "kind": "documented",
+    "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html",
+    "note": "8x128. JAX's page says it of TPUs in general, as of v6, without naming v5e."
+   },
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "From the scaling book, by Google DeepMind authors. Said of the vector unit while describing v7. Not confirmed for this chip.",
+    "on": "TPU v7"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "tiles/cycle",
+    "kind": "documented",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "From the scaling book, by Google DeepMind authors. Most operations. Said while describing v7.",
+    "on": "TPU v7"
+   }
+  },
+  {
+   "id": "tc_xlu",
+   "core": "tc",
+   "stage": "back",
+   "name": "Cross-lane unit",
+   "kind_of": "unit",
+   "next": [],
+   "takes": [
+    "reduce",
+    "transpose"
+   ],
+   "about": "The only way between lanes. Sums along the last axis and transposes wait for it.",
+   "count": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. Google's page lists the matrix, vector and scalar units of v5e, not this one."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "One TensorCore. Worked out from v7, where the scaling book has one scalar core control them, and from v5e having one core."
+   },
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. None gives cycles."
+   },
+   "rate": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. None gives a rate."
+   }
+  },
+  {
+   "id": "tc_fuse",
+   "core": "tc",
+   "stage": "middle",
+   "name": "Transpose joined to a product",
+   "kind_of": "rule",
+   "next": [
+    "tc_mxu"
+   ],
+   "takes": [
+    "transpose",
+    "matrix"
+   ],
+   "about": "The matrix unit can read its right side turned, which saves the trip through the cross-lane unit.",
+   "cases": [
+    {
+     "text": "x @ y.T",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://docs.jax.dev/en/latest/pallas/tpu/matmul.html",
+     "note": "Written for v5e, for small arrays."
+    },
+    {
+     "text": "x.T on its own, last two axes",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html"
+    }
+   ]
+  }
+ ],
+ "work": [
+  {
+   "id": "matrix",
+   "core": "tc",
+   "name": "Matrix product, bf16",
+   "rate": {
+    "value": 65536,
+    "unit": "multiply-adds/cycle",
+    "kind": "modelled",
+    "source": "https://docs.cloud.google.com/tpu/docs/system-architecture-tpu-vm",
+    "note": "4 units of 16,384 in one TensorCore."
+   },
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. None gives cycles."
+   },
+   "example": "bf16[8,128] @ bf16[128,128]"
+  },
+  {
+   "id": "matrix8",
+   "core": "tc",
+   "name": "Matrix product, int8",
+   "rate": {
+    "value": 131072,
+    "unit": "multiply-adds/cycle",
+    "kind": "modelled",
+    "source": "https://docs.cloud.google.com/tpu/docs/v5e",
+    "note": "Twice bf16, by the peak rates."
+   },
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. None gives cycles."
+   }
+  },
+  {
+   "id": "matrix4",
+   "core": "tc",
+   "name": "Matrix product, int4",
+   "rate": {
+    "value": 262144,
+    "unit": "multiply-adds/cycle",
+    "kind": "modelled",
+    "source": "https://docs.jax.dev/en/latest/pallas/tpu/hardware.html",
+    "note": "Four times bf16, by the peak rates."
+   },
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. None gives cycles."
+   }
+  },
+  {
+   "id": "simd",
+   "core": "tc",
+   "name": "Add, multiply, max, select, compare",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "From the scaling book, by Google DeepMind authors. Said while describing v7.",
+    "on": "TPU v7"
+   },
+   "rate": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. The number of ALUs isn't given for this chip."
+   },
+   "example": "v2 = vadd.8x128.f32 v0, v1"
+  },
+  {
+   "id": "convert",
+   "core": "tc",
+   "name": "Change of type",
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html",
+    "note": "JAX calls it cheap, without cycles."
+   },
+   "rate": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html",
+    "note": "JAX calls it cheap, without a rate."
+   }
+  },
+  {
+   "id": "special",
+   "core": "tc",
+   "name": "Divide, exp, tanh, pow",
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html",
+    "note": "JAX puts these in the middle class of three, without cycles."
+   },
+   "rate": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html",
+    "note": "JAX puts these in the middle class of three, without a rate."
+   }
+  },
+  {
+   "id": "trig",
+   "core": "tc",
+   "name": "Sine and cosine",
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html",
+    "note": "JAX puts these in the most expensive class, without cycles."
+   },
+   "rate": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html",
+    "note": "JAX puts these in the most expensive class, without a rate."
+   }
+  },
+  {
+   "id": "shuffle",
+   "core": "tc",
+   "name": "Shuffle within a lane",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "From the scaling book, by Google DeepMind authors. About."
+   },
+   "rate": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. None gives a rate."
+   }
+  },
+  {
+   "id": "reduce",
+   "core": "tc",
+   "name": "Sum along the last axis",
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html",
+    "note": "JAX says the last axis is the slowest and the leading ones the fastest, without cycles."
+   },
+   "rate": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html",
+    "note": "The same."
+   }
+  },
+  {
+   "id": "transpose",
+   "core": "tc",
+   "name": "Transpose of the last two axes",
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html",
+    "note": "JAX says it costs more than on other axes, where it is free."
+   },
+   "rate": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html",
+    "note": "The same."
+   }
+  },
+  {
+   "id": "load",
+   "core": "tc",
+   "name": "Load from VMEM",
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. None gives cycles."
+   },
+   "rate": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. The book gives this for v7 only."
+   }
+  },
+  {
+   "id": "store",
+   "core": "tc",
+   "name": "Store to VMEM",
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. None gives cycles."
+   },
+   "rate": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. The book gives this for v7 only."
+   }
+  },
+  {
+   "id": "int",
+   "core": "tc",
+   "name": "Scalar arithmetic and branches",
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. None gives cycles."
+   },
+   "rate": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. None gives a rate."
+   }
+  },
+  {
+   "id": "memory",
+   "core": "tc",
+   "name": "Copy between HBM and VMEM",
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html",
+    "note": "Read: Google's TPU pages, the scaling book by Google DeepMind authors and JAX's Pallas pages. JAX calls HBM high latency, without a number."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "requests/cycle",
+    "kind": "documented",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "From the scaling book's appendix, which describes v7 unless it says otherwise. To start one.",
+    "on": "TPU v7"
+   }
+  },
+  {
+   "id": "sync",
+   "core": "tc",
+   "name": "Send to another chip",
+   "latency": {
+    "value": 1000,
+    "unit": "ns",
+    "kind": "documented",
+    "source": "https://jax-ml.github.io/scaling-book/sharding/",
+    "note": "From the scaling book, by Google DeepMind authors. A hop, typically."
+   },
+   "rate": {
+    "value": 45,
+    "unit": "GB/s",
+    "kind": "documented",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "From the scaling book, by Google DeepMind authors. One link, one way."
+   }
+  }
+ ],
+ "start": {
+  "Matrix and vector units": "vmem",
+  "Scalar unit": "smem",
+  "Instructions": "imem"
+ }
+}

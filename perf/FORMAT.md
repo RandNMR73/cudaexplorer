@@ -27,11 +27,15 @@ to try. It is JSON:
 | `moves` | list of `{from, to, bytes, busy, limit, source}`: data moved between two units (a memory is a unit too); `limit` is the link's most bytes a second, or `null`, and `busy` the part of the run it was in use, or `null` |
 | `spans` | list of `{unit, name, start, end, cause, source}`: what a unit did when, in seconds from the start of the run. `cause` is `null` while it worked. A span inside another on the same unit is nested in it, and the outer one is listed first; things that overlap without nesting belong to child units |
 | `timeline` | optional `{aligned, complete}` for `spans`: whether times in two units can be compared, and whether every unit of the run is there. The timeline page needs both to say what the run waited for. `path: true` says that `spans` are the critical path itself: one after another, whichever unit they are on, from the start of the run to its end. A span there may have `by`, the unit that ended the wait and handed over to this one, and `with`, the other side of the wait, as in `operations`; `null` is not known |
-| `stages` | optional list of `{name, parent, share, causes, limit, bytes, saves, source}`: the named parts of one run, summed over its units. See below |
+| `stages` | optional list of `{name, parent, share, causes, limit, bytes, saves, source}`: the named parts of one run, summed over its units. See below. A stage may have a `detail`, a few words such as how often it ran, the spread and the shapes of its inputs |
 | `lines` | list of `{file, line, share, causes, source}`, the costliest first. Optional `function`: the name of the function the line is in, so that a whole program's hot line can be looked into on its own |
-| `advice` | list of `{cause, try, predicted, why}`; `predicted` is `{low, high}`, the new cost over the old, or `null`. Optional `at_most`: the part of the run it could save if all of that time went away. That is arithmetic and not a prediction, so `predicted` is then `null` |
+| `advice` | list of `{cause, try, predicted, why}`; `predicted` is `{low, high}`, the new cost over the old, or `null`. Optional `at_most`: the part of the run it could save if all of that time went away. That is arithmetic and not a prediction, so `predicted` is then `null`. With `chain: true` it was worked out along the longest chain through parallel units, and can be more than the cause's share, which is of all units' time |
 | `caveats` | plain sentences: a busy machine, a counter that was not available, a model that stands in for the real chip |
 | `energy` | optional: joules, watts and where they went. See "Energy and power" |
+| `device_time` | optional list of `{name, share, cause, source}`: what an accelerator did at every moment of the run, averaged over them when there are several. The shares add up to 1, `cause` is `null` where nothing says why |
+| `counters` | optional list of `{name, of, value, unit, said, source}`: what the hardware counted, such as a hit rate or bytes a second. `of` is the kernel or part it belongs to, `said` the hardware's own counters it came from |
+| `series` | optional list of `{name, unit, source, said, least, most, mean, count, points}`: a number followed over the run, such as memory in use, power or how busy a part was. `points` is `[[seconds, value]]`, thinned with the least and most of each stretch kept; the other numbers use every reading. `said` names the counter it came from |
+| `part`, `steps` | optional: which part of a job on many devices this is, and its steps. See "Parts of a job" |
 | `answer` | one sentence for a person who reads nothing else |
 
 A stage is a part of the work with a name, such as a layer in a megakernel, a phase of a CPU program or a step of a Tensix pipeline.
@@ -80,7 +84,8 @@ earlier or simulated; the two are different questions.
 | `units`, `stages` | `[{id or name, joules, kind}]`, for the record's own units and stages. One with a `parent` is inside it and not added again |
 | `parts` | `[{name, joules, kind, shared}]`: parts of the machine, such as the memory or the fast cores. `shared: true` means that other programs' energy is in it, so it is not a part of `joules` |
 | `clock` | `{hz, most, kind}`: how fast it ran, and the most it can (`null` when not known) |
-| `steady` | `{joules, low, high, hz, kind}`: the same work at one agreed clock. A higher clock needs a higher voltage, so the same work can cost twice as much; `compare` and goals use this when both answers have it |
+| `steady` | `{joules, low, high, hz, kind}`: the same work at one agreed clock. A higher clock needs a higher voltage, so the same work can cost twice as much; `compare` and goals use this when both answers have it and ran at different clocks. Its range has to cover the error of going from one clock to the other |
+| `steady_needs` | what it would take to have `steady`, for a reader who wants to compare two clocks |
 | `throttle` | the reasons the hardware gave for holding the clock back: `[]` is none, `null` or left out is not known |
 | `model` | `{name, error, tested}` behind every `modelled` number: its error as a part of a total, and on what it was tested. Needed when a share is modelled |
 | `fast`, `wakeups` | for a processor: joules on its fast cores, and how often an interrupt woke a core for it |
@@ -122,6 +127,34 @@ A unit may have `states`, `{running, ready, blocked, source}`, three shares of i
 A cause may have `parts`, a list of `{name, share, source, file, line}`: what it is made of, the largest first, each a share of the whole run.
 Two names mean the same everywhere: `this profiler` is the profiler's own time, and `ready, but no core was free` is time in which others had the cores. `next` takes
 both out of what a fix can save. A metric whose name ends in `while watched` has the profiler's time in it.
+
+`rest` is an optional sentence that says what the `unexplained` time is known to be, when only its reason is missing (`computing on the devices`). `next` then puts it last instead of first.
+
+## Parts of a job
+
+One job on many processors, GPUs or machines leaves many records, one for each process or device. `part` says which one this is, `steps` lines them up.
+Both are optional, and `perf/parts.py` checks them. A record of the whole job is made from the parts' summaries ([docs/PERF_JOB.md](../docs/PERF_JOB.md)).
+
+`part` is `{job, rank, world, local_rank, device, host, process, clock}`. Every field is there; what isn't known is `null`, never a guess.
+
+- `job` is the same text in all parts of one run. `rank` counts from 0 and `world` is how many there are, so a missing part can be named.
+- `device` is the device as the program names it (`cuda:3`, `TPU 1`, `socket 0`), without serial numbers or UUIDs. `process` is the process id.
+- `clock` is `{kind, zero}`: the clock's reading, in whole nanoseconds, at the record's time 0. `kind` is `unix` (since 1970), `monotonic` (the machine's own,
+  comparable only on one host until it restarts), `device` (comparable with nothing else) or `none`, with `zero: null`. It is where aligning starts,
+  not proof that two parts agree.
+
+`parts.here()` fills this in for the running process from what torchrun, mpirun and srun put in its environment.
+
+`steps` is a list of `{step, start, end, from, source}`, with an optional `name`: one turn of the job's outer loop, such as a training step or a batch, in seconds from the record's
+start. `step` is the program's own number when it gives one (`from: "program"`). When the tool counted them it is `from: "counted"`, and counted steps of two parts are
+matched only after a shared event confirms that they are the same step. Time between steps belongs to none.
+`name` is the loop the step belongs to (`train`, `eval`), for a program with more than one. Parts are matched by `(name, step)`, which occurs once in a part. Steps may overlap
+or nest, as when the next batch is fetched during this one, so a reader never assumes that one ends before the next begins.
+
+**Numbers that merge.** What is added up over parts is a tally, `{count, total, min, max, hist}`, of whole numbers: nanoseconds, bytes or counts, never fractions, because the
+sum of fractions depends on their order. `hist` counts values in fixed boxes at most 12.5% wide, the same for everybody. `parts.merge(a, b)` gives the same
+answer in any order and any grouping. A median or p99 comes from `parts.quantile` as a range that holds the true value. Quantiles, averages and "the ten longest" don't merge: keep
+tallies, and work those out at the end. Merging the same part twice counts it twice, so whoever merges keeps the set of parts it has seen.
 
 `source` is one of `measured` (counted on that hardware), `sampled` (estimated from samples on it), `translated` (another machine
 running translated code), `modelled` (computed, nothing ran), `simulated`, `recorded` (measured earlier or elsewhere).

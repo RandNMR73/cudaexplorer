@@ -15,6 +15,8 @@ FROM = {"measured": "measured", "sampled": "measured", "translated": "measured",
 LISTS = {"causes": ("id",), "lines": ("file", "line"), "units": ("id",), "stages": ("name",)}
 CLOCK = 0.5                         # how much the clock alone was seen to change the energy of the same work, on the one chip where it was tried (an Apple M3)
 EVEN = 0.02                         # how far apart numbers that say the same thing may be
+NEAR = 0.03                         # clocks this near to each other count as one
+AGAIN = 0.1                         # how far apart the same work can come out at about one clock when it is run again later: 4% was seen at 3.6 GHz, 7% at 2.1 with and without Low Power Mode
 
 
 def kind(e) -> str:
@@ -53,13 +55,22 @@ def metric(e, steady=False) -> dict | None:
     s = e.get("steady") if steady else None
     if s:
         return {"name": f"energy at {s['hz'] / 1e9:.2f} GHz", "unit": "J", "value": s["joules"], "low": s["low"], "high": s["high"], "samples": 3, "source": s["kind"]}
+    needs = {"needs": e["steady_needs"]} if steady and e.get("steady_needs") else {}
     ranged = "low" in e and "high" in e
-    return {"name": "energy", "unit": "J", "value": e["joules"], "low": e["low"] if ranged else e["joules"], "high": e["high"] if ranged else e["joules"], "samples": 3 if ranged else 1, "source": kind(e)}
+    return {"name": "energy", "unit": "J", "value": e["joules"], "low": e["low"] if ranged else e["joules"], "high": e["high"] if ranged else e["joules"], "samples": 3 if ranged else 1, "source": kind(e), **needs}
+
+
+def near(a, b) -> bool:
+    """Whether two `energy` were counted at about the same clock. Then what was counted is compared, without a model in between."""
+    c, d = (((e or {}).get("clock") or {}).get("hz") for e in (a, b))
+    return bool(c and d and abs(c / d - 1) <= NEAR)
 
 
 def compare(a, b) -> dict:
     """What happened to the energy from one record's `energy` to another's: before, after, ratio, verdict (less, more, unclear, unknown) and why."""
-    one = bool(a and b and a.get("steady") and b.get("steady") and a["steady"]["hz"] == b["steady"]["hz"])
+    c, d = (((e or {}).get("clock") or {}).get("hz") for e in (a, b))
+    level = near(a, b)
+    one = bool(a and b and a.get("steady") and b.get("steady") and a["steady"]["hz"] == b["steady"]["hz"] and not level)
     x, y = metric(a, one), metric(b, one)
     out = {"before": x, "after": y, "ratio": None, "verdict": "unknown"}
     if not x or not y:
@@ -72,13 +83,15 @@ def compare(a, b) -> dict:
     out["ratio"] = r = {"value": y["value"] / x["value"], "low": y["low"] / x["high"], "high": y["high"] / x["low"]}
     if min(x["samples"], y["samples"]) < 3:
         return {**out, "verdict": "unclear", "why": "Each energy is from one run, so the noise isn't known."}
-    c, d = ((e.get("clock") or {}).get("hz") for e in (a, b))
-    if c and d and not one and abs(c / d - 1) > EVEN:               # a faster clock needs a higher voltage, so the same work costs more: about in proportion, on the chips measured so far
+    if c and d and not one and not level:               # a faster clock needs a higher voltage, so the same work costs more: about in proportion, on the chips measured so far
         out["at_one_clock"] = r["value"] * c / d
+        needs = next((f" To take both to one clock it needs {e['steady_needs']}." for e in (a, b) if e.get("steady_needs")), "")
         if min(r["low"], r["low"] * c / d) <= 1 <= max(r["high"], r["high"] * c / d):
-            return {**out, "verdict": "unclear", "why": f"The clock was {c / 1e9:.3g} GHz, then {d / 1e9:.3g}, which alone changes the energy of the same work by about as much."}
+            return {**out, "verdict": "unclear", "why": f"The clock was {c / 1e9:.3g} GHz, then {d / 1e9:.3g}, which alone changes the energy of the same work by about as much.{needs}"}
         if abs(1 - r["value"]) < CLOCK:
-            return {**out, "verdict": "unclear", "why": f"The clock was {c / 1e9:.3g} GHz, then {d / 1e9:.3g}. That alone can change the energy of the same work by up to {CLOCK:.0%}."}
+            return {**out, "verdict": "unclear", "why": f"The clock was {c / 1e9:.3g} GHz, then {d / 1e9:.3g}. That alone can change the energy of the same work by up to {CLOCK:.0%}.{needs}"}
+    if level and abs(1 - r["value"]) < AGAIN:
+        return {**out, "verdict": "unclear", "why": f"The difference in energy is under {AGAIN:.0%}, and the same work can differ that much when it is run again."}
     if r["low"] <= 1 <= r["high"] or abs(1 - r["value"]) < EVEN:
         return {**out, "verdict": "unclear", "why": "The difference in energy is inside the noise."}
     return {**out, "verdict": "less" if r["value"] < 1 else "more", "why": "The energies of the two don't overlap" + (f", both taken to {a['steady']['hz'] / 1e9:.3g} GHz." if one else ".")}

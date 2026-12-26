@@ -19,6 +19,7 @@ await until("what isn't known says why", "$('#unit-dram').innerText", /Not known
 await until("an instruction leads to the atlas", "$('#unit-core .links a.code').getAttribute('href')", "/atlas/arm64/add");
 await until("two lines are one chart", "document.querySelectorAll('.curve svg').length + ' ' + document.querySelectorAll('.curve svg path').length", "1 2");
 await until("a level shows its values and what it asks next", "document.getElementById('unit-+memory').innerText", /First cache[^]*64 KB\s+Not known[^]*Main memory[^]*1 GB/);
+await until("a number about another chip says so beside it", "document.getElementById('unit-+work:big').innerText", /1 cycle\s+Toy Two\b/);
 await until("a row is closed at first", "document.getElementById('row-memory-l1d').hidden", true);
 await js("(document.querySelector('[aria-controls=\"row-memory-l1d\"]').click(), 1)");
 await until("it opens to every value and its source", "document.getElementById('row-memory-l1d').innerText", /Ways\s+Not known\s+Nobody says\.[^]*Holds all that the levels above hold\s+no\s+Modelled/);

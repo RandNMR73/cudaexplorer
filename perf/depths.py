@@ -105,7 +105,7 @@ def look(asked) -> dict:
 
 
 def way(r) -> dict:
-    return {k: r[k] for k in ("depth", "backend", "state", "can", "cannot", "do", "next")}
+    return {k: r[k] for k in ("depth", "backend", "state", "can", "cannot", "do", "next", "needs") if k in r}
 
 
 def says(asked, known, best, ways, facts) -> str:

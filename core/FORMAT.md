@@ -47,12 +47,14 @@ What counts is how many are free for work in flight, not how many exist: say whi
 A core whose fetching runs ahead of its decoding has a queue between them, `"held": ["fetched", "decoded"]`, and the `width` before it. Without one, a taken jump ends the cycle's group.
 A `predictor` or `rule` that takes `["jump"]` and has a `width` says how many taken jumps a cycle; one with `guess` in its id and a `latency`, what a wrong guess costs, counted from where the branch is worked out: the model adds what the branch waits for itself.
 
+A `rule` whose id ends in `_change` says what a rightly guessed branch costs that has lately gone the other way: `latency`, how much later what follows it comes, and `size`, for how many turns.
+
 ## Values
 
 `count`, `shared_by`, `size`, `width`, `packs`, `latency` and `rate` are `{"value", "unit", "kind", "source"}`, with `kind` one of `measured`, `documented`, `modelled`, `unknown`.
 
 - `measured` adds `when`, `on` and `spread` (lowest, highest), and `curve`, the `name` of a curve that shows it.
-- `documented` by somebody other than the maker adds `by`, the author. Measured by them on a sister chip: say so in `note`.
+- `documented` by somebody other than the maker adds `by`, the author. Measured by them on a sister chip with the same core: `on` says which, such as `"Meteor Lake, same Redwood Cove core"`, and it is shown beside the number. A page about the core and no chip: `"the core in general"`. Only what is inside the core may come from a sister chip.
 - `unknown` has `value` null and says why in `note`. A field left out means nobody looked.
 - `least`: true when the real number may be higher, `most`: true when it may be lower. "At least 9" is not 9.
 - `weak`: true for a number from a forum or the press. It is marked wherever it is shown. A weak size never stops the model: the result says it was left out. A model that rests on a weak width or latency says so.
@@ -60,10 +62,18 @@ A `predictor` or `rule` that takes `["jump"]` and has a `width` says how many ta
 
 ## Classes of work
 
+A case about two instructions becomes a rule for an in-order core (`core/pairs.py`) once it names them: `first` and `second`, lists of classes or `["all"]`. `first_like` and `second_like` are patterns
+their text must match too, `both` says that it holds in either order, and `only` says in words what else it depends on. `kept` refuses the pair. A pair that is open, weak or has an `only` starts,
+and the result says so.
+
 `work` says what each class costs: `[{"id": "mul", "core": "p", "name": "Multiply", "latency": {…}, "rate": {…}, "example": "mul x0, x1, x2"}]`, with `rate` for the whole core.
+`holds` is how many cycles one of this class keeps its unit, when that isn't what the unit's own `rate` says: a double-precision multiply on a unit that starts a single-precision one every cycle.
+The model doesn't work it out from `rate` here, because a class can also be slow for another reason than its unit.
 `late` is how many cycles later than the rest the number added may come, for a multiply-and-add.
 `feeds`, for an in-order core: users that get this class's result at another time than `latency` says: `[{"to": ["store"], "as": "data", "latency": {…}}, …]`, counted from its start, so 0 is the same cycle.
 `as` is `data` or `address`, the two inputs of a load or store; every input of another class is `data`. Left out: both. The first line that fits counts, and `latency` for everybody else. An out-of-order core doesn't read it yet.
+`later` on such a line, `{"value", …}` too: a user that starts too early to have had the result `later` cycles after the feed gives its own results that many cycles later, by its
+`latency` and by every feed. That is a late adder: an add can start with the one it needs, but then its result comes a cycle later.
 Use these ids where they fit, and add your own where they don't: `int` `shift` `flags` `mul` `div` `bits` `branch` `jump` `load` `store` `fp` `fdiv` `simd` `crypto` `move` `zero` `nop` `atomic`,
 and for a GPU or a matrix engine `math` `matrix` `memory` `texture` `sync` `pack` `unpack`.
 
@@ -87,7 +97,8 @@ own model from whoever knows how they work.
 got = model.run(chip, "p", program, turns)      # core/model.py, Python 3.9, nothing to install
 ```
 
-`program` is a list of `{"class", "uses", "defs", "latency"?, "place"?, "text"?}` in program order, for one turn. The result:
+`program` is a list of `{"class", "uses", "defs", "latency"?, "holds"?, "place"?, "text"?}` in program order, for one turn. `holds` there counts for that instruction alone, such as a load of
+eight registers. A unit whose `count` isn't known is taken as one, and `left_out` says so when instructions waited for it. The result:
 
 | Field | What it holds |
 | --- | --- |

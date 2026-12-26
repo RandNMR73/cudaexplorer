@@ -3,6 +3,7 @@ import copy
 import importlib.util
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -32,9 +33,43 @@ TOY = json.loads((Path(__file__).parent / "toy_one.json").read_text())
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 
+# chips filled in from what others published, each with the pages (part of the address) that are about another chip with the same core
+PUBLISHED = {
+    "zen3": (), "zen4": (), "zen5": ("strix-point",), "neoverse-v2": ("graviton-4",),
+    "neoverse-n1": (), "neoverse-n2": ("a710-winning", "correction-for-a710"), "neoverse-v1": ("graviton",),
+    "sapphire-rapids": ("popping-the-hood-on-golden-cove", "wiki/Golden_Cove", "355308-051", "intel-golden-cove", "AlderLake", "jia.je/cpu"),
+    "granite-rapids": ("MeteorLake", "intels-redwood-cove", "strix-point", "lion-cove", "wiki/Lion_Cove", "355308-051", "X86SchedSapphireRapids")}
+# the same for cores that core.py has no timing table for
+WITHOUT_A_TABLE = {"neoverse-v3": (), "golden-cove": (), "lion-cove": (), "skymont": (), "cortex-x925": ("inside-nvidia-gb10",)}
+# the same for chips that LLVM has no model of, so that the simulator can't name them
+NO_MODEL = {"apple_m1": ("core-to-core-latency",), "apple_m2": ("Vol8%20Updates", "Jonathan_Zhou"), "apple_m4": ("2606.27098",)}
+
+
 class Facts(unittest.TestCase):
     def test_every_file_here_keeps_to_the_format(self):
         self.assertEqual({f.name: check.check(json.loads(f.read_text()), f.stem) for f in book.files()}, {f.name: [] for f in book.files()})
+
+    def test_no_page_calls_unknown_what_another_file_here_knows(self):
+        self.assertEqual({f.stem: mac.elsewhere.contradictions(json.loads(f.read_text())) for f in book.files()}, {f.stem: [] for f in book.files()})
+
+    def test_such_a_contradiction_is_found_and_filled(self):
+        doc = json.loads((ROOT / "chips/apple_m3.json").read_text())
+        fact = next(f for f in doc["facts"] if (f["unit"], f["name"]) == ("e_window", "Adds that fit"))
+        was = dict(fact)
+        fact.update(value=None, kind="unknown", note="Too busy.")
+        self.assertEqual(len(mac.elsewhere.contradictions(doc)), 1)
+        mac.elsewhere.fill(doc)
+        self.assertEqual(fact, was)
+        fact["value"] += 1                                  # measured again over there, and not copied
+        self.assertEqual(len(mac.elsewhere.contradictions(doc)), 1)
+
+    def test_several_cores_at_once(self):
+        """Rates add up over the threads, and a sample where one strayed to the other kind of core isn't used."""
+        def sample(*each):
+            return {"core": "P", "what": "read", "threads": 2, "bytes": 64 << 10, "each": list(each), "when": "2026-12-24", "busy": 3}
+        fine, slow, strayed = [4000, 100, 200, 0, 4, 4], [2000, 100, 200, 0, 5, 5], [9000, 100, 200, 50, 6, 6]
+        got = mac.elsewhere.bandwidth.answers([sample(fine, fine), sample(fine, slow), sample(fine, strayed)])
+        self.assertEqual({k: (v["gbs"], v["low"], v["cycle"], v["n"]) for k, v in got.items()}, {("P", "l1", "read", 2): (80, 60, 20, 2)})
 
     def test_the_toy_is_good_and_each_planted_fault_is_found(self):
         self.assertEqual(check.check(TOY, "toy_one"), [])
@@ -86,6 +121,9 @@ class Facts(unittest.TestCase):
         self.assertEqual((len(got["memory"]), "size" in got["memory"][0], got["pipeline"]), (1, False, []))
         self.assertEqual([x["id"] for x in book.part(TOY, words="joined")["pipeline"]], ["fuse"])
 
+    def test_one_of_a_unit(self):
+        self.assertEqual([cli.amount({"value": 1, "unit_of": u}) for u in ("us", "ns", "cycles", "bytes a cycle", "ways")], ["1 us", "1 ns", "1 cycle", "1 bytes a cycle", "1 way"])
+
     def test_levels_and_parts_ready_to_show(self):
         got = {s["id"]: s for s in book.sections(TOY)}
         self.assertEqual(list(got), ["+memory", "+pipeline:big", "+pipeline:small", "+work:big"])
@@ -94,6 +132,64 @@ class Facts(unittest.TestCase):
         out = []
         cli.say_chip(TOY, out)
         self.assertIn("    Through in a cycle: at least 4 instructions  [documented]", out)
+
+    def test_a_number_about_another_chip_says_so_beside_it(self):
+        sys.path.insert(0, str(ROOT / "cpu"))
+        import deepcli
+        import pipecli
+        out = []
+        cli.say_chip(TOY, out)
+        self.assertIn("    Latency: 1 cycle  (Toy Two, same core)  [documented]", out)
+        self.assertFalse([x for x in out if "(Toy One)" in x])
+        seen = 0
+        for id in {**PUBLISHED, **WITHOUT_A_TABLE, **NO_MODEL}:
+            doc, out = book.find(id)[1], []
+            cli.say_chip(doc, out)
+            for f in (f for s in book.sections(doc) for r in s["rows"] for f in r["facts"] if book.elsewhere(f, doc["name"])):
+                seen += 1
+                self.assertTrue(any(f"{cli.amount(f)}  ({f['on']})" in x for x in out), f)
+            for p in doc["pipeline"]:
+                for f in (f for k, _ in pipecli.VALUES if isinstance(p.get(k), dict) for f in (p[k], *p[k].get("others", [])) if book.elsewhere(f, doc["name"])):
+                    self.assertIn(f["on"], pipecli.said(f, doc["name"], False))
+                    self.assertIn(f["on"].split(",")[0], pipecli.said(f, doc["name"]))
+            for m in doc["memory"]:
+                for k in (k for k, f in m.items() if isinstance(f, dict) and book.elsewhere(f, doc["name"])):
+                    self.assertIn(m[k]["on"].split(",")[0], deepcli.said(m, k, chip=doc["name"]))
+        self.assertGreater(seen, 60)
+
+    def test_a_number_measured_elsewhere_names_the_chip(self):
+        def values(x, at):
+            if isinstance(x, dict) and "source" in x and x.get("value") is not None:
+                yield at, x
+            for k, v in x.items() if isinstance(x, dict) else enumerate(x) if isinstance(x, list) else ():
+                yield from values(v, f"{at} {v['id'] if isinstance(v, dict) and 'id' in v else k}")
+        for id, pages in {**PUBLISHED, **WITHOUT_A_TABLE, **NO_MODEL}.items():
+            doc = book.find(id)[1]
+            for at, v in values({k: doc[k] for k in ("memory", "pipeline", "work")}, id):
+                with self.subTest(at):
+                    if v["unit"] != "core" and any(p in v["source"] for p in pages):
+                        self.assertTrue(v.get("on"), f"{v['source']} is about another chip")
+                    if v["unit"] == "ns":
+                        self.assertTrue(v.get("on"), "a time belongs to one machine")
+                    self.assertFalse(not v.get("on") and re.search(r"(?i)\b(measured on|they measured an?|given for the) (?!this)", v.get("note") or ""), v.get("note"))
+
+    def test_the_close_up_view_finds_the_chip_by_its_name(self):
+        sys.path.insert(0, str(ROOT / "cpu"))
+        import core
+        labels = [m["label"] for ms in core.MODELS.values() for m in ms]
+        for id in PUBLISHED:                                    # file() in cpu/web/deep.js: the name is the model's label, or ends with it
+            name = book.find(id)[1]["name"]
+            self.assertEqual(len([x for x in labels if name == x or name.endswith(" " + x)]), 1, name)
+
+    @unittest.skipUnless(shutil.which("node"), "needs node")
+    def test_the_page_has_the_same_rule_for_another_chip(self):
+        rule = "\n".join(x for x in (ROOT / "cpu/web/shell.js").read_text().splitlines() if "const elsewhere = " in x or "const isChip = " in x)
+        cases = [({}, "Toy One"), ({"on": "Toy One"}, "Toy One"), ({"on": "the toy one, warm"}, "Toy One"), ({"on": "Toy Two, same core"}, "Toy One"), ({"on": None}, "Toy One"),
+                 ({"on": "Toy One Pro"}, "Toy One"), ({"on": "Toy One 80GB"}, "Toy One"), ({"on": "Toy One4"}, "Toy One"), ({"on": "MyToy One"}, "Toy One"),
+                 ({"on": "Toy One in this Mac"}, "Toy One"), ({"on": "Toy One (warm)"}, "Toy One")]
+        self.assertEqual([bool(book.elsewhere(f, n)) for f, n in cases], [False, False, False, True, False, True, True, True, True, False, False])
+        r = subprocess.run(["node", "-e", rule + f"console.log(JSON.stringify({json.dumps(cases)}.map(([f, n]) => [elsewhere(f, n), elsewhere(f, n, true)])))"], capture_output=True, text=True)
+        self.assertEqual(json.loads(r.stdout), [[book.elsewhere(f, n), book.elsewhere(f, n, True)] for f, n in cases], r.stderr)
 
     def test_other_folders_add_to_a_chip(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -104,6 +104,9 @@ def choose(path, on=None) -> dict:
                 raise Refused(f"{Path(path).name} is a whole program, so give it as a command: --run {RUN_BY[suffix]} {shlex.quote(str(path))}")
             raise Refused(f"No hardware here takes {suffix or 'a file with no suffix'}: {known or 'none loads'}."
                           + (f" Not loading: {', '.join(broken)}. See `{PROG} hardware`" if broken else ""))
+        if len(fits) > 1:
+            left = backends.settle([r["name"] for r in fits], path)
+            fits = [r for r in fits if r["name"] in left] or fits
         free = [r for r in fits if r["ready"] and not r["cost"]]
         if len(fits) > 1 and len(free) != 1:
             raise Refused(f"More than one kind of hardware takes {Path(path).name}. Choose with --on: {', '.join(r['name'] for r in free or fits)}.")
@@ -485,9 +488,38 @@ def stage_lines(stages, most=12) -> list[str]:
     for s in top:
         g = s["saves"]
         saved = "not known" if g is None else part(g["high"]) if part(g["low"]) == part(g["high"]) else f"{part(g['low'])} to {part(g['high'])}"
-        rows.append([text(s["name"]) + (f" (in {text(s['parent'])})" if s["parent"] is not None else ""), part(s["share"]), saved, s["source"],
-                     ", ".join(names_of(s["causes"])[:2])])
+        said = text(s["name"]) + (f" (in {text(s['parent'])})" if s["parent"] is not None else "")
+        rows.append([said if len(said) <= 64 else f"{said[:40]}...{said[-21:]}", part(s["share"]), saved, s["source"],
+                     "; ".join(x for x in (", ".join(names_of(s["causes"])[:2]), text(s.get("detail") or "")) if x)])
     return columns(rows, right=(1,)) + ([f"  and {len(stages) - most} more: add --json."] if len(stages) > most else [])
+
+
+def device_lines(rows) -> list[str]:
+    """What the accelerator did all the time."""
+    return columns([[text(r["name"]), part(r["share"]), "#" * round(r["share"] * 20), r["source"]] for r in sorted(rows, key=lambda r: -r["share"])], right=(1,))
+
+
+def amount(v, unit) -> str:
+    """A number of a series: bytes as a person reads them."""
+    if unit == "B":
+        for name, by in (("GiB", 1 << 30), ("MiB", 1 << 20), ("KiB", 1 << 10)):
+            if abs(v) >= by:
+                return f"{num(v / by)} {name}"
+    return f"{num(v)} {unit}".strip() if unit != "%" else f"{num(v)}%"
+
+
+def series_lines(rows, most=12) -> list[str]:
+    """Numbers followed over the run: the least, the average and the most of each."""
+    out = [["", "least", "average", "most", ""]] + [[text(r["name"]), amount(r["least"], r["unit"]), amount(r["mean"], r["unit"]), amount(r["most"], r["unit"]), f"{r['count']:,} readings, {r['source']}"] for r in rows[:most]]
+    return columns(out, right=(1, 2, 3)) + ([f"  and {len(rows) - most} more: add --json."] if len(rows) > most else [])
+
+
+def counter_lines(rows, most=24) -> list[str]:
+    """What the hardware counted, with the counters each number came from."""
+    def shown(v, unit):
+        return f"{num(v / 1e9)} GB/s" if unit == "B/s" else f"{num(v)}%" if unit == "%" else amount(v, unit)
+    out = columns([[text(r["name"]), text(r["of"])[:40], shown(r["value"], r["unit"]), text(r["said"])] for r in rows[:most]], right=(2,))
+    return out + ([f"  and {len(rows) - most} more: add --json."] if len(rows) > most else [])
 
 
 def overhead_lines(rows, most=10) -> list[str]:
@@ -546,20 +578,25 @@ def closer(k) -> list[dict]:
 def answer_text(k, bold=lambda s: s) -> str:
     """A saved record for a person: the sentence first, then what it rests on."""
     rec, m = k["record"], k["record"]["metric"]
-    out = [bold(x) for x in wrap(rec["answer"])] + [""]
+    new = record.untried_in(rec["caveats"])
+    out = [bold(x) for x in wrap(rec["answer"])] + (["", *wrap(new)] if new else []) + [""]
     spread = f"{num(m['low'])} to {num(m['high'])}, " if m["low"] != m["high"] else ""
     count = f"{m['samples']} sample{'' if m['samples'] == 1 else 's'}, "
     given = ", ".join(f"{text(n)}={text(v)}" for n, v in rec["workload"]["inputs"].items()) if isinstance(rec["workload"]["inputs"], dict) else rec["workload"]["inputs"]
     machine = text(rec["target"]["name"]) + (f", {text(rec['target']['detail'])}" if rec["target"]["detail"] else "")
     out += columns([["What", f"{where(k)} on {machine}"],
-                    ["Cost", f"{num(m['value'])} {text(m['unit'])} ({text(m['name'])}; {spread}{count}{m['source']})"],
+                    ["Cost", f"{amount(m['value'], 'B') if m['unit'] == 'B' else num(m['value']) + ' ' + text(m['unit'])} ({text(m['name'])}; {spread}{count}{m['source']})"],
                     ["Limit", limit_text(rec)],
                     ["Inputs", (given or "none") + (" (made up by the tool)" if rec["workload"]["generated"] else "")]])
-    out += ["", bold("Where the time went")]
-    rows = [[c["id"], part(c["share"]), "#" * round(c["share"] * 20), c["source"],
-             (f"{text(c['detail'])}: " if c.get("detail") else "") + text(c["evidence"])] for c in sorted(rec["causes"], key=lambda c: -c["share"])]
-    out += columns(rows + [["unexplained", part(rec["unexplained"]), "#" * round(rec["unexplained"] * 20), "",
-                            "no evidence says where this went" if rec["unexplained"] else ""]], right=(1,))
+    if m["unit"] != "B":                                         # a recording of memory says nothing about time
+        out += ["", bold("Where the time went")]
+        rows = [[c["id"], part(c["share"]), "#" * round(c["share"] * 20), c["source"],
+                 (f"{text(c['detail'])}: " if c.get("detail") else "") + text(c["evidence"])] for c in sorted(rec["causes"], key=lambda c: -c["share"])]
+        known = [f"{text(r['name'])} {part(r['share'])}" for r in rec.get("device_time") or [] if r["cause"] is None and r["share"] >= 0.005]
+        out += columns(rows + [["unexplained", part(rec["unexplained"]), "#" * round(rec["unexplained"] * 20), "",
+                                ("no evidence says why: " + ", ".join(known) if known else "no evidence says where this went") if rec["unexplained"] else ""]], right=(1,))
+    if rec.get("device_time"):
+        out += ["", bold("What the accelerator did")] + device_lines(rec["device_time"])
     if rec["lines"]:
         out += ["", bold("Costliest lines")]
         out += columns([[f"{text(Path(str(l['file'])).name)}:{l['line']}", part(l["share"]), ", ".join(names_of(l["causes"])[:2]), l["source"], source_line(k, l)]
@@ -577,6 +614,10 @@ def answer_text(k, bold=lambda s: s) -> str:
         out += ["", bold("Overhead, one by one")] + overhead_lines(rec["overheads"])
     if rec.get("stages"):
         out += ["", bold("Stages")] + stage_lines(rec["stages"])
+    if rec.get("counters"):
+        out += ["", bold("Counters")] + counter_lines(rec["counters"])
+    if rec.get("series"):
+        out += ["", bold("Over time")] + series_lines(rec["series"])
     if len(rec["units"]) > 1:
         out += ["", bold("Units")] + unit_lines(rec["units"])
     if rec["advice"]:
@@ -588,7 +629,7 @@ def answer_text(k, bold=lambda s: s) -> str:
             out += wrap(f"Predicted: {times(p['low'])} to {times(p['high'])} the cost now, not yet tried." if p else most or "No prediction of the gain.", "     ")
             out += wrap(a["why"], "     ") if a["why"] else []
     if rec["caveats"]:
-        out += ["", bold("Keep in mind")] + [x for c in rec["caveats"] for x in wrap(c, "  - ")]
+        out += ["", bold("Keep in mind")] + [x for c in rec["caveats"] if c != new for x in wrap(c, "  - ")]
     if k.get("file_sha256") and sha(k["request"].get("file") or "") != k["file_sha256"]:
         out += ["", "The file has changed since this ran, or is gone."]
     look = closer(k)

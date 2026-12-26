@@ -1,0 +1,55 @@
+{
+  "about": "What each made-up PyTorch trace holds, worked out by hand from its recipe in ml_make.py before the code that must find it was written. Shares are of the five steps together. `idle` is by who was late.",
+  "torch_loader.json.gz": {
+    "recipe": "Steps of 100 ms. The main thread waits 60 ms for the data loader's workers, starts 20 kernels of 1 ms from 20 operators of 0.5 ms (0.01 ms of each is the launch call), and reads the loss back, which holds it until the GPU is done at 80.5 ms. From then to 100 ms nothing is recorded.",
+    "step_ms": 100, "steps": 5, "compute": 0.20, "talk_alone": 0, "copy_alone": 0,
+    "idle": {"waiting": 0.60, "overhead": 0.0049, "launch": 0.0001, "unexplained": 0.195},
+    "first": "data loader", "main": "waiting"
+  },
+  "torch_ops.json.gz": {
+    "recipe": "Steps of 100 ms. 200 operators of 0.5 ms, half aten::add and half aten::mul, each start a kernel of 0.1 ms with a launch call in their last 0.01 ms. The kernel starts when the call returns. The last kernel ends 0.1 ms after the last step, which is 0.02% of the run.",
+    "step_ms": 100, "steps": 5, "compute": 0.20, "talk_alone": 0, "copy_alone": 0,
+    "idle": {"overhead": 0.78, "launch": 0.02},
+    "first": "operators", "main": "overhead"
+  },
+  "torch_item.json.gz": {
+    "recipe": "Steps of 100 ms with 50 turns of 2 ms: an operator of 0.6 ms (0.01 ms of it the launch call), its kernel of 0.6 ms while the program reads the result back with aten::item, then 0.8 ms in the Python function log at train.py:40.",
+    "step_ms": 100, "steps": 5, "compute": 0.30, "talk_alone": 0, "copy_alone": 0,
+    "idle": {"overhead": 0.695, "launch": 0.005},
+    "first": "train.py:40", "main": "overhead", "reads_back_per_step": 50
+  },
+  "torch_comm.json.gz": {
+    "recipe": "Steps of 100 ms. All work is started in the first 0.5 ms. Kernel A runs from 0.5 to 15.5 ms, an all_reduce of 70 ms from 10.5 to 80.5 ms on a stream of its own, kernel B from 80.5 to 100.5 ms after waiting for it. Only the first step has 0.5 ms in which the GPU has nothing, 0.1% of the run.",
+    "step_ms": 100, "steps": 5, "compute": 0.35, "talk_alone": 0.65, "copy_alone": 0, "overlap": 0.0714,
+    "first": "all_reduce", "main": "network"
+  },
+  "torch_copy.json.gz": {
+    "recipe": "Steps of 100 ms. The program copies a batch from pageable memory for 70 ms, held in the copy call, then an operator of 0.5 ms starts a kernel of 29 ms and the loss is read back at 99.5 ms. From then to 100 ms nothing is recorded.",
+    "step_ms": 100, "steps": 5, "compute": 0.29, "talk_alone": 0, "copy_alone": 0.70,
+    "idle": {"overhead": 0.0049, "launch": 0.0001, "unexplained": 0.005},
+    "first": "pin", "main": "transfer"
+  },
+  "torch_single.json.gz": {
+    "recipe": "Steps of 100 ms. The training process loads its own data for 70 ms, in the Python function __getitem__ at dataset.py:12, inside the single-process data loader. An operator of 0.5 ms starts a kernel of 25 ms, and the loss is read back at 95.5 ms. From then to 100 ms the Python function train_step at train.py:20 runs.",
+    "step_ms": 100, "steps": 5, "compute": 0.25, "talk_alone": 0, "copy_alone": 0,
+    "idle": {"overhead": 0.7499, "launch": 0.0001},
+    "first": "num_workers", "main": "overhead"
+  },
+  "torch_malloc.json.gz": {
+    "recipe": "Steps of 100 ms with 10 turns of 10 ms: an operator of 8 ms that spends 7.5 ms in cudaMalloc, 0.4 ms on its own and 0.1 ms in the launch call, then its kernel of 2 ms, for which the program waits.",
+    "step_ms": 100, "steps": 5, "compute": 0.20, "talk_alone": 0, "copy_alone": 0,
+    "idle": {"launch": 0.76, "overhead": 0.04},
+    "first": "cudaMalloc", "main": "launch"
+  },
+  "torch_file.json.gz": {
+    "recipe": "Steps of 100 ms on two host threads. The main thread reads a file for 60 ms, inside the Python function load at data.py:8. Then the autograd thread, which has done nothing until now, starts a kernel of 39 ms from an operator of 1 ms with a launch call of 0.01 ms. The GPU is done at 100 ms.",
+    "step_ms": 100, "steps": 5, "compute": 0.39, "talk_alone": 0, "copy_alone": 0,
+    "idle": {"storage": 0.60, "overhead": 0.0099, "launch": 0.0001},
+    "first": "read", "main": "storage"
+  },
+  "torch_full.json.gz": {
+    "recipe": "Steps of 100 ms. The host starts 100 kernels of 1 ms in the first 10 ms of each step, 0.1 ms each with 0.01 ms in the call, and the GPU runs them without a gap. It is late by 0.1 ms once, at the very start: 0.02% of the run.",
+    "step_ms": 100, "steps": 5, "compute": 0.9998, "talk_alone": 0, "copy_alone": 0,
+    "main": null
+  }
+}

@@ -20,6 +20,7 @@ and you change no file outside it.
 | `why(request)` | the record in [FORMAT.md](FORMAT.md) |
 | `DEPTHS` | how deep it goes, for which processors, and the tests that back it. See "How deep it goes" |
 | `ASKED` | optional: files it takes only when named with `--on`, for a suffix that belongs to other hardware |
+| `mine(path)` | optional: `True` or `False` when what is in a file shows whether it is yours, for a suffix that other hardware takes too, and `None` when it doesn't |
 | `PROGRAMS` | `True` once `why` also takes `request.command`: a whole program, in any language, run as the person would run it. See below |
 | `ONCE` | `True` when `why` starts a command only one time, always or when `request.options["once"]` is set. Without it `--once` is refused, so that nobody's program sends or charges twice by surprise |
 | `ENERGY_NEEDS` | what it would take to know the energy here, in words. An answer without `energy` then says so instead of nothing |
@@ -57,6 +58,7 @@ start with `./` are files in `planted/`.
 | 5 | published or measured facts, in `chips/` | what is inside it |
 
 - `names` is a pattern for the name in small letters. `names: ""` with `for: ("linux",)` or `("topdown",)` covers every processor that `perf/processors.json` says that of.
+- `needs` is optional: what somebody must have or do first. A way with `needs` is shown, but isn't counted as what works today.
 - `state` is `measured` (a graded run on that very chip), `simulated`, `recorded` (real files were read), or `untested`. Name only the chips it is true of, and give others a row of their own.
 - `perf/tests/test_depths.py` and `perf/check.py NAME` fail when a claim has no test, says `measured` without planted programs and a measured target, or doesn't say what it can't do.
 - A kind of processor without a backend goes in `perf/processors.json`: what it is, and what its maker's tool can save. A name in neither still gets depths 1 to 3, with what each needs.

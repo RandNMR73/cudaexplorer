@@ -38,13 +38,14 @@ ATLAS = [sys.executable, str(Path(__file__).resolve().parents[1] / "isa/cli.py")
 CHIPS = [sys.executable, str(Path(__file__).resolve().parents[1] / "chips/cli.py")]       # finds every chip itself
 SUITE = Path(__file__).resolve().parents[1] / "chip/chipsuite/tools.json"                  # the chip design suite: its tools describe and check themselves
 FORMS = [sys.executable, str(Path(__file__).resolve().parents[1] / "lower/cli.py")]
+JOB = [sys.executable, str(Path(__file__).resolve().parents[1] / "job/cli.py")]
 HELP = ("Says why a function is slow on the hardware here, from evidence. Call explain with an absolute path, then read_record for the parts "
         "you need. Every number has a source: measured, sampled, translated, modelled, simulated or recorded; never report a modelled "
         "number as a measurement, and always pass on `unexplained` and the caveats. "
         "To make a program faster: start_goal once, read `next` in its answer, change the code yourself, call try_change, and repeat until `stop` says so; then finish_goal gives the gain to report. "
         "To read what a compiler made of a file at any step, call forms. For what a chip is made of call chip, and to time a few instructions here call ask_chip. "
         "To design a chip from Verilog, call designs: it lists the stages from source to layout. Then run_stage, change one thing, run_stage again, and read since_last.")
-PARTS = ("summary", "target", "subject", "workload", "metric", "limit", "causes", "units", "moves", "spans", "stages", "operations", "overheads", "lines", "energy", "advice", "caveats")
+PARTS = ("summary", "target", "subject", "workload", "metric", "limit", "causes", "units", "moves", "spans", "stages", "operations", "overheads", "device_time", "counters", "series", "steps", "labels", "part", "lines", "energy", "advice", "caveats")
 
 
 def tool(name, title, about, props, required=(), runs=False):
@@ -136,6 +137,11 @@ TOOLS = [
     tool("finish_goal", "End a goal", "Times the first version and the best one side by side, checks the results again, and ends the goal. `final` is the gain to report, with its range. The folder must hold the best version. "
          "Takes as long as start_goal.",
          {"goal": {**STR, "description": "the goal's id; the open one when left out"}, "drop": {"type": "boolean", "description": "true: end it without running anything, and with no final gain"}}, runs=True),
+    tool("job", "Explain a job on many devices", "Joins the recordings of one job on many GPUs, chips or processes (PyTorch's profiler, Nsight Systems' SQLite export, rocprof, XProf, this profiler's own marks): "
+         "which rank holds up the others and why, exchanges split into moving data and waiting, slow links, the longest chain, and what to fix first with the most it could save. Runs nothing. It writes small summaries into a folder `parts` "
+         "beside the recordings. The answer has a record's id for next_steps, and `file`, which close_up's job/job takes.",
+         {"folder": {**STR, "description": "absolute path of the folder with one recording for each process or device"},
+          "sizes": {"type": "array", "items": STR, "minItems": 2, "maxItems": 32, "description": "instead of folder: absolute paths of .job files of the same job at different sizes, for speedup and efficiency"}}, runs=True),
     tool("close_up", "Look closer at one bottleneck", "Shows what the hardware does with one file, closer than explain: next_steps names the view that says more about a bottleneck, in `closer`, "
          "with the arguments to use here. The answer is a page of text and `source`, which says whether it is measured, recorded, simulated or modelled: say so when you repeat a number. "
          "For more, go on at next_offset, or give part for the data behind it. Costs nothing and changes no file. Some views build the function and run one call of it here with made-up inputs, never the whole program. The views: " + closeups.menu(),
@@ -219,7 +225,7 @@ def summary(k) -> dict:
     return {"id": k["id"], "answer": r["answer"], **({"failed": r["failed"]} if r.get("failed") else {}), "main_cause": record.main_cause(r), "backend": r["backend"], "target": r["target"], "subject": r["subject"],
             "workload": r["workload"], "metric": r["metric"], "limit": r["limit"], "causes": r["causes"], "unexplained": r["unexplained"],
             "lines": sorted(r["lines"], key=lambda l: -l["share"])[:5], "advice": r["advice"], **({"memory": m} if (m := flames.memory(k)) else {}), "caveats": r["caveats"], "energy": energy.said(r["energy"]) if r.get("energy") else None,
-            "in_record": {n: len(r.get(n, [])) for n in ("lines", "units", "moves", "spans", "stages", "operations", "overheads")}}
+            "in_record": {n: len(r.get(n, [])) for n in ("lines", "units", "moves", "spans", "stages", "operations", "overheads", "device_time", "counters", "series", "steps", "labels")}}
 
 
 def read_part(args) -> dict:
@@ -435,6 +441,14 @@ class Server:
         if a.get("name"):
             return self.run(["hardware", "--json", "--", str(a["name"])])
         return {"hardware": self.run(["hardware", "--json"])}
+
+    def do_job(self, args):
+        if ("folder" in args) == ("sizes" in args):
+            raise cli.Refused("Give either folder or sizes.")
+        for p in args.get("sizes", [args.get("folder")]):
+            if not Path(p).is_absolute() or not Path(p).exists():
+                raise cli.Refused(f"There is no {p}. Give an absolute path.")
+        return self.run(["scale", *args["sizes"], "--json"] if "sizes" in args else ["--json", "--", args["folder"]], program=JOB)
 
     @staticmethod
     def settings(args) -> list:

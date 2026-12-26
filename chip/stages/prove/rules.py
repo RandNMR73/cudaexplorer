@@ -9,7 +9,8 @@
     always(X)                               anything that must hold in every cycle
 
 PUSH, WHEN and the like are Verilog expressions over the design's signals, also those inside a block: u_queue.count. With `assume` before it, a rule is something the
-world outside promises, not something to prove: assume handshake(in_valid, in_ready, in_data)."""
+world outside promises, not something to prove: assume handshake(in_valid, in_ready, in_data). With `guess` before it, it is the stage's own suggestion: when it
+breaks, that is told as a guess that was wrong and not as a fault."""
 from __future__ import annotations
 
 import difflib
@@ -33,10 +34,11 @@ def wanted(text) -> list[tuple]:
     while m := re.compile(r"[\s;]*([^\s;(][^(;\n]*)").match(text, at):
         words = m[1].split()
         kind = "assume" if words[0] == "assume" and len(words) > 1 else "assert"
+        guess = words[0] == "guess" and len(words) > 1
         name = words[-1]
         if name == "assume":                                            # assume(X) is short for assume always(X)
             kind, name = "assume", "always"
-        if name not in TAKES or len(words) > 1 + (kind == "assume") or text[m.end():m.end() + 1] != "(":
+        if name not in TAKES or len(words) > 1 + (kind == "assume" or guess) or text[m.end():m.end() + 1] != "(":
             raise Refused(f"There is no rule {m[1].strip()!r}. There are: {'; '.join(FORM.values())}.")
         end = closed(text, m.end())
         given = [p.strip() for p in parts(text[m.end() + 1:end - 1])]
@@ -49,11 +51,17 @@ def wanted(text) -> list[tuple]:
     return out
 
 
+def bare(text) -> str:
+    """A rule without what is before it, to tell whether two are the same."""
+    return re.sub(r"^\s*(guess|assume)\b|\s", "", text)
+
+
 class Checker:
     """One rule as a Verilog module, with the bits of the design that its ports are tied to."""
 
     def __init__(self, n, rule, net, constants):
         self.text, self.kind, self.rule, given = rule
+        self.guess, self.text = self.text.startswith("guess ") and self.kind == "assert", re.sub(r"^guess ", "", self.text)
         self.module, self.net, self.constants = f"kx_rule{n}", net, constants
         self.ports, self.lines, self.titles, self.line_of = {}, [], [], None
         self.args = [g if self.rule == "written" and i == 0 else self.expression(g) for i, g in enumerate(given)]
@@ -197,7 +205,7 @@ class Checker:
 # --- which rules fit a design, by its names. Only ever offered: nothing is checked that nobody asked for
 
 def fitting(net, reset) -> list[dict]:
-    """[{rule, why}], the ones a design's names ask for."""
+    """[{rule, why}], the ones that a design's names and counters ask for. A counter's `rule` can come with `tighter`: the same rule with one less, in case the design goes one too far."""
     shown, ways, out = net.shown(), {n: p["direction"] for n, p in net.ports.items()}, []
     size = lambda n: len(shown[n])                                      # noqa: E731
     faces = []
@@ -226,23 +234,118 @@ def fitting(net, reset) -> list[dict]:
         if len(idata) == len(odata) == 1 and size(idata[0]) == size(odata[0]):
             out.append({"rule": f"order({push}, {idata[0]}, {pop}, {odata[0]}, {depth})", "why": "what goes in first should come out first"})
         out.append({"rule": f"written({name}, {ov})", "why": f"{name} holds nothing at the start"})
-    registers = {tuple(c["connections"]["Q"]) for c in net.registers().values()}
-    for n, w in shown.items():
+    registers, makes = {tuple(c["connections"]["Q"]): c for c in net.registers().values()}, net.makers()
+    had: set = set()                                                    # a register seen through the ports of blocks has several names, and the outermost will do
+    for n, w in sorted(shown.items(), key=lambda x: x[0].count(".")):
         if 2 < len(w) <= 64 and re.search(r"one_?hot|(^|[._])(grant|gnt)s?(_|$)", n):
             out.append({"rule": f"onehot0({n})", "why": f"{n} sounds like a choice of one"})
-        if tuple(w) in registers and len(w) > 1 and (top := limit(net, w)) is not None and 0 < top < (1 << len(w)) - 1:
-            out.append({"rule": f"range({n}, 0, {top})", "why": f"the design compares {n} with {top}"})
+        if tuple(w) in registers and len(w) > 1 and tuple(w) not in had:
+            had.add(tuple(w))
+            fits = [{"rule": f"range({n}, 0, {top})", "why": why} for top, why in kept(net, w, registers, makes) if 0 < top < (1 << len(w)) - 1]
+            if fits:
+                out.append({**fits[-1], **({"tighter": fits[0]} if len(fits) > 1 else {})})
     seen: set = set()
-    return [r for r in out if not (r["rule"] in seen or seen.add(r["rule"]))][:16]
+    out = [r for r in out if not (r["rule"] in seen or seen.add(r["rule"]))][:16]
+    for r in [*out, *(r["tighter"] for r in out if "tighter" in r)]:
+        if not r["rule"].startswith("assume "):
+            r["rule"] = "guess " + r["rule"]
+    return out
+
+
+OPPOSITE = {"$lt": "$gt", "$gt": "$lt", "$le": "$ge", "$ge": "$le"}
+
+
+def compared(net, bits, among=None) -> list[tuple]:
+    """[(the comparison as the signal sees it, the number)] for each comparison of this signal with a number. `among` are the bits whose cells count."""
+    got = []
+    for c in net.cells.values():
+        if c["type"] in ("$logic_not", "$reduce_bool", "$reduce_or") and (among is None or c["connections"]["Y"][0] in among) and c["connections"]["A"][:len(bits)] == list(bits):
+            got.append(("$eq" if c["type"] == "$logic_not" else "$ne", 0))                 # how Yosys writes == 0 and != 0
+        if c["type"] in ("$eq", "$ne", "$lt", "$le", "$gt", "$ge") and (among is None or c["connections"]["Y"][0] in among):
+            for me, other in (("A", "B"), ("B", "A")):
+                mine, w = c["connections"][me], c["connections"][other]
+                if mine[:len(bits)] == list(bits) and all(b == "0" for b in mine[len(bits):]) and all(b in ("0", "1") for b in w):
+                    got.append((OPPOSITE.get(c["type"], c["type"]) if me == "B" else c["type"], int("".join(reversed(w)), 2)))
+    return got
 
 
 def limit(net, bits):
     """The largest number that the design compares this signal with."""
-    got = []
-    for c in net.cells.values():
-        if c["type"] in ("$eq", "$ne", "$lt", "$le", "$gt", "$ge"):
-            for me, other in (("A", "B"), ("B", "A")):
-                w = c["connections"][other]
-                if c["connections"][me][:len(bits)] == list(bits) and all(b in ("0", "1") for b in w):
-                    got.append(int("".join(reversed(w)), 2))
-    return max(got, default=None)
+    return max((n for _, n in compared(net, bits)), default=None)
+
+
+def counts(makes, cell):
+    """What a register can become, when the design itself decides that: (the numbers it is set to, whether it is stepped). None when it also takes a value from elsewhere, such as an input: then
+    nothing here says how large that is."""
+    q, d = list(cell["connections"]["Q"]), cell["connections"]["D"]
+    seen, numbers, steps = set(), set(), []
+    for k in ("ARST_VALUE", "SRST_VALUE"):
+        if k in cell["parameters"]:
+            numbers.add(number(cell["parameters"][k]))
+
+    def small(w):
+        return all(b == "0" for b in w[1:])
+
+    def look(w, depth=0) -> bool:
+        w = list(w)
+        while len(w) > len(q) and w[-1] == "0":
+            w.pop()
+        if all(b in ("0", "1", "x") for b in w):
+            numbers.add(int("".join("1" if b == "1" else "0" for b in reversed(w)), 2))
+            return True
+        if w == q[:len(w)]:
+            return len(w) == len(q)
+        if tuple(w) in seen:
+            return True
+        seen.add(tuple(w))
+        c = makes.get(w[0])
+        if c is None or depth > 200:
+            return False
+        p = c["connections"]
+        out = p.get("Y", [])
+        at = out.index(w[0]) if w[0] in out else 0
+        if out[at:at + len(w)] != w:
+            return False
+        if c["type"] == "$pos" and not number(c["parameters"]["A_SIGNED"]):                 # the same with zeros in front
+            return look([*p["A"], *["0"] * len(out)][at:at + len(w)], depth + 1)
+        if c["type"] == "$mux":
+            return look(p["A"][at:at + len(w)], depth + 1) and look(p["B"][at:at + len(w)], depth + 1)
+        if c["type"] == "$pmux":
+            n = len(out)
+            return all(look(x[at:at + len(w)], depth + 1) for x in [p["A"], *(p["B"][i:i + n] for i in range(0, len(p["B"]), n))])
+        if c["type"] in ("$add", "$sub") and not at:
+            a, b = p["A"], p["B"]
+            if c["type"] == "$add" and (small(a) or all(x in ("0", "1") for x in a)):
+                a, b = b, a
+            if small(b):                                                # by one, or by a bit
+                steps.append(c["type"])
+                return look(a[:len(w)], depth + 1)
+        return False
+    return (numbers, steps) if look(d) else None
+
+
+def kept(net, bits, registers, makes) -> list[tuple]:
+    """[(top, why)], the tightest first: the largest values that a register may be meant to reach, when the design itself keeps it down. It has to be only set to numbers and stepped, and what it
+    becomes next has to depend on a comparison with the limit."""
+    tops, whys = set(), {}
+    c = registers[tuple(bits)]
+    out = counts(makes, c)
+    if out is None:
+        return []
+    numbers, steps = out
+    top = max(numbers, default=0)
+    if not steps:
+        return [(top, f"the design only ever sets it to {', '.join(map(str, sorted(numbers)))}" if len(numbers) < 9 else "the design only ever sets it to numbers")]
+    tests = compared(net, bits, set(net.causes(c["connections"]["D"], 0)))
+    if not tests:
+        return []
+    SIGN = {"$eq": "==", "$ne": "!=", "$lt": "<", "$le": "<=", "$gt": ">", "$ge": ">="}
+    for kind, n in tests:
+        # stopped or turned at n: it gets there. Let past n only when it is n or less: it gets to n + 1, which may be one too far
+        for t in ({n, n + 1} if kind in ("$le", "$gt") else {n}):
+            tops.add(t)
+            whys.setdefault(t, f"the design steps it, and looks whether it is {SIGN[kind]} {n}")
+    most = max(tops | {top})
+    if top == most:
+        return [(top, f"the design sets it to {top} and steps it")]
+    return [(t, whys[t]) for t in (most - 1, most) if t in tops and t >= top]
