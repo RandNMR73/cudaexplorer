@@ -36,7 +36,8 @@ window.KXFlame = (() => {
     return root;
   }
 
-  function make(id, { record, held, others, source, when }) {
+  /* given: a difference that the caller has already, {title, difference, note}, instead of a saved answer's paths. source may be left out: then no line opens. */
+  function make(id, { record, held, others = [], source, when, given }) {
     let F = null, D = null, width = null, against = "", upside = false, find = "", asTable = false, moment = null, root = null, top = null, on = null, spots = new Map(), seq = 0, charge = "", hidden = [];
     const said = h("p", { class: "muted" }), tools = h("div", { class: "tools" }), chart = h("div", { class: "fover" }), graph = h("div", { class: "flame", role: "tree", tabindex: -1 }), detail = h("div", { class: "step fsaid", "aria-live": "polite" }), rows = h("div"), made = h("div"), crumbs = h("div", { class: "fcrumbs" }), legend = h("div", { class: "legend" });
     const box = h("section", { "aria-label": "Paths of calls" }, h("h2", {}, "Memory and time by path of calls"), h("p", { class: "muted" }, "Opening…"));
@@ -45,7 +46,14 @@ window.KXFlame = (() => {
     const label = (n) => n.name + (n.line ? ` (${base(n.file)}:${n.line})` : "");
     const shown = (n) => !find || `${n.name} ${n.file || ""}`.toLowerCase().includes(find);
 
+    const title = given ? given.title : "Memory and time by path of calls";
     async function load() {
+      if (given) {
+        D = given.difference; F = { widths: [{ ...D, total: D.after }], series: [], moments: [] }; width = D.id;
+        box.setAttribute("aria-label", title);
+        box.replaceChildren(h("h2", {}, title), h("p", { class: "muted" }, given.note), chart, tools, said, legend, crumbs, detail, h("div", { class: "fscroll" }, graph), rows, made);
+        bar(); return again();
+      }
       try { F = await call("flame", { id }); } catch (e) { return box.replaceChildren(h("h2", {}, "Memory and time by path of calls"), h("p", { class: "muted" }, e.message)); }
       width = (ORDER.find((x) => F.widths.some((w) => w.id === x)) || F.widths[0].id);
       box.replaceChildren(h("h2", {}, "Memory and time by path of calls"), chart, tools, said, legend, crumbs, detail, h("div", { class: "fscroll" }, graph), rows, made);
@@ -61,7 +69,7 @@ window.KXFlame = (() => {
       const table = h("button", { class: "btn", "aria-pressed": asTable, onclick: () => { asTable = !asTable; table.setAttribute("aria-pressed", asTable); list(); } }, "Table");
       const libs = h("select", { class: "field", "aria-label": "Whether libraries have boxes of their own", onchange: (e) => reshape([e.target.value, hidden]) }, [["", "Libraries shown"], ["library", "Libraries charged to their caller"], ["library system", "Libraries and macOS charged to their caller"]].map(([v, t]) => h("option", { value: v, selected: v === charge }, t)));
       const back = hidden.map((n) => h("button", { class: "btn", title: "Show it again", onclick: () => reshape([charge, hidden.filter((x) => x !== n)]) }, `Hidden: ${n.length > 40 ? n.slice(0, 39) + "…" : n} ×`));
-      tools.replaceChildren(pick, ...[versus, search, libs, flip, table, ...back].filter(Boolean));
+      tools.replaceChildren(...[!given && pick, versus, search, !given && libs, flip, table, ...back].filter(Boolean));
     }
     /* The same recording read another way: libraries charged to their callers, or a function left out. The server works it out, as for the command. */
     const how = () => ({ fold: charge ? charge.split(" ") : [], hide: hidden });
@@ -126,8 +134,8 @@ window.KXFlame = (() => {
       if (!n) return detail.replaceChildren(h("span", { class: "muted" }, "Point at a box for its numbers. Click it, or press Enter, to zoom in. Arrow keys move between boxes, and Escape zooms out."));
       const u = unit(), self = D ? null : n.self;
       detail.replaceChildren(h("b", {}, words(n)), h("div", { class: "muted" }, { own: "Your code", library: "A library", system: "macOS", part: "Not from a call: a kind of its own" }[n.kind], self != null && n.list.length ? `. ${amount(self, u)} in it alone, the rest in what it ${upside ? "was called from" : "calls"}` : "", "."),
-        h("div", { class: "row", style: "margin:4px 0 0" }, n !== top ? h("button", { class: "btn small", onclick: () => zoom(n) }, "Zoom here") : null, top !== root ? h("button", { class: "btn small", onclick: () => zoom(top.up) }, "Zoom out") : null, n.file && n.line && n.kind === "own" ? h("button", { class: "btn small", onclick: () => source(n.file, n.line) }, `Open ${base(n.file)}:${n.line}`) : null,
-          n.kind !== "part" ? h("button", { class: "btn small", title: "Leave out every path through this function", onclick: () => reshape([charge, [...hidden, n.name]]) }, "Hide this function") : null));
+        h("div", { class: "row", style: "margin:4px 0 0" }, n !== top ? h("button", { class: "btn small", onclick: () => zoom(n) }, "Zoom here") : null, top !== root ? h("button", { class: "btn small", onclick: () => zoom(top.up) }, "Zoom out") : null, n.file && n.line && n.kind === "own" && source ? h("button", { class: "btn small", onclick: () => source(n.file, n.line) }, `Open ${base(n.file)}:${n.line}`) : null,
+          n.kind !== "part" && !given ? h("button", { class: "btn small", title: "Leave out every path through this function", onclick: () => reshape([charge, [...hidden, n.name]]) }, "Hide this function") : null));
     }
     function choose(n, focus) {
       const e = spots.get(n);
@@ -179,7 +187,7 @@ window.KXFlame = (() => {
         n.list.forEach((c) => walk(c, next));
       })(root, new Set());
       const all = [...by.values()].filter((r) => shown(r.n)).sort((a, b) => (D ? Math.abs(b.now - b.was) - Math.abs(a.now - a.was) : b.v - a.v)), most = all.slice(0, 60);
-      const where = (n) => (n.file && n.line ? (n.kind === "own" ? h("button", { class: "link", onclick: () => source(n.file, n.line) }, `${base(n.file)}:${n.line}`) : `${base(n.file)}:${n.line}`) : "–");
+      const where = (n) => (n.file && n.line ? (n.kind === "own" && source ? h("button", { class: "link", onclick: () => source(n.file, n.line) }, `${base(n.file)}:${n.line}`) : `${base(n.file)}:${n.line}`) : "–");
       const heads = D ? ["Function", "Before", "Now", "Change", "Where"] : ["Function", "With what it calls", "Itself", "Give or take", "Share", "Where"];
       const cells = (r) => (D ? [r.n.name, amount(r.was, u), amount(r.now, u), signed(r.now - r.was, u) + (Math.abs(r.now - r.was) <= Math.sqrt(r.e) ? " (not clear)" : ""), where(r.n)] : [r.n.name, amount(r.v, u), amount(r.self, u), r.e ? amount(Math.sqrt(r.e), u) : "–", pct(r.v / (root.v || 1)), where(r.n)]);
       rows.replaceChildren(h("div", { style: "overflow-x:auto;margin-top:10px" }, h("table", { class: "t" }, h("thead", {}, h("tr", {}, heads.map((x, i) => h("th", { class: (i === 0 || i === heads.length - 1) && "l" }, x)))), h("tbody", {}, most.map((r) => h("tr", {}, cells(r).map((x, i) => h("td", { class: (i === 0 || i === heads.length - 1) && "l" }, x))))))),

@@ -6,6 +6,7 @@ within Python 3.9. A fault in one of the explorers then can't take these down wi
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
 import signal
@@ -137,6 +138,18 @@ def halt(pid) -> None:
     raise SystemExit(f"The explorer (process {pid}) is still running after 10 seconds.")
 
 
+def recorded() -> list:
+    """Programs that run with the light recorder in them, so that none goes on unseen."""
+    spec = importlib.util.spec_from_file_location("perf_running", Path(__file__).resolve().parents[1] / "perf/always/running.py")
+    mod = importlib.util.module_from_spec(spec)
+    try:
+        spec.loader.exec_module(mod)
+    except Exception as err:            # noqa: BLE001  whatever is wrong there, status still answers
+        print(f"Whether a program is being recorded isn't known: {err}", file=sys.stderr)
+        return []
+    return [{k: r[k] for k in ("id", "pid", "program", "version", "folder", "since")} for r in mod.live()]
+
+
 def options(parser):
     parser.add_argument("--port", type=int, default=PORT)
     parser.add_argument("--no-browser", action="store_true")
@@ -189,9 +202,12 @@ def do(args) -> int:
         say_outdated()
         return 0
     url = f"http://127.0.0.1:{json.loads(STATE.read_text())['port']}" if pid else None
+    recordings = recorded() if args.verb == "status" else []
     if args.verb == "status" and args.json:
-        print(json.dumps({"running": bool(pid), "url": url, "pages": PAGES, "names": {p["id"]: p["name"] for p in pages()}, "about": {p["id"]: p["about"] for p in pages()}, "outdated": bool(pid) and outdated()}))
+        print(json.dumps({"recordings": recordings, "running": bool(pid), "url": url, "pages": PAGES, "names": {p["id"]: p["name"] for p in pages()}, "about": {p["id"]: p["about"] for p in pages()}, "outdated": bool(pid) and outdated()}))
         return 0
+    for r in recordings:
+        print(f"Recording {r['program']} for {(time.time() - r['since']) / 60:.0f} minutes. To end the recording only: python3 explorer.py record --stop {r['id']}")
     if not pid:
         print("Not running.")
         return 1 if args.verb == "status" else 0

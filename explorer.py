@@ -19,6 +19,10 @@ Why is it slow
     python3 explorer.py flame [ID]            where memory and time went in a whole program, by path of calls (docs/PERF_WHOLE.md)
     python3 explorer.py next | optimize | try | attempts | goals | limit | finish    make it faster step by step, up to the hardware's limit, each gain checked and timed (docs/OPTIMIZE.md)
     python3 explorer.py causal | scaling | sweep | experiments    what a faster line, more threads, larger input or another setting would change (docs/PERF_CAUSAL.md)
+    python3 explorer.py record --run COMMAND  a light recorder in a program for as long as it runs, into a history (docs/PERF_ALWAYS.md)
+    python3 explorer.py history --runs | --top    what was recorded: programs and versions, or the functions that took most
+    python3 explorer.py guard --against main --run COMMAND    exit with 3 when this version is slower, with the reason (--json)
+    python3 explorer.py bisect --good COMMIT --run COMMAND    find the commit that made a program slower
     python3 explorer.py timeline FILE         every SM, warp or thread over time, what ended each wait, and what set the run's length (docs/TIMELINE.md)
     python3 explorer.py job FOLDER            one job on many GPUs, chips or processes: who holds up the others, exchanges, links, what to fix first (docs/PERF_JOB.md)
     python3 explorer.py launch FILE [VIEW]    inside one launch of a CUDA kernel: warps, lanes, memory, caches, registers, units, slots (docs/LAUNCH.md)
@@ -66,7 +70,7 @@ import shlex
 import sys
 from pathlib import Path
 
-FOLDER = {"why": "perf", "history": "perf", "compare": "perf", "hardware": "perf", "next": "perf", "optimize": "perf", "try": "perf", "attempts": "perf", "goals": "perf", "limit": "perf", "finish": "perf", "flame": "perf", "causal": "perf", "scaling": "perf", "sweep": "perf", "experiments": "perf", "query": "perf", "lower": "lower", "isa": "isa", "chips": "chips", "ask": "chips", "rtl": "perf", "chip": "chip", "embedded": "embedded", "forensics": "forensics", "timeline": "timeline", "launch": "launch", "job": "job", "roofline": "roofline", "layout": "layout", "data": "layout", "parallel": "layout"}.get((sys.argv[1:2] or [""])[0], "cpu")
+FOLDER = {"why": "perf", "record": "perf", "guard": "perf", "bisect": "perf", "history": "perf", "compare": "perf", "hardware": "perf", "next": "perf", "optimize": "perf", "try": "perf", "attempts": "perf", "goals": "perf", "limit": "perf", "finish": "perf", "flame": "perf", "causal": "perf", "scaling": "perf", "sweep": "perf", "experiments": "perf", "query": "perf", "lower": "lower", "isa": "isa", "chips": "chips", "ask": "chips", "rtl": "perf", "chip": "chip", "embedded": "embedded", "forensics": "forensics", "timeline": "timeline", "launch": "launch", "job": "job", "roofline": "roofline", "layout": "layout", "data": "layout", "parallel": "layout"}.get((sys.argv[1:2] or [""])[0], "cpu")
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / FOLDER))                                  # whose cli.py answers
 
@@ -99,6 +103,7 @@ def unknown(word) -> str:
     near = [f"why {shlex.quote(word)}"] if Path(file).is_file() else difflib.get_close_matches(word, commands(), 1, 0.6)
     meant = f"Did you mean: python3 explorer.py {near[0]}" if near else "To see why something is slow: python3 explorer.py why FILE"
     return f"There is no command {word}. {meant}\nAll of them: python3 explorer.py --help"
+
 
 if FOLDER == "cpu":
     import control

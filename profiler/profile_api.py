@@ -14,6 +14,7 @@ from pathlib import Path
 import profile_flame as graph
 import profile_gain
 import profile_run as run
+import profile_time as over
 import profile_view as view
 from profile_run import Refused
 
@@ -26,7 +27,7 @@ LOCK = threading.Lock()
 
 
 def ours():
-    """(perf/cli.py, perf/attempts.py, perf/flames.py): the saved answers, and what to do next and what was tried. Both are the command's too, so the page and the command can't disagree.
+    """(perf/cli.py, perf/attempts.py, perf/flames.py, perf/always/commands.py): the saved answers, and what to do next and what was tried. Both are the command's too, so the page and the command can't disagree.
     Loaded once, before the server answers anything: it has another module called cli, and the other two must get perf's."""
     sys.path.append(str(ROOT / "perf"))
     spec = importlib.util.spec_from_file_location("profile_history", ROOT / "perf/cli.py")
@@ -35,7 +36,7 @@ def ours():
     other = sys.modules.get("cli")
     sys.modules["cli"] = cli
     try:
-        return cli, importlib.import_module("attempts"), importlib.import_module("flames")
+        return cli, importlib.import_module("attempts"), importlib.import_module("flames"), importlib.import_module("always.commands")
     finally:
         if other:
             sys.modules["cli"] = other
@@ -43,7 +44,8 @@ def ours():
             del sys.modules["cli"]
 
 
-CLI, ATTEMPTS, FLAMES = ours()
+CLI, ATTEMPTS, FLAMES, OVER = ours()
+TIME = over.calls(CLI, OVER)
 
 
 def kept(ident) -> dict:
@@ -144,7 +146,7 @@ def hardware() -> list:
 
 
 def programs(_):
-    return {"hardware": [{**{k: r[k] for k in ("name", "title", "ready", "cost", "once", "runs")}, "recorded": any(t["id"] == "recorded" for t in r["targets"])} for r in hardware() if r["programs"]]}
+    return {"hardware": [{**{k: r[k] for k in ("name", "title", "ready", "cost", "once", "runs", "window")}, "recorded": any(t["id"] == "recorded" for t in r["targets"])} for r in hardware() if r["programs"]]}
 
 
 def intended(body) -> dict:
@@ -189,4 +191,4 @@ def experiment(body):
 
 
 started.guarded = stopped.guarded = True
-API = {"state": state, "open": opened, "compare": compared, "flame": flame, "flame_change": flame_change, "source": source, "programs": programs, "plan": planned, "run": started, "job": job, "stop": stopped, "experiments": experiments, "experiment": experiment}
+API = {"state": state, "open": opened, "compare": compared, "flame": flame, "flame_change": flame_change, "source": source, "programs": programs, "plan": planned, "run": started, "job": job, "stop": stopped, "experiments": experiments, "experiment": experiment, **TIME}

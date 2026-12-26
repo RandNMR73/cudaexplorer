@@ -21,7 +21,7 @@ RUNNING = 1                         # TH_STATE_RUNNING
 
 class Call:
     """One call that was long enough, or tells who waited for whom."""
-    __slots__ = ("t0", "t1", "kind", "why", "errno", "a", "b", "bytes", "cpu", "stack", "tid")
+    __slots__ = ("t0", "t1", "kind", "why", "errno", "a", "b", "bytes", "cpu", "stack", "tid", "open")
 
     def __repr__(self):
         return f"<{self.kind} {self.t0:.6f}+{(self.t1 - self.t0) * 1e3:.3f} ms>"
@@ -119,7 +119,7 @@ def _chunk(p, data, tid):
         if kind == CALL:
             c = Call()
             c.t0, c.t1, k, c.a, c.b, c.bytes, c.cpu, c.stack = w[j] * TICK, w[j + 1] * TICK, w[j + 2], w[j + 3], w[j + 4], w[j + 5], w[j + 6] * 1e-9, w[j + 7]
-            c.kind, c.why, c.errno, c.tid = k & 0xFFFF, k >> 16 & 0xFFFF, k >> 32, tid
+            c.kind, c.why, c.errno, c.tid, c.open = k & 0xFFFF, k >> 16 & 0xFFFF, k >> 32, tid, False
             p.calls[tid].append(c)
         elif kind == MANY:
             m = Many()

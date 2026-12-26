@@ -34,7 +34,7 @@ from .names import Names
 HERE = Path(__file__).resolve().parent
 CACHE = Path(os.environ.get("KERNEL_EXPLORER_HOME", Path.home() / ".cache/kernel-explorer")) / "whole"
 RECORDED = "recorded"               # the target that adds the kernel's own recording
-LIMIT = 300                         # seconds, like the other whole-program backends
+LIMIT = 300                         # seconds, like the other whole-program backends. A longer run is recorded for a window: see `windowed`
 FAULT = 4e-6                        # the most a page fault that needs no disk is believed to take: 1 us to clear 16 KB, 2 to 4 to copy it
 
 
@@ -46,7 +46,7 @@ class Failed(Exception):
 
 def build():
     """The library and the starter, built once for this version of their source."""
-    key = hashlib.sha256((HERE / "watch.c").read_bytes() + (HERE / "memory.h").read_bytes() + (HERE / "start.c").read_bytes()).hexdigest()[:16]
+    key = hashlib.sha256((HERE / "watch.c").read_bytes() + (HERE / "memory.h").read_bytes() + (HERE / "python.h").read_bytes() + (HERE / "start.c").read_bytes()).hexdigest()[:16]
     out = CACHE / key
     if not (out / "start").exists():
         out.mkdir(parents=True, exist_ok=True)
@@ -96,7 +96,8 @@ def run(args, env=None):
             proc.wait(5)
         except subprocess.TimeoutExpired:
             proc.kill()
-        raise Failed(f"The program was still running after {LIMIT} seconds and was stopped. Give it less to do.") from err
+        raise Failed(f"The program was still running after {LIMIT} seconds and was stopped. Give it less to do, or record a part of it with --window, such as --window 60:90 for "
+                     "30 seconds from the 60th on. It then isn't stopped.") from err
     except BaseException:
         proc.terminate()
         raise
@@ -402,6 +403,10 @@ def why(request) -> dict:
         raise Failed("--once can't be used with --target recorded: a recording that fails can cost the program its run. Leave one of them out. Nothing was run.")
     if request.threads or request.inputs:
         raise Failed("A program run by command takes its own arguments: put them in the command.")
+    if request.options.get("window"):
+        if request.target == RECORDED:
+            raise Failed("A window and --target recorded don't go together yet: the kernel's recording takes the whole run. Nothing was run.")
+        return windowed(request, command, starter, library, load)
     with tempfile.TemporaryDirectory(prefix="perf-whole-") as tmp:
         logs = Path(tmp) / "logs"
         logs.mkdir()
@@ -429,6 +434,59 @@ def why(request) -> dict:
         begun = next((int(x[1]) * R.TICK for x in said if x[0] == "exec"), None)
         pid = next((int(x[1]) for x in said if x[0] == "pid"), None)
         return answer(request, command, base, cost, added, load, logs, begun, pid, states, why_not, runs)
+
+
+def windowed(request, command, starter, library, load) -> dict:
+    """Seconds A to B of a long run. The program starts once, is left alone until A and after B, and still runs when this returns: `request.options["running"]` is then its starter."""
+    a, b = request.options["window"]
+    with tempfile.TemporaryDirectory(prefix="perf-whole-") as tmp:
+        logs = Path(tmp) / "logs"
+        logs.mkdir()
+        cost, added = trivial(starter, library, tmp)
+        stdin = None if sys.stdin and sys.stdin.isatty() else subprocess.DEVNULL
+        proc = subprocess.Popen([str(starter), "plain", f"{tmp}/plain", *command], env=dict(watching(logs), PERF_WHOLE_ADD=str(library), PERF_WHOLE_SECONDS=f"{a} {b}"), stdin=stdin)
+        try:
+            begun = Path(f"{tmp}/plain.begun")
+            while not begun.exists() and proc.poll() is None:
+                time.sleep(0.02)
+            if not begun.exists():
+                raise Failed(f"It couldn't be started (code {proc.returncode}).")
+            c = counted(begun)
+            t0 = c["start"] * R.TICK
+            print(f"Recording from {a:g} to {b:g} seconds after the start. The program runs once and is left alone otherwise.", file=sys.stderr, flush=True)
+            while proc.poll() is None and time.clock_gettime(time.CLOCK_UPTIME_RAW) < t0 + b + 0.3:
+                time.sleep(0.1)
+            if proc.poll() is None:                         # each process writes its last word when the window ends; a busy Mac can be late with it
+                for _ in range(100):
+                    if all(p.ended for p in R.folder(logs)):
+                        break
+                    time.sleep(0.1)
+            processes = R.folder(logs)
+            done = counted(f"{tmp}/plain") if proc.poll() is not None and Path(f"{tmp}/plain").exists() else None
+            if done and (done["end"] - done["start"]) * R.TICK < a:
+                raise Failed(f"The program ended after {(done['end'] - done['start']) * R.TICK:.1f} s, before the window began. Nothing was recorded. Choose an earlier window, or run it without one.")
+            root = [p for p in processes if p.pid == c["pid"]]
+            if not root:
+                raise Failed("macOS doesn't let anything look inside this program: Apple's own programs and hardened ones refuse the library, and so does everything they start. "
+                             "For a script run by /bin/sh or /usr/bin/python3, name another shell or Python, such as one from Homebrew.")
+            processes = root + [p for p in processes if p.pid != c["pid"]]
+            others.node(processes, logs)
+            base = {"pid": c["pid"], "status": done["status"] if done else 0, **counted_between(root)}
+            rec = inside(request, command, base, cost, 0.0, load, processes, t0 + a, None, "a window leaves it out", 1, (a, b, t0 + b))
+        except BaseException:
+            if proc.poll() is None:
+                proc.terminate()                            # the starter passes it on
+            raise
+        request.options["running"] = proc
+        return rec
+
+
+def counted_between(root) -> dict:
+    """The kernel's counts for the window, in the shape `plain` gives for a whole run."""
+    x, y = root[0].tasks[0], root[-1].tasks[-1]
+    d = [q - p if q >= p else q for p, q in zip(x, y)]                      # a program that becomes another one keeps most counts, and begins the rest again
+    return {"seconds": y[0] - x[0], "minor_faults": d[1], "major_faults": d[2], "chosen_switches": d[6], "forced_switches": None, "runnable": waited(d[7], d[8], d[9]), "cpu_user": d[8], "cpu_system": d[9],
+            "p_user": d[11], "p_system": 0, "cycles": d[12], "p_cycles": d[13], "energy_nj": d[16], "p_energy_nj": d[17], "interrupt_wakeups": None, "around": []}
 
 
 def answer(request, command, base, cost, added, load, logs, begun, pid, states, why_not, runs) -> dict:
@@ -519,7 +577,7 @@ def outside(request, command, base, load, runs) -> dict:
             "answer": f"{name} ran for {seconds(wall)} and was on a core for {ran:.0%} of it, but macOS lets nobody see what it waited for."}
 
 
-def inside(request, command, base, trivially, added, load, processes, begun, states, why_not, runs) -> dict:
+def inside(request, command, base, trivially, added, load, processes, begun, states, why_not, runs, window=None) -> dict:
     once = runs == 1
     names = {p: Names(p) for p in processes}
     for p in processes:
@@ -528,7 +586,7 @@ def inside(request, command, base, trivially, added, load, processes, begun, sta
     Names.resolve(list(names.values()))
     for p in processes:
         others.go(p, names[p])
-    run_ = P.Run(processes, begun, states, trivially, names)
+    run_ = P.Run(processes, begun, states, trivially, names, window[2] if window else None)
     steps = own_start(run_.walk(), run_, added)
     wall = run_.end - run_.start
     work = Work(run_, names)
@@ -592,7 +650,9 @@ def inside(request, command, base, trivially, added, load, processes, begun, sta
     answer = A.sentence(*top, ranked, wall, unexplained, by_cause)
     seen = [p for p in processes]
     often = "twice" if runs == 2 else "three times, because a recording failed"
-    caveats = [f"It ran once, watched, as --once asks: {seconds(wall)}. How long it takes with nothing added isn't known; it can be shorter." if once else
+    caveats = [f"Only a window was recorded: from {window[0]:g} to {window[0] + wall:.4g} seconds after the start. The program was left alone before and after. What it does at other times isn't in here, "
+               "and neither is the memory it held." if window else
+               f"It ran once, watched, as --once asks: {seconds(wall)}. How long it takes with nothing added isn't known; it can be shorter." if once else
                f"It ran {often}: with nothing added ({seconds(base['seconds'])}, the cost above) and watched ({seconds(wall)}), which gives the shares.",
                f"The Mac's load was {load:.0f} on {os.cpu_count()} cores when it began. Other programs' work shows here as waiting for a core, and as slower code."]
     caveats += failed(base)
@@ -601,6 +661,12 @@ def inside(request, command, base, trivially, added, load, processes, begun, sta
                        "large. Compare them with each other, not with the cost.")
     if states is None:
         caveats.append(f"The kernel's own list of what each thread did wasn't recorded ({why_not}), so waiting for a core is worked out from totals and samples.")
+    if window:
+        overheads = [{**o, "name": "context switches", "why": "chosen and forced ones together"} if o["name"].startswith("context switches it chose") else o for o in overheads if not o["name"].startswith("context switches forced")]
+        if any(s.call is not None and s.call.open for s in steps):
+            caveats.append("Some waits began before the window or went on after it. What they waited for is known from samples only, and the path there goes to the thread that computed most meanwhile.")
+        if any("node" == os.path.basename(p.program) for p in seen):
+            caveats.append("Lines of JavaScript aren't known for a window.")
     if run_.dead_end:
         caveats.append("Part of the work was handed to threads that macOS keeps for a program. Who handed it over isn't seen, so the path there is a guess at the main thread.")
     name, t = work.unknown.most_common(1)[0] if work.unknown else ("", 0)
@@ -612,10 +678,10 @@ def inside(request, command, base, trivially, added, load, processes, begun, sta
         caveats.append(f"{seconds(abs(missing))} of the path is {'missing from' if missing > 0 else 'counted twice in'} the parts below. That is a fault in the tool.")
     return {"format": 1, "backend": "cpu",
             "target": {"name": f"{chip()} (macOS {platform.mac_ver()[0]})", "detail": "run as it is, with a library that times its calls", "load": [round(load, 1), round(os.getloadavg()[0], 1)], "cores": os.cpu_count()},
-            "subject": subject(request, command), "workload": {"inputs": {"command": " ".join(command)}, "generated": False},
-            "metric": {"name": "wall time while watched" if once else "wall time", "unit": "s", "value": base["seconds"], "low": base["seconds"], "high": base["seconds"], "samples": 1,
+            "subject": subject(request, command), "workload": {"inputs": {"command": " ".join(command), **({"window": f"{window[0]:g} to {window[1]:g} s"} if window else {})}, "generated": False},
+            "metric": {"name": "length of the window, while watched" if window else "wall time while watched" if once else "wall time", "unit": "s", "value": base["seconds"], "low": base["seconds"], "high": base["seconds"], "samples": 1,
                        "source": "measured"}, "limit": None, "causes": causes, "unexplained": unexplained, "units": units, "moves": [], "spans": spans,
-            "timeline": {"aligned": True, "complete": False, "path": True}, **power.of(base, once, run_, work, at, base["around"]), "operations": operations, "overheads": overheads,
+            "timeline": {"aligned": True, "complete": False, "path": True}, **power.of(base, once, run_, work, at, base["around"], bool(window)), "operations": operations, "overheads": overheads,
             "lines": lines, "advice": A.advise(ranked, item_line, wall, item_function, crowded) + copies.advise(copied, item_line, wall), "caveats": caveats, "answer": answer,
             **({"memory": memory} if memory else {}), "flame": flame}
 

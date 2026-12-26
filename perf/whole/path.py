@@ -22,6 +22,15 @@ MEMORY = {"mmap", "munmap", "madvise", "mprotect"}
 MANY_THINGS = {"poll", "select", "kevent"}
 SLOP = 5e-6
 GIL = "waiting for the interpreter's lock"
+OUTSIDE = "something from outside, or another part of the program"
+# what a thread waits in, by the innermost function, for a wait that was cut off by the edge of a window and so has no record of its own
+STOPPED_IN = {"__psynch_cvwait": "cond", "__psynch_mutexwait": "mutex", "__psynch_rw_rdlock": "rwlock", "__psynch_rw_wrlock": "rwlock", "__ulock_wait": "address_wait", "__ulock_wait2": "address_wait",
+              "semaphore_wait_trap": "semaphore", "semaphore_timedwait_trap": "semaphore", "__semwait_signal": "sleep", "__semwait_signal_nocancel": "sleep", "mach_wait_until": "sleep", "clock_nanosleep_trap": "sleep",
+              "kevent": "kevent", "kevent64": "kevent", "kevent_id": "kevent", "kevent_qos": "kevent", "__select": "select", "__pselect": "select", "select": "select", "poll": "poll", "read": "read", "__read_nocancel": "read",
+              "readv": "readv", "write": "write", "__write_nocancel": "write", "recvfrom": "recv", "__recvfrom": "recv", "__recvfrom_nocancel": "recv", "recvmsg": "recv", "__sendto": "send", "__accept": "accept", "accept": "accept",
+              "connect": "connect", "__connect": "connect", "__wait4": "waitpid", "wait4": "waitpid", "__wait4_nocancel": "waitpid", "mach_msg_trap": "message", "mach_msg2_trap": "message", "fsync": "fsync"}
+STOPPED_IN = {k.lstrip("_"): v for k, v in STOPPED_IN.items()}               # names.py drops the underscores
+IDLE = {"workq_kernreturn"}                 # a thread macOS keeps for later work: it waits for nothing
 
 
 class Clock:
@@ -80,14 +89,15 @@ class Step:
 
 
 class Run:
-    def __init__(self, processes, start, states=None, trivial=0.003, names=None):
-        self.all, self.start, self.states, self.trivial, self.names = processes, start, states, trivial, names or {}
+    def __init__(self, processes, start, states=None, trivial=0.003, names=None, end=None):
+        """`end`: when only a window of the run was recorded, where it ends. The program was under way before it and may go on after it."""
+        self.all, self.start, self.states, self.trivial, self.names, self.window = processes, start, states, trivial, names or {}, end is not None
         self.by_pid = defaultdict(list)
         for p in processes:
             self.by_pid[p.pid].append(p)
         self.root = processes[0]
         self.last_image = self.by_pid[self.root.pid][-1]
-        self.end = self.last_image.ended or self.last_image.last
+        self.end = min(x for x in (self.last_image.ended or self.last_image.last, end) if x)
         self.waits, self.wait_ends, self.clocks = {}, {}, {}
         self.writes = defaultdict(list)
         self.dead_end = 0
@@ -95,6 +105,8 @@ class Run:
         for p in processes:
             for tid in p.threads():
                 calls = p.calls.get(tid, [])
+                if self.window:
+                    calls = self.cut_off(p, tid, calls)
                 self.waits[p, tid] = calls
                 self.wait_ends[p, tid] = [c.t1 for c in calls]
                 self.clocks[p, tid] = Clock(calls, p.samples.get(tid, []))
@@ -105,6 +117,48 @@ class Run:
                             self.writes[fd[3]].append((c.t0, id(c), p, tid))
         for rows in self.writes.values():
             rows.sort(key=lambda x: x[:2])
+
+    def cut_off(self, p, tid, calls):
+        """The calls of a thread, with the waits that began before the window or hadn't ended at its end. The library writes a call when it returns, so those are known from the samples only:
+        a thread that stood still, and the function it stood in."""
+        rows, n = p.samples.get(tid, []), self.names.get(p)
+        if not rows or not n:
+            return calls
+        begin, end = max(self.start, p.loaded), min(self.end, p.stops.get(tid) or self.end)
+        used = [s.user + s.system for s in rows]
+
+        def stood(i, a, b):
+            f = n.functions(p.stacks[rows[i].stack]) if rows[i].stack in p.stacks else []
+            if rows[i].state == R.RUNNING or b - a < 0.003 or not f or f[0].lstrip("_") in IDLE:
+                return []
+            c = R.Call()
+            c.t0, c.t1, c.why, c.errno, c.a, c.b, c.bytes, c.cpu, c.stack, c.tid, c.open = a, b, R.OTHER, 0, 0, 0, 0, used[i], rows[i].stack, tid, True
+            c.kind = STOPPED_IN.get(f[0].lstrip("_"), "a call")
+            p.kinds.setdefault(c.kind, c.kind)
+            return [c]
+        # stopping a thread to look at it costs it some microseconds: a thread that stands in the same place with no more than that hasn't moved
+        moved = [i for i in range(1, len(rows)) if used[i] - used[i - 1] > (2e-4 if rows[i].stack == rows[i - 1].stack else 0)]
+        first = rows[moved[0]].t if moved else end
+        first = min(first, calls[0].t0 if calls else end)
+        out = stood(0, begin, first) if rows[0].t - begin < 0.02 else []                # else it began inside the window
+        if out and out[0].t1 >= end:
+            return out
+        since = max(rows[moved[-1]].t if moved else begin, calls[-1].t1 if calls else begin)
+        return out + calls + (stood(len(rows) - 1, since, end) if end - since > 0 and not (out and since < out[0].t1) else [])
+
+    def busiest(self, p, tid, a, b):
+        """The thread, of any process, that computed most between two times and isn't in a wait of its own at the end of it. None when they all rested."""
+        best, who = 0.02 * (b - a), None         # on a busy Mac a thread that wants to work all the time gets little
+        for (q, x), clock in self.clocks.items():
+            if (q, x) == (p, tid):
+                continue
+            ran = clock.at(b) - clock.at(a) if q.loaded < b else 0
+            if ran > best:
+                i = bisect_left(self.wait_ends[q, x], b)
+                calls = self.waits[q, x]
+                if not (i < len(calls) and calls[i].t0 < b and calls[i].open):
+                    best, who = ran, (q, x)
+        return who
 
     # --- what one call waited for ---
 
@@ -118,6 +172,10 @@ class Run:
 
     def meaning(self, p, c):
         """(cause, item, the other side, who) for a call. `who` says how to find who ended it: '' for nobody in this run."""
+        if c.open:
+            if c.kind in LOCKS:
+                return "sync", LOCKS[c.kind], None, "open"
+            return "waiting", "a timer: sleep" if c.kind == "sleep" else "another program" if c.kind == "waitpid" else OUTSIDE, None, "" if c.kind == "sleep" else "open"
         k = p.kinds[c.kind]
         if k == "getaddrinfo":
             return "network", "finding the name", None, ""
@@ -259,17 +317,24 @@ class Run:
 
     def walk(self):
         """The steps, from the first to the last."""
-        out, p, tid, t = [], self.last_image, self.last_image.last_thread(), self.end
+        out, p, tid, t = [], self.last_image, self.last_image.main if self.window else self.last_image.last_thread(), self.end
+        same = 0
         for _ in range(5_000_000):
+            same = same + 1 if t == getattr(self, "_t", None) else 0
+            self._t, self.stuck = t, same > 8                  # two threads that point at each other
             if t <= self.start + 1e-9:
                 break
             floor = self.begins(p, tid)
+            if self.window and floor - self.start < 0.02:       # it was there before the window
+                floor = self.start
             i = bisect_left(self.wait_ends[p, tid], t)
             calls = self.waits[p, tid]
             c = calls[i] if i < len(calls) and calls[i].t0 < t else calls[i - 1] if i else None
             if c is None or c.t1 <= floor:
                 if t > floor:
                     out.append(Step(floor, t, p, tid, None, "", running=True))
+                if floor <= self.start:
+                    break
                 p, tid, t = self.before(out, p, tid, min(t, floor))
                 continue
             if c.t1 < t:
@@ -320,6 +385,12 @@ class Run:
     def through(self, out, p, tid, t, c):
         """Account for a call the path is inside of, up to time t."""
         cause, item, other, who = self.meaning(p, c)
+        if who == "open":                       # it hadn't ended when the window did, or had begun before: go to whoever was working meanwhile
+            got = None if self.stuck else self.busiest(p, tid, max(c.t0, self.start), t)
+            if got:
+                return got[0], got[1], t
+            out.append(Step(max(c.t0, self.start), t, p, tid, cause, item, c, source="sampled"))
+            return p, tid, max(c.t0, self.start)
         back = self.idle(p, tid, c)
         if back:
             since = min(back[2], t)

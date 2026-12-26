@@ -1,0 +1,10 @@
+{
+  "written": "2026-12-24, before the first run of any of these with a window",
+  "cases": [
+    {"run": ["python3", "phases.py"], "window": [4, 7], "main": "waiting", "at_least": 0.7, "line_in": "serve", "not_in": ["load", "save"], "code": 3, "why": "The window lies inside the naps. Nothing of the first or last phase may show, and the program must still end by itself with its own code"},
+    {"run": ["python3", "phases.py"], "window": [0.5, 2.5], "main": "overhead", "at_least": 0.5, "line_in": "load", "not_in": ["serve", "save"], "code": 3, "why": "Running Python code in the first phase"},
+    {"run": ["./workers"], "window": [1, 3], "main": "compute", "at_least": 0.6, "line_in": "heavy", "not_in": ["main"], "code": 0, "why": "The main thread's join never ends inside the window: the answer is what the threads do, not a wait"},
+    {"run": ["python3", "idle.py"], "window": [1, 3], "main": "waiting", "at_least": 0.9, "line_in": null, "not_in": [], "code": null, "why": "The wait has no beginning and no end inside the window, so no call of it is ever written"},
+    {"run": ["./workers"], "window": [20, 22], "refused": "before the window", "why": "It takes 5 s"}
+  ]
+}

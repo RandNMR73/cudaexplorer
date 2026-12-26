@@ -17,12 +17,14 @@ From any folder: `python3 /path/to/cudaexplorer/explorer.py why FILE`. What it p
     python3 explorer.py compare                   the last two answers for one function, or name two ids
     python3 explorer.py query 'SELECT ...'        your own question about an answer or a timeline file, in SQL; only reads
     python3 explorer.py next [ID]                 the bottlenecks in order, and the most each could save; nothing runs
+    python3 explorer.py record --run COMMAND...   a light recorder for as long as the program runs, into a history (PERF_ALWAYS.md)
+    python3 explorer.py guard | bisect            is this version slower than an earlier commit; which commit made it slower
     python3 explorer.py optimize | try | attempts | limit | finish     change the code and prove each gain (OPTIMIZE.md)
     python3 explorer.py causal | scaling | sweep               what a faster line, more threads, larger input or a setting would change (PERF_CAUSAL.md)
 
 Any Linux machine, whatever its processor: [PERF_LINUX.md](PERF_LINUX.md). A file from another tool: [PERF_TRACE.md](PERF_TRACE.md). A chip nobody here has:
 [PERF_MODEL.md](PERF_MODEL.md). Whole programs on this Mac, with every overhead by name: [PERF_WHOLE.md](PERF_WHOLE.md). `hardware` lists the languages that were tried. For a program that macOS
-protects, such as `/bin/sh`, there are only totals.
+protects, such as `/bin/sh`, there are only totals. Versions of a program over time: [PERF_ALWAYS.md](PERF_ALWAYS.md).
 The GPU of this Mac, for `.metal` files and programs that use Metal: [PERF_METAL.md](PERF_METAL.md).
 
 The first line is the answer. Below it: the cost and how far it is from the least possible, the causes as shares of the time with what is
@@ -37,6 +39,8 @@ unexplained, the costliest lines, the units when there is more than one, what to
 | `--flags='-O2 -std=c++17'` | for a C or C++ file: the compiler's flags. A nearby `compile_commands.json` is used by itself; yours come after its flags ([more](PERF_CPU.md#flags)) |
 | `--record` | for a C or C++ function: record the counters even when nothing is left for them to explain |
 | `--once` | with `--run`: start the program one time only. For anything that sends, writes, deletes or charges ([why](PERF_WHOLE.md)) |
+| `--window A:B` | with `--run`: measure only from A to B seconds after the start; `--stop-after` ends the program there |
+| `--pid N` | a program that is running already; `--for S` says how many seconds ([what it can see](PERF_ALWAYS.md#a-program-that-is-running-already)) |
 | `--json` | the whole record ([its format](../perf/FORMAT.md)), alone on stdout |
 
 A program that ends with an error is told as that: its exit code, the last it said and, for a file run on its own, the data it couldn't open, with a command that runs
