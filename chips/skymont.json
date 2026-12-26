@@ -1,0 +1,1972 @@
+{
+ "id": "skymont",
+ "name": "Intel Skymont",
+ "maker": "Intel",
+ "kind": "cpu",
+ "page": "/cpu/",
+ "about": "The small core of Intel's 2024 chips: Lunar Lake laptops (Core Ultra 200V) and Arrow Lake desktops (Core Ultra 200S), in groups of four that share a second cache. Nothing here was measured on this Mac: each number says who published it. The numbers are the desktop chip's where the two differ. It has no micro-op cache, and it does a 256-bit vector in two halves.",
+ "isa": "x86",
+ "units": [
+  {
+   "id": "core",
+   "name": "Core",
+   "parent": null,
+   "count": null,
+   "about": "One core. How many there are depends on the chip that is sold."
+  },
+  {
+   "id": "front",
+   "name": "Prediction and fetch",
+   "parent": "core",
+   "count": null,
+   "about": "What the core remembers of branches, and what a wrong guess costs beyond the pipeline below."
+  },
+  {
+   "id": "ls",
+   "name": "Loads and stores",
+   "parent": "core",
+   "count": null,
+   "about": "When a load gets its value from a store that has not reached the cache yet, and what unusual addresses cost."
+  },
+  {
+   "id": "pre",
+   "name": "Prefetchers",
+   "parent": "core",
+   "count": null,
+   "about": "What brings lines in before the program asks for them."
+  },
+  {
+   "id": "slow",
+   "name": "Known slow cases",
+   "parent": "core",
+   "count": null,
+   "about": "Code that is right and yet much slower than the tables below say."
+  },
+  {
+   "id": "many",
+   "name": "Cores together",
+   "parent": null,
+   "count": null,
+   "about": "What it costs when several cores share a line, a cache or the power."
+  }
+ ],
+ "facts": [
+  {
+   "unit": null,
+   "name": "Cores",
+   "value": 16,
+   "unit_of": "cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Arrow_Lake_(microprocessor)",
+   "on": "Core Ultra 9 285K",
+   "note": "By Wikipedia. Four groups of four, beside 8 large ones."
+  },
+  {
+   "unit": null,
+   "name": "Highest clock",
+   "value": 4.6,
+   "unit_of": "GHz",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Arrow_Lake_(microprocessor)",
+   "on": "Core Ultra 9 285K",
+   "note": "By Wikipedia."
+  },
+  {
+   "unit": null,
+   "name": "Process",
+   "value": "TSMC N3B",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Arrow_Lake_(microprocessor)",
+   "note": "By Wikipedia. For the tile that holds the cores."
+  },
+  {
+   "unit": null,
+   "name": "Threads a core runs",
+   "value": 1,
+   "unit_of": "threads",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Arrow_Lake_(microprocessor)",
+   "note": "By Wikipedia."
+  },
+  {
+   "unit": "core",
+   "name": "Vector width",
+   "value": 128,
+   "unit_of": "bits",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+   "note": "By Chips and Cheese. A 256-bit instruction becomes two micro-ops and takes two registers. There is no extra latency for it."
+  },
+  {
+   "unit": "front",
+   "name": "Longest random pattern learned with 512 branches in play",
+   "value": 48,
+   "unit_of": "outcomes",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+   "note": "By Chips and Cheese. Longer patterns are guessed badly. With few branches it learns longer ones."
+  },
+  {
+   "unit": "front",
+   "name": "Code looked at for jumps",
+   "value": 128,
+   "unit_of": "bytes a cycle",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2024/06/15/intel-details-skymont/",
+   "note": "By Chips and Cheese. Two lines of 64 bytes, from any line on."
+  },
+  {
+   "unit": "front",
+   "name": "A jump that is taken",
+   "value": 1,
+   "unit_of": "a cycle",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+   "note": "By Chips and Cheese. Two a cycle, as the large cores do in short loops, isn't possible."
+  },
+  {
+   "unit": "front",
+   "name": "Decoding from the second cache",
+   "value": 20,
+   "unit_of": "bytes a cycle",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+   "note": "By Chips and Cheese. Just under."
+  },
+  {
+   "unit": "front",
+   "name": "Decoding of long instructions",
+   "value": 48,
+   "unit_of": "bytes a cycle",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+   "note": "By Chips and Cheese. Measured with 8-byte instructions: 16 for each group of decoders."
+  },
+  {
+   "unit": "front",
+   "name": "Instructions that need microcode",
+   "value": "each group of decoders has its own for the common ones",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2024/06/15/intel-details-skymont/",
+   "note": "By Chips and Cheese. So one doesn't stop the others. Gather is one of them."
+  },
+  {
+   "unit": "ls",
+   "name": "A store read back at the same address",
+   "value": "no delay in many cases",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+   "note": "By Chips and Cheese. Else 2 cycles. They saw no clear rule for which."
+  },
+  {
+   "unit": "ls",
+   "name": "The upper half of a 64-bit store read back",
+   "value": 7,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+   "note": "By Chips and Cheese. 7 to 8."
+  },
+  {
+   "unit": "ls",
+   "name": "Any other overlap of store and load",
+   "value": 14,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+   "note": "By Chips and Cheese. 14 to 15."
+  },
+  {
+   "unit": "ls",
+   "name": "A load near a store it doesn't touch",
+   "value": 14,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+   "note": "By Chips and Cheese. The same price when both only lie in the same aligned 4 bytes. The large cores don't have this."
+  },
+  {
+   "unit": "ls",
+   "name": "Store across a 64-byte line",
+   "value": 2,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+   "note": "By Chips and Cheese."
+  },
+  {
+   "unit": "ls",
+   "name": "Store read back across a 64-byte line",
+   "value": null,
+   "unit_of": "cycles",
+   "kind": "unknown",
+   "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+   "note": "They write that Lion Cove and Zen 5 can pass it on and don't say what this core does."
+  },
+  {
+   "unit": "pre",
+   "name": "What fetches ahead",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://www.hc2024.hotchips.org/assets/program/conference/day1/56_HC2024.Intel.AGihon.final.pdf",
+   "note": "Intel's slides say nothing about it, and Chips and Cheese didn't test it."
+  },
+  {
+   "unit": "slow",
+   "name": "Denormal numbers",
+   "value": "no penalty",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+   "note": "By Chips and Cheese. For a multiply whose result is one: 3.35 a cycle. The core before it needed 284 cycles for each."
+  },
+  {
+   "unit": "slow",
+   "name": "4K aliasing",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+   "note": "Nobody read here writes of it."
+  },
+  {
+   "unit": "slow",
+   "name": "sub eax, eax to make a zero",
+   "value": "waits for the old value",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+   "note": "By Chips and Cheese. 1.01 a cycle: this core no longer sees that the result is zero. The core before it did. Use xor."
+  },
+  {
+   "unit": "slow",
+   "name": "Moving a number to a vector and back",
+   "value": 11,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+   "note": "By InstLatx64. Given as 11.08."
+  },
+  {
+   "unit": "slow",
+   "name": "PAUSE",
+   "value": 77,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+   "note": "By InstLatx64. Given as 77.09."
+  },
+  {
+   "unit": "slow",
+   "name": "Clock under heavy vector work",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+   "note": "Nobody read here writes of it."
+  },
+  {
+   "unit": "many",
+   "name": "A line passed between two of the four cores of a group",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://old.chipsandcheese.com/2024/12/04/examining-intels-arrow-lake-at-the-system-level/",
+   "note": "Chips and Cheese show it in a picture without numbers and call it excellent: it doesn't leave the second cache."
+  },
+  {
+   "unit": "many",
+   "name": "A line passed to a large core",
+   "value": 55,
+   "unit_of": "ns",
+   "kind": "documented",
+   "source": "https://www.hc2024.hotchips.org/assets/program/conference/day1/56_HC2024.Intel.AGihon.final.pdf",
+   "on": "Lunar Lake, same core",
+   "note": "About, in the laptop chip, between the two groups of cores."
+  },
+  {
+   "unit": "many",
+   "name": "An atomic add nobody else wants",
+   "value": 15,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+   "note": "By InstLatx64. LOCK ADD. Given as 15.11."
+  },
+  {
+   "unit": "many",
+   "name": "An exchange with memory nobody else wants",
+   "value": 15,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+   "note": "By InstLatx64. XCHG. Given as 15.14."
+  },
+  {
+   "unit": "many",
+   "name": "Full memory fence",
+   "value": 16,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+   "note": "By InstLatx64. MFENCE. Given as 15.59."
+  }
+ ],
+ "curves": [],
+ "memory": [
+  {
+   "id": "l1i",
+   "name": "First instruction cache",
+   "kind": "cache",
+   "next": "l2",
+   "about": "Code, one for each core.",
+   "holds": "instructions",
+   "size": {
+    "value": 64,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "ways": {
+    "value": 8,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "bandwidth": {
+    "value": 96,
+    "unit": "bytes a cycle",
+    "kind": "documented",
+    "source": "https://www.hc2024.hotchips.org/assets/program/conference/day1/56_HC2024.Intel.AGihon.final.pdf",
+    "note": "Three groups of 32. Chips and Cheese got 48."
+   }
+  },
+  {
+   "id": "itlb",
+   "name": "First instruction TLB",
+   "kind": "tlb",
+   "next": "tlb2",
+   "about": "Where pages of code are.",
+   "holds": "instructions",
+   "size": {
+    "value": 128,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "line": {
+    "value": 4,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "ways": {
+    "value": "full",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "dtlb",
+   "name": "First data TLB",
+   "kind": "tlb",
+   "next": "tlb2",
+   "about": "Where the pages used last are.",
+   "size": {
+    "value": 48,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "line": {
+    "value": 4,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64",
+    "note": "Pages of 2 MB too."
+   },
+   "ways": {
+    "value": "full",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "tlb2",
+   "name": "Second TLB",
+   "kind": "tlb",
+   "next": null,
+   "about": "A larger one behind them, for code and data.",
+   "size": {
+    "value": 4096,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "line": {
+    "value": 4,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64",
+    "note": "Pages of 2 MB too. 8 more for pages of 1 GB."
+   },
+   "ways": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "latency": {
+    "value": 9,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese",
+    "note": "On top of the first."
+   }
+  },
+  {
+   "id": "l1d",
+   "name": "First data cache",
+   "kind": "cache",
+   "next": "l2",
+   "about": "Data, one for each core.",
+   "size": {
+    "value": 32,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "ways": {
+    "value": 8,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese"
+   },
+   "bandwidth": {
+    "value": 48,
+    "unit": "bytes a cycle",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/06/15/intel-details-skymont/",
+    "by": "Chips and Cheese",
+    "note": "Three loads of 16."
+   },
+   "misses_in_flight": {
+    "value": 16,
+    "unit": "lines",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/06/15/intel-details-skymont/",
+    "by": "Chips and Cheese"
+   }
+  },
+  {
+   "id": "l2",
+   "name": "Second cache",
+   "kind": "cache",
+   "next": "l3",
+   "about": "Code and data, shared by a group of four cores.",
+   "size": {
+    "value": 4,
+    "unit": "MB",
+    "kind": "documented",
+    "source": "https://www.hc2024.hotchips.org/assets/program/conference/day1/56_HC2024.Intel.AGihon.final.pdf"
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "ways": {
+    "value": 16,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "shared_by": {
+    "value": 4,
+    "unit": "cores",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese"
+   },
+   "latency": {
+    "value": 19,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese",
+    "note": "28 as InstLatx64 measured, spread over 2 MB."
+   },
+   "bandwidth": {
+    "value": 64,
+    "unit": "bytes a cycle",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/06/15/intel-details-skymont/",
+    "by": "Chips and Cheese",
+    "note": "For one core; 128 for the four together. Chips and Cheese measured 28 to 29 with one core."
+   }
+  },
+  {
+   "id": "l3",
+   "name": "Third cache",
+   "kind": "cache",
+   "next": "ram",
+   "about": "Shared by all cores of the chip. The laptop chip has none for these cores.",
+   "size": {
+    "value": 36,
+    "unit": "MB",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/12/20/skymont-in-desktop-form-atom-unleashed/",
+    "by": "Chips and Cheese",
+    "on": "Core Ultra 9 285K"
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "ways": {
+    "value": 12,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/12/04/examining-intels-arrow-lake-at-the-system-level/",
+    "by": "Chips and Cheese"
+   },
+   "latency": {
+    "value": 69,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/12/20/skymont-in-desktop-form-atom-unleashed/",
+    "by": "Chips and Cheese",
+    "note": "About.",
+    "on": "Core Ultra 9 285K"
+   },
+   "bandwidth": {
+    "value": 80.34,
+    "unit": "GB/s",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/12/20/skymont-in-desktop-form-atom-unleashed/",
+    "by": "Chips and Cheese",
+    "note": "Four cores together, reading: 21 bytes in each cycle of the ring.",
+    "on": "Core Ultra 9 285K"
+   }
+  },
+  {
+   "id": "ram",
+   "name": "Memory",
+   "kind": "main",
+   "next": null,
+   "about": "DDR5. Its speed belongs to the machine and not to the core.",
+   "latency": {
+    "value": 98.7,
+    "unit": "ns",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_NewMemLat.txt",
+    "by": "InstLatx64",
+    "note": "Given as 98.739. Random over 128 MB.",
+    "on": "Arrow Lake desktop"
+   },
+   "bandwidth": {
+    "value": null,
+    "unit": "GB/s",
+    "kind": "unknown",
+    "source": "https://old.chipsandcheese.com/2024/12/04/examining-intels-arrow-lake-at-the-system-level/",
+    "note": "They say reads come near what the memory can do, and give no number for it."
+   }
+  }
+ ],
+ "pipeline": [
+  {
+   "id": "guess",
+   "name": "Branch predictor",
+   "kind_of": "predictor",
+   "stage": "front",
+   "about": "Says which way a branch will go before it is worked out.",
+   "takes": [
+    "jump"
+   ],
+   "latency": {
+    "value": null,
+    "unit": "cycles lost by a wrong guess",
+    "kind": "unknown",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "note": "Not measured by Chips and Cheese and not in Intel's slides. LLVM has no table for this core."
+   }
+  },
+  {
+   "id": "btb1",
+   "name": "First branch target buffer",
+   "kind_of": "table",
+   "stage": "front",
+   "about": "Remembers where the jumps used last go to.",
+   "size": {
+    "value": 1024,
+    "unit": "entries",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese"
+   },
+   "latency": {
+    "value": 0,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese",
+    "note": "Lost by a jump found here."
+   }
+  },
+  {
+   "id": "btb2",
+   "name": "Second branch target buffer",
+   "kind_of": "table",
+   "stage": "front",
+   "about": "A larger and slower one behind the first.",
+   "size": {
+    "value": 8192,
+    "unit": "entries",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese",
+    "note": "Given as 8K."
+   },
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "modelled",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese",
+    "note": "2 to 3 lost by a jump found here: it takes 3 to 4."
+   }
+  },
+  {
+   "id": "returns",
+   "name": "Return stack",
+   "kind_of": "table",
+   "stage": "front",
+   "about": "Remembers where each call came from.",
+   "size": {
+    "value": 128,
+    "unit": "calls",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese",
+    "note": "Only when calls lie at least one line of code apart."
+   }
+  },
+  {
+   "id": "decode",
+   "name": "Decoders",
+   "kind_of": "width",
+   "stage": "front",
+   "next": [
+    "line"
+   ],
+   "about": "Three groups of three, which work on different stretches of code between jumps.",
+   "width": {
+    "value": 9,
+    "unit": "instructions a cycle",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese",
+    "note": "There is no micro-op cache, so all code goes through here."
+   }
+  },
+  {
+   "id": "line",
+   "name": "Micro-op queues",
+   "kind_of": "table",
+   "stage": "front",
+   "next": [
+    "rename"
+   ],
+   "about": "One for each group of decoders. They are read back in program order.",
+   "size": {
+    "value": 96,
+    "unit": "micro-ops",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese",
+    "note": "Three of 32."
+   }
+  },
+  {
+   "id": "rename",
+   "name": "Allocate",
+   "kind_of": "width",
+   "stage": "middle",
+   "next": [
+    "rob"
+   ],
+   "about": "Gives each micro-op its place and its registers.",
+   "width": {
+    "value": 8,
+    "unit": "micro-ops a cycle",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese"
+   }
+  },
+  {
+   "id": "moves",
+   "name": "Moves removed",
+   "kind_of": "rule",
+   "stage": "middle",
+   "about": "A move between registers, or a zero made with xor, needs no port.",
+   "takes": [
+    "move",
+    "zero"
+   ],
+   "width": {
+    "value": 7.35,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese"
+   },
+   "cases": [
+    {
+     "text": "mov rax, rbx",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+     "note": "By Chips and Cheese. Chains of them too, at 7.32 a cycle."
+    },
+    {
+     "text": "xor eax, eax",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+     "note": "By Chips and Cheese."
+    },
+    {
+     "text": "sub eax, eax",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+     "note": "By Chips and Cheese. Its input still counts, so a chain runs at one a cycle."
+    },
+    {
+     "text": "mov eax, 0",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+     "note": "By Chips and Cheese. 5.43 a cycle."
+    },
+    {
+     "text": "vxorps xmm0, xmm0, xmm0",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+     "note": "By Chips and Cheese."
+    },
+    {
+     "text": "psubd xmm0, xmm0",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+     "note": "By Chips and Cheese. One a cycle."
+    },
+    {
+     "text": "vmovaps xmm0, xmm1",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+     "note": "By InstLatx64. 8 a cycle."
+    },
+    {
+     "text": "add rax, 8",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+     "note": "By Chips and Cheese. Adding a small constant: a chain runs at 4.27 a cycle, and at 2.08 when it adds one."
+    }
+   ]
+  },
+  {
+   "id": "pairs",
+   "name": "Pairs joined",
+   "kind_of": "rule",
+   "stage": "front",
+   "about": "Two instructions side by side that go on as one.",
+   "cases": [
+    {
+     "text": "cmp + jcc",
+     "says": "unknown",
+     "kind": "unknown",
+     "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+     "note": "By Chips and Cheese. Neither Intel's slides nor Chips and Cheese say what this core joins."
+    }
+   ]
+  },
+  {
+   "id": "rob",
+   "name": "Reorder buffer",
+   "kind_of": "queue",
+   "stage": "middle",
+   "next": [
+    "retire"
+   ],
+   "about": "Holds every micro-op until all before it are done.",
+   "takes": [
+    "all"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "size": {
+    "value": 416,
+    "unit": "micro-ops",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese"
+   }
+  },
+  {
+   "id": "regs_int",
+   "name": "Whole-number registers",
+   "kind_of": "queue",
+   "stage": "middle",
+   "next": [
+    "wait_int0",
+    "wait_int1",
+    "wait_int2",
+    "wait_int3"
+   ],
+   "about": "Registers for results that aren't final yet.",
+   "takes": [
+    "int",
+    "shift",
+    "mul",
+    "mulh",
+    "div",
+    "bits",
+    "load"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "file": "int",
+   "size": {
+    "value": 272,
+    "unit": "registers",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese",
+    "note": "About."
+   }
+  },
+  {
+   "id": "regs_fp",
+   "name": "Vector registers",
+   "kind_of": "queue",
+   "stage": "middle",
+   "next": [
+    "wait_fp"
+   ],
+   "about": "The same for vectors and floating point, 128 bits each.",
+   "takes": [
+    "fp",
+    "fmul",
+    "fadd",
+    "fdiv",
+    "fsqrt",
+    "simd",
+    "simdmul",
+    "simdshift",
+    "shuffle",
+    "vload",
+    "crypto"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "file": "fp",
+   "size": {
+    "value": 282,
+    "unit": "registers",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese",
+    "note": "About. A 256-bit result takes two."
+   }
+  },
+  {
+   "id": "wait_int0",
+   "name": "Whole-number scheduler 0",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "alu_a"
+   ],
+   "about": "Where whole-number work waits. Each of the four feeds two units.",
+   "takes": [
+    "int",
+    "flags",
+    "shift"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 20,
+    "unit": "micro-ops",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese",
+    "note": "Which unit sits behind which scheduler isn't published. The model puts an op in the emptiest one that takes it."
+   }
+  },
+  {
+   "id": "wait_int1",
+   "name": "Whole-number scheduler 1",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "alu_b"
+   ],
+   "about": "The same for two more units.",
+   "takes": [
+    "int",
+    "flags",
+    "shift"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 20,
+    "unit": "micro-ops",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese"
+   }
+  },
+  {
+   "id": "wait_int2",
+   "name": "Whole-number scheduler 2",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "alu_c"
+   ],
+   "about": "The same for two more units.",
+   "takes": [
+    "int",
+    "flags",
+    "mul",
+    "mulh",
+    "bits",
+    "div"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 20,
+    "unit": "micro-ops",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese"
+   }
+  },
+  {
+   "id": "wait_int3",
+   "name": "Whole-number scheduler 3",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "alu_d"
+   ],
+   "about": "The same for the last two units.",
+   "takes": [
+    "int",
+    "flags",
+    "mul",
+    "mulh",
+    "bits",
+    "div"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 20,
+    "unit": "micro-ops",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese"
+   }
+  },
+  {
+   "id": "wait_br",
+   "name": "Scheduler for branches",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "bru"
+   ],
+   "about": "Where branches wait.",
+   "takes": [
+    "branch",
+    "jump"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": null,
+    "unit": "micro-ops",
+    "kind": "unknown",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "note": "They show it only in a picture."
+   }
+  },
+  {
+   "id": "wait_fp",
+   "name": "Schedulers for vectors",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "fpu"
+   ],
+   "about": "Where vector work waits for its inputs.",
+   "takes": [
+    "fp",
+    "fmul",
+    "fadd",
+    "fdiv",
+    "fsqrt",
+    "simd",
+    "simdmul",
+    "simdshift",
+    "shuffle",
+    "crypto"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": null,
+    "unit": "micro-ops",
+    "kind": "unknown",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "note": "They show it only in a picture."
+   }
+  },
+  {
+   "id": "wait_mem",
+   "name": "Schedulers for addresses",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "ld",
+    "sta"
+   ],
+   "about": "Where loads and stores wait for their address.",
+   "takes": [
+    "load",
+    "vload",
+    "store",
+    "vstore"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": null,
+    "unit": "micro-ops",
+    "kind": "unknown",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "note": "They show it only in a picture."
+   }
+  },
+  {
+   "id": "loads",
+   "name": "Load queue",
+   "kind_of": "queue",
+   "stage": "back",
+   "about": "Loads until they are final.",
+   "takes": [
+    "load",
+    "vload"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "size": {
+    "value": 114,
+    "unit": "loads",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese"
+   }
+  },
+  {
+   "id": "stores",
+   "name": "Store queue",
+   "kind_of": "queue",
+   "stage": "back",
+   "about": "Stores until they reach the cache.",
+   "takes": [
+    "store",
+    "vstore"
+   ],
+   "held": [
+    "renamed",
+    "written"
+   ],
+   "size": {
+    "value": 56,
+    "unit": "stores",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese"
+   }
+  },
+  {
+   "id": "jumps",
+   "name": "Branches in flight",
+   "kind_of": "queue",
+   "stage": "back",
+   "about": "Branches until they are final.",
+   "takes": [
+    "branch",
+    "jump"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "size": {
+    "value": 96,
+    "unit": "branches",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese"
+   }
+  },
+  {
+   "id": "alu_a",
+   "name": "Whole-number units 0 and 1",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Add, logic, compare and shift. Four of the eight units shift.",
+   "takes": [
+    "int",
+    "flags",
+    "shift"
+   ],
+   "count": {
+    "value": 2,
+    "unit": "units",
+    "kind": "modelled",
+    "source": "https://www.hwcooling.net/en/skymont-architecture-analysed-intel-little-core-outgrows-the-big/",
+    "by": "HWCooling",
+    "note": "Eight in all, of which four shift, two multiply and two divide. How they are paired here is this page's guess."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "alu_b",
+   "name": "Whole-number units 2 and 3",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Add, logic, compare and shift.",
+   "takes": [
+    "int",
+    "flags",
+    "shift"
+   ],
+   "count": {
+    "value": 2,
+    "unit": "units",
+    "kind": "modelled",
+    "source": "https://www.hwcooling.net/en/skymont-architecture-analysed-intel-little-core-outgrows-the-big/",
+    "by": "HWCooling"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "alu_c",
+   "name": "Whole-number units 4 and 5",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Add, logic and compare. One multiplies, one divides.",
+   "takes": [
+    "int",
+    "flags",
+    "mul",
+    "mulh",
+    "bits",
+    "div"
+   ],
+   "count": {
+    "value": 2,
+    "unit": "units",
+    "kind": "modelled",
+    "source": "https://www.hwcooling.net/en/skymont-architecture-analysed-intel-little-core-outgrows-the-big/",
+    "by": "HWCooling"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "alu_d",
+   "name": "Whole-number units 6 and 7",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Add, logic and compare. One multiplies, one divides.",
+   "takes": [
+    "int",
+    "flags",
+    "mul",
+    "mulh",
+    "bits",
+    "div"
+   ],
+   "count": {
+    "value": 2,
+    "unit": "units",
+    "kind": "modelled",
+    "source": "https://www.hwcooling.net/en/skymont-architecture-analysed-intel-little-core-outgrows-the-big/",
+    "by": "HWCooling"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "bru",
+   "name": "Branch units",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Only branches.",
+   "takes": [
+    "branch",
+    "jump"
+   ],
+   "count": {
+    "value": 3,
+    "unit": "units",
+    "kind": "documented",
+    "source": "https://www.hwcooling.net/en/skymont-architecture-analysed-intel-little-core-outgrows-the-big/",
+    "by": "HWCooling"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese"
+   }
+  },
+  {
+   "id": "fpu",
+   "name": "Vector pipes",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "All four add, multiply and do whole numbers, 128 bits at a time.",
+   "takes": [
+    "fp",
+    "fmul",
+    "fadd",
+    "fdiv",
+    "fsqrt",
+    "simd",
+    "simdmul",
+    "simdshift",
+    "shuffle",
+    "crypto"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "units",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64"
+   },
+   "note": "Shuffles by a table, AES and divide run in two of them."
+  },
+  {
+   "id": "ld",
+   "name": "Load address units",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Loads.",
+   "takes": [
+    "load",
+    "vload"
+   ],
+   "count": {
+    "value": 3,
+    "unit": "units",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "sta",
+   "name": "Store address units",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Work out where a store goes.",
+   "takes": [
+    "store",
+    "vstore"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "units",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/06/15/intel-details-skymont/",
+    "by": "Chips and Cheese"
+   },
+   "note": "More than the two stores a cycle that the cache takes, so that loads know sooner which stores they must wait for."
+  },
+  {
+   "id": "std",
+   "name": "Store data units",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Carry the number to be stored.",
+   "takes": [
+    "store",
+    "vstore"
+   ],
+   "count": {
+    "value": 2,
+    "unit": "units",
+    "kind": "documented",
+    "source": "https://www.hwcooling.net/en/skymont-architecture-analysed-intel-little-core-outgrows-the-big/",
+    "by": "HWCooling"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "retire",
+   "name": "Retire",
+   "kind_of": "width",
+   "stage": "end",
+   "about": "Makes results final, in program order.",
+   "takes": [
+    "all"
+   ],
+   "width": {
+    "value": 16,
+    "unit": "micro-ops a cycle",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/06/15/intel-details-skymont/",
+    "by": "Chips and Cheese",
+    "note": "Twice what can enter: places in the queues are free again sooner."
+   }
+  }
+ ],
+ "work": [
+  {
+   "id": "int",
+   "name": "Add, logic",
+   "example": "add rax, rbx",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64"
+   },
+   "rate": {
+    "value": 7.4,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "Given as one in 0.135 cycles."
+   }
+  },
+  {
+   "id": "move",
+   "name": "Move",
+   "example": "mov rax, rbx",
+   "latency": {
+    "value": 0,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese"
+   },
+   "rate": {
+    "value": 7.35,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese"
+   }
+  },
+  {
+   "id": "zero",
+   "name": "Zero",
+   "example": "xor eax, eax",
+   "latency": {
+    "value": 0,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese"
+   },
+   "rate": {
+    "value": 7.22,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese"
+   }
+  },
+  {
+   "id": "shift",
+   "name": "Shift",
+   "example": "shl rax, 3",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64"
+   },
+   "rate": {
+    "value": 4,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "flags",
+   "name": "Compare",
+   "example": "cmp rax, rbx",
+   "rate": {
+    "value": 7.5,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "Given as one in 0.133 cycles."
+   }
+  },
+  {
+   "id": "mul",
+   "name": "Multiply",
+   "example": "imul rax, rbx",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "3 for 32 bits."
+   },
+   "rate": {
+    "value": 1.6,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "Given as one in 0.63 cycles."
+   }
+  },
+  {
+   "id": "mulh",
+   "name": "Multiply, both halves",
+   "example": "mul rbx",
+   "latency": {
+    "value": 5,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "4 for the lower half."
+   },
+   "rate": {
+    "value": 1.2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "Given as one in 0.824 cycles."
+   }
+  },
+  {
+   "id": "div",
+   "name": "Divide",
+   "example": "div rbx",
+   "latency": {
+    "value": 32.5,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "Given as 32.54, for the largest numbers. 11 to 12 for small ones.",
+    "most": true
+   },
+   "rate": {
+    "value": 0.08,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "Given as one in 12.59 cycles for the largest numbers, one in 5.54 for small ones.",
+    "least": true
+   }
+  },
+  {
+   "id": "bits",
+   "name": "Count bits",
+   "example": "popcnt rax, rbx",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64"
+   },
+   "rate": {
+    "value": 1.7,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "Given as one in 0.588 cycles."
+   }
+  },
+  {
+   "id": "branch",
+   "name": "Branch not taken",
+   "example": "jne loop",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "note": "InstLatx64 doesn't time branches, and LLVM has no table for this core."
+   },
+   "rate": {
+    "value": 3,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese"
+   }
+  },
+  {
+   "id": "jump",
+   "name": "Jump taken",
+   "example": "jmp loop",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "note": "InstLatx64 doesn't time jumps, and LLVM has no table for this core."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/10/03/skymont-intels-e-cores-reach-for-the-sky/",
+    "by": "Chips and Cheese"
+   }
+  },
+  {
+   "id": "load",
+   "name": "Load",
+   "example": "mov rax, [rbx]",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64"
+   },
+   "rate": {
+    "value": 3,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "vload",
+   "name": "Load a vector",
+   "example": "vmovups xmm0, [rbx]",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "note": "InstLatx64 times a store and the load after it together: 7."
+   },
+   "rate": {
+    "value": 3,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "1.5 with 256 bits."
+   }
+  },
+  {
+   "id": "store",
+   "name": "Store",
+   "example": "mov [rbx], rax",
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "vstore",
+   "name": "Store a vector",
+   "example": "vmovups [rbx], xmm0",
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "One with 256 bits."
+   }
+  },
+  {
+   "id": "fp",
+   "name": "Multiply and add",
+   "example": "vfmadd231ps xmm0, xmm1, xmm2",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64"
+   },
+   "rate": {
+    "value": 4,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "2 with 256 bits, and so for all below."
+   }
+  },
+  {
+   "id": "fmul",
+   "name": "Floating-point multiply",
+   "example": "vmulps xmm0, xmm1, xmm2",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64"
+   },
+   "rate": {
+    "value": 4,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "fadd",
+   "name": "Floating-point add",
+   "example": "vaddps xmm0, xmm1, xmm2",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64"
+   },
+   "rate": {
+    "value": 4,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "fdiv",
+   "name": "Floating-point divide",
+   "example": "vdivps xmm0, xmm1, xmm2",
+   "latency": {
+    "value": 15,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "Given as 15.11. 21 with 64-bit numbers."
+   },
+   "rate": {
+    "value": 0.2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "Given as one in 5.04 cycles. One in 8.06 with 64-bit numbers. Chips and Cheese write one in 2.5."
+   }
+  },
+  {
+   "id": "fsqrt",
+   "name": "Square root",
+   "example": "vsqrtps xmm0, xmm1",
+   "latency": {
+    "value": 17,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "Given as 17.12."
+   },
+   "rate": {
+    "value": 0.17,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "Given as one in 6.04 cycles."
+   }
+  },
+  {
+   "id": "simd",
+   "name": "Whole-number vectors",
+   "example": "vpaddd xmm0, xmm1, xmm2",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64"
+   },
+   "rate": {
+    "value": 4,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "simdmul",
+   "name": "Whole-number vector multiply",
+   "example": "vpmaddubsw xmm0, xmm1, xmm2",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "4 for VPMULLD, which makes 32-bit products, two a cycle."
+   },
+   "rate": {
+    "value": 4,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "simdshift",
+   "name": "Vector shift",
+   "example": "vpslld xmm0, xmm1, 3",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64"
+   },
+   "rate": {
+    "value": 4,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "shuffle",
+   "name": "Shuffle",
+   "example": "vpshufb xmm0, xmm1, xmm2",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "6 for VPERMD, which crosses the middle of a 256-bit vector."
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "gather",
+   "name": "Gather 32-bit numbers",
+   "example": "vgatherdps xmm0, [rax+xmm1*4], xmm2",
+   "rate": {
+    "value": 0.18,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "Given as one in 5.54 cycles, for four numbers. One in 9.82 for eight."
+   }
+  },
+  {
+   "id": "crypto",
+   "name": "AES round",
+   "example": "vaesenc xmm0, xmm1, xmm2",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_LC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  }
+ ]
+}
