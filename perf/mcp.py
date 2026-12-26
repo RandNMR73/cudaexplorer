@@ -90,12 +90,18 @@ TOOLS = [
     tool("compare", "Compare two records", "What changed between two saved records of the same work on the same machine; anything else is refused. "
          "cost_ratio is B over A, so below 1 is faster. In causes, `profiler` is this profiler's own work, not the program's. `energy` has the joules before and after, and a warning when one is faster but uses more.", {"a": {**ID, "description": "the earlier record's id"}, "b": {**ID, "description": "the later record's id"}}, ["a", "b"]),
     tool("flame", "Where memory and time went, by path of calls", "For a saved answer about a whole program, without running anything: the largest paths of calls, or lines, for one amount. width: peak is memory held at the peak moment, end is memory still held at exit "
-         "(not always a leak), bytes and count are all allocations over the run (churn), time is the way from start to end and busy is processor time over all threads. Memory by calls is sampled: each row's `error` is its range, 19 times in 20. `memory` says what the whole "
+         "(not always a leak), bytes and count are all allocations over the run (churn), time is the way from start to end busy is processor time over all threads, and copied is what was copied from memory to memory. Memory by calls is sampled: each row's `error` is its range, 19 times in 20. `memory` says what the whole "
          "footprint was made of, with what is unexplained. With against, what changed since an earlier answer.",
          {"id": ID, "width": {"type": "string", "enum": list(flames.ORDER), "description": "peak when left out"},
           "by": {"type": "string", "enum": list(flames.BY), "description": "path: whole ways down to the allocation, outermost first; line: your own line that asked, whatever led there; function: everything under each function"},
           "find": {**STR, "description": "only paths with this text in a function or file"}, "at": {"type": "number", "description": "instead of width: memory held this many seconds after the start"},
-          "against": {**STR, "description": "an earlier answer's id, of the same command: what changed from it to id"}, "limit": {"type": "integer", "minimum": 1, "maximum": 200, "description": "rows, 10 when left out"}}, ["id"]),
+          "against": {**STR, "description": "an earlier answer's id, of the same command: what changed from it to id"}, "limit": {"type": "integer", "minimum": 1, "maximum": 200, "description": "rows, 10 when left out"},
+          "fold": {"type": "array", "items": STR, "maxItems": 20, "description": "charge these to whoever called them: library (all libraries), system, or part of a library's name. Totals stay the same"},
+          "hide": {"type": "array", "items": STR, "maxItems": 20, "description": "leave out every path through these functions, by whole name. `hidden` says how much that was; total and shares are without it"}}, ["id"]),
+    tool("query", "Ask a saved record or a timeline your own question", "One read-only SQL SELECT (SQLite) over a saved record, or over a timeline file another tool saved, for what the other tools don't answer: adding up, grouping, "
+         "what overlapped with what. Call it without sql first: it lists the tables, their columns and how many rows each has. Runs nothing. It is stopped after 5 seconds.",
+         {"id": {**STR, "description": "a saved record's id"}, "timeline": {**STR, "description": "instead of id: absolute path of a timeline file (Chrome's format, Helion, Intra-Kernel Profiler, .mkprof)"},
+          "sql": {**STR, "description": "one SELECT, or WITH ... SELECT"}, "limit": {"type": "integer", "minimum": 1, "maximum": 2000, "description": "rows, 200 when left out"}}),
     tool("history", "List saved records", "Saved answers, the newest first.",
          {"file": {**STR, "description": "only this file, as an absolute path"}, "limit": {"type": "integer", "minimum": 1, "maximum": 200, "description": "20 when left out"}}),
     tool("next_steps", "What to fix next", "For a saved record, without running anything: the bottlenecks in order, each with its share of the time, where it is, the evidence, what to try, and `at_most`, the most that fixing it "
@@ -494,8 +500,16 @@ class Server:
         todo = attempts.plan(k, by=args.get("by", "time"))
         return {"id": k["id"], "command": k["request"].get("command"), **todo, "limits": todo["limits"] or "not known", "caveats": r["caveats"]}
 
+    def do_query(self, args):
+        if ("id" in args) == ("timeline" in args):
+            raise cli.Refused("Give either id or timeline.")
+        if "timeline" in args and not Path(args["timeline"]).is_absolute():
+            raise cli.Refused("Give timeline as an absolute path.")
+        return self.run(["query", "--json", *(f"--{k}={args[k]}" for k in ("id", "timeline", "limit") if k in args), *(["--", args["sql"]] if args.get("sql") else [])])
+
     def do_flame(self, args):
-        got = flames.answer(cli.find(args["id"]), args.get("width"), args.get("by", "path"), args.get("find", ""), args.get("at"), args.get("limit", 10), cli.find(args["against"]) if "against" in args else None)
+        got = flames.answer(cli.find(args["id"]), args.get("width"), args.get("by", "path"), args.get("find", ""), args.get("at"), args.get("limit", 10), cli.find(args["against"]) if "against" in args else None,
+                            *(self.words(args, x) if args.get(x) else () for x in ("fold", "hide")))
         got.pop("difference", None)
         return got
 
@@ -593,6 +607,7 @@ def main():
     inp, out = os.fdopen(os.dup(0), encoding="utf-8", errors="replace"), os.fdopen(os.dup(1), "w", encoding="utf-8")
     os.dup2(os.open(os.devnull, os.O_RDONLY), 0)
     os.dup2(2, 1)
+    attempts.AGENT = True
 
     def stop(*_):
         raise SystemExit(0)

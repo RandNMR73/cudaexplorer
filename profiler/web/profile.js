@@ -170,8 +170,8 @@
 
   function attempts() {
     if (!A.goals.length) return section("What was tried", "", unknown("Nothing is recorded for this one. Attempts, with whether the results were still right, will be listed here, the failed ones too."));
-    return section("What was tried", "", A.goals.map((g) => h("div", {}, h("p", {}, `${g.note || g.id}. ${g.stop ? g.stop.said : ""}`), table(["Attempt", "Verdict", "Cost", "Results", "Why"], g.attempts.map((x) => [x.note || String(x.n), x.verdict,
-      x.ratio ? `${+x.ratio.value.toPrecision(3)}×` : "–", x.check.passed == null ? "Not checked" : x.check.passed ? "Right" : "Wrong", x.why]), [0, 1, 3, 4], "words"))));
+    return section("What was tried", "", A.goals.map((g) => h("div", {}, h("p", {}, `${g.note || g.id}. ${g.stop ? g.stop.said : ""}`), table(["Attempt", "Verdict", "Cost", "Instructions", "Results", "Why"], g.attempts.map((x) => [x.note || String(x.n), x.verdict,
+      x.ratio ? `${+x.ratio.value.toPrecision(3)}×` : "–", x.instructions ? `${+x.instructions.ratio.toPrecision(3)}×${x.instructions.clear ? "" : ", the same"}` : "–", x.check.passed == null ? "Not checked" : x.check.passed ? "Right" : "Wrong", x.why]), [0, 1, 4, 5], "words"))));
   }
 
   /* The flame graph is made once for an answer, so that drawing the rest again keeps where it was zoomed. */

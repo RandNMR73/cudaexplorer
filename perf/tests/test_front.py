@@ -184,6 +184,49 @@ class CommandTest(Front):
         self.assertEqual(mcp.summary(cli.find("last"))["failed"], {"code": 3, "said": "no data"})
         self.assertTrue(record.problems({**cli.find("last")["record"], "failed": {"code": "3"}}))
 
+    @unittest.skipIf(sys.version_info < (3, 11), "query needs Python 3.11")
+    def test_a_question_in_sql_only_reads(self):
+        import query
+        ident = cli.explain(cli.choose(self.file), self.file)["id"]
+        before = cli.find(ident)
+        code, out, err = self.run_cli("query", "--json", "SELECT cause, count(*) n, round(sum(share), 2) FROM line_causes GROUP BY 1 ORDER BY 1")
+        self.assertEqual((code, json.loads(out)["rows"]), (0, [["compute", 2, 1.1], ["dependency", 1, 0.7]]), err)
+        self.assertEqual(json.loads(self.run_cli("query", "--json", "SELECT value FROM facts WHERE name = 'metric.value'")[1])["rows"], [[before["record"]["metric"]["value"]]])
+        tables = {t["table"]: t for t in json.loads(self.run_cli("query", "--json")[1])["tables"]}
+        self.assertEqual((tables["spans"]["rows"], tables["operations"]["rows"]), (120, 0))
+        self.assertIn("spans: 120 rows", self.run_cli("query")[1])
+        got = query.answer("SELECT start FROM spans ORDER BY start", ident, most=5)
+        self.assertEqual((len(got["rows"]), got["more"]), (5, True))
+        self.assertIn("Only the first 5", got["note"])
+        self.assertEqual(query.answer("SELECT replace(hex(zeroblob(1000)), '0', 'a')", ident)["cut"], 1)
+        aside = self.dir / "x.db"
+        for sql, said in (("DELETE FROM spans", "only reads"), ("INSERT INTO causes(id) VALUES (1)", "only reads"), ("DROP TABLE spans", "only reads"), (f"ATTACH '{aside}' AS x", "only reads"),
+                          ("CREATE TABLE x(a)", "only reads"), (f"VACUUM INTO '{aside}'", "only reads"), ("PRAGMA query_only = 0", "only reads"), ("SELECT * FROM pragma_table_info('spans')", "SQL|only reads"),
+                          ("SELECT load_extension('x')", "SQL|only reads"), ("BEGIN", "only reads"), ("SELECT 1; SELECT 2", "SQL"), ("", "no question"), ("-- nothing", "no question"), ("SELECT nope FROM spans", "The tables: "),
+                          ("SELECT zeroblob(900000000)", "SQL"), ("WITH RECURSIVE t(a) AS (SELECT 'aaaaaaaa' UNION ALL SELECT a || a FROM t) SELECT max(length(a)) FROM t", "SQL")):
+            t = query.of_record(cli.find(ident))
+            with self.subTest(sql), self.assertRaisesRegex(cli.Refused, said):
+                t.ask(sql)
+        t0 = time.monotonic()
+        with self.assertRaisesRegex(cli.Refused, "stopped after"):
+            query.of_record(cli.find(ident)).ask("WITH RECURSIVE t(a) AS (SELECT 1 UNION ALL SELECT a + 1 FROM t) SELECT count(*) FROM t", seconds=0.2)
+        self.assertLess(time.monotonic() - t0, 2)
+        self.assertFalse(aside.exists())
+        self.assertEqual(cli.find(ident), before)
+
+    def test_a_question_about_a_timeline(self):
+        import query
+        if sys.version_info < (3, 11):
+            return self.assertRaises(cli.Refused, query.Tables)
+        backends.HERE = PERF / "backends"
+        f = self.dir / "t.json"
+        f.write_text(json.dumps({"traceEvents": [{"ph": "X", "name": n, "pid": 1, "tid": t, "ts": a, "dur": d} for n, t, a, d in (("load", 1, 0, 4e6), ("wait", 2, 0, 3e6), ("mul", 2, 3e6, 1e6))]}))
+        self.assertEqual(query.answer("SELECT state, sum(seconds) FROM spans GROUP BY 1 ORDER BY 1", trace=f)["rows"], [["wait", 3.0], ["work", 5.0]])
+        self.assertIn("overlap", query.answer("SELECT 'overlap', count(*) FROM spans a JOIN spans b ON a.unit < b.unit AND a.start < b.end AND b.start < a.end", trace=f)["rows"][0])
+        for bad in (self.dir / "none.json", self.file):
+            with self.assertRaises(cli.Refused):
+                query.answer("SELECT 1", trace=bad)
+
     def test_a_command_in_a_text_can_be_pasted(self):
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(self.dir)                                              # in the project's own folder the short form works, and is shown
@@ -443,11 +486,20 @@ class Client:
 
 
 class AgentTest(Front):
+    def test_what_an_agent_is_told_names_its_tools(self):
+        c = Client(self)
+        c.greet()
+        for said, tool in ((c.tool("goal"), "start_goal"), (c.tool("try_change", note="x"), "start_goal"), (c.tool("finish_goal"), "start_goal"),
+                           (c.tool("goal", goal="zz"), "list=true"), (c.tool("start_goal", file=str(self.file), check=["true"]), "safe_to_repeat=true")):
+            self.assertIn(tool, said)
+            self.assertNotIn("optimize", said)
+            self.assertNotIn("explorer.py", said)
+
     def test_a_whole_visit(self):
         c = Client(self)
         self.assertEqual(c.greet()["protocolVersion"], "2025-11-25")
         tools = c.ask("tools/list")["result"]["tools"]
-        self.assertEqual([t["name"] for t in tools], ["hardware", "explain", "read_record", "look", "compare", "flame", "history", "next_steps", "start_goal", "try_change", "goal", "finish_goal", "close_up", "forms", "instruction", "find_instructions", "chip", "ask_chip",
+        self.assertEqual([t["name"] for t in tools], ["hardware", "explain", "read_record", "look", "compare", "flame", "query", "history", "next_steps", "start_goal", "try_change", "goal", "finish_goal", "close_up", "forms", "instruction", "find_instructions", "chip", "ask_chip",
                                                    "designs", "run_stage", "stage_job", "stage_result", "compare_runs", "change_design"])
         self.assertEqual(c.ask("ping")["result"], {})
         self.assertEqual(c.tool("hardware")["hardware"][0]["title"], "Toy chip")

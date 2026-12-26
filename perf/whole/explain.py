@@ -22,6 +22,7 @@ from pathlib import Path
 import flame as F
 
 from . import advice as A
+from . import copies
 from . import memory as M
 from . import others
 from . import path as P
@@ -576,10 +577,12 @@ def inside(request, command, base, trivially, added, load, processes, begun, sta
     unexplained = 1 - explained if 1 - explained > 1e-9 else 0.0            # less is only rounding
     operations = A.operations(run_, names, at, steps, wall)
     flame, memory = drawn(run_, names, parts, by_item, wall)
+    copied = copies.by_line(run_, at)
     lines = [{"file": f, "line": n, "share": min(1.0, sum(c.values()) / wall), "source": "sampled" if set(c) & {"compute", "overhead", "unexplained"} else "measured",
               "causes": [{"id": i, "share": min(1.0, v / sum(c.values()))} for i, v in c.most_common(4) if i in A.CAUSES], **({"function": name} if (name := inside_of[f, n].most_common(1)[0][0]) else {})}
              for (f, n), c in sorted(by_line.items(), key=lambda x: -sum(x[1].values()))[:20] if sum(c.values()) > 0]
     overheads = A.overheads(run_, work, steps, by_item, item_line, base, wall, states is not None, once)
+    overheads.append(copies.overhead(copied, A.row))
     units, called = A.units(run_)
     spans = A.spans(steps, called, wall, begun)
     ranked = sorted(((v, c, i) for (c, i), v in by_item.items() if c), reverse=True)
@@ -613,7 +616,7 @@ def inside(request, command, base, trivially, added, load, processes, begun, sta
             "metric": {"name": "wall time while watched" if once else "wall time", "unit": "s", "value": base["seconds"], "low": base["seconds"], "high": base["seconds"], "samples": 1,
                        "source": "measured"}, "limit": None, "causes": causes, "unexplained": unexplained, "units": units, "moves": [], "spans": spans,
             "timeline": {"aligned": True, "complete": False, "path": True}, **power.of(base, once, run_, work, at, base["around"]), "operations": operations, "overheads": overheads,
-            "lines": lines, "advice": A.advise(ranked, item_line, wall, item_function, crowded), "caveats": caveats, "answer": answer,
+            "lines": lines, "advice": A.advise(ranked, item_line, wall, item_function, crowded) + copies.advise(copied, item_line, wall), "caveats": caveats, "answer": answer,
             **({"memory": memory} if memory else {}), "flame": flame}
 
 
@@ -640,8 +643,16 @@ def drawn(run, names, parts, by_item, wall) -> tuple:
                 if used and x.stack in p.stacks:
                     on[maker.stack(path(p, x.stack))][0] += used
     memory = M.explain(run.all, names, maker, run.start)
+    copied = defaultdict(lambda: [0.0, 0.0])
+    for p in run.all:
+        for rows in p.copies.values():
+            for m in rows:
+                if m.stack in p.stacks:
+                    copied[maker.stack(path(p, m.stack))][0] += m.bytes
     maker.width("time", "Time, start to end", "s", "sampled", time, "The path from the program's start to its end, waiting included. It adds up to the wall time while watched.", total=wall)
     maker.width("busy", "Processor time, all threads", "s", "sampled", on, "Time on a core, over every thread: more than the wall time when several ran at once.")
+    if copied:
+        maker.width("copied", "Copied from memory to memory", "B", "measured", copied, "Every copy of 4 KB or more by memcpy and memmove, whether or not it was meant.")
     return maker.done(), memory
 
 

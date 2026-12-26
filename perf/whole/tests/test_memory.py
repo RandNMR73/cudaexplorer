@@ -365,6 +365,28 @@ class Flames(unittest.TestCase):
         rows = F.moved(d)
         self.assertEqual([(r["path"][1], r["before"], r["after"], r["sure"]) for r in rows], [("load (a.c:5)", 10 * MB, 2 * MB, True)])     # the line moved, the path is the same
 
+    def test_folding_charges_the_caller_and_loses_nothing(self):
+        m = F.Maker()
+        main, mine, lib, sys_ = ("main", "/x/a.py", 9, "own"), ("json_mine", "/x/json_mine.py", 3, "own"), ("dumps", "/lib/json/encoder.py", 5, "library"), ("write", "", 0, "system")
+        m.width("time", "Time", "s", "sampled", {m.stack([main]): (1.0, 0.0), m.stack([main, lib]): (2.0, 1.0), m.stack([main, lib, mine]): (4.0, 0.0), m.stack([main, mine, sys_]): (8.0, 0.0), m.stack([lib]): (16.0, 0.0)}, total=40.0)
+        f = m.done()
+        before = json.dumps(f)
+
+        def paths(g):
+            return {tuple(x["name"] for x in F.path(g, s)): v for s, v, _ in F.width(g, "time")["values"]}
+        want = {("main",): 3.0, ("main", "json_mine"): 4.0, ("main", "json_mine", "write"): 8.0, (F.NOBODY[0],): 16.0}
+        for fold in (["library"], ["JSON/enc"], ["json"]):                                          # never the person's own json_mine
+            g = F.reshaped(f, fold)
+            self.assertEqual(F.problems(g), [])
+            self.assertEqual((paths(g), F.width(g, "time")["total"]), (want, 40.0))
+        self.assertAlmostEqual(next(e for s, v, e in F.width(g, "time")["values"] if v == 3.0), 1.96, 2)
+        g = F.reshaped(f, hide=["json_mine"])
+        self.assertEqual((paths(g), F.width(g, "time")["total"], F.width(g, "time")["hidden"]), ({("main",): 1.0, ("main", "dumps"): 2.0, ("dumps",): 16.0}, 28.0, 12.0))
+        self.assertEqual(json.dumps(f), before)
+        for bad in ({"fold": ["json_mine"]}, {"hide": ["json"]}):
+            with self.assertRaises(KeyError):
+                F.reshaped(f, **bad)
+
     def test_many_stacks_are_added_up(self):
         m = F.Maker()
         m.width("time", "Time", "s", "sampled", {m.stack([("f%d" % i, "", 0, "own")]): (1.0, 0.0) for i in range(F.MOST + 500)})

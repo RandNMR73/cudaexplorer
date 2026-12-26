@@ -135,7 +135,8 @@ static void *py_realloc(void *ctx, void *p, size_t n) {
     if (t) { if (r) { if (p) gave((uintptr_t)p); took(t, M_PYTHON, (uintptr_t)r, n, FRAME); } t->inside = 0; }
     return r;
 }
-static void py_free(void *ctx, void *p) {
+static void py_free(void *ctx, void *p) {        // a block is 16 bytes at least, and a freed object still says of what type it was
+    if (p && py_code_type && ((void **)p)[1] == py_code_type) atomic_fetch_add_explicit(&codes_gone, 1, memory_order_relaxed);
     INSIDE
     if (t && p) gave((uintptr_t)p);
     a->free(a->ctx, p);

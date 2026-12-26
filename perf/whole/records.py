@@ -44,6 +44,7 @@ class Process:
         self.begun = self.loaded = self.ready = self.ended = self.last = None
         self.calls, self.many, self.samples = defaultdict(list), defaultdict(list), defaultdict(list)
         self.stacks, self.codes, self.fds, self.images, self.tasks, self.children = {}, {}, {}, [], [], []
+        self.copies = defaultdict(list)                 # the Many of copies from memory to memory, apart: they are the program's own work and no call into the system
         self.starts, self.stops, self.handles, self.creates, self.wakes = {}, {}, {}, {}, defaultdict(list)
         self.kinds, self.looker, self.allocs, self.frees, self.named, self.dropped, self.bytes, self.log = {}, None, 0, 0, 0, 0, 0, 0
         self.events, self.held, self.regions, self.heap, self.before = [], [], {}, [0, 0, 0, 0], 0        # for memory.py
@@ -199,4 +200,7 @@ def folder(where) -> list[Process]:
     for p in out:                               # a forked child names no kinds of its own
         if not p.kinds:
             p.kinds = next((q.kinds for q in out if q.kinds), {})
+        for tid, rows in list(p.many.items()):
+            p.copies[tid] = [m for m in rows if p.kinds.get(m.kind) == "copy"]
+            p.many[tid] = [m for m in rows if p.kinds.get(m.kind) != "copy"]
     return sorted(out, key=lambda p: p.loaded)
