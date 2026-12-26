@@ -18,35 +18,35 @@
    "id": "front",
    "name": "Prediction and fetch",
    "parent": "core",
-   "count": null,
+   "count": 1,
    "about": "What the core remembers of branches, and what a wrong guess costs beyond the pipeline below."
   },
   {
    "id": "ls",
    "name": "Loads and stores",
    "parent": "core",
-   "count": null,
+   "count": 1,
    "about": "When a load gets its value from a store that has not reached the cache yet, and what unusual addresses cost."
   },
   {
    "id": "pre",
    "name": "Prefetchers",
    "parent": "core",
-   "count": null,
+   "count": 1,
    "about": "What brings lines in before the program asks for them."
   },
   {
    "id": "slow",
    "name": "Known slow cases",
    "parent": "core",
-   "count": null,
+   "count": 1,
    "about": "Code that is right and yet much slower than the tables below say."
   },
   {
    "id": "many",
    "name": "Cores together",
    "parent": null,
-   "count": null,
+   "count": 1,
    "about": "What it costs when several cores share a line, a cache or the power."
   }
  ],
@@ -848,62 +848,6 @@
    }
   },
   {
-   "id": "rename",
-   "name": "Rename and dispatch",
-   "kind_of": "width",
-   "stage": "middle",
-   "next": [
-    "rob"
-   ],
-   "about": "Gives each op its place and its registers.",
-   "width": {
-    "value": 10,
-    "unit": "ops a cycle",
-    "kind": "documented",
-    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f",
-    "note": "Each may split in two here, so up to 20 go on: at most 9 for the simple and branch units, 3 for the multi-cycle ones, 9 for vectors and 8 for loads and stores."
-   }
-  },
-  {
-   "id": "moves",
-   "name": "Moves removed",
-   "kind_of": "rule",
-   "stage": "middle",
-   "about": "Some moves and zeros need no unit.",
-   "takes": [
-    "zero"
-   ],
-   "width": {
-    "value": 8,
-    "unit": "a cycle",
-    "kind": "documented",
-    "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
-    "by": "Chips and Cheese",
-    "note": "Zeros: given as 8.03. Moves go at 4.55, or 1.16 in a chain, so most of a chain is not removed. In a picture."
-   },
-   "cases": [
-    {
-     "text": "mov x0, #0",
-     "says": "removed",
-     "kind": "documented",
-     "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
-    },
-    {
-     "text": "mov x0, x1",
-     "says": "removed",
-     "kind": "documented",
-     "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f",
-     "note": "Not always, the guide says. Chips and Cheese saw it fail with many moves close together."
-    },
-    {
-     "text": "movi v0.2d, #0",
-     "says": "removed",
-     "kind": "documented",
-     "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
-    }
-   ]
-  },
-  {
    "id": "pairs",
    "name": "Pairs joined",
    "kind_of": "rule",
@@ -962,6 +906,62 @@
      "kind": "documented",
      "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f",
      "note": "For the forms in the guide's section 4.15."
+    }
+   ]
+  },
+  {
+   "id": "rename",
+   "name": "Rename and dispatch",
+   "kind_of": "width",
+   "stage": "middle",
+   "next": [
+    "rob"
+   ],
+   "about": "Gives each op its place and its registers.",
+   "width": {
+    "value": 10,
+    "unit": "ops a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f",
+    "note": "Each may split in two here, so up to 20 go on: at most 9 for the simple and branch units, 3 for the multi-cycle ones, 9 for vectors and 8 for loads and stores."
+   }
+  },
+  {
+   "id": "moves",
+   "name": "Moves removed",
+   "kind_of": "rule",
+   "stage": "middle",
+   "about": "Some moves and zeros need no unit.",
+   "takes": [
+    "zero"
+   ],
+   "width": {
+    "value": 8,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+    "by": "Chips and Cheese",
+    "note": "Zeros: given as 8.03. Moves go at 4.55, or 1.16 in a chain, so most of a chain is not removed. In a picture."
+   },
+   "cases": [
+    {
+     "text": "mov x0, #0",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+    },
+    {
+     "text": "mov x0, x1",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f",
+     "note": "Not always, the guide says. Chips and Cheese saw it fail with many moves close together."
+    },
+    {
+     "text": "movi v0.2d, #0",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
     }
    ]
   },

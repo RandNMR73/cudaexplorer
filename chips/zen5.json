@@ -19,35 +19,35 @@
    "id": "front",
    "name": "Prediction and fetch",
    "parent": "core",
-   "count": null,
+   "count": 1,
    "about": "What the core remembers of branches, and what a wrong guess costs beyond the pipeline below."
   },
   {
    "id": "ls",
    "name": "Loads and stores",
    "parent": "core",
-   "count": null,
+   "count": 1,
    "about": "When a load gets its value from a store that has not reached the cache yet, and what unusual addresses cost."
   },
   {
    "id": "pre",
    "name": "Prefetchers",
    "parent": "core",
-   "count": null,
+   "count": 1,
    "about": "What brings lines in before the program asks for them."
   },
   {
    "id": "slow",
    "name": "Known slow cases",
    "parent": "core",
-   "count": null,
+   "count": 1,
    "about": "Code that is right and yet much slower than the tables below say."
   },
   {
    "id": "many",
    "name": "Cores together",
    "parent": null,
-   "count": null,
+   "count": 1,
    "about": "What it costs when several cores share a line, a cache or the power."
   }
  ],
@@ -1138,6 +1138,20 @@
    ]
   },
   {
+   "id": "wait_line",
+   "stage": "middle",
+   "name": "Queue before the vector schedulers",
+   "kind_of": "table",
+   "about": "Holds vector work when the schedulers are full, so that the rest can go on.",
+   "size": {
+    "value": 96,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/24_HC2024.AMD.Cohen.Subramony.final.pdf"
+   },
+   "note": "Work here can't start. The model leaves it out, so it stops too early when the vector schedulers fill. Its ops don't have a register yet, as Chips and Cheese explain."
+  },
+  {
    "id": "wait_int",
    "stage": "back",
    "name": "Whole-number scheduler",
@@ -1213,20 +1227,6 @@
     "agu"
    ],
    "note": "The two sources disagree, and AMD's slides don't give it."
-  },
-  {
-   "id": "wait_line",
-   "stage": "middle",
-   "name": "Queue before the vector schedulers",
-   "kind_of": "table",
-   "about": "Holds vector work when the schedulers are full, so that the rest can go on.",
-   "size": {
-    "value": 96,
-    "unit": "ops",
-    "kind": "documented",
-    "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/24_HC2024.AMD.Cohen.Subramony.final.pdf"
-   },
-   "note": "Work here can't start. The model leaves it out, so it stops too early when the vector schedulers fill. Its ops don't have a register yet, as Chips and Cheese explain."
   },
   {
    "id": "wait_fp0",

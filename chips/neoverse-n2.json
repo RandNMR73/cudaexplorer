@@ -18,35 +18,35 @@
    "id": "front",
    "name": "Prediction and fetch",
    "parent": "core",
-   "count": null,
+   "count": 1,
    "about": "What the core remembers of branches, and what a wrong guess costs beyond the pipeline below."
   },
   {
    "id": "ls",
    "name": "Loads and stores",
    "parent": "core",
-   "count": null,
+   "count": 1,
    "about": "When a load gets its value from a store that has not reached the cache yet, and what unusual addresses cost."
   },
   {
    "id": "pre",
    "name": "Prefetchers",
    "parent": "core",
-   "count": null,
+   "count": 1,
    "about": "What brings lines in before the program asks for them."
   },
   {
    "id": "slow",
    "name": "Known slow cases",
    "parent": "core",
-   "count": null,
+   "count": 1,
    "about": "Code that is right and yet much slower than the tables below say."
   },
   {
    "id": "many",
    "name": "Cores together",
    "parent": null,
-   "count": null,
+   "count": 1,
    "about": "What it costs when several cores share a line, a cache or the power."
   }
  ],
@@ -81,8 +81,8 @@
   {
    "unit": null,
    "name": "Cores Arm's design joins",
-   "value": "32 to 128 or more",
-   "unit_of": "cores",
+   "value": "32 to 128 or more cores",
+   "unit_of": null,
    "kind": "documented",
    "source": "https://hc33.hotchips.org/assets/program/conference/day1/20210818_Hotchips_NeoverseN2.pdf"
   },
@@ -268,7 +268,7 @@
    "unit": "slow",
    "name": "Result handed between unlike vector units",
    "value": 1,
-   "unit_of": "cycles more",
+   "unit_of": "cycle more",
    "kind": "documented",
    "source": "https://documentation-service.arm.com/static/63907c412b0dd145f8030d45",
    "note": "Between whole-number vector work and floating-point multiply and add, for example."
@@ -348,8 +348,8 @@
   {
    "unit": "many",
    "name": "A line passed between two cores",
-   "value": "50 to 60",
-   "unit_of": "ns",
+   "value": "50 to 60 ns",
+   "unit_of": null,
    "kind": "documented",
    "source": "https://chipsandcheese.com/p/arms-neoverse-n2-cortex-a710-for-servers",
    "on": "Yitian 710, 8 cores of 128",
@@ -865,6 +865,68 @@
    "note": "Not a limit for a loop that fits the op cache, so the model leaves it out."
   },
   {
+   "id": "pairs",
+   "name": "Pairs joined",
+   "kind_of": "rule",
+   "stage": "front",
+   "about": "Two instructions side by side that go on as one.",
+   "cases": [
+    {
+     "text": "cmp + b.cond",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/63907c412b0dd145f8030d45",
+     "note": "CMN too. Not with a shifted or extended register."
+    },
+    {
+     "text": "cmp + csel",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/63907c412b0dd145f8030d45"
+    },
+    {
+     "text": "cmp + cset",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/63907c412b0dd145f8030d45"
+    },
+    {
+     "text": "tst + b.cond",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/63907c412b0dd145f8030d45",
+     "note": "Not with a shifted register."
+    },
+    {
+     "text": "bics xzr + b.cond",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/63907c412b0dd145f8030d45",
+     "note": "Not with a shifted register."
+    },
+    {
+     "text": "nop + anything",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/63907c412b0dd145f8030d45"
+    },
+    {
+     "text": "movprfx + SVE instruction",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/63907c412b0dd145f8030d45",
+     "note": "For the forms in the guide's section 4.20."
+    },
+    {
+     "text": "aese + aesmc",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/63907c412b0dd145f8030d45",
+     "note": "And aesd with aesimc, when both write the same register."
+    }
+   ]
+  },
+  {
    "id": "rename",
    "name": "Rename and dispatch",
    "kind_of": "width",
@@ -924,68 +986,6 @@
      "source": "https://old.chipsandcheese.com/2023/08/11/arms-cortex-a710-winning-by-default/",
      "note": "By Chips and Cheese. Measured on Cortex-A710.",
      "on": "Cortex-A710, nearly the same core"
-    }
-   ]
-  },
-  {
-   "id": "pairs",
-   "name": "Pairs joined",
-   "kind_of": "rule",
-   "stage": "front",
-   "about": "Two instructions side by side that go on as one.",
-   "cases": [
-    {
-     "text": "cmp + b.cond",
-     "says": "joined",
-     "kind": "documented",
-     "source": "https://documentation-service.arm.com/static/63907c412b0dd145f8030d45",
-     "note": "CMN too. Not with a shifted or extended register."
-    },
-    {
-     "text": "cmp + csel",
-     "says": "joined",
-     "kind": "documented",
-     "source": "https://documentation-service.arm.com/static/63907c412b0dd145f8030d45"
-    },
-    {
-     "text": "cmp + cset",
-     "says": "joined",
-     "kind": "documented",
-     "source": "https://documentation-service.arm.com/static/63907c412b0dd145f8030d45"
-    },
-    {
-     "text": "tst + b.cond",
-     "says": "joined",
-     "kind": "documented",
-     "source": "https://documentation-service.arm.com/static/63907c412b0dd145f8030d45",
-     "note": "Not with a shifted register."
-    },
-    {
-     "text": "bics xzr + b.cond",
-     "says": "joined",
-     "kind": "documented",
-     "source": "https://documentation-service.arm.com/static/63907c412b0dd145f8030d45",
-     "note": "Not with a shifted register."
-    },
-    {
-     "text": "nop + anything",
-     "says": "joined",
-     "kind": "documented",
-     "source": "https://documentation-service.arm.com/static/63907c412b0dd145f8030d45"
-    },
-    {
-     "text": "movprfx + SVE instruction",
-     "says": "joined",
-     "kind": "documented",
-     "source": "https://documentation-service.arm.com/static/63907c412b0dd145f8030d45",
-     "note": "For the forms in the guide's section 4.20."
-    },
-    {
-     "text": "aese + aesmc",
-     "says": "joined",
-     "kind": "documented",
-     "source": "https://documentation-service.arm.com/static/63907c412b0dd145f8030d45",
-     "note": "And aesd with aesimc, when both write the same register."
     }
    ]
   },
@@ -1116,6 +1116,26 @@
     "by": "Chips and Cheese",
     "note": "Two results of single numbers can share one.",
     "on": "Cortex-A710, nearly the same core"
+   }
+  },
+  {
+   "id": "wait_line",
+   "name": "Queue before the vector schedulers",
+   "kind_of": "table",
+   "stage": "middle",
+   "next": [
+    "wait_fp0",
+    "wait_fp1"
+   ],
+   "about": "Holds vector work when the schedulers are full, so that the rest can go on.",
+   "size": {
+    "value": 14,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-neoverse-n2-cortex-a710-for-servers",
+    "by": "Chips and Cheese",
+    "note": "About, in a picture. With it about 52 vector ops wait in all.",
+    "on": "Yitian 710, same N2 core"
    }
   },
   {
@@ -1265,26 +1285,6 @@
     "source": "https://chipsandcheese.com/p/arms-neoverse-n2-cortex-a710-for-servers",
     "by": "Chips and Cheese",
     "note": "28 for the units that take both, 9 for the one that only loads. In a picture.",
-    "on": "Yitian 710, same N2 core"
-   }
-  },
-  {
-   "id": "wait_line",
-   "name": "Queue before the vector schedulers",
-   "kind_of": "table",
-   "stage": "middle",
-   "next": [
-    "wait_fp0",
-    "wait_fp1"
-   ],
-   "about": "Holds vector work when the schedulers are full, so that the rest can go on.",
-   "size": {
-    "value": 14,
-    "unit": "ops",
-    "kind": "documented",
-    "source": "https://chipsandcheese.com/p/arms-neoverse-n2-cortex-a710-for-servers",
-    "by": "Chips and Cheese",
-    "note": "About, in a picture. With it about 52 vector ops wait in all.",
     "on": "Yitian 710, same N2 core"
    }
   },

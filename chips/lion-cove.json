@@ -18,35 +18,35 @@
    "id": "front",
    "name": "Prediction and fetch",
    "parent": "core",
-   "count": null,
+   "count": 1,
    "about": "What the core remembers of branches, and what a wrong guess costs beyond the pipeline below."
   },
   {
    "id": "ls",
    "name": "Loads and stores",
    "parent": "core",
-   "count": null,
+   "count": 1,
    "about": "When a load gets its value from a store that has not reached the cache yet, and what unusual addresses cost."
   },
   {
    "id": "pre",
    "name": "Prefetchers",
    "parent": "core",
-   "count": null,
+   "count": 1,
    "about": "What brings lines in before the program asks for them."
   },
   {
    "id": "slow",
    "name": "Known slow cases",
    "parent": "core",
-   "count": null,
+   "count": 1,
    "about": "Code that is right and yet much slower than the tables below say."
   },
   {
    "id": "many",
    "name": "Cores together",
    "parent": null,
-   "count": null,
+   "count": 1,
    "about": "What it costs when several cores share a line, a cache or the power."
   }
  ],
@@ -903,6 +903,22 @@
    }
   },
   {
+   "id": "pairs",
+   "name": "Pairs joined",
+   "kind_of": "rule",
+   "stage": "front",
+   "about": "Two instructions side by side that go on as one.",
+   "cases": [
+    {
+     "text": "cmp + jcc",
+     "says": "unknown",
+     "kind": "unknown",
+     "source": "https://cdrdv2-public.intel.com/824430/2024_Intel_Tech%20Tour%20TW_Next%20Gen%20P-core%20The%20Lion%20Cove%20Architecture-4.pdf",
+     "note": "Intel hasn't published a list for this core."
+    }
+   ]
+  },
+  {
    "id": "rename",
    "name": "Allocate",
    "kind_of": "width",
@@ -971,22 +987,6 @@
      "kind": "documented",
      "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
      "note": "By Chips and Cheese. Adding a small constant: a chain runs at 4.4 a cycle, and at 5.6 when it adds one."
-    }
-   ]
-  },
-  {
-   "id": "pairs",
-   "name": "Pairs joined",
-   "kind_of": "rule",
-   "stage": "front",
-   "about": "Two instructions side by side that go on as one.",
-   "cases": [
-    {
-     "text": "cmp + jcc",
-     "says": "unknown",
-     "kind": "unknown",
-     "source": "https://cdrdv2-public.intel.com/824430/2024_Intel_Tech%20Tour%20TW_Next%20Gen%20P-core%20The%20Lion%20Cove%20Architecture-4.pdf",
-     "note": "Intel hasn't published a list for this core."
     }
    ]
   },
