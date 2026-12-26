@@ -88,7 +88,7 @@ def fill(doc):
             f["note"], f["source"] = v.get("note") or v["source"], f"{folder}/chips/{doc['id']}.json"
             continue
         less = LESS.get(f["name"], 0)
-        note = (("At least this many. " if v.get("least") else "") + (v.get("note") or "")).strip()
+        note = ((f"By {v['by']}. " if v.get("by") else "") + ("At least this many. " if v.get("least") else "") + (v.get("note") or "")).strip()
         head = {k: f[k] for k in ("unit", "name", "level") if k in f}
         f.clear()
         f.update({**head, "value": v["value"] - less, **({"unit_of": unit_of} if unit_of else {}), "kind": v["kind"], "source": v["source"],

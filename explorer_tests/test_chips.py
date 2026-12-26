@@ -41,7 +41,7 @@ class Data(unittest.TestCase):
         self.assertEqual(catalog.MADE["chips"]["arm64"]["apple-m3"]["table"], "Cyclone (Apple A7, 2013)", "run python3 cpu/processors/tables.py")
 
     def test_a_scheduler_takes_only_what_its_units_can_do(self):
-        for name in ("zen4", "zen5", "sapphire-rapids", "granite-rapids", "neoverse-v2"):
+        for name in ("zen4", "zen5", "sapphire-rapids", "granite-rapids", "neoverse-v2", "apple_m1", "apple_m2", "apple_m4"):
             chip = json.loads((ROOT / f"chips/{name}.json").read_text())
             units = {p["id"]: set(p["takes"]) for p in chip["pipeline"] if p["kind_of"] == "unit"}
             queues = [p for p in chip["pipeline"] if p.get("held") == ["renamed", "issued"]]

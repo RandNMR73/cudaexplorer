@@ -87,6 +87,9 @@ publishes, such as the largest number of rounds of a loop that Golden Cove can p
 - LLVM has no table for either, so their costs come from measurements others published, and cycles from `llvm-mca` are Zen 4's and Sapphire Rapids'.
 - Where a core has several schedulers, each is a part of its own. How the chip chooses among them isn't published: a model has to pick a rule.
 
+`chips/apple_m1.json`, `apple_m2.json` and `apple_m4.json` hold Apple's other chips in the same way, with both kinds of core. The compiler has no model of them, so nothing here simulates code for them.
+The M1 is known best; of the M2 and M4 no page that can be read gives latencies, and of their efficiency cores little but the caches. The M4's matrix unit (SME) is among its facts.
+
 `python3 chips/sources.py zen5` fetches the pages a file names and lists the numbers it can't find on them. It needs the network and saves nothing.
 
 ## How code for other chips runs here
