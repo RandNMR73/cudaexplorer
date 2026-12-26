@@ -1,0 +1,3921 @@
+{
+ "id": "h100",
+ "name": "NVIDIA H100",
+ "maker": "NVIDIA",
+ "kind": "gpu",
+ "page": null,
+ "about": "A data center GPU of the Hopper generation. The numbers are for the SXM5 module with 132 SMs and 80 GB of HBM3 unless a line names the PCIe card.",
+ "die": "die-gh100",
+ "units": [
+  {
+   "id": "chip",
+   "name": "The module",
+   "parent": null,
+   "count": 1,
+   "about": "One GH100 chip beside five stacks of memory. CUDA calls it sm_90."
+  },
+  {
+   "id": "l2part",
+   "name": "Half of the chip",
+   "parent": "chip",
+   "count": 2,
+   "about": "The GPCs, L2 and memory controllers come in two halves. Reaching over to the other half's L2 costs about 175 cycles."
+  },
+  {
+   "id": "gpc",
+   "name": "GPC",
+   "parent": "chip",
+   "count": 8,
+   "about": "A cluster of SMs. Blocks of one thread block cluster always run inside one GPC."
+  },
+  {
+   "id": "tpc",
+   "name": "TPC",
+   "parent": "chip",
+   "count": 66,
+   "about": "Two SMs. 66 of the full chip's 72 are switched on."
+  },
+  {
+   "id": "sm",
+   "name": "SM",
+   "parent": "tpc",
+   "count": 2,
+   "about": "Runs warps of 32 lanes. It has its own registers and first cache, and shares everything further out."
+  },
+  {
+   "id": "part",
+   "name": "Partition of an SM",
+   "parent": "sm",
+   "count": 4,
+   "about": "Holds a quarter of the SM's warps and registers, and starts at most one instruction a cycle."
+  },
+  {
+   "id": "regs",
+   "name": "Registers",
+   "parent": "part",
+   "count": 1,
+   "about": "64 KB, shared by the warps living in this partition."
+  },
+  {
+   "id": "icache",
+   "name": "Instruction cache, L0",
+   "parent": "part",
+   "count": 1,
+   "about": "Keeps the instructions a partition ran lately."
+  },
+  {
+   "id": "fp32",
+   "name": "32-bit float units",
+   "parent": "part",
+   "count": 32,
+   "about": "Two halves of 16 lanes; one of them also multiplies whole numbers."
+  },
+  {
+   "id": "fp64",
+   "name": "64-bit float units",
+   "parent": "part",
+   "count": 16,
+   "about": "Half the 32-bit rate, as on every x100 chip since Ampere."
+  },
+  {
+   "id": "tensor",
+   "name": "Tensor core",
+   "parent": "part",
+   "count": 1,
+   "about": "Multiplies small matrices of short numbers, for one warp or for four warps together (wgmma)."
+  },
+  {
+   "id": "sfu",
+   "name": "Special function unit",
+   "parent": "part",
+   "count": 1,
+   "about": "Sine, reciprocal, logarithm and the like."
+  },
+  {
+   "id": "lsu",
+   "name": "Load and store units",
+   "parent": "sm",
+   "count": 1,
+   "about": "One pipeline for the whole SM: tag lookup, then 32 banks."
+  },
+  {
+   "id": "l1",
+   "name": "L1 cache and shared memory",
+   "parent": "sm",
+   "count": 1,
+   "about": "256 KB. A launch takes the part it needs as shared memory; the rest caches loads."
+  },
+  {
+   "id": "tma",
+   "name": "Tensor memory accelerator",
+   "parent": "chip",
+   "count": null,
+   "about": "Copies boxes of a tensor between device and shared memory without holding up a warp. How many there are isn't published."
+  },
+  {
+   "id": "dpx",
+   "name": "DPX unit",
+   "parent": "sm",
+   "count": 1,
+   "about": "Steps of dynamic programming, such as Smith-Waterman, in one instruction."
+  },
+  {
+   "id": "tlb1",
+   "name": "First TLB",
+   "parent": "chip",
+   "count": null,
+   "about": "Turns a program's addresses into places in memory. Which SMs share one isn't published."
+  },
+  {
+   "id": "c0",
+   "name": "First constant cache",
+   "parent": "part",
+   "count": 1,
+   "about": "Holds launch arguments and constants that instructions name directly."
+  },
+  {
+   "id": "gcc",
+   "name": "Cache of a GPC for code and constants",
+   "parent": "gpc",
+   "count": 1,
+   "about": "What the caches of its SMs lack is looked for here before L2."
+  },
+  {
+   "id": "l2",
+   "name": "L2 cache",
+   "parent": "chip",
+   "count": 1,
+   "about": "50 MB in two halves. Atomics on global memory are done here."
+  },
+  {
+   "id": "memory",
+   "name": "Device memory",
+   "parent": "chip",
+   "count": 1,
+   "about": "80 GB of HBM3."
+  },
+  {
+   "id": "link",
+   "name": "PCIe link",
+   "parent": "chip",
+   "count": 1,
+   "about": "To the computer the module sits in."
+  },
+  {
+   "id": "nvlink",
+   "name": "NVLink",
+   "parent": "chip",
+   "count": 18,
+   "about": "Links to other GPUs or to switches."
+  },
+  {
+   "id": "copy",
+   "name": "Copy engine",
+   "parent": "chip",
+   "count": 8,
+   "about": "Moves memory without using the SMs."
+  },
+  {
+   "id": "nvdec",
+   "name": "Video decoder",
+   "parent": "chip",
+   "count": 7,
+   "about": "Not used by CUDA kernels."
+  },
+  {
+   "id": "jpeg",
+   "name": "JPEG decoder",
+   "parent": "chip",
+   "count": 7,
+   "about": "Not used by CUDA kernels."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "chip",
+   "name": "Chip",
+   "value": "GH100",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://www.ece.lsu.edu/koppel/gp/refs/gtc22-whitepaper-hopper.pdf#page=17"
+  },
+  {
+   "unit": "chip",
+   "name": "SMs in use",
+   "value": 132,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://www.ece.lsu.edu/koppel/gp/refs/gtc22-whitepaper-hopper.pdf#page=18",
+   "note": "The SXM5 module. The full chip has 144, the PCIe card 114."
+  },
+  {
+   "unit": "chip",
+   "name": "SMs in use, PCIe card",
+   "value": 114,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://www.ece.lsu.edu/koppel/gp/refs/gtc22-whitepaper-hopper.pdf#page=18",
+   "note": "57 TPCs in 7 or 8 GPCs, so two cards needn't be laid out alike."
+  },
+  {
+   "unit": "chip",
+   "name": "Transistors",
+   "value": 80,
+   "unit_of": "billion",
+   "kind": "documented",
+   "source": "https://www.ece.lsu.edu/koppel/gp/refs/gtc22-whitepaper-hopper.pdf#page=17"
+  },
+  {
+   "unit": "chip",
+   "name": "Die size",
+   "value": 814,
+   "unit_of": "mm²",
+   "kind": "documented",
+   "source": "https://www.ece.lsu.edu/koppel/gp/refs/gtc22-whitepaper-hopper.pdf#page=17"
+  },
+  {
+   "unit": "chip",
+   "name": "Process",
+   "value": "TSMC 4N, customized for NVIDIA",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://www.ece.lsu.edu/koppel/gp/refs/gtc22-whitepaper-hopper.pdf#page=17"
+  },
+  {
+   "unit": "chip",
+   "name": "Highest power",
+   "value": 700,
+   "unit_of": "W",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/en-us/data-center/h100/",
+   "note": "The SXM module; it can be set lower. The NVL card: 350 to 400 W."
+  },
+  {
+   "unit": "chip",
+   "name": "Clock while a kernel ran",
+   "value": 1980,
+   "unit_of": "MHz",
+   "kind": "measured",
+   "source": "studio/kernelbox/docs/BENCH_POWER.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA H100",
+   "note": "By the authors of CUDA Explorer. It stayed there through kernels of 10 µs and 1 ms. No spread but \"0.00%\"."
+  },
+  {
+   "unit": "chip",
+   "name": "Clock behind the 32-bit float peak",
+   "value": 1.98,
+   "unit_of": "GHz",
+   "kind": "modelled",
+   "source": "67 TFLOP/s over 132 SMs x 128 lanes x 2 operations",
+   "note": "The whitepaper called the clock not final."
+  },
+  {
+   "unit": "chip",
+   "name": "Clock behind the tensor core peak",
+   "value": 1.83,
+   "unit_of": "GHz",
+   "kind": "modelled",
+   "source": "989.5 TFLOP/s over 132 SMs x 2,048 multiply-adds x 2 operations",
+   "note": "Lower than for 32-bit floats: NVIDIA counts on a lower clock when the tensor cores work."
+  },
+  {
+   "unit": "chip",
+   "name": "Lowest clock seen under load, PCIe card",
+   "value": 1395,
+   "unit_of": "MHz",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/nvidias-h100-funny-l2-and-tons-of-bandwidth",
+   "note": "Chips and Cheese. The card ran into its 350 W limit, mostly while reading L2."
+  },
+  {
+   "unit": "chip",
+   "name": "Power at rest",
+   "value": 71,
+   "unit_of": "W",
+   "kind": "measured",
+   "source": "studio/kernelbox/docs/BENCH_POWER.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA H100",
+   "note": "By the authors of CUDA Explorer. Of a limit of 700 W."
+  },
+  {
+   "unit": "chip",
+   "name": "Power of a kernel of 32-bit multiply-adds only",
+   "value": 334,
+   "unit_of": "W",
+   "kind": "measured",
+   "source": "studio/kernelbox/docs/BENCH_POWER.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA H100",
+   "note": "By the authors of CUDA Explorer. Half a second long. 32-bit floats alone stay far from the limit."
+  },
+  {
+   "unit": "chip",
+   "name": "Peak 64-bit float rate",
+   "value": 34,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/en-us/data-center/h100/"
+  },
+  {
+   "unit": "chip",
+   "name": "Peak 32-bit float rate",
+   "value": 67,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/en-us/data-center/h100/"
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, 64-bit float in the tensor cores",
+   "value": 67,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/en-us/data-center/h100/"
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, TF32 in the tensor cores, with sparsity",
+   "value": 989,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/en-us/data-center/h100/"
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, FP16 or BF16 in the tensor cores, with sparsity",
+   "value": 1979,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/en-us/data-center/h100/",
+   "note": "NVIDIA prints only the number for matrices of which half is zero."
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, FP16 or BF16 in the tensor cores, dense",
+   "value": 989.5,
+   "unit_of": "TFLOP/s",
+   "kind": "modelled",
+   "source": "Half of the 1,979 with sparsity"
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, FP8 in the tensor cores, with sparsity",
+   "value": 3958,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/en-us/data-center/h100/"
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, FP8 in the tensor cores, dense",
+   "value": 1979,
+   "unit_of": "TFLOP/s",
+   "kind": "modelled",
+   "source": "Half of the 3,958 with sparsity"
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, INT8 in the tensor cores, with sparsity",
+   "value": 3958,
+   "unit_of": "TOP/s",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/en-us/data-center/h100/"
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, FP4 in the tensor cores",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://www.ece.lsu.edu/koppel/gp/refs/gtc22-whitepaper-hopper.pdf#page=22",
+   "note": "Hopper's whitepaper lists FP8, FP16, BF16, TF32, FP64 and INT8 for its tensor cores and no 4-bit float; none of the papers read tried one."
+  },
+  {
+   "unit": "chip",
+   "name": "Latency and bandwidth of the on-chip network",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://www.ece.lsu.edu/koppel/gp/refs/gtc22-whitepaper-hopper.pdf#page=37",
+   "note": "The whitepaper names a partitioned crossbar and gives no number for it. What it costs shows only as the difference between near and far L2."
+  },
+  {
+   "unit": "chip",
+   "name": "MIG instances",
+   "value": 7,
+   "unit_of": "instances",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/en-us/data-center/h100/"
+  },
+  {
+   "unit": "gpc",
+   "name": "TPCs that can also draw",
+   "value": "2 of the whole chip",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://www.ece.lsu.edu/koppel/gp/refs/gtc22-whitepaper-hopper.pdf#page=18"
+  },
+  {
+   "unit": "gpc",
+   "name": "TPCs in each GPC on the SXM5 module",
+   "value": null,
+   "unit_of": "TPCs",
+   "kind": "unknown",
+   "source": "https://www.ece.lsu.edu/koppel/gp/refs/gtc22-whitepaper-hopper.pdf#page=18",
+   "note": "The whitepaper gives 66 TPCs in 8 GPCs without saying which GPCs lack one, and it may differ between modules."
+  },
+  {
+   "unit": "l2part",
+   "name": "GPCs in each half",
+   "value": 4,
+   "unit_of": "GPCs",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2611.13860#page=9",
+   "note": "GemAtlas. On an H20, with 7 GPCs, it is 4 and 3."
+  },
+  {
+   "unit": "l2part",
+   "name": "Groups of two GPCs within a half: extra latency",
+   "value": 32,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2607.19922#page=12",
+   "note": "Liu, Chen and Carlson, DGNA. The half is itself split; 280 against 312 cycles to L2."
+  },
+  {
+   "unit": "sm",
+   "name": "Warps that can live at once",
+   "value": 64,
+   "unit_of": "warps",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 33."
+  },
+  {
+   "unit": "sm",
+   "name": "Blocks that can live at once",
+   "value": 32,
+   "unit_of": "blocks",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 33."
+  },
+  {
+   "unit": "sm",
+   "name": "Lanes in a warp",
+   "value": 32,
+   "unit_of": "lanes",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 33."
+  },
+  {
+   "unit": "sm",
+   "name": "32-bit float rate against 64-bit",
+   "value": 2,
+   "unit_of": "times",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 33."
+  },
+  {
+   "unit": "part",
+   "name": "Warps",
+   "value": 16,
+   "unit_of": "warps",
+   "kind": "modelled",
+   "source": "64 warps an SM over 4 partitions"
+  },
+  {
+   "unit": "regs",
+   "name": "32-bit registers an SM",
+   "value": 65536,
+   "unit_of": "registers",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34."
+  },
+  {
+   "unit": "regs",
+   "name": "Most registers a thread can use",
+   "value": 255,
+   "unit_of": "registers",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34."
+  },
+  {
+   "unit": "regs",
+   "name": "Size",
+   "value": 64,
+   "unit_of": "KB",
+   "kind": "modelled",
+   "source": "65,536 registers of 4 bytes an SM over 4 partitions"
+  },
+  {
+   "unit": "regs",
+   "name": "Most registers a warp can use with all 64 warps",
+   "value": 32,
+   "unit_of": "registers",
+   "kind": "modelled",
+   "source": "65,536 registers over the warps and 32 lanes, given out in eights"
+  },
+  {
+   "unit": "l1",
+   "name": "Shared memory, most for an SM",
+   "value": 228,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34."
+  },
+  {
+   "unit": "l1",
+   "name": "Shared memory, most for a block",
+   "value": 227,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34."
+  },
+  {
+   "unit": "l1",
+   "name": "Shared memory banks",
+   "value": 32,
+   "unit_of": "banks",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34. Two lanes that want different words of one bank wait for each other."
+  },
+  {
+   "unit": "l1",
+   "name": "L1 and shared memory together",
+   "value": 256,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34."
+  },
+  {
+   "unit": "c0",
+   "name": "Constant memory a program can have",
+   "value": 64,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34."
+  },
+  {
+   "unit": "c0",
+   "name": "Constants an SM can work with at speed",
+   "value": 8,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34. The papers that timed the caches found smaller ones; see the memory levels."
+  },
+  {
+   "unit": "sm",
+   "name": "Blocks in a cluster, for code that must run anywhere",
+   "value": 8,
+   "unit_of": "blocks",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/archive/13.4.2/pdf/Hopper_Tuning_Guide.pdf#page=14",
+   "note": "All of them in one GPC."
+  },
+  {
+   "unit": "sm",
+   "name": "Blocks in a cluster, most",
+   "value": 16,
+   "unit_of": "blocks",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/archive/13.4.2/pdf/Hopper_Tuning_Guide.pdf#page=14",
+   "note": "Needs an opt-in, and a launch can fail when no GPC has room."
+  },
+  {
+   "unit": "part",
+   "name": "Instructions started a cycle",
+   "value": 1,
+   "unit_of": "instructions",
+   "kind": "measured",
+   "source": "sass-isa/timing/law.json, sm_90a",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA H100",
+   "note": "By the authors of CUDA Explorer. Never two. The timing table gives no spread."
+  },
+  {
+   "unit": "part",
+   "name": "Instructions started a cycle, 32-bit float",
+   "value": 1,
+   "unit_of": "instructions",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/nvidias-h100-funny-l2-and-tons-of-bandwidth",
+   "note": "Chips and Cheese: 32 lanes a partition, so one warp a cycle; an A100 needs two cycles."
+  },
+  {
+   "unit": "regs",
+   "name": "Banks",
+   "value": 2,
+   "unit_of": "banks",
+   "kind": "measured",
+   "source": "sass-isa/timing/law.json, sm_90a",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA H100",
+   "note": "By the authors of CUDA Explorer. Even and odd registers. Each read more than the first from one bank costs a cycle. No spread is given."
+  },
+  {
+   "unit": "icache",
+   "name": "Size",
+   "value": null,
+   "unit_of": "KB",
+   "kind": "unknown",
+   "source": "Looked for in the documents and papers named in the note, and in this repository",
+   "note": "NVIDIA draws the cache without a size, and Chips and Cheese and GemAtlas, who timed an H100, don't give it. Chips and Cheese found about 32 KB on Ada and Blackwell, which are other SMs."
+  },
+  {
+   "unit": "gcc",
+   "name": "Size",
+   "value": 128,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2611.13860#page=9",
+   "level": "gcc.size",
+   "note": "GemAtlas: 64 sets of 8 ways of 256 bytes, for constants and instructions together."
+  },
+  {
+   "unit": "gcc",
+   "name": "Constant answered here",
+   "value": 57,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2611.13860#page=8",
+   "on": "NVIDIA H20, the same Hopper SM",
+   "note": "GemAtlas, timed on an H20."
+  },
+  {
+   "unit": "tensor",
+   "name": "Multiply-adds an SM a cycle, FP16 or BF16",
+   "value": 2048,
+   "unit_of": "operations",
+   "kind": "modelled",
+   "source": "https://www.ece.lsu.edu/koppel/gp/refs/gtc22-whitepaper-hopper.pdf#page=22",
+   "note": "NVIDIA says twice an A100's rate per SM at the same clock, and its paper on the A100 gives 1,024."
+  },
+  {
+   "unit": "tensor",
+   "name": "Multiply-adds an SM a cycle, FP8 or INT8",
+   "value": 4096,
+   "unit_of": "operations",
+   "kind": "modelled",
+   "source": "Twice the FP16 rate, as the peaks are"
+  },
+  {
+   "unit": "tensor",
+   "name": "Multiply-adds an SM a cycle, TF32",
+   "value": 1024,
+   "unit_of": "operations",
+   "kind": "modelled",
+   "source": "Half the FP16 rate, as the peaks are"
+  },
+  {
+   "unit": "tensor",
+   "name": "Share of the peak that mma of one warp reaches",
+   "value": 62.9,
+   "unit_of": "%",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=14",
+   "on": "H800 PCIe, the same GH100 chip",
+   "note": "Luo and others, a mean over data types. Only wgmma, four warps together, reaches the peak."
+  },
+  {
+   "unit": "tensor",
+   "name": "Reached with mma, FP16 to FP32, 16x8x16",
+   "value": 490.7,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=15",
+   "on": "H800 PCIe, the same GH100 chip",
+   "note": "Luo and others. Latency 24.1 cycles. That card's peak is 756.5 for FP16, 378 for TF32 and 1,513 for INT8."
+  },
+  {
+   "unit": "tensor",
+   "name": "Reached with mma, FP16 to FP16, 16x8x16",
+   "value": 494.4,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=15",
+   "on": "H800 PCIe, the same GH100 chip",
+   "note": "Luo and others. Latency 24.1 cycles. That card's peak is 756.5 for FP16, 378 for TF32 and 1,513 for INT8."
+  },
+  {
+   "unit": "tensor",
+   "name": "Reached with mma, TF32, 16x8x8",
+   "value": 246.4,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=15",
+   "on": "H800 PCIe, the same GH100 chip",
+   "note": "Luo and others. Latency 24.5 cycles. That card's peak is 756.5 for FP16, 378 for TF32 and 1,513 for INT8."
+  },
+  {
+   "unit": "tensor",
+   "name": "Reached with mma, INT8, 16x8x32",
+   "value": 977.9,
+   "unit_of": "TOP/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=15",
+   "on": "H800 PCIe, the same GH100 chip",
+   "note": "Luo and others. Latency 24.0 cycles. That card's peak is 756.5 for FP16, 378 for TF32 and 1,513 for INT8."
+  },
+  {
+   "unit": "tensor",
+   "name": "Reached with wgmma, 64x256x16, FP16, both in shared memory",
+   "value": 728.5,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=16",
+   "on": "H800 PCIe, the same GH100 chip",
+   "note": "Luo and others, matrices of zeros. 731.9 with A in registers. Latency 128 cycles."
+  },
+  {
+   "unit": "tensor",
+   "name": "Reached with wgmma, 64x128x16, FP16, both in shared memory",
+   "value": 728.5,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=16",
+   "on": "H800 PCIe, the same GH100 chip",
+   "note": "Luo and others, matrices of zeros. 725.4 with A in registers. Latency 64 cycles."
+  },
+  {
+   "unit": "tensor",
+   "name": "Reached with wgmma, 64x64x16, FP16, both in shared memory",
+   "value": 719.6,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=16",
+   "on": "H800 PCIe, the same GH100 chip",
+   "note": "Luo and others, matrices of zeros. 719.7 with A in registers. Latency 32 cycles."
+  },
+  {
+   "unit": "tensor",
+   "name": "Reached with wgmma, 64x32x16, FP16, both in shared memory",
+   "value": 477.3,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=16",
+   "on": "H800 PCIe, the same GH100 chip",
+   "note": "Luo and others, matrices of zeros. 710.3 with A in registers. Latency 24 and 16 cycles. Below N = 64 shared memory can't keep up."
+  },
+  {
+   "unit": "tensor",
+   "name": "Reached with wgmma, 64x16x16, FP16, both in shared memory",
+   "value": 287.0,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=16",
+   "on": "H800 PCIe, the same GH100 chip",
+   "note": "Luo and others, matrices of zeros. 434.2 with A in registers. Latency 20 and 13 cycles. Below N = 64 shared memory can't keep up."
+  },
+  {
+   "unit": "tensor",
+   "name": "Reached with wgmma, 64x8x16, FP16, both in shared memory",
+   "value": 158.2,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=16",
+   "on": "H800 PCIe, the same GH100 chip",
+   "note": "Luo and others, matrices of zeros. 216.7 with A in registers. Latency 18 and 13 cycles. Below N = 64 shared memory can't keep up."
+  },
+  {
+   "unit": "tensor",
+   "name": "The same with random numbers, 64x256x16",
+   "value": 665.4,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=16",
+   "on": "H800 PCIe, the same GH100 chip",
+   "note": "Luo and others. 728.5 with zeros: the 350 W card lowers its clock."
+  },
+  {
+   "unit": "dpx",
+   "name": "Steps an SM a cycle, 16-bit",
+   "value": 128,
+   "unit_of": "operations",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/archive/13.4.2/pdf/Hopper_Tuning_Guide.pdf#page=15"
+  },
+  {
+   "unit": "dpx",
+   "name": "Where it sits",
+   "value": "one for an SM",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=25",
+   "on": "H800 PCIe, the same GH100 chip",
+   "note": "Luo and others, from how the rate grows with the number of blocks."
+  },
+  {
+   "unit": "l1",
+   "name": "Splits a launch can get",
+   "value": "0, 8, 16, 32, 64, 100, 132, 164, 196 or 228 KB of shared memory",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/archive/13.4.2/pdf/Hopper_Tuning_Guide.pdf#page=16"
+  },
+  {
+   "unit": "l1",
+   "name": "Shared memory kept back for each block",
+   "value": 1,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/archive/13.4.2/pdf/Hopper_Tuning_Guide.pdf#page=16"
+  },
+  {
+   "unit": "l1",
+   "name": "L1 left with 32 KB set aside, the default",
+   "value": 217,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2611.13860#page=4",
+   "on": "NVIDIA H20, the same Hopper SM",
+   "note": "GemAtlas. 241 KB with 8 set aside, 185 with 64, 117 with 132, 53 with 196 and 21 with 228."
+  },
+  {
+   "unit": "l1",
+   "name": "L1 size seen when asking for the most cache",
+   "value": 208,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/nvidias-h100-funny-l2-and-tons-of-bandwidth",
+   "note": "Chips and Cheese, PCIe card, through CUDA's cache preference."
+  },
+  {
+   "unit": "l1",
+   "name": "Tag lookups a cycle",
+   "value": 4,
+   "unit_of": "lines",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2611.23022#page=6",
+   "note": "Han and Talbot. Four units, each one line a cycle; a hash of the address picks one. 32 lines that hash to one unit take 32 cycles, not 8."
+  },
+  {
+   "unit": "l1",
+   "name": "One access of a bank",
+   "value": 2,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2611.23022#page=5",
+   "note": "Han and Talbot. Each extra lane that wants another word of the bank adds 2."
+  },
+  {
+   "unit": "l1",
+   "name": "Loads served at the same time",
+   "value": 2,
+   "unit_of": "loads",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2611.23022#page=7",
+   "note": "Han and Talbot. Only from two warps, or one global and one shared: a single warp that loads from one memory gets half."
+  },
+  {
+   "unit": "l1",
+   "name": "Slowdown when all loads meet the worst conflicts",
+   "value": 563,
+   "unit_of": "times",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2611.23022#page=1",
+   "note": "Han and Talbot, a matrix multiply from cuBLAS next to a warp that never stops loading."
+  },
+  {
+   "unit": "l1",
+   "name": "Load of 4 bytes a lane, L1 hit",
+   "value": 32,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2611.23022#page=6",
+   "note": "Han and Talbot, neighbouring addresses. 24 from shared memory."
+  },
+  {
+   "unit": "l1",
+   "name": "Load of 8 bytes a lane, L1 hit",
+   "value": 35,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2611.23022#page=6",
+   "note": "Han and Talbot, neighbouring addresses. 27 from shared memory."
+  },
+  {
+   "unit": "l1",
+   "name": "Load of 16 bytes a lane, L1 hit",
+   "value": 41,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2611.23022#page=6",
+   "note": "Han and Talbot, neighbouring addresses. 33 from shared memory."
+  },
+  {
+   "unit": "l1",
+   "name": "L1 read bandwidth of an SM",
+   "value": 125.8,
+   "unit_of": "bytes a cycle",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=9",
+   "on": "H800 PCIe, the same GH100 chip",
+   "note": "Luo and others. 124.1 with four-word loads."
+  },
+  {
+   "unit": "l1",
+   "name": "Shared memory read bandwidth of an SM",
+   "value": 127.4,
+   "unit_of": "bytes a cycle",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=9",
+   "on": "H800 PCIe, the same GH100 chip",
+   "note": "Luo and others. 127.9 with four-word loads."
+  },
+  {
+   "unit": "l1",
+   "name": "Load from another SM's shared memory",
+   "value": 181,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=21",
+   "on": "H800 PCIe, the same GH100 chip",
+   "note": "Luo and others, a cluster of two blocks; up to 213 in larger ones."
+  },
+  {
+   "unit": "l1",
+   "name": "All SMs reading a neighbour's shared memory",
+   "value": 3.28,
+   "unit_of": "TB/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=22",
+   "on": "H800 PCIe, the same GH100 chip",
+   "note": "Luo and others, clusters of two. 2.78 for clusters of four."
+  },
+  {
+   "unit": "l1",
+   "name": "Unaligned access to a neighbour's shared memory",
+   "value": "keep to 32 bytes",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/archive/13.4.2/pdf/Hopper_Tuning_Guide.pdf#page=14",
+   "note": "NVIDIA asks for coalesced accesses aligned to 32 bytes, the same as for global memory."
+  },
+  {
+   "unit": "tma",
+   "name": "Extra latency against an ordinary load",
+   "value": 170,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=10",
+   "on": "H800 PCIe, the same GH100 chip",
+   "note": "Luo and others. It pays off for boxes, not for single values."
+  },
+  {
+   "unit": "tma",
+   "name": "Dimensions of a tensor it can copy",
+   "value": 5,
+   "unit_of": "dimensions",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/archive/13.4.2/pdf/Hopper_Tuning_Guide.pdf#page=13"
+  },
+  {
+   "unit": "l2",
+   "name": "Halves and slices",
+   "value": "2 halves of 5 memory partitions of 8 slices",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2611.13860#page=9",
+   "note": "GemAtlas."
+  },
+  {
+   "unit": "l2",
+   "name": "Size of a slice",
+   "value": 640,
+   "unit_of": "KB",
+   "kind": "modelled",
+   "source": "50 MB over 80 slices",
+   "level": "l2.size"
+  },
+  {
+   "unit": "l2",
+   "name": "Hit in the near half",
+   "value": 295,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2607.19922#page=12",
+   "level": "l2.latency",
+   "note": "Liu, Chen and Carlson, DGNA."
+  },
+  {
+   "unit": "l2",
+   "name": "Hit in the far half",
+   "value": 470,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2607.19922#page=12",
+   "note": "Liu, Chen and Carlson, DGNA."
+  },
+  {
+   "unit": "l2",
+   "name": "Hit in the near half",
+   "value": 258.0,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=8",
+   "on": "H800 PCIe, the same GH100 chip",
+   "note": "Luo and others."
+  },
+  {
+   "unit": "l2",
+   "name": "Hit in the far half",
+   "value": 414.1,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=8",
+   "on": "H800 PCIe, the same GH100 chip",
+   "note": "Luo and others."
+  },
+  {
+   "unit": "l2",
+   "name": "Hit, up to about 20 MB",
+   "value": 145,
+   "unit_of": "ns",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2608.15764#page=4",
+   "note": "A study of three H100 SXM5, which calls them dies A to C. An L1 hit took 17 ns."
+  },
+  {
+   "unit": "l2",
+   "name": "Between 29 and 44 MB",
+   "value": 269,
+   "unit_of": "ns",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2608.15764#page=7",
+   "note": "The same study: part of the data now sits in the far half."
+  },
+  {
+   "unit": "l2",
+   "name": "Far hit against near hit, a chain of loads",
+   "value": 11,
+   "unit_of": "% more",
+   "kind": "measured",
+   "source": "studio/kernelbox/docs/PAGE_SIDE.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA H100",
+   "note": "By the authors of CUDA Explorer. On every one of 132 SMs; no spread is given."
+  },
+  {
+   "unit": "l2",
+   "name": "A line read from the far half",
+   "value": "is then kept in both halves",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2607.19922#page=2",
+   "note": "Liu, Chen and Carlson. Later reads are near, and the cache holds less that is different."
+  },
+  {
+   "unit": "l2",
+   "name": "Read bandwidth, data in the near half",
+   "value": 5.5,
+   "unit_of": "TB/s",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/nvidias-h100-funny-l2-and-tons-of-bandwidth",
+   "note": "Chips and Cheese, PCIe card, \"over\"."
+  },
+  {
+   "unit": "l2",
+   "name": "Read bandwidth, all of it",
+   "value": 3.8,
+   "unit_of": "TB/s",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/nvidias-h100-funny-l2-and-tons-of-bandwidth",
+   "note": "Chips and Cheese, PCIe card. Lower than on an A100."
+  },
+  {
+   "unit": "l2",
+   "name": "Read bandwidth",
+   "value": 4472.3,
+   "unit_of": "bytes a cycle",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=9",
+   "on": "H800 PCIe, the same GH100 chip",
+   "note": "Luo and others, single words. 3,942.4 with four-word loads."
+  },
+  {
+   "unit": "l2",
+   "name": "Atomic add, near half",
+   "value": 300,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "studio/kernelbox/docs/PAGE_SIDE.md",
+   "note": "The authors of CUDA Explorer, \"around\", on an H100 80GB HBM3. 510 in the far half."
+  },
+  {
+   "unit": "l2",
+   "name": "Compression",
+   "value": "of L2 and memory",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://www.ece.lsu.edu/koppel/gp/refs/gtc22-whitepaper-hopper.pdf#page=37",
+   "note": "Set for each allocation. A kernel gains only when its data repeats or is mostly zero."
+  },
+  {
+   "unit": "memory",
+   "name": "Size",
+   "value": 80,
+   "unit_of": "GB",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/en-us/data-center/h100/"
+  },
+  {
+   "unit": "memory",
+   "name": "Type",
+   "value": "HBM3 in five stacks",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://www.ece.lsu.edu/koppel/gp/refs/gtc22-whitepaper-hopper.pdf#page=18",
+   "note": "HBM2e on the PCIe card."
+  },
+  {
+   "unit": "memory",
+   "name": "Controllers",
+   "value": 10,
+   "unit_of": "of 512 bits",
+   "kind": "documented",
+   "source": "https://www.ece.lsu.edu/koppel/gp/refs/gtc22-whitepaper-hopper.pdf#page=18"
+  },
+  {
+   "unit": "memory",
+   "name": "Peak bandwidth",
+   "value": 3.35,
+   "unit_of": "TB/s",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/en-us/data-center/h100/",
+   "level": "dram.bandwidth"
+  },
+  {
+   "unit": "memory",
+   "name": "Share of the peak that streaming reads reach",
+   "value": "91 to 94",
+   "unit_of": "%",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2608.15764#page=4",
+   "note": "The study of three H100 SXM5."
+  },
+  {
+   "unit": "memory",
+   "name": "Read bandwidth, 2 loads in flight for each thread",
+   "value": 3058.8,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2608.15764#page=4",
+   "note": "The study of three H100 SXM5; plain loads."
+  },
+  {
+   "unit": "memory",
+   "name": "Read bandwidth, 8 loads in flight for each thread",
+   "value": 1988.7,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2608.15764#page=4",
+   "note": "The same study: 35% less. Adding loads can slow a kernel down; asynchronous copies kept 2.1 to 2.9 times the rate."
+  },
+  {
+   "unit": "memory",
+   "name": "Load, near half",
+   "value": 554,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2607.19922#page=12",
+   "level": "dram.latency",
+   "note": "Liu, Chen and Carlson, DGNA."
+  },
+  {
+   "unit": "memory",
+   "name": "Load, far half",
+   "value": 728,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2607.19922#page=12",
+   "note": "Liu, Chen and Carlson, DGNA."
+  },
+  {
+   "unit": "memory",
+   "name": "Load",
+   "value": 353,
+   "unit_of": "ns",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2608.15764#page=7",
+   "note": "The study of three H100 SXM5."
+  },
+  {
+   "unit": "memory",
+   "name": "ECC",
+   "value": "always on, in bits beside the data",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://www.ece.lsu.edu/koppel/gp/refs/gtc22-whitepaper-hopper.pdf#page=38",
+   "note": "It takes no bandwidth or space from the 80 GB."
+  },
+  {
+   "unit": "memory",
+   "name": "Row buffer hit and miss",
+   "value": null,
+   "unit_of": "cycles",
+   "kind": "unknown",
+   "source": "Looked for in the documents and papers named in the note, and in this repository",
+   "note": "Neither NVIDIA's papers nor the seven studies read for this file time HBM rows on an H100."
+  },
+  {
+   "unit": "memory",
+   "name": "Prefetching",
+   "value": "none seen",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2607.19922#page=7",
+   "note": "Liu, Chen and Carlson."
+  },
+  {
+   "unit": "link",
+   "name": "Generation and peak",
+   "value": "PCIe 5, 128 GB/s both ways together",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://www.ece.lsu.edu/koppel/gp/refs/gtc22-whitepaper-hopper.pdf#page=12",
+   "note": "64 each way."
+  },
+  {
+   "unit": "nvlink",
+   "name": "Peak, both directions together",
+   "value": 900,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/en-us/data-center/h100/",
+   "note": "18 links of 50. 600 on the NVL card."
+  },
+  {
+   "unit": "nvlink",
+   "name": "Links",
+   "value": 18,
+   "unit_of": "links",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/archive/13.4.2/pdf/Hopper_Tuning_Guide.pdf#page=16"
+  },
+  {
+   "unit": "nvlink",
+   "name": "Sum of 8 bytes over 8 GPUs",
+   "value": 2.3,
+   "unit_of": "µs",
+   "kind": "documented",
+   "source": "https://forums.developer.nvidia.com/t/inter-gpu-latency-on-b200-higher-than-on-hopper/352473",
+   "on": "H800 and H200",
+   "note": "A user of NVIDIA's forum, with nccl-tests, on servers of H800 or H200. One person's figure."
+  },
+  {
+   "unit": "copy",
+   "name": "Count",
+   "value": 8,
+   "unit_of": "engines",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/datacenter/tesla/mig-user-guide/supported-mig-profiles.html",
+   "note": "Table 13: what an instance of the whole GPU gets."
+  },
+  {
+   "unit": "nvdec",
+   "name": "Count",
+   "value": 7,
+   "unit_of": "units",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/en-us/data-center/h100/"
+  },
+  {
+   "unit": "jpeg",
+   "name": "Count",
+   "value": 7,
+   "unit_of": "units",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/en-us/data-center/h100/"
+  }
+ ],
+ "curves": [
+  {
+   "unit": "tensor",
+   "name": "wgmma by width, FP16",
+   "series": "Both matrices in shared memory",
+   "x": "columns of B",
+   "y": "TFLOP/s",
+   "points": [
+    [
+     8,
+     158.2
+    ],
+    [
+     16,
+     287.0
+    ],
+    [
+     32,
+     477.3
+    ],
+    [
+     64,
+     719.6
+    ],
+    [
+     128,
+     728.5
+    ],
+    [
+     256,
+     728.5
+    ]
+   ],
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=16",
+   "on": "H800 PCIe, the same GH100 chip",
+   "note": "Luo and others, matrices of zeros."
+  },
+  {
+   "unit": "tensor",
+   "name": "wgmma by width, FP16",
+   "series": "A in registers",
+   "x": "columns of B",
+   "y": "TFLOP/s",
+   "points": [
+    [
+     8,
+     216.7
+    ],
+    [
+     16,
+     434.2
+    ],
+    [
+     32,
+     710.3
+    ],
+    [
+     64,
+     719.7
+    ],
+    [
+     128,
+     725.4
+    ],
+    [
+     256,
+     731.9
+    ]
+   ],
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=16",
+   "on": "H800 PCIe, the same GH100 chip",
+   "note": "Luo and others, matrices of zeros."
+  }
+ ],
+ "memory": [
+  {
+   "id": "regs",
+   "name": "Registers",
+   "kind": "scratchpad",
+   "next": null,
+   "count": {
+    "value": 528,
+    "unit": "partitions",
+    "kind": "modelled",
+    "source": "132 SMs x 4"
+   },
+   "shared_by": {
+    "value": 16,
+    "unit": "warps",
+    "kind": "modelled",
+    "source": "64 warps an SM over 4 partitions"
+   },
+   "size": {
+    "value": 64,
+    "unit": "KB",
+    "kind": "modelled",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+   },
+   "banks": {
+    "value": 2,
+    "unit": "banks",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_90a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "Even and odd registers"
+   },
+   "about": "The warps of one partition share it. The compiler decides what is in it, so nothing hits or misses."
+  },
+  {
+   "id": "shared",
+   "name": "Shared memory",
+   "kind": "scratchpad",
+   "next": null,
+   "count": {
+    "value": 132,
+    "unit": "SMs",
+    "kind": "documented",
+    "source": "https://www.ece.lsu.edu/koppel/gp/refs/gtc22-whitepaper-hopper.pdf#page=18"
+   },
+   "shared_by": {
+    "value": 64,
+    "unit": "warps",
+    "kind": "documented",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+   },
+   "size": {
+    "value": 228,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+   },
+   "banks": {
+    "value": 32,
+    "unit": "banks",
+    "kind": "documented",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+   },
+   "latency": {
+    "value": 23,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_90a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "LDS of 32 bits. Han and Talbot found 24 on an H100"
+   },
+   "bandwidth": {
+    "value": 127.4,
+    "unit": "bytes a cycle an SM",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2501.12084#page=9",
+    "on": "H800 PCIe, the same GH100 chip",
+    "by": "Luo and others"
+   },
+   "misses_in_flight": {
+    "value": null,
+    "unit": "loads",
+    "kind": "unknown",
+    "source": "https://arxiv.org/pdf/2611.23022#page=7",
+    "note": "Han and Talbot found two loads served at once and a queue before them, and give no length for it."
+   },
+   "about": "A part of the same 256 KB as L1, set aside at launch. Other blocks of a cluster can read it too, at about 180 cycles."
+  },
+  {
+   "id": "l1",
+   "name": "L1 cache",
+   "kind": "cache",
+   "next": "l2",
+   "count": {
+    "value": 132,
+    "unit": "SMs",
+    "kind": "documented",
+    "source": "https://www.ece.lsu.edu/koppel/gp/refs/gtc22-whitepaper-hopper.pdf#page=18"
+   },
+   "shared_by": {
+    "value": 64,
+    "unit": "warps",
+    "kind": "documented",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+   },
+   "size": {
+    "value": 217,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=4",
+    "note": "With 32 KB set aside, the default; 241 with 8 KB, 21 with 228",
+    "by": "GemAtlas",
+    "on": "NVIDIA H20, the same Hopper SM"
+   },
+   "line": {
+    "value": 128,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=4",
+    "by": "GemAtlas"
+   },
+   "sector": {
+    "value": 32,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=4",
+    "by": "GemAtlas"
+   },
+   "ways": {
+    "value": 4,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "note": "Four slices of 128 sets; a hash of the address picks slice and set. The tags cover 256 KB whatever the split",
+    "by": "GemAtlas"
+   },
+   "banks": {
+    "value": 4,
+    "unit": "slices",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas"
+   },
+   "write": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "GemAtlas and Luo and others time loads only; an L4 of the next consumer generation writes through."
+   },
+   "replacement": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "https://arxiv.org/pdf/2611.13860#page=5",
+    "note": "Known, but none of the four rules this format has: segmented LRU. A line hit again is protected, at most two in a set, so a line used once is dropped first (GemAtlas)"
+   },
+   "latency": {
+    "value": 31,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_90a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "LDG of 32 bits; 34 for 64 and 40 for 128 bits"
+   },
+   "bandwidth": {
+    "value": 125.8,
+    "unit": "bytes a cycle an SM",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2501.12084#page=9",
+    "on": "H800 PCIe, the same GH100 chip",
+    "by": "Luo and others"
+   },
+   "coherent": {
+    "value": false,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://docs.nvidia.com/cuda/archive/13.4.2/pdf/Hopper_Tuning_Guide.pdf#page=16",
+    "note": "L1 gathers what one SM's threads ask for; NVIDIA's tuning guide calls it a coalescing buffer"
+   },
+   "misses_in_flight": {
+    "value": null,
+    "unit": "misses",
+    "kind": "unknown",
+    "source": "https://arxiv.org/pdf/2608.15764#page=4",
+    "note": "NVIDIA's whitepaper and tuning guide and the seven studies read for this file don't give it. A study of three H100s saw reads from memory slow down by 35% when each thread kept 8 loads in flight instead of 2."
+   },
+   "about": "What is left of the SM's 256 KB after shared memory."
+  },
+  {
+   "id": "l2",
+   "name": "L2 cache",
+   "kind": "cache",
+   "next": "dram",
+   "count": {
+    "value": 1,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://www.ece.lsu.edu/koppel/gp/refs/gtc22-whitepaper-hopper.pdf#page=18"
+   },
+   "shared_by": {
+    "value": 8448,
+    "unit": "warps",
+    "kind": "modelled",
+    "source": "132 SMs x 64 warps"
+   },
+   "size": {
+    "value": 50,
+    "unit": "MB",
+    "kind": "documented",
+    "source": "https://www.ece.lsu.edu/koppel/gp/refs/gtc22-whitepaper-hopper.pdf#page=18"
+   },
+   "line": {
+    "value": 128,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=7",
+    "by": "GemAtlas"
+   },
+   "sector": {
+    "value": 32,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=6",
+    "by": "GemAtlas"
+   },
+   "ways": {
+    "value": 16,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas"
+   },
+   "banks": {
+    "value": 80,
+    "unit": "slices",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas"
+   },
+   "write": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper and tuning guide and the seven studies read for this file don't give it."
+   },
+   "inclusive": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper and tuning guide and the seven studies read for this file don't give it."
+   },
+   "replacement": {
+    "value": "lru",
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "note": "Each half keeps its own order",
+    "by": "GemAtlas"
+   },
+   "latency": {
+    "value": 295,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2607.19922#page=12",
+    "note": "In the near half; 470 in the far one",
+    "by": "Liu, Chen and Carlson"
+   },
+   "bandwidth": {
+    "value": 5.5,
+    "unit": "TB/s",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/nvidias-h100-funny-l2-and-tons-of-bandwidth",
+    "note": "PCIe card, near half; 3.8 over all 50 MB",
+    "by": "Chips and Cheese"
+   },
+   "misses_in_flight": {
+    "value": null,
+    "unit": "misses",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper and tuning guide and the seven studies read for this file don't give it."
+   },
+   "about": "Two halves of 25 MB. A line whose home is far is also kept near once it was read."
+  },
+  {
+   "id": "dram",
+   "name": "Device memory, HBM3",
+   "kind": "main",
+   "next": null,
+   "count": {
+    "value": 1,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://www.ece.lsu.edu/koppel/gp/refs/gtc22-whitepaper-hopper.pdf#page=18"
+   },
+   "shared_by": {
+    "value": 8448,
+    "unit": "warps",
+    "kind": "modelled",
+    "source": "132 SMs x 64 warps"
+   },
+   "size": {
+    "value": 80,
+    "unit": "GB",
+    "kind": "documented",
+    "source": "https://www.nvidia.com/en-us/data-center/h100/"
+   },
+   "banks": {
+    "value": 10,
+    "unit": "controllers",
+    "kind": "documented",
+    "source": "https://www.ece.lsu.edu/koppel/gp/refs/gtc22-whitepaper-hopper.pdf#page=18"
+   },
+   "latency": {
+    "value": 554,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2607.19922#page=12",
+    "note": "Near half; 728 far",
+    "by": "Liu, Chen and Carlson"
+   },
+   "bandwidth": {
+    "value": 3350,
+    "unit": "GB/s",
+    "kind": "documented",
+    "source": "https://www.nvidia.com/en-us/data-center/h100/"
+   },
+   "about": "Five stacks, 5,120 bits wide."
+  },
+  {
+   "id": "tlb1",
+   "name": "First TLB",
+   "kind": "tlb",
+   "next": "tlb2",
+   "count": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper and tuning guide and the seven studies read for this file don't give it."
+   },
+   "shared_by": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper and tuning guide and the seven studies read for this file don't give it."
+   },
+   "size": {
+    "value": null,
+    "unit": "MB",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper and tuning guide and the seven studies read for this file don't give it. On an RTX 4090 each SM has 16 entries; nobody published the same test for an H100."
+   },
+   "line": {
+    "value": 2,
+    "unit": "MB",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=6",
+    "note": "The page size the authors worked with",
+    "by": "GemAtlas",
+    "on": "NVIDIA H20, the same Hopper SM"
+   },
+   "ways": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper and tuning guide and the seven studies read for this file don't give it."
+   },
+   "for": "l1",
+   "about": "Turns a program's addresses into places in memory."
+  },
+  {
+   "id": "tlb2",
+   "name": "Next TLB",
+   "kind": "tlb",
+   "next": null,
+   "count": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper and tuning guide and the seven studies read for this file don't give it."
+   },
+   "shared_by": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper and tuning guide and the seven studies read for this file don't give it."
+   },
+   "size": {
+    "value": null,
+    "unit": "MB",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper and tuning guide and the seven studies read for this file don't give it. On an A100 random reads slow down beyond 64 GB; no such test of an H100 was found."
+   },
+   "line": {
+    "value": 2,
+    "unit": "MB",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=6",
+    "by": "GemAtlas",
+    "on": "NVIDIA H20, the same Hopper SM"
+   },
+   "about": "What the first one lacks."
+  },
+  {
+   "id": "l0i",
+   "name": "L0 instruction cache",
+   "kind": "cache",
+   "next": "l1i",
+   "holds": "instructions",
+   "count": {
+    "value": 528,
+    "unit": "partitions",
+    "kind": "modelled",
+    "source": "132 SMs x 4"
+   },
+   "shared_by": {
+    "value": 16,
+    "unit": "warps",
+    "kind": "modelled",
+    "source": "64 warps an SM over 4 partitions"
+   },
+   "size": {
+    "value": null,
+    "unit": "KB",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper and tuning guide and the seven studies read for this file don't give it."
+   },
+   "line": {
+    "value": null,
+    "unit": "bytes",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper and tuning guide and the seven studies read for this file don't give it."
+   },
+   "about": "Each partition has its own."
+  },
+  {
+   "id": "l1i",
+   "name": "Instruction cache of the SM",
+   "kind": "cache",
+   "next": "gcc",
+   "holds": "instructions",
+   "count": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper and tuning guide and the seven studies read for this file don't give it."
+   },
+   "shared_by": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper and tuning guide and the seven studies read for this file don't give it."
+   },
+   "size": {
+    "value": null,
+    "unit": "KB",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper and tuning guide and the seven studies read for this file don't give it. Chips and Cheese measured about 128 KB on Blackwell."
+   },
+   "line": {
+    "value": null,
+    "unit": "bytes",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper and tuning guide and the seven studies read for this file don't give it."
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper and tuning guide and the seven studies read for this file don't give it."
+   },
+   "about": "Between L0 and the cache of the GPC."
+  },
+  {
+   "id": "c0",
+   "name": "Constant cache, L0",
+   "kind": "cache",
+   "next": "gcc",
+   "holds": "constants",
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=8",
+    "note": "One a partition, the authors suppose, from its latency of 2 cycles",
+    "by": "GemAtlas"
+   },
+   "size": {
+    "value": 2,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=8",
+    "by": "GemAtlas"
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=8",
+    "by": "GemAtlas"
+   },
+   "ways": {
+    "value": 4,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=8",
+    "by": "GemAtlas"
+   },
+   "sets": {
+    "value": 8,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=8",
+    "by": "GemAtlas"
+   },
+   "replacement": {
+    "value": "tree-plru",
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=8",
+    "by": "GemAtlas"
+   },
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=8",
+    "note": "As an operand; 15 through ULDC",
+    "by": "GemAtlas",
+    "on": "NVIDIA H20, the same Hopper SM"
+   },
+   "about": "For constants an instruction names itself, launch arguments first of all."
+  },
+  {
+   "id": "c1",
+   "name": "Constant cache, L1",
+   "kind": "cache",
+   "next": "gcc",
+   "holds": "constants",
+   "count": {
+    "value": 132,
+    "unit": "SMs",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=8",
+    "by": "GemAtlas"
+   },
+   "shared_by": {
+    "value": 64,
+    "unit": "warps",
+    "kind": "documented",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+   },
+   "size": {
+    "value": 2,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=8",
+    "by": "GemAtlas"
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=8",
+    "by": "GemAtlas"
+   },
+   "ways": {
+    "value": 4,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=8",
+    "by": "GemAtlas"
+   },
+   "sets": {
+    "value": 8,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=8",
+    "by": "GemAtlas"
+   },
+   "replacement": {
+    "value": "tree-plru",
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=8",
+    "by": "GemAtlas"
+   },
+   "latency": {
+    "value": 25,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_90a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "LDC; GemAtlas found the same on an H20"
+   },
+   "about": "For LDC, a constant whose address is worked out at run time. Chips and Cheese saw no step at 2 KB on their PCIe card and guessed that L1 holds constants; the two studies disagree."
+  },
+  {
+   "id": "gcc",
+   "name": "Cache of a GPC",
+   "kind": "cache",
+   "next": "l2",
+   "holds": "instructions",
+   "count": {
+    "value": 8,
+    "unit": "GPCs",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=8",
+    "by": "GemAtlas"
+   },
+   "shared_by": {
+    "value": 16.5,
+    "unit": "SMs",
+    "kind": "modelled",
+    "source": "132 SMs over 8 GPCs",
+    "note": "A mean"
+   },
+   "size": {
+    "value": 128,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas"
+   },
+   "line": {
+    "value": 256,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas"
+   },
+   "ways": {
+    "value": 8,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas"
+   },
+   "sets": {
+    "value": 64,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas"
+   },
+   "replacement": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "note": "GemAtlas saw that it is neither LRU nor FIFO nor tree-PLRU and left it open"
+   },
+   "latency": {
+    "value": 57,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=8",
+    "by": "GemAtlas",
+    "on": "NVIDIA H20, the same Hopper SM"
+   },
+   "about": "Holds instructions and constants, so a big kernel can push out its own constants."
+  }
+ ],
+ "cores": [
+  {
+   "id": "sm",
+   "name": "SM",
+   "order": "in",
+   "about": "One of 132. It has four partitions that each pick a warp a cycle, and a memory side that they share."
+  }
+ ],
+ "pipeline": [
+  {
+   "id": "code_gpc",
+   "core": "sm",
+   "stage": "front",
+   "name": "Cache of a GPC for code and constants",
+   "kind_of": "table",
+   "about": "Shared by the SMs of a GPC; what it lacks comes from L2.",
+   "next": [
+    "code_l1"
+   ],
+   "shared_by": {
+    "value": 16,
+    "unit": "SMs",
+    "kind": "modelled",
+    "source": "132 SMs over 8 GPCs, rounded"
+   },
+   "size": {
+    "value": 128,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas"
+   },
+   "latency": {
+    "value": 57,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=8",
+    "note": "For a constant; an instruction wasn't timed by itself",
+    "by": "GemAtlas",
+    "on": "NVIDIA H20, the same Hopper SM"
+   }
+  },
+  {
+   "id": "code_l1",
+   "core": "sm",
+   "stage": "front",
+   "name": "Instruction cache of the SM",
+   "kind_of": "table",
+   "about": "Holds machine code for all four partitions.",
+   "next": [
+    "code_l0"
+   ],
+   "size": {
+    "value": null,
+    "unit": "KB",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper and tuning guide and the seven studies read for this file don't give it."
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper and tuning guide and the seven studies read for this file don't give it."
+   }
+  },
+  {
+   "id": "code_l0",
+   "core": "sm",
+   "stage": "front",
+   "name": "Instruction cache, L0",
+   "kind_of": "table",
+   "about": "Each partition's own small copy of the code its warps are running.",
+   "next": [
+    "fetch"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/nvidias-h100-funny-l2-and-tons-of-bandwidth",
+    "note": "Partitions of 32 float units in an SM of 128",
+    "by": "Chips and Cheese"
+   },
+   "per": "subcore",
+   "size": {
+    "value": null,
+    "unit": "KB",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA draws it and gives no size. Chips and Cheese have 32 KB for Ada and Blackwell, not for Hopper."
+   }
+  },
+  {
+   "id": "fetch",
+   "core": "sm",
+   "stage": "front",
+   "name": "Fetch and decode",
+   "kind_of": "width",
+   "about": "Brings the next instructions of a warp in and makes them ready to be picked.",
+   "next": [
+    "buffer"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/nvidias-h100-funny-l2-and-tons-of-bandwidth",
+    "note": "Partitions of 32 float units in an SM of 128",
+    "by": "Chips and Cheese"
+   },
+   "per": "subcore",
+   "width": {
+    "value": null,
+    "unit": "instructions a cycle",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper and tuning guide and the seven studies read for this file don't give it. Huerta and others take one a cycle for Ampere, and call it an assumption."
+   }
+  },
+  {
+   "id": "buffer",
+   "core": "sm",
+   "stage": "front",
+   "name": "Instruction buffer",
+   "kind_of": "queue",
+   "about": "Keeps each warp's next instructions until the scheduler picks the warp.",
+   "next": [
+    "warps"
+   ],
+   "per": "warp",
+   "size": {
+    "value": null,
+    "unit": "instructions",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper and tuning guide and the seven studies read for this file don't give it. Huerta and others take three for Ampere, and call it an assumption."
+   }
+  },
+  {
+   "id": "warps",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Warp slots",
+   "kind_of": "queue",
+   "about": "Every warp that has started and not finished has a place here with its own next instruction.",
+   "next": [
+    "control"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/nvidias-h100-funny-l2-and-tons-of-bandwidth",
+    "note": "Partitions of 32 float units in an SM of 128",
+    "by": "Chips and Cheese"
+   },
+   "per": "subcore",
+   "size": {
+    "value": 16,
+    "unit": "warps",
+    "kind": "modelled",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+    "note": "64 warps an SM, Table 33, over 4 partitions"
+   },
+   "takes": [
+    "all"
+   ],
+   "held": [
+    "fetched",
+    "retired"
+   ]
+  },
+  {
+   "id": "control",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Waits the compiler wrote",
+   "kind_of": "rule",
+   "about": "Each instruction carries its own scheduling: a stall count, a yield bit, which barriers it sets or waits for, and which operands to keep.",
+   "next": [
+    "barriers",
+    "pick"
+   ],
+   "cases": [
+    {
+     "text": "Stall count of 1 to 15",
+     "says": "kept",
+     "kind": "documented",
+     "source": "studio/kerneltools/python/kerneltools/sass_atlas/00_index.md",
+     "note": "4 bits. The warp's next instruction may go that many cycles later"
+    },
+    {
+     "text": "Stall count of 0",
+     "says": "unknown",
+     "kind": "unknown",
+     "source": "Looked for in the documents and papers named in the note, and in this repository",
+     "note": "33 to 34 cycles on Blackwell; nobody timed it on Hopper"
+    },
+    {
+     "text": "Count of 1 with the yield",
+     "says": "kept",
+     "kind": "measured",
+     "source": "sass-isa/timing/law.json, sm_90a",
+     "note": "The warp may go again after 2 cycles, not 1. Another warp can use the cycle between"
+    },
+    {
+     "text": "Count of 1 without the yield",
+     "says": "kept",
+     "kind": "measured",
+     "source": "sass-isa/timing/law.json, sm_90a",
+     "note": "The warp may go again in the next cycle"
+    }
+   ]
+  },
+  {
+   "id": "barriers",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Barriers of a warp",
+   "kind_of": "table",
+   "about": "Six flags for results that take an unknown time; an instruction can wait until any of them clear.",
+   "next": [
+    "pick"
+   ],
+   "per": "warp",
+   "size": {
+    "value": 6,
+    "unit": "barriers",
+    "kind": "documented",
+    "source": "studio/kerneltools/python/kerneltools/sass_atlas/00_index.md",
+    "note": "Three bits name one, and 7 means none",
+    "by": "the authors of CUDA Explorer"
+   }
+  },
+  {
+   "id": "pick",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Warp scheduler",
+   "kind_of": "width",
+   "about": "Picks one ready warp each cycle and sends one instruction of it, for all its lanes.",
+   "next": [
+    "banks"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/nvidias-h100-funny-l2-and-tons-of-bandwidth",
+    "note": "Partitions of 32 float units in an SM of 128",
+    "by": "Chips and Cheese"
+   },
+   "per": "subcore",
+   "width": {
+    "value": 1,
+    "unit": "instructions a cycle",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_90a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "A value of the timing table, which gives no spread and no day"
+   }
+  },
+  {
+   "id": "dual",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Two instructions together, and who goes first",
+   "kind_of": "rule",
+   "about": "Whether one scheduler ever sends two in a cycle, and which ready warp it takes.",
+   "cases": [
+    {
+     "text": "Any two instructions of a warp",
+     "says": "kept",
+     "kind": "measured",
+     "source": "sass-isa/timing/law.json, sm_90a",
+     "note": "Never together: no dual issue"
+    },
+    {
+     "text": "One instruction in each of the four partitions",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://chipsandcheese.com/p/nvidias-h100-funny-l2-and-tons-of-bandwidth",
+     "note": "Each partition has a scheduler of its own"
+    },
+    {
+     "text": "Order in which ready warps are picked",
+     "says": "unknown",
+     "kind": "unknown",
+     "source": "Looked for in the documents and papers named in the note, and in this repository",
+     "note": "Not published for Hopper. On an Ampere RTX A6000 Huerta and others saw it stay with one warp while it can go, then take the youngest"
+    },
+    {
+     "text": "A warp that always has a load ready",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://arxiv.org/pdf/2611.23022#page=8",
+     "note": "Once the load pipeline is full it goes on first, and a warp of a block launched later on the same partition can wait up to about 32,000 cycles (Han and Talbot)"
+    }
+   ]
+  },
+  {
+   "id": "registers",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Registers",
+   "kind_of": "table",
+   "about": "The values of every warp that is alive; how many one warp takes decides how many fit.",
+   "next": [
+    "banks"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/nvidias-h100-funny-l2-and-tons-of-bandwidth",
+    "note": "Partitions of 32 float units in an SM of 128",
+    "by": "Chips and Cheese"
+   },
+   "per": "subcore",
+   "size": {
+    "value": 512,
+    "unit": "registers of a whole warp",
+    "kind": "modelled",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+    "note": "65,536 registers an SM, Table 34, over 4 partitions and 32 lanes"
+   }
+  },
+  {
+   "id": "uregs",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Uniform registers",
+   "kind_of": "table",
+   "about": "One value for the whole warp instead of one a lane: addresses, loop counts, descriptors.",
+   "next": [
+    "uniform"
+   ],
+   "per": "warp",
+   "size": {
+    "value": 63,
+    "unit": "registers",
+    "kind": "documented",
+    "source": "studio/kerneltools/python/kerneltools/sass_atlas/07_uniform_datapath.md",
+    "note": "UR0 to UR62; Blackwell has 80",
+    "by": "the authors of CUDA Explorer"
+   }
+  },
+  {
+   "id": "banks",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Register banks",
+   "kind_of": "width",
+   "about": "Even registers are in one bank and odd ones in the other; three sources from one bank take a cycle longer.",
+   "next": [
+    "reuse"
+   ],
+   "count": {
+    "value": 2,
+    "unit": "banks in a partition",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_90a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "per": "subcore",
+   "width": {
+    "value": 1,
+    "unit": "reads of a bank a cycle",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_90a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "Each read more than the first from one bank costs a cycle"
+   }
+  },
+  {
+   "id": "reuse",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Reuse cache",
+   "kind_of": "table",
+   "about": "Keeps an operand that was just read, so the next instruction of the same warp needs no bank for it.",
+   "next": [
+    "fma_heavy",
+    "fma_lite",
+    "alu",
+    "xu",
+    "fp64",
+    "adu",
+    "uniform",
+    "cbu",
+    "memq",
+    "tensor",
+    "dpx",
+    "tma"
+   ],
+   "per": "subcore",
+   "size": {
+    "value": 6,
+    "unit": "operands",
+    "kind": "modelled",
+    "source": "studio/kernelscope/docs/REGISTER_BANKS.md",
+    "note": "Three operand places times two banks, one each. Worked out on a B300; the timing table marks it as inferred for Hopper"
+   }
+  },
+  {
+   "id": "constants",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Constants inside instructions",
+   "kind_of": "table",
+   "about": "Lets an instruction use a launch argument or a constant as an operand without a load.",
+   "size": {
+    "value": 2,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=8",
+    "by": "GemAtlas"
+   },
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=8",
+    "by": "GemAtlas",
+    "on": "NVIDIA H20, the same Hopper SM"
+   }
+  },
+  {
+   "id": "collect",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Operand collector",
+   "kind_of": "queue",
+   "about": "Would gather an instruction's operands before its unit starts.",
+   "size": {
+    "value": null,
+    "unit": "instructions",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "Not published for Hopper. Huerta and others found none on Ampere: conflicts of the banks are paid when the instruction is issued."
+   }
+  },
+  {
+   "id": "memq",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Queue to the shared units",
+   "kind_of": "queue",
+   "about": "Memory and other slow instructions wait here, so that the scheduler can go on.",
+   "next": [
+    "lsu",
+    "tex"
+   ],
+   "per": "subcore",
+   "size": {
+    "value": null,
+    "unit": "instructions",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper and tuning guide and the seven studies read for this file don't give it. Huerta and others found four places on Ampere."
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "fma_heavy",
+   "name": "Float and integer multiply cores",
+   "about": "Multiply-add in float or whole numbers; the only half that multiplies whole numbers.",
+   "takes": [
+    "fp",
+    "mul",
+    "wide",
+    "dot",
+    "half"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "modelled",
+    "source": "One a partition"
+   },
+   "per": "subcore",
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle",
+    "kind": "measured",
+    "source": "measured/data/isa/sm_90a/throughput.json",
+    "when": "2026-07-25",
+    "on": "NVIDIA H100",
+    "by": "the authors of CUDA Explorer",
+    "note": "2 cycles for one instruction of a warp. IMAD. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   },
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_90a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "To an instruction of its own side; 5 to the other side"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "fma_lite",
+   "name": "Float-only cores",
+   "about": "Multiply-add in float only. With the other half, a partition starts one float instruction a cycle.",
+   "takes": [
+    "fp",
+    "half"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "modelled",
+    "source": "One a partition"
+   },
+   "per": "subcore",
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_90a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "Each half takes a float instruction every 2 cycles"
+   },
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_90a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "To an instruction of its own side; 5 to the other side"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "alu",
+   "name": "Integer and logic unit",
+   "about": "Adds, shifts, logic, compares, moves, minimum and maximum.",
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "move",
+    "bits"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "modelled",
+    "source": "One a partition"
+   },
+   "per": "subcore",
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle",
+    "kind": "measured",
+    "source": "measured/data/isa/sm_90a/throughput.json",
+    "when": "2026-07-25",
+    "on": "NVIDIA H100",
+    "by": "the authors of CUDA Explorer",
+    "note": "2 cycles for one instruction of a warp. IADD3. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   },
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_90a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "To its own side; 5 to a multiply-add"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "xu",
+   "name": "Special function unit",
+   "about": "Reciprocals, square roots, sines, logarithms, bit counts and most conversions.",
+   "takes": [
+    "math",
+    "convert",
+    "count"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "modelled",
+    "source": "One a partition"
+   },
+   "per": "subcore",
+   "rate": {
+    "value": 0.125,
+    "unit": "warp instructions a cycle",
+    "kind": "measured",
+    "source": "measured/data/isa/sm_90a/throughput.json",
+    "when": "2026-07-25",
+    "on": "NVIDIA H100",
+    "by": "the authors of CUDA Explorer",
+    "note": "8 cycles for one instruction of a warp. MUFU. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The timing table of this repository has it for Blackwell only, 17 cycles on a B200; no paper read has it for Hopper."
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "fp64",
+   "name": "64-bit float unit",
+   "about": "64-bit float arithmetic at half the 32-bit rate.",
+   "takes": [
+    "double"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "modelled",
+    "source": "One a partition"
+   },
+   "per": "subcore",
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle",
+    "kind": "measured",
+    "source": "measured/data/isa/sm_90a/throughput.json",
+    "when": "2026-07-25",
+    "on": "NVIDIA H100",
+    "by": "the authors of CUDA Explorer",
+    "note": "2 cycles for one instruction of a warp. DFMA, DADD and DMUL. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   },
+   "latency": {
+    "value": 8,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_90a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "DFMA, DADD and DMUL"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "lsu",
+   "name": "Load and store units",
+   "about": "Loads, stores and atomics on device, shared and local memory.",
+   "takes": [
+    "load",
+    "load64",
+    "load128",
+    "store",
+    "shared",
+    "shared64",
+    "shared128",
+    "atomic",
+    "shuffle"
+   ],
+   "shared_by": {
+    "value": 4,
+    "unit": "partitions",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.23022#page=7",
+    "by": "Han and Talbot"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_90a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "64-bit loads; one warp alone gets half of that"
+   },
+   "latency": {
+    "value": 31,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_90a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "A 32-bit load that L1 answers; 23 from shared memory"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "adu",
+   "name": "Constant and address unit",
+   "about": "Loads of constants with an address worked out at run time, and barriers of a block.",
+   "takes": [
+    "const",
+    "sync"
+   ],
+   "shared_by": {
+    "value": 4,
+    "unit": "partitions",
+    "kind": "modelled",
+    "source": "The timing table gives the rate for a whole SM"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_90a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "LDC and S2UR"
+   },
+   "latency": {
+    "value": 25,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_90a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "LDC"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "uniform",
+   "name": "Uniform unit",
+   "about": "Work that is the same for all lanes of a warp, done once.",
+   "takes": [
+    "uniform"
+   ],
+   "per": "subcore",
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The timing table of this repository has it for Blackwell only; no paper read has it for Hopper."
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "Only a uniform predicate that guards a branch was timed: 8 cycles."
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "cbu",
+   "name": "Branch unit",
+   "about": "Branches, calls, and splitting and joining lanes.",
+   "takes": [
+    "branch"
+   ],
+   "per": "subcore",
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "Not in the timing table for Hopper; a B200 takes about 10 cycles for a taken branch."
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "As the rate."
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "tensor",
+   "name": "Tensor core",
+   "about": "Small matrix multiplies.",
+   "takes": [
+    "matrix",
+    "matrix16",
+    "matrix8",
+    "matrixf8",
+    "matrixtf",
+    "warpgroup"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "modelled",
+    "source": "One a partition"
+   },
+   "per": "subcore",
+   "rate": {
+    "value": 0.157,
+    "unit": "warp instructions a cycle",
+    "kind": "modelled",
+    "source": "https://arxiv.org/pdf/2501.12084#page=14",
+    "note": "62.9% of the peak on an H800 (Luo and others) over 4 partitions; at the peak an SM would finish one 16x16x8 product a cycle"
+   },
+   "latency": {
+    "value": 15,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_90a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "HMMA.16816 to an instruction that reads the result; 12 to the next one that adds to it"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "dpx",
+   "name": "DPX unit",
+   "about": "A three-way minimum or maximum with an add, for dynamic programming.",
+   "takes": [
+    "dpx"
+   ],
+   "shared_by": {
+    "value": 4,
+    "unit": "partitions",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2501.12084#page=25",
+    "by": "Luo and others",
+    "on": "H800 PCIe, the same GH100 chip"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://docs.nvidia.com/cuda/archive/13.4.2/pdf/Hopper_Tuning_Guide.pdf#page=15",
+    "note": "128 operations of two 16-bit numbers a lane over 32 lanes and 2 numbers"
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "https://arxiv.org/pdf/2501.12084#page=25",
+    "note": "Luo and others give a chart by instruction without a number that could be read off safely."
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "tma",
+   "name": "Tensor memory accelerator",
+   "about": "Copies a box of a tensor between device and shared memory; the warp goes on at once.",
+   "takes": [
+    "copy"
+   ],
+   "count": {
+    "value": null,
+    "unit": "in an SM",
+    "kind": "unknown",
+    "source": "https://www.ece.lsu.edu/koppel/gp/refs/gtc22-whitepaper-hopper.pdf#page=22",
+    "note": "NVIDIA's whitepaper and blog and Luo and others describe what it does and not how many there are."
+   },
+   "rate": {
+    "value": null,
+    "unit": "copies a cycle",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper and tuning guide and the seven studies read for this file don't give it."
+   },
+   "latency": {
+    "value": 170,
+    "unit": "cycles more than a load",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2501.12084#page=10",
+    "by": "Luo and others",
+    "on": "H800 PCIe, the same GH100 chip"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "tex",
+   "name": "Texture units",
+   "about": "Reads with filtering from textures and surfaces.",
+   "takes": [
+    "texture"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "modelled",
+    "source": "https://www.ece.lsu.edu/koppel/gp/refs/gtc22-whitepaper-hopper.pdf#page=39",
+    "note": "528 on the whole module over 132 SMs"
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper and tuning guide and the seven studies read for this file don't give it."
+   }
+  },
+  {
+   "id": "finish",
+   "core": "sm",
+   "stage": "end",
+   "name": "Result written",
+   "kind_of": "rule",
+   "about": "The result goes to its bank. A barrier clears when it is there; for the rest the compiler's count has already allowed for it.",
+   "next": [
+    "leave"
+   ],
+   "cases": [
+    {
+     "text": "Results that share a cycle for one bank",
+     "says": "unknown",
+     "kind": "unknown",
+     "source": "Looked for in the documents and papers named in the note, and in this repository",
+     "note": "No measurement of Hopper separates writes from reads"
+    }
+   ]
+  },
+  {
+   "id": "leave",
+   "core": "sm",
+   "stage": "end",
+   "name": "Warp finished, block replaced",
+   "kind_of": "rule",
+   "about": "A new block needs places, registers and shared memory for all its warps at once.",
+   "cases": [
+    {
+     "text": "Room for a new block",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+     "note": "32 blocks and 64 warps an SM at most, and registers and shared memory for the whole block"
+    },
+    {
+     "text": "Cycles between a block's end and the next one's start",
+     "says": "unknown",
+     "kind": "unknown",
+     "source": "Looked for in the documents and papers named in the note, and in this repository",
+     "note": "Not published, and not timed here"
+    }
+   ]
+  }
+ ],
+ "work": [
+  {
+   "id": "int",
+   "core": "sm",
+   "name": "Add",
+   "example": "IADD3 R0, R1, R2, RZ",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_90a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 2.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "measured/data/isa/sm_90a/throughput.json",
+    "when": "2026-07-25",
+    "on": "NVIDIA H100",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 2 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "shift",
+   "core": "sm",
+   "name": "Shift",
+   "example": "SHF.L.U32 R0, R1, 0x2, RZ",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_90a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 2.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "measured/data/isa/sm_90a/throughput.json",
+    "when": "2026-07-25",
+    "on": "NVIDIA H100",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 2 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "bits",
+   "core": "sm",
+   "name": "Logic",
+   "example": "LOP3.LUT R0, R1, R2, RZ, 0x3c, !PT",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_90a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 2.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "measured/data/isa/sm_90a/throughput.json",
+    "when": "2026-07-25",
+    "on": "NVIDIA H100",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 2 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "flags",
+   "core": "sm",
+   "name": "Compare",
+   "example": "ISETP.GE.AND P0, PT, R0, R1, PT",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The timing table has predicates for Blackwell and Ada, 13 cycles before a guard, and not for Hopper."
+   },
+   "rate": {
+    "value": 2.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "measured/data/isa/sm_90a/throughput.json",
+    "when": "2026-07-25",
+    "on": "NVIDIA H100",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 2 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "move",
+   "core": "sm",
+   "name": "Move",
+   "example": "MOV R0, R1",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_90a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 2.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "measured/data/isa/sm_90a/throughput.json",
+    "when": "2026-07-25",
+    "on": "NVIDIA H100",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 2 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "mul",
+   "core": "sm",
+   "name": "Multiply, whole numbers",
+   "example": "IMAD R0, R1, R2, R3",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_90a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 2.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "measured/data/isa/sm_90a/throughput.json",
+    "when": "2026-07-25",
+    "on": "NVIDIA H100",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 2 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "wide",
+   "core": "sm",
+   "name": "Multiply to 64 bits",
+   "example": "IMAD.WIDE R0, R2, R3, R4",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The timing table has it for a B200, 6 cycles, not for an H100."
+   },
+   "rate": {
+    "value": 1.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "measured/data/isa/sm_90a/throughput.json",
+    "when": "2026-07-25",
+    "on": "NVIDIA H100",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 4 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "fp",
+   "core": "sm",
+   "name": "Multiply-add, 32-bit float",
+   "example": "FFMA R0, R1, R2, R3",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_90a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "5 to an integer instruction"
+   },
+   "rate": {
+    "value": 4.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "measured/data/isa/sm_90a/throughput.json",
+    "when": "2026-07-25",
+    "on": "NVIDIA H100",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every cycle; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "half",
+   "core": "sm",
+   "name": "Two 16-bit float multiply-adds a lane",
+   "example": "HFMA2 R0, R1, R2, R3",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_90a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "As the other instructions of these cores"
+   },
+   "rate": {
+    "value": 2.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "measured/data/isa/sm_90a/throughput.json",
+    "when": "2026-07-25",
+    "on": "NVIDIA H100",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 2 cycles; four partitions. It fills both halves, so FP16 gives no more than FP32 done twice. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "dot",
+   "core": "sm",
+   "name": "Dot product of 8-bit numbers",
+   "example": "IDP.4A.S8.S8 R0, R1, R2, R3",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_90a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "As the other instructions of these cores"
+   },
+   "rate": {
+    "value": 2.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "measured/data/isa/sm_90a/throughput.json",
+    "when": "2026-07-25",
+    "on": "NVIDIA H100",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 2 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "math",
+   "core": "sm",
+   "name": "Reciprocal, root, sine",
+   "example": "MUFU.RCP R0, R1",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "Not in the timing table for Hopper; 17 on a B200."
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "measured/data/isa/sm_90a/throughput.json",
+    "when": "2026-07-25",
+    "on": "NVIDIA H100",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 8 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "count",
+   "core": "sm",
+   "name": "Count or find bits",
+   "example": "POPC R0, R1",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "Not in the timing table for Hopper; 17 on a B200."
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "measured/data/isa/sm_90a/throughput.json",
+    "when": "2026-07-25",
+    "on": "NVIDIA H100",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 8 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "convert",
+   "core": "sm",
+   "name": "Conversion",
+   "example": "F2I.TRUNC R0, R1",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "Not in the timing table for Hopper."
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "measured/data/isa/sm_90a/throughput.json",
+    "when": "2026-07-25",
+    "on": "NVIDIA H100",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 8 cycles; four partitions. Up to 10 for some kinds. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "double",
+   "core": "sm",
+   "name": "Multiply-add, 64-bit float",
+   "example": "DFMA R0, R2, R4, R6",
+   "latency": {
+    "value": 8,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_90a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 2.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "measured/data/isa/sm_90a/throughput.json",
+    "when": "2026-07-25",
+    "on": "NVIDIA H100",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 2 cycles; four partitions. DADD and DMUL too. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "load",
+   "core": "sm",
+   "name": "Load, L1 answers",
+   "example": "LDG.E R0, [R2.64]",
+   "latency": {
+    "value": 31,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_90a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The timing table gives a rate for 64-bit loads only."
+   }
+  },
+  {
+   "id": "load64",
+   "core": "sm",
+   "name": "Load of 64 bits, L1 answers",
+   "example": "LDG.E.64 R0, [R2.64]",
+   "latency": {
+    "value": 34,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_90a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_90a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "One every 2 cycles. One every 2 cycles; one warp alone every 4"
+   }
+  },
+  {
+   "id": "load128",
+   "core": "sm",
+   "name": "Load of 128 bits, L1 answers",
+   "example": "LDG.E.128 R0, [R4.64]",
+   "latency": {
+    "value": 40,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_90a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "Not timed on Hopper; every 4 cycles on a B200."
+   }
+  },
+  {
+   "id": "store",
+   "core": "sm",
+   "name": "Store",
+   "example": "STG.E [R2.64], R0",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "A store has no result to wait for; when its registers are free again was timed on a B200 only, 13 cycles."
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper and tuning guide and the seven studies read for this file don't give it."
+   }
+  },
+  {
+   "id": "shared",
+   "core": "sm",
+   "name": "Load from shared memory",
+   "example": "LDS R0, [R1]",
+   "latency": {
+    "value": 23,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_90a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The timing table gives a rate for 64-bit loads only."
+   }
+  },
+  {
+   "id": "shared64",
+   "core": "sm",
+   "name": "Load of 64 bits from shared memory",
+   "example": "LDS.64 R0, [R1]",
+   "latency": {
+    "value": 26,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_90a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_90a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "One every 2 cycles. One every 2 cycles; one warp alone every 4"
+   }
+  },
+  {
+   "id": "shared128",
+   "core": "sm",
+   "name": "Load of 128 bits from shared memory",
+   "example": "LDS.128 R0, [R1]",
+   "latency": {
+    "value": 33,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.23022#page=6",
+    "by": "Han and Talbot"
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper and tuning guide and the seven studies read for this file don't give it."
+   }
+  },
+  {
+   "id": "atomic",
+   "core": "sm",
+   "name": "Atomic on global memory",
+   "example": "ATOMG.ADD R0, [R2], R1",
+   "latency": {
+    "value": 300,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "studio/kernelbox/docs/PAGE_SIDE.md",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "Around; 510 in the far half of L2"
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper and tuning guide and the seven studies read for this file don't give it. On a B200 one word takes 0.8 to 0.9 a cycle from the whole chip."
+   }
+  },
+  {
+   "id": "const",
+   "core": "sm",
+   "name": "Constant, indexed",
+   "example": "LDC R0, c[0x3][R1]",
+   "latency": {
+    "value": 25,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_90a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_90a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "One every 2 cycles. A value of the timing table, which gives no spread and no day"
+   }
+  },
+  {
+   "id": "sync",
+   "core": "sm",
+   "name": "Barrier of a block",
+   "example": "BAR.SYNC.DEFER_BLOCKING 0x0",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper and tuning guide and the seven studies read for this file don't give it."
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper and tuning guide and the seven studies read for this file don't give it."
+   }
+  },
+  {
+   "id": "branch",
+   "core": "sm",
+   "name": "Branch",
+   "example": "BRA 0x100",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "Not timed on Hopper; about 10 on a B200 when taken."
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper and tuning guide and the seven studies read for this file don't give it."
+   }
+  },
+  {
+   "id": "shuffle",
+   "core": "sm",
+   "name": "Trade values between lanes",
+   "example": "SHFL.IDX PT, R0, R1, R2, R3",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "Not in the timing table for Hopper; about 24 to 30 on a B200."
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "measured/data/isa/sm_90a/throughput.json",
+    "note": "2 cycles for one warp, taken as shared by the SM as other memory work is"
+   }
+  },
+  {
+   "id": "uniform",
+   "core": "sm",
+   "name": "Uniform add",
+   "example": "UIADD3 UR4, UR5, 0x1, URZ",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "Timed on Blackwell only, 4 cycles."
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "Timed on Blackwell only."
+   }
+  },
+  {
+   "id": "matrix",
+   "core": "sm",
+   "name": "Matrix 16x8x16, FP16, adds in FP32",
+   "example": "HMMA.16816.F32 R0, R4, R8, R0",
+   "latency": {
+    "value": 15,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_90a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA H100",
+    "note": "To an instruction that reads the result; 12 to the next one that adds to it. Luo and others give 24.1 for the whole instruction of CUDA, which reads all of it"
+   },
+   "rate": {
+    "value": 0.599,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://arxiv.org/pdf/2501.12084#page=15",
+    "note": "490.7 T of operations a second on an H800 with 114 SMs at 1,755 MHz, 2,048 multiply-adds an instruction (Luo and others)"
+   }
+  },
+  {
+   "id": "matrix16",
+   "core": "sm",
+   "name": "Matrix 16x8x16, FP16, adds in FP16",
+   "example": "HMMA.16816.F16",
+   "latency": {
+    "value": 24.1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2501.12084#page=15",
+    "note": "The whole instruction of CUDA",
+    "by": "Luo and others",
+    "on": "H800 PCIe, the same GH100 chip"
+   },
+   "rate": {
+    "value": 0.603,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://arxiv.org/pdf/2501.12084#page=15",
+    "note": "494.4 T of operations a second on an H800 with 114 SMs at 1,755 MHz, 2,048 multiply-adds an instruction (Luo and others)"
+   }
+  },
+  {
+   "id": "matrixtf",
+   "core": "sm",
+   "name": "Matrix 16x8x8, TF32",
+   "example": "HMMA.1688.TF32",
+   "latency": {
+    "value": 24.5,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2501.12084#page=15",
+    "note": "The whole instruction of CUDA",
+    "by": "Luo and others",
+    "on": "H800 PCIe, the same GH100 chip"
+   },
+   "rate": {
+    "value": 0.601,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://arxiv.org/pdf/2501.12084#page=15",
+    "note": "246.4 T of operations a second on an H800 with 114 SMs at 1,755 MHz, 1,024 multiply-adds an instruction (Luo and others)"
+   }
+  },
+  {
+   "id": "matrix8",
+   "core": "sm",
+   "name": "Matrix 16x8x32, INT8",
+   "example": "IMMA.16832.S8.S8",
+   "latency": {
+    "value": 24.0,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2501.12084#page=15",
+    "note": "The whole instruction of CUDA",
+    "by": "Luo and others",
+    "on": "H800 PCIe, the same GH100 chip"
+   },
+   "rate": {
+    "value": 0.597,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://arxiv.org/pdf/2501.12084#page=15",
+    "note": "977.9 T of operations a second on an H800 with 114 SMs at 1,755 MHz, 4,096 multiply-adds an instruction (Luo and others)"
+   }
+  },
+  {
+   "id": "matrixf8",
+   "core": "sm",
+   "name": "Matrix, FP8, one warp",
+   "example": "none",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "This repository's list of Hopper instructions has FP8 for four warps together only, QGMMA."
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "As the latency."
+   }
+  },
+  {
+   "id": "warpgroup",
+   "core": "sm",
+   "name": "Matrix 64x256x16, FP16, four warps",
+   "example": "HGMMA.64X256X16.F32",
+   "latency": {
+    "value": 128,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2501.12084#page=16",
+    "note": "N/2 from N = 64 on",
+    "by": "Luo and others",
+    "on": "H800 PCIe, the same GH100 chip"
+   },
+   "rate": {
+    "value": 0.0078125,
+    "unit": "of these a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://arxiv.org/pdf/2501.12084#page=16",
+    "note": "At the full rate one of N columns takes N/2 cycles"
+   }
+  },
+  {
+   "id": "dpx",
+   "core": "sm",
+   "name": "Minimum of three with an add",
+   "example": "VIADDMNMX R0, R1, R2, R3, R4, PT",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "https://arxiv.org/pdf/2501.12084#page=25",
+    "note": "Luo and others show a chart without numbers."
+   },
+   "rate": {
+    "value": 2,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://docs.nvidia.com/cuda/archive/13.4.2/pdf/Hopper_Tuning_Guide.pdf#page=15",
+    "note": "128 operations of 16 bits a cycle, two in each of 32 lanes"
+   }
+  },
+  {
+   "id": "copy",
+   "core": "sm",
+   "name": "Copy a box of a tensor",
+   "example": "UTMALDG.2D",
+   "latency": {
+    "value": 170,
+    "unit": "cycles more than a load",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2501.12084#page=10",
+    "by": "Luo and others",
+    "on": "H800 PCIe, the same GH100 chip"
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper and tuning guide and the seven studies read for this file don't give it."
+   }
+  },
+  {
+   "id": "texture",
+   "core": "sm",
+   "name": "Texture read",
+   "example": "TEX",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper and tuning guide and the seven studies read for this file don't give it."
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper and tuning guide and the seven studies read for this file don't give it."
+   }
+  }
+ ]
+}
