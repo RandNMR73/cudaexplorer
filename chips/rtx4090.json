@@ -2604,11 +2604,11 @@
    "rate": {
     "value": 2.0,
     "unit": "warp instructions a cycle, the whole SM",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "measured/data/isa/sm_89/throughput.json",
     "on": "NVIDIA L4, the same Ada SM",
     "by": "the authors of CUDA Explorer",
-    "note": "One partition starts one every 2 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+    "note": "One partition starts one every 2 cycles; four partitions make this. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
    }
   },
   {
@@ -2628,11 +2628,11 @@
    "rate": {
     "value": 2.0,
     "unit": "warp instructions a cycle, the whole SM",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "measured/data/isa/sm_89/throughput.json",
     "on": "NVIDIA L4, the same Ada SM",
     "by": "the authors of CUDA Explorer",
-    "note": "One partition starts one every 2 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+    "note": "One partition starts one every 2 cycles; four partitions make this. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
    }
   },
   {
@@ -2652,11 +2652,11 @@
    "rate": {
     "value": 2.0,
     "unit": "warp instructions a cycle, the whole SM",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "measured/data/isa/sm_89/throughput.json",
     "on": "NVIDIA L4, the same Ada SM",
     "by": "the authors of CUDA Explorer",
-    "note": "One partition starts one every 2 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+    "note": "One partition starts one every 2 cycles; four partitions make this. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
    }
   },
   {
@@ -2676,11 +2676,11 @@
    "rate": {
     "value": 2.0,
     "unit": "warp instructions a cycle, the whole SM",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "measured/data/isa/sm_89/throughput.json",
     "on": "NVIDIA L4, the same Ada SM",
     "by": "the authors of CUDA Explorer",
-    "note": "One partition starts one every 2 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+    "note": "One partition starts one every 2 cycles; four partitions make this. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
    }
   },
   {
@@ -2700,11 +2700,11 @@
    "rate": {
     "value": 2.0,
     "unit": "warp instructions a cycle, the whole SM",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "measured/data/isa/sm_89/throughput.json",
     "on": "NVIDIA L4, the same Ada SM",
     "by": "the authors of CUDA Explorer",
-    "note": "One partition starts one every 2 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+    "note": "One partition starts one every 2 cycles; four partitions make this. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
    }
   },
   {
@@ -2724,11 +2724,11 @@
    "rate": {
     "value": 2.0,
     "unit": "warp instructions a cycle, the whole SM",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "measured/data/isa/sm_89/throughput.json",
     "on": "NVIDIA L4, the same Ada SM",
     "by": "the authors of CUDA Explorer",
-    "note": "One partition starts one every 2 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+    "note": "One partition starts one every 2 cycles; four partitions make this. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
    }
   },
   {
@@ -2746,11 +2746,11 @@
    "rate": {
     "value": 1.0,
     "unit": "warp instructions a cycle, the whole SM",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "measured/data/isa/sm_89/throughput.json",
     "on": "NVIDIA L4, the same Ada SM",
     "by": "the authors of CUDA Explorer",
-    "note": "One partition starts one every 4 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+    "note": "One partition starts one every 4 cycles; four partitions make this. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
    }
   },
   {
@@ -2770,11 +2770,11 @@
    "rate": {
     "value": 4.0,
     "unit": "warp instructions a cycle, the whole SM",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "measured/data/isa/sm_89/throughput.json",
     "on": "NVIDIA L4, the same Ada SM",
     "by": "the authors of CUDA Explorer",
-    "note": "One partition starts one every cycle; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+    "note": "One partition starts one every cycle; four partitions make this. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
    }
   },
   {
@@ -2794,11 +2794,11 @@
    "rate": {
     "value": 2.0,
     "unit": "warp instructions a cycle, the whole SM",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "measured/data/isa/sm_89/throughput.json",
     "on": "NVIDIA L4, the same Ada SM",
     "by": "the authors of CUDA Explorer",
-    "note": "One partition starts one every 2 cycles; four partitions. It fills both halves, so FP16 gives no more than FP32 done twice. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+    "note": "One partition starts one every 2 cycles; four partitions make this. It fills both halves, so FP16 gives no more than FP32 done twice. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
    }
   },
   {
@@ -2816,11 +2816,11 @@
    "rate": {
     "value": 0.5,
     "unit": "warp instructions a cycle, the whole SM",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "measured/data/isa/sm_89/throughput.json",
     "on": "NVIDIA L4, the same Ada SM",
     "by": "the authors of CUDA Explorer",
-    "note": "One partition starts one every 8 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+    "note": "One partition starts one every 8 cycles; four partitions make this. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
    }
   },
   {
@@ -2838,11 +2838,11 @@
    "rate": {
     "value": 0.5,
     "unit": "warp instructions a cycle, the whole SM",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "measured/data/isa/sm_89/throughput.json",
     "on": "NVIDIA L4, the same Ada SM",
     "by": "the authors of CUDA Explorer",
-    "note": "One partition starts one every 8 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+    "note": "One partition starts one every 8 cycles; four partitions make this. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
    }
   },
   {

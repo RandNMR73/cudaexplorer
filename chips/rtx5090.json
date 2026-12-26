@@ -2587,11 +2587,11 @@
    "rate": {
     "value": 2.0,
     "unit": "warp instructions a cycle, the whole SM",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "measured/data/isa/sm_120a/throughput.json",
     "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
     "by": "the authors of CUDA Explorer",
-    "note": "One partition starts one every 2 cycles; four partitions. The two-input IADD reaches one a cycle. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+    "note": "One partition starts one every 2 cycles; four partitions make this. The two-input IADD reaches one a cycle. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
    }
   },
   {
@@ -2611,11 +2611,11 @@
    "rate": {
     "value": 2.0,
     "unit": "warp instructions a cycle, the whole SM",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "measured/data/isa/sm_120a/throughput.json",
     "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
     "by": "the authors of CUDA Explorer",
-    "note": "One partition starts one every 2 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+    "note": "One partition starts one every 2 cycles; four partitions make this. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
    }
   },
   {
@@ -2635,11 +2635,11 @@
    "rate": {
     "value": 2.0,
     "unit": "warp instructions a cycle, the whole SM",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "measured/data/isa/sm_120a/throughput.json",
     "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
     "by": "the authors of CUDA Explorer",
-    "note": "One partition starts one every 2 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+    "note": "One partition starts one every 2 cycles; four partitions make this. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
    }
   },
   {
@@ -2659,11 +2659,11 @@
    "rate": {
     "value": 4.0,
     "unit": "warp instructions a cycle, the whole SM",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "measured/data/isa/sm_120a/throughput.json",
     "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
     "by": "the authors of CUDA Explorer",
-    "note": "One partition starts one every cycle; four partitions. It takes either side. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+    "note": "One partition starts one every cycle; four partitions make this. It takes either side. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
    }
   },
   {
@@ -2683,11 +2683,11 @@
    "rate": {
     "value": 4.0,
     "unit": "warp instructions a cycle, the whole SM",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "measured/data/isa/sm_120a/throughput.json",
     "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
     "by": "the authors of CUDA Explorer",
-    "note": "One partition starts one every cycle; four partitions. It takes either side. From a register; from a constant or a uniform register, half of it. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+    "note": "One partition starts one every cycle; four partitions make this. It takes either side. From a register; from a constant or a uniform register, half of it. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
    }
   },
   {
@@ -2707,11 +2707,11 @@
    "rate": {
     "value": 2.0,
     "unit": "warp instructions a cycle, the whole SM",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "measured/data/isa/sm_120a/throughput.json",
     "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
     "by": "the authors of CUDA Explorer",
-    "note": "One partition starts one every 2 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+    "note": "One partition starts one every 2 cycles; four partitions make this. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
    }
   },
   {
@@ -2731,11 +2731,11 @@
    "rate": {
     "value": 1.0,
     "unit": "warp instructions a cycle, the whole SM",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "measured/data/isa/sm_120a/throughput.json",
     "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
     "by": "the authors of CUDA Explorer",
-    "note": "One partition starts one every 4 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+    "note": "One partition starts one every 4 cycles; four partitions make this. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
    }
   },
   {
@@ -2755,11 +2755,11 @@
    "rate": {
     "value": 4.0,
     "unit": "warp instructions a cycle, the whole SM",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "measured/data/isa/sm_120a/throughput.json",
     "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
     "by": "the authors of CUDA Explorer",
-    "note": "One partition starts one every cycle; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+    "note": "One partition starts one every cycle; four partitions make this. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
    }
   },
   {
@@ -2779,11 +2779,11 @@
    "rate": {
     "value": 2.0,
     "unit": "warp instructions a cycle, the whole SM",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "measured/data/isa/sm_120a/throughput.json",
     "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
     "by": "the authors of CUDA Explorer",
-    "note": "One partition starts one every 2 cycles; four partitions. It fills both halves, so FP16 gives no more than FP32 done twice. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+    "note": "One partition starts one every 2 cycles; four partitions make this. It fills both halves, so FP16 gives no more than FP32 done twice. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
    }
   },
   {
@@ -2803,11 +2803,11 @@
    "rate": {
     "value": 2.0,
     "unit": "warp instructions a cycle, the whole SM",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "measured/data/isa/sm_120a/throughput.json",
     "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
     "by": "the authors of CUDA Explorer",
-    "note": "One partition starts one every 2 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+    "note": "One partition starts one every 2 cycles; four partitions make this. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
    }
   },
   {
@@ -2827,11 +2827,11 @@
    "rate": {
     "value": 0.5,
     "unit": "warp instructions a cycle, the whole SM",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "measured/data/isa/sm_120a/throughput.json",
     "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
     "by": "the authors of CUDA Explorer",
-    "note": "One partition starts one every 8 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+    "note": "One partition starts one every 8 cycles; four partitions make this. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
    }
   },
   {
@@ -2851,11 +2851,11 @@
    "rate": {
     "value": 0.5,
     "unit": "warp instructions a cycle, the whole SM",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "measured/data/isa/sm_120a/throughput.json",
     "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
     "by": "the authors of CUDA Explorer",
-    "note": "One partition starts one every 8 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+    "note": "One partition starts one every 8 cycles; four partitions make this. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
    }
   },
   {
@@ -2875,11 +2875,11 @@
    "rate": {
     "value": 0.5,
     "unit": "warp instructions a cycle, the whole SM",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "measured/data/isa/sm_120a/throughput.json",
     "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
     "by": "the authors of CUDA Explorer",
-    "note": "One partition starts one every 8 cycles; four partitions. Slower when one side is 64 bits. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+    "note": "One partition starts one every 8 cycles; four partitions make this. Slower when one side is 64 bits. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
    }
   },
   {
@@ -3203,11 +3203,11 @@
    "rate": {
     "value": 4,
     "unit": "warp instructions a cycle, the whole SM",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "sass-isa/timing/law.json, sm_120a",
     "by": "the authors of CUDA Explorer",
     "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
-    "note": "One a cycle in each partition"
+    "note": "One a cycle in each partition; four partitions make this"
    }
   },
   {
