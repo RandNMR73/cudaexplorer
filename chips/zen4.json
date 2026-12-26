@@ -14,9 +14,362 @@
    "parent": null,
    "count": null,
    "about": "One core. How many there are depends on the chip that is sold."
+  },
+  {
+   "id": "front",
+   "name": "Prediction and fetch",
+   "parent": "core",
+   "count": null,
+   "about": "What the core remembers of branches, and what a wrong guess costs beyond the pipeline below."
+  },
+  {
+   "id": "ls",
+   "name": "Loads and stores",
+   "parent": "core",
+   "count": null,
+   "about": "When a load gets its value from a store that has not reached the cache yet, and what unusual addresses cost."
+  },
+  {
+   "id": "pre",
+   "name": "Prefetchers",
+   "parent": "core",
+   "count": null,
+   "about": "What brings lines in before the program asks for them."
+  },
+  {
+   "id": "slow",
+   "name": "Known slow cases",
+   "parent": "core",
+   "count": null,
+   "about": "Code that is right and yet much slower than the tables below say."
+  },
+  {
+   "id": "many",
+   "name": "Cores together",
+   "parent": null,
+   "count": null,
+   "about": "What it costs when several cores share a line, a cache or the power."
   }
  ],
- "facts": [],
+ "facts": [
+  {
+   "unit": null,
+   "name": "Cores",
+   "value": 16,
+   "unit_of": "cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Zen_4",
+   "note": "By Wikipedia. Two chiplets of eight in the largest desktop chip. Up to 96 in a server chip, 128 with the smaller Zen 4c."
+  },
+  {
+   "unit": null,
+   "name": "Highest clock",
+   "value": 5.7,
+   "unit_of": "GHz",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Zen_4",
+   "note": "By Wikipedia."
+  },
+  {
+   "unit": null,
+   "name": "Process",
+   "value": "5 nm",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Zen_4",
+   "note": "By Wikipedia. TSMC's N5, for the chiplet with the cores."
+  },
+  {
+   "unit": "core",
+   "name": "Vector width",
+   "value": 512,
+   "unit_of": "bits",
+   "kind": "documented",
+   "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/57647_1.00_Software%20Optimization%20Guide%20for%20the%20AMD%20Zen4%20Microarchitecture.zip",
+   "note": "By AMD, in its optimization guide 57647. Taken as two halves by units of 256 bits."
+  },
+  {
+   "unit": "front",
+   "name": "What the direction predictor uses",
+   "value": "global history, on two levels",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/amds-zen-4-part-1-frontend-and-execution-engine",
+   "note": "By Chips and Cheese. It learns very long patterns, for many branches at once. They give no size."
+  },
+  {
+   "unit": "front",
+   "name": "Loops whose end it learns",
+   "value": 64,
+   "unit_of": "rounds",
+   "kind": "documented",
+   "source": "https://www.agner.org/optimize/microarchitecture.pdf",
+   "note": "By Agner Fog. Up to this many, fully."
+  },
+  {
+   "unit": "front",
+   "name": "Indirect jump targets it can tell apart",
+   "value": 3072,
+   "unit_of": "targets",
+   "kind": "documented",
+   "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/57647_1.00_Software%20Optimization%20Guide%20for%20the%20AMD%20Zen4%20Microarchitecture.zip",
+   "note": "By AMD, in its optimization guide 57647. Chosen by the path taken before. Chips and Cheese measured it too: one jump alone slows beyond 32 targets."
+  },
+  {
+   "unit": "front",
+   "name": "Jumps in 16 bytes of code before speed suffers",
+   "value": 3,
+   "unit_of": "jumps",
+   "kind": "documented",
+   "source": "https://www.agner.org/optimize/microarchitecture.pdf",
+   "note": "By Agner Fog. With more it needs about 2 cycles for each."
+  },
+  {
+   "unit": "front",
+   "name": "A target more than 64 MB away",
+   "value": "harder to guess",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/57647_1.00_Software%20Optimization%20Guide%20for%20the%20AMD%20Zen4%20Microarchitecture.zip",
+   "note": "By AMD, in its optimization guide 57647. For an indirect jump: only some of these can be held."
+  },
+  {
+   "unit": "front",
+   "name": "A branch never seen taken",
+   "value": "guessed not taken",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/57647_1.00_Software%20Optimization%20Guide%20for%20the%20AMD%20Zen4%20Microarchitecture.zip",
+   "note": "By AMD, in its optimization guide 57647. It takes no place in the tables. Once taken it is guessed taken, until it isn't."
+  },
+  {
+   "unit": "ls",
+   "name": "A store read back at the same address",
+   "value": "no delay",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/amds-zen-4-part-2-memory-subsystem-and-conclusion",
+   "note": "By Chips and Cheese. A chain of them runs at one a cycle. One cycle more when the store crosses a 32-byte boundary."
+  },
+  {
+   "unit": "ls",
+   "name": "A store read back in part",
+   "value": 6,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/amds-zen-4-part-2-memory-subsystem-and-conclusion",
+   "note": "By Chips and Cheese. 6 to 7. The load must lie wholly inside the store; it need not be aligned."
+  },
+  {
+   "unit": "ls",
+   "name": "A load only partly covered by a store",
+   "value": 19,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/amds-zen-4-part-2-memory-subsystem-and-conclusion",
+   "note": "By Chips and Cheese."
+  },
+  {
+   "unit": "ls",
+   "name": "How a waiting store is found",
+   "value": "by the low 12 bits of the address",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/57647_1.00_Software%20Optimization%20Guide%20for%20the%20AMD%20Zen4%20Microarchitecture.zip",
+   "note": "By AMD, in its optimization guide 57647."
+  },
+  {
+   "unit": "ls",
+   "name": "Load across a 64-byte line",
+   "value": 2,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/57647_1.00_Software%20Optimization%20Guide%20for%20the%20AMD%20Zen4%20Microarchitecture.zip",
+   "note": "By AMD, in its optimization guide 57647. Of a unit's time, and at least one cycle later."
+  },
+  {
+   "unit": "ls",
+   "name": "Store across a 32-byte boundary",
+   "value": 2,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/amds-zen-4-part-2-memory-subsystem-and-conclusion",
+   "note": "By Chips and Cheese."
+  },
+  {
+   "unit": "ls",
+   "name": "Store across a 4 KB page",
+   "value": 33,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/amds-zen-4-part-2-memory-subsystem-and-conclusion",
+   "note": "By Chips and Cheese. 33 to 34, in a picture. A load across a page costs no more than one across a line."
+  },
+  {
+   "unit": "ls",
+   "name": "A store across a 4 KB page, read back",
+   "value": 34,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/amds-zen-4-part-2-memory-subsystem-and-conclusion",
+   "note": "By Chips and Cheese. 34 to 44, in a picture."
+  },
+  {
+   "unit": "ls",
+   "name": "Loads that hit the same bank",
+   "value": "one waits",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/57647_1.00_Software%20Optimization%20Guide%20for%20the%20AMD%20Zen4%20Microarchitecture.zip",
+   "note": "By AMD, in its optimization guide 57647. Banks are chosen by address bits 3 to 5 and by the way. Aligned loads in a row never clash."
+  },
+  {
+   "unit": "pre",
+   "name": "Into the first cache",
+   "value": "streams, a stride for each instruction, and patterns within a region",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/57647_1.00_Software%20Optimization%20Guide%20for%20the%20AMD%20Zen4%20Microarchitecture.zip",
+   "note": "By AMD, in its optimization guide 57647. They fill the second cache too."
+  },
+  {
+   "unit": "pre",
+   "name": "Into the second cache",
+   "value": "streams, and the line next to each miss",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/57647_1.00_Software%20Optimization%20Guide%20for%20the%20AMD%20Zen4%20Microarchitecture.zip",
+   "note": "By AMD, in its optimization guide 57647."
+  },
+  {
+   "unit": "pre",
+   "name": "Into the third cache",
+   "value": "nothing",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://www.agner.org/optimize/microarchitecture.pdf",
+   "note": "By Agner Fog. It only keeps what the second one drops."
+  },
+  {
+   "unit": "slow",
+   "name": "4K aliasing",
+   "value": "a load waits for a store it doesn't need",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://www.agner.org/optimize/microarchitecture.pdf",
+   "note": "By Agner Fog. Already when their addresses differ by a multiple of 1024 bytes, he writes. AMD's guide warns of stores with the same low 12 bits."
+  },
+  {
+   "unit": "slow",
+   "name": "Old 128-bit vector code after AVX code",
+   "value": "waits for the register's old value",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/57647_1.00_Software%20Optimization%20Guide%20for%20the%20AMD%20Zen4%20Microarchitecture.zip",
+   "note": "By AMD, in its optimization guide 57647. As long as the upper part isn't zero. VZEROUPPER avoids it."
+  },
+  {
+   "unit": "slow",
+   "name": "Denormal numbers",
+   "value": "a few cycles more",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://www.agner.org/optimize/microarchitecture.pdf",
+   "note": "By Agner Fog. For multiply, divide and square root, as AMD's guide says. None with FTZ and DAZ set."
+  },
+  {
+   "unit": "slow",
+   "name": "Writing part of a register",
+   "value": "waits for the register's old value",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://www.agner.org/optimize/microarchitecture.pdf",
+   "note": "By Agner Fog. For 8 and 16 bits. A write of 32 bits clears the rest."
+  },
+  {
+   "unit": "slow",
+   "name": "Two addresses for the same memory",
+   "value": "misses the first cache",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/57647_1.00_Software%20Optimization%20Guide%20for%20the%20AMD%20Zen4%20Microarchitecture.zip",
+   "note": "By AMD, in its optimization guide 57647. A line is found under one virtual address at a time; the other costs a trip to the second cache."
+  },
+  {
+   "unit": "slow",
+   "name": "PAUSE",
+   "value": 64,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/57647_1.00_Software%20Optimization%20Guide%20for%20the%20AMD%20Zen4%20Microarchitecture.zip",
+   "note": "By AMD, in its optimization guide 57647. About. Agner Fog measured 65."
+  },
+  {
+   "unit": "slow",
+   "name": "Clock under heavy vector work",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/57647_1.00_Software%20Optimization%20Guide%20for%20the%20AMD%20Zen4%20Microarchitecture.zip",
+   "note": "Neither AMD's guide nor Chips and Cheese give a clock for 512-bit work on this core."
+  },
+  {
+   "unit": "many",
+   "name": "A line passed between two cores of eight",
+   "value": 15,
+   "unit_of": "ns",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2024/08/14/amds-ryzen-9950x-zen-5-on-desktop/",
+   "on": "Ryzen 9 7950X3D",
+   "note": "By Chips and Cheese. 15 to 26, in a picture."
+  },
+  {
+   "unit": "many",
+   "name": "A line passed between the two chiplets",
+   "value": 75,
+   "unit_of": "ns",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2024/08/14/amds-ryzen-9950x-zen-5-on-desktop/",
+   "on": "Ryzen 9 7950X3D",
+   "note": "By Chips and Cheese. 75 to 81, in a picture."
+  },
+  {
+   "unit": "many",
+   "name": "An atomic add nobody else wants",
+   "value": 8,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://www.agner.org/optimize/instruction_tables.pdf",
+   "note": "By Agner Fog. LOCK ADD, about."
+  },
+  {
+   "unit": "many",
+   "name": "Compare-and-swap nobody else wants",
+   "value": 9,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://www.agner.org/optimize/instruction_tables.pdf",
+   "note": "By Agner Fog. LOCK CMPXCHG."
+  },
+  {
+   "unit": "many",
+   "name": "Full memory fence",
+   "value": 60,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://www.agner.org/optimize/instruction_tables.pdf",
+   "note": "By Agner Fog. MFENCE, about."
+  },
+  {
+   "unit": "many",
+   "name": "Atomics across 16 bytes",
+   "value": "lose the fast path",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/57647_1.00_Software%20Optimization%20Guide%20for%20the%20AMD%20Zen4%20Microarchitecture.zip",
+   "note": "By AMD, in its optimization guide 57647. Keep them within an aligned 16 bytes."
+  }
+ ],
  "curves": [],
  "memory": [
   {
@@ -478,6 +831,57 @@
     "rename"
    ],
    "note": "Not a limit for a loop that fits the op cache, so the model leaves it out."
+  },
+  {
+   "id": "pairs",
+   "name": "Pairs joined",
+   "kind_of": "rule",
+   "stage": "front",
+   "about": "Two instructions side by side that go on as one.",
+   "cases": [
+    {
+     "text": "cmp, test + jcc",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/57647_1.00_Software%20Optimization%20Guide%20for%20the%20AMD%20Zen4%20Microarchitecture.zip",
+     "note": "By AMD, in its optimization guide 57647. Not with an address relative to the code. Both together may be 15 bytes long."
+    },
+    {
+     "text": "add, sub, and, or, xor + jcc",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/57647_1.00_Software%20Optimization%20Guide%20for%20the%20AMD%20Zen4%20Microarchitecture.zip",
+     "note": "By AMD, in its optimization guide 57647."
+    },
+    {
+     "text": "inc, dec + jcc",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/57647_1.00_Software%20Optimization%20Guide%20for%20the%20AMD%20Zen4%20Microarchitecture.zip",
+     "note": "By AMD, in its optimization guide 57647. Not with a jump on the carry flag."
+    },
+    {
+     "text": "nop + a whole-number instruction",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/57647_1.00_Software%20Optimization%20Guide%20for%20the%20AMD%20Zen4%20Microarchitecture.zip",
+     "note": "By AMD, in its optimization guide 57647. The nop vanishes. Not before a branch. Two nops join as well."
+    },
+    {
+     "text": "cqo + idiv",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/57647_1.00_Software%20Optimization%20Guide%20for%20the%20AMD%20Zen4%20Microarchitecture.zip",
+     "note": "By AMD, in its optimization guide 57647. And cdq, or xor edx, edx before div."
+    },
+    {
+     "text": "mov + add",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/57647_1.00_Software%20Optimization%20Guide%20for%20the%20AMD%20Zen4%20Microarchitecture.zip",
+     "note": "By AMD, in its optimization guide 57647. It isn't on AMD's list. Zen 5 joins them."
+    }
+   ]
   },
   {
    "id": "rename",
