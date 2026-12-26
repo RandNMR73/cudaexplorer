@@ -107,6 +107,61 @@ both = [threading.Thread(target=go, args=(i,)) for i in (0, 1)]
 [t.start() for t in both]
 [t.join() for t in both]
 """
+IDLE_C = r"""#include <pthread.h>
+#include <string.h>
+#include <sys/time.h>
+#include <time.h>
+#include <unistd.h>
+static pthread_mutex_t m = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t c = PTHREAD_COND_INITIALIZER;
+static volatile int stop;
+static void *signal_(void *x) {
+    pthread_mutex_lock(&m);
+    while (!stop) {
+        struct timeval n;
+        gettimeofday(&n, 0);
+        long at = n.tv_usec * 1000l + 10000000;
+        struct timespec t = {n.tv_sec + at / 1000000000, at % 1000000000};
+        pthread_cond_timedwait(&c, &m, &t);
+    }
+    pthread_mutex_unlock(&m);
+    return x;
+}
+static void *sleep_(void *x) { while (!stop) usleep(10000); return x; }
+static void *worker(void *x) {      /* asks for work every 2 ms, and is told once that there is some */
+    pthread_mutex_lock(&m);
+    while (!stop) {
+        struct timeval n;
+        gettimeofday(&n, 0);
+        long at = n.tv_usec * 1000l + 2000000;
+        struct timespec t = {n.tv_sec + at / 1000000000, at % 1000000000};
+        pthread_cond_timedwait(&c, &m, &t);
+    }
+    pthread_mutex_unlock(&m);
+    return x;
+}
+static void *ticks(void *x) { for (int i = 0; i < 12; i++) usleep(50000); return x; }
+int main(int n, char **v) {
+    if (n < 2) return 2;
+    pthread_t t;
+    int few = !strcmp(v[1], "ticks"), woken = !strcmp(v[1], "woken");
+    pthread_create(&t, 0, few ? ticks : woken ? worker : !strcmp(v[1], "sleep") ? sleep_ : signal_, 0);
+    struct timespec a, b;
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &a);
+    double s = 0, enough = few ? 0.08 : woken ? 0.03 : 0.5;
+    if (woken) for (int i = 0; i < 6; i++) usleep(50000);      /* an event loop with nothing to do, and then some work */
+    do {
+        for (int i = 0; i < 1000000; i++) s = s * 0.999 + i;
+        clock_gettime(CLOCK_THREAD_CPUTIME_ID, &b);
+    } while (b.tv_sec - a.tv_sec + (b.tv_nsec - a.tv_nsec) * 1e-9 < enough);
+    pthread_mutex_lock(&m);
+    stop = 1;
+    if (woken) pthread_cond_signal(&c);
+    pthread_mutex_unlock(&m);
+    pthread_join(t, 0);
+    return s < 0;
+}
+"""
 
 
 @unittest.skipUnless(READY, "needs a Mac with an Apple chip and clang")
@@ -241,6 +296,23 @@ class Whole(unittest.TestCase):
         f.write_text("function rest(ms) {\n  return new Promise(r =>\n    setTimeout(r, ms));\n}\n(async () => {\n  await rest(200);\n})();\n")
         o = max(self.why("node", f)["operations"], key=lambda o: o["blocking"] or 0)
         self.assertEqual((o["cause"], Path(o["file"] or "").name, o["line"]), ("waiting", "wait.js", 3))
+
+    def test_a_thread_that_only_looks_whether_to_stop_holds_nobody_up(self):
+        """The program computes, and then waits for a helper that wakes up every 10 ms to see whether it is to stop. The path must not follow the helper's naps back to the start."""
+        c, exe = Path(self.tmp.name) / "idle.c", Path(self.tmp.name) / "idle"
+        c.write_text(IDLE_C)
+        subprocess.run(["/usr/bin/clang", "-g", "-O1", str(c), "-o", str(exe)], check=True)
+        subprocess.run([exe, "ticks"], check=True)                          # macOS looks at a new program for a while when it first starts
+        for how in ("signal", "sleep"):
+            r = self.why(exe, how, options={"once": True})
+            shares = {x["id"]: x["share"] for x in r["causes"]}
+            self.assertGreater(shares["compute"], 10 * shares.get("waiting", 0), how)     # a busy Mac adds waits for a core to both, which is another cause
+            self.assertGreater(shares["compute"] * r["metric"]["value"], 0.35, how)       # seconds: the program computes for 0.5
+        shares = {x["id"]: x["share"] for x in self.why(exe, "ticks", options={"once": True})["causes"]}        # here the naps do set the time: main is done long before
+        self.assertGreater(shares["waiting"], 5 * shares["compute"])
+        r = self.why(exe, "woken", options={"once": True})                  # the main thread sleeps, works and wakes a helper that naps: the time is the main thread's sleep
+        top = max(r["operations"], key=lambda o: o["blocking"] or 0)
+        self.assertEqual((top["name"], top["line"]), ("a timer: sleep", 1 + next(i for i, l in enumerate(IDLE_C.splitlines()) if "an event loop with nothing" in l)))
 
     @unittest.skipUnless(shutil.which("go"), "needs Go")
     def test_a_wait_in_go_has_the_line_that_asked(self):
