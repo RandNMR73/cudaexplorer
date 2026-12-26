@@ -1,0 +1,2028 @@
+{
+ "id": "cortex-x925",
+ "name": "Cortex-X925",
+ "maker": "Arm",
+ "kind": "cpu",
+ "page": "/cpu/",
+ "about": "Arm's largest core of 2024, for phones and small desktops: MediaTek's phone chips and Nvidia's GB10 have it. Nothing here was measured on this Mac: each number says who published it. It has no op cache and ten decoders instead. SVE2 vectors are 128 bits, in six pipes.",
+ "isa": "arm64",
+ "units": [
+  {
+   "id": "core",
+   "name": "Core",
+   "parent": null,
+   "count": null,
+   "about": "One core. How many there are depends on the chip that is sold."
+  },
+  {
+   "id": "front",
+   "name": "Prediction and fetch",
+   "parent": "core",
+   "count": null,
+   "about": "What the core remembers of branches, and what a wrong guess costs beyond the pipeline below."
+  },
+  {
+   "id": "ls",
+   "name": "Loads and stores",
+   "parent": "core",
+   "count": null,
+   "about": "When a load gets its value from a store that has not reached the cache yet, and what unusual addresses cost."
+  },
+  {
+   "id": "pre",
+   "name": "Prefetchers",
+   "parent": "core",
+   "count": null,
+   "about": "What brings lines in before the program asks for them."
+  },
+  {
+   "id": "slow",
+   "name": "Known slow cases",
+   "parent": "core",
+   "count": null,
+   "about": "Code that is right and yet much slower than the tables below say."
+  },
+  {
+   "id": "many",
+   "name": "Cores together",
+   "parent": null,
+   "count": null,
+   "about": "What it costs when several cores share a line, a cache or the power."
+  }
+ ],
+ "facts": [
+  {
+   "unit": null,
+   "name": "Cores",
+   "value": 10,
+   "unit_of": "cores",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2025/12/31/inside-nvidia-gb10s-memory-subsystem-from-the-cpu-side/",
+   "on": "Nvidia GB10",
+   "note": "By Chips and Cheese. In two groups of five, each with five small Cortex-A725 beside them."
+  },
+  {
+   "unit": null,
+   "name": "Clock",
+   "value": 4,
+   "unit_of": "GHz",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+   "on": "Nvidia GB10",
+   "note": "By Chips and Cheese. For one of the ten. The rest reach 3.9."
+  },
+  {
+   "unit": null,
+   "name": "Process",
+   "value": "3 nm",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/ARM_Cortex-X925",
+   "note": "By Wikipedia. The design is made for it."
+  },
+  {
+   "unit": "core",
+   "name": "Vector width",
+   "value": 128,
+   "unit_of": "bits",
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93",
+   "note": "Six pipes of this width, for SVE2 and the older vectors alike."
+  },
+  {
+   "unit": "front",
+   "name": "Longest pattern of one branch it learns",
+   "value": "extremely long, much like Zen 5",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+   "note": "By Chips and Cheese. They show the lengths only in a picture."
+  },
+  {
+   "unit": "front",
+   "name": "A branch and its target",
+   "value": "best within the same 4 KB",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f",
+   "note": "And at least within the same 8 MB."
+  },
+  {
+   "unit": "front",
+   "name": "Entry points of loops and functions",
+   "value": "best on a 32-byte boundary",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f",
+   "note": "Then the first fetch after the jump is full of useful code."
+  },
+  {
+   "unit": "front",
+   "name": "Branches in 64 bytes of code before guessing suffers",
+   "value": 4,
+   "unit_of": "branches",
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f",
+   "note": "More than this in one aligned block of 64 bytes costs speed."
+  },
+  {
+   "unit": "front",
+   "name": "Code in pages of 4 KB",
+   "value": "less than 10 instructions a cycle",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+   "note": "By Chips and Cheese. With pages of 2 MB it reaches 10. They don't know why, and show the lower number only in a picture."
+  },
+  {
+   "unit": "front",
+   "name": "Indirect jump targets it can tell apart",
+   "value": null,
+   "unit_of": "targets",
+   "kind": "unknown",
+   "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93",
+   "note": "The manual gives no size, and Chips and Cheese didn't test it."
+  },
+  {
+   "unit": "ls",
+   "name": "A store read back by a load",
+   "value": "handed over",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f",
+   "note": "When the load starts at the store's address or in its middle."
+  },
+  {
+   "unit": "ls",
+   "name": "A load of more than 8 bytes over two stores",
+   "value": "handed over",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f",
+   "note": "When each store fills one half of it."
+  },
+  {
+   "unit": "ls",
+   "name": "A load of up to 4 bytes over two stores",
+   "value": "not handed over",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f",
+   "note": "It waits until both have reached the cache."
+  },
+  {
+   "unit": "ls",
+   "name": "A whole-number load inside an older store",
+   "value": "handed over",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+   "note": "By Chips and Cheese. Wherever in the store it lies. With vectors only from some places in the store."
+  },
+  {
+   "unit": "ls",
+   "name": "A store read back by a load, latency",
+   "value": null,
+   "unit_of": "cycles",
+   "kind": "unknown",
+   "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+   "note": "They say it is never free, as it can be on newer Intel and AMD cores, and show the numbers only in a picture."
+  },
+  {
+   "unit": "ls",
+   "name": "Load across a 64-byte line",
+   "value": "loses bandwidth or takes longer",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+  },
+  {
+   "unit": "ls",
+   "name": "128-bit load not aligned to 4 bytes",
+   "value": "loses bandwidth or takes longer",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+  },
+  {
+   "unit": "ls",
+   "name": "Store across a 32-byte boundary",
+   "value": "loses bandwidth or takes longer",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f",
+   "note": "So a copy loop should align its stores to 32 bytes."
+  },
+  {
+   "unit": "pre",
+   "name": "What the prefetchers follow",
+   "value": "several engines in the first and second cache",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93",
+   "note": "By virtual and by physical address. The manual doesn't name their patterns."
+  },
+  {
+   "unit": "pre",
+   "name": "Next page-table entry",
+   "value": "fetched ahead",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93",
+   "note": "When the tables of neighbouring pages are walked."
+  },
+  {
+   "unit": "pre",
+   "name": "Turning them off",
+   "value": "a register the operating system sets",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93",
+   "note": "CPUECTLR_EL1. A program can't."
+  },
+  {
+   "unit": "slow",
+   "name": "Large memset or copy",
+   "value": "stops filling the first cache",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93",
+   "note": "After several whole lines written in a row, writes that miss go straight on. Reading them back then misses."
+  },
+  {
+   "unit": "slow",
+   "name": "Multiply and add of whole numbers",
+   "value": "two ops",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+   "note": "By Chips and Cheese. The large cores before it made it one. Four units take it instead of two."
+  },
+  {
+   "unit": "slow",
+   "name": "Synchronous memory tagging",
+   "value": "stores one after another",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f",
+   "note": "Each must have checked its tag before the next one starts."
+  },
+  {
+   "unit": "slow",
+   "name": "4K aliasing",
+   "value": "barely measurable",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+   "note": "By Chips and Cheese. When a load and an older store share the lowest 12 bits of their addresses."
+  },
+  {
+   "unit": "slow",
+   "name": "Denormal numbers",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f",
+   "note": "Neither Arm's guide nor its manual gives an extra cost."
+  },
+  {
+   "unit": "slow",
+   "name": "Clock under heavy vector work",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+   "note": "Nobody read here writes of it."
+  },
+  {
+   "unit": "many",
+   "name": "A line passed between two of these cores",
+   "value": 50,
+   "unit_of": "ns",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2025/12/31/inside-nvidia-gb10s-memory-subsystem-from-the-cpu-side/",
+   "on": "Nvidia GB10",
+   "note": "By Chips and Cheese. 50 to 60 at best, in one group. Around 200 between the two groups."
+  },
+  {
+   "unit": "many",
+   "name": "An atomic on a line in the first cache",
+   "value": "done there, unless the chip decides otherwise",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93"
+  },
+  {
+   "unit": "many",
+   "name": "An atomic on a line it doesn't own",
+   "value": "sent out to be done where the line is",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93",
+   "note": "In the shared cache or the mesh. Fetching the line first with PRFM PSTL1KEEP keeps it here."
+  }
+ ],
+ "curves": [],
+ "memory": [
+  {
+   "id": "l1i",
+   "name": "First instruction cache",
+   "kind": "cache",
+   "next": "l2",
+   "about": "Code, one for each core.",
+   "holds": "instructions",
+   "size": {
+    "value": 64,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93"
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93"
+   },
+   "ways": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93"
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93"
+   },
+   "replacement": {
+    "value": "pseudo-LRU",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93"
+   },
+   "bandwidth": {
+    "value": 40,
+    "unit": "bytes a cycle",
+    "kind": "modelled",
+    "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+    "by": "Chips and Cheese",
+    "note": "Ten instructions."
+   }
+  },
+  {
+   "id": "itlb",
+   "name": "First instruction TLB",
+   "kind": "tlb",
+   "next": "tlb2",
+   "about": "Where pages of code are.",
+   "holds": "instructions",
+   "size": {
+    "value": 128,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93"
+   },
+   "line": {
+    "value": 4,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93",
+    "note": "It holds pages of up to 2 MB too."
+   },
+   "ways": {
+    "value": "full",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93"
+   }
+  },
+  {
+   "id": "dtlb",
+   "name": "First data TLB",
+   "kind": "tlb",
+   "next": "tlb2",
+   "about": "Where the pages used last are.",
+   "size": {
+    "value": 96,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93"
+   },
+   "line": {
+    "value": 4,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93",
+    "note": "It holds pages of up to 512 MB too."
+   },
+   "ways": {
+    "value": "full",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93"
+   }
+  },
+  {
+   "id": "tlb2",
+   "name": "Second TLB",
+   "kind": "tlb",
+   "next": null,
+   "about": "A larger one behind them, for code and data.",
+   "size": {
+    "value": 2048,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93"
+   },
+   "line": {
+    "value": 4,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93",
+    "note": "It holds pages of up to 1 GB too."
+   },
+   "ways": {
+    "value": 8,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93"
+   },
+   "latency": {
+    "value": 6,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+    "by": "Chips and Cheese",
+    "note": "On top of the first."
+   }
+  },
+  {
+   "id": "l1d",
+   "name": "First data cache",
+   "kind": "cache",
+   "next": "l2",
+   "about": "Data, one for each core.",
+   "size": {
+    "value": 64,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93"
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93"
+   },
+   "ways": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93"
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93"
+   },
+   "replacement": {
+    "value": "re-reference prediction (RRIP)",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93"
+   },
+   "write": {
+    "value": "back",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93"
+   },
+   "allocate": {
+    "value": true,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93",
+    "note": "Until it sees large blocks being written: then writes that miss pass by."
+   },
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   },
+   "bandwidth": {
+    "value": 64,
+    "unit": "bytes a cycle",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+    "by": "Chips and Cheese",
+    "note": "Read with vectors; 32 with whole numbers. 32 written."
+   },
+   "misses_in_flight": {
+    "value": null,
+    "unit": "lines",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93",
+    "note": "The manual gives only the second cache's."
+   }
+  },
+  {
+   "id": "l2",
+   "name": "Second cache",
+   "kind": "cache",
+   "next": "l3",
+   "about": "Code and data, one for each core.",
+   "size": {
+    "value": 2,
+    "unit": "MB",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93",
+    "note": "2 or 3 MB, as the chip's maker chooses."
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93"
+   },
+   "ways": {
+    "value": 8,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93",
+    "note": "12 with 3 MB."
+   },
+   "banks": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93"
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93"
+   },
+   "inclusive": {
+    "value": true,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93",
+    "note": "Of data."
+   },
+   "replacement": {
+    "value": "dynamic biased",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93"
+   },
+   "latency": {
+    "value": 12,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+    "by": "Chips and Cheese"
+   },
+   "bandwidth": {
+    "value": 32,
+    "unit": "bytes a cycle",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+    "by": "Chips and Cheese",
+    "note": "Read, as they measured. 45 when it writes too. Their other article takes the path for 64 wide.",
+    "on": "Nvidia GB10"
+   },
+   "misses_in_flight": {
+    "value": 92,
+    "unit": "requests",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68374ea93f2acc596c2d9d93",
+    "note": "To the rest of the chip."
+   }
+  },
+  {
+   "id": "l3",
+   "name": "Shared cache",
+   "kind": "cache",
+   "next": "slc",
+   "about": "One for each group of cores.",
+   "size": {
+    "value": 16,
+    "unit": "MB",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2025/12/31/inside-nvidia-gb10s-memory-subsystem-from-the-cpu-side/",
+    "by": "Chips and Cheese",
+    "note": "8 in the other group. Arm offers up to 32.",
+    "on": "Nvidia GB10"
+   },
+   "shared_by": {
+    "value": 10,
+    "unit": "cores",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2025/12/31/inside-nvidia-gb10s-memory-subsystem-from-the-cpu-side/",
+    "by": "Chips and Cheese",
+    "note": "Five large, five small.",
+    "on": "Nvidia GB10"
+   },
+   "latency": {
+    "value": 56,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2025/12/31/inside-nvidia-gb10s-memory-subsystem-from-the-cpu-side/",
+    "by": "Chips and Cheese",
+    "note": "About, or 14 ns.",
+    "on": "Nvidia GB10"
+   },
+   "bandwidth": {
+    "value": 90,
+    "unit": "GB/s",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2025/12/31/inside-nvidia-gb10s-memory-subsystem-from-the-cpu-side/",
+    "by": "Chips and Cheese",
+    "note": "Just under, for one core that reads.",
+    "on": "Nvidia GB10"
+   }
+  },
+  {
+   "id": "slc",
+   "name": "System cache",
+   "kind": "cache",
+   "next": "ram",
+   "about": "One for the whole chip, its GPU too.",
+   "size": {
+    "value": 16,
+    "unit": "MB",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2025/12/31/inside-nvidia-gb10s-memory-subsystem-from-the-cpu-side/",
+    "by": "Chips and Cheese",
+    "on": "Nvidia GB10"
+   },
+   "latency": {
+    "value": 42,
+    "unit": "ns",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2025/12/31/inside-nvidia-gb10s-memory-subsystem-from-the-cpu-side/",
+    "by": "Chips and Cheese",
+    "note": "About.",
+    "on": "Nvidia GB10"
+   }
+  },
+  {
+   "id": "ram",
+   "name": "Memory",
+   "kind": "main",
+   "next": null,
+   "about": "LPDDR5X. Its speed belongs to the machine and not to the core.",
+   "latency": {
+    "value": 113,
+    "unit": "ns",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2025/12/31/inside-nvidia-gb10s-memory-subsystem-from-the-cpu-side/",
+    "by": "Chips and Cheese",
+    "on": "Nvidia GB10"
+   },
+   "bandwidth": {
+    "value": 38,
+    "unit": "GB/s",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2025/12/31/inside-nvidia-gb10s-memory-subsystem-from-the-cpu-side/",
+    "by": "Chips and Cheese",
+    "note": "For one core.",
+    "on": "Nvidia GB10"
+   }
+  }
+ ],
+ "pipeline": [
+  {
+   "id": "guess",
+   "name": "Branch predictor",
+   "kind_of": "predictor",
+   "stage": "front",
+   "about": "Says which way a branch will go before it is worked out, and runs ahead of fetch.",
+   "takes": [
+    "jump"
+   ],
+   "width": {
+    "value": 2,
+    "unit": "taken jumps a cycle",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+    "by": "Chips and Cheese",
+    "note": "For jumps in the first target buffer."
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles lost by a wrong guess",
+    "kind": "unknown",
+    "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+    "note": "Neither Arm's guide nor Chips and Cheese gives it, and LLVM has no table of its own for this core."
+   }
+  },
+  {
+   "id": "btb1",
+   "name": "Small branch target buffer",
+   "kind_of": "table",
+   "stage": "front",
+   "about": "Jumps in it cost no lost cycle.",
+   "size": {
+    "value": 2048,
+    "unit": "entries",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+    "by": "Chips and Cheese",
+    "note": "At most: it depends on how far apart the jumps are."
+   },
+   "latency": {
+    "value": 0,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+    "by": "Chips and Cheese",
+    "note": "Lost by a jump found here: two are taken in one cycle."
+   }
+  },
+  {
+   "id": "btb2",
+   "name": "Main branch target buffer",
+   "kind_of": "table",
+   "stage": "front",
+   "about": "A larger and slower one behind it.",
+   "size": {
+    "value": 16384,
+    "unit": "entries",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+    "by": "Chips and Cheese",
+    "note": "Perhaps with a middle level of 4,096 to 8,192."
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "modelled",
+    "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+    "by": "Chips and Cheese",
+    "note": "1 to 2 lost by a jump found here: it takes 2 to 3."
+   }
+  },
+  {
+   "id": "returns",
+   "name": "Return stack",
+   "kind_of": "table",
+   "stage": "front",
+   "about": "Remembers where each call came from.",
+   "size": {
+    "value": 29,
+    "unit": "calls",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+    "by": "Chips and Cheese",
+    "note": "Only when calls lie far enough apart: they used 128 bytes. Jiajie Chen gives 32."
+   }
+  },
+  {
+   "id": "fetch",
+   "name": "Fetch",
+   "kind_of": "table",
+   "stage": "front",
+   "next": [
+    "decode"
+   ],
+   "about": "Reads code from the first cache.",
+   "width": {
+    "value": 10,
+    "unit": "instructions a cycle",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+    "by": "Chips and Cheese"
+   }
+  },
+  {
+   "id": "decode",
+   "name": "Decoders",
+   "kind_of": "width",
+   "stage": "front",
+   "next": [
+    "rename"
+   ],
+   "about": "Turn instructions into ops. There is no op cache to spare them the work.",
+   "takes": [
+    "all"
+   ],
+   "width": {
+    "value": 10,
+    "unit": "instructions a cycle",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+    "by": "Chips and Cheese"
+   }
+  },
+  {
+   "id": "rename",
+   "name": "Rename and dispatch",
+   "kind_of": "width",
+   "stage": "middle",
+   "next": [
+    "rob"
+   ],
+   "about": "Gives each op its place and its registers.",
+   "width": {
+    "value": 10,
+    "unit": "ops a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f",
+    "note": "Each may split in two here, so up to 20 go on: at most 9 for the simple and branch units, 3 for the multi-cycle ones, 9 for vectors and 8 for loads and stores."
+   }
+  },
+  {
+   "id": "moves",
+   "name": "Moves removed",
+   "kind_of": "rule",
+   "stage": "middle",
+   "about": "Some moves and zeros need no unit.",
+   "takes": [
+    "zero"
+   ],
+   "cases": [
+    {
+     "text": "mov x0, #0",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+    },
+    {
+     "text": "mov x0, x1",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f",
+     "note": "Not always, the guide says. Chips and Cheese saw it fail with many moves close together."
+    },
+    {
+     "text": "movi v0.2d, #0",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+    }
+   ]
+  },
+  {
+   "id": "pairs",
+   "name": "Pairs joined",
+   "kind_of": "rule",
+   "stage": "front",
+   "about": "Two instructions side by side that go on as one.",
+   "cases": [
+    {
+     "text": "cmp + b.cond",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f",
+     "note": "CMN too. Not with a shifted or extended register."
+    },
+    {
+     "text": "cmp + csel",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+    },
+    {
+     "text": "cmp + cset",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+    },
+    {
+     "text": "tst + b.cond",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f",
+     "note": "Not with a shifted register."
+    },
+    {
+     "text": "bics xzr + b.cond",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f",
+     "note": "Not with a shifted register."
+    },
+    {
+     "text": "nop + anything",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+    },
+    {
+     "text": "aese + aesmc",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f",
+     "note": "And aesd with aesimc, when both write the same register."
+    },
+    {
+     "text": "movprfx + SVE instruction",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f",
+     "note": "For the forms in the guide's section 4.15."
+    }
+   ]
+  },
+  {
+   "id": "rob",
+   "name": "Reorder buffer",
+   "kind_of": "queue",
+   "stage": "middle",
+   "next": [
+    "retire"
+   ],
+   "about": "Holds every op until all before it are done.",
+   "takes": [
+    "all"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "size": {
+    "value": 525,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+    "by": "Chips and Cheese",
+    "note": "About, with mixed work. 948 with NOPs, which join in pairs.",
+    "others": [
+     {
+      "value": 768,
+      "unit": "ops",
+      "kind": "documented",
+      "source": "https://jia.je/cpu/comparison.html",
+      "by": "Jiajie Chen",
+      "note": "From Arm's word that it is twice the one before."
+     }
+    ]
+   }
+  },
+  {
+   "id": "regs_int",
+   "name": "Whole-number registers",
+   "kind_of": "queue",
+   "stage": "middle",
+   "next": [
+    "wait_int0",
+    "wait_int1",
+    "wait_int2",
+    "wait_int3"
+   ],
+   "about": "Registers for results that aren't final yet.",
+   "takes": [
+    "int",
+    "shift",
+    "adds",
+    "mul",
+    "mulh",
+    "div",
+    "bits",
+    "load"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "file": "int",
+   "size": {
+    "value": null,
+    "unit": "registers",
+    "kind": "unknown",
+    "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+    "note": "Only in a picture. They found that all kinds together stop at 448."
+   }
+  },
+  {
+   "id": "regs_fp",
+   "name": "Vector registers",
+   "kind_of": "queue",
+   "stage": "middle",
+   "next": [
+    "wait_fp"
+   ],
+   "about": "The same for vectors and floating point.",
+   "takes": [
+    "fp",
+    "fmul",
+    "fadd",
+    "fdiv",
+    "fsqrt",
+    "simd",
+    "simdmul",
+    "simdshift",
+    "vload",
+    "crypto",
+    "gather"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "file": "fp",
+   "size": {
+    "value": null,
+    "unit": "registers",
+    "kind": "unknown",
+    "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+    "note": "Only in a picture. They found that all kinds together stop at 448."
+   }
+  },
+  {
+   "id": "wait_int0",
+   "name": "Whole-number scheduler 0",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "b",
+    "s"
+   ],
+   "about": "Where whole-number work waits. Rename picks one of the four and stops when that one is full.",
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "bits",
+    "adds",
+    "mul",
+    "mulh",
+    "branch",
+    "jump"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 28,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+    "by": "Chips and Cheese"
+   }
+  },
+  {
+   "id": "wait_int1",
+   "name": "Whole-number scheduler 1",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "b",
+    "s"
+   ],
+   "about": "Where whole-number work waits. Rename picks one of the four and stops when that one is full.",
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "bits",
+    "adds",
+    "mul",
+    "mulh",
+    "branch",
+    "jump"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 28,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+    "by": "Chips and Cheese"
+   }
+  },
+  {
+   "id": "wait_int2",
+   "name": "Whole-number scheduler 2",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "b",
+    "s"
+   ],
+   "about": "Where whole-number work waits. Rename picks one of the four and stops when that one is full.",
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "bits",
+    "adds",
+    "mul",
+    "mulh",
+    "branch",
+    "jump"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 28,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+    "by": "Chips and Cheese"
+   }
+  },
+  {
+   "id": "wait_int3",
+   "name": "Whole-number scheduler 3",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "m"
+   ],
+   "about": "The same, for the units that also divide and work on SVE predicates.",
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "bits",
+    "adds",
+    "mul",
+    "mulh",
+    "div",
+    "while"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 28,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+    "by": "Chips and Cheese"
+   }
+  },
+  {
+   "id": "wait_fp",
+   "name": "Vector schedulers",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "v0",
+    "v1",
+    "v34",
+    "v25"
+   ],
+   "about": "Where vector work waits. Three queues, shown as one.",
+   "takes": [
+    "fp",
+    "fmul",
+    "fadd",
+    "fdiv",
+    "fsqrt",
+    "simd",
+    "dot",
+    "simdmul",
+    "simdshift",
+    "crypto"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 159,
+    "unit": "ops",
+    "kind": "modelled",
+    "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+    "by": "Chips and Cheese",
+    "note": "Three of about 53."
+   }
+  },
+  {
+   "id": "wait_mem",
+   "name": "Load and store schedulers",
+   "kind_of": "table",
+   "stage": "back",
+   "next": [
+    "ls",
+    "l"
+   ],
+   "about": "Where loads and stores wait for their address.",
+   "size": {
+    "value": null,
+    "unit": "ops",
+    "kind": "unknown",
+    "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+    "note": "Only in a picture."
+   }
+  },
+  {
+   "id": "loads",
+   "name": "Load queue",
+   "kind_of": "queue",
+   "stage": "back",
+   "about": "Loads until they are final.",
+   "takes": [
+    "load",
+    "vload",
+    "gather"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "size": {
+    "value": null,
+    "unit": "loads",
+    "kind": "unknown",
+    "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+    "note": "Only in a picture."
+   }
+  },
+  {
+   "id": "stores",
+   "name": "Store queue",
+   "kind_of": "queue",
+   "stage": "back",
+   "about": "Stores until they reach the cache.",
+   "takes": [
+    "store",
+    "vstore"
+   ],
+   "held": [
+    "renamed",
+    "written"
+   ],
+   "size": {
+    "value": null,
+    "unit": "stores",
+    "kind": "unknown",
+    "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+    "note": "Only in a picture."
+   }
+  },
+  {
+   "id": "b",
+   "name": "Branch units",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Branches, taken or not.",
+   "takes": [
+    "branch",
+    "jump"
+   ],
+   "count": {
+    "value": 3,
+    "unit": "units",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   }
+  },
+  {
+   "id": "s",
+   "name": "Whole-number units",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Work that takes one cycle. Three of the six also multiply.",
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "bits",
+    "adds",
+    "mul",
+    "mulh"
+   ],
+   "count": {
+    "value": 6,
+    "unit": "units",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   }
+  },
+  {
+   "id": "m",
+   "name": "Whole-number units that do more",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "The same, and SVE predicates and moves to vectors. One of the two divides, one multiplies.",
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "bits",
+    "adds",
+    "mul",
+    "mulh",
+    "div",
+    "while"
+   ],
+   "count": {
+    "value": 2,
+    "unit": "units",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   }
+  },
+  {
+   "id": "v0",
+   "name": "Vector unit 0",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Floating point and vectors, 128 bits. It takes the data of stores.",
+   "takes": [
+    "fp",
+    "fmul",
+    "fadd",
+    "simd",
+    "dot",
+    "simdmul",
+    "simdshift",
+    "crypto",
+    "vstore"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   }
+  },
+  {
+   "id": "v1",
+   "name": "Vector unit 1",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Floating point and vectors, 128 bits. It alone divides floating point, and takes the data of stores.",
+   "takes": [
+    "fp",
+    "fmul",
+    "fadd",
+    "fdiv",
+    "fsqrt",
+    "simd",
+    "dot",
+    "simdmul",
+    "simdshift",
+    "crypto",
+    "vstore"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   }
+  },
+  {
+   "id": "v34",
+   "name": "Vector units 3 and 4",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Floating point and vectors, 128 bits.",
+   "takes": [
+    "fp",
+    "fmul",
+    "fadd",
+    "simd",
+    "dot",
+    "simdmul",
+    "simdshift",
+    "crypto"
+   ],
+   "count": {
+    "value": 2,
+    "unit": "units",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   }
+  },
+  {
+   "id": "v25",
+   "name": "Vector units 2 and 5",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Floating point and simple vector work, 128 bits.",
+   "takes": [
+    "fp",
+    "fmul",
+    "fadd",
+    "simd",
+    "dot"
+   ],
+   "count": {
+    "value": 2,
+    "unit": "units",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   }
+  },
+  {
+   "id": "ls",
+   "name": "Load and store units",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "A load, or where a store goes.",
+   "takes": [
+    "load",
+    "store",
+    "vload",
+    "vstore",
+    "gather"
+   ],
+   "count": {
+    "value": 2,
+    "unit": "units",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   }
+  },
+  {
+   "id": "l",
+   "name": "Load units",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Loads only.",
+   "takes": [
+    "load",
+    "vload",
+    "gather"
+   ],
+   "count": {
+    "value": 2,
+    "unit": "units",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   }
+  },
+  {
+   "id": "std",
+   "name": "Store data units",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Carry the number to be stored, when it isn't a vector.",
+   "takes": [
+    "store"
+   ],
+   "count": {
+    "value": 2,
+    "unit": "units",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   }
+  },
+  {
+   "id": "retire",
+   "name": "Retire",
+   "kind_of": "width",
+   "stage": "end",
+   "about": "Makes results final, in program order.",
+   "takes": [
+    "all"
+   ],
+   "width": {
+    "value": null,
+    "unit": "ops a cycle",
+    "kind": "unknown",
+    "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+    "note": "Neither Arm's guide nor Chips and Cheese gives it."
+   }
+  }
+ ],
+ "work": [
+  {
+   "id": "int",
+   "name": "Add, logic",
+   "example": "add x0, x1, x2",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   },
+   "rate": {
+    "value": 8,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   }
+  },
+  {
+   "id": "shift",
+   "name": "Shift",
+   "example": "lsl x0, x1, x2",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   },
+   "rate": {
+    "value": 8,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   }
+  },
+  {
+   "id": "adds",
+   "name": "Add with a shift",
+   "example": "add x0, x1, x2, lsr #7",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f",
+    "note": "1 when the shift is to the left by 4 or less."
+   },
+   "rate": {
+    "value": 8,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   }
+  },
+  {
+   "id": "flags",
+   "name": "Compare",
+   "example": "cmp x0, x1",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   },
+   "rate": {
+    "value": 4,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   }
+  },
+  {
+   "id": "mul",
+   "name": "Multiply",
+   "example": "mul x0, x1, x2",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   },
+   "rate": {
+    "value": 4,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   }
+  },
+  {
+   "id": "mulh",
+   "name": "Multiply, upper half",
+   "example": "umulh x0, x1, x2",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   },
+   "rate": {
+    "value": 4,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   }
+  },
+  {
+   "id": "div",
+   "name": "Divide",
+   "example": "sdiv x0, x1, x2",
+   "latency": {
+    "value": 20,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f",
+    "note": "5 to 20 for 64 bits, 5 to 12 for 32. It ends early for small results.",
+    "most": true
+   },
+   "rate": {
+    "value": 0.05,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f",
+    "note": "Given as 1/20 to 1/5.",
+    "least": true
+   }
+  },
+  {
+   "id": "bits",
+   "name": "Count leading zeros",
+   "example": "clz x0, x1",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   },
+   "rate": {
+    "value": 8,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   }
+  },
+  {
+   "id": "branch",
+   "name": "Branch",
+   "example": "b.ne loop",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   },
+   "rate": {
+    "value": 3,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   }
+  },
+  {
+   "id": "jump",
+   "name": "Jump taken",
+   "example": "b loop",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-cortex-x925-reaching-desktop",
+    "by": "Chips and Cheese",
+    "note": "No more than two taken jumps can be guessed in a cycle."
+   }
+  },
+  {
+   "id": "load",
+   "name": "Load",
+   "example": "ldr x0, [x1]",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   },
+   "rate": {
+    "value": 4,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   }
+  },
+  {
+   "id": "vload",
+   "name": "Load a vector",
+   "example": "ldr q0, [x1]",
+   "latency": {
+    "value": 6,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f",
+    "note": "7 with a scaled index."
+   },
+   "rate": {
+    "value": 4,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f",
+    "note": "A pair of 128 bits: two a cycle."
+   }
+  },
+  {
+   "id": "gather",
+   "name": "Gather 32-bit numbers",
+   "example": "ld1w z0.s, p0/z, [x0, z1.s, sxtw #2]",
+   "latency": {
+    "value": 9,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   }
+  },
+  {
+   "id": "store",
+   "name": "Store",
+   "example": "str x0, [x1]",
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   }
+  },
+  {
+   "id": "vstore",
+   "name": "Store a vector",
+   "example": "str q0, [x1]",
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f",
+    "note": "A pair of 128 bits: one a cycle."
+   }
+  },
+  {
+   "id": "fp",
+   "name": "Multiply and add",
+   "example": "fmla v0.4s, v1.4s, v2.4s",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   },
+   "rate": {
+    "value": 6,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   },
+   "late": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f",
+    "note": "A chain through the number added runs at 2 cycles a step."
+   }
+  },
+  {
+   "id": "fmul",
+   "name": "Floating-point multiply",
+   "example": "fmul v0.4s, v1.4s, v2.4s",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   },
+   "rate": {
+    "value": 6,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   }
+  },
+  {
+   "id": "fadd",
+   "name": "Floating-point add",
+   "example": "fadd v0.4s, v1.4s, v2.4s",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   },
+   "rate": {
+    "value": 6,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   }
+  },
+  {
+   "id": "fdiv",
+   "name": "Floating-point divide",
+   "example": "fdiv v0.4s, v1.4s, v2.4s",
+   "latency": {
+    "value": 11,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f",
+    "note": "13 with 64-bit numbers."
+   },
+   "rate": {
+    "value": 0.25,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f",
+    "note": "Given as 1/4. 1/2 with 64-bit numbers, 1 for a single number."
+   }
+  },
+  {
+   "id": "fsqrt",
+   "name": "Square root",
+   "example": "fsqrt v0.4s, v1.4s",
+   "latency": {
+    "value": 11,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f",
+    "note": "13 with 64-bit numbers."
+   },
+   "rate": {
+    "value": 0.25,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f",
+    "note": "Given as 1/4. 1/2 with 64-bit numbers, 1 for a single number."
+   }
+  },
+  {
+   "id": "simd",
+   "name": "Whole-number vectors",
+   "example": "add v0.4s, v1.4s, v2.4s",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   },
+   "rate": {
+    "value": 6,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   }
+  },
+  {
+   "id": "dot",
+   "name": "Dot product of bytes",
+   "example": "sdot v0.4s, v1.16b, v2.16b",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   },
+   "rate": {
+    "value": 6,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   },
+   "late": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f",
+    "note": "A chain through the number added runs at 1 cycle a step."
+   }
+  },
+  {
+   "id": "simdmul",
+   "name": "Whole-number vector multiply",
+   "example": "mul v0.4s, v1.4s, v2.4s",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   },
+   "rate": {
+    "value": 4,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   }
+  },
+  {
+   "id": "simdshift",
+   "name": "Vector shift",
+   "example": "shl v0.4s, v1.4s, #3",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   },
+   "rate": {
+    "value": 4,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   }
+  },
+  {
+   "id": "crypto",
+   "name": "AES round",
+   "example": "aese v0.16b, v1.16b",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   },
+   "rate": {
+    "value": 4,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   }
+  },
+  {
+   "id": "while",
+   "name": "SVE loop count",
+   "example": "whilelo p0.s, x0, x1",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f"
+   }
+  },
+  {
+   "id": "zero",
+   "name": "Zero",
+   "example": "mov x0, #0",
+   "latency": {
+    "value": 0,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/68371fec3f2acc596c2d998f",
+    "note": "It needs no unit."
+   }
+  }
+ ]
+}
