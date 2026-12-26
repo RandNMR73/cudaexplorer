@@ -1,0 +1,1972 @@
+{
+ "id": "lion-cove",
+ "name": "Intel Lion Cove",
+ "maker": "Intel",
+ "kind": "cpu",
+ "page": "/cpu/",
+ "about": "The performance core of Intel's 2024 chips: Lunar Lake laptops (Core Ultra 200V) and Arrow Lake desktops (Core Ultra 200S). Nothing here was measured on this Mac: each number says who published it. The numbers are the desktop chip's where the two differ. It has a small extra cache between the first and the second.",
+ "isa": "x86",
+ "units": [
+  {
+   "id": "core",
+   "name": "Core",
+   "parent": null,
+   "count": null,
+   "about": "One core. How many there are depends on the chip that is sold."
+  },
+  {
+   "id": "front",
+   "name": "Prediction and fetch",
+   "parent": "core",
+   "count": null,
+   "about": "What the core remembers of branches, and what a wrong guess costs beyond the pipeline below."
+  },
+  {
+   "id": "ls",
+   "name": "Loads and stores",
+   "parent": "core",
+   "count": null,
+   "about": "When a load gets its value from a store that has not reached the cache yet, and what unusual addresses cost."
+  },
+  {
+   "id": "pre",
+   "name": "Prefetchers",
+   "parent": "core",
+   "count": null,
+   "about": "What brings lines in before the program asks for them."
+  },
+  {
+   "id": "slow",
+   "name": "Known slow cases",
+   "parent": "core",
+   "count": null,
+   "about": "Code that is right and yet much slower than the tables below say."
+  },
+  {
+   "id": "many",
+   "name": "Cores together",
+   "parent": null,
+   "count": null,
+   "about": "What it costs when several cores share a line, a cache or the power."
+  }
+ ],
+ "facts": [
+  {
+   "unit": null,
+   "name": "Highest clock",
+   "value": 5.7,
+   "unit_of": "GHz",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2025/01/05/analyzing-lion-coves-memory-subsystem-in-arrow-lake/",
+   "on": "Core Ultra 9 285K",
+   "note": "By Chips and Cheese. 4.8 in the laptop chip, the Core Ultra 7 258V."
+  },
+  {
+   "unit": null,
+   "name": "Process",
+   "value": "TSMC N3B",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Arrow_Lake_(microprocessor)",
+   "note": "By Wikipedia. For the tile that holds the cores."
+  },
+  {
+   "unit": null,
+   "name": "Chip area",
+   "value": 117.241,
+   "unit_of": "mm\u00b2",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Arrow_Lake_(microprocessor)",
+   "on": "Arrow Lake desktop",
+   "note": "By Wikipedia. The tile with all the cores, large and small. Four more tiles go beside and under it."
+  },
+  {
+   "unit": null,
+   "name": "Threads a core runs",
+   "value": 1,
+   "unit_of": "threads",
+   "kind": "documented",
+   "source": "https://cdrdv2-public.intel.com/824430/2024_Intel_Tech%20Tour%20TW_Next%20Gen%20P-core%20The%20Lion%20Cove%20Architecture-4.pdf",
+   "note": "Intel took hyper-threading out of this core."
+  },
+  {
+   "unit": null,
+   "name": "Clock steps",
+   "value": 16.67,
+   "unit_of": "MHz",
+   "kind": "documented",
+   "source": "https://cdrdv2-public.intel.com/824430/2024_Intel_Tech%20Tour%20TW_Next%20Gen%20P-core%20The%20Lion%20Cove%20Architecture-4.pdf",
+   "note": "100 before."
+  },
+  {
+   "unit": null,
+   "name": "Clock of the ring between the cores",
+   "value": 3.8,
+   "unit_of": "GHz",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2025/07/06/intels-lion-cove-p-core-and-gaming-workloads/",
+   "on": "Core Ultra 9 285K",
+   "note": "By Chips and Cheese. It joins the cores and the third cache's slices."
+  },
+  {
+   "unit": "core",
+   "name": "Vector width",
+   "value": 256,
+   "unit_of": "bits",
+   "kind": "documented",
+   "source": "https://cdrdv2-public.intel.com/824430/2024_Intel_Tech%20Tour%20TW_Next%20Gen%20P-core%20The%20Lion%20Cove%20Architecture-4.pdf",
+   "note": "AVX-512 is off: the small cores beside it don't have it."
+  },
+  {
+   "unit": "front",
+   "name": "Longest random pattern of one branch it learns",
+   "value": "12,000 outcomes and more",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+   "note": "By Chips and Cheese. Little or no penalty at that length."
+  },
+  {
+   "unit": "front",
+   "name": "Jumps between the loop buffer and speed",
+   "value": 2,
+   "unit_of": "taken jumps a cycle",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+   "note": "By Chips and Cheese. In very short loops, which it likely unrolls by itself."
+  },
+  {
+   "unit": "front",
+   "name": "A call and its return",
+   "value": 1,
+   "unit_of": "pair a cycle",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+   "note": "By Chips and Cheese. Up to 12 calls deep. Up to 24 deep, one branch a cycle."
+  },
+  {
+   "unit": "front",
+   "name": "Decoding from the second cache",
+   "value": 16,
+   "unit_of": "bytes a cycle",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+   "note": "By Chips and Cheese. When the code doesn't fit the first."
+  },
+  {
+   "unit": "front",
+   "name": "Fetch for long instructions",
+   "value": 32,
+   "unit_of": "bytes a cycle",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+   "note": "By Chips and Cheese. Just over, as they measured with 8-byte instructions from the first cache. They wrote 48 before, from Intel's talk."
+  },
+  {
+   "unit": "ls",
+   "name": "A store read back at the same address",
+   "value": "no delay",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+   "note": "By Chips and Cheese. Two a cycle."
+  },
+  {
+   "unit": "ls",
+   "name": "A store read back in part",
+   "value": 8,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+   "note": "By Chips and Cheese. 8 to 9. The load must lie wholly inside the store. Golden Cove takes 5 to 6."
+  },
+  {
+   "unit": "ls",
+   "name": "A load only partly covered by a store",
+   "value": 19,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+   "note": "By Chips and Cheese."
+  },
+  {
+   "unit": "ls",
+   "name": "Load across a 64-byte line",
+   "value": 1,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+   "note": "By Chips and Cheese. Of a load's time, for loads that wait for nothing."
+  },
+  {
+   "unit": "ls",
+   "name": "Store across a 64-byte line",
+   "value": 2,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+   "note": "By Chips and Cheese."
+  },
+  {
+   "unit": "ls",
+   "name": "Store of 32 bytes that isn't aligned",
+   "value": 1.5,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+   "note": "By InstLatx64. Given as 1.492, on average: 32 bytes, 4 off a boundary."
+  },
+  {
+   "unit": "pre",
+   "name": "What fetches ahead",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://cdrdv2-public.intel.com/824430/2024_Intel_Tech%20Tour%20TW_Next%20Gen%20P-core%20The%20Lion%20Cove%20Architecture-4.pdf",
+   "note": "Intel's slides say nothing about it, and Chips and Cheese didn't test it."
+  },
+  {
+   "unit": "slow",
+   "name": "4K aliasing",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+   "note": "Nobody read here writes of it."
+  },
+  {
+   "unit": "slow",
+   "name": "Denormal numbers",
+   "value": 132,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+   "note": "By Chips and Cheese. For one multiply whose result is one. No penalty with FTZ and DAZ set. The small core beside it has none either way."
+  },
+  {
+   "unit": "slow",
+   "name": "Moving a number to a vector and back",
+   "value": 9.4,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+   "note": "By InstLatx64. Given as 9.44. Golden Cove takes 4: the two halves of this core are apart."
+  },
+  {
+   "unit": "slow",
+   "name": "PAUSE",
+   "value": 43,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+   "note": "By InstLatx64. Given as 42.89. Golden Cove takes 160."
+  },
+  {
+   "unit": "slow",
+   "name": "Old 128-bit vector code after 256-bit AVX code",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+   "note": "Nobody read here writes of it for this core."
+  },
+  {
+   "unit": "slow",
+   "name": "Clock under heavy vector work",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+   "note": "Nobody read here writes of it."
+  },
+  {
+   "unit": "many",
+   "name": "A line passed between two of these cores",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://old.chipsandcheese.com/2024/12/04/examining-intels-arrow-lake-at-the-system-level/",
+   "note": "Chips and Cheese show it in a picture without numbers. They say the worst case comes near two chiplets of a Zen chip."
+  },
+  {
+   "unit": "many",
+   "name": "An atomic add nobody else wants",
+   "value": 20,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+   "note": "By InstLatx64. LOCK ADD. Given as 20.21."
+  },
+  {
+   "unit": "many",
+   "name": "An exchange with memory nobody else wants",
+   "value": 20,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+   "note": "By InstLatx64. XCHG. Given as 19.88."
+  },
+  {
+   "unit": "many",
+   "name": "Full memory fence",
+   "value": 40,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+   "note": "By InstLatx64. MFENCE. Given as 39.89."
+  },
+  {
+   "unit": "many",
+   "name": "Which cores share the third cache",
+   "value": "all, the small ones too",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2024/12/04/examining-intels-arrow-lake-at-the-system-level/",
+   "on": "Arrow Lake desktop",
+   "note": "By Chips and Cheese. On the desktop. On the laptop chip only the large ones do."
+  }
+ ],
+ "curves": [],
+ "memory": [
+  {
+   "id": "l1i",
+   "name": "First instruction cache",
+   "kind": "cache",
+   "next": "l2",
+   "about": "Code, one for each core.",
+   "holds": "instructions",
+   "size": {
+    "value": 64,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "ways": {
+    "value": 16,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "bandwidth": {
+    "value": 32,
+    "unit": "bytes a cycle",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+    "by": "Chips and Cheese",
+    "note": "Just over, as they measured with 8-byte instructions."
+   }
+  },
+  {
+   "id": "itlb",
+   "name": "First instruction TLB",
+   "kind": "tlb",
+   "next": "tlb2",
+   "about": "Where pages of code are.",
+   "holds": "instructions",
+   "size": {
+    "value": 256,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64",
+    "note": "And 32 larger pages of 2 MB."
+   },
+   "line": {
+    "value": 4,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "ways": {
+    "value": 8,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "dtlb",
+   "name": "First data TLB",
+   "kind": "tlb",
+   "next": "tlb2",
+   "about": "Where the pages loaded from last are.",
+   "size": {
+    "value": 128,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://cdrdv2-public.intel.com/824430/2024_Intel_Tech%20Tour%20TW_Next%20Gen%20P-core%20The%20Lion%20Cove%20Architecture-4.pdf"
+   },
+   "line": {
+    "value": 4,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64",
+    "note": "32 more for pages of 2 MB, and 8 for 1 GB."
+   },
+   "ways": {
+    "value": 8,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "dtlb_st",
+   "name": "First data TLB for stores",
+   "kind": "tlb",
+   "next": "tlb2",
+   "about": "Where the pages stored to last are.",
+   "size": {
+    "value": 16,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "line": {
+    "value": 4,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64",
+    "note": "Pages of any size."
+   },
+   "ways": {
+    "value": "full",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "tlb2",
+   "name": "Second TLB",
+   "kind": "tlb",
+   "next": null,
+   "about": "A larger one behind them, for code and data.",
+   "size": {
+    "value": 2048,
+    "unit": "pages",
+    "kind": "modelled",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64",
+    "note": "Two halves of 1,024."
+   },
+   "line": {
+    "value": 4,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64",
+    "note": "One half also holds pages of 2 MB, the other pages of 1 GB."
+   },
+   "ways": {
+    "value": 16,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64",
+    "note": "8 in each half."
+   },
+   "latency": {
+    "value": 7,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+    "by": "Chips and Cheese",
+    "note": "On top of the first."
+   }
+  },
+  {
+   "id": "l1d",
+   "name": "First data cache",
+   "kind": "cache",
+   "next": "l15",
+   "about": "Data, one for each core. Intel calls it L0.",
+   "size": {
+    "value": 48,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://cdrdv2-public.intel.com/824430/2024_Intel_Tech%20Tour%20TW_Next%20Gen%20P-core%20The%20Lion%20Cove%20Architecture-4.pdf"
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "ways": {
+    "value": 12,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://cdrdv2-public.intel.com/824430/2024_Intel_Tech%20Tour%20TW_Next%20Gen%20P-core%20The%20Lion%20Cove%20Architecture-4.pdf"
+   },
+   "bandwidth": {
+    "value": 96,
+    "unit": "bytes a cycle",
+    "kind": "documented",
+    "source": "https://cdrdv2-public.intel.com/824430/2024_Intel_Tech%20Tour%20TW_Next%20Gen%20P-core%20The%20Lion%20Cove%20Architecture-4.pdf",
+    "note": "Three loads of 32."
+   }
+  },
+  {
+   "id": "l15",
+   "name": "Middle data cache",
+   "kind": "cache",
+   "next": "l2",
+   "about": "Data that just fell out of the first. Intel calls it L1.",
+   "size": {
+    "value": 192,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://cdrdv2-public.intel.com/824430/2024_Intel_Tech%20Tour%20TW_Next%20Gen%20P-core%20The%20Lion%20Cove%20Architecture-4.pdf"
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "ways": {
+    "value": 12,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "latency": {
+    "value": 9,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://cdrdv2-public.intel.com/824430/2024_Intel_Tech%20Tour%20TW_Next%20Gen%20P-core%20The%20Lion%20Cove%20Architecture-4.pdf"
+   },
+   "bandwidth": {
+    "value": 128,
+    "unit": "bytes a cycle",
+    "kind": "documented",
+    "source": "https://cdrdv2-public.intel.com/824430/2024_Intel_Tech%20Tour%20TW_Next%20Gen%20P-core%20The%20Lion%20Cove%20Architecture-4.pdf",
+    "note": "Two of 64. Chips and Cheese got no more than 32 by reads alone."
+   }
+  },
+  {
+   "id": "l2",
+   "name": "Second cache",
+   "kind": "cache",
+   "next": "l3",
+   "about": "Code and data, one for each core.",
+   "size": {
+    "value": 3,
+    "unit": "MB",
+    "kind": "documented",
+    "source": "https://cdrdv2-public.intel.com/824430/2024_Intel_Tech%20Tour%20TW_Next%20Gen%20P-core%20The%20Lion%20Cove%20Architecture-4.pdf",
+    "note": "2.5 in the laptop chip."
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "ways": {
+    "value": 12,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64",
+    "note": "Wikipedia writes 10."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "inclusive": {
+    "value": false,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "latency": {
+    "value": 17,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://cdrdv2-public.intel.com/824430/2024_Intel_Tech%20Tour%20TW_Next%20Gen%20P-core%20The%20Lion%20Cove%20Architecture-4.pdf",
+    "note": "21.7 as InstLatx64 measured, spread over 1.5 MB."
+   },
+   "bandwidth": {
+    "value": 128,
+    "unit": "bytes a cycle",
+    "kind": "documented",
+    "source": "https://cdrdv2-public.intel.com/824430/2024_Intel_Tech%20Tour%20TW_Next%20Gen%20P-core%20The%20Lion%20Cove%20Architecture-4.pdf",
+    "note": "Two of 64. Chips and Cheese measured 32 in the laptop chip."
+   },
+   "misses_in_flight": {
+    "value": 80,
+    "unit": "lines",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+    "by": "Chips and Cheese"
+   }
+  },
+  {
+   "id": "l3",
+   "name": "Third cache",
+   "kind": "cache",
+   "next": "ram",
+   "about": "Shared by the cores of the chip, in slices of 3 MB.",
+   "size": {
+    "value": 36,
+    "unit": "MB",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2025/01/05/analyzing-lion-coves-memory-subsystem-in-arrow-lake/",
+    "by": "Chips and Cheese",
+    "note": "12 in the laptop chip."
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "ways": {
+    "value": 12,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/12/04/examining-intels-arrow-lake-at-the-system-level/",
+    "by": "Chips and Cheese"
+   },
+   "latency": {
+    "value": 84,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2025/01/05/analyzing-lion-coves-memory-subsystem-in-arrow-lake/",
+    "by": "Chips and Cheese",
+    "note": "About, at 5.7 GHz. 51 in the laptop chip, which has fewer cores."
+   },
+   "bandwidth": {
+    "value": 10,
+    "unit": "bytes a cycle",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+    "by": "Chips and Cheese",
+    "note": "Just over, for one core that reads. 17 to 18 when it writes too.",
+    "on": "Core Ultra 7 258V, same core"
+   }
+  },
+  {
+   "id": "ram",
+   "name": "Memory",
+   "kind": "main",
+   "next": null,
+   "about": "DDR5. Its speed belongs to the machine and not to the core.",
+   "latency": {
+    "value": 106.3,
+    "unit": "ns",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/12/04/examining-intels-arrow-lake-at-the-system-level/",
+    "by": "Chips and Cheese",
+    "note": "With DDR5-6400.",
+    "on": "Core Ultra 9 285K"
+   },
+   "bandwidth": {
+    "value": null,
+    "unit": "GB/s",
+    "kind": "unknown",
+    "source": "https://old.chipsandcheese.com/2024/12/04/examining-intels-arrow-lake-at-the-system-level/",
+    "note": "They say reads come near what the memory can do, and give no number for it."
+   }
+  }
+ ],
+ "pipeline": [
+  {
+   "id": "guess",
+   "name": "Branch predictor",
+   "kind_of": "predictor",
+   "stage": "front",
+   "about": "Says which way a branch will go before it is worked out.",
+   "takes": [
+    "jump"
+   ],
+   "latency": {
+    "value": 14,
+    "unit": "cycles lost by a wrong guess",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedLunarlakeP.td",
+    "by": "LLVM's authors",
+    "note": "Chips and Cheese add that going back to a good state takes 3 to 4 of the time."
+   }
+  },
+  {
+   "id": "btb0",
+   "name": "First branch target buffer",
+   "kind_of": "table",
+   "stage": "front",
+   "about": "Remembers where the jumps used last go to.",
+   "size": {
+    "value": 256,
+    "unit": "entries",
+    "kind": "documented",
+    "source": "https://en.wikipedia.org/wiki/Lion_Cove",
+    "by": "Wikipedia",
+    "note": "Chips and Cheese found that it covers 2 KB of code, however many branches are in it."
+   },
+   "latency": {
+    "value": 0,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+    "by": "Chips and Cheese",
+    "note": "Lost by a jump found here."
+   }
+  },
+  {
+   "id": "btb1",
+   "name": "Second branch target buffer",
+   "kind_of": "table",
+   "stage": "front",
+   "about": "A larger and slower one behind the first.",
+   "size": {
+    "value": 6144,
+    "unit": "entries",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+    "by": "Chips and Cheese",
+    "note": "Given as 6K."
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "modelled",
+    "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+    "by": "Chips and Cheese",
+    "note": "Lost by a jump found here: it takes 2."
+   }
+  },
+  {
+   "id": "btb2",
+   "name": "Third branch target buffer",
+   "kind_of": "table",
+   "stage": "front",
+   "about": "The largest and slowest.",
+   "size": {
+    "value": 12288,
+    "unit": "entries",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+    "by": "Chips and Cheese",
+    "note": "Given as 12K."
+   },
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "modelled",
+    "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+    "by": "Chips and Cheese",
+    "note": "2 to 3 lost by a jump found here: it takes 3 to 4."
+   }
+  },
+  {
+   "id": "returns",
+   "name": "Return stack",
+   "kind_of": "table",
+   "stage": "front",
+   "about": "Remembers where each call came from.",
+   "size": {
+    "value": 24,
+    "unit": "calls",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+    "by": "Chips and Cheese",
+    "note": "Likely two levels: it is faster up to 12."
+   }
+  },
+  {
+   "id": "opcache",
+   "name": "Micro-op cache",
+   "kind_of": "table",
+   "stage": "front",
+   "next": [
+    "line"
+   ],
+   "about": "Keeps instructions that are already decoded, so that they skip the decoders.",
+   "size": {
+    "value": 5250,
+    "unit": "micro-ops",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+    "by": "Chips and Cheese",
+    "note": "12 ways, by Wikipedia. With 8-byte instructions speed drops well before it is full."
+   },
+   "width": {
+    "value": 12,
+    "unit": "micro-ops a cycle",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+    "by": "Chips and Cheese"
+   }
+  },
+  {
+   "id": "decode",
+   "name": "Decoders",
+   "kind_of": "table",
+   "stage": "front",
+   "next": [
+    "line"
+   ],
+   "about": "Turn bytes into micro-ops when the micro-op cache doesn't have them.",
+   "width": {
+    "value": 8,
+    "unit": "instructions a cycle",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+    "by": "Chips and Cheese"
+   },
+   "note": "Not a limit for a loop that fits the micro-op cache, so the model leaves it out."
+  },
+  {
+   "id": "line",
+   "name": "Micro-op queue and loop buffer",
+   "kind_of": "table",
+   "stage": "front",
+   "next": [
+    "rename"
+   ],
+   "about": "Waits in front of allocation, and plays a short loop again without fetching it.",
+   "size": {
+    "value": 192,
+    "unit": "micro-ops",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+    "by": "Chips and Cheese"
+   }
+  },
+  {
+   "id": "rename",
+   "name": "Allocate",
+   "kind_of": "width",
+   "stage": "middle",
+   "next": [
+    "rob"
+   ],
+   "about": "Gives each micro-op its place and its registers.",
+   "width": {
+    "value": 8,
+    "unit": "micro-ops a cycle",
+    "kind": "documented",
+    "source": "https://cdrdv2-public.intel.com/824430/2024_Intel_Tech%20Tour%20TW_Next%20Gen%20P-core%20The%20Lion%20Cove%20Architecture-4.pdf"
+   }
+  },
+  {
+   "id": "moves",
+   "name": "Moves removed",
+   "kind_of": "rule",
+   "stage": "middle",
+   "about": "A move between registers, or a zero made with xor, needs no port.",
+   "takes": [
+    "move",
+    "zero"
+   ],
+   "width": {
+    "value": 7.3,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+    "by": "Chips and Cheese",
+    "note": "Given as 7.31, for zeros. Moves go at 7.02 to 7.25."
+   },
+   "cases": [
+    {
+     "text": "mov rax, rbx",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+     "note": "By Chips and Cheese. Chains of them too."
+    },
+    {
+     "text": "xor eax, eax",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+     "note": "By Chips and Cheese."
+    },
+    {
+     "text": "vxorps xmm0, xmm0, xmm0",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+     "note": "By Chips and Cheese."
+    },
+    {
+     "text": "vmovaps ymm0, ymm1",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+     "note": "By InstLatx64. 8 a cycle."
+    },
+    {
+     "text": "add rax, 8",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+     "note": "By Chips and Cheese. Adding a small constant: a chain runs at 4.4 a cycle, and at 5.6 when it adds one."
+    }
+   ]
+  },
+  {
+   "id": "pairs",
+   "name": "Pairs joined",
+   "kind_of": "rule",
+   "stage": "front",
+   "about": "Two instructions side by side that go on as one.",
+   "cases": [
+    {
+     "text": "cmp + jcc",
+     "says": "unknown",
+     "kind": "unknown",
+     "source": "https://cdrdv2-public.intel.com/824430/2024_Intel_Tech%20Tour%20TW_Next%20Gen%20P-core%20The%20Lion%20Cove%20Architecture-4.pdf",
+     "note": "Intel hasn't published a list for this core."
+    }
+   ]
+  },
+  {
+   "id": "rob",
+   "name": "Reorder buffer",
+   "kind_of": "queue",
+   "stage": "middle",
+   "next": [
+    "retire"
+   ],
+   "about": "Holds every micro-op until all before it are done.",
+   "takes": [
+    "all"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "size": {
+    "value": 576,
+    "unit": "micro-ops",
+    "kind": "documented",
+    "source": "https://cdrdv2-public.intel.com/824430/2024_Intel_Tech%20Tour%20TW_Next%20Gen%20P-core%20The%20Lion%20Cove%20Architecture-4.pdf"
+   }
+  },
+  {
+   "id": "regs_int",
+   "name": "Whole-number registers",
+   "kind_of": "queue",
+   "stage": "middle",
+   "next": [
+    "wait_int"
+   ],
+   "about": "Registers for results that aren't final yet.",
+   "takes": [
+    "int",
+    "shift",
+    "mul",
+    "mulh",
+    "div",
+    "bits",
+    "load"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "file": "int",
+   "size": {
+    "value": 290,
+    "unit": "registers",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+    "by": "Chips and Cheese",
+    "note": "About, all there are, so fewer are free for work in flight."
+   }
+  },
+  {
+   "id": "regs_fp",
+   "name": "Vector registers",
+   "kind_of": "queue",
+   "stage": "middle",
+   "next": [
+    "wait_fp"
+   ],
+   "about": "The same for vectors and floating point.",
+   "takes": [
+    "fp",
+    "fmul",
+    "fadd",
+    "fdiv",
+    "fsqrt",
+    "simd",
+    "simdmul",
+    "simdshift",
+    "shuffle",
+    "vload",
+    "crypto"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "file": "fp",
+   "size": {
+    "value": 406,
+    "unit": "registers",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+    "by": "Chips and Cheese",
+    "note": "About, all there are."
+   }
+  },
+  {
+   "id": "regs_mask",
+   "name": "Old vector registers",
+   "kind_of": "table",
+   "stage": "middle",
+   "about": "For MMX and x87. They share their place with AVX-512's masks, which are off.",
+   "size": {
+    "value": 166,
+    "unit": "registers",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+    "by": "Chips and Cheese",
+    "note": "About."
+   }
+  },
+  {
+   "id": "wait_int",
+   "name": "Scheduler for whole numbers",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "alu_even",
+    "alu_odd"
+   ],
+   "about": "Where whole-number work waits for its inputs.",
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "mul",
+    "mulh",
+    "div",
+    "bits",
+    "branch",
+    "jump"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 97,
+    "unit": "micro-ops",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+    "by": "Chips and Cheese",
+    "note": "LLVM's table has 120."
+   }
+  },
+  {
+   "id": "wait_fp",
+   "name": "Scheduler for vectors",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "v01",
+    "v23"
+   ],
+   "about": "Where vector work waits for its inputs. Older cores of this line keep both kinds in one.",
+   "takes": [
+    "fp",
+    "fmul",
+    "fadd",
+    "fdiv",
+    "fsqrt",
+    "simd",
+    "simdmul",
+    "simdshift",
+    "shuffle",
+    "crypto"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 114,
+    "unit": "micro-ops",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+    "by": "Chips and Cheese",
+    "note": "LLVM's table has 180, with the queue in front of it: 60 there and 120 here."
+   }
+  },
+  {
+   "id": "wait_mem",
+   "name": "Scheduler for addresses",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "ld",
+    "sta"
+   ],
+   "about": "Where loads and store addresses wait.",
+   "takes": [
+    "load",
+    "vload",
+    "store",
+    "vstore"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 62,
+    "unit": "micro-ops",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+    "by": "Chips and Cheese",
+    "note": "LLVM's table has 72."
+   }
+  },
+  {
+   "id": "wait_data",
+   "name": "Scheduler for store data",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "std"
+   ],
+   "about": "Where the number to be stored waits.",
+   "takes": [
+    "store",
+    "vstore"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 48,
+    "unit": "micro-ops",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedLunarlakeP.td",
+    "by": "LLVM's authors"
+   }
+  },
+  {
+   "id": "loads",
+   "name": "Load queue",
+   "kind_of": "queue",
+   "stage": "back",
+   "about": "Loads until they are final.",
+   "takes": [
+    "load",
+    "vload"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "size": {
+    "value": 189,
+    "unit": "loads",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+    "by": "Chips and Cheese",
+    "note": "About."
+   }
+  },
+  {
+   "id": "stores",
+   "name": "Store queue",
+   "kind_of": "queue",
+   "stage": "back",
+   "about": "Stores until they reach the cache.",
+   "takes": [
+    "store",
+    "vstore"
+   ],
+   "held": [
+    "renamed",
+    "written"
+   ],
+   "size": {
+    "value": 120,
+    "unit": "stores",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+    "by": "Chips and Cheese"
+   }
+  },
+  {
+   "id": "jumps",
+   "name": "Branches in flight",
+   "kind_of": "queue",
+   "stage": "back",
+   "about": "Branches until they are final.",
+   "takes": [
+    "branch",
+    "jump"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "size": {
+    "value": 180,
+    "unit": "branches",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+    "by": "Chips and Cheese"
+   }
+  },
+  {
+   "id": "alu_even",
+   "name": "Ports 0, 2 and 4",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Whole numbers and branches.",
+   "takes": [
+    "int",
+    "flags",
+    "branch",
+    "jump"
+   ],
+   "count": {
+    "value": 3,
+    "unit": "units",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedLunarlakeP.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedLunarlakeP.td",
+    "by": "LLVM's authors"
+   }
+  },
+  {
+   "id": "alu_odd",
+   "name": "Ports 1, 3 and 5",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Whole numbers, shifts and multiply. Port 1 also divides.",
+   "takes": [
+    "int",
+    "flags",
+    "shift",
+    "mul",
+    "mulh",
+    "bits",
+    "div"
+   ],
+   "count": {
+    "value": 3,
+    "unit": "units",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedLunarlakeP.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedLunarlakeP.td",
+    "by": "LLVM's authors"
+   }
+  },
+  {
+   "id": "v01",
+   "name": "Vector ports 0 and 1",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Multiply, divide, shifts, AES and whole-number vectors.",
+   "takes": [
+    "fp",
+    "fmul",
+    "fdiv",
+    "fsqrt",
+    "simd",
+    "simdmul",
+    "simdshift",
+    "crypto"
+   ],
+   "count": {
+    "value": 2,
+    "unit": "units",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedLunarlakeP.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedLunarlakeP.td",
+    "by": "LLVM's authors"
+   }
+  },
+  {
+   "id": "v23",
+   "name": "Vector ports 2 and 3",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Floating-point add, shuffles and whole-number vectors.",
+   "takes": [
+    "fadd",
+    "simd",
+    "shuffle"
+   ],
+   "count": {
+    "value": 2,
+    "unit": "units",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedLunarlakeP.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedLunarlakeP.td",
+    "by": "LLVM's authors"
+   }
+  },
+  {
+   "id": "ld",
+   "name": "Load ports",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Loads.",
+   "takes": [
+    "load",
+    "vload"
+   ],
+   "count": {
+    "value": 3,
+    "unit": "units",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedLunarlakeP.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedLunarlakeP.td",
+    "by": "LLVM's authors"
+   },
+   "note": "Two a cycle when they are 512 bits wide."
+  },
+  {
+   "id": "sta",
+   "name": "Store address ports",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Work out where a store goes.",
+   "takes": [
+    "store",
+    "vstore"
+   ],
+   "count": {
+    "value": 3,
+    "unit": "units",
+    "kind": "documented",
+    "source": "https://cdrdv2-public.intel.com/824430/2024_Intel_Tech%20Tour%20TW_Next%20Gen%20P-core%20The%20Lion%20Cove%20Architecture-4.pdf"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedLunarlakeP.td",
+    "by": "LLVM's authors"
+   }
+  },
+  {
+   "id": "std",
+   "name": "Store data ports",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Carry the number to be stored.",
+   "takes": [
+    "store",
+    "vstore"
+   ],
+   "count": {
+    "value": 2,
+    "unit": "units",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedLunarlakeP.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedLunarlakeP.td",
+    "by": "LLVM's authors"
+   }
+  },
+  {
+   "id": "retire",
+   "name": "Retire",
+   "kind_of": "width",
+   "stage": "end",
+   "about": "Makes results final, in program order.",
+   "takes": [
+    "all"
+   ],
+   "width": {
+    "value": 12,
+    "unit": "micro-ops a cycle",
+    "kind": "documented",
+    "source": "https://cdrdv2-public.intel.com/824430/2024_Intel_Tech%20Tour%20TW_Next%20Gen%20P-core%20The%20Lion%20Cove%20Architecture-4.pdf"
+   }
+  }
+ ],
+ "work": [
+  {
+   "id": "int",
+   "name": "Add, logic",
+   "example": "add rax, rbx",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   },
+   "rate": {
+    "value": 6,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "move",
+   "name": "Move",
+   "example": "mov rax, rbx",
+   "latency": {
+    "value": 0,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+    "by": "Chips and Cheese"
+   },
+   "rate": {
+    "value": 7,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+    "by": "Chips and Cheese",
+    "note": "Given as 7.02 for a chain."
+   }
+  },
+  {
+   "id": "zero",
+   "name": "Zero",
+   "example": "xor eax, eax",
+   "latency": {
+    "value": 0,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+    "by": "Chips and Cheese"
+   },
+   "rate": {
+    "value": 7.3,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+    "by": "Chips and Cheese",
+    "note": "Given as 7.31."
+   }
+  },
+  {
+   "id": "shift",
+   "name": "Shift",
+   "example": "shl rax, 3",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   },
+   "rate": {
+    "value": 3,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "flags",
+   "name": "Compare",
+   "example": "cmp rax, rbx",
+   "rate": {
+    "value": 6,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "mul",
+   "name": "Multiply",
+   "example": "imul rax, rbx",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   },
+   "rate": {
+    "value": 3,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "mulh",
+   "name": "Multiply, both halves",
+   "example": "mul rbx",
+   "latency": {
+    "value": 5,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "div",
+   "name": "Divide",
+   "example": "div rbx",
+   "latency": {
+    "value": 19,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "Given as 19.35, for a 64-bit divisor."
+   },
+   "rate": {
+    "value": 0.1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "Given as one in 10.48 cycles."
+   }
+  },
+  {
+   "id": "bits",
+   "name": "Count bits",
+   "example": "popcnt rax, rbx",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "LLVM's table has 3."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "LLVM's table has 3 a cycle."
+   }
+  },
+  {
+   "id": "branch",
+   "name": "Branch not taken",
+   "example": "jne loop",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedLunarlakeP.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 3,
+    "unit": "a cycle",
+    "kind": "modelled",
+    "source": "https://cdrdv2-public.intel.com/824430/2024_Intel_Tech%20Tour%20TW_Next%20Gen%20P-core%20The%20Lion%20Cove%20Architecture-4.pdf",
+    "note": "As many as there are jump units."
+   }
+  },
+  {
+   "id": "jump",
+   "name": "Jump taken",
+   "example": "jmp loop",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedLunarlakeP.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/09/27/lion-cove-intels-p-core-roars/",
+    "by": "Chips and Cheese",
+    "note": "2 in a very short loop."
+   }
+  },
+  {
+   "id": "load",
+   "name": "Load",
+   "example": "mov rax, [rbx]",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   },
+   "rate": {
+    "value": 3,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "vload",
+   "name": "Load a vector",
+   "example": "vmovups ymm0, [rbx]",
+   "latency": {
+    "value": 7,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedLunarlakeP.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 3,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "store",
+   "name": "Store",
+   "example": "mov [rbx], rax",
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "vstore",
+   "name": "Store a vector",
+   "example": "vmovups [rbx], ymm0",
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "fp",
+   "name": "Multiply and add",
+   "example": "vfmadd231ps ymm0, ymm1, ymm2",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "fmul",
+   "name": "Floating-point multiply",
+   "example": "vmulps ymm0, ymm1, ymm2",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "fadd",
+   "name": "Floating-point add",
+   "example": "vaddps ymm0, ymm1, ymm2",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "From one add into the next. LLVM's table has 3, for one whose result goes elsewhere."
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "On other ports than multiply. Both side by side reached 3.5 a cycle."
+   }
+  },
+  {
+   "id": "fdiv",
+   "name": "Floating-point divide",
+   "example": "vdivps ymm0, ymm1, ymm2",
+   "latency": {
+    "value": 7,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "10 with 64-bit numbers."
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "One in 3.5 cycles with 64-bit numbers."
+   }
+  },
+  {
+   "id": "fsqrt",
+   "name": "Square root",
+   "example": "vsqrtps ymm0, ymm1",
+   "latency": {
+    "value": 10,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   },
+   "rate": {
+    "value": 0.29,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "Given as one in 3.48 cycles."
+   }
+  },
+  {
+   "id": "simd",
+   "name": "Whole-number vectors",
+   "example": "vpaddd ymm0, ymm1, ymm2",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   },
+   "rate": {
+    "value": 4,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "simdmul",
+   "name": "Whole-number vector multiply",
+   "example": "vpmaddubsw ymm0, ymm1, ymm2",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "6 for VPMULLD, which makes 32-bit products, one a cycle."
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "simdshift",
+   "name": "Vector shift",
+   "example": "vpslld ymm0, ymm1, 3",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "shuffle",
+   "name": "Shuffle",
+   "example": "vpshufb ymm0, ymm1, ymm2",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "3 for VPERMD, which crosses the middle of the vector."
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "gather",
+   "name": "Gather 32-bit numbers",
+   "example": "vgatherdps ymm0, [rax+ymm1*4], ymm2",
+   "latency": {
+    "value": 25,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   },
+   "rate": {
+    "value": 0.32,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "Given as one in 3.1 cycles, for eight numbers."
+   }
+  },
+  {
+   "id": "crypto",
+   "name": "AES round",
+   "example": "vaesenc ymm0, ymm1, ymm2",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  }
+ ]
+}
