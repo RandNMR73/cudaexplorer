@@ -37,6 +37,8 @@ CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 PUBLISHED = {
     "zen4": (), "zen5": ("strix-point",), "neoverse-v2": ("graviton-4",), "sapphire-rapids": ("popping-the-hood-on-golden-cove", "wiki/Golden_Cove", "355308-051"),
     "granite-rapids": ("MeteorLake", "intels-redwood-cove", "strix-point", "lion-cove", "wiki/Lion_Cove", "355308-051")}
+# the same for chips that LLVM has no model of, so that the simulator can't name them
+NO_MODEL = {"apple_m1": ("core-to-core-latency",), "apple_m2": ("Vol8%20Updates", "Jonathan_Zhou"), "apple_m4": ("2606.27098",)}
 
 
 class Facts(unittest.TestCase):
@@ -133,7 +135,7 @@ class Facts(unittest.TestCase):
         self.assertIn("    Latency: 1 cycle  (Toy Two, same core)  [documented]", out)
         self.assertFalse([x for x in out if "(Toy One)" in x])
         seen = 0
-        for id in PUBLISHED:
+        for id in {**PUBLISHED, **NO_MODEL}:
             doc, out = book.find(id)[1], []
             cli.say_chip(doc, out)
             for f in (f for s in book.sections(doc) for r in s["rows"] for f in r["facts"] if book.elsewhere(f, doc["name"])):
@@ -154,7 +156,7 @@ class Facts(unittest.TestCase):
                 yield at, x
             for k, v in x.items() if isinstance(x, dict) else enumerate(x) if isinstance(x, list) else ():
                 yield from values(v, f"{at} {v['id'] if isinstance(v, dict) and 'id' in v else k}")
-        for id, pages in PUBLISHED.items():
+        for id, pages in {**PUBLISHED, **NO_MODEL}.items():
             doc = book.find(id)[1]
             for at, v in values({k: doc[k] for k in ("memory", "pipeline", "work")}, id):
                 with self.subTest(at):
