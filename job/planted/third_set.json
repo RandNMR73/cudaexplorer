@@ -1,0 +1,73 @@
+{
+ "about": "MADE UP, like answers.json. Written on 2026-12-24 after the reasoning was settled and before any of these was made or read. They are run once at the end, and first_run holds what came out then, right or wrong.",
+ "first_run": {
+  "when": "2026-12-25",
+  "code": "4924d7b",
+  "right": [
+   "e1",
+   "e2",
+   "e3",
+   "e5",
+   "e6"
+  ],
+  "wrong": {
+   "e4": "It blamed all 4 ranks on node1 (always late, reason unknown), and not the link from 2 to 3. The saving it gave, 28%, was near the true 27%."
+  }
+ },
+ "cases": {
+  "e1": {
+   "held_out": true,
+   "late": 2,
+   "pattern": "always",
+   "why": "slower",
+   "first": "late",
+   "say": "4 GPUs, and rank 2 takes 1.25 times as long for the same items"
+  },
+  "e2": {
+   "held_out": true,
+   "late": 9,
+   "pattern": "always",
+   "why": "more_work",
+   "first": "missing",
+   "missing": [
+    5,
+    17
+   ],
+   "say": "24 GPUs on 3 machines, rank 9 gets 1.4 times the items, and the files of ranks 5 and 17 are missing"
+  },
+  "e3": {
+   "held_out": true,
+   "late": 4,
+   "pattern": "always",
+   "why": "host",
+   "first": "late",
+   "say": "8 GPUs, and rank 4 does 9 ms of host work before each all-reduce"
+  },
+  "e4": {
+   "held_out": true,
+   "late": null,
+   "pattern": "none",
+   "why": "link",
+   "first": "link",
+   "link": "2>3",
+   "say": "a ring of 12 in which the link from 2 to 3 has 0.4 of the speed"
+  },
+  "e5": {
+   "held_out": true,
+   "late": 1,
+   "pattern": "always",
+   "why": "slower",
+   "first": "late",
+   "say": "8 GPUs, and rank 1 becomes 1.6 times as slow halfway through, as a hot GPU does"
+  },
+  "e6": {
+   "held_out": true,
+   "late": null,
+   "pattern": "none",
+   "why": null,
+   "first": "overlap",
+   "say": "16 healthy GPUs on 2 machines whose clocks are 7 ms apart; a third of each step is moving data"
+  }
+ },
+ "since": "e4 showed a fault in the reasoning: exchange time that can't be split into waiting and moving counted as a rank's own time, so a machine whose clock nothing ties looked late. It is left out now, and e4 comes out right. All six are ordinary tests from here on, and no longer blind ones."
+}

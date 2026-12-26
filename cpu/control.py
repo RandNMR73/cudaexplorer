@@ -20,7 +20,7 @@ from pathlib import Path
 
 PORT = 8770
 STATE = Path(os.environ.get("KERNEL_EXPLORER_HOME", Path.home() / ".cache/kernel-explorer")) / "state.json"
-PAGES = {"profile": "/profile/", "cpu": "/cpu/", "isa": "/atlas/", "chips": "/chips/", "gpu": "/ide/#p=scratch&t=guest_kernel", "amd": "/amd/", "tt": "/tt/", "rtl": "/rtl/", "chip": "/chip/", "embedded": "/embedded/", "forensics": "/forensics/", "timeline": "/timeline/", "launch": "/launch/", "data": "/data/"}
+PAGES = {"profile": "/profile/", "cpu": "/cpu/", "isa": "/atlas/", "chips": "/chips/", "gpu": "/ide/#p=scratch&t=guest_kernel", "amd": "/amd/", "tt": "/tt/", "rtl": "/rtl/", "chip": "/chip/", "embedded": "/embedded/", "forensics": "/forensics/", "timeline": "/timeline/", "launch": "/launch/", "job": "/job/", "data": "/data/"}
 # What each page is called, in the bar, in its title and in `status --json`, and what it is for. The bar keeps this order.
 CALLED = {
     "profile": ("Profiler", "Where a program's time went, and why a line is slow"),
@@ -33,6 +33,7 @@ CALLED = {
     "chip": ("Chip designer", "Your own Verilog, from the first line to a layout"),
     "timeline": ("Timeline", "Every core, thread or SM, from start to end of a run"),
     "launch": ("CUDA launch", "One launch of a CUDA kernel, in seven views"),
+    "job": ("Many devices", "One job on many GPUs, chips or processes: who holds up the others"),
     "data": ("Data", "Which data a program waits for, by variable and field, and a better layout"),
     "isa": ("Instructions", "What each instruction does, bit by bit"),
     "chips": ("Chip facts", "What a chip is made of, and how fast its parts are"),

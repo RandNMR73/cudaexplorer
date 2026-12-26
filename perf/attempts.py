@@ -136,19 +136,20 @@ def steps(kept, tried=(), metric=None) -> list[dict]:
     """
     rec, rows = kept["record"], []
     f = fixable(rec, metric)
-    for c in [*f["causes"], {"id": "unexplained", "share": f["unexplained"], "source": None, "evidence": f"No evidence says where this {'energy' if rec['metric']['name'] == 'energy' else 'time'} went."}]:
+    for c in [*f["causes"], {"id": "unexplained", "share": f["unexplained"], "source": None, "evidence": rec.get("rest") or f"No evidence says where this {'energy' if rec['metric']['name'] == 'energy' else 'time'} went."}]:
         if c["share"] <= 0:
             continue
         advice = [x for a in rec["advice"] if a["cause"] == c["id"] and (x := advised(a, c, rec, f))]
         known = [a["at_most"]["saves"] for a in advice if a["at_most"]]
-        most = min(c["share"], max(known)) if known and not c.get("parts") else c["share"]         # without parts, less than the share means that the rest overlaps other work
+        chain = max((x["at_most"]["saves"] for a in rec["advice"] if a["cause"] == c["id"] and a.get("chain") and (x := advised(a, c, rec, f))), default=0)
+        most = chain or min(c["share"], max(known)) if known and not c.get("parts") else c["share"]         # without parts, less than the share means that the rest overlaps other work
         where = places(kept, c)
         rows.append({"id": c["id"], "name": c.get("detail"), "share": c["share"], "source": c["source"], "evidence": c["evidence"], "where": where,
                      "unit": None if c.get("cut") else unit_of(rec["units"], c["id"]),
                      "parts": [{"name": p["name"], "source": p["source"], "at_most": at_most(p["share"], f["metric"])} for p in c.get("parts") or [] if p["share"] >= 0.01],
                      "advice": advice, "at_most": at_most(most, f["metric"]), "closer": closeups.closer(kept, c["id"], where) if most >= 0.05 else [],
                      "tried": [{"n": a["n"], "note": a["note"], "verdict": a["verdict"]} for a in tried if a["cause"] == c["id"]]})
-    return sorted(rows, key=lambda r: -r["at_most"]["saves"])
+    return sorted(rows, key=lambda r: (r["id"] == "unexplained" and bool(rec.get("rest")), -r["at_most"]["saves"]))          # time known to be useful work comes last
 
 
 def advised(a, cause, rec, f) -> dict | None:
@@ -161,7 +162,8 @@ def advised(a, cause, rec, f) -> dict | None:
     if about and about["name"] not in [x["name"] for x in cause["parts"]]:
         return None
     if about or a.get("at_most") is not None:
-        saves = min(cause["share"], (about["share"] if about else most) * f["scale"])
+        saves = (about["share"] if about else most) * f["scale"]
+        saves = min(1.0, saves) if a.get("chain") else min(cause["share"], saves)               # a share of all units' time is no ceiling for what one of them holds up
         return {"try": a["try"], "why": "All the time it takes, if nothing took its place: arithmetic, not a prediction.", "predicted": None, "about": about and about["name"], "at_most": at_most(saves, f["metric"])}
     return {"try": a["try"], "why": a["why"], "predicted": p, "about": None, "at_most": None}
 
