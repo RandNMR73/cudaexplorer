@@ -94,7 +94,7 @@
    "unit_of": "MHz",
    "kind": "documented",
    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
-   "note": "ISCA 2020 paper. Its rates are worked out for this. Products run at 900 MHz."
+   "note": "ISCA 2020 paper. It works out its rates for this, though the chip's nominal clock is 900 MHz."
   },
   {
    "unit": null,
@@ -164,7 +164,7 @@
    "unit_of": "kW",
    "kind": "documented",
    "source": "https://mlhardware.github.io/2020/groq.pdf",
-   "note": "The most, by Groq's slides."
+   "note": "By Groq's slides of 2020, which don't say whether it is the most or typical."
   },
   {
    "unit": null,
@@ -380,7 +380,7 @@
    "unit_of": "",
    "kind": "documented",
    "source": "https://hc34.hotchips.org/assets/program/conference/day2/Machine%20Learning/HotChips34%20-%20Groq%20-%20Abts%20-%20final.pdf",
-   "note": "Hot Chips 2022 slides. 320x320 of 8 bits. float16 uses two planes' worth of bytes for 160x320."
+   "note": "Hot Chips 2022 slides. 320x320 of 8 bits. float16 joins two planes to hold 160x320."
   },
   {
    "unit": "mxm",

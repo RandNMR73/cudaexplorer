@@ -218,7 +218,7 @@
    "unit_of": "",
    "kind": "documented",
    "source": "https://arxiv.org/pdf/2605.07954",
-   "note": "The stencil paper found 6 usable, against the 8 the language offers. It doesn't say what holds the others."
+   "note": "The stencil paper found 6 usable, against the 8 the language offers. It doesn't say what holds the others; the SDK keeps number 0 for copies to the host."
   },
   {
    "unit": "ce",
@@ -1242,7 +1242,7 @@
     "unit": "registers",
     "kind": "documented",
     "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf",
-    "note": "All together. Loading them costs instructions, so very short vectors gain little."
+    "note": "All together."
    }
   },
   {

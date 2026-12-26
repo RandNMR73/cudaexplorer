@@ -186,7 +186,7 @@
    "value": "the compiler",
    "unit_of": null,
    "kind": "documented",
-   "source": "https://docs.cloud.google.com/tpu/docs/system-architecture-tpu-vm",
+   "source": "https://arxiv.org/pdf/2606.15870",
    "note": "XLA lays out memory, copies and instructions ahead of time. There is no cache and no out-of-order hardware to hide a bad plan."
   },
   {
@@ -542,7 +542,7 @@
    "unit_of": "bytes",
    "kind": "documented",
    "source": "https://docs.cloud.google.com/tpu/docs/performance-guide",
-   "note": "TPU_PREMAPPED_BUFFER_SIZE. A copy that doesn't fit is mapped on the spot, which is slower. A very large buffer makes start-up slow."
+   "note": "TPU_PREMAPPED_BUFFER_SIZE. The default. A program that needs more fails with RESOURCE_EXHAUSTED; with a very large one the start can take over 15 seconds."
   },
   {
    "unit": null,
@@ -650,7 +650,7 @@
    "unit_of": null,
    "kind": "documented",
    "source": "https://docs.cloud.google.com/tpu/docs/bfloat16",
-   "note": "Subnormals never slow it down."
+   "note": "Google's page says so of bf16 subnormals on TPUs."
   },
   {
    "unit": null,
@@ -1105,7 +1105,7 @@
     "value": 4,
     "unit": "",
     "kind": "documented",
-    "source": "https://docs.cloud.google.com/tpu/docs/system-architecture-tpu-vm",
+    "source": "https://docs.cloud.google.com/tpu/docs/v5e",
     "note": "In each TensorCore."
    },
    "shared_by": {
