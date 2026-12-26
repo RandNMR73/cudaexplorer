@@ -35,8 +35,12 @@ CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 # chips filled in from what others published, each with the pages (part of the address) that are about another chip with the same core
 PUBLISHED = {
-    "zen4": (), "zen5": ("strix-point",), "neoverse-v2": ("graviton-4",), "sapphire-rapids": ("popping-the-hood-on-golden-cove", "wiki/Golden_Cove", "355308-051"),
-    "granite-rapids": ("MeteorLake", "intels-redwood-cove", "strix-point", "lion-cove", "wiki/Lion_Cove", "355308-051")}
+    "zen3": (), "zen4": (), "zen5": ("strix-point",), "neoverse-v2": ("graviton-4",),
+    "neoverse-n1": (), "neoverse-n2": ("a710-winning", "correction-for-a710"), "neoverse-v1": ("graviton",),
+    "sapphire-rapids": ("popping-the-hood-on-golden-cove", "wiki/Golden_Cove", "355308-051", "intel-golden-cove", "AlderLake", "jia.je/cpu"),
+    "granite-rapids": ("MeteorLake", "intels-redwood-cove", "strix-point", "lion-cove", "wiki/Lion_Cove", "355308-051", "X86SchedSapphireRapids")}
+# the same for cores that core.py has no timing table for
+WITHOUT_A_TABLE = {"neoverse-v3": (), "golden-cove": (), "lion-cove": (), "skymont": (), "cortex-x925": ("inside-nvidia-gb10",)}
 
 
 class Facts(unittest.TestCase):
@@ -133,7 +137,7 @@ class Facts(unittest.TestCase):
         self.assertIn("    Latency: 1 cycle  (Toy Two, same core)  [documented]", out)
         self.assertFalse([x for x in out if "(Toy One)" in x])
         seen = 0
-        for id in PUBLISHED:
+        for id in {**PUBLISHED, **WITHOUT_A_TABLE}:
             doc, out = book.find(id)[1], []
             cli.say_chip(doc, out)
             for f in (f for s in book.sections(doc) for r in s["rows"] for f in r["facts"] if book.elsewhere(f, doc["name"])):
@@ -154,7 +158,7 @@ class Facts(unittest.TestCase):
                 yield at, x
             for k, v in x.items() if isinstance(x, dict) else enumerate(x) if isinstance(x, list) else ():
                 yield from values(v, f"{at} {v['id'] if isinstance(v, dict) and 'id' in v else k}")
-        for id, pages in PUBLISHED.items():
+        for id, pages in {**PUBLISHED, **WITHOUT_A_TABLE}.items():
             doc = book.find(id)[1]
             for at, v in values({k: doc[k] for k in ("memory", "pipeline", "work")}, id):
                 with self.subTest(at):

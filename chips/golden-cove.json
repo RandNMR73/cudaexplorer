@@ -1,0 +1,2080 @@
+{
+ "id": "golden-cove",
+ "name": "Intel Golden Cove",
+ "maker": "Intel",
+ "kind": "cpu",
+ "page": "/cpu/",
+ "about": "The performance core of a desktop chip from 2021: Core 12th generation, Alder Lake. Nothing here was measured on this Mac: each number says who published it. The same core in a server chip is Sapphire Rapids, which has a page of its own. Vectors are 256 bits here: 512 is built in and switched off.",
+ "isa": "x86",
+ "units": [
+  {
+   "id": "core",
+   "name": "Core",
+   "parent": null,
+   "count": null,
+   "about": "One core. How many there are depends on the chip that is sold."
+  },
+  {
+   "id": "front",
+   "name": "Prediction and fetch",
+   "parent": "core",
+   "count": 1,
+   "about": "What the core remembers of branches, and what a wrong guess costs beyond the pipeline below."
+  },
+  {
+   "id": "ls",
+   "name": "Loads and stores",
+   "parent": "core",
+   "count": 1,
+   "about": "When a load gets its value from a store that has not reached the cache yet, and what unusual addresses cost."
+  },
+  {
+   "id": "pre",
+   "name": "Prefetchers",
+   "parent": "core",
+   "count": 1,
+   "about": "What brings lines in before the program asks for them."
+  },
+  {
+   "id": "slow",
+   "name": "Known slow cases",
+   "parent": "core",
+   "count": 1,
+   "about": "Code that is right and yet much slower than the tables below say."
+  },
+  {
+   "id": "many",
+   "name": "Cores together",
+   "parent": null,
+   "count": 1,
+   "about": "What it costs when several cores share a line, a cache or the power."
+  }
+ ],
+ "facts": [
+  {
+   "unit": null,
+   "name": "Cores",
+   "value": 8,
+   "unit_of": "cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Alder_Lake",
+   "note": "By Wikipedia. Of this kind, beside 8 smaller ones, in the largest desktop chip."
+  },
+  {
+   "unit": null,
+   "name": "Highest clock",
+   "value": 5.5,
+   "unit_of": "GHz",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Golden_Cove",
+   "note": "By Wikipedia. In the Core i9-12900KS."
+  },
+  {
+   "unit": null,
+   "name": "Process",
+   "value": "Intel 7",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Golden_Cove",
+   "note": "By Wikipedia. Called 10 nm Enhanced SuperFin before."
+  },
+  {
+   "unit": null,
+   "name": "Chip area",
+   "value": 215.25,
+   "unit_of": "mm\u00b2",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Alder_Lake",
+   "note": "By Wikipedia. The largest desktop chip, 8 large and 8 small cores."
+  },
+  {
+   "unit": null,
+   "name": "Threads a core runs",
+   "value": 2,
+   "unit_of": "threads",
+   "kind": "documented",
+   "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488"
+  },
+  {
+   "unit": "core",
+   "name": "Vector width",
+   "value": 256,
+   "unit_of": "bits",
+   "kind": "documented",
+   "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+   "note": "By InstLatx64. AVX-512 is built into the core and is off in the chips sold: the small cores beside it don't have it."
+  },
+  {
+   "unit": "front",
+   "name": "What the direction predictor uses",
+   "value": "the path of the last 194 taken jumps",
+   "unit_of": null,
+   "kind": "modelled",
+   "source": "https://jia.je/hardware/2025/01/10/intel-golden-cove/index.md",
+   "note": "Worked out from what Jiajie Chen writes. Kept in 388 bits, two for each taken jump, as he and the Half&Half paper found."
+  },
+  {
+   "unit": "front",
+   "name": "Loops whose end it learns",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://old.chipsandcheese.com/2021/12/02/popping-the-hood-on-golden-cove/",
+   "note": "Chips and Cheese show curves for repeating patterns and no number for loops."
+  },
+  {
+   "unit": "front",
+   "name": "A jump of more than 2 GB",
+   "value": "harder to guess",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488",
+   "note": "For an indirect jump or call, the predictor needs more of its space."
+  },
+  {
+   "unit": "front",
+   "name": "Micro-op cache",
+   "value": "64 sets of 8 ways, up to 8 micro-ops each",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://jia.je/hardware/2025/01/10/intel-golden-cove/index.md",
+   "note": "By Jiajie Chen. A line holds code from one 64-byte block, and ends at a jump that is taken."
+  },
+  {
+   "unit": "front",
+   "name": "Micro-ops one 64-byte block of code may put there",
+   "value": 36,
+   "unit_of": "micro-ops",
+   "kind": "documented",
+   "source": "https://jia.je/hardware/2025/01/10/intel-golden-cove/index.md",
+   "note": "By Jiajie Chen. With more, the block falls out."
+  },
+  {
+   "unit": "front",
+   "name": "Jumps between the loop buffer and speed",
+   "value": 2,
+   "unit_of": "taken jumps a cycle",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2021/12/02/popping-the-hood-on-golden-cove/",
+   "note": "By Chips and Cheese. In very short loops, which it unrolls by itself."
+  },
+  {
+   "unit": "ls",
+   "name": "A store read back at the same address",
+   "value": 0.5,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+   "note": "By InstLatx64. For 32 and 64 bits, starting at the same byte: the load gets the register the store came from."
+  },
+  {
+   "unit": "ls",
+   "name": "A store read back in part",
+   "value": 5,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://jia.je/hardware/2025/01/10/intel-golden-cove/index.md",
+   "note": "By Jiajie Chen. The load must lie wholly inside the store, at any offset. Chips and Cheese saw 5 to 6."
+  },
+  {
+   "unit": "ls",
+   "name": "A load only partly covered by a store",
+   "value": 19,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://jia.je/hardware/2025/01/10/intel-golden-cove/index.md",
+   "note": "By Jiajie Chen. Chips and Cheese saw 19 to 20. Two stores under one load fail too. Intel's manual says some such cases work; he found none."
+  },
+  {
+   "unit": "ls",
+   "name": "Both across a 64-byte line",
+   "value": 8,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2022/11/08/amds-zen-4-part-2-memory-subsystem-and-conclusion/",
+   "note": "By Chips and Cheese. 8 to 9, for a store read back at the same address."
+  },
+  {
+   "unit": "ls",
+   "name": "How it learns that a load must wait for a store",
+   "value": "512 counters, chosen by the low 9 bits of the load's address in the code",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://jia.je/hardware/2025/01/10/intel-golden-cove/index.md",
+   "note": "By Jiajie Chen. After 15 runs without a clash the load goes ahead of waiting stores. One clash sets it back to waiting."
+  },
+  {
+   "unit": "ls",
+   "name": "Load across a 64-byte line",
+   "value": 1,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2022/11/08/amds-zen-4-part-2-memory-subsystem-and-conclusion/",
+   "note": "By Chips and Cheese. Of a load's time: no cost beyond the second line read."
+  },
+  {
+   "unit": "ls",
+   "name": "Store across a 64-byte line",
+   "value": 2,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2022/11/08/amds-zen-4-part-2-memory-subsystem-and-conclusion/",
+   "note": "By Chips and Cheese."
+  },
+  {
+   "unit": "ls",
+   "name": "Load across a 4 KB page",
+   "value": 3,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2022/11/08/amds-zen-4-part-2-memory-subsystem-and-conclusion/",
+   "note": "By Chips and Cheese. 3 to 4."
+  },
+  {
+   "unit": "ls",
+   "name": "Store across a 4 KB page",
+   "value": 24,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2022/11/08/amds-zen-4-part-2-memory-subsystem-and-conclusion/",
+   "note": "By Chips and Cheese."
+  },
+  {
+   "unit": "ls",
+   "name": "Loads that hit the same bank",
+   "value": "the third waits",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488",
+   "note": "When address bits 2 to 5 of all three loads are the same. Not for 512-bit loads."
+  },
+  {
+   "unit": "pre",
+   "name": "Into the first cache",
+   "value": "the next line, a stride for each instruction, and pointers found in memory",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://jia.je/hardware/2025/01/10/intel-golden-cove/index.md",
+   "note": "By Jiajie Chen. As Intel's list of switches has it. After 3 to 5 steps it fetches one line ahead, across pages too."
+  },
+  {
+   "unit": "pre",
+   "name": "Into the second cache",
+   "value": "streams, the other line of a pair, and learned patterns",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://jia.je/hardware/2025/01/10/intel-golden-cove/index.md",
+   "note": "By Jiajie Chen. The third is Intel's Adaptive Multipath Probability prefetcher."
+  },
+  {
+   "unit": "pre",
+   "name": "Turning them off",
+   "value": "a register the operating system sets",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://jia.je/hardware/2025/01/10/intel-golden-cove/index.md",
+   "note": "By Jiajie Chen. One bit for each."
+  },
+  {
+   "unit": "slow",
+   "name": "4K aliasing",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488",
+   "note": "Intel's manual speaks of it for older cores and gives no number for this one."
+  },
+  {
+   "unit": "slow",
+   "name": "Old 128-bit vector code after 256-bit AVX code",
+   "value": 388,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488",
+   "on": "Sapphire Rapids, same core",
+   "note": "Given as 388.04, for three instructions that took one cycle on the core before. VZEROUPPER avoids it."
+  },
+  {
+   "unit": "slow",
+   "name": "Writing AH, BH, CH or DH",
+   "value": 3,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488",
+   "note": "On port 1 only."
+  },
+  {
+   "unit": "slow",
+   "name": "False wait for the old result",
+   "value": "some vector instructions wait for the register they overwrite",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488",
+   "note": "VPERMD, VPERMPS, VPMULLQ and VRANGE among them. Clear it first."
+  },
+  {
+   "unit": "slow",
+   "name": "Denormal numbers",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488",
+   "note": "Intel's manual says they cost much and gives no number. None with FTZ and DAZ set."
+  },
+  {
+   "unit": "slow",
+   "name": "PAUSE",
+   "value": 160,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+   "note": "By InstLatx64. Given as 159.88."
+  },
+  {
+   "unit": "slow",
+   "name": "Clock under heavy vector work",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://old.chipsandcheese.com/2021/12/02/popping-the-hood-on-golden-cove/",
+   "note": "Not in Intel's manual or in what Chips and Cheese wrote."
+  },
+  {
+   "unit": "many",
+   "name": "A line passed between two of these cores",
+   "value": 35,
+   "unit_of": "ns",
+   "kind": "documented",
+   "source": "https://github.com/nviennot/core-to-core-latency/blob/main/README.md",
+   "on": "Core i9-12900K",
+   "note": "By Nicolas Viennot. Compare-and-swap."
+  },
+  {
+   "unit": "many",
+   "name": "A line passed to one of the small cores",
+   "value": 44,
+   "unit_of": "ns",
+   "kind": "documented",
+   "source": "https://github.com/nviennot/core-to-core-latency/blob/main/README.md",
+   "on": "Core i9-12900K",
+   "note": "By Nicolas Viennot. 50 between two small ones."
+  },
+  {
+   "unit": "many",
+   "name": "An atomic add nobody else wants",
+   "value": 18,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+   "note": "By InstLatx64. LOCK ADD. Given as 17.93."
+  },
+  {
+   "unit": "many",
+   "name": "An exchange with memory nobody else wants",
+   "value": 17,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+   "note": "By InstLatx64. XCHG. Given as 16.93."
+  },
+  {
+   "unit": "many",
+   "name": "Full memory fence",
+   "value": 38,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+   "note": "By InstLatx64. MFENCE."
+  },
+  {
+   "unit": "many",
+   "name": "Which cores share the third cache",
+   "value": "all, the small ones too",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Golden_Cove",
+   "note": "By Wikipedia."
+  }
+ ],
+ "curves": [],
+ "memory": [
+  {
+   "id": "l1i",
+   "name": "First instruction cache",
+   "kind": "cache",
+   "next": "l2",
+   "about": "Code, one for each core.",
+   "holds": "instructions",
+   "size": {
+    "value": 32,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "ways": {
+    "value": 8,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_NewMemLat.txt",
+    "by": "InstLatx64",
+    "note": "Its mask of who shares it has this core's two threads alone."
+   },
+   "bandwidth": {
+    "value": 32,
+    "unit": "bytes a cycle",
+    "kind": "documented",
+    "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488",
+    "note": "Decoded on the way."
+   }
+  },
+  {
+   "id": "itlb",
+   "name": "First instruction TLB",
+   "kind": "tlb",
+   "next": "tlb2",
+   "about": "Where pages of code are.",
+   "holds": "instructions",
+   "size": {
+    "value": 256,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488",
+    "note": "And 32 larger pages of 2 MB."
+   },
+   "line": {
+    "value": 4,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488"
+   },
+   "ways": {
+    "value": 8,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "dtlb",
+   "name": "First data TLB",
+   "kind": "tlb",
+   "next": "tlb2",
+   "about": "Where the pages loaded from last are.",
+   "size": {
+    "value": 96,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488",
+    "note": "Older microcode answers 64."
+   },
+   "line": {
+    "value": 4,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488",
+    "note": "32 more for pages of 2 MB, and 8 for 1 GB."
+   },
+   "ways": {
+    "value": 6,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "dtlb_st",
+   "name": "First data TLB for stores",
+   "kind": "tlb",
+   "next": "tlb2",
+   "about": "Where the pages stored to last are.",
+   "size": {
+    "value": 16,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "line": {
+    "value": 4,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_NewMemLat.txt",
+    "by": "InstLatx64",
+    "note": "Pages of any size."
+   },
+   "ways": {
+    "value": "full",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "tlb2",
+   "name": "Second TLB",
+   "kind": "tlb",
+   "next": null,
+   "about": "A larger one behind them, for code and data.",
+   "size": {
+    "value": 2048,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://jia.je/hardware/2025/01/10/intel-golden-cove/index.md",
+    "by": "Jiajie Chen",
+    "note": "Two halves of 1,024. He could fill about 1,600."
+   },
+   "line": {
+    "value": 4,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_NewMemLat.txt",
+    "by": "InstLatx64",
+    "note": "One half also holds pages of 2 MB, the other pages of 1 GB."
+   },
+   "ways": {
+    "value": 16,
+    "unit": "",
+    "kind": "modelled",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_NewMemLat.txt",
+    "by": "InstLatx64",
+    "note": "8 in each half."
+   },
+   "latency": {
+    "value": 7,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://jia.je/hardware/2025/01/10/intel-golden-cove/index.md",
+    "by": "Jiajie Chen",
+    "note": "On top of the first. Four walkers handle its misses."
+   }
+  },
+  {
+   "id": "l1d",
+   "name": "First data cache",
+   "kind": "cache",
+   "next": "l2",
+   "about": "Data, one for each core.",
+   "size": {
+    "value": 48,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "ways": {
+    "value": 12,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_NewMemLat.txt",
+    "by": "InstLatx64",
+    "note": "Its mask of who shares it has this core's two threads alone."
+   },
+   "latency": {
+    "value": 5,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "bandwidth": {
+    "value": 96,
+    "unit": "bytes a cycle",
+    "kind": "documented",
+    "source": "https://jia.je/hardware/2025/01/10/intel-golden-cove/index.md",
+    "by": "Jiajie Chen",
+    "note": "Three loads of 32. 64 written."
+   },
+   "misses_in_flight": {
+    "value": 16,
+    "unit": "lines",
+    "kind": "documented",
+    "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488"
+   }
+  },
+  {
+   "id": "l2",
+   "name": "Second cache",
+   "kind": "cache",
+   "next": "l3",
+   "about": "Code and data, one for each core.",
+   "size": {
+    "value": 1.25,
+    "unit": "MB",
+    "kind": "documented",
+    "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488"
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "ways": {
+    "value": 10,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_NewMemLat.txt",
+    "by": "InstLatx64",
+    "note": "Its mask of who shares it has this core's two threads alone."
+   },
+   "inclusive": {
+    "value": false,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "latency": {
+    "value": 15,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2022/02/11/going-armchair-quarterback-on-golden-coves-caches/",
+    "by": "Chips and Cheese",
+    "note": "16 as Jiajie Chen measured."
+   },
+   "bandwidth": {
+    "value": 64,
+    "unit": "bytes a cycle",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2021/12/02/popping-the-hood-on-golden-cove/",
+    "by": "Chips and Cheese"
+   },
+   "misses_in_flight": {
+    "value": 48,
+    "unit": "lines",
+    "kind": "documented",
+    "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488"
+   }
+  },
+  {
+   "id": "l3",
+   "name": "Third cache",
+   "kind": "cache",
+   "next": "ram",
+   "about": "Shared by all cores of the chip.",
+   "size": {
+    "value": 30,
+    "unit": "MB",
+    "kind": "documented",
+    "source": "https://en.wikipedia.org/wiki/Alder_Lake",
+    "by": "Wikipedia",
+    "note": "In the largest desktop chip."
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "ways": {
+    "value": 12,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_NewMemLat.txt",
+    "by": "InstLatx64"
+   },
+   "latency": {
+    "value": 74,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_NewMemLat.txt",
+    "by": "InstLatx64",
+    "note": "With pages close together, at 3.19 GHz. 86 when they are spread at random. Chips and Cheese count 74 at 5.2 GHz too."
+   },
+   "bandwidth": {
+    "value": 20,
+    "unit": "bytes a cycle",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2022/11/08/amds-zen-4-part-2-memory-subsystem-and-conclusion/",
+    "by": "Chips and Cheese",
+    "note": "Barely, for one core."
+   }
+  },
+  {
+   "id": "ram",
+   "name": "Memory",
+   "kind": "main",
+   "next": null,
+   "about": "DDR4 or DDR5. Its speed belongs to the machine and not to the core.",
+   "latency": {
+    "value": 94.8,
+    "unit": "ns",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_NewMemLat.txt",
+    "by": "InstLatx64",
+    "note": "Given as 94.788. Random over 128 MB, with the core at 3.19 GHz.",
+    "on": "Core i9-12900K"
+   },
+   "bandwidth": {
+    "value": 96.6,
+    "unit": "GB/s",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2021/12/02/popping-the-hood-on-golden-cove/",
+    "by": "Chips and Cheese",
+    "note": "All cores together, DDR5-6200.",
+    "on": "Core i9-12900K"
+   }
+  }
+ ],
+ "pipeline": [
+  {
+   "id": "guess",
+   "name": "Branch predictor",
+   "kind_of": "predictor",
+   "stage": "front",
+   "about": "Says which way a branch will go before it is worked out.",
+   "takes": [
+    "jump"
+   ],
+   "latency": {
+    "value": 14,
+    "unit": "cycles lost by a wrong guess",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedAlderlakeP.td",
+    "by": "LLVM's authors"
+   }
+  },
+  {
+   "id": "btb0",
+   "name": "First branch target buffer",
+   "kind_of": "table",
+   "stage": "front",
+   "about": "Remembers where the jumps used last go to.",
+   "size": {
+    "value": 128,
+    "unit": "entries",
+    "kind": "documented",
+    "source": "https://jia.je/cpu/comparison.html",
+    "by": "Jiajie Chen"
+   },
+   "latency": {
+    "value": 0,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://jia.je/cpu/comparison.html",
+    "by": "Jiajie Chen",
+    "note": "Lost by a jump found here."
+   }
+  },
+  {
+   "id": "btb1",
+   "name": "Second branch target buffer",
+   "kind_of": "table",
+   "stage": "front",
+   "about": "A larger and slower one behind the first.",
+   "size": {
+    "value": 6144,
+    "unit": "entries",
+    "kind": "documented",
+    "source": "https://jia.je/cpu/comparison.html",
+    "by": "Jiajie Chen"
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://jia.je/cpu/comparison.html",
+    "by": "Jiajie Chen",
+    "note": "Lost by a jump found here."
+   }
+  },
+  {
+   "id": "btb2",
+   "name": "Third branch target buffer",
+   "kind_of": "table",
+   "stage": "front",
+   "about": "The largest and slowest.",
+   "size": {
+    "value": 12288,
+    "unit": "entries",
+    "kind": "documented",
+    "source": "https://jia.je/cpu/comparison.html",
+    "by": "Jiajie Chen"
+   },
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://jia.je/cpu/comparison.html",
+    "by": "Jiajie Chen",
+    "note": "Lost by a jump found here."
+   }
+  },
+  {
+   "id": "returns",
+   "name": "Return stack",
+   "kind_of": "table",
+   "stage": "front",
+   "about": "Remembers where each call came from.",
+   "size": {
+    "value": 20,
+    "unit": "calls",
+    "kind": "documented",
+    "source": "https://jia.je/hardware/2025/01/10/intel-golden-cove/index.md",
+    "by": "Jiajie Chen",
+    "note": "Chips and Cheese saw no clear end up to 128, but slow returns past two calls."
+   }
+  },
+  {
+   "id": "opcache",
+   "name": "Micro-op cache",
+   "kind_of": "table",
+   "stage": "front",
+   "next": [
+    "line"
+   ],
+   "about": "Keeps instructions that are already decoded, so that they skip the decoders.",
+   "size": {
+    "value": 4096,
+    "unit": "micro-ops",
+    "kind": "documented",
+    "source": "https://jia.je/hardware/2025/01/10/intel-golden-cove/index.md",
+    "by": "Jiajie Chen",
+    "note": "The most he could fill was about 2,800."
+   },
+   "width": {
+    "value": 8,
+    "unit": "micro-ops a cycle",
+    "kind": "documented",
+    "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488"
+   }
+  },
+  {
+   "id": "fetch",
+   "name": "Fetch",
+   "kind_of": "table",
+   "stage": "front",
+   "next": [
+    "decode"
+   ],
+   "about": "Reads bytes of code from the first cache.",
+   "width": {
+    "value": 32,
+    "unit": "bytes a cycle",
+    "kind": "documented",
+    "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488"
+   }
+  },
+  {
+   "id": "decode",
+   "name": "Decoders",
+   "kind_of": "table",
+   "stage": "front",
+   "next": [
+    "line"
+   ],
+   "about": "Turn bytes into micro-ops when the micro-op cache doesn't have them.",
+   "width": {
+    "value": 6,
+    "unit": "instructions a cycle",
+    "kind": "documented",
+    "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488"
+   },
+   "note": "Not a limit for a loop that fits the micro-op cache, so the model leaves it out."
+  },
+  {
+   "id": "line",
+   "name": "Micro-op queue and loop buffer",
+   "kind_of": "table",
+   "stage": "front",
+   "next": [
+    "rename"
+   ],
+   "about": "Waits in front of allocation, and plays a short loop again without fetching it.",
+   "size": {
+    "value": 144,
+    "unit": "micro-ops",
+    "kind": "documented",
+    "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488",
+    "note": "With one thread on the core. Two get 72 each."
+   }
+  },
+  {
+   "id": "pairs",
+   "name": "Pairs joined",
+   "kind_of": "rule",
+   "stage": "front",
+   "about": "Two instructions side by side that go on as one.",
+   "cases": [
+    {
+     "text": "cmp + jcc",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488",
+     "note": "Intel's last table is for an older core, Haswell. Not with both memory and a constant."
+    },
+    {
+     "text": "test + jcc",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488",
+     "note": "With any jump on a condition."
+    },
+    {
+     "text": "add, sub, and + jcc",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488",
+     "note": "Not with every condition."
+    },
+    {
+     "text": "inc, dec + jcc",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488",
+     "note": "Not with a jump on the carry flag."
+    },
+    {
+     "text": "mov + add",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488",
+     "note": "Only the next core, Redwood Cove, joins these."
+    }
+   ]
+  },
+  {
+   "id": "rename",
+   "name": "Allocate",
+   "kind_of": "width",
+   "stage": "middle",
+   "next": [
+    "rob"
+   ],
+   "about": "Gives each micro-op its place and its registers.",
+   "width": {
+    "value": 6,
+    "unit": "micro-ops a cycle",
+    "kind": "documented",
+    "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488"
+   }
+  },
+  {
+   "id": "moves",
+   "name": "Moves removed",
+   "kind_of": "rule",
+   "stage": "middle",
+   "about": "A move between registers, or a zero made with xor, needs no port.",
+   "takes": [
+    "move",
+    "zero"
+   ],
+   "width": {
+    "value": 6,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "Zeros: given as one in 0.169 cycles. Moves go at 5 a cycle there; Chips and Cheese measured 5.68."
+   },
+   "cases": [
+    {
+     "text": "mov rax, rbx",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://old.chipsandcheese.com/2021/12/02/popping-the-hood-on-golden-cove/",
+     "note": "By Chips and Cheese. Chains of them too."
+    },
+    {
+     "text": "vmovaps ymm0, ymm1",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+     "note": "By InstLatx64."
+    },
+    {
+     "text": "xor eax, eax",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://old.chipsandcheese.com/2021/12/02/popping-the-hood-on-golden-cove/",
+     "note": "By Chips and Cheese."
+    },
+    {
+     "text": "sub eax, eax",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://old.chipsandcheese.com/2021/12/02/popping-the-hood-on-golden-cove/",
+     "note": "By Chips and Cheese."
+    },
+    {
+     "text": "mov eax, 0",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://old.chipsandcheese.com/2021/12/02/popping-the-hood-on-golden-cove/",
+     "note": "By Chips and Cheese. 5.64 a cycle."
+    },
+    {
+     "text": "vpxor ymm0, ymm0, ymm0",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+     "note": "By InstLatx64."
+    },
+    {
+     "text": "add rax, 8",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+     "note": "By InstLatx64. Adding a small constant to a 64-bit register: a chain runs at 6 a cycle. Not with 32-bit registers."
+    }
+   ]
+  },
+  {
+   "id": "rob",
+   "name": "Reorder buffer",
+   "kind_of": "queue",
+   "stage": "middle",
+   "next": [
+    "retire"
+   ],
+   "about": "Holds every micro-op until all before it are done.",
+   "takes": [
+    "all"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "size": {
+    "value": 512,
+    "unit": "micro-ops",
+    "kind": "documented",
+    "source": "https://jia.je/hardware/2025/01/10/intel-golden-cove/index.md",
+    "by": "Jiajie Chen"
+   }
+  },
+  {
+   "id": "regs_int",
+   "name": "Whole-number registers",
+   "kind_of": "queue",
+   "stage": "middle",
+   "next": [
+    "wait_int"
+   ],
+   "about": "Registers for results that aren't final yet.",
+   "takes": [
+    "int",
+    "shift",
+    "mul",
+    "mulh",
+    "div",
+    "bits",
+    "load"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "file": "int",
+   "size": {
+    "value": 248,
+    "unit": "registers",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2021/12/02/popping-the-hood-on-golden-cove/",
+    "by": "Chips and Cheese",
+    "note": "Free for work in flight. 280 in all, they reckon; Intel's slides on the server chip give 288."
+   }
+  },
+  {
+   "id": "regs_flags",
+   "name": "Flag registers",
+   "kind_of": "queue",
+   "stage": "middle",
+   "next": [
+    "wait_int"
+   ],
+   "about": "The same for the results of compares.",
+   "takes": [
+    "flags"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "file": "flags",
+   "size": {
+    "value": 248,
+    "unit": "registers",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2021/12/02/popping-the-hood-on-golden-cove/",
+    "by": "Chips and Cheese"
+   }
+  },
+  {
+   "id": "regs_fp",
+   "name": "Vector registers",
+   "kind_of": "queue",
+   "stage": "middle",
+   "next": [
+    "wait_int"
+   ],
+   "about": "The same for vectors and floating point.",
+   "takes": [
+    "fp",
+    "fmul",
+    "fadd",
+    "fdiv",
+    "fsqrt",
+    "simd",
+    "simdmul",
+    "simdshift",
+    "shuffle",
+    "vload",
+    "crypto"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "file": "fp",
+   "size": {
+    "value": 295,
+    "unit": "registers",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2022/12/25/golden-coves-lopsided-vector-register-file/",
+    "by": "Chips and Cheese",
+    "note": "Free for work in flight, 256 bits each. 332 in all by their first article."
+   }
+  },
+  {
+   "id": "wait_int",
+   "name": "Scheduler for work",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "p0",
+    "p1",
+    "p5",
+    "p6",
+    "p10"
+   ],
+   "about": "Where whole-number and vector work wait for their inputs, all in one.",
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "mul",
+    "mulh",
+    "div",
+    "bits",
+    "branch",
+    "jump",
+    "fp",
+    "fmul",
+    "fadd",
+    "fdiv",
+    "fsqrt",
+    "simd",
+    "simdmul",
+    "simdshift",
+    "shuffle",
+    "crypto"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 112,
+    "unit": "micro-ops",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedAlderlakeP.td",
+    "by": "LLVM's authors",
+    "note": "LLVM's three schedulers make 232 in all. Chips and Cheese count 205."
+   }
+  },
+  {
+   "id": "wait_mem",
+   "name": "Scheduler for addresses",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "ld",
+    "sta"
+   ],
+   "about": "Where loads and store addresses wait.",
+   "takes": [
+    "load",
+    "vload",
+    "store",
+    "vstore"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 72,
+    "unit": "micro-ops",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedAlderlakeP.td",
+    "by": "LLVM's authors"
+   }
+  },
+  {
+   "id": "wait_data",
+   "name": "Scheduler for store data",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "std"
+   ],
+   "about": "Where the number to be stored waits.",
+   "takes": [
+    "store",
+    "vstore"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 48,
+    "unit": "micro-ops",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedAlderlakeP.td",
+    "by": "LLVM's authors"
+   }
+  },
+  {
+   "id": "loads",
+   "name": "Load queue",
+   "kind_of": "queue",
+   "stage": "back",
+   "about": "Loads until they are final.",
+   "takes": [
+    "load",
+    "vload"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "size": {
+    "value": 192,
+    "unit": "loads",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2021/12/02/popping-the-hood-on-golden-cove/",
+    "by": "Chips and Cheese",
+    "note": "What they could fill. Intel claims 240 for the server chip."
+   }
+  },
+  {
+   "id": "stores",
+   "name": "Store queue",
+   "kind_of": "queue",
+   "stage": "back",
+   "about": "Stores until they reach the cache.",
+   "takes": [
+    "store",
+    "vstore"
+   ],
+   "held": [
+    "renamed",
+    "written"
+   ],
+   "size": {
+    "value": 114,
+    "unit": "stores",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2021/12/02/popping-the-hood-on-golden-cove/",
+    "by": "Chips and Cheese"
+   }
+  },
+  {
+   "id": "jumps",
+   "name": "Branches in flight",
+   "kind_of": "queue",
+   "stage": "back",
+   "about": "Branches until they are final.",
+   "takes": [
+    "branch",
+    "jump"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "size": {
+    "value": 128,
+    "unit": "branches",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2021/12/02/popping-the-hood-on-golden-cove/",
+    "by": "Chips and Cheese"
+   }
+  },
+  {
+   "id": "p0",
+   "name": "Port 0",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Whole numbers, branches, vector multiply and divide.",
+   "takes": [
+    "int",
+    "flags",
+    "shift",
+    "branch",
+    "jump",
+    "fp",
+    "fmul",
+    "fdiv",
+    "fsqrt",
+    "simd",
+    "simdmul",
+    "simdshift",
+    "crypto"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedAlderlakeP.td",
+    "by": "LLVM's authors",
+    "note": "Up to 12 a cycle in all, on 12 ports."
+   }
+  },
+  {
+   "id": "p1",
+   "name": "Port 1",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Whole numbers, multiply, divide and vectors.",
+   "takes": [
+    "int",
+    "flags",
+    "bits",
+    "mul",
+    "mulh",
+    "div",
+    "fp",
+    "fmul",
+    "fadd",
+    "simd",
+    "simdmul",
+    "simdshift",
+    "shuffle",
+    "crypto"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedAlderlakeP.td",
+    "by": "LLVM's authors",
+    "note": "Up to 12 a cycle in all, on 12 ports."
+   }
+  },
+  {
+   "id": "p5",
+   "name": "Port 5",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Whole numbers, floating-point add, shuffles and vectors.",
+   "takes": [
+    "int",
+    "flags",
+    "fadd",
+    "simd",
+    "shuffle"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedAlderlakeP.td",
+    "by": "LLVM's authors",
+    "note": "Up to 12 a cycle in all, on 12 ports."
+   }
+  },
+  {
+   "id": "p6",
+   "name": "Port 6",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Whole numbers and branches.",
+   "takes": [
+    "int",
+    "flags",
+    "shift",
+    "branch",
+    "jump"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedAlderlakeP.td",
+    "by": "LLVM's authors",
+    "note": "Up to 12 a cycle in all, on 12 ports."
+   }
+  },
+  {
+   "id": "p10",
+   "name": "Port 10",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Whole numbers only.",
+   "takes": [
+    "int",
+    "flags"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedAlderlakeP.td",
+    "by": "LLVM's authors",
+    "note": "Up to 12 a cycle in all, on 12 ports."
+   }
+  },
+  {
+   "id": "ld",
+   "name": "Load ports 2, 3 and 11",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Loads.",
+   "takes": [
+    "load",
+    "vload"
+   ],
+   "count": {
+    "value": 3,
+    "unit": "units",
+    "kind": "documented",
+    "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedAlderlakeP.td",
+    "by": "LLVM's authors",
+    "note": "Up to 12 a cycle in all, on 12 ports."
+   },
+   "note": "Two a cycle when they are 512 bits wide."
+  },
+  {
+   "id": "sta",
+   "name": "Store address ports 7 and 8",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Work out where a store goes.",
+   "takes": [
+    "store",
+    "vstore"
+   ],
+   "count": {
+    "value": 2,
+    "unit": "units",
+    "kind": "documented",
+    "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedAlderlakeP.td",
+    "by": "LLVM's authors",
+    "note": "Up to 12 a cycle in all, on 12 ports."
+   }
+  },
+  {
+   "id": "std",
+   "name": "Store data ports 4 and 9",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Carry the number to be stored.",
+   "takes": [
+    "store",
+    "vstore"
+   ],
+   "count": {
+    "value": 2,
+    "unit": "units",
+    "kind": "documented",
+    "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedAlderlakeP.td",
+    "by": "LLVM's authors",
+    "note": "Up to 12 a cycle in all, on 12 ports."
+   }
+  },
+  {
+   "id": "retire",
+   "name": "Retire",
+   "kind_of": "width",
+   "stage": "end",
+   "about": "Makes results final, in program order.",
+   "takes": [
+    "all"
+   ],
+   "width": {
+    "value": 8,
+    "unit": "micro-ops a cycle",
+    "kind": "documented",
+    "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488"
+   }
+  }
+ ],
+ "work": [
+  {
+   "id": "int",
+   "name": "Add, logic",
+   "example": "add rax, rbx",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   },
+   "rate": {
+    "value": 5,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "move",
+   "name": "Move",
+   "example": "mov rax, rbx",
+   "latency": {
+    "value": 0,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2021/12/02/popping-the-hood-on-golden-cove/",
+    "by": "Chips and Cheese"
+   },
+   "rate": {
+    "value": 5,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "zero",
+   "name": "Zero",
+   "example": "xor eax, eax",
+   "latency": {
+    "value": 0,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2021/12/02/popping-the-hood-on-golden-cove/",
+    "by": "Chips and Cheese"
+   },
+   "rate": {
+    "value": 6,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "shift",
+   "name": "Shift",
+   "example": "shl rax, 3",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "flags",
+   "name": "Compare",
+   "example": "cmp rax, rbx",
+   "rate": {
+    "value": 5,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "mul",
+   "name": "Multiply",
+   "example": "imul rax, rbx",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "mulh",
+   "name": "Multiply, both halves",
+   "example": "mul rbx",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "4 for the upper half."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "div",
+   "name": "Divide",
+   "example": "div rbx",
+   "latency": {
+    "value": 18,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "For a 64-bit divisor. 15 for 32 bits."
+   },
+   "rate": {
+    "value": 0.1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "Given as one in 9.96 cycles. One in 6 for 32 bits."
+   }
+  },
+  {
+   "id": "bits",
+   "name": "Count bits",
+   "example": "popcnt rax, rbx",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "branch",
+   "name": "Branch not taken",
+   "example": "jne loop",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedAlderlakeP.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedAlderlakeP.td",
+    "by": "LLVM's authors",
+    "note": "Ports 0 and 6."
+   }
+  },
+  {
+   "id": "jump",
+   "name": "Jump taken",
+   "example": "jmp loop",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedAlderlakeP.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "modelled",
+    "source": "https://old.chipsandcheese.com/2021/12/02/popping-the-hood-on-golden-cove/",
+    "by": "Chips and Cheese",
+    "note": "Worked out: a jump in the first target buffer costs no lost cycle. 2 in a very short loop."
+   }
+  },
+  {
+   "id": "load",
+   "name": "Load",
+   "example": "mov rax, [rbx]",
+   "latency": {
+    "value": 5,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   },
+   "rate": {
+    "value": 3,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "vload",
+   "name": "Load a vector",
+   "example": "vmovups ymm0, [rbx]",
+   "latency": {
+    "value": 8,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedAlderlakeP.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 3,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "store",
+   "name": "Store",
+   "example": "mov [rbx], rax",
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "vstore",
+   "name": "Store a vector",
+   "example": "vmovups [rbx], ymm0",
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "fp",
+   "name": "Multiply and add",
+   "example": "vfmadd231ps ymm0, ymm1, ymm2",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "fmul",
+   "name": "Floating-point multiply",
+   "example": "vmulps ymm0, ymm1, ymm2",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "fadd",
+   "name": "Floating-point add",
+   "example": "vaddps ymm0, ymm1, ymm2",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488",
+    "note": "2 from one add straight into the next."
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "fdiv",
+   "name": "Floating-point divide",
+   "example": "vdivps ymm0, ymm1, ymm2",
+   "latency": {
+    "value": 11,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "14 with 64-bit numbers."
+   },
+   "rate": {
+    "value": 0.2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "Given as one in 4.98 cycles. One in 8 with 64-bit numbers."
+   }
+  },
+  {
+   "id": "fsqrt",
+   "name": "Square root",
+   "example": "vsqrtps ymm0, ymm1",
+   "latency": {
+    "value": 12,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   },
+   "rate": {
+    "value": 0.17,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "Given as one in 5.98 cycles."
+   }
+  },
+  {
+   "id": "simd",
+   "name": "Whole-number vectors",
+   "example": "vpaddd ymm0, ymm1, ymm2",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   },
+   "rate": {
+    "value": 3,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "simdmul",
+   "name": "Whole-number vector multiply",
+   "example": "vpmaddubsw ymm0, ymm1, ymm2",
+   "latency": {
+    "value": 5,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "10 for VPMULLD, which makes 32-bit products, one a cycle."
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "simdshift",
+   "name": "Vector shift",
+   "example": "vpslld ymm0, ymm1, 3",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "shuffle",
+   "name": "Shuffle",
+   "example": "vpshufb ymm0, ymm1, ymm2",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "3 for VPERMD, which crosses the middle of the vector, one a cycle."
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  },
+  {
+   "id": "gather",
+   "name": "Gather 32-bit numbers",
+   "example": "vgatherdps ymm0, [rax+ymm1*4], ymm2",
+   "latency": {
+    "value": 24,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   },
+   "rate": {
+    "value": 0.31,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64",
+    "note": "Given as one in 3.19 cycles, for eight numbers."
+   }
+  },
+  {
+   "id": "crypto",
+   "name": "AES round",
+   "example": "vaesenc ymm0, ymm1, ymm2",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+    "by": "InstLatx64"
+   }
+  }
+ ]
+}

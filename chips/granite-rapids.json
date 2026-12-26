@@ -4,7 +4,7 @@
  "maker": "Intel",
  "kind": "cpu",
  "page": "/cpu/",
- "about": "A server chip from 2024, sold as Xeon 6 with P-cores, with Redwood Cove cores. Nothing here was measured on this Mac: each number says who published it. Several were measured on Meteor Lake, a laptop chip with the same core and AVX-512 switched off, and say so beside the number. LLVM 23.1.8 has no timing table for this chip and uses Sapphire Rapids', so cycles that come from llvm-mca describe that chip's ports. No number here is taken from that table.",
+ "about": "A server chip from 2024, sold as Xeon 6 with P-cores, with Redwood Cove cores. Nothing here was measured on this Mac: each number says who published it. Several were measured on Meteor Lake, a laptop chip with the same core and AVX-512 switched off, and say so beside the number. LLVM 23.1.8 has no timing table for this chip and uses Sapphire Rapids'; the few numbers taken from it say so.",
  "isa": "x86",
  "units": [
   {
@@ -13,9 +13,358 @@
    "parent": null,
    "count": null,
    "about": "One core. How many there are depends on the chip that is sold."
+  },
+  {
+   "id": "front",
+   "name": "Prediction and fetch",
+   "parent": "core",
+   "count": 1,
+   "about": "What the core remembers of branches, and what a wrong guess costs beyond the pipeline below."
+  },
+  {
+   "id": "ls",
+   "name": "Loads and stores",
+   "parent": "core",
+   "count": 1,
+   "about": "When a load gets its value from a store that has not reached the cache yet, and what unusual addresses cost."
+  },
+  {
+   "id": "pre",
+   "name": "Prefetchers",
+   "parent": "core",
+   "count": 1,
+   "about": "What brings lines in before the program asks for them."
+  },
+  {
+   "id": "slow",
+   "name": "Known slow cases",
+   "parent": "core",
+   "count": 1,
+   "about": "Code that is right and yet much slower than the tables below say."
+  },
+  {
+   "id": "many",
+   "name": "Cores together",
+   "parent": null,
+   "count": 1,
+   "about": "What it costs when several cores share a line, a cache or the power."
   }
  ],
- "facts": [],
+ "facts": [
+  {
+   "unit": null,
+   "name": "Cores",
+   "value": 96,
+   "unit_of": "cores",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/a-look-into-intel-xeon-6s-memory",
+   "on": "Xeon 6985P-C",
+   "note": "By Chips and Cheese. On three chiplets with cores. Up to 128 in the largest."
+  },
+  {
+   "unit": null,
+   "name": "Highest clock",
+   "value": 3.9,
+   "unit_of": "GHz",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/a-look-into-intel-xeon-6s-memory",
+   "on": "Xeon 6985P-C",
+   "note": "By Chips and Cheese."
+  },
+  {
+   "unit": null,
+   "name": "Process",
+   "value": "Intel 3",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/a-look-into-intel-xeon-6s-memory",
+   "note": "By Chips and Cheese. The chiplets with cores."
+  },
+  {
+   "unit": null,
+   "name": "Mesh clock",
+   "value": 2.2,
+   "unit_of": "GHz",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/a-look-into-intel-xeon-6s-memory",
+   "on": "Xeon 6985P-C",
+   "note": "By Chips and Cheese. 120 stops, each with a slice of the third cache. Where chiplets meet, 80 more stops run at 2.5 GHz."
+  },
+  {
+   "unit": "core",
+   "name": "Vector width",
+   "value": 512,
+   "unit_of": "bits",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/a-look-into-intel-xeon-6s-memory",
+   "note": "By Chips and Cheese. Two multiply-add units, two loads and one store a cycle of this width."
+  },
+  {
+   "unit": "front",
+   "name": "What the direction predictor uses",
+   "value": "the path of the last 194 taken jumps",
+   "unit_of": null,
+   "kind": "modelled",
+   "source": "https://jia.je/hardware/2025/04/23/intel-redwood-cove/index.md",
+   "note": "Worked out from what Jiajie Chen writes. Kept in 388 bits, two for each taken jump, as in Golden Cove."
+  },
+  {
+   "unit": "front",
+   "name": "Longest pattern its fast predictor learns",
+   "value": 16,
+   "unit_of": "outcomes",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/intels-redwood-cove-baby-steps-are-still-steps",
+   "on": "Meteor Lake, same Redwood Cove core",
+   "note": "By Chips and Cheese. For one branch; shared when there are more. A second one takes over beyond it and costs one more cycle. 8 on Golden Cove."
+  },
+  {
+   "unit": "front",
+   "name": "Branches at two a cycle",
+   "value": 32,
+   "unit_of": "branches",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/intels-redwood-cove-baby-steps-are-still-steps",
+   "on": "Meteor Lake, same Redwood Cove core",
+   "note": "By Chips and Cheese. In short loops, which it seems to unroll in the micro-op queue."
+  },
+  {
+   "unit": "front",
+   "name": "A hint in the code that a branch is taken",
+   "value": "used when the predictor knows nothing",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/intels-redwood-cove-baby-steps-are-still-steps",
+   "note": "By Chips and Cheese. The prefix 3E. The decoders then send fetch to the target."
+  },
+  {
+   "unit": "front",
+   "name": "Loops whose end it learns",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://chipsandcheese.com/p/intels-redwood-cove-baby-steps-are-still-steps",
+   "note": "Chips and Cheese show repeating patterns and give no number for loops."
+  },
+  {
+   "unit": "ls",
+   "name": "A store read back at the same address",
+   "value": "no delay, or little",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://jia.je/hardware/2025/04/23/intel-redwood-cove/index.md",
+   "note": "By Jiajie Chen. When it doesn't cross a line, for the usual sizes."
+  },
+  {
+   "unit": "ls",
+   "name": "A store read back in part",
+   "value": 5,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://jia.je/hardware/2025/04/23/intel-redwood-cove/index.md",
+   "note": "By Jiajie Chen. The load must lie wholly inside the store, at any offset."
+  },
+  {
+   "unit": "ls",
+   "name": "A load only partly covered by a store",
+   "value": 19,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://jia.je/hardware/2025/04/23/intel-redwood-cove/index.md",
+   "note": "By Jiajie Chen. Two stores of 32 bits under one load of 64 fail too."
+  },
+  {
+   "unit": "ls",
+   "name": "Load across a 64-byte line",
+   "value": null,
+   "unit_of": "cycles",
+   "kind": "unknown",
+   "source": "https://jia.je/hardware/2025/04/23/intel-redwood-cove/index.md",
+   "note": "Neither he nor Chips and Cheese give it for this core. Golden Cove loses one cycle."
+  },
+  {
+   "unit": "ls",
+   "name": "Wait for a page the first TLB lacks",
+   "value": 7,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://jia.je/hardware/2025/04/23/intel-redwood-cove/index.md",
+   "note": "By Jiajie Chen. When the second one has it."
+  },
+  {
+   "unit": "pre",
+   "name": "Into the first cache",
+   "value": "the next line, a stride for each instruction, and arrays of pointers",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://jia.je/hardware/2025/04/23/intel-redwood-cove/index.md",
+   "note": "By Jiajie Chen. As Intel's list of switches has it. The last is new in this core."
+  },
+  {
+   "unit": "pre",
+   "name": "Into the second cache",
+   "value": "streams, the other line of a pair, and learned patterns",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://jia.je/hardware/2025/04/23/intel-redwood-cove/index.md",
+   "note": "By Jiajie Chen. The third is Intel's Adaptive Multipath Probability prefetcher."
+  },
+  {
+   "unit": "pre",
+   "name": "Into the third cache",
+   "value": "the next two pages of 4 KB",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/intels-redwood-cove-baby-steps-are-still-steps",
+   "on": "Meteor Lake, same Redwood Cove core",
+   "note": "By Chips and Cheese. New in this core. It works only when little else wants the way there."
+  },
+  {
+   "unit": "pre",
+   "name": "Next page",
+   "value": "its translation first, then a few lines",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/intels-redwood-cove-baby-steps-are-still-steps",
+   "note": "By Chips and Cheese. When a program comes near the end of a page."
+  },
+  {
+   "unit": "pre",
+   "name": "Code",
+   "value": "by instruction",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://jia.je/hardware/2025/04/23/intel-redwood-cove/index.md",
+   "note": "By Jiajie Chen. PREFETCHIT0 and PREFETCHIT1, on this chip only and not on Meteor Lake."
+  },
+  {
+   "unit": "pre",
+   "name": "Turning them off",
+   "value": "a register the operating system sets",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://jia.je/hardware/2025/04/23/intel-redwood-cove/index.md",
+   "note": "By Jiajie Chen. One bit for each."
+  },
+  {
+   "unit": "slow",
+   "name": "4K aliasing",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
+   "note": "Intel's manual speaks of it for older cores and gives no number for this one."
+  },
+  {
+   "unit": "slow",
+   "name": "Denormal numbers",
+   "value": 124,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/lion-cove-intels-p-core-roars",
+   "on": "Meteor Lake, same Redwood Cove core",
+   "note": "By Chips and Cheese. When a multiplication of ordinary numbers gives one. None with FTZ and DAZ set."
+  },
+  {
+   "unit": "slow",
+   "name": "PAUSE",
+   "value": 229,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
+   "on": "Meteor Lake, same Redwood Cove core",
+   "note": "By InstLatx64. Given as 229.371, counted at a fixed clock."
+  },
+  {
+   "unit": "slow",
+   "name": "Clock under heavy vector work",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://chipsandcheese.com/p/a-look-into-intel-xeon-6s-memory",
+   "note": "Not in what Chips and Cheese wrote on this chip."
+  },
+  {
+   "unit": "many",
+   "name": "A line passed between two cores of a chiplet",
+   "value": "50 to 80 ns",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/a-look-into-intel-xeon-6s-memory",
+   "on": "Xeon 6985P-C",
+   "note": "By Chips and Cheese. Little more to the next chiplet."
+  },
+  {
+   "unit": "many",
+   "name": "The worst pair",
+   "value": "100 to 120 ns",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/a-look-into-intel-xeon-6s-memory",
+   "on": "Xeon 6985P-C",
+   "note": "By Chips and Cheese. When the line's home is on the farthest chiplet."
+  },
+  {
+   "unit": "many",
+   "name": "A hit in the next chiplet's third cache",
+   "value": 24,
+   "unit_of": "ns more",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/a-look-into-intel-xeon-6s-memory",
+   "on": "Xeon 6985P-C",
+   "note": "By Chips and Cheese. Nearly 80 ns in all, two chiplets away."
+  },
+  {
+   "unit": "many",
+   "name": "Third cache for one core",
+   "value": 30,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/a-look-into-intel-xeon-6s-memory",
+   "on": "Xeon 6985P-C",
+   "note": "By Chips and Cheese. About."
+  },
+  {
+   "unit": "many",
+   "name": "Memory under load",
+   "value": 300,
+   "unit_of": "ns",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/a-look-into-intel-xeon-6s-memory",
+   "on": "Xeon 6985P-C",
+   "note": "By Chips and Cheese. Just under, near full bandwidth."
+  },
+  {
+   "unit": "many",
+   "name": "An atomic add nobody else wants",
+   "value": 18,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
+   "on": "Meteor Lake, same Redwood Cove core",
+   "note": "By InstLatx64. LOCK ADD. Given as 18.34."
+  },
+  {
+   "unit": "many",
+   "name": "An exchange with memory nobody else wants",
+   "value": 17,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
+   "on": "Meteor Lake, same Redwood Cove core",
+   "note": "By InstLatx64. XCHG. Given as 17.01."
+  },
+  {
+   "unit": "many",
+   "name": "Full memory fence",
+   "value": 38,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
+   "on": "Meteor Lake, same Redwood Cove core",
+   "note": "By InstLatx64. MFENCE. Given as 38.2."
+  }
+ ],
  "curves": [],
  "memory": [
   {
@@ -309,11 +658,22 @@
    "next": null,
    "about": "DDR5. Its speed belongs to the machine and not to the core.",
    "latency": {
-    "value": null,
+    "value": 131.97,
     "unit": "ns",
-    "kind": "unknown",
+    "kind": "documented",
     "source": "https://chipsandcheese.com/p/a-look-into-intel-xeon-6s-memory",
-    "note": "Chips and Cheese show it only in a picture. Their text says that it is above the 125.6 ns of the AMD server beside it."
+    "by": "Chips and Cheese",
+    "note": "In a picture. From the nearest memory. 157.44 one chiplet away, 181.54 two away.",
+    "on": "Xeon 6985P-C"
+   },
+   "bandwidth": {
+    "value": 691.62,
+    "unit": "GB/s",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/a-look-into-intel-xeon-6s-memory",
+    "by": "Chips and Cheese",
+    "note": "All cores, each reading the nearest memory. Just under 20 for one core.",
+    "on": "Xeon 6985P-C"
    }
   }
  ],
@@ -328,11 +688,13 @@
     "jump"
    ],
    "latency": {
-    "value": null,
+    "value": 14,
     "unit": "cycles lost by a wrong guess",
-    "kind": "unknown",
-    "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
-    "note": "Intel's manual says only that it is less than Golden Cove's on average."
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedSapphireRapids.td",
+    "by": "LLVM's authors",
+    "note": "Intel's manual says that this core loses fewer on average than the one before, and not how many.",
+    "on": "Sapphire Rapids, the core before"
    }
   },
   {
@@ -500,6 +862,13 @@
      "kind": "documented",
      "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
      "note": "Only out of the micro-op cache."
+    },
+    {
+     "text": "cmp, test + jcc",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
+     "note": "As on the cores before. inc and dec too, but not with a jump on the carry flag."
     }
    ]
   },
@@ -618,11 +987,13 @@
    ],
    "file": "int",
    "size": {
-    "value": null,
+    "value": 280,
     "unit": "registers",
-    "kind": "unknown",
-    "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
-    "note": "None of the pages read for this file gives it. Sapphire Rapids' number isn't put in its place."
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/intels-redwood-cove-baby-steps-are-still-steps",
+    "by": "Chips and Cheese",
+    "note": "All there are, in a picture.",
+    "on": "Meteor Lake, same Redwood Cove core"
    },
    "next": [
     "wait_int"
@@ -646,11 +1017,13 @@
    ],
    "file": "fp",
    "size": {
-    "value": null,
+    "value": 332,
     "unit": "registers",
-    "kind": "unknown",
-    "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
-    "note": "None of the pages read for this file gives it. Sapphire Rapids' number isn't put in its place."
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/intels-redwood-cove-baby-steps-are-still-steps",
+    "by": "Chips and Cheese",
+    "note": "All there are, in a picture.",
+    "on": "Meteor Lake, same Redwood Cove core"
    },
    "next": [
     "wait_int"
@@ -671,11 +1044,13 @@
    ],
    "file": "mask",
    "size": {
-    "value": null,
+    "value": 158,
     "unit": "registers",
-    "kind": "unknown",
-    "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
-    "note": "None of the pages read for this file gives it. Sapphire Rapids' number isn't put in its place."
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/intels-redwood-cove-baby-steps-are-still-steps",
+    "by": "Chips and Cheese",
+    "note": "In a picture. Shared with the old MMX registers.",
+    "on": "Meteor Lake, same Redwood Cove core"
    },
    "next": [
     "wait_int"
@@ -735,11 +1110,13 @@
     "issued"
    ],
    "size": {
-    "value": null,
+    "value": 108,
     "unit": "micro-ops",
-    "kind": "unknown",
-    "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
-    "note": "None of the pages read for this file gives it. Sapphire Rapids' number isn't put in its place."
+    "kind": "modelled",
+    "source": "https://chipsandcheese.com/p/intels-redwood-cove-baby-steps-are-still-steps",
+    "by": "Chips and Cheese",
+    "note": "70 for loads and 38 for stores, in a picture.",
+    "on": "Meteor Lake, same Redwood Cove core"
    },
    "next": [
     "ld",
@@ -760,11 +1137,13 @@
     "retired"
    ],
    "size": {
-    "value": null,
+    "value": 192,
     "unit": "loads",
-    "kind": "unknown",
-    "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
-    "note": "None of the pages read for this file gives it. Sapphire Rapids' number isn't put in its place."
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/intels-redwood-cove-baby-steps-are-still-steps",
+    "by": "Chips and Cheese",
+    "note": "In a picture.",
+    "on": "Meteor Lake, same Redwood Cove core"
    }
   },
   {
@@ -781,11 +1160,37 @@
     "written"
    ],
    "size": {
-    "value": null,
+    "value": 114,
     "unit": "stores",
-    "kind": "unknown",
-    "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
-    "note": "None of the pages read for this file gives it. Sapphire Rapids' number isn't put in its place."
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/intels-redwood-cove-baby-steps-are-still-steps",
+    "by": "Chips and Cheese",
+    "note": "In a picture.",
+    "on": "Meteor Lake, same Redwood Cove core"
+   }
+  },
+  {
+   "id": "jumps",
+   "name": "Branches in flight",
+   "kind_of": "queue",
+   "stage": "back",
+   "about": "Branches until they are final.",
+   "takes": [
+    "branch",
+    "jump"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "size": {
+    "value": 128,
+    "unit": "branches",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/intels-redwood-cove-baby-steps-are-still-steps",
+    "by": "Chips and Cheese",
+    "note": "In a picture.",
+    "on": "Meteor Lake, same Redwood Cove core"
    }
   },
   {
@@ -956,11 +1361,13 @@
     "all"
    ],
    "width": {
-    "value": null,
+    "value": 8,
     "unit": "micro-ops a cycle",
-    "kind": "unknown",
-    "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
-    "note": "None of the pages read for this file gives it. Sapphire Rapids' number isn't put in its place."
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/intels-redwood-cove-baby-steps-are-still-steps",
+    "by": "Chips and Cheese",
+    "note": "In a picture.",
+    "on": "Meteor Lake, same Redwood Cove core"
    }
   }
  ],
@@ -1014,11 +1421,13 @@
    "name": "Compare",
    "example": "cmp rax, rbx",
    "latency": {
-    "value": null,
+    "value": 1,
     "unit": "cycles",
-    "kind": "unknown",
-    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
-    "note": "A compare leaves only flags, so InstLatx64 couldn't measure it."
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedSapphireRapids.td",
+    "by": "LLVM's authors",
+    "note": "LLVM uses that chip's table for this one.",
+    "on": "Sapphire Rapids, the core before"
    },
    "rate": {
     "value": 5,
@@ -1103,18 +1512,22 @@
    "name": "Branch",
    "example": "jne loop",
    "latency": {
-    "value": null,
+    "value": 1,
     "unit": "cycles",
-    "kind": "unknown",
-    "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
-    "note": "None of the pages read for this file gives it. Meteor Lake can't show masks: AVX-512 is switched off there."
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedSapphireRapids.td",
+    "by": "LLVM's authors",
+    "note": "LLVM uses that chip's table for this one.",
+    "on": "Sapphire Rapids, the core before"
    },
    "rate": {
-    "value": null,
+    "value": 2,
     "unit": "a cycle",
-    "kind": "unknown",
-    "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
-    "note": "None of the pages read for this file gives it. Meteor Lake can't show masks: AVX-512 is switched off there."
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedSapphireRapids.td",
+    "by": "LLVM's authors",
+    "note": "LLVM uses that chip's table for this one.",
+    "on": "Sapphire Rapids, the core before"
    }
   },
   {
@@ -1126,7 +1539,7 @@
     "unit": "cycles",
     "kind": "unknown",
     "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
-    "note": "None of the pages read for this file gives it. Meteor Lake can't show masks: AVX-512 is switched off there."
+    "note": "None of the pages read for this file gives it for a jump alone."
    },
    "rate": {
     "value": 1,
@@ -1288,18 +1701,22 @@
    "name": "Mask",
    "example": "kandw k1, k2, k3",
    "latency": {
-    "value": null,
+    "value": 1,
     "unit": "cycles",
-    "kind": "unknown",
-    "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
-    "note": "None of the pages read for this file gives it. Meteor Lake can't show masks: AVX-512 is switched off there."
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedSapphireRapids.td",
+    "by": "LLVM's authors",
+    "note": "LLVM uses that chip's table for this one.",
+    "on": "Sapphire Rapids, the core before"
    },
    "rate": {
-    "value": null,
+    "value": 1,
     "unit": "a cycle",
-    "kind": "unknown",
-    "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
-    "note": "None of the pages read for this file gives it. Meteor Lake can't show masks: AVX-512 is switched off there."
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedSapphireRapids.td",
+    "by": "LLVM's authors",
+    "note": "LLVM uses that chip's table for this one.",
+    "on": "Sapphire Rapids, the core before"
    }
   },
   {
