@@ -1,7 +1,8 @@
 """The critical path of a recorded run, and what every second on it was.
 
 Walk back from the end. While a thread ran, the time is its own. Where it waited for another thread or process, go to whoever ended the wait, at
-the moment they did, and carry on from there. Where it waited for a clock, a disk or another machine, the wait itself is the time. The steps
+the moment they did, and carry on from there. Where it waited for a clock, a disk or another machine, the wait itself is the time. A thread that
+only looks again and again whether it is to stop isn't followed back past the moment somebody began to wait for it: see `idle`. The steps
 cover the run from end to start without a gap or an overlap, so they add up to the wall time.
 """
 from __future__ import annotations
@@ -90,6 +91,7 @@ class Run:
         self.waits, self.wait_ends, self.clocks = {}, {}, {}
         self.writes = defaultdict(list)
         self.dead_end = 0
+        self.asked = []                         # who the path left while they waited for another thread, the last one last: (process, thread, since when, stacks of timers met since)
         for p in processes:
             for tid in p.threads():
                 calls = p.calls.get(tid, [])
@@ -212,6 +214,29 @@ class Run:
         calls = self.waits[p, who]
         return None if i < len(calls) and calls[i].t0 < b else who
 
+    def timer(self, p, c):
+        """True for a wait that ended because its time was up."""
+        cause, item, _, who = self.meaning(p, c)
+        return cause == "waiting" and item.startswith("a timer") and who in ("", "timer")
+
+    def idle(self, p, tid, c):
+        """A thread that wakes up every so often to see whether there is something to do, such as whether to stop. Somebody waited for it in the end, and got its answer the next
+        time it looked. What it did before they waited held nobody up: until then they were busy themselves, and the path is theirs. It is such a thread when this is the last time
+        it slept there, it had begun before they waited, and it had just slept at the same place before. Returns (process, thread, since when) of whoever waited, or None."""
+        if not self.asked or not self.timer(p, c):
+            return None
+        q, other, since, met = self.asked[-1]
+        last = c.stack not in met
+        met.add(c.stack)
+        if not last or c.t0 > since:
+            return None
+        calls = self.waits[p, tid]
+        i = bisect_left(self.wait_ends[p, tid], c.t1)
+        if not any(x.stack == c.stack and x.kind == c.kind and self.timer(p, x) for x in calls[max(0, i - 4):i]):
+            return None
+        self.asked.pop()
+        return q, other, since
+
     # --- the walk ---
 
     def walk(self):
@@ -277,6 +302,11 @@ class Run:
     def through(self, out, p, tid, t, c):
         """Account for a call the path is inside of, up to time t."""
         cause, item, other, who = self.meaning(p, c)
+        back = self.idle(p, tid, c)
+        if back:
+            since = min(back[2], t)
+            out.append(Step(since, t, p, tid, cause, item, c))
+            return back[0], back[1], since
         late = self.states.split(tid, c.t0, t) if self.states else None
         if who == "timer" and c.b and t == c.t1:
             due = min(c.t0 + c.b * 1e-9, t)
@@ -287,6 +317,7 @@ class Run:
             got = self.waker(p, tid, c, who)
             if got and got[0] <= t and not (got[1] is p and got[2] == tid):
                 out.append(Step(got[0], t, p, tid, "system", "wake-up delay", c))
+                self.asked = [x for x in self.asked if x[:2] not in ((p, tid), (got[1], got[2]))] + [(p, tid, c.t0, set())]
                 return got[1], got[2], got[0]
             holder = self.holder(p, tid, c.t0, t) if item == GIL else None
             if holder:
