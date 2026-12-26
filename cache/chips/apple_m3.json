@@ -122,10 +122,13 @@
     "source": "sysctl hw.cachelinesize"
    },
    "ways": {
-    "value": null,
+    "value": 16,
     "unit": "",
-    "kind": "unknown",
-    "source": "Looked for with python3 cache/measure.py group-p, but no search found a set of lines that push another one out and still did when asked again."
+    "kind": "documented",
+    "source": "https://jia.je/hardware/2024/12/26/apple-m1/",
+    "by": "Apple's CPU optimization guide, as quoted by Jiajie Chen",
+    "on": "Apple M3",
+    "note": "Not seen here: looked for with python3 cache/measure.py group-p, but no search found a set of lines that push another one out and still did when asked again."
    },
    "latency": {
     "value": 17.5,
@@ -348,7 +351,7 @@
     "value": null,
     "unit": "",
     "kind": "unknown",
-    "source": "Not looked for."
+    "source": "Not looked for here, and no page read says it."
    }
   },
   {
@@ -382,10 +385,13 @@
     "source": "sysctl hw.cachelinesize"
    },
    "ways": {
-    "value": null,
+    "value": 16,
     "unit": "",
-    "kind": "unknown",
-    "source": "Looked for with python3 cache/measure.py group-e, but no search found a set of lines that push another one out and still did when asked again."
+    "kind": "documented",
+    "source": "https://jia.je/hardware/2024/12/26/apple-m1/",
+    "by": "Apple's CPU optimization guide, as quoted by Jiajie Chen",
+    "on": "Apple M3",
+    "note": "Not seen here: looked for with python3 cache/measure.py group-e, but no search found a set of lines that push another one out and still did when asked again."
    },
    "latency": {
     "value": 13.3,
@@ -534,28 +540,43 @@
    "kind": "cache",
    "next": "mem",
    "count": {
-    "value": null,
+    "value": 1,
     "unit": "",
-    "kind": "unknown",
-    "source": "Apple names one system cache for the chip; macOS doesn't report it."
+    "kind": "documented",
+    "source": "https://jia.je/hardware/2024/12/26/apple-m1/",
+    "by": "Apple's CPU optimization guide, as quoted by Jiajie Chen",
+    "on": "Apple M3"
    },
    "line": {
-    "value": null,
+    "value": 128,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://jia.je/hardware/2024/12/26/apple-m1/",
+    "by": "Apple's CPU optimization guide, as quoted by Jiajie Chen",
+    "on": "Apple M3"
+   },
+   "ways": {
+    "value": 16,
     "unit": "",
-    "kind": "unknown",
-    "source": "Not looked for."
+    "kind": "documented",
+    "source": "https://jia.je/hardware/2024/12/26/apple-m1/",
+    "by": "Apple's CPU optimization guide, as quoted by Jiajie Chen",
+    "on": "Apple M3"
    },
    "size": {
-    "value": null,
-    "unit": "",
-    "kind": "unknown",
-    "source": "Apple doesn't state it and macOS doesn't report it. The latency beyond L2 rises slowly from 16 to 40 MB instead of in a step, so a size can't be read off it: L2, this cache and other programs all blur it."
+    "value": 8388608,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://jia.je/hardware/2024/12/26/apple-m1/",
+    "by": "Apple's CPU optimization guide, as quoted by Jiajie Chen",
+    "on": "Apple M3",
+    "note": "Not seen here. The latency beyond L2 rises slowly from 16 to 40 MB instead of in a step, so a size can't be read off it: L2, this cache and other programs all blur it."
    },
    "latency": {
     "value": null,
     "unit": "",
     "kind": "unknown",
-    "source": "It never stands alone in the curve."
+    "source": "It never stands alone in the curve, and no page read gives it for this chip. On an M1, 7-cpu.com has 18 cycles and 10 to 15 ns."
    },
    "about": "In front of memory, shared by the processor, the graphics and everything else on the chip."
   },
