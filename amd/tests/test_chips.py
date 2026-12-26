@@ -1,5 +1,6 @@
 """The facts in chips/ about the AMD GPUs, against the shared layout and the compiler: python3 -m unittest amd/tests/test_chips.py"""
 import json
+import re
 import subprocess
 import sys
 import unittest
@@ -11,6 +12,12 @@ import amdcore as a  # noqa: E402
 
 DOCS = {c: json.loads((ROOT / f"chips/{c}.json").read_text(encoding="utf-8")) for c in a.CHIPS}
 READY = a.status()["ready"]
+# who may be cited: AMD, the open sources of LLVM, Linux and ROCm, and those who measured these chips, who must be named beside the value
+OTHERS = r"^https://((old\.)?chipsandcheese\.com/|arxiv\.org/|raw\.githubusercontent\.com/(caps-tum/mt4g/0362943|sarchlab/mgpusim/5dbef9b)|github\.com/sarchlab/mgpusim/pull/)"
+SOURCES = OTHERS + r"|^https://([a-z.]+\.amd\.com|gpuopen\.com|raw\.githubusercontent\.com/(llvm/llvm-project/llvmorg-|torvalds/linux/v6|ROCm/rocm-systems/(d116b53|7bd3b0f)))"
+# compute units on the silicon, where a cache that two of them share is there even if one of the two is switched off
+SILICON = {"gfx942": 320}
+NAMES = r"Chips and Cheese|MT4G|MGPUSim|et al|authors|Hot Chips|Pearson"
 # each counter's name in the facts, and a wait that lets `n` of its operations stay outstanding
 COUNTERS = {"VM_CNT": "s_waitcnt vmcnt({})", "LGKM_CNT": "s_waitcnt lgkmcnt({})", "EXP_CNT": "s_waitcnt expcnt({})"}
 
@@ -37,7 +44,9 @@ class Chips(unittest.TestCase):
             for x in d["facts"]:
                 self.assertIn(x["unit"], units)
                 self.assertIn(x["kind"], ("documented", "modelled", "unknown"))              # nothing here was measured: there is no card
-                self.assertRegex(x["source"], r"^https://(rocm\.docs\.amd\.com|www\.amd\.com|gpuopen\.com|raw\.githubusercontent\.com/llvm/llvm-project/llvmorg-)")
+                self.assertRegex(x["source"], SOURCES)
+                if x["kind"] == "documented" and re.match(OTHERS, x["source"]):
+                    self.assertRegex(x["note"], NAMES, (chip, x["name"]))
                 self.assertEqual(x["value"] is None, x["kind"] == "unknown", x["name"])
                 if x["value"] is None:
                     self.assertTrue(x["note"], x["name"])
@@ -57,10 +66,12 @@ class Chips(unittest.TestCase):
                     self.assertIn(v["kind"], ("documented", "modelled", "unknown"))
                     self.assertEqual(v["value"] is None, v["kind"] == "unknown", (chip, x["id"], k))
                     self.assertTrue(v["value"] is not None or v.get("note"), (chip, x["id"], k))
-                    self.assertRegex(v["source"], r"^https://(rocm\.docs\.amd\.com|www\.amd\.com|gpuopen\.com|raw\.githubusercontent\.com/(llvm/llvm-project/llvmorg-|torvalds/linux/v6|ROCm/rocm-systems/d116b53))")
+                    self.assertRegex(v["source"], SOURCES)
+                    if v["kind"] == "documented" and re.match(OTHERS, v["source"]):
+                        self.assertTrue(v.get("by") or "Hot Chips" in v["note"], (chip, x["id"], k))
                 get = lambda k: values.get(k, {}).get("value")  # noqa: E731
                 if get("count") and get("shared_by"):
-                    self.assertEqual(get("count") * get("shared_by"), value(chip, "Compute units"), (chip, x["id"]))
+                    self.assertIn(get("count") * get("shared_by"), (value(chip, "Compute units"), SILICON.get(chip)), (chip, x["id"]))
                 if get("sets"):
                     self.assertEqual(get("sets") * get("ways") * get("line"), get("size") * {"KB": 1 << 10, "MB": 1 << 20}[values["size"]["unit"]], (chip, x["id"]))
 
@@ -75,7 +86,9 @@ class Chips(unittest.TestCase):
             for p in parts.values():
                 for v in [x for k in p if isinstance(p[k], dict) for x in values(p[k])] + p.get("cases", []):
                     self.assertIn(v["kind"], ("documented", "modelled", "unknown"), (chip, p["id"]))
-                    self.assertRegex(v["source"], r"^https://([a-z.]+\.amd\.com|gpuopen\.com|raw\.githubusercontent\.com/(llvm/llvm-project/llvmorg-|torvalds/linux/v6|ROCm/))", (chip, p["id"]))
+                    self.assertRegex(v["source"], SOURCES, (chip, p["id"]))
+                    if v["kind"] == "documented" and re.match(OTHERS, v["source"]):
+                        self.assertTrue(v.get("by"), (chip, p["id"]))
             self.assertEqual(parts["wave_slots"]["size"]["value"], value(chip, "Most waves per SIMD"))
             self.assertEqual(parts["valu"]["width"]["value"], value(chip, "Lanes per SIMD" if chip not in ("gfx90a",) else "SIMD width"))
 
