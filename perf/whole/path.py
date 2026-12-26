@@ -219,10 +219,20 @@ class Run:
         cause, item, _, who = self.meaning(p, c)
         return cause == "waiting" and item.startswith("a timer") and who in ("", "timer")
 
+    def signalled(self, p, tid, a, b):
+        """Seconds between two times that a thread waited for others to wake it."""
+        calls, i, out = self.waits[p, tid], bisect_left(self.wait_ends[p, tid], a), 0.0
+        while i < len(calls) and calls[i].t0 < b:
+            if self.meaning(p, calls[i])[3] in ("thread", "pipe"):
+                out += max(0.0, min(b, calls[i].t1) - max(a, calls[i].t0))
+            i += 1
+        return out
+
     def idle(self, p, tid, c):
         """A thread that wakes up every so often to see whether there is something to do, such as whether to stop. Somebody waited for it in the end, and got its answer the next
         time it looked. What it did before they waited held nobody up: until then they were busy themselves, and the path is theirs. It is such a thread when this is the last time
-        it slept there, it had begun before they waited, and it had just slept at the same place before. Returns (process, thread, since when) of whoever waited, or None."""
+        it slept there, it had begun before they waited, and it had just slept at the same place before. Whoever waited must not have been waiting for some other thread's signal
+        until then: such a worker had nothing to do either, and an event loop that wakes up early looks like this too. Returns (process, thread, since when) of whoever waited, or None."""
         if not self.asked or not self.timer(p, c):
             return None
         q, other, since, met = self.asked[-1]
@@ -232,7 +242,8 @@ class Run:
             return None
         calls = self.waits[p, tid]
         i = bisect_left(self.wait_ends[p, tid], c.t1)
-        if not any(x.stack == c.stack and x.kind == c.kind and self.timer(p, x) for x in calls[max(0, i - 4):i]):
+        before = next((x for x in reversed(calls[max(0, i - 4):i]) if x.stack == c.stack and x.kind == c.kind and self.timer(p, x)), None)
+        if not before or self.signalled(q, other, before.t0, min(since, c.t1)) > (min(since, c.t1) - before.t0) / 2:
             return None
         self.asked.pop()
         return q, other, since
