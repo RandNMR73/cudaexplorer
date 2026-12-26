@@ -39,7 +39,7 @@ WEBUI = ROOT / "studio/kernelscope/webui"
 STATE = control.STATE
 SHARED = {"studio_tokens.css": WEBUI, "shell.css": WEB, "shell.js": WEB, "lower.css": ROOT / "lower/web", "lower.js": ROOT / "lower/web"}     # files every page loads, and where each is kept
 MAX_BODY = 1_000_000
-BIG = {"timeline": 300_000_000, "launch": 100_000_000}          # a page that takes files of measurements, not source
+BIG = {"timeline": 300_000_000, "launch": 100_000_000, "roofline": 100_000_000}          # a page that takes files of measurements, not source
 DRAFTS: collections.OrderedDict = collections.OrderedDict()
 OUTPUTS: collections.OrderedDict = collections.OrderedDict()   # the last runs' results, to compare ARM with x86
 LOWERED: collections.OrderedDict = collections.OrderedDict()   # the last documents of forms
@@ -83,6 +83,8 @@ sys.path.append(str(ROOT / "job"))
 job = part("job", lambda: importlib.import_module("job_api"))
 sys.path.append(str(ROOT / "launch"))
 launch = part("launch", lambda: importlib.import_module("launch_api"))
+sys.path.append(str(ROOT / "roofline"))
+roofline = part("roofline", lambda: importlib.import_module("roofline_api"))
 sys.path.append(str(ROOT / "layout"))
 data = part("data", lambda: importlib.import_module("layout_api"))
 sys.path.append(str(ROOT / "profiler"))
@@ -296,6 +298,7 @@ PAGES = {"cpu": (WEB, API), "tt": (ROOT / "tt/web", {**(ttapi.API if ttapi else 
          "forensics": (ROOT / "forensics/web", {name: own_refusal(forensics.forensic, call) for name, call in (forensics.API if forensics else {}).items()}),
          "profile": (ROOT / "profiler/web", {**api_of(profile), "draft": api_draft}),
          "timeline": (ROOT / "timeline/web", api_of(timeline)), "launch": (ROOT / "launch/web", api_of(launch)), "job": (ROOT / "job/web", api_of(job)), "data": (ROOT / "layout/web", api_of(data)),
+         "roofline": (ROOT / "roofline/web", api_of(roofline)),
          "atlas": (ROOT / "isa/web", api_of(isa)), "chips": (ROOT / "chips/web", api_of(chips))}
 
 

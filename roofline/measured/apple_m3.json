@@ -1,0 +1,1621 @@
+{
+"chip": "apple_m3",
+"name": "Apple M3",
+"p_cores": 4,
+"e_cores": 4,
+"how": "python3 roofline/measure_mac.py",
+"answers": {
+"E1.l1.read": {
+"kind": "bytes",
+"cores": "E",
+"threads": 1,
+"level": "l1",
+"mix": "read",
+"size": 24576,
+"tries": 1,
+"runs": [
+{
+"second": 56302000000.0,
+"middle": 30164000000.0,
+"cycle": 29.418,
+"cycle_middle": 28.992,
+"cycle_low": 27.834,
+"cycle_high": 29.483,
+"ghz": 2.0018,
+"samples": 50,
+"of": 60,
+"nj": 0.0044708,
+"when": "2026-12-25T04:27",
+"load": 4.9
+}
+]
+},
+"P1.bf16.vector.dot": {
+"kind": "arithmetic",
+"cores": "P",
+"threads": 1,
+"type": "bf16",
+"form": "vector",
+"how": "dot",
+"each": 16,
+"instruction": "bfdot",
+"tries": 1,
+"runs": [
+{
+"second": 34706000000.0,
+"middle": 34687000000.0,
+"cycle": 15.99,
+"cycle_middle": 15.986,
+"cycle_low": 15.303,
+"cycle_high": 15.991,
+"ghz": 2.1749,
+"samples": 60,
+"of": 60,
+"nj": 0.18161,
+"when": "2026-12-25",
+"load": 7.7
+}
+]
+},
+"P1.bf16.vector.matrix": {
+"kind": "arithmetic",
+"cores": "P",
+"threads": 1,
+"type": "bf16",
+"form": "vector",
+"how": "matrix",
+"each": 32,
+"instruction": "bfmmla",
+"tries": 1,
+"runs": [
+{
+"second": 34714000000.0,
+"middle": 34691000000.0,
+"cycle": 15.99,
+"cycle_middle": 15.987,
+"cycle_low": 15.383,
+"cycle_high": 15.992,
+"ghz": 2.1709,
+"samples": 58,
+"of": 60,
+"nj": 0.19853,
+"when": "2026-12-25",
+"load": 7.7
+}
+]
+},
+"P1.f16.scalar.add": {
+"kind": "arithmetic",
+"cores": "P",
+"threads": 1,
+"type": "f16",
+"form": "scalar",
+"how": "add",
+"each": 1,
+"instruction": "fadd",
+"tries": 1,
+"runs": [
+{
+"second": 8675200000.0,
+"middle": 8667100000.0,
+"cycle": 3.9964,
+"cycle_middle": 3.9945,
+"cycle_low": 3.9017,
+"cycle_high": 3.9969,
+"ghz": 2.1735,
+"samples": 60,
+"of": 60,
+"nj": 0.86037,
+"when": "2026-12-25",
+"load": 7.9
+}
+]
+},
+"P1.f16.scalar.fma": {
+"kind": "arithmetic",
+"cores": "P",
+"threads": 1,
+"type": "f16",
+"form": "scalar",
+"how": "fma",
+"each": 2,
+"instruction": "fmadd",
+"tries": 1,
+"runs": [
+{
+"second": 17325000000.0,
+"middle": 16221000000.0,
+"cycle": 7.7448,
+"cycle_middle": 7.473,
+"cycle_low": 7.2123,
+"cycle_high": 7.9827,
+"ghz": 2.1705,
+"samples": 60,
+"of": 60,
+"nj": 0.64419,
+"when": "2026-12-25",
+"load": 7.7
+}
+]
+},
+"P1.f16.vector.add": {
+"kind": "arithmetic",
+"cores": "P",
+"threads": 1,
+"type": "f16",
+"form": "vector",
+"how": "add",
+"each": 8,
+"instruction": "fadd",
+"tries": 1,
+"runs": [
+{
+"second": 69397000000.0,
+"middle": 69337000000.0,
+"cycle": 31.969,
+"cycle_middle": 31.954,
+"cycle_low": 31.534,
+"cycle_high": 31.975,
+"ghz": 2.1706,
+"samples": 56,
+"of": 60,
+"nj": 0.1613,
+"when": "2026-12-25",
+"load": 7.7
+}
+]
+},
+"P1.f16.vector.fma": {
+"kind": "arithmetic",
+"cores": "P",
+"threads": 1,
+"type": "f16",
+"form": "vector",
+"how": "fma",
+"each": 16,
+"instruction": "fmla",
+"tries": 1,
+"runs": [
+{
+"second": 136330000000.0,
+"middle": 129400000000.0,
+"cycle": 61.582,
+"cycle_middle": 59.654,
+"cycle_low": 56.359,
+"cycle_high": 62.819,
+"ghz": 2.1705,
+"samples": 60,
+"of": 60,
+"nj": 0.10155,
+"when": "2026-12-25",
+"load": 7.7
+}
+]
+},
+"P1.f32.scalar.add": {
+"kind": "arithmetic",
+"cores": "P",
+"threads": 1,
+"type": "f32",
+"form": "scalar",
+"how": "add",
+"each": 1,
+"instruction": "fadd",
+"tries": 1,
+"runs": [
+{
+"second": 8675200000.0,
+"middle": 8667800000.0,
+"cycle": 3.9969,
+"cycle_middle": 3.9954,
+"cycle_low": 3.9065,
+"cycle_high": 3.9969,
+"ghz": 2.1759,
+"samples": 52,
+"of": 60,
+"nj": 0.27383,
+"when": "2026-12-25",
+"load": 7.9
+}
+]
+},
+"P1.f32.scalar.div": {
+"kind": "arithmetic",
+"cores": "P",
+"threads": 1,
+"type": "f32",
+"form": "scalar",
+"how": "div",
+"each": 1,
+"instruction": "fdiv",
+"tries": 1,
+"runs": [
+{
+"second": 2169200000.0,
+"middle": 2168800000.0,
+"cycle": 0.99946,
+"cycle_middle": 0.99934,
+"cycle_low": 0.97035,
+"cycle_high": 0.99948,
+"ghz": 2.179,
+"samples": 49,
+"of": 60,
+"nj": 0.48694,
+"when": "2026-12-25",
+"load": 7.8
+}
+]
+},
+"P1.f32.scalar.fma": {
+"kind": "arithmetic",
+"cores": "P",
+"threads": 1,
+"type": "f32",
+"form": "scalar",
+"how": "fma",
+"each": 2,
+"instruction": "fmadd",
+"tries": 1,
+"runs": [
+{
+"second": 16847000000.0,
+"middle": 16219000000.0,
+"cycle": 7.698,
+"cycle_middle": 7.4736,
+"cycle_low": 6.9016,
+"cycle_high": 7.7744,
+"ghz": 2.1705,
+"samples": 58,
+"of": 60,
+"nj": 0.56733,
+"when": "2026-12-25",
+"load": 7.9
+}
+]
+},
+"P1.f32.scalar.sqrt": {
+"kind": "arithmetic",
+"cores": "P",
+"threads": 1,
+"type": "f32",
+"form": "scalar",
+"how": "sqrt",
+"each": 1,
+"instruction": "fsqrt",
+"tries": 1,
+"runs": [
+{
+"second": 1085000000.0,
+"middle": 1084500000.0,
+"cycle": 0.49981,
+"cycle_middle": 0.49973,
+"cycle_low": 0.4888,
+"cycle_high": 0.49982,
+"ghz": 2.1765,
+"samples": 59,
+"of": 60,
+"nj": 0.80369,
+"when": "2026-12-25",
+"load": 7.8
+}
+]
+},
+"P1.f32.vector.add": {
+"kind": "arithmetic",
+"cores": "P",
+"threads": 1,
+"type": "f32",
+"form": "vector",
+"how": "add",
+"each": 4,
+"instruction": "fadd",
+"tries": 1,
+"runs": [
+{
+"second": 34698000000.0,
+"middle": 34655000000.0,
+"cycle": 15.986,
+"cycle_middle": 15.977,
+"cycle_low": 15.443,
+"cycle_high": 15.988,
+"ghz": 2.1705,
+"samples": 52,
+"of": 60,
+"nj": 0.028893,
+"when": "2026-12-25",
+"load": 7.9
+}
+]
+},
+"P1.f32.vector.div": {
+"kind": "arithmetic",
+"cores": "P",
+"threads": 1,
+"type": "f32",
+"form": "vector",
+"how": "div",
+"each": 4,
+"instruction": "fdiv",
+"tries": 1,
+"runs": [
+{
+"second": 5412400000.0,
+"middle": 5410800000.0,
+"cycle": 3.9959,
+"cycle_middle": 3.9953,
+"cycle_low": 3.8861,
+"cycle_high": 3.9966,
+"ghz": 1.3646,
+"samples": 21,
+"of": 60,
+"nj": 0.094593,
+"when": "2026-12-25",
+"load": 7.8
+}
+]
+},
+"P1.f32.vector.fma": {
+"kind": "arithmetic",
+"cores": "P",
+"threads": 1,
+"type": "f32",
+"form": "vector",
+"how": "fma",
+"each": 8,
+"instruction": "fmla",
+"tries": 1,
+"runs": [
+{
+"second": 68088000000.0,
+"middle": 65052000000.0,
+"cycle": 30.862,
+"cycle_middle": 29.99,
+"cycle_low": 28.621,
+"cycle_high": 31.374,
+"ghz": 2.1706,
+"samples": 57,
+"of": 60,
+"nj": 0.045306,
+"when": "2026-12-25",
+"load": 7.9
+}
+]
+},
+"P1.f32.vector.sqrt": {
+"kind": "arithmetic",
+"cores": "P",
+"threads": 1,
+"type": "f32",
+"form": "vector",
+"how": "sqrt",
+"each": 4,
+"instruction": "fsqrt",
+"tries": 1,
+"runs": [
+{
+"second": 3082300000.0,
+"middle": 3036800000.0,
+"cycle": 1.9671,
+"cycle_middle": 1.9671,
+"cycle_low": 1.9569,
+"cycle_high": 1.9677,
+"ghz": 1.6024,
+"samples": 3,
+"of": 60,
+"nj": 0.07288,
+"when": "2026-12-25",
+"load": 7.8
+}
+]
+},
+"P1.f64.scalar.add": {
+"kind": "arithmetic",
+"cores": "P",
+"threads": 1,
+"type": "f64",
+"form": "scalar",
+"how": "add",
+"each": 1,
+"instruction": "fadd",
+"tries": 1,
+"runs": [
+{
+"second": 8674600000.0,
+"middle": 8667800000.0,
+"cycle": 3.9968,
+"cycle_middle": 3.9944,
+"cycle_low": 3.876,
+"cycle_high": 3.9969,
+"ghz": 2.1706,
+"samples": 59,
+"of": 60,
+"nj": 1.0053,
+"when": "2026-12-25",
+"load": 7.9
+}
+]
+},
+"P1.f64.scalar.div": {
+"kind": "arithmetic",
+"cores": "P",
+"threads": 1,
+"type": "f64",
+"form": "scalar",
+"how": "div",
+"each": 1,
+"instruction": "fdiv",
+"tries": 1,
+"runs": [
+{
+"second": 1584600000.0,
+"middle": 1575300000.0,
+"cycle": 0.99298,
+"cycle_middle": 0.98781,
+"cycle_low": 0.96512,
+"cycle_high": 0.99364,
+"ghz": 1.6025,
+"samples": 36,
+"of": 60,
+"nj": 0.26309,
+"when": "2026-12-25",
+"load": 7.8
+}
+]
+},
+"P1.f64.scalar.fma": {
+"kind": "arithmetic",
+"cores": "P",
+"threads": 1,
+"type": "f64",
+"form": "scalar",
+"how": "fma",
+"each": 2,
+"instruction": "fmadd",
+"tries": 1,
+"runs": [
+{
+"second": 17327000000.0,
+"middle": 16144000000.0,
+"cycle": 7.6215,
+"cycle_middle": 7.4541,
+"cycle_low": 7.0464,
+"cycle_high": 7.9845,
+"ghz": 2.1705,
+"samples": 60,
+"of": 60,
+"nj": 0.73256,
+"when": "2026-12-25",
+"load": 7.9
+}
+]
+},
+"P1.f64.scalar.sqrt": {
+"kind": "arithmetic",
+"cores": "P",
+"threads": 1,
+"type": "f64",
+"form": "scalar",
+"how": "sqrt",
+"each": 1,
+"instruction": "fsqrt",
+"tries": 1,
+"runs": [
+{
+"second": 756530000.0,
+"middle": 731200000.0,
+"cycle": 0.49125,
+"cycle_middle": 0.48919,
+"cycle_low": 0.47106,
+"cycle_high": 0.49194,
+"ghz": 1.5934,
+"samples": 5,
+"of": 60,
+"nj": 0.27318,
+"when": "2026-12-25",
+"load": 7.8
+}
+]
+},
+"P1.f64.vector.add": {
+"kind": "arithmetic",
+"cores": "P",
+"threads": 1,
+"type": "f64",
+"form": "vector",
+"how": "add",
+"each": 2,
+"instruction": "fadd",
+"tries": 1,
+"runs": [
+{
+"second": 17345000000.0,
+"middle": 17230000000.0,
+"cycle": 7.9908,
+"cycle_middle": 7.9477,
+"cycle_low": 7.681,
+"cycle_high": 7.9918,
+"ghz": 2.1725,
+"samples": 57,
+"of": 60,
+"nj": 0.26247,
+"when": "2026-12-25",
+"load": 7.9
+}
+]
+},
+"P1.f64.vector.div": {
+"kind": "arithmetic",
+"cores": "P",
+"threads": 1,
+"type": "f64",
+"form": "vector",
+"how": "div",
+"each": 2,
+"instruction": "fdiv",
+"tries": 1,
+"runs": [
+{
+"second": 4335900000.0,
+"middle": 3760900000.0,
+"cycle": 1.9988,
+"cycle_middle": 1.9984,
+"cycle_low": 1.9592,
+"cycle_high": 1.9989,
+"ghz": 2.17,
+"samples": 28,
+"of": 60,
+"nj": 0.11049,
+"when": "2026-12-25",
+"load": 7.8
+}
+]
+},
+"P1.f64.vector.fma": {
+"kind": "arithmetic",
+"cores": "P",
+"threads": 1,
+"type": "f64",
+"form": "vector",
+"how": "fma",
+"each": 4,
+"instruction": "fmla",
+"tries": 1,
+"runs": [
+{
+"second": 33937000000.0,
+"middle": 32216000000.0,
+"cycle": 15.336,
+"cycle_middle": 14.844,
+"cycle_low": 13.926,
+"cycle_high": 15.661,
+"ghz": 2.1759,
+"samples": 60,
+"of": 60,
+"nj": 0.2754,
+"when": "2026-12-25",
+"load": 7.9
+}
+]
+},
+"P1.f64.vector.sqrt": {
+"kind": "arithmetic",
+"cores": "P",
+"threads": 1,
+"type": "f64",
+"form": "vector",
+"how": "sqrt",
+"each": 2,
+"instruction": "fsqrt",
+"tries": 1,
+"runs": [
+{
+"second": 1594200000.0,
+"middle": 1564300000.0,
+"cycle": 0.9993,
+"cycle_middle": 0.99645,
+"cycle_low": 0.97853,
+"cycle_high": 0.99958,
+"ghz": 1.6016,
+"samples": 12,
+"of": 60,
+"nj": 0.11734,
+"when": "2026-12-25",
+"load": 9.3
+}
+]
+},
+"P1.i16.vector.add": {
+"kind": "arithmetic",
+"cores": "P",
+"threads": 1,
+"type": "i16",
+"form": "vector",
+"how": "add",
+"each": 8,
+"instruction": "add",
+"tries": 1,
+"runs": [
+{
+"second": 69402000000.0,
+"middle": 69342000000.0,
+"cycle": 31.975,
+"cycle_middle": 31.956,
+"cycle_low": 31.011,
+"cycle_high": 31.975,
+"ghz": 2.1742,
+"samples": 59,
+"of": 60,
+"nj": 0.014047,
+"when": "2026-12-25",
+"load": 7.7
+}
+]
+},
+"P1.i16.vector.fma": {
+"kind": "arithmetic",
+"cores": "P",
+"threads": 1,
+"type": "i16",
+"form": "vector",
+"how": "fma",
+"each": 16,
+"instruction": "mla",
+"tries": 1,
+"runs": [
+{
+"second": 135100000000.0,
+"middle": 126750000000.0,
+"cycle": 61.529,
+"cycle_middle": 58.411,
+"cycle_low": 56.202,
+"cycle_high": 62.252,
+"ghz": 2.1726,
+"samples": 50,
+"of": 60,
+"nj": 0.013553,
+"when": "2026-12-25",
+"load": 7.7
+}
+]
+},
+"P1.i32.vector.add": {
+"kind": "arithmetic",
+"cores": "P",
+"threads": 1,
+"type": "i32",
+"form": "vector",
+"how": "add",
+"each": 4,
+"instruction": "add",
+"tries": 1,
+"runs": [
+{
+"second": 34698000000.0,
+"middle": 34668000000.0,
+"cycle": 15.984,
+"cycle_middle": 15.977,
+"cycle_low": 15.788,
+"cycle_high": 15.987,
+"ghz": 2.1704,
+"samples": 56,
+"of": 60,
+"nj": 0.21347,
+"when": "2026-12-25",
+"load": 7.7
+}
+]
+},
+"P1.i32.vector.fma": {
+"kind": "arithmetic",
+"cores": "P",
+"threads": 1,
+"type": "i32",
+"form": "vector",
+"how": "fma",
+"each": 8,
+"instruction": "mla",
+"tries": 1,
+"runs": [
+{
+"second": 67931000000.0,
+"middle": 64157000000.0,
+"cycle": 30.38,
+"cycle_middle": 29.562,
+"cycle_low": 27.615,
+"cycle_high": 31.302,
+"ghz": 2.1704,
+"samples": 47,
+"of": 60,
+"nj": 0.03158,
+"when": "2026-12-25",
+"load": 7.7
+}
+]
+},
+"P1.i64.vector.add": {
+"kind": "arithmetic",
+"cores": "P",
+"threads": 1,
+"type": "i64",
+"form": "vector",
+"how": "add",
+"each": 2,
+"instruction": "add",
+"tries": 1,
+"runs": [
+{
+"second": 17348000000.0,
+"middle": 17334000000.0,
+"cycle": 7.9925,
+"cycle_middle": 7.9871,
+"cycle_low": 7.7558,
+"cycle_high": 7.9936,
+"ghz": 2.1705,
+"samples": 60,
+"of": 60,
+"nj": 0.60035,
+"when": "2026-12-25",
+"load": 7.7
+}
+]
+},
+"P1.i8.vector.add": {
+"kind": "arithmetic",
+"cores": "P",
+"threads": 1,
+"type": "i8",
+"form": "vector",
+"how": "add",
+"each": 16,
+"instruction": "add",
+"tries": 1,
+"runs": [
+{
+"second": 138770000000.0,
+"middle": 138560000000.0,
+"cycle": 63.916,
+"cycle_middle": 63.886,
+"cycle_low": 63.288,
+"cycle_high": 63.938,
+"ghz": 2.1704,
+"samples": 60,
+"of": 60,
+"nj": 0.07403,
+"when": "2026-12-25",
+"load": 7.7
+}
+]
+},
+"P1.i8.vector.dot": {
+"kind": "arithmetic",
+"cores": "P",
+"threads": 1,
+"type": "i8",
+"form": "vector",
+"how": "dot",
+"each": 32,
+"instruction": "sdot",
+"tries": 1,
+"runs": [
+{
+"second": 269280000000.0,
+"middle": 254770000000.0,
+"cycle": 120.22,
+"cycle_middle": 116.83,
+"cycle_low": 109.69,
+"cycle_high": 124.08,
+"ghz": 2.177,
+"samples": 18,
+"of": 60,
+"nj": 0.0034845,
+"when": "2026-12-25",
+"load": 7.7
+}
+]
+},
+"P1.i8.vector.matrix": {
+"kind": "arithmetic",
+"cores": "P",
+"threads": 1,
+"type": "i8",
+"form": "vector",
+"how": "matrix",
+"each": 64,
+"instruction": "smmla",
+"tries": 1,
+"runs": [
+{
+"second": 184650000000.0,
+"middle": 173460000000.0,
+"cycle": 111.43,
+"cycle_middle": 108.88,
+"cycle_low": 103.65,
+"cycle_high": 115.82,
+"ghz": 1.5945,
+"samples": 60,
+"of": 60,
+"nj": 0.018278,
+"when": "2026-12-25",
+"load": 7.7
+}
+]
+},
+"P1.l1.copy": {
+"kind": "bytes",
+"cores": "P",
+"threads": 1,
+"level": "l1",
+"mix": "copy",
+"size": 49152,
+"tries": 1,
+"runs": [
+{
+"second": 86875000000.0,
+"middle": 27670000000.0,
+"cycle": 46.807,
+"cycle_middle": 43.852,
+"cycle_low": 3.877,
+"cycle_high": 46.87,
+"ghz": 1.8847,
+"samples": 6,
+"of": 60,
+"nj": 0.018675,
+"when": "2026-12-25",
+"load": 9.3
+}
+]
+},
+"P1.l1.read": {
+"kind": "bytes",
+"cores": "P",
+"threads": 1,
+"level": "l1",
+"mix": "read",
+"size": 49152,
+"tries": 1,
+"runs": [
+{
+"second": 50085000000.0,
+"middle": 15902000000.0,
+"cycle": 43.915,
+"cycle_middle": 38.528,
+"cycle_low": 16.692,
+"cycle_high": 44.757,
+"ghz": 1.5935,
+"samples": 21,
+"of": 60,
+"nj": 0.010465,
+"when": "2026-12-25",
+"load": 9.3
+}
+]
+},
+"P1.l1.scale": {
+"kind": "bytes",
+"cores": "P",
+"threads": 1,
+"level": "l1",
+"mix": "scale",
+"size": 49152,
+"tries": 1,
+"runs": [
+{
+"second": 59342000000.0,
+"middle": 4675600000.0,
+"cycle": 45.744,
+"cycle_middle": 41.243,
+"cycle_low": 8.4643,
+"cycle_high": 46.147,
+"ghz": 1.8811,
+"samples": 9,
+"of": 60,
+"nj": 0.011743,
+"when": "2026-12-25",
+"load": 9.3
+}
+]
+},
+"P1.l1.triad": {
+"kind": "bytes",
+"cores": "P",
+"threads": 1,
+"level": "l1",
+"mix": "triad",
+"size": 49152,
+"tries": 1,
+"runs": [
+{
+"second": 87930000000.0,
+"middle": 40964000000.0,
+"cycle": 57.39,
+"cycle_middle": 55.697,
+"cycle_low": 36.967,
+"cycle_high": 57.614,
+"ghz": 1.5987,
+"samples": 16,
+"of": 60,
+"nj": 0.0086008,
+"when": "2026-12-25",
+"load": 17.0
+}
+]
+},
+"P1.l1.write": {
+"kind": "bytes",
+"cores": "P",
+"threads": 1,
+"level": "l1",
+"mix": "write",
+"size": 49152,
+"tries": 1,
+"runs": [
+{
+"second": 50202000000.0,
+"middle": 17228000000.0,
+"cycle": 30.746,
+"cycle_middle": 28.022,
+"cycle_low": 16.252,
+"cycle_high": 31.473,
+"ghz": 1.6028,
+"samples": 23,
+"of": 60,
+"nj": 0.013733,
+"when": "2026-12-25",
+"load": 9.3
+}
+]
+},
+"P1.l2.copy": {
+"kind": "bytes",
+"cores": "P",
+"threads": 1,
+"level": "l2",
+"mix": "copy",
+"size": 4194304,
+"tries": 1,
+"runs": [
+{
+"second": 24777000000.0,
+"middle": 6218400000.0,
+"cycle": 24.873,
+"cycle_middle": 22.356,
+"cycle_low": 14.253,
+"cycle_high": 25.597,
+"ghz": 1.8892,
+"samples": 13,
+"of": 60,
+"nj": 0.019824,
+"when": "2026-12-25",
+"load": 24.3
+}
+]
+},
+"P1.l2.read": {
+"kind": "bytes",
+"cores": "P",
+"threads": 1,
+"level": "l2",
+"mix": "read",
+"size": 4194304,
+"tries": 1,
+"runs": [
+{
+"second": 28769000000.0,
+"middle": 5855600000.0,
+"cycle": 24.96,
+"cycle_middle": 21.441,
+"cycle_low": 20.1,
+"cycle_high": 25.159,
+"ghz": 1.5919,
+"samples": 7,
+"of": 60,
+"nj": 0.018592,
+"when": "2026-12-25",
+"load": 17.0
+}
+]
+},
+"P1.l2.scale": {
+"kind": "bytes",
+"cores": "P",
+"threads": 1,
+"level": "l2",
+"mix": "scale",
+"size": 4194304,
+"tries": 1,
+"runs": [
+{
+"second": 51917000000.0,
+"middle": 8338200000.0,
+"cycle": 32.598,
+"cycle_middle": 26.986,
+"cycle_low": 15.258,
+"cycle_high": 33.64,
+"ghz": 1.5998,
+"samples": 16,
+"of": 60,
+"nj": 0.018142,
+"when": "2026-12-25",
+"load": 24.3
+}
+]
+},
+"P1.l2.triad": {
+"kind": "bytes",
+"cores": "P",
+"threads": 1,
+"level": "l2",
+"mix": "triad",
+"size": 4194304,
+"tries": 1,
+"runs": [
+{
+"second": 40210000000.0,
+"middle": 3649900000.0,
+"cycle": 28.752,
+"cycle_middle": 25.198,
+"cycle_low": 8.0919,
+"cycle_high": 29.687,
+"ghz": 1.3551,
+"samples": 9,
+"of": 60,
+"nj": 0.016422,
+"when": "2026-12-25",
+"load": 32.4
+}
+]
+},
+"P1.l2.write": {
+"kind": "bytes",
+"cores": "P",
+"threads": 1,
+"level": "l2",
+"mix": "write",
+"size": 4194304,
+"tries": 1,
+"runs": [
+{
+"second": 30931000000.0,
+"middle": 30048000000.0,
+"cycle": 19.148,
+"cycle_middle": 18.838,
+"cycle_low": 13.558,
+"cycle_high": 19.39,
+"ghz": 1.5951,
+"samples": 5,
+"of": 60,
+"nj": null,
+"when": "2026-12-25",
+"load": 17.0
+}
+]
+},
+"P1.mem.copy": {
+"kind": "bytes",
+"cores": "P",
+"threads": 1,
+"level": "mem",
+"mix": "copy",
+"size": 100663296,
+"tries": 1,
+"runs": [
+{
+"second": 47305000000.0,
+"middle": 35024000000.0,
+"cycle": 25.876,
+"cycle_middle": 25.701,
+"cycle_low": 21.809,
+"cycle_high": 26.027,
+"ghz": 2.1716,
+"samples": 7,
+"of": 60,
+"nj": 0.017369,
+"when": "2026-12-25",
+"load": 3.8
+}
+]
+},
+"P1.mem.read": {
+"kind": "bytes",
+"cores": "P",
+"threads": 1,
+"level": "mem",
+"mix": "read",
+"size": 100663296,
+"tries": 1,
+"runs": [
+{
+"second": 54870000000.0,
+"middle": 42943000000.0,
+"cycle": 27.73,
+"cycle_middle": 26.294,
+"cycle_low": 13.452,
+"cycle_high": 27.998,
+"ghz": 2.1717,
+"samples": 41,
+"of": 60,
+"nj": 0.021326,
+"when": "2026-12-25",
+"load": 3.8
+}
+]
+},
+"P1.mem.scale": {
+"kind": "bytes",
+"cores": "P",
+"threads": 1,
+"level": "mem",
+"mix": "scale",
+"size": 100663296,
+"tries": 1,
+"runs": [
+{
+"second": 72307000000.0,
+"middle": 66743000000.0,
+"cycle": 33.11,
+"cycle_middle": 31.777,
+"cycle_low": 29.335,
+"cycle_high": 33.294,
+"ghz": 2.1753,
+"samples": 27,
+"of": 60,
+"nj": 0.015899,
+"when": "2026-12-25",
+"load": 3.8
+}
+]
+},
+"P1.mem.triad": {
+"kind": "bytes",
+"cores": "P",
+"threads": 1,
+"level": "mem",
+"mix": "triad",
+"size": 100663296,
+"tries": 1,
+"runs": [
+{
+"second": 60411000000.0,
+"middle": 52505000000.0,
+"cycle": 29.262,
+"cycle_middle": 27.508,
+"cycle_low": 22.009,
+"cycle_high": 29.433,
+"ghz": 2.1798,
+"samples": 25,
+"of": 60,
+"nj": 0.01836,
+"when": "2026-12-25",
+"load": 3.8
+}
+]
+},
+"P1.mem.write": {
+"kind": "bytes",
+"cores": "P",
+"threads": 1,
+"level": "mem",
+"mix": "write",
+"size": 100663296,
+"tries": 1,
+"runs": [
+{
+"second": 39015000000.0,
+"middle": 36198000000.0,
+"cycle": 19.196,
+"cycle_middle": 17.905,
+"cycle_low": 6.6888,
+"cycle_high": 19.58,
+"ghz": 2.1788,
+"samples": 32,
+"of": 60,
+"nj": 0.023137,
+"when": "2026-12-25",
+"load": 3.8
+}
+]
+},
+"P4.f32.vector.fma": {
+"kind": "arithmetic",
+"cores": "P",
+"threads": 4,
+"type": "f32",
+"form": "vector",
+"how": "fma",
+"each": 8,
+"instruction": "fmla",
+"tries": 1,
+"runs": [
+{
+"second": 439700000000.0,
+"middle": 435560000000.0,
+"cycle": 120.37,
+"cycle_middle": 119.98,
+"cycle_low": 118.35,
+"cycle_high": 121.03,
+"ghz": 3.6358,
+"samples": 81,
+"of": 150,
+"nj": null,
+"when": "2026-12-25",
+"load": 10.5
+}
+]
+},
+"P4.l1.copy": {
+"kind": "bytes",
+"cores": "P",
+"threads": 4,
+"level": "l1",
+"mix": "copy",
+"size": 49152,
+"tries": 1,
+"runs": [
+{
+"second": 689450000000.0,
+"middle": 686050000000.0,
+"cycle": 189.2,
+"cycle_middle": 188.74,
+"cycle_low": 187.39,
+"cycle_high": 189.63,
+"ghz": 3.6358,
+"samples": 36,
+"of": 80,
+"nj": null,
+"when": "2026-12-25",
+"load": 9.8
+}
+]
+},
+"P4.l1.read": {
+"kind": "bytes",
+"cores": "P",
+"threads": 4,
+"level": "l1",
+"mix": "read",
+"size": 49152,
+"tries": 1,
+"runs": [
+{
+"second": 662850000000.0,
+"middle": 639880000000.0,
+"cycle": 181.99,
+"cycle_middle": 181.68,
+"cycle_low": 177.75,
+"cycle_high": 182.31,
+"ghz": 3.6358,
+"samples": 33,
+"of": 80,
+"nj": null,
+"when": "2026-12-25",
+"load": 10.5
+}
+]
+},
+"P4.l1.scale": {
+"kind": "bytes",
+"cores": "P",
+"threads": 4,
+"level": "l1",
+"mix": "scale",
+"size": 49152,
+"tries": 1,
+"runs": [
+{
+"second": 677090000000.0,
+"middle": 675840000000.0,
+"cycle": 186.18,
+"cycle_middle": 185.94,
+"cycle_low": 184.13,
+"cycle_high": 186.23,
+"ghz": 3.6358,
+"samples": 34,
+"of": 80,
+"nj": null,
+"when": "2026-12-25",
+"load": 9.8
+}
+]
+},
+"P4.l1.triad": {
+"kind": "bytes",
+"cores": "P",
+"threads": 4,
+"level": "l1",
+"mix": "triad",
+"size": 49152,
+"tries": 1,
+"runs": [
+{
+"second": 847350000000.0,
+"middle": 844400000000.0,
+"cycle": 232.76,
+"cycle_middle": 232.25,
+"cycle_low": 232.09,
+"cycle_high": 233.06,
+"ghz": 3.6358,
+"samples": 5,
+"of": 80,
+"nj": null,
+"when": "2026-12-25",
+"load": 9.8
+}
+]
+},
+"P4.l1.write": {
+"kind": "bytes",
+"cores": "P",
+"threads": 4,
+"level": "l1",
+"mix": "write",
+"size": 49152,
+"tries": 1,
+"runs": [
+{
+"second": 405730000000.0,
+"middle": 387620000000.0,
+"cycle": 113.37,
+"cycle_middle": 111.49,
+"cycle_low": 106.36,
+"cycle_high": 116.75,
+"ghz": 3.6266,
+"samples": 23,
+"of": 80,
+"nj": null,
+"when": "2026-12-25",
+"load": 10.5
+}
+]
+},
+"P4.l2.copy": {
+"kind": "bytes",
+"cores": "P",
+"threads": 4,
+"level": "l2",
+"mix": "copy",
+"size": 1048576,
+"tries": 1,
+"runs": [
+{
+"second": 386930000000.0,
+"middle": 386260000000.0,
+"cycle": 106.41,
+"cycle_middle": 106.32,
+"cycle_low": 105.8,
+"cycle_high": 106.42,
+"ghz": 3.6358,
+"samples": 13,
+"of": 80,
+"nj": null,
+"when": "2026-12-25",
+"load": 9.8
+}
+]
+},
+"P4.l2.read": {
+"kind": "bytes",
+"cores": "P",
+"threads": 4,
+"level": "l2",
+"mix": "read",
+"size": 1048576,
+"tries": 1,
+"runs": [
+{
+"second": 416880000000.0,
+"middle": 415670000000.0,
+"cycle": 114.53,
+"cycle_middle": 114.52,
+"cycle_low": 113.27,
+"cycle_high": 114.66,
+"ghz": 3.6358,
+"samples": 4,
+"of": 80,
+"nj": null,
+"when": "2026-12-25",
+"load": 9.8
+}
+]
+},
+"P4.l2.scale": {
+"kind": "bytes",
+"cores": "P",
+"threads": 4,
+"level": "l2",
+"mix": "scale",
+"size": 1048576,
+"tries": 1,
+"runs": [
+{
+"second": 493430000000.0,
+"middle": 492880000000.0,
+"cycle": 135.68,
+"cycle_middle": 135.6,
+"cycle_low": 134.7,
+"cycle_high": 135.72,
+"ghz": 3.6358,
+"samples": 73,
+"of": 80,
+"nj": null,
+"when": "2026-12-25",
+"load": 3.2
+}
+]
+},
+"P4.l2.triad": {
+"kind": "bytes",
+"cores": "P",
+"threads": 4,
+"level": "l2",
+"mix": "triad",
+"size": 1048576,
+"tries": 1,
+"runs": [
+{
+"second": 431210000000.0,
+"middle": 427300000000.0,
+"cycle": 118.36,
+"cycle_middle": 117.61,
+"cycle_low": 117.12,
+"cycle_high": 118.67,
+"ghz": 3.6358,
+"samples": 10,
+"of": 80,
+"nj": null,
+"when": "2026-12-25",
+"load": 9.8
+}
+]
+},
+"P4.l2.write": {
+"kind": "bytes",
+"cores": "P",
+"threads": 4,
+"level": "l2",
+"mix": "write",
+"size": 1048576,
+"tries": 1,
+"runs": [
+{
+"second": 286570000000.0,
+"middle": 285380000000.0,
+"cycle": 78.771,
+"cycle_middle": 78.561,
+"cycle_low": 77.643,
+"cycle_high": 78.819,
+"ghz": 3.6358,
+"samples": 72,
+"of": 80,
+"nj": null,
+"when": "2026-12-25",
+"load": 3.2
+}
+]
+},
+"P4.mem.copy": {
+"kind": "bytes",
+"cores": "P",
+"threads": 4,
+"level": "mem",
+"mix": "copy",
+"size": 100663296,
+"tries": 1,
+"runs": [
+{
+"second": 57974000000.0,
+"middle": 57272000000.0,
+"cycle": 15.946,
+"cycle_middle": 15.919,
+"cycle_low": 15.709,
+"cycle_high": 16.286,
+"ghz": 3.6358,
+"samples": 5,
+"of": 100,
+"nj": null,
+"when": "2026-12-25",
+"load": 10.5
+}
+]
+},
+"P4.mem.read": {
+"kind": "bytes",
+"cores": "P",
+"threads": 4,
+"level": "mem",
+"mix": "read",
+"size": 100663296,
+"tries": 1,
+"runs": [
+{
+"second": 71548000000.0,
+"middle": 68731000000.0,
+"cycle": 19.772,
+"cycle_middle": 18.971,
+"cycle_low": 18.732,
+"cycle_high": 21.327,
+"ghz": 3.6359,
+"samples": 39,
+"of": 100,
+"nj": null,
+"when": "2026-12-25",
+"load": 3.5
+}
+]
+},
+"P4.mem.scale": {
+"kind": "bytes",
+"cores": "P",
+"threads": 4,
+"level": "mem",
+"mix": "scale",
+"size": 100663296,
+"tries": 1,
+"runs": [
+{
+"second": 89991000000.0,
+"middle": 86021000000.0,
+"cycle": 24.407,
+"cycle_middle": 23.701,
+"cycle_low": 23.084,
+"cycle_high": 24.964,
+"ghz": 3.6359,
+"samples": 34,
+"of": 100,
+"nj": null,
+"when": "2026-12-25",
+"load": 4.2
+}
+]
+},
+"P4.mem.triad": {
+"kind": "bytes",
+"cores": "P",
+"threads": 4,
+"level": "mem",
+"mix": "triad",
+"size": 100663296,
+"tries": 1,
+"runs": [
+{
+"second": 66689000000.0,
+"middle": 66013000000.0,
+"cycle": 18.281,
+"cycle_middle": 18.177,
+"cycle_low": 17.547,
+"cycle_high": 20.223,
+"ghz": 3.6359,
+"samples": 55,
+"of": 100,
+"nj": null,
+"when": "2026-12-25",
+"load": 4.3
+}
+]
+},
+"P4.mem.write": {
+"kind": "bytes",
+"cores": "P",
+"threads": 4,
+"level": "mem",
+"mix": "write",
+"size": 100663296,
+"tries": 1,
+"runs": [
+{
+"second": 46332000000.0,
+"middle": 43972000000.0,
+"cycle": 12.68,
+"cycle_middle": 12.113,
+"cycle_low": 9.3398,
+"cycle_high": 13.466,
+"ghz": 3.6359,
+"samples": 55,
+"of": 100,
+"nj": null,
+"when": "2026-12-25",
+"load": 3.5
+}
+]
+}
+}
+}

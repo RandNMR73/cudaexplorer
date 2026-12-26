@@ -56,8 +56,8 @@ class Pages(unittest.TestCase):
         self.assertEqual([p["id"] for p in control.pages() if not p["name"] or not p["about"]], [])
 
     def test_a_page_added_later_is_not_left_out(self):
-        with unittest.mock.patch.dict(control.PAGES, {"roofline": "/roofline/"}):
-            self.assertEqual(control.pages()[-1], {"id": "roofline", "name": "Roofline", "about": "", "path": "/roofline/"})
+        with unittest.mock.patch.dict(control.PAGES, {"later": "/later/"}):
+            self.assertEqual(control.pages()[-1], {"id": "later", "name": "Later", "about": "", "path": "/later/"})
 
     def test_the_bar_the_title_the_heading_and_status_agree(self):
         want = [(p["path"], p["name"]) for p in control.pages()]
